@@ -23,7 +23,7 @@ require (
 	github.com/coder/websocket v1.8.16
 	github.com/google/uuid v1.6.0
 	github.com/wailsapp/wails/v2 v2.17.2
-	github.com/zalando/go-keyring v0.2.8
+	github.com/zalando/go-keyring v0.2.9
 )
 
 require (
