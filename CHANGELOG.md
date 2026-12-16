@@ -7,6 +7,26 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Breaking changes
 
+- **#427** The activity log coalesces repeated reads. Listing a
+  directory (`file.list`), stat-ing a path (`file.stat`) and reading
+  host info (`agent.sysinfo`) by the same actor (user or token, from
+  the same IP) on the same host and target, with the same parameters,
+  within 5 minutes of the first call now update one row instead of
+  adding one per call. Only these allow-listed reads coalesce, and only
+  when they succeed; writes, deletes, uploads, downloads, command
+  execution, sessions, auth and permission changes and denied or failed
+  calls are still recorded one row per call. Retention is unchanged
+  (kept forever by default). The activities API and JSONL export add
+  `count`, `first_at` and `last_at` to every item (`at` stays the first
+  call; `count` is 1 on an ordinary row); CSV export appends the same
+  three columns. Search (`q`) is now full-text (SQLite FTS5) over
+  action, target label and meta: each word matches as a word prefix
+  ("pass" finds `/etc/passwd`, "asswd" no longer does) and all words
+  must match. `include_total` counts at most 10,000 rows and sets
+  `total_capped` beyond that; the UI shows "10,000+". Migration
+  000041 builds the search index for existing rows on first start.
+  The search box waits 300ms after typing before it queries.
+
 - **#418** Server logs go to **stdout** (they went to stderr), as JSON
   (including lines from libraries that used Go's default logger), and
   the server no longer writes `./platypus.log` by default:
