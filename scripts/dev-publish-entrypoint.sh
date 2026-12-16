@@ -71,11 +71,11 @@ bash scripts/release-publish.sh
 # After agent binaries are signed + published, build the example wasm
 # plugins, sign them with a per-volume dev publisher key, stage them
 # under /output/plugin-marketplace/, and write an index.json the
-# server can refresh from. The server picks up
-#   <data-dir>/plugin-marketplace/index.json
-# automatically when PLATYPUS_DEV=1 + PLATYPUS_PLUGIN_INDEX is unset
-# (see cmd/platypus-server/main.go), so a fresh `docker compose up`
-# lands a working marketplace with no extra setup.
+# server can refresh from. docker-compose.yml points the server's
+# PLATYPUS_PLUGIN_INDEX at
+#   file:///app/data/plugin-marketplace/index.json
+# (and --dev auto-detects it), so a fresh `docker compose up` lands a
+# working marketplace with no extra setup.
 #
 # Skipped when SKIP_PLUGIN_MARKETPLACE=1 — useful when iterating on
 # the agent layer and the marketplace is slow to rebuild.
@@ -203,8 +203,8 @@ echo "→ staged system bundle under $SYSTEM_OUT"
 # (its <data-dir> is mapped to /app/data on the runtime side); the
 # publisher writes /output/plugin-marketplace/... (its mount of the same
 # volume). file:// URLs need to use the SERVER's path so we hard-code
-# /app/data here. PLATYPUS_DEV=1 + the auto-detect branch in main.go
-# turns the absent env var into a file:// URL pointing at this index.
+# /app/data here; docker-compose.yml sets PLATYPUS_PLUGIN_INDEX to the
+# matching file:// URL.
 echo "→ generating index.json"
 SERVER_BUNDLE_PATH=/app/data/plugin-marketplace \
 PUBKEY_FILE="$PLUGIN_KEY_PUBLIC" \

@@ -1,15 +1,20 @@
 // Package config is the platypus-server configuration surface.
 //
-// All settings are exposed as both --kebab-case CLI flags and
-// PLATYPUS_<UPPER_SNAKE> environment variables. The kong parser
-// handles both, with --flag taking precedence over env. There is no
-// YAML / TOML / INI config file — operators set 1-3 env vars (or
-// flags) and rely on file conventions inside data_dir for the rest.
+// Every setting is exposed as a --kebab-case CLI flag, a
+// PLATYPUS_<UPPER_SNAKE> environment variable and a key in the
+// optional YAML config file (--config / PLATYPUS_CONFIG). Precedence
+// is flag > env > config file > default. Secret-bearing settings also
+// accept a *_FILE variant (Docker / Kubernetes secrets) whose value is
+// read from the named file.
+//
+// The operator-facing reference, docs/configuration.md, is generated
+// from the Options struct tags (go generate ./internal/utils/config)
+// and a test fails when it drifts.
 //
 // File conventions (everything under <data_dir>/):
 //
 //	platypus.db                — SQLite store (auto)
-//	ca.kek                     — CA key-encryption-key fallback (auto)
+//	ca.kek                     — CA key-encryption-key dev fallback (--dev only)
 //	recordings/                — terminal session captures (auto)
 //	releases/<channel>/...     — agent release artifacts (operator drops in)
 //	cert.pem + key.pem         — custom TLS leaf (optional; otherwise self-signed)
@@ -20,20 +25,27 @@
 // split — see internal/settings for the runtime side.
 package config
 
-import (
-	"encoding/base64"
-	"fmt"
-	"net"
-	"time"
-)
+//go:generate go run ./gendoc -o ../../../docs/configuration.md
+
+import "time"
 
 // Options is the canonical server configuration surface, populated
-// once at startup by kong.Parse(&Options{}). All consumers receive a
+// once at startup by kong (see NewParser). All consumers receive a
 // pointer to this; nothing else reads env / args directly.
 //
 // Field order is "what an operator typically sets first" → "rare
-// overrides" so the --help output reads top-down.
+// overrides" so the --help output and the generated reference read
+// top-down.
+//
+// Tags beyond kong's own:
+//
+//	secret:"true"  value is redacted by `config print` and in the docs;
+//	               the field has a matching <name>-file sibling.
 type Options struct {
+	// --- Config file --------------------------------------------------
+
+	Config string `name:"config" env:"PLATYPUS_CONFIG" placeholder:"PATH" help:"Optional YAML config file. Keys are setting names (e.g. external-addr or external_addr). Precedence: flag > env > config file > default."`
+
 	// --- Required / commonly set --------------------------------------
 
 	ExternalAddr string `name:"external-addr" env:"PLATYPUS_EXTERNAL_ADDR" required:"" placeholder:"HOST:PORT" help:"Address agents reach (drives TLS cert SAN). For deployments behind NAT or DNS this differs from --listen."`
@@ -52,38 +64,35 @@ type Options struct {
 
 	ResumablePause time.Duration `name:"resumable-pause" env:"PLATYPUS_RESUMABLE_PAUSE" default:"5s" placeholder:"DURATION" help:"Default pause between two segments of a resumable plugin job (jobs and schedules may override it per request)."`
 
-	// --- Sensitive / niche ------------------------------------------
+	// --- Logging ------------------------------------------------------
 
-	CAKEK string `name:"ca-kek" env:"PLATYPUS_CA_KEK" placeholder:"BASE64" help:"32-byte base64 CA private-key encryption key. When unset, a fresh KEK is auto-written under <data-dir>/ca.kek (NOT recommended for production: anyone with the data volume can read every CA private key)."`
+	LogLevel string `name:"log-level" env:"PLATYPUS_LOG_LEVEL" default:"info" placeholder:"LEVEL" help:"Minimum log level: debug, info, warn or error (case-insensitive)."`
 
-	Dev bool `name:"dev" env:"PLATYPUS_DEV" help:"Development mode: relaxes CORS and a handful of cert-validation rules. Never enable in production."`
-}
+	// --- Plugin marketplace -------------------------------------------
 
-// PostParse fills derived defaults that depend on other fields.
-// Called once after kong.Parse so the rest of the program sees a
-// fully-resolved struct.
-func (o *Options) PostParse() error {
-	// --- Listen defaults to 0.0.0.0:<external port>. Operators behind
-	// a reverse proxy (where external port != bind port) set --listen
-	// explicitly; everyone else gets the same port on both sides.
-	if o.Listen == "" {
-		_, port, err := net.SplitHostPort(o.ExternalAddr)
-		if err != nil {
-			return fmt.Errorf("--external-addr must be host:port: %w", err)
-		}
-		o.Listen = "0.0.0.0:" + port
-	}
-	return nil
-}
+	PluginIndex string `name:"plugin-index" env:"PLATYPUS_PLUGIN_INDEX" placeholder:"URL" help:"Plugin marketplace index URL (https://, http:// or file://). Empty = no marketplace; the Marketplace tab stays empty."`
 
-// CAKEKBytes returns the decoded KEK or nil when no KEK was supplied.
-// Caller treats nil as "use the auto-generated kek file under
-// <data_dir>/ca.kek".
-func (o *Options) CAKEKBytes() ([]byte, error) {
-	if o.CAKEK == "" {
-		return nil, nil
-	}
-	return base64.StdEncoding.DecodeString(o.CAKEK)
+	PluginIndexRefreshInterval time.Duration `name:"plugin-index-refresh-interval" env:"PLATYPUS_PLUGIN_INDEX_REFRESH_INTERVAL" default:"15m" placeholder:"DURATION" help:"How often the marketplace index is re-fetched. 0 disables the periodic refresh (manual refresh keeps working)."`
+
+	// --- Recording summaries (LLM) ------------------------------------
+
+	LLMBaseURL string `name:"llm-base-url" env:"PLATYPUS_LLM_BASE_URL" default:"https://api.openai.com/v1" placeholder:"URL" help:"OpenAI-compatible API base URL used to summarise terminal recordings."`
+
+	LLMAPIKey string `name:"llm-api-key" env:"PLATYPUS_LLM_API_KEY" secret:"true" placeholder:"KEY" help:"API key for --llm-base-url. Empty disables recording summaries."`
+
+	LLMAPIKeyFile string `name:"llm-api-key-file" env:"PLATYPUS_LLM_API_KEY_FILE" placeholder:"PATH" help:"Read --llm-api-key from this file (trailing newline trimmed). Mutually exclusive with --llm-api-key."`
+
+	LLMModel string `name:"llm-model" env:"PLATYPUS_LLM_MODEL" default:"gpt-4o-mini" placeholder:"NAME" help:"Model name sent to --llm-base-url."`
+
+	// --- CA key-encryption-key ----------------------------------------
+
+	CAKEK string `name:"ca-kek" env:"PLATYPUS_CA_KEK" secret:"true" placeholder:"HEX" help:"32-byte CA private-key encryption key, hex-encoded (64 chars; generate with: openssl rand -hex 32). Required unless --ca-kek-file or --dev is used."`
+
+	CAKEKFile string `name:"ca-kek-file" env:"PLATYPUS_CA_KEK_FILE" placeholder:"PATH" help:"Read --ca-kek from this file (trailing newline trimmed). Mutually exclusive with --ca-kek."`
+
+	CAKEKGenerate bool `name:"ca-kek-generate" env:"PLATYPUS_CA_KEK_GENERATE" help:"When --ca-kek-file does not exist yet, create it (mode 0600) with a fresh random key on first start. Keep that file off the data volume in production: whoever reads both can decrypt every CA private key."`
+
+	Dev bool `name:"dev" env:"PLATYPUS_DEV" help:"Development mode: accepts cross-origin WebSocket upgrades (Vite dev server), falls back to <data-dir>/ca.kek for the CA key and auto-detects <data-dir>/plugin-marketplace/index.json. Never enable in production."`
 }
 
 // DBPath is the SQLite database path: always <data_dir>/platypus.db.
@@ -100,9 +109,9 @@ func (o *Options) RecordingDir() string { return joinPath(o.DataDir, "recordings
 func (o *Options) CertPath() string { return joinPath(o.DataDir, "cert.pem") }
 func (o *Options) KeyPath() string  { return joinPath(o.DataDir, "key.pem") }
 
-// CAKEKPath is the on-disk fallback for the KEK. When --ca-kek /
-// PLATYPUS_CA_KEK isn't set, the server reads (or auto-generates) the
-// KEK from this path.
+// CAKEKPath is the --dev on-disk fallback for the KEK. When --dev is
+// set and no --ca-kek / --ca-kek-file is given, the server reads (or
+// auto-generates) the KEK from this path.
 func (o *Options) CAKEKPath() string { return joinPath(o.DataDir, "ca.kek") }
 
 // ReleasesDir is the on-disk root for agent release artifacts. Used

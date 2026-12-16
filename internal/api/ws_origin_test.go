@@ -48,3 +48,14 @@ func TestWSAcceptOptions_DevModeOnlyOnExactOne(t *testing.T) {
 		t.Fatal("PLATYPUS_DEV='true' must NOT enable dev-mode; only the literal \"1\" does")
 	}
 }
+
+// The server turns dev mode on from its resolved --dev option, which
+// may come from a flag or config file rather than PLATYPUS_DEV.
+func TestWSAcceptOptions_SetDevMode(t *testing.T) {
+	t.Setenv("PLATYPUS_DEV", "")
+	SetDevMode(true)
+	defer SetDevMode(false)
+	if !wsAcceptOptions().InsecureSkipVerify {
+		t.Fatal("SetDevMode(true) must relax the origin check")
+	}
+}

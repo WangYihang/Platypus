@@ -2,6 +2,7 @@ package api
 
 import (
 	"os"
+	"sync/atomic"
 
 	"github.com/coder/websocket"
 )
@@ -35,10 +36,17 @@ func wsAcceptOptions(subprotocols ...string) *websocket.AcceptOptions {
 	}
 }
 
-// isDevMode reports whether PLATYPUS_DEV is the truthy value "1".
-// Mirrors the check used in cmd/platypus-server/main.go for the KEK
-// fallback so a single env var controls every dev-only relaxation
-// the server applies.
+// devMode is set by the server from its resolved --dev option, which
+// may come from a flag or the config file as well as PLATYPUS_DEV.
+var devMode atomic.Bool
+
+// SetDevMode enables the dev-only WebSocket origin relaxation. The
+// server calls it once at startup with config.Options.Dev.
+func SetDevMode(on bool) { devMode.Store(on) }
+
+// isDevMode reports whether dev mode is on: either SetDevMode(true)
+// was called or PLATYPUS_DEV is the literal "1". Only --dev turns on
+// the relaxations; nothing else in a container deployment needs it.
 func isDevMode() bool {
-	return os.Getenv("PLATYPUS_DEV") == "1"
+	return devMode.Load() || os.Getenv("PLATYPUS_DEV") == "1"
 }

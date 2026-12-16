@@ -3,6 +3,7 @@ package config_test
 import (
 	"errors"
 	"net"
+	"os"
 	"testing"
 
 	"github.com/alecthomas/kong"
@@ -10,27 +11,70 @@ import (
 	"github.com/WangYihang/Platypus/internal/utils/config"
 )
 
+// testKEK is a well-formed (64 hex chars) KEK for tests.
+const testKEK = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+
 // parseFromEnv runs kong against a dummy argv ([] = no flags) with
 // the supplied env, returning the populated Options + any error from
-// PostParse. Mirrors what cmd/platypus-server/main.go does, minus
-// the os.Exit on parse failure.
+// PostParse. A valid PLATYPUS_CA_KEK is supplied unless env names a
+// KEK source itself.
 func parseFromEnv(t *testing.T, env map[string]string) (*config.Options, error) {
 	t.Helper()
+	if !hasKEKSource(env) {
+		env = withEnv(env, "PLATYPUS_CA_KEK", testKEK)
+	}
+	return parseArgs(t, nil, env)
+}
+
+func hasKEKSource(env map[string]string) bool {
+	for _, k := range []string{"PLATYPUS_CA_KEK", "PLATYPUS_CA_KEK_FILE", "PLATYPUS_DEV"} {
+		if _, ok := env[k]; ok {
+			return true
+		}
+	}
+	return false
+}
+
+func withEnv(env map[string]string, k, v string) map[string]string {
+	out := map[string]string{k: v}
+	for kk, vv := range env {
+		out[kk] = vv
+	}
+	return out
+}
+
+// parseArgs mirrors cmd/platypus-server's parseFlags: kong with the
+// config-file resolver, then PostParse. Every PLATYPUS_* setting is
+// unset first so the developer's shell can't leak into the test.
+func parseArgs(t *testing.T, argv []string, env map[string]string) (*config.Options, error) {
+	t.Helper()
+	clearEnv(t)
 	for k, v := range env {
 		t.Setenv(k, v)
 	}
 	var opts config.Options
-	parser, err := kong.New(&opts, kong.Vars{"version": "test"})
+	parser, err := config.NewParser(&opts, kong.Vars{"version": "test"})
 	if err != nil {
-		t.Fatalf("kong.New: %v", err)
+		t.Fatalf("NewParser: %v", err)
 	}
-	if _, err := parser.Parse(nil); err != nil {
+	if _, err := parser.Parse(argv); err != nil {
 		return &opts, err
 	}
 	if err := opts.PostParse(); err != nil {
 		return &opts, err
 	}
 	return &opts, nil
+}
+
+// clearEnv unsets every env var Options reads, restoring them after
+// the test. (t.Setenv(k, "") is not enough: kong treats an empty
+// variable as set and would override defaults with "".)
+func clearEnv(t *testing.T) {
+	t.Helper()
+	for _, f := range config.Fields(&config.Options{}) {
+		t.Setenv(f.Env, "")
+		_ = os.Unsetenv(f.Env)
+	}
 }
 
 // L0: external_addr is the only required field. A blank env should

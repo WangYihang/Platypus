@@ -50,6 +50,17 @@ func New(db *storage.DB, dir string, enabled bool) *Manager {
 	}
 }
 
+// WithLLM replaces the summariser client (by default built from the
+// PLATYPUS_LLM_* env vars). The server passes one built from its
+// resolved configuration so --llm-api-key-file and the config file
+// apply. A nil client is ignored.
+func (m *Manager) WithLLM(c *llm.Client) *Manager {
+	if c != nil {
+		m.llm = c
+	}
+	return m
+}
+
 // Enabled reports whether the manager will actually persist. Useful
 // for the handler to decide whether to log "recording started".
 func (m *Manager) Enabled() bool { return !m.disabled }

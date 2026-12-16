@@ -10,7 +10,17 @@ services:
     environment:
       - PLATYPUS_EXTERNAL_ADDR=${PLATYPUS_EXTERNAL_ADDR:-localhost:9443}
       - PLATYPUS_DATA_DIR=/app/data
-      - PLATYPUS_DEV=1
+      # CA key-encryption-key: created on first start, then reused.
+      # It sits at the path the old PLATYPUS_DEV=1 fallback used, so
+      # existing volumes keep decrypting. For production, keep it off
+      # the data volume: mount a Docker secret holding
+      # `openssl rand -hex 32` and point PLATYPUS_CA_KEK_FILE at
+      # /run/secrets/<name> (drop PLATYPUS_CA_KEK_GENERATE).
+      # See docs/configuration.md.
+      - PLATYPUS_CA_KEK_FILE=${PLATYPUS_CA_KEK_FILE:-/app/data/ca.kek}
+      - PLATYPUS_CA_KEK_GENERATE=${PLATYPUS_CA_KEK_GENERATE:-1}
+      # Marketplace index written by the agent-publisher sidecar below.
+      - PLATYPUS_PLUGIN_INDEX=${PLATYPUS_PLUGIN_INDEX:-file:///app/data/plugin-marketplace/index.json}
     restart: always
     depends_on:
       agent-publisher:

@@ -175,3 +175,20 @@ func aesGCMOpen(kek, nonce, ct []byte) ([]byte, error) {
 	}
 	return gcm.Open(nil, nonce, ct, nil)
 }
+
+// ValidateKEK reports whether raw is a well-formed KEK: 64 hex
+// characters decoding to 32 bytes. Used for startup validation so a
+// malformed key fails at boot rather than at the first seal.
+func ValidateKEK(raw string) error {
+	_, err := decodeKEK(raw)
+	return err
+}
+
+// Check loads the KEK through the normal resolution order (env, then
+// FilePath, generating the file when it is missing) and reports any
+// error. Call it once at startup so an unreadable or unwritable key
+// file fails fast instead of on the first seal.
+func Check() error {
+	_, err := readKEK()
+	return err
+}

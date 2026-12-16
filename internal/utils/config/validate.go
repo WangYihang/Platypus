@@ -1,0 +1,161 @@
+package config
+
+import (
+	"errors"
+	"fmt"
+	"net"
+	"net/url"
+	"strconv"
+	"strings"
+
+	"github.com/WangYihang/Platypus/internal/cryptobox"
+)
+
+// ErrInvalid wraps every validation failure so callers can tell
+// "bad configuration" from I/O errors.
+var ErrInvalid = errors.New("invalid configuration")
+
+// Check validates the resolved options and returns every problem at
+// once (joined), each naming the setting and how to fix it.
+//
+// It is deliberately not named Validate: kong calls Validate() on the
+// target during Parse, before *_FILE secrets and derived defaults are
+// resolved.
+func (o *Options) Check() error {
+	checks := []func() error{
+		o.validateExternalAddr,
+		o.validateListen,
+		o.validateDataDir,
+		o.validateMeshProject,
+		o.validateKEK,
+		o.validateLogLevel,
+		o.validateLLMBaseURL,
+		o.validatePluginIndex,
+		o.validateDurations,
+	}
+	var errs []error
+	for _, check := range checks {
+		if err := check(); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	if len(errs) == 0 {
+		return nil
+	}
+	return fmt.Errorf("%w:\n%w", ErrInvalid, errors.Join(errs...))
+}
+
+func (o *Options) validateExternalAddr() error {
+	if err := checkHostPort(o.ExternalAddr, true); err != nil {
+		return fmt.Errorf("--external-addr (PLATYPUS_EXTERNAL_ADDR) %q: %w; example: platypus.example.com:9443", o.ExternalAddr, err)
+	}
+	return nil
+}
+
+func (o *Options) validateListen() error {
+	if err := checkHostPort(o.Listen, false); err != nil {
+		return fmt.Errorf("--listen (PLATYPUS_LISTEN) %q: %w; example: 0.0.0.0:9443", o.Listen, err)
+	}
+	return nil
+}
+
+// checkHostPort accepts HOST:PORT with a numeric port. needHost
+// rejects an empty host (agents can't dial ":9443").
+func checkHostPort(addr string, needHost bool) error {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return errors.New("must be HOST:PORT")
+	}
+	if needHost && host == "" {
+		return errors.New("host is empty")
+	}
+	n, err := strconv.Atoi(port)
+	if err != nil || n < 0 || n > 65535 {
+		return fmt.Errorf("port %q is not a number in 0-65535", port)
+	}
+	return nil
+}
+
+func (o *Options) validateDataDir() error {
+	if strings.TrimSpace(o.DataDir) == "" {
+		return errors.New("--data-dir (PLATYPUS_DATA_DIR) must not be empty")
+	}
+	return nil
+}
+
+func (o *Options) validateMeshProject() error {
+	if strings.TrimSpace(o.MeshProjectID) == "" {
+		return errors.New("--mesh-project (PLATYPUS_MESH_PROJECT) must not be empty")
+	}
+	return nil
+}
+
+// validateKEK enforces the KEK source policy:
+//
+//  1. --ca-kek / --ca-kek-file: must decode to 32 bytes.
+//  2. --ca-kek-generate: needs --ca-kek-file to say where to write.
+//  3. --dev: falls back to <data-dir>/ca.kek.
+//  4. otherwise refuse: silently writing the key next to the database
+//     it protects would defeat sealing the CA private keys.
+func (o *Options) validateKEK() error {
+	if o.CAKEKGenerate && o.CAKEKFile == "" {
+		return errors.New("--ca-kek-generate (PLATYPUS_CA_KEK_GENERATE) needs --ca-kek-file (PLATYPUS_CA_KEK_FILE) to name where the key is written")
+	}
+	if o.CAKEK != "" {
+		if err := cryptobox.ValidateKEK(o.CAKEK); err != nil {
+			return errors.New("--ca-kek (PLATYPUS_CA_KEK, or the contents of --ca-kek-file) must be 64 hex characters (32 bytes); generate one with: openssl rand -hex 32")
+		}
+		return nil
+	}
+	if o.KEKGeneratePending() || o.Dev {
+		return nil
+	}
+	return errors.New("CA key-encryption-key missing: set PLATYPUS_CA_KEK (or --ca-kek) to 64 hex characters from `openssl rand -hex 32`, " +
+		"or mount it as a file and set PLATYPUS_CA_KEK_FILE; add PLATYPUS_CA_KEK_GENERATE=1 to have the server create that file on first start")
+}
+
+func (o *Options) validateLogLevel() error {
+	switch strings.ToLower(o.LogLevel) {
+	case "debug", "info", "warn", "error":
+		return nil
+	}
+	return fmt.Errorf("--log-level (PLATYPUS_LOG_LEVEL) %q: must be one of debug, info, warn, error", o.LogLevel)
+}
+
+func (o *Options) validateLLMBaseURL() error {
+	if err := checkURL(o.LLMBaseURL, "http", "https"); err != nil {
+		return fmt.Errorf("--llm-base-url (PLATYPUS_LLM_BASE_URL) %q: %w", o.LLMBaseURL, err)
+	}
+	return nil
+}
+
+func (o *Options) validatePluginIndex() error {
+	if o.PluginIndex == "" {
+		return nil
+	}
+	if err := checkURL(o.PluginIndex, "http", "https", "file"); err != nil {
+		return fmt.Errorf("--plugin-index (PLATYPUS_PLUGIN_INDEX) %q: %w", o.PluginIndex, err)
+	}
+	return nil
+}
+
+// checkURL requires an absolute URL with one of the given schemes.
+func checkURL(raw string, schemes ...string) error {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return err
+	}
+	for _, s := range schemes {
+		if u.Scheme == s && (u.Host != "" || s == "file") {
+			return nil
+		}
+	}
+	return fmt.Errorf("must be an absolute %s URL", strings.Join(schemes, "/"))
+}
+
+func (o *Options) validateDurations() error {
+	if o.ResumablePause < 0 {
+		return fmt.Errorf("--resumable-pause (PLATYPUS_RESUMABLE_PAUSE) %s: must not be negative", o.ResumablePause)
+	}
+	return nil
+}

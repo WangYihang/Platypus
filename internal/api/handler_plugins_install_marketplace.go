@@ -245,8 +245,8 @@ func NewHTTPArtefactFetcher() ArtefactFetcher {
 }
 
 func (f *httpArtefactFetcher) Fetch(ctx context.Context, url string) ([]byte, error) {
-	// file:// URLs come from the dev-mode publisher container
-	// (PLATYPUS_DEV=1 + bundled marketplace under <data-dir>/plugin-
+	// file:// URLs come from the compose publisher container
+	// (PLATYPUS_PLUGIN_INDEX=file://... bundle under <data-dir>/plugin-
 	// marketplace/). Read directly off disk rather than spinning up an
 	// in-cluster HTTP server just to serve the artefacts back. Production
 	// indexes use https:// and skip this branch entirely.

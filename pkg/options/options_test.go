@@ -1,6 +1,9 @@
 package options
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -13,7 +16,7 @@ import (
 func clearAgentEnv(t *testing.T) {
 	t.Helper()
 	for _, k := range []string{
-		EnvInstallToken, EnvServerAddr, EnvDataDir,
+		EnvInstallToken, EnvInstallTokenFile, EnvServerAddr, EnvDataDir,
 	} {
 		t.Setenv(k, "")
 	}
@@ -142,5 +145,33 @@ func TestParseArgs_NoArgsAllowed(t *testing.T) {
 	}
 	if opts.Token != "" {
 		t.Fatalf("Token unexpectedly populated: %q", opts.Token)
+	}
+}
+
+func TestParseArgs_TokenFromFile(t *testing.T) {
+	clearAgentEnv(t)
+	path := filepath.Join(t.TempDir(), "token")
+	if err := os.WriteFile(path, []byte("h:1@plt_from_file.cafe\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(EnvInstallTokenFile, path)
+	opts, err := parseArgs(nil)
+	if err != nil {
+		t.Fatalf("parseArgs: %v", err)
+	}
+	if opts.Token != "plt_from_file.cafe" || opts.RemoteHost != "h" || opts.RemotePort != 1 {
+		t.Fatalf("got token=%q server=%s:%d", opts.Token, opts.RemoteHost, opts.RemotePort)
+	}
+}
+
+func TestParseArgs_TokenAndTokenFileConflict(t *testing.T) {
+	clearAgentEnv(t)
+	path := filepath.Join(t.TempDir(), "token")
+	if err := os.WriteFile(path, []byte("plt_a.b"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := parseArgs([]string{"--install-token-file", path, "--server", "h:1", "plt_c.d"})
+	if err == nil || !strings.Contains(err.Error(), "both set") {
+		t.Fatalf("want 'both set' error, got %v", err)
 	}
 }

@@ -42,6 +42,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/cryptobox"
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/ingress"
+	"github.com/WangYihang/Platypus/internal/llm"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/mesh"
 	"github.com/WangYihang/Platypus/internal/optoken"
@@ -72,7 +73,12 @@ func main() {
 		"hostname", hostname,
 	)
 
-	cfg := parseFlags()
+	cfg, command := parseFlags()
+	if command == "config print" {
+		os.Exit(runConfigPrint(cfg))
+	}
+	log.SetLevel(cfg.LogLevel)
+	api.SetDevMode(cfg.Dev)
 	log.L.Info("server_starting", "version", update.Version,
 		"data_dir", cfg.DataDir,
 		"listen", cfg.Listen,
@@ -112,27 +118,10 @@ func main() {
 	core.Ctx.Storage = db
 	log.Success("Storage: %s", dbPath)
 
-	// KEK source policy:
-	//   1. --ca-kek / PLATYPUS_CA_KEK (production path — key never touches disk).
-	//   2. --dev / PLATYPUS_DEV=1 enables a dev-only fallback at <data-dir>/ca.kek so
-	//      `docker compose up` bootstraps cleanly without operator action.
-	//   3. Otherwise: refuse to start. Falling back to a co-located key file
-	//      in production defeats AES-GCM-sealing the CA private key — a
-	//      compromise of the data volume yields both ciphertext and key.
-	if cfg.CAKEK != "" {
-		// kong already populated the env var indirectly; re-export so
-		// cryptobox (which reads the env var at use time) finds it.
-		_ = os.Setenv(cryptobox.EnvVar, cfg.CAKEK)
-	} else if cfg.Dev {
-		cryptobox.FilePath = cfg.CAKEKPath()
-		log.L.Warn("dev_mode_kek_fallback_enabled",
-			"path", cryptobox.FilePath,
-			"hint", "set --ca-kek (or PLATYPUS_CA_KEK) to keep the CA key out of the data volume",
-		)
-	} else {
-		log.Error("CA key-encryption-key missing: set --ca-kek (or PLATYPUS_CA_KEK) to a base64 32-byte value, " +
-			"or pass --dev (PLATYPUS_DEV=1) to enable the on-disk dev fallback at <data-dir>/ca.kek. " +
-			"Generate one with: openssl rand 32 | base64")
+	// KEK source policy lives in config.Options.Check; by now one of
+	// --ca-kek(-file), --ca-kek-generate or --dev is known to be set.
+	if err := configureKEK(cfg); err != nil {
+		log.Error("CA key-encryption-key: %v", err)
 		os.Exit(1)
 	}
 
@@ -332,25 +321,120 @@ func main() {
 	log.Success("Server stopped cleanly")
 }
 
-// parseFlags reads CLI flags and env vars into a config.Options,
-// runs PostParse to apply derived defaults + load secret files, and
-// exits cleanly on --help or --version. Any parse / validation
-// failure prints the error to stderr and exits non-zero.
-//
-// Lives next to main() so the wiring is easy to find when an env var
-// gets renamed.
-func parseFlags() *config.Options {
-	var opts config.Options
-	kctx := kong.Parse(&opts,
+// serverCLI is the kong command tree: the server options at the top
+// level (shared by every command) plus the subcommands. With no
+// command the server runs, so existing invocations keep working.
+type serverCLI struct {
+	config.Options
+
+	Serve     struct{}  `cmd:"" default:"1" help:"Run the server (the default when no command is given)."`
+	ConfigCmd configCmd `cmd:"" name:"config" help:"Inspect the configuration."`
+}
+
+type configCmd struct {
+	Print struct{} `cmd:"" help:"Print the effective configuration as YAML, secrets redacted, then validate it."`
+}
+
+// parseFlags reads CLI flags, env vars and the optional config file
+// into a config.Options, resolves *_FILE secrets and derived
+// defaults, and exits cleanly on --help or --version. It returns the
+// selected command ("serve" or "config print"). For serve the options
+// are also validated; config print validates after printing so an
+// operator can see what the server would have used.
+func parseFlags() (*config.Options, string) {
+	var cli serverCLI
+	parser, err := config.NewParser(&cli,
 		kong.Name("platypus-server"),
-		kong.Description("Platypus host management hub. Configure via flags or PLATYPUS_* env vars."),
+		kong.Description("Platypus host management hub. Configure via flags, PLATYPUS_* env vars or a YAML file (--config); see docs/configuration.md."),
 		kong.Vars{"version": update.Version},
 		kong.UsageOnError(),
 	)
-	if err := opts.PostParse(); err != nil {
-		kctx.Fatalf("%v", err)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "platypus-server:", err)
+		os.Exit(1)
 	}
-	return &opts
+	kctx, err := parser.Parse(os.Args[1:])
+	var fileErr *config.FileError
+	if errors.As(err, &fileErr) {
+		exitConfigError(fileErr)
+	}
+	parser.FatalIfErrorf(err)
+	if err := cli.Options.Resolve(); err != nil {
+		exitConfigError(err)
+	}
+	command := kctx.Command()
+	if command != "config print" {
+		if err := cli.Options.Check(); err != nil {
+			exitConfigError(err)
+		}
+	}
+	return &cli.Options, command
+}
+
+// exitConfigError reports a configuration error without the --help
+// dump kong would add, so the actionable message stays visible.
+func exitConfigError(err error) {
+	fmt.Fprintln(os.Stderr, "platypus-server: error:", err)
+	os.Exit(1)
+}
+
+// runConfigPrint implements `platypus-server config print` and returns
+// the process exit code.
+func runConfigPrint(cfg *config.Options) int {
+	if err := config.Print(os.Stdout, cfg); err != nil {
+		fmt.Fprintln(os.Stderr, "platypus-server: error:", err)
+		return 1
+	}
+	if err := cfg.Check(); err != nil {
+		fmt.Fprintln(os.Stderr, "platypus-server: error:", err)
+		return 1
+	}
+	return 0
+}
+
+// configureKEK points cryptobox at the KEK source chosen by the
+// configuration and loads it once, so a bad or unwritable key file
+// fails at startup rather than at the first seal.
+//
+//  1. --ca-kek / --ca-kek-file: the value is exported to
+//     PLATYPUS_CA_KEK, which cryptobox reads at use time.
+//  2. --ca-kek-generate: cryptobox creates --ca-kek-file on first use.
+//  3. --dev: cryptobox uses (or creates) <data-dir>/ca.kek.
+func configureKEK(cfg *config.Options) error {
+	switch {
+	case cfg.CAKEK != "":
+		_ = os.Setenv(cryptobox.EnvVar, cfg.CAKEK)
+	case cfg.CAKEKGenerate && cfg.CAKEKFile != "":
+		cryptobox.FilePath = cfg.CAKEKFile
+		log.L.Info("ca_kek_generate", "path", cryptobox.FilePath,
+			"hint", "keep this file off the data volume in production",
+		)
+	case cfg.Dev:
+		cryptobox.FilePath = cfg.CAKEKPath()
+		log.L.Warn("dev_mode_kek_fallback_enabled",
+			"path", cryptobox.FilePath,
+			"hint", "set --ca-kek or --ca-kek-file to keep the CA key out of the data volume",
+		)
+	default:
+		return errors.New("no key configured; set PLATYPUS_CA_KEK or PLATYPUS_CA_KEK_FILE")
+	}
+	return cryptobox.Check()
+}
+
+// resolvePluginIndex returns the marketplace index URL: --plugin-index
+// when set, otherwise (--dev only) a file:// URL for the bundle the
+// compose publisher sidecar drops under <data-dir>.
+func resolvePluginIndex(cfg *config.Options) string {
+	if cfg.PluginIndex != "" || !cfg.Dev {
+		return cfg.PluginIndex
+	}
+	bundle := filepath.Join(cfg.DataDir, "plugin-marketplace", "index.json")
+	if _, err := os.Stat(bundle); err != nil {
+		return ""
+	}
+	url := "file://" + bundle
+	log.Info("dev_marketplace_bundle_detected index_url=%s", url)
+	return url
 }
 
 // fileExists is a tiny test seam that returns true when path exists
@@ -500,47 +584,22 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	api.RegisterV1FleetUpgradeRoutes(rest, api.NewFleetUpgradesHandler(db, agentLinkSvc), rbac)
 
 	// Marketplace catalog: server-side mirror of the platypus-plugins
-	// git index repo. Refresh URL via PLATYPUS_PLUGIN_INDEX env; empty
-	// means "no index configured", which keeps the REST endpoints
-	// alive (returning empty results) so a fresh deployment doesn't
-	// 500 on Marketplace tab loads.
-	//
-	// Dev-mode shortcut: if PLATYPUS_DEV=1 AND PLATYPUS_PLUGIN_INDEX
-	// is unset AND <data-dir>/plugin-marketplace/index.json exists,
-	// point the catalog at that file://. The agent-publisher compose
-	// sidecar drops a populated index there on every fresh `up` so a
-	// docker compose run lands a working marketplace without any
-	// extra HTTP server / external repo. Production deployments
-	// always set PLATYPUS_PLUGIN_INDEX explicitly and never touch
-	// this branch.
-	pluginIndexURL := os.Getenv("PLATYPUS_PLUGIN_INDEX")
-	if pluginIndexURL == "" && cfg.Dev {
-		bundle := filepath.Join(cfg.DataDir, "plugin-marketplace", "index.json")
-		if _, err := os.Stat(bundle); err == nil {
-			pluginIndexURL = "file://" + bundle
-			log.Info("dev_marketplace_bundle_detected index_url=%s", pluginIndexURL)
-		}
-	}
+	// git index repo. --plugin-index / PLATYPUS_PLUGIN_INDEX names the
+	// index; empty means "no index configured", which keeps the REST
+	// endpoints alive (returning empty results) so a fresh deployment
+	// doesn't 500 on Marketplace tab loads. docker-compose sets it to
+	// the file:// bundle its publisher sidecar writes under the data
+	// volume; --dev auto-detects that bundle (see resolvePluginIndex).
+	pluginIndexURL := resolvePluginIndex(cfg)
 	pluginCatalog := corepluginpkg.New(db.DB, pluginIndexURL)
 
 	// Periodic refresh worker. Pulls indexURL on a tick so the
 	// operator UI's Marketplace tab doesn't sit on stale rows
-	// indefinitely between manual Refresh clicks. Default 15 min
-	// is conservative — most index repos publish hourly at most;
-	// faster than that just spams the upstream. Override via env
-	// for ops who prefer faster discovery (or 0/negative to disable
-	// the loop entirely; manual REST refresh keeps working).
-	pluginIndexRefreshInterval := 15 * time.Minute
-	if v := os.Getenv("PLATYPUS_PLUGIN_INDEX_REFRESH_INTERVAL"); v != "" {
-		parsed, err := time.ParseDuration(v)
-		if err != nil {
-			log.Warn("PLATYPUS_PLUGIN_INDEX_REFRESH_INTERVAL=%q invalid (%v); using default 15m", v, err)
-		} else {
-			pluginIndexRefreshInterval = parsed
-		}
-	}
-	if pluginIndexRefreshInterval > 0 && pluginIndexURL != "" {
-		go pluginCatalog.RefreshLoop(ctx, pluginIndexRefreshInterval)
+	// indefinitely between manual Refresh clicks. 0 or negative
+	// --plugin-index-refresh-interval disables the loop entirely;
+	// manual REST refresh keeps working.
+	if cfg.PluginIndexRefreshInterval > 0 && pluginIndexURL != "" {
+		go pluginCatalog.RefreshLoop(ctx, cfg.PluginIndexRefreshInterval)
 	}
 
 	// install_marketplace endpoint needs the catalog to look up
@@ -597,7 +656,8 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	} else {
 		log.L.Info("terminal_recording_enabled", "dir", recDir)
 	}
-	recMgr := recording.New(db, recDir, true)
+	recMgr := recording.New(db, recDir, true).
+		WithLLM(llm.New(cfg.LLMBaseURL, cfg.LLMAPIKey, cfg.LLMModel))
 
 	// Audit-tail close for recordings: a previous instance that exited
 	// without graceful shutdown leaves rows in `recording` state. Mark

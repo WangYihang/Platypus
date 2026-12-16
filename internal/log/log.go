@@ -20,6 +20,9 @@ var L *slog.Logger
 var (
 	initOnce sync.Once
 	logFile  *os.File
+	// level is shared by every handler L is built with, so SetLevel
+	// takes effect on the existing logger.
+	level slog.LevelVar
 )
 
 // logPath is where the JSON log file is written. It sits alongside the
@@ -28,8 +31,19 @@ const logPath = "./platypus.log"
 
 // resolveLevel honours PLATYPUS_LOG_LEVEL so operators can flip on
 // debug output without rebuilding. Unrecognised values fall back to INFO.
+// The server later re-applies its validated --log-level via SetLevel.
 func resolveLevel() slog.Level {
-	switch strings.ToLower(os.Getenv("PLATYPUS_LOG_LEVEL")) {
+	return parseLevel(os.Getenv("PLATYPUS_LOG_LEVEL"))
+}
+
+// SetLevel changes the minimum level of L. Accepts debug, info, warn
+// or error (case-insensitive); anything else selects info.
+func SetLevel(name string) {
+	level.Set(parseLevel(name))
+}
+
+func parseLevel(name string) slog.Level {
+	switch strings.ToLower(name) {
 	case "debug":
 		return slog.LevelDebug
 	case "warn":
@@ -44,7 +58,8 @@ func resolveLevel() slog.Level {
 func init() {
 	// Default handler covers any log calls that happen before Init() —
 	// currently none, but keeps things safe if an import-time hook logs.
-	L = slog.New(slog.NewJSONHandler(os.Stderr, &slog.HandlerOptions{Level: resolveLevel()}))
+	level.Set(resolveLevel())
+	L = slog.New(slog.NewJSONHandler(os.Stderr, &slog.HandlerOptions{Level: &level}))
 }
 
 // Init opens ./platypus.log and switches the package logger to a JSON
@@ -61,15 +76,15 @@ func Init() {
 		// chmod.
 		f, err := os.OpenFile(logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 		var w io.Writer = os.Stderr
-		level := resolveLevel()
+		level.Set(resolveLevel())
 		if err != nil {
-			L = slog.New(slog.NewJSONHandler(w, &slog.HandlerOptions{Level: level}))
+			L = slog.New(slog.NewJSONHandler(w, &slog.HandlerOptions{Level: &level}))
 			L.Warn("log_file_open_failed", "path", logPath, "error", err.Error())
 			return
 		}
 		logFile = f
 		w = io.MultiWriter(os.Stderr, f)
-		L = slog.New(slog.NewJSONHandler(w, &slog.HandlerOptions{Level: level}))
+		L = slog.New(slog.NewJSONHandler(w, &slog.HandlerOptions{Level: &level}))
 	})
 }
 

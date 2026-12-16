@@ -130,17 +130,24 @@ Download the appropriate archive for your OS/arch from the [Releases page](https
 
 ```bash
 docker build -t platypus-server .
+umask 077 && openssl rand -hex 32 > ca.kek   # keep it: it decrypts every CA private key
 docker run --rm -p 9443:9443 \
-  -e PLATYPUS_DEV=1 \
-  -v $(pwd)/config.yml:/config.yml \
+  -e PLATYPUS_EXTERNAL_ADDR=localhost:9443 \
+  -e PLATYPUS_CA_KEK="$(cat ca.kek)" \
+  -v platypus_data:/app/data \
   platypus-server
 ```
 
-`PLATYPUS_DEV=1` enables the on-disk KEK fallback so a fresh start
-"Just Works"; for production, drop that env var and set
-`PLATYPUS_CA_KEK` (32 bytes hex; `openssl rand -hex 32`) instead so
-the CA private-key encryption key is never written next to the
-encrypted database.
+The CA private-key encryption key (KEK) is kept outside the data
+volume, so a copy of the volume alone cannot decrypt the CA keys. With
+Docker or Kubernetes secrets, mount the key as a file and set
+`PLATYPUS_CA_KEK_FILE` instead; with `PLATYPUS_CA_KEK_GENERATE=1` the
+server creates that file on first start (this is what
+`docker compose up` does). Every setting can also come
+from a YAML file (`--config`); `platypus-server config print` shows
+the effective configuration with secrets redacted. See
+[`docs/configuration.md`](./docs/configuration.md) for the full
+reference.
 
 ### Run
 
@@ -161,12 +168,13 @@ For production, run the server under `systemd` rather than backgrounding it manu
   one `platypus-server` against the same DB until cross-process
   revocation lands. Vertical scale + an HA stand-by is the supported
   shape; horizontal load-balanced replicas are not.
-* **PLATYPUS_CA_KEK in the environment.** The CA private key is sealed
-  with AES-256-GCM against this 32-byte hex value. Without it set, the
-  server refuses to start unless `PLATYPUS_DEV=1` is also present
-  (which enables a dev-only on-disk fallback at `<data-dir>/ca.kek` —
-  unsafe for production because the ciphertext and key end up on the
-  same volume).
+* **The CA key-encryption-key.** The CA private key is sealed
+  with AES-256-GCM against a 32-byte hex value from `PLATYPUS_CA_KEK`
+  or the file named by `PLATYPUS_CA_KEK_FILE`. Without either, the
+  server refuses to start unless `PLATYPUS_DEV=1` is present (a
+  dev-only on-disk fallback at `<data-dir>/ca.kek` — unsafe for
+  production because the ciphertext and key end up on the same
+  volume).
 * **Desktop-class viewport, no mobile layout (yet).** The Web UI
   targets ≥ 1280px viewports; the rail / sidebar / status-bar chrome
   takes ~300px, leaving the content body in the 80–100 character

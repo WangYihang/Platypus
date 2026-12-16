@@ -17,6 +17,7 @@ import (
 
 	"github.com/alecthomas/kong"
 
+	"github.com/WangYihang/Platypus/internal/utils/secretfile"
 	"github.com/WangYihang/Platypus/pkg/version"
 )
 
@@ -36,9 +37,10 @@ type Options struct {
 
 // Env-var names exposed for tests / docs / install scripts.
 const (
-	EnvInstallToken = "PLATYPUS_INSTALL_TOKEN"
-	EnvServerAddr   = "PLATYPUS_SERVER"
-	EnvDataDir      = "PLATYPUS_DATA_DIR"
+	EnvInstallToken     = "PLATYPUS_INSTALL_TOKEN"
+	EnvInstallTokenFile = "PLATYPUS_INSTALL_TOKEN_FILE"
+	EnvServerAddr       = "PLATYPUS_SERVER"
+	EnvDataDir          = "PLATYPUS_DATA_DIR"
 )
 
 var (
@@ -47,7 +49,9 @@ var (
 )
 
 type cli struct {
-	Token string `arg:"" optional:"" name:"install-token" env:"PLATYPUS_INSTALL_TOKEN" help:"Install token (PAT) to redeem on first run; ignored after enrollment. May embed server as 'host:port@<token>', or be a 'pinst_' install bundle."`
+	Token string `arg:"" optional:"" name:"install-token" env:"PLATYPUS_INSTALL_TOKEN" help:"Install token (PAT) to redeem on first run; ignored after enrollment. May embed server as 'host:port@<token>', or be a 'pinst_' install bundle." secret:"true"`
+
+	TokenFile string `name:"install-token-file" env:"PLATYPUS_INSTALL_TOKEN_FILE" placeholder:"PATH" help:"Read the install token from this file (trailing newline trimmed), e.g. a Docker or Kubernetes secret. Mutually exclusive with the positional token / PLATYPUS_INSTALL_TOKEN."`
 
 	Server string `name:"server" env:"PLATYPUS_SERVER" placeholder:"HOST:PORT" help:"Server endpoint. Falls back to the embedded prefix in --install-token (when present) or persisted state."`
 
@@ -61,6 +65,10 @@ type cli struct {
 
 	Version kong.VersionFlag `short:"v" help:"Print version and exit."`
 }
+
+// CLIModel returns a zero agent CLI struct for documentation
+// generators (see internal/utils/config.Markdown).
+func CLIModel() any { return &cli{} }
 
 // InitOptions parses os.Args and returns a populated Options. Kong
 // prints its own usage on parse failure and exits; the only errors
@@ -85,8 +93,13 @@ func parseArgs(argv []string) (*Options, error) {
 		return nil, err
 	}
 
+	token, err := secretfile.Resolve("--install-token", c.Token, c.TokenFile)
+	if err != nil {
+		return nil, err
+	}
+
 	opts := &Options{
-		Token:                 c.Token,
+		Token:                 token,
 		DataDir:               c.DataDir,
 		MeshListen:            c.MeshListen,
 		MeshPeers:             append([]string(nil), c.MeshPeers...),

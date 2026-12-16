@@ -33,7 +33,7 @@ PROTO_V2_OUT := pkg/proto/v2/common.pb.go
 IP2REGION_V4 := internal/ipinfo/data/ip2region_v4.xdb
 
 .DEFAULT_GOAL := all
-.PHONY: all build proto test lint fmt vet tidy clean release snapshot help swag \
+.PHONY: all build proto test lint fmt vet tidy clean release snapshot help swag config-docs \
         check check-go check-frontend check-docs check-plugins check-vulns \
         check-complexity complexity-baseline \
         hooks pre-commit data data-v6 releases check-deps \
@@ -99,6 +99,7 @@ help:
 	@echo "  lint / fmt / vet      golangci-lint / go fmt / go vet"
 	@echo "  tidy                  go mod tidy"
 	@echo "  swag                  Regenerate docs/swagger.{yaml,json}"
+	@echo "  config-docs           Regenerate docs/configuration.md from the option structs"
 	@echo "  snapshot / release    goreleaser builds"
 	@echo "  data / data-v6        Fetch ip2region xdb (v4 / v4+v6)"
 	@echo "  releases              Cross-compile + sign agent releases under data/releases/ (via goreleaser)"
@@ -239,6 +240,11 @@ complexity-baseline:
 SWAG ?= $(shell $(GO) env GOPATH)/bin/swag
 swag:
 	$(SWAG) init --generalInfo cmd/platypus-server/main.go --output docs --parseDependency --parseInternal
+
+# docs/configuration.md is generated from the option structs;
+# TestReferenceDocUpToDate fails when it is stale.
+config-docs:
+	$(GO) generate ./internal/utils/config
 
 # ---------- Plugins ----------
 # Both targets need rustup + wasm32-unknown-unknown. example-plugins
