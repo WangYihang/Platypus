@@ -3,7 +3,6 @@ package plugin_test
 import (
 	"context"
 	"os"
-	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
@@ -13,20 +12,16 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// installSysProcess wires the freshly-built sys-process wasm into a
-// fresh registry. Caller picks which capabilities to grant (the
-// merged plugin declares both `exec` and `process` independently).
+// installSysProcess wires the staged sys-process wasm (the one the
+// server embeds) into a fresh registry. Caller picks which
+// capabilities to grant (the merged plugin declares both `exec` and
+// `process` independently).
 func installSysProcess(t *testing.T, granted []plugin.CapabilityID) *plugin.Registry {
 	t.Helper()
-	wasm, err := os.ReadFile(sysProcessWasmPath())
-	if err != nil {
-		t.Skipf("sys_process.wasm not built (%v) — run `cargo build --release --target wasm32-unknown-unknown` in examples/plugins/system/sys-process/", err)
-	}
-	manifestBytes, err := os.ReadFile(filepath.Join("..", "..", "..",
-		"examples", "plugins", "system", "sys-process", "plugin.yaml"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	const id = "com.platypus.sys-process"
+	ver := stagedVersion(t, id)
+	wasm := stagedWasmBytes(t, id, ver, "sys_process.wasm")
+	manifestBytes := stagedManifestBytes(t, id, ver)
 
 	pluginRoot := t.TempDir()
 	paths := plugin.NewPaths(pluginRoot)
@@ -41,8 +36,7 @@ func installSysProcess(t *testing.T, granted []plugin.CapabilityID) *plugin.Regi
 		[]byte(plugin.EncodePublicKey(pk, "")), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	manifestStr := strings.Replace(string(manifestBytes),
-		"REPLACE_WITH_YOUR_KEY_ID", plugin.HumanKeyID(pk), 1)
+	manifestStr := rewriteManifestKeyID(string(manifestBytes), plugin.HumanKeyID(pk))
 	sig, err := plugin.Sign(sk, wasm, plugin.DefaultTrustedComment("sys_process.wasm"))
 	if err != nil {
 		t.Fatal(err)
@@ -53,13 +47,9 @@ func installSysProcess(t *testing.T, granted []plugin.CapabilityID) *plugin.Regi
 	}
 	t.Cleanup(func() { reg.Close(context.Background()) })
 
-	parsed, err := plugin.ParseManifest([]byte(manifestStr))
-	if err != nil {
-		t.Fatalf("parse manifest: %v", err)
-	}
 	if err := reg.InstallFromBytes(context.Background(), plugin.InstallParams{
-		PluginID:            "com.platypus.sys-process",
-		Version:             parsed.Version,
+		PluginID:            id,
+		Version:             ver,
 		PublisherPubkey:     []byte(plugin.EncodePublicKey(pk, "")),
 		Manifest:            []byte(manifestStr),
 		Wasm:                wasm,
@@ -169,9 +159,4 @@ func TestProcessExec_StderrCapture(t *testing.T) {
 	if !strings.Contains(string(resp.GetStderr()), "ERR") {
 		t.Errorf("stderr = %q; want to contain ERR", resp.GetStderr())
 	}
-}
-
-func sysProcessWasmPath() string {
-	return filepath.Join("..", "..", "..", "examples", "plugins", "system", "sys-process",
-		"target", "wasm32-unknown-unknown", "release", "sys_process.wasm")
 }
