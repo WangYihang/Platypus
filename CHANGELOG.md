@@ -17,8 +17,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   stale (the UI shows an online host as seen "a few seconds ago").
   CORS allows `If-None-Match` and exposes `ETag`. The server pushes
   `hosts.changed` (`{"project_id"}`) over `/notify` when a project's
-  list changes, checked every 3s while a browser is connected;
-  migration 000044 adds the per-project revision its triggers keep.
+  list changes, checked every 3s while a browser is connected, and
+  only to connections whose user may read that project (a member with
+  viewer rights or a global admin, as for the hosts endpoint). To know
+  that user, a `/notify` connection now keeps the principal it
+  authenticated as: `POST /api/v1/ws/ticket` binds the ticket to the
+  caller, and a Bearer header on `/notify` also accepts user session
+  tokens; a connection made with the legacy server-secret token names
+  no user and gets no `hosts.changed` events. Migration 000044 adds the per-project revision its triggers keep.
   The Fleet cards poll every 4s only while an install or approval is
   pending, otherwise every 30s with `/notify` connected (refetching on
   each push) or every 15s without. The agent upgrade summary reuses

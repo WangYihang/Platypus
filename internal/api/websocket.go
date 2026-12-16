@@ -19,35 +19,59 @@ import (
 // bridges xterm.js to STREAM_TYPE_PROCESS_OPEN on the agent's v2
 // yamux session.
 func RegisterWebSocketRoutes(engine *gin.Engine, auth *Auth) {
+	core.Ctx.NotifyWebSocket = registerNotifyRoute(engine, auth)
+}
+
+// registerNotifyRoute mounts GET /notify and returns its socket. Each
+// session keeps the principal it authenticated as (see
+// notifySessionPrincipal), so per-project events can be delivered only
+// to users who may read that project.
+func registerNotifyRoute(engine *gin.Engine, auth *Auth) *melody.Melody {
 	notify := newNotifyWebSocket()
 	engine.GET("/notify", wsAuthMiddleware(auth), func(c *gin.Context) {
-		notify.HandleRequest(c.Writer, c.Request)
+		var keys map[string]interface{}
+		if p, ok := PrincipalFromContext(c); ok && p != nil {
+			keys = map[string]interface{}{notifyPrincipalKey: p}
+		}
+		_ = notify.HandleRequestWithKeys(c.Writer, c.Request, keys)
 	})
-	core.Ctx.NotifyWebSocket = notify
+	return notify
 }
 
 // wsAuthMiddleware gates a WebSocket route on either a Bearer header
 // OR a valid one-shot ticket in the ?ticket= query. Both paths 401 on
 // failure so a WS upgrade is never attempted for unauthenticated
-// clients.
+// clients. A user's session token (or a ticket minted with one) puts
+// that principal on the context; the legacy single-secret token
+// names no user.
 func wsAuthMiddleware(auth *Auth) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		// Bearer header path (native clients that can set headers).
 		if h := c.GetHeader("Authorization"); h != "" {
 			if parts := strings.SplitN(h, " ", 2); len(parts) == 2 &&
-				strings.EqualFold(parts[0], "bearer") &&
-				auth.ValidateToken(parts[1]) {
-				c.Next()
-				return
+				strings.EqualFold(parts[0], "bearer") {
+				if p, ok := auth.bearerPrincipal(c.Request.Context(), parts[1]); ok {
+					wsAuthenticated(c, p)
+					return
+				}
 			}
 		}
 		// Ticket path (browsers).
-		if tk := c.Query("ticket"); tk != "" && auth.ConsumeWSTicket(tk) {
-			c.Next()
-			return
+		if tk := c.Query("ticket"); tk != "" {
+			if p, ok := auth.ConsumeWSTicketPrincipal(tk); ok {
+				wsAuthenticated(c, p)
+				return
+			}
 		}
 		c.AbortWithStatusJSON(401, gin.H{"error": "websocket auth required (Bearer header or ?ticket=)"})
 	}
+}
+
+func wsAuthenticated(c *gin.Context, p *Principal) {
+	if p != nil {
+		SetPrincipal(c, p)
+	}
+	c.Next()
 }
 
 func newNotifyWebSocket() *melody.Melody {

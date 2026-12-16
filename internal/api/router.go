@@ -42,6 +42,9 @@ func RegisterV1Routes(engine *gin.Engine, auth *Auth) {
 // @Router      /api/v1/ws/ticket [post]
 func IssueWSTicket(auth *Auth) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		c.JSON(200, gin.H{"ticket": auth.IssueWSTicket()})
+		// The ticket carries the caller's identity so /notify can
+		// scope per-project events to what this user may read.
+		p, _ := PrincipalFromContext(c)
+		c.JSON(200, gin.H{"ticket": auth.IssueWSTicketFor(p)})
 	}
 }

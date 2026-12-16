@@ -22,24 +22,38 @@ const wsTicketTTL = 60 * time.Second
 // The zero value is NOT usable — use newWSTicketStore.
 type wsTicketStore struct {
 	mu      sync.Mutex
-	tickets map[string]time.Time
+	tickets map[string]wsTicket
+}
+
+// wsTicket is one issued ticket: when it expires and whom it was
+// issued to (nil for the legacy single-secret token, which names no
+// user). The /notify socket scopes per-project events by it.
+type wsTicket struct {
+	exp       time.Time
+	principal *Principal
 }
 
 func newWSTicketStore() *wsTicketStore {
-	return &wsTicketStore{tickets: map[string]time.Time{}}
+	return &wsTicketStore{tickets: map[string]wsTicket{}}
 }
 
 // Issue mints a new ticket and records its expiry. Expired entries are
 // opportunistically swept on each Issue call, which is cheap enough for the
 // single-operator C2 workload (ticket store rarely exceeds single digits).
 func (s *wsTicketStore) Issue() string {
+	return s.IssueFor(nil)
+}
+
+// IssueFor is Issue for a ticket that carries the principal it was
+// issued to.
+func (s *wsTicketStore) IssueFor(p *Principal) string {
 	t := generateRandomHex(32)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.tickets[t] = time.Now().Add(wsTicketTTL)
+	s.tickets[t] = wsTicket{exp: time.Now().Add(wsTicketTTL), principal: p}
 	now := time.Now()
-	for k, exp := range s.tickets {
-		if now.After(exp) {
+	for k, tk := range s.tickets {
+		if now.After(tk.exp) {
 			delete(s.tickets, k)
 		}
 	}
@@ -51,17 +65,27 @@ func (s *wsTicketStore) Issue() string {
 // tickets — i.e. the caller can treat false as "reject with 401" without
 // discriminating further.
 func (s *wsTicketStore) Consume(t string) bool {
+	_, ok := s.ConsumePrincipal(t)
+	return ok
+}
+
+// ConsumePrincipal is Consume that also returns the principal the
+// ticket was issued to (nil for a legacy-token ticket).
+func (s *wsTicketStore) ConsumePrincipal(t string) (*Principal, bool) {
 	if t == "" {
-		return false
+		return nil, false
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	exp, ok := s.tickets[t]
+	tk, ok := s.tickets[t]
 	if !ok {
-		return false
+		return nil, false
 	}
 	delete(s.tickets, t)
-	return time.Now().Before(exp)
+	if !time.Now().Before(tk.exp) {
+		return nil, false
+	}
+	return tk.principal, true
 }
 
 // expireTicket is a test hook that rewinds a ticket's expiry to the past.
@@ -69,7 +93,8 @@ func (s *wsTicketStore) Consume(t string) bool {
 func (s *wsTicketStore) expireTicket(t string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, ok := s.tickets[t]; ok {
-		s.tickets[t] = time.Now().Add(-time.Hour)
+	if tk, ok := s.tickets[t]; ok {
+		tk.exp = time.Now().Add(-time.Hour)
+		s.tickets[t] = tk
 	}
 }

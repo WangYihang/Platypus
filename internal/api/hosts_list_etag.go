@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"sort"
 	"strconv"
 	"strings"
@@ -72,7 +73,8 @@ const HostListNotifyEvent = "hosts.changed"
 // whenever a project's host-list ETag changes: a host row or latest
 // scan changed, or a host came online or went offline. It recomputes
 // every project's ETag each interval with two queries, and only while
-// a browser is connected.
+// a browser is connected. An event for a project goes only to
+// connections whose user may read that project's host list.
 type HostListNotifier struct {
 	db       *storage.DB
 	interval time.Duration
@@ -84,17 +86,46 @@ type HostListNotifier struct {
 	last      map[string]string
 }
 
+// ProjectReadCheck decides whether a principal may read a project;
+// RBAC.CanReadProject in production.
+type ProjectReadCheck func(ctx context.Context, p *Principal, projectID string) bool
+
 // NewHostListNotifier binds the notifier to the database and the
-// /notify socket.
-func NewHostListNotifier(db *storage.DB, ws *melody.Melody) *HostListNotifier {
-	b := NewEventBroadcasterFromMelody(ws)
+// /notify socket; canRead scopes each event to the users who may
+// read its project.
+func NewHostListNotifier(db *storage.DB, ws *melody.Melody, canRead ProjectReadCheck) *HostListNotifier {
 	return &HostListNotifier{
 		db: db, interval: 3 * time.Second, now: time.Now,
 		listeners: ws.Len,
 		publish: func(pid string) {
-			b.Broadcast(HostListNotifyEvent, map[string]string{"project_id": pid})
+			publishToProjectReaders(ws, canRead, HostListNotifyEvent, pid)
 		},
 	}
+}
+
+// publishToProjectReaders sends {"type": event, "data": {"project_id":
+// pid}} to the /notify sessions whose principal canRead pid. Sessions
+// without a principal (legacy token) get nothing. Decisions are cached
+// per principal for this one event, since one user often has several
+// tabs open.
+func publishToProjectReaders(ws *melody.Melody, canRead ProjectReadCheck, event, pid string) {
+	msg, err := json.Marshal(Event{Type: event, Data: map[string]string{"project_id": pid}})
+	if err != nil {
+		return
+	}
+	decided := map[*Principal]bool{}
+	_ = ws.BroadcastFilter(msg, func(s *melody.Session) bool {
+		p := notifySessionPrincipal(s)
+		if p == nil {
+			return false
+		}
+		ok, seen := decided[p]
+		if !seen {
+			ok = canRead(context.Background(), p, pid)
+			decided[p] = ok
+		}
+		return ok
+	})
 }
 
 // Run ticks until ctx is done.

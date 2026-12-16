@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"net/http"
@@ -45,9 +46,41 @@ func (a *Auth) IssueWSTicket() string {
 	return a.wsTickets.Issue()
 }
 
+// IssueWSTicketFor mints a ticket bound to p, so the socket it opens
+// knows its user (nil for the legacy single-secret token).
+func (a *Auth) IssueWSTicketFor(p *Principal) string {
+	return a.wsTickets.IssueFor(p)
+}
+
 // ConsumeWSTicket validates and consumes a ticket. Returns true on success.
 func (a *Auth) ConsumeWSTicket(t string) bool {
 	return a.wsTickets.Consume(t)
+}
+
+// ConsumeWSTicketPrincipal is ConsumeWSTicket that also returns the
+// principal the ticket was issued to.
+func (a *Auth) ConsumeWSTicketPrincipal(t string) (*Principal, bool) {
+	return a.wsTickets.ConsumePrincipal(t)
+}
+
+// bearerPrincipal validates a Bearer token the way Middleware does.
+// ok reports a valid token; p is its principal, nil for the legacy
+// single-secret token.
+func (a *Auth) bearerPrincipal(ctx context.Context, token string) (p *Principal, ok bool) {
+	if a.ValidateToken(token) {
+		return nil, true
+	}
+	if a.opaqueVerifier == nil {
+		return nil, false
+	}
+	if _, _, isOpaque := optoken.DetectKind(token); !isOpaque {
+		return nil, false
+	}
+	p, reason, err := a.opaqueVerifier.Verify(ctx, token)
+	if err != nil || reason != "success" || p == nil {
+		return nil, false
+	}
+	return p, true
 }
 
 // GetSecret returns the server secret (printed at startup for operator).
