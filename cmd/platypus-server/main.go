@@ -497,6 +497,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	api.RegisterV2AgentEnrollRoute(rest, enrollV2H)
 	api.RegisterV2AgentLinkRoute(rest, agentLinkH)
 	api.RegisterV1AgentUpgradeRoutes(rest, api.NewAgentUpgradeHandler(agentLinkSvc), rbac)
+	api.RegisterV1FleetUpgradeRoutes(rest, api.NewFleetUpgradesHandler(db, agentLinkSvc), rbac)
 
 	// Marketplace catalog: server-side mirror of the platypus-plugins
 	// git index repo. Refresh URL via PLATYPUS_PLUGIN_INDEX env; empty

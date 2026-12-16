@@ -107,6 +107,26 @@ func (r *PluginInstallBlockRepo) ListByAgent(ctx context.Context, agentID string
 	if err != nil {
 		return nil, err
 	}
+	return scanBlocks(rows)
+}
+
+// ListByProject returns the blocks of every live (not archived) host
+// in the project, ordered by agent then plugin id. Blocks of agents
+// with no host row in the project are left out.
+func (r *PluginInstallBlockRepo) ListByProject(ctx context.Context, projectID string) ([]PluginInstallBlock, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT b.agent_id, b.plugin_id, b.version, b.reason, b.missing, b.source, b.created_at, b.updated_at
+		  FROM plugin_install_blocks b
+		  JOIN hosts h ON h.agent_id = b.agent_id
+		 WHERE h.project_id = ? AND h.archived_at IS NULL
+		 ORDER BY b.agent_id, b.plugin_id`, projectID)
+	if err != nil {
+		return nil, err
+	}
+	return scanBlocks(rows)
+}
+
+func scanBlocks(rows *sql.Rows) ([]PluginInstallBlock, error) {
 	defer func() { _ = rows.Close() }()
 	out := []PluginInstallBlock{}
 	for rows.Next() {

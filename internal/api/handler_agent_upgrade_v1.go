@@ -83,33 +83,77 @@ func (h *AgentUpgradeHandler) Trigger(c *gin.Context) {
 	// Body is optional: an empty POST means "channel=stable, latest".
 	_ = c.ShouldBindJSON(&body)
 
-	sess, sessionID, ok := h.svc.GetWithSessionID(agentID)
-	if !ok {
+	resp, err := runAgentUpgrade(h.svc, projectID, agentID, body, claims.UserID,
+		func(in ActivityInput) { RecordActivity(c, in) }, nil)
+	switch {
+	case errors.Is(err, errAgentNotConnected):
 		c.JSON(http.StatusNotFound, gin.H{"error": "agent not connected"})
-		return
+	case err != nil:
+		c.JSON(http.StatusBadGateway, gin.H{"error": "open upgrade stream: " + err.Error()})
+	default:
+		// Status-code policy: 200 for every outcome where the REST
+		// layer itself succeeded (the upgrade flow ran end-to-end and
+		// we have a terminal phase, even if that phase is FAILED). The
+		// body's `status` field carries the operational outcome;
+		// clients branch on it. 202 when the drain timed out with the
+		// agent still mid-flow; 500 for an unknown phase.
+		c.JSON(upgradeHTTPStatus(resp.Status), resp)
 	}
+}
 
+func upgradeHTTPStatus(status string) int {
+	switch status {
+	case "in_progress":
+		return http.StatusAccepted
+	case "exited", "failed":
+		return http.StatusOK
+	default:
+		return http.StatusInternalServerError
+	}
+}
+
+// runAgentUpgrade is the one upgrade flow shared by the single-host
+// endpoint and the bulk runner (#408). It audits
+// "agent.upgrade.start", opens a STREAM_TYPE_AGENT_UPGRADE stream on
+// the agent's live link, drains progress until a terminal phase (or
+// upgradeStreamTimeout), and audits "agent.upgrade.end".
+//
+// record writes one activity row; the caller decides how actor and
+// request metadata are attached. onFrame, when non-nil, sees every
+// progress frame. The error is errAgentNotConnected when the agent has
+// no live link (nothing is audited), or the stream-open failure
+// (audited as failed). Otherwise resp.Status is exited | failed |
+// in_progress | unknown.
+//
+// The flow runs on a context detached from any request: the upgrade
+// must not abort mid-flight just because the operator looked away.
+func runAgentUpgrade(
+	svc *core.AgentLinkService, projectID, agentID string, body upgradeRequest,
+	actorUserID string, record func(ActivityInput), onFrame func(*v2pb.UpgradeProgress),
+) (upgradeResponse, error) {
+	sess, sessionID, ok := svc.GetWithSessionID(agentID)
+	if !ok {
+		return upgradeResponse{}, errAgentNotConnected
+	}
 	channel := body.Channel
 	if channel == "" {
 		channel = "stable"
 	}
-	actor := "user:" + claims.UserID
 	req := &v2pb.AgentUpgradeRequest{
 		TargetVersion: body.TargetVersion,
 		Channel:       channel,
-		Actor:         actor,
+		Actor:         "user:" + actorUserID,
 	}
 	metaBytes, err := proto.Marshal(req)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "marshal upgrade request"})
-		return
+		return upgradeResponse{}, fmt.Errorf("marshal upgrade request: %w", err)
 	}
 
 	// Audit "upgrade.start" up-front so an admin who closes the
 	// browser tab still leaves a forensic trail.
 	pid := projectID
 	startedAt := time.Now().UTC()
-	RecordActivity(c, ActivityInput{
+	record(ActivityInput{
 		ProjectID:   &pid,
 		Category:    storage.CategoryAdmin,
 		Action:      "agent.upgrade.start",
@@ -125,23 +169,18 @@ func (h *AgentUpgradeHandler) Trigger(c *gin.Context) {
 		At: startedAt,
 	})
 
-	// Open the upgrade stream. This runs even when the request ctx
-	// cancels (admin closed the tab) — the upgrade must not abort
-	// mid-flight just because the operator looked away. Use the
-	// background-derived timeout instead.
-	ctx, cancel := withRequestOrTimeout(c.Request.Context(), upgradeStreamTimeout)
+	ctx, cancel := withRequestOrTimeout(context.Background(), upgradeStreamTimeout)
 	defer cancel()
 	stream, err := sess.Open(v2pb.StreamType_STREAM_TYPE_AGENT_UPGRADE, metaBytes,
 		"upgrade-"+agentID+"-"+sessionID)
 	if err != nil {
 		log.Warn("agent.upgrade: open stream agent=%s err=%v", agentID, err)
-		recordUpgradeOutcome(c, &pid, agentID, sessionID, "failed", "stream_open_failed", err.Error(), startedAt)
-		c.JSON(http.StatusBadGateway, gin.H{"error": "open upgrade stream: " + err.Error()})
-		return
+		recordUpgradeOutcome(record, &pid, agentID, sessionID, "failed", "stream_open_failed", err.Error(), startedAt)
+		return upgradeResponse{Status: "failed", ErrorCode: "stream_open_failed", ErrorMessage: err.Error()}, err
 	}
 	defer func() { _ = stream.Close() }()
 
-	final, drainErr := drainUpgradeProgress(ctx, stream)
+	final, drainErr := drainUpgradeProgress(ctx, stream, onFrame)
 	resp := upgradeResponse{
 		Phase:        final.GetPhase().String(),
 		ResolvedVer:  final.GetResolvedVersion(),
@@ -150,14 +189,6 @@ func (h *AgentUpgradeHandler) Trigger(c *gin.Context) {
 		ErrorCode:    final.GetErrorCode(),
 		ErrorMessage: final.GetErrorMessage(),
 	}
-	// Status-code policy: 200 for every outcome where the REST layer
-	// itself succeeded (the upgrade flow ran end-to-end and we have a
-	// terminal phase, even if that phase is FAILED). The body's
-	// `status` field carries the operational outcome; clients branch
-	// on it. 5xx is reserved for "couldn't run the flow at all" —
-	// agent offline, timeout, unknown phase. Keeps the JSON shape
-	// uniform across success / failure paths and avoids forcing
-	// frontends to special-case error-body parsing.
 	switch {
 	case drainErr != nil:
 		resp.Status = "in_progress"
@@ -166,28 +197,25 @@ func (h *AgentUpgradeHandler) Trigger(c *gin.Context) {
 		// complete. Recorded as a separate "timeout" outcome so the
 		// audit log can distinguish it from a hard fail.
 		log.Info("agent.upgrade: drain timeout agent=%s err=%v", agentID, drainErr)
-		recordUpgradeOutcome(c, &pid, agentID, sessionID, "in_progress",
+		recordUpgradeOutcome(record, &pid, agentID, sessionID, "in_progress",
 			"drain_timeout", drainErr.Error(), startedAt)
-		c.JSON(http.StatusAccepted, resp)
 	case final.GetPhase() == v2pb.UpgradeProgress_PHASE_EXITING:
 		resp.Status = "exited"
-		recordUpgradeOutcome(c, &pid, agentID, sessionID, "exited", "", "", startedAt)
-		c.JSON(http.StatusOK, resp)
+		recordUpgradeOutcome(record, &pid, agentID, sessionID, "exited", "", "", startedAt)
 	case final.GetPhase() == v2pb.UpgradeProgress_PHASE_FAILED:
 		resp.Status = "failed"
-		recordUpgradeOutcome(c, &pid, agentID, sessionID, "failed",
+		recordUpgradeOutcome(record, &pid, agentID, sessionID, "failed",
 			final.GetErrorCode(), final.GetErrorMessage(), startedAt)
-		c.JSON(http.StatusOK, resp)
 	default:
 		// Shouldn't happen — drainUpgradeProgress only returns nil
 		// drainErr on a terminal phase. Defend against future
 		// proto changes by surfacing the unknown phase instead of
-		// silently 200ing.
+		// silently succeeding.
 		resp.Status = "unknown"
 		log.Warn("agent.upgrade: unexpected non-terminal phase agent=%s phase=%v",
 			agentID, final.GetPhase())
-		c.JSON(http.StatusInternalServerError, resp)
 	}
+	return resp, nil
 }
 
 // drainUpgradeProgress reads UpgradeProgress frames until the agent
@@ -198,7 +226,7 @@ func (h *AgentUpgradeHandler) Trigger(c *gin.Context) {
 // progression — this is what the future SSE / WS streaming variant
 // will plug into. For the synchronous REST endpoint only the
 // terminal frame survives in the JSON response.
-func drainUpgradeProgress(ctx context.Context, stream io.ReadWriteCloser) (*v2pb.UpgradeProgress, error) {
+func drainUpgradeProgress(ctx context.Context, stream io.ReadWriteCloser, onFrame func(*v2pb.UpgradeProgress)) (*v2pb.UpgradeProgress, error) {
 	last := &v2pb.UpgradeProgress{}
 	for {
 		select {
@@ -219,6 +247,9 @@ func drainUpgradeProgress(ctx context.Context, stream io.ReadWriteCloser) (*v2pb
 			return last, err
 		}
 		last = proto.Clone(&p).(*v2pb.UpgradeProgress)
+		if onFrame != nil {
+			onFrame(last)
+		}
 		log.L.Debug("agent.upgrade.progress",
 			"phase", p.GetPhase().String(),
 			"bytes_done", p.GetBytesDone(),
@@ -238,7 +269,7 @@ func drainUpgradeProgress(ctx context.Context, stream io.ReadWriteCloser) (*v2pb
 // (exited / failed / drain_timeout / stream_open_failed) emit the
 // same shape, which the UI's history tab relies on for grouping.
 func recordUpgradeOutcome(
-	c *gin.Context, projectID *string, agentID, sessionID string,
+	record func(ActivityInput), projectID *string, agentID, sessionID string,
 	status, errCode, errMsg string, startedAt time.Time,
 ) {
 	now := time.Now().UTC()
@@ -257,7 +288,7 @@ func recordUpgradeOutcome(
 	if errMsg != "" {
 		meta["error_message"] = errMsg
 	}
-	RecordActivity(c, ActivityInput{
+	record(ActivityInput{
 		ProjectID:   projectID,
 		Category:    storage.CategoryAdmin,
 		Action:      "agent.upgrade.end",
@@ -282,14 +313,10 @@ func withRequestOrTimeout(_ context.Context, d time.Duration) (context.Context, 
 	return context.WithTimeout(context.Background(), d)
 }
 
-// errAgentNotConnected lets a future "upgrade many" caller distinguish
+// errAgentNotConnected lets callers (single-host and bulk) distinguish
 // the "no live link" case from generic Open() failures without
 // string-matching the error message.
 var errAgentNotConnected = errors.New("agent not connected")
-
-// _ = errAgentNotConnected to keep govet happy until the batch caller
-// lands; remove this when consumed.
-var _ = errAgentNotConnected
 
 // RegisterV1AgentUpgradeRoutes mounts POST
 // /api/v1/projects/:pid/agents/:agent_id/upgrade. Gated by
