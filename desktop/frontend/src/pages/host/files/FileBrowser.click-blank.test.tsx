@@ -19,19 +19,30 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 // file grid via an uncaught render error) would still trip this test.
 //
 // Mock the Wails App bindings before importing FileBrowser; the
-// platform shim normally ships ListDirPage / ReadFile / etc., we replace
+// platform shim normally ships ListDirBrowse / ReadFile / etc., we replace
 // them with vi.fn so the test exercises pure UI behaviour without
 // spinning up an agent.
+const { ENTRIES } = vi.hoisted(() => ({ ENTRIES: [
+    { name: "Photos", size: 0, mode: 0o755, modTimeUnix: 0, isDir: true, isSymlink: false },
+    { name: "screenshot.png", size: 207 * 1024, mode: 0o644, modTimeUnix: 0, isDir: false, isSymlink: false, mime: "image/png" },
+    { name: "find.json", size: 881 * 1024, mode: 0o644, modTimeUnix: 0, isDir: false, isSymlink: false, mime: "application/json" },
+] }));
+
 vi.mock("@wails/go/app/App", () => ({
-    ListDirPage: vi.fn(async () => ({
-        entries: [
-            { name: "Photos", size: 0, mode: 0o755, modTimeUnix: 0, isDir: true, isSymlink: false },
-            { name: "screenshot.png", size: 207 * 1024, mode: 0o644, modTimeUnix: 0, isDir: false, isSymlink: false, mime: "image/png" },
-            { name: "find.json", size: 881 * 1024, mode: 0o644, modTimeUnix: 0, isDir: false, isSymlink: false, mime: "application/json" },
-        ],
+    ListDirPage: vi.fn(async () => ({ entries: ENTRIES, nextCursor: "", complete: true, paged: true })),
+    ListDirBrowse: vi.fn(async () => ({
+        entries: ENTRIES,
         nextCursor: "",
         complete: true,
         paged: true,
+        browse: true,
+        snapshot: "s1",
+        total: ENTRIES.length,
+        dirTotal: ENTRIES.length,
+        offset: 0,
+        hasMore: false,
+        takenAt: 0,
+        tooLarge: false,
     })),
     ReadFile: vi.fn(async () => new Uint8Array([0x89, 0x50, 0x4e, 0x47])),
     WriteFile: vi.fn(async () => undefined),

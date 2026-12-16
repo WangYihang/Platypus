@@ -39,6 +39,8 @@ func SupportedFeatures() []string {
 		plugincompat.FeatureTolerantTypedResponses,
 		// host_fs_listdir_page streams in filesystem order on request.
 		plugincompat.FeatureListdirStream,
+		// host_fs_listdir_page serves browse snapshots on request.
+		plugincompat.FeatureListdirSnapshot,
 	}
 }
 

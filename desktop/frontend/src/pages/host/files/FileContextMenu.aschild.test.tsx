@@ -5,21 +5,18 @@ import { describe, expect, it, vi } from "vitest";
 import type { FileEntryDTO } from "@wails/go/app/App";
 import FileContextMenu from "./FileContextMenu";
 
-// Regression spec: when a per-row FileContextMenu wraps a CUSTOM
-// component (Tile in FileGrid, DraggableRow in FileTable) instead of
-// a raw DOM element, Radix's `<ContextMenuTrigger asChild>` clones the
-// child and tries to attach an `onContextMenu` listener via a forwarded
-// ref. If the wrapped component doesn't `forwardRef` and doesn't
-// spread incoming props onto the underlying element, the listener
-// silently doesn't reach the DOM — right-clicks bubble straight past
-// the row trigger to whatever outer trigger the page has, and the user
-// sees the wrong menu.
+// Regression spec: when FileContextMenu wraps a CUSTOM component
+// instead of a raw DOM element, Radix's `<ContextMenuTrigger asChild>`
+// clones the child and tries to attach an `onContextMenu` listener via
+// a forwarded ref. If the wrapped component doesn't `forwardRef` and
+// doesn't spread incoming props onto the underlying element, the
+// listener silently doesn't reach the DOM — right-clicks bubble
+// straight past the trigger and the user sees the wrong menu.
 //
-// This bug actually shipped because both Tile and DraggableRow were
-// declared as plain `function Tile(props) { ... }` components. Both
-// have since been converted to `React.forwardRef` with a `...rest`
-// spread; the test below pins the asChild contract by wrapping a
-// minimal forwardRef component that mirrors that pattern.
+// This bug shipped once, when every grid tile and table row had its
+// own menu. Since #414 the listing has a single menu around its
+// container, but the asChild contract is the same; the test below pins
+// it by wrapping a minimal forwardRef component.
 
 const Tile = React.forwardRef<HTMLButtonElement, React.ButtonHTMLAttributes<HTMLButtonElement>>(
     function Tile(props, ref) {

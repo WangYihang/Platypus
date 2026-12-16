@@ -44,6 +44,14 @@ const (
 	// next_cursor as opaque handles too, only slower; so plugins need
 	// not require this flag.
 	FeatureListdirStream = "listdir_stream"
+	// FeatureListdirSnapshot: host_fs_listdir_page accepts
+	// "order": "snapshot" and pages a browse snapshot kept in the agent
+	// (offset, total, sort, filter; #414), and the agent's list_dir
+	// bridge carries ListDirRequest.browse through to sys-files-read.
+	// An agent without it ignores the field and pages in name order
+	// without "order", so a plugin can tell; the server tells by
+	// ListDirResponse.browse.
+	FeatureListdirSnapshot = "listdir_snapshot"
 )
 
 // Advertisement is what an agent reports about its plugin runtime: the

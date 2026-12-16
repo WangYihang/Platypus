@@ -48,6 +48,11 @@ export interface SplitProps {
      *  `min-h-0 flex-1` or similar so the parent's flex sizing
      *  reaches the panes. */
     className?: string;
+    /** Show the first pane alone, at full size: no seam, no second
+     *  pane. The first pane keeps its place in the tree, so toggling
+     *  this does not remount it (and close a menu open over it, say),
+     *  as swapping `<Split>` for a plain wrapper would. */
+    collapsed?: boolean;
     /** Exactly two children: `[firstPane, secondPane]`. */
     children: [ReactNode, ReactNode];
 }
@@ -81,6 +86,7 @@ export default function Split({
     maxPercent = 90,
     storageKey,
     className,
+    collapsed = false,
     children,
 }: SplitProps) {
     const [first, second] = Children.toArray(children);
@@ -161,38 +167,42 @@ export default function Split({
         >
             <div
                 className="min-h-0 min-w-0 overflow-hidden"
-                style={{ flex: `${pct} 1 0%` }}
+                style={{ flex: `${collapsed ? 100 : pct} 1 0%` }}
             >
                 {first}
             </div>
-            <div
-                role="separator"
-                aria-orientation={horizontal ? "vertical" : "horizontal"}
-                aria-valuemin={minPercent}
-                aria-valuemax={maxPercent}
-                aria-valuenow={Math.round(pct)}
-                onPointerDown={onPointerDown}
-                className={cn(
-                    "relative shrink-0 bg-border touch-none",
-                    horizontal
-                        ? "w-px cursor-col-resize"
-                        : "h-px cursor-row-resize",
-                    // Wide invisible hit-area so the 1-px seam is
-                    // grabbable. The visible bar stays 1 px;
-                    // hover/focus just colour it differently.
-                    "hover:bg-primary/40",
-                    "after:absolute after:bg-transparent",
-                    horizontal
-                        ? "after:inset-y-0 after:-inset-x-1"
-                        : "after:inset-x-0 after:-inset-y-1",
-                )}
-            />
-            <div
-                className="min-h-0 min-w-0 overflow-hidden"
-                style={{ flex: `${100 - pct} 1 0%` }}
-            >
-                {second}
-            </div>
+            {!collapsed && (
+                <>
+                    <div
+                        role="separator"
+                        aria-orientation={horizontal ? "vertical" : "horizontal"}
+                        aria-valuemin={minPercent}
+                        aria-valuemax={maxPercent}
+                        aria-valuenow={Math.round(pct)}
+                        onPointerDown={onPointerDown}
+                        className={cn(
+                            "relative shrink-0 bg-border touch-none",
+                            horizontal
+                                ? "w-px cursor-col-resize"
+                                : "h-px cursor-row-resize",
+                            // Wide invisible hit-area so the 1-px seam is
+                            // grabbable. The visible bar stays 1 px;
+                            // hover/focus just colour it differently.
+                            "hover:bg-primary/40",
+                            "after:absolute after:bg-transparent",
+                            horizontal
+                                ? "after:inset-y-0 after:-inset-x-1"
+                                : "after:inset-x-0 after:-inset-y-1",
+                        )}
+                    />
+                    <div
+                        className="min-h-0 min-w-0 overflow-hidden"
+                        style={{ flex: `${100 - pct} 1 0%` }}
+                    >
+                        {second}
+                    </div>
+                </>
+            )}
         </div>
     );
 }

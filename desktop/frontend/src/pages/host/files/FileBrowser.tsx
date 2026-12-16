@@ -24,14 +24,17 @@ import {
     WriteFile,
 } from "@wails/go/app/App";
 import type { FileEntryDTO } from "@wails/go/app/App";
-import { basename, humanize } from "../../../lib/format";
+import { basename } from "../../../lib/format";
 
 import FileTable from "./FileTable";
 import FileGrid from "./FileGrid";
 import Split from "@/components/ui/Split";
 import { useViewMode } from "./useViewMode";
-import { isHiddenEntry } from "./fileIcons";
-import { sortEntries } from "./sortEntries";
+import { useListingView, visiblePageEntries } from "./useListingView";
+import { listingStatusText, needsIncompleteNotice } from "./listingStatus";
+import { menuTargetsOf, targetMenuProps } from "./listingMenu";
+import { entryNameAt } from "./useRowDropTarget";
+import FilePagination from "./FilePagination";
 import { usePreference } from "../../../lib/preferences";
 import { trashTargetPath, TRASH_ROOT } from "./trash";
 import { useGlobalTerminalSafe } from "../../../terminal/GlobalTerminalContext";
@@ -80,7 +83,6 @@ function shellQuote(s: string): string {
 }
 
 export default function FileBrowser({ projectID, sessionHash, host = null }: Props) {
-    const dir = useDirectory(projectID, sessionHash);
     const { setOpen: setTransfersDrawerOpen } = useTransfersDrawer();
     const [selected, setSelected] = useState<Set<string>>(new Set());
     const [sorting, setSorting] = useState<SortingState>([{ id: "name", desc: false }]);
@@ -98,9 +100,13 @@ export default function FileBrowser({ projectID, sessionHash, host = null }: Pro
     const [useTrash, setUseTrash] = usePreference("ui.files.useTrash");
     const [editMode, setEditMode] = useState(false);
     // Filter narrows the listing to entries whose name contains the
-    // operator's query (case-insensitive substring). It's a pure
-    // client-side filter — driven by Cmd+F in the toolbar.
+    // operator's query (case-insensitive substring) — driven by Cmd+F
+    // in the toolbar. With browse snapshots (#414) the search, like
+    // the sort and the hidden-file setting, runs on the agent over the
+    // whole directory, debounced; otherwise it narrows the page.
     const [filter, setFilter] = useState("");
+    const view = useListingView(sorting, foldersFirst, showHidden, filter);
+    const dir = useDirectory(projectID, sessionHash, view);
     // Increment-on-trigger signals that pop the path input or focus
     // the filter box. Using a counter rather than a boolean lets the
     // chrome subscribe via `useEffect([signal])` and re-trigger every
@@ -112,42 +118,19 @@ export default function FileBrowser({ projectID, sessionHash, host = null }: Pro
     const chromeRef = useRef<FilesChromeHandle>(null);
     const terminal = useGlobalTerminalSafe();
 
-    // Apply hidden-file filtering + the active sort once at the
-    // browser level so both views (FileTable / FileGrid) render the
-    // same ordering. FileTable used to drive its own getSortedRowModel;
-    // moving sorting up here lets the toolbar's sort menu reorder the
-    // grid view too, and lets us add sort ids ("type") that don't map
-    // to a column accessor.
-    const visibleEntries = useMemo(() => {
-        const needle = filter.trim().toLowerCase();
-        const filtered = dir.entries.filter((e) => {
-            if (!showHidden && isHiddenEntry(e)) return false;
-            if (needle && !e.name.toLowerCase().includes(needle)) return false;
-            return true;
-        });
-        return sortEntries(filtered, sorting, { foldersFirst });
-    }, [dir.entries, showHidden, sorting, foldersFirst, filter]);
-
-    const hiddenCount = useMemo(
-        () => dir.entries.reduce((n, e) => n + (isHiddenEntry(e) ? 1 : 0), 0),
-        [dir.entries],
+    // The page as shown: sorted, searched and with dot-files hidden by
+    // the agent, or — on agents without browse snapshots — here, over
+    // the page. Both views (FileTable / FileGrid) render this order.
+    const visibleEntries = useMemo(
+        () => visiblePageEntries(dir.paging.mode, dir.entries, sorting, { foldersFirst, showHidden, filter }),
+        [dir.paging.mode, dir.entries, sorting, foldersFirst, showHidden, filter],
     );
-
-    // The filter narrows the visible set; statusText calls out how
-    // many were elided so an empty result doesn't read as "directory
-    // is empty" — it's the operator's query that ate everything.
     const filterTrimmed = filter.trim();
-    const filterEliminated = filterTrimmed
-        ? dir.entries.length - hiddenCount - visibleEntries.length
-        : 0;
 
-    // Reset selection when the filter narrows below current selection;
-    // a row that scrolled out of view shouldn't keep its checkbox
-    // checked.
-    // visibleEntries is memoised on the filter (among others), so it
-    // changes identity whenever the filter does.
+    // Selection covers the entries on screen: a page change, a search
+    // or a refresh that takes a row away also takes it out of the
+    // selection, so an action never hits a row the operator can't see.
     useOnValueChange(visibleEntries, (next) => {
-        if (!filterTrimmed) return;
         const live = new Set(next.map((e) => e.name));
         setSelected((prev) => {
             const kept = new Set<string>();
@@ -217,69 +200,34 @@ export default function FileBrowser({ projectID, sessionHash, host = null }: Pro
         [dir, preview],
     );
 
-    const wrapRowWithContextMenu = useCallback(
-        (entry: FileEntryDTO, node: React.ReactNode): React.ReactNode => {
-            const isInSelection = selected.has(entry.name);
-            const targets =
-                isInSelection && selectedEntries.length > 0 ? selectedEntries : [entry];
-            const fullPath = joinPath(dir.path, entry.name);
-            const editable = targets.length === 1 && isEditableEntry(entry);
-            return (
-                <FileContextMenu
-                    variant={{ kind: "row", entries: targets }}
-                    onOpenChange={(open) => {
-                        if (open && !isInSelection) {
-                            setSelected(new Set([entry.name]));
-                        }
-                    }}
-                    onOpen={() => openEntry(entry)}
-                    onEdit={
-                        editable
-                            ? () => {
-                                  setSelected(new Set([entry.name]));
-                                  preview.setOpen(true);
-                                  setEditMode(true);
-                              }
-                            : undefined
-                    }
-                    onDownload={handleDownloadClick}
-                    onRename={
-                        targets.length === 1 ? () => setShowRename(true) : undefined
-                    }
-                    onChmod={
-                        targets.length === 1 ? () => setShowChmod(true) : undefined
-                    }
-                    onCopyPath={async () => {
-                        try {
-                            await navigator.clipboard.writeText(fullPath);
-                            toast.success("Copied path");
-                        } catch (err) {
-                            toast.error(`copy: ${humanizeError(err)}`);
-                        }
-                    }}
-                    onCopyName={async () => {
-                        try {
-                            await navigator.clipboard.writeText(entry.name);
-                            toast.success("Copied name");
-                        } catch (err) {
-                            toast.error(`copy: ${humanizeError(err)}`);
-                        }
-                    }}
-                    onOpenInTerminal={
-                        terminal && entry.isDir
-                            ? () => handleOpenInTerminal(entry)
-                            : undefined
-                    }
-                    onDelete={() => setShowDelete(true)}
-                >
-                    {node}
-                </FileContextMenu>
-            );
-        },
-        // selectedEntries depends on selected; including both keeps the closure fresh.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-        [dir.path, selected, selectedEntries.length, isEditableEntry],
-    );
+    // One context menu for the whole listing (#414). A right-click is
+    // resolved to the row or tile under the pointer through its
+    // data-entry-name attribute; anywhere else opens the empty-area
+    // menu. Right-clicking an unselected row first selects it;
+    // right-clicking within a multi-selection keeps the set.
+    const [menuEntry, setMenuEntry] = useState<FileEntryDTO | null>(null);
+    function onListingContextMenu(ev: React.MouseEvent) {
+        const name = entryNameAt(ev.target);
+        const entry = visibleEntries.find((e) => e.name === name) ?? null;
+        setMenuEntry(entry);
+        if (entry && !selected.has(entry.name)) setSelected(new Set([entry.name]));
+    }
+    const menuTargets = menuTargetsOf(menuEntry, selected, selectedEntries);
+
+    async function copyText(text: string, what: string) {
+        try {
+            await navigator.clipboard.writeText(text);
+            toast.success(`Copied ${what}`);
+        } catch (err) {
+            toast.error(`copy: ${humanizeError(err)}`);
+        }
+    }
+
+    function editEntry(entry: FileEntryDTO) {
+        setSelected(new Set([entry.name]));
+        preview.setOpen(true);
+        setEditMode(true);
+    }
 
     const { dragOver, dropHandlers } = useDragDrop({
         projectID,
@@ -503,7 +451,7 @@ export default function FileBrowser({ projectID, sessionHash, host = null }: Pro
 
     function handleInternalMove(from: FileEntryDTO, toDirName: string) {
         const sourcePath = joinPath(dir.path, from.name);
-        const sibling = dir.entries.find((e) => e.name === toDirName && e.isDir);
+        const sibling = visibleEntries.find((e) => e.name === toDirName && e.isDir);
         const destDir = sibling
             ? joinPath(dir.path, toDirName)
             : toDirName.startsWith("/")
@@ -582,33 +530,33 @@ export default function FileBrowser({ projectID, sessionHash, host = null }: Pro
 
     const crumbs = splitCrumbs(dir.path);
     const quickPaths = quickPathsForHost(host);
-    const visibleCount = visibleEntries.length;
-    const statusText = `${visibleCount} item${visibleCount === 1 ? "" : "s"}${
-        filterTrimmed && filterEliminated > 0
-            ? ` · ${filterEliminated} filtered`
-            : ""
-    }${!showHidden && hiddenCount > 0 ? ` · ${hiddenCount} hidden` : ""}${
-        selectedEntries.length > 0
-            ? ` · ${selectedEntries.length} selected · ${humanize(
-                  selectedEntries.reduce((acc, e) => acc + (e.size || 0), 0),
-              )}`
-            : ""
-    }${
-        !dir.complete
-            ? ` · ${dir.entries.length.toLocaleString("en-US")} loaded, ${
-                  dir.hasMore ? "more available" : "listing may be incomplete"
-              }`
-            : ""
-    }`;
+    const statusText = listingStatusText({
+        shown: visibleEntries.length,
+        paging: dir.paging,
+        pageEntries: dir.entries,
+        showHidden,
+        filtering: !!filterTrimmed,
+        selected: selectedEntries,
+    });
     const previewExpanded = preview.open && !!previewEntry;
 
     const listing = (
         <FileContextMenu
-            variant={{ kind: "empty" }}
+            {...targetMenuProps(menuEntry, menuTargets, {
+                open: (e) => void openEntry(e),
+                edit: editEntry,
+                isEditable: isEditableEntry,
+                rename: () => setShowRename(true),
+                chmod: () => setShowChmod(true),
+                copyPath: (e) => void copyText(joinPath(dir.path, e.name), "path"),
+                copyName: (e) => void copyText(e.name, "name"),
+                openInTerminal: terminal ? handleOpenInTerminal : undefined,
+            })}
+            onDownload={handleDownloadClick}
+            onDelete={() => setShowDelete(true)}
             onNewFile={() => setShowNewFile(true)}
             onNewFolder={() => setShowNewFolder(true)}
             onUploadHere={handleUploadClick}
-            onOpenInTerminal={terminal ? () => handleOpenInTerminal() : undefined}
             onRefresh={dir.reload}
         >
             <div
@@ -616,6 +564,7 @@ export default function FileBrowser({ projectID, sessionHash, host = null }: Pro
                     "h-full w-full overflow-auto rounded-md border",
                     dragOver && "bg-accent/40 outline outline-2 outline-primary",
                 )}
+                onContextMenu={onListingContextMenu}
                 {...dropHandlers}
             >
                 {dir.error ? (
@@ -672,7 +621,6 @@ export default function FileBrowser({ projectID, sessionHash, host = null }: Pro
                         onInternalMove={handleInternalMove}
                         projectID={projectID}
                         sessionHash={sessionHash}
-                        wrapRow={wrapRowWithContextMenu}
                     />
                 ) : (
                     <FileTable
@@ -684,7 +632,6 @@ export default function FileBrowser({ projectID, sessionHash, host = null }: Pro
                         sorting={sorting}
                         setSorting={setSorting}
                         onInternalMove={handleInternalMove}
-                        wrapRow={wrapRowWithContextMenu}
                         density={density}
                     />
                 )}
@@ -726,17 +673,15 @@ export default function FileBrowser({ projectID, sessionHash, host = null }: Pro
                     handleRef={chromeRef}
                 />
 
-                {!dir.complete && !dir.error && (
-                    <IncompleteListingNotice
-                        loaded={dir.entries.length}
-                        hasMore={dir.hasMore}
-                        loadingMore={dir.loadingMore}
-                        loadMoreError={dir.loadMoreError}
-                        onLoadMore={dir.loadMore}
-                    />
+                {!dir.error && needsIncompleteNotice(dir.paging) && (
+                    <IncompleteListingNotice loaded={dir.entries.length} hasMore={dir.paging.hasMore} />
                 )}
 
-                {previewExpanded ? (
+                {/* The listing stays put in the tree whether or not the
+                    preview is showing: selecting a file (a right-click
+                    does) can open the preview, and a remount would
+                    close the listing's context menu. */}
+                <div className="flex min-h-0 flex-1 gap-1">
                     <Split
                         direction="row"
                         storageKey="files-preview-split"
@@ -744,25 +689,26 @@ export default function FileBrowser({ projectID, sessionHash, host = null }: Pro
                         minPercent={30}
                         maxPercent={80}
                         className="flex-1"
+                        collapsed={!previewExpanded}
                     >
                         {listing}
-                        <FilePreview
-                            entry={previewEntry}
-                            canToggleEdit={canToggleEdit}
-                            previewKind={previewKind}
-                            editMode={editMode}
-                            setEditMode={setEditMode}
-                            onClose={preview.close}
-                            projectID={projectID}
-                            sessionHash={sessionHash}
-                            dirPath={dir.path}
-                            onDownload={handleDownloadClick}
-                            onReload={dir.reload}
-                        />
+                        {previewExpanded && (
+                            <FilePreview
+                                entry={previewEntry}
+                                canToggleEdit={canToggleEdit}
+                                previewKind={previewKind}
+                                editMode={editMode}
+                                setEditMode={setEditMode}
+                                onClose={preview.close}
+                                projectID={projectID}
+                                sessionHash={sessionHash}
+                                dirPath={dir.path}
+                                onDownload={handleDownloadClick}
+                                onReload={dir.reload}
+                            />
+                        )}
                     </Split>
-                ) : (
-                    <div className="flex min-h-0 flex-1 gap-1">
-                        {listing}
+                    {!previewExpanded && (
                         <Tooltip>
                             <TooltipTrigger asChild>
                                 <button
@@ -777,7 +723,11 @@ export default function FileBrowser({ projectID, sessionHash, host = null }: Pro
                             </TooltipTrigger>
                             <TooltipContent side="left">Preview</TooltipContent>
                         </Tooltip>
-                    </div>
+                    )}
+                </div>
+
+                {!dir.error && (
+                    <FilePagination paging={dir.paging} onRefresh={dir.reload} refreshing={dir.loading} />
                 )}
             </div>
 

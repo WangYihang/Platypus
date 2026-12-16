@@ -1,0 +1,24 @@
+{
+    "pagination": {
+        "label": "分页",
+        "first": "第一页",
+        "prev": "上一页",
+        "next": "下一页",
+        "last": "最后一页",
+        "jump": "跳转到页",
+        "pageOf": "第 {{page}} 页，共 {{pages}} 页",
+        "page": "第 {{page}} 页",
+        "items_one": "{{formatted}} 项",
+        "items_other": "{{formatted}} 项",
+        "pageSize": "每页",
+        "asOf": "截至 {{time}}",
+        "asOfHint": "列表是该目录在此时刻的快照。刷新可重新读取。",
+        "refresh": "刷新",
+        "tooLarge": "此目录过大，无法排序、搜索或计数。按文件系统顺序逐页显示。"
+    },
+    "incomplete": {
+        "cursorOnly": "此 Agent 只能前后翻页，无法给出总数。升级 Agent 可跳页、查看总数，并对整个目录排序和搜索。",
+        "cut": "仅显示前 {{formatted}} 项；目录可能还有更多，但此 Agent 无法继续列出。升级 Agent 以查看其余部分。",
+        "scope": "搜索、排序和选择仅作用于当前页。"
+    }
+}

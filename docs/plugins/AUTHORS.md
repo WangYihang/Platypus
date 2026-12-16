@@ -190,6 +190,36 @@ The system plugins' `walk_dir_pages` helper (for example in
 `examples/plugins/system/sys-info/src/lib.rs`) implements this loop,
 including the release on early stop.
 
+For browsing across calls (the file browser's sorted pages with a total
+and page jumps), ask for a browse snapshot:
+
+```json
+{"path": "/var/log", "order": "snapshot", "snapshot": "", "offset": 0, "limit": 100,
+ "sort": "size", "desc": true, "dirs_first": true, "hide_hidden": false, "filter": "log"}
+```
+
+```json
+{"entries": [...], "order": "snapshot", "snapshot": "b1.…", "total": 289113, "dir_total": 289200,
+ "offset": 0, "taken_at_unix_nano": 1765880000000000000, "has_more": true}
+```
+
+The agent reads the directory once and keeps `{name, type}` per entry,
+sorted by name (natural, case-insensitive), outside the plugin. Pass the
+returned `snapshot` back to read further pages of the same point-in-time
+view: each page is a slice plus an `lstat` of its entries. `sort` is
+`name` (default), `size`, `mtime`, `mode` or `type`; the first three
+`lstat` every entry once per snapshot. `filter` (case-insensitive
+substring) and `hide_hidden` cover the whole snapshot, and `total`
+counts what matches. Snapshots are capped (1,000,000 entries each,
+64 MiB across all of them with least-recently-used eviction, 90 s idle);
+an expired or evicted id is rebuilt transparently and the reply carries
+the new id. A snapshot only serves the plugin, path and `fs.read`
+allowlist it was built for. A directory over the caps gets
+`"too_large": true` and a page in filesystem order; continue with
+`"fs_order": true` and an `offset`, which cannot sort, filter or count.
+Agents that support snapshots advertise the `listdir_snapshot` feature
+flag; others answer in name order without `"order"`.
+
 `host_fs_listdir` (plain path in, bare array out) is kept for older
 plugins. It returns only the first 10,000 entries in name order and
 gives no cursor; new plugins should use `host_fs_listdir_page`.

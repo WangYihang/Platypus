@@ -97,6 +97,9 @@ export async function PickDirectoryToSave(_title?: string): Promise<string> {
 //   GET    .../fs/read?path=&offset=&length=   → octet-stream
 //   PUT    .../fs/write?path=&append=&mkdirs=  → { bytes_written }
 //   GET    .../fs/list?path=&cursor=&limit=    → { entries, next_cursor, complete, paged }
+//   GET    .../fs/list?path=&browse=1&snapshot=&offset=&limit=&sort=&desc=&dirs_first=&hide_hidden=&q=&fs_order=
+//                                              → { entries, browse, snapshot, total, dir_total, offset,
+//                                                  has_more, taken_at, too_large, … } (#414)
 //   GET    .../fs/stat?path=                   → { entry }
 //   DELETE .../fs/remove?path=&recursive=      → 200 or 502
 //   POST   .../fs/rename?from=&to=             → 200 or 502
@@ -438,23 +441,130 @@ export async function ListDirPage(
 // (internal/api listDirAgentPageMax).
 export const LIST_DIR_AGENT_PAGE_MAX = 10_000;
 
-// ListDirAll pages through a whole directory. Use it for walks that
-// must see every entry (folder download); interactive listings use
-// ListDirPage so a huge directory renders its first page right away.
-// Throws when the agent cannot page and its listing may be cut, rather
-// than silently working from part of the directory.
-export async function ListDirAll(
+// Sort keys the agent's browse snapshots accept (#414).
+export type BrowseSort = "name" | "size" | "mtime" | "mode" | "type";
+
+// BrowseOptions select one page of a browse snapshot.
+//   - snapshot: the id from an earlier page; "" builds a fresh one.
+//   - offset/limit: the page.
+//   - sort/desc/dirsFirst/hideHidden/q: applied by the agent over the
+//     whole directory.
+//   - fsOrder: page a directory too large to snapshot in filesystem
+//     order (after a page said tooLarge).
+export interface BrowseOptions {
+    snapshot?: string;
+    offset?: number;
+    limit?: number;
+    sort?: BrowseSort;
+    desc?: boolean;
+    dirsFirst?: boolean;
+    hideHidden?: boolean;
+    q?: string;
+    fsOrder?: boolean;
+}
+
+// BrowsePage is one /fs/list browse reply.
+//   - browse: the agent served it from a snapshot, so sort, filter and
+//     offset applied to the whole directory. False from agents without
+//     snapshots: the page is a plain first page (nextCursor/complete/
+//     paged as in ListDirPage) and the fields below are unset.
+//   - total/dirTotal: entries matching the filter / in the directory;
+//     null when tooLarge.
+//   - takenAt: when the snapshot was read, in ms since the epoch.
+//   - tooLarge: over the agent's snapshot caps; the page is in
+//     filesystem order and only hasMore says whether another follows.
+export interface BrowsePage extends ListDirPage {
+    browse: boolean;
+    snapshot: string;
+    total: number | null;
+    dirTotal: number | null;
+    offset: number;
+    hasMore: boolean;
+    takenAt: number | null;
+    tooLarge: boolean;
+}
+
+function browseQuery(path: string, opts: BrowseOptions): URLSearchParams {
+    const q = new URLSearchParams({ path, browse: "1" });
+    const set = (key: string, value: string | number | boolean | undefined) => {
+        if (value === undefined || value === "" || value === false || value === 0) return;
+        q.set(key, value === true ? "1" : String(value));
+    };
+    set("snapshot", opts.snapshot);
+    set("offset", opts.offset);
+    set("limit", opts.limit);
+    set("sort", opts.sort === "name" ? undefined : opts.sort);
+    set("desc", opts.desc);
+    set("dirs_first", opts.dirsFirst);
+    set("hide_hidden", opts.hideHidden);
+    set("q", opts.q);
+    set("fs_order", opts.fsOrder);
+    return q;
+}
+
+interface BrowseReply {
+    entries?: V2FileEntry[];
+    next_cursor?: string;
+    complete?: boolean;
+    paged?: boolean;
+    browse?: boolean;
+    snapshot?: string;
+    total?: number;
+    dir_total?: number;
+    offset?: number;
+    has_more?: boolean;
+    taken_at?: string;
+    too_large?: boolean;
+}
+
+// browseFields maps the browse part of a reply; absent fields mean an
+// agent without snapshots.
+function browseFields(resp: BrowseReply): Omit<BrowsePage, keyof ListDirPage> {
+    const taken = resp.taken_at ? Date.parse(resp.taken_at) : NaN;
+    return {
+        browse: resp.browse ?? false,
+        snapshot: resp.snapshot || "",
+        total: resp.total ?? null,
+        dirTotal: resp.dir_total ?? null,
+        offset: resp.offset ?? 0,
+        hasMore: resp.has_more ?? false,
+        takenAt: Number.isNaN(taken) ? null : taken,
+        tooLarge: resp.too_large ?? false,
+    };
+}
+
+export async function ListDirBrowse(
     projectID: string,
     sessionHash: string,
     path: string,
+    opts: BrowseOptions = {},
+): Promise<BrowsePage> {
+    const resp = await apiJSON<BrowseReply>(fsURL(projectID, sessionHash, `list?${browseQuery(path, opts)}`));
+    const entries = (resp.entries || []).map(adaptEntry);
+    const nextCursor = resp.next_cursor || "";
+    return {
+        entries,
+        nextCursor,
+        complete: resp.complete ?? (nextCursor === "" && entries.length !== LIST_DIR_AGENT_PAGE_MAX),
+        paged: resp.paged ?? false,
+        ...browseFields(resp),
+    };
+}
+
+// listDirCursorWalk follows name-order cursors from `page` to the end.
+async function listDirCursorWalk(
+    projectID: string,
+    sessionHash: string,
+    path: string,
+    page: ListDirPage,
+    cursor: string,
 ): Promise<FileEntryDTO[]> {
     const out: FileEntryDTO[] = [];
-    let cursor = "";
     for (;;) {
-        const page = await ListDirPage(projectID, sessionHash, path, cursor);
         out.push(...page.entries);
         if (page.nextCursor && page.nextCursor !== cursor) {
             cursor = page.nextCursor;
+            page = await ListDirPage(projectID, sessionHash, path, cursor);
             continue;
         }
         if (!page.complete) {
@@ -464,6 +574,69 @@ export async function ListDirAll(
         }
         return out;
     }
+}
+
+// SNAPSHOT_WALK_ATTEMPTS bounds how often a walk restarts when its
+// snapshot is rebuilt under it (expired or evicted mid-walk).
+const SNAPSHOT_WALK_ATTEMPTS = 3;
+
+// listDirSnapshotWalk reads every page of the snapshot `first` came
+// from. Returns null when the snapshot kept being rebuilt mid-walk.
+async function listDirSnapshotWalk(
+    projectID: string,
+    sessionHash: string,
+    path: string,
+    first: BrowsePage,
+): Promise<FileEntryDTO[] | null> {
+    const out = [...first.entries];
+    let page = first;
+    let offset = 0;
+    while (page.hasMore) {
+        offset += LIST_DIR_AGENT_PAGE_MAX;
+        page = await ListDirBrowse(projectID, sessionHash, path, {
+            snapshot: first.snapshot,
+            offset,
+            limit: LIST_DIR_AGENT_PAGE_MAX,
+        });
+        // A rebuilt snapshot is a different point in time: its pages do
+        // not continue the ones already read.
+        if (!page.browse || page.snapshot !== first.snapshot) return null;
+        out.push(...page.entries);
+    }
+    return out;
+}
+
+// ListDirAll pages through a whole directory. Use it for walks that
+// must see every entry (folder download); interactive listings use
+// ListDirBrowse so a huge directory renders one page right away.
+//
+// It walks a browse snapshot when the agent has them (#414): one
+// directory read, one consistent view. A directory too large to
+// snapshot, or an agent without snapshots, is walked with name-order
+// cursors instead, which see every entry too. Never truncates: throws
+// when the agent cannot page and its listing may be cut, or when the
+// snapshot keeps being rebuilt mid-walk, rather than silently working
+// from part of the directory.
+export async function ListDirAll(
+    projectID: string,
+    sessionHash: string,
+    path: string,
+): Promise<FileEntryDTO[]> {
+    for (let attempt = 0; attempt < SNAPSHOT_WALK_ATTEMPTS; attempt++) {
+        const first = await ListDirBrowse(projectID, sessionHash, path, {
+            limit: LIST_DIR_AGENT_PAGE_MAX,
+        });
+        if (!first.browse) {
+            return listDirCursorWalk(projectID, sessionHash, path, first, "");
+        }
+        if (first.tooLarge) {
+            const page = await ListDirPage(projectID, sessionHash, path);
+            return listDirCursorWalk(projectID, sessionHash, path, page, "");
+        }
+        const all = await listDirSnapshotWalk(projectID, sessionHash, path, first);
+        if (all) return all;
+    }
+    throw new Error(`${path}: the directory listing kept changing under the walk; try again`);
 }
 
 // ListDir keeps the desktop binding's signature and returns the first
