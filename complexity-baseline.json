@@ -21,7 +21,7 @@
       "metric": "cognitive",
       "file": "cmd/platypus-server/main.go",
       "func": "buildRESTEngine",
-      "score": 29
+      "score": 17
     },
     {
       "lang": "go",

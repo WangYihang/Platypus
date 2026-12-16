@@ -12,7 +12,7 @@ import Card from "../components/Card";
 import Mono from "../components/Mono";
 import WizardCard from "../components/WizardCard";
 import { bootstrap, login } from "../lib/auth";
-import { readBootstrapSecret } from "../lib/bootstrapLink";
+import { initialBootstrapSecret } from "../lib/bootstrapLink";
 import { showAdminCreatedToast } from "../lib/bootstrapToast";
 import { defaultServerURL, getServer, listServers } from "../lib/servers";
 import { font, palette, space } from "../layout/theme";
@@ -74,7 +74,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
     const hasSavedServers = listServers().length > 0;
     // A first-admin link (#bootstrap=<secret>) opens the setup tab
     // pre-filled. Read once: the fragment is stripped on read.
-    const [linkSecret] = useState(() => (pinnedProfile ? null : readBootstrapSecret()));
+    const [linkSecret] = useState(() => initialBootstrapSecret(Boolean(pinnedProfile)));
 
     const loginForm = useForm<LoginFormValues>({
         resolver: zodResolver(loginSchema),
@@ -82,7 +82,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
     });
     const bootstrapForm = useForm<BootstrapFormValues>({
         resolver: zodResolver(bootstrapSchema),
-        defaultValues: { url: defaultURL, secret: linkSecret ?? "", username: "admin", password: "" },
+        defaultValues: { url: defaultURL, secret: linkSecret, username: "admin", password: "" },
     });
 
     async function doLogin(v: LoginFormValues) {

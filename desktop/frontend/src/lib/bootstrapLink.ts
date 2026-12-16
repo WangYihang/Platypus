@@ -26,3 +26,10 @@ export function readBootstrapSecret(): string | null {
     }
     return secret;
 }
+
+// initialBootstrapSecret is the Login form's starting secret: the link's
+// secret, or "" (always "" when re-authenticating a pinned server).
+export function initialBootstrapSecret(pinned: boolean): string {
+    if (pinned) return "";
+    return readBootstrapSecret() ?? "";
+}
