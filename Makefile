@@ -151,10 +151,12 @@ $(BIN_PATHS): $(PROTO_V2_OUT)
 
 # ---------- Quality gates ----------
 
-# 600s covers slow packages (api / storage / mesh) under -race; the
-# api suite alone runs ~150 tests that each spin up a fresh sqlite.
+# The timeout is per package. internal/api is the slowest: under -race
+# it takes ~8 minutes on an idle 4-core machine (each test spins up a
+# fresh sqlite), and well over 10 when the machine is busy, so 600s was
+# too tight.
 test:
-	$(GO) test -race -count=1 -timeout=600s ./...
+	$(GO) test -race -count=1 -timeout=1800s ./...
 
 # Tools run at a pinned version through `go run`, so no global install
 # (or a stale one built by an older Go) gets in the way. The toolchain
