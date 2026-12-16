@@ -1,4 +1,4 @@
-import { authFetch, authJSON } from "../auth";
+import { authFetch, authJSON, authJSONRevalidated } from "../auth";
 
 export interface Host {
     id: string;
@@ -11,6 +11,10 @@ export interface Host {
     os?: string;
     first_seen_at: string;
     last_seen_at: string;
+    // Server-computed presence (seen within the online window when the
+    // list was made). Prefer it via hostOnline(): a 304 from the list
+    // keeps last_seen_at as it was while the host stays online.
+    online?: boolean;
 
     // Rich agent-reported system info. All fields optional — older
     // agents or minimal hosts may leave most of them unset.
@@ -238,8 +242,10 @@ export interface SessionRow {
     disconnected_at?: string;
 }
 
+// listHosts revalidates by ETag: an unchanged list comes back as the
+// same array without the server sending it again (#435).
 export async function listHosts(pid: string): Promise<Host[]> {
-    const j = await authJSON<{ hosts: Host[] }>(`/api/v1/projects/${pid}/hosts`);
+    const j = await authJSONRevalidated<{ hosts: Host[] }>(`/api/v1/projects/${pid}/hosts`);
     return j.hosts;
 }
 

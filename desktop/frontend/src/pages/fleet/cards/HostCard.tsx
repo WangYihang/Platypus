@@ -7,7 +7,7 @@ import StatusPill from "../../../components/StatusPill";
 import { palette, radius, space } from "../../../layout/theme";
 import type { AgentUpgradeHost, Host } from "../../../lib/api";
 import AgentUpgradeBadge from "../AgentUpgradeBadge";
-import { fromNow, isOnline } from "../../../lib/time";
+import { hostLastSeen, hostOnline } from "../../../lib/time";
 
 import ApprovalActions from "./ApprovalActions";
 import Dim from "./Dim";
@@ -49,7 +49,7 @@ export default function HostCard({
     upgrade,
     latestAgentVersion,
 }: Props) {
-    const online = isOnline(host.last_seen_at);
+    const online = hostOnline(host);
     const primary =
         host.primary_alias ||
         host.hostname ||
@@ -197,7 +197,7 @@ export default function HostCard({
                         "fp pending"
                     )}
                 </span>
-                <span>{fromNow(host.last_seen_at)}</span>
+                <span>{hostLastSeen(host)}</span>
             </div>
 
             {pending && (

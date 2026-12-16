@@ -2,10 +2,12 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-vi.mock("../lib/auth", () => ({
-    authJSON: vi.fn(),
-    authFetch: vi.fn(),
-}));
+vi.mock("../lib/auth", () => {
+    const authJSON = vi.fn();
+    // The host roster is fetched with ETag revalidation; route it
+    // through the same mock.
+    return { authJSON, authFetch: vi.fn(), authJSONRevalidated: (path: string) => authJSON(path) };
+});
 vi.mock("../lib/notify", () => {
     const listeners = new Map<string, Set<(d: unknown) => void>>();
     return {

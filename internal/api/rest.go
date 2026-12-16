@@ -28,8 +28,8 @@ func CreateRESTfulAPIServer() *gin.Engine {
 	engine.Use(cors.New(cors.Config{
 		AllowOrigins:  []string{"*"},
 		AllowMethods:  []string{"GET", "POST", "DELETE", "PUT", "PATCH"},
-		AllowHeaders:  []string{"Origin", "Content-Type", "Authorization"},
-		ExposeHeaders: []string{"Content-Length"},
+		AllowHeaders:  []string{"Origin", "Content-Type", "Authorization", "If-None-Match"},
+		ExposeHeaders: []string{"Content-Length", "ETag"},
 		MaxAge:        12 * time.Hour,
 	}))
 

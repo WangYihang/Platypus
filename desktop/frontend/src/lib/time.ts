@@ -26,6 +26,26 @@ export function isOnline(lastSeenAt: string | Date | null | undefined): boolean 
     return Number.isFinite(t) && Date.now() - t < ONLINE_WINDOW_MS;
 }
 
+// HostPresence is the slice of a host row presence needs.
+export interface HostPresence {
+    online?: boolean;
+    last_seen_at?: string | null;
+}
+
+// hostOnline prefers the server's online flag: the host list is
+// revalidated by ETag, so its last_seen_at may be older than the host's
+// latest heartbeat while the host stays online.
+export function hostOnline(h: HostPresence): boolean {
+    return h.online ?? isOnline(h.last_seen_at);
+}
+
+// hostLastSeen renders "last seen" for a host: just now while it is
+// online (its heartbeat keeps last_seen_at within seconds), else the
+// time of its last heartbeat.
+export function hostLastSeen(h: HostPresence): string {
+    return hostOnline(h) ? fromNow(new Date()) : fromNow(h.last_seen_at);
+}
+
 // formatSeconds renders a non-negative integer second count as a human
 // duration: "5m", "1h 30m", "2d 3h", "1w 2d", "—" for invalid / blank.
 // Built for inline "= …" hints next to TTL inputs (F10) so users can

@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import StatusDot from "../../components/StatusDot";
 import { palette, space } from "../../layout/theme";
 import { Host } from "../../lib/api";
-import { isOnline } from "../../lib/time";
+import { hostOnline } from "../../lib/time";
 
 interface Props {
     project: { slug: string };
@@ -25,7 +25,7 @@ const HEADER_PX = 40;
 export default function HostHeaderBar({ project, host, actions }: Props) {
     const primary =
         host.primary_alias || host.hostname || host.machine_id?.slice(0, 8) || "unknown";
-    const online = isOnline(host.last_seen_at);
+    const online = hostOnline(host);
 
     return (
         <div

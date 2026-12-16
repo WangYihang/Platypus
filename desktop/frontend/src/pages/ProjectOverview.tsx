@@ -26,7 +26,7 @@ import {
 import { humanizeError } from "../lib/humanizeError";
 import { qk } from "../lib/queryKeys";
 import { useProjectHosts } from "../lib/queries/hosts";
-import { fromNow, isOnline } from "../lib/time";
+import { fromNow, hostOnline } from "../lib/time";
 
 interface Props {
     project: Project;
@@ -78,7 +78,7 @@ export default function ProjectOverview({ project, onOpenMembers }: Props) {
         });
     }
 
-    const onlineCount = hosts?.filter((h) => isOnline(h.last_seen_at)).length ?? 0;
+    const onlineCount = hosts?.filter((h) => hostOnline(h)).length ?? 0;
     const liveSessionsCount = sessions24h?.filter((s) => !s.disconnected_at).length ?? 0;
 
     const linePoints = useMemo<LinePoint[]>(

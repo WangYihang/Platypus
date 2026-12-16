@@ -18,7 +18,7 @@ import { pendingApprovalCount } from "../lib/api";
 import { HOST_SUBVIEWS } from "../lib/hostRoutes";
 import { qk } from "../lib/queryKeys";
 import { useProjectHosts } from "../lib/queries/hosts";
-import { isOnline } from "../lib/time";
+import { hostOnline } from "../lib/time";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -80,7 +80,7 @@ export default function HostsShell() {
         const list = hosts ?? [];
         let online = 0;
         for (const h of list) {
-            if (isOnline(h.last_seen_at)) online++;
+            if (hostOnline(h)) online++;
         }
         return { online, offline: list.length - online };
     }, [hosts]);

@@ -420,7 +420,14 @@ export const NotifyEvent = {
     TopologyNodeJoined: "topology.node_joined",
     TopologyNodeLeft: "topology.node_left",
     FileTransferUpdated: "file_transfer_updated",
+    // A project's host list changed (a host row, its latest scan, or
+    // who is online); data is HostsChangedPayload.
+    HostsChanged: "hosts.changed",
 } as const;
+
+export interface HostsChangedPayload {
+    project_id: string;
+}
 
 export interface HostSeenPayload {
     project_id: string;

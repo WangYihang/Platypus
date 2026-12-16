@@ -23,7 +23,7 @@ import { palette, space } from "../../layout/theme";
 import { Host } from "../../lib/api";
 import { qk } from "../../lib/queryKeys";
 import { useProjectHosts } from "../../lib/queries/hosts";
-import { fromNow, isOnline } from "../../lib/time";
+import { hostLastSeen, hostOnline } from "../../lib/time";
 
 import AgentUpgradeBadge from "./AgentUpgradeBadge";
 import { upgradeRowsByHostID, useAgentUpgradeSummary } from "./agentUpgrades";
@@ -79,7 +79,7 @@ export default function HostsPanel() {
         );
     }, [hosts, query]);
 
-    const onlineCount = hosts?.filter((h) => isOnline(h.last_seen_at)).length ?? 0;
+    const onlineCount = hosts?.filter((h) => hostOnline(h)).length ?? 0;
 
     return (
         <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
@@ -176,7 +176,7 @@ export default function HostsPanel() {
                                                 <div className="flex items-center gap-2">
                                                     <StatusDot
                                                         status={
-                                                            isOnline(h.last_seen_at)
+                                                            hostOnline(h)
                                                                 ? "online"
                                                                 : "offline"
                                                         }
@@ -235,7 +235,7 @@ export default function HostsPanel() {
                                                 )}
                                             </TableCell>
                                             <TableCell className="text-text-secondary">
-                                                {fromNow(h.last_seen_at)}
+                                                {hostLastSeen(h)}
                                             </TableCell>
                                         </TableRow>
                                     );

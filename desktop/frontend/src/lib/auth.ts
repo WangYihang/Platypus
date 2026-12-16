@@ -417,7 +417,9 @@ export async function authFetch(path: string, init: RequestInit = {}): Promise<R
         throw new StaleServerResponseError(id, active);
     }
 
-    if (!r.ok) {
+    // 304 only answers a request that sent If-None-Match; the caller
+    // that sent it handles it (see authJSONRevalidated).
+    if (!r.ok && r.status !== 304) {
         const body = await r.text();
         throw new Error(`${r.status}: ${body}`);
     }
@@ -427,6 +429,27 @@ export async function authFetch(path: string, init: RequestInit = {}): Promise<R
 export async function authJSON<T>(path: string, init?: RequestInit): Promise<T> {
     const r = await authFetch(path, init);
     return r.json();
+}
+
+// Bodies kept per server and path for authJSONRevalidated, with the
+// ETag the server sent them under.
+const revalidated = new Map<string, { etag: string; body: unknown }>();
+
+// authJSONRevalidated is authJSON for endpoints that send an ETag: it
+// sends If-None-Match with the last ETag for this path and, on 304,
+// returns the body it kept (the same object, so React Query sees no
+// change). An unchanged poll then costs the server two small queries
+// and the network no body.
+export async function authJSONRevalidated<T>(path: string): Promise<T> {
+    const key = `${getActiveServerId() ?? ""} ${path}`;
+    const prev = revalidated.get(key);
+    const r = await authFetch(path, prev ? { headers: { "If-None-Match": prev.etag } } : {});
+    if (r.status === 304 && prev) return prev.body as T;
+    const body = (await r.json()) as T;
+    const etag = r.headers.get("ETag");
+    if (etag) revalidated.set(key, { etag, body });
+    else revalidated.delete(key);
+    return body;
 }
 
 // --- Public (unauthenticated) probe --------------------------------

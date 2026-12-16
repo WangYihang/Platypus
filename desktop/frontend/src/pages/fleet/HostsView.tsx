@@ -7,7 +7,7 @@ import { useCurrentProject } from "../../layout/ProjectShell";
 import { palette, space } from "../../layout/theme";
 import { Host } from "../../lib/api";
 import { useProjectHostList } from "../../lib/queries/hosts";
-import { fromNow, isOnline } from "../../lib/time";
+import { hostLastSeen, hostOnline } from "../../lib/time";
 import { usePreference } from "../../lib/preferences";
 
 import { Input } from "@/components/ui/input";
@@ -222,7 +222,7 @@ function RailRow({
         host.hostname ||
         host.machine_id?.slice(0, 8) ||
         "unknown";
-    const status = isOnline(host.last_seen_at) ? "online" : "offline";
+    const status = hostOnline(host) ? "online" : "offline";
 
     return (
         <button
@@ -276,7 +276,7 @@ function RailRow({
                         textOverflow: "ellipsis",
                     }}
                 >
-                    {fromNow(host.last_seen_at)}
+                    {hostLastSeen(host)}
                 </span>
             </span>
         </button>

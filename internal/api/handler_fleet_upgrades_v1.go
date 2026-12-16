@@ -42,6 +42,9 @@ type FleetUpgradesHandler struct {
 	// latestVersion returns the agent build the distributor currently
 	// serves, "" when none is published or no distributor is set up.
 	latestVersion func(ctx context.Context) string
+	// versionCache keeps latestVersion's answer for the polled summary
+	// (#435); starting an upgrade still reads it fresh.
+	versionCache *versionCache
 	// maxConcurrency caps how many upgrades of one batch run at once.
 	maxConcurrency int
 	// record writes one activity row; activity.Record unless a test
@@ -72,6 +75,7 @@ func NewFleetUpgradesHandler(db *storage.DB, svc *core.AgentLinkService) *FleetU
 		db:             db,
 		svc:            svc,
 		latestVersion:  distributorAgentVersion,
+		versionCache:   newVersionCache(latestVersionTTL),
 		maxConcurrency: defaultBulkUpgradeConcurrency,
 		record:         activity.Record,
 		retention:      time.Hour,
@@ -156,7 +160,7 @@ func (h *FleetUpgradesHandler) Summary(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	out, err := h.summary(ctx, c.Param("pid"), h.latestVersion(ctx))
+	out, err := h.summary(ctx, c.Param("pid"), h.versionCache.get(ctx, h.latestVersion))
 	if err != nil {
 		log.Warn("agent upgrades: summary for %s: %v", c.Param("pid"), err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "build upgrade summary"})

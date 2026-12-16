@@ -15,7 +15,7 @@ import {
     listInstallPlatforms,
 } from "../../lib/api";
 import { qk } from "../../lib/queryKeys";
-import { fromNow } from "../../lib/time";
+import { fromNow, hostLastSeen } from "../../lib/time";
 import {
     Table,
     TableBody,
@@ -387,7 +387,7 @@ function IdentityCard({
                         value: <Mono size={11}>{host.fingerprint}</Mono>,
                     },
                     { label: "first seen", value: fromNow(host.first_seen_at) },
-                    { label: "last seen", value: fromNow(host.last_seen_at) },
+                    { label: "last seen", value: hostLastSeen(host) },
                     {
                         label: "approval",
                         value: <ApprovalStatusPill status={host.approval_status} />,

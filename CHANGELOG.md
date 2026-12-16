@@ -7,6 +7,24 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Breaking changes
 
+- **#435** `GET /api/v1/projects/:pid/hosts` sends an `ETag` and answers
+  `If-None-Match` with `304 Not Modified` (no body) while nothing the
+  host cards show has changed: host rows, approval, version, archive,
+  latest scan summary, and which hosts are online. The heartbeat that
+  only moves `last_seen_at` does not change the ETag, so each host now
+  carries a server-computed `online` flag; clients should use it rather
+  than recompute presence from a `last_seen_at` a 304 may have left
+  stale (the UI shows an online host as seen "a few seconds ago").
+  CORS allows `If-None-Match` and exposes `ETag`. The server pushes
+  `hosts.changed` (`{"project_id"}`) over `/notify` when a project's
+  list changes, checked every 3s while a browser is connected;
+  migration 000044 adds the per-project revision its triggers keep.
+  The Fleet cards poll every 4s only while an install or approval is
+  pending, otherwise every 30s with `/notify` connected (refetching on
+  each push) or every 15s without. The agent upgrade summary reuses
+  the release manifest's agent version for 30s; starting an upgrade
+  still reads it fresh.
+
 - **#430** `GET /api/v1/projects/:pid/security-findings` pages by
   cursor instead of page number: pass `limit` (default 50, max 200)
   and the previous page's `next_cursor` as `cursor`; `page` and

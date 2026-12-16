@@ -1,0 +1,248 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"sort"
+	"testing"
+	"time"
+
+	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/user"
+)
+
+type hostListProbe struct {
+	t     *testing.T
+	r     http.Handler
+	tok   string
+	path  string
+	etag  string
+	hosts []hostResponse
+}
+
+// get polls the list the way the fleet page does: If-None-Match with
+// the last ETag. It returns the status and remembers a new body/ETag.
+func (p *hostListProbe) get() int {
+	p.t.Helper()
+	req := httptest.NewRequest("GET", p.path, nil)
+	req.Header.Set("Authorization", "Bearer "+p.tok)
+	if p.etag != "" {
+		req.Header.Set("If-None-Match", p.etag)
+	}
+	w := httptest.NewRecorder()
+	p.r.ServeHTTP(w, req)
+	switch w.Code {
+	case http.StatusNotModified:
+		if w.Body.Len() != 0 {
+			p.t.Fatalf("304 with a body: %q", w.Body.String())
+		}
+		if got := w.Header().Get("ETag"); got != p.etag {
+			p.t.Fatalf("304 ETag = %s; want %s", got, p.etag)
+		}
+	case http.StatusOK:
+		var resp struct {
+			Hosts []hostResponse `json:"hosts"`
+		}
+		if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+			p.t.Fatal(err)
+		}
+		p.hosts = resp.Hosts
+		p.etag = w.Header().Get("ETag")
+		if p.etag == "" {
+			p.t.Fatal("200 without ETag")
+		}
+	default:
+		p.t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
+	}
+	return w.Code
+}
+
+// The ETag changes with everything a fleet card shows (presence,
+// approval, version, scan summary, archive) and nothing else, so an
+// unchanged poll is a bodiless 304 and a changed one is a fresh 200.
+func TestHosts_ListETag(t *testing.T) {
+	r, db := hostsTestSetup(t)
+	ctx := context.Background()
+	admin := seedUserForAPITest(t, db, "admin", user.RoleAdmin)
+	proj := seedProjectForAPITest(t, db, "prod", admin)
+	other := seedProjectForAPITest(t, db, "other", admin)
+	ident := &storage.HostIdentity{
+		ProjectID: proj.ID, MachineID: "m1", Fingerprint: "fp1", Hostname: "alpha",
+		AgentID: "agent-1", BuildVersion: "v2.0.0", SeenAt: time.Now().UTC(),
+	}
+	host, err := db.Hosts().Upsert(ctx, ident)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := &hostListProbe{t: t, r: r, tok: mintBearerForUserID(t, db, admin.ID, user.RoleAdmin),
+		path: "/api/v1/projects/" + proj.ID + "/hosts"}
+
+	if p.get() != http.StatusOK || len(p.hosts) != 1 || !p.hosts[0].Online {
+		t.Fatalf("first poll: %+v", p.hosts)
+	}
+	unchanged := func(name string, fn func() error) {
+		t.Helper()
+		if err := fn(); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if code := p.get(); code != http.StatusNotModified {
+			t.Fatalf("%s: status %d; want 304", name, code)
+		}
+	}
+	changed := func(name string, fn func() error, check func(h []hostResponse) bool) {
+		t.Helper()
+		before := p.etag
+		if err := fn(); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if code := p.get(); code != http.StatusOK || p.etag == before {
+			t.Fatalf("%s: status %d etag %s -> %s; want 200 and a new ETag", name, code, before, p.etag)
+		}
+		if !check(p.hosts) {
+			t.Fatalf("%s: body does not show the change: %+v", name, p.hosts)
+		}
+		if code := p.get(); code != http.StatusNotModified {
+			t.Fatalf("%s: repeat poll status %d; want 304", name, code)
+		}
+	}
+
+	unchanged("nothing", func() error { return nil })
+	unchanged("heartbeat", func() error { return db.Hosts().TouchLastSeen(ctx, "agent-1", time.Now().UTC()) })
+	unchanged("other project's host", func() error {
+		_, err := db.Hosts().Upsert(ctx, &storage.HostIdentity{ProjectID: other.ID, MachineID: "m9", Fingerprint: "fp9", SeenAt: time.Now().UTC()})
+		return err
+	})
+
+	changed("approval", func() error {
+		return db.Hosts().Approve(ctx, host.ID, admin.ID, "ok", time.Now().UTC())
+	}, func(h []hostResponse) bool { return h[0].ApprovalStatus == "approved" })
+	changed("version", func() error {
+		ident.BuildVersion, ident.SeenAt = "v2.1.0", time.Now().UTC()
+		_, err := db.Hosts().Upsert(ctx, ident)
+		return err
+	}, func(h []hostResponse) bool { return h[0].BuildVersion == "v2.1.0" })
+	changed("scan summary", func() error {
+		saveScan(t, db, proj.ID, host.ID, 100, storage.SeverityHigh)
+		return nil
+	}, func(h []hostResponse) bool {
+		return h[0].SecuritySeverityCounts != nil && h[0].SecuritySeverityCounts.High == 1
+	})
+	changed("newer scan", func() error {
+		saveScan(t, db, proj.ID, host.ID, 200, storage.SeverityCritical)
+		return nil
+	}, func(h []hostResponse) bool { return h[0].SecurityScannedAtUnix == 200 })
+	changed("goes offline", func() error {
+		return db.Hosts().TouchLastSeen(ctx, "agent-1", time.Now().Add(-2*hostOnlineWindow).UTC())
+	}, func(h []hostResponse) bool { return !h[0].Online })
+	changed("comes online", func() error {
+		return db.Hosts().TouchLastSeen(ctx, "agent-1", time.Now().UTC())
+	}, func(h []hostResponse) bool { return h[0].Online })
+	changed("archive", func() error {
+		return db.Hosts().Archive(ctx, host.ID, admin.ID, "gone", time.Now().UTC())
+	}, func(h []hostResponse) bool { return len(h) == 0 })
+	changed("restore", func() error {
+		return db.Hosts().Restore(ctx, host.ID)
+	}, func(h []hostResponse) bool { return len(h) == 1 })
+}
+
+func TestHosts_ListETag_IfNoneMatchForms(t *testing.T) {
+	etag := `"hl-abc"`
+	for header, want := range map[string]bool{
+		`"hl-abc"`:             true,
+		`W/"hl-abc"`:           true,
+		`"x", "hl-abc"`:        true,
+		`*`:                    true,
+		`"hl-abd"`:             false,
+		``:                     false,
+		`hl-abc`:               false,
+		`"x",W/"y" , "hl-abc"`: true,
+	} {
+		if got := etagMatches(header, etag); got != want {
+			t.Errorf("etagMatches(%q) = %v; want %v", header, got, want)
+		}
+	}
+}
+
+// The notifier pushes hosts.changed for exactly the projects whose
+// list ETag moved, stays quiet otherwise, and does no work while
+// nobody is connected.
+func TestHostListNotifier_PublishesChangedProjects(t *testing.T) {
+	_, db := hostsTestSetup(t)
+	ctx := context.Background()
+	admin := seedUserForAPITest(t, db, "admin", user.RoleAdmin)
+	a := seedProjectForAPITest(t, db, "a", admin)
+	b := seedProjectForAPITest(t, db, "b", admin)
+	hostA, err := db.Hosts().Upsert(ctx, &storage.HostIdentity{ProjectID: a.ID, MachineID: "ma", Fingerprint: "fa", AgentID: "ag-a", SeenAt: time.Now().UTC()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Hosts().Upsert(ctx, &storage.HostIdentity{ProjectID: b.ID, MachineID: "mb", Fingerprint: "fb", AgentID: "ag-b", SeenAt: time.Now().UTC()}); err != nil {
+		t.Fatal(err)
+	}
+
+	var published []string
+	n := &HostListNotifier{db: db, now: time.Now, listeners: func() int { return 1 },
+		publish: func(pid string) { published = append(published, pid) }}
+	tick := func() []string {
+		t.Helper()
+		published = nil
+		if err := n.tick(ctx); err != nil {
+			t.Fatal(err)
+		}
+		sort.Strings(published)
+		return published
+	}
+
+	if got := tick(); len(got) != 0 {
+		t.Fatalf("baseline tick published %v", got)
+	}
+	_ = db.Hosts().TouchLastSeen(ctx, "ag-a", time.Now().UTC())
+	if got := tick(); len(got) != 0 {
+		t.Fatalf("heartbeat published %v", got)
+	}
+	_ = db.Hosts().Approve(ctx, hostA.ID, admin.ID, "", time.Now().UTC())
+	if got := tick(); len(got) != 1 || got[0] != a.ID {
+		t.Fatalf("approval published %v; want [%s]", got, a.ID)
+	}
+	_ = db.Hosts().TouchLastSeen(ctx, "ag-b", time.Now().Add(-time.Hour).UTC())
+	if got := tick(); len(got) != 1 || got[0] != b.ID {
+		t.Fatalf("presence change published %v; want [%s]", got, b.ID)
+	}
+
+	// Run skips ticks while nobody listens and starts a new baseline.
+	ctx2, cancel := context.WithCancel(ctx)
+	n.interval = time.Millisecond
+	n.listeners = func() int { return 0 }
+	done := make(chan struct{})
+	go func() { n.Run(ctx2); close(done) }()
+	time.Sleep(20 * time.Millisecond)
+	cancel()
+	<-done
+	if n.last != nil || len(published) != 1 {
+		t.Fatalf("idle Run: last=%v published=%v", n.last, published)
+	}
+}
+
+func TestVersionCache_ReusesWithinTTL(t *testing.T) {
+	now := time.Unix(1000, 0)
+	c := newVersionCache(30 * time.Second)
+	c.now = func() time.Time { return now }
+	calls := 0
+	version := "v1"
+	fetch := func(context.Context) string { calls++; return version }
+
+	if got := c.get(context.Background(), fetch); got != "v1" || calls != 1 {
+		t.Fatalf("first get = %q after %d fetches", got, calls)
+	}
+	version = "v2"
+	now = now.Add(29 * time.Second)
+	if got := c.get(context.Background(), fetch); got != "v1" || calls != 1 {
+		t.Fatalf("within TTL: %q after %d fetches; want cached v1", got, calls)
+	}
+	now = now.Add(2 * time.Second)
+	if got := c.get(context.Background(), fetch); got != "v2" || calls != 2 {
+		t.Fatalf("after TTL: %q after %d fetches; want v2 from a second fetch", got, calls)
+	}
+}

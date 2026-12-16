@@ -246,6 +246,22 @@ func itemsByAgent(b upgradeBatchJSON) map[string]upgradeBatchItemJSON {
 
 const needsUpgrade = plugincompat.NeedsUpgradePrefix + "missing host_fs_listdir_page"
 
+// Polled summaries reuse the manifest version for latestVersionTTL
+// instead of reading the release manifest on every request (#435).
+func TestFleetUpgradeSummary_CachesLatestVersion(t *testing.T) {
+	e := newFleetTestEnv(t, "")
+	reads := 0
+	e.h.latestVersion = func(context.Context) string { reads++; return "1.6.0" }
+	for i := 0; i < 3; i++ {
+		if s := e.summary(t); s.LatestAgentVersion != "1.6.0" {
+			t.Fatalf("summary %d: latest = %q", i, s.LatestAgentVersion)
+		}
+	}
+	if reads != 1 {
+		t.Fatalf("manifest read %d times for 3 summaries; want 1", reads)
+	}
+}
+
 func TestFleetUpgradeSummary_Aggregates(t *testing.T) {
 	e := newFleetTestEnv(t, "1.6.0")
 	ctx := context.Background()
@@ -297,7 +313,9 @@ func TestFleetUpgradeSummary_Aggregates(t *testing.T) {
 	}
 
 	// Without a published build nothing is "outdated"; blocks still count.
+	// (A fresh cache: the summary keeps the version for latestVersionTTL.)
 	e.h.latestVersion = func(context.Context) string { return "" }
+	e.h.versionCache = newVersionCache(latestVersionTTL)
 	if s := e.summary(t); s.AffectedHosts != 2 || s.OutdatedHosts != 0 {
 		t.Fatalf("no distributor: %+v", s)
 	}

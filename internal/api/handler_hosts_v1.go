@@ -71,6 +71,11 @@ type hostResponse struct {
 	OS                  string    `json:"os,omitempty"`
 	FirstSeenAt         time.Time `json:"first_seen_at"`
 	LastSeenAt          time.Time `json:"last_seen_at"`
+	// Online: seen within hostOnlineWindow when the response was made.
+	// Clients use it rather than recomputing from LastSeenAt, which a
+	// 304 from the list endpoint can leave stale while the host stays
+	// online.
+	Online bool `json:"online"`
 
 	ApprovalStatus    string     `json:"approval_status"`
 	ApprovalDecidedAt *time.Time `json:"approval_decided_at,omitempty"`
@@ -169,6 +174,7 @@ func toHostResponse(h *storage.Host) hostResponse {
 		OS:                  h.OS,
 		FirstSeenAt:         h.FirstSeenAt,
 		LastSeenAt:          h.LastSeenAt,
+		Online:              hostOnline(h.LastSeenAt, time.Now()),
 		AgentID:             h.AgentID,
 		Arch:                h.Arch,
 		Platform:            h.Platform,
@@ -220,14 +226,34 @@ func toHostResponse(h *storage.Host) hostResponse {
 // fleet card grid can render the severity indicator without N+1
 // requests. Hosts without a scan keep nil counts so the UI stays
 // honest about "never scanned" vs "scanned and clean".
+//
+// The response carries an ETag (see hostListETag); a request whose
+// If-None-Match names the current one gets 304 with no body, after two
+// small queries and without loading the hosts. The ETag is computed
+// before the rows are read, so a change racing the request can only
+// make the next poll refetch, never hide a change behind a 304.
 func (h *HostsHandler) List(c *gin.Context) {
 	pid := c.Param("pid")
-	hosts, err := h.db.Hosts().ListByProject(c.Request.Context(), pid)
+	ctx := c.Request.Context()
+	now := time.Now()
+	rev, seen, err := h.db.Hosts().HostListRevision(ctx, pid)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "list hosts"})
 		return
 	}
-	summaries, err := h.db.SecurityScans().LatestSummariesForProject(c.Request.Context(), pid)
+	etag := hostListETag(rev, seen, now)
+	c.Header("ETag", etag)
+	c.Header("Cache-Control", "private, no-cache")
+	if etagMatches(c.GetHeader("If-None-Match"), etag) {
+		c.Status(http.StatusNotModified)
+		return
+	}
+	hosts, err := h.db.Hosts().ListByProject(ctx, pid)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "list hosts"})
+		return
+	}
+	summaries, err := h.db.SecurityScans().LatestSummariesForProject(ctx, pid)
 	if err != nil {
 		// Don't fail the whole list response over the enrichment —
 		// log and continue with empty summaries.
@@ -238,6 +264,7 @@ func (h *HostsHandler) List(c *gin.Context) {
 	out := make([]hostResponse, 0, len(hosts))
 	for _, host := range hosts {
 		row := toHostResponse(host)
+		row.Online = hostOnline(host.LastSeenAt, now)
 		if s, ok := summaries[host.ID]; ok {
 			counts := s.Counts
 			row.SecuritySeverityCounts = &counts

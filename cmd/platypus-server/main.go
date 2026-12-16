@@ -674,6 +674,9 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	var archiveBroadcaster *api.EventBroadcaster
 	if core.Ctx.NotifyWebSocket != nil {
 		archiveBroadcaster = api.NewEventBroadcasterFromMelody(core.Ctx.NotifyWebSocket)
+		// Fleet cards refetch (by ETag) when their project's host list
+		// changes instead of polling fast (#435).
+		go api.NewHostListNotifier(db, core.Ctx.NotifyWebSocket).Run(ctx)
 	}
 	previewSigner, err := api.NewPreviewSigner()
 	if err != nil {

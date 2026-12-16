@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
@@ -7,11 +7,11 @@ import EmptyState from "../../components/EmptyState";
 import FilterToolbar from "../../components/FilterToolbar";
 import { useCurrentProject } from "../../layout/ProjectShell";
 import { space } from "../../layout/theme";
-import { listInstallArtifacts } from "../../lib/api";
+import { type Host, type InstallArtifactListItem, listInstallArtifacts } from "../../lib/api";
 import { qk } from "../../lib/queryKeys";
 import { useProjectHosts } from "../../lib/queries/hosts";
 import { humanizeError } from "../../lib/humanizeError";
-import { isOnline } from "../../lib/time";
+import { hostOnline } from "../../lib/time";
 
 import CardGridSkeleton from "./cards/CardGridSkeleton";
 import EnrollAgentTile from "./cards/EnrollAgentTile";
@@ -19,6 +19,7 @@ import HostCard from "./cards/HostCard";
 import PendingArtifactCard from "./cards/PendingArtifactCard";
 import { useApprovalMutations } from "./cards/useApprovalMutations";
 import { upgradeRowsByHostID, useAgentUpgradeSummary } from "./agentUpgrades";
+import { fleetHasPending, fleetPollInterval, useHostsPush } from "./fleetPolling";
 
 // HostsCardPanel renders the Fleet inventory as a responsive grid of
 // cards. After the 2026-04 enrollment IA pass, the grid composes
@@ -36,28 +37,40 @@ import { upgradeRowsByHostID, useAgentUpgradeSummary } from "./agentUpgrades";
 //                              jump to /fleet/approvals for the
 //                              common single-host case).
 //
-// The two underlying queries (hosts, install artifacts) poll on a
-// short interval so the visual transition `pending placeholder` →
-// `pending host with approve buttons` → `approved host` happens
-// without manual refresh.
-const POLL_INTERVAL_MS = 4000;
-
+// The two underlying queries (hosts, install artifacts) poll so the
+// visual transition `pending placeholder` → `pending host with approve
+// buttons` → `approved host` happens without manual refresh: fast
+// while something is pending, slowly otherwise, and at once when the
+// server pushes a host-list change (see fleetPolling.ts).
 export default function HostsCardPanel() {
     const project = useCurrentProject();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const [query, setQuery] = useState("");
 
+    const artifactsKey = useMemo(() => ["installArtifactsActive", project.id] as const, [project.id]);
+    const refresh = useCallback(() => {
+        void queryClient.invalidateQueries({ queryKey: qk.hosts(project.id) });
+        void queryClient.invalidateQueries({ queryKey: artifactsKey });
+    }, [queryClient, project.id, artifactsKey]);
+    const pushed = useHostsPush(project.id, refresh);
+    // Read from the cache so the interval can be chosen before the
+    // queries below are declared; they re-render this on new data.
+    const pending = fleetHasPending(
+        queryClient.getQueryData<Host[]>(qk.hosts(project.id)),
+        queryClient.getQueryData<InstallArtifactListItem[]>(artifactsKey),
+    );
+    const pollMs = fleetPollInterval({ pending, pushed });
+
     const hostsQuery = useProjectHosts(project.id, {
-        refetchInterval: POLL_INTERVAL_MS,
+        refetchInterval: pollMs,
     });
     const { data: upgrades } = useAgentUpgradeSummary(project.id);
     const upgradeByHost = useMemo(() => upgradeRowsByHostID(upgrades), [upgrades]);
-    const artifactsKey = ["installArtifactsActive", project.id] as const;
     const artifactsQuery = useQuery({
         queryKey: artifactsKey,
         queryFn: () => listInstallArtifacts(project.id, false),
-        refetchInterval: POLL_INTERVAL_MS,
+        refetchInterval: pollMs,
     });
 
     const hosts = hostsQuery.data ?? null;
@@ -66,11 +79,6 @@ export default function HostsCardPanel() {
     // hands them a fresh array every time, which defeats the
     // memoisation entirely and re-runs the effects on every render.
     const artifacts = useMemo(() => artifactsQuery.data ?? [], [artifactsQuery.data]);
-
-    function refresh() {
-        void queryClient.invalidateQueries({ queryKey: qk.hosts(project.id) });
-        void queryClient.invalidateQueries({ queryKey: artifactsKey });
-    }
 
     useEffect(() => {
         if (hostsQuery.error) {
@@ -100,7 +108,7 @@ export default function HostsCardPanel() {
         );
     }, [artifacts, query]);
 
-    const onlineCount = hosts?.filter((h) => isOnline(h.last_seen_at)).length ?? 0;
+    const onlineCount = hosts?.filter((h) => hostOnline(h)).length ?? 0;
     const loading = hostsQuery.isFetching || artifactsQuery.isFetching;
 
     const { approveMu, rejectMu } = useApprovalMutations(project.id);
