@@ -359,12 +359,12 @@ func parseFlags() (*config.Options, string) {
 		exitConfigError(fileErr)
 	}
 	parser.FatalIfErrorf(err)
-	if err := cli.Options.Resolve(); err != nil {
+	if err := cli.Resolve(); err != nil {
 		exitConfigError(err)
 	}
 	command := kctx.Command()
 	if command != "config print" {
-		if err := cli.Options.Check(); err != nil {
+		if err := cli.Check(); err != nil {
 			exitConfigError(err)
 		}
 	}
