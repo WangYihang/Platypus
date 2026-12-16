@@ -704,153 +704,103 @@ const DOCKER_CONTAINERS: &str = "/var/lib/docker/containers";
 /// gather collects evidence from every source and resolves it.
 pub fn gather(h: &mut dyn Host, excludes: &Excludes, budget: &mut Budget) -> DeriveReport {
     let mut c = Candidates::default();
+    gather_web_servers(h, budget, &mut c);
+    gather_systemd(h, budget, &mut c);
+    gather_cron(h, budget, &mut c);
+    gather_docker(h, budget, &mut c);
+    let notes = gather_processes(h, budget, &mut c);
+    let mut rep = resolve(h, c, excludes, budget);
+    rep.notes.extend(notes);
+    rep
+}
 
-    // nginx
-    for f in NGINX_FILES {
+/// add_from_files parses each readable file of `files` for paths.
+fn add_from_files(
+    h: &mut dyn Host,
+    budget: &mut Budget,
+    c: &mut Candidates,
+    files: &[&str],
+    parse: fn(&str) -> Vec<String>,
+    source: &'static str,
+) {
+    for f in files {
         if let Some(s) = read_evidence(h, f, budget) {
-            c.add_all(nginx_paths(&s), "nginx");
+            c.add_all(parse(&s), source);
         }
     }
-    for d in NGINX_DIRS {
-        for (_, s) in read_dir_files(h, d, |_| true, budget) {
-            c.add_all(nginx_paths(&s), "nginx");
+}
+
+/// add_from_dirs parses the files of each of `dirs` whose names pass
+/// `want` for paths.
+fn add_from_dirs(
+    h: &mut dyn Host,
+    budget: &mut Budget,
+    c: &mut Candidates,
+    dirs: &[&str],
+    want: fn(&str) -> bool,
+    parse: fn(&str) -> Vec<String>,
+    source: &'static str,
+) {
+    for d in dirs {
+        for (_, s) in read_dir_files(h, d, want, budget) {
+            c.add_all(parse(&s), source);
         }
     }
-    // apache
-    for f in APACHE_FILES {
-        if let Some(s) = read_evidence(h, f, budget) {
-            c.add_all(apache_paths(&s), "apache");
+}
+
+/// gather_web_servers: nginx and apache roots and aliases.
+fn gather_web_servers(h: &mut dyn Host, budget: &mut Budget, c: &mut Candidates) {
+    add_from_files(h, budget, c, NGINX_FILES, nginx_paths, "nginx");
+    add_from_dirs(h, budget, c, NGINX_DIRS, |_| true, nginx_paths, "nginx");
+    add_from_files(h, budget, c, APACHE_FILES, apache_paths, "apache");
+    add_from_dirs(h, budget, c, APACHE_DIRS, |n| n.ends_with(".conf"), apache_paths, "apache");
+}
+
+/// gather_systemd: units written by the admin (vendor units under /lib
+/// are distro packages, not applications).
+fn gather_systemd(h: &mut dyn Host, budget: &mut Budget, c: &mut Candidates) {
+    add_from_dirs(h, budget, c, SYSTEMD_DIRS, |n| n.ends_with(".service"), systemd_paths, "systemd");
+}
+
+/// gather_cron: system crontab, cron.d and per-user crontabs.
+fn gather_cron(h: &mut dyn Host, budget: &mut Budget, c: &mut Candidates) {
+    add_from_files(h, budget, c, CRON_FILES, cron_paths, "cron");
+    add_from_dirs(h, budget, c, CRON_DIRS, |n| !n.starts_with('.'), cron_paths, "cron");
+}
+
+/// gather_docker: bind mounts of the containers docker knows about.
+fn gather_docker(h: &mut dyn Host, budget: &mut Budget, c: &mut Candidates) {
+    let ids = match list_dir(h, DOCKER_CONTAINERS, MAX_CONTAINERS) {
+        Ok((ids, _)) => ids,
+        Err(_) => return,
+    };
+    budget.charge(ids.len() as u64);
+    for id in ids.into_iter().filter(|e| e.is_dir) {
+        let base = format!("{DOCKER_CONTAINERS}/{}", id.name);
+        if let Some(s) = read_evidence(h, &format!("{base}/hostconfig.json"), budget) {
+            c.add_all(docker_hostconfig_paths(&s), "docker");
+        }
+        if let Some(s) = read_evidence(h, &format!("{base}/config.v2.json"), budget) {
+            c.add_all(docker_config_v2_paths(&s), "docker");
         }
     }
-    for d in APACHE_DIRS {
-        for (_, s) in read_dir_files(h, d, |n| n.ends_with(".conf"), budget) {
-            c.add_all(apache_paths(&s), "apache");
-        }
-    }
-    // systemd units written by the admin (vendor units under /lib are
-    // distro packages, not applications).
-    for d in SYSTEMD_DIRS {
-        for (_, s) in read_dir_files(h, d, |n| n.ends_with(".service"), budget) {
-            c.add_all(systemd_paths(&s), "systemd");
-        }
-    }
-    // cron
-    for f in CRON_FILES {
-        if let Some(s) = read_evidence(h, f, budget) {
-            c.add_all(cron_paths(&s), "cron");
-        }
-    }
-    for d in CRON_DIRS {
-        for (_, s) in read_dir_files(h, d, |n| !n.starts_with('.'), budget) {
-            c.add_all(cron_paths(&s), "cron");
-        }
-    }
-    // docker bind mounts
-    if let Ok((ids, _)) = list_dir(h, DOCKER_CONTAINERS, MAX_CONTAINERS) {
-        budget.charge(ids.len() as u64);
-        for id in ids.into_iter().filter(|e| e.is_dir) {
-            let base = format!("{DOCKER_CONTAINERS}/{}", id.name);
-            if let Some(s) = read_evidence(h, &format!("{base}/hostconfig.json"), budget) {
-                c.add_all(docker_hostconfig_paths(&s), "docker");
-            }
-            if let Some(s) = read_evidence(h, &format!("{base}/config.v2.json"), budget) {
-                c.add_all(docker_config_v2_paths(&s), "docker");
-            }
-        }
-    }
-    // processes
+}
+
+/// gather_processes adds the paths running processes point at and
+/// returns notes on what could not be read exactly.
+fn gather_processes(h: &mut dyn Host, budget: &mut Budget, c: &mut Candidates) -> Vec<String> {
     let mut notes = Vec::new();
-    let mut pids: Vec<u32> = Vec::new();
-    match list_dir(h, "/proc", 200_000) {
-        Ok((entries, _)) => {
-            budget.charge(entries.len() as u64);
-            pids = entries
-                .into_iter()
-                .filter(|e| e.is_dir)
-                .filter_map(|e| e.name.parse::<u32>().ok())
-                .filter(|p| *p > 0)
-                .collect();
-            pids.sort_unstable();
-        }
-        Err(e) if is_denied(&e) || !is_not_found(&e) => {
-            notes.push(format!("process evidence unavailable: {e}"));
-        }
-        Err(_) => {}
-    }
-    if pids.len() > MAX_DERIVE_PIDS {
-        notes.push(format!(
-            "process evidence: inspected the first {MAX_DERIVE_PIDS} of {} processes",
-            pids.len()
-        ));
-        pids.truncate(MAX_DERIVE_PIDS);
-    }
+    let pids = derive_pids(h, budget, &mut notes);
     // The agent's own mount namespace: a process in another one (a
     // container) sees a different filesystem, so its paths are not
     // paths on this host.
     let own_mnt = h.readlink("/proc/self/ns/mnt").ok();
     let (mut via_readlink, mut approximated) = (0u32, 0u32);
     for pid in pids {
-        let raw = match read_evidence(h, &format!("/proc/{pid}/cmdline"), budget) {
-            Some(s) if !s.is_empty() => s,
-            _ => continue, // kernel thread, exited, or unreadable
-        };
-        let ev = parse_cmdline(&raw);
-        budget.charge(1);
-        let exe = h.readlink(&format!("/proc/{pid}/exe")).ok().and_then(|t| parse_proc_link(&t));
-        let useful = exe.as_ref().is_some_and(|e| !is_system_path(&e.path))
-            || ev.argv0.as_ref().is_some_and(|p| !is_system_path(p))
-            || ev.abs.iter().any(|p| !is_system_path(p))
-            || !ev.relative_scripts.is_empty();
-        if !useful {
-            continue;
-        }
-        if foreign_mount_ns(h, own_mnt.as_deref(), pid, budget) {
-            continue;
-        }
-        // /proc/<pid>/exe when the agent may read it (same user, or
-        // root); argv[0] otherwise.
-        let mut approx = false;
-        match exe.as_ref().and_then(exe_candidate) {
-            Some(p) => c.add(p, "process"),
-            None => {
-                approx = true;
-                if let Some(p) = ev.argv0 {
-                    c.add(p, "process");
-                }
-            }
-        }
-        for p in ev.abs {
-            c.add(p, "process");
-        }
-        if !ev.relative_scripts.is_empty() {
-            // /proc/<pid>/cwd when readable; otherwise the PWD the
-            // process was started with, which misses a later chdir.
-            budget.charge(1);
-            let cwd = h
-                .readlink(&format!("/proc/{pid}/cwd"))
-                .ok()
-                .and_then(|t| parse_proc_link(&t))
-                .filter(|l| !l.deleted)
-                .map(|l| l.path);
-            let base = match cwd {
-                Some(d) => Some(d),
-                None => {
-                    approx = true;
-                    read_evidence(h, &format!("/proc/{pid}/environ"), budget).and_then(|e| env_pwd(&e))
-                }
-            };
-            if let Some(base) = base {
-                for s in &ev.relative_scripts {
-                    if let Some(p) = join_clean(&base, s) {
-                        c.add(p, "process");
-                    }
-                }
-            }
-        }
-        if approx {
-            approximated += 1;
-        } else {
-            via_readlink += 1;
+        match process_evidence(h, budget, c, own_mnt.as_deref(), pid) {
+            Some(true) => approximated += 1,
+            Some(false) => via_readlink += 1,
+            None => {}
         }
     }
     if approximated > 0 {
@@ -860,10 +810,114 @@ pub fn gather(h: &mut dyn Host, excludes: &Excludes, budget: &mut Budget) -> Der
             approximated + via_readlink
         ));
     }
+    notes
+}
 
-    let mut rep = resolve(h, c, excludes, budget);
-    rep.notes.extend(notes);
-    rep
+/// derive_pids lists /proc, in pid order, capped at MAX_DERIVE_PIDS.
+fn derive_pids(h: &mut dyn Host, budget: &mut Budget, notes: &mut Vec<String>) -> Vec<u32> {
+    let mut pids: Vec<u32> = match list_dir(h, "/proc", 200_000) {
+        Ok((entries, _)) => {
+            budget.charge(entries.len() as u64);
+            entries
+                .into_iter()
+                .filter(|e| e.is_dir)
+                .filter_map(|e| e.name.parse::<u32>().ok())
+                .filter(|p| *p > 0)
+                .collect()
+        }
+        Err(e) => {
+            if is_denied(&e) || !is_not_found(&e) {
+                notes.push(format!("process evidence unavailable: {e}"));
+            }
+            Vec::new()
+        }
+    };
+    pids.sort_unstable();
+    if pids.len() > MAX_DERIVE_PIDS {
+        notes.push(format!(
+            "process evidence: inspected the first {MAX_DERIVE_PIDS} of {} processes",
+            pids.len()
+        ));
+        pids.truncate(MAX_DERIVE_PIDS);
+    }
+    pids
+}
+
+/// process_evidence adds one process's paths. None when the process was
+/// skipped (kernel thread, exited, unreadable, only system paths, or in
+/// a container); otherwise whether its paths were approximated.
+fn process_evidence(
+    h: &mut dyn Host,
+    budget: &mut Budget,
+    c: &mut Candidates,
+    own_mnt: Option<&str>,
+    pid: u32,
+) -> Option<bool> {
+    let raw = read_evidence(h, &format!("/proc/{pid}/cmdline"), budget).filter(|s| !s.is_empty())?;
+    let ev = parse_cmdline(&raw);
+    budget.charge(1);
+    let exe = h.readlink(&format!("/proc/{pid}/exe")).ok().and_then(|t| parse_proc_link(&t));
+    if !process_useful(exe.as_ref(), &ev) || foreign_mount_ns(h, own_mnt, pid, budget) {
+        return None;
+    }
+    let mut approx = add_exe(c, exe.as_ref(), ev.argv0);
+    for p in ev.abs {
+        c.add(p, "process");
+    }
+    if !ev.relative_scripts.is_empty() {
+        approx |= add_relative_scripts(h, budget, c, pid, &ev.relative_scripts);
+    }
+    Some(approx)
+}
+
+/// process_useful: the process points at something outside the system
+/// paths.
+fn process_useful(exe: Option<&LinkPath>, ev: &CmdlineEvidence) -> bool {
+    exe.is_some_and(|e| !is_system_path(&e.path))
+        || ev.argv0.as_ref().is_some_and(|p| !is_system_path(p))
+        || ev.abs.iter().any(|p| !is_system_path(p))
+        || !ev.relative_scripts.is_empty()
+}
+
+/// add_exe adds the binary's directory: /proc/<pid>/exe when the agent
+/// may read it (same user, or root), argv[0] otherwise. Returns whether
+/// it had to fall back.
+fn add_exe(c: &mut Candidates, exe: Option<&LinkPath>, argv0: Option<String>) -> bool {
+    if let Some(p) = exe.and_then(exe_candidate) {
+        c.add(p, "process");
+        return false;
+    }
+    if let Some(p) = argv0 {
+        c.add(p, "process");
+    }
+    true
+}
+
+/// add_relative_scripts resolves relative script arguments against
+/// /proc/<pid>/cwd when readable, otherwise the PWD the process was
+/// started with (which misses a later chdir). Returns whether it had to
+/// fall back.
+fn add_relative_scripts(h: &mut dyn Host, budget: &mut Budget, c: &mut Candidates, pid: u32, scripts: &[String]) -> bool {
+    budget.charge(1);
+    let cwd = h
+        .readlink(&format!("/proc/{pid}/cwd"))
+        .ok()
+        .and_then(|t| parse_proc_link(&t))
+        .filter(|l| !l.deleted)
+        .map(|l| l.path);
+    let approx = cwd.is_none();
+    let base = match cwd {
+        Some(d) => Some(d),
+        None => read_evidence(h, &format!("/proc/{pid}/environ"), budget).and_then(|e| env_pwd(&e)),
+    };
+    if let Some(base) = base {
+        for s in scripts {
+            if let Some(p) = join_clean(&base, s) {
+                c.add(p, "process");
+            }
+        }
+    }
+    approx
 }
 
 /// foreign_mount_ns: pid runs in another mount namespace than the

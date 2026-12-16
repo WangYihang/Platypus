@@ -608,13 +608,6 @@
       "lang": "rust",
       "metric": "cognitive",
       "file": "examples/plugins/system/sys-config-audit/src/derive.rs",
-      "func": "gather",
-      "score": 37
-    },
-    {
-      "lang": "rust",
-      "metric": "cognitive",
-      "file": "examples/plugins/system/sys-config-audit/src/derive.rs",
       "func": "nginx_paths",
       "score": 16
     },
