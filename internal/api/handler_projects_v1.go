@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
+	"github.com/WangYihang/Platypus/internal/logfwd"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 )
@@ -19,6 +20,16 @@ import (
 // RequireProjectRole depending on the route).
 type ProjectsHandler struct {
 	db *storage.DB
+	// onLogForwardLevel, when set, is told about every change of a
+	// project's log forwarding level so connected agents get it.
+	onLogForwardLevel func(projectID string, level logfwd.Level)
+}
+
+// WithLogForwardNotifier makes level changes reach connected agents
+// (logingest.Hub.SetProjectLevel in production).
+func (h *ProjectsHandler) WithLogForwardNotifier(fn func(projectID string, level logfwd.Level)) *ProjectsHandler {
+	h.onLogForwardLevel = fn
+	return h
 }
 
 func NewProjectsHandler(db *storage.DB) *ProjectsHandler {
@@ -51,6 +62,10 @@ type projectResponse struct {
 	// Always present (not omitempty) so the settings UI can render the
 	// toggle's real state rather than inferring off from a missing key.
 	AISummariesEnabled bool `json:"ai_summaries_enabled"`
+	// LogForwardLevel is the minimum level of agent and plugin log
+	// lines the project's agents forward: off, error, warn, info or
+	// debug.
+	LogForwardLevel string `json:"log_forward_level"`
 }
 
 type memberResponse struct {
@@ -67,6 +82,7 @@ func toProjectResponse(p *storage.Project) projectResponse {
 		CreatedAt:          p.CreatedAt,
 		CreatedBy:          p.CreatedBy,
 		AISummariesEnabled: p.AISummariesEnabled,
+		LogForwardLevel:    p.LogForwardLevel,
 	}
 }
 
@@ -170,50 +186,44 @@ func (h *ProjectsHandler) Delete(c *gin.Context) {
 }
 
 // updateProjectRequest is the body for PATCH /projects/:pid. Pointer
-// field so "absent" and "explicitly false" stay distinguishable — a
+// fields so "absent" and "explicitly false" stay distinguishable — a
 // PATCH that omits the key must not silently turn the opt-in off.
 type updateProjectRequest struct {
-	AISummariesEnabled *bool `json:"ai_summaries_enabled"`
+	AISummariesEnabled *bool   `json:"ai_summaries_enabled"`
+	LogForwardLevel    *string `json:"log_forward_level"`
 }
 
-// Update handles PATCH /projects/:pid. Currently only the AI-summary
-// opt-in is settable. Gated at the project-admin level rather than
-// viewer: enabling it sends terminal output to a third party, which is
-// not a read-only decision.
+// Update handles PATCH /projects/:pid: the AI-summary opt-in and the
+// agent log forwarding level. Gated at the project-admin level rather
+// than viewer: enabling summaries sends terminal output to a third
+// party, and the forwarding level decides what host logs leave the
+// hosts, which are not read-only decisions.
 func (h *ProjectsHandler) Update(c *gin.Context) {
 	var req updateProjectRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid body"})
 		return
 	}
-	if req.AISummariesEnabled == nil {
+	if req.AISummariesEnabled == nil && req.LogForwardLevel == nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "no updatable fields in body"})
 		return
 	}
+	var level logfwd.Level
+	if req.LogForwardLevel != nil {
+		var err error
+		if level, err = logfwd.ParseLevel(*req.LogForwardLevel); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+	}
 
 	pid := c.Param("pid")
-	err := h.db.Projects().SetAISummariesEnabled(c.Request.Context(), pid, *req.AISummariesEnabled)
-	if errors.Is(err, storage.ErrNotFound) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "project not found"})
+	if req.AISummariesEnabled != nil && !h.setAISummaries(c, pid, *req.AISummariesEnabled) {
 		return
 	}
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "update project"})
+	if req.LogForwardLevel != nil && !h.setLogForwardLevel(c, pid, level) {
 		return
 	}
-
-	action := "project.ai_summaries.disable"
-	if *req.AISummariesEnabled {
-		action = "project.ai_summaries.enable"
-	}
-	RecordActivity(c, ActivityInput{
-		ProjectID:   &pid,
-		Category:    storage.CategoryProject,
-		Action:      action,
-		TargetType:  "project",
-		TargetID:    pid,
-		TargetLabel: pid,
-	})
 
 	p, err := h.db.Projects().GetByID(c.Request.Context(), pid)
 	if err != nil {
@@ -221,6 +231,57 @@ func (h *ProjectsHandler) Update(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, toProjectResponse(p))
+}
+
+// projectUpdated reports whether a project update succeeded (err is
+// nil); otherwise it answers the request with the error.
+func projectUpdated(c *gin.Context, err error) bool {
+	if errors.Is(err, storage.ErrNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "project not found"})
+		return false
+	}
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "update project"})
+		return false
+	}
+	return true
+}
+
+func (h *ProjectsHandler) setAISummaries(c *gin.Context, pid string, enabled bool) bool {
+	err := h.db.Projects().SetAISummariesEnabled(c.Request.Context(), pid, enabled)
+	if !projectUpdated(c, err) {
+		return false
+	}
+	action := "project.ai_summaries.disable"
+	if enabled {
+		action = "project.ai_summaries.enable"
+	}
+	recordProjectChange(c, pid, action, nil)
+	return true
+}
+
+func (h *ProjectsHandler) setLogForwardLevel(c *gin.Context, pid string, level logfwd.Level) bool {
+	err := h.db.Projects().SetLogForwardLevel(c.Request.Context(), pid, string(level))
+	if !projectUpdated(c, err) {
+		return false
+	}
+	recordProjectChange(c, pid, "project.log_forward_level.set", map[string]any{"level": string(level)})
+	if h.onLogForwardLevel != nil {
+		h.onLogForwardLevel(pid, level)
+	}
+	return true
+}
+
+func recordProjectChange(c *gin.Context, pid, action string, meta map[string]any) {
+	RecordActivity(c, ActivityInput{
+		ProjectID:   &pid,
+		Category:    storage.CategoryProject,
+		Action:      action,
+		TargetType:  "project",
+		TargetID:    pid,
+		TargetLabel: pid,
+		Meta:        meta,
+	})
 }
 
 // AddMember handles POST /projects/:pid/members. Gated by

@@ -1,0 +1,78 @@
+syntax = "proto3";
+package platypus.v2;
+option go_package = "github.com/WangYihang/Platypus/pkg/proto/v2;v2pb";
+
+// Log forwarding over STREAM_TYPE_LOG_FORWARD (common.proto). The
+// agent ships its own log lines and its plugins' host_log lines to
+// the server over the encrypted link; the server tells the agent the
+// minimum level to forward. Delivery is best effort: the agent keeps
+// a bounded buffer, rate limits, and reports what it had to drop.
+
+// LogLevel is the severity of a forwarded line.
+enum LogLevel {
+  LOG_LEVEL_UNSPECIFIED = 0;
+  LOG_LEVEL_DEBUG = 1;
+  LOG_LEVEL_INFO = 2;
+  LOG_LEVEL_WARN = 3;
+  LOG_LEVEL_ERROR = 4;
+}
+
+// LogSource says who wrote the line on the agent.
+enum LogSource {
+  LOG_SOURCE_UNSPECIFIED = 0;
+  // The agent itself.
+  LOG_SOURCE_AGENT = 1;
+  // A plugin, through host_log; LogRecord.plugin_id names it.
+  LOG_SOURCE_PLUGIN = 2;
+}
+
+// LogRecord is one forwarded line. Sizes are bounded by the agent
+// (and enforced again by the server): message, attribute count and
+// attribute key / value lengths.
+message LogRecord {
+  // Agent-side wall clock when the line was logged.
+  int64 unix_nano = 1;
+  LogLevel level = 2;
+  string message = 3;
+  LogSource source = 4;
+  // Plugin id for LOG_SOURCE_PLUGIN, empty otherwise.
+  string plugin_id = 5;
+  // Structured attributes of the line, rendered as strings.
+  map<string, string> attrs = 6;
+  // Agent-side sequence number, increasing per agent process.
+  uint64 seq = 7;
+}
+
+// LogDropCounts are cumulative counts since the agent process
+// started of lines the agent could not forward.
+message LogDropCounts {
+  // Evicted because the buffer was full (count or bytes).
+  uint64 buffer_full = 1;
+  // Refused by the agent's rate limit.
+  uint64 rate_limited = 2;
+  // Lines forwarded with their message or attributes cut to size.
+  uint64 truncated = 3;
+}
+
+// LogBatch is one agent->server frame.
+message LogBatch {
+  repeated LogRecord records = 1;
+  LogDropCounts dropped = 2;
+}
+
+// LogForwardConfig is the forwarding policy the server pushes.
+message LogForwardConfig {
+  // Lines below this level are not forwarded.
+  LogLevel min_level = 1;
+  // Forward nothing (min_level is ignored).
+  bool off = 2;
+}
+
+// LogForwardControl is one server->agent frame. Fields 1 and 2
+// mirror StreamReject so a server without a log-forward handler,
+// which answers with a plain StreamReject, is read as a refusal.
+message LogForwardControl {
+  string reject_code = 1;
+  string reject_message = 2;
+  LogForwardConfig config = 3;
+}

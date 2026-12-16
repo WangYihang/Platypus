@@ -31,28 +31,13 @@ import (
 )
 
 func main() {
-	logger := slog.New(log.WithTrace(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{
-		Level: slog.LevelDebug,
-	})))
-	slog.SetDefault(logger)
-	// log.L (used by all internal/agent library code) gets stable
-	// per-process fields up-front. agent_id is filled in once we've
-	// loaded / enrolled an Identity below — until then logs render
-	// agent_id="" but at least carry service+hostname so cross-host
-	// log aggregation can still bucket lines.
-	hostname, _ := os.Hostname()
-	log.SetBaseFields(
-		"service", "platypus-agent",
-		"hostname", hostname,
-		"build_version", version.Version,
-		"build_commit", version.Commit,
-	)
-
 	opts, err := options.InitOptions()
 	if err != nil {
 		printUsage(err)
 		os.Exit(1)
 	}
+	hostname, _ := os.Hostname()
+	logger, logShipper := setupLogging(opts.LogFormat, hostname)
 
 	// Self-contained install bundle: when the user pasted a
 	// `pinst_<base64>` token, expand it into the equivalent token,
@@ -115,9 +100,11 @@ func main() {
 		// once an identity is on disk.
 		endpoint = ""
 	}
+	// Never the token itself: this line is forwarded to the server
+	// when the project forwards info.
 	logger.Info("starting agent",
 		slog.String("endpoint", endpoint),
-		slog.String("token", opts.Token),
+		slog.Bool("token_set", opts.Token != ""),
 	)
 
 	// Mesh runs unconditionally once the agent has an enrolled
@@ -134,6 +121,7 @@ func main() {
 	// anything useful, so we exit hard rather than running in a
 	// degraded mode that silently drops every server-initiated action.
 	agentMetrics := startAgentMetrics(ctx, logger, opts.MetricsListen)
+	agentMetrics.ObserveLogShipper(logShipper.Stats)
 	stopTelemetry := startAgentTelemetry(ctx, logger, opts.Profiling)
 	defer stopTelemetry()
 	pluginRegistry, err := pluginrt.New(pluginrt.Options{
@@ -255,6 +243,8 @@ func main() {
 		}
 		defer sess.Close()
 		promoteAgentID()
+		stopLogShipping := startLogShipping(ctx, sess, logShipper)
+		defer stopLogShipping()
 
 		linkStart := time.Now()
 		logger.Info("v2 link established; serving streams",

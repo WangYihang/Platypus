@@ -1,7 +1,9 @@
 // Package log provides JSON-formatted structured logging built on
-// log/slog, tee'd to stderr and ./platypus.log. It keeps the legacy
-// format-string API (Info/Warn/Error/etc.) so existing call sites keep
-// working while emitting JSON on the wire.
+// log/slog. The server logs JSON to stdout, and also to a rotating
+// file when one is configured (Init); the agent installs its own
+// handler (SetHandler) so it can forward lines to the server. It keeps
+// the legacy format-string API (Info/Warn/Error/etc.) so existing call
+// sites keep working while emitting JSON on the wire.
 package log
 
 import (
@@ -18,16 +20,23 @@ import (
 var L *slog.Logger
 
 var (
-	initOnce sync.Once
-	logFile  *os.File
+	mu sync.Mutex
+	// out is where JSON lines go: stdout, plus the log file when one
+	// is open.
+	out     io.Writer = os.Stdout
+	logFile io.Closer
+	// extra is an optional second sink (OTLP log export). It sees
+	// every line L logs at the shared level and every forwarded line.
+	extra slog.Handler
+	// base are the attributes SetBaseFields added, re-applied when the
+	// handler is rebuilt.
+	base []any
+	// forwarded logs lines that agents forwarded (Forwarded).
+	forwarded *slog.Logger
 	// level is shared by every handler L is built with, so SetLevel
 	// takes effect on the existing logger.
 	level slog.LevelVar
 )
-
-// logPath is where the JSON log file is written. It sits alongside the
-// SQLite DB (./platypus.db) to keep operator files together.
-const logPath = "./platypus.log"
 
 // resolveLevel honours PLATYPUS_LOG_LEVEL so operators can flip on
 // debug output without rebuilding. Unrecognised values fall back to INFO.
@@ -41,6 +50,10 @@ func resolveLevel() slog.Level {
 func SetLevel(name string) {
 	level.Set(parseLevel(name))
 }
+
+// Level is the shared level variable, for handlers built outside this
+// package that should follow SetLevel.
+func Level() slog.Leveler { return &level }
 
 func parseLevel(name string) slog.Level {
 	switch strings.ToLower(name) {
@@ -56,51 +69,113 @@ func parseLevel(name string) slog.Level {
 }
 
 func init() {
-	// Default handler covers any log calls that happen before Init() —
-	// currently none, but keeps things safe if an import-time hook logs.
 	level.Set(resolveLevel())
-	L = newLogger(os.Stderr)
+	rebuild()
 }
 
-// Init opens ./platypus.log and switches the package logger to a JSON
-// handler that fans out to stderr and the file. Safe to call more than
-// once; only the first call does anything. If the file cannot be opened
-// the logger stays on stderr-only and a warning is emitted.
-func Init() {
-	initOnce.Do(func() {
-		// 0600, not 0644: this file carries whatever the server and
-		// agent log, and SECURITY.md counts secret disclosure through
-		// logs as in scope. An existing file keeps its current mode —
-		// O_CREATE only applies the mode on creation — so a deployment
-		// that already has a world-readable platypus.log needs a manual
-		// chmod.
-		f, err := os.OpenFile(logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
-		var w io.Writer = os.Stderr
-		level.Set(resolveLevel())
-		if err != nil {
-			L = newLogger(w)
-			L.Warn("log_file_open_failed", "path", logPath, "error", err.Error())
-			return
+// FileConfig is the optional log file. An empty Path means stdout only.
+type FileConfig struct {
+	Path string
+	// MaxBytes rotates the file once it would grow past this size.
+	MaxBytes int64
+	// MaxBackups is how many rotated files (Path.1 ... Path.N) are kept.
+	MaxBackups int
+}
+
+// Init points the server logger at stdout and, when cfg.Path is set,
+// at a size-rotated file as well (mode 0600). If the file cannot be
+// opened the logger stays on stdout and the error is returned.
+func Init(cfg FileConfig) error {
+	mu.Lock()
+	defer mu.Unlock()
+	level.Set(resolveLevel())
+	closeFileLocked()
+	out = os.Stdout
+	var err error
+	if cfg.Path != "" {
+		var f *RotatingFile
+		f, err = OpenRotating(cfg.Path, cfg.MaxBytes, cfg.MaxBackups)
+		if err == nil {
+			logFile = f
+			out = io.MultiWriter(os.Stdout, f)
 		}
-		logFile = f
-		w = io.MultiWriter(os.Stderr, f)
-		L = newLogger(w)
-	})
-}
-
-// newLogger is the JSON logger on w at the shared level, with
-// trace correlation (see WithTrace).
-func newLogger(w io.Writer) *slog.Logger {
-	return slog.New(WithTrace(slog.NewJSONHandler(w, &slog.HandlerOptions{Level: &level})))
-}
-
-// Close flushes and closes the log file if one is open. Callers don't
-// generally need this — the OS reclaims the fd on exit — but it's useful
-// for tests.
-func Close() error {
-	if logFile != nil {
-		return logFile.Close()
 	}
+	rebuildLocked()
+	return err
+}
+
+// SetExtraHandler adds (or, with nil, removes) a second sink that
+// receives every line besides the JSON output: the OTLP log export.
+func SetExtraHandler(h slog.Handler) {
+	mu.Lock()
+	defer mu.Unlock()
+	extra = h
+	rebuildLocked()
+}
+
+// SetHandler replaces L's handler with h (wrapped with trace
+// correlation and the base fields). The agent uses it to tee its
+// lines into the log forwarder.
+func SetHandler(h slog.Handler) {
+	mu.Lock()
+	defer mu.Unlock()
+	L = slog.New(WithTrace(h)).With(base...)
+}
+
+// NewHandler is a handler on w at the shared level, in "json" (the
+// default) or "text" format.
+func NewHandler(w io.Writer, format string) slog.Handler {
+	opts := &slog.HandlerOptions{Level: &level}
+	if strings.EqualFold(format, "text") {
+		return slog.NewTextHandler(w, opts)
+	}
+	return slog.NewJSONHandler(w, opts)
+}
+
+func rebuild() {
+	mu.Lock()
+	defer mu.Unlock()
+	rebuildLocked()
+}
+
+// rebuildLocked builds L (shared level) and the forwarded-line logger
+// (every level: the agent already applied its project's forwarding
+// level) on the current outputs.
+func rebuildLocked() {
+	var h slog.Handler = slog.NewJSONHandler(out, &slog.HandlerOptions{Level: &level})
+	fwd := slog.Handler(slog.NewJSONHandler(out, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	if extra != nil {
+		h = Fanout(h, MinLevel(extra, &level))
+		fwd = Fanout(fwd, extra)
+	}
+	L = slog.New(WithTrace(h)).With(base...)
+	forwarded = slog.New(fwd)
+}
+
+// Forwarded is the logger for lines agents forwarded. It writes to the
+// same outputs as L, without the server's base fields and regardless
+// of the server's own --log-level.
+func Forwarded() *slog.Logger {
+	mu.Lock()
+	defer mu.Unlock()
+	return forwarded
+}
+
+func closeFileLocked() {
+	if logFile != nil {
+		_ = logFile.Close()
+		logFile = nil
+	}
+}
+
+// Close flushes and closes the log file if one is open, leaving the
+// logger on stdout.
+func Close() error {
+	mu.Lock()
+	defer mu.Unlock()
+	closeFileLocked()
+	out = os.Stdout
+	rebuildLocked()
 	return nil
 }
 
@@ -111,6 +186,9 @@ func Close() error {
 // with active log calls; the contract is "wire it in main() before
 // goroutines spawn".
 func SetBaseFields(attrs ...any) {
+	mu.Lock()
+	defer mu.Unlock()
+	base = append(base, attrs...)
 	L = L.With(attrs...)
 }
 

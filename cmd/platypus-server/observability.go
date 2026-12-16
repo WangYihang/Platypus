@@ -90,6 +90,7 @@ func startTelemetry(ctx context.Context, cfg *config.Options) func() {
 		log.Error("profiling: %v", err)
 		os.Exit(1)
 	}
+	logExport := startLogExport(ctx)
 	return func() {
 		if err := stopProfiling(); err != nil {
 			log.L.Warn("profiling_stop_failed", "error", err.Error())
@@ -99,7 +100,27 @@ func startTelemetry(ctx context.Context, cfg *config.Options) func() {
 		if err := tracing.Shutdown(flushCtx); err != nil {
 			log.L.Warn("tracing_shutdown_failed", "error", err.Error())
 		}
+		log.SetExtraHandler(nil)
+		if err := logExport.Shutdown(flushCtx); err != nil {
+			log.L.Warn("log_export_shutdown_failed", "error", err.Error())
+		}
 	}
+}
+
+// startLogExport starts the OTLP log export when OTEL_* asks for it
+// and makes every server line, and every line agents forward, go to
+// it besides stdout. Invalid settings stop the server.
+func startLogExport(ctx context.Context) *telemetry.LogExport {
+	exp, err := telemetry.SetupLogExport(ctx, telemetry.ServiceServer, update.Version)
+	if err != nil {
+		log.Error("log export: %v", err)
+		os.Exit(1)
+	}
+	if h := exp.Handler(); h != nil {
+		log.SetExtraHandler(h)
+		log.L.Info("log_export_started", "service", telemetry.ServiceServer)
+	}
+	return exp
 }
 
 // pluginCatalogue admits a plugin id as a metrics label when it is a

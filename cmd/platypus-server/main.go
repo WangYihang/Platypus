@@ -45,6 +45,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/linkkey"
 	"github.com/WangYihang/Platypus/internal/llm"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/logingest"
 	"github.com/WangYihang/Platypus/internal/mesh"
 	"github.com/WangYihang/Platypus/internal/metrics"
 	"github.com/WangYihang/Platypus/internal/optoken"
@@ -67,19 +68,22 @@ import (
 const shutdownTimeout = 30 * time.Second
 
 func main() {
-	log.Init()
+	cfg, command := parseFlags()
+	if code, ok := runSubcommand(cfg, command); ok {
+		os.Exit(code)
+	}
+	// JSON to stdout, plus the rotating --log-file when one is set.
+	logFileErr := log.Init(cfg.LogFileConfig())
 	hostname, _ := os.Hostname()
 	log.SetBaseFields(
 		"service", "platypus-server",
 		"version", update.Version,
 		"hostname", hostname,
 	)
-
-	cfg, command := parseFlags()
-	if code, ok := runSubcommand(cfg, command); ok {
-		os.Exit(code)
-	}
 	log.SetLevel(cfg.LogLevel)
+	if logFileErr != nil {
+		log.L.Warn("log_file_open_failed", "path", cfg.LogFile, "error", logFileErr.Error())
+	}
 	api.SetDevMode(cfg.Dev)
 	log.L.Info("server_starting", "version", update.Version,
 		"data_dir", cfg.DataDir,
@@ -443,7 +447,11 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 
 	authH := api.NewAuthHandler(db, tokenVerifier, auth.GetSecret())
 	usersH := api.NewUsersHandler(db)
-	projectsH := api.NewProjectsHandler(db)
+	// Agent log forwarding (#418): agents' and plugins' lines land in
+	// the server's own log stream and a per-host recent window; a
+	// project's forwarding level is pushed to its agents on change.
+	logHub := logingest.New(logingest.Options{}, nil)
+	projectsH := api.NewProjectsHandler(db).WithLogForwardNotifier(logHub.SetProjectLevel)
 
 	// Agent link service registers live v2 agents by agent_id; every
 	// downstream handler that needs to reach an agent (sessionsH's
@@ -488,7 +496,8 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		WithAllowedHosts(allowAgentHost).
 		WithAnnouncedKeys(linkKeys.Live).
 		WithDB(db).
-		WithSystemBundle(systemBundle)
+		WithSystemBundle(systemBundle).
+		WithLogHub(logHub)
 	activitiesH := api.NewActivitiesHandler(db)
 	caH := api.NewCAHandler(db, pkiSvc)
 	topologyH := api.NewTopologyHandler(db).WithAgentLinks(agentLinkSvc)
@@ -526,6 +535,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	api.RegisterV1AuthRoutes(rest, authH, usersH, rbac)
 	api.RegisterV1ProjectsRoutes(rest, projectsH, rbac)
 	api.RegisterV1HostsRoutes(rest, hostsH, rbac)
+	api.RegisterV1HostLogsRoutes(rest, api.NewHostLogsHandler(db, logHub), rbac)
 	api.RegisterV1ConfigAuditRoutes(rest, hostsH, rbac)
 
 	// Resumable plugin jobs (#404): the runner drives segmented plugin

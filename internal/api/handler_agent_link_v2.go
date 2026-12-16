@@ -20,6 +20,8 @@ import (
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/logfwd"
+	"github.com/WangYihang/Platypus/internal/logingest"
 	"github.com/WangYihang/Platypus/internal/metrics"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -67,6 +69,9 @@ type AgentLinkHandler struct {
 	// agent's installed system plugins against the host's
 	// baseline_plugin_ids on every connect. Nil disables sync.
 	systemBundle fs.FS
+	// logs, when set, serves the agents' log forwarding streams.
+	// Nil refuses them, and agents stop forwarding on that link.
+	logs *logingest.Hub
 }
 
 // NewAgentLinkHandler builds the handler. keys resolves the server's
@@ -106,6 +111,13 @@ func (h *AgentLinkHandler) WithAnnouncedKeys(fn func(context.Context) ([]string,
 // catalog. nil = sync disabled.
 func (h *AgentLinkHandler) WithSystemBundle(bundle fs.FS) *AgentLinkHandler {
 	h.systemBundle = bundle
+	return h
+}
+
+// WithLogHub serves agent log forwarding (STREAM_TYPE_LOG_FORWARD)
+// into hub.
+func (h *AgentLinkHandler) WithLogHub(hub *logingest.Hub) *AgentLinkHandler {
+	h.logs = hub
 	return h
 }
 
@@ -398,7 +410,7 @@ func (h *AgentLinkHandler) acceptStreams(c *gin.Context, sess *link.Session, id 
 			"stream_type", hdr.GetType().String(),
 			"correlation_id", hdr.GetCorrelationId(),
 		)
-		go h.dispatchStream(id.agentID, hdr, stream)
+		go h.dispatchStream(c.Request.Context(), id, hdr, stream)
 	}
 }
 
@@ -558,20 +570,62 @@ func (h *AgentLinkHandler) heartbeatHostLastSeen(ctx context.Context, agentID st
 // SQL write) doesn't flip the dot to grey.
 const hostHeartbeatInterval = 20 * time.Second
 
-// dispatchStream is the stub dispatcher until Phase II.C wires up
-// per-stream-type handlers. We write a StreamReject back to the
-// peer so the agent side knows this build doesn't understand the
-// stream yet, then close.
-func (h *AgentLinkHandler) dispatchStream(agentID string, hdr *v2pb.StreamHeader, stream io.ReadWriteCloser) {
+// dispatchStream serves an agent-initiated stream. Log forwarding is
+// the only kind the server handles; anything else gets a StreamReject
+// so the agent knows this build doesn't understand the stream.
+func (h *AgentLinkHandler) dispatchStream(ctx context.Context, id linkIdentity, hdr *v2pb.StreamHeader, stream io.ReadWriteCloser) {
 	defer func() { _ = stream.Close() }()
-
+	if hdr.GetType() == v2pb.StreamType_STREAM_TYPE_LOG_FORWARD {
+		h.serveLogStream(ctx, id, stream)
+		return
+	}
 	rej := &v2pb.StreamReject{
 		Code:    "unsupported_type",
 		Message: fmt.Sprintf("agent link: no handler for %s yet", hdr.Type),
 	}
 	if err := link.WriteFrame(stream, rej); err != nil {
-		log.Warn("agent link: %s reject write for %s: %v", agentID, hdr.Type, err)
+		log.Warn("agent link: %s reject write for %s: %v", id.agentID, hdr.Type, err)
 	}
+}
+
+// serveLogStream runs one agent's log forwarding stream until it or
+// the link ends.
+func (h *AgentLinkHandler) serveLogStream(ctx context.Context, id linkIdentity, stream io.ReadWriter) {
+	if h.logs == nil {
+		_ = logingest.Reject(stream, "unsupported_type", "log forwarding is not enabled on this server")
+		return
+	}
+	labels, level := h.logStreamContext(ctx, id)
+	if err := h.logs.Serve(ctx, stream, labels, level); err != nil && ctx.Err() == nil {
+		log.L.Debug("link.log_stream_ended", "agent_id", id.agentID, "project_id", id.projectID, "error", err.Error())
+	}
+}
+
+// logStreamContext resolves the labels of an agent's forwarded lines
+// from the server's own records, and its project's forwarding level.
+func (h *AgentLinkHandler) logStreamContext(ctx context.Context, id linkIdentity) (logingest.Labels, logfwd.Level) {
+	labels := logingest.Labels{ProjectID: id.projectID, AgentID: id.agentID}
+	if h.db == nil {
+		return labels, logfwd.DefaultLevel
+	}
+	if host, err := h.db.Hosts().GetByAgentID(ctx, id.agentID); err == nil {
+		labels.HostID, labels.Hostname, labels.AgentVersion = host.ID, host.Hostname, host.BuildVersion
+	}
+	return labels, projectLogLevel(ctx, h.db, id.projectID)
+}
+
+// projectLogLevel is the project's forwarding level, or the default
+// when it cannot be read.
+func projectLogLevel(ctx context.Context, db *storage.DB, projectID string) logfwd.Level {
+	p, err := db.Projects().GetByID(ctx, projectID)
+	if err != nil {
+		return logfwd.DefaultLevel
+	}
+	level, err := logfwd.ParseLevel(p.LogForwardLevel)
+	if err != nil {
+		return logfwd.DefaultLevel
+	}
+	return level
 }
 
 // parseAgentSANs walks the cert's URIs and returns (agent_id, project_id).

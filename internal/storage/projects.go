@@ -25,6 +25,11 @@ type Project struct {
 	// SetAISummariesEnabled: cast files can contain pasted secrets, so
 	// they never leave the deployment without per-project consent.
 	AISummariesEnabled bool
+
+	// LogForwardLevel is the minimum level of agent and plugin log
+	// lines the project's agents forward to the server: off, error,
+	// warn (the default), info or debug.
+	LogForwardLevel string
 }
 
 func (db *DB) Projects() *ProjectRepo {
@@ -45,19 +50,19 @@ func (r *ProjectRepo) Create(ctx context.Context, p *Project) error {
 
 func (r *ProjectRepo) GetByID(ctx context.Context, id string) (*Project, error) {
 	return r.queryOne(ctx, `
-		SELECT id, name, slug, created_at, created_by, ai_summaries_enabled
+		SELECT id, name, slug, created_at, created_by, ai_summaries_enabled, log_forward_level
 		  FROM projects WHERE id = ?`, id)
 }
 
 func (r *ProjectRepo) GetBySlug(ctx context.Context, slug string) (*Project, error) {
 	return r.queryOne(ctx, `
-		SELECT id, name, slug, created_at, created_by, ai_summaries_enabled
+		SELECT id, name, slug, created_at, created_by, ai_summaries_enabled, log_forward_level
 		  FROM projects WHERE slug = ?`, slug)
 }
 
 func (r *ProjectRepo) List(ctx context.Context) ([]*Project, error) {
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT id, name, slug, created_at, created_by, ai_summaries_enabled
+		SELECT id, name, slug, created_at, created_by, ai_summaries_enabled, log_forward_level
 		  FROM projects ORDER BY slug ASC`)
 	if err != nil {
 		return nil, err
@@ -83,7 +88,7 @@ func (r *ProjectRepo) ListForUser(ctx context.Context, userID string, globalRole
 		return r.List(ctx)
 	}
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT p.id, p.name, p.slug, p.created_at, p.created_by, p.ai_summaries_enabled
+		SELECT p.id, p.name, p.slug, p.created_at, p.created_by, p.ai_summaries_enabled, p.log_forward_level
 		  FROM projects p
 		  JOIN project_members m ON m.project_id = p.id
 		 WHERE m.user_id = ?
@@ -206,6 +211,18 @@ func (r *ProjectRepo) SetAISummariesEnabled(ctx context.Context, projectID strin
 	return nil
 }
 
+// SetLogForwardLevel changes the project's agent log forwarding
+// level. The schema constrains the value (off, error, warn, info,
+// debug); a missing row is ErrNotFound.
+func (r *ProjectRepo) SetLogForwardLevel(ctx context.Context, projectID, level string) error {
+	res, err := r.db.ExecContext(ctx,
+		"UPDATE projects SET log_forward_level = ? WHERE id = ?", level, projectID)
+	if err != nil {
+		return err
+	}
+	return expectOneRow(res)
+}
+
 func scanProject(s rowScanner) (*Project, error) {
 	// ai_summaries_enabled is stored as INTEGER 0/1 (the migration
 	// constrains it to those two values), so scan through an int
@@ -214,7 +231,7 @@ func scanProject(s rowScanner) (*Project, error) {
 		p         Project
 		aiEnabled int
 	)
-	err := s.Scan(&p.ID, &p.Name, &p.Slug, &p.CreatedAt, &p.CreatedBy, &aiEnabled)
+	err := s.Scan(&p.ID, &p.Name, &p.Slug, &p.CreatedAt, &p.CreatedBy, &aiEnabled, &p.LogForwardLevel)
 	if err != nil {
 		return nil, err
 	}

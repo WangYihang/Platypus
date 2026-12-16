@@ -44,6 +44,9 @@ type Options struct {
 	// MetricsAllowRemote.
 	MetricsListen string
 
+	// LogFormat is the local log format: "json" (default) or "text".
+	LogFormat string
+
 	// Profiling is the optional Pyroscope push (off when URL is
 	// empty). Service / Version are filled in by the caller.
 	Profiling telemetry.Profiling
@@ -88,6 +91,8 @@ type cli struct {
 
 	MetricsListen      string `name:"metrics-listen" env:"PLATYPUS_AGENT_METRICS_LISTEN" placeholder:"HOST:PORT" help:"Serve Prometheus /metrics, /livez and net/http/pprof (/debug/pprof/) on this address (plain HTTP). Off by default. Only a loopback address (127.0.0.1, [::1], localhost) is accepted unless --metrics-allow-remote is set."`
 	MetricsAllowRemote bool   `name:"metrics-allow-remote" env:"PLATYPUS_AGENT_METRICS_ALLOW_REMOTE" help:"Allow --metrics-listen to bind a non-loopback address. The endpoint has no authentication; only use it on a trusted network."`
+
+	LogFormat string `name:"log-format" env:"PLATYPUS_AGENT_LOG_FORMAT" default:"json" enum:"json,text" placeholder:"FORMAT" help:"Format of the agent's own log on stderr: json (one JSON object per line) or text. Forwarding to the server is unaffected; the server sets the forwarding level per project."`
 
 	PyroscopeURL          string `name:"pyroscope-url" env:"PLATYPUS_AGENT_PYROSCOPE_URL" placeholder:"URL" help:"Push continuous profiles (CPU, heap, goroutines, mutex, block) to this Pyroscope endpoint, e.g. http://pyroscope:4040. Off by default. Tracing is opt-in through the standard OTEL_* variables."`
 	PyroscopeUser         string `name:"pyroscope-user" env:"PLATYPUS_AGENT_PYROSCOPE_USER" placeholder:"USER" help:"HTTP basic-auth user for --pyroscope-url."`
@@ -156,6 +161,7 @@ func parseArgs(argv []string) (*Options, error) {
 		TLSCAPEM:              tlsCA,
 		DataDir:               c.DataDir,
 		MetricsListen:         c.MetricsListen,
+		LogFormat:             c.LogFormat,
 		Profiling:             prof,
 		MeshListen:            c.MeshListen,
 		MeshPeers:             append([]string(nil), c.MeshPeers...),

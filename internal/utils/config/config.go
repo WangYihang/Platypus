@@ -30,6 +30,7 @@ package config
 import (
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/telemetry"
 )
 
@@ -88,7 +89,13 @@ type Options struct {
 
 	// --- Logging ------------------------------------------------------
 
-	LogLevel string `name:"log-level" env:"PLATYPUS_LOG_LEVEL" default:"info" placeholder:"LEVEL" help:"Minimum log level: debug, info, warn or error (case-insensitive)."`
+	LogLevel string `name:"log-level" env:"PLATYPUS_LOG_LEVEL" default:"info" placeholder:"LEVEL" help:"Minimum log level: debug, info, warn or error (case-insensitive). Lines forwarded by agents follow each project's forwarding level instead."`
+
+	LogFile string `name:"log-file" env:"PLATYPUS_LOG_FILE" placeholder:"PATH" help:"Also write the JSON log to this file (mode 0600), rotated by size. Empty (the default) logs JSON to stdout only, which is what log collectors (Promtail, Alloy, Fluent Bit, Vector) read. See docs/observability.md."`
+
+	LogFileMaxSize int `name:"log-file-max-size" env:"PLATYPUS_LOG_FILE_MAX_SIZE" default:"100" placeholder:"MIB" help:"Rotate --log-file once it would grow past this many MiB."`
+
+	LogFileMaxBackups int `name:"log-file-max-backups" env:"PLATYPUS_LOG_FILE_MAX_BACKUPS" default:"5" placeholder:"N" help:"Rotated --log-file copies to keep (<file>.1 is the newest). 0 keeps none."`
 
 	// --- Plugin marketplace -------------------------------------------
 
@@ -115,6 +122,15 @@ type Options struct {
 	CAKEKGenerate bool `name:"ca-kek-generate" env:"PLATYPUS_CA_KEK_GENERATE" help:"When --ca-kek-file does not exist yet, create it (mode 0600) with a fresh random key on first start. Keep that file off the data volume in production: whoever reads both can decrypt every CA private key."`
 
 	Dev bool `name:"dev" env:"PLATYPUS_DEV" help:"Development mode: accepts cross-origin WebSocket upgrades (Vite dev server), falls back to <data-dir>/ca.kek for the CA key and auto-detects <data-dir>/plugin-marketplace/index.json. Never enable in production."`
+}
+
+// LogFileConfig is the optional rotating log file.
+func (o *Options) LogFileConfig() log.FileConfig {
+	return log.FileConfig{
+		Path:       o.LogFile,
+		MaxBytes:   int64(o.LogFileMaxSize) << 20,
+		MaxBackups: o.LogFileMaxBackups,
+	}
 }
 
 // MetricsAddr is the ops listener address, or "" when disabled

@@ -81,7 +81,10 @@ need it.
 | `--pyroscope-tenant` | `PLATYPUS_PYROSCOPE_TENANT` |  | Tenant id (X-Scope-OrgID) for a multi-tenant Pyroscope. |
 | `--mesh-project` | `PLATYPUS_MESH_PROJECT` | `default` | Project ID under whose CA the mesh leaf is issued. Most deployments leave this at default. |
 | `--resumable-pause` | `PLATYPUS_RESUMABLE_PAUSE` | `5s` | Default pause between two segments of a resumable plugin job (jobs and schedules may override it per request). |
-| `--log-level` | `PLATYPUS_LOG_LEVEL` | `info` | Minimum log level: debug, info, warn or error (case-insensitive). |
+| `--log-level` | `PLATYPUS_LOG_LEVEL` | `info` | Minimum log level: debug, info, warn or error (case-insensitive). Lines forwarded by agents follow each project's forwarding level instead. |
+| `--log-file` | `PLATYPUS_LOG_FILE` |  | Also write the JSON log to this file (mode 0600), rotated by size. Empty (the default) logs JSON to stdout only, which is what log collectors (Promtail, Alloy, Fluent Bit, Vector) read. See docs/observability.md. |
+| `--log-file-max-size` | `PLATYPUS_LOG_FILE_MAX_SIZE` | `100` | Rotate --log-file once it would grow past this many MiB. |
+| `--log-file-max-backups` | `PLATYPUS_LOG_FILE_MAX_BACKUPS` | `5` | Rotated --log-file copies to keep (&lt;file&gt;.1 is the newest). 0 keeps none. |
 | `--plugin-index` | `PLATYPUS_PLUGIN_INDEX` |  | Plugin marketplace index URL (https://, http:// or file://). Empty = no marketplace; the Marketplace tab stays empty. |
 | `--plugin-index-refresh-interval` | `PLATYPUS_PLUGIN_INDEX_REFRESH_INTERVAL` | `15m` | How often the marketplace index is re-fetched. 0 disables the periodic refresh (manual refresh keeps working). |
 | `--llm-base-url` | `PLATYPUS_LLM_BASE_URL` | `https://api.openai.com/v1` | OpenAI-compatible API base URL used to summarise terminal recordings. |
@@ -110,6 +113,7 @@ directory, so the install token is needed on first run only.
 | `--data-dir` | `PLATYPUS_DATA_DIR` |  | Persistent state root. Defaults to ~/.platypus/agent (or /var/lib/platypus when running as root). |
 | `--metrics-listen` | `PLATYPUS_AGENT_METRICS_LISTEN` |  | Serve Prometheus /metrics, /livez and net/http/pprof (/debug/pprof/) on this address (plain HTTP). Off by default. Only a loopback address (127.0.0.1, [::1], localhost) is accepted unless --metrics-allow-remote is set. |
 | `--metrics-allow-remote` | `PLATYPUS_AGENT_METRICS_ALLOW_REMOTE` |  | Allow --metrics-listen to bind a non-loopback address. The endpoint has no authentication; only use it on a trusted network. |
+| `--log-format` | `PLATYPUS_AGENT_LOG_FORMAT` | `json` | Format of the agent's own log on stderr: json (one JSON object per line) or text. Forwarding to the server is unaffected; the server sets the forwarding level per project. |
 | `--pyroscope-url` | `PLATYPUS_AGENT_PYROSCOPE_URL` |  | Push continuous profiles (CPU, heap, goroutines, mutex, block) to this Pyroscope endpoint, e.g. http://pyroscope:4040. Off by default. Tracing is opt-in through the standard OTEL_* variables. |
 | `--pyroscope-user` | `PLATYPUS_AGENT_PYROSCOPE_USER` |  | HTTP basic-auth user for --pyroscope-url. |
 | `--pyroscope-password` | `PLATYPUS_AGENT_PYROSCOPE_PASSWORD` |  | **secret** HTTP basic-auth password or API token for --pyroscope-url. |

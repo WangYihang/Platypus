@@ -101,6 +101,15 @@ const (
 	// manifest declares host_handler="wasm:<method>" route through
 	// this type instead.
 	StreamType_STREAM_TYPE_PLUGIN_STREAM StreamType = 10
+	// agent->server. Long-lived log forwarding stream (log_forward.proto).
+	// Opened by the agent once per link when it advertises the
+	// "log_forward" feature; no header metadata. The agent writes
+	// LogBatch frames; the server writes LogForwardControl frames (the
+	// current forwarding level first, then again on every change). A
+	// server without a handler answers StreamReject, which decodes as a
+	// LogForwardControl carrying reject_code, so the agent stops
+	// forwarding on that link.
+	StreamType_STREAM_TYPE_LOG_FORWARD StreamType = 11
 )
 
 // Enum value maps for StreamType.
@@ -117,6 +126,7 @@ var (
 		8:  "STREAM_TYPE_AGENT_UPGRADE",
 		9:  "STREAM_TYPE_PLUGIN_MGMT",
 		10: "STREAM_TYPE_PLUGIN_STREAM",
+		11: "STREAM_TYPE_LOG_FORWARD",
 	}
 	StreamType_value = map[string]int32{
 		"STREAM_TYPE_UNSPECIFIED":   0,
@@ -130,6 +140,7 @@ var (
 		"STREAM_TYPE_AGENT_UPGRADE": 8,
 		"STREAM_TYPE_PLUGIN_MGMT":   9,
 		"STREAM_TYPE_PLUGIN_STREAM": 10,
+		"STREAM_TYPE_LOG_FORWARD":   11,
 	}
 )
 
@@ -373,7 +384,7 @@ const file_common_proto_rawDesc = "" +
 	"\fStreamAccept\"<\n" +
 	"\fStreamReject\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage*\xbe\x02\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage*\xdb\x02\n" +
 	"\n" +
 	"StreamType\x12\x1b\n" +
 	"\x17STREAM_TYPE_UNSPECIFIED\x10\x00\x12\x1c\n" +
@@ -387,7 +398,8 @@ const file_common_proto_rawDesc = "" +
 	"\x19STREAM_TYPE_AGENT_UPGRADE\x10\b\x12\x1b\n" +
 	"\x17STREAM_TYPE_PLUGIN_MGMT\x10\t\x12\x1d\n" +
 	"\x19STREAM_TYPE_PLUGIN_STREAM\x10\n" +
-	"B2Z0github.com/WangYihang/Platypus/pkg/proto/v2;v2pbb\x06proto3"
+	"\x12\x1b\n" +
+	"\x17STREAM_TYPE_LOG_FORWARD\x10\vB2Z0github.com/WangYihang/Platypus/pkg/proto/v2;v2pbb\x06proto3"
 
 var (
 	file_common_proto_rawDescOnce sync.Once

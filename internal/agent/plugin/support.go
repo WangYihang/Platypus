@@ -41,6 +41,9 @@ func SupportedFeatures() []string {
 		plugincompat.FeatureListdirStream,
 		// host_fs_listdir_page serves browse snapshots on request.
 		plugincompat.FeatureListdirSnapshot,
+		// The agent ships its logs on STREAM_TYPE_LOG_FORWARD
+		// (internal/agent/logship).
+		plugincompat.FeatureLogForward,
 	}
 }
 

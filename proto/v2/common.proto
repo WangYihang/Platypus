@@ -90,6 +90,16 @@ enum StreamType {
   // manifest declares host_handler="wasm:<method>" route through
   // this type instead.
   STREAM_TYPE_PLUGIN_STREAM = 10;
+
+  // agent->server. Long-lived log forwarding stream (log_forward.proto).
+  // Opened by the agent once per link when it advertises the
+  // "log_forward" feature; no header metadata. The agent writes
+  // LogBatch frames; the server writes LogForwardControl frames (the
+  // current forwarding level first, then again on every change). A
+  // server without a handler answers StreamReject, which decodes as a
+  // LogForwardControl carrying reject_code, so the agent stops
+  // forwarding on that link.
+  STREAM_TYPE_LOG_FORWARD = 11;
 }
 
 // StreamHeader is the first protobuf message on every new yamux

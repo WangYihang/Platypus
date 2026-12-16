@@ -30,6 +30,7 @@ func (o *Options) Check() error {
 		o.validateMeshProject,
 		o.validateKEK,
 		o.validateLogLevel,
+		o.validateLogFile,
 		o.validateLLMBaseURL,
 		o.validatePluginIndex,
 		o.validateDurations,
@@ -134,6 +135,16 @@ func (o *Options) validateLogLevel() error {
 		return nil
 	}
 	return fmt.Errorf("--log-level (PLATYPUS_LOG_LEVEL) %q: must be one of debug, info, warn, error", o.LogLevel)
+}
+
+func (o *Options) validateLogFile() error {
+	if o.LogFileMaxSize < 1 {
+		return fmt.Errorf("--log-file-max-size (PLATYPUS_LOG_FILE_MAX_SIZE) %d: must be at least 1 (MiB)", o.LogFileMaxSize)
+	}
+	if o.LogFileMaxBackups < 0 {
+		return fmt.Errorf("--log-file-max-backups (PLATYPUS_LOG_FILE_MAX_BACKUPS) %d: must not be negative", o.LogFileMaxBackups)
+	}
+	return nil
 }
 
 func (o *Options) validateLLMBaseURL() error {

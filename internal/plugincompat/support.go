@@ -52,6 +52,12 @@ const (
 	// without "order", so a plugin can tell; the server tells by
 	// ListDirResponse.browse.
 	FeatureListdirSnapshot = "listdir_snapshot"
+	// FeatureLogForward: the agent forwards its own and its plugins'
+	// log lines over STREAM_TYPE_LOG_FORWARD and applies the
+	// forwarding level the server pushes on that stream (#418). An
+	// agent without it forwards nothing; the server shows its logs
+	// view as unavailable for that host.
+	FeatureLogForward = "log_forward"
 )
 
 // Advertisement is what an agent reports about its plugin runtime: the

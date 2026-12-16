@@ -93,12 +93,12 @@ var (
 // registry carries. A collector may be registered with several
 // registries, so tests can build fresh ones.
 func staticCollectors() []prometheus.Collector {
-	return []prometheus.Collector{
+	return append([]prometheus.Collector{
 		httpRequests, httpDuration, httpInFlight,
 		agentConnects, agentDisconnects, agentDisplaced,
 		rpcCalls, rpcDuration, pluginCalls, pluginDuration,
 		resumableSegments, resumableFailed, dbQueryDuration,
-	}
+	}, logCollectors()...)
 }
 
 // Fixed label sets, pre-created at init so the hot path never builds
