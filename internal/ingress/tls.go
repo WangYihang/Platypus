@@ -6,6 +6,7 @@ package ingress
 import (
 	"crypto/tls"
 	"fmt"
+	"net/http"
 	"os"
 	"strings"
 
@@ -14,9 +15,18 @@ import (
 )
 
 // DefaultProtocols is the canonical NextProtos slice for the server's
-// TLS config. h2 first because the server registers
-// http2.ConfigureServer.
+// TLS config. h2 first: the server's http.Server serves HTTP/2 (see
+// HTTP1And2).
 var DefaultProtocols = []string{"h2", "http/1.1"}
+
+// HTTP1And2 is the http.Server.Protocols value matching
+// DefaultProtocols.
+func HTTP1And2() *http.Protocols {
+	var p http.Protocols
+	p.SetHTTP1(true)
+	p.SetHTTP2(true)
+	return &p
+}
 
 // PersistTarget names the on-disk PEM paths where the self-signed
 // fallback should write its freshly-generated keypair so the next

@@ -32,7 +32,6 @@ import (
 
 	"github.com/alecthomas/kong"
 	"github.com/gin-gonic/gin"
-	"golang.org/x/net/http2"
 
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/api"
@@ -267,9 +266,9 @@ func main() {
 	httpSrv := &http.Server{
 		Handler:           rest,
 		ReadHeaderTimeout: 10 * time.Second,
-	}
-	if err := http2.ConfigureServer(httpSrv, &http2.Server{}); err != nil {
-		log.Error("http2.ConfigureServer: %v", err)
+		// net/http serves HTTP/2 itself on a TLS listener whose
+		// NextProtos offers "h2" (ingress.DefaultProtocols).
+		Protocols: ingress.HTTP1And2(),
 	}
 	go func() {
 		if err := httpSrv.Serve(tlsListener); err != nil && !errors.Is(err, http.ErrServerClosed) {

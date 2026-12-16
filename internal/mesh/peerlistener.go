@@ -9,8 +9,6 @@ import (
 	"net"
 	"net/http"
 	"time"
-
-	"golang.org/x/net/http2"
 )
 
 // PeerListener exposes /api/v1/mesh/link on an agent process so other
@@ -48,12 +46,15 @@ func NewPeerListener(addr string, id *Identity, caPool *x509.CertPool, handler h
 	}
 	mux := http.NewServeMux()
 	mux.Handle(LinkPath, handler)
+	// net/http serves HTTP/2 itself on a TLS listener whose
+	// NextProtos offers "h2".
+	var protocols http.Protocols
+	protocols.SetHTTP1(true)
+	protocols.SetHTTP2(true)
 	srv := &http.Server{
 		Handler:           mux,
 		ReadHeaderTimeout: 10 * time.Second,
-	}
-	if err := http2.ConfigureServer(srv, &http2.Server{}); err != nil {
-		return nil, fmt.Errorf("mesh: http2.ConfigureServer: %w", err)
+		Protocols:         &protocols,
 	}
 	rawLn, err := net.Listen("tcp", addr)
 	if err != nil {
