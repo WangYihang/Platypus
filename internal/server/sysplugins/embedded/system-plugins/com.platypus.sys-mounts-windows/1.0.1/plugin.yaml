@@ -19,7 +19,7 @@ description: |
   fstype, OperationalStatus's read-only attribute → read_only.
   Windows has no fstab, no Unix mount-option model, so nosuid /
   nodev / noexec are always false. The `fstab` list in the
-  response is empty.
+  response is empty, so include_active_fstab has no effect.
 
 runtime:
   type: wasm
