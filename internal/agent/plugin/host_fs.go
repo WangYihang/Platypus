@@ -17,11 +17,14 @@ import (
 	extism "github.com/extism/go-sdk"
 )
 
-// host_fs_read / host_fs_listdir(_page) / host_fs_stat give plugins read-only
-// filesystem access bounded to manifest.capabilities.fs.read.paths.
+// host_fs_read / host_fs_listdir(_page) / host_fs_stat / host_fs_readlink
+// give plugins read-only filesystem access bounded to
+// manifest.capabilities.fs.read.paths.
 // Symlinks are resolved before the allowlist check so a symlink under
 // an allowed dir pointing somewhere unallowed (e.g. /etc/nginx/foo ->
-// /etc/shadow) is rejected.
+// /etc/shadow) is rejected. host_fs_readlink is the exception: it reads
+// the link itself, so its last component is checked unresolved (see
+// checkFSReadlinkPath).
 //
 // Capability gate: CapFSRead (plus per-path manifest spec).
 
@@ -507,6 +510,92 @@ func (pctx *pluginCtx) hostFSStat(_ context.Context, p *extism.CurrentPlugin, st
 	}))
 }
 
+// fsReadlinkResult is envelope.Data for host_fs_readlink.
+type fsReadlinkResult struct {
+	// Target is the link's contents exactly as readlink(2) returns
+	// them: possibly relative, possibly dangling, possibly outside the
+	// allowlist, and for /proc magic links possibly not a path at all
+	// ("pipe:[123]", "/srv/app (deleted)"). It is never followed.
+	Target string `json:"target"`
+}
+
+// hostFSReadlink implements host_fs_readlink: a plain absolute path in,
+// {"target": "<raw link contents>"} out. Gated by fs.read; the link
+// path itself (not its target) must be inside the allowlist, see
+// checkFSReadlinkPath.
+func (pctx *pluginCtx) hostFSReadlink(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
+	path, err := readStringArg(p, stack[0])
+	if err != nil {
+		returnEnvelope(p, stack, failed("read_path: "+err.Error()))
+		return
+	}
+	returnEnvelope(p, stack, pctx.fsReadlink(path))
+}
+
+// fsReadlink is hostFSReadlink without the wasm memory plumbing.
+func (pctx *pluginCtx) fsReadlink(path string) envelope {
+	if !pctx.granted[CapFSRead] {
+		return denied("fs.read")
+	}
+	link, err := pctx.checkFSReadlinkPath(path)
+	if err != nil {
+		return failed(err.Error())
+	}
+	st, err := os.Lstat(link)
+	if err != nil {
+		return failed("readlink: " + err.Error())
+	}
+	if st.Mode()&os.ModeSymlink == 0 {
+		return failed("not_a_symlink")
+	}
+	target, err := os.Readlink(link)
+	if err != nil {
+		return failed("readlink: " + err.Error())
+	}
+	return okData(fsReadlinkResult{Target: target})
+}
+
+// checkFSReadlinkPath is checkFSReadPath for host_fs_readlink, where the
+// object being read is the link itself. checkFSReadPath resolves every
+// symlink eagerly, final component included, so it would check (and
+// return) the link's target instead: a link inside the allowlist
+// pointing out of it would be denied, and one outside pointing in would
+// be allowed. Here:
+//
+//   - the path must be absolute and is cleaned lexically, so ".." can
+//     only climb within the string ("/allowed/../etc/x" is "/etc/x");
+//   - every component except the last is resolved (resolveForCreate on
+//     the parent), so a parent directory that is itself a symlink out
+//     of the allowlist is judged by where it really points, and a
+//     missing parent below such a symlink is not an existence oracle;
+//   - the last component is not resolved: the resolved parent joined
+//     with the link's own name must be inside the allowlist.
+//
+// The returned path is the one to pass to readlink(2): its parent has
+// no symlinks left, so the kernel reads exactly the link that was
+// checked (modulo a concurrent rename, as for every fs.read call).
+func (pctx *pluginCtx) checkFSReadlinkPath(path string) (string, error) {
+	if pctx.manifest == nil || pctx.manifest.Capabilities.FSRead == nil {
+		return "", errors.New("capability_denied: fs.read (no manifest spec)")
+	}
+	if !filepath.IsAbs(path) {
+		return "", errors.New("path_not_absolute")
+	}
+	clean := filepath.Clean(path)
+	link := clean
+	if parent := filepath.Dir(clean); parent != clean {
+		resolvedParent, err := resolveForCreate(parent)
+		if err != nil {
+			return "", err
+		}
+		link = filepath.Join(resolvedParent, filepath.Base(clean))
+	}
+	if !pctx.fsReadAllowed(link) {
+		return "", errors.New("capability_denied: path_not_in_allowlist")
+	}
+	return link, nil
+}
+
 // checkFSReadPath resolves the requested path, verifies it does not
 // escape the manifest's allowlist via symlinks or "..", and returns
 // the cleaned absolute path. Symlinks are resolved eagerly so a
@@ -528,6 +617,16 @@ func (pctx *pluginCtx) checkFSReadPath(path string) (string, error) {
 		// "denied" when the file simply doesn't exist.
 		resolved = clean
 	}
+	if pctx.fsReadAllowed(resolved) {
+		return resolved, nil
+	}
+	return "", errors.New("capability_denied: path_not_in_allowlist")
+}
+
+// fsReadAllowed reports whether an already-resolved absolute path is
+// covered by the manifest's fs.read allowlist. The caller has checked
+// that the manifest has an fs.read spec.
+func (pctx *pluginCtx) fsReadAllowed(resolved string) bool {
 	for _, allowed := range pctx.manifest.Capabilities.FSRead.Paths {
 		// Glob pattern (`*`, `**`, `?`): match the resolved path
 		// directly. EvalSymlinks doesn't apply (the pattern isn't a
@@ -535,7 +634,7 @@ func (pctx *pluginCtx) checkFSReadPath(path string) (string, error) {
 		// directory boundaries; `**` is the explicit "recurse" form.
 		if hasGlobMeta(allowed) {
 			if matchGlob(allowed, resolved, '/') {
-				return resolved, nil
+				return true
 			}
 			continue
 		}
@@ -544,10 +643,10 @@ func (pctx *pluginCtx) checkFSReadPath(path string) (string, error) {
 			allowedClean = filepath.Clean(allowed)
 		}
 		if pathHasPrefix(resolved, allowedClean) {
-			return resolved, nil
+			return true
 		}
 	}
-	return "", errors.New("capability_denied: path_not_in_allowlist")
+	return false
 }
 
 // pathHasPrefix reports whether `p` is `prefix` or descends from it.

@@ -103,6 +103,8 @@ func (pctx *pluginCtx) buildHostFunctions() []extism.HostFunction {
 			[]api.ValueType{api.ValueTypeI64}, pctx.hostFSListdirPage),
 		newHostFunc("host_fs_stat", []api.ValueType{api.ValueTypeI64},
 			[]api.ValueType{api.ValueTypeI64}, pctx.hostFSStat),
+		newHostFunc("host_fs_readlink", []api.ValueType{api.ValueTypeI64},
+			[]api.ValueType{api.ValueTypeI64}, pctx.hostFSReadlink),
 		newHostFunc("host_fs_write", []api.ValueType{api.ValueTypeI64},
 			[]api.ValueType{api.ValueTypeI64}, pctx.hostFSWrite),
 		newHostFunc("host_fs_mkdir", []api.ValueType{api.ValueTypeI64},

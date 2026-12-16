@@ -112,6 +112,7 @@ manifest (and operator confirmation at install time):
 | `host_fs_listdir_page`          | `fs.read`   | One page of a directory listing (see below)        |
 | `host_fs_listdir`               | `fs.read`   | Legacy: first page only, as a bare array           |
 | `host_fs_stat`                  | `fs.read`   | Stat a path under the same allowlist               |
+| `host_fs_readlink`              | `fs.read`   | Read a symlink's target without following it (see below) |
 | `host_exec`                     | `exec`      | Run a command from the manifest's exact-path list  |
 | `host_sysinfo`                  | `sysinfo`   | Read-only host snapshot                            |
 | `host_http`                     | `net.http`  | HTTP request to a manifest-allowlisted host        |
@@ -150,6 +151,34 @@ memory is bounded by one page rather than by the directory's size.
 `host_fs_listdir` (plain path in, bare array out) is kept for older
 plugins. It returns only the first 10,000 entries in name order and
 gives no cursor; new plugins should use `host_fs_listdir_page`.
+
+### Reading symlinks
+
+`host_fs_readlink` takes an absolute path (a plain string, like
+`host_fs_stat`) and returns the link's contents exactly as readlink(2)
+gives them:
+
+```json
+{"target": "/srv/app"}
+```
+
+The target is never followed or checked: it may be relative, dangling,
+or outside your allowlist, and for `/proc` magic links it may not be a
+path at all (`pipe:[123]`, `mnt:[4026531840]`) or may end in
+` (deleted)`. Reading what it points to is a separate `host_fs_*` call
+with the usual checks.
+
+The check is on the link path itself. The path is cleaned (so `..`
+cannot climb out of the allowlist), every directory above the link is
+resolved, and the resolved directory plus the link's own name must be
+inside `fs.read.paths`. So a link under an allowed directory is
+readable wherever it points, while `/allowed/dir-symlink/link`, where
+`dir-symlink` leads out of the allowlist, is denied. Errors:
+`not_a_symlink`, `readlink: ... no such file or directory`,
+`capability_denied: ...`.
+
+`host_fs_readlink` is newer than the other `fs` functions; importing it
+holds your plugin back from agents that predate it (next section).
 
 ### Host functions and older agents
 
