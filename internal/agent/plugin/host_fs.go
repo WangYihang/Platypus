@@ -255,7 +255,9 @@ func (pctx *pluginCtx) hostFSReadRange(_ context.Context, p *extism.CurrentPlugi
 //
 // With "order": "fs" the request instead streams the directory in
 // filesystem order for the rest of the plugin call; see
-// host_fs_listdir_stream.go.
+// host_fs_listdir_stream.go. With "order": "snapshot" it pages a
+// point-in-time snapshot kept across calls, by offset, sorted and
+// filtered on request; see host_fs_listdir_snapshot.go.
 //
 // host_fs_listdir (plain path in, bare JSON array out) is kept for
 // plugins built before pagination existed. It returns the first page
@@ -285,6 +287,19 @@ type fsListdirPageRequest struct {
 	Order string `json:"order,omitempty"`
 	// Close, with Order "fs" and a stream cursor, releases that stream.
 	Close bool `json:"close,omitempty"`
+
+	// Browse-snapshot fields, used with Order "snapshot" (#414); see
+	// host_fs_listdir_snapshot.go.
+	Snapshot   string `json:"snapshot,omitempty"`
+	Offset     int    `json:"offset,omitempty"`
+	Sort       string `json:"sort,omitempty"`
+	Desc       bool   `json:"desc,omitempty"`
+	DirsFirst  bool   `json:"dirs_first,omitempty"`
+	HideHidden bool   `json:"hide_hidden,omitempty"`
+	Filter     string `json:"filter,omitempty"`
+	// FSOrder pages a directory too large to snapshot in filesystem
+	// order by offset.
+	FSOrder bool `json:"fs_order,omitempty"`
 }
 
 // fsListdirPage is envelope.Data for host_fs_listdir_page.
@@ -460,12 +475,23 @@ func (pctx *pluginCtx) hostFSListdirPage(_ context.Context, p *extism.CurrentPlu
 		returnEnvelope(p, stack, failed("parse_request: "+err.Error()))
 		return
 	}
+	returnEnvelope(p, stack, pctx.listdirPageEnvelope(req))
+}
+
+// listdirPageEnvelope answers one host_fs_listdir_page request.
+func (pctx *pluginCtx) listdirPageEnvelope(req fsListdirPageRequest) envelope {
+	if req.Order == listdirOrderSnapshot {
+		page, err := pctx.snapshotPage(req)
+		if err != nil {
+			return failed(err.Error())
+		}
+		return okData(page)
+	}
 	page, err := pctx.listdirPage(req)
 	if err != nil {
-		returnEnvelope(p, stack, failed(err.Error()))
-		return
+		return failed(err.Error())
 	}
-	returnEnvelope(p, stack, okData(page))
+	return okData(page)
 }
 
 // listdirPage serves one host_fs_listdir_page request in the order it

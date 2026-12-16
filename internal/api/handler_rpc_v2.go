@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strconv"
@@ -220,10 +221,19 @@ const listDirAgentPageMax = 10_000
 // page (bridge.ErrListDirCannotPage).
 const listDirCannotPagePrefix = "list_dir_cannot_page"
 
+// listDirCannotBrowsePrefix starts the error an agent's list_dir bridge
+// returns when a browse request needs a snapshot its plugin cannot
+// serve (bridge.ErrListDirCannotBrowse), and the one this handler
+// returns for an agent that dropped the browse fields altogether.
+const listDirCannotBrowsePrefix = "list_dir_cannot_browse"
+
+// listDirSorts are the accepted ?sort= values.
+var listDirSorts = map[string]bool{"": true, "name": true, "size": true, "mtime": true, "mode": true, "type": true}
+
 // listDirResponseJSON is the /fs/list body.
 //
 //   - entries: this page, in the agent's order (name order for agents
-//     that page).
+//     that page; the requested sort for browse pages).
 //   - next_cursor: pass back as ?cursor= for the next page; absent on
 //     the last page and from agents that cannot page.
 //   - paged: the agent honoured cursor/limit. False for older agents,
@@ -231,71 +241,185 @@ const listDirCannotPagePrefix = "list_dir_cannot_page"
 //   - complete: the listing provably reached the end of the directory.
 //     False when there is a next_cursor, and when a non-paging agent
 //     returned exactly listDirAgentPageMax entries (it may have cut the
-//     directory there).
+//     directory there). On browse pages: no page follows this one.
+//
+// Browse snapshots (#414), on requests with ?browse=1 or any of
+// ?snapshot= ?offset= ?sort= ?q=:
+//
+//   - browse: the agent served the page from a browse snapshot, so
+//     sort, q, hide_hidden and offset were applied over the whole
+//     directory. False from agents without snapshots; the page is
+//     then a plain first page and the browse fields below are absent.
+//   - snapshot: pass back as ?snapshot= for further pages of the same
+//     point-in-time view.
+//   - total / dir_total: entries matching q (and hide_hidden) / in
+//     the directory; absent when too_large.
+//   - offset, has_more: where this page starts, whether more follow.
+//   - taken_at: when the snapshot was read (RFC 3339).
+//   - too_large: the directory is over the agent's snapshot caps; the
+//     page is in filesystem order, unsorted and unfiltered. Continue
+//     with ?fs_order=1&offset=.
 type listDirResponseJSON struct {
 	Entries    []*RestFileEntry `json:"entries"`
 	NextCursor string           `json:"next_cursor,omitempty"`
 	Paged      bool             `json:"paged"`
 	Complete   bool             `json:"complete"`
+
+	Browse   bool    `json:"browse"`
+	Snapshot string  `json:"snapshot,omitempty"`
+	Total    *uint64 `json:"total,omitempty"`
+	DirTotal *uint64 `json:"dir_total,omitempty"`
+	Offset   uint64  `json:"offset,omitempty"`
+	HasMore  bool    `json:"has_more,omitempty"`
+	TakenAt  string  `json:"taken_at,omitempty"`
+	TooLarge bool    `json:"too_large,omitempty"`
+}
+
+// listDirQuery is a parsed /fs/list query.
+type listDirQuery struct {
+	req *v2pb.ListDirRequest
+	// needsSnapshot: only an agent that serves browse snapshots can
+	// answer this request correctly (a later page, or fs-order paging).
+	needsSnapshot bool
+}
+
+func queryUint(c *gin.Context, key string, bits int) (uint64, error) {
+	s := c.Query(key)
+	if s == "" {
+		return 0, nil
+	}
+	n, err := strconv.ParseUint(s, 10, bits)
+	if err != nil {
+		return 0, fmt.Errorf("invalid %s %q", key, s)
+	}
+	return n, nil
+}
+
+// isBrowseQuery reports whether the request asks for a browse page.
+func isBrowseQuery(c *gin.Context) bool {
+	if queryBool(c, "browse") {
+		return true
+	}
+	for _, k := range []string{"snapshot", "offset", "sort", "q"} {
+		if _, ok := c.GetQuery(k); ok {
+			return true
+		}
+	}
+	return false
+}
+
+func parseListDirQuery(c *gin.Context) (listDirQuery, error) {
+	limit, err := queryUint(c, "limit", 32)
+	if err != nil {
+		return listDirQuery{}, err
+	}
+	req := &v2pb.ListDirRequest{Path: c.Query("path"), Cursor: c.Query("cursor"), Limit: uint32(limit)}
+	if !isBrowseQuery(c) {
+		return listDirQuery{req: req}, nil
+	}
+	offset, err := queryUint(c, "offset", 64)
+	if err != nil {
+		return listDirQuery{}, err
+	}
+	if !listDirSorts[c.Query("sort")] {
+		return listDirQuery{}, fmt.Errorf("invalid sort %q", c.Query("sort"))
+	}
+	req.Cursor = ""
+	req.Browse = true
+	req.Snapshot = c.Query("snapshot")
+	req.Offset = offset
+	req.Sort = c.Query("sort")
+	req.Desc = queryBool(c, "desc")
+	req.DirsFirst = queryBool(c, "dirs_first")
+	req.HideHidden = queryBool(c, "hide_hidden")
+	req.Filter = c.Query("q")
+	req.FsOrder = queryBool(c, "fs_order")
+	return listDirQuery{req: req, needsSnapshot: req.Snapshot != "" || offset > 0 || req.FsOrder}, nil
+}
+
+// listDirAuditMeta is the activity-row meta of a /fs/list call.
+func listDirAuditMeta(req *v2pb.ListDirRequest) map[string]any {
+	meta := map[string]any{"path": req.GetPath()}
+	if req.GetCursor() != "" || req.GetOffset() > 0 {
+		meta["continued"] = true
+	}
+	if req.GetFilter() != "" {
+		meta["filter"] = req.GetFilter()
+	}
+	return meta
 }
 
 func v2RPCListDir(svc *core.AgentLinkService) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		path := c.Query("path")
-		cursor := c.Query("cursor")
-		var limit uint64
-		if s := c.Query("limit"); s != "" {
-			var err error
-			limit, err = strconv.ParseUint(s, 10, 32)
-			if err != nil {
-				c.String(http.StatusBadRequest, "invalid limit %q", s)
-				return
-			}
+		q, err := parseListDirQuery(c)
+		if err != nil {
+			c.String(http.StatusBadRequest, "%s", err)
+			return
 		}
-		meta := map[string]any{"path": path}
-		if cursor != "" {
-			meta["continued"] = true
-		}
-		c.Set(activityMetaKey, meta)
+		c.Set(activityMetaKey, listDirAuditMeta(q.req))
 		resp := callOrAbort(c, svc, &v2pb.RpcRequest{
-			Payload: &v2pb.RpcRequest_ListDir{ListDir: &v2pb.ListDirRequest{
-				Path:   path,
-				Cursor: cursor,
-				Limit:  uint32(limit),
-			}},
+			Payload: &v2pb.RpcRequest_ListDir{ListDir: q.req},
 		})
 		if resp == nil {
 			return
 		}
 		ld := resp.GetListDir()
-		if strings.HasPrefix(ld.Error, listDirCannotPagePrefix) {
-			c.String(http.StatusNotImplemented, "%s", ld.Error)
+		if status, msg := listDirReplyError(q, ld); status != 0 {
+			c.String(status, "%s", msg)
 			return
 		}
-		if ld.Error != "" {
-			c.String(http.StatusBadGateway, "%s", ld.Error)
-			return
-		}
-		// An agent built before #409 drops the cursor and answers with
-		// the first page again; passing that on would duplicate what the
-		// caller already has.
-		if cursor != "" && !ld.Paged {
-			c.String(http.StatusNotImplemented,
-				"%s: this agent cannot continue a directory listing; upgrade the agent", listDirCannotPagePrefix)
-			return
-		}
-		out := listDirResponseJSON{
-			Entries: EnrichFileEntries(ld.Entries),
-			Paged:   ld.Paged,
-		}
-		if ld.Paged {
-			out.NextCursor = ld.NextCursor
-			out.Complete = ld.NextCursor == ""
-		} else {
-			out.Complete = len(ld.Entries) != listDirAgentPageMax
-		}
-		c.JSON(http.StatusOK, out)
+		c.JSON(http.StatusOK, listDirReplyBody(ld))
 	}
+}
+
+// listDirReplyError maps an agent reply that must not reach the client
+// as a page to an HTTP status and message; 0 when the reply is fine.
+func listDirReplyError(q listDirQuery, ld *v2pb.ListDirResponse) (int, string) {
+	switch {
+	case strings.HasPrefix(ld.Error, listDirCannotPagePrefix), strings.HasPrefix(ld.Error, listDirCannotBrowsePrefix):
+		return http.StatusNotImplemented, ld.Error
+	case ld.Error != "":
+		return http.StatusBadGateway, ld.Error
+	case q.req.GetCursor() != "" && !ld.Paged:
+		// An agent built before #409 drops the cursor and answers with
+		// the first page again; passing that on would duplicate what
+		// the caller already has.
+		return http.StatusNotImplemented, listDirCannotPagePrefix + ": this agent cannot continue a directory listing; upgrade the agent"
+	case q.needsSnapshot && !ld.Browse:
+		// Likewise an agent built before #414 drops snapshot/offset.
+		return http.StatusNotImplemented, listDirCannotBrowsePrefix + ": this agent cannot page a directory by offset; upgrade the agent"
+	}
+	return 0, ""
+}
+
+// listDirReplyBody builds the /fs/list body from an agent reply.
+func listDirReplyBody(ld *v2pb.ListDirResponse) listDirResponseJSON {
+	out := listDirResponseJSON{
+		Entries: EnrichFileEntries(ld.Entries),
+		Paged:   ld.Paged,
+	}
+	switch {
+	case ld.Browse:
+		out.Browse = true
+		out.Snapshot = ld.Snapshot
+		out.Offset = ld.Offset
+		out.HasMore = ld.HasMore
+		out.TooLarge = ld.TooLarge
+		out.Complete = !ld.HasMore
+		if !ld.TooLarge {
+			total, dirTotal := ld.Total, ld.DirTotal
+			out.Total, out.DirTotal = &total, &dirTotal
+		}
+		if ld.TakenAtUnixNano != 0 {
+			out.TakenAt = time.Unix(0, ld.TakenAtUnixNano).UTC().Format(time.RFC3339Nano)
+		}
+	case ld.Paged:
+		out.NextCursor = ld.NextCursor
+		out.Complete = ld.NextCursor == ""
+	default:
+		out.Complete = len(ld.Entries) != listDirAgentPageMax
+	}
+	return out
 }
 
 func v2RPCStat(svc *core.AgentLinkService) gin.HandlerFunc {

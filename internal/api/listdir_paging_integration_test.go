@@ -158,3 +158,48 @@ func TestListDirPaging_ServerAgent25k(t *testing.T) {
 		t.Fatalf("limit=7: status %d body %s", status, raw[:min(len(raw), 300)])
 	}
 }
+
+// Server + agent, end to end (#414): GET /fs/list browse pages over a
+// real link session and the source-built sys-files-read. The total and
+// a jump to the last page come from one snapshot; search and sort run
+// over the whole directory.
+func TestListDirBrowse_ServerAgent(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("unix-only fixture")
+	}
+	reg := sourceBuiltSysFilesRead(t)
+	const n = 1_234
+	dir := t.TempDir()
+	for i := 0; i < n; i++ {
+		f, err := os.Create(filepath.Join(dir, fmt.Sprintf("f%d", i)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.Close()
+	}
+	handlers := agent.AgentRPCHandlers{ListDir: bridge.ListDir(reg)}
+	env := setupRPCAgentStreams(t, "a1", func(s io.ReadWriteCloser) {
+		_ = agent.ServeRPCStream(context.Background(), s, handlers)
+	})
+
+	status, first, raw := getBrowse(t, env, url.Values{"path": {dir}, "browse": {"1"}, "limit": {"100"}})
+	if status != http.StatusOK || !first.Browse || first.Total == nil || *first.Total != n || first.Snapshot == "" ||
+		first.TakenAt == "" || !first.HasMore {
+		t.Fatalf("first page: status %d body %s", status, raw[:min(len(raw), 300)])
+	}
+	// Natural order: f0, f1, f2, ... f9, f10.
+	if first.Entries[0].Name != "f0" || first.Entries[10].Name != "f10" {
+		t.Fatalf("first page starts %q, %q", first.Entries[0].Name, first.Entries[10].Name)
+	}
+
+	status, last, raw := getBrowse(t, env, url.Values{"path": {dir}, "snapshot": {first.Snapshot}, "offset": {"1200"}, "limit": {"100"}})
+	if status != http.StatusOK || last.Snapshot != first.Snapshot || len(last.Entries) != 34 || last.HasMore ||
+		!last.Complete || last.Entries[33].Name != "f1233" {
+		t.Fatalf("last page: status %d body %s", status, raw[:min(len(raw), 300)])
+	}
+
+	status, found, raw := getBrowse(t, env, url.Values{"path": {dir}, "snapshot": {first.Snapshot}, "q": {"F123"}, "sort": {"name"}, "desc": {"1"}})
+	if status != http.StatusOK || found.Total == nil || *found.Total != 5 || found.Entries[0].Name != "f1233" {
+		t.Fatalf("search: status %d body %s", status, raw)
+	}
+}

@@ -398,13 +398,37 @@ fn join_child(dir: &str, name: &str) -> String {
 // are clamped to it). A caller that sends only `path`, like the
 // current agent bridge, gets the first LIST_DIR_MAX_ENTRIES entries in
 // name order.
-#[derive(Deserialize)]
+//
+// With `browse` set (#414) the request pages a browse snapshot the
+// agent keeps across calls instead: `snapshot` (id from an earlier
+// response, "" = build one), `offset`, `sort`, `desc`, `dirs_first`,
+// `hide_hidden`, `filter`, and `fs_order` for directories too large to
+// snapshot. `cursor` is ignored then. See browse_list_dir.
+#[derive(Deserialize, Default)]
 pub struct ListDirRequest {
     pub path: String,
     #[serde(default)]
     pub cursor: String,
     #[serde(default)]
     pub limit: usize,
+    #[serde(default)]
+    pub browse: bool,
+    #[serde(default)]
+    pub snapshot: String,
+    #[serde(default)]
+    pub offset: u64,
+    #[serde(default)]
+    pub sort: String,
+    #[serde(default)]
+    pub desc: bool,
+    #[serde(default)]
+    pub dirs_first: bool,
+    #[serde(default)]
+    pub hide_hidden: bool,
+    #[serde(default)]
+    pub filter: String,
+    #[serde(default)]
+    pub fs_order: bool,
 }
 
 #[derive(Serialize)]
@@ -418,7 +442,7 @@ pub struct FileEntry {
     pub symlink_target: String,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Default)]
 pub struct ListDirResponse {
     pub entries: Vec<FileEntry>,
     // next_cursor is set when the directory holds more entries than
@@ -427,6 +451,151 @@ pub struct ListDirResponse {
     pub next_cursor: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub error: String,
+    // Browse-snapshot fields (#414), all omitted outside browse mode.
+    // `browse` is true only when the agent served a snapshot page.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub browse: bool,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub snapshot: String,
+    #[serde(skip_serializing_if = "is_zero")]
+    pub total: u64,
+    #[serde(skip_serializing_if = "is_zero")]
+    pub dir_total: u64,
+    #[serde(skip_serializing_if = "is_zero")]
+    pub offset: u64,
+    #[serde(skip_serializing_if = "is_zero_i64")]
+    pub taken_at_unix_nano: i64,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub too_large: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub has_more: bool,
+}
+
+fn is_zero(n: &u64) -> bool {
+    *n == 0
+}
+
+fn is_zero_i64(n: &i64) -> bool {
+    *n == 0
+}
+
+// ORDER_SNAPSHOT asks host_fs_listdir_page for a browse-snapshot page;
+// agents that serve one echo it back.
+const ORDER_SNAPSHOT: &str = "snapshot";
+
+#[derive(Serialize)]
+struct SnapshotPageRequest<'a> {
+    path: &'a str,
+    order: &'a str,
+    #[serde(skip_serializing_if = "str::is_empty")]
+    snapshot: &'a str,
+    offset: u64,
+    limit: usize,
+    #[serde(skip_serializing_if = "str::is_empty")]
+    sort: &'a str,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    desc: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    dirs_first: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    hide_hidden: bool,
+    #[serde(skip_serializing_if = "str::is_empty")]
+    filter: &'a str,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    fs_order: bool,
+}
+
+fn snapshot_page_request(req: &ListDirRequest) -> SnapshotPageRequest<'_> {
+    SnapshotPageRequest {
+        path: &req.path,
+        order: ORDER_SNAPSHOT,
+        snapshot: &req.snapshot,
+        offset: req.offset,
+        limit: list_dir_limit(req.limit),
+        sort: &req.sort,
+        desc: req.desc,
+        dirs_first: req.dirs_first,
+        hide_hidden: req.hide_hidden,
+        filter: &req.filter,
+        fs_order: req.fs_order,
+    }
+}
+
+// SnapshotPage is a host_fs_listdir_page answer to a snapshot request.
+// An agent that does not know the order answers with a name-order page
+// (no "order", a next_cursor), which maps to browse = false.
+#[derive(Deserialize, Default)]
+struct SnapshotPage {
+    #[serde(default)]
+    entries: Vec<ListEntryFull>,
+    #[serde(default)]
+    order: String,
+    #[serde(default)]
+    next_cursor: String,
+    #[serde(default)]
+    snapshot: String,
+    #[serde(default)]
+    total: u64,
+    #[serde(default)]
+    dir_total: u64,
+    #[serde(default)]
+    offset: u64,
+    #[serde(default)]
+    taken_at_unix_nano: i64,
+    #[serde(default)]
+    too_large: bool,
+    #[serde(default)]
+    has_more: bool,
+}
+
+fn browse_response(page: SnapshotPage) -> ListDirResponse {
+    let entries = page
+        .entries
+        .into_iter()
+        .map(list_entry_to_file_entry)
+        .collect();
+    if page.order != ORDER_SNAPSHOT {
+        return ListDirResponse {
+            entries,
+            next_cursor: page.next_cursor,
+            ..Default::default()
+        };
+    }
+    ListDirResponse {
+        entries,
+        browse: true,
+        snapshot: page.snapshot,
+        total: page.total,
+        dir_total: page.dir_total,
+        offset: page.offset,
+        taken_at_unix_nano: page.taken_at_unix_nano,
+        too_large: page.too_large,
+        has_more: page.has_more,
+        ..Default::default()
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn browse_list_dir(req: &ListDirRequest) -> ListDirResponse {
+    let fail = |error: String| ListDirResponse {
+        error,
+        ..Default::default()
+    };
+    let body = match serde_json::to_string(&snapshot_page_request(req)) {
+        Ok(b) => b,
+        Err(e) => return fail(format!("marshal: {e}")),
+    };
+    let env: Envelope = match unsafe { host_fs_listdir_page(body) } {
+        Ok(j) => j.0,
+        Err(e) => return fail(e.to_string()),
+    };
+    if !env.ok {
+        return fail(env.error);
+    }
+    match serde_json::from_value::<SnapshotPage>(env.data) {
+        Ok(page) => browse_response(page),
+        Err(e) => fail(format!("decode entries: {e}")),
+    }
 }
 
 fn list_dir_limit(requested: usize) -> usize {
@@ -466,6 +635,9 @@ pub struct StatResponse {
 #[plugin_fn]
 pub fn list_dir(req: Json<ListDirRequest>) -> FnResult<Json<ListDirResponse>> {
     let req = req.0;
+    if req.browse {
+        return Ok(Json(browse_list_dir(&req)));
+    }
     let mut entries = Vec::new();
     let res = for_each_dir_entry(&req.path, "", &req.cursor, list_dir_limit(req.limit), |e| {
         entries.push(list_entry_to_file_entry(e));
@@ -475,13 +647,12 @@ pub fn list_dir(req: Json<ListDirRequest>) -> FnResult<Json<ListDirResponse>> {
         Ok(next_cursor) => ListDirResponse {
             entries,
             next_cursor,
-            error: String::new(),
+            ..Default::default()
         },
         // Keep the old contract: an error means no entries.
         Err(error) => ListDirResponse {
-            entries: Vec::new(),
-            next_cursor: String::new(),
             error,
+            ..Default::default()
         },
     }))
 }
@@ -1821,13 +1992,78 @@ mod list_dir_paging_tests {
 
     #[test]
     fn list_dir_response_omits_empty_cursor() {
-        let resp = ListDirResponse {
-            entries: Vec::new(),
-            next_cursor: String::new(),
-            error: String::new(),
-        };
+        let resp = ListDirResponse::default();
         assert_eq!(serde_json::to_string(&resp).unwrap(), r#"{"entries":[]}"#);
         let req: ListDirRequest = serde_json::from_str(r#"{"path":"/"}"#).unwrap();
         assert_eq!((req.cursor.as_str(), req.limit), ("", 0));
+    }
+}
+
+#[cfg(test)]
+mod browse_tests {
+    use super::*;
+
+    #[test]
+    fn snapshot_request_carries_browse_fields() {
+        let req: ListDirRequest = serde_json::from_str(
+            r#"{"path":"/var","browse":true,"snapshot":"b1.x","offset":200,"limit":100,
+                "sort":"size","desc":true,"dirs_first":true,"hide_hidden":true,"filter":"log"}"#,
+        )
+        .unwrap();
+        let body = serde_json::to_string(&snapshot_page_request(&req)).unwrap();
+        assert_eq!(
+            body,
+            r#"{"path":"/var","order":"snapshot","snapshot":"b1.x","offset":200,"limit":100,"sort":"size","desc":true,"dirs_first":true,"hide_hidden":true,"filter":"log"}"#
+        );
+        let first: ListDirRequest =
+            serde_json::from_str(r#"{"path":"/","browse":true,"fs_order":true}"#).unwrap();
+        assert_eq!(
+            serde_json::to_string(&snapshot_page_request(&first)).unwrap(),
+            r#"{"path":"/","order":"snapshot","offset":0,"limit":10000,"fs_order":true}"#
+        );
+    }
+
+    #[test]
+    fn browse_response_maps_snapshot_page() {
+        let page: SnapshotPage = serde_json::from_str(
+            r#"{"entries":[{"name":"a","is_dir":true,"size":4096,"mtime_unix":2}],"order":"snapshot",
+                "snapshot":"b1.x","total":300,"dir_total":301,"offset":100,
+                "taken_at_unix_nano":5,"has_more":true}"#,
+        )
+        .unwrap();
+        let resp = browse_response(page);
+        assert!(resp.browse && resp.has_more && !resp.too_large);
+        assert_eq!((resp.total, resp.dir_total, resp.offset), (300, 301, 100));
+        assert_eq!(resp.entries[0].mode, 0o040000);
+        assert_eq!(resp.entries[0].mtime_unix_nano, 2_000_000_000);
+        let json = serde_json::to_string(&resp).unwrap();
+        assert!(json.contains(r#""browse":true"#) && json.contains(r#""snapshot":"b1.x""#));
+        assert!(!json.contains("next_cursor") && !json.contains("too_large"));
+    }
+
+    #[test]
+    fn browse_response_from_an_agent_without_snapshots() {
+        // Such an agent ignores "order" and answers in name order.
+        let page: SnapshotPage =
+            serde_json::from_str(r#"{"entries":[{"name":"a"}],"next_cursor":"c1"}"#).unwrap();
+        let resp = browse_response(page);
+        assert!(!resp.browse);
+        assert_eq!(resp.next_cursor, "c1");
+        assert_eq!(
+            serde_json::to_string(&resp).unwrap(),
+            r#"{"entries":[{"name":"a","mode":32768,"size":0,"mtime_unix_nano":0}],"next_cursor":"c1"}"#
+        );
+    }
+
+    #[test]
+    fn too_large_page_keeps_its_flag() {
+        let page: SnapshotPage = serde_json::from_str(
+            r#"{"entries":[],"order":"snapshot","too_large":true,"has_more":true,"offset":10}"#,
+        )
+        .unwrap();
+        let resp = browse_response(page);
+        assert!(resp.browse && resp.too_large && resp.has_more);
+        assert!(resp.snapshot.is_empty());
+        assert_eq!(resp.offset, 10);
     }
 }

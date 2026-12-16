@@ -68,6 +68,11 @@ type pluginCtx struct {
 	// filesystem order during the current wasm call. Scoped by
 	// beginCall: every dispatcher closes it when the call ends.
 	dirStreams dirStreamTable
+
+	// browse is the browse-snapshot store host_fs_listdir_page uses
+	// with "order": "snapshot"; nil means the process-wide one
+	// (browseSnapshots). Tests set their own.
+	browse *browseStore
 }
 
 // buildHostFunctions returns the slice handed to extism.NewPlugin for

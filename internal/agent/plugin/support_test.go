@@ -98,7 +98,7 @@ func TestAdvertisement(t *testing.T) {
 	a := Advertisement()
 	s := plugincompat.Resolve(&a)
 	if s.Legacy || !s.HostFunctions["host_fs_listdir_page"] || !s.HasFeature(plugincompat.FeatureContinuation) ||
-		!s.HasFeature(plugincompat.FeatureListdirStream) {
+		!s.HasFeature(plugincompat.FeatureListdirStream) || !s.HasFeature(plugincompat.FeatureListdirSnapshot) {
 		t.Fatalf("advertisement = %+v", a)
 	}
 	p := AdvertisementProto()

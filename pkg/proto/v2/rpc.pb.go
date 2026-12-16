@@ -823,7 +823,31 @@ type ListDirRequest struct {
 	Cursor string `protobuf:"bytes,2,opt,name=cursor,proto3" json:"cursor,omitempty"`
 	// limit caps the entries returned; 0 = the agent's default (10,000).
 	// The agent clamps larger values to its maximum (10,000).
-	Limit         uint32 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	Limit uint32 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	// Browse snapshots (#414). With browse set the agent reads the
+	// directory once into a snapshot kept in the agent and pages it by
+	// offset: total, page jumps, and sort/filter over the whole
+	// directory. cursor is ignored. Agents without it (see
+	// ListDirResponse.browse) answer as for a plain request.
+	Browse bool `protobuf:"varint,4,opt,name=browse,proto3" json:"browse,omitempty"`
+	// snapshot is the id from an earlier response; empty builds a fresh
+	// snapshot (first visit, Refresh). An expired or evicted id is
+	// rebuilt transparently and the response carries the new one.
+	Snapshot string `protobuf:"bytes,5,opt,name=snapshot,proto3" json:"snapshot,omitempty"`
+	Offset   uint64 `protobuf:"varint,6,opt,name=offset,proto3" json:"offset,omitempty"`
+	// sort: "" or "name" (natural, case-insensitive), "size", "mtime",
+	// "mode" or "type". size/mtime/mode stat every entry once.
+	Sort string `protobuf:"bytes,7,opt,name=sort,proto3" json:"sort,omitempty"`
+	Desc bool   `protobuf:"varint,8,opt,name=desc,proto3" json:"desc,omitempty"`
+	// dirs_first keeps directories above files in either direction.
+	DirsFirst bool `protobuf:"varint,9,opt,name=dirs_first,json=dirsFirst,proto3" json:"dirs_first,omitempty"`
+	// hide_hidden drops names starting with ".".
+	HideHidden bool `protobuf:"varint,10,opt,name=hide_hidden,json=hideHidden,proto3" json:"hide_hidden,omitempty"`
+	// filter keeps names containing it, case-insensitively.
+	Filter string `protobuf:"bytes,11,opt,name=filter,proto3" json:"filter,omitempty"`
+	// fs_order pages a directory too large to snapshot (too_large) in
+	// filesystem order by offset; sort and filter do not apply.
+	FsOrder       bool `protobuf:"varint,12,opt,name=fs_order,json=fsOrder,proto3" json:"fs_order,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -879,6 +903,69 @@ func (x *ListDirRequest) GetLimit() uint32 {
 	return 0
 }
 
+func (x *ListDirRequest) GetBrowse() bool {
+	if x != nil {
+		return x.Browse
+	}
+	return false
+}
+
+func (x *ListDirRequest) GetSnapshot() string {
+	if x != nil {
+		return x.Snapshot
+	}
+	return ""
+}
+
+func (x *ListDirRequest) GetOffset() uint64 {
+	if x != nil {
+		return x.Offset
+	}
+	return 0
+}
+
+func (x *ListDirRequest) GetSort() string {
+	if x != nil {
+		return x.Sort
+	}
+	return ""
+}
+
+func (x *ListDirRequest) GetDesc() bool {
+	if x != nil {
+		return x.Desc
+	}
+	return false
+}
+
+func (x *ListDirRequest) GetDirsFirst() bool {
+	if x != nil {
+		return x.DirsFirst
+	}
+	return false
+}
+
+func (x *ListDirRequest) GetHideHidden() bool {
+	if x != nil {
+		return x.HideHidden
+	}
+	return false
+}
+
+func (x *ListDirRequest) GetFilter() string {
+	if x != nil {
+		return x.Filter
+	}
+	return ""
+}
+
+func (x *ListDirRequest) GetFsOrder() bool {
+	if x != nil {
+		return x.FsOrder
+	}
+	return false
+}
+
 type ListDirResponse struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Entries []*FileEntry           `protobuf:"bytes,1,rep,name=entries,proto3" json:"entries,omitempty"`
@@ -891,7 +978,28 @@ type ListDirResponse struct {
 	// next_cursor means the listing reached the end. Agents built before
 	// #409, or running a sys-files-read that cannot page, leave it false:
 	// they ignore cursor and return a single, possibly truncated, page.
-	Paged         bool `protobuf:"varint,4,opt,name=paged,proto3" json:"paged,omitempty"`
+	Paged bool `protobuf:"varint,4,opt,name=paged,proto3" json:"paged,omitempty"`
+	// browse is true when the agent served the request from a browse
+	// snapshot (#414); false from agents or sys-files-read builds without
+	// it, which answered as for a plain request.
+	Browse bool `protobuf:"varint,5,opt,name=browse,proto3" json:"browse,omitempty"`
+	// snapshot: send back as ListDirRequest.snapshot for further pages
+	// of the same point-in-time view. Empty when too_large.
+	Snapshot string `protobuf:"bytes,6,opt,name=snapshot,proto3" json:"snapshot,omitempty"`
+	// total entries matching filter/hide_hidden; dir_total is the whole
+	// directory. Both 0 when too_large.
+	Total    uint64 `protobuf:"varint,7,opt,name=total,proto3" json:"total,omitempty"`
+	DirTotal uint64 `protobuf:"varint,8,opt,name=dir_total,json=dirTotal,proto3" json:"dir_total,omitempty"`
+	// offset is where this page starts, clamped to total.
+	Offset uint64 `protobuf:"varint,9,opt,name=offset,proto3" json:"offset,omitempty"`
+	// taken_at_unix_nano is when the snapshot was read.
+	TakenAtUnixNano int64 `protobuf:"varint,10,opt,name=taken_at_unix_nano,json=takenAtUnixNano,proto3" json:"taken_at_unix_nano,omitempty"`
+	// too_large: the directory is over the agent's snapshot caps; the page
+	// is in filesystem order, unsorted and unfiltered, and has_more is the
+	// only end marker. Continue with fs_order.
+	TooLarge bool `protobuf:"varint,11,opt,name=too_large,json=tooLarge,proto3" json:"too_large,omitempty"`
+	// has_more: entries follow this page.
+	HasMore       bool `protobuf:"varint,12,opt,name=has_more,json=hasMore,proto3" json:"has_more,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -950,6 +1058,62 @@ func (x *ListDirResponse) GetNextCursor() string {
 func (x *ListDirResponse) GetPaged() bool {
 	if x != nil {
 		return x.Paged
+	}
+	return false
+}
+
+func (x *ListDirResponse) GetBrowse() bool {
+	if x != nil {
+		return x.Browse
+	}
+	return false
+}
+
+func (x *ListDirResponse) GetSnapshot() string {
+	if x != nil {
+		return x.Snapshot
+	}
+	return ""
+}
+
+func (x *ListDirResponse) GetTotal() uint64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *ListDirResponse) GetDirTotal() uint64 {
+	if x != nil {
+		return x.DirTotal
+	}
+	return 0
+}
+
+func (x *ListDirResponse) GetOffset() uint64 {
+	if x != nil {
+		return x.Offset
+	}
+	return 0
+}
+
+func (x *ListDirResponse) GetTakenAtUnixNano() int64 {
+	if x != nil {
+		return x.TakenAtUnixNano
+	}
+	return 0
+}
+
+func (x *ListDirResponse) GetTooLarge() bool {
+	if x != nil {
+		return x.TooLarge
+	}
+	return false
+}
+
+func (x *ListDirResponse) GetHasMore() bool {
+	if x != nil {
+		return x.HasMore
 	}
 	return false
 }
@@ -1505,17 +1669,38 @@ const file_rpc_proto_rawDesc = "" +
 	"\x04mode\x18\x02 \x01(\rR\x04mode\x12\x12\n" +
 	"\x04size\x18\x03 \x01(\x03R\x04size\x12&\n" +
 	"\x0fmtime_unix_nano\x18\x04 \x01(\x03R\rmtimeUnixNano\x12%\n" +
-	"\x0esymlink_target\x18\x05 \x01(\tR\rsymlinkTarget\"R\n" +
+	"\x0esymlink_target\x18\x05 \x01(\tR\rsymlinkTarget\"\xb9\x02\n" +
 	"\x0eListDirRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x16\n" +
 	"\x06cursor\x18\x02 \x01(\tR\x06cursor\x12\x14\n" +
-	"\x05limit\x18\x03 \x01(\rR\x05limit\"\x90\x01\n" +
+	"\x05limit\x18\x03 \x01(\rR\x05limit\x12\x16\n" +
+	"\x06browse\x18\x04 \x01(\bR\x06browse\x12\x1a\n" +
+	"\bsnapshot\x18\x05 \x01(\tR\bsnapshot\x12\x16\n" +
+	"\x06offset\x18\x06 \x01(\x04R\x06offset\x12\x12\n" +
+	"\x04sort\x18\a \x01(\tR\x04sort\x12\x12\n" +
+	"\x04desc\x18\b \x01(\bR\x04desc\x12\x1d\n" +
+	"\n" +
+	"dirs_first\x18\t \x01(\bR\tdirsFirst\x12\x1f\n" +
+	"\vhide_hidden\x18\n" +
+	" \x01(\bR\n" +
+	"hideHidden\x12\x16\n" +
+	"\x06filter\x18\v \x01(\tR\x06filter\x12\x19\n" +
+	"\bfs_order\x18\f \x01(\bR\afsOrder\"\xf4\x02\n" +
 	"\x0fListDirResponse\x120\n" +
 	"\aentries\x18\x01 \x03(\v2\x16.platypus.v2.FileEntryR\aentries\x12\x14\n" +
 	"\x05error\x18\x02 \x01(\tR\x05error\x12\x1f\n" +
 	"\vnext_cursor\x18\x03 \x01(\tR\n" +
 	"nextCursor\x12\x14\n" +
-	"\x05paged\x18\x04 \x01(\bR\x05paged\"!\n" +
+	"\x05paged\x18\x04 \x01(\bR\x05paged\x12\x16\n" +
+	"\x06browse\x18\x05 \x01(\bR\x06browse\x12\x1a\n" +
+	"\bsnapshot\x18\x06 \x01(\tR\bsnapshot\x12\x14\n" +
+	"\x05total\x18\a \x01(\x04R\x05total\x12\x1b\n" +
+	"\tdir_total\x18\b \x01(\x04R\bdirTotal\x12\x16\n" +
+	"\x06offset\x18\t \x01(\x04R\x06offset\x12+\n" +
+	"\x12taken_at_unix_nano\x18\n" +
+	" \x01(\x03R\x0ftakenAtUnixNano\x12\x1b\n" +
+	"\ttoo_large\x18\v \x01(\bR\btooLarge\x12\x19\n" +
+	"\bhas_more\x18\f \x01(\bR\ahasMore\"!\n" +
 	"\vStatRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\"R\n" +
 	"\fStatResponse\x12,\n" +
