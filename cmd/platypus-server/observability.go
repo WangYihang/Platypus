@@ -4,6 +4,7 @@ import (
 	"context"
 	"io/fs"
 	"net"
+	"os"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -15,6 +16,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/metrics"
 	"github.com/WangYihang/Platypus/internal/ops"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/telemetry"
 	"github.com/WangYihang/Platypus/internal/utils/config"
 	"github.com/WangYihang/Platypus/internal/utils/update"
 )
@@ -66,8 +68,38 @@ func setupObservability(ctx context.Context, cfg *config.Options, db *storage.DB
 		}
 	}()
 	log.L.Info("ops_listener_ready", "listen", ln.Addr().String(),
-		"paths", []string{ops.PathMetrics, ops.PathLivez, ops.PathReadyz})
+		"paths", []string{ops.PathMetrics, ops.PathLivez, ops.PathReadyz, ops.PathPprof})
 	return ln.Addr(), nil
+}
+
+// telemetryShutdownTimeout bounds the final span flush at exit.
+const telemetryShutdownTimeout = 5 * time.Second
+
+// startTelemetry starts tracing (when OTEL_* asks for it) and the
+// Pyroscope push (when --pyroscope-url is set) and returns the
+// function that flushes and stops both. Invalid OTEL_* settings or a
+// push that cannot start stop the server: the operator asked for it.
+func startTelemetry(ctx context.Context, cfg *config.Options) func() {
+	tracing, err := telemetry.SetupTracing(ctx, telemetry.ServiceServer, update.Version)
+	if err != nil {
+		log.Error("tracing: %v", err)
+		os.Exit(1)
+	}
+	stopProfiling, err := telemetry.StartProfiling(cfg.Profiling(telemetry.ServiceServer, update.Version))
+	if err != nil {
+		log.Error("profiling: %v", err)
+		os.Exit(1)
+	}
+	return func() {
+		if err := stopProfiling(); err != nil {
+			log.L.Warn("profiling_stop_failed", "error", err.Error())
+		}
+		flushCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), telemetryShutdownTimeout)
+		defer cancel()
+		if err := tracing.Shutdown(flushCtx); err != nil {
+			log.L.Warn("tracing_shutdown_failed", "error", err.Error())
+		}
+	}
 }
 
 // pluginCatalogue admits a plugin id as a metrics label when it is a

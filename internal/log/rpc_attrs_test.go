@@ -36,6 +36,7 @@ func TestRPCMethodName(t *testing.T) {
 		{"exec response", &v2pb.RpcResponse_Exec{}, "exec"},
 		{"list_dir request", &v2pb.RpcRequest_ListDir{}, "list_dir"},
 		{"process_list request", &v2pb.RpcRequest_ProcessList{}, "process_list"},
+		{"plugin_call request", &v2pb.RpcRequest_PluginCall{}, "plugin_call"},
 		{"nil", nil, ""},
 		{"unknown", "not a payload", "unknown"},
 	}

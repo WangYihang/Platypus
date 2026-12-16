@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync/atomic"
 
+	"github.com/XSAM/otelsql"
 	_ "modernc.org/sqlite" // pure-Go driver; keeps the server CGO-free for cross-compiles
 )
 
@@ -43,7 +44,7 @@ var memDBCounter atomic.Uint64
 // If anything fails mid-setup the partially-opened connection is closed
 // and an error is returned — callers never see half-migrated state.
 func Open(path string) (*DB, error) {
-	raw, err := sql.Open("sqlite", buildDSN(path))
+	raw, err := otelsql.Open("sqlite", buildDSN(path), dbTraceOptions()...)
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite %q: %w", path, err)
 	}

@@ -183,6 +183,12 @@ type StreamHeader struct {
 	// streams unless the agent has stashed the value from a prior
 	// server-initiated stream. Opaque to the protocol; logging only.
 	LinkSessionId string `protobuf:"bytes,4,opt,name=link_session_id,json=linkSessionId,proto3" json:"link_session_id,omitempty"`
+	// W3C trace context (traceparent, tracestate, baggage) of the span
+	// that opened the stream, so the receiver's spans join the sender's
+	// trace. Empty when the sender has tracing off; receivers that do
+	// not trace ignore it. Never carries anything but propagation
+	// headers.
+	TraceContext  map[string]string `protobuf:"bytes,5,rep,name=trace_context,json=traceContext,proto3" json:"trace_context,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -243,6 +249,13 @@ func (x *StreamHeader) GetLinkSessionId() string {
 		return x.LinkSessionId
 	}
 	return ""
+}
+
+func (x *StreamHeader) GetTraceContext() map[string]string {
+	if x != nil {
+		return x.TraceContext
+	}
+	return nil
 }
 
 // StreamAccept is the receiver's positive acknowledgement. Sent
@@ -347,12 +360,16 @@ var File_common_proto protoreflect.FileDescriptor
 
 const file_common_proto_rawDesc = "" +
 	"\n" +
-	"\fcommon.proto\x12\vplatypus.v2\"\xa6\x01\n" +
+	"\fcommon.proto\x12\vplatypus.v2\"\xb9\x02\n" +
 	"\fStreamHeader\x12+\n" +
 	"\x04type\x18\x01 \x01(\x0e2\x17.platypus.v2.StreamTypeR\x04type\x12\x1a\n" +
 	"\bmetadata\x18\x02 \x01(\fR\bmetadata\x12%\n" +
 	"\x0ecorrelation_id\x18\x03 \x01(\tR\rcorrelationId\x12&\n" +
-	"\x0flink_session_id\x18\x04 \x01(\tR\rlinkSessionId\"\x0e\n" +
+	"\x0flink_session_id\x18\x04 \x01(\tR\rlinkSessionId\x12P\n" +
+	"\rtrace_context\x18\x05 \x03(\v2+.platypus.v2.StreamHeader.TraceContextEntryR\ftraceContext\x1a?\n" +
+	"\x11TraceContextEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x0e\n" +
 	"\fStreamAccept\"<\n" +
 	"\fStreamReject\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x18\n" +
@@ -385,20 +402,22 @@ func file_common_proto_rawDescGZIP() []byte {
 }
 
 var file_common_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_common_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_common_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_common_proto_goTypes = []any{
 	(StreamType)(0),      // 0: platypus.v2.StreamType
 	(*StreamHeader)(nil), // 1: platypus.v2.StreamHeader
 	(*StreamAccept)(nil), // 2: platypus.v2.StreamAccept
 	(*StreamReject)(nil), // 3: platypus.v2.StreamReject
+	nil,                  // 4: platypus.v2.StreamHeader.TraceContextEntry
 }
 var file_common_proto_depIdxs = []int32{
 	0, // 0: platypus.v2.StreamHeader.type:type_name -> platypus.v2.StreamType
-	1, // [1:1] is the sub-list for method output_type
-	1, // [1:1] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	4, // 1: platypus.v2.StreamHeader.trace_context:type_name -> platypus.v2.StreamHeader.TraceContextEntry
+	2, // [2:2] is the sub-list for method output_type
+	2, // [2:2] is the sub-list for method input_type
+	2, // [2:2] is the sub-list for extension type_name
+	2, // [2:2] is the sub-list for extension extendee
+	0, // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_common_proto_init() }
@@ -412,7 +431,7 @@ func file_common_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_common_proto_rawDesc), len(file_common_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   3,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

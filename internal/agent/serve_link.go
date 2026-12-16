@@ -147,6 +147,11 @@ func dispatchAgentStream(ctx context.Context, hdr *v2pb.StreamHeader, stream io.
 	// they emit (process_list.*, file_*, etc.) carry the same values
 	// the server stamped on the wire.
 	ctx = ContextWithStreamIDs(ctx, hdr.GetCorrelationId(), hdr.GetLinkSessionId())
+	// Join the server's trace when it sent one (tracing on at both
+	// ends); otherwise ctx is unchanged.
+	ctx = link.ContextWithTraceContext(ctx, hdr)
+	ctx, endStreamSpan := startStreamSpan(ctx, hdr)
+	defer endStreamSpan()
 
 	// Plugin claim consultation: a system plugin may have declared
 	// ownership of this stream type via its manifest's `streams:`

@@ -27,7 +27,11 @@ package config
 
 //go:generate go run ./gendoc -o ../../../docs/configuration.md
 
-import "time"
+import (
+	"time"
+
+	"github.com/WangYihang/Platypus/internal/telemetry"
+)
 
 // Options is the canonical server configuration surface, populated
 // once at startup by kong (see NewParser). All consumers receive a
@@ -62,7 +66,17 @@ type Options struct {
 
 	// --- Observability ------------------------------------------------
 
-	MetricsListen string `name:"metrics-listen" env:"PLATYPUS_METRICS_LISTEN" default:"127.0.0.1:9464" placeholder:"HOST:PORT" help:"Internal ops listener (plain HTTP) serving Prometheus /metrics plus the /livez and /readyz probes. Keep it off the public network: the default binds loopback only; in Kubernetes bind 0.0.0.0:9464 on a cluster-internal port. Empty or off disables it. The probes are also served on --listen. See docs/observability.md."`
+	MetricsListen string `name:"metrics-listen" env:"PLATYPUS_METRICS_LISTEN" default:"127.0.0.1:9464" placeholder:"HOST:PORT" help:"Internal ops listener (plain HTTP) serving Prometheus /metrics, net/http/pprof under /debug/pprof/ and the /livez and /readyz probes. Keep it off the public network: the default binds loopback only; in Kubernetes bind 0.0.0.0:9464 on a cluster-internal port. Empty or off disables it. The probes are also served on --listen. See docs/observability.md."`
+
+	PyroscopeURL string `name:"pyroscope-url" env:"PLATYPUS_PYROSCOPE_URL" placeholder:"URL" help:"Push continuous profiles (CPU, heap, goroutines, mutex, block) to this Pyroscope endpoint, e.g. http://pyroscope:4040 (also Grafana Cloud Profiles or an Alloy pyroscope.receive_http). Empty disables the push; pprof on --metrics-listen is served either way. Tracing is configured with the standard OTEL_* variables instead. See docs/observability.md."`
+
+	PyroscopeUser string `name:"pyroscope-user" env:"PLATYPUS_PYROSCOPE_USER" placeholder:"USER" help:"HTTP basic-auth user for --pyroscope-url (e.g. the Grafana Cloud stack user id)."`
+
+	PyroscopePassword string `name:"pyroscope-password" env:"PLATYPUS_PYROSCOPE_PASSWORD" secret:"true" placeholder:"PASSWORD" help:"HTTP basic-auth password or API token for --pyroscope-url. Set together with --pyroscope-user."`
+
+	PyroscopePasswordFile string `name:"pyroscope-password-file" env:"PLATYPUS_PYROSCOPE_PASSWORD_FILE" placeholder:"PATH" help:"Read --pyroscope-password from this file (trailing newline trimmed). Mutually exclusive with --pyroscope-password."`
+
+	PyroscopeTenant string `name:"pyroscope-tenant" env:"PLATYPUS_PYROSCOPE_TENANT" placeholder:"ID" help:"Tenant id (X-Scope-OrgID) for a multi-tenant Pyroscope."`
 
 	// --- Mesh overlay -------------------------------------------------
 
@@ -110,6 +124,17 @@ func (o *Options) MetricsAddr() string {
 		return ""
 	}
 	return o.MetricsListen
+}
+
+// Profiling is the Pyroscope push configuration for this server.
+func (o *Options) Profiling(service, version string) telemetry.Profiling {
+	return telemetry.Profiling{
+		URL: o.PyroscopeURL, User: o.PyroscopeUser, Password: o.PyroscopePassword, Tenant: o.PyroscopeTenant,
+		Service: service, Version: version,
+		URLSetting:  "--pyroscope-url (PLATYPUS_PYROSCOPE_URL)",
+		UserSetting: "--pyroscope-user (PLATYPUS_PYROSCOPE_USER)",
+		AuthSetting: "--pyroscope-password (PLATYPUS_PYROSCOPE_PASSWORD or _FILE)",
+	}
 }
 
 // DBPath is the SQLite database path: always <data_dir>/platypus.db.

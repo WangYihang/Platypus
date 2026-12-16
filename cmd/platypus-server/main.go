@@ -92,6 +92,10 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	// Tracing (OTEL_*) and the Pyroscope push; both off by default.
+	stopTelemetry := startTelemetry(ctx, cfg)
+	defer stopTelemetry()
+
 	// Ensure data_dir exists before any subsystem touches files inside
 	// it. Auto-creation here (rather than failing at first Open) keeps
 	// the "drop a binary on a fresh box" experience close to one-step.

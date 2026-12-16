@@ -1,6 +1,7 @@
 package link
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -102,6 +103,14 @@ func (s *Session) Close() error {
 // WriteFrame of StreamResponse, not yet wired) and then issuing
 // service-specific I/O.
 func (s *Session) Open(t v2pb.StreamType, metadata []byte, correlationID string) (io.ReadWriteCloser, error) {
+	return s.OpenContext(context.Background(), t, metadata, correlationID)
+}
+
+// OpenContext is Open that also stamps the W3C trace context of the
+// span in ctx on the StreamHeader, so the peer's spans for this
+// stream join the caller's trace (nothing is added when tracing is
+// off).
+func (s *Session) OpenContext(ctx context.Context, t v2pb.StreamType, metadata []byte, correlationID string) (io.ReadWriteCloser, error) {
 	stream, err := s.sess.OpenStream()
 	if err != nil {
 		return nil, fmt.Errorf("link: open stream: %w", err)
@@ -111,6 +120,7 @@ func (s *Session) Open(t v2pb.StreamType, metadata []byte, correlationID string)
 		Metadata:      metadata,
 		CorrelationId: correlationID,
 		LinkSessionId: s.LinkSessionID(),
+		TraceContext:  injectTraceContext(ctx),
 	}
 	if err := WriteFrame(stream, hdr); err != nil {
 		_ = stream.Close()

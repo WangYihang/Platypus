@@ -1,6 +1,6 @@
 // Package ops is the operational surface shared by the server and the
-// agent: the internal "ops" HTTP listener (Prometheus /metrics today,
-// pprof later), liveness / readiness probes, and the Prometheus
+// agent: the internal "ops" HTTP listener (Prometheus /metrics and
+// net/http/pprof), liveness / readiness probes, and the Prometheus
 // registry both binaries build their metrics on.
 //
 // The ops listener is separate from the public listener on purpose:
@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/http/pprof"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -30,6 +31,7 @@ const (
 	PathLivez   = "/livez"
 	PathReadyz  = "/readyz"
 	PathHealthz = "/healthz" // alias of /livez
+	PathPprof   = "/debug/pprof/"
 )
 
 // NewRegistry returns a private Prometheus registry (never the global
@@ -52,8 +54,7 @@ func MetricsHandler(reg *prometheus.Registry) http.Handler {
 	})
 }
 
-// Mux is the ops listener's router. It is a plain http.ServeMux so
-// later additions (pprof, #417) are one Handle call.
+// Mux is the ops listener's router, a plain http.ServeMux.
 type Mux struct {
 	*http.ServeMux
 }
@@ -70,7 +71,26 @@ func NewMux(reg *prometheus.Registry, probes *Probes) *Mux {
 	if probes != nil {
 		m.Handle("GET "+PathReadyz, probes)
 	}
+	mountPprof(m.ServeMux)
 	return m
+}
+
+// mountPprof serves net/http/pprof under /debug/pprof/: the index,
+// every runtime profile by name (heap, allocs, goroutine, mutex,
+// block, threadcreate), CPU profile, execution trace and symbol
+// lookup, for go tool pprof, Grafana Alloy's pyroscope.scrape or
+// Parca. /debug/pprof/cmdline is deliberately not served: the agent
+// may have been started with its install token on the command line.
+//
+// Importing net/http/pprof also registers these handlers on
+// http.DefaultServeMux; neither binary serves DefaultServeMux.
+func mountPprof(mux *http.ServeMux) {
+	mux.HandleFunc("GET "+PathPprof+"cmdline", http.NotFound)
+	mux.HandleFunc("GET "+PathPprof, pprof.Index)
+	mux.HandleFunc("GET "+PathPprof+"profile", pprof.Profile)
+	mux.HandleFunc("GET "+PathPprof+"symbol", pprof.Symbol)
+	mux.HandleFunc("POST "+PathPprof+"symbol", pprof.Symbol)
+	mux.HandleFunc("GET "+PathPprof+"trace", pprof.Trace)
 }
 
 // Listen opens the ops listener on addr. An empty addr means the ops
@@ -92,7 +112,9 @@ func Serve(ctx context.Context, ln net.Listener, h http.Handler) error {
 	srv := &http.Server{
 		Handler:           h,
 		ReadHeaderTimeout: 5 * time.Second,
-		WriteTimeout:      30 * time.Second,
+		// pprof extends the write deadline itself for ?seconds=
+		// profiles and traces.
+		WriteTimeout: 30 * time.Second,
 	}
 	go func() {
 		<-ctx.Done()

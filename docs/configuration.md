@@ -73,7 +73,12 @@ need it.
 | `--listen` | `PLATYPUS_LISTEN` |  | Bind address. Defaults to 0.0.0.0:&lt;port-of-external-addr&gt;. |
 | `--listen-plain` | `PLATYPUS_LISTEN_PLAIN` |  | Serve plain HTTP (no TLS) on --listen, for a trusted TLS-terminating reverse proxy, Ingress or CDN in front of the server. Agent links and enrollment stay end-to-end encrypted (Noise, pinned server key); the Web UI and API rely on the proxy for TLS. Agent-to-agent mesh links to the server need the server's own TLS and do not work in this mode. Only bind it where nothing but the proxy can connect. |
 | `--agent-hostname` | `PLATYPUS_AGENT_HOSTNAMES` |  | Extra hostnames agents may use to reach this server, besides the host of --external-addr and the loopback names. Agents bind the hostname they dial into the link handshake, and the server refuses hostnames it does not answer for. Repeatable; comma-separated in the environment. |
-| `--metrics-listen` | `PLATYPUS_METRICS_LISTEN` | `127.0.0.1:9464` | Internal ops listener (plain HTTP) serving Prometheus /metrics plus the /livez and /readyz probes. Keep it off the public network: the default binds loopback only; in Kubernetes bind 0.0.0.0:9464 on a cluster-internal port. Empty or off disables it. The probes are also served on --listen. See docs/observability.md. |
+| `--metrics-listen` | `PLATYPUS_METRICS_LISTEN` | `127.0.0.1:9464` | Internal ops listener (plain HTTP) serving Prometheus /metrics, net/http/pprof under /debug/pprof/ and the /livez and /readyz probes. Keep it off the public network: the default binds loopback only; in Kubernetes bind 0.0.0.0:9464 on a cluster-internal port. Empty or off disables it. The probes are also served on --listen. See docs/observability.md. |
+| `--pyroscope-url` | `PLATYPUS_PYROSCOPE_URL` |  | Push continuous profiles (CPU, heap, goroutines, mutex, block) to this Pyroscope endpoint, e.g. http://pyroscope:4040 (also Grafana Cloud Profiles or an Alloy pyroscope.receive_http). Empty disables the push; pprof on --metrics-listen is served either way. Tracing is configured with the standard OTEL_* variables instead. See docs/observability.md. |
+| `--pyroscope-user` | `PLATYPUS_PYROSCOPE_USER` |  | HTTP basic-auth user for --pyroscope-url (e.g. the Grafana Cloud stack user id). |
+| `--pyroscope-password` | `PLATYPUS_PYROSCOPE_PASSWORD` |  | **secret** HTTP basic-auth password or API token for --pyroscope-url. Set together with --pyroscope-user. |
+| `--pyroscope-password-file` | `PLATYPUS_PYROSCOPE_PASSWORD_FILE` |  | Read --pyroscope-password from this file (trailing newline trimmed). Mutually exclusive with --pyroscope-password. |
+| `--pyroscope-tenant` | `PLATYPUS_PYROSCOPE_TENANT` |  | Tenant id (X-Scope-OrgID) for a multi-tenant Pyroscope. |
 | `--mesh-project` | `PLATYPUS_MESH_PROJECT` | `default` | Project ID under whose CA the mesh leaf is issued. Most deployments leave this at default. |
 | `--resumable-pause` | `PLATYPUS_RESUMABLE_PAUSE` | `5s` | Default pause between two segments of a resumable plugin job (jobs and schedules may override it per request). |
 | `--log-level` | `PLATYPUS_LOG_LEVEL` | `info` | Minimum log level: debug, info, warn or error (case-insensitive). |
@@ -103,8 +108,13 @@ directory, so the install token is needed on first run only.
 | `--tls-ca` | `PLATYPUS_TLS_CA` |  | Extra CA certificate(s) for the HTTPS connection to the server, base64-encoded PEM, trusted in addition to the system roots. Only needed when the server (or a proxy in front of it) uses a private CA. Persisted at enrollment. |
 | `--tls-ca-file` | `PLATYPUS_TLS_CA_FILE` |  | Like --tls-ca, but read PEM from this file. |
 | `--data-dir` | `PLATYPUS_DATA_DIR` |  | Persistent state root. Defaults to ~/.platypus/agent (or /var/lib/platypus when running as root). |
-| `--metrics-listen` | `PLATYPUS_AGENT_METRICS_LISTEN` |  | Serve Prometheus /metrics and /livez on this address (plain HTTP). Off by default. Only a loopback address (127.0.0.1, [::1], localhost) is accepted unless --metrics-allow-remote is set. |
+| `--metrics-listen` | `PLATYPUS_AGENT_METRICS_LISTEN` |  | Serve Prometheus /metrics, /livez and net/http/pprof (/debug/pprof/) on this address (plain HTTP). Off by default. Only a loopback address (127.0.0.1, [::1], localhost) is accepted unless --metrics-allow-remote is set. |
 | `--metrics-allow-remote` | `PLATYPUS_AGENT_METRICS_ALLOW_REMOTE` |  | Allow --metrics-listen to bind a non-loopback address. The endpoint has no authentication; only use it on a trusted network. |
+| `--pyroscope-url` | `PLATYPUS_AGENT_PYROSCOPE_URL` |  | Push continuous profiles (CPU, heap, goroutines, mutex, block) to this Pyroscope endpoint, e.g. http://pyroscope:4040. Off by default. Tracing is opt-in through the standard OTEL_* variables. |
+| `--pyroscope-user` | `PLATYPUS_AGENT_PYROSCOPE_USER` |  | HTTP basic-auth user for --pyroscope-url. |
+| `--pyroscope-password` | `PLATYPUS_AGENT_PYROSCOPE_PASSWORD` |  | **secret** HTTP basic-auth password or API token for --pyroscope-url. |
+| `--pyroscope-password-file` | `PLATYPUS_AGENT_PYROSCOPE_PASSWORD_FILE` |  | Read --pyroscope-password from this file (trailing newline trimmed). Mutually exclusive with --pyroscope-password. |
+| `--pyroscope-tenant` | `PLATYPUS_AGENT_PYROSCOPE_TENANT` |  | Tenant id (X-Scope-OrgID) for a multi-tenant Pyroscope. |
 | `--mesh-listen` |  |  | Address to accept inbound mesh links from peers (NAT-relay / hub-and-spoke fan-out). Empty = leaf-only (the typical configuration). |
 | `--mesh-discovery` |  | `true` | Enable mDNS LAN discovery. |
 | `--mesh-discovery-interval` |  | `30` | mDNS scan interval (seconds). |

@@ -34,6 +34,7 @@ func (o *Options) Check() error {
 		o.validatePluginIndex,
 		o.validateDurations,
 		o.validateAgentHostnames,
+		o.validateProfiling,
 	}
 	var errs []error
 	for _, check := range checks {
@@ -185,4 +186,10 @@ func (o *Options) validateAgentHostnames() error {
 		}
 	}
 	return nil
+}
+
+// validateProfiling checks the Pyroscope push settings (the
+// service name and version do not matter here).
+func (o *Options) validateProfiling() error {
+	return o.Profiling("", "").Validate()
 }

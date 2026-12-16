@@ -117,6 +117,13 @@ message StreamHeader {
   // streams unless the agent has stashed the value from a prior
   // server-initiated stream. Opaque to the protocol; logging only.
   string link_session_id = 4;
+
+  // W3C trace context (traceparent, tracestate, baggage) of the span
+  // that opened the stream, so the receiver's spans join the sender's
+  // trace. Empty when the sender has tracing off; receivers that do
+  // not trace ignore it. Never carries anything but propagation
+  // headers.
+  map<string, string> trace_context = 5;
 }
 
 // StreamAccept is the receiver's positive acknowledgement. Sent

@@ -137,3 +137,53 @@ func TestServeStopsWithContext(t *testing.T) {
 		t.Fatal("Serve did not return after cancel")
 	}
 }
+
+// pprof is on the ops mux (the server's and, when enabled, the
+// agent's), minus /cmdline, which would print the agent's command
+// line and so possibly its install token.
+func TestMuxServesPprof(t *testing.T) {
+	mux := NewMux(nil, nil)
+	for path, want := range map[string]int{
+		PathPprof:                       http.StatusOK,
+		PathPprof + "heap?debug=1":      http.StatusOK,
+		PathPprof + "goroutine?debug=1": http.StatusOK,
+		PathPprof + "allocs?debug=1":    http.StatusOK,
+		PathPprof + "mutex?debug=1":     http.StatusOK,
+		PathPprof + "block?debug=1":     http.StatusOK,
+		PathPprof + "profile?seconds=1": http.StatusOK,
+		PathPprof + "trace?seconds=0.1": http.StatusOK,
+		PathPprof + "symbol":            http.StatusOK,
+		PathPprof + "cmdline":           http.StatusNotFound,
+	} {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != want {
+			t.Errorf("GET %s = %d; want %d", path, rec.Code, want)
+		}
+	}
+}
+
+// Over a real ops listener pprof answers, CPU profile included.
+func TestServePprofOverListener(t *testing.T) {
+	ln, err := Listen("127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	go func() { _ = Serve(ctx, ln, NewMux(nil, nil)) }()
+	base := "http://" + ln.Addr().String()
+	for path, want := range map[string]int{
+		PathPprof + "goroutine?debug=1": http.StatusOK,
+		PathPprof + "profile?seconds=1": http.StatusOK,
+	} {
+		resp, err := http.Get(base + path) //nolint:noctx // test
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode != want {
+			t.Errorf("GET %s = %d; want %d", path, resp.StatusCode, want)
+		}
+	}
+}

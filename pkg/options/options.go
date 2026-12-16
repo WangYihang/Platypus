@@ -20,6 +20,7 @@ import (
 	"github.com/alecthomas/kong"
 
 	"github.com/WangYihang/Platypus/internal/ops"
+	"github.com/WangYihang/Platypus/internal/telemetry"
 	"github.com/WangYihang/Platypus/internal/utils/secretfile"
 	"github.com/WangYihang/Platypus/pkg/version"
 )
@@ -42,6 +43,10 @@ type Options struct {
 	// /metrics, /livez). Empty = off. Loopback-only unless
 	// MetricsAllowRemote.
 	MetricsListen string
+
+	// Profiling is the optional Pyroscope push (off when URL is
+	// empty). Service / Version are filled in by the caller.
+	Profiling telemetry.Profiling
 
 	MeshListen            string
 	MeshPeers             []string
@@ -81,8 +86,14 @@ type cli struct {
 
 	DataDir string `name:"data-dir" env:"PLATYPUS_DATA_DIR" placeholder:"PATH" help:"Persistent state root. Defaults to ~/.platypus/agent (or /var/lib/platypus when running as root)."`
 
-	MetricsListen      string `name:"metrics-listen" env:"PLATYPUS_AGENT_METRICS_LISTEN" placeholder:"HOST:PORT" help:"Serve Prometheus /metrics and /livez on this address (plain HTTP). Off by default. Only a loopback address (127.0.0.1, [::1], localhost) is accepted unless --metrics-allow-remote is set."`
+	MetricsListen      string `name:"metrics-listen" env:"PLATYPUS_AGENT_METRICS_LISTEN" placeholder:"HOST:PORT" help:"Serve Prometheus /metrics, /livez and net/http/pprof (/debug/pprof/) on this address (plain HTTP). Off by default. Only a loopback address (127.0.0.1, [::1], localhost) is accepted unless --metrics-allow-remote is set."`
 	MetricsAllowRemote bool   `name:"metrics-allow-remote" env:"PLATYPUS_AGENT_METRICS_ALLOW_REMOTE" help:"Allow --metrics-listen to bind a non-loopback address. The endpoint has no authentication; only use it on a trusted network."`
+
+	PyroscopeURL          string `name:"pyroscope-url" env:"PLATYPUS_AGENT_PYROSCOPE_URL" placeholder:"URL" help:"Push continuous profiles (CPU, heap, goroutines, mutex, block) to this Pyroscope endpoint, e.g. http://pyroscope:4040. Off by default. Tracing is opt-in through the standard OTEL_* variables."`
+	PyroscopeUser         string `name:"pyroscope-user" env:"PLATYPUS_AGENT_PYROSCOPE_USER" placeholder:"USER" help:"HTTP basic-auth user for --pyroscope-url."`
+	PyroscopePassword     string `name:"pyroscope-password" env:"PLATYPUS_AGENT_PYROSCOPE_PASSWORD" placeholder:"PASSWORD" help:"HTTP basic-auth password or API token for --pyroscope-url." secret:"true"`
+	PyroscopePasswordFile string `name:"pyroscope-password-file" env:"PLATYPUS_AGENT_PYROSCOPE_PASSWORD_FILE" placeholder:"PATH" help:"Read --pyroscope-password from this file (trailing newline trimmed). Mutually exclusive with --pyroscope-password."`
+	PyroscopeTenant       string `name:"pyroscope-tenant" env:"PLATYPUS_AGENT_PYROSCOPE_TENANT" placeholder:"ID" help:"Tenant id (X-Scope-OrgID) for a multi-tenant Pyroscope."`
 
 	MeshListen            string   `name:"mesh-listen" placeholder:"HOST:PORT" help:"Address to accept inbound mesh links from peers (NAT-relay / hub-and-spoke fan-out). Empty = leaf-only (the typical configuration)."`
 	MeshDiscoveryLAN      bool     `name:"mesh-discovery" default:"true" negatable:"" help:"Enable mDNS LAN discovery."`
@@ -134,12 +145,18 @@ func parseArgs(argv []string) (*Options, error) {
 		return nil, err
 	}
 
+	prof, err := c.profiling()
+	if err != nil {
+		return nil, err
+	}
+
 	opts := &Options{
 		Token:                 token,
 		ServerKey:             strings.TrimSpace(c.ServerKey),
 		TLSCAPEM:              tlsCA,
 		DataDir:               c.DataDir,
 		MetricsListen:         c.MetricsListen,
+		Profiling:             prof,
 		MeshListen:            c.MeshListen,
 		MeshPeers:             append([]string(nil), c.MeshPeers...),
 		MeshAdvertise:         append([]string(nil), c.MeshAdvertise...),
@@ -165,6 +182,21 @@ func parseArgs(argv []string) (*Options, error) {
 		}
 	}
 	return opts, nil
+}
+
+// profiling resolves and validates the Pyroscope push settings.
+func (c *cli) profiling() (telemetry.Profiling, error) {
+	pw, err := secretfile.Resolve("--pyroscope-password", c.PyroscopePassword, c.PyroscopePasswordFile)
+	if err != nil {
+		return telemetry.Profiling{}, err
+	}
+	p := telemetry.Profiling{
+		URL: c.PyroscopeURL, User: c.PyroscopeUser, Password: pw, Tenant: c.PyroscopeTenant,
+		URLSetting:  "--pyroscope-url (PLATYPUS_AGENT_PYROSCOPE_URL)",
+		UserSetting: "--pyroscope-user (PLATYPUS_AGENT_PYROSCOPE_USER)",
+		AuthSetting: "--pyroscope-password (PLATYPUS_AGENT_PYROSCOPE_PASSWORD or _FILE)",
+	}
+	return p, p.Validate()
 }
 
 // ErrMetricsRemote refuses a non-loopback --metrics-listen without

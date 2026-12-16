@@ -31,9 +31,9 @@ import (
 )
 
 func main() {
-	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{
+	logger := slog.New(log.WithTrace(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{
 		Level: slog.LevelDebug,
-	}))
+	})))
 	slog.SetDefault(logger)
 	// log.L (used by all internal/agent library code) gets stable
 	// per-process fields up-front. agent_id is filled in once we've
@@ -134,6 +134,8 @@ func main() {
 	// anything useful, so we exit hard rather than running in a
 	// degraded mode that silently drops every server-initiated action.
 	agentMetrics := startAgentMetrics(ctx, logger, opts.MetricsListen)
+	stopTelemetry := startAgentTelemetry(ctx, logger, opts.Profiling)
+	defer stopTelemetry()
 	pluginRegistry, err := pluginrt.New(pluginrt.Options{
 		Paths:   pluginrt.NewPaths(identityDir),
 		Auditor: agentMetrics.Auditor(pluginrt.DefaultAuditor),

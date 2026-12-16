@@ -47,6 +47,8 @@ func CallAgentRPC(ctx context.Context, svc *AgentLinkService, agentID string, re
 		return nil, fmt.Errorf("core: CallAgentRPC: nil AgentLinkService")
 	}
 	method := log.RPCMethodName(req.GetPayload())
+	ctx, span := startRPCSpan(ctx, agentID, method, req)
+	defer span.End()
 	correlationID := newCorrelationID()
 	requestAttr := log.RPCRequestAttr(req.GetPayload())
 	start := time.Now()
@@ -59,11 +61,12 @@ func CallAgentRPC(ctx context.Context, svc *AgentLinkService, agentID string, re
 		"rpc_method", method,
 		requestAttr,
 	}
-	log.L.Info("rpc.call.start", baseFields...)
+	log.L.InfoContext(ctx, "rpc.call.start", baseFields...)
 
 	if !ok {
 		metrics.ObserveAgentRPC(method, req.GetPluginCall(), metrics.RPCAgentOffline, 0)
-		log.L.Warn("rpc.call.agent_offline", append(baseFields,
+		endRPCSpan(span, metrics.RPCAgentOffline, nil, errAgentOffline)
+		log.L.WarnContext(ctx, "rpc.call.agent_offline", append(baseFields,
 			"elapsed_ms", time.Since(start).Milliseconds(),
 		)...)
 		return nil, &ErrAgentNotConnected{AgentID: agentID}
@@ -72,20 +75,22 @@ func CallAgentRPC(ctx context.Context, svc *AgentLinkService, agentID string, re
 	resp, err := link.CallRPC(ctx, sess, req, correlationID)
 	elapsedDur := time.Since(start)
 	elapsed := elapsedDur.Milliseconds()
-	metrics.ObserveAgentRPC(method, req.GetPluginCall(), rpcResult(resp, err), elapsedDur)
+	result := rpcResult(resp, err)
+	metrics.ObserveAgentRPC(method, req.GetPluginCall(), result, elapsedDur)
+	endRPCSpan(span, result, resp, err)
 	switch {
 	case err != nil:
-		log.L.Warn("rpc.call.transport_error", append(baseFields,
+		log.L.WarnContext(ctx, "rpc.call.transport_error", append(baseFields,
 			"elapsed_ms", elapsed,
 			"error", err.Error(),
 		)...)
 	case resp != nil && resp.GetError() != "":
-		log.L.Warn("rpc.call.app_error", append(baseFields,
+		log.L.WarnContext(ctx, "rpc.call.app_error", append(baseFields,
 			"elapsed_ms", elapsed,
 			"error", resp.GetError(),
 		)...)
 	default:
-		log.L.Info("rpc.call.ok", append(baseFields,
+		log.L.InfoContext(ctx, "rpc.call.ok", append(baseFields,
 			"elapsed_ms", elapsed,
 			log.RPCResponseAttr(resp.GetPayload()),
 		)...)

@@ -23,6 +23,7 @@ func CreateRESTfulAPIServer() *gin.Engine {
 	// First, so every request (including CORS preflights and the
 	// NoRoute fallback) is counted under its route template.
 	engine.Use(metrics.GinMiddleware())
+	engine.Use(TracingMiddleware())
 
 	engine.Use(cors.New(cors.Config{
 		AllowOrigins:  []string{"*"},

@@ -59,7 +59,7 @@ func init() {
 	// Default handler covers any log calls that happen before Init() —
 	// currently none, but keeps things safe if an import-time hook logs.
 	level.Set(resolveLevel())
-	L = slog.New(slog.NewJSONHandler(os.Stderr, &slog.HandlerOptions{Level: &level}))
+	L = newLogger(os.Stderr)
 }
 
 // Init opens ./platypus.log and switches the package logger to a JSON
@@ -78,14 +78,20 @@ func Init() {
 		var w io.Writer = os.Stderr
 		level.Set(resolveLevel())
 		if err != nil {
-			L = slog.New(slog.NewJSONHandler(w, &slog.HandlerOptions{Level: &level}))
+			L = newLogger(w)
 			L.Warn("log_file_open_failed", "path", logPath, "error", err.Error())
 			return
 		}
 		logFile = f
 		w = io.MultiWriter(os.Stderr, f)
-		L = slog.New(slog.NewJSONHandler(w, &slog.HandlerOptions{Level: &level}))
+		L = newLogger(w)
 	})
+}
+
+// newLogger is the JSON logger on w at the shared level, with
+// trace correlation (see WithTrace).
+func newLogger(w io.Writer) *slog.Logger {
+	return slog.New(WithTrace(slog.NewJSONHandler(w, &slog.HandlerOptions{Level: &level})))
 }
 
 // Close flushes and closes the log file if one is open. Callers don't

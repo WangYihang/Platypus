@@ -135,19 +135,22 @@ func dispatchRPC(ctx context.Context, req *v2pb.RpcRequest, h AgentRPCHandlers) 
 		requestAttr,
 	}
 
-	log.L.Info("rpc.serve.start", baseFields...)
+	ctx, span := startServeSpan(ctx, method, correlationID)
+	defer span.End()
+	log.L.InfoContext(ctx, "rpc.serve.start", baseFields...)
 	resp := dispatchRPCInner(ctx, req, h)
+	endServeSpan(span, resp)
 	elapsed := time.Since(start).Milliseconds()
 	switch {
 	case resp == nil:
-		log.L.Warn("rpc.serve.empty_response", append(baseFields, "elapsed_ms", elapsed)...)
+		log.L.WarnContext(ctx, "rpc.serve.empty_response", append(baseFields, "elapsed_ms", elapsed)...)
 	case resp.GetError() != "":
-		log.L.Warn("rpc.serve.app_error", append(baseFields,
+		log.L.WarnContext(ctx, "rpc.serve.app_error", append(baseFields,
 			"elapsed_ms", elapsed,
 			"error", resp.GetError(),
 		)...)
 	default:
-		log.L.Info("rpc.serve.ok", append(baseFields,
+		log.L.InfoContext(ctx, "rpc.serve.ok", append(baseFields,
 			"elapsed_ms", elapsed,
 			log.RPCResponseAttr(resp.GetPayload()),
 		)...)

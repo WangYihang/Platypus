@@ -171,8 +171,11 @@ For production, run the server under `systemd` rather than backgrounding it manu
 Liveness and readiness probes (`/livez`, `/readyz`) are served on the
 main listener. Prometheus metrics are on a separate ops listener,
 `127.0.0.1:9464/metrics` by default (`--metrics-listen`; `off`
-disables it). See [`docs/observability.md`](./docs/observability.md)
-for the probe contract and every metric.
+disables it), next to Go pprof profiles under `/debug/pprof/`.
+OpenTelemetry tracing (standard `OTEL_*` variables) and a Pyroscope
+profile push (`--pyroscope-url`) are off by default. See
+[`docs/observability.md`](./docs/observability.md) for the probe
+contract, every metric, span and setting.
 
 ### Production caveats
 
@@ -262,7 +265,7 @@ agent that's dialled in), Terminal, Files, Tunnels, Listeners.
 ## Advanced usages
 
 * [REST API](./docs/RESTful.md)
-* [Metrics and health probes](./docs/observability.md)
+* [Metrics, health probes, tracing and profiling](./docs/observability.md)
 * Python SDK
 
 ## Other materials

@@ -254,3 +254,40 @@ func TestMetricsListenLoopbackOnly(t *testing.T) {
 		t.Error("--metrics-listen nonsense accepted")
 	}
 }
+
+// The agent's Pyroscope push is opt-in, reads PLATYPUS_AGENT_*
+// variables and validates like the server's.
+func TestParseArgs_Pyroscope(t *testing.T) {
+	clearAgentEnv(t)
+	for _, k := range []string{"PLATYPUS_AGENT_PYROSCOPE_URL", "PLATYPUS_AGENT_PYROSCOPE_USER",
+		"PLATYPUS_AGENT_PYROSCOPE_PASSWORD", "PLATYPUS_AGENT_PYROSCOPE_PASSWORD_FILE", "PLATYPUS_AGENT_PYROSCOPE_TENANT"} {
+		t.Setenv(k, "")
+	}
+	opts, err := parseArgs([]string{"--server", "h:1", "tok"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if opts.Profiling.Enabled() {
+		t.Error("agent profiling push on by default")
+	}
+
+	pw := filepath.Join(t.TempDir(), "pw")
+	if err := os.WriteFile(pw, []byte("tok3n\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PLATYPUS_AGENT_PYROSCOPE_URL", "http://pyroscope:4040")
+	t.Setenv("PLATYPUS_AGENT_PYROSCOPE_USER", "u")
+	t.Setenv("PLATYPUS_AGENT_PYROSCOPE_PASSWORD_FILE", pw)
+	opts, err = parseArgs([]string{"--server", "h:1", "tok"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !opts.Profiling.Enabled() || opts.Profiling.Password != "tok3n" || opts.Profiling.User != "u" {
+		t.Errorf("Profiling = %+v", opts.Profiling)
+	}
+
+	if _, err := parseArgs([]string{"--server", "h:1", "--pyroscope-url", "ftp://x", "tok"}); err == nil ||
+		!strings.Contains(err.Error(), "PLATYPUS_AGENT_PYROSCOPE_URL") {
+		t.Errorf("bad url: err = %v", err)
+	}
+}

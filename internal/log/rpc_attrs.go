@@ -3,6 +3,7 @@ package log
 import (
 	"fmt"
 	"log/slog"
+	"reflect"
 
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -14,38 +15,32 @@ import (
 // nil collapses to "" and an unrecognised concrete type to "unknown"
 // so log consumers can still filter for them.
 func RPCMethodName(payload any) string {
-	switch payload.(type) {
-	case *v2pb.RpcRequest_Exec, *v2pb.RpcResponse_Exec:
-		return "exec"
-	case *v2pb.RpcRequest_ListDir, *v2pb.RpcResponse_ListDir:
-		return "list_dir"
-	case *v2pb.RpcRequest_Stat, *v2pb.RpcResponse_Stat:
-		return "stat"
-	case *v2pb.RpcRequest_Delete, *v2pb.RpcResponse_Delete:
-		return "delete"
-	case *v2pb.RpcRequest_Rename, *v2pb.RpcResponse_Rename:
-		return "rename"
-	case *v2pb.RpcRequest_Mkdir, *v2pb.RpcResponse_Mkdir:
-		return "mkdir"
-	case *v2pb.RpcRequest_Chmod, *v2pb.RpcResponse_Chmod:
-		return "chmod"
-	case *v2pb.RpcRequest_SysInfo, *v2pb.RpcResponse_SysInfo:
-		return "sys_info"
-	case *v2pb.RpcRequest_ProcessList, *v2pb.RpcResponse_ProcessList:
-		return "process_list"
-	case *v2pb.RpcRequest_SecurityScan, *v2pb.RpcResponse_SecurityScan:
-		return "security_scan"
-	case *v2pb.RpcRequest_ListSecurityChecks, *v2pb.RpcResponse_ListSecurityChecks:
-		return "list_security_checks"
-	case *v2pb.RpcRequest_ConfigAudit, *v2pb.RpcResponse_ConfigAudit:
-		return "config_audit"
-	case *v2pb.RpcRequest_ListConfigAuditors, *v2pb.RpcResponse_ListConfigAuditors:
-		return "list_config_auditors"
-	case nil:
+	if payload == nil {
 		return ""
-	default:
-		return "unknown"
 	}
+	if name, ok := rpcMethodNames[reflect.TypeOf(payload)]; ok {
+		return name
+	}
+	return "unknown"
+}
+
+// rpcMethodNames maps each RpcRequest / RpcResponse oneof variant to
+// its method name.
+var rpcMethodNames = map[reflect.Type]string{
+	reflect.TypeFor[*v2pb.RpcRequest_Exec](): "exec", reflect.TypeFor[*v2pb.RpcResponse_Exec](): "exec",
+	reflect.TypeFor[*v2pb.RpcRequest_ListDir](): "list_dir", reflect.TypeFor[*v2pb.RpcResponse_ListDir](): "list_dir",
+	reflect.TypeFor[*v2pb.RpcRequest_Stat](): "stat", reflect.TypeFor[*v2pb.RpcResponse_Stat](): "stat",
+	reflect.TypeFor[*v2pb.RpcRequest_Delete](): "delete", reflect.TypeFor[*v2pb.RpcResponse_Delete](): "delete",
+	reflect.TypeFor[*v2pb.RpcRequest_Rename](): "rename", reflect.TypeFor[*v2pb.RpcResponse_Rename](): "rename",
+	reflect.TypeFor[*v2pb.RpcRequest_Mkdir](): "mkdir", reflect.TypeFor[*v2pb.RpcResponse_Mkdir](): "mkdir",
+	reflect.TypeFor[*v2pb.RpcRequest_Chmod](): "chmod", reflect.TypeFor[*v2pb.RpcResponse_Chmod](): "chmod",
+	reflect.TypeFor[*v2pb.RpcRequest_SysInfo](): "sys_info", reflect.TypeFor[*v2pb.RpcResponse_SysInfo](): "sys_info",
+	reflect.TypeFor[*v2pb.RpcRequest_ProcessList](): "process_list", reflect.TypeFor[*v2pb.RpcResponse_ProcessList](): "process_list",
+	reflect.TypeFor[*v2pb.RpcRequest_SecurityScan](): "security_scan", reflect.TypeFor[*v2pb.RpcResponse_SecurityScan](): "security_scan",
+	reflect.TypeFor[*v2pb.RpcRequest_ListSecurityChecks](): "list_security_checks", reflect.TypeFor[*v2pb.RpcResponse_ListSecurityChecks](): "list_security_checks",
+	reflect.TypeFor[*v2pb.RpcRequest_ConfigAudit](): "config_audit", reflect.TypeFor[*v2pb.RpcResponse_ConfigAudit](): "config_audit",
+	reflect.TypeFor[*v2pb.RpcRequest_ListConfigAuditors](): "list_config_auditors", reflect.TypeFor[*v2pb.RpcResponse_ListConfigAuditors](): "list_config_auditors",
+	reflect.TypeFor[*v2pb.RpcRequest_PluginCall](): "plugin_call", reflect.TypeFor[*v2pb.RpcResponse_PluginCall](): "plugin_call",
 }
 
 // RPCRequestAttr returns a `request` slog.Group describing the

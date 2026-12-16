@@ -29,7 +29,7 @@ func CallRPC(ctx context.Context, sess *Session, req *v2pb.RpcRequest, correlati
 		return nil, errors.New("link: CallRPC: nil request")
 	}
 
-	stream, err := sess.Open(v2pb.StreamType_STREAM_TYPE_RPC, nil, correlationID)
+	stream, err := sess.OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_RPC, nil, correlationID)
 	if err != nil {
 		return nil, fmt.Errorf("link: CallRPC open: %w", err)
 	}

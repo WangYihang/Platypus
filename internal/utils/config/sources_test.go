@@ -327,3 +327,46 @@ func TestMetricsListen(t *testing.T) {
 		t.Errorf("parse = %v; want a --metrics-listen error", err)
 	}
 }
+
+// Pyroscope push settings: off by default, the password from a
+// *_FILE secret, and bad combinations refused with the setting named.
+func TestPyroscopeSettings(t *testing.T) {
+	base := map[string]string{"PLATYPUS_CA_KEK": testKEK, "PLATYPUS_EXTERNAL_ADDR": "a:1"}
+	opts, err := parseArgs(t, nil, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if opts.Profiling("platypus-server", "v").Enabled() {
+		t.Error("profiling push on by default")
+	}
+
+	pwFile := writeTemp(t, "pw", "s3cret\n")
+	env := withEnv(withEnv(withEnv(withEnv(base,
+		"PLATYPUS_PYROSCOPE_URL", "https://profiles.example.net"),
+		"PLATYPUS_PYROSCOPE_USER", "123456"),
+		"PLATYPUS_PYROSCOPE_PASSWORD_FILE", pwFile),
+		"PLATYPUS_PYROSCOPE_TENANT", "team-a")
+	opts, err = parseArgs(t, nil, env)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	p := opts.Profiling("platypus-server", "v1")
+	if !p.Enabled() || p.Password != "s3cret" || p.User != "123456" || p.Tenant != "team-a" || p.Service != "platypus-server" {
+		t.Errorf("Profiling = %+v", p)
+	}
+
+	for name, bad := range map[string]map[string]string{
+		"bad url":       {"PLATYPUS_PYROSCOPE_URL": "pyroscope:4040"},
+		"user only":     {"PLATYPUS_PYROSCOPE_URL": "http://p:4040", "PLATYPUS_PYROSCOPE_USER": "u"},
+		"creds, no url": {"PLATYPUS_PYROSCOPE_USER": "u", "PLATYPUS_PYROSCOPE_PASSWORD": "p"},
+		"both secrets":  {"PLATYPUS_PYROSCOPE_PASSWORD": "p", "PLATYPUS_PYROSCOPE_PASSWORD_FILE": pwFile},
+	} {
+		env := base
+		for k, v := range bad {
+			env = withEnv(env, k, v)
+		}
+		if _, err := parseArgs(t, nil, env); err == nil || !strings.Contains(err.Error(), "pyroscope") {
+			t.Errorf("%s: parse = %v; want a pyroscope error", name, err)
+		}
+	}
+}

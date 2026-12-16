@@ -36,6 +36,11 @@ func (o *Options) Resolve() error {
 		return err
 	}
 	o.LLMAPIKey = key
+	pw, err := secretfile.Resolve("--pyroscope-password", o.PyroscopePassword, o.PyroscopePasswordFile)
+	if err != nil {
+		return err
+	}
+	o.PyroscopePassword = pw
 	return nil
 }
 

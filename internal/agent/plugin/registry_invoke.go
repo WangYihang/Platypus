@@ -4,7 +4,12 @@ import (
 	"context"
 	"time"
 
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
+
 	"github.com/WangYihang/Platypus/internal/agent"
+	"github.com/WangYihang/Platypus/internal/telemetry"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -12,7 +17,25 @@ import (
 // It is safe for concurrent calls against different plugin ids; calls
 // for the same plugin id serialise on loaded.mu (extism is not
 // goroutine-safe).
+//
+// Each call is one plugin.call span, a child of the rpc.serve span
+// (and so of the server's trace) when tracing is on.
 func (r *Registry) Invoke(ctx context.Context, req *v2pb.PluginCallRequest) *v2pb.PluginCallResponse {
+	ctx, span := telemetry.Tracer().Start(ctx, "plugin.call "+req.GetPluginId()+"/"+req.GetMethod(),
+		trace.WithAttributes(
+			attribute.String("platypus.plugin_id", req.GetPluginId()),
+			attribute.String("platypus.plugin_method", req.GetMethod()),
+			attribute.Int("platypus.plugin_request_bytes", len(req.GetPayload())),
+		))
+	defer span.End()
+	resp := r.invoke(ctx, req)
+	if resp.GetError() != "" {
+		span.SetStatus(codes.Error, resp.GetError())
+	}
+	return resp
+}
+
+func (r *Registry) invoke(ctx context.Context, req *v2pb.PluginCallRequest) *v2pb.PluginCallResponse {
 	start := time.Now()
 	r.mu.RLock()
 	l, ok := r.plugins[req.GetPluginId()]

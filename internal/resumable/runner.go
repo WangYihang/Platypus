@@ -9,9 +9,13 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/WangYihang/Platypus/internal/metrics"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/telemetry"
 )
 
 // Clock abstracts time so tests can drive the runner deterministically.
@@ -336,8 +340,17 @@ func (r *Runner) dispatch(ctx context.Context, id string) {
 			r.mu.Unlock()
 			cancel()
 		}()
-		r.runSegment(ctx, segCtx, id)
+		r.runSegmentTraced(ctx, segCtx, id)
 	}()
+}
+
+// runSegmentTraced runs one segment under a resumable.segment span
+// (a new trace per segment); the agent RPC it makes is a child.
+func (r *Runner) runSegmentTraced(parent, segCtx context.Context, id string) {
+	parent, span := telemetry.Tracer().Start(parent, "resumable.segment",
+		trace.WithAttributes(attribute.String("platypus.job_id", id)))
+	defer span.End()
+	r.runSegment(parent, trace.ContextWithSpan(segCtx, span), id)
 }
 
 func (r *Runner) runSegment(parent, segCtx context.Context, id string) {
@@ -371,6 +384,12 @@ func (r *Runner) runSegment(parent, segCtx context.Context, id string) {
 		return
 	}
 
+	trace.SpanFromContext(parent).SetAttributes(
+		attribute.String("platypus.agent_id", job.AgentID),
+		attribute.String("platypus.plugin_id", job.PluginID),
+		attribute.String("platypus.plugin_method", job.Method),
+		attribute.Int("platypus.job_segment", job.Segments+1),
+	)
 	res, invErr := r.inv.InvokeSegment(segCtx, Segment{
 		JobID: job.ID, AgentID: job.AgentID, PluginID: job.PluginID, Method: job.Method,
 		Request: []byte(job.RequestJSON), Token: job.Token,
@@ -444,6 +463,7 @@ func (r *Runner) runSegment(parent, segCtx context.Context, id string) {
 		return
 	}
 	metrics.ResumableSegment(segmentOutcome(invErr), job.State == storage.ResumableStateFailed)
+	endSegmentSpan(trace.SpanFromContext(parent), segmentOutcome(invErr), job.State)
 	r.logger.Info("job.segment", "job_id", job.ID, "agent_id", job.AgentID,
 		"plugin_id", job.PluginID, "method", job.Method, "state", job.State,
 		"segments", job.Segments, "progress_done", job.ProgressDone,
@@ -612,4 +632,16 @@ func (r *Runner) recordRefusedFiring(ctx context.Context, sc *storage.ResumableJ
 	}
 	r.logger.Info("schedule.refused", "schedule_id", sc.ID, "agent_id", t.agentID,
 		"job_id", job.ID, "reason", reason.Error())
+}
+
+// endSegmentSpan records a segment's outcome and the job state it
+// left behind.
+func endSegmentSpan(span trace.Span, outcome, state string) {
+	span.SetAttributes(
+		attribute.String("platypus.segment_outcome", outcome),
+		attribute.String("platypus.job_state", state),
+	)
+	if outcome != "ok" {
+		span.SetStatus(codes.Error, outcome)
+	}
 }

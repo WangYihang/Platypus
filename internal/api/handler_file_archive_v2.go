@@ -289,7 +289,7 @@ func runScan(ctx context.Context, sess *link.Session, body scanRequestBody) (*v2
 		Paths:          body.Paths,
 		FollowSymlinks: body.FollowSymlinks,
 	})
-	stream, err := sess.Open(v2pb.StreamType_STREAM_TYPE_FILE_SCAN, meta, "fs-scan")
+	stream, err := sess.OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_FILE_SCAN, meta, "fs-scan")
 	if err != nil {
 		return nil, fmt.Errorf("open stream: %w", err)
 	}
