@@ -176,7 +176,9 @@ release:     ; goreleaser release --clean
 # plugins and a dependency vulnerability scan; the slower build-only
 # steps (docs build, desktop package, Docker image) stay separate.
 
-check: check-go check-frontend check-docs check-plugins check-vulns
+# check-plugins runs first: some Go integration tests load the plugin
+# wasm built from source and would otherwise test a stale build.
+check: check-plugins check-go check-frontend check-docs check-vulns
 	@printf '\033[32m✓ make check passed\033[0m\n'
 
 check-go: vet lint test desktop-test
