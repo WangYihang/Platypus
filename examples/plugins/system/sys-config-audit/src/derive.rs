@@ -12,7 +12,7 @@
 
 use crate::host::{is_denied, is_not_found, list_dir, read_quiet, Host};
 use crate::walk::{Budget, Excludes};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 /// Cap on derived directories per round; more are reported, not walked.
 pub const MAX_DERIVED: usize = 256;
@@ -534,14 +534,16 @@ pub fn in_container(cgroup: &str) -> bool {
 // ============================================================
 
 /// Candidates accumulates raw evidence paths per source, in order.
+/// A path seen twice keeps its first source.
 #[derive(Default)]
 pub struct Candidates {
     items: Vec<(String, &'static str)>,
+    seen: HashSet<String>,
 }
 
 impl Candidates {
     pub fn add(&mut self, p: String, source: &'static str) {
-        if !self.items.iter().any(|(q, _)| *q == p) {
+        if self.seen.insert(p.clone()) {
             self.items.push((p, source));
         }
     }
@@ -561,6 +563,7 @@ impl Candidates {
 pub fn resolve(h: &mut dyn Host, cands: Candidates, excludes: &Excludes, budget: &mut Budget) -> DeriveReport {
     let mut rep = DeriveReport::default();
     let mut dirs: Vec<Derived> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
     for (raw, source) in cands.items {
         if is_system_path(&raw) {
             continue;
@@ -587,14 +590,14 @@ pub fn resolve(h: &mut dyn Host, cands: Candidates, excludes: &Excludes, budget:
             rep.excluded += 1;
             continue;
         }
-        if !dirs.iter().any(|d| d.path == dir) {
+        if seen.insert(dir.clone()) {
             dirs.push(Derived { path: dir, source });
         }
     }
     // Nested candidates collapse into the outermost directory, which
     // keeps its own (first-seen) source.
-    let all: Vec<String> = dirs.iter().map(|d| d.path.clone()).collect();
-    dirs.retain(|d| !all.iter().any(|o| *o != d.path && under(&d.path, o)));
+    let outer: HashSet<String> = outermost(dirs.iter().map(|d| d.path.as_str())).into_iter().map(str::to_string).collect();
+    dirs.retain(|d| outer.contains(&d.path));
     if dirs.len() > MAX_DERIVED {
         rep.overflow = (dirs.len() - MAX_DERIVED) as u32;
         dirs.truncate(MAX_DERIVED);
@@ -609,6 +612,26 @@ pub fn resolve(h: &mut dyn Host, cands: Candidates, excludes: &Excludes, budget:
     }
     rep.dirs = dirs;
     rep
+}
+
+/// outermost returns the paths (distinct) that are not under another
+/// one. Sorting by path components puts every directory right before
+/// the paths under it ("/a" < "/a/b" < "/a-b", unlike a byte sort), so
+/// one sweep comparing each path with the last one kept finds them:
+/// O(D log D) instead of comparing every pair.
+fn outermost<'a>(paths: impl Iterator<Item = &'a str>) -> HashSet<&'a str> {
+    let mut sorted: Vec<&str> = paths.collect();
+    sorted.sort_by(|a, b| a.split('/').cmp(b.split('/')));
+    let mut keep: HashSet<&str> = HashSet::new();
+    let mut last: Option<&str> = None;
+    for p in sorted {
+        if last.is_some_and(|l| under(p, l)) {
+            continue;
+        }
+        keep.insert(p);
+        last = Some(p);
+    }
+    keep
 }
 
 // ============================================================
@@ -972,64 +995,91 @@ server {
     }
 
     #[test]
-    fn resolve_filters_and_collapses() {
-        let mut h = FakeHost::new();
-        h.add_file("/srv/api/server.js", "x");
-        h.add_dir("/srv/api/public");
-        h.add_file("/opt/app/bin/app", "x");
-        h.add_dir("/home/u/proj/node_modules/x");
-        h.denied.insert("/data".into());
+    fn outermost_collapses_nested_dirs() {
+        let paths = ["/srv/api/public", "/srv/api-x", "/srv/api", "/opt/a/b/c", "/opt/a", "/opt/ab", "/srv/api/public/x"];
+        let got = outermost(paths.iter().copied());
+        let mut got: Vec<&str> = got.into_iter().collect();
+        got.sort();
+        assert_eq!(got, vec!["/opt/a", "/opt/ab", "/srv/api", "/srv/api-x"]);
+        // Same answer as comparing every pair.
+        let pairwise: Vec<&str> = paths.iter().copied().filter(|p| !paths.iter().any(|o| o != p && under(p, o))).collect();
+        let mut pairwise = pairwise;
+        pairwise.sort();
+        assert_eq!(got, pairwise);
+    }
+
+    #[test]
+    fn candidates_dedupe_keeps_first_source() {
         let mut c = Candidates::default();
-        c.add("/srv/api/public".into(), "nginx");
-        c.add("/srv/api/server.js".into(), "systemd");
-        c.add("/opt/app/bin/app".into(), "process");
-        c.add("/usr/bin/node".into(), "process");
-        c.add("/home/u/proj/node_modules/x".into(), "process");
-        c.add("/srv/gone".into(), "nginx");
-        c.add("/data/app".into(), "docker");
-        c.add("/home/u".into(), "process");
-        let ex = Excludes::defaults();
-        let mut b = Budget::unlimited();
-        let rep = resolve(&mut h, c, &ex, &mut b);
-        let got: Vec<(&str, &str)> = rep.dirs.iter().map(|d| (d.path.as_str(), d.source)).collect();
-        assert_eq!(got, vec![("/srv/api", "systemd"), ("/opt/app", "process"), ("/data/app", "docker")]);
-        assert_eq!(rep.missing, 1);
-        assert_eq!(rep.excluded, 1);
+        c.add("/a".into(), "nginx");
+        c.add("/b".into(), "cron");
+        c.add("/a".into(), "process");
+        assert_eq!(c.items, vec![("/a".to_string(), "nginx"), ("/b".to_string(), "cron")]);
+    }
+
+    #[test]
+    fn resolve_filters_and_collapses() {
+        FakeHost::in_both_orders(|| {
+            let mut h = FakeHost::new();
+            h.add_file("/srv/api/server.js", "x");
+            h.add_dir("/srv/api/public");
+            h.add_file("/opt/app/bin/app", "x");
+            h.add_dir("/home/u/proj/node_modules/x");
+            h.denied.insert("/data".into());
+            let mut c = Candidates::default();
+            c.add("/srv/api/public".into(), "nginx");
+            c.add("/srv/api/server.js".into(), "systemd");
+            c.add("/opt/app/bin/app".into(), "process");
+            c.add("/usr/bin/node".into(), "process");
+            c.add("/home/u/proj/node_modules/x".into(), "process");
+            c.add("/srv/gone".into(), "nginx");
+            c.add("/data/app".into(), "docker");
+            c.add("/home/u".into(), "process");
+            let ex = Excludes::defaults();
+            let mut b = Budget::unlimited();
+            let rep = resolve(&mut h, c, &ex, &mut b);
+            let got: Vec<(&str, &str)> = rep.dirs.iter().map(|d| (d.path.as_str(), d.source)).collect();
+            assert_eq!(got, vec![("/srv/api", "systemd"), ("/opt/app", "process"), ("/data/app", "docker")]);
+            assert_eq!(rep.missing, 1);
+            assert_eq!(rep.excluded, 1);
+        });
     }
 
     #[test]
     fn gather_end_to_end() {
-        let mut h = FakeHost::new();
-        h.add_file("/etc/nginx/sites-enabled/site", "server { root /var/www/site; }");
-        h.add_dir("/var/www/site");
-        h.add_file("/etc/apache2/sites-enabled/a.conf", "DocumentRoot /srv/legacy\n");
-        h.add_dir("/srv/legacy");
-        h.add_file("/etc/systemd/system/api.service", "[Service]\nWorkingDirectory=/srv/api\n");
-        h.add_dir("/srv/api");
-        h.add_file("/etc/cron.d/job", "0 * * * * root /opt/jobs/run.sh\n");
-        h.add_file("/opt/jobs/run.sh", "#!/bin/sh");
-        h.add_file("/var/lib/docker/containers/abc/hostconfig.json", r#"{"Binds":["/srv/mounted:/m"]}"#);
-        h.add_dir("/srv/mounted");
-        h.add_file("/proc/42/cmdline", "node\0app.js\0");
-        h.add_file("/proc/42/cgroup", "0::/user.slice");
-        h.add_file("/proc/42/environ", "PWD=/home/u/web\0");
-        h.add_file("/home/u/web/app.js", "x");
-        h.add_file("/proc/43/cmdline", "/app/server\0");
-        h.add_file("/proc/43/cgroup", "0::/system.slice/docker-1.scope");
-        let mut b = Budget::unlimited();
-        let rep = gather(&mut h, &Excludes::defaults(), &mut b);
-        let got: Vec<(&str, &str)> = rep.dirs.iter().map(|d| (d.path.as_str(), d.source)).collect();
-        assert_eq!(
-            got,
-            vec![
-                ("/var/www/site", "nginx"),
-                ("/srv/legacy", "apache"),
-                ("/srv/api", "systemd"),
-                ("/opt/jobs", "cron"),
-                ("/srv/mounted", "docker"),
-                ("/home/u/web", "process"),
-            ]
-        );
+        FakeHost::in_both_orders(|| {
+            let mut h = FakeHost::new();
+            h.add_file("/etc/nginx/sites-enabled/site", "server { root /var/www/site; }");
+            h.add_dir("/var/www/site");
+            h.add_file("/etc/apache2/sites-enabled/a.conf", "DocumentRoot /srv/legacy\n");
+            h.add_dir("/srv/legacy");
+            h.add_file("/etc/systemd/system/api.service", "[Service]\nWorkingDirectory=/srv/api\n");
+            h.add_dir("/srv/api");
+            h.add_file("/etc/cron.d/job", "0 * * * * root /opt/jobs/run.sh\n");
+            h.add_file("/opt/jobs/run.sh", "#!/bin/sh");
+            h.add_file("/var/lib/docker/containers/abc/hostconfig.json", r#"{"Binds":["/srv/mounted:/m"]}"#);
+            h.add_dir("/srv/mounted");
+            h.add_file("/proc/42/cmdline", "node\0app.js\0");
+            h.add_file("/proc/42/cgroup", "0::/user.slice");
+            h.add_file("/proc/42/environ", "PWD=/home/u/web\0");
+            h.add_file("/home/u/web/app.js", "x");
+            h.add_file("/proc/43/cmdline", "/app/server\0");
+            h.add_file("/proc/43/cgroup", "0::/system.slice/docker-1.scope");
+            let mut b = Budget::unlimited();
+            let rep = gather(&mut h, &Excludes::defaults(), &mut b);
+            let got: Vec<(&str, &str)> = rep.dirs.iter().map(|d| (d.path.as_str(), d.source)).collect();
+            assert_eq!(
+                got,
+                vec![
+                    ("/var/www/site", "nginx"),
+                    ("/srv/legacy", "apache"),
+                    ("/srv/api", "systemd"),
+                    ("/opt/jobs", "cron"),
+                    ("/srv/mounted", "docker"),
+                    ("/home/u/web", "process"),
+                ]
+            );
+        });
     }
 
     #[test]

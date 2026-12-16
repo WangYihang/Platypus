@@ -25,6 +25,10 @@ pub struct ListdirPage<T> {
     pub entries: Vec<T>,
     #[serde(default)]
     pub next_cursor: String,
+    /// "fs" on filesystem-order pages; empty from agents that only page
+    /// in name order.
+    #[serde(default)]
+    pub order: String,
 }
 
 /// Stat result: only what the plugin uses.
@@ -32,6 +36,8 @@ pub struct ListdirPage<T> {
 pub struct StatInfo {
     pub is_dir: bool,
     pub size: i64,
+    /// POSIX mode bits, as in DirEntryJSON.mode.
+    pub mode: u32,
 }
 
 pub trait Host {
@@ -41,7 +47,9 @@ pub trait Host {
     /// A symlink's target as readlink(2) returns it, not followed
     /// (host_fs_readlink). Err carries the host's error string.
     fn readlink(&mut self, path: &str) -> Result<String, String>;
-    /// One page of a directory listing (host_fs_listdir_page).
+    /// One page of a directory listing (host_fs_listdir_page), asked
+    /// for in filesystem order. limit 0 releases the listing `cursor`
+    /// names (see walk_dir_pages).
     fn list_page(
         &mut self,
         path: &str,
@@ -114,13 +122,24 @@ pub fn parse_uptime_ms(s: &str) -> Option<u64> {
 
 // ---------- paginated directory listing ----------
 //
-// host_fs_listdir_page returns one page of a directory in sorted name
-// order, {"entries": [...], "next_cursor": "..."}, with next_cursor
-// empty on the last page. Walking a directory a page at a time keeps
-// this plugin's memory bounded by the page size rather than by how
-// many entries happen to be on disk.
+// host_fs_listdir_page returns one page of a directory,
+// {"entries": [...], "next_cursor": "...", "order": "..."}, with
+// next_cursor empty on the last page. Walking a directory a page at a
+// time keeps this plugin's memory bounded by the page size rather than
+// by how many entries happen to be on disk.
+//
+// Walks ask for filesystem order (ORDER_FS): the agent keeps the
+// directory open for the rest of this plugin call and pages straight
+// from readdir, so a full walk reads each entry once instead of
+// re-reading the directory for every page. An agent without it ignores
+// the field and pages in name order; the cursor is opaque either way,
+// so the same loop works against both.
 
 pub const LISTDIR_PAGE_SIZE: usize = 1000;
+
+/// ORDER_FS is the "order" value asking for filesystem order; pages
+/// served that way carry it back.
+pub const ORDER_FS: &str = "fs";
 
 #[derive(Serialize)]
 pub struct ListdirPageRequest<'a> {
@@ -128,31 +147,46 @@ pub struct ListdirPageRequest<'a> {
     #[serde(skip_serializing_if = "str::is_empty")]
     pub cursor: &'a str,
     pub limit: usize,
+    #[serde(skip_serializing_if = "str::is_empty")]
+    pub order: &'a str,
+    /// close releases the filesystem-order listing `cursor` names.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub close: bool,
 }
 
 // walk_dir_pages runs the paging loop. `fetch(cursor, limit)` returns
-// one page; `visit` sees each entry in name order and returns false to
-// stop. At most `max_entries` entries are visited, and the last page
-// asks only for what is left, so the returned cursor resumes right
-// after the last visited entry ("" once the directory is exhausted or
-// `visit` stopped the walk). A failed fetch returns its error; entries
-// from earlier pages have already been visited by then.
+// one page; `visit` sees each entry in the page's order and returns
+// false to stop. At most `max_entries` entries are visited, and the
+// last page asks only for what is left, so the returned cursor resumes
+// right after the last visited entry ("" once the directory is
+// exhausted or `visit` stopped the walk). A failed fetch returns its
+// error; entries from earlier pages have already been visited by then.
+//
+// When a walk stops before the end of a filesystem-order listing,
+// `fetch(cursor, 0)` releases the agent's open directory (a real page
+// is never asked for with limit 0). The cursor returned then only
+// means "there was more": a filesystem-order cursor dies with the
+// plugin call anyway.
 pub fn walk_dir_pages<T>(
     max_entries: usize,
     mut fetch: impl FnMut(&str, usize) -> Result<ListdirPage<T>, String>,
     mut visit: impl FnMut(T) -> bool,
 ) -> Result<String, String> {
     let mut cursor = String::new();
+    let mut streaming = false;
     let mut seen = 0usize;
     loop {
         let limit = LISTDIR_PAGE_SIZE.min(max_entries.saturating_sub(seen));
         if limit == 0 {
+            release_listing(&mut fetch, &cursor, streaming);
             return Ok(cursor);
         }
         let page = fetch(&cursor, limit)?;
+        streaming = page.order == ORDER_FS;
         for e in page.entries.into_iter().take(limit) {
             seen += 1;
             if !visit(e) {
+                release_listing(&mut fetch, &page.next_cursor, streaming);
                 return Ok(String::new());
             }
         }
@@ -162,6 +196,20 @@ pub fn walk_dir_pages<T>(
             return Ok(String::new());
         }
         cursor = page.next_cursor;
+    }
+}
+
+// release_listing frees the agent-side handle of a filesystem-order
+// listing that was not read to the end, so walks that stop early never
+// pile up open directories. Best effort: the agent also closes it when
+// the plugin call ends.
+fn release_listing<T>(
+    fetch: &mut impl FnMut(&str, usize) -> Result<ListdirPage<T>, String>,
+    cursor: &str,
+    streaming: bool,
+) {
+    if streaming && !cursor.is_empty() {
+        let _ = fetch(cursor, 0);
     }
 }
 
@@ -177,19 +225,23 @@ pub fn for_each_dir_entry(
     Ok(!cursor.is_empty())
 }
 
-/// list_dir collects up to max_entries entries. The bool reports a
-/// listing cut at max_entries. A failure after the first page keeps
-/// what was read.
+/// list_dir collects up to max_entries entries, in name order whatever
+/// order the agent listed them in, so walks and reports do not depend
+/// on directory order. The bool reports a listing cut at max_entries
+/// (which entries made the cut follows the listing order). A failure
+/// after the first page keeps what was read.
 pub fn list_dir(
     h: &mut dyn Host,
     path: &str,
     max_entries: usize,
 ) -> Result<(Vec<DirEntryJSON>, bool), String> {
     let mut out = Vec::new();
-    match for_each_dir_entry(h, path, max_entries, |e| {
+    let res = for_each_dir_entry(h, path, max_entries, |e| {
         out.push(e);
         true
-    }) {
+    });
+    out.sort_by(|a, b| a.name.cmp(&b.name));
+    match res {
         Ok(truncated) => Ok((out, truncated)),
         Err(e) if out.is_empty() => Err(e),
         Err(_) => Ok((out, true)),
@@ -279,6 +331,7 @@ mod wasm {
             Ok(StatInfo {
                 is_dir: v.get("is_dir").and_then(|x| x.as_bool()).unwrap_or(false),
                 size: v.get("size").and_then(|x| x.as_i64()).unwrap_or(0),
+                mode: v.get("mode").and_then(|x| x.as_u64()).unwrap_or(0) as u32,
             })
         }
 
@@ -296,7 +349,7 @@ mod wasm {
             cursor: &str,
             limit: usize,
         ) -> Result<ListdirPage<DirEntryJSON>, String> {
-            let req = serde_json::to_string(&ListdirPageRequest { path, cursor, limit })
+            let req = serde_json::to_string(&ListdirPageRequest { path, cursor, limit, order: ORDER_FS, close: limit == 0 })
                 .map_err(|e| e.to_string())?;
             let v = call(unsafe { host_fs_listdir_page(req) })?;
             serde_json::from_value(v).map_err(|e| format!("decode: {e}"))
@@ -332,6 +385,10 @@ pub mod fake {
     use super::*;
     use std::collections::{BTreeMap, BTreeSet};
 
+    thread_local! {
+        static FS_ORDER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+
     /// FakeHost serves an in-memory tree. Every host call advances the
     /// clock by `tick_ms`, so time budgets can be exercised.
     #[derive(Default)]
@@ -353,13 +410,34 @@ pub mod fake {
         pub no_clock: bool,
         pub calls: u64,
         pub list_calls: Vec<String>,
+        /// fs_order serves listings like an agent with listdir_stream:
+        /// reverse name order, opaque cursors valid while the listing
+        /// is open, "order": "fs". Off: name order with name cursors,
+        /// like an older agent.
+        pub fs_order: bool,
+        /// Filesystem-order listings opened and not yet finished or
+        /// released; a walk must leave none behind.
+        pub open_streams: BTreeSet<String>,
+        stream_seq: u64,
     }
 
     impl FakeHost {
+        /// new builds an empty tree; it serves filesystem-order
+        /// listings inside in_both_orders' second run.
         pub fn new() -> Self {
-            let mut h = FakeHost::default();
+            let mut h = FakeHost { fs_order: FS_ORDER.with(|c| c.get()), ..FakeHost::default() };
             h.dirs.insert("/".to_string());
             h
+        }
+        /// in_both_orders runs a test body twice: with hosts that page
+        /// in name order (an older agent), then with hosts that stream
+        /// in filesystem order.
+        pub fn in_both_orders(f: impl Fn()) {
+            for fs in [false, true] {
+                FS_ORDER.with(|c| c.set(fs));
+                f();
+            }
+            FS_ORDER.with(|c| c.set(false));
         }
         pub fn add_dir(&mut self, p: &str) {
             let mut cur = String::new();
@@ -423,6 +501,33 @@ pub mod fake {
         }
     }
 
+    impl FakeHost {
+        /// stream_page serves one filesystem-order page. The cursor is
+        /// "<listing id>:<offset>" and only valid while the listing is
+        /// open; limit 0 releases it.
+        fn stream_page(&mut self, path: &str, cursor: &str, limit: usize) -> Result<ListdirPage<DirEntryJSON>, String> {
+            let (id, start) = if cursor.is_empty() {
+                self.stream_seq += 1;
+                (self.stream_seq.to_string(), 0)
+            } else {
+                let (id, off) = cursor.split_once(':').ok_or("invalid_cursor")?;
+                if !self.open_streams.remove(id) {
+                    return Err("invalid_cursor: listing closed".into());
+                }
+                (id.to_string(), off.parse::<usize>().map_err(|e| e.to_string())?)
+            };
+            let fs_order: Vec<DirEntryJSON> = self.children(path).into_iter().rev().collect();
+            let end = (start + limit).min(fs_order.len());
+            let mut next_cursor = String::new();
+            if limit > 0 && end < fs_order.len() {
+                next_cursor = format!("{id}:{end}");
+                self.open_streams.insert(id);
+            }
+            let entries = if limit == 0 { Vec::new() } else { fs_order[start..end].to_vec() };
+            Ok(ListdirPage { entries, next_cursor, order: ORDER_FS.to_string() })
+        }
+    }
+
     impl Host for FakeHost {
         fn read(&mut self, path: &str) -> Result<String, String> {
             if path == "/proc/uptime" {
@@ -442,11 +547,12 @@ pub mod fake {
         fn stat(&mut self, path: &str) -> Result<StatInfo, String> {
             self.tick();
             self.check(path)?;
+            let mode = *self.modes.get(path).unwrap_or(&0o640);
             if self.dirs.contains(path) {
-                return Ok(StatInfo { is_dir: true, size: 0 });
+                return Ok(StatInfo { is_dir: true, size: 0, mode });
             }
             match self.files.get(path) {
-                Some(b) => Ok(StatInfo { is_dir: false, size: b.len() as i64 }),
+                Some(b) => Ok(StatInfo { is_dir: false, size: b.len() as i64, mode }),
                 None => Err("stat: no such file or directory".into()),
             }
         }
@@ -479,6 +585,9 @@ pub mod fake {
             if !self.dirs.contains(path) {
                 return Err("readdir: open: no such file or directory".into());
             }
+            if self.fs_order {
+                return self.stream_page(path, cursor, limit);
+            }
             let rest: Vec<DirEntryJSON> = self
                 .children(path)
                 .into_iter()
@@ -487,7 +596,7 @@ pub mod fake {
             let more = rest.len() > limit;
             let entries: Vec<DirEntryJSON> = rest.into_iter().take(limit).collect();
             let next_cursor = if more { entries.last().map(|e| e.name.clone()).unwrap_or_default() } else { String::new() };
-            Ok(ListdirPage { entries, next_cursor })
+            Ok(ListdirPage { entries, next_cursor, order: String::new() })
         }
         fn kv_get(&mut self, key: &str) -> Result<Option<String>, String> {
             self.tick();
@@ -520,15 +629,55 @@ mod tests {
 
     #[test]
     fn list_dir_reports_truncation() {
-        let mut h = fake::FakeHost::new();
-        for i in 0..5 {
-            h.add_file(&format!("/d/f{i}"), "");
-        }
-        let (v, t) = list_dir(&mut h, "/d", 3).unwrap();
-        assert_eq!(v.len(), 3);
-        assert!(t);
-        let (v, t) = list_dir(&mut h, "/d", 5).unwrap();
-        assert_eq!(v.len(), 5);
-        assert!(!t);
+        fake::FakeHost::in_both_orders(|| {
+            let mut h = fake::FakeHost::new();
+            for i in 0..5 {
+                h.add_file(&format!("/d/f{i}"), "");
+            }
+            let (v, t) = list_dir(&mut h, "/d", 3).unwrap();
+            assert_eq!(v.len(), 3);
+            assert!(t);
+            assert!(h.open_streams.is_empty(), "a cut listing is released");
+            let (v, t) = list_dir(&mut h, "/d", 5).unwrap();
+            let names: Vec<&str> = v.iter().map(|e| e.name.as_str()).collect();
+            assert_eq!(names, vec!["f0", "f1", "f2", "f3", "f4"], "name order either way");
+            assert!(!t);
+        });
+    }
+
+    #[test]
+    fn large_listing_pages_in_both_orders() {
+        fake::FakeHost::in_both_orders(|| {
+            let mut h = fake::FakeHost::new();
+            let n = LISTDIR_PAGE_SIZE * 2 + 7;
+            for i in 0..n {
+                h.add_file(&format!("/big/f{i:05}"), "");
+            }
+            let mut seen = std::collections::HashSet::new();
+            let cut = for_each_dir_entry(&mut h, "/big", usize::MAX, |e| {
+                assert!(seen.insert(e.name), "an entry was returned twice");
+                true
+            })
+            .unwrap();
+            assert!(!cut);
+            assert_eq!(seen.len(), n);
+            assert!(h.open_streams.is_empty());
+            // Stopping early releases the agent's listing.
+            let mut k = 0;
+            for_each_dir_entry(&mut h, "/big", usize::MAX, |_| {
+                k += 1;
+                k < 10
+            })
+            .unwrap();
+            assert!(h.open_streams.is_empty());
+        });
+    }
+
+    #[test]
+    fn page_request_json() {
+        let r = serde_json::to_string(&ListdirPageRequest { path: "/p", cursor: "", limit: 5, order: ORDER_FS, close: false }).unwrap();
+        assert_eq!(r, r#"{"path":"/p","limit":5,"order":"fs"}"#);
+        let r = serde_json::to_string(&ListdirPageRequest { path: "/p", cursor: "c", limit: 0, order: ORDER_FS, close: true }).unwrap();
+        assert_eq!(r, r#"{"path":"/p","cursor":"c","limit":0,"order":"fs","close":true}"#);
     }
 }

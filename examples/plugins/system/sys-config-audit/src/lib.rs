@@ -46,9 +46,9 @@ mod rules;
 mod state;
 mod walk;
 
-use host::{for_each_dir_entry, list_dir_opt, now_ms, read_opt, DirEntryJSON, Host};
+use host::{for_each_dir_entry, list_dir_opt, now_ms, read_opt, Host};
 #[cfg(test)]
-use host::{walk_dir_pages, ListdirPage, ListdirPageRequest, LISTDIR_PAGE_SIZE};
+use host::{walk_dir_pages, ListdirPage, ListdirPageRequest, LISTDIR_PAGE_SIZE, ORDER_FS};
 use walk::{AuditConfig, Budget, Step, WebState};
 
 // ---- response shapes (mirrors v2pb encodings) -------------------
@@ -364,6 +364,12 @@ struct EnvState {
     handled: u32,
     cov: Coverage,
     cut: bool,
+    /// /proc has been listed for this round: `pending` holds the pids
+    /// still to scan, in order. Carried in the round state, so /proc is
+    /// listed once per round rather than once per segment (an agent's
+    /// directory handle cannot outlive a segment's plugin call).
+    listed: bool,
+    pending: Vec<u32>,
 }
 
 /// RoundState is everything a later segment needs: per-auditor
@@ -966,8 +972,8 @@ fn audit_cloud_dotfiles(h: &mut dyn Host, cov: &mut Coverage) -> Vec<ConfigLeak>
                     references: Vec::new(),
                 });
             }
-            // Permission check via the parent's listdir entry.
-            if let Some(entry) = stat_via_parent(h, &path) {
+            // Permission check (host_fs_stat carries the mode bits).
+            if let Ok(entry) = h.stat(&path) {
                 if entry.mode & 0o004 != 0 {
                     out.push(ConfigLeak {
                         id: "cloud.aws.world_readable".to_string(),
@@ -1114,10 +1120,10 @@ const TOTAL_ENV_BUDGET: usize = 4 * 1024 * 1024;
 // kept, as u32, so the cap bounds runtime, not memory.
 const MAX_PROC_ENTRIES: usize = 100_000;
 
-/// env_step scans process environments in pid order, resuming after
-/// es.last_pid. Out of budget it yields (segmented) or records the
-/// rest as skipped (one-shot).
-fn env_step(h: &mut dyn Host, es: &mut EnvState, budget: &mut Budget, segmented: bool, out: &mut Vec<ConfigLeak>) -> Step {
+/// list_pids lists /proc once per round into es.pending (pid order,
+/// after es.last_pid, so a state saved before `pending` existed resumes
+/// where it was). False when /proc cannot be read.
+fn list_pids(h: &mut dyn Host, es: &mut EnvState, budget: &mut Budget) -> bool {
     let mut pids: Vec<u32> = Vec::new();
     let mut listed = 0u64;
     let listing = for_each_dir_entry(h, "/proc", MAX_PROC_ENTRIES, |e| {
@@ -1136,7 +1142,7 @@ fn env_step(h: &mut dyn Host, es: &mut EnvState, budget: &mut Budget, segmented:
         Err(e) => {
             // /proc not exposed (containers, non-linux).
             es.cov.note(format!("/proc not readable ({e}); no process environments scanned"));
-            return Step::Done;
+            return false;
         }
         Ok(true) => {
             es.cut = true;
@@ -1147,41 +1153,64 @@ fn env_step(h: &mut dyn Host, es: &mut EnvState, budget: &mut Budget, segmented:
     pids.sort_unstable();
     pids.retain(|p| *p > es.last_pid);
     es.cov.processes_total = es.handled + pids.len() as u32;
+    es.pending = pids;
+    es.listed = true;
+    true
+}
+
+/// env_step scans process environments in pid order, resuming at
+/// es.pending. Out of budget it yields (segmented) or records the rest
+/// as skipped (one-shot).
+fn env_step(h: &mut dyn Host, es: &mut EnvState, budget: &mut Budget, segmented: bool, out: &mut Vec<ConfigLeak>) -> Step {
+    if !es.listed && !list_pids(h, es, budget) {
+        return Step::Done;
+    }
     let mut consumed: usize = 0;
-    for (i, &pid) in pids.iter().enumerate() {
+    let mut done = 0usize;
+    let mut step = Step::Done;
+    for &pid in &es.pending {
         // At least one process per call, so every segment makes progress.
-        if i > 0 && (consumed >= TOTAL_ENV_BUDGET || budget.exhausted(h)) {
-            if segmented {
-                return Step::Yield;
-            }
-            let rest = (pids.len() - i) as u32;
-            es.cov.processes_skipped += rest;
-            es.cut = true;
-            es.cov.note(format!(
-                "one-shot budget spent: {rest} processes not scanned; run it as a resumable job for full coverage"
-            ));
-            return Step::Done;
+        if done > 0 && (consumed >= TOTAL_ENV_BUDGET || budget.exhausted(h)) {
+            step = Step::Yield;
+            break;
         }
+        done += 1;
         es.handled += 1;
         es.last_pid = pid;
         budget.charge(1);
-        let environ_path = format!("/proc/{pid}/environ");
-        let environ = match h.read(&environ_path) {
-            Ok(v) => v,
-            Err(_) => continue, // exited, or permission denied
-        };
-        es.cov.processes_scanned += 1;
-        if environ.is_empty() {
-            continue; // kernel thread
-        }
-        let bytes = floor_char_boundary(&environ, environ.len().min(PER_PROC_ENV_CAP));
-        consumed += bytes;
-        let comm = read_opt(h, &format!("/proc/{pid}/comm"))
-            .map(|s| s.trim().to_string())
-            .unwrap_or_else(|| "?".to_string());
-        out.extend(scan_environ(pid, &comm, &environ[..bytes]));
+        consumed += scan_process(h, pid, &mut es.cov, out);
     }
-    Step::Done
+    es.pending.drain(..done);
+    if matches!(step, Step::Yield) && !segmented {
+        let rest = es.pending.len() as u32;
+        es.cov.processes_skipped += rest;
+        es.cut = true;
+        es.cov.note(format!(
+            "one-shot budget spent: {rest} processes not scanned; run it as a resumable job for full coverage"
+        ));
+        es.pending.clear();
+        return Step::Done;
+    }
+    step
+}
+
+/// scan_process scans one process's environment and returns the bytes
+/// it consumed.
+fn scan_process(h: &mut dyn Host, pid: u32, cov: &mut Coverage, out: &mut Vec<ConfigLeak>) -> usize {
+    let environ = match h.read(&format!("/proc/{pid}/environ")) {
+        Ok(v) => v,
+        Err(_) => return 0, // exited, or permission denied
+    };
+    cov.processes_scanned += 1;
+    if environ.is_empty() {
+        return 0; // kernel thread
+    }
+    let bytes = floor_char_boundary(&environ, environ.len().min(PER_PROC_ENV_CAP));
+    let comm = read_opt(h, &format!("/proc/{pid}/comm"))
+        .map(|s| s.trim().to_string())
+        .unwrap_or_else(|| "?".to_string());
+    out.extend(scan_environ(pid, &comm, &environ[..bytes]));
+    bytes
 }
 
 fn floor_char_boundary(s: &str, mut i: usize) -> usize {
@@ -1580,35 +1609,6 @@ fn read_file(h: &mut dyn Host, cov: &mut Coverage, path: &str) -> Option<String>
     Some(s)
 }
 
-// stat_via_parent fetches a directory entry from its parent listing
-// — the directory listing carries the lstat mode bits of each entry.
-fn stat_via_parent(h: &mut dyn Host, path: &str) -> Option<DirEntryJSON> {
-    let (parent, name) = split_parent(path)?;
-    let mut found = None;
-    let _ = for_each_dir_entry(h, &parent, MAX_DIR_ENTRIES, |e| {
-        if e.name == name {
-            found = Some(e);
-            return false;
-        }
-        true
-    });
-    found
-}
-
-fn split_parent(path: &str) -> Option<(String, String)> {
-    let trimmed = path.trim_end_matches('/');
-    if trimmed.is_empty() || trimmed == "/" {
-        return None;
-    }
-    let idx = trimmed.rfind('/')?;
-    let parent = if idx == 0 { "/".to_string() } else { trimmed[..idx].to_string() };
-    let name = trimmed[idx + 1..].to_string();
-    if name.is_empty() {
-        return None;
-    }
-    Some((parent, name))
-}
-
 // safe_id sanitises a rule id into a dotted-leak-id-safe segment.
 fn safe_id(s: &str) -> String {
     s.chars()
@@ -1759,26 +1759,6 @@ mod tests {
         assert_eq!(safe_id("foo bar"), "foo_bar");
     }
 
-    // ---- split_parent ---------------------------------------
-
-    #[test]
-    fn split_parent_basic() {
-        assert_eq!(
-            split_parent("/home/alice/.ssh/id_rsa"),
-            Some(("/home/alice/.ssh".to_string(), "id_rsa".to_string()))
-        );
-        assert_eq!(
-            split_parent("/etc"),
-            Some(("/".to_string(), "etc".to_string()))
-        );
-    }
-
-    #[test]
-    fn split_parent_root_rejected() {
-        assert_eq!(split_parent("/"), None);
-        assert_eq!(split_parent(""), None);
-    }
-
     // ---- is_openssh_encrypted -------------------------------
 
     #[test]
@@ -1917,11 +1897,98 @@ mod listdir_page_tests {
         Ok(ListdirPage {
             entries,
             next_cursor,
+            order: String::new(),
         })
     }
 
     fn names(n: usize) -> Vec<String> {
         (0..n).map(|i| format!("n{i:05}")).collect()
+    }
+
+    // fake_stream serves `names` in filesystem order (here: reversed,
+    // so not name order) with index cursors, like an agent with
+    // listdir_stream. Every call is recorded as (cursor, limit); limit
+    // 0 is a release.
+    fn fake_stream(
+        names: &[String],
+        calls: &mut Vec<(String, usize)>,
+        cursor: &str,
+        limit: usize,
+    ) -> Result<ListdirPage<String>, String> {
+        calls.push((cursor.to_string(), limit));
+        if limit == 0 {
+            return Ok(ListdirPage { entries: Vec::new(), next_cursor: String::new(), order: ORDER_FS.to_string() });
+        }
+        let start: usize = if cursor.is_empty() { 0 } else { cursor.trim_start_matches("h:").parse().unwrap() };
+        let rev: Vec<String> = names.iter().rev().cloned().collect();
+        let end = (start + limit).min(rev.len());
+        let next_cursor = if end < rev.len() { format!("h:{end}") } else { String::new() };
+        Ok(ListdirPage { entries: rev[start..end].to_vec(), next_cursor, order: ORDER_FS.to_string() })
+    }
+
+    #[test]
+    fn fs_order_walk_sees_every_entry_once() {
+        let all = names(LISTDIR_PAGE_SIZE * 2 + 5);
+        let mut calls = Vec::new();
+        let mut got = Vec::new();
+        let cursor = walk_dir_pages(
+            usize::MAX,
+            |c, l| fake_stream(&all, &mut calls, c, l),
+            |e| {
+                got.push(e);
+                true
+            },
+        )
+        .unwrap();
+        assert_eq!(cursor, "");
+        assert_eq!(calls.len(), 3);
+        assert!(calls.iter().all(|(_, l)| *l > 0), "no release after a full walk");
+        got.sort();
+        assert_eq!(got, all);
+    }
+
+    #[test]
+    fn fs_order_early_stop_releases_listing() {
+        let all = names(LISTDIR_PAGE_SIZE * 2);
+        let mut calls = Vec::new();
+        let mut seen = 0;
+        walk_dir_pages(
+            usize::MAX,
+            |c, l| fake_stream(&all, &mut calls, c, l),
+            |_| {
+                seen += 1;
+                seen < 3
+            },
+        )
+        .unwrap();
+        assert_eq!(calls.last().unwrap(), &(format!("h:{LISTDIR_PAGE_SIZE}"), 0));
+    }
+
+    #[test]
+    fn fs_order_max_entries_releases_listing() {
+        let all = names(LISTDIR_PAGE_SIZE + 50);
+        let mut calls = Vec::new();
+        let cursor = walk_dir_pages(LISTDIR_PAGE_SIZE, |c, l| fake_stream(&all, &mut calls, c, l), |_| true).unwrap();
+        assert!(!cursor.is_empty(), "a cut listing still reports more");
+        assert_eq!(calls, vec![(String::new(), LISTDIR_PAGE_SIZE), (cursor, 0)]);
+    }
+
+    #[test]
+    fn name_order_never_sends_release() {
+        let all = names(LISTDIR_PAGE_SIZE * 2);
+        let refs: Vec<&str> = all.iter().map(|s| s.as_str()).collect();
+        let mut calls = Vec::new();
+        let mut seen = 0;
+        walk_dir_pages(
+            LISTDIR_PAGE_SIZE + 1,
+            |c, l| fake_dir(&refs, &mut calls, c, l),
+            |_| {
+                seen += 1;
+                seen < 5
+            },
+        )
+        .unwrap();
+        assert_eq!(calls, vec![LISTDIR_PAGE_SIZE]);
     }
 
     #[test]
@@ -1997,6 +2064,7 @@ mod listdir_page_tests {
                     Ok(ListdirPage {
                         entries: (0..l).map(|i| i.to_string()).collect(),
                         next_cursor: "c".to_string(),
+                        order: String::new(),
                     })
                 } else {
                     Err("readdir: boom".to_string())
@@ -2022,6 +2090,7 @@ mod listdir_page_tests {
                 Ok(ListdirPage::<String> {
                     entries: Vec::new(),
                     next_cursor: "same".to_string(),
+                    order: String::new(),
                 })
             },
             |_| true,
@@ -2036,9 +2105,20 @@ mod listdir_page_tests {
             path: "/etc",
             cursor: "",
             limit: 7,
+            order: "",
+            close: false,
         })
         .unwrap();
         assert_eq!(req, r#"{"path":"/etc","limit":7}"#);
+        let req = serde_json::to_string(&ListdirPageRequest {
+            path: "/etc",
+            cursor: "c",
+            limit: 0,
+            order: ORDER_FS,
+            close: true,
+        })
+        .unwrap();
+        assert_eq!(req, r#"{"path":"/etc","cursor":"c","limit":0,"order":"fs","close":true}"#);
         let page: ListdirPage<String> =
             serde_json::from_str(r#"{"entries":["a"],"next_cursor":"x"}"#).unwrap();
         assert_eq!(page.entries, vec!["a".to_string()]);
@@ -2096,6 +2176,7 @@ mod audit_tests {
         let mut token = String::new();
         for seg in 1..=500 {
             let r = run_config_audit(h, &req(ids, Some(&token)), cfg);
+            assert!(h.open_streams.is_empty(), "a segment left a listing open");
             match &r.continuation {
                 Some(c) => {
                     assert!(!c.token.is_empty());
@@ -2110,95 +2191,139 @@ mod audit_tests {
 
     #[test]
     fn one_shot_runs_everything_in_one_call() {
-        let mut h = host_tree();
-        let r = run_config_audit(&mut h, &req(&[], None), &AuditConfig::default());
-        assert!(r.continuation.is_none());
-        assert!(h.kv.is_empty(), "one-shot must not touch host_kv");
-        assert_eq!(r.auditors.len(), AUDITORS.len());
-        for a in &r.auditors {
-            assert_eq!(a.status, "ok", "{} {:?}", a.id, a.coverage.notes);
-            assert!(a.coverage.complete);
-            assert_eq!(a.coverage.segments, 1);
-        }
-        let web = status(&r, "webapp.config");
-        assert_eq!(web.coverage.derived_dirs_found, 1);
-        assert_eq!(web.coverage.derived_dirs_scanned, 1);
-        assert_eq!(web.coverage.files_scanned, 32);
-        assert!(r.leaks.iter().any(|l| l.location.starts_with("/data/api/.env")));
-        let env = status(&r, "env.process");
-        assert_eq!(env.coverage.processes_total, 2);
-        assert_eq!(env.coverage.processes_scanned, 2);
-        assert!(r.leaks.iter().any(|l| l.auditor_id == "env.process" && l.location.contains("comm=worker")));
+        FakeHost::in_both_orders(|| {
+            let mut h = host_tree();
+            let r = run_config_audit(&mut h, &req(&[], None), &AuditConfig::default());
+            assert!(r.continuation.is_none());
+            assert!(h.kv.is_empty(), "one-shot must not touch host_kv");
+            assert_eq!(r.auditors.len(), AUDITORS.len());
+            for a in &r.auditors {
+                assert_eq!(a.status, "ok", "{} {:?}", a.id, a.coverage.notes);
+                assert!(a.coverage.complete);
+                assert_eq!(a.coverage.segments, 1);
+            }
+            let web = status(&r, "webapp.config");
+            assert_eq!(web.coverage.derived_dirs_found, 1);
+            assert_eq!(web.coverage.derived_dirs_scanned, 1);
+            assert_eq!(web.coverage.files_scanned, 32);
+            assert!(r.leaks.iter().any(|l| l.location.starts_with("/data/api/.env")));
+            let env = status(&r, "env.process");
+            assert_eq!(env.coverage.processes_total, 2);
+            assert_eq!(env.coverage.processes_scanned, 2);
+            assert!(r.leaks.iter().any(|l| l.auditor_id == "env.process" && l.location.contains("comm=worker")));
+        });
     }
 
     #[test]
     fn one_shot_over_budget_is_truncated_not_continued() {
-        let mut h = host_tree();
-        let r = run_config_audit(&mut h, &req(&["webapp.config", "env.process"], None), &small_budget());
-        assert!(r.continuation.is_none(), "a one-shot caller never sends a next segment");
-        assert!(h.kv.is_empty());
-        let web = status(&r, "webapp.config");
-        assert_eq!(web.status, "truncated");
-        assert!(!web.coverage.complete);
-        // Derived dirs come first, so the app is still covered.
-        assert!(r.leaks.iter().any(|l| l.location.starts_with("/data/api/.env")));
-        let env = status(&r, "env.process");
-        assert_eq!(env.status, "truncated");
-        assert!(env.coverage.processes_skipped > 0);
+        FakeHost::in_both_orders(|| {
+            let mut h = host_tree();
+            let r = run_config_audit(&mut h, &req(&["webapp.config", "env.process"], None), &small_budget());
+            assert!(r.continuation.is_none(), "a one-shot caller never sends a next segment");
+            assert!(h.kv.is_empty());
+            let web = status(&r, "webapp.config");
+            assert_eq!(web.status, "truncated");
+            assert!(!web.coverage.complete);
+            // Derived dirs come first, so the app is still covered.
+            assert!(r.leaks.iter().any(|l| l.location.starts_with("/data/api/.env")));
+            let env = status(&r, "env.process");
+            assert_eq!(env.status, "truncated");
+            assert!(env.coverage.processes_skipped > 0);
+        });
     }
 
     #[test]
     fn segmented_job_resumes_to_full_coverage() {
-        let mut one = host_tree();
-        let full = run_config_audit(&mut one, &req(&[], None), &AuditConfig::default());
+        FakeHost::in_both_orders(|| {
+            let mut one = host_tree();
+            let full = run_config_audit(&mut one, &req(&[], None), &AuditConfig::default());
 
-        let mut h = host_tree();
-        let (r, segments) = run_job(&mut h, &[], &small_budget());
-        assert!(segments > 10, "segments = {segments}");
-        for a in &r.auditors {
-            assert_eq!(a.status, "ok", "{} {:?}", a.id, a.coverage.notes);
-            assert_eq!(a.coverage.segments, segments);
-        }
-        // Cumulative result equals the unbudgeted one-shot audit.
-        assert_eq!(r.leaks.len(), full.leaks.len());
-        assert_eq!(r.total_count, full.total_count);
-        let (a, b) = (status(&r, "webapp.config"), status(&full, "webapp.config"));
-        assert_eq!(a.coverage.files_scanned, b.coverage.files_scanned);
-        assert_eq!(a.coverage.dirs_scanned, b.coverage.dirs_scanned);
-        // Only the two state slots plus the round counter are kept.
-        let slots: std::collections::BTreeSet<&str> =
-            h.kv.keys().map(|k| k.split('.').nth(1).unwrap()).collect();
-        assert!(slots.iter().all(|s| ["a", "b", "round"].contains(s)), "{slots:?}");
+            let mut h = host_tree();
+            let (r, segments) = run_job(&mut h, &[], &small_budget());
+            assert!(segments > 10, "segments = {segments}");
+            for a in &r.auditors {
+                assert_eq!(a.status, "ok", "{} {:?}", a.id, a.coverage.notes);
+                assert_eq!(a.coverage.segments, segments);
+            }
+            // Cumulative result equals the unbudgeted one-shot audit.
+            assert_eq!(r.leaks.len(), full.leaks.len());
+            assert_eq!(r.total_count, full.total_count);
+            let (a, b) = (status(&r, "webapp.config"), status(&full, "webapp.config"));
+            assert_eq!(a.coverage.files_scanned, b.coverage.files_scanned);
+            assert_eq!(a.coverage.dirs_scanned, b.coverage.dirs_scanned);
+            // Only the two state slots plus the round counter are kept.
+            let slots: std::collections::BTreeSet<&str> =
+                h.kv.keys().map(|k| k.split('.').nth(1).unwrap()).collect();
+            assert!(slots.iter().all(|s| ["a", "b", "round"].contains(s)), "{slots:?}");
+        });
     }
 
     #[test]
     fn intermediate_segments_are_cumulative_and_truncated() {
+        FakeHost::in_both_orders(|| {
+            let mut h = host_tree();
+            let cfg = small_budget();
+            let r1 = run_config_audit(&mut h, &req(&["webapp.config"], Some("")), &cfg);
+            let c1 = r1.continuation.as_ref().expect("more work");
+            assert_eq!(status(&r1, "webapp.config").status, "truncated");
+            let r2 = run_config_audit(&mut h, &req(&["webapp.config"], Some(&c1.token)), &cfg);
+            assert!(r2.leaks.len() >= r1.leaks.len());
+            assert_eq!(status(&r2, "webapp.config").coverage.segments, 2);
+            let work = |r: &AuditResponse| {
+                let c = &status(r, "webapp.config").coverage;
+                c.dirs_scanned + c.roots_scanned
+            };
+            assert!(work(&r2) > work(&r1), "each segment makes progress");
+        });
+    }
+
+    #[test]
+    fn env_lists_proc_once_per_round() {
+        FakeHost::in_both_orders(|| {
+            let mut h = host_tree();
+            for pid in 100..140 {
+                h.add_file(&format!("/proc/{pid}/environ"), "A=1\0");
+            }
+            let mut cfg = AuditConfig::default();
+            cfg.segment_max_entries = 3;
+            let (r, segments) = run_job(&mut h, &["env.process"], &cfg);
+            assert!(segments > 5, "segments = {segments}");
+            let proc_lists = h.list_calls.iter().filter(|p| *p == "/proc").count();
+            assert_eq!(proc_lists, 1, "the pid list is carried in the round state");
+            let env = status(&r, "env.process");
+            assert_eq!(env.coverage.processes_total, 42);
+            assert_eq!(env.coverage.processes_scanned, 42);
+        });
+    }
+
+    #[test]
+    fn env_resumes_state_saved_without_pid_list() {
+        // A segment saved by 3.1.0 has last_pid but no pending list:
+        // /proc is listed again and the scan resumes after last_pid.
         let mut h = host_tree();
-        let cfg = small_budget();
-        let r1 = run_config_audit(&mut h, &req(&["webapp.config"], Some("")), &cfg);
-        let c1 = r1.continuation.as_ref().expect("more work");
-        assert_eq!(status(&r1, "webapp.config").status, "truncated");
-        let r2 = run_config_audit(&mut h, &req(&["webapp.config"], Some(&c1.token)), &cfg);
-        assert!(r2.leaks.len() >= r1.leaks.len());
-        assert_eq!(status(&r2, "webapp.config").coverage.segments, 2);
-        let work = |r: &AuditResponse| {
-            let c = &status(r, "webapp.config").coverage;
-            c.dirs_scanned + c.roots_scanned
-        };
-        assert!(work(&r2) > work(&r1), "each segment makes progress");
+        let mut es: EnvState = serde_json::from_str(r#"{"last_pid":7,"handled":1}"#).unwrap();
+        let mut b = Budget::unlimited();
+        let mut out = Vec::new();
+        assert!(matches!(env_step(&mut h, &mut es, &mut b, true, &mut out), Step::Done));
+        assert_eq!(es.handled, 2);
+        assert_eq!(es.last_pid, 9);
+        assert_eq!(es.cov.processes_total, 2);
+        assert!(es.pending.is_empty());
     }
 
     #[test]
     fn rerun_of_a_segment_is_idempotent() {
-        let mut h = host_tree();
-        let cfg = small_budget();
-        let r1 = run_config_audit(&mut h, &req(&["webapp.config"], Some("")), &cfg);
-        let t1 = r1.continuation.unwrap().token;
-        let a = run_config_audit(&mut h, &req(&["webapp.config"], Some(&t1)), &cfg);
-        // The server re-runs the segment for t1 (e.g. after a restart).
-        let b = run_config_audit(&mut h, &req(&["webapp.config"], Some(&t1)), &cfg);
-        assert_eq!(a.continuation.as_ref().unwrap().token, b.continuation.as_ref().unwrap().token);
-        assert_eq!(status(&a, "webapp.config").coverage, status(&b, "webapp.config").coverage);
+        FakeHost::in_both_orders(|| {
+            let mut h = host_tree();
+            let cfg = small_budget();
+            let r1 = run_config_audit(&mut h, &req(&["webapp.config"], Some("")), &cfg);
+            let t1 = r1.continuation.unwrap().token;
+            let a = run_config_audit(&mut h, &req(&["webapp.config"], Some(&t1)), &cfg);
+            // The server re-runs the segment for t1 (e.g. after a restart).
+            let b = run_config_audit(&mut h, &req(&["webapp.config"], Some(&t1)), &cfg);
+            assert_eq!(a.continuation.as_ref().unwrap().token, b.continuation.as_ref().unwrap().token);
+            assert_eq!(status(&a, "webapp.config").coverage, status(&b, "webapp.config").coverage);
+        });
     }
 
     #[test]
@@ -2225,13 +2350,15 @@ mod audit_tests {
 
     #[test]
     fn kv_failure_ends_the_job_as_truncated() {
-        let mut h = host_tree();
-        h.kv_fail = true;
-        let r = run_config_audit(&mut h, &req(&["webapp.config"], Some("")), &small_budget());
-        assert!(r.continuation.is_none(), "no token that could not be resumed");
-        let a = status(&r, "webapp.config");
-        assert_eq!(a.status, "truncated");
-        assert!(a.coverage.notes.iter().any(|n| n.contains("could not be saved") || n.contains("host_kv unavailable")));
+        FakeHost::in_both_orders(|| {
+            let mut h = host_tree();
+            h.kv_fail = true;
+            let r = run_config_audit(&mut h, &req(&["webapp.config"], Some("")), &small_budget());
+            assert!(r.continuation.is_none(), "no token that could not be resumed");
+            let a = status(&r, "webapp.config");
+            assert_eq!(a.status, "truncated");
+            assert!(a.coverage.notes.iter().any(|n| n.contains("could not be saved") || n.contains("host_kv unavailable")));
+        });
     }
 
     #[test]

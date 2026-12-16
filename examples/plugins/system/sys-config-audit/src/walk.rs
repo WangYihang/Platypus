@@ -766,131 +766,143 @@ mod tests {
 
     #[test]
     fn walk_order_excludes_and_git_stop() {
-        let mut h = tree();
-        let cfg = AuditConfig::default();
-        let derived = vec![derive::Derived { path: "/srv/api".into(), source: "systemd" }];
-        let mut ws = WebState {
-            roots: build_roots(&derived, &cfg, &["/home/dev".to_string()]),
-            ..Default::default()
-        };
-        ws.cov.roots_total = ws.roots.len() as u32;
-        let (_, _) = walk_all(&mut h, &mut ws, &cfg, u64::MAX);
-        // Derived root first; /srv later skips /srv/api; node_modules
-        // excluded; proj has .git so sub/ is not descended.
-        let listed: Vec<&str> = h.list_calls.iter().map(|s| s.as_str()).collect();
-        assert_eq!(listed[0], "/srv/api");
-        assert!(!listed.contains(&"/srv/other/node_modules"));
-        assert!(listed.contains(&"/home/dev/proj"));
-        assert!(!listed.contains(&"/home/dev/proj/sub"));
-        assert_eq!(listed.iter().filter(|p| **p == "/srv/api").count(), 1);
-        assert_eq!(ws.cov.files_scanned, 4); // api/.env, settings.py, wp-config.php, proj/.env
-        assert_eq!(ws.cov.dirs_git_stopped, 1);
-        assert!(ws.cov.dirs_excluded >= 2); // node_modules + .git
-        assert_eq!(ws.cov.derived_dirs_scanned, 1);
-        assert_eq!(ws.cov.roots_scanned, ws.cov.roots_total);
-        assert!(!ws.cut);
+        FakeHost::in_both_orders(|| {
+            let mut h = tree();
+            let cfg = AuditConfig::default();
+            let derived = vec![derive::Derived { path: "/srv/api".into(), source: "systemd" }];
+            let mut ws = WebState {
+                roots: build_roots(&derived, &cfg, &["/home/dev".to_string()]),
+                ..Default::default()
+            };
+            ws.cov.roots_total = ws.roots.len() as u32;
+            let (_, _) = walk_all(&mut h, &mut ws, &cfg, u64::MAX);
+            // Derived root first; /srv later skips /srv/api; node_modules
+            // excluded; proj has .git so sub/ is not descended.
+            let listed: Vec<&str> = h.list_calls.iter().map(|s| s.as_str()).collect();
+            assert_eq!(listed[0], "/srv/api");
+            assert!(!listed.contains(&"/srv/other/node_modules"));
+            assert!(listed.contains(&"/home/dev/proj"));
+            assert!(!listed.contains(&"/home/dev/proj/sub"));
+            assert_eq!(listed.iter().filter(|p| **p == "/srv/api").count(), 1);
+            assert_eq!(ws.cov.files_scanned, 4); // api/.env, settings.py, wp-config.php, proj/.env
+            assert_eq!(ws.cov.dirs_git_stopped, 1);
+            assert!(ws.cov.dirs_excluded >= 2); // node_modules + .git
+            assert_eq!(ws.cov.derived_dirs_scanned, 1);
+            assert_eq!(ws.cov.roots_scanned, ws.cov.roots_total);
+            assert!(!ws.cut);
+        });
     }
 
     #[test]
     fn budget_cuts_segments_and_resume_covers_everything() {
-        let cfg = AuditConfig::default();
-        let roots = build_roots(&[], &cfg, &["/home/dev".to_string()]);
+        FakeHost::in_both_orders(|| {
+            let cfg = AuditConfig::default();
+            let roots = build_roots(&[], &cfg, &["/home/dev".to_string()]);
 
-        let mut h1 = tree();
-        let mut ws1 = WebState { roots: roots.clone(), ..Default::default() };
-        let (one, _) = walk_all(&mut h1, &mut ws1, &cfg, u64::MAX);
-        assert_eq!(one, 1);
+            let mut h1 = tree();
+            let mut ws1 = WebState { roots: roots.clone(), ..Default::default() };
+            let (one, _) = walk_all(&mut h1, &mut ws1, &cfg, u64::MAX);
+            assert_eq!(one, 1);
 
-        // A tiny entry budget forces many segments, with the state
-        // round-tripped through JSON between them, as host_kv does.
-        let mut h2 = tree();
-        let mut ws2 = WebState { roots, ..Default::default() };
-        let mut segments = 0;
-        let mut leaks = Vec::new();
-        loop {
-            segments += 1;
-            let mut b = Budget::new(u64::MAX, 2);
-            let step = web_step(&mut h2, &mut ws2, &cfg, &mut b, true, &mut leaks);
-            ws2 = serde_json::from_str(&serde_json::to_string(&ws2).unwrap()).unwrap();
-            if let Step::Done = step {
-                break;
+            // A tiny entry budget forces many segments, with the state
+            // round-tripped through JSON between them, as host_kv does.
+            let mut h2 = tree();
+            let mut ws2 = WebState { roots, ..Default::default() };
+            let mut segments = 0;
+            let mut leaks = Vec::new();
+            loop {
+                segments += 1;
+                let mut b = Budget::new(u64::MAX, 2);
+                let step = web_step(&mut h2, &mut ws2, &cfg, &mut b, true, &mut leaks);
+                ws2 = serde_json::from_str(&serde_json::to_string(&ws2).unwrap()).unwrap();
+                if let Step::Done = step {
+                    break;
+                }
             }
-        }
-        assert!(segments > 3, "segments={segments}");
-        assert_eq!(ws2.cov.files_scanned, ws1.cov.files_scanned);
-        assert_eq!(ws2.cov.dirs_scanned, ws1.cov.dirs_scanned);
-        let mut a = h1.list_calls.clone();
-        let mut b = h2.list_calls.clone();
-        a.sort();
-        b.sort();
-        assert_eq!(a, b, "every directory listed exactly once across segments");
+            assert!(segments > 3, "segments={segments}");
+            assert_eq!(ws2.cov.files_scanned, ws1.cov.files_scanned);
+            assert_eq!(ws2.cov.dirs_scanned, ws1.cov.dirs_scanned);
+            let mut a = h1.list_calls.clone();
+            let mut b = h2.list_calls.clone();
+            a.sort();
+            b.sort();
+            assert_eq!(a, b, "every directory listed exactly once across segments");
+        });
     }
 
     #[test]
     fn time_budget_cuts_segment() {
-        let mut h = tree();
-        h.tick_ms = 1_000;
-        let cfg = AuditConfig::default();
-        let mut ws = WebState { roots: build_roots(&[], &cfg, &["/home/dev".to_string()]), ..Default::default() };
-        let mut b = Budget::new(5_000, u64::MAX);
-        let mut leaks = Vec::new();
-        assert!(matches!(web_step(&mut h, &mut ws, &cfg, &mut b, true, &mut leaks), Step::Yield));
-        // Without a clock the entry budget alone applies.
-        let mut h = tree();
-        h.no_clock = true;
-        h.tick_ms = 1_000;
-        let mut ws = WebState { roots: build_roots(&[], &cfg, &["/home/dev".to_string()]), ..Default::default() };
-        let mut b = Budget::new(5_000, u64::MAX);
-        assert!(matches!(web_step(&mut h, &mut ws, &cfg, &mut b, true, &mut leaks), Step::Done));
+        FakeHost::in_both_orders(|| {
+            let mut h = tree();
+            h.tick_ms = 1_000;
+            let cfg = AuditConfig::default();
+            let mut ws = WebState { roots: build_roots(&[], &cfg, &["/home/dev".to_string()]), ..Default::default() };
+            let mut b = Budget::new(5_000, u64::MAX);
+            let mut leaks = Vec::new();
+            assert!(matches!(web_step(&mut h, &mut ws, &cfg, &mut b, true, &mut leaks), Step::Yield));
+            // Without a clock the entry budget alone applies.
+            let mut h = tree();
+            h.no_clock = true;
+            h.tick_ms = 1_000;
+            let mut ws = WebState { roots: build_roots(&[], &cfg, &["/home/dev".to_string()]), ..Default::default() };
+            let mut b = Budget::new(5_000, u64::MAX);
+            assert!(matches!(web_step(&mut h, &mut ws, &cfg, &mut b, true, &mut leaks), Step::Done));
+        });
     }
 
     #[test]
     fn one_shot_budget_marks_cut() {
-        let mut h = tree();
-        let cfg = AuditConfig::default();
-        let mut ws = WebState { roots: build_roots(&[], &cfg, &["/home/dev".to_string()]), ..Default::default() };
-        let mut b = Budget::new(u64::MAX, 2);
-        let mut leaks = Vec::new();
-        assert!(matches!(web_step(&mut h, &mut ws, &cfg, &mut b, false, &mut leaks), Step::Done));
-        assert!(ws.cut);
-        assert!(ws.cov.notes.iter().any(|n| n.contains("one-shot budget")));
+        FakeHost::in_both_orders(|| {
+            let mut h = tree();
+            let cfg = AuditConfig::default();
+            let mut ws = WebState { roots: build_roots(&[], &cfg, &["/home/dev".to_string()]), ..Default::default() };
+            let mut b = Budget::new(u64::MAX, 2);
+            let mut leaks = Vec::new();
+            assert!(matches!(web_step(&mut h, &mut ws, &cfg, &mut b, false, &mut leaks), Step::Done));
+            assert!(ws.cut);
+            assert!(ws.cov.notes.iter().any(|n| n.contains("one-shot budget")));
+        });
     }
 
     #[test]
     fn per_dir_limit_and_unreadable_derived() {
-        let mut h = FakeHost::new();
-        for i in 0..150 {
-            h.add_file(&format!("/srv/big/f{i:03}"), "");
-        }
-        h.add_dir("/data/app");
-        h.denied.insert("/data".into());
-        let mut cfg = AuditConfig::default();
-        cfg.max_dir_entries = 100;
-        cfg.broad_walk = false;
-        cfg.extra_roots = vec!["/srv/big".into()];
-        let derived = vec![derive::Derived { path: "/data/app".into(), source: "docker" }];
-        let mut ws = WebState { roots: build_roots(&derived, &cfg, &[]), ..Default::default() };
-        walk_all(&mut h, &mut ws, &cfg, u64::MAX);
-        assert_eq!(ws.cov.dirs_truncated, 1);
-        assert_eq!(ws.cov.derived_dirs_unreadable, 1);
-        assert_eq!(ws.cov.derived_dirs_scanned, 0);
-        assert!(ws.cut);
+        FakeHost::in_both_orders(|| {
+            let mut h = FakeHost::new();
+            for i in 0..150 {
+                h.add_file(&format!("/srv/big/f{i:03}"), "");
+            }
+            h.add_dir("/data/app");
+            h.denied.insert("/data".into());
+            let mut cfg = AuditConfig::default();
+            cfg.max_dir_entries = 100;
+            cfg.broad_walk = false;
+            cfg.extra_roots = vec!["/srv/big".into()];
+            let derived = vec![derive::Derived { path: "/data/app".into(), source: "docker" }];
+            let mut ws = WebState { roots: build_roots(&derived, &cfg, &[]), ..Default::default() };
+            walk_all(&mut h, &mut ws, &cfg, u64::MAX);
+            assert_eq!(ws.cov.dirs_truncated, 1);
+            assert_eq!(ws.cov.derived_dirs_unreadable, 1);
+            assert_eq!(ws.cov.derived_dirs_scanned, 0);
+            assert!(ws.cut);
+        });
     }
 
     #[test]
     fn compose_file_adds_derived_roots() {
-        let mut h = FakeHost::new();
-        h.add_file("/srv/stack/docker-compose.yml", "services:\n  a:\n    volumes:\n      - /opt/shared:/s\n      - ./web:/w\n");
-        h.add_file("/opt/shared/.env", "K=v\n");
-        h.add_dir("/srv/stack/web");
-        let mut cfg = AuditConfig::default();
-        cfg.broad_walk = false;
-        cfg.extra_roots = vec!["/srv/stack".into()];
-        let mut ws = WebState { roots: build_roots(&[], &cfg, &[]), ..Default::default() };
-        walk_all(&mut h, &mut ws, &cfg, u64::MAX);
-        let paths: Vec<&str> = ws.roots.iter().map(|r| r.path.as_str()).collect();
-        assert_eq!(paths, vec!["/srv/stack", "/opt/shared"]);
-        assert_eq!(ws.cov.derived_dirs_found, 1);
-        assert_eq!(ws.cov.files_scanned, 1);
+        FakeHost::in_both_orders(|| {
+            let mut h = FakeHost::new();
+            h.add_file("/srv/stack/docker-compose.yml", "services:\n  a:\n    volumes:\n      - /opt/shared:/s\n      - ./web:/w\n");
+            h.add_file("/opt/shared/.env", "K=v\n");
+            h.add_dir("/srv/stack/web");
+            let mut cfg = AuditConfig::default();
+            cfg.broad_walk = false;
+            cfg.extra_roots = vec!["/srv/stack".into()];
+            let mut ws = WebState { roots: build_roots(&[], &cfg, &[]), ..Default::default() };
+            walk_all(&mut h, &mut ws, &cfg, u64::MAX);
+            let paths: Vec<&str> = ws.roots.iter().map(|r| r.path.as_str()).collect();
+            assert_eq!(paths, vec!["/srv/stack", "/opt/shared"]);
+            assert_eq!(ws.cov.derived_dirs_found, 1);
+            assert_eq!(ws.cov.files_scanned, 1);
+        });
     }
 }
