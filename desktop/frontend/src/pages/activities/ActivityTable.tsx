@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
+import CoalescedBadge from "./CoalescedBadge";
 import { OUTCOME_TONE, formatDuration } from "./format";
 
 interface Props {
@@ -55,16 +56,19 @@ export default function ActivityTable({
                             className="cursor-pointer"
                         >
                             <TableCell>
-                                <Tooltip>
-                                    <TooltipTrigger asChild>
-                                        <span className="text-text-secondary">
-                                            {fromNow(it.at)}
-                                        </span>
-                                    </TooltipTrigger>
-                                    <TooltipContent>
-                                        {new Date(it.at).toLocaleString()}
-                                    </TooltipContent>
-                                </Tooltip>
+                                <div className="flex flex-col">
+                                    <Tooltip>
+                                        <TooltipTrigger asChild>
+                                            <span className="text-text-secondary">
+                                                {fromNow(it.at)}
+                                            </span>
+                                        </TooltipTrigger>
+                                        <TooltipContent>
+                                            {new Date(it.at).toLocaleString()}
+                                        </TooltipContent>
+                                    </Tooltip>
+                                    <CoalescedBadge item={it} />
+                                </div>
                             </TableCell>
                             <TableCell>
                                 <div className="flex flex-col">

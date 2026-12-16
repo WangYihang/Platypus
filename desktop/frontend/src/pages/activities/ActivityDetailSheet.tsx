@@ -12,6 +12,7 @@ import {
     SheetTitle,
 } from "@/components/ui/sheet";
 
+import { useCoalescedDetailRows } from "./CoalescedBadge";
 import { OUTCOME_TONE, formatDuration } from "./format";
 
 interface Props {
@@ -25,8 +26,10 @@ interface Props {
 // cross-reference, etc.).
 export default function ActivityDetailSheet({ item, onOpenChange }: Props) {
     const rows: Array<{ label: string; value: React.ReactNode }> = [];
+    const coalescedRows = useCoalescedDetailRows(item);
     if (item) {
         rows.push({ label: "When", value: new Date(item.at).toLocaleString() });
+        rows.push(...coalescedRows);
         rows.push({ label: "Action", value: <Mono>{item.action}</Mono> });
         rows.push({ label: "Category", value: <Mono>{item.category}</Mono> });
         rows.push({

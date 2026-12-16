@@ -26,6 +26,14 @@ export interface ActivityItem {
     request_id?: string;
     session_id?: string;
     meta?: Record<string, unknown> | string;
+    // Coalesced reads (#427): repeated allow-listed reads (list a
+    // directory, stat a path, host info) by the same actor on the same
+    // host and target within a few minutes share one row. count is the
+    // number of calls; first_at / last_at bound them. Optional so older
+    // servers and hand-built fixtures still type-check.
+    count?: number;
+    first_at?: string;
+    last_at?: string;
 }
 
 // High-level "where did this row come from" alias the activities page
@@ -57,6 +65,9 @@ export interface ListActivitiesResponse {
     items: ActivityItem[];
     next_cursor?: string;
     total?: number;
+    // True when more rows match than the server counts; total is then
+    // a lower bound (shown as "10,000+").
+    total_capped?: boolean;
 }
 
 // Centralised so list + export hit the same query shape the backend expects.

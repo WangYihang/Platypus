@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import type { SortingState } from "@tanstack/react-table";
 
 import type { BrowseSort, FileEntryDTO } from "../../../platform/App.web";
+import { useDebouncedValue } from "../../../lib/useDebouncedValue";
 import { isHiddenEntry } from "./fileIcons";
 import { sortEntries, type FileSortId } from "./sortEntries";
 import type { DirectoryView, PagingMode } from "./useDirectory";
@@ -17,19 +18,6 @@ const SORT_TO_BROWSE: Record<FileSortId, BrowseSort> = {
     modTimeUnix: "mtime",
     type: "type",
 };
-
-// useDebouncedValue returns value once it has stopped changing for
-// delayMs. An emptied value goes through at once, so clearing the
-// search box shows the whole directory without waiting.
-export function useDebouncedValue<T>(value: T, delayMs: number, immediate?: (v: T) => boolean): T {
-    const [settled, setSettled] = useState(value);
-    useEffect(() => {
-        // A timer is the external system this effect synchronises with.
-        const id = window.setTimeout(() => setSettled(value), immediate?.(value) ? 0 : delayMs);
-        return () => window.clearTimeout(id);
-    }, [value, delayMs, immediate]);
-    return settled;
-}
 
 const isBlank = (s: string) => s.trim() === "";
 

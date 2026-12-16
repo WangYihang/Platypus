@@ -672,7 +672,7 @@
       "metric": "cyclomatic",
       "file": "desktop/frontend/src/pages/ActivitiesPage.tsx",
       "func": "ActivitiesPage",
-      "score": 18
+      "score": 16
     },
     {
       "lang": "ts",

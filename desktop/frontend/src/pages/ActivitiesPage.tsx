@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { Clock, Download, Loader2, Search } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import EmptyState from "../components/EmptyState";
@@ -18,8 +19,10 @@ import {
     exportProjectActivitiesBlob,
     listProjectActivities,
     ListActivitiesOpts,
+    ListActivitiesResponse,
 } from "../lib/api";
 import { qk } from "../lib/queryKeys";
+import { useDebouncedValue } from "../lib/useDebouncedValue";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,11 +41,28 @@ import {
     CATEGORY_OPTIONS,
     TimeRange,
     rangeToFrom,
+    totalLabel,
 } from "./activities/format";
 import ActivityDetailSheet from "./activities/ActivityDetailSheet";
 import ActivityTable from "./activities/ActivityTable";
 import MultiSelectPopover from "./activities/MultiSelectPopover";
 import QuickFilterChip from "./activities/QuickFilterChip";
+
+// ACTIVITY_SEARCH_DEBOUNCE_MS is how long the search box waits after
+// the last keystroke before it queries the server (#427).
+export const ACTIVITY_SEARCH_DEBOUNCE_MS = 300;
+
+const isBlank = (s: string) => s === "";
+
+// The server counts matches only on the first page (include_total) and
+// stops at a cap; totalCapped marks a lower-bound total.
+function firstPageTotal(pages: ListActivitiesResponse[] | undefined): {
+    total: number | null;
+    totalCapped: boolean;
+} {
+    const first = pages?.[0];
+    return { total: first?.total ?? null, totalCapped: first?.total_capped === true };
+}
 
 // /projects/:slug/activities — paginated, filterable, project-scoped view
 // of the unified activity log. Clicking a row opens a right-side sheet
@@ -50,6 +70,7 @@ import QuickFilterChip from "./activities/QuickFilterChip";
 export default function ActivitiesPage() {
     const project = useCurrentProject();
     const queryClient = useQueryClient();
+    const { t } = useTranslation("activities");
 
     const [range, setRange] = useState<TimeRange>("7d");
     const [categories, setCategories] = useState<string[]>([]);
@@ -59,6 +80,13 @@ export default function ActivitiesPage() {
     const [actor, setActor] = useState("");
     const [outcome, setOutcome] = useState<ActivityOutcome | "">("");
     const [query, setQuery] = useState("");
+    // Typing sends one search once the user pauses; clearing the box
+    // shows everything at once.
+    const debouncedQuery = useDebouncedValue(
+        query.trim(),
+        ACTIVITY_SEARCH_DEBOUNCE_MS,
+        isBlank,
+    );
     const [includeGlobal, setIncludeGlobal] = useState(false);
     const [selected, setSelected] = useState<ActivityItem | null>(null);
 
@@ -88,13 +116,13 @@ export default function ActivitiesPage() {
             sources: sources.length ? sources : undefined,
             actor: actor.trim() || undefined,
             outcome: outcome || undefined,
-            q: query.trim() || undefined,
+            q: debouncedQuery || undefined,
             includeGlobal,
             limit: 50,
             cursor,
             includeTotal: !cursor, // only fetch total on page 1
         }),
-        [fromDate, categories, sources, actor, outcome, query, includeGlobal],
+        [fromDate, categories, sources, actor, outcome, debouncedQuery, includeGlobal],
     );
 
     const baseOpts = useMemo(() => buildOpts(), [buildOpts]);
@@ -113,7 +141,7 @@ export default function ActivitiesPage() {
         if (!activitiesQuery.data) return null;
         return activitiesQuery.data.pages.flatMap((p) => p.items);
     }, [activitiesQuery.data]);
-    const total = activitiesQuery.data?.pages[0]?.total ?? null;
+    const { total, totalCapped } = firstPageTotal(activitiesQuery.data?.pages);
     const nextCursor: string | null =
         activitiesQuery.data?.pages.at(-1)?.next_cursor ?? null;
     const loading = activitiesQuery.isFetching && !activitiesQuery.isFetchingNextPage;
@@ -198,11 +226,10 @@ export default function ActivitiesPage() {
         [project.id, project.slug, buildOpts],
     );
 
-    const subtitle = useMemo(() => {
-        if (items === null) return "Loading…";
-        if (total !== null) return `${total.toLocaleString()} events`;
-        return `${items.length.toLocaleString()} loaded`;
-    }, [items, total]);
+    const subtitle = useMemo(
+        () => totalLabel(t, items, total, totalCapped),
+        [t, items, total, totalCapped],
+    );
 
     return (
         <div style={{ display: "flex", flex: 1, minHeight: 0 }}>
@@ -322,7 +349,7 @@ export default function ActivitiesPage() {
                             <div className="relative max-w-[280px] w-full">
                                 <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-text-muted pointer-events-none" />
                                 <Input
-                                    placeholder="Search action / target / meta"
+                                    placeholder={t("search.placeholder")}
                                     value={query}
                                     onChange={(e) => setQuery(e.target.value)}
                                     className="h-8 pl-8"

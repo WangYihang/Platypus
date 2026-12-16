@@ -17,6 +17,7 @@ import i18n from "i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
 import { initReactI18next } from "react-i18next";
 
+import enActivities from "./locales/en-US/activities.json";
 import enCommon from "./locales/en-US/common.json";
 import enFiles from "./locales/en-US/files.json";
 import enLayout from "./locales/en-US/layout.json";
@@ -27,6 +28,7 @@ import enPreferences from "./locales/en-US/preferences.json";
 import enProjectOverview from "./locales/en-US/projectOverview.json";
 import enSecurity from "./locales/en-US/security.json";
 
+import zhActivities from "./locales/zh-CN/activities.json";
 import zhCommon from "./locales/zh-CN/common.json";
 import zhFiles from "./locales/zh-CN/files.json";
 import zhLayout from "./locales/zh-CN/layout.json";
@@ -61,6 +63,7 @@ export const i18nReady = i18n
         // fall back to the literal key.
         supportedLngs: [...SUPPORTED_LANGUAGES],
         ns: [
+            "activities",
             "common",
             "files",
             "layout",
@@ -79,6 +82,7 @@ export const i18nReady = i18n
         },
         resources: {
             "en-US": {
+                activities: enActivities,
                 common: enCommon,
                 files: enFiles,
                 layout: enLayout,
@@ -90,6 +94,7 @@ export const i18nReady = i18n
                 security: enSecurity,
             },
             "zh-CN": {
+                activities: zhActivities,
                 common: zhCommon,
                 files: zhFiles,
                 layout: zhLayout,
