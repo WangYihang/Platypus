@@ -284,3 +284,46 @@ func TestReferenceDocUpToDate(t *testing.T) {
 		t.Fatalf("%s is stale; regenerate with: go generate ./internal/utils/config", path)
 	}
 }
+
+// --metrics-listen defaults to loopback; an empty value or "off" from
+// any source disables the ops listener.
+func TestMetricsListen(t *testing.T) {
+	file := writeTemp(t, "c.yaml", "metrics-listen: \"\"\n")
+	base := map[string]string{"PLATYPUS_CA_KEK": testKEK}
+	cases := []struct {
+		name string
+		argv []string
+		env  map[string]string
+		want string
+	}{
+		{"default", nil, nil, "127.0.0.1:9464"},
+		{"flag empty", []string{"--metrics-listen", ""}, nil, ""},
+		{"flag off", []string{"--metrics-listen", "off"}, nil, ""},
+		{"env empty", nil, map[string]string{"PLATYPUS_METRICS_LISTEN": ""}, ""},
+		{"env cluster", nil, map[string]string{"PLATYPUS_METRICS_LISTEN": "0.0.0.0:9464"}, "0.0.0.0:9464"},
+		{"file empty", []string{"--config", file}, nil, ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			env := withEnv(base, "PLATYPUS_EXTERNAL_ADDR", "a:1")
+			for k, v := range c.env {
+				env = withEnv(env, k, v)
+			}
+			opts, err := parseArgs(t, c.argv, env)
+			if err != nil {
+				t.Fatalf("parse: %v", err)
+			}
+			if got := opts.MetricsAddr(); got != c.want {
+				t.Errorf("MetricsAddr = %q; want %q", got, c.want)
+			}
+			if err := opts.Check(); err != nil {
+				t.Errorf("Check: %v", err)
+			}
+		})
+	}
+
+	_, err := parseArgs(t, []string{"--metrics-listen", "nonsense"}, withEnv(base, "PLATYPUS_EXTERNAL_ADDR", "a:1"))
+	if err == nil || !strings.Contains(err.Error(), "--metrics-listen") {
+		t.Errorf("parse = %v; want a --metrics-listen error", err)
+	}
+}

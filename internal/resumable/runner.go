@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/WangYihang/Platypus/internal/metrics"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -366,6 +367,7 @@ func (r *Runner) runSegment(parent, segCtx context.Context, id string) {
 			r.logger.Warn("save segment", "job_id", job.ID, "error", uerr.Error())
 		}
 		r.logger.Info("job.refused", "job_id", job.ID, "agent_id", job.AgentID, "reason", err.Error())
+		metrics.ResumableSegment("refused", true)
 		return
 	}
 
@@ -441,6 +443,7 @@ func (r *Runner) runSegment(parent, segCtx context.Context, id string) {
 		// Cancelled while the segment ran: discard its outcome.
 		return
 	}
+	metrics.ResumableSegment(segmentOutcome(invErr), job.State == storage.ResumableStateFailed)
 	r.logger.Info("job.segment", "job_id", job.ID, "agent_id", job.AgentID,
 		"plugin_id", job.PluginID, "method", job.Method, "state", job.State,
 		"segments", job.Segments, "progress_done", job.ProgressDone,
@@ -448,6 +451,20 @@ func (r *Runner) runSegment(parent, segCtx context.Context, id string) {
 	if job.State == storage.ResumableStateDone {
 		r.runHook(parent, job)
 	}
+}
+
+// segmentOutcome classifies an InvokeSegment error for metrics.
+func segmentOutcome(invErr error) string {
+	var pluginErr *PluginError
+	switch {
+	case invErr == nil:
+		return "ok"
+	case errors.Is(invErr, ErrAgentOffline):
+		return "agent_offline"
+	case errors.As(invErr, &pluginErr):
+		return "plugin_error"
+	}
+	return "transient_error"
 }
 
 func (r *Runner) runHook(ctx context.Context, job *storage.ResumableJob) {

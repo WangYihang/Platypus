@@ -145,6 +145,13 @@ func (s *AgentLinkService) CloseAll() {
 	}
 }
 
+// Count returns the number of live links.
+func (s *AgentLinkService) Count() int {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return len(s.links)
+}
+
 // IDs returns a snapshot of every agent_id with a live link. Cheap
 // alternative to All() when callers only need the set of identifiers
 // — typically to build a `map[string]bool` for SQL-result intersection

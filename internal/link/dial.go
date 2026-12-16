@@ -68,7 +68,24 @@ var ErrApprovalRejected = errors.New("link: agent enrollment rejected by adminis
 // ErrPendingApproval, ErrApprovalRejected and ErrLinkDenied classify
 // the refusals so the agent retry loop can decide between "wait
 // quietly" and "exit loudly".
+//
+// Each Dial reports its result and the resulting link state to the
+// observer installed with SetClientObserver; closing the returned
+// Session reports StateDisconnected.
 func Dial(ctx context.Context, opts DialOptions) (*Session, error) {
+	notifyState(StateConnecting)
+	sess, err := dial(ctx, opts)
+	notifyAttempt(err)
+	if err != nil {
+		notifyState(StateDisconnected)
+		return nil, err
+	}
+	sess.client = true
+	notifyState(StateConnected)
+	return sess, nil
+}
+
+func dial(ctx context.Context, opts DialOptions) (*Session, error) {
 	if opts.URL == "" {
 		return nil, errors.New("link: Dial: URL required")
 	}

@@ -60,6 +60,10 @@ type Options struct {
 
 	AgentHostnames []string `name:"agent-hostname" env:"PLATYPUS_AGENT_HOSTNAMES" placeholder:"HOST" help:"Extra hostnames agents may use to reach this server, besides the host of --external-addr and the loopback names. Agents bind the hostname they dial into the link handshake, and the server refuses hostnames it does not answer for. Repeatable; comma-separated in the environment."`
 
+	// --- Observability ------------------------------------------------
+
+	MetricsListen string `name:"metrics-listen" env:"PLATYPUS_METRICS_LISTEN" default:"127.0.0.1:9464" placeholder:"HOST:PORT" help:"Internal ops listener (plain HTTP) serving Prometheus /metrics plus the /livez and /readyz probes. Keep it off the public network: the default binds loopback only; in Kubernetes bind 0.0.0.0:9464 on a cluster-internal port. Empty or off disables it. The probes are also served on --listen. See docs/observability.md."`
+
 	// --- Mesh overlay -------------------------------------------------
 
 	MeshProjectID string `name:"mesh-project" env:"PLATYPUS_MESH_PROJECT" default:"default" placeholder:"NAME" help:"Project ID under whose CA the mesh leaf is issued. Most deployments leave this at default."`
@@ -97,6 +101,15 @@ type Options struct {
 	CAKEKGenerate bool `name:"ca-kek-generate" env:"PLATYPUS_CA_KEK_GENERATE" help:"When --ca-kek-file does not exist yet, create it (mode 0600) with a fresh random key on first start. Keep that file off the data volume in production: whoever reads both can decrypt every CA private key."`
 
 	Dev bool `name:"dev" env:"PLATYPUS_DEV" help:"Development mode: accepts cross-origin WebSocket upgrades (Vite dev server), falls back to <data-dir>/ca.kek for the CA key and auto-detects <data-dir>/plugin-marketplace/index.json. Never enable in production."`
+}
+
+// MetricsAddr is the ops listener address, or "" when disabled
+// (--metrics-listen empty or "off").
+func (o *Options) MetricsAddr() string {
+	if o.MetricsListen == "off" {
+		return ""
+	}
+	return o.MetricsListen
 }
 
 // DBPath is the SQLite database path: always <data_dir>/platypus.db.

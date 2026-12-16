@@ -166,6 +166,14 @@ reference.
 
 For production, run the server under `systemd` rather than backgrounding it manually.
 
+### Monitoring
+
+Liveness and readiness probes (`/livez`, `/readyz`) are served on the
+main listener. Prometheus metrics are on a separate ops listener,
+`127.0.0.1:9464/metrics` by default (`--metrics-listen`; `off`
+disables it). See [`docs/observability.md`](./docs/observability.md)
+for the probe contract and every metric.
+
 ### Production caveats
 
 * **Single-instance only.** The opaque-token verifier caches verified
@@ -254,6 +262,7 @@ agent that's dialled in), Terminal, Files, Tunnels, Listeners.
 ## Advanced usages
 
 * [REST API](./docs/RESTful.md)
+* [Metrics and health probes](./docs/observability.md)
 * Python SDK
 
 ## Other materials

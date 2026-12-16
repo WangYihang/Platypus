@@ -2,6 +2,7 @@ package options
 
 import (
 	"encoding/base64"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -219,5 +220,37 @@ func TestParseArgs_TLSCABadBase64(t *testing.T) {
 	clearAgentEnv(t)
 	if _, err := parseArgs([]string{"--tls-ca", "!!!", "plt_x.y"}); err == nil {
 		t.Fatal("bad base64 should fail")
+	}
+}
+
+func TestMetricsListenLoopbackOnly(t *testing.T) {
+	clearAgentEnv(t)
+	t.Setenv("PLATYPUS_AGENT_METRICS_LISTEN", "")
+	t.Setenv("PLATYPUS_AGENT_METRICS_ALLOW_REMOTE", "false")
+	ok := [][]string{
+		{},
+		{"--metrics-listen", "127.0.0.1:9465"},
+		{"--metrics-listen", "[::1]:9465"},
+		{"--metrics-listen", "localhost:9465"},
+		{"--metrics-listen", "0.0.0.0:9465", "--metrics-allow-remote"},
+	}
+	for _, argv := range ok {
+		opts, err := parseArgs(argv)
+		if err != nil {
+			t.Errorf("%v: %v", argv, err)
+			continue
+		}
+		if len(argv) > 1 && opts.MetricsListen != argv[1] {
+			t.Errorf("%v: MetricsListen = %q", argv, opts.MetricsListen)
+		}
+	}
+	for _, addr := range []string{"0.0.0.0:9465", ":9465", "10.1.2.3:9465", "[::]:9465"} {
+		_, err := parseArgs([]string{"--metrics-listen", addr})
+		if !errors.Is(err, ErrMetricsRemote) {
+			t.Errorf("--metrics-listen %s: err = %v; want ErrMetricsRemote", addr, err)
+		}
+	}
+	if _, err := parseArgs([]string{"--metrics-listen", "nonsense"}); err == nil {
+		t.Error("--metrics-listen nonsense accepted")
 	}
 }

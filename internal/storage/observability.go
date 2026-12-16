@@ -1,0 +1,85 @@
+package storage
+
+import (
+	"context"
+	"fmt"
+	"sync"
+)
+
+// expectedSchema caches the highest embedded migration version; the
+// embedded set cannot change at runtime.
+var expectedSchema = sync.OnceValues(func() (int64, error) {
+	all, err := loadMigrations(0)
+	if err != nil {
+		return 0, err
+	}
+	if len(all) == 0 {
+		return 0, nil
+	}
+	return all[len(all)-1].version, nil
+})
+
+// ExpectedSchemaVersion is the schema version this binary migrates
+// to: the highest embedded migration.
+func ExpectedSchemaVersion() (int64, error) { return expectedSchema() }
+
+// SchemaVersion returns the highest migration recorded in
+// schema_migrations, i.e. the version the database is at.
+func (db *DB) SchemaVersion(ctx context.Context) (int64, error) {
+	var v int64
+	if err := db.QueryRowContext(ctx,
+		`SELECT COALESCE(MAX(version), 0) FROM schema_migrations`,
+	).Scan(&v); err != nil {
+		return 0, fmt.Errorf("read schema version: %w", err)
+	}
+	return v, nil
+}
+
+// LabelCount is one row of a grouped count: the group's label values
+// (in query order) and its row count.
+type LabelCount struct {
+	Labels []string
+	Count  int64
+}
+
+// EnrolledAgentsByOSVersion counts non-archived hosts grouped by
+// operating system and agent build version. Empty values come back
+// as "unknown". Callers bound the label sets themselves.
+func (db *DB) EnrolledAgentsByOSVersion(ctx context.Context) ([]LabelCount, error) {
+	return db.groupCount(ctx, `
+		SELECT COALESCE(NULLIF(os, ''), 'unknown'),
+		       COALESCE(NULLIF(build_version, ''), 'unknown'),
+		       COUNT(*)
+		  FROM hosts
+		 WHERE archived_at IS NULL
+		 GROUP BY 1, 2`, 2)
+}
+
+// ResumableJobsByState counts resumable jobs grouped by state.
+func (db *DB) ResumableJobsByState(ctx context.Context) ([]LabelCount, error) {
+	return db.groupCount(ctx, `SELECT state, COUNT(*) FROM resumable_jobs GROUP BY state`, 1)
+}
+
+// groupCount runs a query whose rows are nLabels TEXT columns then a
+// COUNT, and collects them.
+func (db *DB) groupCount(ctx context.Context, q string, nLabels int) ([]LabelCount, error) {
+	rows, err := db.QueryContext(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []LabelCount
+	for rows.Next() {
+		lc := LabelCount{Labels: make([]string, nLabels)}
+		dest := make([]any, 0, nLabels+1)
+		for i := range lc.Labels {
+			dest = append(dest, &lc.Labels[i])
+		}
+		dest = append(dest, &lc.Count)
+		if err := rows.Scan(dest...); err != nil {
+			return nil, err
+		}
+		out = append(out, lc)
+	}
+	return out, rows.Err()
+}

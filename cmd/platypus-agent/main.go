@@ -133,8 +133,10 @@ func main() {
 	// plugin. Failure to bring it up means the agent can't do
 	// anything useful, so we exit hard rather than running in a
 	// degraded mode that silently drops every server-initiated action.
+	agentMetrics := startAgentMetrics(ctx, logger, opts.MetricsListen)
 	pluginRegistry, err := pluginrt.New(pluginrt.Options{
-		Paths: pluginrt.NewPaths(identityDir),
+		Paths:   pluginrt.NewPaths(identityDir),
+		Auditor: agentMetrics.Auditor(pluginrt.DefaultAuditor),
 	})
 	if err != nil {
 		logger.Error("plugin registry init failed; agent cannot serve RPCs without it",

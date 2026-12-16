@@ -27,6 +27,9 @@ import (
 // in the agent log line).
 type Session struct {
 	sess *yamux.Session
+	// client marks a Session made by Dial: closing it reports
+	// StateDisconnected to the client observer.
+	client bool
 
 	mu            sync.RWMutex
 	linkSessionID string
@@ -80,6 +83,9 @@ func (s *Session) LinkSessionID() string {
 // Close tears down the yamux session (and the underlying conn).
 // Pending streams get io.EOF on subsequent reads.
 func (s *Session) Close() error {
+	if s.client {
+		notifyState(StateDisconnected)
+	}
 	return s.sess.Close()
 }
 

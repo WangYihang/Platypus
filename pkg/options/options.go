@@ -12,12 +12,14 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"strconv"
 	"strings"
 
 	"github.com/alecthomas/kong"
 
+	"github.com/WangYihang/Platypus/internal/ops"
 	"github.com/WangYihang/Platypus/internal/utils/secretfile"
 	"github.com/WangYihang/Platypus/pkg/version"
 )
@@ -35,6 +37,11 @@ type Options struct {
 	// TLSCAPEM is an optional extra CA bundle (PEM) trusted for the
 	// outer HTTPS hop in addition to the system roots.
 	TLSCAPEM []byte
+
+	// MetricsListen is the agent's optional ops listener (Prometheus
+	// /metrics, /livez). Empty = off. Loopback-only unless
+	// MetricsAllowRemote.
+	MetricsListen string
 
 	MeshListen            string
 	MeshPeers             []string
@@ -73,6 +80,9 @@ type cli struct {
 	TLSCAFile string `name:"tls-ca-file" env:"PLATYPUS_TLS_CA_FILE" placeholder:"PATH" help:"Like --tls-ca, but read PEM from this file."`
 
 	DataDir string `name:"data-dir" env:"PLATYPUS_DATA_DIR" placeholder:"PATH" help:"Persistent state root. Defaults to ~/.platypus/agent (or /var/lib/platypus when running as root)."`
+
+	MetricsListen      string `name:"metrics-listen" env:"PLATYPUS_AGENT_METRICS_LISTEN" placeholder:"HOST:PORT" help:"Serve Prometheus /metrics and /livez on this address (plain HTTP). Off by default. Only a loopback address (127.0.0.1, [::1], localhost) is accepted unless --metrics-allow-remote is set."`
+	MetricsAllowRemote bool   `name:"metrics-allow-remote" env:"PLATYPUS_AGENT_METRICS_ALLOW_REMOTE" help:"Allow --metrics-listen to bind a non-loopback address. The endpoint has no authentication; only use it on a trusted network."`
 
 	MeshListen            string   `name:"mesh-listen" placeholder:"HOST:PORT" help:"Address to accept inbound mesh links from peers (NAT-relay / hub-and-spoke fan-out). Empty = leaf-only (the typical configuration)."`
 	MeshDiscoveryLAN      bool     `name:"mesh-discovery" default:"true" negatable:"" help:"Enable mDNS LAN discovery."`
@@ -120,11 +130,16 @@ func parseArgs(argv []string) (*Options, error) {
 		return nil, err
 	}
 
+	if err := checkMetricsListen(c.MetricsListen, c.MetricsAllowRemote); err != nil {
+		return nil, err
+	}
+
 	opts := &Options{
 		Token:                 token,
 		ServerKey:             strings.TrimSpace(c.ServerKey),
 		TLSCAPEM:              tlsCA,
 		DataDir:               c.DataDir,
+		MetricsListen:         c.MetricsListen,
 		MeshListen:            c.MeshListen,
 		MeshPeers:             append([]string(nil), c.MeshPeers...),
 		MeshAdvertise:         append([]string(nil), c.MeshAdvertise...),
@@ -150,6 +165,25 @@ func parseArgs(argv []string) (*Options, error) {
 		}
 	}
 	return opts, nil
+}
+
+// ErrMetricsRemote refuses a non-loopback --metrics-listen without
+// --metrics-allow-remote.
+var ErrMetricsRemote = errors.New("--metrics-listen must be a loopback address (127.0.0.1:PORT, [::1]:PORT or localhost:PORT); pass --metrics-allow-remote to bind another interface")
+
+// checkMetricsListen validates --metrics-listen: empty (off), or a
+// HOST:PORT that is loopback unless allowRemote.
+func checkMetricsListen(addr string, allowRemote bool) error {
+	if addr == "" {
+		return nil
+	}
+	if _, _, err := net.SplitHostPort(addr); err != nil {
+		return fmt.Errorf("--metrics-listen %q: must be HOST:PORT", addr)
+	}
+	if !allowRemote && !ops.IsLoopback(addr) {
+		return fmt.Errorf("--metrics-listen %q: %w", addr, ErrMetricsRemote)
+	}
+	return nil
 }
 
 // resolveTLSCA returns the PEM bytes of the extra outer-TLS CA from

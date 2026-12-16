@@ -9,6 +9,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/metrics"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -61,6 +62,7 @@ func CallAgentRPC(ctx context.Context, svc *AgentLinkService, agentID string, re
 	log.L.Info("rpc.call.start", baseFields...)
 
 	if !ok {
+		metrics.ObserveAgentRPC(method, req.GetPluginCall(), metrics.RPCAgentOffline, 0)
 		log.L.Warn("rpc.call.agent_offline", append(baseFields,
 			"elapsed_ms", time.Since(start).Milliseconds(),
 		)...)
@@ -68,7 +70,9 @@ func CallAgentRPC(ctx context.Context, svc *AgentLinkService, agentID string, re
 	}
 
 	resp, err := link.CallRPC(ctx, sess, req, correlationID)
-	elapsed := time.Since(start).Milliseconds()
+	elapsedDur := time.Since(start)
+	elapsed := elapsedDur.Milliseconds()
+	metrics.ObserveAgentRPC(method, req.GetPluginCall(), rpcResult(resp, err), elapsedDur)
 	switch {
 	case err != nil:
 		log.L.Warn("rpc.call.transport_error", append(baseFields,
@@ -87,6 +91,18 @@ func CallAgentRPC(ctx context.Context, svc *AgentLinkService, agentID string, re
 		)...)
 	}
 	return resp, err
+}
+
+// rpcResult classifies an RPC outcome for metrics. A plugin call
+// whose plugin reported an error is an app_error too.
+func rpcResult(resp *v2pb.RpcResponse, err error) string {
+	switch {
+	case err != nil:
+		return metrics.RPCTransportError
+	case resp.GetError() != "", resp.GetPluginCall().GetError() != "":
+		return metrics.RPCAppError
+	}
+	return metrics.RPCOK
 }
 
 // newCorrelationID returns 8 hex chars of crypto/rand for log

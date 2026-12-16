@@ -20,6 +20,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/metrics"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -130,6 +131,7 @@ func (h *AgentLinkHandler) Handle(c *gin.Context) {
 	linkStart := time.Now()
 	peer, err := link.Accept(c.Writer, c.Request, link.ServerConfig{Keys: h.keys, AllowHost: h.allowHost})
 	if err != nil {
+		metrics.AgentConnect("handshake_failed")
 		log.L.Warn("link.handshake_failed",
 			"remote_addr", c.Request.RemoteAddr,
 			"client_ip", c.ClientIP(),
@@ -138,6 +140,7 @@ func (h *AgentLinkHandler) Handle(c *gin.Context) {
 		return
 	}
 	id, welcome := h.authorize(c.Request.Context(), peer)
+	metrics.AgentConnect(welcome.Status)
 	if welcome.Status == link.WelcomeOK {
 		welcome.ServerKeys = h.serverKeysToPin(c.Request.Context())
 	} else {
@@ -310,6 +313,7 @@ func (h *AgentLinkHandler) serveLink(c *gin.Context, conn net.Conn, id linkIdent
 	linkSessionID, prev := h.svc.Register(agentID, sess)
 	sess.SetLinkSessionID(linkSessionID)
 	if prev != nil {
+		metrics.AgentDisplaced()
 		_ = prev.Close()
 		log.L.Warn("link.displaced",
 			"agent_id", agentID,
@@ -407,11 +411,14 @@ func (h *AgentLinkHandler) logLinkEnd(c *gin.Context, id linkIdentity, linkSessi
 	}
 	switch {
 	case errors.Is(err, io.EOF):
+		metrics.AgentDisconnect("peer_closed")
 		log.L.Info("link.disconnected", append(fields, "reason", "peer_eof")...)
 	case c.Request.Context().Err() != nil:
 		// Shutdown via our own Close: a clean exit.
+		metrics.AgentDisconnect("server_closed")
 		log.L.Info("link.disconnected", append(fields, "reason", "ctx_cancelled")...)
 	default:
+		metrics.AgentDisconnect("error")
 		log.L.Warn("link.accept_failed", append(fields, "error", err.Error())...)
 	}
 }

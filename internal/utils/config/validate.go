@@ -25,6 +25,7 @@ func (o *Options) Check() error {
 	checks := []func() error{
 		o.validateExternalAddr,
 		o.validateListen,
+		o.validateMetricsListen,
 		o.validateDataDir,
 		o.validateMeshProject,
 		o.validateKEK,
@@ -56,6 +57,17 @@ func (o *Options) validateExternalAddr() error {
 func (o *Options) validateListen() error {
 	if err := checkHostPort(o.Listen, false); err != nil {
 		return fmt.Errorf("--listen (PLATYPUS_LISTEN) %q: %w; example: 0.0.0.0:9443", o.Listen, err)
+	}
+	return nil
+}
+
+func (o *Options) validateMetricsListen() error {
+	addr := o.MetricsAddr()
+	if addr == "" {
+		return nil
+	}
+	if err := checkHostPort(addr, false); err != nil {
+		return fmt.Errorf("--metrics-listen (PLATYPUS_METRICS_LISTEN) %q: %w; example: 127.0.0.1:9464, or off to disable", o.MetricsListen, err)
 	}
 	return nil
 }

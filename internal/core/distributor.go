@@ -81,9 +81,6 @@ func RegisterDistributorRoutes(engine *gin.Engine, cfg DistributorArgs) *Distrib
 		Ctx.Distributor = d
 	}
 
-	engine.GET("/healthz", func(c *gin.Context) {
-		c.JSON(http.StatusOK, gin.H{"status": "ok"})
-	})
 	engine.GET("/v1/manifest/:channel", d.handleManifest)
 	engine.GET("/v1/manifest/:channel/signature", d.handleManifestSignature)
 	engine.GET("/v1/artifacts/:os/:arch/:version", d.handleArtifact)

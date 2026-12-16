@@ -46,6 +46,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/llm"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/mesh"
+	"github.com/WangYihang/Platypus/internal/metrics"
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/pki"
 	"github.com/WangYihang/Platypus/internal/recording"
@@ -201,6 +202,10 @@ func main() {
 	})
 
 	rest, agentLinkSvc, recMgr := buildRESTEngine(ctx, cfg, db, pkiSvc, settingsReg, meshNode, linkKeys)
+	if _, err := setupObservability(ctx, cfg, db, rest, agentLinkSvc); err != nil {
+		log.Error("observability: %v (set --metrics-listen to another address, or off to disable)", err)
+		os.Exit(1)
+	}
 
 	go activity.NewReaper(db, settingsReg, log.L).Run(ctx)
 
@@ -418,7 +423,7 @@ func fileExistsDir(path string) bool {
 	return info.IsDir()
 }
 
-func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc *pki.Service, settingsReg *settings.Registry, meshNode *mesh.Node, linkKeys *linkkey.Store) (http.Handler, *core.AgentLinkService, *recording.Manager) {
+func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc *pki.Service, settingsReg *settings.Registry, meshNode *mesh.Node, linkKeys *linkkey.Store) (*gin.Engine, *core.AgentLinkService, *recording.Manager) {
 	rest := api.CreateRESTfulAPIServer()
 
 	auth := api.NewAuth()
@@ -553,6 +558,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	// volume; --dev auto-detects that bundle (see resolvePluginIndex).
 	pluginIndexURL := resolvePluginIndex(cfg)
 	pluginCatalog := corepluginpkg.New(db.DB, pluginIndexURL)
+	metrics.SetPluginCatalogue(pluginCatalogue(systemBundle, pluginCatalog))
 
 	// Periodic refresh worker. Pulls indexURL on a tick so the
 	// operator UI's Marketplace tab doesn't sit on stale rows
