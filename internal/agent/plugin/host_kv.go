@@ -75,17 +75,37 @@ func (pctx *pluginCtx) hostKVPut(_ context.Context, p *extism.CurrentPlugin, sta
 		returnEnvelope(p, stack, failed("mkdir: "+err.Error()))
 		return
 	}
-	tmp := filepath.Join(dir, key+".tmp")
-	if err := os.WriteFile(tmp, []byte(val), 0o600); err != nil {
-		returnEnvelope(p, stack, failed("write: "+err.Error()))
-		return
-	}
-	if err := os.Rename(tmp, filepath.Join(dir, key)); err != nil {
-		_ = os.Remove(tmp)
-		returnEnvelope(p, stack, failed("rename: "+err.Error()))
+	if err := writeKVFile(dir, key, val); err != nil {
+		returnEnvelope(p, stack, failed(err.Error()))
 		return
 	}
 	returnEnvelope(p, stack, envelope{Ok: true})
+}
+
+// writeKVFile replaces dir/key with val atomically. The temp file
+// name is unique per write: a plugin's pooled instances can put the
+// same key at once, and a shared "<key>.tmp" would let one write
+// rename the other's half-written file. Temp names start with "." so
+// they can never collide with a valid key.
+func writeKVFile(dir, key, val string) error {
+	f, err := os.CreateTemp(dir, "."+key+".*.tmp")
+	if err != nil {
+		return fmt.Errorf("write: %w", err)
+	}
+	tmp := f.Name()
+	_, err = f.WriteString(val)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		_ = os.Remove(tmp)
+		return fmt.Errorf("write: %w", err)
+	}
+	if err := os.Rename(tmp, filepath.Join(dir, key)); err != nil {
+		_ = os.Remove(tmp)
+		return fmt.Errorf("rename: %w", err)
+	}
+	return nil
 }
 
 // validKVKey rejects any key that would escape the per-plugin state

@@ -52,7 +52,12 @@ Every plugin instance is a fresh wazero runtime with:
   it).
 - **Memory cap** via `wazero.RuntimeConfig.WithMemoryLimitPages` set
   from `manifest.resources.max_memory_mb`. A plugin asking for more
-  than 1 GiB is rejected at manifest-validation time.
+  than 1 GiB is rejected at manifest-validation time. The cap applies
+  to each wasm instance; the agent keeps at most 4 instances per plugin
+  (`resources.max_instances` lowers or, up to 16, raises that), and
+  never more than fit in 512 MiB at the plugin's `max_memory_mb`, so
+  one plugin's linear memory stays below max(`max_memory_mb`, 512 MiB).
+  An instance whose call traps, times out or fails is discarded.
 - **No ambient WASI mounts.** EnableWasi=true gives plugins extism's
   WASI stdlib (printf, malloc), but `AllowedPaths` /
   `AllowedHosts` are deliberately empty — every IO must flow through

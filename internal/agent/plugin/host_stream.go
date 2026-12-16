@@ -15,10 +15,10 @@ import (
 //
 // The wasm side does NOT pass a stream id — the agent's dispatcher
 // sets pctx.activeStream just before invoking the wasm method, and
-// each host fn dereferences it. extism.Plugin is not goroutine-safe
-// (we already serialise on loaded.mu) so at most one stream is in
-// flight per plugin instance + a single active-stream slot is
-// sufficient.
+// each host fn dereferences it. extism.Plugin is not goroutine-safe,
+// so the pool runs one call at a time per instance and each instance
+// has its own pluginCtx: at most one stream is in flight per instance
+// + a single active-stream slot is sufficient.
 //
 // Lifecycle (Phase-2; the dispatchWasmStream landing this surface
 // is the next TDD step — today's host fns return stream_not_found
@@ -64,13 +64,13 @@ type streamCtx struct {
 	// prefixed framing. Bidirectional (io.ReadWriter) so plugins
 	// like sys-files-write can both ack with an outbound frame and
 	// consume incoming chunked-input frames over the same stream.
-	// Synchronised by extism's per-plugin call serialisation: at
-	// most one wasm call is in flight per loaded plugin, so direct
-	// reads/writes don't race with each other.
+	// Synchronised by the pool: at most one wasm call is in flight
+	// per instance, so direct reads/writes don't race with each
+	// other.
 	wire io.ReadWriter
 }
 
-// activeStream returns the current per-plugin active stream, or nil
+// activeStream returns the instance's current active stream, or nil
 // when no stream is in flight (the universal state today, and the
 // resting state between calls).
 func (pctx *pluginCtx) activeStream() *streamCtx {
@@ -81,9 +81,9 @@ func (pctx *pluginCtx) activeStream() *streamCtx {
 }
 
 // setActiveStream stashes the per-stream state for the upcoming
-// wasm method call. Called by the dispatcher under loaded.mu (the
-// extism.Plugin's own serialisation lock) so concurrent setters are
-// not possible in production.
+// wasm method call. Called by the dispatcher on an instance it holds
+// from the pool, so concurrent setters are not possible in
+// production.
 func (pctx *pluginCtx) setActiveStream(s *streamCtx) {
 	pctx.activeStreamPtr.Store(s)
 }

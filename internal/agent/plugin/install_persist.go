@@ -80,25 +80,15 @@ func (r *Registry) hotLoad(ctx context.Context, e CatalogEntry, m *Manifest, pk 
 		stateDir: stateDir, wasmPath: wasmPath, sigPath: sigPath,
 		logs: newLogBuffer(opts.LogBufferLines),
 	}
-	emptyCorr := ""
-	l.currentCorr.Store(&emptyCorr)
-	l.pctx = &pluginCtx{
-		id: e.ID, manifest: m, granted: granted, stateDir: stateDir,
-		logSink: l.logs, now: opts.Now,
-		correlationID: func() string {
-			v := l.currentCorr.Load()
-			if v == nil {
-				return ""
-			}
-			return *v
-		},
-		maxFileReadSize: opts.MaxFileReadBytes,
-		maxKVValueSize:  opts.MaxKVValueBytes,
-	}
+	l.initRuntime(granted, opts)
 	// Smoke-instantiate so a malformed wasm is caught here, not on
-	// the first invocation.
-	if _, err := l.instanceOf(ctx); err != nil {
+	// the first invocation. The instance stays in the pool for the
+	// first call.
+	inst, err := l.pool.acquire(ctx)
+	if err != nil {
+		l.close(ctx)
 		return nil, err
 	}
+	l.pool.release(inst, false)
 	return l, nil
 }

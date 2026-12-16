@@ -174,10 +174,11 @@ func emptyRegistry(t *testing.T) *Registry {
 func injectPlugin(r *Registry, l *loaded) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	emptyCorr := ""
-	l.currentCorr.Store(&emptyCorr)
 	if l.pctx == nil {
 		l.pctx = &pluginCtx{id: l.id, manifest: l.manifest}
+	}
+	if l.pool == nil {
+		l.pool = newInstancePool(poolSize(l.manifest), l.newInstance, l.closeCompiled)
 	}
 	r.plugins[l.id] = l
 }

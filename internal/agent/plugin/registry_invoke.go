@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -14,9 +15,9 @@ import (
 )
 
 // Invoke is the single entry point bound to AgentRPCHandlers.PluginCall.
-// It is safe for concurrent calls against different plugin ids; calls
-// for the same plugin id serialise on loaded.mu (extism is not
-// goroutine-safe).
+// It is safe for concurrent calls: each call takes its own instance
+// from the plugin's pool (pool.go), waiting only when every instance
+// is busy.
 //
 // Each call is one plugin.call span, a child of the rpc.serve span
 // (and so of the server's trace) when tracing is on.
@@ -65,24 +66,16 @@ func (r *Registry) invoke(ctx context.Context, req *v2pb.PluginCallRequest) *v2p
 		defer cancel()
 	}
 
-	l.mu.Lock()
-	defer l.mu.Unlock()
-
 	corr := agent.CorrelationIDFromContext(ctx)
-	l.currentCorr.Store(&corr)
-
-	inst, err := l.instanceOf(cctx)
-	if err != nil {
-		resp.Error = "instantiate: " + err.Error()
-		r.audit(req, resp, start, corr)
-		return resp
-	}
-	out, err := callWasm(cctx, l.pctx, func(ctx context.Context) ([]byte, error) {
-		_, out, err := inst.CallWithContext(ctx, req.GetMethod(), req.GetPayload())
-		return out, err
+	var out []byte
+	err := l.pool.do(cctx, func(inst *instance) error {
+		inst.pctx.setCorrelationID(corr)
+		var err error
+		out, err = inst.call(cctx, req.GetMethod(), req.GetPayload())
+		return err
 	})
 	if err != nil {
-		resp.Error = "call: " + err.Error()
+		resp.Error = callError(err)
 		r.audit(req, resp, start, corr)
 		return resp
 	}
@@ -125,6 +118,16 @@ func exportDeclared(m *Manifest, method string) bool {
 		}
 	}
 	return false
+}
+
+// callError renders a pool / call failure for PluginCallResponse.error:
+// "instantiate: ..." when no instance could be had, "call: ..." when
+// the wasm call failed.
+func callError(err error) string {
+	if msg := err.Error(); strings.HasPrefix(msg, "instantiate: ") {
+		return msg
+	}
+	return "call: " + err.Error()
 }
 
 // callWasm runs one wasm export inside the plugin's per-call scope:

@@ -111,11 +111,12 @@ func (r *Registry) Remove(ctx context.Context, pluginID string, purgeState bool)
 	}
 	r.mu.Lock()
 	l, ok := r.plugins[pluginID]
-	if ok {
-		l.close(ctx)
-		delete(r.plugins, pluginID)
-	}
+	delete(r.plugins, pluginID)
 	r.mu.Unlock()
+	if ok {
+		// Outside r.mu: closing drains busy instances.
+		l.close(ctx)
+	}
 
 	if err := r.catalog.Remove(pluginID); err != nil {
 		return fmt.Errorf("plugin: catalog remove: %w", err)

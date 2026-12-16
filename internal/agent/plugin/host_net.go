@@ -28,8 +28,8 @@ import (
 //     Splices the dialed conn ↔ the active stream's wire raw bytes
 //     until either side closes. No framing — the wire after the ack
 //     is plain TCP both ways. Blocks for the connection's lifetime;
-//     extism's per-plugin call serialisation guarantees no other
-//     host fn races.
+//     the instance runs one call at a time, so no other host fn on
+//     it races.
 //
 //   host_net_close(handle) -> ok|error
 //     Best-effort close. Used by plugin shutdown paths so a mid-flight

@@ -50,6 +50,11 @@ func runActiveStream(ctx context.Context, pctx *pluginCtx, method string, payloa
 
 	resultCh := make(chan invokerResult, 1)
 	go func() {
+		// Report only after the slot is cleared and outbound closed:
+		// once the result is in, the dispatcher may hand the instance
+		// (and so pctx) to the next call.
+		var res invokerResult
+		defer func() { resultCh <- res }()
 		defer pctx.clearActiveStream()
 		defer func() {
 			// Idempotent close so the dispatcher's outbound drain
@@ -59,8 +64,7 @@ func runActiveStream(ctx context.Context, pctx *pluginCtx, method string, payloa
 				close(s.outbound)
 			}
 		}()
-		out, err := invoker(ctx, method, payload)
-		resultCh <- invokerResult{output: out, err: err}
+		res.output, res.err = invoker(ctx, method, payload)
 	}()
 	return s, resultCh
 }

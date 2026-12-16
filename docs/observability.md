@@ -162,6 +162,10 @@ scrape; the rest of the scrape still succeeds.
 | `platypus_agent_link_attempts_total` | counter | `result` = `ok`, `pending`, `rejected`, `denied`, `error` | Link attempts to the server. |
 | `platypus_agent_plugin_calls_total` | counter | `plugin`, `method`, `result` = `ok`, `error` | Plugin calls served by this agent. Calls refused before dispatch (plugin not installed or disabled, method not declared) are labelled `other`/`other`. |
 | `platypus_agent_plugin_call_duration_seconds` | histogram | `plugin`, `method` | Plugin call latency on the agent. |
+| `platypus_agent_plugin_pool_max_instances` | gauge | `plugin` | Cap of the plugin's wasm instance pool: 4, or the manifest's `resources.max_instances`, lowered so instances × `max_memory_mb` fit in 512 MiB. |
+| `platypus_agent_plugin_pool_instances` | gauge | `plugin` | Live instances, idle or in use. Instances are made on demand. |
+| `platypus_agent_plugin_pool_in_use` | gauge | `plugin` | Instances serving a call or stream now. |
+| `platypus_agent_plugin_pool_wait_seconds` | histogram | `plugin` | Time calls and streams waited for a free instance. Sustained waits mean the pool is saturated (for example by long streams). |
 | `platypus_agent_log_forward_sent_total` | counter | | Log lines written to the forwarding stream. |
 | `platypus_agent_log_forward_dropped_total` | counter | `reason` = `buffer_full`, `rate_limited` | Log lines this agent could not forward. |
 | `platypus_agent_log_forward_truncated_total` | counter | | Log lines cut to the size bounds before forwarding. |

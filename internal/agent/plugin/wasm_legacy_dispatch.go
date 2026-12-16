@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/WangYihang/Platypus/internal/agent"
 	"github.com/WangYihang/Platypus/internal/log"
 )
 
@@ -31,9 +32,8 @@ import (
 //     raw-wire mode, emits length-prefixed frames straight to the
 //     wire; the streamCtx's `wire` field is the destination.
 //
-// Acquires loaded.mu for the wasm call's duration — extism plugins
-// are not goroutine-safe, so concurrent streams (or a stream + an
-// Invoke) on the same plugin would corrupt state.
+// Holds one pooled instance for the wasm call's duration; other calls
+// and streams on the same plugin use the pool's other instances.
 func (r *Registry) DispatchLegacyWasmStream(
 	ctx context.Context,
 	stream io.ReadWriteCloser,
@@ -52,24 +52,17 @@ func (r *Registry) DispatchLegacyWasmStream(
 		return fmt.Errorf("plugin: legacy-wasm dispatch: plugin %q disabled", pluginID)
 	}
 
-	l.mu.Lock()
-	defer l.mu.Unlock()
-
-	inst, err := l.instanceOf(ctx)
-	if err != nil {
-		return fmt.Errorf("plugin: legacy-wasm dispatch: instantiate %q: %w", pluginID, err)
-	}
-
-	// Set the active stream slot to a wire-backed streamCtx (no
-	// channels). host_stream_read / host_stream_write consult
-	// pctx.activeStream() and operate on s.wire directly.
-	s := &streamCtx{wire: stream}
-	l.pctx.setActiveStream(s)
-	defer l.pctx.clearActiveStream()
-
-	_, callErr := callWasm(ctx, l.pctx, func(ctx context.Context) ([]byte, error) {
-		_, out, err := inst.CallWithContext(ctx, method, metadata)
-		return out, err
+	// Each stream takes its own instance from the plugin's pool for
+	// its whole duration (extism instances are not goroutine-safe).
+	// The active stream slot is a wire-backed streamCtx (no
+	// channels): host_stream_read / host_stream_write consult the
+	// instance's activeStream() and operate on s.wire directly.
+	callErr := l.pool.do(ctx, func(inst *instance) error {
+		inst.pctx.setCorrelationID(agent.CorrelationIDFromContext(ctx))
+		inst.pctx.setActiveStream(&streamCtx{wire: stream})
+		defer inst.pctx.clearActiveStream()
+		_, err := inst.call(ctx, method, metadata)
+		return err
 	})
 	if callErr != nil {
 		log.L.Warn("plugin.legacy_wasm.invoke_failed",

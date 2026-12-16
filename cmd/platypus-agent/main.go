@@ -133,6 +133,7 @@ func main() {
 			slog.String("error", err.Error()))
 		os.Exit(1)
 	}
+	agentMetrics.ObservePluginPools(pluginRegistry.PoolStats)
 	pluginRegistry.Load(ctx)
 	defer pluginRegistry.Close(ctx)
 

@@ -370,14 +370,30 @@ capabilities:
     hosts: [stats.acme.example]             # bare hostnames; no scheme/port
 
 resources:
-  max_memory_mb: 32                         # wazero memory cap
+  max_memory_mb: 32                         # wazero memory cap, per instance
   max_invocation_ms: 5000                   # per-call ceiling
+  # max_instances: 1                        # optional, see below
 
 signature:
   algo: minisign-ed25519                    # only algorithm in MVP
   key_id: <16-hex-chars>                    # your publisher key id
   sig_file: disk_monitor.wasm.minisig
 ```
+
+**Several instances serve your plugin at once.** The agent compiles
+each plugin once and runs calls and streams on a small pool of wasm
+instances (default 4), so a long stream does not hold up short calls.
+Each instance has its own linear memory: a `static`, `thread_local!`
+or other global in your wasm is per instance, not per plugin, and a
+call may land on a different instance than the previous one. Caches
+that any instance can rebuild (compiled regexes, a log-once set) are
+fine. State that must be shared between calls belongs in the KV store
+(`host_kv_get` / `host_kv_put`). A plugin that cannot work that way
+sets `resources.max_instances: 1` (at most 16): every call and stream
+then runs on one instance, one at a time. The agent also caps the pool
+so that instances × `max_memory_mb` stays within 512 MiB, and an
+instance whose call fails (a trap, a timeout, an error return) is
+discarded rather than reused.
 
 **Capability declarations are an upper bound.** The operator
 installing your plugin ticks each capability separately; if they

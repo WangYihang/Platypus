@@ -12,17 +12,17 @@ import (
 // and AgentHandlerDeps.PluginMgmt, and lives until the agent exits.
 //
 // Concurrency model: Registry's RWMutex protects only the plugins map
-// and the catalog handle. Per-plugin invocation serialisation lives on
-// the loaded.mu inside each *loaded — extism.Plugin is documented as
-// not goroutine-safe, so two server-driven RPCs targeting the same
-// plugin id run sequentially. RPCs against different plugin ids run
-// in parallel.
+// and the catalog handle. Each *loaded serves calls from a pool of
+// wasm instances (pool.go): extism.Plugin is not goroutine-safe, so an
+// instance runs one call or stream at a time, and calls to the same
+// plugin run in parallel up to the pool size.
 //
 // Method placement across files:
 //
 //	registry.go              this file: ctor, lifecycle, types
 //	registry_invoke.go       Invoke + audit + exportDeclared
 //	registry_lifecycle.go    List, Tail, SetEnabled, Remove
+//	pool.go                  instance pool + PoolStats
 //	mgmt_stream.go           HandleMgmt + per-op write helpers
 //	install.go               handleInstall (entry point)
 //	install_receive.go       receive + chunk parsing + sha256
@@ -118,13 +118,23 @@ func (r *Registry) Load(ctx context.Context) {
 	}
 }
 
-// Close releases every running wasm instance. Best-effort; errors are
-// logged. Used by the agent's reconnect / shutdown paths.
+// Close unloads every plugin, closing all their wasm instances (see
+// instancePool.close for how busy ones drain). Plugins close in
+// parallel and outside r.mu, so a draining stream holds up neither the
+// others nor the registry. Used by the agent's reconnect / shutdown
+// paths.
 func (r *Registry) Close(ctx context.Context) {
 	r.mu.Lock()
-	defer r.mu.Unlock()
-	for _, l := range r.plugins {
-		l.close(ctx)
-	}
+	plugins := r.plugins
 	r.plugins = map[string]*loaded{}
+	r.mu.Unlock()
+	var wg sync.WaitGroup
+	for _, l := range plugins {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			l.close(ctx)
+		}()
+	}
+	wg.Wait()
 }

@@ -184,13 +184,15 @@ func (r *Registry) InstallFromBytes(ctx context.Context, params InstallParams, p
 		return failBytes("catalog_write_failed", err)
 	}
 	r.mu.Lock()
-	if existing, ok := r.plugins[entry.ID]; ok {
-		// In-place upgrade: tear down the prior wasm runtime so the
-		// new one takes over without a stale extism.Plugin lingering.
-		existing.close(ctx)
-	}
+	existing, upgraded := r.plugins[entry.ID]
 	r.plugins[entry.ID] = loaded
 	r.mu.Unlock()
+	if upgraded {
+		// In-place upgrade: new calls already go to the new build;
+		// close the prior one's instances (draining busy ones)
+		// outside r.mu so the registry stays usable meanwhile.
+		existing.close(ctx)
+	}
 
 	log.L.Info("plugin.install.ok",
 		"plugin_id", entry.ID,

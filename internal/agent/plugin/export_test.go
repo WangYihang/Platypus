@@ -6,8 +6,10 @@ func (r *Registry) OpenDirStreams(pluginID string) int {
 	r.mu.RLock()
 	l, ok := r.plugins[pluginID]
 	r.mu.RUnlock()
-	if !ok || l.pctx == nil {
+	if !ok || l.pool == nil {
 		return 0
 	}
-	return l.pctx.dirStreams.openCount()
+	n := 0
+	l.pool.forEach(func(pctx *pluginCtx) { n += pctx.dirStreams.openCount() })
+	return n
 }

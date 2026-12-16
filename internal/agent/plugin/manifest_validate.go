@@ -127,15 +127,7 @@ func (m *Manifest) Validate() error {
 	if err := m.Capabilities.validate(); err != nil {
 		errs = append(errs, err)
 	}
-	if m.Resources.MaxMemoryMB == 0 {
-		errs = append(errs, errors.New("resources.max_memory_mb is required (must be > 0)"))
-	} else if m.Resources.MaxMemoryMB > 1024 {
-		errs = append(errs, fmt.Errorf("resources.max_memory_mb=%d exceeds the 1024 MB ceiling",
-			m.Resources.MaxMemoryMB))
-	}
-	if m.Resources.MaxInvocationMS == 0 {
-		errs = append(errs, errors.New("resources.max_invocation_ms is required (must be > 0)"))
-	}
+	errs = append(errs, m.Resources.validate()...)
 	if m.Signature.Algo != "minisign-ed25519" {
 		errs = append(errs, fmt.Errorf("signature.algo=%q, only \"minisign-ed25519\" is supported",
 			m.Signature.Algo))
@@ -180,6 +172,27 @@ func isAbsCrossPlatform(p string) bool {
 		return true
 	}
 	return false
+}
+
+// validate checks the resources block: memory and invocation limits
+// are required, and max_instances (optional) is capped so a manifest
+// cannot ask for an unbounded instance pool.
+func (r ManifestResources) validate() []error {
+	var errs []error
+	if r.MaxMemoryMB == 0 {
+		errs = append(errs, errors.New("resources.max_memory_mb is required (must be > 0)"))
+	} else if r.MaxMemoryMB > 1024 {
+		errs = append(errs, fmt.Errorf("resources.max_memory_mb=%d exceeds the 1024 MB ceiling",
+			r.MaxMemoryMB))
+	}
+	if r.MaxInvocationMS == 0 {
+		errs = append(errs, errors.New("resources.max_invocation_ms is required (must be > 0)"))
+	}
+	if r.MaxInstances > MaxManifestInstances {
+		errs = append(errs, fmt.Errorf("resources.max_instances=%d exceeds the ceiling of %d",
+			r.MaxInstances, MaxManifestInstances))
+	}
+	return errs
 }
 
 func (c ManifestCapabilities) validate() error {

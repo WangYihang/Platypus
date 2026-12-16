@@ -117,3 +117,31 @@ func TestServeOff(t *testing.T) {
 		t.Errorf("Serve(\"\") = %v; want nil (off)", err)
 	}
 }
+
+func TestPluginPoolFamilies(t *testing.T) {
+	m := New("v")
+	buckets := make([]uint64, len(pluginrt.PoolWaitBuckets))
+	for i := range buckets {
+		buckets[i] = 3
+	}
+	m.ObservePluginPools(func() []pluginrt.PoolStats {
+		return []pluginrt.PoolStats{{
+			PluginID: "com.platypus.sys-files-read", Max: 4, Instances: 2, InUse: 1,
+			WaitBuckets: buckets, WaitCount: 3, WaitSum: 0.002,
+		}}
+	})
+	for name, want := range map[string]float64{
+		"platypus_agent_plugin_pool_max_instances": 4,
+		"platypus_agent_plugin_pool_instances":     2,
+		"platypus_agent_plugin_pool_in_use":        1,
+	} {
+		got := labelsOf(family(t, m, name), "plugin")
+		if got["com.platypus.sys-files-read"] != want {
+			t.Errorf("%s = %v; want %v", name, got, want)
+		}
+	}
+	wait := family(t, m, "platypus_agent_plugin_pool_wait_seconds")
+	if wait == nil || wait.GetMetric()[0].GetHistogram().GetSampleCount() != 3 {
+		t.Errorf("pool wait histogram = %v; want 3 samples", wait)
+	}
+}

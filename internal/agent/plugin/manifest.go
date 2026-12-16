@@ -347,6 +347,14 @@ type ManifestResources struct {
 	MaxMemoryMB     uint32 `yaml:"max_memory_mb"`     // mapped to wazero MemoryLimitPages
 	MaxInvocationMS uint64 `yaml:"max_invocation_ms"` // per-call deadline ceiling
 	MaxFuel         uint64 `yaml:"max_fuel"`          // 0 = unbounded; reserved for Phase 2
+
+	// MaxInstances caps how many wasm instances of this plugin the
+	// agent keeps in its pool (see pool.go). 0 = the default (4); 1
+	// serialises every call and stream, as before pooling, for a
+	// plugin whose wasm keeps global state between calls. The agent
+	// lowers it further so instances × max_memory_mb stays within the
+	// per-plugin memory budget.
+	MaxInstances uint32 `yaml:"max_instances"`
 }
 
 // ManifestSignature carries verification metadata. Algo is fixed to

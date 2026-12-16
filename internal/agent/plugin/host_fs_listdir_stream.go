@@ -69,9 +69,10 @@ type dirStream struct {
 	peek []fs.DirEntry
 }
 
-// dirStreamTable holds the open handles of the plugin call in flight.
-// Calls on one plugin are serialised (loaded.mu), so there is at most
-// one; the mutex only guards against a host function racing end().
+// dirStreamTable holds the open handles of the call in flight on one
+// instance. An instance runs one call at a time (the pool hands each
+// call its own), so there is at most one; the mutex only guards
+// against a host function racing end().
 type dirStreamTable struct {
 	mu     sync.Mutex
 	active bool

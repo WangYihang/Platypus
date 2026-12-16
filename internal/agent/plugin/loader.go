@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	extism "github.com/extism/go-sdk"
@@ -16,14 +15,14 @@ import (
 )
 
 // loaded is the live representation of one installed plugin: its
-// manifest, granted capabilities, the constructed extism.Plugin (lazy
-// — instantiated on first call), and the log buffer host_log writes
-// into.
+// manifest, granted capabilities, the compiled module and the pool of
+// instances made from it (pool.go), and the log buffer host_log
+// writes into.
 //
-// instance is loaded behind a sync.Once to keep cold-start cheap. The
-// trade-off: the first invocation of any method on a freshly-installed
-// plugin pays the wazero compile cost. For chatty plugins that's
-// amortised; for one-shot plugins it's <50ms.
+// The module is compiled on first use (or by hotLoad's smoke
+// instantiation) and instances are made lazily, so cold start stays
+// cheap: the first call pays the wazero compile, later instances only
+// instantiate.
 type loaded struct {
 	id       string
 	manifest *Manifest
@@ -34,20 +33,39 @@ type loaded struct {
 	sigPath  string
 	logs     *logBuffer
 
-	pctx        *pluginCtx // built once, reused by every instance
-	currentCorr atomic.Pointer[string]
+	// pctx is the plugin-wide host context the compiled host
+	// functions are bound to; each instance gets its own copy
+	// (pctx.forInstance) for per-call state.
+	pctx *pluginCtx
+	pool *instancePool
 
-	mu       sync.Mutex
-	instance *extism.Plugin
+	compileMu sync.Mutex
+	compiled  *extism.CompiledPlugin
 }
 
-// instanceOf returns the (cached) extism plugin for `l`. The first
-// caller pays the build/compile cost; subsequent callers share the
-// instance. extism.Plugin is documented as not goroutine-safe, so the
-// caller must hold l.mu while calling p.Call() — Invoke does this.
-func (l *loaded) instanceOf(ctx context.Context) (*extism.Plugin, error) {
-	if l.instance != nil {
-		return l.instance, nil
+// initRuntime builds the plugin-wide host context and the (empty)
+// instance pool. Shared by loadOne and hotLoad.
+func (l *loaded) initRuntime(granted map[CapabilityID]bool, opts LoadOptions) {
+	l.pctx = &pluginCtx{
+		id:              l.id,
+		manifest:        l.manifest,
+		granted:         granted,
+		stateDir:        l.stateDir,
+		logSink:         l.logs,
+		now:             opts.Now,
+		maxFileReadSize: opts.MaxFileReadBytes,
+		maxKVValueSize:  opts.MaxKVValueBytes,
+	}
+	l.pool = newInstancePool(poolSize(l.manifest), l.newInstance, l.closeCompiled)
+}
+
+// compiledPlugin returns the plugin's compiled module, compiling it on
+// first use. A failed compile is not cached, so the next call retries.
+func (l *loaded) compiledPlugin(ctx context.Context) (*extism.CompiledPlugin, error) {
+	l.compileMu.Lock()
+	defer l.compileMu.Unlock()
+	if l.compiled != nil {
+		return l.compiled, nil
 	}
 
 	// Re-verify the on-disk binary. Cheap (<1ms for a typical 1MB
@@ -66,6 +84,7 @@ func (l *loaded) instanceOf(ctx context.Context) (*extism.Plugin, error) {
 	// NOT pass AllowedHosts / AllowedPaths — every IO goes through our
 	// host functions so the capability check is centralised in
 	// host_funcs.go rather than split across two enforcement layers.
+	// The memory limit applies to each instance.
 	emanifest := extism.Manifest{
 		Wasm: []extism.Wasm{extism.WasmData{Data: wasm, Name: l.id}},
 		Memory: &extism.ManifestMemory{
@@ -92,34 +111,56 @@ func (l *loaded) instanceOf(ctx context.Context) (*extism.Plugin, error) {
 		EnableWasi: true,
 	}
 
-	inst, err := extism.NewPlugin(ctx, emanifest, cfg, l.pctx.buildHostFunctions())
+	compiled, err := extism.NewCompiledPlugin(ctx, emanifest, cfg, l.pctx.buildHostFunctions())
+	if err != nil {
+		return nil, fmt.Errorf("plugin: compile: %w", err)
+	}
+	l.compiled = compiled
+	return compiled, nil
+}
+
+// newInstance makes one instance for the pool from the compiled
+// module, with its own host-side state.
+func (l *loaded) newInstance(ctx context.Context) (*instance, error) {
+	compiled, err := l.compiledPlugin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	p, err := compiled.Instance(ctx, extism.PluginInstanceConfig{})
 	if err != nil {
 		return nil, fmt.Errorf("plugin: instantiate: %w", err)
 	}
-	inst.SetLogger(func(level extism.LogLevel, msg string) {
+	p.SetLogger(func(level extism.LogLevel, msg string) {
 		// Anything extism's own runtime emits (panic recovery, OOM,
 		// etc.) lands in the host log under the plugin id so an
 		// operator can grep for it.
 		log.L.Info("plugin.runtime", "plugin_id", l.id, "level", level.String(), "msg", msg)
 	})
-	l.instance = inst
-	return inst, nil
+	return &instance{plugin: p, pctx: l.pctx.forInstance()}, nil
 }
 
-// close releases the wazero runtime backing this plugin. Idempotent.
-// Also reaps any orphaned child processes — a plugin that crashed
-// mid-host_process_relay would otherwise leak a long-lived child
-// owned by the now-defunct wasm instance.
+// closeCompiled frees the compiled module's runtime. Called by the
+// pool once it has drained.
+func (l *loaded) closeCompiled(ctx context.Context) {
+	l.compileMu.Lock()
+	defer l.compileMu.Unlock()
+	if l.compiled != nil {
+		_ = l.compiled.Close(ctx)
+		l.compiled = nil
+	}
+}
+
+// close unloads the plugin: closes the instance pool (draining busy
+// instances, see instancePool.close) and reaps any child processes or
+// connections left on the plugin-wide context. Idempotent. Callers
+// must not hold Registry.mu: draining can wait for a long stream.
 func (l *loaded) close(ctx context.Context) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
+	if l.pool != nil {
+		l.pool.close(ctx)
+	}
 	if l.pctx != nil {
 		l.pctx.reapProcessHandles()
 		l.pctx.reapNetHandles()
-	}
-	if l.instance != nil {
-		_ = l.instance.Close(ctx)
-		l.instance = nil
 	}
 }
 
@@ -227,25 +268,7 @@ func loadOne(ctx context.Context, paths Paths, e CatalogEntry, resolve Publisher
 		sigPath:  sigPath,
 		logs:     newLogBuffer(opts.LogBufferLines),
 	}
-	emptyCorr := ""
-	l.currentCorr.Store(&emptyCorr)
-	l.pctx = &pluginCtx{
-		id:       e.ID,
-		manifest: m,
-		granted:  granted,
-		stateDir: stateDir,
-		logSink:  l.logs,
-		now:      opts.Now,
-		correlationID: func() string {
-			v := l.currentCorr.Load()
-			if v == nil {
-				return ""
-			}
-			return *v
-		},
-		maxFileReadSize: opts.MaxFileReadBytes,
-		maxKVValueSize:  opts.MaxKVValueBytes,
-	}
+	l.initRuntime(granted, opts)
 	return l, nil
 }
 
