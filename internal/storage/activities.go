@@ -40,6 +40,13 @@ type Activity struct {
 	RequestID    string
 	SessionID    string
 	Meta         string // JSON-encoded payload; "" when none
+
+	// Count is how many calls this row stands for. 1 for an ordinary
+	// row; > 1 when coalescible reads were folded into it.
+	Count int64
+	// LastAt is the time of the latest call folded into the row. Equal
+	// to At when the row was never coalesced. At is the first call.
+	LastAt time.Time
 }
 
 // actor type constants.
@@ -85,10 +92,32 @@ type ActivityRepo struct {
 	db *sql.DB
 }
 
-// Record inserts one activity row. The caller is expected to set At
-// explicitly — we don't default here because some recorders want to
-// preserve a start time measured earlier.
+// Record inserts one activity row, or folds it into a recent
+// matching row when the action is on the coalescible allow-list (see
+// activity_coalesce.go) and the default window applies. The caller is
+// expected to set At explicitly — we don't default here because some
+// recorders want to preserve a start time measured earlier.
 func (r *ActivityRepo) Record(ctx context.Context, e *Activity) error {
+	_, err := r.RecordWithin(ctx, e, DefaultCoalesceWindow)
+	return err
+}
+
+// RecordWithin is Record with an explicit coalescing window. A window
+// <= 0 disables coalescing. Returns true when the event was folded
+// into an existing row instead of inserted.
+func (r *ActivityRepo) RecordWithin(ctx context.Context, e *Activity, window time.Duration) (bool, error) {
+	if err := normalizeActivity(e); err != nil {
+		return false, err
+	}
+	if window <= 0 || !coalescible(e) {
+		return false, insertActivity(ctx, r.db, e, "")
+	}
+	return r.recordCoalesced(ctx, e, window)
+}
+
+// normalizeActivity fills defaults and rejects rows missing required
+// fields.
+func normalizeActivity(e *Activity) error {
 	if e == nil {
 		return errors.New("activities: nil event")
 	}
@@ -107,7 +136,18 @@ func (r *ActivityRepo) Record(ctx context.Context, e *Activity) error {
 	if e.Action == "" {
 		return errors.New("activities: action required")
 	}
+	return nil
+}
 
+// execer is the subset of *sql.DB / *sql.Tx insertActivity needs.
+type execer interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
+// insertActivity writes e as a new row. coalesceKey is "" for rows that
+// never coalesce (stored as NULL, so they stay out of the partial
+// coalescing index).
+func insertActivity(ctx context.Context, x execer, e *Activity, coalesceKey string) error {
 	var projectID any
 	if e.ProjectID != nil && *e.ProjectID != "" {
 		projectID = *e.ProjectID
@@ -117,13 +157,13 @@ func (r *ActivityRepo) Record(ctx context.Context, e *Activity) error {
 		duration = *e.DurationMs
 	}
 
-	_, err := r.db.ExecContext(ctx, `
+	res, err := x.ExecContext(ctx, `
 		INSERT INTO activities (
 			at, project_id, actor_type, actor_user, actor_ip, actor_ua,
 			actor_token_id, category, action, target_type, target_id,
 			target_label, outcome, error, duration_ms, request_id,
-			session_id, meta
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			session_id, meta, coalesce_key
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		e.At.UTC(),
 		projectID,
 		e.ActorType,
@@ -142,8 +182,18 @@ func (r *ActivityRepo) Record(ctx context.Context, e *Activity) error {
 		nullableString(e.RequestID),
 		nullableString(e.SessionID),
 		nullableString(e.Meta),
+		nullableString(coalesceKey),
 	)
-	return err
+	if err != nil {
+		return err
+	}
+	if id, err := res.LastInsertId(); err == nil {
+		e.ID = id
+	}
+	if e.Count == 0 {
+		e.Count = 1
+	}
+	return nil
 }
 
 // ActivityFilter bounds a List query. Zero values mean "no filter on
@@ -168,7 +218,7 @@ type ActivityFilter struct {
 	SessionID  string
 	TargetType string
 	TargetID   string
-	Search     string // free-text LIKE against action / target_label / meta
+	Search     string // full-text (FTS5) match against action / target_label / meta
 	From       time.Time
 	To         time.Time
 	Limit      int
@@ -197,76 +247,9 @@ func (r *ActivityRepo) List(ctx context.Context, f ActivityFilter) ([]*Activity,
 		SELECT id, at, project_id, actor_type, actor_user, actor_ip,
 		       actor_ua, actor_token_id, category, action, target_type,
 		       target_id, target_label, outcome, error, duration_ms,
-		       request_id, session_id, meta
+		       request_id, session_id, meta, count, last_at
 		  FROM activities`
-	var args []any
-	var where []string
-
-	if f.ProjectID != nil {
-		if *f.ProjectID == "" {
-			where = append(where, `project_id IS NULL`)
-		} else if f.IncludeGlobal {
-			where = append(where, `(project_id = ? OR project_id IS NULL)`)
-			args = append(args, *f.ProjectID)
-		} else {
-			where = append(where, `project_id = ?`)
-			args = append(args, *f.ProjectID)
-		}
-	}
-	if len(f.Categories) > 0 {
-		placeholders := strings.TrimRight(strings.Repeat("?,", len(f.Categories)), ",")
-		where = append(where, `category IN (`+placeholders+`)`)
-		for _, c := range f.Categories {
-			args = append(args, c)
-		}
-	}
-	if len(f.Actions) > 0 {
-		placeholders := strings.TrimRight(strings.Repeat("?,", len(f.Actions)), ",")
-		where = append(where, `action IN (`+placeholders+`)`)
-		for _, a := range f.Actions {
-			args = append(args, a)
-		}
-	}
-	if len(f.ActorTypes) > 0 {
-		placeholders := strings.TrimRight(strings.Repeat("?,", len(f.ActorTypes)), ",")
-		where = append(where, `actor_type IN (`+placeholders+`)`)
-		for _, t := range f.ActorTypes {
-			args = append(args, t)
-		}
-	}
-	if f.ActorUser != "" {
-		where = append(where, `actor_user = ?`)
-		args = append(args, f.ActorUser)
-	}
-	if f.Outcome != "" {
-		where = append(where, `outcome = ?`)
-		args = append(args, f.Outcome)
-	}
-	if f.SessionID != "" {
-		where = append(where, `session_id = ?`)
-		args = append(args, f.SessionID)
-	}
-	if f.TargetType != "" {
-		where = append(where, `target_type = ?`)
-		args = append(args, f.TargetType)
-	}
-	if f.TargetID != "" {
-		where = append(where, `target_id = ?`)
-		args = append(args, f.TargetID)
-	}
-	if s := strings.TrimSpace(f.Search); s != "" {
-		like := "%" + s + "%"
-		where = append(where, `(action LIKE ? OR target_label LIKE ? OR meta LIKE ?)`)
-		args = append(args, like, like, like)
-	}
-	if !f.From.IsZero() {
-		where = append(where, `at >= ?`)
-		args = append(args, f.From.UTC())
-	}
-	if !f.To.IsZero() {
-		where = append(where, `at <= ?`)
-		args = append(args, f.To.UTC())
-	}
+	where, args := activityWhere(f)
 
 	// Keyset cursor: (at DESC, id DESC). The cursor encodes the last row
 	// returned; WHERE (at, id) < (cursor.at, cursor.id) in the reverse
@@ -311,8 +294,6 @@ func (r *ActivityRepo) List(ctx context.Context, f ActivityFilter) ([]*Activity,
 	return out, cursor, nil
 }
 
-// Count returns the total matching rows, ignoring Limit/Cursor. Useful
-// for the header count; callers may skip it on hot paths.
 // DeleteOlderThan removes every activity row with at < cutoff and
 // returns the number of rows deleted. Used by the retention reaper
 // to keep the audit log bounded when admins configure a non-zero
@@ -326,88 +307,27 @@ func (r *ActivityRepo) DeleteOlderThan(ctx context.Context, cutoff time.Time) (i
 	return res.RowsAffected()
 }
 
-func (r *ActivityRepo) Count(ctx context.Context, f ActivityFilter) (int64, error) {
-	// Strip pagination from the filter and reuse the WHERE builder by
-	// doing a micro duplication (the subset below is intentionally
-	// small; it's not worth a shared helper yet).
+// ActivityCountCap bounds Count: counting stops after this many rows so
+// a header total never scans the whole log. A capped count is shown as
+// "10,000+".
+const ActivityCountCap = 10000
+
+// Count returns the number of matching rows, ignoring Limit/Cursor, up
+// to ActivityCountCap. capped is true when more rows match than the
+// cap; n is then ActivityCountCap. Useful for the header count; callers
+// may skip it on hot paths.
+func (r *ActivityRepo) Count(ctx context.Context, f ActivityFilter) (n int64, capped bool, err error) {
 	f.Cursor = ""
-	f.Limit = 0
-
-	q := `SELECT COUNT(1) FROM activities`
-	var args []any
-	var where []string
-	if f.ProjectID != nil {
-		if *f.ProjectID == "" {
-			where = append(where, `project_id IS NULL`)
-		} else if f.IncludeGlobal {
-			where = append(where, `(project_id = ? OR project_id IS NULL)`)
-			args = append(args, *f.ProjectID)
-		} else {
-			where = append(where, `project_id = ?`)
-			args = append(args, *f.ProjectID)
-		}
+	where, args := activityWhere(f)
+	q := appendWhere(`SELECT 1 FROM activities`, where) + ` LIMIT ?`
+	args = append(args, ActivityCountCap+1)
+	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(1) FROM (`+q+`)`, args...).Scan(&n); err != nil {
+		return 0, false, err
 	}
-	if len(f.Categories) > 0 {
-		placeholders := strings.TrimRight(strings.Repeat("?,", len(f.Categories)), ",")
-		where = append(where, `category IN (`+placeholders+`)`)
-		for _, c := range f.Categories {
-			args = append(args, c)
-		}
+	if n > ActivityCountCap {
+		return ActivityCountCap, true, nil
 	}
-	if len(f.Actions) > 0 {
-		placeholders := strings.TrimRight(strings.Repeat("?,", len(f.Actions)), ",")
-		where = append(where, `action IN (`+placeholders+`)`)
-		for _, a := range f.Actions {
-			args = append(args, a)
-		}
-	}
-	if len(f.ActorTypes) > 0 {
-		placeholders := strings.TrimRight(strings.Repeat("?,", len(f.ActorTypes)), ",")
-		where = append(where, `actor_type IN (`+placeholders+`)`)
-		for _, t := range f.ActorTypes {
-			args = append(args, t)
-		}
-	}
-	if f.ActorUser != "" {
-		where = append(where, `actor_user = ?`)
-		args = append(args, f.ActorUser)
-	}
-	if f.Outcome != "" {
-		where = append(where, `outcome = ?`)
-		args = append(args, f.Outcome)
-	}
-	if f.SessionID != "" {
-		where = append(where, `session_id = ?`)
-		args = append(args, f.SessionID)
-	}
-	if f.TargetType != "" {
-		where = append(where, `target_type = ?`)
-		args = append(args, f.TargetType)
-	}
-	if f.TargetID != "" {
-		where = append(where, `target_id = ?`)
-		args = append(args, f.TargetID)
-	}
-	if s := strings.TrimSpace(f.Search); s != "" {
-		like := "%" + s + "%"
-		where = append(where, `(action LIKE ? OR target_label LIKE ? OR meta LIKE ?)`)
-		args = append(args, like, like, like)
-	}
-	if !f.From.IsZero() {
-		where = append(where, `at >= ?`)
-		args = append(args, f.From.UTC())
-	}
-	if !f.To.IsZero() {
-		where = append(where, `at <= ?`)
-		args = append(args, f.To.UTC())
-	}
-	q = appendWhere(q, where)
-
-	var n int64
-	if err := r.db.QueryRowContext(ctx, q, args...).Scan(&n); err != nil {
-		return 0, err
-	}
-	return n, nil
+	return n, false, nil
 }
 
 func scanActivity(row rowScanner) (*Activity, error) {
@@ -426,12 +346,13 @@ func scanActivity(row rowScanner) (*Activity, error) {
 		requestID    sql.NullString
 		sessionID    sql.NullString
 		meta         sql.NullString
+		lastAt       sql.NullTime
 	)
 	if err := row.Scan(
 		&a.ID, &a.At, &projectID, &a.ActorType, &actorUser, &actorIP,
 		&actorUA, &actorTokenID, &a.Category, &a.Action, &targetType,
 		&targetID, &targetLabel, &a.Outcome, &errStr, &duration,
-		&requestID, &sessionID, &meta,
+		&requestID, &sessionID, &meta, &a.Count, &lastAt,
 	); err != nil {
 		return nil, err
 	}
@@ -454,6 +375,10 @@ func scanActivity(row rowScanner) (*Activity, error) {
 	a.RequestID = requestID.String
 	a.SessionID = sessionID.String
 	a.Meta = meta.String
+	a.LastAt = a.At
+	if lastAt.Valid && lastAt.Time.After(a.At) {
+		a.LastAt = lastAt.Time
+	}
 	return &a, nil
 }
 

@@ -495,20 +495,6 @@
     {
       "lang": "go",
       "metric": "cognitive",
-      "file": "internal/storage/activities.go",
-      "func": "(*ActivityRepo).Count",
-      "score": 23
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/storage/activities.go",
-      "func": "(*ActivityRepo).List",
-      "score": 33
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
       "file": "internal/storage/hosts.go",
       "func": "(*HostRepo).Upsert",
       "score": 28

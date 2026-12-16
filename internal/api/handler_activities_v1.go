@@ -49,12 +49,22 @@ type activityItem struct {
 	RequestID    string    `json:"request_id,omitempty"`
 	SessionID    string    `json:"session_id,omitempty"`
 	Meta         any       `json:"meta,omitempty"`
+	// Count, FirstAt and LastAt describe coalesced read rows (#427):
+	// repeated allow-listed reads by the same actor on the same host
+	// and target within a short window share one row. Count is 1 and
+	// FirstAt == LastAt == At on an ordinary row.
+	Count   int64     `json:"count"`
+	FirstAt time.Time `json:"first_at"`
+	LastAt  time.Time `json:"last_at"`
 }
 
 type listActivitiesResponse struct {
 	Items      []activityItem `json:"items"`
 	NextCursor string         `json:"next_cursor,omitempty"`
 	Total      *int64         `json:"total,omitempty"`
+	// TotalCapped is true when more rows match than the server counts
+	// (storage.ActivityCountCap); Total is then that cap, a lower bound.
+	TotalCapped bool `json:"total_capped,omitempty"`
 }
 
 // ListProject handles GET /api/v1/projects/:pid/activities.
@@ -78,11 +88,14 @@ type listActivitiesResponse struct {
 //	session_id      exact match on session_id
 //	target_type     exact match
 //	target_id       exact match
-//	q               free-text LIKE on action / target_label / meta
+//	q               full-text search (FTS5, prefix match per term) on
+//	                action / target_label / meta
 //	limit           default 50, max 200
 //	cursor          opaque keyset cursor
 //	include_global  when true, merge project_id IS NULL rows (global)
-//	include_total   when true, include Total count (extra query, opt-in)
+//	include_total   when true, include Total count (extra query, opt-in).
+//	                Counting stops at 10,000; total_capped marks a
+//	                capped (lower-bound) total.
 func (h *ActivitiesHandler) ListProject(c *gin.Context) {
 	projectID := c.Param("pid")
 	filter, err := parseActivityListQuery(c)
@@ -129,9 +142,10 @@ func (h *ActivitiesHandler) serveList(c *gin.Context, filter storage.ActivityFil
 		NextCursor: cursor,
 	}
 	if queryBool(c, "include_total") {
-		total, err := h.db.Activities().Count(c.Request.Context(), filter)
+		total, capped, err := h.db.Activities().Count(c.Request.Context(), filter)
 		if err == nil {
 			resp.Total = &total
+			resp.TotalCapped = capped
 		}
 	}
 	c.JSON(http.StatusOK, resp)
@@ -222,6 +236,7 @@ func (h *ActivitiesHandler) streamCSV(c *gin.Context, filter storage.ActivityFil
 		"actor_ua", "actor_token_id", "category", "action",
 		"target_type", "target_id", "target_label", "outcome", "error",
 		"duration_ms", "request_id", "session_id", "meta",
+		"count", "first_at", "last_at",
 	}); err != nil {
 		return
 	}
@@ -248,6 +263,9 @@ func (h *ActivitiesHandler) streamCSV(c *gin.Context, filter storage.ActivityFil
 				a.ActorTokenID, a.Category, a.Action, a.TargetType,
 				a.TargetID, a.TargetLabel, a.Outcome, a.Error,
 				duration, a.RequestID, a.SessionID, a.Meta,
+				strconv.FormatInt(activityCount(a), 10),
+				a.At.UTC().Format(time.RFC3339Nano),
+				activityLastAt(a).UTC().Format(time.RFC3339Nano),
 			}); err != nil {
 				return
 			}
@@ -417,6 +435,9 @@ func toActivityItem(a *storage.Activity) activityItem {
 		DurationMs:   a.DurationMs,
 		RequestID:    a.RequestID,
 		SessionID:    a.SessionID,
+		Count:        activityCount(a),
+		FirstAt:      a.At.UTC(),
+		LastAt:       activityLastAt(a).UTC(),
 	}
 	if a.Meta != "" {
 		var decoded any
@@ -429,6 +450,23 @@ func toActivityItem(a *storage.Activity) activityItem {
 		}
 	}
 	return item
+}
+
+// activityCount is the row's call count; rows built in memory without
+// one stand for a single call.
+func activityCount(a *storage.Activity) int64 {
+	if a.Count < 1 {
+		return 1
+	}
+	return a.Count
+}
+
+// activityLastAt is the latest call folded into the row, At when none.
+func activityLastAt(a *storage.Activity) time.Time {
+	if a.LastAt.Before(a.At) {
+		return a.At
+	}
+	return a.LastAt
 }
 
 // recordExportAudit writes a meta-activity describing the export. Best

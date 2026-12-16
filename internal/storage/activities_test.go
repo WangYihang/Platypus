@@ -242,7 +242,7 @@ func TestActivities_Filter_ActorTypes(t *testing.T) {
 
 	// Count must apply the same predicate so include_total matches
 	// the listing.
-	n, err := db.Activities().Count(ctx, storage.ActivityFilter{
+	n, _, err := db.Activities().Count(ctx, storage.ActivityFilter{
 		ProjectID:  &pid,
 		ActorTypes: []string{storage.ActorTypeSystem},
 	})
@@ -311,7 +311,7 @@ func TestActivities_Count(t *testing.T) {
 			Outcome:   storage.OutcomeSuccess,
 		})
 	}
-	n, err := db.Activities().Count(ctx, storage.ActivityFilter{ProjectID: &pid})
+	n, _, err := db.Activities().Count(ctx, storage.ActivityFilter{ProjectID: &pid})
 	if err != nil {
 		t.Fatalf("Count: %v", err)
 	}
