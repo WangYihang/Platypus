@@ -35,13 +35,15 @@ func TestPreviewSigner_RoundTrip(t *testing.T) {
 func TestPreviewSigner_TamperedSig(t *testing.T) {
 	s, _ := NewPreviewSigner()
 	tok, exp := s.Sign("p", "a", "/x")
-	// Flip the last char so the signature no longer matches.
-	bad := tok[:len(tok)-1] + "_"
-	if bad == tok {
-		// Pathological — tok ended in '_' and our flip was a no-op.
-		// Try a different replacement so the test still has signal.
-		bad = tok[:len(tok)-1] + "A"
+	// Change the second-to-last char so the signature no longer matches.
+	// Not the last one: in unpadded base64 the final char carries bits
+	// that decoding drops, so changing it can leave the bytes unchanged.
+	i := len(tok) - 2
+	repl := byte('A')
+	if tok[i] == repl {
+		repl = 'B'
 	}
+	bad := tok[:i] + string(repl) + tok[i+1:]
 	if s.Verify("p", "a", "/x", exp, bad) {
 		t.Fatalf("Verify accepted tampered signature")
 	}
