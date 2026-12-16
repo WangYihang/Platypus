@@ -27,6 +27,18 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   000041 builds the search index for existing rows on first start.
   The search box waits 300ms after typing before it queries.
 
+- **#411** Archiving a host cancels its running and paused resumable
+  jobs, with the reason `host archived` on each; they used to stay
+  paused forever. Project-wide schedules skip archived hosts. The agent
+  now refuses a plugin install whose manifest's `requires_features`
+  names a feature it does not support (error code
+  `needs_agent_upgrade`, message `<id>@<version>: needs agent upgrade:
+  missing feature X`), covering installs that bypass the server's gate.
+  `docs/swagger.{json,yaml}` is regenerated and now also documents the
+  plugin install routes and their 409 responses, host logs, activity
+  listing and install trust/platforms; `task lint -- docs` fails when
+  the spec is out of date with the handler annotations.
+
 - **#418** Server logs go to **stdout** (they went to stderr), as JSON
   (including lines from libraries that used Go's default logger), and
   the server no longer writes `./platypus.log` by default:
