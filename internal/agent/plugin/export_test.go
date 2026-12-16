@@ -13,3 +13,17 @@ func (r *Registry) OpenDirStreams(pluginID string) int {
 	l.pool.forEach(func(pctx *pluginCtx) { n += pctx.dirStreams.openCount() })
 	return n
 }
+
+// SetProcRootForTest makes pluginID's fs.read host calls read dir in
+// place of /proc (see pluginCtx.procRoot). Call it before the plugin
+// serves any call.
+func (r *Registry) SetProcRootForTest(pluginID, dir string) {
+	r.mu.RLock()
+	l, ok := r.plugins[pluginID]
+	r.mu.RUnlock()
+	if !ok {
+		return
+	}
+	l.pctx.procRoot = dir
+	l.pool.forEach(func(pctx *pluginCtx) { pctx.procRoot = dir })
+}

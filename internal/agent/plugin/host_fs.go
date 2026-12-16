@@ -634,7 +634,7 @@ func (pctx *pluginCtx) checkFSReadlinkPath(path string) (string, error) {
 	if !filepath.IsAbs(path) {
 		return "", errors.New("path_not_absolute")
 	}
-	clean := filepath.Clean(path)
+	clean := pctx.procPath(filepath.Clean(path))
 	link := clean
 	if parent := filepath.Dir(clean); parent != clean {
 		resolvedParent, err := resolveForCreate(parent)
@@ -661,7 +661,7 @@ func (pctx *pluginCtx) checkFSReadPath(path string) (string, error) {
 	if !filepath.IsAbs(path) {
 		return "", errors.New("path_not_absolute")
 	}
-	clean := filepath.Clean(path)
+	clean := pctx.procPath(filepath.Clean(path))
 	resolved, err := filepath.EvalSymlinks(clean)
 	if err != nil {
 		// Pre-resolution path failed to resolve (missing file is a
@@ -674,6 +674,19 @@ func (pctx *pluginCtx) checkFSReadPath(path string) (string, error) {
 		return resolved, nil
 	}
 	return "", errors.New("capability_denied: path_not_in_allowlist")
+}
+
+// procPath maps a cleaned /proc path into pctx.procRoot when the test
+// seam is set; otherwise (always, in production) it returns clean. The
+// mapped path then goes through the allowlist like any other.
+func (pctx *pluginCtx) procPath(clean string) string {
+	if pctx.procRoot == "" {
+		return clean
+	}
+	if rest, ok := strings.CutPrefix(clean, "/proc"); ok && (rest == "" || rest[0] == '/') {
+		return filepath.Join(pctx.procRoot, rest)
+	}
+	return clean
 }
 
 // fsReadAllowed reports whether an already-resolved absolute path is

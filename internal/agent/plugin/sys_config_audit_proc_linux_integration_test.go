@@ -21,6 +21,11 @@ import (
 // dirs are walked (no extra roots, no broad walk), so a leak found in
 // root/app proves the derivation, and none in root/stale proves PWD
 // was not used.
+//
+// The plugin sees a /proc holding only that child (fakeProcFor), not
+// the host's: other processes on a busy machine add derived dirs of
+// their own, and one that is an ancestor of the fixture (anything
+// under /tmp, with the default excludes replaced) would absorb it.
 func TestConfigAudit_SourcePluginProcessCwd(t *testing.T) {
 	root := t.TempDir()
 	if r, err := filepath.EvalSymlinks(root); err == nil {
@@ -60,6 +65,7 @@ func TestConfigAudit_SourcePluginProcessCwd(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
+	reg.SetProcRootForTest("com.platypus.sys-config-audit", fakeProcFor(t, root, cmd.Process.Pid, app))
 
 	resp := bridge.ConfigAudit(reg)(context.Background(), &v2pb.ConfigAuditRequest{AuditorIds: []string{"webapp.config"}})
 	if resp.GetError() != "" {
@@ -78,4 +84,43 @@ func TestConfigAudit_SourcePluginProcessCwd(t *testing.T) {
 	if !found {
 		t.Fatalf("no leak from the process's cwd %s; leaks %v, notes %v", app, resp.GetLeaks(), a.GetCoverage().GetNotes())
 	}
+}
+
+// fakeProcFor builds a stand-in /proc under root that lists only pid
+// (plus self). What the plugin reads about pid is the kernel's: its
+// cmdline, environ, cgroup and ns entries link to the live /proc/<pid>
+// files, and exe / cwd are symlinks with the targets the kernel reports
+// for /proc/<pid>/exe and cwd (a real directory is needed so the
+// listing reports pid as a directory, which a symlink to /proc/<pid>
+// would not be). The cwd target must be wantCwd: the child really runs
+// there.
+func fakeProcFor(t *testing.T, root string, pid int, wantCwd string) string {
+	t.Helper()
+	real := filepath.Join("/proc", strconv.Itoa(pid))
+	fake := filepath.Join(root, "proc")
+	dir := filepath.Join(fake, strconv.Itoa(pid))
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"cmdline", "environ", "cgroup", "ns"} {
+		if err := os.Symlink(filepath.Join(real, name), filepath.Join(dir, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"exe", "cwd"} {
+		target, err := os.Readlink(filepath.Join(real, name))
+		if err != nil {
+			t.Skipf("cannot read %s/%s: %v", real, name, err)
+		}
+		if name == "cwd" && target != wantCwd {
+			t.Fatalf("kernel cwd of the child = %q; want %q", target, wantCwd)
+		}
+		if err := os.Symlink(target, filepath.Join(dir, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink("/proc/self", filepath.Join(fake, "self")); err != nil {
+		t.Fatal(err)
+	}
+	return fake
 }

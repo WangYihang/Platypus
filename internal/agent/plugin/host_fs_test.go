@@ -245,3 +245,24 @@ func mustEval(t *testing.T, p string) string {
 	}
 	return got
 }
+
+// The /proc test seam maps only /proc and paths below it, and is a
+// no-op when unset (production).
+func TestProcPath(t *testing.T) {
+	if got := (&pluginCtx{}).procPath("/proc/1/cwd"); got != "/proc/1/cwd" {
+		t.Errorf("unset seam mapped /proc/1/cwd to %q", got)
+	}
+	p := &pluginCtx{procRoot: "/fake/proc"}
+	for in, want := range map[string]string{
+		"/proc":       "/fake/proc",
+		"/proc/1/cwd": "/fake/proc/1/cwd",
+		"/proc/self":  "/fake/proc/self",
+		"/procfs/x":   "/procfs/x",
+		"/etc/passwd": "/etc/passwd",
+		"/srv/proc/1": "/srv/proc/1",
+	} {
+		if got := p.procPath(in); got != want {
+			t.Errorf("procPath(%q) = %q; want %q", in, got, want)
+		}
+	}
+}

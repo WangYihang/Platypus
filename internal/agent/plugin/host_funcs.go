@@ -77,6 +77,12 @@ type pluginCtx struct {
 	// with "order": "snapshot"; nil means the process-wide one
 	// (browseSnapshots). Tests set their own.
 	browse *browseStore
+
+	// procRoot, when set, stands in for /proc in every fs.read host
+	// call (see procPath). A test seam: empty in production, set only
+	// through export_test.go so process-scanning plugins can be tested
+	// against a /proc that holds just the test's own processes.
+	procRoot string
 }
 
 // buildHostFunctions returns the slice handed to extism.NewPlugin for
@@ -229,6 +235,7 @@ func (pctx *pluginCtx) forInstance() *pluginCtx {
 		maxFileReadSize: pctx.maxFileReadSize,
 		maxKVValueSize:  pctx.maxKVValueSize,
 		browse:          pctx.browse,
+		procRoot:        pctx.procRoot,
 	}
 }
 
