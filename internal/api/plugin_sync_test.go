@@ -9,11 +9,13 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"google.golang.org/protobuf/proto"
 
 	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/plugincompat/wasmtest"
 	"github.com/WangYihang/Platypus/internal/server/sysplugins"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -396,10 +398,17 @@ func TestReconcileSystemPlugins_MissingFromBundleIsLoggedNotFatal(t *testing.T) 
 // errors propagate. We don't care about the other 7 plugins for
 // this test — they ride along when an operator's baseline asks for
 // them and are exercised by their own integration tests.
+//
+// The agent advertises this build's host support. The embedded sys-info
+// needs host_fs_listdir_page, so a legacy agent (no advertisement) must
+// get nothing: that is #406 holding it back, checked last.
 func TestReconcileSystemPlugins_PrebuiltEmbed(t *testing.T) {
 	bundle := sysplugins.PrebuiltFS()
+	gate := func(adv *plugincompat.Advertisement) *pluginGate {
+		return &pluginGate{support: plugincompat.Resolve(adv), now: time.Now, warnf: t.Logf, reqs: plugincompat.NewCache()}
+	}
 	sess := &fakeSession{installedVersions: nil}
-	if err := reconcileSystemPlugins(context.Background(), sess, "agent-1", nil, "linux", "amd64", bundle, nil); err != nil {
+	if err := reconcileSystemPlugins(context.Background(), sess, "agent-1", nil, "linux", "amd64", bundle, gate(currentAdvertisement())); err != nil {
 		t.Fatalf("reconcile against PrebuiltFS: %v", err)
 	}
 	// 1 list + 1 install (sys-info, the mandatory entry).
@@ -408,6 +417,14 @@ func TestReconcileSystemPlugins_PrebuiltEmbed(t *testing.T) {
 	}
 	if sess.calls[1].op != "install" || sess.calls[1].pluginID != "com.platypus.sys-info" {
 		t.Errorf("install call = %+v; want sys-info", sess.calls[1])
+	}
+
+	legacy := &fakeSession{installedVersions: nil}
+	if err := reconcileSystemPlugins(context.Background(), legacy, "agent-1", nil, "linux", "amd64", bundle, gate(nil)); err != nil {
+		t.Fatalf("reconcile (legacy agent): %v", err)
+	}
+	if len(legacy.calls) != 1 || legacy.calls[0].op != "list" {
+		t.Fatalf("legacy agent calls = %+v; want list only (sys-info held back)", legacy.calls)
 	}
 }
 
