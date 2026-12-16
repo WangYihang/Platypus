@@ -100,3 +100,43 @@ jobs:
 
       - name: golangci-lint
         run: $(go env GOPATH)/bin/golangci-lint run ./...
+
+  # Complexity ratchet over Go, the frontend and the Rust plugins; see
+  # scripts/complexity_ratchet. Fails on a new function over the limit,
+  # a baselined one that got worse, or a stale baseline entry.
+  complexity:
+    name: complexity ratchet
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          package_json_file: desktop/frontend/package.json
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: pnpm
+          cache-dependency-path: desktop/frontend/pnpm-lock.yaml
+
+      - name: Install frontend deps (oxlint)
+        working-directory: desktop/frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: Rust wasm32 target + clippy
+        run: rustup target add wasm32-unknown-unknown && rustup component add clippy
+
+      # Builds golangci-lint at the Makefile's pinned version with the
+      # go.mod toolchain, as the lint job above does.
+      - name: make check-complexity
+        run: make check-complexity

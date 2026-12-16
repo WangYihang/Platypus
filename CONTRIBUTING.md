@@ -16,9 +16,9 @@ pip install pre-commit   # or: pipx install pre-commit
 make hooks
 ```
 
-They run `gofmt`, `goimports`, `go mod tidy`, `golangci-lint`, and
-`oxlint` on the frontend. `make pre-commit` runs them against the whole
-tree instead of just your staged files.
+They run `gofmt`, `goimports`, `go mod tidy`, `golangci-lint`,
+`oxlint` on the frontend, and the complexity ratchet. `make pre-commit`
+runs them against the whole tree instead of just your staged files.
 
 Then, for whichever part you touched:
 
@@ -26,6 +26,7 @@ Then, for whichever part you touched:
 | --- | --- |
 | Go (server / agent / CLI) | `make test` — race detector on |
 | Go lint | `make lint` |
+| Function complexity (Go, TS, Rust) | `make check-complexity` |
 | Desktop Go | `make desktop-test` |
 | Frontend | `cd desktop/frontend && pnpm test && pnpm exec tsc --noEmit && pnpm run lint` |
 | Anything user-visible | `make e2e-deps` once, then `make e2e` |
@@ -66,6 +67,12 @@ suppression will be asked about in review, same as `//nolint` on the
 Go side. Note the comment has to sit on the line the rule reports,
 which for a hook dependency complaint is the `}, [deps]);` line rather
 than the `useEffect(` line.
+
+**Complexity** — `scripts/complexity_ratchet`, usage at the top of its
+`main.go`. A function over complexity 15 may not be added, and one
+already listed in `complexity-baseline.json` may not get worse. If you
+simplify a listed function, run `make complexity-baseline` and commit
+the smaller baseline; it refuses to grow unless `ALLOW_GROW=1`.
 
 ## Layout
 

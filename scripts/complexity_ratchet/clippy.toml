@@ -1,0 +1,3 @@
+# Used only by scripts/complexity_ratchet (via CLIPPY_CONF_DIR). Keep in
+# step with the threshold constant in main.go.
+cognitive-complexity-threshold = 15

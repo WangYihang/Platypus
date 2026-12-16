@@ -31,18 +31,17 @@ repos:
         pass_filenames: false
         entry: go mod tidy
 
+      # Runs through the Makefile so the golangci-lint version (v2.16.0)
+      # and the go.mod toolchain it is built with (go1.27) are pinned in
+      # one place, shared with `make lint` and .github/workflows/ci.yaml.
+      # An older release, or one built by an older Go, cannot read Go
+      # 1.27 export data and fails every package with a typecheck error.
       - id: golangci-lint
-        name: golangci-lint (pinned v2.13.1 — must match .github/workflows/ci.yaml)
+        name: golangci-lint (pinned via Makefile GOLANGCI_LINT_VERSION)
         language: system
         types: [go]
         pass_filenames: false
-        entry: bash -c '
-          set -e;
-          BIN="$(go env GOPATH)/bin/golangci-lint";
-          if [ ! -x "$BIN" ] || ! "$BIN" version 2>/dev/null | grep -q "2.13.1"; then
-            go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.13.1;
-          fi;
-          "$BIN" run ./...'
+        entry: make -s lint
 
       # Frontend. oxlint stands in for ESLint — see the note at the top
       # of desktop/frontend/.oxlintrc.json. --type-aware matches what CI
@@ -63,3 +62,13 @@ repos:
             exit 0;
           fi;
           node_modules/.bin/oxlint --type-aware'
+
+      # Complexity ratchet: `make check-complexity` for the languages
+      # that have staged files, skipping any whose toolchain is missing.
+      # See scripts/complexity_ratchet/pre-commit.sh.
+      - id: complexity-ratchet
+        name: complexity ratchet
+        language: system
+        files: (\.(go|ts|tsx|rs)$|^complexity-baseline\.json$)
+        require_serial: true
+        entry: scripts/complexity_ratchet/pre-commit.sh

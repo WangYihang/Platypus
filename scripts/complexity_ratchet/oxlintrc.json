@@ -1,0 +1,7 @@
+{
+  // Used only by scripts/complexity_ratchet. max 0 makes oxlint report
+  // every function with its score: the ratchet keeps those over its
+  // limit (15) and uses the rest to name anonymous functions.
+  "categories": { "correctness": "off" },
+  "rules": { "eslint/complexity": ["error", { "max": 0 }] }
+}

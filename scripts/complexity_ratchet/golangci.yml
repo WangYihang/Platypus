@@ -1,0 +1,26 @@
+# golangci-lint config used only by scripts/complexity_ratchet. The
+# thresholds sit at the ratchet limit; the tool applies the baseline.
+version: "2"
+
+run:
+  tests: false
+  relative-path-mode: gomod
+
+linters:
+  default: none
+  enable:
+    - gocognit
+    - gocyclo
+  settings:
+    gocognit:
+      min-complexity: 15
+    gocyclo:
+      min-complexity: 15
+  exclusions:
+    paths:
+      - pkg/proto/
+      - pkg/dependencies/
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

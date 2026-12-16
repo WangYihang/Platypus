@@ -35,6 +35,7 @@ IP2REGION_V4 := internal/ipinfo/data/ip2region_v4.xdb
 .DEFAULT_GOAL := all
 .PHONY: all build proto test lint fmt vet tidy clean release snapshot help swag \
         check check-go check-frontend check-docs check-plugins check-vulns \
+        check-complexity complexity-baseline \
         hooks pre-commit data data-v6 releases check-deps \
         example-plugins stage-system-plugins \
         desktop-deps desktop-dev desktop-build desktop-test desktop-bindings \
@@ -86,7 +87,11 @@ help:
 	@echo "  make build            Go binaries only (fast iteration)"
 	@echo "  make check-deps       Survey required + optional toolchain (install hints)"
 	@echo "  make check            Run before pushing: Go vet/lint/tests, frontend, docs"
-	@echo "                        typecheck, plugins, vulnerability scan"
+	@echo "                        typecheck, plugins, vulnerability scan, complexity"
+	@echo "  make check-complexity Complexity ratchet (Go, TS, Rust; limit 15) against"
+	@echo "                        complexity-baseline.json; COMPLEXITY_LANGS=go,ts,rust"
+	@echo "  make complexity-baseline  Rewrite the baseline after simplifying code"
+	@echo "                        (refuses to grow it unless ALLOW_GROW=1)"
 	@echo ""
 	@echo "Server / agent / CLI:"
 	@echo "  proto                 Regenerate protobuf code"
@@ -178,7 +183,9 @@ release:     ; goreleaser release --clean
 
 # check-plugins runs first: some Go integration tests load the plugin
 # wasm built from source and would otherwise test a stale build.
-check: check-plugins check-go check-frontend check-docs check-vulns
+# check-complexity comes after check-frontend, which installs the
+# frontend's node_modules that provide oxlint.
+check: check-plugins check-go check-frontend check-docs check-vulns check-complexity
 	@printf '\033[32m✓ make check passed\033[0m\n'
 
 check-go: vet lint test desktop-test
@@ -205,6 +212,27 @@ check-plugins:
 # Scans every lockfile (Go, pnpm, Cargo) against osv.dev.
 check-vulns:
 	$(GO_RUN_TOOL) github.com/google/osv-scanner/v2/cmd/osv-scanner@$(OSV_SCANNER_VERSION) scan source -r .
+
+# Complexity ratchet (scripts/complexity_ratchet; usage at the top of
+# its main.go). A function over complexity 15 may not be added, and one
+# already listed in complexity-baseline.json may not get worse; the
+# baseline only shrinks. Go uses golangci-lint gocognit + gocyclo, the
+# frontend oxlint eslint/complexity, plugins clippy cognitive_complexity.
+# COMPLEXITY_LANGS limits the run (the pre-commit hook passes only the
+# staged languages). Clippy checks every plugin crate into one shared
+# COMPLEXITY_TARGET_DIR (~100 MB, under build/ so it is gitignored and
+# `make clean` removes it) rather than ~340 MB per crate.
+COMPLEXITY_LANGS      ?= go,ts,rust
+COMPLEXITY_TARGET_DIR ?= $(BUILD_DIR)/complexity-target
+COMPLEXITY_RATCHET     = $(GO_RUN_TOOL) ./scripts/complexity_ratchet \
+  -langs $(COMPLEXITY_LANGS) -cargo-target-dir $(COMPLEXITY_TARGET_DIR) \
+  -golangci "$(GO) run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)"
+
+check-complexity:
+	$(COMPLEXITY_RATCHET)
+
+complexity-baseline:
+	$(COMPLEXITY_RATCHET) -write $(if $(filter 1,$(ALLOW_GROW)),-allow-grow)
 
 SWAG ?= $(shell $(GO) env GOPATH)/bin/swag
 swag:
