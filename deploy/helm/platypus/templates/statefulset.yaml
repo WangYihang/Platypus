@@ -1,0 +1,221 @@
+{{- if ne (int .Values.replicaCount) 1 }}
+{{- fail "replicaCount must be 1: the server keeps its state in SQLite on one volume (phase 1)" }}
+{{- end }}
+{{- $fullname := include "platypus.fullname" . }}
+{{- $plain := eq (include "platypus.listenPlain" .) "true" }}
+{{- $traces := include "platypus.obs.tracesEndpoint" . }}
+{{- $logs := include "platypus.obs.logsEndpoint" . }}
+{{- $profiles := include "platypus.obs.pyroscopeURL" . }}
+{{- $secretKeys := or .Values.secrets.existingSecret .Values.secrets.llmApiKey .Values.secrets.pyroscopePassword }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $fullname }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "platypus.labels" . | nindent 4 }}
+    app.kubernetes.io/component: server
+spec:
+  replicas: 1
+  serviceName: {{ $fullname }}-ops
+  podManagementPolicy: OrderedReady
+  updateStrategy:
+    type: RollingUpdate
+  {{- if and .Values.persistence.enabled (not .Values.persistence.existingClaim) }}
+  persistentVolumeClaimRetentionPolicy:
+    {{- toYaml .Values.persistence.retentionPolicy | nindent 4 }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "platypus.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "platypus.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: server
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      annotations:
+        checksum/config: {{ toYaml .Values.config | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "platypus.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.automountServiceAccountToken }}
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: platypus
+          image: {{ include "platypus.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- with .Values.server.extraArgs }}
+          args:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          env:
+            - name: PLATYPUS_LISTEN
+              value: "0.0.0.0:{{ .Values.server.port }}"
+            {{- if $plain }}
+            - name: PLATYPUS_LISTEN_PLAIN
+              value: "1"
+            {{- end }}
+            - name: PLATYPUS_METRICS_LISTEN
+              value: "0.0.0.0:{{ .Values.server.opsPort }}"
+            - name: PLATYPUS_DATA_DIR
+              value: /app/data
+            - name: PLATYPUS_EXTERNAL_ADDR
+              value: {{ include "platypus.externalAddr" . | quote }}
+            {{- with .Values.agentHostnames }}
+            - name: PLATYPUS_AGENT_HOSTNAMES
+              value: {{ join "," . | quote }}
+            {{- end }}
+            - name: PLATYPUS_CA_KEK_FILE
+              value: /run/secrets/platypus-kek/ca.kek
+            {{- if .Values.config }}
+            - name: PLATYPUS_CONFIG
+              value: /etc/platypus/config.yaml
+            {{- end }}
+            {{- if $secretKeys }}
+            - name: PLATYPUS_LLM_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "platypus.secretsName" . }}
+                  key: llm-api-key
+                  optional: true
+            - name: PLATYPUS_PYROSCOPE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "platypus.secretsName" . }}
+                  key: pyroscope-password
+                  optional: true
+            {{- end }}
+            {{- if $traces }}
+            - name: OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
+              value: {{ $traces | quote }}
+            {{- end }}
+            {{- if $logs }}
+            - name: OTEL_EXPORTER_OTLP_LOGS_ENDPOINT
+              value: {{ $logs | quote }}
+            {{- end }}
+            {{- if $profiles }}
+            - name: PLATYPUS_PYROSCOPE_URL
+              value: {{ $profiles | quote }}
+            {{- end }}
+            {{- if and (or $traces $logs) .Values.observability.resourceAttributes }}
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: {{ .Values.observability.resourceAttributes | quote }}
+            {{- end }}
+            {{- with .Values.server.env }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.server.envFrom }}
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          ports:
+            - name: {{ ternary "http" "https" $plain }}
+              containerPort: {{ .Values.server.port }}
+              protocol: TCP
+            - name: ops
+              containerPort: {{ .Values.server.opsPort }}
+              protocol: TCP
+          {{- with .Values.startupProbe }}
+          startupProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.livenessProbe }}
+          livenessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.readinessProbe }}
+          readinessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+            - name: tmp
+              mountPath: /tmp
+            - name: kek
+              mountPath: /run/secrets/platypus-kek
+              readOnly: true
+            {{- if .Values.config }}
+            - name: config
+              mountPath: /etc/platypus
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: {{ .Values.tmpSizeLimit }}
+        - name: kek
+          secret:
+            secretName: {{ include "platypus.kekSecretName" . }}
+            defaultMode: 0440
+            items:
+              - key: {{ .Values.kek.secretKey }}
+                path: ca.kek
+        {{- if .Values.config }}
+        - name: config
+          configMap:
+            name: {{ $fullname }}-config
+        {{- end }}
+        {{- if not .Values.persistence.enabled }}
+        - name: data
+          emptyDir: {}
+        {{- else if .Values.persistence.existingClaim }}
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ .Values.persistence.existingClaim }}
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+  {{- if and .Values.persistence.enabled (not .Values.persistence.existingClaim) }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        labels:
+          {{- include "platypus.selectorLabels" . | nindent 10 }}
+        {{- with .Values.persistence.annotations }}
+        annotations:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+      spec:
+        accessModes:
+          {{- toYaml .Values.persistence.accessModes | nindent 10 }}
+        {{- with .Values.persistence.storageClass }}
+        storageClassName: {{ if eq . "-" }}""{{ else }}{{ . }}{{ end }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.persistence.size }}
+  {{- end }}

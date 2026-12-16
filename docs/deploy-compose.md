@@ -232,7 +232,9 @@ the server's own metrics are scraped: agents serve metrics only when
 their `--metrics-listen` is set, on their own hosts.
 
 The Grafana provisioning (`deploy/grafana/provisioning`) and dashboards
-(`deploy/grafana/dashboards`) are shared with the Helm chart. The
+(`deploy/grafana/dashboards`) are shared with the
+[Helm chart](deploy-kubernetes.md#observability), which carries copies
+(`scripts/task gen -- helm`; `task lint` fails when they drift). The
 datasource file reads its URLs from `PLATYPUS_PROMETHEUS_URL`,
 `PLATYPUS_LOKI_URL`, `PLATYPUS_TEMPO_URL` and `PLATYPUS_PYROSCOPE_URL`
 in Grafana's environment, and the dashboards pick their datasources

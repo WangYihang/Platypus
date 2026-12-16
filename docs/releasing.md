@@ -11,7 +11,7 @@ once the rc has been checked on real hosts.
 | --- | --- |
 | GitHub Release `vX.Y.Z[-rc.N]` | `platypus-server_<os>_<arch>[.exe]` and `platypus-cli_…` for linux, darwin, windows × amd64, arm64; `platypus-agent_<os>_<arch>[.exe]` for every platform the agent supports; `ip2region_v4.xdb`, `ip2region_v6.xdb`; `checksums.txt` + `checksums.txt.sig`; `agent-manifest.json` + `agent-manifest.json.sig`; `release-signing.pub`; `install.sh`. Pre-releases (`-rc.N`) are marked pre-release. |
 | `ghcr.io/wangyihang/platypus-server`, `ghcr.io/wangyihang/platypus-agent` | multi-arch (linux/amd64, linux/arm64) images tagged `vX.Y.Z[-rc.N]`; `latest` moves only on final releases. |
-| `oci://ghcr.io/wangyihang/charts/platypus` | the Helm chart, version `X.Y.Z[-rc.N]`, once `deploy/helm/platypus` exists (the step is skipped until then). |
+| `oci://ghcr.io/wangyihang/charts/platypus` | the Helm chart ([deploy-kubernetes](deploy-kubernetes.md)), version `X.Y.Z[-rc.N]`, appVersion (its default image tag) `vX.Y.Z[-rc.N]`, with its dependency charts inside. |
 
 Binaries are static (`CGO_ENABLED=0`). Every binary reports the tag as
 its version (`--version`, the `platypus_build_info` metric, agent
@@ -96,8 +96,17 @@ scripts/task release VERSION=v2.0.0-rc.1
 4. builds and pushes the server and agent images for linux/amd64 and
    linux/arm64 with `docker buildx`, tagged `VERSION` (plus `latest`
    for a final release);
-5. packages and pushes the Helm chart, if `deploy/helm/platypus`
-   exists.
+5. checks that the chart's copies of `deploy/grafana` are current,
+   fetches its dependencies from `Chart.lock` (`deploy/helm/deps.sh`),
+   and packages and pushes the chart with `--version X.Y.Z[-rc.N]
+   --app-version vX.Y.Z[-rc.N]`, whatever `Chart.yaml` says.
+
+`Chart.yaml` in the tree still names the previous release; the Git
+variant of the Argo CD example and the kustomize base read it from
+there. In the release commit, set `version` and `appVersion` in
+`deploy/helm/platypus/Chart.yaml` to the new version (next to the
+Compose default `PLATYPUS_VERSION`) and run `scripts/task gen -- helm`
+to re-render the kustomize base.
 
 If a step after the GitHub Release fails (say the image push), fix the
 cause and re-run just that part by hand; the commands are in

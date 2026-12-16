@@ -1,0 +1,20 @@
+# Lint case: Gateway API, existing backends instead of the bundled stack,
+# datasources for an existing Grafana, secrets set inline.
+hostname: platypus.example.com
+httpRoute:
+  enabled: true
+  parentRefs:
+    - {name: public, namespace: gateway-system, sectionName: https}
+secrets:
+  llmApiKey: sk-test
+observability:
+  enabled: false
+  prometheus: {url: http://prometheus.monitoring:9090}
+  loki: {url: http://loki.monitoring:3100}
+  tempo: {url: http://tempo.monitoring:3200, otlpEndpoint: http://tempo.monitoring:4318/v1/traces}
+  pyroscope: {url: http://pyroscope.monitoring:4040}
+grafanaDatasources:
+  enabled: true
+  namespace: monitoring
+grafanaDashboards:
+  namespace: monitoring

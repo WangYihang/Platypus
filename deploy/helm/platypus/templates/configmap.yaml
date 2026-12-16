@@ -1,0 +1,14 @@
+{{- if .Values.config }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "platypus.fullname" . }}-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "platypus.labels" . | nindent 4 }}
+data:
+  # platypus-server --config file (docs/configuration.md). Environment
+  # variables set by the chart win over these keys.
+  config.yaml: |
+    {{- toYaml .Values.config | nindent 4 }}
+{{- end }}

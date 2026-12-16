@@ -111,6 +111,10 @@ is in `/var/lib/platypus/bootstrap.secret`.
   with the release version; `latest` follows final releases only.
   [Docker Compose](deploy-compose.md) runs the server image with an
   optional observability stack and reverse proxy.
+- **Kubernetes**: the Helm chart `oci://ghcr.io/wangyihang/charts/platypus`
+  (or `deploy/helm/platypus`), with an optional in-cluster
+  observability stack, Argo CD examples and a kustomize base; see
+  [Kubernetes](deploy-kubernetes.md).
 - **Full build** (`task build:full` in a checkout): the agent binaries
   and geo databases are embedded in the server, so it needs no network
   at all. It is larger (the agents for every platform are inside).

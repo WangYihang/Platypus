@@ -1,0 +1,14 @@
+# Lint case: the server's own TLS on a LoadBalancer, an existing PVC,
+# only part of the observability stack.
+externalAddr: 203.0.113.10:9443
+service:
+  type: LoadBalancer
+  loadBalancerSourceRanges: [0.0.0.0/0]
+persistence:
+  existingClaim: platypus-data
+observability:
+  loki: {enabled: false}
+  pyroscope: {enabled: false}
+config:
+  log-level: debug
+  release-url: "off"

@@ -1,0 +1,38 @@
+{{- $fullname := include "platypus.fullname" . -}}
+Platypus {{ .Chart.AppVersion }} is installed as StatefulSet {{ .Release.Namespace }}/{{ $fullname }}.
+
+Agents dial: {{ include "platypus.externalAddr" . }}
+{{- if not (or .Values.externalAddr .Values.hostname) }}
+  WARNING: neither hostname nor externalAddr is set, so install commands
+  point at the in-cluster Service name and only work for agents inside
+  this cluster. Set hostname (with ingress or httpRoute) or externalAddr.
+{{- end }}
+{{- if .Values.ingress.enabled }}
+Web UI: https://{{ .Values.hostname }}/  (Ingress {{ $fullname }})
+{{- else if .Values.httpRoute.enabled }}
+Web UI: https://{{ .Values.hostname }}/  (HTTPRoute {{ $fullname }})
+{{- else }}
+Web UI: kubectl -n {{ .Release.Namespace }} port-forward svc/{{ $fullname }} {{ .Values.service.port }}
+        then https://localhost:{{ .Values.service.port }}/
+{{- end }}
+
+1. Wait until the server is ready (migrations run on start):
+     kubectl -n {{ .Release.Namespace }} rollout status statefulset/{{ $fullname }}
+
+2. Create the first admin with the one-time secret. The image has no
+   shell; read the file through an ephemeral container:
+     kubectl -n {{ .Release.Namespace }} debug -q -i {{ $fullname }}-0 --image=busybox:1.37 \
+       --target=platypus --profile=restricted -- cat /proc/1/root/app/data/bootstrap.secret
+
+3. Back up the KEK Secret {{ include "platypus.kekSecretName" . }} now, apart from the data
+   volume backups. Without it every CA key, and so every agent, is lost:
+     kubectl -n {{ .Release.Namespace }} get secret {{ include "platypus.kekSecretName" . }} -o yaml > platypus-kek.yaml
+{{- if include "platypus.obs.enabled" (list . "grafana") }}
+
+Grafana (dashboards in the "Platypus" folder):
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "platypus.subchartFullname" (list . "grafana") }} 3000:80
+  user {{ .Values.grafana.adminUser | default "admin" }}, password:
+  kubectl -n {{ .Release.Namespace }} get secret {{ (.Values.grafana.admin | default dict).existingSecret | default (include "platypus.subchartFullname" (list . "grafana")) }} -o jsonpath='{.data.admin-password}' | base64 -d
+{{- end }}
+
+docs/deploy-kubernetes.md covers upgrades, backups and the observability stack.

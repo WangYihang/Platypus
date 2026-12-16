@@ -1,0 +1,45 @@
+apiVersion: v2
+name: platypus
+description: >-
+  Platypus server (Web UI, API, agent links) as a single-replica
+  StatefulSet, with an optional in-cluster observability stack
+  (Prometheus, Grafana, Loki, Tempo, Pyroscope).
+type: application
+# Set from the release tag by scripts/release.sh (helm package --version
+# / --app-version); the committed values name the current release.
+version: 2.0.0-rc.1
+appVersion: v2.0.0-rc.1
+kubeVersion: ">=1.27.0-0"
+home: https://github.com/WangYihang/Platypus
+sources:
+  - https://github.com/WangYihang/Platypus
+icon: https://raw.githubusercontent.com/WangYihang/Platypus/main/docs/platypus/static/images/logo.svg
+keywords: [platypus, remote-administration, agents]
+annotations:
+  artifacthub.io/license: LGPL-3.0-only
+
+# The observability stack. Each dependency is on while
+# observability.enabled is true, unless observability.<name>.enabled says
+# otherwise (the first condition path that is set wins). Versions are
+# pinned; `helm dependency build` fetches exactly what Chart.lock records.
+dependencies:
+  - name: prometheus
+    version: 31.3.1
+    repository: https://prometheus-community.github.io/helm-charts
+    condition: observability.prometheus.enabled,observability.enabled
+  - name: grafana
+    version: 15.1.0
+    repository: https://grafana-community.github.io/helm-charts
+    condition: observability.grafana.enabled,observability.enabled
+  - name: loki
+    version: 22.1.1
+    repository: https://grafana-community.github.io/helm-charts
+    condition: observability.loki.enabled,observability.enabled
+  - name: tempo
+    version: 3.2.2
+    repository: https://grafana-community.github.io/helm-charts
+    condition: observability.tempo.enabled,observability.enabled
+  - name: pyroscope
+    version: 2.5.1
+    repository: https://grafana.github.io/helm-charts
+    condition: observability.pyroscope.enabled,observability.enabled

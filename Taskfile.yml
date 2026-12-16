@@ -167,7 +167,9 @@ tasks:
         ts          tsc --noEmit + oxlint over desktop/frontend
         docs        tsc over docs/platypus, swagger drift (docs/swagger.* vs swag),
                     `docker compose config` over the Compose files (skipped
-                    without docker compose)
+                    without docker compose), Helm chart lint/template, its
+                    Grafana copies and the kustomize base (helm parts skipped
+                    without helm; see deploy/helm/check.sh)
         complexity  complexity ratchet for Go, TS and Rust (see complexity:check)
     vars:
       ALL: rust go desktop ts docs complexity
@@ -227,16 +229,18 @@ tasks:
         silent: true
 
   gen:
-    desc: 'Protobuf, swagger, config reference, Wails bindings  [-- proto swagger config wails]'
+    desc: 'Protobuf, swagger, config reference, Wails bindings, Helm copies  [-- proto swagger config wails helm]'
     summary: |
       Scopes (each skipped when its inputs are unchanged):
         proto    pkg/proto/v2/*.pb.go from proto/v2 (needs protoc + protoc-gen-go)
         swagger  docs/swagger.{yaml,json} and docs/docs.go (swag, pinned)
         config   docs/configuration.md from the option structs
         wails    desktop/frontend/wailsjs bindings (needs the Wails CLI)
+        helm     deploy/grafana copied into the Helm chart, and
+                 deploy/kustomize/base rendered from it (needs helm)
       Commit what changes.
     vars:
-      ALL: proto swagger config wails
+      ALL: proto swagger config wails helm
       SCOPES: '{{.SCOPES | default .ARGS | default .ALL}}'
       BAD: '{{range splitList " " .SCOPES}}{{if and . (not (has . (splitList " " $.ALL)))}}{{.}} {{end}}{{end}}'
     preconditions: *scopes
@@ -356,6 +360,26 @@ tasks:
         msg: 'docker compose not found: https://docs.docker.com/compose/install/'
     cmds:
       - '{{if .IMAGE_TAG}}PLATYPUS_VERSION={{.IMAGE_TAG}} {{end}}SMOKE_PROFILES="{{.PROFILES}}" deploy/compose/smoke-test.sh'
+
+  k8s:smoke:
+    desc: 'Install the Helm chart into a throwaway kind cluster and wait for /readyz'
+    summary: |
+      Runs deploy/helm/smoke-test.sh: creates a kind cluster, installs
+      deploy/helm/platypus, waits until the server pod is ready, reaches
+      /readyz and /livez through the Service, and deletes the cluster.
+      Needs docker, kind, kubectl and helm. The image is the one the chart
+      names; to test a local build, load it into the cluster first:
+        scripts/task image -- server IMAGE_TAG=dev
+        scripts/task k8s:smoke IMAGE_TAG=dev
+      OBSERVABILITY=1 installs the in-cluster stack too and checks that
+      Prometheus scrapes the server and Grafana has the datasources and
+      dashboards. KEEP=1 leaves the cluster running. See
+      docs/deploy-kubernetes.md.
+    preconditions:
+      - sh: command -v kind && command -v kubectl && command -v helm && docker info
+        msg: 'k8s:smoke needs docker (running), kind, kubectl and helm'
+    cmds:
+      - '{{if .IMAGE_TAG}}SMOKE_IMAGE_TAG={{.IMAGE_TAG}} {{end}}SMOKE_OBSERVABILITY="{{.OBSERVABILITY}}" SMOKE_KEEP="{{.KEEP}}" deploy/helm/smoke-test.sh'
 
   release:snapshot:
     desc: The whole release pipeline with a throwaway key, publishing nothing  [SKIP_IMAGES=1]
@@ -845,6 +869,7 @@ tasks:
       - cd docs/platypus && pnpm run typecheck
       - task: _lint:swagger
       - deploy/compose/check-config.sh
+      - deploy/helm/check.sh
 
   # Regenerates swagger into build/ and fails when docs/ differs, so a
   # handler annotation change cannot land without `task gen -- swagger`.
@@ -953,6 +978,28 @@ tasks:
     generates: [docs/swagger.yaml, docs/swagger.json, docs/docs.go]
     cmds:
       - '{{.SWAG}} init --generalInfo cmd/platypus-server/main.go --output docs --parseDependency --parseInternal'
+
+  # The chart cannot read deploy/grafana, so it carries copies;
+  # deploy/helm/check.sh (task lint -- docs) fails when they drift. The
+  # kustomize base is `helm template` output, checked the same way.
+  _gen:helm:
+    internal: true
+    label: gen helm
+    sources:
+      - deploy/grafana/**/*
+      - deploy/helm/platypus/**/*
+      - exclude: deploy/helm/platypus/charts/**/*
+      - deploy/kustomize/values.yaml
+    generates:
+      - deploy/helm/platypus/files/grafana/**/*
+      - deploy/kustomize/base/platypus.yaml
+    preconditions:
+      - sh: command -v helm
+        msg: 'helm not found: https://helm.sh/docs/intro/install/'
+    cmds:
+      - deploy/helm/sync-grafana.sh
+      - deploy/helm/deps.sh
+      - deploy/kustomize/render.sh
 
   # docs/configuration.md is generated from the option structs;
   # TestReferenceDocUpToDate fails when it is stale.

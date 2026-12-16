@@ -1,0 +1,606 @@
+# Deploying on Kubernetes
+
+The Helm chart `deploy/helm/platypus` runs `platypus-server` as a
+single-replica StatefulSet with its data on a PersistentVolumeClaim.
+By default it also runs an in-cluster observability stack (Prometheus,
+Grafana, Loki, Tempo, Pyroscope) wired to the server. Each release
+publishes the chart to `oci://ghcr.io/wangyihang/charts/platypus`, with
+the server's version minus the `v`.
+
+| Object | Purpose |
+|---|---|
+| StatefulSet `<release>` (1 replica) | the server; data dir on the PVC `data-<release>-0` |
+| Service `<release>` | Web UI, API, install scripts and agent links (port 9443) |
+| Service `<release>-ops` (headless) | `/metrics`, `/debug/pprof/`, `/livez`, `/readyz` on 9464, cluster-internal only |
+| Ingress or HTTPRoute (optional) | the one public hostname, TLS terminated there |
+| Secret `<release>-kek` (unless `kek.existingSecret`) | the CA key-encryption-key |
+| ConfigMap `<release>-config` | the server's YAML config file (`config:` values) |
+| NetworkPolicy, ServiceAccount (no API token), PDB (optional) | |
+| ServiceMonitor, PrometheusRule (optional) | for the Prometheus Operator |
+| ConfigMaps `<release>-dashboard-*`, `<release>-grafana-datasources` | dashboards and datasources for a Grafana sidecar |
+| `prometheus`, `grafana`, `loki`, `tempo`, `pyroscope` dependencies | the observability stack (`observability.enabled`) |
+
+Phase 1 runs exactly one server, because its state is SQLite on a
+ReadWriteOnce volume. The values schema fixes `replicaCount` to 1.
+
+* [Install](#install)
+* [Values](#values)
+* [Exposing the server](#exposing-the-server): Ingress, cert-manager, Gateway API, LoadBalancer
+* [The KEK and other secrets](#the-kek-and-other-secrets)
+* [Upgrading](#upgrading)
+* [Backup and restore](#backup-and-restore)
+* [Observability](#observability)
+* [Argo CD](#argo-cd)
+* [Without Helm: kustomize](#without-helm-kustomize)
+* [Working on the chart](#working-on-the-chart)
+
+## Install
+
+You need:
+
+* Kubernetes 1.27 or later;
+* a default StorageClass (or set `persistence.storageClass`);
+* Helm 3.8 or later (for OCI support);
+* to reach the server from outside, an Ingress controller or a Gateway
+  API implementation. cert-manager is optional.
+
+1. The KEK. Create it yourself and keep a copy somewhere safe, away
+   from the data volume backups. (The chart can also generate it: see
+   [the KEK and other secrets](#the-kek-and-other-secrets).)
+
+   ```bash
+   kubectl create namespace platypus
+   kubectl -n platypus create secret generic platypus-kek \
+     --from-literal=ca.kek="$(openssl rand -hex 32)"
+   ```
+
+2. Values. The one setting that matters is the public hostname that
+   agents and browsers use:
+
+   ```yaml
+   # platypus-values.yaml
+   hostname: platypus.example.com
+   ingress:
+     enabled: true
+     className: nginx          # or traefik, ...
+     certManager:
+       issuer: letsencrypt     # a ClusterIssuer you already have; omit to bring your own TLS Secret
+   kek:
+     existingSecret: platypus-kek
+   ```
+
+3. Install and wait until it is ready:
+
+   ```bash
+   helm install platypus oci://ghcr.io/wangyihang/charts/platypus \
+     --version 2.0.0-rc.1 -n platypus -f platypus-values.yaml
+   kubectl -n platypus rollout status statefulset/platypus
+   ```
+
+4. Create the first admin. Open `https://<hostname>/` and paste the
+   one-time secret. The image has no shell, so read the file through an
+   ephemeral container that shares the server's process namespace:
+
+   ```bash
+   kubectl -n platypus debug -q -i platypus-0 --image=busybox:1.37 \
+     --target=platypus --profile=restricted -- cat /proc/1/root/app/data/bootstrap.secret
+   ```
+
+   The file is removed once an admin exists.
+
+`helm status platypus -n platypus` repeats these hints. Logs are JSON
+on stdout: `kubectl -n platypus logs -f platypus-0`.
+
+## Values
+
+`values.yaml` documents every value. `values.schema.json` rejects
+unknown keys and wrong types. The main values:
+
+| Value | Default | Meaning |
+|---|---|---|
+| `hostname` | | Public hostname of the Web UI, API and agent links. The Ingress or HTTPRoute uses it. |
+| `externalAddr` | `<hostname>:443` | `host:port` agents dial (`--external-addr`). It appears in every install command. Without `hostname`, it is the in-cluster Service name. |
+| `agentHostnames` | `[]` | Other names agents may dial (`--agent-hostname`). |
+| `image.repository`, `image.tag`, `image.digest` | `ghcr.io/wangyihang/platypus-server`, the chart's `appVersion` | |
+| `server.listenPlain` | `auto` | Plain HTTP behind an Ingress or HTTPRoute, the server's own TLS otherwise. See [TLS termination](#tls-termination). |
+| `config` | `{log-level: info}` | The server's [config file](configuration.md), e.g. `plugin-index`, `release-url`, `llm-base-url`. |
+| `kek.existingSecret`, `kek.secretKey` | `""`, `ca.kek` | The KEK Secret. |
+| `secrets.existingSecret`, `secrets.llmApiKey`, `secrets.pyroscopePassword` | | Other secret settings. |
+| `persistence.size`, `.storageClass`, `.existingClaim` | `10Gi` | The data volume. Its claim is kept when the StatefulSet is deleted (`persistence.retentionPolicy`). |
+| `service.type` | `ClusterIP` | `LoadBalancer` exposes the server directly. |
+| `ingress.*`, `httpRoute.*` | off | See [Exposing the server](#exposing-the-server). |
+| `resources` | 100m CPU and 256Mi requested, 2Gi memory limit | |
+| `networkPolicy.enabled` | `true` | The main port is open to anyone, or to `networkPolicy.ingressFrom`. The ops port is open to this namespace and to `networkPolicy.metricsFrom`. Egress is open unless `networkPolicy.egress` is set. |
+| `podDisruptionBudget.enabled` | `false` | With one replica, `minAvailable: 1` makes node drains wait until you delete the pod yourself. |
+| `metrics.serviceMonitor.enabled`, `metrics.prometheusRule.enabled` | `false` | For the Prometheus Operator. |
+| `observability.enabled` | `true` | The in-cluster stack. See [Observability](#observability). |
+| `server.env`, `server.envFrom`, `server.extraArgs` | | Anything else. `server.env` entries win over the chart's. |
+
+The pod runs as uid/gid 65532 with a read-only root filesystem. Only
+`/app/data` and a 64 MiB `/tmp` are writable. It has no capabilities,
+no privilege escalation, no service account token, and uses the
+RuntimeDefault seccomp profile.
+
+The probes use the ops port:
+
+* `startupProbe` on `/livez` allows five minutes for migrations;
+* `livenessProbe` on `/livez`;
+* `readinessProbe` on `/readyz`, which checks the database, the
+  migrations and the data dir (see
+  [observability](observability.md#probe-contract)).
+
+The chart sets some settings itself, as environment variables:
+`PLATYPUS_LISTEN`, `PLATYPUS_LISTEN_PLAIN`, `PLATYPUS_METRICS_LISTEN`,
+`PLATYPUS_DATA_DIR`, `PLATYPUS_EXTERNAL_ADDR`,
+`PLATYPUS_AGENT_HOSTNAMES`, `PLATYPUS_CA_KEK_FILE` and the telemetry
+endpoints. Environment variables win over the `config` file.
+
+## Exposing the server
+
+Agents and browsers use the same HTTPS hostname. The agent link is a
+WebSocket on `/api/v1/agent/link` (subprotocol `ptps-link-v3`). Inside
+it runs a Noise session, authenticated by the server key that agents
+pin at install ([agent links](agent-link.md)). Any TLS-terminating
+Ingress, Gateway or load balancer can sit in front, because it sees
+only Noise ciphertext. One hostname, one ordinary Ingress and one
+certificate are enough: no TLS passthrough and no second port.
+
+Agents dial `externalAddr`, which defaults to `<hostname>:443`. The
+server refuses link handshakes and install tokens for any other name;
+add aliases to `agentHostnames`. If you change the address later, you
+have to reinstall the agents enrolled against the old one.
+
+### TLS termination
+
+With `ingress.enabled` or `httpRoute.enabled`, the server runs with
+`--listen-plain` (`server.listenPlain: auto`). The Ingress terminates
+TLS and talks plain HTTP to the pod. This is the simplest setup and
+works the same with every controller.
+
+* Agent links and enrollment stay end-to-end encrypted.
+* Plain mode gives up the server's own TLS listener. Only
+  agent-to-agent mesh links to the server need it.
+* To limit who can reach the plain port inside the cluster, set
+  `networkPolicy.ingressFrom` to your controller's namespace.
+
+To keep the server's own TLS behind the Ingress instead (re-encrypt),
+set `server.listenPlain: false`. Then tell the controller that the
+backend speaks HTTPS and that it should not verify the certificate
+(the server's own project CA issues it):
+
+* ingress-nginx: `nginx.ingress.kubernetes.io/backend-protocol: HTTPS`.
+* Traefik: picks HTTPS for a Service port named `https`, which is what
+  the chart names it. It also needs a ServersTransport with
+  `insecureSkipVerify`, or the CA.
+* Gateway API: a BackendTLSPolicy.
+
+### ingress-nginx
+
+```yaml
+hostname: platypus.example.com
+ingress:
+  enabled: true
+  className: nginx
+  certManager: {issuer: letsencrypt}
+```
+
+ingress-nginx closes proxied connections that are idle for 60 s. The
+chart's default `ingress.annotations` set `proxy-read-timeout` and
+`proxy-send-timeout` to an hour, for terminals and file transfers.
+They also allow request bodies of up to 256 MiB. Agent links send a
+keepalive every 30 s. WebSocket upgrades need nothing else.
+
+### Traefik
+
+```yaml
+hostname: platypus.example.com
+ingress:
+  enabled: true
+  className: traefik
+  annotations: {}            # the nginx defaults are harmless but unused
+  certManager: {issuer: letsencrypt}
+```
+
+Traefik proxies WebSockets with its defaults; no annotation is needed.
+To use Traefik's own ACME resolver instead of cert-manager:
+
+* leave `certManager.issuer` empty;
+* set `ingress.tls.enabled: false`;
+* add the annotations
+  `traefik.ingress.kubernetes.io/router.tls.certresolver: <resolver>`
+  and `traefik.ingress.kubernetes.io/router.entrypoints: websecure`.
+
+### cert-manager
+
+`ingress.certManager.issuer` adds `cert-manager.io/cluster-issuer` to
+the Ingress, or `cert-manager.io/issuer` with `issuerKind: Issuer`.
+cert-manager then fills the TLS Secret `<release>-tls`
+(`ingress.tls.secretName`). A Let's Encrypt ClusterIssuer, created
+once per cluster:
+
+```yaml
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    email: admin@example.com
+    privateKeySecretRef: {name: letsencrypt-account}
+    solvers:
+      - http01: {ingress: {ingressClassName: nginx}}
+```
+
+Without cert-manager, create the Secret yourself
+(`kubectl create secret tls platypus-tls --cert=... --key=...`) and set
+`ingress.tls.secretName: platypus-tls`.
+
+### Gateway API
+
+```yaml
+hostname: platypus.example.com
+httpRoute:
+  enabled: true
+  parentRefs:
+    - {name: public, namespace: gateway-system, sectionName: https}
+```
+
+The chart creates only the HTTPRoute. TLS terminates on the HTTPS
+listener of a Gateway that you manage. cert-manager can fill the
+Gateway's Secret when the Gateway carries
+`cert-manager.io/cluster-issuer` and cert-manager's Gateway API support
+is turned on. Envoy Gateway, Cilium, Istio and the other
+implementations pass WebSocket upgrades by default. If yours sets a
+request or idle timeout, raise it above a minute.
+
+### LoadBalancer
+
+Without an Ingress, the server keeps its own TLS: a certificate issued
+by its project CA, which install commands tell agents to trust. A
+LoadBalancer Service can then expose it directly:
+
+```yaml
+service:
+  type: LoadBalancer
+  loadBalancerSourceRanges: [203.0.113.0/24]
+externalAddr: platypus.example.com:9443   # the name or IP of the load balancer
+```
+
+The ops port is never part of this Service.
+
+## The KEK and other secrets
+
+The KEK encrypts every project CA private key:
+
+* if you lose it, every enrolled agent has to be reinstalled;
+* whoever holds it and a copy of the data volume can decrypt the CA
+  keys.
+
+So the chart never generates it in a template that is rendered again
+on each upgrade. There are two ways to provide it:
+
+* **`kek.existingSecret`**. Recommended, and required with Argo CD,
+  Flux in `helm template` mode, kustomize, or any other tool that
+  renders without a cluster. You create the Secret by hand or with
+  Sealed Secrets, External Secrets or SOPS. The chart only mounts it.
+* **Generated once.** Without `kek.existingSecret`, `helm install`
+  creates `<release>-kek` with 32 random bytes. After that:
+  * on upgrades, the chart reads the key back with `lookup` and renders
+    the same value;
+  * the Secret is `immutable`, so an accidental rewrite fails instead
+    of replacing the key;
+  * it carries `helm.sh/resource-policy: keep`, so `helm uninstall`
+    leaves it behind, and a reinstall under the same release name picks
+    it up again;
+  * if the Secret has disappeared, `helm upgrade` stops with an error
+    instead of generating a new key;
+  * deleting the namespace still deletes it, so back it up.
+
+  `lookup` sees nothing under `helm template` and `--dry-run`. GitOps
+  tools render that way, so they would get a new key on every sync:
+  that is why they need `kek.existingSecret`.
+
+The KEK is mounted read-only at `/run/secrets/platypus-kek/ca.kek`
+(`PLATYPUS_CA_KEK_FILE`). Only the server's group can read it.
+
+The LLM API key (recording summaries) and the Pyroscope password work
+the same way. Either:
+
+* `secrets.existingSecret` names a Secret with the keys `llm-api-key`
+  and/or `pyroscope-password` (missing keys are skipped), or
+* `secrets.llmApiKey` and `secrets.pyroscopePassword` put them into
+  `<release>-secrets`.
+
+For anything else, use `server.env` with `valueFrom`.
+
+## Upgrading
+
+1. Read the [changelog](../CHANGELOG.md), and
+   [back up](#backup-and-restore) the volume and the KEK.
+2. Upgrade to the chart of the new release. Its default image is that
+   release:
+
+   ```bash
+   helm upgrade platypus oci://ghcr.io/wangyihang/charts/platypus \
+     --version <new> -n platypus -f platypus-values.yaml
+   kubectl -n platypus rollout status statefulset/platypus
+   ```
+
+The StatefulSet replaces the pod. With one server, there is a short
+outage while the new pod starts. Migrations run at start, and `/readyz`
+fails until they finish; the startup probe allows five minutes. Agents
+reconnect on their own.
+
+Migrations only go forward. To go back to an older version, restore
+the backup taken before the upgrade.
+
+## Backup and restore
+
+A complete backup has two parts, kept in **different** places:
+
+* the data volume (database, recordings, TLS key, link keys);
+* the KEK.
+
+Back up the KEK:
+
+```bash
+kubectl -n platypus get secret platypus-kek -o jsonpath='{.data.ca\.kek}' | base64 -d > ca.kek
+```
+
+Back up the volume. With a CSI driver that supports snapshots, take a
+VolumeSnapshot of `data-platypus-0`. Otherwise, stop the server so that
+the SQLite copy is consistent, and stream the files out through a
+helper pod:
+
+```bash
+kubectl -n platypus scale statefulset/platypus --replicas=0
+kubectl -n platypus wait --for=delete pod/platypus-0
+kubectl -n platypus run platypus-backup --image=busybox:1.37 --restart=Never --overrides='
+  {"apiVersion": "v1", "spec": {
+     "securityContext": {"runAsUser": 65532, "runAsGroup": 65532},
+     "volumes": [{"name": "data", "persistentVolumeClaim": {"claimName": "data-platypus-0"}}],
+     "containers": [{"name": "backup", "image": "busybox:1.37", "command": ["sleep", "3600"],
+                     "volumeMounts": [{"name": "data", "mountPath": "/data"}]}]}}'
+kubectl -n platypus wait --for=condition=Ready pod/platypus-backup
+kubectl -n platypus exec platypus-backup -- tar czf - -C /data . > platypus-data-$(date +%F).tar.gz
+kubectl -n platypus delete pod platypus-backup
+kubectl -n platypus scale statefulset/platypus --replicas=1
+```
+
+If Argo CD self-heal is on, pause the Application first; otherwise it
+scales the server back up.
+
+To restore, use the same helper pod, with this command in place of the
+`tar czf` line:
+
+```bash
+kubectl -n platypus exec -i platypus-backup -- sh -c 'rm -rf /data/* && tar xzf - -C /data' < platypus-data-<date>.tar.gz
+```
+
+The release you restore into must have a KEK Secret holding the key
+that the backup was made with.
+
+## Observability
+
+With `observability.enabled: true` (the default), the chart installs
+these pinned dependencies:
+
+| Component | Chart | Role | Server setting the chart fills in |
+|---|---|---|---|
+| Prometheus | `prometheus-community/prometheus` | scrapes the ops Service (`job="platypus-server"`) and evaluates the alert rules | |
+| Grafana | `grafana-community/grafana` | dashboards and datasources through its sidecars | |
+| Loki | `grafana-community/loki` (monolithic, filesystem) | logs over OTLP: the server's own and the lines agents forward | `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` |
+| Tempo | `grafana-community/tempo` | traces over OTLP/HTTP | `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` |
+| Pyroscope | `grafana/pyroscope` | continuous profiles | `PLATYPUS_PYROSCOPE_URL` |
+
+The chart uses the plain `prometheus` chart rather than
+kube-prometheus-stack because it is lighter: one Deployment and its
+config reloader, with no operator and no CRDs (CRDs complicate Argo CD
+and upgrades). Alertmanager, node exporter, kube-state-metrics,
+Pushgateway and the cluster-wide scrape jobs are turned off.
+
+Retention and storage:
+
+* Prometheus keeps 15 days on an 8 GiB volume;
+* Loki and Tempo keep 14 days on 10 GiB each.
+
+Each component's own values go under its key: `prometheus:`,
+`grafana:`, `loki:`, `tempo:`, `pyroscope:`.
+
+Grafana is not exposed. Reach it with a port-forward. Its admin
+password is generated into the Secret `<release>-grafana`:
+
+```bash
+kubectl -n platypus get secret platypus-grafana -o jsonpath='{.data.admin-password}' | base64 -d
+kubectl -n platypus port-forward svc/platypus-grafana 3000:80
+```
+
+To expose Grafana, use the `grafana.ingress` values.
+
+The **Platypus** folder holds the Server and Fleet dashboards described
+in [Docker Compose](deploy-compose.md#observability-profile). The
+datasources (UIDs `prometheus`, `loki`, `tempo`, `pyroscope`),
+log-to-trace links and Loki labels are the same as there.
+
+### Using existing backends
+
+To use your own backends, turn single components off with
+`observability.<name>.enabled: false`, or everything with
+`observability.enabled: false`, and point the chart at yours:
+
+```yaml
+observability:
+  enabled: false
+  prometheus: {url: http://prometheus-operated.monitoring:9090}
+  loki: {url: http://loki-gateway.monitoring}          # logs go to <url>/otlp/v1/logs, or set otlpEndpoint
+  tempo: {url: http://tempo.monitoring:3200, otlpEndpoint: http://tempo.monitoring:4318/v1/traces}
+  pyroscope: {url: http://pyroscope.monitoring:4040}
+grafanaDashboards: {namespace: monitoring}    # where your Grafana's sidecar looks
+grafanaDatasources: {enabled: true, namespace: monitoring}
+```
+
+An empty URL leaves that signal off. For other `OTEL_*` settings, such
+as headers or sampling, use `server.env`; see
+[observability](observability.md).
+
+With kube-prometheus-stack:
+
+* set `metrics.serviceMonitor.enabled` and
+  `metrics.prometheusRule.enabled`;
+* add the labels your Prometheus selects under their `.labels`, e.g.
+  `release: kube-prometheus-stack`;
+* add its namespace to `networkPolicy.metricsFrom`.
+
+Its Grafana sidecar picks up the dashboard ConfigMaps (label
+`grafana_dashboard: "1"`, folder annotation `grafana_folder`).
+
+### Alerts
+
+`alertRules` holds the rules. Both the bundled Prometheus and the
+PrometheusRule load them:
+
+| Alert | Fires when |
+|---|---|
+| `PlatypusServerDown` | the ops endpoint cannot be scraped for 2 minutes |
+| `PlatypusServerNotReady` | the server is up but its database queries fail (the `/readyz` database check) for 5 minutes. The ops Service lists pods that are not ready, so Prometheus still scrapes them. |
+| `PlatypusLogIngestDropping` | more than 1 forwarded log line/s is dropped (server rate limits, batch size, agent buffers) for 15 minutes |
+| `PlatypusAgentLinkChurn` | there are more than two link connects per connected agent (counting at least 5 agents) in 30 minutes, for 15 minutes |
+| `PlatypusAgentLinkFailures` | more than 0.1 link handshakes/s fail for 15 minutes |
+
+No Alertmanager is bundled, so the alerts only show in Prometheus and
+Grafana. To route them, point
+`prometheus.serverFiles."prometheus.yml".alerting` at your
+Alertmanager.
+
+The bundled Prometheus gets its copy of the rules through a YAML alias
+in `values.yaml`. Overriding `alertRules` therefore changes only the
+PrometheusRule. To change the bundled Prometheus's rules, set
+`prometheus.serverFiles."alerting_rules.yml"`.
+
+Some dependency charts use fixed object names (Tempo's ConfigMap is
+`tempo`). Install at most one release with the stack per namespace.
+
+## Argo CD
+
+Two example Applications:
+
+* `deploy/argocd/application.yaml` installs the released chart from
+  GHCR. GHCR is an OCI Helm repository, so Argo CD needs a repository
+  Secret with `enableOCI: "true"`; it is in the same file.
+* `deploy/argocd/application-git.yaml` uses the chart from this
+  repository at a tag. Argo CD runs `helm dependency build` from
+  `Chart.lock` itself.
+
+Argo CD renders charts with `helm template`. So:
+
+* Create the KEK Secret first and set `kek.existingSecret`. A generated
+  KEK would change on every sync (see
+  [the KEK and other secrets](#the-kek-and-other-secrets)).
+* The bundled Grafana would also regenerate its admin password on every
+  sync. Set `grafana.admin.existingSecret`, as the examples do.
+* `ServerSideApply=true` avoids the annotation size limit that
+  client-side apply hits on the dashboard ConfigMaps.
+
+### App of apps
+
+To manage Platypus next to other applications, commit the Application
+(with your values) to the Git repository that your root Application
+watches, e.g. as `apps/platypus.yaml`:
+
+```yaml
+# root Application, once per cluster
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata: {name: root, namespace: argocd}
+spec:
+  project: default
+  source: {repoURL: https://git.example.com/infra.git, targetRevision: main, path: apps}
+  destination: {server: https://kubernetes.default.svc, namespace: argocd}
+  syncPolicy: {automated: {prune: true, selfHeal: true}}
+```
+
+Keep the Secrets in the same repository as SealedSecrets or
+ExternalSecrets, in a separate Application with a lower
+`argocd.argoproj.io/sync-wave`, so that they exist before the server
+starts.
+
+To upgrade, change `targetRevision`. Read the
+[upgrade notes](#upgrading) first. Argo CD's self-heal undoes a manual
+`kubectl scale` during backups.
+
+## Without Helm: kustomize
+
+`deploy/kustomize/base` holds the chart rendered as plain manifests
+with `deploy/kustomize/values.yaml`: an Ingress for
+`platypus.example.com`, an existing KEK Secret `platypus-kek`, and no
+observability stack. `deploy/kustomize/overlays/example` is an overlay
+that sets the hostname and a cert-manager issuer:
+
+```bash
+kubectl create namespace platypus
+kubectl -n platypus create secret generic platypus-kek --from-literal=ca.kek="$(openssl rand -hex 32)"
+kubectl apply -k deploy/kustomize/overlays/example
+```
+
+The base is generated, and `task lint -- docs` fails when it no longer
+matches the chart. For other combinations, render your own base from
+the chart:
+
+```bash
+helm template platypus deploy/helm/platypus -n platypus -f my-values.yaml > platypus.yaml
+```
+
+## Working on the chart
+
+* `scripts/task gen -- helm` copies `deploy/grafana` (the dashboards
+  and the datasource file, shared with Docker Compose) into the chart's
+  `files/grafana`, because Helm cannot read files outside the chart. It
+  also re-renders the kustomize base.
+* `scripts/task lint -- docs` runs `deploy/helm/check.sh`, which checks
+  that:
+  * the copies in `files/grafana` are current;
+  * `helm lint --strict` and `helm template` (with the values schema)
+    pass with the default values and with every `ci/*-values.yaml`.
+    These cover an Ingress with existing secrets and operator objects,
+    Gateway API with existing backends, and a LoadBalancer;
+  * the schema refuses what it should;
+  * the kustomize base is current.
+
+  Without `helm`, it checks the copies only and skips the rest with a
+  notice.
+* `Chart.yaml` pins the dependencies and `Chart.lock` locks them; only
+  the lock file is committed. `deploy/helm/deps.sh`, which the check
+  runs, fetches them into `charts/` using a private repository config.
+  To fetch them by hand:
+
+  ```bash
+  helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+  helm repo add grafana-community https://grafana-community.github.io/helm-charts
+  helm repo add grafana https://grafana.github.io/helm-charts
+  helm dependency build deploy/helm/platypus
+  ```
+
+  To move to newer dependency versions, change them in `Chart.yaml`,
+  run `helm dependency update deploy/helm/platypus`, and check the
+  rendered result.
+* `scripts/task k8s:smoke` tests the chart in a throwaway kind cluster.
+  It:
+  1. creates the cluster and installs the chart;
+  2. waits for `/readyz` on the Service and on the ops port;
+  3. upgrades into the Ingress layout (plain HTTP) and checks that the
+     generated KEK survives and that the agent link WebSocket upgrade
+     works;
+  4. deletes the cluster.
+
+  Options:
+  * `IMAGE_TAG=dev` loads a local image built with
+    `scripts/task image -- server IMAGE_TAG=dev`;
+  * `OBSERVABILITY=1` adds the stack, and checks that Prometheus
+    scrapes the server and that Grafana has its datasources and
+    dashboards;
+  * the environment variable `SMOKE_PRELOAD=1` pulls every image on the
+    host and loads it into the node, for nodes that cannot pull images
+    themselves.
+* `task release` sets the chart's `version` and `appVersion` from the
+  release tag when it packages the chart ([releasing](releasing.md)).

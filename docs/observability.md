@@ -16,7 +16,8 @@ on both.
 
 For a ready-made local stack (Prometheus, Grafana with dashboards,
 Loki, Tempo and Pyroscope, wired to the server), see the
-`observability` profile in [Docker Compose](deploy-compose.md#observability-profile).
+`observability` profile in [Docker Compose](deploy-compose.md#observability-profile);
+on Kubernetes, the Helm chart's [observability stack](deploy-kubernetes.md#observability).
 The dashboards are in `deploy/grafana/dashboards`.
 
 ## Listeners

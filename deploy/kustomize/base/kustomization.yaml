@@ -1,0 +1,14 @@
+# Plain manifests for platypus-server, rendered from the Helm chart
+# (render.sh; do not edit platypus.yaml by hand). Behind an Ingress for
+# platypus.example.com, with the KEK in a Secret you create:
+#
+#   kubectl create namespace platypus
+#   kubectl -n platypus create secret generic platypus-kek \
+#     --from-literal=ca.kek="$(openssl rand -hex 32)"
+#
+# then build an overlay that sets your hostname (overlays/example).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: platypus
+resources:
+  - platypus.yaml

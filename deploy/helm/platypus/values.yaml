@@ -1,0 +1,492 @@
+# Values for the platypus chart. docs/deploy-kubernetes.md explains them;
+# values.schema.json validates them.
+
+nameOverride: ""
+fullnameOverride: ""
+
+image:
+  repository: ghcr.io/wangyihang/platypus-server
+  # Defaults to the chart's appVersion (the release the chart came with).
+  tag: ""
+  # Pins the image by digest (sha256:...); wins over tag.
+  digest: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Phase 1 runs exactly one server (SQLite on a ReadWriteOnce volume).
+# values.schema.json rejects any other value.
+replicaCount: 1
+
+# The one public hostname for the Web UI, the API and agent links
+# (agents dial a WebSocket on /api/v1/agent/link on the same HTTPS
+# port). Used by the Ingress or HTTPRoute and, unless externalAddr is
+# set, as the address agents dial (<hostname>:443).
+hostname: ""
+
+# host:port agents dial (--external-addr). It goes into every install
+# command and the server's own certificate. Empty: <hostname>:443 when
+# hostname is set, else the in-cluster Service name, which only agents
+# inside the cluster can reach.
+externalAddr: ""
+
+# Other names agents may dial (--agent-hostname). The host of
+# externalAddr is always allowed.
+agentHostnames: []
+
+server:
+  # Serve plain HTTP on the main port (--listen-plain) and leave TLS to
+  # the Ingress or Gateway. auto: plain when ingress or httpRoute is
+  # enabled, the server's own TLS otherwise (a LoadBalancer Service).
+  # Agent links stay end-to-end encrypted (Noise) either way; in plain
+  # mode agent-to-agent mesh links to the server are unavailable.
+  listenPlain: auto
+  # Main listener: Web UI, API, agent links, install scripts.
+  port: 9443
+  # Ops listener: /metrics, /debug/pprof/, /livez, /readyz. Cluster
+  # internal only (headless Service <fullname>-ops, never the Ingress).
+  opsPort: 9464
+  # Extra environment variables, appended after the chart's own (a
+  # duplicate name here wins).
+  env: []
+  envFrom: []
+  extraArgs: []
+
+# The server's YAML config file (--config, docs/configuration.md), as a
+# ConfigMap. Keys are setting names. The chart sets listen, data-dir,
+# metrics-listen, external-addr, agent hostnames, the KEK file and the
+# telemetry endpoints through environment variables, which win over
+# this file.
+config:
+  log-level: info
+  # plugin-index: https://plugins.example.com/index.json
+  # release-url: https://github.com
+
+# The CA key-encryption-key (KEK). It encrypts every project CA private
+# key: losing it loses every enrolled agent, and whoever holds it and a
+# copy of the data volume can decrypt the CA keys.
+kek:
+  # Name of a Secret you manage (recommended, and required with Argo CD
+  # or any other `helm template` based tool). Create it with:
+  #   kubectl create secret generic platypus-kek \
+  #     --from-literal=ca.kek="$(openssl rand -hex 32)"
+  existingSecret: ""
+  # Key in the Secret that holds the 64 hex characters.
+  secretKey: ca.kek
+  # Without existingSecret the chart creates <fullname>-kek once, with a
+  # random key, and keeps it: later upgrades read it back with `lookup`,
+  # it is immutable (an accidental rewrite fails instead of replacing the
+  # key) and `helm uninstall` leaves it in place.
+
+# Other secret settings, passed as environment variables.
+secrets:
+  # A Secret you manage with any of the keys llm-api-key and
+  # pyroscope-password; missing keys are skipped.
+  existingSecret: ""
+  # Or set them here (the chart then stores them in <fullname>-secrets).
+  llmApiKey: ""
+  pyroscopePassword: ""
+
+persistence:
+  # The data directory: SQLite database, recordings, TLS key, link keys.
+  enabled: true
+  # Use an existing PVC instead of the StatefulSet's volume claim template.
+  existingClaim: ""
+  storageClass: ""
+  accessModes: [ReadWriteOnce]
+  size: 10Gi
+  annotations: {}
+  # What happens to the PVC when the StatefulSet is deleted or scaled.
+  retentionPolicy:
+    whenDeleted: Retain
+    whenScaled: Retain
+
+service:
+  # ClusterIP behind an Ingress or Gateway; LoadBalancer to expose the
+  # server's own TLS port directly (set externalAddr to its address).
+  type: ClusterIP
+  port: 9443
+  nodePort: null
+  annotations: {}
+  loadBalancerClass: ""
+  loadBalancerSourceRanges: []
+  externalTrafficPolicy: ""
+
+ingress:
+  enabled: false
+  className: ""
+  path: /
+  pathType: Prefix
+  # Agent links and terminals are long-lived WebSockets. These keep
+  # ingress-nginx from closing them (its default is 60 s) and allow
+  # large uploads; other controllers ignore them. Traefik and most
+  # Gateway API implementations need nothing for WebSockets.
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-body-size: 256m
+  tls:
+    enabled: true
+    # Defaults to <fullname>-tls.
+    secretName: ""
+  certManager:
+    # Name of a cert-manager issuer: adds the cert-manager annotation, and
+    # cert-manager fills the TLS Secret. Empty: bring your own Secret.
+    issuer: ""
+    # ClusterIssuer or Issuer.
+    issuerKind: ClusterIssuer
+
+# Gateway API instead of an Ingress. TLS terminates on the Gateway's
+# listener (cert-manager can fill its Secret, see the docs).
+httpRoute:
+  enabled: false
+  # e.g. [{name: public, namespace: gateway-system, sectionName: https}]
+  parentRefs: []
+  annotations: {}
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+# The server does not talk to the Kubernetes API.
+automountServiceAccountToken: false
+
+podAnnotations: {}
+podLabels: {}
+priorityClassName: ""
+nodeSelector: {}
+tolerations: []
+affinity: {}
+topologySpreadConstraints: []
+# The server drains connections for up to 30 s on SIGTERM.
+terminationGracePeriodSeconds: 40
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 2Gi
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  fsGroupChangePolicy: OnRootMismatch
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+# Probes on the ops listener (docs/observability.md#probe-contract).
+# startupProbe allows 5 minutes for database migrations on start.
+startupProbe:
+  httpGet: {path: /livez, port: ops}
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 60
+livenessProbe:
+  httpGet: {path: /livez, port: ops}
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+readinessProbe:
+  httpGet: {path: /readyz, port: ops}
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+# /tmp is the only writable path besides the data directory.
+tmpSizeLimit: 64Mi
+
+networkPolicy:
+  enabled: true
+  # Who may reach the main port (Web UI, API, agent links). Empty: anyone,
+  # as agents and the Ingress controller may come from anywhere. Example:
+  #   - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress-nginx}}
+  ingressFrom: []
+  # Who may reach the ops port (metrics, pprof, probes) besides pods in
+  # this namespace (the bundled Prometheus). Add your Prometheus here.
+  metricsFrom: []
+  # Egress rules. Empty: egress is not restricted (the server fetches
+  # agent releases, the plugin index and LLM summaries from the internet).
+  egress: []
+
+podDisruptionBudget:
+  # With one replica a PDB either blocks node drains (minAvailable: 1,
+  # the drain waits until you delete the pod yourself) or does nothing.
+  enabled: false
+  minAvailable: 1
+
+metrics:
+  # For the Prometheus Operator (kube-prometheus-stack). The bundled
+  # Prometheus finds the server by itself and does not need these.
+  serviceMonitor:
+    enabled: false
+    interval: 15s
+    scrapeTimeout: 10s
+    labels: {}
+  prometheusRule:
+    enabled: false
+    labels: {}
+
+# Alert rules, for the PrometheusRule and the bundled Prometheus (which
+# reads them through the YAML alias below; override
+# prometheus.serverFiles."alerting_rules.yml" to change its copy). The
+# server's metrics carry job="platypus-server" in both.
+alertRules: &alertRules
+  - name: platypus
+    rules:
+      - alert: PlatypusServerDown
+        expr: up{job="platypus-server"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: Platypus server is down
+          description: 'Prometheus cannot scrape {{ $labels.instance }} for 2 minutes.'
+      - alert: PlatypusServerNotReady
+        # The database-backed families vanish from a scrape when the
+        # database does not answer (the /readyz database check).
+        expr: (up{job="platypus-server"} == 1) unless on (instance) platypus_db_schema_version{job="platypus-server"}
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: Platypus server cannot reach its database
+          description: '{{ $labels.instance }} is up but its database queries fail; /readyz reports it not ready.'
+      - alert: PlatypusLogIngestDropping
+        expr: |
+          sum by (instance) (rate(platypus_log_ingest_dropped_total{job="platypus-server", reason=~"rate_limited|batch_too_large"}[10m]))
+            + sum by (instance) (rate(platypus_agent_logs_dropped_total{job="platypus-server"}[10m])) > 1
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: Agent log lines are being dropped
+          description: '{{ $labels.instance }} drops {{ $value | humanize }} forwarded log lines/s (server rate limits or agent buffers). Lower the noisy projects'' forwarding level.'
+      - alert: PlatypusAgentLinkChurn
+        # More than two reconnects per connected agent in 30 minutes.
+        expr: |
+          sum by (instance) (increase(platypus_agent_link_connects_total{job="platypus-server", result="ok"}[30m]))
+            > 2 * clamp_min(max by (instance) (platypus_agents_connected{job="platypus-server"}), 5)
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: Agents keep reconnecting
+          description: '{{ $labels.instance }} saw {{ $value | humanize }} agent link connects in 30 minutes. Check proxy idle timeouts and the agents'' network.'
+      - alert: PlatypusAgentLinkFailures
+        expr: sum by (instance) (rate(platypus_agent_link_connects_total{job="platypus-server", result=~"handshake_failed|error"}[15m])) > 0.1
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: Agent link handshakes fail
+          description: '{{ $labels.instance }} rejects {{ $value | humanize }} agent links/s with handshake or server errors (wrong hostname, rotated server key, or a broken proxy).'
+
+# Grafana dashboards as ConfigMaps for the Grafana sidecar
+# (the bundled Grafana, or kube-prometheus-stack's).
+grafanaDashboards:
+  enabled: true
+  label: grafana_dashboard
+  labelValue: "1"
+  # Folder, through the sidecar's folderAnnotation.
+  folderAnnotation: grafana_folder
+  folder: Platypus
+  # Put them in Grafana's namespace if its sidecar watches only that one.
+  namespace: ""
+
+# Datasources (Prometheus, Loki, Tempo, Pyroscope with UIDs the dashboards
+# expect) as a ConfigMap for the Grafana datasource sidecar. auto: only
+# with the bundled Grafana.
+grafanaDatasources:
+  enabled: auto
+  label: grafana_datasource
+  labelValue: "1"
+  namespace: ""
+
+# ---------------------------------------------------------------------
+# In-cluster observability stack. Every component is on while
+# observability.enabled is true; set observability.<name>.enabled to
+# override one (e.g. observability.loki.enabled: false), and the URL
+# fields to use an existing backend instead. The server's telemetry
+# settings point at whatever is enabled.
+# ---------------------------------------------------------------------
+observability:
+  enabled: true
+  # OTEL_RESOURCE_ATTRIBUTES for the server's traces and logs.
+  resourceAttributes: deployment.environment.name=production
+  prometheus:
+    # enabled: true
+    # Query URL of an existing Prometheus, for the Grafana datasource.
+    url: ""
+  grafana: {}
+    # enabled: true
+  loki:
+    # enabled: true
+    # Existing Loki: datasource URL, and logs are exported (OTLP) to
+    # <url>/otlp/v1/logs unless otlpEndpoint says otherwise.
+    url: ""
+    otlpEndpoint: ""
+  tempo:
+    # enabled: true
+    # Existing Tempo: query URL (datasource) and the OTLP/HTTP traces
+    # endpoint, e.g. http://tempo.monitoring:4318/v1/traces.
+    url: ""
+    otlpEndpoint: ""
+  pyroscope:
+    # enabled: true
+    # Existing Pyroscope: datasource URL and profile push target.
+    url: ""
+
+# Values of the dependency charts. Only what Platypus needs differs from
+# their defaults; see each chart's own values for the rest.
+
+prometheus:
+  alertmanager: {enabled: false}
+  kube-state-metrics: {enabled: false}
+  prometheus-node-exporter: {enabled: false}
+  prometheus-pushgateway: {enabled: false}
+  server:
+    retention: 15d
+    global:
+      scrape_interval: 15s
+      evaluation_interval: 15s
+    persistentVolume:
+      size: 8Gi
+    resources:
+      requests: {cpu: 100m, memory: 256Mi}
+      limits: {memory: 1Gi}
+  # Only Prometheus itself and the Platypus server (below) are scraped.
+  scrapeConfigs:
+    kubernetes-api-servers: {enabled: false}
+    kubernetes-nodes: {enabled: false}
+    kubernetes-nodes-cadvisor: {enabled: false}
+    kubernetes-service-endpoints: {enabled: false}
+    kubernetes-service-endpoints-slow: {enabled: false}
+    prometheus-pushgateway: {enabled: false}
+    kubernetes-services: {enabled: false}
+    kubernetes-pods: {enabled: false}
+    kubernetes-pods-slow: {enabled: false}
+  # The server's ops Service in this release and namespace.
+  extraScrapeConfigs: |
+    - job_name: platypus-server
+      kubernetes_sd_configs:
+        - role: endpoints
+          namespaces:
+            names: [{{ .Release.Namespace | quote }}]
+      relabel_configs:
+        - source_labels:
+            - __meta_kubernetes_service_label_app_kubernetes_io_instance
+            - __meta_kubernetes_service_label_app_kubernetes_io_component
+            - __meta_kubernetes_endpoint_port_name
+          regex: {{ printf "%s;ops;ops" .Release.Name | quote }}
+          action: keep
+        - source_labels: [__meta_kubernetes_namespace]
+          target_label: namespace
+        - source_labels: [__meta_kubernetes_pod_name]
+          target_label: pod
+  serverFiles:
+    alerting_rules.yml:
+      groups: *alertRules
+
+grafana:
+  # The admin password is generated into the Secret <release>-grafana
+  # (key admin-password) unless set here or through admin.existingSecret.
+  adminUser: admin
+  testFramework: {enabled: false}
+  grafana.ini:
+    analytics:
+      reporting_enabled: false
+      check_for_updates: false
+    users:
+      allow_sign_up: false
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      labelValue: "1"
+      folderAnnotation: grafana_folder
+      provider:
+        foldersFromFilesStructure: true
+    datasources:
+      enabled: true
+      label: grafana_datasource
+      labelValue: "1"
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 512Mi}
+
+loki:
+  deploymentMode: Monolithic
+  loki:
+    # Release-scoped names (the chart's default is a fixed "loki").
+    configObjectName: '{{ include "loki.fullname" . }}'
+    generatedConfigObjectName: '{{ include "loki.fullname" . }}'
+    auth_enabled: false
+    commonConfig:
+      replication_factor: 1
+    storage:
+      type: filesystem
+    schemaConfig:
+      configs:
+        - from: "2024-01-01"
+          store: tsdb
+          object_store: filesystem
+          schema: v13
+          index: {prefix: index_, period: 24h}
+    limits_config:
+      retention_period: 336h # 14 days
+      allow_structured_metadata: true
+      otlp_config:
+        # Bounded Platypus attributes become stream labels (as in
+        # deploy/compose/config/loki.yaml).
+        log_attributes:
+          - action: index_label
+            attributes: [service, source]
+    compactor:
+      retention_enabled: true
+      delete_request_store: filesystem
+    analytics:
+      reporting_enabled: false
+  singleBinary:
+    replicas: 1
+    persistence:
+      size: 10Gi
+    resources:
+      requests: {cpu: 100m, memory: 256Mi}
+      limits: {memory: 1Gi}
+  # The scalable targets stay off in Monolithic mode.
+  read: {replicas: 0}
+  write: {replicas: 0}
+  backend: {replicas: 0}
+  gateway: {enabled: false}
+  chunksCache: {enabled: false}
+  resultsCache: {enabled: false}
+  lokiCanary: {enabled: false}
+  test: {enabled: false}
+  sidecar:
+    rules: {enabled: false}
+
+tempo:
+  tempo:
+    reportingEnabled: false
+    retention: 336h # 14 days
+    resources:
+      requests: {cpu: 50m, memory: 128Mi}
+      limits: {memory: 1Gi}
+  persistence:
+    enabled: true
+    size: 10Gi
+
+pyroscope:
+  alloy: {enabled: false}
+  agent: {enabled: false}
+  minio: {enabled: false}
+  pyroscope:
+    persistence:
+      enabled: true
+      size: 10Gi
+    resources:
+      requests: {cpu: 50m, memory: 128Mi}
+      limits: {memory: 1Gi}

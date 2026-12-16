@@ -1,0 +1,6 @@
+# Not part of the packaged chart.
+ci/
+*.orig
+*.swp
+.DS_Store
+.gitignore

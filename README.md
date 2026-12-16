@@ -60,6 +60,12 @@ observability stack (Prometheus, Grafana, Loki, Tempo, Pyroscope) and
 a Caddy reverse proxy with automatic HTTPS. See
 [docs/deploy-compose.md](./docs/deploy-compose.md).
 
+On Kubernetes, the Helm chart (`oci://ghcr.io/wangyihang/charts/platypus`,
+source in [`deploy/helm/platypus`](./deploy/helm/platypus)) runs the
+server as a StatefulSet behind one Ingress hostname, with the same
+observability stack in the cluster, Argo CD examples and a kustomize
+base. See [docs/deploy-kubernetes.md](./docs/deploy-kubernetes.md).
+
 To try the current source instead, `docker-compose.dev.yml` builds the
 server from this checkout and runs a sidecar that publishes dev-signed
 agent binaries and the example plugins:

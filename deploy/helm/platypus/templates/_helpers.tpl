@@ -1,0 +1,174 @@
+{{/* Chart name, truncated for label values. */}}
+{{- define "platypus.name" -}}
+{{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+
+{{/* Fully qualified name: the release name when it already contains the chart name. */}}
+{{- define "platypus.fullname" -}}
+{{- if .Values.fullnameOverride -}}
+{{- .Values.fullnameOverride | trunc 63 | trimSuffix "-" -}}
+{{- else -}}
+{{- $name := default .Chart.Name .Values.nameOverride -}}
+{{- if contains $name .Release.Name -}}
+{{- .Release.Name | trunc 63 | trimSuffix "-" -}}
+{{- else -}}
+{{- printf "%s-%s" .Release.Name $name | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "platypus.chart" -}}
+{{- printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+
+{{- define "platypus.selectorLabels" -}}
+app.kubernetes.io/name: {{ include "platypus.name" . }}
+app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end -}}
+
+{{- define "platypus.labels" -}}
+helm.sh/chart: {{ include "platypus.chart" . }}
+{{ include "platypus.selectorLabels" . }}
+app.kubernetes.io/version: {{ .Chart.AppVersion | replace "+" "_" | trunc 63 | quote }}
+app.kubernetes.io/managed-by: {{ .Release.Service }}
+app.kubernetes.io/part-of: platypus
+{{- end -}}
+
+{{- define "platypus.serviceAccountName" -}}
+{{- if .Values.serviceAccount.create -}}
+{{- default (include "platypus.fullname" .) .Values.serviceAccount.name -}}
+{{- else -}}
+{{- default "default" .Values.serviceAccount.name -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "platypus.image" -}}
+{{- if .Values.image.digest -}}
+{{- printf "%s@%s" .Values.image.repository .Values.image.digest -}}
+{{- else -}}
+{{- printf "%s:%s" .Values.image.repository (default .Chart.AppVersion .Values.image.tag) -}}
+{{- end -}}
+{{- end -}}
+
+{{/* "true" when the server serves plain HTTP behind a TLS-terminating proxy. */}}
+{{- define "platypus.listenPlain" -}}
+{{- $v := toString .Values.server.listenPlain -}}
+{{- if eq $v "auto" -}}
+{{- ternary "true" "false" (or .Values.ingress.enabled .Values.httpRoute.enabled) -}}
+{{- else -}}
+{{- ternary "true" "false" (eq $v "true") -}}
+{{- end -}}
+{{- end -}}
+
+{{/* host:port agents dial. */}}
+{{- define "platypus.externalAddr" -}}
+{{- if .Values.externalAddr -}}
+{{- .Values.externalAddr -}}
+{{- else if .Values.hostname -}}
+{{- printf "%s:443" .Values.hostname -}}
+{{- else -}}
+{{- printf "%s.%s.svc.cluster.local:%d" (include "platypus.fullname" .) .Release.Namespace (int .Values.service.port) -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "platypus.kekSecretName" -}}
+{{- default (printf "%s-kek" (include "platypus.fullname" .)) .Values.kek.existingSecret -}}
+{{- end -}}
+
+{{- define "platypus.secretsName" -}}
+{{- default (printf "%s-secrets" (include "platypus.fullname" .)) .Values.secrets.existingSecret -}}
+{{- end -}}
+
+{{- define "platypus.tlsSecretName" -}}
+{{- default (printf "%s-tls" (include "platypus.fullname" .)) .Values.ingress.tls.secretName -}}
+{{- end -}}
+
+{{/*
+Whether an observability component is deployed, mirroring the
+dependency conditions in Chart.yaml: observability.<name>.enabled when
+set, else observability.enabled.
+*/}}
+{{- define "platypus.obs.enabled" -}}
+{{- $root := index . 0 -}}
+{{- $name := index . 1 -}}
+{{- $c := index $root.Values.observability $name | default dict -}}
+{{- if hasKey $c "enabled" -}}
+{{- ternary "true" "" (eq (toString $c.enabled) "true") -}}
+{{- else -}}
+{{- ternary "true" "" (eq (toString $root.Values.observability.enabled) "true") -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Full name of a dependency chart, as its own fullname helper computes
+it (fullnameOverride, else the release name when it contains the chart
+name, else <release>-<chart>).
+*/}}
+{{- define "platypus.subchartFullname" -}}
+{{- $root := index . 0 -}}
+{{- $chart := index . 1 -}}
+{{- $v := index $root.Values $chart | default dict -}}
+{{- if $v.fullnameOverride -}}
+{{- $v.fullnameOverride | trunc 63 | trimSuffix "-" -}}
+{{- else -}}
+{{- $name := default $chart $v.nameOverride -}}
+{{- if contains $name $root.Release.Name -}}
+{{- $root.Release.Name | trunc 63 | trimSuffix "-" -}}
+{{- else -}}
+{{- printf "%s-%s" $root.Release.Name $name | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/* In-cluster base URLs of the bundled backends ("" when not deployed). */}}
+{{- define "platypus.obs.prometheusURL" -}}
+{{- if include "platypus.obs.enabled" (list . "prometheus") -}}
+{{- $server := .Values.prometheus.server | default dict -}}
+{{- $svc := printf "%s-server" (include "platypus.subchartFullname" (list . "prometheus")) -}}
+{{- if $server.fullnameOverride }}{{ $svc = $server.fullnameOverride }}{{ end -}}
+{{- printf "http://%s.%s.svc:80" $svc .Release.Namespace -}}
+{{- else -}}
+{{- .Values.observability.prometheus.url -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "platypus.obs.lokiURL" -}}
+{{- if include "platypus.obs.enabled" (list . "loki") -}}
+{{- printf "http://%s.%s.svc:3100" (include "platypus.subchartFullname" (list . "loki")) .Release.Namespace -}}
+{{- else -}}
+{{- .Values.observability.loki.url -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "platypus.obs.tempoURL" -}}
+{{- if include "platypus.obs.enabled" (list . "tempo") -}}
+{{- printf "http://%s.%s.svc:3200" (include "platypus.subchartFullname" (list . "tempo")) .Release.Namespace -}}
+{{- else -}}
+{{- .Values.observability.tempo.url -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "platypus.obs.pyroscopeURL" -}}
+{{- if include "platypus.obs.enabled" (list . "pyroscope") -}}
+{{- printf "http://%s.%s.svc:4040" (include "platypus.subchartFullname" (list . "pyroscope")) .Release.Namespace -}}
+{{- else -}}
+{{- .Values.observability.pyroscope.url -}}
+{{- end -}}
+{{- end -}}
+
+{{/* Where the server exports traces, logs and profiles ("" = off). */}}
+{{- define "platypus.obs.tracesEndpoint" -}}
+{{- if include "platypus.obs.enabled" (list . "tempo") -}}
+{{- printf "http://%s.%s.svc:4318/v1/traces" (include "platypus.subchartFullname" (list . "tempo")) .Release.Namespace -}}
+{{- else -}}
+{{- .Values.observability.tempo.otlpEndpoint -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "platypus.obs.logsEndpoint" -}}
+{{- if .Values.observability.loki.otlpEndpoint -}}
+{{- .Values.observability.loki.otlpEndpoint -}}
+{{- else -}}
+{{- with include "platypus.obs.lokiURL" . }}{{ printf "%s/otlp/v1/logs" (trimSuffix "/" .) }}{{ end -}}
+{{- end -}}
+{{- end -}}

@@ -1,0 +1,44 @@
+{{- /*
+Dashboards and datasources for a Grafana sidecar. The files under
+files/grafana are copies of deploy/grafana (scripts/task gen -- helm).
+*/}}
+{{- $fullname := include "platypus.fullname" . }}
+{{- if .Values.grafanaDashboards.enabled }}
+{{- range $path, $_ := .Files.Glob "files/grafana/dashboards/*.json" }}
+{{- $base := base $path | trimSuffix ".json" }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ printf "%s-dashboard-%s" $fullname (trimPrefix "platypus-" $base) | trunc 63 | trimSuffix "-" }}
+  namespace: {{ default $.Release.Namespace $.Values.grafanaDashboards.namespace }}
+  labels:
+    {{- include "platypus.labels" $ | nindent 4 }}
+    {{ $.Values.grafanaDashboards.label }}: {{ $.Values.grafanaDashboards.labelValue | quote }}
+  annotations:
+    {{ $.Values.grafanaDashboards.folderAnnotation }}: {{ $.Values.grafanaDashboards.folder | quote }}
+data:
+  {{ base $path }}: |-
+    {{- $.Files.Get $path | nindent 4 }}
+{{- end }}
+{{- end }}
+{{- $ds := toString .Values.grafanaDatasources.enabled }}
+{{- if or (eq $ds "true") (and (eq $ds "auto") (include "platypus.obs.enabled" (list . "grafana"))) }}
+{{- $file := .Files.Get "files/grafana/provisioning/datasources/platypus.yaml" }}
+{{- $file = replace "${PLATYPUS_PROMETHEUS_URL}" (include "platypus.obs.prometheusURL" .) $file }}
+{{- $file = replace "${PLATYPUS_LOKI_URL}" (include "platypus.obs.lokiURL" .) $file }}
+{{- $file = replace "${PLATYPUS_TEMPO_URL}" (include "platypus.obs.tempoURL" .) $file }}
+{{- $file = replace "${PLATYPUS_PYROSCOPE_URL}" (include "platypus.obs.pyroscopeURL" .) $file }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $fullname }}-grafana-datasources
+  namespace: {{ default .Release.Namespace .Values.grafanaDatasources.namespace }}
+  labels:
+    {{- include "platypus.labels" . | nindent 4 }}
+    {{ .Values.grafanaDatasources.label }}: {{ .Values.grafanaDatasources.labelValue | quote }}
+data:
+  platypus.yaml: |-
+    {{- $file | nindent 4 }}
+{{- end }}

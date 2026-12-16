@@ -1,0 +1,3 @@
+# Dependencies are fetched by `helm dependency build` from Chart.lock;
+# only the lock file is committed.
+charts/

@@ -1,0 +1,11 @@
+# Values deploy/kustomize/render.sh renders deploy/kustomize/base from.
+# Edit this file, then run scripts/task gen -- helm and commit the result.
+hostname: platypus.example.com
+ingress:
+  enabled: true
+kek:
+  existingSecret: platypus-kek
+observability:
+  enabled: false
+grafanaDashboards:
+  enabled: false

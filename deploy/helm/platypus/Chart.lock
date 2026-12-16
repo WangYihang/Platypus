@@ -1,0 +1,18 @@
+dependencies:
+- name: prometheus
+  repository: https://prometheus-community.github.io/helm-charts
+  version: 31.3.1
+- name: grafana
+  repository: https://grafana-community.github.io/helm-charts
+  version: 15.1.0
+- name: loki
+  repository: https://grafana-community.github.io/helm-charts
+  version: 22.1.1
+- name: tempo
+  repository: https://grafana-community.github.io/helm-charts
+  version: 3.2.2
+- name: pyroscope
+  repository: https://grafana.github.io/helm-charts
+  version: 2.5.1
+digest: sha256:b06bec0d4bb8cada235520854d06c82663b146e5b72acba921f487e13f67634d
+generated: "2026-12-16T22:41:50.116030326Z"

@@ -1,0 +1,25 @@
+# Lint case: Ingress + cert-manager, existing secrets, Prometheus Operator
+# objects, no in-cluster observability stack.
+hostname: platypus.example.com
+agentHostnames: [platypus.internal.example.com]
+ingress:
+  enabled: true
+  className: nginx
+  certManager:
+    issuer: letsencrypt
+kek:
+  existingSecret: platypus-kek
+secrets:
+  existingSecret: platypus-secrets
+observability:
+  enabled: false
+metrics:
+  serviceMonitor: {enabled: true}
+  prometheusRule: {enabled: true}
+podDisruptionBudget:
+  enabled: true
+networkPolicy:
+  ingressFrom:
+    - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress-nginx}}
+  metricsFrom:
+    - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}

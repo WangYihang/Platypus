@@ -1,0 +1,44 @@
+# Variant: the chart straight from this Git repository (a tag, or a
+# branch to follow development). Argo CD runs `helm dependency build`
+# itself from Chart.lock. Create the same Secrets first as for
+# application.yaml.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: platypus
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/WangYihang/Platypus.git
+    targetRevision: v2.0.0-rc.1
+    path: deploy/helm/platypus
+    helm:
+      releaseName: platypus
+      valuesObject:
+        hostname: platypus.example.com
+        ingress:
+          enabled: true
+          className: nginx
+          certManager:
+            issuer: letsencrypt
+        kek:
+          existingSecret: platypus-kek
+        # The bundled Grafana would also generate its admin password on
+        # every render; keep it in a Secret too (keys admin-user,
+        # admin-password), or set observability.grafana.enabled: false.
+        grafana:
+          admin:
+            existingSecret: platypus-grafana-admin
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: platypus
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

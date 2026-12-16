@@ -201,6 +201,28 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   healthchecks (the image has no shell). `task compose:smoke` brings the
   stack up and checks it; `task lint -- docs` runs `docker compose
   config` over both Compose files when Docker is installed.
+- **#422** Kubernetes deployment ([docs/deploy-kubernetes.md](docs/deploy-kubernetes.md)):
+  the Helm chart `deploy/helm/platypus` (published as
+  `oci://ghcr.io/wangyihang/charts/platypus` by `task release`) runs the
+  server as a one-replica StatefulSet (schema-enforced) with a PVC, a
+  ConfigMap for the YAML config, the KEK from an existing Secret or
+  generated once (kept by `lookup`, immutable, kept on uninstall),
+  probes on the ops port, a hardened pod (uid 65532, read-only root,
+  no capabilities, no API token), NetworkPolicy, optional PDB,
+  ServiceMonitor and PrometheusRule (server down, not ready, log ingest
+  drops, agent link churn and failures) and Grafana dashboard
+  ConfigMaps. One hostname: an Ingress (ingress-nginx, Traefik,
+  cert-manager) or Gateway API HTTPRoute terminates TLS and the server
+  runs with `--listen-plain`; agents dial `<hostname>:443`. With
+  `observability.enabled` (default) Prometheus, Grafana, Loki, Tempo
+  and Pyroscope are installed as pinned dependencies (`Chart.lock`),
+  with the shared dashboards and datasources, and the server exports
+  traces, logs and profiles to them; each can point at an existing
+  backend instead. Argo CD Applications (`deploy/argocd`, OCI and Git)
+  and a generated kustomize base (`deploy/kustomize`). `task gen --
+  helm` syncs the Grafana copies and the kustomize base, `task lint --
+  docs` runs `helm lint`/`helm template` over several value sets when
+  helm is installed, and `task k8s:smoke` installs the chart into kind.
 
 ### Changes
 

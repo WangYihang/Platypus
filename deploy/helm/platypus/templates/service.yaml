@@ -1,0 +1,60 @@
+{{- $fullname := include "platypus.fullname" . }}
+{{- $plain := eq (include "platypus.listenPlain" .) "true" }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fullname }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "platypus.labels" . | nindent 4 }}
+    app.kubernetes.io/component: server
+  {{- with .Values.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.service.type }}
+  {{- with .Values.service.loadBalancerClass }}
+  loadBalancerClass: {{ . }}
+  {{- end }}
+  {{- with .Values.service.loadBalancerSourceRanges }}
+  loadBalancerSourceRanges:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with .Values.service.externalTrafficPolicy }}
+  externalTrafficPolicy: {{ . }}
+  {{- end }}
+  selector:
+    {{- include "platypus.selectorLabels" . | nindent 4 }}
+  ports:
+    # Web UI, API, install scripts and agent links (WebSocket).
+    - name: {{ ternary "http" "https" $plain }}
+      port: {{ .Values.service.port }}
+      targetPort: {{ ternary "http" "https" $plain }}
+      appProtocol: {{ ternary "http" "https" $plain }}
+      protocol: TCP
+      {{- if and .Values.service.nodePort (ne .Values.service.type "ClusterIP") }}
+      nodePort: {{ .Values.service.nodePort }}
+      {{- end }}
+---
+# The ops listener (/metrics, /debug/pprof/, probes): cluster-internal,
+# never exposed. Headless; also the StatefulSet's governing Service.
+# Not-ready pods stay listed so Prometheus keeps scraping them.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fullname }}-ops
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "platypus.labels" . | nindent 4 }}
+    app.kubernetes.io/component: ops
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    {{- include "platypus.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: ops
+      port: {{ .Values.server.opsPort }}
+      targetPort: ops
+      protocol: TCP

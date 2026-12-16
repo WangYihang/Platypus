@@ -1,0 +1,70 @@
+# Argo CD Application for Platypus from the released Helm chart (OCI).
+# docs/deploy-kubernetes.md#argo-cd explains it. Before the first sync,
+# create the KEK Secret yourself (or with Sealed Secrets / External
+# Secrets): Argo CD renders the chart with `helm template`, where the
+# chart cannot see an existing Secret, so it must not generate the key.
+#
+#   kubectl create namespace platypus
+#   kubectl -n platypus create secret generic platypus-kek \
+#     --from-literal=ca.kek="$(openssl rand -hex 32)"
+#   kubectl -n platypus create secret generic platypus-grafana-admin \
+#     --from-literal=admin-user=admin --from-literal=admin-password="$(openssl rand -base64 24)"
+#
+# Argo CD reads Helm charts from an OCI registry through a repository
+# declared with enableOCI (the first document below).
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ghcr-wangyihang-charts
+  namespace: argocd
+  labels:
+    argocd.argoproj.io/secret-type: repository
+stringData:
+  type: helm
+  name: ghcr-wangyihang-charts
+  url: ghcr.io/wangyihang/charts
+  enableOCI: "true"
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: platypus
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    # OCI Helm repository: repoURL without the oci:// scheme and without
+    # the chart name; chart names it.
+    repoURL: ghcr.io/wangyihang/charts
+    chart: platypus
+    targetRevision: 2.0.0-rc.1
+    helm:
+      releaseName: platypus
+      valuesObject:
+        hostname: platypus.example.com
+        ingress:
+          enabled: true
+          className: nginx
+          certManager:
+            issuer: letsencrypt
+        kek:
+          existingSecret: platypus-kek
+        # The bundled Grafana would also generate its admin password on
+        # every render; keep it in a Secret too (keys admin-user,
+        # admin-password), or set observability.grafana.enabled: false.
+        grafana:
+          admin:
+            existingSecret: platypus-grafana-admin
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: platypus
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      # The Grafana dashboards ConfigMaps are large for client-side apply.
+      - ServerSideApply=true

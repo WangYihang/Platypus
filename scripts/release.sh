@@ -165,8 +165,14 @@ fi
 if [ -d "$CHART_DIR" ]; then
   need helm 'https://helm.sh/docs/intro/install/'
   step "helm chart $CHART_DIR"
+  # The chart's Grafana copies must match deploy/grafana, and its
+  # dependencies (Chart.lock) are packaged into the .tgz.
+  deploy/helm/sync-grafana.sh --check || die "run scripts/task gen -- helm and commit the result"
+  deploy/helm/deps.sh
   mkdir -p dist/helm
-  helm package "$CHART_DIR" --version "${VERSION#v}" --app-version "$VERSION" -d dist/helm
+  # Chart version = release version without the "v"; appVersion is the
+  # chart's default image tag (no "+" in image tags, as above).
+  helm package "$CHART_DIR" --version "${VERSION#v}" --app-version "${VERSION//+/-}" -d dist/helm
   if [ "$snapshot" = 0 ]; then
     helm push dist/helm/platypus-"${VERSION#v}".tgz "$CHART_REPO"
   fi
