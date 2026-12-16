@@ -2,6 +2,8 @@ syntax = "proto3";
 package platypus.v2;
 option go_package = "github.com/WangYihang/Platypus/pkg/proto/v2;v2pb";
 
+import "sys_info.proto";
+
 // Enroll messages are exchanged over a normal HTTPS POST to
 // /api/v1/agents/enroll, not over the yamux link. An agent that
 // does not yet hold a valid client certificate authenticates with
@@ -81,6 +83,10 @@ message EnrollRequest {
   string product_name     = 43;
   string bios_vendor      = 44;
   string bios_version     = 45;
+
+  // Plugin-runtime support advertisement (#406); same value the agent
+  // later returns on every SysInfo refresh. Absent = legacy agent.
+  AgentSupport agent_support = 50;
 }
 
 message EnrollResponse {

@@ -80,8 +80,12 @@ func (h *AgentPluginsHandler) Install(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "signature_b64: " + err.Error()})
 		return
 	}
+	req, reqErr := pluginRequirements.ForBytes(body.PluginID, body.Version, wasmBytes)
+	if refuseIncompatibleInstall(c, h.db, c.Param("agent_id"), body.PluginID, body.Version, req, reqErr) {
+		return
+	}
 
-	req := &v2pb.PluginMgmtRequest{
+	mgmtReq := &v2pb.PluginMgmtRequest{
 		Op: &v2pb.PluginMgmtRequest_Install{Install: &v2pb.PluginInstallRequest{
 			PluginId:        body.PluginID,
 			Version:         body.Version,
@@ -93,7 +97,7 @@ func (h *AgentPluginsHandler) Install(c *gin.Context) {
 			Actor:               "user:" + claims.UserID,
 		}},
 	}
-	stream, _, ok := h.openMgmtStream(c, req, "plugins-install")
+	stream, _, ok := h.openMgmtStream(c, mgmtReq, "plugins-install")
 	if !ok {
 		return
 	}

@@ -1,0 +1,235 @@
+package plugincompat
+
+import (
+	"sort"
+	"strings"
+)
+
+// Wasm import modules a plugin may reference.
+const (
+	// ModulePlatypus is the namespace of the agent's own host
+	// functions (internal/agent/plugin/host_funcs.go).
+	ModulePlatypus = "platypus"
+	// ModuleExtismKernel is the extism runtime kernel (alloc, input,
+	// output, var, config, log, ...). The agent gets it from the extism
+	// go-sdk it links, not from its own registration table.
+	ModuleExtismKernel = "extism:host/env"
+	// ModuleExtismUser is extism's default namespace for host
+	// functions. The agent registers nothing there, so an import from
+	// it can never resolve.
+	ModuleExtismUser = "extism:host/user"
+	// ModuleWASI is WASI preview 1. Every agent enables it
+	// (internal/agent/plugin/loader.go: EnableWasi).
+	ModuleWASI = "wasi_snapshot_preview1"
+)
+
+// Feature flags an agent may advertise for protocol changes that are
+// not host functions.
+const (
+	// FeatureContinuation: the agent's typed-RPC bridge knows the
+	// `continuation` field resumable jobs (#404) put on typed requests
+	// (ConfigAuditRequest.continuation). An agent without it rejects
+	// that field, so a resumable job on it would fail mid-way.
+	FeatureContinuation = "plugin_continuation"
+)
+
+// Advertisement is what an agent reports about its plugin runtime: the
+// names of the host functions it registers under ModulePlatypus, and
+// its feature flags. A nil *Advertisement means the agent reported
+// nothing (built before #406), see Resolve.
+type Advertisement struct {
+	HostFunctions []string `json:"host_functions"`
+	Features      []string `json:"features"`
+}
+
+// LegacyHostFunctions are the host functions every agent built before
+// #406 registers: the registration table as it stood before #403 added
+// host_fs_listdir_page (git log -p internal/agent/plugin/host_funcs.go,
+// commit ec9538b). This is a historical snapshot and never grows; an
+// agent that registers more says so in its Advertisement.
+var LegacyHostFunctions = []string{
+	"host_log",
+	"host_kv_get",
+	"host_kv_put",
+	"host_fs_read",
+	"host_fs_read_range",
+	"host_fs_listdir",
+	"host_fs_stat",
+	"host_fs_write",
+	"host_fs_mkdir",
+	"host_fs_chmod",
+	"host_fs_delete",
+	"host_fs_rename",
+	"host_exec",
+	"host_uname",
+	"host_http",
+	"host_stream_read",
+	"host_stream_write",
+	"host_stream_close",
+	"host_fs_write_range",
+	"host_process_spawn",
+	"host_process_relay",
+	"host_process_kill",
+	"host_net_dial",
+	"host_net_relay",
+	"host_net_close",
+	"host_net_listen",
+	"host_net_accept",
+}
+
+// ExtismKernelFunctions are the functions the extism kernel module
+// (ModuleExtismKernel) exports in extism go-sdk v1.7.1, the version
+// every agent so far has linked. The agent cannot enumerate them at
+// runtime (the go-sdk keeps the module private), so the server checks
+// kernel imports against this list; a plugin built with a PDK that
+// needs a newer kernel function is reported as needing an agent
+// upgrade instead of failing to load. When the agent moves to a go-sdk
+// that adds kernel functions, advertise them with a feature flag.
+var ExtismKernelFunctions = []string{
+	"alloc", "free", "length", "length_unsafe", "reset",
+	"load_u8", "load_u64", "store_u8", "store_u64",
+	"input_load_u8", "input_load_u64", "input_set", "input_length", "input_offset",
+	"output_set", "output_length", "output_offset",
+	"error_set", "error_get", "memory_bytes",
+	"config_get", "var_get", "var_set",
+	"http_request", "http_status_code", "http_headers",
+	"get_log_level", "log_trace", "log_debug", "log_info", "log_warn", "log_error",
+}
+
+// Support is an agent's resolved support set.
+type Support struct {
+	// Legacy is true when the agent advertised nothing; the sets then
+	// hold the legacy defaults.
+	Legacy        bool
+	HostFunctions map[string]bool
+	Features      map[string]bool
+}
+
+// Resolve turns an advertisement into a Support. nil means a legacy
+// agent: only LegacyHostFunctions and no features.
+func Resolve(adv *Advertisement) Support {
+	if adv == nil {
+		return Support{Legacy: true, HostFunctions: toSet(LegacyHostFunctions), Features: map[string]bool{}}
+	}
+	return Support{HostFunctions: toSet(adv.HostFunctions), Features: toSet(adv.Features)}
+}
+
+// HasFeature reports whether the agent advertised the feature flag.
+func (s Support) HasFeature(f string) bool { return s.Features[f] }
+
+// Requirements is what a plugin build needs from the agent, read from
+// its wasm import section.
+type Requirements struct {
+	// HostFunctions are the ModulePlatypus imports.
+	HostFunctions []string
+	// Kernel are the ModuleExtismKernel imports.
+	Kernel []string
+	// Unresolvable are imports from modules no agent provides, as
+	// "module::name".
+	Unresolvable []string
+}
+
+var kernelSet = toSet(ExtismKernelFunctions)
+
+// RequirementsOf groups a module's imports by provider. WASI imports
+// are dropped: every agent provides WASI.
+func RequirementsOf(imports []Import) Requirements {
+	var req Requirements
+	for _, im := range imports {
+		switch im.Module {
+		case ModulePlatypus:
+			req.HostFunctions = append(req.HostFunctions, im.Name)
+		case ModuleExtismKernel:
+			req.Kernel = append(req.Kernel, im.Name)
+		case ModuleWASI:
+		default:
+			req.Unresolvable = append(req.Unresolvable, im.Module+"::"+im.Name)
+		}
+	}
+	req.HostFunctions = sortedUnique(req.HostFunctions)
+	req.Kernel = sortedUnique(req.Kernel)
+	req.Unresolvable = sortedUnique(req.Unresolvable)
+	return req
+}
+
+// Verdict is the result of checking a plugin build against an agent.
+type Verdict struct {
+	// Missing lists what the agent lacks: platypus host function
+	// names bare, kernel functions as "extism:host/env::name",
+	// unresolvable imports as "module::name", features as
+	// "feature <name>".
+	Missing []string
+	// Unsupported is true when an import can never resolve on any
+	// agent (unknown module); upgrading the agent will not help.
+	Unsupported bool
+}
+
+// OK reports whether the agent can run the plugin.
+func (v Verdict) OK() bool { return len(v.Missing) == 0 }
+
+// Reason is the operator-facing explanation, e.g.
+// "needs agent upgrade: missing host_fs_listdir_page". Empty when OK.
+func (v Verdict) Reason() string {
+	if v.OK() {
+		return ""
+	}
+	if v.Unsupported {
+		return "unsupported plugin: imports " + strings.Join(v.Missing, ", ") + " that no agent provides"
+	}
+	return NeedsUpgradePrefix + "missing " + strings.Join(v.Missing, ", ")
+}
+
+// NeedsUpgradePrefix starts every "agent too old" reason, so callers
+// and the UI can recognise it.
+const NeedsUpgradePrefix = "needs agent upgrade: "
+
+// Check reports what the agent lacks to load a plugin with req.
+func Check(req Requirements, s Support) Verdict {
+	var v Verdict
+	if len(req.Unresolvable) > 0 {
+		v.Unsupported = true
+		v.Missing = append(v.Missing, req.Unresolvable...)
+		return v
+	}
+	for _, f := range req.HostFunctions {
+		if !s.HostFunctions[f] {
+			v.Missing = append(v.Missing, f)
+		}
+	}
+	for _, f := range req.Kernel {
+		if !kernelSet[f] {
+			v.Missing = append(v.Missing, ModuleExtismKernel+"::"+f)
+		}
+	}
+	return v
+}
+
+// CheckFeature reports whether the agent has feature f.
+func CheckFeature(f string, s Support) Verdict {
+	if s.HasFeature(f) {
+		return Verdict{}
+	}
+	return Verdict{Missing: []string{"feature " + f}}
+}
+
+func toSet(xs []string) map[string]bool {
+	m := make(map[string]bool, len(xs))
+	for _, x := range xs {
+		m[x] = true
+	}
+	return m
+}
+
+func sortedUnique(xs []string) []string {
+	if len(xs) == 0 {
+		return nil
+	}
+	sort.Strings(xs)
+	out := xs[:1]
+	for _, x := range xs[1:] {
+		if x != out[len(out)-1] {
+			out = append(out, x)
+		}
+	}
+	return out
+}

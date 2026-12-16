@@ -101,6 +101,23 @@ snake_case and lowerCamelCase spellings are the same.
 - **Server restart:** jobs are stored in the database. After a restart,
   the runner re-runs the interrupted segment from the last token.
 
+## Agent requirements
+
+Resumable jobs need an agent that advertises the `plugin_continuation`
+feature flag. Older agents reject the `continuation` field on typed
+requests, so the job would fail mid-way. Instead:
+
+- Starting a job on such an agent returns `409` with
+  `"code": "needs_agent_upgrade"` and the error
+  `needs agent upgrade: missing feature plugin_continuation`.
+- A schedule firing for such an agent records a `failed` job carrying the
+  same reason, and fires normally once the agent is upgraded.
+- An active job whose agent no longer advertises the flag fails with the
+  same reason before its next segment.
+
+An agent advertises its features on enroll and on every reconnect; see
+`internal/plugincompat`.
+
 ## Schedules
 
 A schedule starts a fresh job (a new round, with no token) when it is

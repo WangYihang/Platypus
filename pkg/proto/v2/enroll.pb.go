@@ -85,6 +85,9 @@ type EnrollRequest struct {
 	ProductName   string `protobuf:"bytes,43,opt,name=product_name,json=productName,proto3" json:"product_name,omitempty"`
 	BiosVendor    string `protobuf:"bytes,44,opt,name=bios_vendor,json=biosVendor,proto3" json:"bios_vendor,omitempty"`
 	BiosVersion   string `protobuf:"bytes,45,opt,name=bios_version,json=biosVersion,proto3" json:"bios_version,omitempty"`
+	// Plugin-runtime support advertisement (#406); same value the agent
+	// later returns on every SysInfo refresh. Absent = legacy agent.
+	AgentSupport  *AgentSupport `protobuf:"bytes,50,opt,name=agent_support,json=agentSupport,proto3" json:"agent_support,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -315,6 +318,13 @@ func (x *EnrollRequest) GetBiosVersion() string {
 	return ""
 }
 
+func (x *EnrollRequest) GetAgentSupport() *AgentSupport {
+	if x != nil {
+		return x.AgentSupport
+	}
+	return nil
+}
+
 type EnrollResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// PEM-encoded agent leaf certificate, signed by the project CA.
@@ -404,7 +414,7 @@ var File_enroll_proto protoreflect.FileDescriptor
 
 const file_enroll_proto_rawDesc = "" +
 	"\n" +
-	"\fenroll.proto\x12\vplatypus.v2\"\x8e\a\n" +
+	"\fenroll.proto\x12\vplatypus.v2\x1a\x0esys_info.proto\"\xce\a\n" +
 	"\rEnrollRequest\x12\x10\n" +
 	"\x03pat\x18\x01 \x01(\tR\x03pat\x12\x17\n" +
 	"\acsr_pem\x18\x02 \x01(\fR\x06csrPem\x12\x1a\n" +
@@ -438,7 +448,8 @@ const file_enroll_proto_rawDesc = "" +
 	"\fproduct_name\x18+ \x01(\tR\vproductName\x12\x1f\n" +
 	"\vbios_vendor\x18, \x01(\tR\n" +
 	"biosVendor\x12!\n" +
-	"\fbios_version\x18- \x01(\tR\vbiosVersion\"\xa8\x01\n" +
+	"\fbios_version\x18- \x01(\tR\vbiosVersion\x12>\n" +
+	"\ragent_support\x182 \x01(\v2\x19.platypus.v2.AgentSupportR\fagentSupport\"\xa8\x01\n" +
 	"\x0eEnrollResponse\x12\x19\n" +
 	"\bcert_pem\x18\x01 \x01(\fR\acertPem\x12\x15\n" +
 	"\x06ca_pem\x18\x02 \x01(\fR\x05caPem\x12\x19\n" +
@@ -463,13 +474,15 @@ var file_enroll_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
 var file_enroll_proto_goTypes = []any{
 	(*EnrollRequest)(nil),  // 0: platypus.v2.EnrollRequest
 	(*EnrollResponse)(nil), // 1: platypus.v2.EnrollResponse
+	(*AgentSupport)(nil),   // 2: platypus.v2.AgentSupport
 }
 var file_enroll_proto_depIdxs = []int32{
-	0, // [0:0] is the sub-list for method output_type
-	0, // [0:0] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	2, // 0: platypus.v2.EnrollRequest.agent_support:type_name -> platypus.v2.AgentSupport
+	1, // [1:1] is the sub-list for method output_type
+	1, // [1:1] is the sub-list for method input_type
+	1, // [1:1] is the sub-list for extension type_name
+	1, // [1:1] is the sub-list for extension extendee
+	0, // [0:1] is the sub-list for field type_name
 }
 
 func init() { file_enroll_proto_init() }
@@ -477,6 +490,7 @@ func file_enroll_proto_init() {
 	if File_enroll_proto != nil {
 		return
 	}
+	file_sys_info_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

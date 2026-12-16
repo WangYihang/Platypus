@@ -219,6 +219,14 @@ func upsertHostFromEnroll(ctx context.Context, db *storage.DB, redeemed *enrollm
 	if err != nil {
 		return err
 	}
+	// What the agent can run (#406). Absent on agents built before
+	// it, which stores NULL = legacy. Every SysInfo refresh rewrites
+	// it, so this only matters until the first reconnect.
+	if host.AgentID != "" {
+		if err := db.Hosts().SetAgentSupport(ctx, host.AgentID, advertisementFromProto(req.GetAgentSupport())); err != nil {
+			return fmt.Errorf("set agent support: %w", err)
+		}
+	}
 	// Stamp the operator's system-plugin allowlist onto the row so
 	// the link-handler reconciler can diff against it on every
 	// connect. Skip when no specs were carried (PAT minted

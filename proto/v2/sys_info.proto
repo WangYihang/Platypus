@@ -179,4 +179,25 @@ message SysInfoResponse {
   // platforms; runtime stats (utilization, VRAM used) come from
   // nvidia-smi when it's on PATH.
   repeated GPUInfo gpus    = 140;
+
+  // What this agent binary can run (#406). Set by the agent itself,
+  // not by the sys-info plugin, and set even when `error` is: the
+  // server needs it to decide which plugin versions it may push, and
+  // a missing sys-info plugin is one of the things it then fixes.
+  // Absent on agents built before #406; the server treats those as
+  // "legacy" (see internal/plugincompat).
+  AgentSupport agent_support = 150;
+}
+
+// AgentSupport is what an agent advertises about its plugin runtime,
+// so the server can avoid pushing a plugin version the agent cannot
+// load or a request shape it would reject.
+message AgentSupport {
+  // Names of the host functions the agent registers in the wasm
+  // import namespace "platypus" (e.g. "host_fs_listdir_page"). Derived
+  // from the agent's registration table, never hand-maintained.
+  repeated string host_functions = 1;
+  // Protocol features that are not host functions, e.g.
+  // "plugin_continuation" (the #404 continuation field on typed RPCs).
+  repeated string features = 2;
 }

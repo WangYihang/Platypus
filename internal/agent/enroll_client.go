@@ -132,6 +132,7 @@ func Enroll(ctx context.Context, opts EnrollOptions) (*EnrollResult, error) {
 		enrollReq.ProductName = s.ProductName
 		enrollReq.BiosVendor = s.BiosVendor
 		enrollReq.BiosVersion = s.BiosVersion
+		enrollReq.AgentSupport = s.AgentSupport
 	}
 	reqBody, err := proto.Marshal(enrollReq)
 	if err != nil {

@@ -168,13 +168,17 @@ func (r *Runner) ValidateRequest(pluginID, method string, req []byte) ([]byte, e
 
 // Start persists a new running job, due immediately. Returns
 // storage.ErrActiveJobExists when the (agent, plugin, method) already
-// has an active job.
+// has an active job, and a *NeedsAgentUpgradeError (errors.Is
+// ErrNeedsAgentUpgrade) when the agent lacks RequiredFeature.
 func (r *Runner) Start(ctx context.Context, req StartRequest) (*storage.ResumableJob, error) {
 	if req.ProjectID == "" || req.AgentID == "" || req.PluginID == "" || req.Method == "" {
 		return nil, errors.New("resumable: project, agent, plugin and method are required")
 	}
 	norm, err := r.ValidateRequest(req.PluginID, req.Method, req.Request)
 	if err != nil {
+		return nil, err
+	}
+	if err := r.checkAgentSupport(ctx, req.AgentID); err != nil {
 		return nil, err
 	}
 	pause := req.Pause
@@ -347,6 +351,21 @@ func (r *Runner) runSegment(parent, segCtx context.Context, id string) {
 		return
 	}
 	if !storage.IsActiveResumableState(job.State) || job.NextRunAt > r.clock.Now().UnixMilli() {
+		return
+	}
+	// A job started before the agent was checked (or an agent since
+	// downgraded) fails here with the reason, not mid-way on a
+	// request shape the agent rejects.
+	if err := r.checkAgentSupport(parent, job.AgentID); errors.Is(err, ErrNeedsAgentUpgrade) {
+		nowMs := r.clock.Now().UnixMilli()
+		job.State = storage.ResumableStateFailed
+		job.Error = err.Error()
+		job.UpdatedAt = nowMs
+		job.FinishedAt = nowMs
+		if _, uerr := repo.UpdateActive(parent, job, false); uerr != nil {
+			r.logger.Warn("save segment", "job_id", job.ID, "error", uerr.Error())
+		}
+		r.logger.Info("job.refused", "job_id", job.ID, "agent_id", job.AgentID, "reason", err.Error())
 		return
 	}
 
@@ -547,8 +566,33 @@ func (r *Runner) fireSchedule(ctx context.Context, sc *storage.ResumableJobSched
 		switch {
 		case errors.Is(err, storage.ErrActiveJobExists):
 			r.logger.Info("schedule.skip_active", "schedule_id", sc.ID, "agent_id", t.agentID)
+		case errors.Is(err, ErrNeedsAgentUpgrade):
+			r.recordRefusedFiring(ctx, sc, t, err)
 		case err != nil:
 			r.logger.Warn("schedule.start", "schedule_id", sc.ID, "agent_id", t.agentID, "error", err.Error())
 		}
 	}
+}
+
+// recordRefusedFiring stores a schedule firing the agent cannot run as
+// a failed job carrying the reason, so the operator sees it in the job
+// list instead of the schedule silently doing nothing for that agent.
+func (r *Runner) recordRefusedFiring(ctx context.Context, sc *storage.ResumableJobSchedule, t target, reason error) {
+	now := r.clock.Now().UnixMilli()
+	job := &storage.ResumableJob{
+		ID: uuid.NewString(), ProjectID: sc.ProjectID, HostID: t.hostID, AgentID: t.agentID,
+		PluginID: sc.PluginID, Method: sc.Method, RequestJSON: sc.RequestJSON,
+		State: storage.ResumableStateFailed, Error: reason.Error(), PauseMs: sc.PauseMs,
+		ScheduleID: sc.ID, CreatedBy: sc.CreatedBy,
+		CreatedAt: now, UpdatedAt: now, NextRunAt: now, FinishedAt: now,
+	}
+	if job.RequestJSON == "" {
+		job.RequestJSON = "{}"
+	}
+	if err := r.db.ResumableJobs().Create(ctx, job); err != nil {
+		r.logger.Warn("schedule.refused", "schedule_id", sc.ID, "agent_id", t.agentID, "error", err.Error())
+		return
+	}
+	r.logger.Info("schedule.refused", "schedule_id", sc.ID, "agent_id", t.agentID,
+		"job_id", job.ID, "reason", reason.Error())
 }

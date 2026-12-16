@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+    AlertTriangle,
     Download,
     Loader2,
     MoreHorizontal,
@@ -36,7 +37,9 @@ import { palette, space } from "../../layout/theme";
 import { humanizeError } from "../../lib/humanizeError";
 import {
     InstalledPlugin,
+    PluginInstallBlock,
     enablePlugin,
+    getPluginCompat,
     installFromSystem,
     listPlugins,
     uninstallPlugin,
@@ -128,6 +131,19 @@ export default function PluginsTab({
         retry: false,
     });
 
+    // Plugin versions the server holds back from this agent because
+    // the agent is too old to run them (#406). Read from the DB, so
+    // it shows while the agent is offline too. Best-effort: a failure
+    // here just hides the notices.
+    const compatKey = ["agent-plugin-compat", projectID, agentID] as const;
+    const compat = useQuery({
+        queryKey: compatKey,
+        queryFn: () => getPluginCompat(projectID, agentID),
+        enabled: active && agentID !== "",
+        refetchOnWindowFocus: false,
+        retry: false,
+    });
+
     const enable = useMutation({
         mutationFn: (vars: { id: string; enabled: boolean }) =>
             enablePlugin(projectID, agentID, vars.id, vars.enabled),
@@ -173,6 +189,7 @@ export default function PluginsTab({
         onSuccess: (_res, vars) => {
             toast.success(`Installed ${vars.p.name}`);
             void queryClient.invalidateQueries({ queryKey });
+            void queryClient.invalidateQueries({ queryKey: compatKey });
         },
         onError: (err) => toast.error(humanizeError(err)),
     });
@@ -189,6 +206,19 @@ export default function PluginsTab({
     const installedIDs = useMemo(
         () => new Set(list.map((p) => p.id)),
         [list],
+    );
+    const blocks = useMemo(
+        () => compat.data?.blocks ?? [],
+        [compat.data],
+    );
+    const blockByID = useMemo(
+        () => new Map(blocks.map((b) => [b.plugin_id, b])),
+        [blocks],
+    );
+    // Held back and not installed at all: no row to attach to above.
+    const heldBackOnly = useMemo(
+        () => blocks.filter((b) => !installedIDs.has(b.plugin_id)),
+        [blocks, installedIDs],
     );
     // Available = system catalog minus installed minus OS-mismatched.
     // os_targets empty / undefined ≡ "applies everywhere" → always
@@ -276,12 +306,54 @@ export default function PluginsTab({
                             <PluginRow
                                 key={p.id}
                                 plugin={p}
+                                block={blockByID.get(p.id)}
                                 onToggle={(next) =>
                                     enable.mutate({ id: p.id, enabled: next })
                                 }
                                 onUninstall={() => setConfirming(p)}
                                 onViewLogs={() => setLogsTarget(p)}
                             />
+                        ))}
+                    </ul>
+                </section>
+            )}
+
+            {heldBackOnly.length > 0 && (
+                <section>
+                    <SectionHeading>
+                        Held back ({heldBackOnly.length})
+                    </SectionHeading>
+                    <ul
+                        style={{
+                            listStyle: "none",
+                            padding: 0,
+                            margin: 0,
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: space[2],
+                        }}
+                    >
+                        {heldBackOnly.map((b) => (
+                            <li
+                                key={b.plugin_id}
+                                style={{
+                                    border: `1px solid ${palette.border}`,
+                                    borderRadius: 8,
+                                    padding: space[3],
+                                    background: palette.surface,
+                                }}
+                            >
+                                <div
+                                    style={{
+                                        fontSize: 11,
+                                        color: palette.textMuted,
+                                        fontFamily: "monospace",
+                                    }}
+                                >
+                                    {b.plugin_id}
+                                </div>
+                                <HeldBackNotice block={b} />
+                            </li>
                         ))}
                     </ul>
                 </section>
@@ -385,13 +457,44 @@ export default function PluginsTab({
     );
 }
 
+/**
+ * HeldBackNotice explains why the server is not putting a plugin
+ * version on this agent, e.g. "v2.0.3 held back: needs agent upgrade:
+ * missing host_fs_listdir_page".
+ */
+function HeldBackNotice({ block }: { block: PluginInstallBlock }) {
+    return (
+        <div
+            role="status"
+            data-testid={`held-back-${block.plugin_id}`}
+            style={{
+                display: "flex",
+                alignItems: "flex-start",
+                gap: space[1],
+                marginTop: space[1],
+                fontSize: 12,
+                color: palette.warning,
+                lineHeight: 1.4,
+            }}
+        >
+            <AlertTriangle className="size-3.5 shrink-0" style={{ marginTop: 2 }} />
+            <span>
+                v{block.version} held back: {block.reason}
+            </span>
+        </div>
+    );
+}
+
 function PluginRow({
     plugin,
+    block,
     onToggle,
     onUninstall,
     onViewLogs,
 }: {
     plugin: InstalledPlugin;
+    /** Set when a newer version is held back from this agent. */
+    block?: PluginInstallBlock;
     onToggle: (next: boolean) => void;
     onUninstall: () => void;
     onViewLogs: () => void;
@@ -438,6 +541,7 @@ function PluginRow({
                 >
                     {plugin.id}
                 </div>
+                {block && <HeldBackNotice block={block} />}
                 {plugin.granted_capabilities.length > 0 && (
                     <div
                         style={{

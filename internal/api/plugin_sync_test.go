@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"crypto/rand"
 	"encoding/base64"
 	"errors"
 	"io"
@@ -15,6 +14,7 @@ import (
 
 	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/plugincompat/wasmtest"
 	"github.com/WangYihang/Platypus/internal/server/sysplugins"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -173,8 +173,8 @@ signature:
 	if err := os.WriteFile(filepath.Join(dir, "plugin.yaml"), []byte(manifest), 0o644); err != nil {
 		t.Fatalf("write manifest: %v", err)
 	}
-	wasm := make([]byte, 16)
-	_, _ = rand.Read(wasm)
+	// A valid, import-free module: the reconciler parses imports (#406).
+	wasm := wasmtest.Module()
 	if err := os.WriteFile(filepath.Join(dir, "plugin.wasm"), wasm, 0o644); err != nil {
 		t.Fatalf("write wasm: %v", err)
 	}
@@ -227,8 +227,8 @@ signature:
 	if err := os.WriteFile(filepath.Join(dir, "plugin.yaml"), []byte(manifest), 0o644); err != nil {
 		t.Fatalf("write manifest: %v", err)
 	}
-	wasm := make([]byte, 16)
-	_, _ = rand.Read(wasm)
+	// A valid, import-free module: the reconciler parses imports (#406).
+	wasm := wasmtest.Module()
 	if err := os.WriteFile(filepath.Join(dir, "plugin.wasm"), wasm, 0o644); err != nil {
 		t.Fatalf("write wasm: %v", err)
 	}
@@ -270,7 +270,7 @@ func TestReconcileSystemPlugins_MandatoryCoreOnly(t *testing.T) {
 	stageBundle(t, root, "com.platypus.sys-info", "2.0.0", []string{"sysinfo"})
 
 	sess := &fakeSession{installedVersions: nil}
-	if err := reconcileSystemPlugins(context.Background(), sess, "agent-1", nil, "linux", "amd64", os.DirFS(filepath.Join(dataDir, "system-plugins"))); err != nil {
+	if err := reconcileSystemPlugins(context.Background(), sess, "agent-1", nil, "linux", "amd64", os.DirFS(filepath.Join(dataDir, "system-plugins")), nil); err != nil {
 		t.Fatalf("reconcile: %v", err)
 	}
 	// Expect: 1 list call + 1 install call for sys-info.
@@ -295,7 +295,7 @@ func TestReconcileSystemPlugins_BaselinePicksPlusCore(t *testing.T) {
 
 	sess := &fakeSession{installedVersions: nil}
 	baseline := specsOf("com.platypus.sys-files-read", "com.platypus.sys-process")
-	if err := reconcileSystemPlugins(context.Background(), sess, "agent-1", baseline, "linux", "amd64", os.DirFS(filepath.Join(dataDir, "system-plugins"))); err != nil {
+	if err := reconcileSystemPlugins(context.Background(), sess, "agent-1", baseline, "linux", "amd64", os.DirFS(filepath.Join(dataDir, "system-plugins")), nil); err != nil {
 		t.Fatalf("reconcile: %v", err)
 	}
 	// list + 3 installs (baseline 2 + mandatory 1).
@@ -333,7 +333,7 @@ func TestReconcileSystemPlugins_AlreadyInstalledIsNoOp(t *testing.T) {
 
 	sess := &fakeSession{installedVersions: map[string]string{"com.platypus.sys-info": "2.0.0"}}
 	if err := reconcileSystemPlugins(context.Background(), sess, "agent-1",
-		specsOf("com.platypus.sys-info"), "linux", "amd64", os.DirFS(filepath.Join(dataDir, "system-plugins"))); err != nil {
+		specsOf("com.platypus.sys-info"), "linux", "amd64", os.DirFS(filepath.Join(dataDir, "system-plugins")), nil); err != nil {
 		t.Fatalf("reconcile: %v", err)
 	}
 	// list only; nothing missing.
@@ -353,7 +353,7 @@ func TestReconcileSystemPlugins_VersionMismatchTriggersUpgrade(t *testing.T) {
 		"com.platypus.sys-info": "1.0.0",
 	}}
 	if err := reconcileSystemPlugins(context.Background(), sess, "agent-1",
-		specsOf("com.platypus.sys-info"), "linux", "amd64", os.DirFS(filepath.Join(dataDir, "system-plugins"))); err != nil {
+		specsOf("com.platypus.sys-info"), "linux", "amd64", os.DirFS(filepath.Join(dataDir, "system-plugins")), nil); err != nil {
 		t.Fatalf("reconcile: %v", err)
 	}
 	// list + install (the upgrade).
@@ -374,7 +374,7 @@ func TestReconcileSystemPlugins_MissingFromBundleIsLoggedNotFatal(t *testing.T) 
 
 	sess := &fakeSession{installedVersions: nil}
 	baseline := specsOf("com.platypus.sys-files-read") // not staged
-	if err := reconcileSystemPlugins(context.Background(), sess, "agent-1", baseline, "linux", "amd64", os.DirFS(filepath.Join(dataDir, "system-plugins"))); err != nil {
+	if err := reconcileSystemPlugins(context.Background(), sess, "agent-1", baseline, "linux", "amd64", os.DirFS(filepath.Join(dataDir, "system-plugins")), nil); err != nil {
 		t.Fatalf("reconcile should not error on missing bundle entry: %v", err)
 	}
 	// list + sys-info install only; missing baseline entry is skipped.
@@ -399,7 +399,7 @@ func TestReconcileSystemPlugins_MissingFromBundleIsLoggedNotFatal(t *testing.T) 
 func TestReconcileSystemPlugins_PrebuiltEmbed(t *testing.T) {
 	bundle := sysplugins.PrebuiltFS()
 	sess := &fakeSession{installedVersions: nil}
-	if err := reconcileSystemPlugins(context.Background(), sess, "agent-1", nil, "linux", "amd64", bundle); err != nil {
+	if err := reconcileSystemPlugins(context.Background(), sess, "agent-1", nil, "linux", "amd64", bundle, nil); err != nil {
 		t.Fatalf("reconcile against PrebuiltFS: %v", err)
 	}
 	// 1 list + 1 install (sys-info, the mandatory entry).
@@ -414,7 +414,7 @@ func TestReconcileSystemPlugins_PrebuiltEmbed(t *testing.T) {
 func TestReconcileSystemPlugins_NoBundleDirShortCircuits(t *testing.T) {
 	sess := &fakeSession{}
 	if err := reconcileSystemPlugins(context.Background(), sess, "agent-1",
-		specsOf("com.platypus.sys-info"), "linux", "amd64", nil); err != nil {
+		specsOf("com.platypus.sys-info"), "linux", "amd64", nil, nil); err != nil {
 		t.Fatalf("reconcile with nil bundle: %v", err)
 	}
 	if len(sess.calls) != 0 {
@@ -464,7 +464,7 @@ func TestReconcileSystemPlugins_SkipsByOSTarget(t *testing.T) {
 	sess := &fakeSession{installedVersions: nil}
 	baseline := specsOf("com.platypus.sys-systemd-linux")
 	if err := reconcileSystemPlugins(context.Background(), sess, "agent-1",
-		baseline, "darwin", "amd64", os.DirFS(root)); err != nil {
+		baseline, "darwin", "amd64", os.DirFS(root), nil); err != nil {
 		t.Fatalf("reconcile: %v", err)
 	}
 	// Expect: list + 1 install (only sys-info; systemd-linux skipped on darwin).
@@ -488,7 +488,7 @@ func TestReconcileSystemPlugins_PushesMatchingOSTarget(t *testing.T) {
 	sess := &fakeSession{installedVersions: nil}
 	baseline := specsOf("com.platypus.sys-systemd-linux")
 	if err := reconcileSystemPlugins(context.Background(), sess, "agent-1",
-		baseline, "linux", "amd64", os.DirFS(root)); err != nil {
+		baseline, "linux", "amd64", os.DirFS(root), nil); err != nil {
 		t.Fatalf("reconcile: %v", err)
 	}
 	// list + 2 installs (sys-info + systemd-linux).
@@ -509,7 +509,7 @@ func TestReconcileSystemPlugins_SkipsByArchTarget(t *testing.T) {
 	sess := &fakeSession{installedVersions: nil}
 	baseline := specsOf("com.platypus.amd64-only")
 	if err := reconcileSystemPlugins(context.Background(), sess, "agent-1",
-		baseline, "linux", "arm64", os.DirFS(root)); err != nil {
+		baseline, "linux", "arm64", os.DirFS(root), nil); err != nil {
 		t.Fatalf("reconcile: %v", err)
 	}
 	// Only sys-info installs on the arm64 agent.
@@ -535,7 +535,7 @@ func TestReconcileSystemPlugins_EmptyAgentOSAllowsAll(t *testing.T) {
 	sess := &fakeSession{installedVersions: nil}
 	baseline := specsOf("com.platypus.sys-systemd-linux")
 	if err := reconcileSystemPlugins(context.Background(), sess, "agent-1",
-		baseline, "" /*agentOS unknown*/, "" /*agentArch unknown*/, os.DirFS(root)); err != nil {
+		baseline, "" /*agentOS unknown*/, "" /*agentArch unknown*/, os.DirFS(root), nil); err != nil {
 		t.Fatalf("reconcile: %v", err)
 	}
 	if len(sess.calls) != 3 {
@@ -569,7 +569,7 @@ func TestReconcileSystemPlugins_ForwardsConfigJsonFromHostSpecs(t *testing.T) {
 	sess := &fakeSession{installedVersions: nil}
 	if err := reconcileSystemPlugins(
 		context.Background(), sess, "agent-1", specs, "linux", "amd64",
-		os.DirFS(filepath.Join(dataDir, "system-plugins")),
+		os.DirFS(filepath.Join(dataDir, "system-plugins")), nil,
 	); err != nil {
 		t.Fatalf("reconcile: %v", err)
 	}
@@ -616,7 +616,7 @@ func TestReconcileSystemPlugins_NoConfigStaysNoConfig(t *testing.T) {
 	sess := &fakeSession{installedVersions: nil}
 	if err := reconcileSystemPlugins(
 		context.Background(), sess, "agent-1", specs, "linux", "amd64",
-		os.DirFS(filepath.Join(dataDir, "system-plugins")),
+		os.DirFS(filepath.Join(dataDir, "system-plugins")), nil,
 	); err != nil {
 		t.Fatalf("reconcile: %v", err)
 	}

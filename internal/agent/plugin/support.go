@@ -1,0 +1,53 @@
+package plugin
+
+import (
+	"sort"
+
+	"github.com/WangYihang/Platypus/internal/plugincompat"
+	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
+)
+
+// HostFunctionNames returns the names of the host functions this agent
+// registers in the "platypus" import namespace, sorted. It is read off
+// the registration table (buildHostFunctions) itself, so the
+// advertisement can never drift from what a plugin can actually import.
+// Building the table only creates closures; nothing is invoked.
+func HostFunctionNames() []string {
+	fns := (&pluginCtx{}).buildHostFunctions()
+	out := make([]string, 0, len(fns))
+	for _, f := range fns {
+		if f.Namespace == hostNamespace {
+			out = append(out, f.Name)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// SupportedFeatures returns the protocol feature flags this agent
+// build implements (see plugincompat.Feature*). Add a flag here when a
+// change that is not a host function needs the server to know which
+// agents have it.
+func SupportedFeatures() []string {
+	return []string{
+		// The typed-RPC bridge round-trips ConfigAuditRequest /
+		// ConfigAuditResponse through protojson with this build's
+		// generated code, which knows their `continuation` fields.
+		plugincompat.FeatureContinuation,
+	}
+}
+
+// Advertisement is what this agent reports to the server on enroll and
+// on every SysInfo refresh.
+func Advertisement() plugincompat.Advertisement {
+	return plugincompat.Advertisement{
+		HostFunctions: HostFunctionNames(),
+		Features:      SupportedFeatures(),
+	}
+}
+
+// AdvertisementProto is Advertisement in its wire form.
+func AdvertisementProto() *v2pb.AgentSupport {
+	a := Advertisement()
+	return &v2pb.AgentSupport{HostFunctions: a.HostFunctions, Features: a.Features}
+}

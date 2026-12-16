@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 )
@@ -151,6 +152,12 @@ func newFixture(t *testing.T, total int) *fixture {
 	})
 	if err != nil {
 		t.Fatalf("host: %v", err)
+	}
+	// A current agent: it advertises the continuation feature (#406).
+	if err := db.Hosts().SetAgentSupport(ctx, "agent-1", &plugincompat.Advertisement{
+		Features: []string{plugincompat.FeatureContinuation},
+	}); err != nil {
+		t.Fatalf("agent support: %v", err)
 	}
 	f := &fixture{
 		db:       db,
@@ -579,5 +586,98 @@ func TestNextRun(t *testing.T) {
 	next, _ = NextRun(storage.ScheduleEveryDaily, prev, now)
 	if !next.Equal(prev.Add(72 * time.Hour)) {
 		t.Fatalf("daily catch-up = %v", next)
+	}
+}
+
+// --- agent compatibility (#406) ---
+
+func TestRunner_RefusesAgentWithoutContinuationFeature(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, 3)
+	ctx := context.Background()
+	// The agent re-advertises as a pre-#406 build: nothing.
+	if err := f.db.Hosts().SetAgentSupport(ctx, f.agentID, nil); err != nil {
+		t.Fatal(err)
+	}
+	_, err := f.r.Start(ctx, StartRequest{
+		ProjectID: f.project, HostID: f.hostID, AgentID: f.agentID,
+		PluginID: "com.example.scan", Method: "scan", Request: []byte(`{}`),
+	})
+	var nu *NeedsAgentUpgradeError
+	if !errors.Is(err, ErrNeedsAgentUpgrade) || !errors.As(err, &nu) ||
+		err.Error() != "needs agent upgrade: missing feature plugin_continuation" {
+		t.Fatalf("start on legacy agent: err = %v", err)
+	}
+	if jobs, _ := f.db.ResumableJobs().List(ctx, storage.ResumableJobFilter{ProjectID: f.project}); len(jobs) != 0 {
+		t.Fatalf("refused start persisted %d jobs", len(jobs))
+	}
+	// Unknown agent (no host row): legacy too.
+	if _, err := f.r.Start(ctx, StartRequest{
+		ProjectID: f.project, AgentID: "ghost", PluginID: "p", Method: "m",
+	}); !errors.Is(err, ErrNeedsAgentUpgrade) {
+		t.Fatalf("start on unknown agent: err = %v", err)
+	}
+	// An advertisement without the flag is refused as well.
+	_ = f.db.Hosts().SetAgentSupport(ctx, f.agentID, &plugincompat.Advertisement{HostFunctions: []string{"host_log"}})
+	if _, err := f.r.Start(ctx, StartRequest{
+		ProjectID: f.project, AgentID: f.agentID, PluginID: "p", Method: "m",
+	}); !errors.Is(err, ErrNeedsAgentUpgrade) {
+		t.Fatalf("start without the flag: err = %v", err)
+	}
+	if n := len(f.inv.tokens()); n != 0 {
+		t.Fatalf("invoker called %d times", n)
+	}
+}
+
+func TestRunner_ScheduleFiringOnLegacyAgentRecordsFailedJob(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, 3)
+	ctx := context.Background()
+	_ = f.db.Hosts().SetAgentSupport(ctx, f.agentID, nil)
+	sc := &storage.ResumableJobSchedule{
+		ID: "s1", ProjectID: f.project, AgentID: f.agentID, PluginID: "com.example.scan", Method: "scan",
+		RequestJSON: `{}`, Every: storage.ScheduleEveryHourly, Enabled: true,
+		NextRunAt: f.clock.Now().UnixMilli(), CreatedAt: f.clock.Now().UnixMilli(),
+	}
+	if err := f.db.ResumableJobs().CreateSchedule(ctx, sc); err != nil {
+		t.Fatal(err)
+	}
+	f.step()
+	jobs, _ := f.db.ResumableJobs().List(ctx, storage.ResumableJobFilter{ProjectID: f.project})
+	if len(jobs) != 1 || jobs[0].State != storage.ResumableStateFailed ||
+		jobs[0].Error != "needs agent upgrade: missing feature plugin_continuation" || jobs[0].ScheduleID != "s1" {
+		t.Fatalf("jobs = %+v", jobs)
+	}
+	if n := len(f.inv.tokens()); n != 0 {
+		t.Fatalf("invoker called %d times", n)
+	}
+	// Once the agent upgrades, the next firing runs.
+	_ = f.db.Hosts().SetAgentSupport(ctx, f.agentID, &plugincompat.Advertisement{
+		Features: []string{plugincompat.FeatureContinuation},
+	})
+	f.clock.Advance(time.Hour)
+	f.step()
+	jobs, _ = f.db.ResumableJobs().List(ctx, storage.ResumableJobFilter{ProjectID: f.project, State: storage.ResumableStateRunning})
+	if len(jobs) != 1 || len(f.inv.tokens()) != 1 {
+		t.Fatalf("after upgrade: running jobs = %d, calls = %d", len(jobs), len(f.inv.tokens()))
+	}
+}
+
+func TestRunner_ActiveJobFailsWhenAgentLosesFeature(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, 5)
+	ctx := context.Background()
+	j := f.start(t)
+	f.step() // segment 1
+	// The agent is downgraded to a build without the feature.
+	_ = f.db.Hosts().SetAgentSupport(ctx, f.agentID, nil)
+	f.clock.Advance(time.Minute)
+	f.step()
+	got := f.job(t, j.ID)
+	if got.State != storage.ResumableStateFailed || got.Error != "needs agent upgrade: missing feature plugin_continuation" {
+		t.Fatalf("job = %+v", got)
+	}
+	if n := len(f.inv.tokens()); n != 1 {
+		t.Fatalf("invoker called %d times; want 1", n)
 	}
 }

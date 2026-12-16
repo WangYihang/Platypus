@@ -242,6 +242,7 @@ func main() {
 			BuildCommit:     version.Commit,
 			BuildDate:       version.Date,
 			ProtocolVersion: link.ProtocolVersion,
+			AgentSupport:    pluginrt.AdvertisementProto(),
 		})
 		if err != nil {
 			// Approval gate: the agent is enrolled but the operator

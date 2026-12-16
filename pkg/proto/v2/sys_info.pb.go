@@ -515,7 +515,14 @@ type SysInfoResponse struct {
 	// Graphics adapters. Static fields populated via /sys or WMI on all
 	// platforms; runtime stats (utilization, VRAM used) come from
 	// nvidia-smi when it's on PATH.
-	Gpus          []*GPUInfo `protobuf:"bytes,140,rep,name=gpus,proto3" json:"gpus,omitempty"`
+	Gpus []*GPUInfo `protobuf:"bytes,140,rep,name=gpus,proto3" json:"gpus,omitempty"`
+	// What this agent binary can run (#406). Set by the agent itself,
+	// not by the sys-info plugin, and set even when `error` is: the
+	// server needs it to decide which plugin versions it may push, and
+	// a missing sys-info plugin is one of the things it then fixes.
+	// Absent on agents built before #406; the server treats those as
+	// "legacy" (see internal/plugincompat).
+	AgentSupport  *AgentSupport `protobuf:"bytes,150,opt,name=agent_support,json=agentSupport,proto3" json:"agent_support,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -928,6 +935,73 @@ func (x *SysInfoResponse) GetGpus() []*GPUInfo {
 	return nil
 }
 
+func (x *SysInfoResponse) GetAgentSupport() *AgentSupport {
+	if x != nil {
+		return x.AgentSupport
+	}
+	return nil
+}
+
+// AgentSupport is what an agent advertises about its plugin runtime,
+// so the server can avoid pushing a plugin version the agent cannot
+// load or a request shape it would reject.
+type AgentSupport struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Names of the host functions the agent registers in the wasm
+	// import namespace "platypus" (e.g. "host_fs_listdir_page"). Derived
+	// from the agent's registration table, never hand-maintained.
+	HostFunctions []string `protobuf:"bytes,1,rep,name=host_functions,json=hostFunctions,proto3" json:"host_functions,omitempty"`
+	// Protocol features that are not host functions, e.g.
+	// "plugin_continuation" (the #404 continuation field on typed RPCs).
+	Features      []string `protobuf:"bytes,2,rep,name=features,proto3" json:"features,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AgentSupport) Reset() {
+	*x = AgentSupport{}
+	mi := &file_sys_info_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgentSupport) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgentSupport) ProtoMessage() {}
+
+func (x *AgentSupport) ProtoReflect() protoreflect.Message {
+	mi := &file_sys_info_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgentSupport.ProtoReflect.Descriptor instead.
+func (*AgentSupport) Descriptor() ([]byte, []int) {
+	return file_sys_info_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *AgentSupport) GetHostFunctions() []string {
+	if x != nil {
+		return x.HostFunctions
+	}
+	return nil
+}
+
+func (x *AgentSupport) GetFeatures() []string {
+	if x != nil {
+		return x.Features
+	}
+	return nil
+}
+
 var File_sys_info_proto protoreflect.FileDescriptor
 
 const file_sys_info_proto_rawDesc = "" +
@@ -970,7 +1044,7 @@ const file_sys_info_proto_rawDesc = "" +
 	"\x06bus_id\x18\b \x01(\tR\x05busId\x12\x12\n" +
 	"\x04uuid\x18\t \x01(\tR\x04uuid\x12\x14\n" +
 	"\x05index\x18\n" +
-	" \x01(\rR\x05index\"\xc4\x0f\n" +
+	" \x01(\rR\x05index\"\x85\x10\n" +
 	"\x0fSysInfoResponse\x12\x0e\n" +
 	"\x02os\x18\x01 \x01(\tR\x02os\x12\x12\n" +
 	"\x04arch\x18\x02 \x01(\tR\x04arch\x12\x1a\n" +
@@ -1038,10 +1112,14 @@ const file_sys_info_proto_rawDesc = "" +
 	"biosVendor\x12\"\n" +
 	"\fbios_version\x18\x87\x01 \x01(\tR\vbiosVersion\x12,\n" +
 	"\x11container_runtime\x18\x88\x01 \x01(\tR\x10containerRuntime\x12)\n" +
-	"\x04gpus\x18\x8c\x01 \x03(\v2\x14.platypus.v2.GPUInfoR\x04gpus\x1aD\n" +
+	"\x04gpus\x18\x8c\x01 \x03(\v2\x14.platypus.v2.GPUInfoR\x04gpus\x12?\n" +
+	"\ragent_support\x18\x96\x01 \x01(\v2\x19.platypus.v2.AgentSupportR\fagentSupport\x1aD\n" +
 	"\x16NetworkInterfacesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B2Z0github.com/WangYihang/Platypus/pkg/proto/v2;v2pbb\x06proto3"
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"Q\n" +
+	"\fAgentSupport\x12%\n" +
+	"\x0ehost_functions\x18\x01 \x03(\tR\rhostFunctions\x12\x1a\n" +
+	"\bfeatures\x18\x02 \x03(\tR\bfeaturesB2Z0github.com/WangYihang/Platypus/pkg/proto/v2;v2pbb\x06proto3"
 
 var (
 	file_sys_info_proto_rawDescOnce sync.Once
@@ -1055,7 +1133,7 @@ func file_sys_info_proto_rawDescGZIP() []byte {
 	return file_sys_info_proto_rawDescData
 }
 
-var file_sys_info_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_sys_info_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_sys_info_proto_goTypes = []any{
 	(*SysInfoRequest)(nil),   // 0: platypus.v2.SysInfoRequest
 	(*NetworkInterface)(nil), // 1: platypus.v2.NetworkInterface
@@ -1063,19 +1141,21 @@ var file_sys_info_proto_goTypes = []any{
 	(*UserSession)(nil),      // 3: platypus.v2.UserSession
 	(*GPUInfo)(nil),          // 4: platypus.v2.GPUInfo
 	(*SysInfoResponse)(nil),  // 5: platypus.v2.SysInfoResponse
-	nil,                      // 6: platypus.v2.SysInfoResponse.NetworkInterfacesEntry
+	(*AgentSupport)(nil),     // 6: platypus.v2.AgentSupport
+	nil,                      // 7: platypus.v2.SysInfoResponse.NetworkInterfacesEntry
 }
 var file_sys_info_proto_depIdxs = []int32{
-	6, // 0: platypus.v2.SysInfoResponse.network_interfaces:type_name -> platypus.v2.SysInfoResponse.NetworkInterfacesEntry
+	7, // 0: platypus.v2.SysInfoResponse.network_interfaces:type_name -> platypus.v2.SysInfoResponse.NetworkInterfacesEntry
 	1, // 1: platypus.v2.SysInfoResponse.interfaces:type_name -> platypus.v2.NetworkInterface
 	2, // 2: platypus.v2.SysInfoResponse.disks:type_name -> platypus.v2.DiskPartition
 	3, // 3: platypus.v2.SysInfoResponse.users:type_name -> platypus.v2.UserSession
 	4, // 4: platypus.v2.SysInfoResponse.gpus:type_name -> platypus.v2.GPUInfo
-	5, // [5:5] is the sub-list for method output_type
-	5, // [5:5] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	6, // 5: platypus.v2.SysInfoResponse.agent_support:type_name -> platypus.v2.AgentSupport
+	6, // [6:6] is the sub-list for method output_type
+	6, // [6:6] is the sub-list for method input_type
+	6, // [6:6] is the sub-list for extension type_name
+	6, // [6:6] is the sub-list for extension extendee
+	0, // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_sys_info_proto_init() }
@@ -1089,7 +1169,7 @@ func file_sys_info_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_sys_info_proto_rawDesc), len(file_sys_info_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   7,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

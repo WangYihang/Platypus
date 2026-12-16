@@ -15,6 +15,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -34,6 +35,16 @@ type AgentPluginsHandler struct {
 	catalog      MarketplaceCatalog // optional; when nil install_marketplace returns 503
 	fetcher      ArtefactFetcher    // optional; defaults to net/http when nil
 	systemBundle fs.FS              // optional; when nil install_system returns 503
+	// db (optional) supplies the agent's plugin-runtime advertisement
+	// (#406) for the install compatibility check and the recorded
+	// install blocks. Without it every agent is treated as legacy.
+	db *storage.DB
+}
+
+// WithDB attaches the database the compatibility check reads.
+func (h *AgentPluginsHandler) WithDB(db *storage.DB) *AgentPluginsHandler {
+	h.db = db
+	return h
 }
 
 // MarketplaceCatalog is the catalog interface install_marketplace
@@ -208,5 +219,6 @@ func RegisterV1AgentPluginRoutes(engine *gin.Engine, h *AgentPluginsHandler, rba
 		admin.DELETE("/:agent_id/plugins/:plugin_id", h.Uninstall)
 		admin.PATCH("/:agent_id/plugins/:plugin_id", h.Enable)
 		admin.GET("/:agent_id/plugins/:plugin_id/logs", h.Logs)
+		admin.GET("/:agent_id/plugin_compat", h.Compat)
 	}
 }

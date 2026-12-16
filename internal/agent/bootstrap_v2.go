@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"github.com/WangYihang/Platypus/internal/link"
+	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
 // BootstrapV2Options bundles everything BootstrapV2 might need for
@@ -49,6 +50,13 @@ type BootstrapV2Options struct {
 	// internal/link.ProtocolVersion. The server compares against
 	// its MinSupportedProtocolVersion at enroll time.
 	ProtocolVersion uint32
+
+	// AgentSupport is the plugin-runtime advertisement (#406) sent
+	// with the enroll request. Set by main from
+	// internal/agent/plugin.AdvertisementProto (this package cannot
+	// import that one). nil sends nothing, which the server reads as
+	// a legacy agent until the first SysInfo refresh.
+	AgentSupport *v2pb.AgentSupport
 }
 
 // BootstrapV2 returns a live link.Session, running the full agent-
@@ -183,6 +191,7 @@ func enrollAndPersist(ctx context.Context, opts BootstrapV2Options) (*Identity, 
 	// these into the hosts row; future on-demand refreshes go via
 	// the SysInfo RPC.
 	snap := CollectSysInfo(ctx)
+	snap.AgentSupport = opts.AgentSupport
 	res, err := Enroll(ctx, EnrollOptions{
 		ServerURL:       opts.EnrollURL,
 		PAT:             opts.PAT,

@@ -6,12 +6,14 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/optoken"
+	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/resumable"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -91,8 +93,21 @@ func TestResumableJobs_Lifecycle(t *testing.T) {
 		t.Fatalf("negative pause = %d", w.Code)
 	}
 
-	// Start.
+	// A legacy agent (advertised nothing, #406) is refused up front.
 	w := probeReqWithPath(r, "POST", base, tok, body)
+	if w.Code != http.StatusConflict ||
+		!strings.Contains(w.Body.String(), `"code":"needs_agent_upgrade"`) ||
+		!strings.Contains(w.Body.String(), "needs agent upgrade: missing feature plugin_continuation") {
+		t.Fatalf("start on legacy agent = %d %s", w.Code, w.Body)
+	}
+	if err := db.Hosts().SetAgentSupport(ctx, "agent-1", &plugincompat.Advertisement{
+		Features: []string{plugincompat.FeatureContinuation},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Start.
+	w = probeReqWithPath(r, "POST", base, tok, body)
 	if w.Code != http.StatusCreated {
 		t.Fatalf("start = %d %s", w.Code, w.Body)
 	}

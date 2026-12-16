@@ -151,6 +151,26 @@ memory is bounded by one page rather than by the directory's size.
 plugins. It returns only the first 10,000 entries in name order and
 gives no cursor; new plugins should use `host_fs_listdir_page`.
 
+### Host functions and older agents
+
+The agent resolves a plugin's imports when it loads it, so a build that
+imports a host function an agent does not register cannot load there.
+Each agent therefore reports the host functions it registers and a few
+feature flags (`internal/agent/plugin/support.go`). The server reads
+the import section of your wasm and will not install a build on an agent
+that lacks something it imports. The agent keeps the version it has, and
+the plugin page shows the reason, for example
+`v2.0.3 held back: needs agent upgrade: missing host_fs_listdir_page`.
+Agents that report nothing (built before this check) are assumed to have
+every host function except `host_fs_listdir_page`. A manual, marketplace
+or system install of such a build is refused with HTTP 409 and
+`"code": "needs_agent_upgrade"`. Imports from `extism:host/user` or any
+other unknown module are refused on every agent. Logic lives in
+`internal/plugincompat`.
+
+So importing a new host function raises the agent version your plugin
+needs.
+
 ### What the sandbox refuses
 
 WebAssembly's linear memory means anything not exposed via a host

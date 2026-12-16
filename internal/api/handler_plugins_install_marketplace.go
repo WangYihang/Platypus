@@ -108,6 +108,11 @@ func (h *AgentPluginsHandler) InstallFromMarketplace(c *gin.Context) {
 		return
 	}
 	publisherPubkey := row.PublisherPubkey
+
+	compatReq, compatErr := pluginRequirements.ForBytes(body.PluginID, body.Version, wasmBytes)
+	if refuseIncompatibleInstall(c, h.db, c.Param("agent_id"), body.PluginID, body.Version, compatReq, compatErr) {
+		return
+	}
 	_ = fetchCtx // reserved if the publisher key ever needs a separate fetch
 
 	// Stream into the same agent endpoint the inline-source path

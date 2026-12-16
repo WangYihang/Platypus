@@ -32,6 +32,7 @@ vi.mock("../../lib/api/agents/plugins", () => ({
     uninstallPlugin: vi.fn(),
     pluginLogs: vi.fn(),
     installFromSystem: vi.fn(),
+    getPluginCompat: vi.fn(),
 }));
 
 vi.mock("../../lib/api/system_plugins", () => ({
@@ -44,6 +45,7 @@ import {
     uninstallPlugin,
     pluginLogs,
     installFromSystem,
+    getPluginCompat,
 } from "../../lib/api/agents/plugins";
 import { listSystemPlugins } from "../../lib/api/system_plugins";
 import PluginsTab from "./PluginsTab";
@@ -81,6 +83,7 @@ const mocked = {
     pluginLogs: vi.mocked(pluginLogs),
     installFromSystem: vi.mocked(installFromSystem),
     listSystemPlugins: vi.mocked(listSystemPlugins),
+    getPluginCompat: vi.mocked(getPluginCompat),
 };
 
 beforeEach(() => {
@@ -96,9 +99,82 @@ beforeEach(() => {
     // Default: empty system catalog so the legacy specs don't have
     // to think about Available section state.
     mocked.listSystemPlugins.mockResolvedValue([]);
+    mocked.getPluginCompat.mockReset();
+    mocked.getPluginCompat.mockResolvedValue({
+        agent_support: { legacy: false, host_functions: [], features: [] },
+        blocks: [],
+    });
 });
 
 describe("<PluginsTab>", () => {
+    it("shows why a newer version is held back next to the installed plugin", async () => {
+        mocked.listPlugins.mockResolvedValueOnce([
+            {
+                id: "com.platypus.sys-info",
+                name: "System Info",
+                version: "2.0.2",
+                author: "Platypus",
+                enabled: true,
+                granted_capabilities: [],
+                install_unix: 1_700_000_000,
+                publisher_key_id: "abcd",
+            },
+        ]);
+        mocked.getPluginCompat.mockResolvedValue({
+            agent_support: { legacy: true, host_functions: ["host_log"], features: [] },
+            blocks: [
+                {
+                    plugin_id: "com.platypus.sys-info",
+                    version: "2.0.3",
+                    reason: "needs agent upgrade: missing host_fs_listdir_page",
+                    missing: ["host_fs_listdir_page"],
+                    source: "reconcile",
+                    created_at_ms: 1,
+                    updated_at_ms: 1,
+                },
+                {
+                    plugin_id: "com.platypus.sys-files-read",
+                    version: "1.0.3",
+                    reason: "needs agent upgrade: missing host_fs_listdir_page",
+                    missing: ["host_fs_listdir_page"],
+                    source: "reconcile",
+                    created_at_ms: 1,
+                    updated_at_ms: 1,
+                },
+            ],
+        });
+        renderTab();
+        const row = await screen.findByTestId("held-back-com.platypus.sys-info");
+        expect(row).toHaveTextContent(
+            "v2.0.3 held back: needs agent upgrade: missing host_fs_listdir_page",
+        );
+        // Not installed at all: listed in its own section.
+        expect(screen.getByText(/held back \(1\)/i)).toBeInTheDocument();
+        expect(
+            screen.getByTestId("held-back-com.platypus.sys-files-read"),
+        ).toHaveTextContent("v1.0.3 held back");
+        expect(mocked.getPluginCompat).toHaveBeenCalledWith("proj1", "agent-a1");
+    });
+
+    it("shows no held-back notice when nothing is blocked", async () => {
+        mocked.listPlugins.mockResolvedValueOnce([
+            {
+                id: "com.platypus.sys-info",
+                name: "System Info",
+                version: "2.0.3",
+                author: "Platypus",
+                enabled: true,
+                granted_capabilities: [],
+                install_unix: 1_700_000_000,
+                publisher_key_id: "abcd",
+            },
+        ]);
+        renderTab();
+        await screen.findByText(/System Info/i);
+        await waitFor(() => expect(mocked.getPluginCompat).toHaveBeenCalled());
+        expect(screen.queryByText(/held back/i)).not.toBeInTheDocument();
+    });
+
     it("renders the empty state when the agent has no plugins", async () => {
         mocked.listPlugins.mockResolvedValueOnce([]);
         renderTab();

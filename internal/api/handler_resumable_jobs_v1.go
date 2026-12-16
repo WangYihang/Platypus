@@ -193,7 +193,7 @@ func (h *ResumableJobsHandler) hostForAgentInProject(c *gin.Context, agentID str
 // @Success     201 {object} ResumableJobResponse
 // @Failure     400 {object} map[string]string
 // @Failure     403 {object} map[string]string "agent not in project"
-// @Failure     409 {object} map[string]string "an active job already exists"
+// @Failure     409 {object} map[string]string "an active job already exists, or the agent needs an upgrade (code needs_agent_upgrade)"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/resumable-jobs [post]
 func (h *ResumableJobsHandler) StartJob(c *gin.Context) {
@@ -225,6 +225,12 @@ func (h *ResumableJobsHandler) StartJob(c *gin.Context) {
 			resp["active_job_id"] = active
 		}
 		c.JSON(http.StatusConflict, resp)
+		return
+	}
+	if errors.Is(err, resumable.ErrNeedsAgentUpgrade) {
+		// #406: the agent predates the continuation protocol; a job
+		// would fail on its first typed segment.
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error(), "code": "needs_agent_upgrade"})
 		return
 	}
 	if err != nil {

@@ -13,6 +13,7 @@ import (
 	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -78,6 +79,14 @@ const pluginSyncTimeout = 2 * time.Minute
 // each wire request so the agent's plugin runtime can hand them to
 // OnInstall hooks. Empty / nil specs → only the mandatory core
 // plugins get installed.
+//
+// gate (#406) holds what the agent advertised it can run. A staged
+// version whose wasm imports something the agent lacks is not pushed:
+// the agent keeps the version it has, and the refusal is recorded on
+// the gate (shown in the plugin UI, logged once per agent / plugin /
+// version). Once the agent re-advertises with the missing pieces, the
+// next reconcile installs the version and clears the record. nil gate
+// = legacy agent, refusals logged only.
 func reconcileSystemPlugins(
 	ctx context.Context,
 	sess pluginSyncSession,
@@ -85,9 +94,13 @@ func reconcileSystemPlugins(
 	hostSpecs []storage.PluginSpec,
 	agentOS, agentArch string,
 	systemBundle fs.FS,
+	gate *pluginGate,
 ) error {
 	if systemBundle == nil {
 		return nil
+	}
+	if gate == nil {
+		gate = &pluginGate{support: plugincompat.Resolve(nil), now: time.Now, warnf: log.Warn, reqs: pluginRequirements}
 	}
 
 	// Index the host's rich specs by plugin_id so the install loop
@@ -154,6 +167,20 @@ func reconcileSystemPlugins(
 			continue
 		}
 		if cur, present := haveVersion[id]; present && cur == info.Version {
+			// Already there: whatever was refused before is moot.
+			gate.clear(ctx, agentID, id)
+			continue
+		}
+		req, reqErr := gate.reqs.ForVersion(requirementsSourceSystem, info.ID, info.Version, func() ([]byte, error) {
+			_, wasm, _, err := readSystemBundle(systemBundle, info.ID, info.Version)
+			return wasm, err
+		})
+		if reqErr != nil {
+			// The agent verifies and loads the build itself and
+			// reports a broken one better than we can; don't block.
+			log.Warn("plugin sync: cannot read imports of %s@%s: %v; leaving the check to the agent", id, info.Version, reqErr)
+		} else if v := plugincompat.Check(req, gate.support); !v.OK() {
+			gate.refuse(ctx, agentID, id, info.Version, haveVersion[id], storage.BlockSourceReconcile, v)
 			continue
 		}
 		action := "installed"
@@ -169,6 +196,7 @@ func reconcileSystemPlugins(
 			log.Warn("plugin sync: install %s@%s on %s: %v", id, info.Version, agentID, err)
 			continue
 		}
+		gate.clear(ctx, agentID, id)
 		log.Info("plugin sync: %s %s@%s on %s", action, id, info.Version, agentID)
 	}
 	return nil

@@ -93,6 +93,11 @@ func (h *AgentPluginsHandler) InstallFromSystem(c *gin.Context) {
 		})
 		return
 	}
+	compatReq, compatErr := pluginRequirements.ForVersion(requirementsSourceSystem, body.PluginID, body.Version,
+		func() ([]byte, error) { return wasmBytes, nil })
+	if refuseIncompatibleInstall(c, h.db, c.Param("agent_id"), body.PluginID, body.Version, compatReq, compatErr) {
+		return
+	}
 
 	// Stream into the same agent endpoint the marketplace path uses.
 	// Same verify_sig + sha + load pipeline; the agent has no idea

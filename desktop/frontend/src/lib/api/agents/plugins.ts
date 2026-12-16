@@ -105,6 +105,53 @@ export async function uninstallPlugin(
     );
 }
 
+/** What the agent advertised it can run (#406). Mirrors
+ *  agentSupportJSON in internal/api/plugin_compat.go. */
+export interface AgentSupport {
+    /** The agent advertised nothing (built before #406); the lists
+     *  are the assumed legacy defaults. */
+    legacy: boolean;
+    host_functions: string[];
+    features: string[];
+}
+
+/** A plugin version the server holds back from the agent because the
+ *  agent cannot run it. The agent keeps the version it has. */
+export interface PluginInstallBlock {
+    plugin_id: string;
+    /** The version that was NOT installed. */
+    version: string;
+    /** e.g. "needs agent upgrade: missing host_fs_listdir_page". */
+    reason: string;
+    missing: string[];
+    source: string;
+    created_at_ms: number;
+    updated_at_ms: number;
+}
+
+export interface PluginCompat {
+    agent_support: AgentSupport;
+    blocks: PluginInstallBlock[];
+}
+
+/**
+ * Plugin compatibility of an agent: what it advertised it can run and
+ * the plugin versions held back from it. Served from the database, so
+ * it works while the agent is offline.
+ */
+export async function getPluginCompat(
+    pid: string,
+    agentID: string,
+): Promise<PluginCompat> {
+    const r = await authJSON<PluginCompat>(
+        `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentID)}/plugin_compat`,
+    );
+    return {
+        agent_support: r.agent_support ?? { legacy: true, host_functions: [], features: [] },
+        blocks: r.blocks ?? [],
+    };
+}
+
 /** One progress phase emitted by the agent during install. */
 export interface InstallProgress {
     phase: string;

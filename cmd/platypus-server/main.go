@@ -549,6 +549,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	// working with or without the catalog (returns 503 when catalog
 	// is unconfigured).
 	pluginsHandler := api.NewAgentPluginsHandler(agentLinkSvc).
+		WithDB(db).
 		WithMarketplace(
 			api.CatalogFunc(func(ctx context.Context, pluginID, version string) (api.MarketplaceRow, bool, error) {
 				row, ok, err := pluginCatalog.Get(ctx, pluginID, version)

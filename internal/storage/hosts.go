@@ -3,10 +3,14 @@ package storage
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/WangYihang/Platypus/internal/plugincompat"
 )
 
 // Host mirrors a row in the hosts table. FingerprintFallback is true when
@@ -113,6 +117,13 @@ type Host struct {
 	ArchivedAt     *time.Time
 	ArchivedBy     string
 	ArchivedReason string
+
+	// AgentSupport is the agent's plugin-runtime advertisement
+	// (migration 000038, #406): the host functions it registers and
+	// its feature flags. nil = the agent never advertised (built
+	// before #406); plugincompat.Resolve(nil) gives the legacy set.
+	// Written only by SetAgentSupport, never by Upsert.
+	AgentSupport *plugincompat.Advertisement
 }
 
 // HostApprovalStatus is the host-level approval state. See migration
@@ -204,7 +215,8 @@ const hostAllCols = `id, project_id, machine_id, fingerprint, fingerprint_fallba
        bios_vendor, bios_version, gpu_summary,
        approval_status, approval_decided_at, approval_decided_by, approval_reason,
        plugin_specs,
-       archived_at, archived_by_user, archived_reason`
+       archived_at, archived_by_user, archived_reason,
+       agent_support`
 
 // Upsert merges the given identity into the hosts table. Matching order:
 //
@@ -702,6 +714,7 @@ func scanHostRow(s rowScanner) (*Host, error) {
 		archivedAt      sql.NullTime
 		archivedBy      sql.NullString
 		archivedReason  sql.NullString
+		agentSupport    sql.NullString
 	)
 	err := s.Scan(
 		&h.ID, &h.ProjectID, &machineID, &h.Fingerprint, &h.FingerprintFallback,
@@ -717,9 +730,17 @@ func scanHostRow(s rowScanner) (*Host, error) {
 		&approvalStatus, &approvalAt, &approvalBy, &approvalReason,
 		&baselineCSV,
 		&archivedAt, &archivedBy, &archivedReason,
+		&agentSupport,
 	)
 	if err != nil {
 		return nil, err
+	}
+	if agentSupport.Valid && agentSupport.String != "" {
+		var adv plugincompat.Advertisement
+		if err := json.Unmarshal([]byte(agentSupport.String), &adv); err != nil {
+			return nil, fmt.Errorf("hosts: decode agent_support: %w", err)
+		}
+		h.AgentSupport = &adv
 	}
 	if archivedAt.Valid {
 		t := archivedAt.Time
@@ -844,6 +865,43 @@ func scanHostRow(s rowScanner) (*Host, error) {
 
 // scanHostSingle returns (nil, sql.ErrNoRows) when the row is empty, so
 // Upsert can distinguish "no match" from "scan failure".
+// SetAgentSupport stores the agent's plugin-runtime advertisement on
+// its host row. nil stores NULL: an agent that stops advertising (a
+// downgrade to a pre-#406 build) is legacy again. Returns ErrNotFound
+// when no host has that agent id.
+func (r *HostRepo) SetAgentSupport(ctx context.Context, agentID string, adv *plugincompat.Advertisement) error {
+	var v any
+	if adv != nil {
+		b, err := json.Marshal(adv)
+		if err != nil {
+			return err
+		}
+		v = string(b)
+	}
+	res, err := r.db.ExecContext(ctx, `UPDATE hosts SET agent_support = ? WHERE agent_id = ?`, v, agentID)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// AgentSupportByAgentID resolves the agent's support set from its host
+// row. ErrNotFound when no host has that agent id.
+func (r *HostRepo) AgentSupportByAgentID(ctx context.Context, agentID string) (plugincompat.Support, error) {
+	h, err := r.GetByAgentID(ctx, agentID)
+	if err != nil {
+		return plugincompat.Support{}, err
+	}
+	return plugincompat.Resolve(h.AgentSupport), nil
+}
+
 func scanHostSingle(row *sql.Row) (*Host, error) {
 	h, err := scanHostRow(row)
 	if err != nil {

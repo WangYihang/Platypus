@@ -235,16 +235,22 @@ func (h *AgentLinkHandler) Handle(c *gin.Context) {
 	// seconds. Errors are logged but don't affect the link — the
 	// agent is already serving RPCs to end users.
 	if h.db != nil {
-		go h.refreshHostFromSysInfo(agentID, projectID)
-
 		// Reconcile the agent's installed system plugins against the
 		// host's baseline_plugin_ids ∪ mandatory core. Each missing
 		// plugin gets pushed via PluginMgmt:install, sourced from the
 		// configured system bundle dir. Idempotent: on a steady-state
 		// reconnect this is a single PluginMgmt:list and nothing else.
-		if h.systemBundle != nil {
-			go h.reconcilePlugins(agentID, sess)
-		}
+		//
+		// The refresh runs first, in the same goroutine: it stores
+		// the agent's plugin-runtime advertisement (#406), and the
+		// reconciler must judge the agent that just connected — e.g.
+		// one that was upgraded — not the build it ran last time.
+		go func() {
+			h.refreshHostFromSysInfo(agentID, projectID)
+			if h.systemBundle != nil {
+				h.reconcilePlugins(agentID, sess)
+			}
+		}()
 		// Long-lived heartbeat: bump hosts.last_seen_at on a tick so
 		// the Web UI's "online" presence dot (60s lookback against
 		// last_seen_at; see desktop/.../lib/time.ts:isOnline) stays
@@ -523,7 +529,8 @@ func (h *AgentLinkHandler) reconcilePlugins(agentID string, sess *link.Session) 
 		// next reconnect will catch up.
 		return
 	}
-	if err := reconcileSystemPlugins(ctx, sess, agentID, host.PluginSpecs, host.OS, host.Arch, h.systemBundle); err != nil {
+	gate := newPluginGate(ctx, h.db, agentID)
+	if err := reconcileSystemPlugins(ctx, sess, agentID, host.PluginSpecs, host.OS, host.Arch, h.systemBundle, gate); err != nil {
 		log.L.Warn("plugin sync: reconcile",
 			"agent_id", agentID,
 			"error", err.Error(),
@@ -594,6 +601,13 @@ func (h *AgentLinkHandler) refreshHostFromSysInfo(agentID, projectID string) {
 	}
 	if _, err := h.db.Hosts().Upsert(ctx, ident); err != nil {
 		log.Warn("agent link: host upsert failed: agent=%s err=%v", agentID, err)
+		return
+	}
+	// The agent's own advertisement (#406); absent on agents built
+	// before it, which stores NULL = legacy. Sent even when the
+	// sys-info plugin failed, so this does not depend on s.Error.
+	if err := h.db.Hosts().SetAgentSupport(ctx, agentID, advertisementFromProto(s.GetAgentSupport())); err != nil {
+		log.Warn("agent link: store agent support failed: agent=%s err=%v", agentID, err)
 	}
 }
 
