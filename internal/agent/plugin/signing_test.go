@@ -1,6 +1,8 @@
 package plugin
 
 import (
+	"bytes"
+	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/base64"
 	"strings"
@@ -106,7 +108,7 @@ func TestEncodeSignature_RoundTripThroughDecoder(t *testing.T) {
 	if decoded.KeyId != sig.KeyId {
 		t.Errorf("keyId mismatch")
 	}
-	if decoded.Signature != sig.Signature {
+	if len(sig.Signature) != ed25519.SignatureSize || !bytes.Equal(decoded.Signature, sig.Signature) {
 		t.Errorf("signature bytes mismatch")
 	}
 	if decoded.GlobalSignature != sig.GlobalSignature {

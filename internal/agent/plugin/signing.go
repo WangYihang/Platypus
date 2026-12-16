@@ -100,9 +100,12 @@ func Sign(sk SecretKey, data []byte, trustedComment string) (minisign.Signature,
 		UntrustedComment:   "untrusted comment: signature from platypus plugin tools",
 		SignatureAlgorithm: [2]byte{'E', 'd'},
 		KeyId:              sk.KeyID,
-		TrustedComment:     trustedComment,
+		// Signature is a slice since go-minisign v0.3 (it also carries
+		// 7856-byte SLH-DSA signatures), so it must be assigned, not
+		// copied into: copy() into a nil slice writes nothing.
+		Signature:      append([]byte(nil), sig...),
+		TrustedComment: trustedComment,
 	}
-	copy(out.Signature[:], sig)
 	copy(out.GlobalSignature[:], globalSig)
 	return out, nil
 }
@@ -124,7 +127,7 @@ func DefaultTrustedComment(fileLabel string) string {
 func EncodeSignature(sig minisign.Signature) string {
 	header := append([]byte{}, sig.SignatureAlgorithm[:]...)
 	header = append(header, sig.KeyId[:]...)
-	header = append(header, sig.Signature[:]...)
+	header = append(header, sig.Signature...)
 	return sig.UntrustedComment + "\n" +
 		base64.StdEncoding.EncodeToString(header) + "\n" +
 		sig.TrustedComment + "\n" +

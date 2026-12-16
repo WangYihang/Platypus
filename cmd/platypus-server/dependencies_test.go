@@ -35,7 +35,7 @@ import (
 // tying the assertion to a single source of truth keeps drift loud.
 const (
 	minDesktopToolchainMinor = 27
-	minDesktopToolchainPatch = 0
+	minDesktopToolchainPatch = 5
 )
 
 // TestDesktopGoModEffectiveToolchainFloor guards the stdlib the desktop

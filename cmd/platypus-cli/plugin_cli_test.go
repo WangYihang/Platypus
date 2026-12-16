@@ -69,7 +69,8 @@ func TestCLI_VerifyRejectsTamperedWasm(t *testing.T) {
 		t.Fatalf("tamper: %v", err)
 	}
 	err := (&pluginVerifyCmd{Pub: pkPath, Wasm: wasmPath}).Run(rc)
-	if err == nil || !strings.Contains(err.Error(), "Invalid signature") {
+	// go-minisign lowercased this message in v0.3; match either.
+	if err == nil || !strings.Contains(strings.ToLower(err.Error()), "invalid signature") {
 		t.Errorf("expected verify failure, got %v", err)
 	}
 }
