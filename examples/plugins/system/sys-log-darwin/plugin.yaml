@@ -1,7 +1,7 @@
 api_version: 1
 id: com.platypus.sys-log-darwin
 name: System logs (darwin)
-version: 1.0.1
+version: 1.1.0
 author:
   name: Platypus
   email: dev@example.com
@@ -20,6 +20,9 @@ description: |
     until      → --end "<date>"
     grep       → --predicate 'eventMessage CONTAINS[c] "<grep>"'
     lines      → --max <n> (default 200)
+    boot       → "0": --last boot (unless since / a cursor sets
+                 --start); "" / "all": no bound; earlier boots
+                 are rejected, `log show` has no boot ids
     reverse    → entries are sorted oldest→newest by `log show`
                  anyway; reverse=true post-sorts newest→oldest
 

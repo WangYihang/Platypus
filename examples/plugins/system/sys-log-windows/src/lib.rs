@@ -73,7 +73,10 @@ struct QueryRequest {
     lines: u32,
     #[serde(default)]
     reverse: bool,
-    // `boot` (sys-journald-linux) is not read here: the Windows event log has no boot id. serde drops the field.
+    // "" / "all" = every boot, "0" = since the last boot. The event
+    // log has no boot ids, so earlier boots ("-1", ids) are rejected.
+    #[serde(default)]
+    boot: String,
     #[serde(default, rename = "afterCursor", alias = "after_cursor")]
     after_cursor: String,
     #[serde(default, rename = "beforeCursor", alias = "before_cursor")]
@@ -162,6 +165,9 @@ struct PsRecord {
 #[plugin_fn]
 pub fn query(req: Json<QueryRequest>) -> FnResult<String> {
     let r = req.0;
+    if let Err(e) = validate_boot(&r.boot) {
+        return ok_response(QueryResponse { error: e, ..Default::default() });
+    }
     let lines = effective_line_cap(r.lines);
     let script = build_ps_script(&r, lines);
     let exec_resp = match run_powershell(&script, 60_000) {
@@ -250,6 +256,18 @@ fn effective_line_cap(requested: u32) -> u32 {
 // trick: assemble the FilterHashtable as a here-string, then pipe
 // through Get-WinEvent | Select-Object | ConvertTo-Json so the
 // shape is stable across PS versions.
+// validate_boot accepts the journald-style values the event log can
+// honour: "" / "all" (no bound) and "0" (since the last boot).
+fn validate_boot(boot: &str) -> Result<(), String> {
+    match boot {
+        "" | "all" | "0" => Ok(()),
+        other => Err(format!(
+            "invalid boot {:?}: Windows only exposes the current boot (use \"0\" or \"all\")",
+            other
+        )),
+    }
+}
+
 fn build_ps_script(r: &QueryRequest, lines: u32) -> String {
     let mut filters: Vec<String> = Vec::new();
     // Default to the System log when no unit is given — most
@@ -276,7 +294,20 @@ fn build_ps_script(r: &QueryRequest, lines: u32) -> String {
             filters.push(format!("Level = {}", level));
         }
     }
-    if !r.since.is_empty() {
+    // boot "0" bounds the query at the last boot. FilterHashtable
+    // takes one StartTime, so the later of boot time and `since` is
+    // worked out in the script.
+    let mut prelude = String::new();
+    if r.boot == "0" {
+        prelude.push_str("$start = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime\n");
+        if !r.since.is_empty() {
+            prelude.push_str(&format!(
+                "$since = Get-Date '{}'\nif ($since -gt $start) {{ $start = $since }}\n",
+                escape_ps_str(&r.since)
+            ));
+        }
+        filters.push("StartTime = $start".to_string());
+    } else if !r.since.is_empty() {
         filters.push(format!("StartTime = (Get-Date '{}')", escape_ps_str(&r.since)));
     }
     if !r.until.is_empty() {
@@ -308,7 +339,7 @@ fn build_ps_script(r: &QueryRequest, lines: u32) -> String {
 
     format!(
         r#"[Console]::OutputEncoding = [System.Text.Encoding]::UTF8;
-$evts = Get-WinEvent -FilterHashtable {hashtable} -MaxEvents {lines} -ErrorAction SilentlyContinue {where_filter}
+{prelude}$evts = Get-WinEvent -FilterHashtable {hashtable} -MaxEvents {lines} -ErrorAction SilentlyContinue {where_filter}
 $out = $evts | Select-Object `
     @{{Name='providerName';      Expression={{[string]$_.ProviderName}}}}, `
     @{{Name='logName';           Expression={{[string]$_.LogName}}}}, `
@@ -497,6 +528,44 @@ mod tests {
         assert!(s.contains("LogName = 'System'"));
         assert!(s.contains("Get-WinEvent"));
         assert!(s.contains("MaxEvents 100"));
+    }
+
+    #[test]
+    fn build_script_current_boot_starts_at_last_boot() {
+        let r = QueryRequest { boot: "0".to_string(), ..Default::default() };
+        let s = build_ps_script(&r, 10);
+        assert!(s.contains("$start = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime"));
+        assert!(s.contains("StartTime = $start"));
+        assert!(!s.contains("$since"));
+    }
+
+    #[test]
+    fn build_script_current_boot_keeps_later_since() {
+        let r = QueryRequest {
+            boot: "0".to_string(),
+            since: "2026-01-01".to_string(),
+            ..Default::default()
+        };
+        let s = build_ps_script(&r, 10);
+        assert!(s.contains("$since = Get-Date '2026-01-01'"));
+        assert!(s.contains("if ($since -gt $start) { $start = $since }"));
+        assert_eq!(s.matches("StartTime").count(), 1);
+    }
+
+    #[test]
+    fn build_script_without_boot_has_no_boot_lookup() {
+        let r = QueryRequest { since: "2026-01-01".to_string(), ..Default::default() };
+        let s = build_ps_script(&r, 10);
+        assert!(!s.contains("LastBootUpTime"));
+        assert!(s.contains("StartTime = (Get-Date '2026-01-01')"));
+    }
+
+    #[test]
+    fn validate_boot_rejects_earlier_boots() {
+        assert!(validate_boot("").is_ok());
+        assert!(validate_boot("all").is_ok());
+        assert!(validate_boot("0").is_ok());
+        assert!(validate_boot("-1").is_err());
     }
 
     #[test]

@@ -33,7 +33,10 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 const PROC_LIST_CAP: u32 = 500;
-const PAGE_SIZE: u64 = 4096; // x86_64 / arm64 default; 16KiB hosts will under-report
+// USER_HZ: the unit of the tick counts in /proc/<pid>/stat. It is
+// part of the kernel's userspace ABI and 100 on every architecture
+// Linux still supports for this agent (x86, arm, arm64, riscv, ...).
+const CLK_TCK: u64 = 100;
 
 #[cfg(target_arch = "wasm32")]
 #[host_fn("platypus")]
@@ -42,11 +45,59 @@ extern "ExtismHost" {
     fn host_fs_listdir(path: String) -> Json<Envelope>;
 }
 
+// ---- host logging ----
+//
+// host_log is the agent's plugin log (shown per plugin in the UI). It
+// takes (level: i32, msg offset: i64), which #[host_fn] cannot
+// express (it passes every argument as a memory offset), so it is
+// declared as a raw import.
+#[cfg(target_arch = "wasm32")]
+#[link(wasm_import_module = "platypus")]
+extern "C" {
+    fn host_log(level: i32, msg: u64) -> i32;
+}
+
+#[cfg(target_arch = "wasm32")]
+const LOG_LEVEL_WARN: i32 = 2;
+
+// log_host_error records why a host call failed instead of silently
+// returning no data. A missing file is normal (the plugin probes
+// optional paths, and processes exit mid-walk), so ENOENT is not
+// logged. Each distinct message is logged once per plugin instance,
+// up to 256 messages, so walking /proc cannot flood the log.
+#[cfg(target_arch = "wasm32")]
+fn log_host_error(call: &str, path: &str, error: &str) {
+    use std::cell::RefCell;
+    use std::collections::HashSet;
+    thread_local! {
+        static LOGGED: RefCell<HashSet<String>> = RefCell::new(HashSet::new());
+    }
+    if error.contains("no such file or directory") {
+        return;
+    }
+    let msg = format!("{} {}: {}", call, path, error);
+    let first = LOGGED.with(|logged| {
+        let mut logged = logged.borrow_mut();
+        logged.len() < 256 && logged.insert(msg.clone())
+    });
+    if !first {
+        return;
+    }
+    if let Ok(mem) = Memory::from_bytes(msg.as_bytes()) {
+        unsafe {
+            host_log(LOG_LEVEL_WARN, mem.offset());
+        }
+        mem.free();
+    }
+}
+
 #[derive(Deserialize, Default)]
 struct Envelope {
     ok: bool,
     #[serde(default)]
     data: serde_json::Value,
+    #[serde(default)]
+    error: String,
 }
 
 #[derive(Deserialize)]
@@ -99,21 +150,23 @@ pub fn process_list(req: Json<ProcessListRequest>) -> FnResult<String> {
     let pids = list_pids();
     let total = pids.len() as u32;
     let user_map = read_passwd_map();
+    let sys = read_system_times();
 
     let mut procs: Vec<ProcessInfo> = pids
         .into_iter()
-        .filter_map(|pid| read_one_process(pid, &user_map))
+        .filter_map(|pid| read_one_process(pid, &user_map, &sys))
         .collect();
 
     let sort_by = req.0.sort_by.as_str();
     procs.sort_by(|a, b| match sort_by {
         "mem" | "rss" => b.rss_bytes.cmp(&a.rss_bytes),
         "pid" => a.pid.cmp(&b.pid),
-        // Default ("cpu" or empty): we can't compute cpu_percent
-        // single-shot, so fall back to RSS so the response is
-        // deterministic + the operator still sees the heaviest
-        // processes first.
-        _ => b.rss_bytes.cmp(&a.rss_bytes),
+        // Default ("cpu" or empty): heaviest CPU users first, RSS
+        // breaking ties so the order is deterministic.
+        _ => b
+            .cpu_percent
+            .total_cmp(&a.cpu_percent)
+            .then_with(|| b.rss_bytes.cmp(&a.rss_bytes)),
     });
 
     let mut top_n = req.0.top_n;
@@ -140,6 +193,7 @@ fn list_pids() -> Vec<u32> {
         Err(_) => return Vec::new(),
     };
     if !env.ok {
+        log_host_error("fs_listdir", "/proc", &env.error);
         return Vec::new();
     }
     let entries: Vec<DirEntryJSON> = serde_json::from_value(env.data).unwrap_or_default();
@@ -156,7 +210,11 @@ fn list_pids() -> Vec<u32> {
 // one shot. None when the process disappeared between listdir and
 // the per-pid reads (the common race that all /proc walkers hit).
 #[cfg(target_arch = "wasm32")]
-fn read_one_process(pid: u32, user_map: &HashMap<u32, String>) -> Option<ProcessInfo> {
+fn read_one_process(
+    pid: u32,
+    user_map: &HashMap<u32, String>,
+    sys: &SystemTimes,
+) -> Option<ProcessInfo> {
     // /proc/<pid>/stat: see parse_proc_stat for the format.
     let stat = parse_proc_stat(&read_string(&format!("/proc/{}/stat", pid))?)?;
 
@@ -170,23 +228,16 @@ fn read_one_process(pid: u32, user_map: &HashMap<u32, String>) -> Option<Process
         .take(512)
         .collect();
 
-    // /proc/<pid>/statm: "size resident shared text lib data dt"
-    // Pages → bytes via PAGE_SIZE. The legacy handler used the
-    // host's actual page size; we hardcode the common 4 KiB page —
-    // hosts on 16 KiB pages will under-report by 4×.
-    let rss_bytes = read_string(&format!("/proc/{}/statm", pid))
-        .and_then(|s| s.split_whitespace().nth(1).map(|v| v.to_string()))
-        .and_then(|v| v.parse::<u64>().ok())
-        .map(|n| n.saturating_mul(PAGE_SIZE))
-        .unwrap_or(0);
-
     // /proc/<pid>/status: Threads + the real Uid, mapped to a name.
     let status = read_string(&format!("/proc/{}/status", pid)).unwrap_or_default();
-    let (num_threads, uid) = parse_proc_status(&status);
-    let user = uid
+    let status = parse_proc_status(&status);
+    let user = status
+        .uid
         .map(|uid| user_map.get(&uid).cloned().unwrap_or_else(|| uid.to_string()))
         .unwrap_or_default();
 
+    let cpu_percent = cpu_percent(&stat, sys.uptime_secs);
+    let created_at_unix = created_at_unix(&stat, sys.boot_time_unix);
     Some(ProcessInfo {
         pid: stat.pid,
         ppid: stat.ppid,
@@ -194,11 +245,11 @@ fn read_one_process(pid: u32, user_map: &HashMap<u32, String>) -> Option<Process
         name: stat.comm,
         cmdline: cmdline_joined,
         status: stat.state,
-        cpu_percent: 0.0,
-        mem_percent: 0.0,
-        rss_bytes,
-        num_threads,
-        created_at_unix: 0,
+        cpu_percent,
+        mem_percent: mem_percent(status.rss_kb, sys.mem_total_kb),
+        rss_bytes: status.rss_kb.saturating_mul(1024),
+        num_threads: status.threads,
+        created_at_unix,
     })
 }
 
@@ -220,10 +271,23 @@ fn read_passwd_map() -> HashMap<u32, String> {
     out
 }
 
+// read_system_times reads the host-wide values the per-process maths
+// needs, once per process_list call. Missing files leave zeros, which
+// turn the derived fields back into 0.
+#[cfg(target_arch = "wasm32")]
+fn read_system_times() -> SystemTimes {
+    SystemTimes {
+        boot_time_unix: read_string("/proc/stat").map(|s| parse_boot_time(&s)).unwrap_or(0),
+        uptime_secs: read_string("/proc/uptime").map(|s| parse_uptime(&s)).unwrap_or(0.0),
+        mem_total_kb: read_string("/proc/meminfo").map(|s| parse_mem_total_kb(&s)).unwrap_or(0),
+    }
+}
+
 #[cfg(target_arch = "wasm32")]
 fn read_string(path: &str) -> Option<String> {
     let env: Envelope = unsafe { host_fs_read(path.to_string()).ok()?.0 };
     if !env.ok {
+        log_host_error("fs_read", path, &env.error);
         return None;
     }
     env.data.as_str().map(|s| s.to_string())
@@ -243,6 +307,11 @@ pub(crate) struct ProcStat {
     pub comm: String,
     pub state: String,
     pub ppid: u32,
+    // CPU time in user / kernel mode and the start time after boot,
+    // all in USER_HZ ticks (proc(5) fields 14, 15 and 22).
+    pub utime: u64,
+    pub stime: u64,
+    pub starttime: u64,
 }
 
 // parse_proc_stat splits a /proc/<pid>/stat content string. The format
@@ -265,27 +334,111 @@ pub(crate) fn parse_proc_stat(content: &str) -> Option<ProcStat> {
     let pid = content[..lparen].trim().parse::<u32>().ok()?;
     let comm = content[lparen + 1..rparen].to_string();
     let after = content[rparen + 1..].trim();
-    let mut parts = after.split_whitespace();
-    let state = parts.next().unwrap_or("?").to_string();
-    let ppid = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0);
-    Some(ProcStat { pid, comm, state, ppid })
+    // rest[0] is field 3 (state), so field N is rest[N - 3].
+    let rest: Vec<&str> = after.split_whitespace().collect();
+    let field = |n: usize| rest.get(n - 3).and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
+    let state = rest.first().copied().unwrap_or("?").to_string();
+    let ppid = field(4) as u32;
+    Some(ProcStat {
+        pid,
+        comm,
+        state,
+        ppid,
+        utime: field(14),
+        stime: field(15),
+        starttime: field(22),
+    })
 }
 
-// parse_proc_status pulls Threads: + the real Uid out of
-// /proc/<pid>/status. The "Uid:" line is "<real> <eff> <saved> <fs>";
-// we only use the first (real) uid. Missing fields fall through to
-// (0, None).
-pub(crate) fn parse_proc_status(content: &str) -> (u32, Option<u32>) {
-    let mut threads: u32 = 0;
-    let mut uid: Option<u32> = None;
+// ProcStatus is what process_list uses from /proc/<pid>/status.
+#[derive(Default, Debug, PartialEq, Eq)]
+pub(crate) struct ProcStatus {
+    pub threads: u32,
+    // Real uid: first of "Uid: <real> <eff> <saved> <fs>".
+    pub uid: Option<u32>,
+    // Resident set size from "VmRSS: <n> kB". Kernel threads have
+    // no VmRSS line and report 0.
+    pub rss_kb: u64,
+}
+
+// parse_proc_status pulls Threads, the real Uid and VmRSS out of
+// /proc/<pid>/status. Missing fields keep their zero values.
+pub(crate) fn parse_proc_status(content: &str) -> ProcStatus {
+    let mut out = ProcStatus::default();
     for line in content.lines() {
         if let Some(rest) = line.strip_prefix("Threads:") {
-            threads = rest.trim().parse().unwrap_or(0);
+            out.threads = rest.trim().parse().unwrap_or(0);
         } else if let Some(rest) = line.strip_prefix("Uid:") {
-            uid = rest.split_whitespace().next().and_then(|s| s.parse().ok());
+            out.uid = rest.split_whitespace().next().and_then(|s| s.parse().ok());
+        } else if let Some(rest) = line.strip_prefix("VmRSS:") {
+            out.rss_kb = rest.split_whitespace().next().and_then(|s| s.parse().ok()).unwrap_or(0);
         }
     }
-    (threads, uid)
+    out
+}
+
+// SystemTimes holds the host-wide inputs for the derived fields.
+#[derive(Default, Debug, PartialEq)]
+pub(crate) struct SystemTimes {
+    pub boot_time_unix: u64,
+    pub uptime_secs: f64,
+    pub mem_total_kb: u64,
+}
+
+// parse_boot_time reads "btime <unix seconds>" from /proc/stat.
+pub(crate) fn parse_boot_time(content: &str) -> u64 {
+    content
+        .lines()
+        .find_map(|l| l.strip_prefix("btime ")?.trim().parse().ok())
+        .unwrap_or(0)
+}
+
+// parse_uptime reads the first number of /proc/uptime (seconds since
+// boot, with a fractional part).
+pub(crate) fn parse_uptime(content: &str) -> f64 {
+    content
+        .split_whitespace()
+        .next()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0.0)
+}
+
+// parse_mem_total_kb reads "MemTotal: <n> kB" from /proc/meminfo.
+pub(crate) fn parse_mem_total_kb(content: &str) -> u64 {
+    content
+        .lines()
+        .find_map(|l| l.strip_prefix("MemTotal:")?.split_whitespace().next()?.parse().ok())
+        .unwrap_or(0)
+}
+
+// cpu_percent is CPU time over wall time since the process started,
+// the same lifetime average `ps` prints as %CPU. A single read cannot
+// give the current rate, which needs two samples. Can exceed 100 for
+// multi-threaded processes, as in ps.
+pub(crate) fn cpu_percent(stat: &ProcStat, uptime_secs: f64) -> f64 {
+    let started = stat.starttime as f64 / CLK_TCK as f64;
+    let elapsed = uptime_secs - started;
+    if elapsed <= 0.0 {
+        return 0.0;
+    }
+    let cpu = (stat.utime + stat.stime) as f64 / CLK_TCK as f64;
+    cpu / elapsed * 100.0
+}
+
+// mem_percent is RSS as a share of physical memory.
+pub(crate) fn mem_percent(rss_kb: u64, mem_total_kb: u64) -> f64 {
+    if mem_total_kb == 0 {
+        return 0.0;
+    }
+    rss_kb as f64 / mem_total_kb as f64 * 100.0
+}
+
+// created_at_unix converts the start time after boot to unix seconds.
+pub(crate) fn created_at_unix(stat: &ProcStat, boot_time_unix: u64) -> i64 {
+    if boot_time_unix == 0 {
+        return 0;
+    }
+    (boot_time_unix + stat.starttime / CLK_TCK) as i64
 }
 
 // parse_passwd_line returns (uid, username) for a single /etc/passwd
@@ -333,6 +486,49 @@ mod tests {
     }
 
     #[test]
+    fn parse_proc_stat_cpu_and_start_ticks() {
+        // Real /proc/<pid>/stat layout: utime=150 (field 14),
+        // stime=50 (15), starttime=1000 (22).
+        let line = "7 (worker) S 1 7 7 0 -1 4194560 100 0 0 0 150 50 0 0 20 0 3 0 1000 1000000 250";
+        let got = parse_proc_stat(line).unwrap();
+        assert_eq!(got.ppid, 1);
+        assert_eq!(got.utime, 150);
+        assert_eq!(got.stime, 50);
+        assert_eq!(got.starttime, 1000);
+    }
+
+    // ---- derived fields --------------------------------------
+
+    #[test]
+    fn system_times_parse() {
+        assert_eq!(parse_boot_time("cpu  1 2 3\nbtime 1700000000\nprocesses 9\n"), 1_700_000_000);
+        assert_eq!(parse_boot_time("cpu 1\n"), 0);
+        assert_eq!(parse_uptime("12345.67 54321.00\n"), 12345.67);
+        assert_eq!(parse_uptime(""), 0.0);
+        assert_eq!(parse_mem_total_kb("MemTotal:       16384000 kB\nMemFree: 1 kB\n"), 16_384_000);
+        assert_eq!(parse_mem_total_kb("MemFree: 1 kB\n"), 0);
+    }
+
+    #[test]
+    fn cpu_percent_is_lifetime_average() {
+        // Started 10s after boot, now 30s after boot: 20s elapsed,
+        // 2s of CPU (200 ticks) → 10%.
+        let stat = ProcStat { utime: 150, stime: 50, starttime: 1000, ..Default::default() };
+        assert!((cpu_percent(&stat, 30.0) - 10.0).abs() < 1e-9);
+        // Clock not past the start yet → 0, never negative or NaN.
+        assert_eq!(cpu_percent(&stat, 5.0), 0.0);
+    }
+
+    #[test]
+    fn mem_percent_and_created_at() {
+        assert!((mem_percent(512, 2048) - 25.0).abs() < 1e-9);
+        assert_eq!(mem_percent(512, 0), 0.0);
+        let stat = ProcStat { starttime: 1000, ..Default::default() };
+        assert_eq!(created_at_unix(&stat, 1_700_000_000), 1_700_000_010);
+        assert_eq!(created_at_unix(&stat, 0), 0);
+    }
+
+    #[test]
     fn parse_proc_stat_malformed_returns_none() {
         assert!(parse_proc_stat("no parens here").is_none());
         // pid not numeric → None
@@ -355,26 +551,30 @@ Name:   bash
 Uid:    1000    1000    1000    1000
 Gid:    1000    1000    1000    1000
 Threads:        4
+VmRSS:      5120 kB
 ";
-        let (threads, uid) = parse_proc_status(s);
-        assert_eq!(threads, 4);
-        assert_eq!(uid, Some(1000));
+        let got = parse_proc_status(s);
+        assert_eq!(got.threads, 4);
+        assert_eq!(got.uid, Some(1000));
+        assert_eq!(got.rss_kb, 5120);
     }
 
     #[test]
     fn parse_proc_status_missing_threads() {
         let s = "Uid: 0 0 0 0\n";
-        let (threads, uid) = parse_proc_status(s);
-        assert_eq!(threads, 0);
-        assert_eq!(uid, Some(0));
+        let got = parse_proc_status(s);
+        assert_eq!(got.threads, 0);
+        assert_eq!(got.uid, Some(0));
+        // Kernel threads have no VmRSS line.
+        assert_eq!(got.rss_kb, 0);
     }
 
     #[test]
     fn parse_proc_status_missing_uid_returns_none() {
         let s = "Name: foo\nThreads: 1\n";
-        let (threads, uid) = parse_proc_status(s);
-        assert_eq!(threads, 1);
-        assert_eq!(uid, None);
+        let got = parse_proc_status(s);
+        assert_eq!(got.threads, 1);
+        assert_eq!(got.uid, None);
     }
 
     // ---- parse_passwd_line -----------------------------------

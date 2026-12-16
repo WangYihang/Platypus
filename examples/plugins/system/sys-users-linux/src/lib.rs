@@ -20,11 +20,59 @@ extern "ExtismHost" {
     fn host_fs_listdir(path: String) -> Json<Envelope>;
 }
 
+// ---- host logging ----
+//
+// host_log is the agent's plugin log (shown per plugin in the UI). It
+// takes (level: i32, msg offset: i64), which #[host_fn] cannot
+// express (it passes every argument as a memory offset), so it is
+// declared as a raw import.
+#[cfg(target_arch = "wasm32")]
+#[link(wasm_import_module = "platypus")]
+extern "C" {
+    fn host_log(level: i32, msg: u64) -> i32;
+}
+
+#[cfg(target_arch = "wasm32")]
+const LOG_LEVEL_WARN: i32 = 2;
+
+// log_host_error records why a host call failed instead of silently
+// returning no data. A missing file is normal (the plugin probes
+// optional paths, and processes exit mid-walk), so ENOENT is not
+// logged. Each distinct message is logged once per plugin instance,
+// up to 256 messages, so walking /proc cannot flood the log.
+#[cfg(target_arch = "wasm32")]
+fn log_host_error(call: &str, path: &str, error: &str) {
+    use std::cell::RefCell;
+    use std::collections::HashSet;
+    thread_local! {
+        static LOGGED: RefCell<HashSet<String>> = RefCell::new(HashSet::new());
+    }
+    if error.contains("no such file or directory") {
+        return;
+    }
+    let msg = format!("{} {}: {}", call, path, error);
+    let first = LOGGED.with(|logged| {
+        let mut logged = logged.borrow_mut();
+        logged.len() < 256 && logged.insert(msg.clone())
+    });
+    if !first {
+        return;
+    }
+    if let Ok(mem) = Memory::from_bytes(msg.as_bytes()) {
+        unsafe {
+            host_log(LOG_LEVEL_WARN, mem.offset());
+        }
+        mem.free();
+    }
+}
+
 #[derive(Deserialize, Default)]
 struct Envelope {
     ok: bool,
     #[serde(default)]
     data: serde_json::Value,
+    #[serde(default)]
+    error: String,
 }
 
 #[derive(Deserialize, Default)]
@@ -270,14 +318,20 @@ fn parse_sudoers(source: &str, body: &str) -> Vec<SudoEntry> {
 #[cfg(target_arch = "wasm32")]
 fn read_string(path: &str) -> Option<String> {
     let env: Envelope = unsafe { host_fs_read(path.to_string()).ok()?.0 };
-    if !env.ok { return None; }
+    if !env.ok {
+        log_host_error("fs_read", path, &env.error);
+        return None;
+    }
     env.data.as_str().map(|s| s.to_string())
 }
 
 #[cfg(target_arch = "wasm32")]
 fn list_dir(path: &str) -> Option<Vec<DirEntryJSON>> {
     let env: Envelope = unsafe { host_fs_listdir(path.to_string()).ok()?.0 };
-    if !env.ok { return None; }
+    if !env.ok {
+        log_host_error("fs_listdir", path, &env.error);
+        return None;
+    }
     serde_json::from_value(env.data).ok()
 }
 

@@ -1,7 +1,7 @@
 api_version: 1
 id: com.platypus.sys-firewall-darwin
 name: Firewall rules (darwin)
-version: 1.0.1
+version: 1.1.0
 author:
   name: Platypus
   email: dev@example.com
@@ -18,6 +18,11 @@ description: |
   src/dst extracted; everything else lands as raw=<line> for the
   UI to render verbatim. pfctl needs root; the plugin tolerates
   permission denied and returns "permission_denied" in error.
+
+  `pfctl -sr` lists the loaded rules even while pf is off, so the
+  plugin also reads `pfctl -s info`: when pf is disabled every rule
+  has enabled=false and, like sys-firewall-linux, is only listed
+  with include_disabled=true.
 
 runtime:
   type: wasm

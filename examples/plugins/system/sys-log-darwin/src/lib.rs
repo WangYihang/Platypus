@@ -66,7 +66,10 @@ struct QueryRequest {
     lines: u32,
     #[serde(default)]
     reverse: bool,
-    // `boot` (sys-journald-linux) is not read here: `log show` has no boot id. serde drops the field.
+    // "" / "all" = every boot, "0" = current boot only. `log show`
+    // has no boot ids, so earlier boots ("-1", ids) are rejected.
+    #[serde(default)]
+    boot: String,
     #[serde(default, rename = "afterCursor", alias = "after_cursor")]
     after_cursor: String,
     #[serde(default, rename = "beforeCursor", alias = "before_cursor")]
@@ -150,6 +153,9 @@ pub fn query(req: Json<QueryRequest>) -> FnResult<String> {
             error: "after_cursor and before_cursor are mutually exclusive".to_string(),
             ..Default::default()
         });
+    }
+    if let Err(e) = validate_boot(&r.boot) {
+        return ok_response(QueryResponse { error: e, ..Default::default() });
     }
     let lines = effective_line_cap(r.lines);
     let args = build_log_args(&r, lines);
@@ -312,6 +318,11 @@ fn build_log_args(r: &QueryRequest, lines: u32) -> Vec<String> {
     if !effective_since.is_empty() {
         args.push("--start".to_string());
         args.push(effective_since);
+    } else if r.boot == "0" {
+        // An explicit start (since / cursor) wins over the boot
+        // bound: a cursor always lies inside the boot it came from.
+        args.push("--last".to_string());
+        args.push("boot".to_string());
     }
     if !effective_until.is_empty() {
         args.push("--end".to_string());
@@ -334,6 +345,18 @@ fn build_log_args(r: &QueryRequest, lines: u32) -> Vec<String> {
     args.push("--max".to_string());
     args.push(lines.to_string());
     args
+}
+
+// validate_boot accepts the journald-style values `log show` can
+// honour: "" / "all" (no bound) and "0" (since the last boot).
+fn validate_boot(boot: &str) -> Result<(), String> {
+    match boot {
+        "" | "all" | "0" => Ok(()),
+        other => Err(format!(
+            "invalid boot {:?}: macOS only exposes the current boot (use \"0\" or \"all\")",
+            other
+        )),
+    }
 }
 
 fn build_unit_predicate(unit: &str) -> Option<String> {
@@ -618,6 +641,44 @@ mod tests {
         assert!(args.contains(&"--max".to_string()));
         // No predicate when no filters set.
         assert!(!args.contains(&"--predicate".to_string()));
+    }
+
+    #[test]
+    fn build_args_current_boot_uses_last_boot() {
+        let r = QueryRequest { boot: "0".to_string(), ..Default::default() };
+        let args = build_log_args(&r, 10);
+        let i = args.iter().position(|a| a == "--last").expect("--last");
+        assert_eq!(args[i + 1], "boot");
+        assert!(!args.iter().any(|a| a == "--start"));
+    }
+
+    #[test]
+    fn build_args_since_wins_over_boot() {
+        let r = QueryRequest {
+            boot: "0".to_string(),
+            since: "2026-01-01 00:00:00".to_string(),
+            ..Default::default()
+        };
+        let args = build_log_args(&r, 10);
+        assert!(args.iter().any(|a| a == "--start"));
+        assert!(!args.iter().any(|a| a == "--last"));
+    }
+
+    #[test]
+    fn build_args_all_boots_adds_no_bound() {
+        for boot in ["", "all"] {
+            let r = QueryRequest { boot: boot.to_string(), ..Default::default() };
+            assert!(!build_log_args(&r, 10).iter().any(|a| a == "--last"));
+        }
+    }
+
+    #[test]
+    fn validate_boot_rejects_earlier_boots() {
+        assert!(validate_boot("").is_ok());
+        assert!(validate_boot("all").is_ok());
+        assert!(validate_boot("0").is_ok());
+        assert!(validate_boot("-1").is_err());
+        assert!(validate_boot("0123456789abcdef0123456789abcdef").is_err());
     }
 
     #[test]

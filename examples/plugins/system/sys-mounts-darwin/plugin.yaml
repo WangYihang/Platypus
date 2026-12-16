@@ -15,7 +15,7 @@ description: |
   Pre-parses ro / nodev / nosuid / noexec from the option list so
   the typed-bridge UI shows the same boolean flags as
   sys-mounts-linux. macOS has no fstab; the response's `fstab`
-  list is always empty.
+  list is always empty, so include_active_fstab has no effect.
 
 runtime:
   type: wasm

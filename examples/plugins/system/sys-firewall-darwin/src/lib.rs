@@ -56,7 +56,10 @@ struct ExecResponse {
 
 #[derive(Deserialize, Default)]
 struct ListRequest {
-    // `include_disabled` (sys-firewall-linux) is not read here. serde drops the field.
+    // pf rules are only enforced while pf is enabled; with
+    // include_disabled=false (the default) a disabled pf lists none.
+    #[serde(default)]
+    include_disabled: bool,
     #[serde(default)]
     filter: String,
     #[serde(default)]
@@ -135,7 +138,7 @@ struct FirewallRule {
 #[plugin_fn]
 pub fn list_firewall_rules(req: Json<ListRequest>) -> FnResult<String> {
     let r = req.0;
-    let exec_resp = match run_pfctl(15_000) {
+    let exec_resp = match run_pfctl(&["-sr"], 15_000) {
         Ok(v) => v,
         Err(e) => {
             return Ok(serde_json::to_string(&ListResponse {
@@ -166,12 +169,18 @@ pub fn list_firewall_rules(req: Json<ListRequest>) -> FnResult<String> {
             ..Default::default()
         })?);
     }
-    let rules = parse_pfctl_output(&exec_resp.stdout);
-    let needle = r.filter.to_ascii_lowercase();
-    let filtered: Vec<FirewallRule> = rules
-        .into_iter()
-        .filter(|rule| needle.is_empty() || rule.raw.to_ascii_lowercase().contains(&needle))
-        .collect();
+    let mut rules = parse_pfctl_output(&exec_resp.stdout);
+    // `pfctl -sr` lists the loaded ruleset even while pf is off. If
+    // the status can't be read, keep treating the rules as enabled.
+    let pf_enabled = run_pfctl(&["-s", "info"], 15_000)
+        .ok()
+        .filter(|resp| resp.exit_code == 0)
+        .and_then(|resp| parse_pf_enabled(&resp.stdout))
+        .unwrap_or(true);
+    for rule in &mut rules {
+        rule.enabled = pf_enabled;
+    }
+    let filtered = filter_rules(rules, r.include_disabled, &r.filter);
     let (sliced, total, has_more) = paginate(filtered, r.offset, r.limit);
     Ok(serde_json::to_string(&ListResponse {
         rules: sliced,
@@ -183,6 +192,30 @@ pub fn list_firewall_rules(req: Json<ListRequest>) -> FnResult<String> {
 }
 
 // ---- pure parser ----
+
+// parse_pf_enabled reads the "Status: Enabled|Disabled" line that
+// `pfctl -s info` prints first. None when there is no such line.
+fn parse_pf_enabled(info: &str) -> Option<bool> {
+    info.lines().find_map(|line| {
+        let rest = line.trim().strip_prefix("Status:")?;
+        match rest.split_whitespace().next()? {
+            "Enabled" => Some(true),
+            "Disabled" => Some(false),
+            _ => None,
+        }
+    })
+}
+
+// filter_rules drops disabled rules unless asked for, then applies
+// the case-insensitive substring filter on the raw rule text.
+fn filter_rules(rules: Vec<FirewallRule>, include_disabled: bool, filter: &str) -> Vec<FirewallRule> {
+    let needle = filter.to_ascii_lowercase();
+    rules
+        .into_iter()
+        .filter(|rule| include_disabled || rule.enabled)
+        .filter(|rule| needle.is_empty() || rule.raw.to_ascii_lowercase().contains(&needle))
+        .collect()
+}
 
 fn parse_pfctl_output(stdout: &str) -> Vec<FirewallRule> {
     let mut out = Vec::new();
@@ -278,10 +311,10 @@ fn parse_pf_rule(line: &str, rule: &mut FirewallRule) {
 // ---- exec helper ----
 
 #[cfg(target_arch = "wasm32")]
-fn run_pfctl(timeout_ms: u32) -> Result<ExecResponse, String> {
+fn run_pfctl(args: &[&str], timeout_ms: u32) -> Result<ExecResponse, String> {
     let req = ExecRequest {
         command: "/sbin/pfctl".to_string(),
-        args: vec!["-sr".to_string()],
+        args: args.iter().map(|a| a.to_string()).collect(),
         timeout_ms,
     };
     let body = serde_json::to_string(&req).map_err(|e| format!("encode_exec_req: {e}"))?;
@@ -296,7 +329,7 @@ fn run_pfctl(timeout_ms: u32) -> Result<ExecResponse, String> {
 
 #[cfg(not(target_arch = "wasm32"))]
 #[allow(dead_code)]
-fn run_pfctl(_timeout_ms: u32) -> Result<ExecResponse, String> {
+fn run_pfctl(_args: &[&str], _timeout_ms: u32) -> Result<ExecResponse, String> {
     Err("not available on host build".to_string())
 }
 
@@ -311,6 +344,27 @@ mod tests {
         let mut r = FirewallRule { enabled: true, raw: line.to_string(), ..Default::default() };
         parse_pf_rule(line, &mut r);
         r
+    }
+
+    #[test]
+    fn pf_status_enabled_and_disabled() {
+        let on = "Status: Enabled for 0 days 01:02:03           Debug: Urgent\n\nState Table   Total\n";
+        assert_eq!(parse_pf_enabled(on), Some(true));
+        assert_eq!(parse_pf_enabled("Status: Disabled               Debug: Urgent\n"), Some(false));
+        assert_eq!(parse_pf_enabled("No ALTQ support in kernel\n"), None);
+    }
+
+    #[test]
+    fn filter_rules_hides_disabled_unless_asked() {
+        let rules = || vec![
+            FirewallRule { raw: "pass on lo0 all".to_string(), enabled: false, ..Default::default() },
+            FirewallRule { raw: "block in all".to_string(), enabled: true, ..Default::default() },
+        ];
+        let shown = filter_rules(rules(), false, "");
+        assert_eq!(shown.len(), 1);
+        assert_eq!(shown[0].raw, "block in all");
+        assert_eq!(filter_rules(rules(), true, "").len(), 2);
+        assert_eq!(filter_rules(rules(), true, "LO0").len(), 1);
     }
 
     #[test]
