@@ -51,7 +51,7 @@ vars:
   GOLANGCI_LINT: '{{.GO}} run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@{{.GOLANGCI_LINT_VERSION}}'
   OSV_SCANNER_VERSION: '{{.OSV_SCANNER_VERSION | default "v2.7.1"}}'
   # Same version as the swaggo/swag library in go.mod.
-  SWAG: '{{.SWAG | default "go run github.com/swaggo/swag/cmd/swag@v1.16.6"}}'
+  SWAG: '{{.SWAG | default (printf "%s github.com/swaggo/swag/cmd/swag@v1.16.6" .GO_RUN_TOOL)}}'
 
   # Keep in step with the wails/v2 require in desktop/go.mod and with
   # the CLI pin in .github/workflows/desktop.yaml. webkit2_41 is a no-op
@@ -155,7 +155,7 @@ tasks:
         go          go vet + golangci-lint (pinned) over the root module
         desktop     go vet over desktop/internal
         ts          tsc --noEmit + oxlint over desktop/frontend
-        docs        tsc over docs/platypus
+        docs        tsc over docs/platypus, swagger drift (docs/swagger.* vs swag)
         complexity  complexity ratchet for Go, TS and Rust (see complexity:check)
     vars:
       ALL: rust go desktop ts docs complexity
@@ -776,10 +776,38 @@ tasks:
 
   _lint:docs:
     internal: true
-    dir: docs/platypus
     deps: [_deps:docs]
     cmds:
-      - pnpm run typecheck
+      - cd docs/platypus && pnpm run typecheck
+      - task: _lint:swagger
+
+  # Regenerates swagger into build/ and fails when docs/ differs, so a
+  # handler annotation change cannot land without `task gen -- swagger`.
+  # swag's output is deterministic for a given tree.
+  _lint:swagger:
+    internal: true
+    label: swagger drift
+    sources:
+      - cmd/**/*.go
+      - internal/**/*.go
+      - pkg/**/*.go
+      - exclude: '**/*_test.go'
+      - docs/swagger.yaml
+      - docs/swagger.json
+      - docs/docs.go
+    vars:
+      OUT: '{{.BUILD_DIR}}/swagger-check/docs'
+    cmds:
+      - rm -rf {{.OUT}}
+      - '{{.SWAG}} init --quiet --generalInfo cmd/platypus-server/main.go --output {{.OUT}} --parseDependency --parseInternal'
+      - |
+        for f in docs.go swagger.json swagger.yaml; do
+          if ! cmp -s "{{.OUT}}/$f" "docs/$f"; then
+            echo "docs/$f is stale: run scripts/task gen -- swagger and commit the result" >&2
+            exit 1
+          fi
+        done
+      - rm -rf {{.OUT}}
 
   _lint:complexity:
     internal: true

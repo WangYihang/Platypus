@@ -48,6 +48,22 @@ type hostLogsResponse struct {
 // List handles GET /projects/:pid/hosts/:hid/logs?limit=N&plugin=ID&source=agent|plugin.
 // Returns the newest forwarded lines (oldest first), at most limit
 // (default 200, capped at the window size).
+//
+// @Summary     Recent log lines a host's agent forwarded
+// @Description Newest forwarded agent and plugin log lines, oldest first, from the
+// @Description server's in-memory window, plus whether the agent supports and is
+// @Description currently streaming log forwarding.
+// @Tags        hosts
+// @Produce     json
+// @Param       pid    path  string true  "Project ID"
+// @Param       hid    path  string true  "Host ID"
+// @Param       limit  query int    false "Max lines (default 200)"
+// @Param       plugin query string false "Only lines from this plugin"
+// @Param       source query string false "agent | plugin"
+// @Success     200 {object} hostLogsResponse
+// @Failure     404 {object} map[string]string
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/{hid}/logs [get]
 func (h *HostLogsHandler) List(c *gin.Context) {
 	pid := c.Param("pid")
 	host, err := h.db.Hosts().GetByID(c.Request.Context(), c.Param("hid"))

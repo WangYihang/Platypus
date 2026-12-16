@@ -1,154 +1,703 @@
 basePath: /
 definitions:
-  github_com_WangYihang_Platypus_internal_core.TCPServer:
+  github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID:
+    enum:
+    - log
+    - kv
+    - sysinfo
+    - exec
+    - fs.read
+    - fs.write
+    - net.http
+    - process
+    - net.dial
+    - net.listen
+    type: string
+    x-enum-comments:
+      CapExec: host_exec; requires Capabilities.Exec.Commands allowlist
+      CapFSRead: host_fs_read/listdir/stat; requires Capabilities.FSRead.Paths
+      CapFSWrite: host_fs_write/mkdir/chmod/rename/delete; requires Capabilities.FSWrite.Paths
+      CapKV: host_kv_get/put under plugin's own namespace
+      CapLog: host_log; granted implicitly to every plugin
+      CapNetHTTP: host_http; requires Capabilities.NetHTTP.Hosts
+      CapSysInfo: 'host_uname: read-only host snapshot (os/arch)'
+    x-enum-descriptions:
+    - host_log; granted implicitly to every plugin
+    - host_kv_get/put under plugin's own namespace
+    - 'host_uname: read-only host snapshot (os/arch)'
+    - host_exec; requires Capabilities.Exec.Commands allowlist
+    - host_fs_read/listdir/stat; requires Capabilities.FSRead.Paths
+    - host_fs_write/mkdir/chmod/rename/delete; requires Capabilities.FSWrite.Paths
+    - host_http; requires Capabilities.NetHTTP.Hosts
+    - ""
+    - ""
+    - ""
+    x-enum-varnames:
+    - CapLog
+    - CapKV
+    - CapSysInfo
+    - CapExec
+    - CapFSRead
+    - CapFSWrite
+    - CapNetHTTP
+    - CapProcess
+    - CapNetDial
+    - CapNetListen
+  github_com_WangYihang_Platypus_internal_logingest.Entry:
     properties:
-      agent_clients:
+      attrs:
         additionalProperties:
-          type: object
+          type: string
         type: object
-      disable_history:
-        type: boolean
-      group_dispatch:
-        type: boolean
-      hash:
+      level:
         type: string
-      host:
+      message:
         type: string
-      interfaces:
+      plugin:
+        type: string
+      source:
+        type: string
+      time:
+        type: string
+    type: object
+  internal_api.BulkExecRequest:
+    properties:
+      agent_ids:
         items:
           type: string
         type: array
-      port:
-        type: integer
-      public_ip:
-        type: string
-      shell_path:
-        type: string
-      timestamp:
-        type: string
-    type: object
-  internal_api.ackResponse:
-    properties:
-      msg:
-        type: string
-      status:
-        example: true
-        type: boolean
-    type: object
-  internal_api.bytesWrittenResponse:
-    properties:
-      bytes_written:
-        type: integer
-      status:
-        example: true
-        type: boolean
-    type: object
-  internal_api.createListenerRequest:
-    properties:
-      host:
-        type: string
-      port:
-        type: integer
-    required:
-    - host
-    - port
-    type: object
-  internal_api.createTunnelRequest:
-    properties:
-      dst_address:
-        description: DstAddress is required for pull/push/internet modes. Ignored
-          for dynamic.
-        type: string
-      mode:
-        description: Mode is one of "pull", "push", "dynamic", "internet".
-        type: string
-      src_address:
-        description: SrcAddress is required for pull/push/internet modes. Ignored
-          for dynamic.
-        type: string
-    required:
-    - mode
-    type: object
-  internal_api.dispatchRequest:
-    properties:
+      args:
+        items:
+          type: string
+        type: array
       command:
         type: string
-      timeout:
-        description: seconds; defaults to 3 when ≤0
+      cwd:
+        type: string
+      env:
+        additionalProperties:
+          type: string
+        type: object
+      max_concurrency:
         type: integer
-    required:
-    - command
+      timeout_ms:
+        type: integer
     type: object
-  internal_api.dispatchResponse:
+  internal_api.BulkExecResponse:
     properties:
-      count:
-        type: integer
       results:
         items:
-          $ref: '#/definitions/internal_api.dispatchResult'
+          $ref: '#/definitions/internal_api.BulkExecResult'
         type: array
-      status:
+    type: object
+  internal_api.BulkExecResult:
+    properties:
+      agent_id:
+        type: string
+      error:
+        type: string
+      exit_code:
+        type: integer
+      ok:
+        type: boolean
+      stderr:
+        items:
+          type: integer
+        type: array
+      stdout:
+        items:
+          type: integer
+        type: array
+    type: object
+  internal_api.BulkPluginCallRequest:
+    properties:
+      agent_ids:
+        items:
+          type: string
+        type: array
+      max_concurrency:
+        type: integer
+      method:
+        type: string
+      payload:
+        items:
+          type: integer
+        type: array
+      plugin_id:
+        type: string
+      timeout_ms:
+        type: integer
+    type: object
+  internal_api.BulkPluginCallResponse:
+    properties:
+      results:
+        items:
+          $ref: '#/definitions/internal_api.BulkPluginCallResult'
+        type: array
+    type: object
+  internal_api.BulkPluginCallResult:
+    properties:
+      agent_id:
+        type: string
+      error:
+        type: string
+      ok:
+        type: boolean
+      payload:
+        items:
+          type: integer
+        type: array
+    type: object
+  internal_api.BulkSysInfoRequest:
+    properties:
+      agent_ids:
+        items:
+          type: string
+        type: array
+      max_concurrency:
+        type: integer
+      timeout_ms:
+        type: integer
+    type: object
+  internal_api.BulkSysInfoResponse:
+    properties:
+      results:
+        items:
+          $ref: '#/definitions/internal_api.BulkSysInfoResult'
+        type: array
+    type: object
+  internal_api.BulkSysInfoResult:
+    properties:
+      agent_id:
+        type: string
+      arch:
+        type: string
+      error:
+        type: string
+      hostname:
+        type: string
+      kernel_version:
+        type: string
+      load1:
+        type: number
+      mem_total:
+        type: integer
+      mem_used:
+        type: integer
+      num_cpu:
+        type: integer
+      ok:
+        type: boolean
+      os:
+        type: string
+      process_count:
+        type: integer
+      uptime_seconds:
+        type: integer
+    type: object
+  internal_api.CreateResumableScheduleRequest:
+    properties:
+      agent_id:
+        type: string
+      every:
+        type: string
+      first_run_at_ms:
+        type: integer
+      method:
+        type: string
+      pause_ms:
+        type: integer
+      plugin_id:
+        type: string
+      request:
+        type: object
+    type: object
+  internal_api.ResumableJobResponse:
+    properties:
+      agent_id:
+        type: string
+      created_at_ms:
+        type: integer
+      created_by:
+        type: string
+      error:
+        type: string
+      finished_at_ms:
+        type: integer
+      host_id:
+        type: string
+      id:
+        type: string
+      method:
+        type: string
+      next_run_at_ms:
+        type: integer
+      pause_ms:
+        type: integer
+      plugin_id:
+        type: string
+      progress:
+        $ref: '#/definitions/internal_api.ResumableProgress'
+      project_id:
+        type: string
+      request:
+        type: object
+      result:
+        type: object
+      schedule_id:
+        type: string
+      segments:
+        type: integer
+      state:
+        type: string
+      updated_at_ms:
+        type: integer
+    type: object
+  internal_api.ResumableProgress:
+    properties:
+      done:
+        type: integer
+      note:
+        type: string
+      total:
+        type: integer
+    type: object
+  internal_api.ResumableScheduleResponse:
+    properties:
+      agent_id:
+        type: string
+      created_at_ms:
+        type: integer
+      created_by:
+        type: string
+      enabled:
+        type: boolean
+      every:
+        type: string
+      id:
+        type: string
+      last_run_at_ms:
+        type: integer
+      method:
+        type: string
+      next_run_at_ms:
+        type: integer
+      pause_ms:
+        type: integer
+      plugin_id:
+        type: string
+      project_id:
+        type: string
+      request:
+        type: object
+    type: object
+  internal_api.StartResumableJobRequest:
+    properties:
+      agent_id:
+        type: string
+      method:
+        type: string
+      pause_ms:
+        type: integer
+      plugin_id:
+        type: string
+      request:
+        type: object
+    type: object
+  internal_api.activityItem:
+    properties:
+      action:
+        type: string
+      actor_ip:
+        type: string
+      actor_token_id:
+        type: string
+      actor_type:
+        type: string
+      actor_ua:
+        type: string
+      actor_user:
+        type: string
+      at:
+        type: string
+      category:
+        type: string
+      count:
+        description: |-
+          Count, FirstAt and LastAt describe coalesced read rows (#427):
+          repeated allow-listed reads by the same actor on the same host
+          and target within a short window share one row. Count is 1 and
+          FirstAt == LastAt == At on an ordinary row.
+        type: integer
+      duration_ms:
+        type: integer
+      error:
+        type: string
+      first_at:
+        type: string
+      id:
+        type: integer
+      last_at:
+        type: string
+      meta: {}
+      outcome:
+        type: string
+      project_id:
+        type: string
+      request_id:
+        type: string
+      session_id:
+        type: string
+      target_id:
+        type: string
+      target_label:
+        type: string
+      target_type:
+        type: string
+    type: object
+  internal_api.agentSupportJSON:
+    properties:
+      features:
+        items:
+          type: string
+        type: array
+      host_functions:
+        items:
+          type: string
+        type: array
+      legacy:
+        description: |-
+          Legacy: the agent advertised nothing (built before #406); the
+          lists are the assumed legacy defaults.
         type: boolean
     type: object
-  internal_api.dispatchResult:
+  internal_api.bulkUpgradeRequest:
     properties:
-      error:
+      agent_ids:
+        description: AgentIDs to upgrade. Ignored when AllAffected is set.
+        items:
+          type: string
+        type: array
+      all_affected:
+        description: AllAffected upgrades every host the summary lists.
+        type: boolean
+      channel:
         type: string
-      output:
-        type: string
-      session_hash:
+      max_concurrency:
+        description: MaxConcurrency lowers the server's cap; 0 keeps it.
+        type: integer
+      target_version:
+        description: |-
+          TargetVersion / Channel as in the single-host endpoint: ""
+          means the channel head / "stable".
         type: string
     type: object
-  internal_api.errorResponse:
+  internal_api.fleetUpgradeHostJSON:
     properties:
-      error:
+      agent_id:
+        type: string
+      blocks:
+        items:
+          $ref: '#/definitions/internal_api.pluginInstallBlockJSON'
+        type: array
+      build_version:
+        type: string
+      held_back:
+        description: |-
+          HeldBack: at least one plugin version waits for an agent
+          upgrade on this host.
+        type: boolean
+      host_id:
+        type: string
+      hostname:
+        type: string
+      legacy_agent:
+        description: |-
+          LegacyAgent: the agent never advertised what it can run (built
+          before #406).
+        type: boolean
+      online:
+        type: boolean
+      outdated:
+        description: 'Outdated: build_version is older than LatestAgentVersion.'
+        type: boolean
+    type: object
+  internal_api.fleetUpgradeSummaryJSON:
+    properties:
+      affected_hosts:
+        description: 'AffectedHosts = hosts listed below: held back or outdated.'
+        type: integer
+      held_back_hosts:
+        type: integer
+      held_back_plugin_count:
+        description: |-
+          HeldBackPluginCount is the number of distinct plugins held back
+          on at least one host for want of an agent upgrade.
+        type: integer
+      held_back_plugins:
+        items:
+          $ref: '#/definitions/internal_api.heldBackPluginJSON'
+        type: array
+      hosts:
+        items:
+          $ref: '#/definitions/internal_api.fleetUpgradeHostJSON'
+        type: array
+      latest_agent_version:
+        description: |-
+          LatestAgentVersion is the distributor's current agent build; ""
+          when none is published (then no host counts as outdated).
+        type: string
+      online_affected_hosts:
+        type: integer
+      outdated_hosts:
+        type: integer
+    type: object
+  internal_api.heldBackPluginJSON:
+    properties:
+      hosts:
+        type: integer
+      plugin_id:
+        type: string
+      reasons:
+        items:
+          type: string
+        type: array
+      version:
         type: string
     type: object
-  internal_api.execRequest:
+  internal_api.hostLogForwarding:
     properties:
-      command:
+      level:
+        description: Level is the project's forwarding level.
+        type: string
+      streaming:
+        description: Streaming is true while the agent has its log stream open.
+        type: boolean
+      supported:
+        description: |-
+          Supported is false for an agent that does not advertise log
+          forwarding: its window stays empty.
+        type: boolean
+    type: object
+  internal_api.hostLogsResponse:
+    properties:
+      entries:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_logingest.Entry'
+        type: array
+      forwarding:
+        $ref: '#/definitions/internal_api.hostLogForwarding'
+    type: object
+  internal_api.incompatibleJSON:
+    properties:
+      code:
+        description: needs_agent_upgrade | unsupported_plugin
+        type: string
+      error:
+        type: string
+      missing:
+        items:
+          type: string
+        type: array
+      plugin_id:
+        type: string
+      version:
+        type: string
+    type: object
+  internal_api.installMarketplaceRequest:
+    properties:
+      granted_capabilities:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID'
+        type: array
+      plugin_id:
+        type: string
+      version:
         type: string
     required:
-    - command
+    - plugin_id
+    - version
     type: object
-  internal_api.execResponse:
+  internal_api.installPlatform:
     properties:
-      output:
+      arch:
+        type: string
+      os:
         type: string
     type: object
-  internal_api.listenersListResponse:
+  internal_api.installPlatformsResponse:
     properties:
-      listeners:
-        items: {}
-        type: array
-    type: object
-  internal_api.patchSessionRequest:
-    properties:
-      alias:
+      channel:
         type: string
-      group_dispatch:
-        type: boolean
-    type: object
-  internal_api.sessionEntry:
-    properties:
-      msg: {}
-      status:
-        example: true
-        type: boolean
-    type: object
-  internal_api.sessionsListResponse:
-    properties:
-      sessions:
-        items: {}
+      platforms:
+        items:
+          $ref: '#/definitions/internal_api.installPlatform'
         type: array
+      version:
+        type: string
     type: object
-  internal_api.sizeResponse:
+  internal_api.installProgressJSON:
     properties:
-      size:
+      bytes_done:
         type: integer
+      bytes_total:
+        type: integer
+      error_code:
+        type: string
+      error_message:
+        type: string
+      phase:
+        type: string
+    type: object
+  internal_api.installRequest:
+    properties:
+      granted_capabilities:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID'
+        type: array
+      manifest_b64:
+        type: string
+      plugin_id:
+        type: string
+      publisher_pubkey:
+        description: raw minisign .pub file contents
+        type: string
+      signature_b64:
+        type: string
+      version:
+        type: string
+      wasm_b64:
+        type: string
+    required:
+    - manifest_b64
+    - plugin_id
+    - publisher_pubkey
+    - signature_b64
+    - version
+    - wasm_b64
+    type: object
+  internal_api.installResponse:
+    properties:
+      plugin_id:
+        type: string
+      progress:
+        items:
+          $ref: '#/definitions/internal_api.installProgressJSON'
+        type: array
       status:
-        example: true
+        description: '"installed" | "failed" | "in_progress"'
+        type: string
+      version:
+        type: string
+    type: object
+  internal_api.installSystemRequest:
+    properties:
+      granted_capabilities:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID'
+        type: array
+      plugin_id:
+        type: string
+      version:
+        type: string
+    required:
+    - plugin_id
+    - version
+    type: object
+  internal_api.installTrustResponse:
+    properties:
+      server_key:
+        type: string
+      tls_ca_pem:
+        type: string
+    type: object
+  internal_api.listActivitiesResponse:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/internal_api.activityItem'
+        type: array
+      next_cursor:
+        type: string
+      total:
+        type: integer
+      total_capped:
+        description: |-
+          TotalCapped is true when more rows match than the server counts
+          (storage.ActivityCountCap); Total is then that cap, a lower bound.
         type: boolean
+    type: object
+  internal_api.pluginCompatJSON:
+    properties:
+      agent_support:
+        $ref: '#/definitions/internal_api.agentSupportJSON'
+      blocks:
+        items:
+          $ref: '#/definitions/internal_api.pluginInstallBlockJSON'
+        type: array
+    type: object
+  internal_api.pluginInstallBlockJSON:
+    properties:
+      created_at_ms:
+        type: integer
+      missing:
+        items:
+          type: string
+        type: array
+      plugin_id:
+        type: string
+      reason:
+        type: string
+      source:
+        type: string
+      updated_at_ms:
+        type: integer
+      version:
+        type: string
+    type: object
+  internal_api.serverInfoResponse:
+    properties:
+      commit:
+        type: string
+      cpu_percent:
+        type: number
+      date:
+        type: string
+      git_repo:
+        type: string
+      goroutines:
+        description: Runtime stats — sampled per request.
+        type: integer
+      host_count:
+        type: integer
+      live_host_count:
+        type: integer
+      live_session_count:
+        type: integer
+      mem_alloc_bytes:
+        type: integer
+      public_addr:
+        description: Network identity.
+        type: string
+      session_count:
+        description: |-
+          Counts.
+
+          SessionCount stays as the legacy "live agent count" alias for
+          backwards-compat with older clients; new fields are
+          LiveSessionCount / TotalSessionCount and HostCount /
+          LiveHostCount.
+        type: integer
+      started_at:
+        description: Process lifetime.
+        type: string
+      started_at_unix:
+        type: integer
+      total_session_count:
+        type: integer
+      version:
+        description: Build metadata.
+        type: string
     type: object
   internal_api.tokenError:
     properties:
@@ -169,24 +718,64 @@ definitions:
       token:
         type: string
     type: object
-  internal_api.tunnelInfoEntry:
+  internal_api.upgradeBatchItemJSON:
     properties:
-      address:
-        description: src→dst for pull/push, single addr for socks5
+      agent_id:
         type: string
-      type:
-        description: '"pull", "push", or "socks5"'
+      bytes_done:
+        type: integer
+      bytes_total:
+        type: integer
+      error_code:
+        type: string
+      error_message:
+        type: string
+      finished_at_ms:
+        type: integer
+      host_id:
+        type: string
+      hostname:
+        type: string
+      phase:
+        type: string
+      resolved_version:
+        type: string
+      started_at_ms:
+        type: integer
+      state:
         type: string
     type: object
-  internal_api.tunnelsResponse:
+  internal_api.upgradeBatchJSON:
     properties:
-      status:
-        example: true
+      channel:
+        type: string
+      created_at_ms:
+        type: integer
+      done:
         type: boolean
-      tunnels:
+      finished_at_ms:
+        type: integer
+      id:
+        type: string
+      items:
         items:
-          $ref: '#/definitions/internal_api.tunnelInfoEntry'
+          $ref: '#/definitions/internal_api.upgradeBatchItemJSON'
         type: array
+      max_concurrency:
+        type: integer
+      project_id:
+        type: string
+      target_version:
+        type: string
+    type: object
+  internal_api.versionResponse:
+    properties:
+      commit:
+        type: string
+      date:
+        type: string
+      version:
+        type: string
     type: object
   internal_api.wsTicketResponse:
     properties:
@@ -196,11 +785,101 @@ definitions:
 info:
   contact: {}
   description: |-
-    REST API for managing agent listeners, sessions, file transfer, and tunnels.
+    REST API for managing agent sessions, file transfer, and tunnels.
     Every endpoint except /api/v1/auth/token requires a Bearer token obtained via that endpoint.
   title: Platypus API
   version: "1.0"
 paths:
+  /api/v1/activities:
+    get:
+      description: Same filters as the project listing, plus scope.
+      parameters:
+      - description: RFC3339 lower bound (inclusive)
+        in: query
+        name: from
+        type: string
+      - description: RFC3339 upper bound (inclusive)
+        in: query
+        name: to
+        type: string
+      - description: Comma-separated categories
+        in: query
+        name: category
+        type: string
+      - description: Action (repeatable, comma-separated)
+        in: query
+        name: action
+        type: string
+      - description: Actor user, exact match
+        in: query
+        name: actor
+        type: string
+      - description: 'Comma-separated: user, api_token, agent, system, anonymous'
+        in: query
+        name: actor_type
+        type: string
+      - description: 'Comma-separated: human, agent, system'
+        in: query
+        name: source
+        type: string
+      - description: success | denied | error
+        in: query
+        name: outcome
+        type: string
+      - description: Session ID
+        in: query
+        name: session_id
+        type: string
+      - description: Target type
+        in: query
+        name: target_type
+        type: string
+      - description: Target ID
+        in: query
+        name: target_id
+        type: string
+      - description: Full-text search, prefix match per term
+        in: query
+        name: q
+        type: string
+      - description: Default 50, max 200
+        in: query
+        name: limit
+        type: integer
+      - description: Opaque keyset cursor
+        in: query
+        name: cursor
+        type: string
+      - description: Include a total count (capped at 10,000)
+        in: query
+        name: include_total
+        type: boolean
+      - description: global (project-less rows only) | project (with project_id)
+        in: query
+        name: scope
+        type: string
+      - description: Project ID, with scope=project
+        in: query
+        name: project_id
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.listActivitiesResponse'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List activity across all projects (global admin)
+      tags:
+      - activities
   /api/v1/auth/token:
     post:
       consumes:
@@ -232,526 +911,962 @@ paths:
       summary: Exchange secret for token
       tags:
       - auth
-  /api/v1/listeners:
+  /api/v1/info:
     get:
-      description: Returns every TCP listener currently registered. Replaces the legacy
-        /api/server, which additionally embedded a Distributor snapshot; consumers
-        that need the distributor should fetch it separately (future endpoint).
+      description: Returns the server's build version/commit/date, process start time,
+        public ingress address, runtime stats (goroutines, memory), and cross-project
+        host/session counts. Intended for 1 Hz status-bar polling.
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/internal_api.listenersListResponse'
+            $ref: '#/definitions/internal_api.serverInfoResponse'
       security:
       - BearerAuth: []
-      summary: List listeners
+      summary: Get server info
       tags:
-      - listeners
+      - info
+  /api/v1/install/platforms:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.installPlatformsResponse'
+      security:
+      - BearerAuth: []
+      summary: Agent platforms the active release channel provides
+      tags:
+      - install
+  /api/v1/install/trust:
+    get:
+      description: |-
+        The server link key to pin (agent --server-key) and, when the
+        server's TLS certificate needs one, the extra CA (--tls-ca-file).
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.installTrustResponse'
+        "503":
+          description: server link key unavailable
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Agent trust material for a manual install
+      tags:
+      - install
+  /api/v1/projects/{pid}/activities:
+    get:
+      description: |-
+        Newest first. Repeated reads may be coalesced into one row with
+        count, first_at and last_at.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: RFC3339 lower bound (inclusive)
+        in: query
+        name: from
+        type: string
+      - description: RFC3339 upper bound (inclusive)
+        in: query
+        name: to
+        type: string
+      - description: Comma-separated categories
+        in: query
+        name: category
+        type: string
+      - description: Action (repeatable, comma-separated)
+        in: query
+        name: action
+        type: string
+      - description: Actor user, exact match
+        in: query
+        name: actor
+        type: string
+      - description: 'Comma-separated: user, api_token, agent, system, anonymous'
+        in: query
+        name: actor_type
+        type: string
+      - description: 'Comma-separated: human, agent, system'
+        in: query
+        name: source
+        type: string
+      - description: success | denied | error
+        in: query
+        name: outcome
+        type: string
+      - description: Session ID
+        in: query
+        name: session_id
+        type: string
+      - description: Target type
+        in: query
+        name: target_type
+        type: string
+      - description: Target ID
+        in: query
+        name: target_id
+        type: string
+      - description: Full-text search, prefix match per term
+        in: query
+        name: q
+        type: string
+      - description: Default 50, max 200
+        in: query
+        name: limit
+        type: integer
+      - description: Opaque keyset cursor
+        in: query
+        name: cursor
+        type: string
+      - description: Include a total count (capped at 10,000)
+        in: query
+        name: include_total
+        type: boolean
+      - description: Merge global (project-less) rows
+        in: query
+        name: include_global
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.listActivitiesResponse'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List a project's activity
+      tags:
+      - activities
+  /api/v1/projects/{pid}/agent_upgrades:
     post:
       consumes:
       - application/json
-      description: Opens a TLS ingress port where managed-host agents dial in.
+      description: |-
+        Starts the single-host agent upgrade on each listed agent (or every
+        affected host), a bounded number at a time. Offline agents are skipped and
+        reported. Returns the batch at once (202); poll GET .../agent_upgrades/{batch_id}.
       parameters:
-      - description: Bind address
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Agents and target
         in: body
         name: body
         required: true
         schema:
-          $ref: '#/definitions/internal_api.createListenerRequest'
+          $ref: '#/definitions/internal_api.bulkUpgradeRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/internal_api.upgradeBatchJSON'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: agent not in project
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Upgrade many agents
+      tags:
+      - agents
+  /api/v1/projects/{pid}/agent_upgrades/{batch_id}:
+    get:
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Batch ID
+        in: path
+        name: batch_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.upgradeBatchJSON'
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Progress of a bulk agent upgrade
+      tags:
+      - agents
+  /api/v1/projects/{pid}/agent_upgrades/summary:
+    get:
+      description: |-
+        Aggregates the plugin versions held back from each host because its agent
+        is too old (#406) and the hosts whose agent build trails the distributor's
+        current build. Lists only affected hosts.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.fleetUpgradeSummaryJSON'
+      security:
+      - BearerAuth: []
+      summary: Hosts that need an agent upgrade
+      tags:
+      - agents
+  /api/v1/projects/{pid}/agents/{agent_id}/plugin_compat:
+    get:
+      description: |-
+        What the agent advertised it can run (host functions, feature flags) and
+        the plugin versions the server holds back from it, with the reason.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Agent ID
+        in: path
+        name: agent_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.pluginCompatJSON'
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Plugin compatibility of an agent
+      tags:
+      - plugins
+  /api/v1/projects/{pid}/agents/{agent_id}/plugins:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Streams the manifest, wasm and signature to the agent and returns
+        the install progression. Refused with 409 when the agent's advertised
+        support lacks a host function or feature the build needs; the agent
+        refuses such a build itself too (progress error_code needs_agent_upgrade).
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Agent ID
+        in: path
+        name: agent_id
+        required: true
+        type: string
+      - description: Plugin artefacts
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.installRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.installResponse'
+        "202":
+          description: 'outcome unknown: the progress stream ended early'
+          schema:
+            $ref: '#/definitions/internal_api.installResponse'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: the agent cannot run this build (code needs_agent_upgrade or
+            unsupported_plugin)
+          schema:
+            $ref: '#/definitions/internal_api.incompatibleJSON'
+      security:
+      - BearerAuth: []
+      summary: Install a plugin from inline artefacts
+      tags:
+      - plugins
+  /api/v1/projects/{pid}/agents/{agent_id}/plugins/install_marketplace:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Agent ID
+        in: path
+        name: agent_id
+        required: true
+        type: string
+      - description: Plugin and version
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.installMarketplaceRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.installResponse'
+        "202":
+          description: 'outcome unknown: the progress stream ended early'
+          schema:
+            $ref: '#/definitions/internal_api.installResponse'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: the agent cannot run this build (code needs_agent_upgrade or
+            unsupported_plugin)
+          schema:
+            $ref: '#/definitions/internal_api.incompatibleJSON'
+        "424":
+          description: Failed Dependency
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "502":
+          description: Bad Gateway
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "503":
+          description: Service Unavailable
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Install a plugin from the marketplace catalog
+      tags:
+      - plugins
+  /api/v1/projects/{pid}/agents/{agent_id}/plugins/install_system:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Agent ID
+        in: path
+        name: agent_id
+        required: true
+        type: string
+      - description: Plugin and version
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.installSystemRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.installResponse'
+        "202":
+          description: 'outcome unknown: the progress stream ended early'
+          schema:
+            $ref: '#/definitions/internal_api.installResponse'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: the agent cannot run this build (code needs_agent_upgrade or
+            unsupported_plugin)
+          schema:
+            $ref: '#/definitions/internal_api.incompatibleJSON'
+        "424":
+          description: Failed Dependency
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "503":
+          description: Service Unavailable
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Install a system plugin from the server's bundle
+      tags:
+      - plugins
+  /api/v1/projects/{pid}/agents/bulk/exec:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Runs the same shell command on every agent_id in parallel.
+        ok=true means the agent ran the command and reported back; a
+        non-zero exit_code does NOT flip ok to false (that's a successful
+        round-trip with a structured "command failed" outcome). Use the
+        `error` field to detect transport / agent_offline failures.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Bulk exec request
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.BulkExecRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.BulkExecResponse'
+        "400":
+          description: invalid body / agent_ids / command
+          schema:
+            type: string
+        "403":
+          description: agent not in project
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Bulk command exec across N agents
+      tags:
+      - bulk-rpc
+  /api/v1/projects/{pid}/agents/bulk/plugin_call:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Dispatches the same plugin_call to every agent_id in parallel.
+        Per-agent failures (offline / app error) appear in the corresponding
+        result row's `error` field; the HTTP status is 200 unless the request
+        body itself was malformed (400) or one of the listed agents is not in
+        the project (403).
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Bulk plugin call request
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.BulkPluginCallRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.BulkPluginCallResponse'
+        "400":
+          description: invalid body / agent_ids / plugin_id / method
+          schema:
+            type: string
+        "403":
+          description: agent not in project
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Bulk plugin RPC across N agents
+      tags:
+      - bulk-rpc
+  /api/v1/projects/{pid}/agents/bulk/sys_info:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Returns hostname / os / arch / kernel / cpu / memory / load /
+        process_count / uptime per agent. Slim projection of the per-agent
+        sys_info RPC; ~5x smaller wire payload than embedding the full
+        SysInfoResponse per row.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Bulk sysinfo request
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.BulkSysInfoRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.BulkSysInfoResponse'
+        "400":
+          description: invalid body / agent_ids
+          schema:
+            type: string
+        "403":
+          description: agent not in project
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Bulk sysinfo snapshot across N agents
+      tags:
+      - bulk-rpc
+  /api/v1/projects/{pid}/hosts/{hid}/logs:
+    get:
+      description: |-
+        Newest forwarded agent and plugin log lines, oldest first, from the
+        server's in-memory window, plus whether the agent supports and is
+        currently streaming log forwarding.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: Max lines (default 200)
+        in: query
+        name: limit
+        type: integer
+      - description: Only lines from this plugin
+        in: query
+        name: plugin
+        type: string
+      - description: agent | plugin
+        in: query
+        name: source
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.hostLogsResponse'
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Recent log lines a host's agent forwarded
+      tags:
+      - hosts
+  /api/v1/projects/{pid}/resumable-job-schedules:
+    get:
+      description: |-
+        Optional agent_id narrows to that agent's schedules plus the
+        project-wide ones.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Agent ID
+        in: query
+        name: agent_id
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              items:
+                $ref: '#/definitions/internal_api.ResumableScheduleResponse'
+              type: array
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List resumable-job schedules
+      tags:
+      - resumable-jobs
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Starts a fresh job (a new round) when due: once, hourly, daily or
+        weekly, for one agent or (agent_id "") every approved host in the
+        project. A firing is skipped for an agent whose previous job is
+        still active.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Schedule
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.CreateResumableScheduleRequest'
       produces:
       - application/json
       responses:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_core.TCPServer'
+            $ref: '#/definitions/internal_api.ResumableScheduleResponse'
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/internal_api.errorResponse'
-        "500":
-          description: Internal Server Error
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: agent not in project
           schema:
-            $ref: '#/definitions/internal_api.errorResponse'
+            additionalProperties:
+              type: string
+            type: object
       security:
       - BearerAuth: []
-      summary: Create listener
+      summary: Schedule a resumable plugin job
       tags:
-      - listeners
-  /api/v1/listeners/{id}:
+      - resumable-jobs
+  /api/v1/projects/{pid}/resumable-job-schedules/{sid}:
     delete:
-      description: Stops a listener and deregisters it. Returns 204 on success, 404
-        if no such listener. Replaces DELETE /api/server/{hash}.
+      description: Jobs the schedule already started keep running.
       parameters:
-      - description: Listener hash
+      - description: Project ID
         in: path
-        name: id
+        name: pid
         required: true
         type: string
-      produces:
-      - application/json
+      - description: Schedule ID
+        in: path
+        name: sid
+        required: true
+        type: string
       responses:
         "204":
           description: No Content
         "404":
           description: Not Found
           schema:
-            $ref: '#/definitions/internal_api.errorResponse'
+            additionalProperties:
+              type: string
+            type: object
       security:
       - BearerAuth: []
-      summary: Delete listener
+      summary: Delete a resumable-job schedule
       tags:
-      - listeners
+      - resumable-jobs
+  /api/v1/projects/{pid}/resumable-jobs:
     get:
-      description: Returns a single listener by hash. Replaces the legacy /api/server/{hash}.
+      description: |-
+        Newest first, without results. Optional filters: agent_id, host_id,
+        plugin_id, method, state; limit defaults to 50 (max 500).
       parameters:
-      - description: Listener hash
+      - description: Project ID
         in: path
-        name: id
+        name: pid
         required: true
         type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_core.TCPServer'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/internal_api.errorResponse'
-      security:
-      - BearerAuth: []
-      summary: Get listener
-      tags:
-      - listeners
-  /api/v1/listeners/{id}/sessions:
-    get:
-      description: Returns every agent session that entered through this listener.
-      parameters:
-      - description: Listener hash
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/internal_api.sessionsListResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/internal_api.errorResponse'
-      security:
-      - BearerAuth: []
-      summary: List sessions on a listener
-      tags:
-      - listeners
-  /api/v1/sessions:
-    get:
-      description: Returns every connected agent session as a flat array.
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/internal_api.sessionsListResponse'
-      security:
-      - BearerAuth: []
-      summary: List sessions
-      tags:
-      - sessions
-  /api/v1/sessions/{id}:
-    delete:
-      description: Disconnects the session with the given hash. Returns 204 on success,
-        404 if no such session. Replaces the legacy DELETE /api/client/{hash}.
-      parameters:
-      - description: Session hash
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "204":
-          description: No Content
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/internal_api.errorResponse'
-      security:
-      - BearerAuth: []
-      summary: Delete session
-      tags:
-      - sessions
-    get:
-      description: Looks up a single agent session by hash.
-      parameters:
-      - description: Session hash
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: bare AgentClient JSON
-          schema:
-            $ref: '#/definitions/internal_api.sessionEntry'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/internal_api.errorResponse'
-      security:
-      - BearerAuth: []
-      summary: Get session
-      tags:
-      - sessions
-    patch:
-      consumes:
-      - application/json
-      description: Update the alias and/or group_dispatch flag on a connected session.
-      parameters:
-      - description: Session hash
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: Fields to patch (any subset)
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/internal_api.patchSessionRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: status + updated session
-          schema:
-            $ref: '#/definitions/internal_api.sessionEntry'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/internal_api.errorResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/internal_api.errorResponse'
-      security:
-      - BearerAuth: []
-      summary: Patch session
-      tags:
-      - sessions
-  /api/v1/sessions/{id}/exec:
-    post:
-      consumes:
-      - application/json
-      description: Executes one shell command on a connected agent and returns its
-        stdout.
-      parameters:
-      - description: Session hash
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: Shell command
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/internal_api.execRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/internal_api.execResponse'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/internal_api.errorResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/internal_api.errorResponse'
-      security:
-      - BearerAuth: []
-      summary: Execute command on session
-      tags:
-      - sessions
-  /api/v1/sessions/{id}/files:
-    get:
-      description: Stream a slice of a remote file as application/octet-stream. Omit
-        size=0 to read the whole file; otherwise read [offset, offset+size).
-      parameters:
-      - description: Session hash
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: Absolute path to the file
+      - description: Agent ID
         in: query
-        name: path
-        required: true
+        name: agent_id
         type: string
-      - default: 0
-        description: Byte offset to start reading from
+      - description: Host ID
         in: query
-        name: offset
-        type: integer
-      - default: 0
-        description: Number of bytes to read; 0 = whole file
+        name: host_id
+        type: string
+      - description: Plugin ID
         in: query
-        name: size
+        name: plugin_id
+        type: string
+      - description: Plugin method
+        in: query
+        name: method
+        type: string
+      - description: running | paused | done | failed | cancelled
+        in: query
+        name: state
+        type: string
+      - description: Max rows
+        in: query
+        name: limit
         type: integer
       produces:
-      - application/octet-stream
+      - application/json
       responses:
         "200":
           description: OK
           schema:
-            type: file
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/internal_api.errorResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/internal_api.errorResponse'
-        "502":
-          description: Bad Gateway
-          schema:
-            $ref: '#/definitions/internal_api.errorResponse'
+            additionalProperties:
+              items:
+                $ref: '#/definitions/internal_api.ResumableJobResponse'
+              type: array
+            type: object
       security:
       - BearerAuth: []
-      summary: Read file
+      summary: List resumable plugin jobs
       tags:
-      - files
+      - resumable-jobs
     post:
       consumes:
-      - application/octet-stream
-      description: Upload bytes to a remote path. Use append=true to chunk large uploads.
+      - application/json
+      description: |-
+        Starts a server-driven, segmented plugin job on one agent. The server
+        invokes the plugin repeatedly, passing the continuation token the
+        previous segment returned, until a segment returns no continuation.
+        At most one running/paused job may exist per (agent, plugin, method).
       parameters:
-      - description: Session hash
+      - description: Project ID
         in: path
-        name: id
+        name: pid
         required: true
         type: string
-      - description: Absolute path to write to
-        in: query
-        name: path
-        required: true
-        type: string
-      - default: false
-        description: If true, appends to the file instead of truncating
-        in: query
-        name: append
-        type: boolean
-      - description: Raw file bytes
+      - description: Job
         in: body
         name: body
         required: true
         schema:
-          type: string
+          $ref: '#/definitions/internal_api.StartResumableJobRequest'
       produces:
       - application/json
       responses:
-        "200":
-          description: OK
+        "201":
+          description: Created
           schema:
-            $ref: '#/definitions/internal_api.bytesWrittenResponse'
+            $ref: '#/definitions/internal_api.ResumableJobResponse'
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/internal_api.errorResponse'
-        "404":
-          description: Not Found
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: agent not in project
           schema:
-            $ref: '#/definitions/internal_api.errorResponse'
-        "502":
-          description: Bad Gateway
-          schema:
-            $ref: '#/definitions/internal_api.errorResponse'
-      security:
-      - BearerAuth: []
-      summary: Write file
-      tags:
-      - files
-  /api/v1/sessions/{id}/files/size:
-    get:
-      description: Stat a remote file and return its size in bytes. Requires the session
-        to be connected.
-      parameters:
-      - description: Session hash
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: Absolute path to the file
-        in: query
-        name: path
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/internal_api.sizeResponse'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/internal_api.errorResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/internal_api.errorResponse'
-        "502":
-          description: Bad Gateway
-          schema:
-            $ref: '#/definitions/internal_api.errorResponse'
-      security:
-      - BearerAuth: []
-      summary: File size
-      tags:
-      - files
-  /api/v1/sessions/{id}/gather:
-    post:
-      description: Triggers an on-demand re-probe of os/user/version/network for a
-        session.
-      parameters:
-      - description: Session hash
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/internal_api.sessionEntry'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/internal_api.errorResponse'
-      security:
-      - BearerAuth: []
-      summary: Gather session info
-      tags:
-      - sessions
-  /api/v1/sessions/{id}/tunnels:
-    get:
-      description: List every pull/push/SOCKS5 tunnel routed through this session.
-        Tunnels owned by other sessions are excluded.
-      parameters:
-      - description: Session hash
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/internal_api.tunnelsResponse'
-      security:
-      - BearerAuth: []
-      summary: List tunnels
-      tags:
-      - tunnels
-    post:
-      consumes:
-      - application/json
-      description: 'Open a tunnel on an agent session. Modes: pull (agent binds dst,
-        forwards to src), push (operator binds src, agent dials dst), dynamic (agent
-        runs a SOCKS5 server), internet (server runs SOCKS5 at src, agent proxies
-        to dst).'
-      parameters:
-      - description: Session hash
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: Mode + addresses
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/internal_api.createTunnelRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/internal_api.ackResponse'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/internal_api.errorResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/internal_api.errorResponse'
+            additionalProperties:
+              type: string
+            type: object
         "409":
-          description: Conflict
+          description: an active job already exists, or the agent needs an upgrade
+            (code needs_agent_upgrade)
           schema:
-            $ref: '#/definitions/internal_api.errorResponse'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/internal_api.errorResponse'
+            additionalProperties:
+              type: string
+            type: object
       security:
       - BearerAuth: []
-      summary: Create tunnel
+      summary: Start a resumable plugin job
       tags:
-      - tunnels
-  /api/v1/sessions/dispatch:
-    post:
-      consumes:
-      - application/json
-      description: Runs a command on every session with group_dispatch=true. Per-session
-        timeouts surface as {error:"timeout"} inside results, not as a request error.
+      - resumable-jobs
+  /api/v1/projects/{pid}/resumable-jobs/{jid}:
+    get:
       parameters:
-      - description: Command + timeout
-        in: body
-        name: body
+      - description: Project ID
+        in: path
+        name: pid
         required: true
-        schema:
-          $ref: '#/definitions/internal_api.dispatchRequest'
+        type: string
+      - description: Job ID
+        in: path
+        name: jid
+        required: true
+        type: string
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/internal_api.dispatchResponse'
-        "400":
-          description: Bad Request
+            $ref: '#/definitions/internal_api.ResumableJobResponse'
+        "404":
+          description: Not Found
           schema:
-            $ref: '#/definitions/internal_api.errorResponse'
+            additionalProperties:
+              type: string
+            type: object
       security:
       - BearerAuth: []
-      summary: Dispatch command to flagged sessions
+      summary: Get a resumable plugin job with its latest result
       tags:
-      - sessions
+      - resumable-jobs
+  /api/v1/projects/{pid}/resumable-jobs/{jid}/cancel:
+    post:
+      description: |-
+        Stops a running or paused job and aborts its in-flight segment. The
+        latest result is kept. Cancelling a finished job returns 409.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Job ID
+        in: path
+        name: jid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.ResumableJobResponse'
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: job already finished
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Cancel a resumable plugin job
+      tags:
+      - resumable-jobs
+  /api/v1/projects/{pid}/topology:
+    get:
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses: {}
+      security:
+      - BearerAuth: []
+      summary: Project topology snapshot (live + persistent)
+      tags:
+      - topology
+  /api/v1/version:
+    get:
+      description: Returns the server's build version, commit, and date. Public —
+        no auth required. Strict subset of /api/v1/info; safe to expose to unauthenticated
+        callers.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.versionResponse'
+      summary: Get server version
+      tags:
+      - info
   /api/v1/ws/ticket:
     post:
       description: Mint a one-shot, short-lived ticket (60s TTL) for WebSocket auth.

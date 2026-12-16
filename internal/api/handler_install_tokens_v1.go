@@ -431,6 +431,16 @@ type installTrustResponse struct {
 }
 
 // Trust handles GET /api/v1/install/trust.
+//
+// @Summary     Agent trust material for a manual install
+// @Description The server link key to pin (agent --server-key) and, when the
+// @Description server's TLS certificate needs one, the extra CA (--tls-ca-file).
+// @Tags        install
+// @Produce     json
+// @Success     200 {object} installTrustResponse
+// @Failure     503 {object} map[string]string "server link key unavailable"
+// @Security    BearerAuth
+// @Router      /api/v1/install/trust [get]
 func (h *InstallTokensHandler) Trust(c *gin.Context) {
 	key, err := core.InstallServerKey(c.Request.Context())
 	if err != nil {
@@ -464,6 +474,13 @@ type installPlatformsResponse struct {
 // configured (cfg.Distributor.Store.Endpoint blank) or no manifest has
 // been published yet, returns 200 with an empty Platforms slice so the
 // dialog can render a clear empty-state hint.
+//
+// @Summary     Agent platforms the active release channel provides
+// @Tags        install
+// @Produce     json
+// @Success     200 {object} installPlatformsResponse
+// @Security    BearerAuth
+// @Router      /api/v1/install/platforms [get]
 func (h *InstallTokensHandler) Platforms(c *gin.Context) {
 	resp := installPlatformsResponse{Platforms: []installPlatform{}}
 	d, ok := core.Ctx.Distributor.(*core.Distributor)

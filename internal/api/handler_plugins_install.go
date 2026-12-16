@@ -56,6 +56,24 @@ type installResponse struct {
 // shape but (a) carries the artefact bytes inline rather than fetching
 // from a distributor, (b) drains PluginInstallProgress instead of
 // UpgradeProgress, and (c) does not exit the agent on success.
+//
+// @Summary     Install a plugin from inline artefacts
+// @Description Streams the manifest, wasm and signature to the agent and returns
+// @Description the install progression. Refused with 409 when the agent's advertised
+// @Description support lacks a host function or feature the build needs; the agent
+// @Description refuses such a build itself too (progress error_code needs_agent_upgrade).
+// @Tags        plugins
+// @Accept      json
+// @Produce     json
+// @Param       pid      path string         true "Project ID"
+// @Param       agent_id path string         true "Agent ID"
+// @Param       body     body installRequest true "Plugin artefacts"
+// @Success     200 {object} installResponse
+// @Success     202 {object} installResponse "outcome unknown: the progress stream ended early"
+// @Failure     400 {object} map[string]string
+// @Failure     409 {object} incompatibleJSON "the agent cannot run this build (code needs_agent_upgrade or unsupported_plugin)"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/agents/{agent_id}/plugins [post]
 func (h *AgentPluginsHandler) Install(c *gin.Context) {
 	claims, _ := ClaimsFromContext(c)
 

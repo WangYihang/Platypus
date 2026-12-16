@@ -37,6 +37,24 @@ type installMarketplaceRequest struct {
 // POST /api/v1/projects/:pid/agents/:agent_id/plugins/install_marketplace.
 // Path that exists alongside the inline-source POST .../plugins,
 // reusing the same agent-side install stream.
+//
+// @Summary     Install a plugin from the marketplace catalog
+// @Tags        plugins
+// @Accept      json
+// @Produce     json
+// @Param       pid      path string                    true "Project ID"
+// @Param       agent_id path string                    true "Agent ID"
+// @Param       body     body installMarketplaceRequest true "Plugin and version"
+// @Success     200 {object} installResponse
+// @Success     202 {object} installResponse "outcome unknown: the progress stream ended early"
+// @Failure     400 {object} map[string]string
+// @Failure     404 {object} map[string]string
+// @Failure     409 {object} incompatibleJSON "the agent cannot run this build (code needs_agent_upgrade or unsupported_plugin)"
+// @Failure     424 {object} map[string]string
+// @Failure     502 {object} map[string]string
+// @Failure     503 {object} map[string]string
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/agents/{agent_id}/plugins/install_marketplace [post]
 func (h *AgentPluginsHandler) InstallFromMarketplace(c *gin.Context) {
 	if h.catalog == nil || h.fetcher == nil {
 		c.JSON(http.StatusServiceUnavailable, gin.H{

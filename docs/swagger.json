@@ -1,13 +1,151 @@
 {
     "swagger": "2.0",
     "info": {
-        "description": "REST API for managing agent listeners, sessions, file transfer, and tunnels.\nEvery endpoint except /api/v1/auth/token requires a Bearer token obtained via that endpoint.",
+        "description": "REST API for managing agent sessions, file transfer, and tunnels.\nEvery endpoint except /api/v1/auth/token requires a Bearer token obtained via that endpoint.",
         "title": "Platypus API",
         "contact": {},
         "version": "1.0"
     },
     "basePath": "/",
     "paths": {
+        "/api/v1/activities": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Same filters as the project listing, plus scope.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "activities"
+                ],
+                "summary": "List activity across all projects (global admin)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "RFC3339 lower bound (inclusive)",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "RFC3339 upper bound (inclusive)",
+                        "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Comma-separated categories",
+                        "name": "category",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Action (repeatable, comma-separated)",
+                        "name": "action",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Actor user, exact match",
+                        "name": "actor",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Comma-separated: user, api_token, agent, system, anonymous",
+                        "name": "actor_type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Comma-separated: human, agent, system",
+                        "name": "source",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "success | denied | error",
+                        "name": "outcome",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Session ID",
+                        "name": "session_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Target type",
+                        "name": "target_type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Target ID",
+                        "name": "target_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Full-text search, prefix match per term",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Default 50, max 200",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Opaque keyset cursor",
+                        "name": "cursor",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Include a total count (capped at 10,000)",
+                        "name": "include_total",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "global (project-less rows only) | project (with project_id)",
+                        "name": "scope",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Project ID, with scope=project",
+                        "name": "project_id",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.listActivitiesResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/auth/token": {
             "post": {
                 "description": "Bootstraps a session. The returned token must be sent as `Authorization: Bearer \u003ctoken\u003e` on every other endpoint.",
@@ -54,26 +192,1000 @@
                 }
             }
         },
-        "/api/v1/listeners": {
+        "/api/v1/info": {
             "get": {
                 "security": [
                     {
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns every TCP listener currently registered. Replaces the legacy /api/server, which additionally embedded a Distributor snapshot; consumers that need the distributor should fetch it separately (future endpoint).",
+                "description": "Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts. Intended for 1 Hz status-bar polling.",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
-                    "listeners"
+                    "info"
                 ],
-                "summary": "List listeners",
+                "summary": "Get server info",
                 "responses": {
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.listenersListResponse"
+                            "$ref": "#/definitions/internal_api.serverInfoResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/install/platforms": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "install"
+                ],
+                "summary": "Agent platforms the active release channel provides",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.installPlatformsResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/install/trust": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The server link key to pin (agent --server-key) and, when the\nserver's TLS certificate needs one, the extra CA (--tls-ca-file).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "install"
+                ],
+                "summary": "Agent trust material for a manual install",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.installTrustResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "server link key unavailable",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/activities": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Newest first. Repeated reads may be coalesced into one row with\ncount, first_at and last_at.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "activities"
+                ],
+                "summary": "List a project's activity",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "RFC3339 lower bound (inclusive)",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "RFC3339 upper bound (inclusive)",
+                        "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Comma-separated categories",
+                        "name": "category",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Action (repeatable, comma-separated)",
+                        "name": "action",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Actor user, exact match",
+                        "name": "actor",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Comma-separated: user, api_token, agent, system, anonymous",
+                        "name": "actor_type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Comma-separated: human, agent, system",
+                        "name": "source",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "success | denied | error",
+                        "name": "outcome",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Session ID",
+                        "name": "session_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Target type",
+                        "name": "target_type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Target ID",
+                        "name": "target_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Full-text search, prefix match per term",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Default 50, max 200",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Opaque keyset cursor",
+                        "name": "cursor",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Include a total count (capped at 10,000)",
+                        "name": "include_total",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Merge global (project-less) rows",
+                        "name": "include_global",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.listActivitiesResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/agent_upgrades": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Starts the single-host agent upgrade on each listed agent (or every\naffected host), a bounded number at a time. Offline agents are skipped and\nreported. Returns the batch at once (202); poll GET .../agent_upgrades/{batch_id}.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "agents"
+                ],
+                "summary": "Upgrade many agents",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Agents and target",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.bulkUpgradeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.upgradeBatchJSON"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "agent not in project",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/agent_upgrades/summary": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Aggregates the plugin versions held back from each host because its agent\nis too old (#406) and the hosts whose agent build trails the distributor's\ncurrent build. Lists only affected hosts.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "agents"
+                ],
+                "summary": "Hosts that need an agent upgrade",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.fleetUpgradeSummaryJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/agent_upgrades/{batch_id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "agents"
+                ],
+                "summary": "Progress of a bulk agent upgrade",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Batch ID",
+                        "name": "batch_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.upgradeBatchJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/agents/bulk/exec": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Runs the same shell command on every agent_id in parallel.\nok=true means the agent ran the command and reported back; a\nnon-zero exit_code does NOT flip ok to false (that's a successful\nround-trip with a structured \"command failed\" outcome). Use the\n`error` field to detect transport / agent_offline failures.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bulk-rpc"
+                ],
+                "summary": "Bulk command exec across N agents",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Bulk exec request",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.BulkExecRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.BulkExecResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body / agent_ids / command",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "403": {
+                        "description": "agent not in project",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/agents/bulk/plugin_call": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Dispatches the same plugin_call to every agent_id in parallel.\nPer-agent failures (offline / app error) appear in the corresponding\nresult row's `error` field; the HTTP status is 200 unless the request\nbody itself was malformed (400) or one of the listed agents is not in\nthe project (403).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bulk-rpc"
+                ],
+                "summary": "Bulk plugin RPC across N agents",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Bulk plugin call request",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.BulkPluginCallRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.BulkPluginCallResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body / agent_ids / plugin_id / method",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "403": {
+                        "description": "agent not in project",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/agents/bulk/sys_info": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns hostname / os / arch / kernel / cpu / memory / load /\nprocess_count / uptime per agent. Slim projection of the per-agent\nsys_info RPC; ~5x smaller wire payload than embedding the full\nSysInfoResponse per row.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bulk-rpc"
+                ],
+                "summary": "Bulk sysinfo snapshot across N agents",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Bulk sysinfo request",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.BulkSysInfoRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.BulkSysInfoResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body / agent_ids",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "403": {
+                        "description": "agent not in project",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/agents/{agent_id}/plugin_compat": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "What the agent advertised it can run (host functions, feature flags) and\nthe plugin versions the server holds back from it, with the reason.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "plugins"
+                ],
+                "summary": "Plugin compatibility of an agent",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.pluginCompatJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/agents/{agent_id}/plugins": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Streams the manifest, wasm and signature to the agent and returns\nthe install progression. Refused with 409 when the agent's advertised\nsupport lacks a host function or feature the build needs; the agent\nrefuses such a build itself too (progress error_code needs_agent_upgrade).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "plugins"
+                ],
+                "summary": "Install a plugin from inline artefacts",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Plugin artefacts",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.installRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.installResponse"
+                        }
+                    },
+                    "202": {
+                        "description": "outcome unknown: the progress stream ended early",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.installResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "the agent cannot run this build (code needs_agent_upgrade or unsupported_plugin)",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.incompatibleJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/agents/{agent_id}/plugins/install_marketplace": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "plugins"
+                ],
+                "summary": "Install a plugin from the marketplace catalog",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Plugin and version",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.installMarketplaceRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.installResponse"
+                        }
+                    },
+                    "202": {
+                        "description": "outcome unknown: the progress stream ended early",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.installResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "the agent cannot run this build (code needs_agent_upgrade or unsupported_plugin)",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.incompatibleJSON"
+                        }
+                    },
+                    "424": {
+                        "description": "Failed Dependency",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "502": {
+                        "description": "Bad Gateway",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/agents/{agent_id}/plugins/install_system": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "plugins"
+                ],
+                "summary": "Install a system plugin from the server's bundle",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Plugin and version",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.installSystemRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.installResponse"
+                        }
+                    },
+                    "202": {
+                        "description": "outcome unknown: the progress stream ended early",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.installResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "the agent cannot run this build (code needs_agent_upgrade or unsupported_plugin)",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.incompatibleJSON"
+                        }
+                    },
+                    "424": {
+                        "description": "Failed Dependency",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/logs": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Newest forwarded agent and plugin log lines, oldest first, from the\nserver's in-memory window, plus whether the agent supports and is\ncurrently streaming log forwarding.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "hosts"
+                ],
+                "summary": "Recent log lines a host's agent forwarded",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Max lines (default 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only lines from this plugin",
+                        "name": "plugin",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "agent | plugin",
+                        "name": "source",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.hostLogsResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/resumable-job-schedules": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Optional agent_id narrows to that agent's schedules plus the\nproject-wide ones.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "resumable-jobs"
+                ],
+                "summary": "List resumable-job schedules",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "array",
+                                "items": {
+                                    "$ref": "#/definitions/internal_api.ResumableScheduleResponse"
+                                }
+                            }
                         }
                     }
                 }
@@ -84,7 +1196,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Opens a TLS ingress port where managed-host agents dial in.",
+                "description": "Starts a fresh job (a new round) when due: once, hourly, daily or\nweekly, for one agent or (agent_id \"\") every approved host in the\nproject. A firing is skipped for an agent whose previous job is\nstill active.",
                 "consumes": [
                     "application/json"
                 ],
@@ -92,17 +1204,24 @@
                     "application/json"
                 ],
                 "tags": [
-                    "listeners"
+                    "resumable-jobs"
                 ],
-                "summary": "Create listener",
+                "summary": "Schedule a resumable plugin job",
                 "parameters": [
                     {
-                        "description": "Bind address",
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Schedule",
                         "name": "body",
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/internal_api.createListenerRequest"
+                            "$ref": "#/definitions/internal_api.CreateResumableScheduleRequest"
                         }
                     }
                 ],
@@ -110,82 +1229,54 @@
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_core.TCPServer"
+                            "$ref": "#/definitions/internal_api.ResumableScheduleResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.errorResponse"
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
                         }
                     },
-                    "500": {
-                        "description": "Internal Server Error",
+                    "403": {
+                        "description": "agent not in project",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.errorResponse"
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
                         }
                     }
                 }
             }
         },
-        "/api/v1/listeners/{id}": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Returns a single listener by hash. Replaces the legacy /api/server/{hash}.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "listeners"
-                ],
-                "summary": "Get listener",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Listener hash",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_core.TCPServer"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.errorResponse"
-                        }
-                    }
-                }
-            },
+        "/api/v1/projects/{pid}/resumable-job-schedules/{sid}": {
             "delete": {
                 "security": [
                     {
                         "BearerAuth": []
                     }
                 ],
-                "description": "Stops a listener and deregisters it. Returns 204 on success, 404 if no such listener. Replaces DELETE /api/server/{hash}.",
-                "produces": [
-                    "application/json"
-                ],
+                "description": "Jobs the schedule already started keep running.",
                 "tags": [
-                    "listeners"
+                    "resumable-jobs"
                 ],
-                "summary": "Delete listener",
+                "summary": "Delete a resumable-job schedule",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "Listener hash",
-                        "name": "id",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Schedule ID",
+                        "name": "sid",
                         "in": "path",
                         "required": true
                     }
@@ -197,353 +1288,72 @@
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.errorResponse"
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
                         }
                     }
                 }
             }
         },
-        "/api/v1/listeners/{id}/sessions": {
+        "/api/v1/projects/{pid}/resumable-jobs": {
             "get": {
                 "security": [
                     {
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns every agent session that entered through this listener.",
+                "description": "Newest first, without results. Optional filters: agent_id, host_id,\nplugin_id, method, state; limit defaults to 50 (max 500).",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
-                    "listeners"
+                    "resumable-jobs"
                 ],
-                "summary": "List sessions on a listener",
+                "summary": "List resumable plugin jobs",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "Listener hash",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.sessionsListResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.errorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/api/v1/sessions": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Returns every connected agent session as a flat array.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "sessions"
-                ],
-                "summary": "List sessions",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.sessionsListResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/api/v1/sessions/dispatch": {
-            "post": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Runs a command on every session with group_dispatch=true. Per-session timeouts surface as {error:\"timeout\"} inside results, not as a request error.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "sessions"
-                ],
-                "summary": "Dispatch command to flagged sessions",
-                "parameters": [
-                    {
-                        "description": "Command + timeout",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.dispatchRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.dispatchResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.errorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/api/v1/sessions/{id}": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Looks up a single agent session by hash.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "sessions"
-                ],
-                "summary": "Get session",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Session hash",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "bare AgentClient JSON",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.sessionEntry"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.errorResponse"
-                        }
-                    }
-                }
-            },
-            "delete": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Disconnects the session with the given hash. Returns 204 on success, 404 if no such session. Replaces the legacy DELETE /api/client/{hash}.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "sessions"
-                ],
-                "summary": "Delete session",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Session hash",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "204": {
-                        "description": "No Content"
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.errorResponse"
-                        }
-                    }
-                }
-            },
-            "patch": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Update the alias and/or group_dispatch flag on a connected session.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "sessions"
-                ],
-                "summary": "Patch session",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Session hash",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "Fields to patch (any subset)",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.patchSessionRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "status + updated session",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.sessionEntry"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.errorResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.errorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/api/v1/sessions/{id}/exec": {
-            "post": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Executes one shell command on a connected agent and returns its stdout.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "sessions"
-                ],
-                "summary": "Execute command on session",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Session hash",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "Shell command",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.execRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.execResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.errorResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.errorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/api/v1/sessions/{id}/files": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Stream a slice of a remote file as application/octet-stream. Omit size=0 to read the whole file; otherwise read [offset, offset+size).",
-                "produces": [
-                    "application/octet-stream"
-                ],
-                "tags": [
-                    "files"
-                ],
-                "summary": "Read file",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Session hash",
-                        "name": "id",
+                        "description": "Project ID",
+                        "name": "pid",
                         "in": "path",
                         "required": true
                     },
                     {
                         "type": "string",
-                        "description": "Absolute path to the file",
-                        "name": "path",
-                        "in": "query",
-                        "required": true
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "query"
                     },
                     {
-                        "type": "integer",
-                        "default": 0,
-                        "description": "Byte offset to start reading from",
-                        "name": "offset",
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "host_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Plugin ID",
+                        "name": "plugin_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Plugin method",
+                        "name": "method",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "running | paused | done | failed | cancelled",
+                        "name": "state",
                         "in": "query"
                     },
                     {
                         "type": "integer",
-                        "default": 0,
-                        "description": "Number of bytes to read; 0 = whole file",
-                        "name": "size",
+                        "description": "Max rows",
+                        "name": "limit",
                         "in": "query"
                     }
                 ],
@@ -551,25 +1361,13 @@
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "file"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.errorResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.errorResponse"
-                        }
-                    },
-                    "502": {
-                        "description": "Bad Gateway",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.errorResponse"
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "array",
+                                "items": {
+                                    "$ref": "#/definitions/internal_api.ResumableJobResponse"
+                                }
+                            }
                         }
                     }
                 }
@@ -580,216 +1378,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Upload bytes to a remote path. Use append=true to chunk large uploads.",
-                "consumes": [
-                    "application/octet-stream"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "files"
-                ],
-                "summary": "Write file",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Session hash",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "Absolute path to write to",
-                        "name": "path",
-                        "in": "query",
-                        "required": true
-                    },
-                    {
-                        "type": "boolean",
-                        "default": false,
-                        "description": "If true, appends to the file instead of truncating",
-                        "name": "append",
-                        "in": "query"
-                    },
-                    {
-                        "description": "Raw file bytes",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.bytesWrittenResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.errorResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.errorResponse"
-                        }
-                    },
-                    "502": {
-                        "description": "Bad Gateway",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.errorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/api/v1/sessions/{id}/files/size": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Stat a remote file and return its size in bytes. Requires the session to be connected.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "files"
-                ],
-                "summary": "File size",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Session hash",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "Absolute path to the file",
-                        "name": "path",
-                        "in": "query",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.sizeResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.errorResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.errorResponse"
-                        }
-                    },
-                    "502": {
-                        "description": "Bad Gateway",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.errorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/api/v1/sessions/{id}/gather": {
-            "post": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Triggers an on-demand re-probe of os/user/version/network for a session.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "sessions"
-                ],
-                "summary": "Gather session info",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Session hash",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.sessionEntry"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.errorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/api/v1/sessions/{id}/tunnels": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "List every pull/push/SOCKS5 tunnel routed through this session. Tunnels owned by other sessions are excluded.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "tunnels"
-                ],
-                "summary": "List tunnels",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Session hash",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.tunnelsResponse"
-                        }
-                    }
-                }
-            },
-            "post": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Open a tunnel on an agent session. Modes: pull (agent binds dst, forwards to src), push (operator binds src, agent dials dst), dynamic (agent runs a SOCKS5 server), internet (server runs SOCKS5 at src, agent proxies to dst).",
+                "description": "Starts a server-driven, segmented plugin job on one agent. The server\ninvokes the plugin repeatedly, passing the continuation token the\nprevious segment returned, until a segment returns no continuation.\nAt most one running/paused job may exist per (agent, plugin, method).",
                 "consumes": [
                     "application/json"
                 ],
@@ -797,56 +1386,213 @@
                     "application/json"
                 ],
                 "tags": [
-                    "tunnels"
+                    "resumable-jobs"
                 ],
-                "summary": "Create tunnel",
+                "summary": "Start a resumable plugin job",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "Session hash",
-                        "name": "id",
+                        "description": "Project ID",
+                        "name": "pid",
                         "in": "path",
                         "required": true
                     },
                     {
-                        "description": "Mode + addresses",
+                        "description": "Job",
                         "name": "body",
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/internal_api.createTunnelRequest"
+                            "$ref": "#/definitions/internal_api.StartResumableJobRequest"
                         }
                     }
                 ],
                 "responses": {
-                    "200": {
-                        "description": "OK",
+                    "201": {
+                        "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.ackResponse"
+                            "$ref": "#/definitions/internal_api.ResumableJobResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.errorResponse"
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
                         }
                     },
-                    "404": {
-                        "description": "Not Found",
+                    "403": {
+                        "description": "agent not in project",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.errorResponse"
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
                         }
                     },
                     "409": {
-                        "description": "Conflict",
+                        "description": "an active job already exists, or the agent needs an upgrade (code needs_agent_upgrade)",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.errorResponse"
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/resumable-jobs/{jid}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "resumable-jobs"
+                ],
+                "summary": "Get a resumable plugin job with its latest result",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Job ID",
+                        "name": "jid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ResumableJobResponse"
                         }
                     },
-                    "500": {
-                        "description": "Internal Server Error",
+                    "404": {
+                        "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.errorResponse"
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/resumable-jobs/{jid}/cancel": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Stops a running or paused job and aborts its in-flight segment. The\nlatest result is kept. Cancelling a finished job returns 409.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "resumable-jobs"
+                ],
+                "summary": "Cancel a resumable plugin job",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Job ID",
+                        "name": "jid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ResumableJobResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "job already finished",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/topology": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "topology"
+                ],
+                "summary": "Project topology snapshot (live + persistent)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {}
+            }
+        },
+        "/api/v1/version": {
+            "get": {
+                "description": "Returns the server's build version, commit, and date. Public — no auth required. Strict subset of /api/v1/info; safe to expose to unauthenticated callers.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "info"
+                ],
+                "summary": "Get server version",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.versionResponse"
                         }
                     }
                 }
@@ -879,227 +1625,998 @@
         }
     },
     "definitions": {
-        "github_com_WangYihang_Platypus_internal_core.TCPServer": {
+        "github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID": {
+            "type": "string",
+            "enum": [
+                "log",
+                "kv",
+                "sysinfo",
+                "exec",
+                "fs.read",
+                "fs.write",
+                "net.http",
+                "process",
+                "net.dial",
+                "net.listen"
+            ],
+            "x-enum-comments": {
+                "CapExec": "host_exec; requires Capabilities.Exec.Commands allowlist",
+                "CapFSRead": "host_fs_read/listdir/stat; requires Capabilities.FSRead.Paths",
+                "CapFSWrite": "host_fs_write/mkdir/chmod/rename/delete; requires Capabilities.FSWrite.Paths",
+                "CapKV": "host_kv_get/put under plugin's own namespace",
+                "CapLog": "host_log; granted implicitly to every plugin",
+                "CapNetHTTP": "host_http; requires Capabilities.NetHTTP.Hosts",
+                "CapSysInfo": "host_uname: read-only host snapshot (os/arch)"
+            },
+            "x-enum-descriptions": [
+                "host_log; granted implicitly to every plugin",
+                "host_kv_get/put under plugin's own namespace",
+                "host_uname: read-only host snapshot (os/arch)",
+                "host_exec; requires Capabilities.Exec.Commands allowlist",
+                "host_fs_read/listdir/stat; requires Capabilities.FSRead.Paths",
+                "host_fs_write/mkdir/chmod/rename/delete; requires Capabilities.FSWrite.Paths",
+                "host_http; requires Capabilities.NetHTTP.Hosts",
+                "",
+                "",
+                ""
+            ],
+            "x-enum-varnames": [
+                "CapLog",
+                "CapKV",
+                "CapSysInfo",
+                "CapExec",
+                "CapFSRead",
+                "CapFSWrite",
+                "CapNetHTTP",
+                "CapProcess",
+                "CapNetDial",
+                "CapNetListen"
+            ]
+        },
+        "github_com_WangYihang_Platypus_internal_logingest.Entry": {
             "type": "object",
             "properties": {
-                "agent_clients": {
+                "attrs": {
                     "type": "object",
                     "additionalProperties": {
-                        "type": "object"
+                        "type": "string"
                     }
                 },
-                "disable_history": {
-                    "type": "boolean"
-                },
-                "group_dispatch": {
-                    "type": "boolean"
-                },
-                "hash": {
+                "level": {
                     "type": "string"
                 },
-                "host": {
+                "message": {
                     "type": "string"
                 },
-                "interfaces": {
+                "plugin": {
+                    "type": "string"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "time": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.BulkExecRequest": {
+            "type": "object",
+            "properties": {
+                "agent_ids": {
                     "type": "array",
                     "items": {
                         "type": "string"
                     }
                 },
-                "port": {
-                    "type": "integer"
+                "args": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
-                "public_ip": {
-                    "type": "string"
-                },
-                "shell_path": {
-                    "type": "string"
-                },
-                "timestamp": {
-                    "type": "string"
-                }
-            }
-        },
-        "internal_api.ackResponse": {
-            "type": "object",
-            "properties": {
-                "msg": {
-                    "type": "string"
-                },
-                "status": {
-                    "type": "boolean",
-                    "example": true
-                }
-            }
-        },
-        "internal_api.bytesWrittenResponse": {
-            "type": "object",
-            "properties": {
-                "bytes_written": {
-                    "type": "integer"
-                },
-                "status": {
-                    "type": "boolean",
-                    "example": true
-                }
-            }
-        },
-        "internal_api.createListenerRequest": {
-            "type": "object",
-            "required": [
-                "host",
-                "port"
-            ],
-            "properties": {
-                "host": {
-                    "type": "string"
-                },
-                "port": {
-                    "type": "integer"
-                }
-            }
-        },
-        "internal_api.createTunnelRequest": {
-            "type": "object",
-            "required": [
-                "mode"
-            ],
-            "properties": {
-                "dst_address": {
-                    "description": "DstAddress is required for pull/push/internet modes. Ignored for dynamic.",
-                    "type": "string"
-                },
-                "mode": {
-                    "description": "Mode is one of \"pull\", \"push\", \"dynamic\", \"internet\".",
-                    "type": "string"
-                },
-                "src_address": {
-                    "description": "SrcAddress is required for pull/push/internet modes. Ignored for dynamic.",
-                    "type": "string"
-                }
-            }
-        },
-        "internal_api.dispatchRequest": {
-            "type": "object",
-            "required": [
-                "command"
-            ],
-            "properties": {
                 "command": {
                     "type": "string"
                 },
-                "timeout": {
-                    "description": "seconds; defaults to 3 when ≤0",
+                "cwd": {
+                    "type": "string"
+                },
+                "env": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "max_concurrency": {
+                    "type": "integer"
+                },
+                "timeout_ms": {
                     "type": "integer"
                 }
             }
         },
-        "internal_api.dispatchResponse": {
+        "internal_api.BulkExecResponse": {
             "type": "object",
             "properties": {
-                "count": {
-                    "type": "integer"
-                },
                 "results": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/internal_api.dispatchResult"
+                        "$ref": "#/definitions/internal_api.BulkExecResult"
+                    }
+                }
+            }
+        },
+        "internal_api.BulkExecResult": {
+            "type": "object",
+            "properties": {
+                "agent_id": {
+                    "type": "string"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "exit_code": {
+                    "type": "integer"
+                },
+                "ok": {
+                    "type": "boolean"
+                },
+                "stderr": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "stdout": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                }
+            }
+        },
+        "internal_api.BulkPluginCallRequest": {
+            "type": "object",
+            "properties": {
+                "agent_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "max_concurrency": {
+                    "type": "integer"
+                },
+                "method": {
+                    "type": "string"
+                },
+                "payload": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "plugin_id": {
+                    "type": "string"
+                },
+                "timeout_ms": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_api.BulkPluginCallResponse": {
+            "type": "object",
+            "properties": {
+                "results": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.BulkPluginCallResult"
+                    }
+                }
+            }
+        },
+        "internal_api.BulkPluginCallResult": {
+            "type": "object",
+            "properties": {
+                "agent_id": {
+                    "type": "string"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "ok": {
+                    "type": "boolean"
+                },
+                "payload": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                }
+            }
+        },
+        "internal_api.BulkSysInfoRequest": {
+            "type": "object",
+            "properties": {
+                "agent_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "max_concurrency": {
+                    "type": "integer"
+                },
+                "timeout_ms": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_api.BulkSysInfoResponse": {
+            "type": "object",
+            "properties": {
+                "results": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.BulkSysInfoResult"
+                    }
+                }
+            }
+        },
+        "internal_api.BulkSysInfoResult": {
+            "type": "object",
+            "properties": {
+                "agent_id": {
+                    "type": "string"
+                },
+                "arch": {
+                    "type": "string"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "hostname": {
+                    "type": "string"
+                },
+                "kernel_version": {
+                    "type": "string"
+                },
+                "load1": {
+                    "type": "number"
+                },
+                "mem_total": {
+                    "type": "integer"
+                },
+                "mem_used": {
+                    "type": "integer"
+                },
+                "num_cpu": {
+                    "type": "integer"
+                },
+                "ok": {
+                    "type": "boolean"
+                },
+                "os": {
+                    "type": "string"
+                },
+                "process_count": {
+                    "type": "integer"
+                },
+                "uptime_seconds": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_api.CreateResumableScheduleRequest": {
+            "type": "object",
+            "properties": {
+                "agent_id": {
+                    "type": "string"
+                },
+                "every": {
+                    "type": "string"
+                },
+                "first_run_at_ms": {
+                    "type": "integer"
+                },
+                "method": {
+                    "type": "string"
+                },
+                "pause_ms": {
+                    "type": "integer"
+                },
+                "plugin_id": {
+                    "type": "string"
+                },
+                "request": {
+                    "type": "object"
+                }
+            }
+        },
+        "internal_api.ResumableJobResponse": {
+            "type": "object",
+            "properties": {
+                "agent_id": {
+                    "type": "string"
+                },
+                "created_at_ms": {
+                    "type": "integer"
+                },
+                "created_by": {
+                    "type": "string"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "finished_at_ms": {
+                    "type": "integer"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "method": {
+                    "type": "string"
+                },
+                "next_run_at_ms": {
+                    "type": "integer"
+                },
+                "pause_ms": {
+                    "type": "integer"
+                },
+                "plugin_id": {
+                    "type": "string"
+                },
+                "progress": {
+                    "$ref": "#/definitions/internal_api.ResumableProgress"
+                },
+                "project_id": {
+                    "type": "string"
+                },
+                "request": {
+                    "type": "object"
+                },
+                "result": {
+                    "type": "object"
+                },
+                "schedule_id": {
+                    "type": "string"
+                },
+                "segments": {
+                    "type": "integer"
+                },
+                "state": {
+                    "type": "string"
+                },
+                "updated_at_ms": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_api.ResumableProgress": {
+            "type": "object",
+            "properties": {
+                "done": {
+                    "type": "integer"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "total": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_api.ResumableScheduleResponse": {
+            "type": "object",
+            "properties": {
+                "agent_id": {
+                    "type": "string"
+                },
+                "created_at_ms": {
+                    "type": "integer"
+                },
+                "created_by": {
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "every": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "last_run_at_ms": {
+                    "type": "integer"
+                },
+                "method": {
+                    "type": "string"
+                },
+                "next_run_at_ms": {
+                    "type": "integer"
+                },
+                "pause_ms": {
+                    "type": "integer"
+                },
+                "plugin_id": {
+                    "type": "string"
+                },
+                "project_id": {
+                    "type": "string"
+                },
+                "request": {
+                    "type": "object"
+                }
+            }
+        },
+        "internal_api.StartResumableJobRequest": {
+            "type": "object",
+            "properties": {
+                "agent_id": {
+                    "type": "string"
+                },
+                "method": {
+                    "type": "string"
+                },
+                "pause_ms": {
+                    "type": "integer"
+                },
+                "plugin_id": {
+                    "type": "string"
+                },
+                "request": {
+                    "type": "object"
+                }
+            }
+        },
+        "internal_api.activityItem": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string"
+                },
+                "actor_ip": {
+                    "type": "string"
+                },
+                "actor_token_id": {
+                    "type": "string"
+                },
+                "actor_type": {
+                    "type": "string"
+                },
+                "actor_ua": {
+                    "type": "string"
+                },
+                "actor_user": {
+                    "type": "string"
+                },
+                "at": {
+                    "type": "string"
+                },
+                "category": {
+                    "type": "string"
+                },
+                "count": {
+                    "description": "Count, FirstAt and LastAt describe coalesced read rows (#427):\nrepeated allow-listed reads by the same actor on the same host\nand target within a short window share one row. Count is 1 and\nFirstAt == LastAt == At on an ordinary row.",
+                    "type": "integer"
+                },
+                "duration_ms": {
+                    "type": "integer"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "first_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "last_at": {
+                    "type": "string"
+                },
+                "meta": {},
+                "outcome": {
+                    "type": "string"
+                },
+                "project_id": {
+                    "type": "string"
+                },
+                "request_id": {
+                    "type": "string"
+                },
+                "session_id": {
+                    "type": "string"
+                },
+                "target_id": {
+                    "type": "string"
+                },
+                "target_label": {
+                    "type": "string"
+                },
+                "target_type": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.agentSupportJSON": {
+            "type": "object",
+            "properties": {
+                "features": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "host_functions": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "legacy": {
+                    "description": "Legacy: the agent advertised nothing (built before #406); the\nlists are the assumed legacy defaults.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "internal_api.bulkUpgradeRequest": {
+            "type": "object",
+            "properties": {
+                "agent_ids": {
+                    "description": "AgentIDs to upgrade. Ignored when AllAffected is set.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "all_affected": {
+                    "description": "AllAffected upgrades every host the summary lists.",
+                    "type": "boolean"
+                },
+                "channel": {
+                    "type": "string"
+                },
+                "max_concurrency": {
+                    "description": "MaxConcurrency lowers the server's cap; 0 keeps it.",
+                    "type": "integer"
+                },
+                "target_version": {
+                    "description": "TargetVersion / Channel as in the single-host endpoint: \"\"\nmeans the channel head / \"stable\".",
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.fleetUpgradeHostJSON": {
+            "type": "object",
+            "properties": {
+                "agent_id": {
+                    "type": "string"
+                },
+                "blocks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.pluginInstallBlockJSON"
+                    }
+                },
+                "build_version": {
+                    "type": "string"
+                },
+                "held_back": {
+                    "description": "HeldBack: at least one plugin version waits for an agent\nupgrade on this host.",
+                    "type": "boolean"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "hostname": {
+                    "type": "string"
+                },
+                "legacy_agent": {
+                    "description": "LegacyAgent: the agent never advertised what it can run (built\nbefore #406).",
+                    "type": "boolean"
+                },
+                "online": {
+                    "type": "boolean"
+                },
+                "outdated": {
+                    "description": "Outdated: build_version is older than LatestAgentVersion.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "internal_api.fleetUpgradeSummaryJSON": {
+            "type": "object",
+            "properties": {
+                "affected_hosts": {
+                    "description": "AffectedHosts = hosts listed below: held back or outdated.",
+                    "type": "integer"
+                },
+                "held_back_hosts": {
+                    "type": "integer"
+                },
+                "held_back_plugin_count": {
+                    "description": "HeldBackPluginCount is the number of distinct plugins held back\non at least one host for want of an agent upgrade.",
+                    "type": "integer"
+                },
+                "held_back_plugins": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.heldBackPluginJSON"
+                    }
+                },
+                "hosts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.fleetUpgradeHostJSON"
+                    }
+                },
+                "latest_agent_version": {
+                    "description": "LatestAgentVersion is the distributor's current agent build; \"\"\nwhen none is published (then no host counts as outdated).",
+                    "type": "string"
+                },
+                "online_affected_hosts": {
+                    "type": "integer"
+                },
+                "outdated_hosts": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_api.heldBackPluginJSON": {
+            "type": "object",
+            "properties": {
+                "hosts": {
+                    "type": "integer"
+                },
+                "plugin_id": {
+                    "type": "string"
+                },
+                "reasons": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.hostLogForwarding": {
+            "type": "object",
+            "properties": {
+                "level": {
+                    "description": "Level is the project's forwarding level.",
+                    "type": "string"
+                },
+                "streaming": {
+                    "description": "Streaming is true while the agent has its log stream open.",
+                    "type": "boolean"
+                },
+                "supported": {
+                    "description": "Supported is false for an agent that does not advertise log\nforwarding: its window stays empty.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "internal_api.hostLogsResponse": {
+            "type": "object",
+            "properties": {
+                "entries": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_logingest.Entry"
+                    }
+                },
+                "forwarding": {
+                    "$ref": "#/definitions/internal_api.hostLogForwarding"
+                }
+            }
+        },
+        "internal_api.incompatibleJSON": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "needs_agent_upgrade | unsupported_plugin",
+                    "type": "string"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "missing": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "plugin_id": {
+                    "type": "string"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.installMarketplaceRequest": {
+            "type": "object",
+            "required": [
+                "plugin_id",
+                "version"
+            ],
+            "properties": {
+                "granted_capabilities": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID"
+                    }
+                },
+                "plugin_id": {
+                    "type": "string"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.installPlatform": {
+            "type": "object",
+            "properties": {
+                "arch": {
+                    "type": "string"
+                },
+                "os": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.installPlatformsResponse": {
+            "type": "object",
+            "properties": {
+                "channel": {
+                    "type": "string"
+                },
+                "platforms": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.installPlatform"
+                    }
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.installProgressJSON": {
+            "type": "object",
+            "properties": {
+                "bytes_done": {
+                    "type": "integer"
+                },
+                "bytes_total": {
+                    "type": "integer"
+                },
+                "error_code": {
+                    "type": "string"
+                },
+                "error_message": {
+                    "type": "string"
+                },
+                "phase": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.installRequest": {
+            "type": "object",
+            "required": [
+                "manifest_b64",
+                "plugin_id",
+                "publisher_pubkey",
+                "signature_b64",
+                "version",
+                "wasm_b64"
+            ],
+            "properties": {
+                "granted_capabilities": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID"
+                    }
+                },
+                "manifest_b64": {
+                    "type": "string"
+                },
+                "plugin_id": {
+                    "type": "string"
+                },
+                "publisher_pubkey": {
+                    "description": "raw minisign .pub file contents",
+                    "type": "string"
+                },
+                "signature_b64": {
+                    "type": "string"
+                },
+                "version": {
+                    "type": "string"
+                },
+                "wasm_b64": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.installResponse": {
+            "type": "object",
+            "properties": {
+                "plugin_id": {
+                    "type": "string"
+                },
+                "progress": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.installProgressJSON"
                     }
                 },
                 "status": {
-                    "type": "boolean"
-                }
-            }
-        },
-        "internal_api.dispatchResult": {
-            "type": "object",
-            "properties": {
-                "error": {
+                    "description": "\"installed\" | \"failed\" | \"in_progress\"",
                     "type": "string"
                 },
-                "output": {
-                    "type": "string"
-                },
-                "session_hash": {
+                "version": {
                     "type": "string"
                 }
             }
         },
-        "internal_api.errorResponse": {
-            "type": "object",
-            "properties": {
-                "error": {
-                    "type": "string"
-                }
-            }
-        },
-        "internal_api.execRequest": {
+        "internal_api.installSystemRequest": {
             "type": "object",
             "required": [
-                "command"
+                "plugin_id",
+                "version"
             ],
             "properties": {
-                "command": {
-                    "type": "string"
-                }
-            }
-        },
-        "internal_api.execResponse": {
-            "type": "object",
-            "properties": {
-                "output": {
-                    "type": "string"
-                }
-            }
-        },
-        "internal_api.listenersListResponse": {
-            "type": "object",
-            "properties": {
-                "listeners": {
+                "granted_capabilities": {
                     "type": "array",
-                    "items": {}
-                }
-            }
-        },
-        "internal_api.patchSessionRequest": {
-            "type": "object",
-            "properties": {
-                "alias": {
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID"
+                    }
+                },
+                "plugin_id": {
                     "type": "string"
                 },
-                "group_dispatch": {
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.installTrustResponse": {
+            "type": "object",
+            "properties": {
+                "server_key": {
+                    "type": "string"
+                },
+                "tls_ca_pem": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.listActivitiesResponse": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.activityItem"
+                    }
+                },
+                "next_cursor": {
+                    "type": "string"
+                },
+                "total": {
+                    "type": "integer"
+                },
+                "total_capped": {
+                    "description": "TotalCapped is true when more rows match than the server counts\n(storage.ActivityCountCap); Total is then that cap, a lower bound.",
                     "type": "boolean"
                 }
             }
         },
-        "internal_api.sessionEntry": {
+        "internal_api.pluginCompatJSON": {
             "type": "object",
             "properties": {
-                "msg": {},
-                "status": {
-                    "type": "boolean",
-                    "example": true
-                }
-            }
-        },
-        "internal_api.sessionsListResponse": {
-            "type": "object",
-            "properties": {
-                "sessions": {
+                "agent_support": {
+                    "$ref": "#/definitions/internal_api.agentSupportJSON"
+                },
+                "blocks": {
                     "type": "array",
-                    "items": {}
+                    "items": {
+                        "$ref": "#/definitions/internal_api.pluginInstallBlockJSON"
+                    }
                 }
             }
         },
-        "internal_api.sizeResponse": {
+        "internal_api.pluginInstallBlockJSON": {
             "type": "object",
             "properties": {
-                "size": {
+                "created_at_ms": {
                     "type": "integer"
                 },
-                "status": {
-                    "type": "boolean",
-                    "example": true
+                "missing": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "plugin_id": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "updated_at_ms": {
+                    "type": "integer"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.serverInfoResponse": {
+            "type": "object",
+            "properties": {
+                "commit": {
+                    "type": "string"
+                },
+                "cpu_percent": {
+                    "type": "number"
+                },
+                "date": {
+                    "type": "string"
+                },
+                "git_repo": {
+                    "type": "string"
+                },
+                "goroutines": {
+                    "description": "Runtime stats — sampled per request.",
+                    "type": "integer"
+                },
+                "host_count": {
+                    "type": "integer"
+                },
+                "live_host_count": {
+                    "type": "integer"
+                },
+                "live_session_count": {
+                    "type": "integer"
+                },
+                "mem_alloc_bytes": {
+                    "type": "integer"
+                },
+                "public_addr": {
+                    "description": "Network identity.",
+                    "type": "string"
+                },
+                "session_count": {
+                    "description": "Counts.\n\nSessionCount stays as the legacy \"live agent count\" alias for\nbackwards-compat with older clients; new fields are\nLiveSessionCount / TotalSessionCount and HostCount /\nLiveHostCount.",
+                    "type": "integer"
+                },
+                "started_at": {
+                    "description": "Process lifetime.",
+                    "type": "string"
+                },
+                "started_at_unix": {
+                    "type": "integer"
+                },
+                "total_session_count": {
+                    "type": "integer"
+                },
+                "version": {
+                    "description": "Build metadata.",
+                    "type": "string"
                 }
             }
         },
@@ -1131,31 +2648,93 @@
                 }
             }
         },
-        "internal_api.tunnelInfoEntry": {
+        "internal_api.upgradeBatchItemJSON": {
             "type": "object",
             "properties": {
-                "address": {
-                    "description": "src→dst for pull/push, single addr for socks5",
+                "agent_id": {
                     "type": "string"
                 },
-                "type": {
-                    "description": "\"pull\", \"push\", or \"socks5\"",
+                "bytes_done": {
+                    "type": "integer"
+                },
+                "bytes_total": {
+                    "type": "integer"
+                },
+                "error_code": {
+                    "type": "string"
+                },
+                "error_message": {
+                    "type": "string"
+                },
+                "finished_at_ms": {
+                    "type": "integer"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "hostname": {
+                    "type": "string"
+                },
+                "phase": {
+                    "type": "string"
+                },
+                "resolved_version": {
+                    "type": "string"
+                },
+                "started_at_ms": {
+                    "type": "integer"
+                },
+                "state": {
                     "type": "string"
                 }
             }
         },
-        "internal_api.tunnelsResponse": {
+        "internal_api.upgradeBatchJSON": {
             "type": "object",
             "properties": {
-                "status": {
-                    "type": "boolean",
-                    "example": true
+                "channel": {
+                    "type": "string"
                 },
-                "tunnels": {
+                "created_at_ms": {
+                    "type": "integer"
+                },
+                "done": {
+                    "type": "boolean"
+                },
+                "finished_at_ms": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "items": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/internal_api.tunnelInfoEntry"
+                        "$ref": "#/definitions/internal_api.upgradeBatchItemJSON"
                     }
+                },
+                "max_concurrency": {
+                    "type": "integer"
+                },
+                "project_id": {
+                    "type": "string"
+                },
+                "target_version": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.versionResponse": {
+            "type": "object",
+            "properties": {
+                "commit": {
+                    "type": "string"
+                },
+                "date": {
+                    "type": "string"
+                },
+                "version": {
+                    "type": "string"
                 }
             }
         },

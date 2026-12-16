@@ -58,6 +58,23 @@ func (h *AgentPluginsHandler) WithSystemBundle(bundle fs.FS) *AgentPluginsHandle
 // so a corrupt artefact still surfaces as the expected PHASE_FAILED
 // inside the install progress stream rather than a silent partial
 // install.
+//
+// @Summary     Install a system plugin from the server's bundle
+// @Tags        plugins
+// @Accept      json
+// @Produce     json
+// @Param       pid      path string               true "Project ID"
+// @Param       agent_id path string               true "Agent ID"
+// @Param       body     body installSystemRequest true "Plugin and version"
+// @Success     200 {object} installResponse
+// @Success     202 {object} installResponse "outcome unknown: the progress stream ended early"
+// @Failure     400 {object} map[string]string
+// @Failure     404 {object} map[string]string
+// @Failure     409 {object} incompatibleJSON "the agent cannot run this build (code needs_agent_upgrade or unsupported_plugin)"
+// @Failure     424 {object} map[string]string
+// @Failure     503 {object} map[string]string
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/agents/{agent_id}/plugins/install_system [post]
 func (h *AgentPluginsHandler) InstallFromSystem(c *gin.Context) {
 	if h.systemBundle == nil {
 		c.JSON(http.StatusServiceUnavailable, gin.H{

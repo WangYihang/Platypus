@@ -96,6 +96,33 @@ type listActivitiesResponse struct {
 //	include_total   when true, include Total count (extra query, opt-in).
 //	                Counting stops at 10,000; total_capped marks a
 //	                capped (lower-bound) total.
+//
+// @Summary     List a project's activity
+// @Description Newest first. Repeated reads may be coalesced into one row with
+// @Description count, first_at and last_at.
+// @Tags        activities
+// @Produce     json
+// @Param       pid            path  string true  "Project ID"
+// @Param       from           query string false "RFC3339 lower bound (inclusive)"
+// @Param       to             query string false "RFC3339 upper bound (inclusive)"
+// @Param       category       query string false "Comma-separated categories"
+// @Param       action         query string false "Action (repeatable, comma-separated)"
+// @Param       actor          query string false "Actor user, exact match"
+// @Param       actor_type     query string false "Comma-separated: user, api_token, agent, system, anonymous"
+// @Param       source         query string false "Comma-separated: human, agent, system"
+// @Param       outcome        query string false "success | denied | error"
+// @Param       session_id     query string false "Session ID"
+// @Param       target_type    query string false "Target type"
+// @Param       target_id      query string false "Target ID"
+// @Param       q              query string false "Full-text search, prefix match per term"
+// @Param       limit          query int    false "Default 50, max 200"
+// @Param       cursor         query string false "Opaque keyset cursor"
+// @Param       include_total  query bool   false "Include a total count (capped at 10,000)"
+// @Param       include_global query bool   false "Merge global (project-less) rows"
+// @Success     200 {object} listActivitiesResponse
+// @Failure     400 {object} map[string]string
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/activities [get]
 func (h *ActivitiesHandler) ListProject(c *gin.Context) {
 	projectID := c.Param("pid")
 	filter, err := parseActivityListQuery(c)
@@ -110,6 +137,32 @@ func (h *ActivitiesHandler) ListProject(c *gin.Context) {
 
 // ListGlobal handles GET /api/v1/activities. Surface-level auth is
 // enforced at the router (global admin only).
+//
+// @Summary     List activity across all projects (global admin)
+// @Description Same filters as the project listing, plus scope.
+// @Tags        activities
+// @Produce     json
+// @Param       from           query string false "RFC3339 lower bound (inclusive)"
+// @Param       to             query string false "RFC3339 upper bound (inclusive)"
+// @Param       category       query string false "Comma-separated categories"
+// @Param       action         query string false "Action (repeatable, comma-separated)"
+// @Param       actor          query string false "Actor user, exact match"
+// @Param       actor_type     query string false "Comma-separated: user, api_token, agent, system, anonymous"
+// @Param       source         query string false "Comma-separated: human, agent, system"
+// @Param       outcome        query string false "success | denied | error"
+// @Param       session_id     query string false "Session ID"
+// @Param       target_type    query string false "Target type"
+// @Param       target_id      query string false "Target ID"
+// @Param       q              query string false "Full-text search, prefix match per term"
+// @Param       limit          query int    false "Default 50, max 200"
+// @Param       cursor         query string false "Opaque keyset cursor"
+// @Param       include_total  query bool   false "Include a total count (capped at 10,000)"
+// @Param       scope          query string false "global (project-less rows only) | project (with project_id)"
+// @Param       project_id     query string false "Project ID, with scope=project"
+// @Success     200 {object} listActivitiesResponse
+// @Failure     400 {object} map[string]string
+// @Security    BearerAuth
+// @Router      /api/v1/activities [get]
 func (h *ActivitiesHandler) ListGlobal(c *gin.Context) {
 	filter, err := parseActivityListQuery(c)
 	if err != nil {
