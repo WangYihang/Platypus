@@ -245,3 +245,25 @@ func mustEval(t *testing.T, p string) string {
 	}
 	return got
 }
+
+func TestReadDirEntriesCap(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"c.txt", "a.txt", "b.txt"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	entries, err := readDirEntries(dir, 3)
+	if err != nil {
+		t.Fatalf("under cap: %v", err)
+	}
+	if len(entries) != 3 || entries[0].Name() != "a.txt" || entries[1].Name() != "b.txt" || entries[2].Name() != "c.txt" {
+		t.Fatalf("unexpected sorted entries: %v", entries)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "d.txt"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readDirEntries(dir, 3); err == nil || !strings.Contains(err.Error(), "too_many_entries") {
+		t.Fatalf("expected too_many_entries, got %v", err)
+	}
+}

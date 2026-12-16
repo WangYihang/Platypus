@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	extism "github.com/extism/go-sdk"
@@ -227,6 +228,35 @@ func (pctx *pluginCtx) hostFSReadRange(_ context.Context, p *extism.CurrentPlugi
 	returnEnvelope(p, stack, okData(resp))
 }
 
+// maxListdirEntries bounds one host_fs_listdir response. Plugins
+// deserialize the whole listing into wasm memory, so an unbounded
+// directory (log dirs with hundreds of thousands of files, /proc on
+// very large hosts) could otherwise make a plugin hit its
+// max_memory_mb and abort mid-invocation. Directories above the cap
+// are reported as an error so callers can skip them explicitly.
+const maxListdirEntries = 10_000
+
+// readDirEntries lists path, failing if it holds more than max
+// entries. It reads at most max+1 entries so neither the host slice
+// nor the encoded response grows past the cap. Results are sorted by
+// name, matching os.ReadDir.
+func readDirEntries(path string, max int) ([]fs.DirEntry, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	entries, err := f.ReadDir(max + 1)
+	if err != nil && !errors.Is(err, io.EOF) {
+		return nil, err
+	}
+	if len(entries) > max {
+		return nil, fmt.Errorf("too_many_entries: max=%d", max)
+	}
+	sort.Slice(entries, func(i, j int) bool { return entries[i].Name() < entries[j].Name() })
+	return entries, nil
+}
+
 func (pctx *pluginCtx) hostFSListdir(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
 	if !pctx.granted[CapFSRead] {
 		returnEnvelope(p, stack, denied("fs.read"))
@@ -242,7 +272,7 @@ func (pctx *pluginCtx) hostFSListdir(_ context.Context, p *extism.CurrentPlugin,
 		returnEnvelope(p, stack, failed(err.Error()))
 		return
 	}
-	entries, err := os.ReadDir(clean)
+	entries, err := readDirEntries(clean, maxListdirEntries)
 	if err != nil {
 		returnEnvelope(p, stack, failed("readdir: "+err.Error()))
 		return

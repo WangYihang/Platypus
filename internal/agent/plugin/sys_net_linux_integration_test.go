@@ -214,20 +214,27 @@ func TestSysNetLinux_Pagination_RoundTrip(t *testing.T) {
 	if !page1.GetHasMore() {
 		t.Errorf("expected has_more=true with limit=2 and total=%d", page1.GetTotalCount())
 	}
+	if got := len(page1.GetConnections()); got != 2 {
+		t.Errorf("page1 len = %d; want 2", got)
+	}
 
 	page2 := bridge.ListConnections(reg)(context.Background(),
 		&v2pb.ListConnectionsRequest{Offset: 2, Limit: 2})
 	if page2.GetError() != "" {
 		t.Fatalf("page2: %s", page2.GetError())
 	}
-	if page2.GetTotalCount() != page1.GetTotalCount() {
-		t.Errorf("total drifted between pages: %d vs %d",
-			page1.GetTotalCount(), page2.GetTotalCount())
+	// /proc/net/tcp is live: connections can open/close between the
+	// two calls, so total_count is not stable across them. Check
+	// each response's slice math against its own total instead.
+	total2 := int(page2.GetTotalCount())
+	wantLen2 := min(2, max(0, total2-2))
+	if got := len(page2.GetConnections()); got != wantLen2 {
+		t.Errorf("page2 len = %d; want %d (total=%d)", got, wantLen2, total2)
 	}
-	// Pages can theoretically share entries if connections turn over
-	// between calls, but in test the table is stable enough; we
-	// just assert non-empty.
-	t.Logf("page1=%d page2=%d total=%d",
+	if got, want := page2.GetHasMore(), total2 > 4; got != want {
+		t.Errorf("page2 has_more = %v with total=%d; want %v", got, total2, want)
+	}
+	t.Logf("page1=%d page2=%d total1=%d total2=%d",
 		len(page1.GetConnections()), len(page2.GetConnections()),
-		page1.GetTotalCount())
+		page1.GetTotalCount(), page2.GetTotalCount())
 }

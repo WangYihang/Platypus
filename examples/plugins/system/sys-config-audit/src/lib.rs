@@ -47,6 +47,7 @@ mod rules;
 extern "ExtismHost" {
     fn host_fs_read(path: String) -> Json<Envelope>;
     fn host_fs_listdir(path: String) -> Json<Envelope>;
+    fn host_fs_stat(path: String) -> Json<Envelope>;
 }
 
 // ---- host logging ----
@@ -1159,6 +1160,14 @@ fn mongo_auth_enabled(s: &str) -> bool {
 const WEBAPP_ROOTS: &[&str] = &["/var/www", "/srv", "/opt"];
 const WEBAPP_MAX_DEPTH: usize = 4;
 const WEBAPP_MAX_FILES: usize = 200;
+// Bound directory listings too: trees like /opt or a developer home
+// can hold tens of thousands of directories, and depth alone does not
+// stop the walk from spending minutes enumerating them.
+const WEBAPP_MAX_DIRS: usize = 1000;
+// Skip oversized config files before loading them; checking only the
+// returned string meant the whole file (up to the host's read limit)
+// was parsed into wasm memory first.
+const WEBAPP_MAX_FILE_BYTES: i64 = 1024 * 1024;
 
 const WEBAPP_FILENAMES: &[&str] = &[
     ".env",
@@ -1196,6 +1205,7 @@ fn audit_webapp_config() -> Vec<ConfigLeak> {
 
     let mut out = Vec::new();
     let mut visited: usize = 0;
+    let mut dirs: usize = 0;
 
     'outer: for root in roots {
         // Pre-flight: skip if we can't list the root.
@@ -1204,13 +1214,14 @@ fn audit_webapp_config() -> Vec<ConfigLeak> {
         }
         let mut stack: Vec<(String, usize)> = vec![(root.clone(), 0)];
         while let Some((dir, depth)) = stack.pop() {
-            if visited >= WEBAPP_MAX_FILES {
+            if visited >= WEBAPP_MAX_FILES || dirs >= WEBAPP_MAX_DIRS {
                 break 'outer;
             }
             let entries = match list_dir(&dir) {
                 Some(v) => v,
                 None => continue,
             };
+            dirs += 1;
             for e in entries {
                 if visited >= WEBAPP_MAX_FILES {
                     break 'outer;
@@ -1229,11 +1240,14 @@ fn audit_webapp_config() -> Vec<ConfigLeak> {
                     continue;
                 }
                 visited += 1;
+                if stat_size(&path).is_some_and(|sz| sz > WEBAPP_MAX_FILE_BYTES) {
+                    continue;
+                }
                 let raw = match read_string(&path) {
                     Some(v) => v,
                     None => continue,
                 };
-                if raw.len() > 1024 * 1024 {
+                if raw.len() > WEBAPP_MAX_FILE_BYTES as usize {
                     continue;
                 }
                 for (rule_idx, lineno, m) in rules::scan_text(&raw) {
@@ -1352,6 +1366,16 @@ fn read_string(path: &str) -> Option<String> {
         return None;
     }
     env.data.as_str().map(|s| s.to_string())
+}
+
+#[cfg(target_arch = "wasm32")]
+fn stat_size(path: &str) -> Option<i64> {
+    let env: Envelope = unsafe { host_fs_stat(path.to_string()).ok()?.0 };
+    if !env.ok {
+        log_host_error("fs_stat", path, &env.error);
+        return None;
+    }
+    env.data.get("size").and_then(|v| v.as_i64())
 }
 
 #[cfg(target_arch = "wasm32")]

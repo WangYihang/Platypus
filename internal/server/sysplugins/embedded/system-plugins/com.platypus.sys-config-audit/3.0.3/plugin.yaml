@@ -1,7 +1,7 @@
 api_version: 1
 id: com.platypus.sys-config-audit
 name: Config audit (system)
-version: 3.0.2
+version: 3.0.3
 author:
   name: Platypus
   email: dev@example.com
