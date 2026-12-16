@@ -85,10 +85,8 @@
   },
   "pnpm": {
     "overrides": {
-      "postcss": ">=8.5.10"
-    },
-    "onlyBuiltDependencies": [
-      "sharp"
-    ]
+      "postcss": ">=8.5.10",
+      "geist>next": "-"
+    }
   }
 }
