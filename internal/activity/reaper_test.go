@@ -1,0 +1,76 @@
+package activity
+
+import (
+	"context"
+	"log/slog"
+	"testing"
+	"time"
+
+	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/user"
+)
+
+type fakeRetention struct {
+	audit int
+	jobs  int
+}
+
+func (f fakeRetention) AuditRetentionDays() int        { return f.audit }
+func (f fakeRetention) ResumableJobRetentionDays() int { return f.jobs }
+
+// TestReaper_SweepPrunesFinishedJobs proves the existing retention
+// reaper also prunes finished resumable jobs per the setting (#432),
+// leaving active jobs and recent finished jobs alone. 0 days disables
+// the sweep.
+func TestReaper_SweepPrunesFinishedJobs(t *testing.T) {
+	db, err := storage.Open(":memory:")
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	ctx := context.Background()
+
+	admin := &user.User{ID: "u1", Username: "a", PasswordHash: "h", Role: user.RoleAdmin, CreatedAt: time.Now().UTC()}
+	if err := db.Users().Create(ctx, admin); err != nil {
+		t.Fatalf("user: %v", err)
+	}
+	proj := &storage.Project{ID: "p1", Name: "P", Slug: "p", CreatedAt: time.Now().UTC(), CreatedBy: admin.ID}
+	if err := db.Projects().Create(ctx, proj); err != nil {
+		t.Fatalf("project: %v", err)
+	}
+	repo := db.ResumableJobs()
+	oldMs := time.Now().UTC().Add(-100 * 24 * time.Hour).UnixMilli()
+	nowMs := time.Now().UTC().UnixMilli()
+	mk := func(id, method, state string, finished int64) {
+		j := &storage.ResumableJob{
+			ID: id, ProjectID: proj.ID, HostID: "h", AgentID: "a", PluginID: "pl", Method: method,
+			RequestJSON: "{}", State: state, PauseMs: 5000, CreatedAt: 1, UpdatedAt: 1, NextRunAt: 1, FinishedAt: finished,
+		}
+		if err := repo.Create(ctx, j); err != nil {
+			t.Fatalf("create %s: %v", id, err)
+		}
+	}
+	mk("old", "m1", storage.ResumableStateDone, oldMs)
+	mk("recent", "m2", storage.ResumableStateDone, nowMs)
+	mk("active", "m3", storage.ResumableStateRunning, 0)
+
+	r := NewReaper(db, fakeRetention{audit: 0, jobs: 30}, slog.Default())
+	r.sweep(ctx)
+
+	if _, err := repo.Get(ctx, "old"); err == nil {
+		t.Fatal("old finished job not pruned")
+	}
+	for _, id := range []string{"recent", "active"} {
+		if _, err := repo.Get(ctx, id); err != nil {
+			t.Fatalf("%s wrongly pruned: %v", id, err)
+		}
+	}
+
+	// Disabled retention (0) leaves even old finished jobs in place.
+	mk("old2", "m4", storage.ResumableStateFailed, oldMs)
+	r0 := NewReaper(db, fakeRetention{audit: 0, jobs: 0}, slog.Default())
+	r0.sweep(ctx)
+	if _, err := repo.Get(ctx, "old2"); err != nil {
+		t.Fatalf("retention disabled but old2 pruned: %v", err)
+	}
+}

@@ -29,9 +29,11 @@ func (f *fixture) addHost(t *testing.T, name, agentID string) *storage.Host {
 	return h
 }
 
-// Archiving a host cancels both its running and its paused jobs with
-// the reason, and leaves other hosts' jobs alone.
-func TestRunner_CancelForHostCancelsRunningAndPaused(t *testing.T) {
+// Archiving a host cancels both its running and its waiting
+// (agent-offline) jobs with the reason, and leaves other hosts' jobs
+// alone. The waiting state (#432) must stay cancellable so #411 keeps
+// working.
+func TestRunner_CancelForHostCancelsRunningAndWaiting(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, 10)
 	ctx := context.Background()
@@ -40,13 +42,13 @@ func TestRunner_CancelForHostCancelsRunningAndPaused(t *testing.T) {
 	running := f.start(t)
 	f.step() // segment 1: running, waiting out its pause
 	f.presence.set(f.agentID, false)
-	paused, err := f.r.Start(ctx, StartRequest{
+	waiting, err := f.r.Start(ctx, StartRequest{
 		ProjectID: f.project, HostID: f.hostID, AgentID: f.agentID, PluginID: "com.example.scan", Method: "other",
 	})
 	if err != nil {
-		t.Fatalf("start paused: %v", err)
+		t.Fatalf("start waiting: %v", err)
 	}
-	f.step() // agent offline: the due job pauses
+	f.step() // agent offline: the due job parks as waiting
 	untouched, err := f.r.Start(ctx, StartRequest{
 		ProjectID: f.project, HostID: other.ID, AgentID: "agent-2", PluginID: "com.example.scan", Method: "scan",
 	})
@@ -56,15 +58,15 @@ func TestRunner_CancelForHostCancelsRunningAndPaused(t *testing.T) {
 	if got := f.job(t, running.ID).State; got != storage.ResumableStateRunning {
 		t.Fatalf("precondition: running job state = %s", got)
 	}
-	if got := f.job(t, paused.ID).State; got != storage.ResumableStatePaused {
-		t.Fatalf("precondition: paused job state = %s", got)
+	if got := f.job(t, waiting.ID).State; got != storage.ResumableStateWaiting {
+		t.Fatalf("precondition: waiting job state = %s", got)
 	}
 
 	n, err := f.r.CancelForHost(ctx, f.hostID, ReasonHostArchived)
 	if err != nil || n != 2 {
 		t.Fatalf("CancelForHost = %d, %v; want 2", n, err)
 	}
-	for _, id := range []string{running.ID, paused.ID} {
+	for _, id := range []string{running.ID, waiting.ID} {
 		got := f.job(t, id)
 		if got.State != storage.ResumableStateCancelled || got.Error != "host archived" || got.FinishedAt == 0 {
 			t.Fatalf("job %s after archive: %+v", id, got)

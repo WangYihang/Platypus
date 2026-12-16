@@ -327,21 +327,30 @@ func TestRunner_AgentOfflineThenBack(t *testing.T) {
 	j := f.start(t)
 	f.step() // segment 1 → token t1
 
+	// Agent goes offline: the due job parks as waiting (#432), not
+	// retried every tick.
 	f.presence.set(f.agentID, false)
 	f.clock.Advance(5 * time.Second)
 	f.step()
 	got := f.job(t, j.ID)
-	if got.State != storage.ResumableStatePaused || got.Token != "t1" {
+	if got.State != storage.ResumableStateWaiting || got.Token != "t1" {
 		t.Fatalf("offline: %+v", got)
 	}
+	// Plain ticks, even long past the pause, never dial an offline
+	// agent and leave the job parked (it's woken by connect, not by
+	// polling).
 	f.clock.Advance(time.Hour)
 	f.step()
 	if n := len(f.inv.tokens()); n != 1 {
 		t.Fatalf("invoked an offline agent: %d calls", n)
 	}
+	if st := f.job(t, j.ID).State; st != storage.ResumableStateWaiting {
+		t.Fatalf("still-offline job state = %s; want waiting", st)
+	}
 
 	// The invoker can also discover the agent is gone (race with the
-	// presence check): still paused, token kept, not a failure.
+	// presence check): the connect wake makes the job due, the segment
+	// hits ErrAgentOffline, and it parks again — token kept, no failure.
 	f.presence.set(f.agentID, true)
 	f.inv.fail = func(call int, _ Segment) error {
 		if call == 2 {
@@ -349,13 +358,16 @@ func TestRunner_AgentOfflineThenBack(t *testing.T) {
 		}
 		return nil
 	}
+	f.r.WakeAgent(f.agentID)
 	f.step()
 	got = f.job(t, j.ID)
-	if got.State != storage.ResumableStatePaused || got.Token != "t1" || got.ConsecutiveFailures != 0 {
+	if got.State != storage.ResumableStateWaiting || got.Token != "t1" || got.ConsecutiveFailures != 0 {
 		t.Fatalf("invoker offline: %+v", got)
 	}
 
-	// Back online: resumes from t1, not from scratch.
+	// Back online for real: the connect wake resumes from t1, not from
+	// scratch.
+	f.r.WakeAgent(f.agentID)
 	f.step() // segment 2
 	f.clock.Advance(5 * time.Second)
 	f.step() // segment 3
@@ -366,6 +378,57 @@ func TestRunner_AgentOfflineThenBack(t *testing.T) {
 	want := []string{"", "t1", "t1", "t2"}
 	if toks := f.inv.tokens(); fmt.Sprint(toks) != fmt.Sprint(want) {
 		t.Fatalf("tokens = %v, want %v", toks, want)
+	}
+}
+
+// TestRunner_WaitingJobsParkedUntilWake proves offline jobs park as
+// waiting (no per-tick dials) and a reconnect wake resumes them all
+// promptly (#432).
+func TestRunner_WaitingJobsParkedUntilWake(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, 100) // never completes; stays running between segments
+	ctx := context.Background()
+	var ids []string
+	for _, m := range []string{"scan", "m2", "m3"} {
+		j, err := f.r.Start(ctx, StartRequest{
+			ProjectID: f.project, HostID: f.hostID, AgentID: f.agentID,
+			PluginID: "com.example.scan", Method: m, Request: []byte(`{"root":"/srv"}`),
+		})
+		if err != nil {
+			t.Fatalf("start %s: %v", m, err)
+		}
+		ids = append(ids, j.ID)
+	}
+	f.step() // segment 1 for all three
+	for _, id := range ids {
+		if st := f.job(t, id).State; st != storage.ResumableStateRunning {
+			t.Fatalf("job %s not running after seg1: %s", id, st)
+		}
+	}
+	callsAfterSeg1 := len(f.inv.tokens())
+
+	// Agent offline: the due jobs park as waiting.
+	f.presence.set(f.agentID, false)
+	f.clock.Advance(5 * time.Second)
+	f.step()
+	for _, id := range ids {
+		if st := f.job(t, id).State; st != storage.ResumableStateWaiting {
+			t.Fatalf("job %s not waiting while offline: %s", id, st)
+		}
+	}
+	// Time passes but less than the safety horizon: still no dials.
+	f.clock.Advance(time.Minute)
+	f.step()
+	if n := len(f.inv.tokens()); n != callsAfterSeg1 {
+		t.Fatalf("parked jobs were dialled: %d extra calls", n-callsAfterSeg1)
+	}
+
+	// Reconnect wakes them; the next tick dispatches all three.
+	f.presence.set(f.agentID, true)
+	f.r.WakeAgent(f.agentID)
+	f.step()
+	if n := len(f.inv.tokens()); n != callsAfterSeg1+len(ids) {
+		t.Fatalf("wake didn't resume all jobs: %d calls, want %d", n, callsAfterSeg1+len(ids))
 	}
 }
 

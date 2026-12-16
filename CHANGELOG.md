@@ -184,6 +184,22 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Performance / scaling (#407)
 
+- **#432** The resumable-job runner scales to large job tables. Each
+  tick now reads only jobs that are due (`state IN (running, paused,
+  waiting) AND next_run_at <= now`, limited to the free segment slots)
+  instead of loading every active row — including `request_json` —
+  every second. A job whose agent is offline moves to a new `waiting`
+  state parked at a slow safety-recheck horizon (default 5 min) instead
+  of being retried every tick; the agent-connect event wakes an agent's
+  waiting jobs immediately so a reconnect resumes them promptly.
+  `waiting` is an active state, so archiving a host still cancels it
+  (#411). New settings: `resumable.retention_days` (default 30) prunes
+  finished (done / failed / cancelled) jobs via the existing retention
+  reaper; 0 keeps them forever. New indexes back the due scan, the
+  per-agent/plugin/method panel query and the retention prune.
+  Migration 000042 rebuilds `resumable_jobs` to allow the `waiting`
+  state.
+
 - **#436** Agent connect now does constant work regardless of how many
   projects or plugins exist. Project-CA trust pools are cached and
   parsed once per CA write (not once per connect / mesh handshake); the

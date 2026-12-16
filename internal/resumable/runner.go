@@ -46,6 +46,11 @@ type Config struct {
 	// MaxSegments fails a job that keeps asking for more work, so a
 	// plugin bug cannot loop forever. Default 10000.
 	MaxSegments int
+	// WaitingRecheck is the horizon a job whose agent is offline is
+	// parked for. The agent-connect event normally wakes it sooner;
+	// this is the slow safety net if that event is missed. Default
+	// 5 min.
+	WaitingRecheck time.Duration
 }
 
 func (c Config) withDefaults() Config {
@@ -69,6 +74,9 @@ func (c Config) withDefaults() Config {
 	}
 	if c.MaxSegments <= 0 {
 		c.MaxSegments = 10000
+	}
+	if c.WaitingRecheck <= 0 {
+		c.WaitingRecheck = 5 * time.Minute
 	}
 	return c
 }
@@ -294,20 +302,30 @@ func (r *Runner) Tick(ctx context.Context) {
 		return
 	}
 	r.fireSchedules(ctx)
-	jobs, err := r.db.ResumableJobs().ListActive(ctx)
-	if err != nil {
-		r.logger.Warn("list active jobs", "error", err.Error())
-		return
+	// Only read as many due rows as there are free segment slots, so a
+	// tick with thousands of parked `waiting` jobs touches only the
+	// genuinely due rows (#432). The slot count is a hint; the sem
+	// send below enforces the real bound.
+	free := cap(r.sem) - len(r.sem)
+	if free <= 0 {
+		return // saturated; the rest wait for a later tick
 	}
 	now := r.clock.Now().UnixMilli()
+	jobs, err := r.db.ResumableJobs().ListDue(ctx, now, free)
+	if err != nil {
+		r.logger.Warn("list due jobs", "error", err.Error())
+		return
+	}
 	for _, j := range jobs {
-		if j.NextRunAt > now || r.isInflight(j.ID) {
+		if r.isInflight(j.ID) {
 			continue
 		}
 		if !r.online(j.AgentID) {
-			if j.State == storage.ResumableStateRunning {
-				r.markPaused(ctx, j, "agent offline", now)
-			}
+			// Park it until the agent connects (which wakes it) or the
+			// safety horizon elapses, so it stops coming back every
+			// tick. Re-park even an already-waiting row whose horizon
+			// lapsed while the agent is still offline.
+			r.markWaiting(ctx, j.ID, now)
 			continue
 		}
 		select {
@@ -316,6 +334,24 @@ func (r *Runner) Tick(ctx context.Context) {
 			return // saturated; the rest wait for a later tick
 		}
 		r.dispatch(ctx, j.ID)
+	}
+}
+
+// WakeAgent makes an agent's parked waiting jobs due now and nudges the
+// tick loop, so a reconnect resumes them promptly instead of waiting
+// for the safety horizon. Wired to the agent-connect event (#432).
+func (r *Runner) WakeAgent(agentID string) {
+	if agentID == "" {
+		return
+	}
+	n, err := r.db.ResumableJobs().WakeAgentJobs(context.Background(), agentID, r.clock.Now().UnixMilli())
+	if err != nil {
+		r.logger.Warn("wake agent jobs", "agent_id", agentID, "error", err.Error())
+		return
+	}
+	if n > 0 {
+		r.logger.Info("job.wake", "agent_id", agentID, "woken", n)
+		r.poke()
 	}
 }
 
@@ -330,12 +366,13 @@ func (r *Runner) isInflight(id string) bool {
 	return ok
 }
 
-func (r *Runner) markPaused(ctx context.Context, j *storage.ResumableJob, reason string, now int64) {
-	j.State = storage.ResumableStatePaused
-	j.Error = reason
-	j.UpdatedAt = now
-	if _, err := r.db.ResumableJobs().UpdateActive(ctx, j, false); err != nil {
-		r.logger.Warn("pause job", "job_id", j.ID, "error", err.Error())
+// markWaiting parks a due job whose agent is offline, pushing its
+// next_run_at to the safety-recheck horizon so the tick stops seeing it
+// until the agent connects (WakeAgent) or that horizon elapses.
+func (r *Runner) markWaiting(ctx context.Context, id string, now int64) {
+	next := now + r.cfg.WaitingRecheck.Milliseconds()
+	if _, err := r.db.ResumableJobs().MarkWaiting(ctx, id, "agent offline", next, now); err != nil {
+		r.logger.Warn("wait job", "job_id", id, "error", err.Error())
 	}
 }
 
@@ -432,9 +469,12 @@ func (r *Runner) runSegment(parent, segCtx context.Context, id string) {
 
 	switch {
 	case errors.Is(invErr, ErrAgentOffline):
-		job.State = storage.ResumableStatePaused
+		// Agent dropped between the online check and the RPC. Park it
+		// as waiting (not paused-due-now) so it resumes on reconnect
+		// instead of being retried every tick (#432).
+		job.State = storage.ResumableStateWaiting
 		job.Error = "agent offline"
-		job.NextRunAt = nowMs
+		job.NextRunAt = now.Add(r.cfg.WaitingRecheck).UnixMilli()
 	case errors.As(invErr, &pluginErr):
 		job.State = storage.ResumableStateFailed
 		job.Error = pluginErr.Msg

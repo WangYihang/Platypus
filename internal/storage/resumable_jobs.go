@@ -12,12 +12,23 @@ import (
 // Resumable job states. Values match the CHECK constraint in
 // migrations/000037_resumable_jobs.up.sql.
 const (
-	ResumableStateRunning   = "running"
-	ResumableStatePaused    = "paused"
+	ResumableStateRunning = "running"
+	ResumableStatePaused  = "paused"
+	// ResumableStateWaiting parks a job whose agent is offline. It is
+	// an active state (the runner still owns it and CancelActiveForHost
+	// still cancels it) but it is not due until the agent connects or
+	// the slow safety re-check horizon in next_run_at elapses (#432).
+	ResumableStateWaiting   = "waiting"
 	ResumableStateDone      = "done"
 	ResumableStateFailed    = "failed"
 	ResumableStateCancelled = "cancelled"
 )
+
+// activeResumableStates is the SQL list literal shared by every query
+// that selects jobs the runner still drives. Kept in one place so the
+// `waiting` addition (#432) stays consistent across the one-active
+// uniqueness index, the due scan, and the cancel/update guards.
+const activeResumableStates = `'running','paused','waiting'`
 
 // Schedule cadences. Values match the CHECK constraint.
 const (
@@ -35,7 +46,8 @@ var ErrActiveJobExists = errors.New("storage: an active resumable job already ex
 // IsActiveResumableState reports whether state is one the runner
 // still drives.
 func IsActiveResumableState(state string) bool {
-	return state == ResumableStateRunning || state == ResumableStatePaused
+	return state == ResumableStateRunning || state == ResumableStatePaused ||
+		state == ResumableStateWaiting
 }
 
 // ResumableJob is one row of resumable_jobs. Times are unix ms.
@@ -211,10 +223,102 @@ func (r *ResumableJobsRepo) List(ctx context.Context, f ResumableJobFilter) ([]*
 	return r.queryJobs(ctx, q, args...)
 }
 
-// ListActive returns every running / paused job, without results.
+// ListActive returns every active (running / paused / waiting) job,
+// without results.
 func (r *ResumableJobsRepo) ListActive(ctx context.Context) ([]*ResumableJob, error) {
 	return r.queryJobs(ctx, `SELECT `+resumableJobMetaCols+` FROM resumable_jobs
-		WHERE state IN ('running','paused') ORDER BY next_run_at ASC`)
+		WHERE state IN (`+activeResumableStates+`) ORDER BY next_run_at ASC`)
+}
+
+// DueJob is the minimal projection the runner's tick needs to decide
+// what to dispatch: no request_json, no result BLOB. The heavy request
+// payload is re-read under the claim in runSegment via Get.
+type DueJob struct {
+	ID        string
+	AgentID   string
+	State     string
+	NextRunAt int64
+}
+
+// ListDue returns active jobs whose next_run_at <= now, soonest first,
+// capped at limit (<= 0 means no cap). It reads only the scheduling
+// columns and is backed by idx_resumable_jobs_active_due, so a tick
+// with thousands of parked `waiting` rows touches only the due ones
+// (#432). limit should be the number of free segment slots.
+func (r *ResumableJobsRepo) ListDue(ctx context.Context, now int64, limit int) ([]DueJob, error) {
+	q := `SELECT id, agent_id, state, next_run_at FROM resumable_jobs
+		WHERE state IN (` + activeResumableStates + `) AND next_run_at <= ?
+		ORDER BY next_run_at ASC`
+	args := []any{now}
+	if limit > 0 {
+		q += ` LIMIT ?`
+		args = append(args, limit)
+	}
+	rows, err := r.db.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := []DueJob{}
+	for rows.Next() {
+		var j DueJob
+		if err := rows.Scan(&j.ID, &j.AgentID, &j.State, &j.NextRunAt); err != nil {
+			return nil, err
+		}
+		out = append(out, j)
+	}
+	return out, rows.Err()
+}
+
+// MarkWaiting parks an active job as `waiting` (agent offline) with
+// reason recorded and next_run_at set to the safety re-check horizon,
+// so the tick stops returning it every second. No-op (returns false)
+// when the row is no longer active. Only the state/error/timing columns
+// are touched, so no full row load is needed.
+func (r *ResumableJobsRepo) MarkWaiting(ctx context.Context, id, reason string, nextRunAt, updatedAt int64) (bool, error) {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE resumable_jobs SET state = 'waiting', error = ?, updated_at = ?, next_run_at = ?
+		 WHERE id = ? AND state IN (`+activeResumableStates+`)`,
+		reason, updatedAt, nextRunAt, id)
+	if err != nil {
+		return false, fmt.Errorf("resumable_jobs: mark waiting: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+	return n == 1, nil
+}
+
+// WakeAgentJobs makes every parked `waiting` job of agentID due now, so
+// the next tick dispatches it. Returns how many it woke. Called from
+// the agent-connect event (#432).
+func (r *ResumableJobsRepo) WakeAgentJobs(ctx context.Context, agentID string, now int64) (int64, error) {
+	if agentID == "" {
+		return 0, nil
+	}
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE resumable_jobs SET next_run_at = ?, updated_at = ?
+		 WHERE agent_id = ? AND state = 'waiting'`, now, now, agentID)
+	if err != nil {
+		return 0, fmt.Errorf("resumable_jobs: wake agent jobs: %w", err)
+	}
+	return res.RowsAffected()
+}
+
+// DeleteFinishedOlderThan removes terminal (done / failed / cancelled)
+// jobs whose finished_at is older than cutoff (unix ms), returning how
+// many rows it deleted. Active jobs are never touched. Backs finished-
+// job retention (#432).
+func (r *ResumableJobsRepo) DeleteFinishedOlderThan(ctx context.Context, cutoffMs int64) (int64, error) {
+	res, err := r.db.ExecContext(ctx, `
+		DELETE FROM resumable_jobs
+		 WHERE state IN ('done','failed','cancelled')
+		   AND finished_at IS NOT NULL AND finished_at < ?`, cutoffMs)
+	if err != nil {
+		return 0, fmt.Errorf("resumable_jobs: delete finished: %w", err)
+	}
+	return res.RowsAffected()
 }
 
 func (r *ResumableJobsRepo) queryJobs(ctx context.Context, q string, args ...any) ([]*ResumableJob, error) {
@@ -252,7 +356,7 @@ func (r *ResumableJobsRepo) UpdateActive(ctx context.Context, j *ResumableJob, w
 		q += `, result = ?`
 		args = append(args, j.Result)
 	}
-	q += ` WHERE id = ? AND state IN ('running','paused')`
+	q += ` WHERE id = ? AND state IN (` + activeResumableStates + `)`
 	args = append(args, j.ID)
 	res, err := r.db.ExecContext(ctx, q, args...)
 	if err != nil {
@@ -271,7 +375,7 @@ func (r *ResumableJobsRepo) Cancel(ctx context.Context, id string, at time.Time)
 	ms := at.UnixMilli()
 	res, err := r.db.ExecContext(ctx, `
 		UPDATE resumable_jobs SET state = 'cancelled', updated_at = ?, finished_at = ?
-		 WHERE id = ? AND state IN ('running','paused')`, ms, ms, id)
+		 WHERE id = ? AND state IN (`+activeResumableStates+`)`, ms, ms, id)
 	if err != nil {
 		return false, fmt.Errorf("resumable_jobs: cancel: %w", err)
 	}
@@ -299,7 +403,7 @@ func (r *ResumableJobsRepo) CancelActiveForHost(ctx context.Context, hostID, rea
 	ms := at.UnixMilli()
 	rows, err := r.db.QueryContext(ctx, `
 		UPDATE resumable_jobs SET state = 'cancelled', error = ?, updated_at = ?, finished_at = ?
-		 WHERE host_id = ? AND state IN ('running','paused')
+		 WHERE host_id = ? AND state IN (`+activeResumableStates+`)
 		RETURNING id`, reason, ms, ms, hostID)
 	if err != nil {
 		return nil, fmt.Errorf("resumable_jobs: cancel for host: %w", err)

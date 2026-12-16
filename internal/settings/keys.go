@@ -38,6 +38,7 @@ const (
 	KeyAuditRetentionDays        = "audit.retention_days"
 	KeyMeshPeers                 = "mesh.peers"
 	KeyEnrollmentRequireApproval = "enrollment.require_approval"
+	KeyResumableJobRetentionDays = "resumable.retention_days"
 )
 
 // Hardcoded defaults — the last line of the resolution chain. Must
@@ -55,6 +56,11 @@ const (
 	// delete user audit data. Admins can set a finite value when
 	// disk / compliance constraints require it.
 	DefaultAuditRetentionDays = 0
+	// Finished (done / failed / cancelled) resumable jobs are pruned
+	// after this many days. Unlike the audit log, finished jobs are
+	// transient operational state, so a finite default is safe and
+	// keeps the table from growing without bound. 0 = keep forever.
+	DefaultResumableJobRetentionDays = 30
 	// Strict by default — every fresh agent enrollment lands in
 	// `pending` until an admin clicks Approve. Operators can flip
 	// this off for low-trust environments where every host is known

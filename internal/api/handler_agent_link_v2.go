@@ -79,6 +79,11 @@ type AgentLinkHandler struct {
 	sysCatalogOnce sync.Once
 	sysCatalog     *systemPluginCatalog
 	sysCatalogErr  error
+
+	// onAgentConnect, when set, is called with the agent id after a
+	// successful link registration. Wires the resumable runner's
+	// agent-connect wake (#432); nil disables it.
+	onAgentConnect func(agentID string)
 }
 
 // NewAgentLinkHandler builds the handler. keys resolves the server's
@@ -125,6 +130,15 @@ func (h *AgentLinkHandler) WithSystemBundle(bundle fs.FS) *AgentLinkHandler {
 // into hub.
 func (h *AgentLinkHandler) WithLogHub(hub *logingest.Hub) *AgentLinkHandler {
 	h.logs = hub
+	return h
+}
+
+// WithAgentConnectHook registers fn to run on each successful agent
+// connect, after the link is registered (so the agent reads as online).
+// The resumable runner uses it to wake jobs that were waiting on the
+// agent (#432). Repeated calls replace the hook.
+func (h *AgentLinkHandler) WithAgentConnectHook(fn func(agentID string)) *AgentLinkHandler {
+	h.onAgentConnect = fn
 	return h
 }
 
@@ -357,6 +371,13 @@ func (h *AgentLinkHandler) serveLink(c *gin.Context, conn net.Conn, id linkIdent
 		"remote_addr", c.Request.RemoteAddr,
 		"client_ip", c.ClientIP(),
 	)
+
+	// The agent now reads as online in AgentLinkService, so wake any
+	// resumable jobs that were waiting for it (#432) before they'd
+	// otherwise sit until the slow safety re-check.
+	if h.onAgentConnect != nil {
+		h.onAgentConnect(agentID)
+	}
 
 	if h.db != nil {
 		stop := h.startHostBookkeeping(c, sess, id)

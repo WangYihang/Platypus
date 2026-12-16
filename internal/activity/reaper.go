@@ -8,11 +8,14 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// RetentionProvider supplies the current retention window in days.
+// RetentionProvider supplies the current retention windows in days.
 // Implementations consult the settings registry live so a runtime
-// edit is picked up on the next reap tick. 0 disables retention.
+// edit is picked up on the next reap tick. 0 disables that retention.
 type RetentionProvider interface {
 	AuditRetentionDays() int
+	// ResumableJobRetentionDays bounds how long finished resumable jobs
+	// are kept (#432).
+	ResumableJobRetentionDays() int
 }
 
 // Reaper runs a background loop that deletes audit rows older than
@@ -61,6 +64,11 @@ func (r *Reaper) Run(ctx context.Context) {
 }
 
 func (r *Reaper) sweep(ctx context.Context) {
+	r.sweepAudit(ctx)
+	r.sweepFinishedJobs(ctx)
+}
+
+func (r *Reaper) sweepAudit(ctx context.Context) {
 	days := r.settings.AuditRetentionDays()
 	if days <= 0 {
 		return // retention disabled
@@ -69,12 +77,37 @@ func (r *Reaper) sweep(ctx context.Context) {
 	n, err := r.db.Activities().DeleteOlderThan(ctx, cutoff)
 	if err != nil {
 		r.logger.Warn("delete older than",
+			slog.String("kind", "audit"),
 			slog.String("cutoff", cutoff.Format(time.RFC3339)),
 			slog.String("error", err.Error()))
 		return
 	}
 	if n > 0 {
 		r.logger.Info("purged",
+			slog.String("kind", "audit"),
+			slog.Int64("rows", n),
+			slog.Int("retention_days", days),
+			slog.String("cutoff", cutoff.Format(time.RFC3339)))
+	}
+}
+
+func (r *Reaper) sweepFinishedJobs(ctx context.Context) {
+	days := r.settings.ResumableJobRetentionDays()
+	if days <= 0 {
+		return // retention disabled
+	}
+	cutoff := time.Now().UTC().Add(-time.Duration(days) * 24 * time.Hour)
+	n, err := r.db.ResumableJobs().DeleteFinishedOlderThan(ctx, cutoff.UnixMilli())
+	if err != nil {
+		r.logger.Warn("delete older than",
+			slog.String("kind", "resumable_job"),
+			slog.String("cutoff", cutoff.Format(time.RFC3339)),
+			slog.String("error", err.Error()))
+		return
+	}
+	if n > 0 {
+		r.logger.Info("purged",
+			slog.String("kind", "resumable_job"),
 			slog.Int64("rows", n),
 			slog.Int("retention_days", days),
 			slog.String("cutoff", cutoff.Format(time.RFC3339)))

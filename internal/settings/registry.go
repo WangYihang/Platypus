@@ -120,6 +120,15 @@ func (r *Registry) AuditRetentionDays() int {
 	})
 }
 
+// ResumableJobRetentionDays is the number of days finished resumable
+// jobs are kept before the retention reaper deletes them. 0 = keep
+// forever. Stored as a plain JSON integer.
+func (r *Registry) ResumableJobRetentionDays() int {
+	return r.getInt(KeyResumableJobRetentionDays, func() int {
+		return DefaultResumableJobRetentionDays
+	})
+}
+
 // EnrollmentRequireApproval controls whether fresh agent enrollments
 // land in `pending` (true) or auto-promote to `approved` (false). The
 // per-PAT auto_approve flag overrides this — a PAT minted with

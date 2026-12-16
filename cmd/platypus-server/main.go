@@ -543,6 +543,8 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	resumableRunner.RegisterCompletionHook(resumable.ConfigAuditPluginID, resumable.ConfigAuditMethod,
 		api.ConfigAuditCompletionHook(db))
 	hostsH.WithHostJobs(resumableRunner)
+	// Wake an agent's waiting jobs the moment its link reconnects (#432).
+	agentLinkH.WithAgentConnectHook(resumableRunner.WakeAgent)
 	go resumableRunner.Run(ctx)
 	api.RegisterV1ResumableJobRoutes(rest, api.NewResumableJobsHandler(db, resumableRunner), rbac)
 	api.RegisterV1SecurityFindingsRoutes(rest, api.NewSecurityFindingsHandler(db), rbac)

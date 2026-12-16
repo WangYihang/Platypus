@@ -102,6 +102,13 @@ var allDescriptors = []descriptorMeta{
 		Description: "host:port addresses the mesh node dials at boot and on every reconcile tick. Live-editable; the Node picks up adds/removes on the next tick.",
 	},
 	{
+		Key:         KeyResumableJobRetentionDays,
+		Type:        typeInt,
+		Section:     "resumable",
+		Label:       "Finished job retention (days)",
+		Description: "Delete finished (done / failed / cancelled) resumable jobs older than this many days. 0 = keep forever.",
+	},
+	{
 		Key:         KeyEnrollmentRequireApproval,
 		Type:        typeBool,
 		Section:     "enrollment",
@@ -169,6 +176,8 @@ func (r *Registry) describeDefault(m descriptorMeta) any {
 		return int64(DefaultMeshDiscoveryIntSecs)
 	case KeyAuditRetentionDays:
 		return int64(DefaultAuditRetentionDays)
+	case KeyResumableJobRetentionDays:
+		return int64(DefaultResumableJobRetentionDays)
 	case KeyMeshPeers:
 		return []string{}
 	case KeyEnrollmentRequireApproval:
@@ -249,6 +258,8 @@ func (r *Registry) describeEffective(m descriptorMeta) any {
 		return int64(r.MeshDiscoveryInterval().Seconds())
 	case KeyAuditRetentionDays:
 		return int64(r.AuditRetentionDays())
+	case KeyResumableJobRetentionDays:
+		return int64(r.ResumableJobRetentionDays())
 	case KeyMeshPeers:
 		return r.MeshPeers()
 	case KeyEnrollmentRequireApproval:
