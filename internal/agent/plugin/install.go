@@ -147,19 +147,8 @@ func (r *Registry) InstallFromBytes(ctx context.Context, params InstallParams, p
 	if err != nil {
 		return failBytes("manifest_invalid", err)
 	}
-	if manifest.ID != params.PluginID {
-		return failBytes("manifest_id_mismatch",
-			fmt.Errorf("manifest id=%q != install request id=%q", manifest.ID, params.PluginID))
-	}
-	if manifest.Version != params.Version {
-		return failBytes("manifest_version_mismatch",
-			fmt.Errorf("manifest version=%q != install request version=%q", manifest.Version, params.Version))
-	}
-	if err := manifest.ValidateGranted(params.GrantedCapabilities); err != nil {
-		return failBytes("capability_overgrant", err)
-	}
-	if err := checkRequiredFeatures(manifest); err != nil {
-		return failBytes(CodeNeedsAgentUpgrade, err)
+	if code, err := checkManifestForInstall(manifest, params); err != nil {
+		return failBytes(code, err)
 	}
 
 	emit(v2pb.PluginInstallProgress_PHASE_EXTRACT, "", "")
@@ -213,6 +202,27 @@ func (r *Registry) InstallFromBytes(ctx context.Context, params InstallParams, p
 	)
 	emit(v2pb.PluginInstallProgress_PHASE_INSTALLED, "", "")
 	return nil
+}
+
+// checkManifestForInstall checks a parsed manifest against the install
+// request and this agent, returning the install error code with the
+// error.
+func checkManifestForInstall(manifest *Manifest, params InstallParams) (string, error) {
+	if manifest.ID != params.PluginID {
+		return "manifest_id_mismatch",
+			fmt.Errorf("manifest id=%q != install request id=%q", manifest.ID, params.PluginID)
+	}
+	if manifest.Version != params.Version {
+		return "manifest_version_mismatch",
+			fmt.Errorf("manifest version=%q != install request version=%q", manifest.Version, params.Version)
+	}
+	if err := manifest.ValidateGranted(params.GrantedCapabilities); err != nil {
+		return "capability_overgrant", err
+	}
+	if err := checkRequiredFeatures(manifest); err != nil {
+		return CodeNeedsAgentUpgrade, err
+	}
+	return "", nil
 }
 
 // failInstall is the stream-side error helper retained for
