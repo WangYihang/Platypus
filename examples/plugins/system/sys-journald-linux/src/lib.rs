@@ -39,6 +39,11 @@
 // the operator UI needs and discard the rest — keeps wire size
 // bounded even when journalctl emits a 50-field record.
 
+// The plugin entry points and host calls only exist on wasm32, so a
+// native `cargo test` build sees everything they use as dead code.
+// The wasm build still reports real dead code.
+#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code, unused_imports))]
+
 use extism_pdk::*;
 use serde::{Deserialize, Serialize};
 

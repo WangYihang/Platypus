@@ -12,6 +12,11 @@
 // the operator UI shows "winget not installed on this host" as
 // a per-row disposition.
 
+// The plugin entry points and host calls only exist on wasm32, so a
+// native `cargo test` build sees everything they use as dead code.
+// The wasm build still reports real dead code.
+#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code, unused_imports))]
+
 use extism_pdk::*;
 use serde::{Deserialize, Serialize};
 
