@@ -61,8 +61,8 @@ export default defineConfig(({ mode }) => {
             // bundle via a catch-all "vendor-misc" — net negative.
         },
         // Build-time globals consumed by the status bar. Set GIT_COMMIT in
-        // CI (or via the Makefile) to get a real short hash; falls back to
-        // "dev" for local unreleased builds.
+        // CI (or in the environment) to get a real short hash; falls back
+        // to "dev" for local unreleased builds.
         define: {
             __APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? "dev"),
             __APP_COMMIT__: JSON.stringify(process.env.GIT_COMMIT ?? "dev"),

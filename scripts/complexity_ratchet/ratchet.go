@@ -2,7 +2,7 @@ package main
 
 import "fmt"
 
-const tighten = "run `make complexity-baseline` to lock it in"
+const tighten = "run `task complexity:baseline` to lock it in"
 
 // compare applies the ratchet rules to the current offenders against
 // the baseline. problems fail the check; hints do not.

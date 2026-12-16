@@ -724,7 +724,7 @@ processes / tunnels) stay the same so deep links keep working.
 
 1. **Type + unit**: `cd desktop/frontend && pnpm test` and
    `pnpm tsc --noEmit`. Update fixtures listed below.
-2. **E2E**: `make e2e`. Smoke specs:
+2. **E2E**: `task e2e:run`. Smoke specs:
    - `e2e/specs/56-sidebar-nav-grouping.spec.ts` — pins today's group
      order; rewrite for top-bar nav.
    - any spec hitting `/fleet`, `/audit/...`, `/hosts/...` (must hit

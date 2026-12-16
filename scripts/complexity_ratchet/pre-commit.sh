@@ -33,4 +33,4 @@ if staged '^examples/plugins/.*\.rs$'; then
 fi
 
 [ ${#langs[@]} -gt 0 ] || exit 0
-exec make -s check-complexity COMPLEXITY_LANGS="$(IFS=,; echo "${langs[*]}")"
+exec scripts/task --silent complexity:check -- "${langs[@]}"

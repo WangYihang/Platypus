@@ -30,8 +30,8 @@ func authTestSetup(t *testing.T) (*gin.Engine, *storage.DB) {
 	// hashes per case (bootstrap, dummy-bcrypt timing flatten on
 	// every wrong-password attempt, plus rate-limit isolation that
 	// fires 5 wrong-password attempts in a row). At cost 12 the
-	// `internal/api` package alone exceeds the Makefile's
-	// per-binary timeout. Drop to bcrypt minimum for tests; the
+	// `internal/api` package alone exceeds the Taskfile's
+	// per-package timeout. Drop to bcrypt minimum for tests; the
 	// resulting hash still verifies, so the test path is end-to-end.
 	user.SetPasswordHashCostForTest(t, bcrypt.MinCost)
 

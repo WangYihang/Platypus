@@ -36,7 +36,7 @@
 
     // Nesting deeper than 4 blocks: zero hits when it was turned on.
     // Function complexity itself is ratcheted separately, by
-    // scripts/complexity_ratchet (`make check-complexity`), because
+    // scripts/complexity_ratchet (`task complexity:check`), because
     // that one still has a backlog.
     "eslint/max-depth": ["error", { "max": 4 }],
 

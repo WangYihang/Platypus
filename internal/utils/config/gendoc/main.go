@@ -1,6 +1,6 @@
 // Command gendoc writes docs/configuration.md from the option structs.
 // Run it through `go generate ./internal/utils/config` (or
-// `make config-docs`); TestReferenceDocUpToDate fails when the
+// `task gen -- config`); TestReferenceDocUpToDate fails when the
 // committed file is stale.
 package main
 

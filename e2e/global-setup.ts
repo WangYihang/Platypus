@@ -26,7 +26,7 @@ import {
 import { bootstrapAdmin, createProject, listProjects, waitForBackend } from "./fixtures/api";
 
 // globalSetup is the once-per-run bootstrapper. It:
-//   1. asserts the backend + agent binaries exist (build them via make)
+//   1. asserts the backend + agent binaries exist (build them via `task build -- go`)
 //   2. spawns ./build/platypus-server with a freshly-written temp
 //      config that points at a temp SQLite file
 //   3. captures the bootstrap secret from stdout
@@ -56,7 +56,7 @@ export default async function globalSetup() {
             [
                 `Backend binary not found at ${SERVER_BINARY}.`,
                 "Build it first:",
-                "    cd <repo-root> && make build",
+                "    cd <repo-root> && scripts/task build -- go",
                 "Then re-run the e2e suite.",
             ].join("\n"),
         );
@@ -66,7 +66,7 @@ export default async function globalSetup() {
             [
                 `Agent binary not found at ${AGENT_BINARY}.`,
                 "Build it first:",
-                "    cd <repo-root> && make build",
+                "    cd <repo-root> && scripts/task build -- go",
                 "Then re-run the e2e suite.",
             ].join("\n"),
         );

@@ -136,7 +136,8 @@ jobs:
       - name: Rust wasm32 target + clippy
         run: rustup target add wasm32-unknown-unknown && rustup component add clippy
 
-      # Builds golangci-lint at the Makefile's pinned version with the
-      # go.mod toolchain, as the lint job above does.
-      - name: make check-complexity
-        run: make check-complexity
+      # Builds golangci-lint at the Taskfile's pinned version with the
+      # go.mod toolchain, as the lint job above does. scripts/task builds
+      # the pinned go-task first.
+      - name: task complexity:check
+        run: scripts/task complexity:check

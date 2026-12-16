@@ -144,7 +144,7 @@ updates:
   # without this entry nothing ever proposed the fix. One grouped PR
   # across every crate, since they share the same handful of deps.
   # Note the embedded .wasm under internal/server/sysplugins/ only
-  # picks up a bump after `make stage-system-plugins` with the system
+  # picks up a bump after `task plugins:stage` with the system
   # signing secret.
   - package-ecosystem: cargo
     directories:

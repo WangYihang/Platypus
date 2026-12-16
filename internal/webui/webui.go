@@ -1,7 +1,7 @@
 // Package webui serves the embedded React frontend bundle at the root
 // of the platypus-server gin engine. The bundle is produced by
 // `pnpm run build:web` (under desktop/frontend/) and staged into
-// internal/webui/dist/ by `make web-ui-embed` before `go build`. The
+// internal/webui/dist/ by `task build -- ts` before `go build`. The
 // dist/ tree is a build product — gitignored end-to-end. A committed
 // stub.html sibling to this file is embedded as a separate fallback,
 // so a fresh checkout still compiles without a Node toolchain and the
@@ -36,7 +36,7 @@ import (
 var distFS embed.FS
 
 // stubHTML is the fallback served when dist/ holds only the .gitkeep
-// marker — i.e. nobody ran `make web-ui-embed` before `go build`.
+// marker — i.e. nobody ran `task build -- ts` before `go build`.
 //
 //go:embed stub.html
 var stubHTML []byte

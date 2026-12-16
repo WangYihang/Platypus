@@ -7,6 +7,19 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Breaking changes
 
+- **#428** The Makefile is gone; builds run through `Taskfile.yml`
+  (go-task v3.55.0, via `scripts/task`). The verbs `build`, `dev`,
+  `test`, `lint`, `fmt`, `check`, `gen`, `plugins`, `image`,
+  `release` and `clean` cover Go, the frontend, the docs site and the
+  plugins; `task test -- go` style arguments narrow them.
+  `make check` is `task check`, `make check-complexity` is
+  `task complexity:check`, `make complexity-baseline` is
+  `task complexity:baseline`, `make releases` is `task release:dev`,
+  `make stage-system-plugins` is `task plugins:stage`, and the
+  `desktop-*`, `web-ui-serve` and `e2e*` targets moved under the
+  `desktop:`, `web-ui:` and `e2e:` namespaces. `scripts/task --list`
+  shows them all.
+
 - **M0** Plugin id `com.platypus.sys-procs` renamed to
   `com.platypus.sys-procs-linux`.  The Go variant
   `com.platypus.sys-procs-go` renamed to

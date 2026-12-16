@@ -15,7 +15,7 @@ func init() {
 
 // TestStubHTMLIsEmbedded pins the fallback embed: stub.html must be
 // present with non-empty content so a fresh checkout's `go build`
-// (no `make web-ui-embed`, dist/ holds only .gitkeep) still serves
+// (no `task build -- ts`, dist/ holds only .gitkeep) still serves
 // a useful "UI not embedded" page at /.
 func TestStubHTMLIsEmbedded(t *testing.T) {
 	if len(stubHTML) == 0 {

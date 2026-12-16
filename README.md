@@ -16,7 +16,7 @@ central control plane.
 A Vercel-style flat-nav UI with a project dashboard, a host/listener/session
 browser, a multi-host dispatch console, and an admin user manager. See the
 full gallery at [`docs/screenshots/`](docs/screenshots/README.md). Re-run
-`make screenshots` to regenerate them from the live app.
+`scripts/task e2e:screenshots` to regenerate them from the live app.
 
 [![Project overview dashboard](docs/screenshots/04-project-overview.png)](docs/screenshots/README.md)
 
@@ -76,15 +76,24 @@ docker-compose up -d
 
 ### Build from source
 
-Requires Go 1.27+ and `protoc` (only if you regenerate protobuf code).
+Requires Go 1.27+, Node + pnpm (web UI) and Rust with the
+`wasm32-unknown-unknown` target (plugins); `protoc` only if you
+regenerate protobuf code. Builds run through [Task](https://taskfile.dev):
+`scripts/task` runs the pinned version (installed, or built once with
+`go install`), as does `go run github.com/go-task/task/v3/cmd/task@v3.55.0`.
 
 ```bash
 git clone https://github.com/WangYihang/Platypus
 cd Platypus
-make build              # → ./build/{platypus-server,platypus-agent}
+scripts/task build           # → ./build/platypus-{server,agent,cli}, web UI, plugins
+scripts/task build -- go     # Go binaries only (fast iteration)
+scripts/task dev             # run the server + the web UI with hot reload
 ```
 
-Other useful targets: `make test`, `make lint`, `make snapshot` (cross-platform via goreleaser), `make help`.
+Other useful tasks: `test`, `lint`, `check` (everything, before pushing),
+`release:snapshot` (cross-platform via goreleaser), `tools:check`;
+`scripts/task --list` shows them all. Arguments after `--` narrow a
+verb, e.g. `scripts/task test -- go`.
 
 Planning to send a patch? [CONTRIBUTING.md](./CONTRIBUTING.md) covers the checks, the layout, and what a reviewable PR looks like.
 
@@ -95,8 +104,8 @@ Contributors should install the git hooks so `gofmt` / `goimports` / `go vet` /
 
 ```bash
 pip install pre-commit   # or: pipx install pre-commit
-make hooks               # one-time: wires .git/hooks/pre-commit
-make pre-commit          # optional: run all hooks against every file now
+scripts/task hooks:install   # one-time: wires .git/hooks/pre-commit
+scripts/task hooks:run       # optional: run all hooks against every file now
 ```
 
 ### Build the desktop app
@@ -104,9 +113,9 @@ make pre-commit          # optional: run all hooks against every file now
 Requires Node 22+, Wails CLI dependencies (`wails doctor`), and the platform's WebView libraries (webkit2gtk-4.1 on Linux, WebView2 on Windows, WKWebView on macOS).
 
 ```bash
-make desktop-deps       # one-time: install Wails CLI + pnpm packages
-make desktop-build      # → desktop/build/bin/platypus-desktop
-make desktop-dev        # hot-reload dev mode
+scripts/task desktop:deps    # one-time: install Wails CLI + pnpm packages
+scripts/task desktop:build   # → desktop/build/bin/platypus-desktop
+scripts/task desktop:dev     # hot-reload dev mode
 ```
 
 ### Or: use the standalone web UI (no install)
@@ -114,8 +123,8 @@ make desktop-dev        # hot-reload dev mode
 Same pages, same features (minus real-time event push), runs in any browser:
 
 ```bash
-make web-ui             # → desktop/frontend/dist-web/ (static bundle)
-make web-ui-serve       # preview at http://localhost:8080
+scripts/task build -- ts     # → desktop/frontend/dist-web/ (static bundle)
+scripts/task web-ui:serve    # preview at http://localhost:7777
 ```
 
 `dist-web/` is fully static; drop it on GitHub Pages / S3 / nginx. Point it at any `platypus-server` via the login form.
@@ -238,7 +247,7 @@ rotating the server link key.
 
 ### Desktop / Web
 
-Open the desktop app (`platypus-desktop`) or the web UI (`make web-ui-serve`),
+Open the desktop app (`platypus-desktop`) or the web UI (`scripts/task web-ui:serve`),
 fill in the server URL and secret, and you're in. Tabs: Sessions (every
 agent that's dialled in), Terminal, Files, Tunnels, Listeners.
 

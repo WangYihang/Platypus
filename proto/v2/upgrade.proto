@@ -18,7 +18,7 @@ option go_package = "github.com/WangYihang/Platypus/pkg/proto/v2;v2pb";
 // existing mTLS client cert; trust comes from the detached Ed25519
 // signature of the manifest, verified with the public key baked
 // into the agent at build time (internal/agent.SigningPublicKey,
-// see Makefile AGENT_SIGNING_PUBKEY).
+// see AGENT_SIGNING_PUBKEY in Taskfile.yml).
 
 message AgentUpgradeRequest {
   // Target manifest version, semver. Empty string means "current

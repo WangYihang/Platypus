@@ -8,8 +8,8 @@ package agent
 // doesn't validate against this key.
 //
 // The value is injected at build time via -ldflags, see the
-// AGENT_SIGNING_PUBKEY variable in the Makefile and the corresponding
-// entry in .goreleaser.yaml. Local dev / make-snapshot builds leave
+// AGENT_SIGNING_PUBKEY variable in Taskfile.yml and the corresponding
+// entry in .goreleaser.yaml. Local dev / snapshot builds leave
 // it empty, in which case the agent simply refuses to self-upgrade —
 // an unsigned channel is worse than no channel.
 //

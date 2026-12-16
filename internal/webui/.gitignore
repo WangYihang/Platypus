@@ -1,4 +1,4 @@
-# Real frontend bundle is produced by `make web-ui-embed` (rsync from
+# Real frontend bundle is produced by `task build -- ts` (copied from
 # desktop/frontend/dist-web/). dist/ is fully a build product — only
 # the .gitkeep marker is tracked so //go:embed all:dist still finds the
 # directory in a fresh checkout. The fallback served when dist/ is

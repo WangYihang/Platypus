@@ -3,12 +3,12 @@
 // functions that were already over it are listed in
 // complexity-baseline.json and may only get simpler.
 //
-// Usage, from the repo root (the Makefile passes the pinned tools):
+// Usage, from the repo root (Taskfile.yml passes the pinned tools):
 //
-//	make check-complexity                  # check against the baseline
-//	make check-complexity LANGS=go,ts      # only some languages
-//	make complexity-baseline               # rewrite the baseline
-//	make complexity-baseline ALLOW_GROW=1  # ...even if it grows
+//	task complexity:check                    # check against the baseline
+//	task complexity:check -- go ts           # only some languages
+//	task complexity:baseline                 # rewrite the baseline
+//	task complexity:baseline ALLOW_GROW=1    # ...even if it grows
 //
 // Linters, all at threshold 15:
 //
@@ -27,16 +27,16 @@
 // file share a key, the second and later ones in source order get "#2",
 // "#3", and so on.
 //
-// Rules, checked by `make check-complexity`:
+// Rules, checked by `task complexity:check`:
 //
 //   - a function over the limit that is not in the baseline fails;
 //   - a baselined function whose score went up fails;
 //   - a baselined function whose score went down passes, with a hint to
-//     run `make complexity-baseline` and lock the gain in;
+//     run `task complexity:baseline` and lock the gain in;
 //   - a baseline entry whose function is gone or now within the limit
 //     fails until the baseline is regenerated, so it only ever shrinks.
 //
-// `make complexity-baseline` refuses to add entries or raise scores
+// `task complexity:baseline` refuses to add entries or raise scores
 // unless ALLOW_GROW=1 is set, for a deliberate, reviewed exception.
 package main
 

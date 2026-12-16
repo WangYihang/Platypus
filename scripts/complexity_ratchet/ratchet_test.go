@@ -53,7 +53,7 @@ func TestCompareRules(t *testing.T) {
 			t.Errorf("problem %d = %q, want prefix %q", i, problems[i], w)
 		}
 	}
-	if len(hints) != 1 || !strings.Contains(hints[0], "better") || !strings.Contains(hints[0], "make complexity-baseline") {
+	if len(hints) != 1 || !strings.Contains(hints[0], "better") || !strings.Contains(hints[0], "task complexity:baseline") {
 		t.Errorf("hints = %q", hints)
 	}
 }

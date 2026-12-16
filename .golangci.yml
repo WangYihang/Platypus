@@ -23,7 +23,7 @@ run:
 # and why. Grep `//nolint:gosec` to audit those.
 #
 # New code added under desktop/ ships with its own go.mod and gets
-# type-checked via `make desktop-test` separately. revive + gocritic
+# type-checked via `task test -- desktop` separately. revive + gocritic
 # remain off — they were ~260 style findings on first run.
 linters:
   default: none

@@ -2,7 +2,7 @@
 # fetch-ip2region.sh — download the ip2region v4 (and optionally v6)
 # xdb files into internal/ipinfo/data/. The Go binary stopped
 # embedding these in #qNP05 to keep platypus-server slim; this script
-# is what `make data` runs to pull them down for local dev / CI / the
+# is what `task data` runs to pull them down for local dev / CI / the
 # release pipeline.
 #
 # Usage:

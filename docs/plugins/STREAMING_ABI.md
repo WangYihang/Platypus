@@ -313,7 +313,7 @@ production traffic until:
    `internal/agent/plugin/system/embedded/<id>/<version>/`.
 2. The matching entry is removed from
    `examples/plugins/sys-streams/plugin.yaml`'s `streams:` list, and
-   sys-streams is rebuilt + re-signed (`make sign-system-plugins`).
+   sys-streams is rebuilt + re-signed (`task plugins:stage`).
 3. `internal/agent/<type>_stream.go` and the matching adapter line
    in `cmd/platypus-agent/stream_adapters.go` are deleted.
 
@@ -343,7 +343,7 @@ production traffic until:
    `internal/agent/plugin/system/embedded/<id>/<version>/`.
 2. The matching entry is removed from
    `examples/plugins/sys-streams/plugin.yaml`'s `streams:` list, and
-   sys-streams is rebuilt + re-signed (`make sign-system-plugins`).
+   sys-streams is rebuilt + re-signed (`task plugins:stage`).
 3. `internal/agent/<type>_stream.go` and the matching adapter line
    in `cmd/platypus-agent/stream_adapters.go` are deleted.
 

@@ -420,7 +420,7 @@ function CountPills({ info }: { info: ServerInfo | null }) {
 // build commit. The previous round dropped the web pill because
 // __APP_VERSION__ (vite reads package.json) was always "0.0.0" in dev
 // and looked broken. The replacement here uses __APP_COMMIT__ (set
-// from the GIT_COMMIT env var by the Makefile / CI; falls back to
+// from the GIT_COMMIT env var by CI; falls back to
 // "dev" for local builds), which is the actually-meaningful identifier
 // for "what JS is the operator looking at?". The web pill renders as
 // plain text — there's no GitHub release page for a commit hash, and

@@ -1,11 +1,11 @@
-# Dev-only goreleaser config for `make releases`.
+# Dev-only goreleaser config for `task release:dev`.
 #
 # Mirrors the agent build from .goreleaser.yaml but pins the platform
 # matrix to the subset that compiles under our pinned dependencies
 # (gopsutil/v4 in particular drops support for several non-amd64 BSDs).
 # The production config at .goreleaser.yaml is left untouched — it's
-# what `make snapshot` / `make release` use; this one targets local
-# dev / `make releases` only.
+# what `task release:snapshot` / `task release` use; this one targets
+# local dev / `task release:dev` only.
 #
 # Active matrix mirrors scripts/dev-publish-entrypoint.sh:55-63 — the
 # 24 GOOS/GOARCH pairs the docker compose sidecar smoke-tests daily.

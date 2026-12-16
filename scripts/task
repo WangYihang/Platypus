@@ -1,0 +1,31 @@
+#!/bin/sh
+# Runs go-task (https://taskfile.dev) at the version this repo pins:
+# an installed `task` of that version if there is one, otherwise the
+# same version built once into a user cache directory.
+#
+#   scripts/task --list
+#   scripts/task check
+#   scripts/task test -- go
+#
+# Equivalent without this script:
+#   go run github.com/go-task/task/v3/cmd/task@v3.55.0 <args>
+#   go install github.com/go-task/task/v3/cmd/task@v3.55.0  # then: task <args>
+set -eu
+
+TASK_VERSION=v3.55.0
+PKG=github.com/go-task/task/v3/cmd/task
+
+if command -v task >/dev/null 2>&1 &&
+  [ "$(task --version 2>/dev/null)" = "${TASK_VERSION#v}" ]; then
+  exec task "$@"
+fi
+
+bin="${XDG_CACHE_HOME:-$HOME/.cache}/platypus/task-${TASK_VERSION}"
+if [ ! -x "$bin/task" ]; then
+  echo "scripts/task: building task ${TASK_VERSION} into $bin" >&2
+  # The local Go is usually new enough; GOTOOLCHAIN=local stops `go
+  # install` from downloading the older toolchain task's go.mod names.
+  GOBIN="$bin" GOTOOLCHAIN=local go install "$PKG@$TASK_VERSION" 2>/dev/null ||
+    GOBIN="$bin" go install "$PKG@$TASK_VERSION"
+fi
+exec "$bin/task" "$@"

@@ -8,12 +8,12 @@ on:
     paths:
       - "desktop/**"
       - ".github/workflows/desktop.yaml"
-      - "Makefile"
+      - "Taskfile.yml"
   pull_request:
     paths:
       - "desktop/**"
       - ".github/workflows/desktop.yaml"
-      - "Makefile"
+      - "Taskfile.yml"
   workflow_dispatch:
 
 # Least privilege by default; the build job re-grants what it needs to
@@ -41,7 +41,7 @@ jobs:
           cache-dependency-path: desktop/go.sum
 
       - name: Run tests
-        run: make desktop-test
+        run: scripts/task test -- desktop
 
   frontend:
     name: Frontend test + typecheck
@@ -150,7 +150,7 @@ jobs:
             # Windows build with NSIS installer
             cd desktop && ~/go/bin/wails build -clean -nsis -ldflags "-s -w -X 'main.Version=$VERSION'"
           else
-            make desktop-build LDFLAGS="-s -w -X 'main.Version=$VERSION'"
+            scripts/task desktop:build LDFLAGS="-s -w -X 'main.Version=$VERSION'"
           fi
         shell: bash
 

@@ -4,7 +4,7 @@ Platypus exposes a bearer-token-authenticated REST + WebSocket API for
 managing agent listeners, agent sessions, file transfer, and network
 tunnels. Swagger docs live at `http://<server>:7331/swagger/index.html`
 after startup; the canonical schema is generated from the `//@` annotations
-on the Go handlers via `make swag`.
+on the Go handlers via `task gen -- swagger`.
 
 Quick reference:
 

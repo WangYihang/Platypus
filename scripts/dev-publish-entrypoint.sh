@@ -108,10 +108,10 @@ fi
 # keep them per-plugin so the lib name collisions don't bite (each
 # crate's [lib] name is unique inside its own target dir).
 #
-# Done inline rather than via `make example-plugins` because the
-# Makefile's rule reads `<plugin_dir>/target/` literal paths that
-# only work on a writable workspace. Local dev still uses the
-# Makefile; the publisher container needs this RO-aware variant.
+# Done inline rather than via `task plugins` because the Taskfile
+# reads `<plugin_dir>/target/` literal paths that only work on a
+# writable workspace. Local dev still uses the Taskfile; the
+# publisher container needs this RO-aware variant.
 echo "→ building + signing example plugins"
 rm -rf "$MARKETPLACE_OUT"
 mkdir -p "$MARKETPLACE_OUT/plugins"

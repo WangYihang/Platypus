@@ -27,16 +27,18 @@ go.work.sum
 # Build artifacts
 build/
 dist/
+# Task's source fingerprints (Taskfile.yml sources/generates).
+.task/
 # The platypus-server embeds the React bundle from internal/webui/dist/
 # via //go:embed. We commit the stub index.html + .gitkeep so a fresh
 # checkout still compiles; the real bundle is staged on top by
-# `make web-ui-embed`. Re-include the directory itself here so the
+# `task build -- ts`. Re-include the directory itself here so the
 # nested internal/webui/.gitignore can manage the stub vs. build
 # artifacts inside it.
 !internal/webui/dist/
 
 # Stray binaries at repo root left by `go build ./...` — the
-# Makefile puts proper builds under build/, but ad-hoc local
+# Taskfile puts proper builds under build/, but ad-hoc local
 # invocations drop them here.
 /platypus-server
 /platypus-agent
@@ -107,7 +109,7 @@ config.yaml
 # keypair and re-signs every staged plugin.
 scripts/.system-signing.secret
 
-# Dev signing keypair for the local-dev release tree (`make releases`).
+# Dev signing keypair for the local-dev release tree (`task release:dev`).
 # Auto-minted on first run; persists across runs so previously-enrolled
 # agents keep verifying upgrade manifests.
 scripts/.agent-signing.*

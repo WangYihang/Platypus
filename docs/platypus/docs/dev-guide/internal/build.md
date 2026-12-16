@@ -1,89 +1,46 @@
 # 编译
 
-!!! Warning
-    由于 Web 前端的编译依赖于某些 Linux 的特性，因此暂不支持在 Windows 平台对 Platypus 进行编译。
+Platypus 使用 [Task](https://taskfile.dev)（`Taskfile.yml`）完成编译、测试与发布。
+仓库中的 `scripts/task` 会运行固定版本的 Task：若已安装同版本的 `task` 则直接使用，
+否则通过 `go install` 构建一次后缓存。也可以直接执行
+`go run github.com/go-task/task/v3/cmd/task@v3.55.0 <参数>`。
+
+## 编译环境
+
+* Go（版本见 `go.mod`）
+* Node.js 与 pnpm（Web 前端、文档站点）
+* Rust 与 `wasm32-unknown-unknown` 目标（插件）：`rustup target add wasm32-unknown-unknown`
+* 可选：`protoc`（重新生成 protobuf 代码）、`goreleaser`（发布）、`upx`
+
+`scripts/task tools:check` 会列出已安装与缺失的工具及安装方法。
 
 ## 完整编译
 
-准备一个纯净的 Ubuntu 20.04 环境，然后执行如下命令：
-
 ```bash
-sudo apt update && \
-sudo apt install -y curl make && \
-git clone https://github.com/WangYihang/Platypus.git && \
-cd Platypus && \
-make install_dependency && \
-make release
+git clone https://github.com/WangYihang/Platypus.git
+cd Platypus
+scripts/task build
 ```
 
-编译成功后，发行版将会位于 `./build` 文件夹中。
-
-!!! Warning
-    使用 [Makefile](https://github.com/WangYihang/Platypus/blob/master/Makefile) 安装依赖的时候会通过 `raw.githubusercontent.com` 下载 `nvm` 的安装文件，因此需要确保您可以正常访问 `raw.githubusercontent.com`。如果您不能正常访问该域名，则需要您根据 Makefile 中的依赖安装部分手动安装所需依赖。
+编译产物位于 `./build`（`platypus-server`、`platypus-agent`、`platypus-cli`），
+Web 前端会被嵌入到 `platypus-server` 中，插件编译为 wasm。
 
 ## 单独编译
 
-### 安装编译环境
-
-!!! 编译环境依赖如下程序
-    * golang >= 1.6
-    * node >= 14
-    * yarn
-    * upx
+`--` 之后的参数可以把任意动词限定到部分范围：
 
 ```bash
-make install_dependency
+scripts/task build -- ts     # 仅编译 Web 前端并嵌入服务端
+scripts/task build -- go     # 仅编译 Go 二进制文件
+scripts/task build -- rust   # 仅编译插件（等同于 scripts/task plugins）
+scripts/task build -- docs   # 编译文档站点
 ```
 
-### 编译 Web 前端
+## 发布
 
 ```bash
-make build_frontend
+scripts/task release:snapshot          # 使用 goreleaser 在本地交叉编译所有平台，不发布
+VERSION=v1.2.3 scripts/task release    # HEAD 需已打上该标签：goreleaser 发布并构建镜像
 ```
 
-### 编译 Agent
-
-```bash
-make build_agent
-```
-
-为了保证 Platypus 只有单个文件，因此在编译 Platypus 时，会将所有 Agent 的二进制文件直接打包到 Platypus 的可执行文件中。
-
-但为了避免打包后的 Platypus 过大，目前暂时只配置了编译 `linux_amd64` 平台的 Agent，如需其他平台，可以修改 Makefile 
-中 `build_agent` 的部分，如下：
-
-```
-env GOOS=linux GOARCH=amd64 go build -o agents/agent_linux_amd64 agent.go
-```
-
-可以通过 `go tool dist list` 列出所有 Golang 支持的操作系统与平台组合。
-
-!!! Warning
-    由于 Agent 依赖于 Linux 的伪终端特性，因此暂时不支持编译能在 Windows 上运行的 Agent 客户端。
-
-### 整合资源文件
-
-本步骤会将之前编译好的 Web 前端文件、Agent 可执行文件等统一打包用以编译 Platypus。 
-
-```bash
-make collect_assets
-```
-
-### 编译发布版本
-
-```bash
-make release
-```
-
-为了避免 GitHub Actions 编译太多目标平台的发行版导致资源消耗严重，因此默认只配置了 3 个
-常见的目标平台，分别是：
-
-* windows/amd64
-* linux/amd64
-* darwin/amd64
-
-如果需要添加其他平台，可以通过修改 Makefile 中的 `release` 部分来实现。
-
-```
-env GOOS=linux GOARCH=amd64 go build -o ./build/Platypus_linux_amd64 platypus.go
-```
+目标平台在 `.goreleaser.yaml` 中配置。`scripts/task --list` 列出所有任务。

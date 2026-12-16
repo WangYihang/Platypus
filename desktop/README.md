@@ -3,7 +3,7 @@
 Two UI flavours share this React codebase:
 
 - **Desktop** (Wails v2) — native window, OS-keychain-backed credentials,
-  `desktop/build/bin/<name>` after `make desktop-build`. Install once, use
+  `desktop/build/bin/<name>` after `task desktop:build`. Install once, use
   anywhere.
 - **Standalone web UI** — same pages, built into a static bundle
   (`desktop/frontend/dist-web/`) you can host anywhere. Useful for quick
@@ -54,19 +54,22 @@ desktop/
 
 ## Develop
 
+Run these from the repo root. `task` is [Task](https://taskfile.dev):
+`scripts/task` runs the pinned version (see CONTRIBUTING.md).
+
 Desktop (Wails):
 
 ```bash
-make desktop-deps         # one-time: install Wails CLI + pnpm packages
-make desktop-bindings     # any time you add/remove App methods on the Go side
-make desktop-dev          # hot-reload dev mode
+task desktop:deps         # one-time: install Wails CLI + pnpm packages
+task gen -- wails         # any time you add/remove App methods on the Go side
+task desktop:dev          # hot-reload dev mode
 ```
 
 Web UI:
 
 ```bash
-make web-ui               # builds desktop/frontend/dist-web/
-make web-ui-serve         # serves dist-web/ at http://localhost:8080
+task build -- ts          # builds desktop/frontend/dist-web/
+task web-ui:serve         # serves dist-web/ at http://localhost:7777
 ```
 
 Any static host works — GitHub Pages, Netlify, S3, nginx. CORS on
@@ -80,15 +83,15 @@ On Linux, install the WebKit/GTK dev libs first:
 sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev pkg-config build-essential
 ```
 
-The Makefile passes `-tags webkit2_41` so Wails uses the webkit2gtk-4.1 bindings
+`task desktop:build` passes `-tags webkit2_41` so Wails uses the webkit2gtk-4.1 bindings
 (the only version shipped on Ubuntu 22.04+ / Fedora 37+ / Debian 12+). Override
-via `make desktop-build WAILS_TAGS=""` if you're on an older distro that still
+via `task desktop:build WAILS_TAGS=""` if you're on an older distro that still
 ships webkit2gtk-4.0. macOS / Windows ignore the tag.
 
 ## Test
 
 ```bash
-make desktop-test         # runs go test -race ./internal/...
+task test -- desktop      # runs go test -race ./internal/...
 ```
 
 The Go side is fully covered by httptest-driven tests. The React side relies
@@ -98,7 +101,7 @@ in `wails dev` for now.
 ## Build
 
 ```bash
-make desktop-build        # wails build -clean → desktop/build/bin/<name>
+task desktop:build        # wails build -clean → desktop/build/bin/<name>
 ```
 
 `wails build` produces a single ~10 MB native binary for the current
@@ -114,7 +117,7 @@ documented at https://wails.io/docs/reference/cli.
    - **Desktop**: launch the native app, click **Add Profile**, paste
      URL + secret, **Connect**. Secrets live in the OS keychain (Keychain
      on macOS, Credential Vault on Windows, Secret Service on Linux).
-   - **Web UI**: open `http://localhost:8080` (from `make web-ui-serve`),
+   - **Web UI**: open `http://localhost:7777` (from `task web-ui:serve`),
      paste URL + secret, **Connect**. URL + bearer token cache to
      `localStorage`; Disconnect clears both.
 3. Install and run the agent on a managed host:
@@ -133,6 +136,6 @@ documented at https://wails.io/docs/reference/cli.
   platforms — using Canvas).
 - Zmodem file transfer.
 - OpenAPI-codegen desktop client. Server now ships Swagger at
-  `/swagger/index.html` (regenerated via `make swag`); switching the
+  `/swagger/index.html` (regenerated via `task gen -- swagger`); switching the
   desktop HTTP layer to `oapi-codegen` is ~300-500 lines of churn and
   was deferred.

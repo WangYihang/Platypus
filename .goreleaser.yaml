@@ -16,15 +16,15 @@ before:
     - go generate ./...
     # Build the React web UI and stage it under internal/webui/dist/
     # so platypus-server's //go:embed picks up the bundle. Keeps
-    # `make snapshot` / `make release` self-contained — no external
-    # CI step required to ship a UI-bearing binary. Requires Node +
-    # pnpm on the release host.
-    - make web-ui-embed
+    # `task release:snapshot` / `task release` self-contained — no
+    # external CI step required to ship a UI-bearing binary. Requires
+    # Node + pnpm on the release host.
+    - scripts/task build -- ts
     # Pull the ip2region v4 + v6 xdb files into internal/ipinfo/data/
     # so the archives section can ship them alongside the server binary
     # at data/ip2region_v{4,6}.xdb. Without the files the server still
     # runs; geo / ISP enrichment just stays blank.
-    - make data-v6
+    - scripts/task data -- v6
 
 builds:
   - id: platypus-server

@@ -7,13 +7,13 @@ import (
 
 // requireV4Geo skips the test when the v4 xdb file isn't reachable
 // from the test binary's working directory. Lets a fresh checkout
-// (no `make data`) still pass `go test ./...` while keeping a real
+// (no `task data`) still pass `go test ./...` while keeping a real
 // regression test in place once the file is fetched.
 func requireV4Geo(t *testing.T) {
 	t.Helper()
 	if _, err := os.Stat("data/ip2region_v4.xdb"); err != nil {
 		if v := os.Getenv(envV4Override); v == "" {
-			t.Skip("v4 xdb not present (run `make data`)")
+			t.Skip("v4 xdb not present (run `task data`)")
 		}
 	}
 }

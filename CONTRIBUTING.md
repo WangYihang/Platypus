@@ -4,8 +4,20 @@ Thanks for looking. This file covers the parts that aren't obvious from
 reading the tree: which checks gate a change, how the repo is laid out,
 and what a reviewable pull request looks like here.
 
-Setup and build instructions live in the [README](./README.md#build-from-source);
-`make help` lists every target.
+Setup and build instructions live in the [README](./README.md#build-from-source).
+Builds, tests and checks run through [Task](https://taskfile.dev) and
+`Taskfile.yml`: `scripts/task --list` lists every task. `scripts/task`
+runs the pinned Task version (an installed `task` of that version, or
+one it builds once with `go install`); `go run
+github.com/go-task/task/v3/cmd/task@v3.55.0 <args>` works too, and
+`go install github.com/go-task/task/v3/cmd/task@v3.55.0` gives you a
+plain `task`. The commands below write `task` for either.
+
+The verbs — `build`, `dev`, `test`, `lint`, `fmt`, `check`, `gen`,
+`plugins`, `image`, `release`, `clean` — each cover Go, the frontend,
+the docs site and the plugins. Arguments after `--` narrow any of them
+to some scopes, e.g. `task test -- go`, `task lint -- ts docs`;
+`task --summary <verb>` lists a verb's scopes.
 
 ## Before you open a pull request
 
@@ -13,26 +25,30 @@ Install the git hooks once:
 
 ```bash
 pip install pre-commit   # or: pipx install pre-commit
-make hooks
+task hooks:install
 ```
 
 They run `gofmt`, `goimports`, `go mod tidy`, `golangci-lint`,
-`oxlint` on the frontend, and the complexity ratchet. `make pre-commit`
+`oxlint` on the frontend, and the complexity ratchet. `task hooks:run`
 runs them against the whole tree instead of just your staged files.
 
-Then, for whichever part you touched:
+`task check` runs everything below (plus a vulnerability scan) and is
+the gate to run before pushing. Or, for whichever part you touched:
 
 | You changed | Run |
 | --- | --- |
-| Go (server / agent / CLI) | `make test` — race detector on |
-| Go lint | `make lint` |
-| Function complexity (Go, TS, Rust) | `make check-complexity` |
-| Desktop Go | `make desktop-test` |
-| Frontend | `cd desktop/frontend && pnpm test && pnpm exec tsc --noEmit && pnpm run lint` |
-| Anything user-visible | `make e2e-deps` once, then `make e2e` |
-| Release packaging | `make desktop-package-test` |
-| Protobuf | `make proto`, and commit the regenerated files |
-| Swagger annotations | `make swag`, and commit `docs/swagger.{yaml,json}` |
+| Go (server / agent / CLI) | `task test -- go` — race detector on |
+| Go lint | `task lint -- go` |
+| Function complexity (Go, TS, Rust) | `task complexity:check` |
+| Desktop Go | `task test -- desktop` |
+| Frontend | `task test -- ts` and `task lint -- ts` |
+| Plugins (Rust) | `task test -- rust` and `task lint -- rust` |
+| Docs site | `task lint -- docs` |
+| Anything user-visible | `task e2e:run` |
+| Release packaging | `task desktop:package-test` |
+| Protobuf | `task gen -- proto`, and commit the regenerated files |
+| Swagger annotations | `task gen -- swagger`, and commit `docs/swagger.{yaml,json}` |
+| Config options | `task gen -- config`, and commit `docs/configuration.md` |
 
 CI runs the same things. Nothing here needs credentials or a network
 service — the e2e suite spins up its own server and agent.
@@ -71,7 +87,7 @@ than the `useEffect(` line.
 **Complexity** — `scripts/complexity_ratchet`, usage at the top of its
 `main.go`. A function over complexity 15 may not be added, and one
 already listed in `complexity-baseline.json` may not get worse. If you
-simplify a listed function, run `make complexity-baseline` and commit
+simplify a listed function, run `task complexity:baseline` and commit
 the smaller baseline; it refuses to grow unless `ALLOW_GROW=1`.
 
 ## Layout
