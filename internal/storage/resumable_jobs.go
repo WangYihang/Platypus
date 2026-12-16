@@ -1,0 +1,401 @@
+package storage
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+)
+
+// Resumable job states. Values match the CHECK constraint in
+// migrations/000037_resumable_jobs.up.sql.
+const (
+	ResumableStateRunning   = "running"
+	ResumableStatePaused    = "paused"
+	ResumableStateDone      = "done"
+	ResumableStateFailed    = "failed"
+	ResumableStateCancelled = "cancelled"
+)
+
+// Schedule cadences. Values match the CHECK constraint.
+const (
+	ScheduleEveryOnce   = "once"
+	ScheduleEveryHourly = "hourly"
+	ScheduleEveryDaily  = "daily"
+	ScheduleEveryWeekly = "weekly"
+)
+
+// ErrActiveJobExists is returned by ResumableJobsRepo.Create when a
+// running or paused job already exists for the same (agent, plugin,
+// method). Handlers map it to 409.
+var ErrActiveJobExists = errors.New("storage: an active resumable job already exists for this agent, plugin and method")
+
+// IsActiveResumableState reports whether state is one the runner
+// still drives.
+func IsActiveResumableState(state string) bool {
+	return state == ResumableStateRunning || state == ResumableStatePaused
+}
+
+// ResumableJob is one row of resumable_jobs. Times are unix ms.
+type ResumableJob struct {
+	ID                  string
+	ProjectID           string
+	HostID              string
+	AgentID             string
+	PluginID            string
+	Method              string
+	RequestJSON         string
+	State               string
+	Token               string
+	ProgressDone        uint64
+	ProgressTotal       uint64
+	ProgressNote        string
+	Segments            int
+	ConsecutiveFailures int
+	PauseMs             int64
+	Error               string
+	// Result is the latest cumulative result. Left nil by List /
+	// ListActive (which skip the BLOB); populated by Get.
+	Result     []byte
+	ScheduleID string
+	CreatedBy  string
+	CreatedAt  int64
+	UpdatedAt  int64
+	NextRunAt  int64
+	FinishedAt int64 // 0 = not finished
+}
+
+// ResumableJobFilter narrows List. Zero values are ignored. Limit
+// defaults to 50 and is capped at 500.
+type ResumableJobFilter struct {
+	ProjectID string
+	HostID    string
+	AgentID   string
+	PluginID  string
+	Method    string
+	State     string
+	Limit     int
+}
+
+// ResumableJobSchedule is one row of resumable_job_schedules.
+type ResumableJobSchedule struct {
+	ID          string
+	ProjectID   string
+	AgentID     string // "" = every eligible agent in the project
+	PluginID    string
+	Method      string
+	RequestJSON string
+	PauseMs     int64
+	Every       string
+	Enabled     bool
+	NextRunAt   int64
+	LastRunAt   int64 // 0 = never fired
+	CreatedBy   string
+	CreatedAt   int64
+}
+
+// ResumableJobs returns the repo accessor.
+func (db *DB) ResumableJobs() *ResumableJobsRepo { return &ResumableJobsRepo{db: db.DB} }
+
+// ResumableJobsRepo persists resumable jobs and their schedules.
+type ResumableJobsRepo struct{ db *sql.DB }
+
+const resumableJobMetaCols = "id, project_id, host_id, agent_id, plugin_id, method, request_json, state, token, " +
+	"progress_done, progress_total, progress_note, segments, consecutive_failures, pause_ms, error, " +
+	"schedule_id, created_by, created_at, updated_at, next_run_at, finished_at"
+
+func scanResumableJob(s interface{ Scan(...any) error }, withResult bool) (*ResumableJob, error) {
+	var (
+		j        ResumableJob
+		finished sql.NullInt64
+		done     int64
+		total    int64
+	)
+	dest := []any{
+		&j.ID, &j.ProjectID, &j.HostID, &j.AgentID, &j.PluginID, &j.Method, &j.RequestJSON, &j.State, &j.Token,
+		&done, &total, &j.ProgressNote, &j.Segments, &j.ConsecutiveFailures, &j.PauseMs, &j.Error,
+		&j.ScheduleID, &j.CreatedBy, &j.CreatedAt, &j.UpdatedAt, &j.NextRunAt, &finished,
+	}
+	if withResult {
+		dest = append(dest, &j.Result)
+	}
+	if err := s.Scan(dest...); err != nil {
+		return nil, err
+	}
+	j.ProgressDone = uint64(max(done, 0))
+	j.ProgressTotal = uint64(max(total, 0))
+	if finished.Valid {
+		j.FinishedAt = finished.Int64
+	}
+	return &j, nil
+}
+
+func nullableMs(v int64) any {
+	if v == 0 {
+		return nil
+	}
+	return v
+}
+
+func clampUint64(v uint64) int64 {
+	const maxInt64 = 1<<63 - 1
+	if v > maxInt64 {
+		return maxInt64
+	}
+	return int64(v)
+}
+
+// Create inserts j. Returns ErrActiveJobExists when j is active and
+// another active job exists for the same (agent, plugin, method).
+func (r *ResumableJobsRepo) Create(ctx context.Context, j *ResumableJob) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO resumable_jobs (`+resumableJobMetaCols+`, result)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		j.ID, j.ProjectID, j.HostID, j.AgentID, j.PluginID, j.Method, j.RequestJSON, j.State, j.Token,
+		clampUint64(j.ProgressDone), clampUint64(j.ProgressTotal), j.ProgressNote, j.Segments, j.ConsecutiveFailures,
+		j.PauseMs, j.Error, j.ScheduleID, j.CreatedBy, j.CreatedAt, j.UpdatedAt, j.NextRunAt, nullableMs(j.FinishedAt),
+		j.Result,
+	)
+	if err != nil && strings.Contains(err.Error(), "UNIQUE constraint failed") &&
+		strings.Contains(err.Error(), "resumable_jobs.agent_id") {
+		return ErrActiveJobExists
+	}
+	if err != nil {
+		return fmt.Errorf("resumable_jobs: insert: %w", err)
+	}
+	return nil
+}
+
+// Get returns the job (with its latest result) or ErrNotFound.
+func (r *ResumableJobsRepo) Get(ctx context.Context, id string) (*ResumableJob, error) {
+	row := r.db.QueryRowContext(ctx,
+		`SELECT `+resumableJobMetaCols+`, result FROM resumable_jobs WHERE id = ?`, id)
+	j, err := scanResumableJob(row, true)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return j, err
+}
+
+// List returns jobs newest-first, without their result BLOB.
+func (r *ResumableJobsRepo) List(ctx context.Context, f ResumableJobFilter) ([]*ResumableJob, error) {
+	var (
+		where []string
+		args  []any
+	)
+	add := func(col, v string) {
+		if v != "" {
+			where = append(where, col+" = ?")
+			args = append(args, v)
+		}
+	}
+	add("project_id", f.ProjectID)
+	add("host_id", f.HostID)
+	add("agent_id", f.AgentID)
+	add("plugin_id", f.PluginID)
+	add("method", f.Method)
+	add("state", f.State)
+	q := `SELECT ` + resumableJobMetaCols + ` FROM resumable_jobs`
+	if len(where) > 0 {
+		q += " WHERE " + strings.Join(where, " AND ")
+	}
+	limit := f.Limit
+	if limit <= 0 {
+		limit = 50
+	}
+	limit = min(limit, 500)
+	q += " ORDER BY created_at DESC, id DESC LIMIT ?"
+	args = append(args, limit)
+	return r.queryJobs(ctx, q, args...)
+}
+
+// ListActive returns every running / paused job, without results.
+func (r *ResumableJobsRepo) ListActive(ctx context.Context) ([]*ResumableJob, error) {
+	return r.queryJobs(ctx, `SELECT `+resumableJobMetaCols+` FROM resumable_jobs
+		WHERE state IN ('running','paused') ORDER BY next_run_at ASC`)
+}
+
+func (r *ResumableJobsRepo) queryJobs(ctx context.Context, q string, args ...any) ([]*ResumableJob, error) {
+	rows, err := r.db.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := []*ResumableJob{}
+	for rows.Next() {
+		j, err := scanResumableJob(rows, false)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, j)
+	}
+	return out, rows.Err()
+}
+
+// UpdateActive writes every mutable field of j, but only while the
+// stored row is still active (running / paused). Returns false when
+// the row was concurrently moved to a terminal state (e.g. the
+// operator cancelled it while a segment was in flight), in which case
+// nothing is written. When withResult is false the stored result is
+// left untouched.
+func (r *ResumableJobsRepo) UpdateActive(ctx context.Context, j *ResumableJob, withResult bool) (bool, error) {
+	q := `UPDATE resumable_jobs SET
+		state = ?, token = ?, progress_done = ?, progress_total = ?, progress_note = ?,
+		segments = ?, consecutive_failures = ?, error = ?, updated_at = ?, next_run_at = ?, finished_at = ?`
+	args := []any{
+		j.State, j.Token, clampUint64(j.ProgressDone), clampUint64(j.ProgressTotal), j.ProgressNote,
+		j.Segments, j.ConsecutiveFailures, j.Error, j.UpdatedAt, j.NextRunAt, nullableMs(j.FinishedAt),
+	}
+	if withResult {
+		q += `, result = ?`
+		args = append(args, j.Result)
+	}
+	q += ` WHERE id = ? AND state IN ('running','paused')`
+	args = append(args, j.ID)
+	res, err := r.db.ExecContext(ctx, q, args...)
+	if err != nil {
+		return false, fmt.Errorf("resumable_jobs: update: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+	return n == 1, nil
+}
+
+// Cancel moves an active job to cancelled. Returns ErrNotFound when
+// the id is unknown and (false, nil) when it is already terminal.
+func (r *ResumableJobsRepo) Cancel(ctx context.Context, id string, at time.Time) (bool, error) {
+	ms := at.UnixMilli()
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE resumable_jobs SET state = 'cancelled', updated_at = ?, finished_at = ?
+		 WHERE id = ? AND state IN ('running','paused')`, ms, ms, id)
+	if err != nil {
+		return false, fmt.Errorf("resumable_jobs: cancel: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+	if n == 1 {
+		return true, nil
+	}
+	if _, err := r.Get(ctx, id); err != nil {
+		return false, err
+	}
+	return false, nil
+}
+
+// --- schedules ---
+
+const scheduleCols = "id, project_id, agent_id, plugin_id, method, request_json, pause_ms, every, enabled, " +
+	"next_run_at, last_run_at, created_by, created_at"
+
+func scanSchedule(s interface{ Scan(...any) error }) (*ResumableJobSchedule, error) {
+	var (
+		sc      ResumableJobSchedule
+		enabled int
+		last    sql.NullInt64
+	)
+	if err := s.Scan(&sc.ID, &sc.ProjectID, &sc.AgentID, &sc.PluginID, &sc.Method, &sc.RequestJSON,
+		&sc.PauseMs, &sc.Every, &enabled, &sc.NextRunAt, &last, &sc.CreatedBy, &sc.CreatedAt); err != nil {
+		return nil, err
+	}
+	sc.Enabled = enabled != 0
+	if last.Valid {
+		sc.LastRunAt = last.Int64
+	}
+	return &sc, nil
+}
+
+// CreateSchedule inserts sc.
+func (r *ResumableJobsRepo) CreateSchedule(ctx context.Context, sc *ResumableJobSchedule) error {
+	_, err := r.db.ExecContext(ctx, `INSERT INTO resumable_job_schedules (`+scheduleCols+`)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		sc.ID, sc.ProjectID, sc.AgentID, sc.PluginID, sc.Method, sc.RequestJSON, sc.PauseMs, sc.Every,
+		boolToInt(sc.Enabled), sc.NextRunAt, nullableMs(sc.LastRunAt), sc.CreatedBy, sc.CreatedAt)
+	if err != nil {
+		return fmt.Errorf("resumable_job_schedules: insert: %w", err)
+	}
+	return nil
+}
+
+// GetSchedule returns the schedule or ErrNotFound.
+func (r *ResumableJobsRepo) GetSchedule(ctx context.Context, id string) (*ResumableJobSchedule, error) {
+	sc, err := scanSchedule(r.db.QueryRowContext(ctx,
+		`SELECT `+scheduleCols+` FROM resumable_job_schedules WHERE id = ?`, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return sc, err
+}
+
+// ListSchedules returns a project's schedules newest-first. agentID
+// narrows to one agent's schedules plus the project-wide ones when
+// non-empty.
+func (r *ResumableJobsRepo) ListSchedules(ctx context.Context, projectID, agentID string) ([]*ResumableJobSchedule, error) {
+	q := `SELECT ` + scheduleCols + ` FROM resumable_job_schedules WHERE project_id = ?`
+	args := []any{projectID}
+	if agentID != "" {
+		q += ` AND (agent_id = ? OR agent_id = '')`
+		args = append(args, agentID)
+	}
+	q += ` ORDER BY created_at DESC, id DESC`
+	return r.querySchedules(ctx, q, args...)
+}
+
+// DueSchedules returns enabled schedules whose next_run_at <= now.
+func (r *ResumableJobsRepo) DueSchedules(ctx context.Context, now time.Time) ([]*ResumableJobSchedule, error) {
+	return r.querySchedules(ctx, `SELECT `+scheduleCols+` FROM resumable_job_schedules
+		WHERE enabled = 1 AND next_run_at <= ? ORDER BY next_run_at ASC`, now.UnixMilli())
+}
+
+func (r *ResumableJobsRepo) querySchedules(ctx context.Context, q string, args ...any) ([]*ResumableJobSchedule, error) {
+	rows, err := r.db.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := []*ResumableJobSchedule{}
+	for rows.Next() {
+		sc, err := scanSchedule(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, sc)
+	}
+	return out, rows.Err()
+}
+
+// MarkScheduleFired records a firing: last_run_at = firedAt, the next
+// due time, and whether the schedule stays enabled (a "once"
+// schedule disables itself).
+func (r *ResumableJobsRepo) MarkScheduleFired(ctx context.Context, id string, firedAt time.Time, next int64, enabled bool) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE resumable_job_schedules
+		SET last_run_at = ?, next_run_at = ?, enabled = ? WHERE id = ?`,
+		firedAt.UnixMilli(), next, boolToInt(enabled), id)
+	if err != nil {
+		return fmt.Errorf("resumable_job_schedules: mark fired: %w", err)
+	}
+	return nil
+}
+
+// DeleteSchedule removes the schedule. Returns ErrNotFound when no
+// row in projectID has that id. Jobs it already started keep running.
+func (r *ResumableJobsRepo) DeleteSchedule(ctx context.Context, projectID, id string) error {
+	res, err := r.db.ExecContext(ctx,
+		`DELETE FROM resumable_job_schedules WHERE id = ? AND project_id = ?`, id, projectID)
+	if err != nil {
+		return fmt.Errorf("resumable_job_schedules: delete: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}

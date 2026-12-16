@@ -70,7 +70,7 @@ func (x PluginInstallChunk_Kind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PluginInstallChunk_Kind.Descriptor instead.
 func (PluginInstallChunk_Kind) EnumDescriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{7, 0}
+	return file_plugin_proto_rawDescGZIP(), []int{9, 0}
 }
 
 type PluginInstallProgress_Phase int32
@@ -134,7 +134,7 @@ func (x PluginInstallProgress_Phase) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PluginInstallProgress_Phase.Descriptor instead.
 func (PluginInstallProgress_Phase) EnumDescriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{8, 0}
+	return file_plugin_proto_rawDescGZIP(), []int{10, 0}
 }
 
 type PluginStreamFrame_Source int32
@@ -183,7 +183,7 @@ func (x PluginStreamFrame_Source) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PluginStreamFrame_Source.Descriptor instead.
 func (PluginStreamFrame_Source) EnumDescriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{20, 0}
+	return file_plugin_proto_rawDescGZIP(), []int{22, 0}
 }
 
 type PluginStreamFrame_Kind int32
@@ -235,7 +235,7 @@ func (x PluginStreamFrame_Kind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PluginStreamFrame_Kind.Descriptor instead.
 func (PluginStreamFrame_Kind) EnumDescriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{20, 1}
+	return file_plugin_proto_rawDescGZIP(), []int{22, 1}
 }
 
 // PluginCallRequest is wrapped in RpcRequest.plugin_call. The agent
@@ -390,6 +390,152 @@ func (x *PluginCallResponse) GetMemPeakBytes() uint64 {
 	return 0
 }
 
+// --- Resumable (segmented) plugin work ---
+//
+// Some plugin work cannot finish inside one invocation (it is bounded
+// by the manifest's max_invocation_ms and max_memory_mb). Such a
+// plugin can opt into the server-driven resumable-job protocol (see
+// internal/resumable and docs/plugins/RESUMABLE_JOBS.md):
+//
+//   - Segment request: the server sends the operator's request plus
+//     `continuation: {token}` on EVERY segment; the token is empty on
+//     the first one (= start a new round). The presence of the object
+//     tells the plugin the caller drives continuation; a request
+//     without it comes from a one-shot caller that will never send a
+//     next segment, so the plugin must then finish (or report
+//     truncation) in that one call.
+//   - Segment response: next to its normal payload the plugin returns
+//     `continuation: {token, progress: {done, total, note}}` while
+//     work remains. No continuation (or an empty token) means the job
+//     is complete.
+//   - The token is small and opaque to the server; the plugin keeps
+//     its actual resume state in its host_kv store keyed by it.
+//   - Every segment returns the CUMULATIVE result so far; the server
+//     stores only the latest one. Merging is the plugin's business.
+//
+// Generic plugin calls carry these as top-level keys of the JSON
+// payload object (`{"continuation": {...}, ...}`); typed RPCs (e.g.
+// ConfigAuditRequest / ConfigAuditResponse) embed PluginContinuation
+// as an optional field so the bridge's protojson round-trip keeps it.
+// Every JSON key is a single lower-case word so the snake_case and
+// lowerCamelCase protojson spellings coincide.
+type PluginContinuation struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Opaque resume token chosen by the plugin. Empty = no more work.
+	Token string `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
+	// Progress of the whole job so far. Only meaningful on responses.
+	Progress      *PluginProgress `protobuf:"bytes,2,opt,name=progress,proto3" json:"progress,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PluginContinuation) Reset() {
+	*x = PluginContinuation{}
+	mi := &file_plugin_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PluginContinuation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PluginContinuation) ProtoMessage() {}
+
+func (x *PluginContinuation) ProtoReflect() protoreflect.Message {
+	mi := &file_plugin_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PluginContinuation.ProtoReflect.Descriptor instead.
+func (*PluginContinuation) Descriptor() ([]byte, []int) {
+	return file_plugin_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *PluginContinuation) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
+func (x *PluginContinuation) GetProgress() *PluginProgress {
+	if x != nil {
+		return x.Progress
+	}
+	return nil
+}
+
+// PluginProgress reports how far a resumable job has come. total = 0
+// means the plugin does not know the total yet; note is free-form
+// ("scanning /srv", "derived app dirs: 4/9").
+type PluginProgress struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Done          uint64                 `protobuf:"varint,1,opt,name=done,proto3" json:"done,omitempty"`
+	Total         uint64                 `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	Note          string                 `protobuf:"bytes,3,opt,name=note,proto3" json:"note,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PluginProgress) Reset() {
+	*x = PluginProgress{}
+	mi := &file_plugin_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PluginProgress) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PluginProgress) ProtoMessage() {}
+
+func (x *PluginProgress) ProtoReflect() protoreflect.Message {
+	mi := &file_plugin_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PluginProgress.ProtoReflect.Descriptor instead.
+func (*PluginProgress) Descriptor() ([]byte, []int) {
+	return file_plugin_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *PluginProgress) GetDone() uint64 {
+	if x != nil {
+		return x.Done
+	}
+	return 0
+}
+
+func (x *PluginProgress) GetTotal() uint64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *PluginProgress) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
 // PluginMgmtRequest is the StreamHeader.metadata for
 // STREAM_TYPE_PLUGIN_MGMT. Exactly one variant is set; the agent rejects
 // the stream with code="malformed_metadata" if oneof is empty.
@@ -409,7 +555,7 @@ type PluginMgmtRequest struct {
 
 func (x *PluginMgmtRequest) Reset() {
 	*x = PluginMgmtRequest{}
-	mi := &file_plugin_proto_msgTypes[2]
+	mi := &file_plugin_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -421,7 +567,7 @@ func (x *PluginMgmtRequest) String() string {
 func (*PluginMgmtRequest) ProtoMessage() {}
 
 func (x *PluginMgmtRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_proto_msgTypes[2]
+	mi := &file_plugin_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -434,7 +580,7 @@ func (x *PluginMgmtRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginMgmtRequest.ProtoReflect.Descriptor instead.
 func (*PluginMgmtRequest) Descriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{2}
+	return file_plugin_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *PluginMgmtRequest) GetOp() isPluginMgmtRequest_Op {
@@ -545,7 +691,7 @@ type PluginMgmtResponse struct {
 
 func (x *PluginMgmtResponse) Reset() {
 	*x = PluginMgmtResponse{}
-	mi := &file_plugin_proto_msgTypes[3]
+	mi := &file_plugin_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -557,7 +703,7 @@ func (x *PluginMgmtResponse) String() string {
 func (*PluginMgmtResponse) ProtoMessage() {}
 
 func (x *PluginMgmtResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_proto_msgTypes[3]
+	mi := &file_plugin_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -570,7 +716,7 @@ func (x *PluginMgmtResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginMgmtResponse.ProtoReflect.Descriptor instead.
 func (*PluginMgmtResponse) Descriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{3}
+	return file_plugin_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *PluginMgmtResponse) GetResult() isPluginMgmtResponse_Result {
@@ -709,7 +855,7 @@ type PluginInstallRequest struct {
 
 func (x *PluginInstallRequest) Reset() {
 	*x = PluginInstallRequest{}
-	mi := &file_plugin_proto_msgTypes[4]
+	mi := &file_plugin_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -721,7 +867,7 @@ func (x *PluginInstallRequest) String() string {
 func (*PluginInstallRequest) ProtoMessage() {}
 
 func (x *PluginInstallRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_proto_msgTypes[4]
+	mi := &file_plugin_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -734,7 +880,7 @@ func (x *PluginInstallRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginInstallRequest.ProtoReflect.Descriptor instead.
 func (*PluginInstallRequest) Descriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{4}
+	return file_plugin_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *PluginInstallRequest) GetPluginId() string {
@@ -844,7 +990,7 @@ type PluginInlineSource struct {
 
 func (x *PluginInlineSource) Reset() {
 	*x = PluginInlineSource{}
-	mi := &file_plugin_proto_msgTypes[5]
+	mi := &file_plugin_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -856,7 +1002,7 @@ func (x *PluginInlineSource) String() string {
 func (*PluginInlineSource) ProtoMessage() {}
 
 func (x *PluginInlineSource) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_proto_msgTypes[5]
+	mi := &file_plugin_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -869,7 +1015,7 @@ func (x *PluginInlineSource) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginInlineSource.ProtoReflect.Descriptor instead.
 func (*PluginInlineSource) Descriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{5}
+	return file_plugin_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *PluginInlineSource) GetWasmSizeBytes() uint64 {
@@ -895,7 +1041,7 @@ type PluginURLSource struct {
 
 func (x *PluginURLSource) Reset() {
 	*x = PluginURLSource{}
-	mi := &file_plugin_proto_msgTypes[6]
+	mi := &file_plugin_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -907,7 +1053,7 @@ func (x *PluginURLSource) String() string {
 func (*PluginURLSource) ProtoMessage() {}
 
 func (x *PluginURLSource) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_proto_msgTypes[6]
+	mi := &file_plugin_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -920,7 +1066,7 @@ func (x *PluginURLSource) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginURLSource.ProtoReflect.Descriptor instead.
 func (*PluginURLSource) Descriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{6}
+	return file_plugin_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *PluginURLSource) GetWasmUrl() string {
@@ -962,7 +1108,7 @@ type PluginInstallChunk struct {
 
 func (x *PluginInstallChunk) Reset() {
 	*x = PluginInstallChunk{}
-	mi := &file_plugin_proto_msgTypes[7]
+	mi := &file_plugin_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -974,7 +1120,7 @@ func (x *PluginInstallChunk) String() string {
 func (*PluginInstallChunk) ProtoMessage() {}
 
 func (x *PluginInstallChunk) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_proto_msgTypes[7]
+	mi := &file_plugin_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -987,7 +1133,7 @@ func (x *PluginInstallChunk) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginInstallChunk.ProtoReflect.Descriptor instead.
 func (*PluginInstallChunk) Descriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{7}
+	return file_plugin_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *PluginInstallChunk) GetKind() PluginInstallChunk_Kind {
@@ -1027,7 +1173,7 @@ type PluginInstallProgress struct {
 
 func (x *PluginInstallProgress) Reset() {
 	*x = PluginInstallProgress{}
-	mi := &file_plugin_proto_msgTypes[8]
+	mi := &file_plugin_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1039,7 +1185,7 @@ func (x *PluginInstallProgress) String() string {
 func (*PluginInstallProgress) ProtoMessage() {}
 
 func (x *PluginInstallProgress) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_proto_msgTypes[8]
+	mi := &file_plugin_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1052,7 +1198,7 @@ func (x *PluginInstallProgress) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginInstallProgress.ProtoReflect.Descriptor instead.
 func (*PluginInstallProgress) Descriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{8}
+	return file_plugin_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *PluginInstallProgress) GetPhase() PluginInstallProgress_Phase {
@@ -1104,7 +1250,7 @@ type PluginUninstallRequest struct {
 
 func (x *PluginUninstallRequest) Reset() {
 	*x = PluginUninstallRequest{}
-	mi := &file_plugin_proto_msgTypes[9]
+	mi := &file_plugin_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1116,7 +1262,7 @@ func (x *PluginUninstallRequest) String() string {
 func (*PluginUninstallRequest) ProtoMessage() {}
 
 func (x *PluginUninstallRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_proto_msgTypes[9]
+	mi := &file_plugin_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1129,7 +1275,7 @@ func (x *PluginUninstallRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginUninstallRequest.ProtoReflect.Descriptor instead.
 func (*PluginUninstallRequest) Descriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{9}
+	return file_plugin_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *PluginUninstallRequest) GetPluginId() string {
@@ -1162,7 +1308,7 @@ type PluginUninstallResponse struct {
 
 func (x *PluginUninstallResponse) Reset() {
 	*x = PluginUninstallResponse{}
-	mi := &file_plugin_proto_msgTypes[10]
+	mi := &file_plugin_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1174,7 +1320,7 @@ func (x *PluginUninstallResponse) String() string {
 func (*PluginUninstallResponse) ProtoMessage() {}
 
 func (x *PluginUninstallResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_proto_msgTypes[10]
+	mi := &file_plugin_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1187,7 +1333,7 @@ func (x *PluginUninstallResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginUninstallResponse.ProtoReflect.Descriptor instead.
 func (*PluginUninstallResponse) Descriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{10}
+	return file_plugin_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *PluginUninstallResponse) GetError() string {
@@ -1205,7 +1351,7 @@ type PluginListRequest struct {
 
 func (x *PluginListRequest) Reset() {
 	*x = PluginListRequest{}
-	mi := &file_plugin_proto_msgTypes[11]
+	mi := &file_plugin_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1217,7 +1363,7 @@ func (x *PluginListRequest) String() string {
 func (*PluginListRequest) ProtoMessage() {}
 
 func (x *PluginListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_proto_msgTypes[11]
+	mi := &file_plugin_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1230,7 +1376,7 @@ func (x *PluginListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginListRequest.ProtoReflect.Descriptor instead.
 func (*PluginListRequest) Descriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{11}
+	return file_plugin_proto_rawDescGZIP(), []int{13}
 }
 
 type PluginListResponse struct {
@@ -1243,7 +1389,7 @@ type PluginListResponse struct {
 
 func (x *PluginListResponse) Reset() {
 	*x = PluginListResponse{}
-	mi := &file_plugin_proto_msgTypes[12]
+	mi := &file_plugin_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1255,7 +1401,7 @@ func (x *PluginListResponse) String() string {
 func (*PluginListResponse) ProtoMessage() {}
 
 func (x *PluginListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_proto_msgTypes[12]
+	mi := &file_plugin_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1268,7 +1414,7 @@ func (x *PluginListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginListResponse.ProtoReflect.Descriptor instead.
 func (*PluginListResponse) Descriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{12}
+	return file_plugin_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *PluginListResponse) GetPlugins() []*PluginInfo {
@@ -1306,7 +1452,7 @@ type PluginInfo struct {
 
 func (x *PluginInfo) Reset() {
 	*x = PluginInfo{}
-	mi := &file_plugin_proto_msgTypes[13]
+	mi := &file_plugin_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1318,7 +1464,7 @@ func (x *PluginInfo) String() string {
 func (*PluginInfo) ProtoMessage() {}
 
 func (x *PluginInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_proto_msgTypes[13]
+	mi := &file_plugin_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1331,7 +1477,7 @@ func (x *PluginInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginInfo.ProtoReflect.Descriptor instead.
 func (*PluginInfo) Descriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{13}
+	return file_plugin_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *PluginInfo) GetId() string {
@@ -1408,7 +1554,7 @@ type PluginEnableRequest struct {
 
 func (x *PluginEnableRequest) Reset() {
 	*x = PluginEnableRequest{}
-	mi := &file_plugin_proto_msgTypes[14]
+	mi := &file_plugin_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1420,7 +1566,7 @@ func (x *PluginEnableRequest) String() string {
 func (*PluginEnableRequest) ProtoMessage() {}
 
 func (x *PluginEnableRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_proto_msgTypes[14]
+	mi := &file_plugin_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1433,7 +1579,7 @@ func (x *PluginEnableRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginEnableRequest.ProtoReflect.Descriptor instead.
 func (*PluginEnableRequest) Descriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{14}
+	return file_plugin_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *PluginEnableRequest) GetPluginId() string {
@@ -1466,7 +1612,7 @@ type PluginEnableResponse struct {
 
 func (x *PluginEnableResponse) Reset() {
 	*x = PluginEnableResponse{}
-	mi := &file_plugin_proto_msgTypes[15]
+	mi := &file_plugin_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1478,7 +1624,7 @@ func (x *PluginEnableResponse) String() string {
 func (*PluginEnableResponse) ProtoMessage() {}
 
 func (x *PluginEnableResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_proto_msgTypes[15]
+	mi := &file_plugin_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1491,7 +1637,7 @@ func (x *PluginEnableResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginEnableResponse.ProtoReflect.Descriptor instead.
 func (*PluginEnableResponse) Descriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{15}
+	return file_plugin_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *PluginEnableResponse) GetError() string {
@@ -1515,7 +1661,7 @@ type PluginGetLogsRequest struct {
 
 func (x *PluginGetLogsRequest) Reset() {
 	*x = PluginGetLogsRequest{}
-	mi := &file_plugin_proto_msgTypes[16]
+	mi := &file_plugin_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1527,7 +1673,7 @@ func (x *PluginGetLogsRequest) String() string {
 func (*PluginGetLogsRequest) ProtoMessage() {}
 
 func (x *PluginGetLogsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_proto_msgTypes[16]
+	mi := &file_plugin_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1540,7 +1686,7 @@ func (x *PluginGetLogsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginGetLogsRequest.ProtoReflect.Descriptor instead.
 func (*PluginGetLogsRequest) Descriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{16}
+	return file_plugin_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *PluginGetLogsRequest) GetPluginId() string {
@@ -1567,7 +1713,7 @@ type PluginGetLogsResponse struct {
 
 func (x *PluginGetLogsResponse) Reset() {
 	*x = PluginGetLogsResponse{}
-	mi := &file_plugin_proto_msgTypes[17]
+	mi := &file_plugin_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1579,7 +1725,7 @@ func (x *PluginGetLogsResponse) String() string {
 func (*PluginGetLogsResponse) ProtoMessage() {}
 
 func (x *PluginGetLogsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_proto_msgTypes[17]
+	mi := &file_plugin_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1592,7 +1738,7 @@ func (x *PluginGetLogsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginGetLogsResponse.ProtoReflect.Descriptor instead.
 func (*PluginGetLogsResponse) Descriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{17}
+	return file_plugin_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *PluginGetLogsResponse) GetEntries() []*PluginLogEntry {
@@ -1624,7 +1770,7 @@ type PluginLogEntry struct {
 
 func (x *PluginLogEntry) Reset() {
 	*x = PluginLogEntry{}
-	mi := &file_plugin_proto_msgTypes[18]
+	mi := &file_plugin_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1636,7 +1782,7 @@ func (x *PluginLogEntry) String() string {
 func (*PluginLogEntry) ProtoMessage() {}
 
 func (x *PluginLogEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_proto_msgTypes[18]
+	mi := &file_plugin_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1649,7 +1795,7 @@ func (x *PluginLogEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginLogEntry.ProtoReflect.Descriptor instead.
 func (*PluginLogEntry) Descriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{18}
+	return file_plugin_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *PluginLogEntry) GetUnixNano() int64 {
@@ -1722,7 +1868,7 @@ type PluginStreamRequest struct {
 
 func (x *PluginStreamRequest) Reset() {
 	*x = PluginStreamRequest{}
-	mi := &file_plugin_proto_msgTypes[19]
+	mi := &file_plugin_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1734,7 +1880,7 @@ func (x *PluginStreamRequest) String() string {
 func (*PluginStreamRequest) ProtoMessage() {}
 
 func (x *PluginStreamRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_proto_msgTypes[19]
+	mi := &file_plugin_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1747,7 +1893,7 @@ func (x *PluginStreamRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginStreamRequest.ProtoReflect.Descriptor instead.
 func (*PluginStreamRequest) Descriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{19}
+	return file_plugin_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *PluginStreamRequest) GetPluginId() string {
@@ -1800,7 +1946,7 @@ type PluginStreamFrame struct {
 
 func (x *PluginStreamFrame) Reset() {
 	*x = PluginStreamFrame{}
-	mi := &file_plugin_proto_msgTypes[20]
+	mi := &file_plugin_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1812,7 +1958,7 @@ func (x *PluginStreamFrame) String() string {
 func (*PluginStreamFrame) ProtoMessage() {}
 
 func (x *PluginStreamFrame) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_proto_msgTypes[20]
+	mi := &file_plugin_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1825,7 +1971,7 @@ func (x *PluginStreamFrame) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginStreamFrame.ProtoReflect.Descriptor instead.
 func (*PluginStreamFrame) Descriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{20}
+	return file_plugin_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *PluginStreamFrame) GetSource() PluginStreamFrame_Source {
@@ -1878,7 +2024,14 @@ const file_plugin_proto_rawDesc = "" +
 	"\apayload\x18\x01 \x01(\fR\apayload\x12\x14\n" +
 	"\x05error\x18\x02 \x01(\tR\x05error\x12\x1b\n" +
 	"\tfuel_used\x18\x03 \x01(\x04R\bfuelUsed\x12$\n" +
-	"\x0emem_peak_bytes\x18\x04 \x01(\x04R\fmemPeakBytes\"\xcf\x02\n" +
+	"\x0emem_peak_bytes\x18\x04 \x01(\x04R\fmemPeakBytes\"c\n" +
+	"\x12PluginContinuation\x12\x14\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token\x127\n" +
+	"\bprogress\x18\x02 \x01(\v2\x1b.platypus.v2.PluginProgressR\bprogress\"N\n" +
+	"\x0ePluginProgress\x12\x12\n" +
+	"\x04done\x18\x01 \x01(\x04R\x04done\x12\x14\n" +
+	"\x05total\x18\x02 \x01(\x04R\x05total\x12\x12\n" +
+	"\x04note\x18\x03 \x01(\tR\x04note\"\xcf\x02\n" +
 	"\x11PluginMgmtRequest\x12=\n" +
 	"\ainstall\x18\x01 \x01(\v2!.platypus.v2.PluginInstallRequestH\x00R\ainstall\x12C\n" +
 	"\tuninstall\x18\x02 \x01(\v2#.platypus.v2.PluginUninstallRequestH\x00R\tuninstall\x124\n" +
@@ -2025,7 +2178,7 @@ func file_plugin_proto_rawDescGZIP() []byte {
 }
 
 var file_plugin_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_plugin_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
+var file_plugin_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_plugin_proto_goTypes = []any{
 	(PluginInstallChunk_Kind)(0),     // 0: platypus.v2.PluginInstallChunk.Kind
 	(PluginInstallProgress_Phase)(0), // 1: platypus.v2.PluginInstallProgress.Phase
@@ -2033,49 +2186,52 @@ var file_plugin_proto_goTypes = []any{
 	(PluginStreamFrame_Kind)(0),      // 3: platypus.v2.PluginStreamFrame.Kind
 	(*PluginCallRequest)(nil),        // 4: platypus.v2.PluginCallRequest
 	(*PluginCallResponse)(nil),       // 5: platypus.v2.PluginCallResponse
-	(*PluginMgmtRequest)(nil),        // 6: platypus.v2.PluginMgmtRequest
-	(*PluginMgmtResponse)(nil),       // 7: platypus.v2.PluginMgmtResponse
-	(*PluginInstallRequest)(nil),     // 8: platypus.v2.PluginInstallRequest
-	(*PluginInlineSource)(nil),       // 9: platypus.v2.PluginInlineSource
-	(*PluginURLSource)(nil),          // 10: platypus.v2.PluginURLSource
-	(*PluginInstallChunk)(nil),       // 11: platypus.v2.PluginInstallChunk
-	(*PluginInstallProgress)(nil),    // 12: platypus.v2.PluginInstallProgress
-	(*PluginUninstallRequest)(nil),   // 13: platypus.v2.PluginUninstallRequest
-	(*PluginUninstallResponse)(nil),  // 14: platypus.v2.PluginUninstallResponse
-	(*PluginListRequest)(nil),        // 15: platypus.v2.PluginListRequest
-	(*PluginListResponse)(nil),       // 16: platypus.v2.PluginListResponse
-	(*PluginInfo)(nil),               // 17: platypus.v2.PluginInfo
-	(*PluginEnableRequest)(nil),      // 18: platypus.v2.PluginEnableRequest
-	(*PluginEnableResponse)(nil),     // 19: platypus.v2.PluginEnableResponse
-	(*PluginGetLogsRequest)(nil),     // 20: platypus.v2.PluginGetLogsRequest
-	(*PluginGetLogsResponse)(nil),    // 21: platypus.v2.PluginGetLogsResponse
-	(*PluginLogEntry)(nil),           // 22: platypus.v2.PluginLogEntry
-	(*PluginStreamRequest)(nil),      // 23: platypus.v2.PluginStreamRequest
-	(*PluginStreamFrame)(nil),        // 24: platypus.v2.PluginStreamFrame
+	(*PluginContinuation)(nil),       // 6: platypus.v2.PluginContinuation
+	(*PluginProgress)(nil),           // 7: platypus.v2.PluginProgress
+	(*PluginMgmtRequest)(nil),        // 8: platypus.v2.PluginMgmtRequest
+	(*PluginMgmtResponse)(nil),       // 9: platypus.v2.PluginMgmtResponse
+	(*PluginInstallRequest)(nil),     // 10: platypus.v2.PluginInstallRequest
+	(*PluginInlineSource)(nil),       // 11: platypus.v2.PluginInlineSource
+	(*PluginURLSource)(nil),          // 12: platypus.v2.PluginURLSource
+	(*PluginInstallChunk)(nil),       // 13: platypus.v2.PluginInstallChunk
+	(*PluginInstallProgress)(nil),    // 14: platypus.v2.PluginInstallProgress
+	(*PluginUninstallRequest)(nil),   // 15: platypus.v2.PluginUninstallRequest
+	(*PluginUninstallResponse)(nil),  // 16: platypus.v2.PluginUninstallResponse
+	(*PluginListRequest)(nil),        // 17: platypus.v2.PluginListRequest
+	(*PluginListResponse)(nil),       // 18: platypus.v2.PluginListResponse
+	(*PluginInfo)(nil),               // 19: platypus.v2.PluginInfo
+	(*PluginEnableRequest)(nil),      // 20: platypus.v2.PluginEnableRequest
+	(*PluginEnableResponse)(nil),     // 21: platypus.v2.PluginEnableResponse
+	(*PluginGetLogsRequest)(nil),     // 22: platypus.v2.PluginGetLogsRequest
+	(*PluginGetLogsResponse)(nil),    // 23: platypus.v2.PluginGetLogsResponse
+	(*PluginLogEntry)(nil),           // 24: platypus.v2.PluginLogEntry
+	(*PluginStreamRequest)(nil),      // 25: platypus.v2.PluginStreamRequest
+	(*PluginStreamFrame)(nil),        // 26: platypus.v2.PluginStreamFrame
 }
 var file_plugin_proto_depIdxs = []int32{
-	8,  // 0: platypus.v2.PluginMgmtRequest.install:type_name -> platypus.v2.PluginInstallRequest
-	13, // 1: platypus.v2.PluginMgmtRequest.uninstall:type_name -> platypus.v2.PluginUninstallRequest
-	15, // 2: platypus.v2.PluginMgmtRequest.list:type_name -> platypus.v2.PluginListRequest
-	18, // 3: platypus.v2.PluginMgmtRequest.enable:type_name -> platypus.v2.PluginEnableRequest
-	20, // 4: platypus.v2.PluginMgmtRequest.get_logs:type_name -> platypus.v2.PluginGetLogsRequest
-	16, // 5: platypus.v2.PluginMgmtResponse.list:type_name -> platypus.v2.PluginListResponse
-	14, // 6: platypus.v2.PluginMgmtResponse.uninstall:type_name -> platypus.v2.PluginUninstallResponse
-	19, // 7: platypus.v2.PluginMgmtResponse.enable:type_name -> platypus.v2.PluginEnableResponse
-	21, // 8: platypus.v2.PluginMgmtResponse.get_logs:type_name -> platypus.v2.PluginGetLogsResponse
-	9,  // 9: platypus.v2.PluginInstallRequest.inline:type_name -> platypus.v2.PluginInlineSource
-	10, // 10: platypus.v2.PluginInstallRequest.url:type_name -> platypus.v2.PluginURLSource
-	0,  // 11: platypus.v2.PluginInstallChunk.kind:type_name -> platypus.v2.PluginInstallChunk.Kind
-	1,  // 12: platypus.v2.PluginInstallProgress.phase:type_name -> platypus.v2.PluginInstallProgress.Phase
-	17, // 13: platypus.v2.PluginListResponse.plugins:type_name -> platypus.v2.PluginInfo
-	22, // 14: platypus.v2.PluginGetLogsResponse.entries:type_name -> platypus.v2.PluginLogEntry
-	2,  // 15: platypus.v2.PluginStreamFrame.source:type_name -> platypus.v2.PluginStreamFrame.Source
-	3,  // 16: platypus.v2.PluginStreamFrame.kind:type_name -> platypus.v2.PluginStreamFrame.Kind
-	17, // [17:17] is the sub-list for method output_type
-	17, // [17:17] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	7,  // 0: platypus.v2.PluginContinuation.progress:type_name -> platypus.v2.PluginProgress
+	10, // 1: platypus.v2.PluginMgmtRequest.install:type_name -> platypus.v2.PluginInstallRequest
+	15, // 2: platypus.v2.PluginMgmtRequest.uninstall:type_name -> platypus.v2.PluginUninstallRequest
+	17, // 3: platypus.v2.PluginMgmtRequest.list:type_name -> platypus.v2.PluginListRequest
+	20, // 4: platypus.v2.PluginMgmtRequest.enable:type_name -> platypus.v2.PluginEnableRequest
+	22, // 5: platypus.v2.PluginMgmtRequest.get_logs:type_name -> platypus.v2.PluginGetLogsRequest
+	18, // 6: platypus.v2.PluginMgmtResponse.list:type_name -> platypus.v2.PluginListResponse
+	16, // 7: platypus.v2.PluginMgmtResponse.uninstall:type_name -> platypus.v2.PluginUninstallResponse
+	21, // 8: platypus.v2.PluginMgmtResponse.enable:type_name -> platypus.v2.PluginEnableResponse
+	23, // 9: platypus.v2.PluginMgmtResponse.get_logs:type_name -> platypus.v2.PluginGetLogsResponse
+	11, // 10: platypus.v2.PluginInstallRequest.inline:type_name -> platypus.v2.PluginInlineSource
+	12, // 11: platypus.v2.PluginInstallRequest.url:type_name -> platypus.v2.PluginURLSource
+	0,  // 12: platypus.v2.PluginInstallChunk.kind:type_name -> platypus.v2.PluginInstallChunk.Kind
+	1,  // 13: platypus.v2.PluginInstallProgress.phase:type_name -> platypus.v2.PluginInstallProgress.Phase
+	19, // 14: platypus.v2.PluginListResponse.plugins:type_name -> platypus.v2.PluginInfo
+	24, // 15: platypus.v2.PluginGetLogsResponse.entries:type_name -> platypus.v2.PluginLogEntry
+	2,  // 16: platypus.v2.PluginStreamFrame.source:type_name -> platypus.v2.PluginStreamFrame.Source
+	3,  // 17: platypus.v2.PluginStreamFrame.kind:type_name -> platypus.v2.PluginStreamFrame.Kind
+	18, // [18:18] is the sub-list for method output_type
+	18, // [18:18] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_plugin_proto_init() }
@@ -2083,20 +2239,20 @@ func file_plugin_proto_init() {
 	if File_plugin_proto != nil {
 		return
 	}
-	file_plugin_proto_msgTypes[2].OneofWrappers = []any{
+	file_plugin_proto_msgTypes[4].OneofWrappers = []any{
 		(*PluginMgmtRequest_Install)(nil),
 		(*PluginMgmtRequest_Uninstall)(nil),
 		(*PluginMgmtRequest_List)(nil),
 		(*PluginMgmtRequest_Enable)(nil),
 		(*PluginMgmtRequest_GetLogs)(nil),
 	}
-	file_plugin_proto_msgTypes[3].OneofWrappers = []any{
+	file_plugin_proto_msgTypes[5].OneofWrappers = []any{
 		(*PluginMgmtResponse_List)(nil),
 		(*PluginMgmtResponse_Uninstall)(nil),
 		(*PluginMgmtResponse_Enable)(nil),
 		(*PluginMgmtResponse_GetLogs)(nil),
 	}
-	file_plugin_proto_msgTypes[4].OneofWrappers = []any{
+	file_plugin_proto_msgTypes[6].OneofWrappers = []any{
 		(*PluginInstallRequest_Inline)(nil),
 		(*PluginInstallRequest_Url)(nil),
 	}
@@ -2106,7 +2262,7 @@ func file_plugin_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_plugin_proto_rawDesc), len(file_plugin_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   21,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -2,6 +2,8 @@ syntax = "proto3";
 package platypus.v2;
 option go_package = "github.com/WangYihang/Platypus/pkg/proto/v2;v2pb";
 
+import "plugin.proto";
+
 // sys_config_audit.proto — wire shape for the SysConfigAudit plugin
 // (com.platypus.sys-config-audit / sys-config-audit-go).
 //
@@ -36,6 +38,13 @@ message ConfigAuditRequest {
   // 0 limit = no cap; hard ceiling 5000.
   uint32 offset                     = 4;
   uint32 limit                      = 5;
+  // Resumable-job continuation (see PluginContinuation in
+  // plugin.proto). Unset on a one-shot audit (POST .../config-audit):
+  // the plugin must not stop early then. Set on every segment of a
+  // resumable job, with an empty token on the first segment and the
+  // token the previous segment returned afterwards. A plugin that does
+  // not support segmentation ignores it.
+  PluginContinuation continuation   = 6;
 }
 
 // ConfigLeak is one hit produced by one auditor. The match field is
@@ -82,6 +91,12 @@ message ConfigAuditResponse {
   // True when more leaks exist after the returned slice
   // (offset + len(leaks) < total_count).
   bool   has_more                 = 7;
+  // Set while the audit is incomplete and the server should invoke
+  // another segment with continuation.token. The leaks / auditors of
+  // a segment response are cumulative for the whole round so far.
+  // Unset = the audit is complete (always the case for a plugin that
+  // does not support segmentation).
+  PluginContinuation continuation = 8;
 }
 
 // --- Enumerate registered configuration auditors ---

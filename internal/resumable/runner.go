@@ -1,0 +1,554 @@
+package resumable
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/WangYihang/Platypus/internal/storage"
+)
+
+// Clock abstracts time so tests can drive the runner deterministically.
+type Clock interface{ Now() time.Time }
+
+type realClock struct{}
+
+func (realClock) Now() time.Time { return time.Now() }
+
+// Config tunes the runner. Zero fields take the defaults below.
+type Config struct {
+	// DefaultPause is the wait between two segments of a job that did
+	// not ask for a specific pause. Default 5 s.
+	DefaultPause time.Duration
+	// TickInterval is how often Run looks for due work. Default 1 s.
+	TickInterval time.Duration
+	// SegmentTimeout bounds one segment end to end (the plugin's own
+	// max_invocation_ms normally fires first). Default 15 min.
+	SegmentTimeout time.Duration
+	// MaxConcurrentSegments bounds segments in flight server-wide.
+	// Default 8.
+	MaxConcurrentSegments int
+	// MaxConsecutiveFailures fails a job after this many transient
+	// errors in a row. Default 5.
+	MaxConsecutiveFailures int
+	// RetryBackoff is the wait after a transient error. Default 30 s.
+	RetryBackoff time.Duration
+	// MaxSegments fails a job that keeps asking for more work, so a
+	// plugin bug cannot loop forever. Default 10000.
+	MaxSegments int
+}
+
+func (c Config) withDefaults() Config {
+	if c.DefaultPause <= 0 {
+		c.DefaultPause = 5 * time.Second
+	}
+	if c.TickInterval <= 0 {
+		c.TickInterval = time.Second
+	}
+	if c.SegmentTimeout <= 0 {
+		c.SegmentTimeout = 15 * time.Minute
+	}
+	if c.MaxConcurrentSegments <= 0 {
+		c.MaxConcurrentSegments = 8
+	}
+	if c.MaxConsecutiveFailures <= 0 {
+		c.MaxConsecutiveFailures = 5
+	}
+	if c.RetryBackoff <= 0 {
+		c.RetryBackoff = 30 * time.Second
+	}
+	if c.MaxSegments <= 0 {
+		c.MaxSegments = 10000
+	}
+	return c
+}
+
+// CompletionHook runs once a job reaches state done, with the job's
+// final result loaded. Typed consumers use it to persist the result in
+// their own tables (e.g. ConfigAudit → host_config_audits). An error
+// is recorded on the job but does not change its state.
+type CompletionHook func(ctx context.Context, job *storage.ResumableJob) error
+
+// StartRequest describes a job to start.
+type StartRequest struct {
+	ProjectID  string
+	HostID     string
+	AgentID    string
+	PluginID   string
+	Method     string
+	Request    []byte
+	Pause      time.Duration // 0 = Config.DefaultPause
+	ScheduleID string
+	CreatedBy  string
+}
+
+// Runner drives resumable jobs. Construct with New, then call Run in a
+// goroutine. Start / Cancel are safe from any goroutine.
+type Runner struct {
+	db       *storage.DB
+	inv      Invoker
+	presence Presence
+	clock    Clock
+	cfg      Config
+	logger   *slog.Logger
+
+	hooksMu sync.RWMutex
+	hooks   map[AdapterKey]CompletionHook
+
+	mu       sync.Mutex
+	inflight map[string]context.CancelFunc
+	wg       sync.WaitGroup
+	sem      chan struct{}
+	wake     chan struct{}
+}
+
+// Option customises a Runner.
+type Option func(*Runner)
+
+// WithClock overrides the clock (tests).
+func WithClock(c Clock) Option { return func(r *Runner) { r.clock = c } }
+
+// WithConfig overrides the tuning knobs.
+func WithConfig(c Config) Option { return func(r *Runner) { r.cfg = c.withDefaults() } }
+
+// WithLogger overrides the logger.
+func WithLogger(l *slog.Logger) Option { return func(r *Runner) { r.logger = l } }
+
+// New builds a Runner. presence may be nil, in which case every agent
+// is assumed online and offline agents are detected by the invoker
+// returning ErrAgentOffline.
+func New(db *storage.DB, inv Invoker, presence Presence, opts ...Option) *Runner {
+	r := &Runner{
+		db:       db,
+		inv:      inv,
+		presence: presence,
+		clock:    realClock{},
+		cfg:      Config{}.withDefaults(),
+		logger:   slog.Default(),
+		hooks:    map[AdapterKey]CompletionHook{},
+		inflight: map[string]context.CancelFunc{},
+		wake:     make(chan struct{}, 1),
+	}
+	for _, o := range opts {
+		o(r)
+	}
+	r.logger = r.logger.With(slog.String("component", "resumable.runner"))
+	r.sem = make(chan struct{}, r.cfg.MaxConcurrentSegments)
+	return r
+}
+
+// Config returns the effective configuration.
+func (r *Runner) Config() Config { return r.cfg }
+
+// RegisterCompletionHook registers h for jobs of (pluginID, method).
+func (r *Runner) RegisterCompletionHook(pluginID, method string, h CompletionHook) {
+	r.hooksMu.Lock()
+	defer r.hooksMu.Unlock()
+	r.hooks[AdapterKey{pluginID, method}] = h
+}
+
+// ValidateRequest normalises req and lets the invoker reject it.
+func (r *Runner) ValidateRequest(pluginID, method string, req []byte) ([]byte, error) {
+	norm, err := NormalizeRequest(req)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := r.inv.(RequestValidator); ok {
+		if err := v.ValidateRequest(pluginID, method, norm); err != nil {
+			return nil, err
+		}
+	}
+	return norm, nil
+}
+
+// Start persists a new running job, due immediately. Returns
+// storage.ErrActiveJobExists when the (agent, plugin, method) already
+// has an active job.
+func (r *Runner) Start(ctx context.Context, req StartRequest) (*storage.ResumableJob, error) {
+	if req.ProjectID == "" || req.AgentID == "" || req.PluginID == "" || req.Method == "" {
+		return nil, errors.New("resumable: project, agent, plugin and method are required")
+	}
+	norm, err := r.ValidateRequest(req.PluginID, req.Method, req.Request)
+	if err != nil {
+		return nil, err
+	}
+	pause := req.Pause
+	if pause <= 0 {
+		pause = r.cfg.DefaultPause
+	}
+	now := r.clock.Now().UnixMilli()
+	job := &storage.ResumableJob{
+		ID:          uuid.NewString(),
+		ProjectID:   req.ProjectID,
+		HostID:      req.HostID,
+		AgentID:     req.AgentID,
+		PluginID:    req.PluginID,
+		Method:      req.Method,
+		RequestJSON: string(norm),
+		State:       storage.ResumableStateRunning,
+		PauseMs:     pause.Milliseconds(),
+		ScheduleID:  req.ScheduleID,
+		CreatedBy:   req.CreatedBy,
+		CreatedAt:   now,
+		UpdatedAt:   now,
+		NextRunAt:   now,
+	}
+	if err := r.db.ResumableJobs().Create(ctx, job); err != nil {
+		return nil, err
+	}
+	r.logger.Info("job.start", "job_id", job.ID, "agent_id", job.AgentID,
+		"plugin_id", job.PluginID, "method", job.Method, "schedule_id", job.ScheduleID)
+	r.poke()
+	return job, nil
+}
+
+// Cancel cancels an active job and aborts its in-flight segment, if
+// any. Returns (false, nil) when the job had already finished and
+// storage.ErrNotFound when it does not exist.
+func (r *Runner) Cancel(ctx context.Context, id string) (bool, error) {
+	ok, err := r.db.ResumableJobs().Cancel(ctx, id, r.clock.Now())
+	if err != nil || !ok {
+		return ok, err
+	}
+	r.mu.Lock()
+	cancel := r.inflight[id]
+	r.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+	r.logger.Info("job.cancel", "job_id", id)
+	return true, nil
+}
+
+func (r *Runner) poke() {
+	select {
+	case r.wake <- struct{}{}:
+	default:
+	}
+}
+
+// Run ticks until ctx is cancelled, then waits for in-flight segments
+// (whose contexts derive from ctx) to return.
+func (r *Runner) Run(ctx context.Context) {
+	ticker := time.NewTicker(r.cfg.TickInterval)
+	defer ticker.Stop()
+	defer r.wg.Wait()
+	for {
+		r.Tick(ctx)
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		case <-r.wake:
+		}
+	}
+}
+
+// Wait blocks until every dispatched segment has returned. Tests use it
+// after Tick.
+func (r *Runner) Wait() { r.wg.Wait() }
+
+// Tick fires due schedules and dispatches due segments. Segments run in
+// their own goroutines; Tick does not wait for them.
+func (r *Runner) Tick(ctx context.Context) {
+	if ctx.Err() != nil {
+		return
+	}
+	r.fireSchedules(ctx)
+	jobs, err := r.db.ResumableJobs().ListActive(ctx)
+	if err != nil {
+		r.logger.Warn("list active jobs", "error", err.Error())
+		return
+	}
+	now := r.clock.Now().UnixMilli()
+	for _, j := range jobs {
+		if j.NextRunAt > now || r.isInflight(j.ID) {
+			continue
+		}
+		if !r.online(j.AgentID) {
+			if j.State == storage.ResumableStateRunning {
+				r.markPaused(ctx, j, "agent offline", now)
+			}
+			continue
+		}
+		select {
+		case r.sem <- struct{}{}:
+		default:
+			return // saturated; the rest wait for a later tick
+		}
+		r.dispatch(ctx, j.ID)
+	}
+}
+
+func (r *Runner) online(agentID string) bool {
+	return r.presence == nil || r.presence.Online(agentID)
+}
+
+func (r *Runner) isInflight(id string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	_, ok := r.inflight[id]
+	return ok
+}
+
+func (r *Runner) markPaused(ctx context.Context, j *storage.ResumableJob, reason string, now int64) {
+	j.State = storage.ResumableStatePaused
+	j.Error = reason
+	j.UpdatedAt = now
+	if _, err := r.db.ResumableJobs().UpdateActive(ctx, j, false); err != nil {
+		r.logger.Warn("pause job", "job_id", j.ID, "error", err.Error())
+	}
+}
+
+// dispatch claims the job and runs one segment in a goroutine. The
+// caller holds one semaphore slot, released when the segment ends.
+func (r *Runner) dispatch(ctx context.Context, id string) {
+	segCtx, cancel := context.WithTimeout(ctx, r.cfg.SegmentTimeout)
+	r.mu.Lock()
+	if _, busy := r.inflight[id]; busy {
+		r.mu.Unlock()
+		cancel()
+		<-r.sem
+		return
+	}
+	r.inflight[id] = cancel
+	r.mu.Unlock()
+
+	r.wg.Add(1)
+	go func() {
+		defer r.wg.Done()
+		defer func() { <-r.sem }()
+		defer func() {
+			// Release the claim only after the row is written so the
+			// next Tick never dispatches with a stale token.
+			r.mu.Lock()
+			delete(r.inflight, id)
+			r.mu.Unlock()
+			cancel()
+		}()
+		r.runSegment(ctx, segCtx, id)
+	}()
+}
+
+func (r *Runner) runSegment(parent, segCtx context.Context, id string) {
+	repo := r.db.ResumableJobs()
+	// Re-read under the claim: the row listed by Tick may predate a
+	// segment that finished in between.
+	job, err := repo.Get(parent, id)
+	if err != nil {
+		if !errors.Is(err, storage.ErrNotFound) {
+			r.logger.Warn("load job", "job_id", id, "error", err.Error())
+		}
+		return
+	}
+	if !storage.IsActiveResumableState(job.State) || job.NextRunAt > r.clock.Now().UnixMilli() {
+		return
+	}
+
+	res, invErr := r.inv.InvokeSegment(segCtx, Segment{
+		JobID: job.ID, AgentID: job.AgentID, PluginID: job.PluginID, Method: job.Method,
+		Request: []byte(job.RequestJSON), Token: job.Token,
+	})
+	if parent.Err() != nil {
+		// Server shutting down: leave the row as it was; the job
+		// resumes from the same token after restart.
+		return
+	}
+	now := r.clock.Now()
+	nowMs := now.UnixMilli()
+	job.UpdatedAt = nowMs
+	withResult := false
+	var pluginErr *PluginError
+
+	switch {
+	case errors.Is(invErr, ErrAgentOffline):
+		job.State = storage.ResumableStatePaused
+		job.Error = "agent offline"
+		job.NextRunAt = nowMs
+	case errors.As(invErr, &pluginErr):
+		job.State = storage.ResumableStateFailed
+		job.Error = pluginErr.Msg
+		job.FinishedAt = nowMs
+	case invErr != nil:
+		job.ConsecutiveFailures++
+		job.Error = invErr.Error()
+		if job.ConsecutiveFailures >= r.cfg.MaxConsecutiveFailures {
+			job.State = storage.ResumableStateFailed
+			job.Error = fmt.Sprintf("%d consecutive failures, last: %s", job.ConsecutiveFailures, invErr.Error())
+			job.FinishedAt = nowMs
+		} else {
+			job.State = storage.ResumableStatePaused
+			job.NextRunAt = now.Add(r.cfg.RetryBackoff).UnixMilli()
+		}
+	default:
+		withResult = true
+		job.Segments++
+		job.ConsecutiveFailures = 0
+		job.Error = ""
+		job.Result = res.Result
+		if p := res.Continuation; p != nil && p.Progress != nil {
+			job.ProgressDone, job.ProgressTotal, job.ProgressNote = p.Progress.Done, p.Progress.Total, p.Progress.Note
+		}
+		switch {
+		case res.Continuation.More() && job.Segments >= r.cfg.MaxSegments:
+			job.State = storage.ResumableStateFailed
+			job.Error = fmt.Sprintf("plugin still asked for more work after %d segments", job.Segments)
+			job.FinishedAt = nowMs
+		case res.Continuation.More():
+			job.State = storage.ResumableStateRunning
+			job.Token = res.Continuation.Token
+			job.NextRunAt = now.Add(time.Duration(job.PauseMs) * time.Millisecond).UnixMilli()
+		default:
+			job.State = storage.ResumableStateDone
+			job.Token = ""
+			job.FinishedAt = nowMs
+			if job.ProgressTotal > 0 {
+				job.ProgressDone = job.ProgressTotal
+			}
+		}
+	}
+
+	updated, err := repo.UpdateActive(parent, job, withResult)
+	if err != nil {
+		r.logger.Warn("save segment", "job_id", job.ID, "error", err.Error())
+		return
+	}
+	if !updated {
+		// Cancelled while the segment ran: discard its outcome.
+		return
+	}
+	r.logger.Info("job.segment", "job_id", job.ID, "agent_id", job.AgentID,
+		"plugin_id", job.PluginID, "method", job.Method, "state", job.State,
+		"segments", job.Segments, "progress_done", job.ProgressDone,
+		"progress_total", job.ProgressTotal, "error", job.Error)
+	if job.State == storage.ResumableStateDone {
+		r.runHook(parent, job)
+	}
+}
+
+func (r *Runner) runHook(ctx context.Context, job *storage.ResumableJob) {
+	r.hooksMu.RLock()
+	h := r.hooks[AdapterKey{job.PluginID, job.Method}]
+	r.hooksMu.RUnlock()
+	if h == nil {
+		return
+	}
+	if err := h(ctx, job); err != nil {
+		r.logger.Warn("completion hook", "job_id", job.ID, "error", err.Error())
+		if _, uerr := r.db.ExecContext(ctx,
+			`UPDATE resumable_jobs SET error = ? WHERE id = ?`, "completion hook: "+err.Error(), job.ID); uerr != nil {
+			r.logger.Warn("record hook error", "job_id", job.ID, "error", uerr.Error())
+		}
+	}
+}
+
+// --- schedules ---
+
+// NextRun returns the first due time strictly after now for a
+// schedule with cadence every that was due at prev. A "once" schedule
+// has no next run (ok = false). Missed runs (server down) collapse
+// into one: the schedule fires once and moves to the next future slot.
+func NextRun(every string, prev, now time.Time) (time.Time, bool) {
+	var step time.Duration
+	switch every {
+	case storage.ScheduleEveryHourly:
+		step = time.Hour
+	case storage.ScheduleEveryDaily:
+		step = 24 * time.Hour
+	case storage.ScheduleEveryWeekly:
+		step = 7 * 24 * time.Hour
+	default:
+		return time.Time{}, false
+	}
+	next := prev.Add(step)
+	if !next.After(now) {
+		missed := now.Sub(next)/step + 1
+		next = next.Add(missed * step)
+	}
+	return next, true
+}
+
+// ValidEvery reports whether every is a supported cadence.
+func ValidEvery(every string) bool {
+	switch every {
+	case storage.ScheduleEveryOnce, storage.ScheduleEveryHourly,
+		storage.ScheduleEveryDaily, storage.ScheduleEveryWeekly:
+		return true
+	}
+	return false
+}
+
+func (r *Runner) fireSchedules(ctx context.Context) {
+	now := r.clock.Now()
+	repo := r.db.ResumableJobs()
+	due, err := repo.DueSchedules(ctx, now)
+	if err != nil {
+		r.logger.Warn("list due schedules", "error", err.Error())
+		return
+	}
+	for _, sc := range due {
+		r.fireSchedule(ctx, sc)
+		next, again := NextRun(sc.Every, time.UnixMilli(sc.NextRunAt), now)
+		nextMs := sc.NextRunAt
+		if again {
+			nextMs = next.UnixMilli()
+		}
+		if err := repo.MarkScheduleFired(ctx, sc.ID, now, nextMs, again); err != nil {
+			r.logger.Warn("mark schedule fired", "schedule_id", sc.ID, "error", err.Error())
+		}
+	}
+}
+
+type target struct{ hostID, agentID string }
+
+func (r *Runner) scheduleTargets(ctx context.Context, sc *storage.ResumableJobSchedule) ([]target, error) {
+	hosts := r.db.Hosts()
+	if sc.AgentID != "" {
+		h, err := hosts.GetByAgentID(ctx, sc.AgentID)
+		if err != nil {
+			return nil, err
+		}
+		if h.ProjectID != sc.ProjectID || h.ArchivedAt != nil {
+			return nil, nil
+		}
+		return []target{{h.ID, h.AgentID}}, nil
+	}
+	list, err := hosts.ListByProject(ctx, sc.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]target, 0, len(list))
+	for _, h := range list {
+		if h.AgentID == "" || (h.ApprovalStatus != "" && h.ApprovalStatus != storage.HostApprovalApproved) {
+			continue
+		}
+		out = append(out, target{h.ID, h.AgentID})
+	}
+	return out, nil
+}
+
+func (r *Runner) fireSchedule(ctx context.Context, sc *storage.ResumableJobSchedule) {
+	targets, err := r.scheduleTargets(ctx, sc)
+	if err != nil {
+		r.logger.Warn("schedule targets", "schedule_id", sc.ID, "error", err.Error())
+		return
+	}
+	for _, t := range targets {
+		_, err := r.Start(ctx, StartRequest{
+			ProjectID: sc.ProjectID, HostID: t.hostID, AgentID: t.agentID,
+			PluginID: sc.PluginID, Method: sc.Method, Request: []byte(sc.RequestJSON),
+			Pause: time.Duration(sc.PauseMs) * time.Millisecond, ScheduleID: sc.ID, CreatedBy: sc.CreatedBy,
+		})
+		switch {
+		case errors.Is(err, storage.ErrActiveJobExists):
+			r.logger.Info("schedule.skip_active", "schedule_id", sc.ID, "agent_id", t.agentID)
+		case err != nil:
+			r.logger.Warn("schedule.start", "schedule_id", sc.ID, "agent_id", t.agentID, "error", err.Error())
+		}
+	}
+}

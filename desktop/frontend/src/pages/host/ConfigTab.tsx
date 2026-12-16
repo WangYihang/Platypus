@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { KeyRound } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
 import EmptyState from "../../components/EmptyState";
+import ResumableJobsPanel from "../../components/ResumableJobsPanel";
 import { palette, radius, space } from "../../layout/theme";
 import {
     AuditorResult,
@@ -36,6 +37,10 @@ interface Props {
 // "Off" since rescans are explicit; operator can opt into polling
 // when watching for a rescan triggered from elsewhere.
 const CONFIG_REFRESH_KEY = "builtin-config";
+
+// The audit runs as a server-driven resumable job when started from
+// the background panel: long audits are split into segments (#404).
+const CONFIG_AUDIT_PLUGIN_ID = "com.platypus.sys-config-audit";
 
 // ConfigTab is the host-level entrypoint for the sensitive-information
 // audit. It wires three data sources together:
@@ -109,6 +114,16 @@ export function ConfigTab({ projectID, hostID, agentID, active }: Props) {
         },
     });
 
+    // A background (segmented) audit persists its final result into
+    // the same audit history, so refresh the views when one finishes.
+    const onBackgroundAuditDone = useCallback(() => {
+        void queryClient.invalidateQueries({ queryKey: qk.hostConfigAudit(projectID, hostID) });
+        void queryClient.invalidateQueries({
+            queryKey: qk.hostConfigAudits(projectID, hostID, 10),
+        });
+        void queryClient.invalidateQueries({ queryKey: qk.hosts(projectID) });
+    }, [queryClient, projectID, hostID]);
+
     const audit = auditQuery.data;
     const auditors = useDerivedAuditors(auditorsQuery.data, audit);
 
@@ -142,6 +157,16 @@ export function ConfigTab({ projectID, hostID, agentID, active }: Props) {
                 onRefresh={() => void auditQuery.refetch()}
                 intervalMs={effectiveMs}
                 onIntervalChange={chooseInterval}
+            />
+
+            <ResumableJobsPanel
+                projectID={projectID}
+                agentID={agentID}
+                pluginID={CONFIG_AUDIT_PLUGIN_ID}
+                method="config_audit"
+                title="Background audit"
+                active={active}
+                onJobDone={onBackgroundAuditDone}
             />
 
             {auditQuery.error && (

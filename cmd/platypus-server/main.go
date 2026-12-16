@@ -47,6 +47,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/pki"
 	"github.com/WangYihang/Platypus/internal/recording"
+	"github.com/WangYihang/Platypus/internal/resumable"
 	"github.com/WangYihang/Platypus/internal/server/sysplugins"
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -472,6 +473,18 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	api.RegisterV1ProjectsRoutes(rest, projectsH, rbac)
 	api.RegisterV1HostsRoutes(rest, hostsH, rbac)
 	api.RegisterV1ConfigAuditRoutes(rest, hostsH, rbac)
+
+	// Resumable plugin jobs (#404): the runner drives segmented plugin
+	// work in the background and fires schedules; ConfigAudit results
+	// land in host_config_audits when a job completes.
+	resumableInv := resumable.NewRPCInvoker(agentLinkSvc)
+	resumableRunner := resumable.New(db, resumableInv, resumableInv,
+		resumable.WithLogger(log.L),
+		resumable.WithConfig(resumable.Config{DefaultPause: cfg.ResumablePause}))
+	resumableRunner.RegisterCompletionHook(resumable.ConfigAuditPluginID, resumable.ConfigAuditMethod,
+		api.ConfigAuditCompletionHook(db))
+	go resumableRunner.Run(ctx)
+	api.RegisterV1ResumableJobRoutes(rest, api.NewResumableJobsHandler(db, resumableRunner), rbac)
 	api.RegisterV1SecurityFindingsRoutes(rest, api.NewSecurityFindingsHandler(db), rbac)
 	api.RegisterV1ProjectSessionsRoutes(rest, sessionsH, rbac)
 	api.RegisterV1EnrollmentTokenRoutes(rest, enrollTokensH, rbac)

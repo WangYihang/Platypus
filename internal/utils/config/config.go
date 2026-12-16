@@ -24,6 +24,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"net"
+	"time"
 )
 
 // Options is the canonical server configuration surface, populated
@@ -46,6 +47,10 @@ type Options struct {
 	// --- Mesh overlay -------------------------------------------------
 
 	MeshProjectID string `name:"mesh-project" env:"PLATYPUS_MESH_PROJECT" default:"default" placeholder:"NAME" help:"Project ID under whose CA the mesh leaf is issued. Most deployments leave this at default."`
+
+	// --- Background work ----------------------------------------------
+
+	ResumablePause time.Duration `name:"resumable-pause" env:"PLATYPUS_RESUMABLE_PAUSE" default:"5s" placeholder:"DURATION" help:"Default pause between two segments of a resumable plugin job (jobs and schedules may override it per request)."`
 
 	// --- Sensitive / niche ------------------------------------------
 

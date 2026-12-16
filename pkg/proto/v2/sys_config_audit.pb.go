@@ -37,8 +37,15 @@ type ConfigAuditRequest struct {
 	// auditors themselves always run in full (it's cheap relative
 	// to network round-trips); only the leak rows are sliced.
 	// 0 limit = no cap; hard ceiling 5000.
-	Offset        uint32 `protobuf:"varint,4,opt,name=offset,proto3" json:"offset,omitempty"`
-	Limit         uint32 `protobuf:"varint,5,opt,name=limit,proto3" json:"limit,omitempty"`
+	Offset uint32 `protobuf:"varint,4,opt,name=offset,proto3" json:"offset,omitempty"`
+	Limit  uint32 `protobuf:"varint,5,opt,name=limit,proto3" json:"limit,omitempty"`
+	// Resumable-job continuation (see PluginContinuation in
+	// plugin.proto). Unset on a one-shot audit (POST .../config-audit):
+	// the plugin must not stop early then. Set on every segment of a
+	// resumable job, with an empty token on the first segment and the
+	// token the previous segment returned afterwards. A plugin that does
+	// not support segmentation ignores it.
+	Continuation  *PluginContinuation `protobuf:"bytes,6,opt,name=continuation,proto3" json:"continuation,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -106,6 +113,13 @@ func (x *ConfigAuditRequest) GetLimit() uint32 {
 		return x.Limit
 	}
 	return 0
+}
+
+func (x *ConfigAuditRequest) GetContinuation() *PluginContinuation {
+	if x != nil {
+		return x.Continuation
+	}
+	return nil
 }
 
 // ConfigLeak is one hit produced by one auditor. The match field is
@@ -337,7 +351,13 @@ type ConfigAuditResponse struct {
 	TotalCount uint32 `protobuf:"varint,6,opt,name=total_count,json=totalCount,proto3" json:"total_count,omitempty"`
 	// True when more leaks exist after the returned slice
 	// (offset + len(leaks) < total_count).
-	HasMore       bool `protobuf:"varint,7,opt,name=has_more,json=hasMore,proto3" json:"has_more,omitempty"`
+	HasMore bool `protobuf:"varint,7,opt,name=has_more,json=hasMore,proto3" json:"has_more,omitempty"`
+	// Set while the audit is incomplete and the server should invoke
+	// another segment with continuation.token. The leaks / auditors of
+	// a segment response are cumulative for the whole round so far.
+	// Unset = the audit is complete (always the case for a plugin that
+	// does not support segmentation).
+	Continuation  *PluginContinuation `protobuf:"bytes,8,opt,name=continuation,proto3" json:"continuation,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -419,6 +439,13 @@ func (x *ConfigAuditResponse) GetHasMore() bool {
 		return x.HasMore
 	}
 	return false
+}
+
+func (x *ConfigAuditResponse) GetContinuation() *PluginContinuation {
+	if x != nil {
+		return x.Continuation
+	}
+	return nil
 }
 
 type ListConfigAuditorsRequest struct {
@@ -597,7 +624,7 @@ var File_sys_config_audit_proto protoreflect.FileDescriptor
 
 const file_sys_config_audit_proto_rawDesc = "" +
 	"\n" +
-	"\x16sys_config_audit.proto\x12\vplatypus.v2\"\xb8\x01\n" +
+	"\x16sys_config_audit.proto\x12\vplatypus.v2\x1a\fplugin.proto\"\xfd\x01\n" +
 	"\x12ConfigAuditRequest\x12\x1f\n" +
 	"\vauditor_ids\x18\x01 \x03(\tR\n" +
 	"auditorIds\x12\x1e\n" +
@@ -606,7 +633,8 @@ const file_sys_config_audit_proto_rawDesc = "" +
 	"categories\x123\n" +
 	"\x16per_auditor_timeout_ms\x18\x03 \x01(\rR\x13perAuditorTimeoutMs\x12\x16\n" +
 	"\x06offset\x18\x04 \x01(\rR\x06offset\x12\x14\n" +
-	"\x05limit\x18\x05 \x01(\rR\x05limit\"\xb1\x02\n" +
+	"\x05limit\x18\x05 \x01(\rR\x05limit\x12C\n" +
+	"\fcontinuation\x18\x06 \x01(\v2\x1f.platypus.v2.PluginContinuationR\fcontinuation\"\xb1\x02\n" +
 	"\n" +
 	"ConfigLeak\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
@@ -632,7 +660,7 @@ const file_sys_config_audit_proto_rawDesc = "" +
 	"\n" +
 	"elapsed_ms\x18\x05 \x01(\x04R\telapsedMs\x12\x1d\n" +
 	"\n" +
-	"leak_count\x18\x06 \x01(\rR\tleakCount\"\x95\x02\n" +
+	"leak_count\x18\x06 \x01(\rR\tleakCount\"\xda\x02\n" +
 	"\x13ConfigAuditResponse\x12-\n" +
 	"\x05leaks\x18\x01 \x03(\v2\x17.platypus.v2.ConfigLeakR\x05leaks\x126\n" +
 	"\bauditors\x18\x02 \x03(\v2\x1a.platypus.v2.AuditorResultR\bauditors\x12&\n" +
@@ -642,7 +670,8 @@ const file_sys_config_audit_proto_rawDesc = "" +
 	"\x05error\x18\x05 \x01(\tR\x05error\x12\x1f\n" +
 	"\vtotal_count\x18\x06 \x01(\rR\n" +
 	"totalCount\x12\x19\n" +
-	"\bhas_more\x18\a \x01(\bR\ahasMore\"\x1b\n" +
+	"\bhas_more\x18\a \x01(\bR\ahasMore\x12C\n" +
+	"\fcontinuation\x18\b \x01(\v2\x1f.platypus.v2.PluginContinuationR\fcontinuation\"\x1b\n" +
 	"\x19ListConfigAuditorsRequest\"\xb6\x01\n" +
 	"\x10AvailableAuditor\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
@@ -680,16 +709,19 @@ var file_sys_config_audit_proto_goTypes = []any{
 	(*ListConfigAuditorsRequest)(nil),  // 4: platypus.v2.ListConfigAuditorsRequest
 	(*AvailableAuditor)(nil),           // 5: platypus.v2.AvailableAuditor
 	(*ListConfigAuditorsResponse)(nil), // 6: platypus.v2.ListConfigAuditorsResponse
+	(*PluginContinuation)(nil),         // 7: platypus.v2.PluginContinuation
 }
 var file_sys_config_audit_proto_depIdxs = []int32{
-	1, // 0: platypus.v2.ConfigAuditResponse.leaks:type_name -> platypus.v2.ConfigLeak
-	2, // 1: platypus.v2.ConfigAuditResponse.auditors:type_name -> platypus.v2.AuditorResult
-	5, // 2: platypus.v2.ListConfigAuditorsResponse.auditors:type_name -> platypus.v2.AvailableAuditor
-	3, // [3:3] is the sub-list for method output_type
-	3, // [3:3] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	7, // 0: platypus.v2.ConfigAuditRequest.continuation:type_name -> platypus.v2.PluginContinuation
+	1, // 1: platypus.v2.ConfigAuditResponse.leaks:type_name -> platypus.v2.ConfigLeak
+	2, // 2: platypus.v2.ConfigAuditResponse.auditors:type_name -> platypus.v2.AuditorResult
+	7, // 3: platypus.v2.ConfigAuditResponse.continuation:type_name -> platypus.v2.PluginContinuation
+	5, // 4: platypus.v2.ListConfigAuditorsResponse.auditors:type_name -> platypus.v2.AvailableAuditor
+	5, // [5:5] is the sub-list for method output_type
+	5, // [5:5] is the sub-list for method input_type
+	5, // [5:5] is the sub-list for extension type_name
+	5, // [5:5] is the sub-list for extension extendee
+	0, // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_sys_config_audit_proto_init() }
@@ -697,6 +729,7 @@ func file_sys_config_audit_proto_init() {
 	if File_sys_config_audit_proto != nil {
 		return
 	}
+	file_plugin_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

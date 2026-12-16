@@ -64,6 +64,51 @@ message PluginCallResponse {
   uint64 mem_peak_bytes  = 4;
 }
 
+// --- Resumable (segmented) plugin work ---
+//
+// Some plugin work cannot finish inside one invocation (it is bounded
+// by the manifest's max_invocation_ms and max_memory_mb). Such a
+// plugin can opt into the server-driven resumable-job protocol (see
+// internal/resumable and docs/plugins/RESUMABLE_JOBS.md):
+//
+//   * Segment request: the server sends the operator's request plus
+//     `continuation: {token}` on EVERY segment; the token is empty on
+//     the first one (= start a new round). The presence of the object
+//     tells the plugin the caller drives continuation; a request
+//     without it comes from a one-shot caller that will never send a
+//     next segment, so the plugin must then finish (or report
+//     truncation) in that one call.
+//   * Segment response: next to its normal payload the plugin returns
+//     `continuation: {token, progress: {done, total, note}}` while
+//     work remains. No continuation (or an empty token) means the job
+//     is complete.
+//   * The token is small and opaque to the server; the plugin keeps
+//     its actual resume state in its host_kv store keyed by it.
+//   * Every segment returns the CUMULATIVE result so far; the server
+//     stores only the latest one. Merging is the plugin's business.
+//
+// Generic plugin calls carry these as top-level keys of the JSON
+// payload object (`{"continuation": {...}, ...}`); typed RPCs (e.g.
+// ConfigAuditRequest / ConfigAuditResponse) embed PluginContinuation
+// as an optional field so the bridge's protojson round-trip keeps it.
+// Every JSON key is a single lower-case word so the snake_case and
+// lowerCamelCase protojson spellings coincide.
+message PluginContinuation {
+  // Opaque resume token chosen by the plugin. Empty = no more work.
+  string         token    = 1;
+  // Progress of the whole job so far. Only meaningful on responses.
+  PluginProgress progress = 2;
+}
+
+// PluginProgress reports how far a resumable job has come. total = 0
+// means the plugin does not know the total yet; note is free-form
+// ("scanning /srv", "derived app dirs: 4/9").
+message PluginProgress {
+  uint64 done  = 1;
+  uint64 total = 2;
+  string note  = 3;
+}
+
 // PluginMgmtRequest is the StreamHeader.metadata for
 // STREAM_TYPE_PLUGIN_MGMT. Exactly one variant is set; the agent rejects
 // the stream with code="malformed_metadata" if oneof is empty.

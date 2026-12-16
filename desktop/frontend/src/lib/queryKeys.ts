@@ -35,6 +35,12 @@ export const qk = {
         ["hostConfigAudits", projectId, hostId, limit] as const,
     hostConfigAuditors: (projectId: string, hostId: string) =>
         ["hostConfigAuditors", projectId, hostId] as const,
+    resumableJobs: (projectId: string, agentId: string, pluginId: string, method: string) =>
+        ["resumableJobs", projectId, agentId, pluginId, method] as const,
+    resumableJob: (projectId: string, jobId: string) =>
+        ["resumableJob", projectId, jobId] as const,
+    resumableSchedules: (projectId: string, agentId: string) =>
+        ["resumableSchedules", projectId, agentId] as const,
     projectSecurityFindings: (projectId: string, opts: ListProjectFindingsOpts) =>
         ["projectSecurityFindings", projectId, opts] as const,
     pendingHosts: (projectId: string) =>
