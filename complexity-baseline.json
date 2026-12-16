@@ -362,13 +362,6 @@
     {
       "lang": "go",
       "metric": "cognitive",
-      "file": "internal/api/handler_rpc_v2.go",
-      "func": "v2RPCListDir",
-      "score": 19
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
       "file": "internal/api/handler_sessions_v2.go",
       "func": "(*SessionsV2Handler).Dispatch",
       "score": 18
