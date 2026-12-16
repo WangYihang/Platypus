@@ -85,5 +85,11 @@
     "errors.agentOffline": "Agent is not connected — last persisted scan shown.",
     "errors.neverScannedAgentOffline": "Agent offline and no prior scan on record.",
     "errors.scanFailed": "Scan failed",
-    "pagination.loadMore": "Load more"
+    "pagination.label": "Findings pages",
+    "pagination.first": "First page",
+    "pagination.prev": "Previous",
+    "pagination.next": "Next",
+    "pagination.page": "Page {{page}}",
+    "pagination.pageOfTotal": "Page {{page}} of {{total}}",
+    "pagination.pageSize": "Per page"
 }

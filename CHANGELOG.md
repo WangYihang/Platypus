@@ -36,8 +36,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   and the previous page's `next_cursor` as `cursor`; `page` and
   `page_size` are gone and an undecodable cursor returns 400. `total`
   is sent with the first page only, counts at most 10,000 findings and
-  sets `total_capped` beyond that (the UI shows "10,000+" and a "Load
-  more" button instead of page numbers). Rows, order and totals are the
+  sets `total_capped` beyond that. The Security page pages with
+  first / previous / next over the cursors, shows "page N of M" (just
+  "page N" with "10000+ findings" past the cap) and offers 50, 100 or
+  200 findings per page; changing a filter or the page size goes back
+  to page 1. Rows, order and totals are the
   same as before. The list and the hosts endpoint's scan summaries now
   read a per-host latest-scan pointer kept up to date when a scan is
   saved; migration 000043 fills it for existing scans. When two scans

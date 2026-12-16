@@ -100,24 +100,70 @@ describe("<SecurityPage>", () => {
         expect(searched().at(-1)).toBeUndefined();
     });
 
-    it("loads the next page with the cursor and keeps the first page's total", async () => {
+    it("pages forward by cursor and back through the visited cursors", async () => {
+        // Three pages of one finding each: a, then b (cursor c1), then c (cursor c2).
+        const pages: Record<string, { findings: SecurityFinding[]; next_cursor?: string; total?: number }> = {
+            "": { findings: [finding("a")], next_cursor: "c1", total: 150 },
+            c1: { findings: [finding("b")], next_cursor: "c2" },
+            c2: { findings: [finding("c")] },
+        };
+        list.mockImplementation(async (_pid, opts) => pages[opts?.cursor ?? ""]);
+        renderPage();
+        await advance(0);
+        const prev = screen.getByRole("button", { name: "Previous" });
+        const next = screen.getByRole("button", { name: "Next" });
+        const label = () => screen.getByTestId("findings-page-label").textContent;
+        expect(screen.getByText("title a")).toBeInTheDocument();
+        expect(label()).toBe("Page 1 of 3");
+        expect(screen.getByText("150 findings")).toBeInTheDocument();
+        expect(prev).toBeDisabled();
+
+        fireEvent.click(next);
+        await advance(0);
+        expect(list.mock.calls.at(-1)?.[1]?.cursor).toBe("c1");
+        expect(screen.getByText("title b")).toBeInTheDocument();
+        expect(screen.queryByText("title a")).toBeNull();
+        expect(label()).toBe("Page 2 of 3");
+
+        fireEvent.click(next);
+        await advance(0);
+        expect(screen.getByText("title c")).toBeInTheDocument();
+        expect(next).toBeDisabled();
+        expect(label()).toBe("Page 3 of 3");
+        expect(screen.getByText("150 findings")).toBeInTheDocument();
+
+        fireEvent.click(prev);
+        await advance(0);
+        expect(screen.getByText("title b")).toBeInTheDocument();
+        expect(label()).toBe("Page 2 of 3");
+        fireEvent.click(screen.getByRole("button", { name: "First page" }));
+        await advance(0);
+        expect(screen.getByText("title a")).toBeInTheDocument();
+        expect(prev).toBeDisabled();
+        // "Previous" went back by the stacked cursor, not from the start.
+        expect(list.mock.calls.map(([, o]) => o?.cursor)).toEqual([undefined, "c1", "c2", "c1"]);
+    });
+
+    it("starts again at page 1 with the new size when the page size changes", async () => {
         list.mockImplementation(async (_pid, opts) =>
             opts?.cursor === "c1"
                 ? { findings: [finding("b")] }
-                : { findings: [finding("a")], next_cursor: "c1", total: 2 },
+                : { findings: [finding("a")], next_cursor: "c1", total: 120 },
         );
         renderPage();
         await advance(0);
-        expect(screen.getByText("title a")).toBeInTheDocument();
-        expect(screen.getByText("2 findings")).toBeInTheDocument();
-
-        fireEvent.click(screen.getByRole("button", { name: "Load more" }));
+        expect(list.mock.calls.at(-1)?.[1]?.limit).toBe(50);
+        expect(screen.getByTestId("findings-page-label").textContent).toBe("Page 1 of 3");
+        fireEvent.click(screen.getByRole("button", { name: "Next" }));
         await advance(0);
-        expect(list.mock.calls.at(-1)?.[1]?.cursor).toBe("c1");
+        expect(screen.getByTestId("findings-page-label").textContent).toBe("Page 2 of 3");
+
+        fireEvent.change(screen.getByTestId("findings-page-size"), { target: { value: "100" } });
+        await advance(0);
+        expect(list.mock.calls.at(-1)?.[1]?.limit).toBe(100);
+        expect(list.mock.calls.at(-1)?.[1]?.cursor).toBeUndefined();
         expect(screen.getByText("title a")).toBeInTheDocument();
-        expect(screen.getByText("title b")).toBeInTheDocument();
-        expect(screen.getByText("2 findings")).toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+        expect(screen.getByTestId("findings-page-label").textContent).toBe("Page 1 of 2");
     });
 
     it("shows a capped total as 10000+", async () => {
@@ -125,5 +171,7 @@ describe("<SecurityPage>", () => {
         renderPage();
         await advance(0);
         expect(screen.getByText("10000+ findings")).toBeInTheDocument();
+        // No page count past the cap.
+        expect(screen.getByTestId("findings-page-label").textContent).toBe("Page 1");
     });
 });

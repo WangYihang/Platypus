@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { useInfiniteQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
@@ -10,20 +9,15 @@ import PageShell from "../components/PageShell";
 import RefreshButton from "../components/RefreshButton";
 import { useCurrentProject } from "../layout/ProjectShell";
 import { palette, radius, space } from "../layout/theme";
-import {
-    Host,
-    ListProjectFindingsOpts,
-    SecurityFinding,
-    Severity,
-    listProjectFindings,
-} from "../lib/api";
+import { Host, SecurityFinding, Severity } from "../lib/api";
 import { humanizeError } from "../lib/humanizeError";
-import { qk } from "../lib/queryKeys";
 import { useProjectHosts } from "../lib/queries/hosts";
 import { fromNow } from "../lib/time";
 import { useDebouncedValue } from "../lib/useDebouncedValue";
 
 import { severityTone } from "./fleet/cards/SecurityBadge";
+import FindingsPagination from "./security/FindingsPagination";
+import { useFindingsPager } from "./security/useFindingsPager";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,7 +40,6 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 const SEVERITIES: Severity[] = ["critical", "high", "medium", "low", "info"];
 const CATEGORIES = ["kernel", "sysctl", "ssh", "filesystem"];
-const PAGE_SIZE = 50;
 
 // SEARCH_DEBOUNCE_MS is how long the search box waits after the last
 // keystroke before it queries the server (#430).
@@ -78,13 +71,13 @@ export default function SecurityPage() {
     // query once typing pauses. Clearing it applies at once.
     const debouncedQ = useDebouncedValue(q.trim(), SEARCH_DEBOUNCE_MS, isBlank);
 
-    const { findingsQuery, findings, total, totalCapped } = useFindingsPages(projectID, {
+    const pager = useFindingsPager(projectID, {
         severity: severity.length ? severity : undefined,
         category: category.length ? category : undefined,
         host_id: hostID || undefined,
         q: debouncedQ || undefined,
-        limit: PAGE_SIZE,
     });
+    const findings = pager.page?.findings ?? [];
 
     // Hosts list reused for the host-filter dropdown. React Query
     // shares the cache with FleetPage so navigating from Fleet →
@@ -113,10 +106,7 @@ export default function SecurityPage() {
             title={t("page.title")}
             subtitle={t("page.subtitle")}
             actions={
-                <RefreshButton
-                    loading={findingsQuery.isFetching}
-                    onClick={() => void findingsQuery.refetch()}
-                />
+                <RefreshButton loading={pager.isFetching} onClick={pager.refetch} />
             }
         >
             <div style={{ display: "flex", flexDirection: "column", gap: space[3] }}>
@@ -141,7 +131,7 @@ export default function SecurityPage() {
                     hasFilters={hasFilters}
                 />
 
-                {findingsQuery.error && (
+                {pager.error != null && (
                     <div
                         style={{
                             padding: `${space[2]}px ${space[3]}px`,
@@ -151,11 +141,11 @@ export default function SecurityPage() {
                             fontSize: 12,
                         }}
                     >
-                        {humanizeError(findingsQuery.error)}
+                        {humanizeError(pager.error)}
                     </div>
                 )}
 
-                {!findingsQuery.isFetching && findings.length === 0 && (
+                {!pager.isFetching && findings.length === 0 && (
                     <EmptyState
                         title={t("empty.title")}
                         description={
@@ -174,36 +164,10 @@ export default function SecurityPage() {
                     />
                 )}
 
-                <PaginationFooter
-                    total={total}
-                    totalCapped={totalCapped}
-                    hasMore={findingsQuery.hasNextPage}
-                    loadingMore={findingsQuery.isFetchingNextPage}
-                    onLoadMore={() => void findingsQuery.fetchNextPage()}
-                />
+                <FindingsPagination pager={pager} />
             </div>
         </PageShell>
     );
-}
-
-// useFindingsPages loads the findings one keyset page at a time; the
-// total comes with the first page only.
-function useFindingsPages(projectID: string, opts: ListProjectFindingsOpts) {
-    const findingsQuery = useInfiniteQuery({
-        queryKey: qk.projectSecurityFindings(projectID, opts),
-        queryFn: ({ pageParam }) =>
-            listProjectFindings(projectID, { ...opts, cursor: pageParam ?? undefined }),
-        initialPageParam: null as string | null,
-        getNextPageParam: (last) => last.next_cursor ?? null,
-    });
-    const pages = findingsQuery.data?.pages;
-    const findings = useMemo(() => pages?.flatMap((p) => p.findings) ?? [], [pages]);
-    return {
-        findingsQuery,
-        findings,
-        total: pages?.[0]?.total ?? 0,
-        totalCapped: pages?.[0]?.total_capped === true,
-    };
 }
 
 function FilterBar({
@@ -469,52 +433,6 @@ function Block({
                 <Mono size={12}>{body}</Mono>
             ) : (
                 <span style={{ whiteSpace: "pre-wrap" }}>{body}</span>
-            )}
-        </div>
-    );
-}
-
-function PaginationFooter({
-    total,
-    totalCapped,
-    hasMore,
-    loadingMore,
-    onLoadMore,
-}: {
-    total: number;
-    totalCapped: boolean;
-    hasMore: boolean;
-    loadingMore: boolean;
-    onLoadMore: () => void;
-}) {
-    const { t } = useTranslation("security");
-    if (total === 0) return null;
-    return (
-        <div
-            style={{
-                display: "flex",
-                gap: space[3],
-                alignItems: "center",
-                justifyContent: "space-between",
-                fontSize: 12,
-                color: palette.textSecondary,
-            }}
-        >
-            <span>
-                {totalCapped
-                    ? t("page.totalCountCapped", { count: total })
-                    : t("page.totalCount", { count: total })}
-            </span>
-            {hasMore && (
-                <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={onLoadMore}
-                    disabled={loadingMore}
-                >
-                    {t("pagination.loadMore")}
-                </Button>
             )}
         </div>
     );
