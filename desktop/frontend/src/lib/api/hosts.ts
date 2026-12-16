@@ -509,15 +509,18 @@ export interface ListProjectFindingsOpts {
     category?: string[];
     host_id?: string;
     q?: string;
-    page?: number;
-    page_size?: number;
+    // cursor is next_cursor from the previous page; omit for page 1.
+    cursor?: string;
+    limit?: number;
 }
 
+// One keyset page. total is sent with the first page only and stops
+// counting at a cap; total_capped marks it as a lower bound.
 export interface ProjectFindingsPage {
     findings: SecurityFinding[];
-    total: number;
-    page: number;
-    page_size: number;
+    next_cursor?: string;
+    total?: number;
+    total_capped?: boolean;
 }
 
 // getHostSecurityScan returns the latest persisted scan, or null when
@@ -590,10 +593,8 @@ export async function listProjectFindings(
     if (opts.category?.length) params.set("category", opts.category.join(","));
     if (opts.host_id) params.set("host_id", opts.host_id);
     if (opts.q) params.set("q", opts.q);
-    if (opts.page && opts.page > 0) params.set("page", String(opts.page));
-    if (opts.page_size && opts.page_size > 0) {
-        params.set("page_size", String(opts.page_size));
-    }
+    if (opts.cursor) params.set("cursor", opts.cursor);
+    if (opts.limit && opts.limit > 0) params.set("limit", String(opts.limit));
     const qs = params.toString();
     const url = `/api/v1/projects/${pid}/security-findings${qs ? "?" + qs : ""}`;
     return authJSON<ProjectFindingsPage>(url);

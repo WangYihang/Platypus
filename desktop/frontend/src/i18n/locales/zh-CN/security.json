@@ -77,13 +77,13 @@
     "page.subtitle": "本项目中所有主机的发现。",
     "page.totalCount": "共 {{count}} 条发现",
     "page.totalCount_other": "共 {{count}} 条发现",
+    "page.totalCountCapped": "超过 {{count}} 条发现",
+    "page.totalCountCapped_other": "超过 {{count}} 条发现",
     "indicator.tooltip": "{{critical}} 严重，{{high}} 高，{{medium}} 中",
     "indicator.clean": "已扫描，无问题",
     "indicator.neverScanned": "从未扫描",
     "errors.agentOffline": "代理未连接——显示的是上一次持久化的扫描结果。",
     "errors.neverScannedAgentOffline": "代理未连接，且无历史扫描记录。",
     "errors.scanFailed": "扫描失败",
-    "pagination.prev": "上一页",
-    "pagination.next": "下一页",
-    "pagination.pageOfTotal": "第 {{page}} 页 / 共 {{total}} 页"
+    "pagination.loadMore": "加载更多"
 }

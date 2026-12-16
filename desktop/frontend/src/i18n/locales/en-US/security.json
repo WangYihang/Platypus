@@ -77,13 +77,13 @@
     "page.subtitle": "Findings across every host in this project.",
     "page.totalCount": "{{count}} finding",
     "page.totalCount_other": "{{count}} findings",
+    "page.totalCountCapped": "{{count}}+ finding",
+    "page.totalCountCapped_other": "{{count}}+ findings",
     "indicator.tooltip": "{{critical}} critical, {{high}} high, {{medium}} medium",
     "indicator.clean": "Scanned, no findings",
     "indicator.neverScanned": "Never scanned",
     "errors.agentOffline": "Agent is not connected — last persisted scan shown.",
     "errors.neverScannedAgentOffline": "Agent offline and no prior scan on record.",
     "errors.scanFailed": "Scan failed",
-    "pagination.prev": "Previous",
-    "pagination.next": "Next",
-    "pagination.pageOfTotal": "Page {{page}} of {{total}}"
+    "pagination.loadMore": "Load more"
 }

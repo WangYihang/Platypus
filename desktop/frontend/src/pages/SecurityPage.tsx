@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
@@ -12,6 +12,7 @@ import { useCurrentProject } from "../layout/ProjectShell";
 import { palette, radius, space } from "../layout/theme";
 import {
     Host,
+    ListProjectFindingsOpts,
     SecurityFinding,
     Severity,
     listProjectFindings,
@@ -20,6 +21,7 @@ import { humanizeError } from "../lib/humanizeError";
 import { qk } from "../lib/queryKeys";
 import { useProjectHosts } from "../lib/queries/hosts";
 import { fromNow } from "../lib/time";
+import { useDebouncedValue } from "../lib/useDebouncedValue";
 
 import { severityTone } from "./fleet/cards/SecurityBadge";
 
@@ -46,6 +48,12 @@ const SEVERITIES: Severity[] = ["critical", "high", "medium", "low", "info"];
 const CATEGORIES = ["kernel", "sysctl", "ssh", "filesystem"];
 const PAGE_SIZE = 50;
 
+// SEARCH_DEBOUNCE_MS is how long the search box waits after the last
+// keystroke before it queries the server (#430).
+export const SEARCH_DEBOUNCE_MS = 300;
+
+const isBlank = (s: string) => s === "";
+
 // SecurityPage is the project-level cross-host findings table. The
 // per-host detail tab lives at /hosts/:id/security; this page
 // answers "show me every Critical finding in this project" with a
@@ -66,20 +74,16 @@ export default function SecurityPage() {
     const category = useMemo(() => splitParam(params.get("category")), [params]);
     const hostID = params.get("host_id") ?? "";
     const q = params.get("q") ?? "";
-    const page = Math.max(1, Number(params.get("page") ?? "1") | 0);
+    // The box (and URL) follow every keystroke; the server sees the
+    // query once typing pauses. Clearing it applies at once.
+    const debouncedQ = useDebouncedValue(q.trim(), SEARCH_DEBOUNCE_MS, isBlank);
 
-    const opts = {
+    const { findingsQuery, findings, total, totalCapped } = useFindingsPages(projectID, {
         severity: severity.length ? severity : undefined,
         category: category.length ? category : undefined,
         host_id: hostID || undefined,
-        q: q || undefined,
-        page,
-        page_size: PAGE_SIZE,
-    };
-
-    const findingsQuery = useQuery({
-        queryKey: qk.projectSecurityFindings(projectID, opts),
-        queryFn: () => listProjectFindings(projectID, opts),
+        q: debouncedQ || undefined,
+        limit: PAGE_SIZE,
     });
 
     // Hosts list reused for the host-filter dropdown. React Query
@@ -87,9 +91,6 @@ export default function SecurityPage() {
     // Security skips the round trip.
     const hostsQuery = useProjectHosts(projectID);
 
-    const total = findingsQuery.data?.total ?? 0;
-    const findings = findingsQuery.data?.findings ?? [];
-    const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
     const hasFilters =
         severity.length > 0 || category.length > 0 || hostID !== "" || q !== "";
 
@@ -103,10 +104,6 @@ export default function SecurityPage() {
             } else {
                 p.set(k, v);
             }
-        }
-        // Any filter change resets pagination.
-        if (Object.keys(next).some((k) => k !== "page")) {
-            p.delete("page");
         }
         setParams(p, { replace: true });
     }
@@ -139,7 +136,6 @@ export default function SecurityPage() {
                             category: null,
                             host_id: null,
                             q: null,
-                            page: null,
                         })
                     }
                     hasFilters={hasFilters}
@@ -180,13 +176,34 @@ export default function SecurityPage() {
 
                 <PaginationFooter
                     total={total}
-                    page={page}
-                    totalPages={totalPages}
-                    onPage={(p) => patchParams({ page: String(p) })}
+                    totalCapped={totalCapped}
+                    hasMore={findingsQuery.hasNextPage}
+                    loadingMore={findingsQuery.isFetchingNextPage}
+                    onLoadMore={() => void findingsQuery.fetchNextPage()}
                 />
             </div>
         </PageShell>
     );
+}
+
+// useFindingsPages loads the findings one keyset page at a time; the
+// total comes with the first page only.
+function useFindingsPages(projectID: string, opts: ListProjectFindingsOpts) {
+    const findingsQuery = useInfiniteQuery({
+        queryKey: qk.projectSecurityFindings(projectID, opts),
+        queryFn: ({ pageParam }) =>
+            listProjectFindings(projectID, { ...opts, cursor: pageParam ?? undefined }),
+        initialPageParam: null as string | null,
+        getNextPageParam: (last) => last.next_cursor ?? null,
+    });
+    const pages = findingsQuery.data?.pages;
+    const findings = useMemo(() => pages?.flatMap((p) => p.findings) ?? [], [pages]);
+    return {
+        findingsQuery,
+        findings,
+        total: pages?.[0]?.total ?? 0,
+        totalCapped: pages?.[0]?.total_capped === true,
+    };
 }
 
 function FilterBar({
@@ -459,14 +476,16 @@ function Block({
 
 function PaginationFooter({
     total,
-    page,
-    totalPages,
-    onPage,
+    totalCapped,
+    hasMore,
+    loadingMore,
+    onLoadMore,
 }: {
     total: number;
-    page: number;
-    totalPages: number;
-    onPage: (p: number) => void;
+    totalCapped: boolean;
+    hasMore: boolean;
+    loadingMore: boolean;
+    onLoadMore: () => void;
 }) {
     const { t } = useTranslation("security");
     if (total === 0) return null;
@@ -481,30 +500,22 @@ function PaginationFooter({
                 color: palette.textSecondary,
             }}
         >
-            <span>{t("page.totalCount", { count: total })}</span>
-            <span style={{ display: "inline-flex", gap: space[2], alignItems: "center" }}>
-                <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => onPage(page - 1)}
-                    disabled={page <= 1}
-                >
-                    {t("pagination.prev")}
-                </Button>
-                <span>
-                    {t("pagination.pageOfTotal", { page, total: totalPages })}
-                </span>
-                <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => onPage(page + 1)}
-                    disabled={page >= totalPages}
-                >
-                    {t("pagination.next")}
-                </Button>
+            <span>
+                {totalCapped
+                    ? t("page.totalCountCapped", { count: total })
+                    : t("page.totalCount", { count: total })}
             </span>
+            {hasMore && (
+                <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={onLoadMore}
+                    disabled={loadingMore}
+                >
+                    {t("pagination.loadMore")}
+                </Button>
+            )}
         </div>
     );
 }

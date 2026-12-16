@@ -269,10 +269,12 @@ func TestSecurityScans_ListFindings_FiltersAndPaging(t *testing.T) {
 	}
 
 	t.Run("severity filter", func(t *testing.T) {
-		got, total, err := db.SecurityScans().ListFindings(ctx, proj.ID,
-			storage.ListFindingsFilter{Severity: []string{storage.SeverityHigh}},
-			storage.Page{},
-		)
+		filter := storage.ListFindingsFilter{Severity: []string{storage.SeverityHigh}}
+		got, _, err := db.SecurityScans().ListFindings(ctx, proj.ID, filter)
+		if err != nil {
+			t.Fatal(err)
+		}
+		total, _, err := db.SecurityScans().CountFindings(ctx, proj.ID, filter)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -282,9 +284,8 @@ func TestSecurityScans_ListFindings_FiltersAndPaging(t *testing.T) {
 	})
 
 	t.Run("category filter", func(t *testing.T) {
-		_, total, err := db.SecurityScans().ListFindings(ctx, proj.ID,
+		total, _, err := db.SecurityScans().CountFindings(ctx, proj.ID,
 			storage.ListFindingsFilter{Category: []string{"kernel"}},
-			storage.Page{},
 		)
 		if err != nil {
 			t.Fatal(err)
@@ -297,7 +298,6 @@ func TestSecurityScans_ListFindings_FiltersAndPaging(t *testing.T) {
 	t.Run("host filter", func(t *testing.T) {
 		got, _, err := db.SecurityScans().ListFindings(ctx, proj.ID,
 			storage.ListFindingsFilter{HostID: hostB.ID},
-			storage.Page{},
 		)
 		if err != nil {
 			t.Fatal(err)
@@ -310,7 +310,6 @@ func TestSecurityScans_ListFindings_FiltersAndPaging(t *testing.T) {
 	t.Run("substring search on title", func(t *testing.T) {
 		got, _, err := db.SecurityScans().ListFindings(ctx, proj.ID,
 			storage.ListFindingsFilter{Q: "permitroot"},
-			storage.Page{},
 		)
 		if err != nil {
 			t.Fatal(err)
@@ -322,7 +321,7 @@ func TestSecurityScans_ListFindings_FiltersAndPaging(t *testing.T) {
 
 	t.Run("severity-rank ordering", func(t *testing.T) {
 		got, _, err := db.SecurityScans().ListFindings(ctx, proj.ID,
-			storage.ListFindingsFilter{}, storage.Page{},
+			storage.ListFindingsFilter{},
 		)
 		if err != nil {
 			t.Fatal(err)
@@ -341,22 +340,31 @@ func TestSecurityScans_ListFindings_FiltersAndPaging(t *testing.T) {
 		}
 	})
 
-	t.Run("paging", func(t *testing.T) {
-		// 4 findings; page_size=2 → 2 pages.
-		first, total, err := db.SecurityScans().ListFindings(ctx, proj.ID,
-			storage.ListFindingsFilter{}, storage.Page{Page: 1, PageSize: 2},
+	t.Run("keyset paging", func(t *testing.T) {
+		// 4 findings; limit=2 → 2 pages, the second without a cursor.
+		first, next, err := db.SecurityScans().ListFindings(ctx, proj.ID,
+			storage.ListFindingsFilter{Limit: 2},
 		)
-		if err != nil || len(first) != 2 || total != 4 {
-			t.Fatalf("page1: items=%d total=%d err=%v", len(first), total, err)
+		if err != nil || len(first) != 2 || next == "" {
+			t.Fatalf("page1: items=%d next=%q err=%v", len(first), next, err)
 		}
-		second, _, err := db.SecurityScans().ListFindings(ctx, proj.ID,
-			storage.ListFindingsFilter{}, storage.Page{Page: 2, PageSize: 2},
+		second, last, err := db.SecurityScans().ListFindings(ctx, proj.ID,
+			storage.ListFindingsFilter{Limit: 2, Cursor: next},
 		)
-		if err != nil || len(second) != 2 {
-			t.Fatalf("page2: items=%d err=%v", len(second), err)
+		if err != nil || len(second) != 2 || last != "" {
+			t.Fatalf("page2: items=%d next=%q err=%v", len(second), last, err)
 		}
-		if first[0].ID == second[0].ID {
-			t.Fatalf("page 1 and 2 returned the same row %q", first[0].ID)
+		if first[1].ID == second[0].ID {
+			t.Fatalf("page 1 and 2 overlap at %q", second[0].ID)
+		}
+	})
+
+	t.Run("bad cursor", func(t *testing.T) {
+		_, _, err := db.SecurityScans().ListFindings(ctx, proj.ID,
+			storage.ListFindingsFilter{Cursor: "!!"},
+		)
+		if !errors.Is(err, storage.ErrInvalidCursor) {
+			t.Fatalf("err = %v; want ErrInvalidCursor", err)
 		}
 	})
 }
@@ -383,9 +391,11 @@ func TestSecurityScans_ListFindings_OnlyLatestScanPerHost(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, total, err := db.SecurityScans().ListFindings(ctx, proj.ID,
-		storage.ListFindingsFilter{}, storage.Page{},
-	)
+	got, _, err := db.SecurityScans().ListFindings(ctx, proj.ID, storage.ListFindingsFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	total, _, err := db.SecurityScans().CountFindings(ctx, proj.ID, storage.ListFindingsFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}

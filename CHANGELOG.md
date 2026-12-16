@@ -7,6 +7,21 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Breaking changes
 
+- **#430** `GET /api/v1/projects/:pid/security-findings` pages by
+  cursor instead of page number: pass `limit` (default 50, max 200)
+  and the previous page's `next_cursor` as `cursor`; `page` and
+  `page_size` are gone and an undecodable cursor returns 400. `total`
+  is sent with the first page only, counts at most 10,000 findings and
+  sets `total_capped` beyond that (the UI shows "10,000+" and a "Load
+  more" button instead of page numbers). Rows, order and totals are the
+  same as before. The list and the hosts endpoint's scan summaries now
+  read a per-host latest-scan pointer kept up to date when a scan is
+  saved; migration 000043 fills it for existing scans. When two scans
+  of a host have the same start second, the one saved last now counts
+  as the latest everywhere. The search box waits 300ms after typing
+  before it queries. The unused `ConfigAuditsRepo.ListLeaks` and
+  `ConfigAuditsRepo.LatestSummariesForProject` are removed.
+
 - **#427** The activity log coalesces repeated reads. Listing a
   directory (`file.list`), stat-ing a path (`file.stat`) and reading
   host info (`agent.sysinfo`) by the same actor (user or token, from

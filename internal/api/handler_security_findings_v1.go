@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -23,13 +24,14 @@ func NewSecurityFindingsHandler(db *storage.DB) *SecurityFindingsHandler {
 	return &SecurityFindingsHandler{db: db}
 }
 
-// findingsPageResponse is the JSON shape for List. Mirrors the
-// storage.Page envelope but with the response-shaped finding rows.
+// findingsPageResponse is the JSON shape for List: one keyset page.
+// Total is set on the first page only (no cursor) and counts at most
+// storage.FindingsCountCap rows; TotalCapped marks a lower bound.
 type findingsPageResponse struct {
-	Findings []findingResponse `json:"findings"`
-	Total    int               `json:"total"`
-	Page     int               `json:"page"`
-	PageSize int               `json:"page_size"`
+	Findings    []findingResponse `json:"findings"`
+	NextCursor  string            `json:"next_cursor,omitempty"`
+	Total       *int              `json:"total,omitempty"`
+	TotalCapped bool              `json:"total_capped,omitempty"`
 }
 
 // List handles GET /api/v1/projects/:pid/security-findings.
@@ -40,57 +42,56 @@ type findingsPageResponse struct {
 //	category=ssh,kernel      CSV — restrict to one or more categories
 //	host_id=<uuid>           single — restrict to one host
 //	q=<substring>            case-insensitive match on title + evidence
-//	page=<n>                 1-indexed; default 1
-//	page_size=<n>            default 50, capped at 200
+//	cursor=<opaque>          next_cursor of the previous page
+//	limit=<n>                page size; default 50, capped at 200
 //
 // The storage layer restricts results to the latest scan per host so
 // the project view always shows current posture (operators don't
 // have to filter out historical noise from older scans).
 func (h *SecurityFindingsHandler) List(c *gin.Context) {
 	pid := c.Param("pid")
-	filter := storage.ListFindingsFilter{
-		HostID: c.Query("host_id"),
-		Q:      c.Query("q"),
-	}
-	if s := c.Query("severity"); s != "" {
-		filter.Severity = splitCSV(s)
-	}
-	if s := c.Query("category"); s != "" {
-		filter.Category = splitCSV(s)
-	}
-	page := storage.Page{}
-	if s := c.Query("page"); s != "" {
-		if n, err := strconv.Atoi(s); err == nil {
-			page.Page = n
-		}
-	}
-	if s := c.Query("page_size"); s != "" {
-		if n, err := strconv.Atoi(s); err == nil {
-			page.PageSize = n
-		}
-	}
+	filter := findingsFilterFromQuery(c)
+	ctx := c.Request.Context()
 
-	findings, total, err := h.db.SecurityScans().ListFindings(c.Request.Context(), pid, filter, page)
+	findings, next, err := h.db.SecurityScans().ListFindings(ctx, pid, filter)
+	if errors.Is(err, storage.ErrInvalidCursor) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid cursor"})
+		return
+	}
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "list findings"})
 		return
 	}
 	out := findingsPageResponse{
-		Findings: make([]findingResponse, 0, len(findings)),
-		Total:    total,
-		Page:     page.Page,
-		PageSize: page.PageSize,
+		Findings:   make([]findingResponse, 0, len(findings)),
+		NextCursor: next,
 	}
-	if out.Page < 1 {
-		out.Page = 1
-	}
-	if out.PageSize <= 0 {
-		out.PageSize = 50
+	if filter.Cursor == "" {
+		n, capped, err := h.db.SecurityScans().CountFindings(ctx, pid, filter)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "count findings"})
+			return
+		}
+		out.Total, out.TotalCapped = &n, capped
 	}
 	for _, f := range findings {
 		out.Findings = append(out.Findings, toFindingResponse(f, true))
 	}
 	c.JSON(http.StatusOK, out)
+}
+
+func findingsFilterFromQuery(c *gin.Context) storage.ListFindingsFilter {
+	filter := storage.ListFindingsFilter{
+		HostID:   c.Query("host_id"),
+		Q:        c.Query("q"),
+		Cursor:   c.Query("cursor"),
+		Severity: splitCSV(c.Query("severity")),
+		Category: splitCSV(c.Query("category")),
+	}
+	if n, err := strconv.Atoi(c.Query("limit")); err == nil {
+		filter.Limit = n
+	}
+	return filter
 }
 
 // RegisterV1SecurityFindingsRoutes mounts the project-scoped

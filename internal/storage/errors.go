@@ -19,3 +19,7 @@ var ErrRoleBuiltin = errors.New("storage: role is builtin and cannot be deleted"
 // surfaces the count of references so the operator can reassign
 // before retrying.
 var ErrRoleInUse = errors.New("storage: role is still assigned to users or project members")
+
+// ErrInvalidCursor is returned by keyset-paged list methods when the
+// caller's cursor does not decode. Handlers map it to a 400.
+var ErrInvalidCursor = errors.New("storage: invalid cursor")

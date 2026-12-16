@@ -45,8 +45,8 @@ func TestSecurityFindings_FilterBySeverity(t *testing.T) {
 	}
 	var resp findingsPageResponse
 	_ = json.NewDecoder(w.Body).Decode(&resp)
-	if resp.Total != 2 || len(resp.Findings) != 2 {
-		t.Fatalf("severity=high → total=%d items=%d", resp.Total, len(resp.Findings))
+	if resp.Total == nil || *resp.Total != 2 || len(resp.Findings) != 2 {
+		t.Fatalf("severity=high → total=%v items=%d", resp.Total, len(resp.Findings))
 	}
 	for _, f := range resp.Findings {
 		if f.Severity != "high" {
@@ -69,8 +69,8 @@ func TestSecurityFindings_FilterByHostAndCategory(t *testing.T) {
 		"/api/v1/projects/"+proj.ID+"/security-findings?host_id="+hostA.ID, tok, nil)
 	var resp findingsPageResponse
 	_ = json.NewDecoder(w.Body).Decode(&resp)
-	if resp.Total != 2 {
-		t.Fatalf("host filter: total=%d; want 2", resp.Total)
+	if resp.Total == nil || *resp.Total != 2 {
+		t.Fatalf("host filter: total=%v; want 2", resp.Total)
 	}
 	for _, f := range resp.Findings {
 		if f.HostID != hostA.ID {
@@ -89,16 +89,38 @@ func TestSecurityFindings_Pagination(t *testing.T) {
 		storage.SeverityMedium, storage.SeverityLow)
 
 	tok := mintBearerForUserID(t, db, admin.ID, user.RoleAdmin)
-	w := probeReqWithPath(r, "GET",
-		"/api/v1/projects/"+proj.ID+"/security-findings?page=2&page_size=2", tok, nil)
-	var resp findingsPageResponse
-	_ = json.NewDecoder(w.Body).Decode(&resp)
-	if resp.Total != 5 {
-		t.Fatalf("total=%d; want 5", resp.Total)
+	base := "/api/v1/projects/" + proj.ID + "/security-findings?limit=2"
+	var seen []string
+	url := base
+	for page := 1; ; page++ {
+		w := probeReqWithPath(r, "GET", url, tok, nil)
+		if w.Code != http.StatusOK {
+			t.Fatalf("page %d: status=%d body=%s", page, w.Code, w.Body.String())
+		}
+		var resp findingsPageResponse
+		_ = json.NewDecoder(w.Body).Decode(&resp)
+		// The total is counted on the first page only.
+		if (page == 1) != (resp.Total != nil) {
+			t.Fatalf("page %d: total=%v; want it on page 1 only", page, resp.Total)
+		}
+		if page == 1 && *resp.Total != 5 {
+			t.Fatalf("total=%d; want 5", *resp.Total)
+		}
+		for _, f := range resp.Findings {
+			seen = append(seen, f.ID)
+		}
+		if resp.NextCursor == "" {
+			break
+		}
+		url = base + "&cursor=" + resp.NextCursor
 	}
-	if resp.Page != 2 || resp.PageSize != 2 || len(resp.Findings) != 2 {
-		t.Fatalf("page=%d size=%d items=%d; want page=2 size=2 items=2",
-			resp.Page, resp.PageSize, len(resp.Findings))
+	if len(seen) != 5 || seen[0] == seen[1] {
+		t.Fatalf("walked %v; want 5 distinct findings over 3 pages", seen)
+	}
+
+	w := probeReqWithPath(r, "GET", base+"&cursor=%21%21", tok, nil)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("bad cursor: status=%d; want 400", w.Code)
 	}
 }
 
@@ -117,8 +139,8 @@ func TestSecurityFindings_ProjectIsolated(t *testing.T) {
 		"/api/v1/projects/"+prod.ID+"/security-findings", tok, nil)
 	var resp findingsPageResponse
 	_ = json.NewDecoder(w.Body).Decode(&resp)
-	if resp.Total != 1 {
-		t.Fatalf("project leak: total=%d", resp.Total)
+	if resp.Total == nil || *resp.Total != 1 {
+		t.Fatalf("project leak: total=%v", resp.Total)
 	}
 	if resp.Findings[0].Severity != "critical" {
 		t.Fatalf("returned wrong project's finding: %+v", resp.Findings[0])

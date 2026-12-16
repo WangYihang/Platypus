@@ -3,7 +3,10 @@ package storage
 import (
 	"context"
 	"database/sql"
+	"encoding/base64"
+	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -87,34 +90,30 @@ type ScanSummary struct {
 // ListFindingsFilter is the search shape for the project-level
 // Security page. Empty slices = no filter on that axis. HostID = ""
 // = all hosts. Q is a case-insensitive substring match on title
-// and evidence; empty = no text filter.
+// and evidence; empty = no text filter. Cursor is the opaque
+// NextCursor of the previous page ("" = first page); Limit is the
+// page size (0 = 50, capped at 200).
 type ListFindingsFilter struct {
 	Severity []string
 	Category []string
 	HostID   string
 	Q        string
+	Cursor   string
+	Limit    int
 }
 
-// Page narrows the result to one page of size PageSize, 1-indexed.
-// Page=0 is treated as 1; PageSize=0 falls back to 50.
-type Page struct {
-	Page     int
-	PageSize int
-}
+// FindingsCountCap bounds CountFindings so the page header never
+// counts more rows than this; a capped total is shown as "10,000+".
+const FindingsCountCap = 10000
 
-func (p Page) effective() (page, size, offset int) {
-	page = p.Page
-	if page < 1 {
-		page = 1
+func (f ListFindingsFilter) limit() int {
+	switch {
+	case f.Limit <= 0:
+		return 50
+	case f.Limit > 200:
+		return 200
 	}
-	size = p.PageSize
-	if size <= 0 {
-		size = 50
-	}
-	if size > 200 {
-		size = 200
-	}
-	return page, size, (page - 1) * size
+	return f.Limit
 }
 
 // SecurityScansRepo owns reads and writes against host_security_scans
@@ -164,11 +163,11 @@ func (r *SecurityScansRepo) Save(ctx context.Context, scan *SecurityScan, findin
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO host_security_findings (
 				id, scan_id, host_id, project_id, finding_id, check_id, category,
-				severity, title, description, evidence, remediation,
+				severity, severity_rank, title, description, evidence, remediation,
 				references_json, scanned_at_unix
-			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			f.ID, scan.ID, scan.HostID, scan.ProjectID, f.FindingID, f.CheckID, f.Category,
-			f.Severity, f.Title, f.Description, f.Evidence, f.Remediation,
+			f.Severity, severityRank(f.Severity), f.Title, f.Description, f.Evidence, f.Remediation,
 			f.ReferencesJSON, scan.StartedAtUnix,
 		); err != nil {
 			return fmt.Errorf("security_scans: insert finding %s: %w", f.FindingID, err)
@@ -191,6 +190,25 @@ func (r *SecurityScansRepo) Save(ctx context.Context, scan *SecurityScan, findin
 		scan.HostID, scan.HostID, SCAN_KEEP_PER_HOST,
 	); err != nil {
 		return fmt.Errorf("security_scans: prune retention: %w", err)
+	}
+
+	// Point the host at its newest remaining scan. Done after the prune
+	// so the pointer can never name a deleted scan; an index seek on
+	// (host_id, started_at_unix DESC).
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO host_security_latest_scans (host_id, project_id, scan_id, started_at_unix)
+		SELECT host_id, project_id, id, started_at_unix
+		  FROM host_security_scans
+		 WHERE host_id = ?
+		 ORDER BY started_at_unix DESC, rowid DESC
+		 LIMIT 1
+		ON CONFLICT(host_id) DO UPDATE SET
+		   project_id      = excluded.project_id,
+		   scan_id         = excluded.scan_id,
+		   started_at_unix = excluded.started_at_unix`,
+		scan.HostID,
+	); err != nil {
+		return fmt.Errorf("security_scans: update latest pointer: %w", err)
 	}
 
 	if err := tx.Commit(); err != nil {
@@ -266,21 +284,11 @@ func (r *SecurityScansRepo) ListScansForHost(ctx context.Context, hostID string,
 // LatestSummariesForProject returns one entry per host in projectID,
 // keyed by host_id, populated from each host's most recent scan.
 // Hosts with no scans are absent from the map (callers that need a
-// dense map per host id supply their own zero value).
+// dense map per host id supply their own zero value). Reads the
+// latest-scan pointer, so it costs one index range plus one primary-key
+// lookup per scanned host, whatever the retained history.
 func (r *SecurityScansRepo) LatestSummariesForProject(ctx context.Context, projectID string) (map[string]ScanSummary, error) {
-	// Pick the latest scan per host via a correlated MAX subquery.
-	// The (host_id, started_at_unix DESC) index keeps this O(log n)
-	// per host.
-	rows, err := r.db.QueryContext(ctx, `
-		SELECT s.host_id, s.id, s.started_at_unix,
-		       s.finding_count_critical, s.finding_count_high,
-		       s.finding_count_medium, s.finding_count_low, s.finding_count_info
-		  FROM host_security_scans s
-		 WHERE s.project_id = ?
-		   AND s.started_at_unix = (
-		       SELECT MAX(started_at_unix) FROM host_security_scans
-		        WHERE host_id = s.host_id
-		   )`, projectID)
+	rows, err := r.db.QueryContext(ctx, latestSummariesSQL, projectID)
 	if err != nil {
 		return nil, err
 	}
@@ -303,23 +311,101 @@ func (r *SecurityScansRepo) LatestSummariesForProject(ctx context.Context, proje
 	return out, rows.Err()
 }
 
+const latestSummariesSQL = `
+	SELECT s.host_id, s.id, s.started_at_unix,
+	       s.finding_count_critical, s.finding_count_high,
+	       s.finding_count_medium, s.finding_count_low, s.finding_count_info
+	  FROM host_security_latest_scans l
+	  JOIN host_security_scans s ON s.id = l.scan_id
+	 WHERE l.project_id = ?`
+
 // ListFindings powers the project-level Security page. Restricted
-// to the latest scan per host on the server side so the fleet view
-// always shows current posture, never historical noise. Returns the
-// findings page plus the total count for pagination.
-func (r *SecurityScansRepo) ListFindings(ctx context.Context, projectID string, filter ListFindingsFilter, page Page) ([]*SecurityFinding, int, error) {
-	conds := []string{"f.project_id = ?"}
+// to the latest scan per host (through the latest-scan pointer) so the
+// fleet view always shows current posture, never historical noise.
+// Rows come in (severity rank, scanned_at DESC, id) order, one keyset
+// page at a time; nextCursor is "" on the last page.
+func (r *SecurityScansRepo) ListFindings(ctx context.Context, projectID string, filter ListFindingsFilter) ([]*SecurityFinding, string, error) {
+	query, args, err := listFindingsQuery(projectID, filter)
+	if err != nil {
+		return nil, "", err
+	}
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, "", err
+	}
+	defer func() { _ = rows.Close() }()
+	out := make([]*SecurityFinding, 0, filter.limit())
+	for rows.Next() {
+		f, err := scanFindingRow(rows)
+		if err != nil {
+			return nil, "", err
+		}
+		out = append(out, f)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, "", err
+	}
+	next := ""
+	if len(out) > filter.limit() {
+		out = out[:filter.limit()]
+		next = encodeFindingCursor(out[len(out)-1])
+	}
+	return out, next, nil
+}
+
+// CountFindings returns how many findings match filter (ignoring
+// Cursor and Limit), counting at most FindingsCountCap rows; capped
+// is true when more match and n is then FindingsCountCap.
+func (r *SecurityScansRepo) CountFindings(ctx context.Context, projectID string, filter ListFindingsFilter) (n int, capped bool, err error) {
+	filter.Cursor = ""
+	where, args := findingsWhere(projectID, filter)
+	args = append(args, FindingsCountCap+1)
+	if err := r.db.QueryRowContext(ctx,
+		`SELECT COUNT(1) FROM (SELECT 1 `+findingsFrom+` WHERE `+where+` LIMIT ?)`, args...,
+	).Scan(&n); err != nil {
+		return 0, false, err
+	}
+	if n > FindingsCountCap {
+		return FindingsCountCap, true, nil
+	}
+	return n, false, nil
+}
+
+// findingsFrom joins each host's latest scan (the pointer row) to that
+// scan's findings: an index range on (project_id) and an index seek on
+// (scan_id, severity_rank, id) per scanned host.
+const findingsFrom = `FROM host_security_latest_scans l
+	JOIN host_security_findings f ON f.scan_id = l.scan_id`
+
+// listFindingsQuery builds the page query: the filter, the keyset
+// predicate after the cursor, and one extra row to detect a next page.
+func listFindingsQuery(projectID string, filter ListFindingsFilter) (string, []any, error) {
+	where, args := findingsWhere(projectID, filter)
+	if filter.Cursor != "" {
+		c, err := decodeFindingCursor(filter.Cursor)
+		if err != nil {
+			return "", nil, fmt.Errorf("%w: %v", ErrInvalidCursor, err)
+		}
+		where += ` AND (f.severity_rank > ?
+		     OR (f.severity_rank = ? AND f.scanned_at_unix < ?)
+		     OR (f.severity_rank = ? AND f.scanned_at_unix = ? AND f.id > ?))`
+		args = append(args, c.rank, c.rank, c.scannedAt, c.rank, c.scannedAt, c.id)
+	}
+	args = append(args, filter.limit()+1)
+	return findingSelectColumns + ` ` + findingsFrom + `
+		 WHERE ` + where + `
+		 ORDER BY f.severity_rank, f.scanned_at_unix DESC, f.id
+		 LIMIT ?`, args, nil
+}
+
+// findingsWhere renders the filter (without the keyset predicate).
+func findingsWhere(projectID string, filter ListFindingsFilter) (string, []any) {
+	conds := []string{"l.project_id = ?"}
 	args := []any{projectID}
-
-	// Scope to latest scan per host — the same correlated MAX shape
-	// LatestSummariesForProject uses.
-	conds = append(conds, `f.scan_id = (
-		SELECT id FROM host_security_scans s
-		 WHERE s.host_id = f.host_id
-		 ORDER BY s.started_at_unix DESC
-		 LIMIT 1
-	)`)
-
+	if filter.HostID != "" {
+		conds = append(conds, "l.host_id = ?")
+		args = append(args, filter.HostID)
+	}
 	if len(filter.Severity) > 0 {
 		conds = append(conds, "f.severity IN ("+placeholders(len(filter.Severity))+")")
 		for _, s := range filter.Severity {
@@ -332,57 +418,62 @@ func (r *SecurityScansRepo) ListFindings(ctx context.Context, projectID string, 
 			args = append(args, c)
 		}
 	}
-	if filter.HostID != "" {
-		conds = append(conds, "f.host_id = ?")
-		args = append(args, filter.HostID)
-	}
 	if q := strings.TrimSpace(filter.Q); q != "" {
 		conds = append(conds, "(LOWER(f.title) LIKE ? OR LOWER(f.evidence) LIKE ?)")
 		needle := "%" + strings.ToLower(q) + "%"
 		args = append(args, needle, needle)
 	}
+	return strings.Join(conds, " AND "), args
+}
 
-	where := strings.Join(conds, " AND ")
+// findingCursor is the keyset position of the last row of a page.
+type findingCursor struct {
+	rank      int
+	scannedAt int64
+	id        string
+}
 
-	// Count first — bounded query that doesn't move pages around as
-	// the caller paginates. Uses the same WHERE so filters apply.
-	var total int
-	if err := r.db.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM host_security_findings f WHERE `+where, args...,
-	).Scan(&total); err != nil {
-		return nil, 0, err
-	}
+func encodeFindingCursor(f *SecurityFinding) string {
+	raw := fmt.Sprintf("%d|%d|%s", severityRank(f.Severity), f.ScannedAtUnix, f.ID)
+	return base64.RawURLEncoding.EncodeToString([]byte(raw))
+}
 
-	_, size, offset := page.effective()
-	args = append(args, size, offset)
-	rows, err := r.db.QueryContext(ctx,
-		findingSelectColumns+` FROM host_security_findings f
-		 WHERE `+where+`
-		 ORDER BY CASE f.severity
-		     WHEN 'critical' THEN 0
-		     WHEN 'high'     THEN 1
-		     WHEN 'medium'   THEN 2
-		     WHEN 'low'      THEN 3
-		     WHEN 'info'     THEN 4
-		     ELSE 5
-		 END,
-		 f.scanned_at_unix DESC,
-		 f.id ASC
-		 LIMIT ? OFFSET ?`, args...,
-	)
+func decodeFindingCursor(s string) (findingCursor, error) {
+	raw, err := base64.RawURLEncoding.DecodeString(s)
 	if err != nil {
-		return nil, 0, err
+		return findingCursor{}, err
 	}
-	defer func() { _ = rows.Close() }()
-	var out []*SecurityFinding
-	for rows.Next() {
-		f, err := scanFindingRow(rows)
-		if err != nil {
-			return nil, 0, err
-		}
-		out = append(out, f)
+	parts := strings.SplitN(string(raw), "|", 3)
+	if len(parts) != 3 {
+		return findingCursor{}, errors.New("cursor format")
 	}
-	return out, total, rows.Err()
+	rank, err := strconv.Atoi(parts[0])
+	if err != nil {
+		return findingCursor{}, err
+	}
+	at, err := strconv.ParseInt(parts[1], 10, 64)
+	if err != nil {
+		return findingCursor{}, err
+	}
+	return findingCursor{rank: rank, scannedAt: at, id: parts[2]}, nil
+}
+
+// severityRank is the sort position stored in severity_rank; it must
+// match the CASE in migration 000043.
+func severityRank(severity string) int {
+	switch severity {
+	case SeverityCritical:
+		return 0
+	case SeverityHigh:
+		return 1
+	case SeverityMedium:
+		return 2
+	case SeverityLow:
+		return 3
+	case SeverityInfo:
+		return 4
+	}
+	return 5
 }
 
 // --- internals ----------------------------------------------------
@@ -421,9 +512,11 @@ func scanFindingRow(row interface{ Scan(...any) error }) (*SecurityFinding, erro
 	return &f, nil
 }
 
+// latestScanRow breaks started_at ties the way the latest-scan pointer
+// does (last saved wins), so the host tab and the fleet summary agree.
 func (r *SecurityScansRepo) latestScanRow(ctx context.Context, hostID string) (*SecurityScan, error) {
 	row := r.db.QueryRowContext(ctx,
-		scanSelectColumns+` FROM host_security_scans WHERE host_id = ? ORDER BY started_at_unix DESC LIMIT 1`,
+		scanSelectColumns+` FROM host_security_scans WHERE host_id = ? ORDER BY started_at_unix DESC, rowid DESC LIMIT 1`,
 		hostID,
 	)
 	s, err := scanScanRow(row)

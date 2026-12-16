@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"strings"
 )
 
 // Risk values for ConfigLeak.Risk. Mirrors the agent-side
@@ -66,26 +65,6 @@ type RiskCounts struct {
 	Medium int `json:"medium"`
 	Low    int `json:"low"`
 	Info   int `json:"info"`
-}
-
-// AuditSummary is the per-host snapshot the hosts list endpoint
-// returns for the Config tab badges. Hosts that have never been
-// audited are absent from the map ("never audited" must stay UI-
-// distinct from "audited and clean").
-type AuditSummary struct {
-	AuditID       string     `json:"audit_id"`
-	StartedAtUnix int64      `json:"started_at_unix"`
-	Counts        RiskCounts `json:"counts"`
-}
-
-// ListLeaksFilter is the search shape for the project-level Config
-// page. Empty slices = no filter on that axis. HostID = "" = all
-// hosts. Q is case-insensitive substring match on title and location.
-type ListLeaksFilter struct {
-	Risk     []string
-	Category []string
-	HostID   string
-	Q        string
 }
 
 // ConfigAuditsRepo owns reads and writes against host_config_audits +
@@ -226,118 +205,6 @@ func (r *ConfigAuditsRepo) ListAuditsForHost(ctx context.Context, hostID string,
 		out = append(out, a)
 	}
 	return out, rows.Err()
-}
-
-// LatestSummariesForProject returns one entry per host in projectID,
-// keyed by host_id, populated from each host's most recent audit.
-// Hosts with no audits are absent from the map.
-func (r *ConfigAuditsRepo) LatestSummariesForProject(ctx context.Context, projectID string) (map[string]AuditSummary, error) {
-	rows, err := r.db.QueryContext(ctx, `
-		SELECT a.host_id, a.id, a.started_at_unix,
-		       a.leak_count_high, a.leak_count_medium,
-		       a.leak_count_low, a.leak_count_info
-		  FROM host_config_audits a
-		 WHERE a.project_id = ?
-		   AND a.started_at_unix = (
-		       SELECT MAX(started_at_unix) FROM host_config_audits
-		        WHERE host_id = a.host_id
-		   )`, projectID)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-	out := map[string]AuditSummary{}
-	for rows.Next() {
-		var (
-			hostID  string
-			summary AuditSummary
-		)
-		if err := rows.Scan(
-			&hostID, &summary.AuditID, &summary.StartedAtUnix,
-			&summary.Counts.High, &summary.Counts.Medium,
-			&summary.Counts.Low, &summary.Counts.Info,
-		); err != nil {
-			return nil, err
-		}
-		out[hostID] = summary
-	}
-	return out, rows.Err()
-}
-
-// ListLeaks powers the project-level Config page. Restricted to the
-// latest audit per host so the fleet view always reflects current
-// posture.
-func (r *ConfigAuditsRepo) ListLeaks(ctx context.Context, projectID string, filter ListLeaksFilter, page Page) ([]*ConfigLeak, int, error) {
-	conds := []string{"l.project_id = ?"}
-	args := []any{projectID}
-
-	conds = append(conds, `l.audit_id = (
-		SELECT id FROM host_config_audits a
-		 WHERE a.host_id = l.host_id
-		 ORDER BY a.started_at_unix DESC
-		 LIMIT 1
-	)`)
-
-	if len(filter.Risk) > 0 {
-		conds = append(conds, "l.risk IN ("+placeholders(len(filter.Risk))+")")
-		for _, s := range filter.Risk {
-			args = append(args, s)
-		}
-	}
-	if len(filter.Category) > 0 {
-		conds = append(conds, "l.category IN ("+placeholders(len(filter.Category))+")")
-		for _, c := range filter.Category {
-			args = append(args, c)
-		}
-	}
-	if filter.HostID != "" {
-		conds = append(conds, "l.host_id = ?")
-		args = append(args, filter.HostID)
-	}
-	if q := strings.TrimSpace(filter.Q); q != "" {
-		conds = append(conds, "(LOWER(l.title) LIKE ? OR LOWER(l.location) LIKE ?)")
-		needle := "%" + strings.ToLower(q) + "%"
-		args = append(args, needle, needle)
-	}
-
-	where := strings.Join(conds, " AND ")
-
-	var total int
-	if err := r.db.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM host_config_leaks l WHERE `+where, args...,
-	).Scan(&total); err != nil {
-		return nil, 0, err
-	}
-
-	_, size, offset := page.effective()
-	args = append(args, size, offset)
-	rows, err := r.db.QueryContext(ctx,
-		leakSelectColumns+` FROM host_config_leaks l
-		 WHERE `+where+`
-		 ORDER BY CASE l.risk
-		     WHEN 'high'   THEN 0
-		     WHEN 'medium' THEN 1
-		     WHEN 'low'    THEN 2
-		     WHEN 'info'   THEN 3
-		     ELSE 4
-		 END,
-		 l.scanned_at_unix DESC,
-		 l.id ASC
-		 LIMIT ? OFFSET ?`, args...,
-	)
-	if err != nil {
-		return nil, 0, err
-	}
-	defer func() { _ = rows.Close() }()
-	var out []*ConfigLeak
-	for rows.Next() {
-		l, err := scanLeakRow(rows)
-		if err != nil {
-			return nil, 0, err
-		}
-		out = append(out, l)
-	}
-	return out, total, rows.Err()
 }
 
 // --- internals ----------------------------------------------------
