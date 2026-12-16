@@ -30,9 +30,12 @@ vi.mock("../../lib/api/agents/plugins", () => ({
     listPlugins: vi.fn(),
     enablePlugin: vi.fn(),
     uninstallPlugin: vi.fn(),
-    pluginLogs: vi.fn(),
     installFromSystem: vi.fn(),
     getPluginCompat: vi.fn(),
+}));
+
+vi.mock("../../lib/api/hostLogs", () => ({
+    hostLogs: vi.fn(),
 }));
 
 vi.mock("../../lib/api/system_plugins", () => ({
@@ -43,10 +46,10 @@ import {
     listPlugins,
     enablePlugin,
     uninstallPlugin,
-    pluginLogs,
     installFromSystem,
     getPluginCompat,
 } from "../../lib/api/agents/plugins";
+import { hostLogs } from "../../lib/api/hostLogs";
 import { listSystemPlugins } from "../../lib/api/system_plugins";
 import PluginsTab from "./PluginsTab";
 
@@ -80,7 +83,7 @@ const mocked = {
     listPlugins: vi.mocked(listPlugins),
     enablePlugin: vi.mocked(enablePlugin),
     uninstallPlugin: vi.mocked(uninstallPlugin),
-    pluginLogs: vi.mocked(pluginLogs),
+    hostLogs: vi.mocked(hostLogs),
     installFromSystem: vi.mocked(installFromSystem),
     listSystemPlugins: vi.mocked(listSystemPlugins),
     getPluginCompat: vi.mocked(getPluginCompat),
@@ -93,7 +96,7 @@ beforeEach(() => {
     mocked.listPlugins.mockReset();
     mocked.enablePlugin.mockReset();
     mocked.uninstallPlugin.mockReset();
-    mocked.pluginLogs.mockReset();
+    mocked.hostLogs.mockReset();
     mocked.installFromSystem.mockReset();
     mocked.listSystemPlugins.mockReset();
     // Default: empty system catalog so the legacy specs don't have

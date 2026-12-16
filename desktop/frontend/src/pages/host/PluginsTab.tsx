@@ -78,14 +78,14 @@ interface Props {
 // PluginsTab is the per-host plugin management surface. It lists what
 // the agent reports as installed, lets the operator toggle each one
 // enabled/disabled, uninstall (with optional state purge), and tail
-// the per-plugin log ring.
+// the plugin's forwarded logs (served from the server, #418).
 //
 // Install-from-marketplace lives in a sibling iteration; that flow
 // reuses the CapabilityConfirmDialog from components/ and posts to
 // the same `/plugins` endpoint this tab reads from.
 export default function PluginsTab({
     projectID,
-    hostID: _hostID,
+    hostID,
     agentID,
     hostOS,
     active,
@@ -439,7 +439,7 @@ export default function PluginsTab({
 
             <PluginLogsDrawer
                 projectID={projectID}
-                agentID={agentID}
+                hostID={hostID}
                 plugin={logsTarget}
                 onClose={() => setLogsTarget(null)}
             />

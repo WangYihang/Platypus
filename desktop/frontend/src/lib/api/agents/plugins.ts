@@ -21,20 +21,8 @@ export interface InstalledPlugin {
     publisher_key_id: string;
 }
 
-/** One log entry from the agent's per-plugin in-memory ring. */
-export interface PluginLogEntry {
-    unix_nano: number;
-    level: string;
-    message: string;
-    correlation_id?: string;
-}
-
 interface ListResponse {
     plugins: InstalledPlugin[];
-}
-
-interface LogsResponse {
-    entries: PluginLogEntry[];
 }
 
 interface OkResponse {
@@ -235,24 +223,6 @@ export async function installFromSystem(
             }),
         },
     );
-}
-
-/**
- * Tail the most recent N log entries from the agent's in-memory ring
- * for one plugin. tail=0 returns whatever's currently buffered (cap
- * decided agent-side).
- */
-export async function pluginLogs(
-    pid: string,
-    agentID: string,
-    pluginID: string,
-    tail = 0,
-): Promise<PluginLogEntry[]> {
-    const url =
-        `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentID)}/plugins/${encodeURIComponent(pluginID)}/logs` +
-        (tail > 0 ? `?tail=${tail}` : "");
-    const r = await authJSON<LogsResponse>(url);
-    return r.entries ?? [];
 }
 
 // ---------------------------------------------------------------------------

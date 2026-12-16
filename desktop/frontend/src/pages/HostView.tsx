@@ -49,6 +49,7 @@ import {
     type PluginUIEntry,
 } from "./host/plugins/registry";
 import BottomPanel, { BottomTab } from "./host/BottomPanel";
+import HostLogsView from "./host/logs/HostLogsView";
 import HostHeaderBar from "./host/HostHeaderBar";
 import { HostContextProvider } from "./host/HostContext";
 import ProcessesTab from "./host/ProcessesTab";
@@ -520,20 +521,48 @@ export default function HostView({ projectID, hostID }: Props) {
                         height={bottomHeight}
                         onHeightChange={setBottomHeight}
                     >
-                        {bottomTab === "processes" && (
-                            <div style={{ padding: space[3] }}>
-                                <ProcessesTab
-                                    projectID={projectID}
-                                    hostID={hostID}
-                                    agentID={agentID}
-                                    active={bottomOpen && bottomTab === "processes"}
-                                />
-                            </div>
-                        )}
+                        <BottomPanelBody
+                            tab={bottomTab}
+                            open={bottomOpen}
+                            projectID={projectID}
+                            hostID={hostID}
+                            agentID={agentID}
+                        />
                     </BottomPanel>
                 </div>
                 </HostContextProvider>
             </div>
+        </div>
+    );
+}
+
+// BottomPanelBody renders the active bottom-panel tab. Only the active
+// tab mounts, and it polls only while the panel is open.
+function BottomPanelBody({
+    tab,
+    open,
+    projectID,
+    hostID,
+    agentID,
+}: {
+    tab: BottomTab;
+    open: boolean;
+    projectID: string;
+    hostID: string;
+    agentID: string;
+}) {
+    return (
+        <div style={{ padding: space[3] }}>
+            {tab === "processes" ? (
+                <ProcessesTab
+                    projectID={projectID}
+                    hostID={hostID}
+                    agentID={agentID}
+                    active={open}
+                />
+            ) : (
+                <HostLogsView projectID={projectID} hostID={hostID} active={open} />
+            )}
         </div>
     );
 }

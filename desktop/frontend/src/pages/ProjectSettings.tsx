@@ -11,6 +11,7 @@ import { useCurrentProject, useShell } from "../layout/ProjectShell";
 import { palette, space } from "../layout/theme";
 import { deleteProject } from "../lib/api";
 import { humanizeError } from "../lib/humanizeError";
+import LogForwardingCard from "./settings/LogForwardingCard";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -25,15 +26,15 @@ import {
 } from "@/components/ui/alert-dialog";
 
 // ProjectSettings hosts the *project-scoped, server-side* settings:
-// identity (read-only here) + danger zone. Browser-local preferences
-// (UI density, terminal font, default Fleet view, …) used to share
+// identity (read-only here), agent log forwarding and the danger
+// zone. Browser-local preferences (UI density, terminal font, default
+// Fleet view, …) used to share
 // this page via tabs but they're now at /preferences — moving them
 // resolved the "Project · {slug}" subtitle lying about prefs that
 // were actually browser-scoped.
 //
-// Re-introduce a TabsList here only when a second project-scoped
-// section lands (webhooks, audit retention, etc.). One section reads
-// cleanest as a tab-less stack.
+// Re-introduce a TabsList here only when the stack of cards grows
+// past what reads cleanly on one page.
 export default function ProjectSettings() {
     const project = useCurrentProject();
     const { refresh } = useShell();
@@ -75,6 +76,12 @@ export default function ProjectSettings() {
                             ]}
                         />
                     </Card>
+
+                    <LogForwardingCard
+                        projectID={project.id}
+                        level={project.log_forward_level ?? "warn"}
+                        onChanged={refresh}
+                    />
 
                     <Card
                         header={

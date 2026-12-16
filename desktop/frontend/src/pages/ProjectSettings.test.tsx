@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
 // ProjectSettings used to host four tabs — Identity (project-scoped) and
@@ -10,22 +10,33 @@ import { MemoryRouter } from "react-router-dom";
 // project-scoped surface: project identity + danger zone, no browser
 // preferences leaking in.
 
+const refresh = vi.fn();
+
+vi.mock("../lib/api/projects", async (orig) => ({
+    ...(await orig<typeof import("../lib/api/projects")>()),
+    setProjectLogForwardLevel: vi.fn(),
+}));
+
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
 vi.mock("../layout/ProjectShell", () => {
     return {
         useCurrentProject: () => ({
             id: "p1",
             slug: "test-project",
             name: "Test Project",
+            log_forward_level: "warn",
         }),
         useShell: () => ({
             projects: [],
             project: { id: "p1", slug: "test-project", name: "Test Project" },
-            refresh: vi.fn(),
+            refresh,
             loading: false,
         }),
     };
 });
 
+import { setProjectLogForwardLevel } from "../lib/api/projects";
 import ProjectSettings from "./ProjectSettings";
 
 function renderInRouter(ui: React.ReactElement) {
@@ -58,5 +69,20 @@ describe("<ProjectSettings>", () => {
         expect(screen.queryByRole("tab", { name: /display/i })).toBeNull();
         expect(screen.queryByRole("tab", { name: /^terminal$/i })).toBeNull();
         expect(screen.queryByRole("tab", { name: /behaviour/i })).toBeNull();
+    });
+
+    it("sets the project's log forwarding level and explains what is forwarded", async () => {
+        vi.mocked(setProjectLogForwardLevel).mockResolvedValue({} as never);
+        renderInRouter(<ProjectSettings />);
+        expect(screen.getByText("Log forwarding")).toBeInTheDocument();
+        expect(screen.getByText(/encrypted agent link/)).toBeInTheDocument();
+        const select = screen.getByRole("combobox");
+        expect(select).toHaveValue("warn");
+        fireEvent.change(select, { target: { value: "info" } });
+        await waitFor(() =>
+            expect(setProjectLogForwardLevel).toHaveBeenCalledWith("p1", "info"),
+        );
+        await waitFor(() => expect(refresh).toHaveBeenCalled());
+        expect(select).toHaveValue("info");
     });
 });

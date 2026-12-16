@@ -1,4 +1,5 @@
 import { authFetch, authJSON } from "../auth";
+import type { LogForwardLevel } from "./hostLogs";
 
 export interface Project {
     id: string;
@@ -12,6 +13,11 @@ export interface Project {
      * on — cast files can contain pasted secrets.
      */
     ai_summaries_enabled: boolean;
+    /**
+     * Lowest level of agent and plugin log lines the project's agents
+     * forward to the server. "warn" unless an admin changed it.
+     */
+    log_forward_level?: LogForwardLevel;
 }
 
 export interface ProjectMember {
@@ -46,6 +52,21 @@ export async function setProjectAISummaries(
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ai_summaries_enabled: enabled }),
+    });
+}
+
+/**
+ * Set the project's log forwarding level. The server pushes it to
+ * every connected agent at once; no reinstall. Requires project-admin.
+ */
+export async function setProjectLogForwardLevel(
+    pid: string,
+    level: LogForwardLevel,
+): Promise<Project> {
+    return authJSON<Project>(`/api/v1/projects/${pid}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ log_forward_level: level }),
     });
 }
 

@@ -21,6 +21,7 @@ import enCommon from "./locales/en-US/common.json";
 import enFiles from "./locales/en-US/files.json";
 import enLayout from "./locales/en-US/layout.json";
 import enLogin from "./locales/en-US/login.json";
+import enLogs from "./locales/en-US/logs.json";
 import enOnboarding from "./locales/en-US/onboarding.json";
 import enPreferences from "./locales/en-US/preferences.json";
 import enProjectOverview from "./locales/en-US/projectOverview.json";
@@ -30,6 +31,7 @@ import zhCommon from "./locales/zh-CN/common.json";
 import zhFiles from "./locales/zh-CN/files.json";
 import zhLayout from "./locales/zh-CN/layout.json";
 import zhLogin from "./locales/zh-CN/login.json";
+import zhLogs from "./locales/zh-CN/logs.json";
 import zhOnboarding from "./locales/zh-CN/onboarding.json";
 import zhPreferences from "./locales/zh-CN/preferences.json";
 import zhProjectOverview from "./locales/zh-CN/projectOverview.json";
@@ -63,6 +65,7 @@ export const i18nReady = i18n
             "files",
             "layout",
             "login",
+            "logs",
             "onboarding",
             "preferences",
             "projectOverview",
@@ -80,6 +83,7 @@ export const i18nReady = i18n
                 files: enFiles,
                 layout: enLayout,
                 login: enLogin,
+                logs: enLogs,
                 onboarding: enOnboarding,
                 preferences: enPreferences,
                 projectOverview: enProjectOverview,
@@ -90,6 +94,7 @@ export const i18nReady = i18n
                 files: zhFiles,
                 layout: zhLayout,
                 login: zhLogin,
+                logs: zhLogs,
                 onboarding: zhOnboarding,
                 preferences: zhPreferences,
                 projectOverview: zhProjectOverview,

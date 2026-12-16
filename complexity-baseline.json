@@ -693,7 +693,7 @@
       "metric": "cyclomatic",
       "file": "desktop/frontend/src/pages/HostView.tsx",
       "func": "HostView",
-      "score": 33
+      "score": 31
     },
     {
       "lang": "ts",

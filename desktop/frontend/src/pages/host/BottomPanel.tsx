@@ -1,9 +1,10 @@
 import { ReactNode, useEffect } from "react";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { palette, space } from "../../layout/theme";
 
-export type BottomTab = "processes";
+export type BottomTab = "processes" | "logs";
 
 interface Props {
     open: boolean;
@@ -22,9 +23,10 @@ const MAX_FRACTION = 0.7;
 
 // BottomPanel is the VSCode-style "peek-while-editing" surface inside
 // HostView. Default collapsed; click the header or press a future
-// keybind to expand. Tab inside it (Processes) mirrors the activity
-// of the same name — same data, but framed for a quick glance rather
-// than a full-pane focus.
+// keybind to expand. The Processes tab mirrors the activity of the
+// same name — same data, but framed for a quick glance rather than a
+// full-pane focus. The Logs tab shows the lines the host's agent
+// forwarded to the server (#418).
 //
 // We deliberately do NOT host a Terminal tab here; the existing
 // global TerminalDrawer (mounted at the shell level via
@@ -41,6 +43,7 @@ export default function BottomPanel({
     onHeightChange,
     children,
 }: Props) {
+    const { t } = useTranslation("logs");
     // Clamp the panel height to a comfortable range so dragging the
     // splitter can't shrink it below the header strip or eat the
     // ActivityPane entirely.
@@ -73,6 +76,14 @@ export default function BottomPanel({
                 onClick={() => {
                     if (!open) onToggle();
                     onActiveTabChange("processes");
+                }}
+            />
+            <PanelTab
+                label={t("tab.label")}
+                active={open && activeTab === "logs"}
+                onClick={() => {
+                    if (!open) onToggle();
+                    onActiveTabChange("logs");
                 }}
             />
             <span style={{ flex: 1 }} />
