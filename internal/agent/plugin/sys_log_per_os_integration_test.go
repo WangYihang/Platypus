@@ -12,7 +12,7 @@ import (
 // matrix.
 
 func TestSysLogDarwin_Manifest(t *testing.T) {
-	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-log-darwin", "1.0.0")
+	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-log-darwin", stagedVersion(t, "com.platypus.sys-log-darwin"))
 	m, err := plugin.ParseManifest(manifestBytes)
 	if err != nil {
 		t.Fatalf("parse: %v", err)
@@ -30,7 +30,7 @@ func TestSysLogDarwin_Manifest(t *testing.T) {
 }
 
 func TestSysLogWindows_Manifest(t *testing.T) {
-	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-log-windows", "1.0.0")
+	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-log-windows", stagedVersion(t, "com.platypus.sys-log-windows"))
 	m, err := plugin.ParseManifest(manifestBytes)
 	if err != nil {
 		t.Fatalf("parse: %v", err)

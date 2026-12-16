@@ -16,7 +16,7 @@ import (
 func installSysProcsDarwin(t *testing.T) *plugin.Registry {
 	t.Helper()
 	const id = "com.platypus.sys-procs-darwin"
-	const ver = "1.0.0"
+	ver := stagedVersion(t, id)
 	wasm := stagedWasmBytes(t, id, ver, "sys_procs_darwin.wasm")
 	manifestBytes := stagedManifestBytes(t, id, ver)
 
@@ -63,7 +63,7 @@ func installSysProcsDarwin(t *testing.T) *plugin.Registry {
 // reconciler-friendly os_targets, lang flag, the single RPC + the
 // CapExec allowlist for `/bin/ps`.
 func TestSysProcsDarwin_Manifest(t *testing.T) {
-	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-procs-darwin", "1.0.0")
+	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-procs-darwin", stagedVersion(t, "com.platypus.sys-procs-darwin"))
 	m, err := plugin.ParseManifest(manifestBytes)
 	if err != nil {
 		t.Fatalf("parse: %v", err)

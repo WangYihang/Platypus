@@ -21,8 +21,8 @@ import (
 // silently skipping.
 func installSysInfo(t *testing.T) *plugin.Registry {
 	t.Helper()
-	wasm := stagedWasmBytes(t, "com.platypus.sys-info", "2.0.0", "sys_info_plugin.wasm")
-	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-info", "2.0.0")
+	wasm := stagedWasmBytes(t, "com.platypus.sys-info", stagedVersion(t, "com.platypus.sys-info"), "sys_info_plugin.wasm")
+	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-info", stagedVersion(t, "com.platypus.sys-info"))
 
 	pluginRoot := t.TempDir()
 	paths := plugin.NewPaths(pluginRoot)
@@ -57,7 +57,7 @@ func installSysInfo(t *testing.T) *plugin.Registry {
 
 	if err := reg.InstallFromBytes(context.Background(), plugin.InstallParams{
 		PluginID:            "com.platypus.sys-info",
-		Version:             "2.0.0",
+		Version:             stagedVersion(t, "com.platypus.sys-info"),
 		PublisherPubkey:     []byte(plugin.EncodePublicKey(pk, "")),
 		Manifest:            []byte(manifestStr),
 		Wasm:                wasm,

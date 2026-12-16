@@ -24,7 +24,7 @@ import (
 func installSysSystemd(t *testing.T) *plugin.Registry {
 	t.Helper()
 	const id = "com.platypus.sys-systemd-linux"
-	const ver = "1.0.0"
+	ver := stagedVersion(t, id)
 	wasm := stagedWasmBytes(t, id, ver, "sys_systemd_linux.wasm")
 	manifestBytes := stagedManifestBytes(t, id, ver)
 
@@ -71,7 +71,7 @@ func installSysSystemd(t *testing.T) *plugin.Registry {
 // plumbing end-to-end via the staged artefact: the parsed manifest
 // must declare os_targets=[linux] and lang=rust.
 func TestSysSystemd_Manifest_OSTargetsLinux(t *testing.T) {
-	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-systemd-linux", "1.0.0")
+	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-systemd-linux", stagedVersion(t, "com.platypus.sys-systemd-linux"))
 	m, err := plugin.ParseManifest(manifestBytes)
 	if err != nil {
 		t.Fatalf("parse: %v", err)

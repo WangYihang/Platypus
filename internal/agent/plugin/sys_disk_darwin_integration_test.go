@@ -14,7 +14,7 @@ import (
 func installSysDiskDarwin(t *testing.T) *plugin.Registry {
 	t.Helper()
 	const id = "com.platypus.sys-disk-darwin"
-	const ver = "1.0.0"
+	ver := stagedVersion(t, id)
 	wasm := stagedWasmBytes(t, id, ver, "sys_disk_darwin.wasm")
 	manifestBytes := stagedManifestBytes(t, id, ver)
 
@@ -58,7 +58,7 @@ func installSysDiskDarwin(t *testing.T) *plugin.Registry {
 }
 
 func TestSysDiskDarwin_Manifest(t *testing.T) {
-	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-disk-darwin", "1.0.0")
+	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-disk-darwin", stagedVersion(t, "com.platypus.sys-disk-darwin"))
 	m, err := plugin.ParseManifest(manifestBytes)
 	if err != nil {
 		t.Fatalf("parse: %v", err)

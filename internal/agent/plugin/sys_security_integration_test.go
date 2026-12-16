@@ -13,8 +13,8 @@ import (
 
 func installSysSecurity(t *testing.T) *plugin.Registry {
 	t.Helper()
-	wasm := stagedWasmBytes(t, "com.platypus.sys-security", "3.0.0", "sys_security.wasm")
-	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-security", "3.0.0")
+	wasm := stagedWasmBytes(t, "com.platypus.sys-security", stagedVersion(t, "com.platypus.sys-security"), "sys_security.wasm")
+	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-security", stagedVersion(t, "com.platypus.sys-security"))
 
 	pluginRoot := t.TempDir()
 	paths := plugin.NewPaths(pluginRoot)
@@ -42,7 +42,7 @@ func installSysSecurity(t *testing.T) *plugin.Registry {
 
 	if err := reg.InstallFromBytes(context.Background(), plugin.InstallParams{
 		PluginID:            "com.platypus.sys-security",
-		Version:             "3.0.0",
+		Version:             stagedVersion(t, "com.platypus.sys-security"),
 		PublisherPubkey:     []byte(plugin.EncodePublicKey(pk, "")),
 		Manifest:            []byte(manifestStr),
 		Wasm:                wasm,

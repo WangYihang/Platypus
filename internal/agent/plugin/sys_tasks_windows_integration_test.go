@@ -11,7 +11,7 @@ import (
 func installSysTasksWindows(t *testing.T) *plugin.Registry {
 	t.Helper()
 	const id = "com.platypus.sys-tasks-windows"
-	const ver = "1.0.0"
+	ver := stagedVersion(t, id)
 	wasm := stagedWasmBytes(t, id, ver, "sys_tasks_windows.wasm")
 	manifestBytes := stagedManifestBytes(t, id, ver)
 
@@ -59,7 +59,7 @@ func installSysTasksWindows(t *testing.T) *plugin.Registry {
 // runtime-OS test is left to a Windows CI matrix. Asserting the
 // manifest still catches schema breakage on every Linux run.
 func TestSysTasksWindows_Manifest(t *testing.T) {
-	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-tasks-windows", "1.0.0")
+	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-tasks-windows", stagedVersion(t, "com.platypus.sys-tasks-windows"))
 	m, err := plugin.ParseManifest(manifestBytes)
 	if err != nil {
 		t.Fatalf("parse: %v", err)

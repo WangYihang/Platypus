@@ -14,7 +14,7 @@ import (
 func installSysDiskWindows(t *testing.T) *plugin.Registry {
 	t.Helper()
 	const id = "com.platypus.sys-disk-windows"
-	const ver = "1.0.0"
+	ver := stagedVersion(t, id)
 	wasm := stagedWasmBytes(t, id, ver, "sys_disk_windows.wasm")
 	manifestBytes := stagedManifestBytes(t, id, ver)
 
@@ -58,7 +58,7 @@ func installSysDiskWindows(t *testing.T) *plugin.Registry {
 }
 
 func TestSysDiskWindows_Manifest(t *testing.T) {
-	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-disk-windows", "1.0.0")
+	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-disk-windows", stagedVersion(t, "com.platypus.sys-disk-windows"))
 	m, err := plugin.ParseManifest(manifestBytes)
 	if err != nil {
 		t.Fatalf("parse: %v", err)

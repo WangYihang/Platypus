@@ -14,7 +14,7 @@ import (
 func installSysFirewallLinux(t *testing.T) *plugin.Registry {
 	t.Helper()
 	const id = "com.platypus.sys-firewall-linux"
-	const ver = "1.0.0"
+	ver := stagedVersion(t, id)
 	wasm := stagedWasmBytes(t, id, ver, "sys_firewall_linux.wasm")
 	manifestBytes := stagedManifestBytes(t, id, ver)
 
@@ -58,7 +58,7 @@ func installSysFirewallLinux(t *testing.T) *plugin.Registry {
 }
 
 func TestSysFirewallLinux_Manifest(t *testing.T) {
-	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-firewall-linux", "1.0.0")
+	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-firewall-linux", stagedVersion(t, "com.platypus.sys-firewall-linux"))
 	m, err := plugin.ParseManifest(manifestBytes)
 	if err != nil {
 		t.Fatalf("parse: %v", err)

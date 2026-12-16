@@ -1,6 +1,6 @@
 [package]
 name = "sys-security"
-version = "2.0.0"
+version = "3.0.1"
 edition = "2021"
 publish = false
 

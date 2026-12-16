@@ -15,7 +15,7 @@ import (
 func installSysNetLinux(t *testing.T) *plugin.Registry {
 	t.Helper()
 	const id = "com.platypus.sys-net-linux"
-	const ver = "1.0.0"
+	ver := stagedVersion(t, id)
 	wasm := stagedWasmBytes(t, id, ver, "sys_net_linux.wasm")
 	manifestBytes := stagedManifestBytes(t, id, ver)
 
@@ -59,7 +59,7 @@ func installSysNetLinux(t *testing.T) *plugin.Registry {
 }
 
 func TestSysNetLinux_Manifest(t *testing.T) {
-	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-net-linux", "1.0.0")
+	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-net-linux", stagedVersion(t, "com.platypus.sys-net-linux"))
 	m, err := plugin.ParseManifest(manifestBytes)
 	if err != nil {
 		t.Fatalf("parse: %v", err)

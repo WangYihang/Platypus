@@ -32,8 +32,8 @@ import (
 // dispatch + host-fn path the production agent uses.
 func installSysFilesRead(t *testing.T) *plugin.Registry {
 	t.Helper()
-	wasm := stagedWasmBytes(t, "com.platypus.sys-files-read", "1.0.1", "sys_files_read.wasm")
-	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-files-read", "1.0.1")
+	wasm := stagedWasmBytes(t, "com.platypus.sys-files-read", stagedVersion(t, "com.platypus.sys-files-read"), "sys_files_read.wasm")
+	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-files-read", stagedVersion(t, "com.platypus.sys-files-read"))
 
 	pluginRoot := t.TempDir()
 	paths := plugin.NewPaths(pluginRoot)
@@ -62,7 +62,7 @@ func installSysFilesRead(t *testing.T) *plugin.Registry {
 
 	if err := reg.InstallFromBytes(context.Background(), plugin.InstallParams{
 		PluginID:            "com.platypus.sys-files-read",
-		Version:             "1.0.1",
+		Version:             stagedVersion(t, "com.platypus.sys-files-read"),
 		PublisherPubkey:     []byte(plugin.EncodePublicKey(pk, "")),
 		Manifest:            []byte(manifestStr),
 		Wasm:                wasm,

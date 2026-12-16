@@ -13,8 +13,8 @@ import (
 
 func installSysConfigAudit(t *testing.T) *plugin.Registry {
 	t.Helper()
-	wasm := stagedWasmBytes(t, "com.platypus.sys-config-audit", "3.0.0", "sys_config_audit.wasm")
-	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-config-audit", "3.0.0")
+	wasm := stagedWasmBytes(t, "com.platypus.sys-config-audit", stagedVersion(t, "com.platypus.sys-config-audit"), "sys_config_audit.wasm")
+	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-config-audit", stagedVersion(t, "com.platypus.sys-config-audit"))
 
 	pluginRoot := t.TempDir()
 	paths := plugin.NewPaths(pluginRoot)
@@ -42,7 +42,7 @@ func installSysConfigAudit(t *testing.T) *plugin.Registry {
 
 	if err := reg.InstallFromBytes(context.Background(), plugin.InstallParams{
 		PluginID:            "com.platypus.sys-config-audit",
-		Version:             "3.0.0",
+		Version:             stagedVersion(t, "com.platypus.sys-config-audit"),
 		PublisherPubkey:     []byte(plugin.EncodePublicKey(pk, "")),
 		Manifest:            []byte(manifestStr),
 		Wasm:                wasm,

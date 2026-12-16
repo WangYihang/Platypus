@@ -16,7 +16,7 @@ import (
 func installSysProcsWindows(t *testing.T) *plugin.Registry {
 	t.Helper()
 	const id = "com.platypus.sys-procs-windows"
-	const ver = "1.0.0"
+	ver := stagedVersion(t, id)
 	wasm := stagedWasmBytes(t, id, ver, "sys_procs_windows.wasm")
 	manifestBytes := stagedManifestBytes(t, id, ver)
 
@@ -63,7 +63,7 @@ func installSysProcsWindows(t *testing.T) *plugin.Registry {
 // lang flag, single RPC, and the powershell.exe allowlist (the
 // validator must accept the windows-style backslash path).
 func TestSysProcsWindows_Manifest(t *testing.T) {
-	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-procs-windows", "1.0.0")
+	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-procs-windows", stagedVersion(t, "com.platypus.sys-procs-windows"))
 	m, err := plugin.ParseManifest(manifestBytes)
 	if err != nil {
 		t.Fatalf("parse: %v", err)

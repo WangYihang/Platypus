@@ -11,7 +11,7 @@ import (
 // per-OS CI matrix.
 
 func TestSysFirewallDarwin_Manifest(t *testing.T) {
-	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-firewall-darwin", "1.0.0")
+	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-firewall-darwin", stagedVersion(t, "com.platypus.sys-firewall-darwin"))
 	m, err := plugin.ParseManifest(manifestBytes)
 	if err != nil {
 		t.Fatalf("parse: %v", err)
@@ -30,7 +30,7 @@ func TestSysFirewallDarwin_Manifest(t *testing.T) {
 }
 
 func TestSysFirewallWindows_Manifest(t *testing.T) {
-	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-firewall-windows", "1.0.0")
+	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-firewall-windows", stagedVersion(t, "com.platypus.sys-firewall-windows"))
 	m, err := plugin.ParseManifest(manifestBytes)
 	if err != nil {
 		t.Fatalf("parse: %v", err)

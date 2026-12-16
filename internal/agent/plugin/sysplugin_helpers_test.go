@@ -16,6 +16,29 @@ import (
 // after editing rust source under examples/plugins/system/.
 const stagedSystemRoot = "../../../internal/server/sysplugins/embedded/system-plugins"
 
+// stagedVersion returns the one version staged for pluginID, so tests
+// follow version bumps instead of hard-coding them. The staging helper
+// prunes superseded versions, so more than one directory means the
+// tree is stale.
+func stagedVersion(t *testing.T, pluginID string) string {
+	t.Helper()
+	dir := filepath.Join(stagedSystemRoot, pluginID)
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatalf("staged plugin %s missing (%v) — run `go run ./scripts/stage_system_plugins` from the repo root", dir, err)
+	}
+	var versions []string
+	for _, e := range entries {
+		if e.IsDir() {
+			versions = append(versions, e.Name())
+		}
+	}
+	if len(versions) != 1 {
+		t.Fatalf("staged plugin %s has versions %v, want exactly one — re-run `go run ./scripts/stage_system_plugins`", dir, versions)
+	}
+	return versions[0]
+}
+
 // stagedWasmBytes reads the .wasm artefact for the given (plugin id,
 // version, entry) tuple. Calls t.Fatalf with a stage-helper hint on
 // missing files — silent skip on missing wasm hides a real bug

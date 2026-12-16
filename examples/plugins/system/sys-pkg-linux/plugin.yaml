@@ -1,7 +1,7 @@
 api_version: 1
 id: com.platypus.sys-pkg-linux
 name: Package management (linux)
-version: 1.0.0
+version: 1.0.1
 author:
   name: Platypus
   email: dev@example.com

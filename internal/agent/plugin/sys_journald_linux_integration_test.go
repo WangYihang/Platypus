@@ -18,7 +18,7 @@ import (
 func installSysJournald(t *testing.T) *plugin.Registry {
 	t.Helper()
 	const id = "com.platypus.sys-journald-linux"
-	const ver = "1.0.0"
+	ver := stagedVersion(t, id)
 	wasm := stagedWasmBytes(t, id, ver, "sys_journald_linux.wasm")
 	manifestBytes := stagedManifestBytes(t, id, ver)
 
@@ -65,7 +65,7 @@ func installSysJournald(t *testing.T) *plugin.Registry {
 // well-formed under the H1 plumbing: os_targets=[linux], one RPC
 // declared, exec capability present.
 func TestSysJournald_Manifest_OSTargetsLinux(t *testing.T) {
-	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-journald-linux", "1.0.0")
+	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-journald-linux", stagedVersion(t, "com.platypus.sys-journald-linux"))
 	m, err := plugin.ParseManifest(manifestBytes)
 	if err != nil {
 		t.Fatalf("parse: %v", err)

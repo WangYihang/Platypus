@@ -19,7 +19,8 @@
 //     - locates target/wasm32-unknown-unknown/release/<entry>.wasm,
 //     - signs it,
 //     - copies plugin.yaml + .wasm + .minisig into
-//     internal/server/sysplugins/embedded/system-plugins/<plugin-id>/<version>/.
+//     internal/server/sysplugins/embedded/system-plugins/<plugin-id>/<version>/,
+//     removing any other staged version of that plugin.
 //
 // The staged tree is what go:embed pulls into the server binary. The
 // server's reconciler falls back to it when <data-dir>/system-plugins/
@@ -110,6 +111,9 @@ func run() error {
 		}
 
 		stagedDir := filepath.Join(stagedRoot, ms.ID, ms.Version)
+		if err := pruneOtherVersions(filepath.Join(stagedRoot, ms.ID), ms.Version); err != nil {
+			return err
+		}
 		if err := os.MkdirAll(stagedDir, 0o755); err != nil {
 			return err
 		}
@@ -134,6 +138,30 @@ func run() error {
 		staged++
 	}
 	fmt.Printf("staged %d plugin(s) under %s with key %s\n", staged, stagedRoot, keyID)
+	return nil
+}
+
+// pruneOtherVersions removes every staged version of a plugin except
+// keep. The reconciler only ever installs the highest staged version,
+// so superseded directories would just bloat the server binary (and
+// keep shipping old wasm in it).
+func pruneOtherVersions(pluginDir, keep string) error {
+	entries, err := os.ReadDir(pluginDir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	for _, e := range entries {
+		if e.Name() == keep {
+			continue
+		}
+		if err := os.RemoveAll(filepath.Join(pluginDir, e.Name())); err != nil {
+			return err
+		}
+		fmt.Printf("  pruned %s\n", filepath.Join(pluginDir, e.Name()))
+	}
 	return nil
 }
 

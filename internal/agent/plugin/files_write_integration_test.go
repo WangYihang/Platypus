@@ -23,8 +23,8 @@ import (
 // pattern as installSysFilesRead.
 func installSysFilesWrite(t *testing.T) *plugin.Registry {
 	t.Helper()
-	wasm := stagedWasmBytes(t, "com.platypus.sys-files-write", "1.0.0", "sys_files_write.wasm")
-	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-files-write", "1.0.0")
+	wasm := stagedWasmBytes(t, "com.platypus.sys-files-write", stagedVersion(t, "com.platypus.sys-files-write"), "sys_files_write.wasm")
+	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-files-write", stagedVersion(t, "com.platypus.sys-files-write"))
 
 	pluginRoot := t.TempDir()
 	paths := plugin.NewPaths(pluginRoot)
@@ -52,7 +52,7 @@ func installSysFilesWrite(t *testing.T) *plugin.Registry {
 
 	if err := reg.InstallFromBytes(context.Background(), plugin.InstallParams{
 		PluginID:            "com.platypus.sys-files-write",
-		Version:             "1.0.0",
+		Version:             stagedVersion(t, "com.platypus.sys-files-write"),
 		PublisherPubkey:     []byte(plugin.EncodePublicKey(pk, "")),
 		Manifest:            []byte(manifestStr),
 		Wasm:                wasm,

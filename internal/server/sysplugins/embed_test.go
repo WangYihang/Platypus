@@ -26,7 +26,16 @@ func TestPrebuiltFSContainsExpectedShape(t *testing.T) {
 	// sys-info is the one mandatory plugin per
 	// internal/api/plugin_sync.go:mandatorySystemPlugins. Its
 	// absence is a release blocker.
-	const sysInfoVersion = "2.0.0"
+	// The staging helper keeps only the current version, so read it
+	// from the tree rather than pinning it here.
+	versions, err := fs.ReadDir(fsys, "com.platypus.sys-info")
+	if err != nil {
+		t.Fatalf("read sys-info dir: %v", err)
+	}
+	if len(versions) != 1 || !versions[0].IsDir() {
+		t.Fatalf("sys-info should have exactly one staged version, got %d entries", len(versions))
+	}
+	sysInfoVersion := versions[0].Name()
 	manifestPath := "com.platypus.sys-info/" + sysInfoVersion + "/plugin.yaml"
 	manifest, err := fs.ReadFile(fsys, manifestPath)
 	if err != nil {

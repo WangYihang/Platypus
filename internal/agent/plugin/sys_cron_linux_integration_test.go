@@ -14,7 +14,7 @@ import (
 func installSysCronLinux(t *testing.T) *plugin.Registry {
 	t.Helper()
 	const id = "com.platypus.sys-cron-linux"
-	const ver = "1.0.0"
+	ver := stagedVersion(t, id)
 	wasm := stagedWasmBytes(t, id, ver, "sys_cron_linux.wasm")
 	manifestBytes := stagedManifestBytes(t, id, ver)
 
@@ -58,7 +58,7 @@ func installSysCronLinux(t *testing.T) *plugin.Registry {
 }
 
 func TestSysCronLinux_Manifest(t *testing.T) {
-	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-cron-linux", "1.0.0")
+	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-cron-linux", stagedVersion(t, "com.platypus.sys-cron-linux"))
 	m, err := plugin.ParseManifest(manifestBytes)
 	if err != nil {
 		t.Fatalf("parse: %v", err)

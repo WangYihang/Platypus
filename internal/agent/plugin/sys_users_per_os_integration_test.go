@@ -9,7 +9,7 @@ import (
 // Per-OS sys-users siblings — manifest sanity only on Linux CI.
 
 func TestSysUsersDarwin_Manifest(t *testing.T) {
-	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-users-darwin", "1.0.0")
+	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-users-darwin", stagedVersion(t, "com.platypus.sys-users-darwin"))
 	m, err := plugin.ParseManifest(manifestBytes)
 	if err != nil {
 		t.Fatalf("parse: %v", err)
@@ -27,7 +27,7 @@ func TestSysUsersDarwin_Manifest(t *testing.T) {
 }
 
 func TestSysUsersWindows_Manifest(t *testing.T) {
-	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-users-windows", "1.0.0")
+	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-users-windows", stagedVersion(t, "com.platypus.sys-users-windows"))
 	m, err := plugin.ParseManifest(manifestBytes)
 	if err != nil {
 		t.Fatalf("parse: %v", err)

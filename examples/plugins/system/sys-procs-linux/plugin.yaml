@@ -1,7 +1,7 @@
 api_version: 1
 id: com.platypus.sys-procs-linux
 name: Process list (linux)
-version: 2.0.0
+version: 2.0.1
 author:
   name: Platypus
   email: dev@example.com

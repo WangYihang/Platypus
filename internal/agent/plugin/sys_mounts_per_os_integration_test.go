@@ -12,7 +12,7 @@ import (
 // per-OS CI matrix (which skips when runtime.GOOS doesn't match).
 
 func TestSysMountsDarwin_Manifest(t *testing.T) {
-	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-mounts-darwin", "1.0.0")
+	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-mounts-darwin", stagedVersion(t, "com.platypus.sys-mounts-darwin"))
 	m, err := plugin.ParseManifest(manifestBytes)
 	if err != nil {
 		t.Fatalf("parse: %v", err)
@@ -31,7 +31,7 @@ func TestSysMountsDarwin_Manifest(t *testing.T) {
 }
 
 func TestSysMountsWindows_Manifest(t *testing.T) {
-	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-mounts-windows", "1.0.0")
+	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-mounts-windows", stagedVersion(t, "com.platypus.sys-mounts-windows"))
 	m, err := plugin.ParseManifest(manifestBytes)
 	if err != nil {
 		t.Fatalf("parse: %v", err)

@@ -11,7 +11,7 @@ import (
 func installSysPkgWindows(t *testing.T) *plugin.Registry {
 	t.Helper()
 	const id = "com.platypus.sys-pkg-windows"
-	const ver = "1.0.0"
+	ver := stagedVersion(t, id)
 	wasm := stagedWasmBytes(t, id, ver, "sys_pkg_windows.wasm")
 	manifestBytes := stagedManifestBytes(t, id, ver)
 
@@ -55,7 +55,7 @@ func installSysPkgWindows(t *testing.T) *plugin.Registry {
 }
 
 func TestSysPkgWindows_Manifest(t *testing.T) {
-	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-pkg-windows", "1.0.0")
+	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-pkg-windows", stagedVersion(t, "com.platypus.sys-pkg-windows"))
 	m, err := plugin.ParseManifest(manifestBytes)
 	if err != nil {
 		t.Fatalf("parse: %v", err)

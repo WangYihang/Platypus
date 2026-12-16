@@ -31,8 +31,8 @@ func TestProcessOpen_RustPluginNonPty(t *testing.T) {
 		t.Skipf("/bin/echo not present: %v", err)
 	}
 
-	wasm := stagedWasmBytes(t, "com.platypus.sys-process", "1.0.0", "sys_process.wasm")
-	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-process", "1.0.0")
+	wasm := stagedWasmBytes(t, "com.platypus.sys-process", stagedVersion(t, "com.platypus.sys-process"), "sys_process.wasm")
+	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-process", stagedVersion(t, "com.platypus.sys-process"))
 
 	pluginRoot := t.TempDir()
 	paths := plugin.NewPaths(pluginRoot)
@@ -61,7 +61,7 @@ func TestProcessOpen_RustPluginNonPty(t *testing.T) {
 
 	if err := reg.InstallFromBytes(context.Background(), plugin.InstallParams{
 		PluginID:            "com.platypus.sys-process",
-		Version:             "1.0.0",
+		Version:             stagedVersion(t, "com.platypus.sys-process"),
 		PublisherPubkey:     []byte(plugin.EncodePublicKey(pk, "")),
 		Manifest:            []byte(manifestStr),
 		Wasm:                wasm,
@@ -152,8 +152,8 @@ func TestProcessOpen_DeniesUnlistedCommand(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("/bin/false not available on windows")
 	}
-	wasm := stagedWasmBytes(t, "com.platypus.sys-process", "1.0.0", "sys_process.wasm")
-	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-process", "1.0.0")
+	wasm := stagedWasmBytes(t, "com.platypus.sys-process", stagedVersion(t, "com.platypus.sys-process"), "sys_process.wasm")
+	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-process", stagedVersion(t, "com.platypus.sys-process"))
 
 	pluginRoot := t.TempDir()
 	paths := plugin.NewPaths(pluginRoot)
@@ -190,7 +190,7 @@ func TestProcessOpen_DeniesUnlistedCommand(t *testing.T) {
 
 	if err := reg.InstallFromBytes(context.Background(), plugin.InstallParams{
 		PluginID:            "com.platypus.sys-process",
-		Version:             "1.0.0",
+		Version:             stagedVersion(t, "com.platypus.sys-process"),
 		PublisherPubkey:     []byte(plugin.EncodePublicKey(pk, "")),
 		Manifest:            []byte(manifestStr),
 		Wasm:                wasm,
