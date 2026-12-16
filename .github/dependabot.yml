@@ -1,9 +1,10 @@
 version: 2
 
-# Five manifests live in this repo: two Go modules and three npm
-# projects. Before this file existed the update cadence was invisible —
-# nothing described which ecosystems were watched, how often, or how
-# updates were batched, so it could not be reviewed or changed in code.
+# Manifests in this repo: two Go modules, three npm projects, and one
+# Cargo.lock per wasm plugin crate under examples/plugins/. Before this
+# file existed the update cadence was invisible — nothing described
+# which ecosystems were watched, how often, or how updates were
+# batched, so it could not be reviewed or changed in code.
 #
 # Everything is grouped. A week of patch bumps arriving as one PR per
 # ecosystem is reviewable; nine separate PRs is what left #340 open long
@@ -137,6 +138,28 @@ updates:
         update-types:
           - minor
           - patch
+
+  # ---------- Rust (wasm plugins) ----------
+  # 38 crates, one Cargo.lock each. Security alerts already cover them;
+  # without this entry nothing ever proposed the fix. One grouped PR
+  # across every crate, since they share the same handful of deps.
+  # Note the embedded .wasm under internal/server/sysplugins/ only
+  # picks up a bump after `make stage-system-plugins` with the system
+  # signing secret.
+  - package-ecosystem: cargo
+    directories:
+      - "/examples/plugins/*"
+      - "/examples/plugins/system/*"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "build(deps)"
+    groups:
+      cargo-all:
+        patterns:
+          - "*"
 
   # ---------- CI ----------
   - package-ecosystem: github-actions
