@@ -17,7 +17,7 @@
         "title": "Create the first admin",
         "subtitle": "Paste the first-admin secret from the server and pick admin credentials.",
         "secretLabel": "Server secret",
-        "secretHint": "Look for <code>bootstrap.secret</code> in the server's data directory (mode 0600, written on first boot). On Docker compose, run the command below — copy it to clipboard with the button on the right. You can delete the file once the first admin is created.",
+        "secretHint": "Look for <code>bootstrap.secret</code> in the server's data directory (mode 0600, written on first boot). On Docker compose, the command below copies it out of the container; the button on the right copies the command. You can delete the file once the first admin is created.",
         "adminUsername": "Admin username",
         "adminPassword": "Admin password",
         "submit": "Create admin"

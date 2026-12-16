@@ -17,7 +17,7 @@
         "title": "创建首位管理员",
         "subtitle": "粘贴服务器生成的首位管理员密钥，并设置一组管理员凭据。",
         "secretLabel": "服务器密钥",
-        "secretHint": "服务器首次启动时会在数据目录里写入 <code>bootstrap.secret</code>（权限 0600）。在 Docker compose 部署中，可直接用右侧按钮复制下面的命令读取。首位管理员创建之后，这个文件就可以删除了。",
+        "secretHint": "服务器首次启动时会在数据目录里写入 <code>bootstrap.secret</code>（权限 0600）。在 Docker compose 部署中，用下面的命令把它从容器中复制出来，可用右侧按钮复制该命令。首位管理员创建之后，这个文件就可以删除了。",
         "adminUsername": "管理员用户名",
         "adminPassword": "管理员密码",
         "submit": "创建管理员"

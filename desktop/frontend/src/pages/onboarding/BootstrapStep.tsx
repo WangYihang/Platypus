@@ -8,6 +8,12 @@ import { Input } from "@/components/ui/input";
 
 import { ConfirmedBanner, Field } from "./common";
 
+// The server image is distroless (no shell, no cat), so `docker compose
+// exec ... cat` cannot read the secret; `docker compose cp` to stdout
+// can. Same command as README and docs/deploy-compose.md.
+const BOOTSTRAP_SECRET_COMMAND =
+    "docker compose cp platypus-server:/app/data/bootstrap.secret - | tar -xO";
+
 interface Props {
     url: string;
     secret: string;
@@ -82,10 +88,10 @@ export default function BootstrapStep({
                                     fontSize: 12,
                                 }}
                             >
-                                docker compose exec platypus-server cat /app/data/bootstrap.secret
+                                {BOOTSTRAP_SECRET_COMMAND}
                             </code>
                             <CopyButton
-                                text="docker compose exec platypus-server cat /app/data/bootstrap.secret"
+                                text={BOOTSTRAP_SECRET_COMMAND}
                                 label=""
                                 successMessage="Command copied"
                             />

@@ -67,9 +67,12 @@ test.describe("onboarding — bootstrap secret help points at the file", () => {
         );
         expect(body, "must point at bootstrap.secret on disk").toMatch(/bootstrap\.secret/);
         // The canonical Docker compose command should be there for
-        // operators on the recommended deploy.
-        expect(body, "must mention the docker compose exec command").toMatch(
-            /docker compose exec/i,
+        // operators on the recommended deploy. The image is distroless
+        // (no shell), so it must copy the file out with `docker compose
+        // cp`, not `docker compose exec ... cat`.
+        expect(body, "must mention the docker compose cp command").toMatch(
+            /docker compose cp platypus-server:\/app\/data\/bootstrap\.secret - \| tar -xO/,
         );
+        expect(body, "must not suggest exec + cat").not.toMatch(/docker compose exec/i);
     });
 });
