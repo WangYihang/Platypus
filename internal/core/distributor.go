@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -131,7 +132,7 @@ func (d *Distributor) handleManifest(c *gin.Context) {
 	data, err := d.Store.GetObject(c.Request.Context(), key)
 	if err != nil {
 		log.Error("distributor: fetch manifest %s: %s", channel, err)
-		c.JSON(http.StatusNotFound, gin.H{"error": "manifest not found"})
+		storeError(c, err, http.StatusNotFound, "manifest not found")
 		return
 	}
 	c.Data(http.StatusOK, "application/json", data)
@@ -149,7 +150,7 @@ func (d *Distributor) handleManifestSignature(c *gin.Context) {
 	data, err := d.Store.GetObject(c.Request.Context(), key)
 	if err != nil {
 		log.Error("distributor: fetch manifest signature %s: %s", channel, err)
-		c.JSON(http.StatusNotFound, gin.H{"error": "signature not found"})
+		storeError(c, err, http.StatusNotFound, "signature not found")
 		return
 	}
 	c.Data(http.StatusOK, "application/octet-stream", data)
@@ -176,7 +177,7 @@ func (d *Distributor) handleArtifact(c *gin.Context) {
 	m, err := d.loadManifest(ctx, channel)
 	if err != nil {
 		log.Error("distributor: load manifest: %s", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "manifest unavailable"})
+		storeError(c, err, http.StatusInternalServerError, "manifest unavailable")
 		return
 	}
 	if version != latestVersionSentinel && m.Version != version {
@@ -196,7 +197,7 @@ func (d *Distributor) handleArtifact(c *gin.Context) {
 	reader, size, contentType, err := d.Store.GetObjectReader(ctx, art.Key)
 	if err != nil {
 		log.Error("distributor: open artifact %s: %s", art.Key, err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "artifact unavailable"})
+		storeError(c, err, http.StatusInternalServerError, "artifact unavailable")
 		return
 	}
 	defer reader.Close()
@@ -204,6 +205,17 @@ func (d *Distributor) handleArtifact(c *gin.Context) {
 		contentType = "application/octet-stream"
 	}
 	c.DataFromReader(http.StatusOK, size, contentType, reader, nil)
+}
+
+// storeError answers a failed store read. A store without any source
+// of agent binaries (artifact.ErrUnavailable) gets 503 and its reason,
+// so a failing install link says why; anything else gets status/msg.
+func storeError(c *gin.Context, err error, status int, msg string) {
+	if errors.Is(err, artifact.ErrUnavailable) {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(status, gin.H{"error": msg})
 }
 
 // LivePlatforms loads the active channel's manifest and returns the

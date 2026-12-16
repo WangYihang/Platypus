@@ -7,8 +7,11 @@
 //
 //  1. Env override — PLATYPUS_IP2REGION_V4_XDB / PLATYPUS_IP2REGION_V6_XDB
 //  2. <exec dir>/data/ip2region_v{4,6}.xdb — what release tarballs ship
-//  3. $XDG_DATA_HOME/platypus/ip2region_v{4,6}.xdb (or ~/.local/share/...)
-//  4. ./data/ip2region_v{4,6}.xdb — dev-tree convenience
+//  3. <data-dir>/geo/ip2region_v{4,6}.xdb — the server's own copy,
+//     downloaded (checksum + signature verified) from the GitHub
+//     Release on first start, or unpacked from a "full" build
+//  4. $XDG_DATA_HOME/platypus/ip2region_v{4,6}.xdb (or ~/.local/share/...)
+//  5. ./data/ip2region_v{4,6}.xdb — dev-tree convenience
 //
 // First file that exists and parses wins. A missing / malformed file
 // degrades to "classification only" — the IP still gets a version /
@@ -51,20 +54,78 @@ type Info struct {
 	ISP        string `json:"isp,omitempty"`
 }
 
-var (
-	// Per-version: a sync.Once gates initialisation, a mutex guards
-	// concurrent .Search() calls (xdb.Searcher isn't safe for parallel
-	// access), and the searcher is nil when no xdb file was found.
-	searcherV4Once sync.Once
-	searcherV4Mu   sync.Mutex
-	searcherV4     *xdb.Searcher
+// dataset is one lazily opened xdb file. mu guards the load and every
+// Search (xdb.Searcher isn't safe for parallel access); s is nil when
+// no file was found.
+type dataset struct {
+	version  *xdb.Version
+	envVar   string
+	filename string
 
-	searcherV6Once sync.Once
-	searcherV6Mu   sync.Mutex
-	searcherV6     *xdb.Searcher
+	mu     sync.Mutex
+	loaded bool
+	s      *xdb.Searcher
+}
+
+func (d *dataset) search(ip string) (string, bool) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if !d.loaded {
+		d.s = loadSearcher(d.version, d.envVar, d.filename)
+		d.loaded = true
+	}
+	if d.s == nil {
+		return "", false
+	}
+	r, err := d.s.Search(ip)
+	if err != nil || r == "" {
+		return "", false
+	}
+	return r, true
+}
+
+// reset drops the open searcher so the next lookup resolves the path
+// again (after SetDataDir, or once a download has landed).
+func (d *dataset) reset() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.s != nil {
+		d.s.Close()
+	}
+	d.s, d.loaded = nil, false
+}
+
+var (
+	v4 = &dataset{version: xdb.IPv4, envVar: envV4Override, filename: v4Filename}
+	v6 = &dataset{version: xdb.IPv6, envVar: envV6Override, filename: v6Filename}
+
+	// dataDir is the server's own copy (<data-dir>/geo), searched after
+	// the env override and <exec dir>/data. Set by SetDataDir.
+	dataDirMu sync.RWMutex
+	dataDir   string
 
 	cache = newLRU(1024)
 )
+
+// Filenames lists the xdb files, v4 first, as published in releases.
+func Filenames() []string { return []string{v4Filename, v6Filename} }
+
+// SetDataDir adds dir (the server's <data-dir>/geo) to the search path
+// and reloads both datasets, so a file downloaded there at runtime is
+// picked up without a restart. Cached lookups are dropped.
+func SetDataDir(dir string) {
+	dataDirMu.Lock()
+	dataDir = dir
+	dataDirMu.Unlock()
+	v4.reset()
+	v6.reset()
+	cache.clear()
+}
+
+// Available reports which datasets resolve to a file on disk.
+func Available() (haveV4, haveV6 bool) {
+	return resolveXDBPath(envV4Override, v4Filename) != "", resolveXDBPath(envV6Override, v6Filename) != ""
+}
 
 // loadSearcher resolves the xdb path for the given IP version and
 // opens it via xdb.NewWithFileOnly so we don't slurp the whole file
@@ -105,6 +166,11 @@ func resolveXDBPath(envVar, filename string) string {
 	if execPath, err := os.Executable(); err == nil {
 		candidates = append(candidates, filepath.Join(filepath.Dir(execPath), "data", filename))
 	}
+	dataDirMu.RLock()
+	if dataDir != "" {
+		candidates = append(candidates, filepath.Join(dataDir, filename))
+	}
+	dataDirMu.RUnlock()
 	if dataHome := os.Getenv("XDG_DATA_HOME"); dataHome != "" {
 		candidates = append(candidates, filepath.Join(dataHome, "platypus", filename))
 	} else if home, err := os.UserHomeDir(); err == nil {
@@ -125,20 +191,6 @@ func fileExists(p string) bool {
 	// override — no remote input reaches it.
 	st, err := os.Stat(p) //nolint:gosec // G703: fixed candidates + operator env
 	return err == nil && !st.IsDir()
-}
-
-func ensureV4Searcher() *xdb.Searcher {
-	searcherV4Once.Do(func() {
-		searcherV4 = loadSearcher(xdb.IPv4, envV4Override, v4Filename)
-	})
-	return searcherV4
-}
-
-func ensureV6Searcher() *xdb.Searcher {
-	searcherV6Once.Do(func() {
-		searcherV6 = loadSearcher(xdb.IPv6, envV6Override, v6Filename)
-	})
-	return searcherV6
 }
 
 // Lookup returns enrichment for an IP literal. host:port forms and
@@ -193,33 +245,9 @@ func Lookup(raw string) Info {
 	return info
 }
 
-func lookupV4(ip string) (string, bool) {
-	s := ensureV4Searcher()
-	if s == nil {
-		return "", false
-	}
-	searcherV4Mu.Lock()
-	defer searcherV4Mu.Unlock()
-	r, err := s.Search(ip)
-	if err != nil || r == "" {
-		return "", false
-	}
-	return r, true
-}
+func lookupV4(ip string) (string, bool) { return v4.search(ip) }
 
-func lookupV6(ip string) (string, bool) {
-	s := ensureV6Searcher()
-	if s == nil {
-		return "", false
-	}
-	searcherV6Mu.Lock()
-	defer searcherV6Mu.Unlock()
-	r, err := s.Search(ip)
-	if err != nil || r == "" {
-		return "", false
-	}
-	return r, true
-}
+func lookupV6(ip string) (string, bool) { return v6.search(ip) }
 
 // parseRegion splits ip2region's "国家|区域|省份|城市|ISP" pipe-delimited
 // region string into named fields. Missing values appear as "0" in
@@ -316,4 +344,11 @@ func (c *lruCache) put(key string, val Info) {
 			delete(c.index, old.Value.(*lruEntry).key)
 		}
 	}
+}
+
+func (c *lruCache) clear() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.ll.Init()
+	c.index = make(map[string]*list.Element, c.cap)
 }
