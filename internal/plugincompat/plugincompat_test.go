@@ -285,6 +285,11 @@ func TestCheck_ManifestFeatures(t *testing.T) {
 	if !ok.OK() {
 		t.Fatalf("advertised feature refused: %+v", ok)
 	}
+	// An unparseable manifest declares nothing but keeps the import check.
+	bad, err := c.ForBytes("p", "2", wasmtest.Module(wasmtest.Funcs("platypus", "host_fs_listdir_page")...), []byte("not: [yaml"))
+	if err != nil || len(bad.HostFunctions) != 1 || len(bad.Features) != 0 {
+		t.Fatalf("bad manifest: %+v err %v", bad, err)
+	}
 	// Same wasm, manifest without the requirement: a separate entry.
 	plain, _ := c.ForBytes("p", "1", wasm, []byte("id: p\n"))
 	if len(plain.Features) != 0 {

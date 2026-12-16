@@ -57,12 +57,14 @@ func (c *Cache) get(key string, load func() (wasm, manifest []byte, err error)) 
 	if err != nil {
 		return Requirements{}, fmt.Errorf("parse wasm imports of %s: %w", key, err)
 	}
-	features, err := ManifestFeatures(manifest)
-	if err != nil {
-		return Requirements{}, fmt.Errorf("read requires_features of %s: %w", key, err)
-	}
 	r = RequirementsOf(imports)
-	r.Features = features
+	// A manifest that does not parse declares no features. It must not
+	// fail the whole lookup: callers treat an error as "leave the check
+	// to the agent", which would drop the import check too, and the
+	// agent rejects an unparseable manifest on its own.
+	if features, ferr := ManifestFeatures(manifest); ferr == nil {
+		r.Features = features
+	}
 	c.mu.Lock()
 	c.m[key] = r
 	c.mu.Unlock()
