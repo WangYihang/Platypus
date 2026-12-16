@@ -63,6 +63,11 @@ type pluginCtx struct {
 	netMu            sync.Mutex
 	netHandles       map[uint32]*netHandle
 	netHandleCounter uint32
+
+	// dirStreams holds the directories host_fs_listdir_page opened in
+	// filesystem order during the current wasm call. Scoped by
+	// beginCall: every dispatcher closes it when the call ends.
+	dirStreams dirStreamTable
 }
 
 // buildHostFunctions returns the slice handed to extism.NewPlugin for

@@ -67,7 +67,10 @@ func (r *Registry) DispatchLegacyWasmStream(
 	l.pctx.setActiveStream(s)
 	defer l.pctx.clearActiveStream()
 
-	_, _, callErr := inst.CallWithContext(ctx, method, metadata)
+	_, callErr := callWasm(ctx, l.pctx, func(ctx context.Context) ([]byte, error) {
+		_, out, err := inst.CallWithContext(ctx, method, metadata)
+		return out, err
+	})
 	if callErr != nil {
 		log.L.Warn("plugin.legacy_wasm.invoke_failed",
 			"plugin_id", pluginID,

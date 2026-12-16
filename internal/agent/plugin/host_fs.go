@@ -253,6 +253,10 @@ func (pctx *pluginCtx) hostFSReadRange(_ context.Context, p *extism.CurrentPlugi
 // after the cursor, and nothing already returned is returned again.
 // next_cursor is empty on the last page.
 //
+// With "order": "fs" the request instead streams the directory in
+// filesystem order for the rest of the plugin call; see
+// host_fs_listdir_stream.go.
+//
 // host_fs_listdir (plain path in, bare JSON array out) is kept for
 // plugins built before pagination existed. It returns the first page
 // at the hard maximum size, with no error and no cursor: a directory
@@ -276,12 +280,20 @@ type fsListdirPageRequest struct {
 	Path   string `json:"path"`
 	Cursor string `json:"cursor,omitempty"`
 	Limit  int    `json:"limit,omitempty"`
+	// Order "fs" asks for a filesystem-order stream; anything else
+	// (including absent) means name order. See host_fs_listdir_stream.go.
+	Order string `json:"order,omitempty"`
+	// Close, with Order "fs" and a stream cursor, releases that stream.
+	Close bool `json:"close,omitempty"`
 }
 
 // fsListdirPage is envelope.Data for host_fs_listdir_page.
 type fsListdirPage struct {
 	Entries    []fsListEntry `json:"entries"`
 	NextCursor string        `json:"next_cursor"`
+	// Order is "fs" on filesystem-order pages and absent on name-order
+	// ones, so a plugin can tell which it got.
+	Order string `json:"order,omitempty"`
 }
 
 // clampListdirLimit applies the default and hard maximum page sizes.
@@ -404,13 +416,23 @@ func listDirPage(dir, cursor string, limit int) (fsListdirPage, error) {
 	if err != nil {
 		return fsListdirPage{}, fmt.Errorf("readdir: %w", err)
 	}
-	page := fsListdirPage{Entries: make([]fsListEntry, 0, len(entries))}
+	page := fsListdirPage{Entries: dirEntriesToList(entries)}
+	if more {
+		page.NextCursor = encodeListdirCursor(entries[len(entries)-1].Name())
+	}
+	return page, nil
+}
+
+// dirEntriesToList lstat()s each entry into its wire shape. Entries
+// that vanish between readdir and lstat are skipped.
+func dirEntriesToList(entries []fs.DirEntry) []fsListEntry {
+	out := make([]fsListEntry, 0, len(entries))
 	for _, e := range entries {
 		info, err := e.Info()
 		if err != nil {
 			continue
 		}
-		page.Entries = append(page.Entries, fsListEntry{
+		out = append(out, fsListEntry{
 			Name:    e.Name(),
 			IsDir:   e.IsDir(),
 			Size:    info.Size(),
@@ -418,10 +440,7 @@ func listDirPage(dir, cursor string, limit int) (fsListdirPage, error) {
 			Mode:    posixMode(info.Mode()),
 		})
 	}
-	if more {
-		page.NextCursor = encodeListdirCursor(entries[len(entries)-1].Name())
-	}
-	return page, nil
+	return out
 }
 
 // hostFSListdirPage implements host_fs_listdir_page; see the comment
@@ -441,17 +460,25 @@ func (pctx *pluginCtx) hostFSListdirPage(_ context.Context, p *extism.CurrentPlu
 		returnEnvelope(p, stack, failed("parse_request: "+err.Error()))
 		return
 	}
-	clean, err := pctx.checkFSReadPath(req.Path)
-	if err != nil {
-		returnEnvelope(p, stack, failed(err.Error()))
-		return
-	}
-	page, err := listDirPage(clean, req.Cursor, req.Limit)
+	page, err := pctx.listdirPage(req)
 	if err != nil {
 		returnEnvelope(p, stack, failed(err.Error()))
 		return
 	}
 	returnEnvelope(p, stack, okData(page))
+}
+
+// listdirPage serves one host_fs_listdir_page request in the order it
+// asks for.
+func (pctx *pluginCtx) listdirPage(req fsListdirPageRequest) (fsListdirPage, error) {
+	if req.Order == listdirOrderFS {
+		return pctx.streamPage(req)
+	}
+	clean, err := pctx.checkFSReadPath(req.Path)
+	if err != nil {
+		return fsListdirPage{}, err
+	}
+	return listDirPage(clean, req.Cursor, req.Limit)
 }
 
 // hostFSListdir implements the legacy host_fs_listdir: a plain path in,

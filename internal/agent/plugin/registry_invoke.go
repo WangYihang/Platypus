@@ -54,7 +54,10 @@ func (r *Registry) Invoke(ctx context.Context, req *v2pb.PluginCallRequest) *v2p
 		r.audit(req, resp, start, corr)
 		return resp
 	}
-	_, out, err := inst.CallWithContext(cctx, req.GetMethod(), req.GetPayload())
+	out, err := callWasm(cctx, l.pctx, func(ctx context.Context) ([]byte, error) {
+		_, out, err := inst.CallWithContext(ctx, req.GetMethod(), req.GetPayload())
+		return out, err
+	})
 	if err != nil {
 		resp.Error = "call: " + err.Error()
 		r.audit(req, resp, start, corr)
@@ -99,4 +102,13 @@ func exportDeclared(m *Manifest, method string) bool {
 		}
 	}
 	return false
+}
+
+// callWasm runs one wasm export inside the plugin's per-call scope:
+// directory streams the call opens (host_fs_listdir_page with order
+// "fs") are closed when it ends, however it ends (return, error,
+// timeout, panic). Every dispatcher calls wasm through here.
+func callWasm(ctx context.Context, pctx *pluginCtx, call func(context.Context) ([]byte, error)) ([]byte, error) {
+	defer pctx.beginCall()()
+	return call(ctx)
 }

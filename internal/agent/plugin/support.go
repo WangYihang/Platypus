@@ -37,6 +37,8 @@ func SupportedFeatures() []string {
 		// Every typed-RPC bridge decodes plugin responses with
 		// DiscardUnknown (bridge.protoUnmarshalLenient).
 		plugincompat.FeatureTolerantTypedResponses,
+		// host_fs_listdir_page streams in filesystem order on request.
+		plugincompat.FeatureListdirStream,
 	}
 }
 

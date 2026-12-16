@@ -85,8 +85,10 @@ func (r *Registry) DispatchPluginStream(ctx context.Context, stream io.ReadWrite
 	// runActiveStream sets pctx.activeStream before invoker runs so
 	// the host_stream_* primitives find a valid streamCtx.
 	invoker := func(ctx context.Context, methodName string, input []byte) ([]byte, error) {
-		_, out, err := inst.CallWithContext(ctx, methodName, input)
-		return out, err
+		return callWasm(ctx, l.pctx, func(ctx context.Context) ([]byte, error) {
+			_, out, err := inst.CallWithContext(ctx, methodName, input)
+			return out, err
+		})
 	}
 
 	s, doneCh := runActiveStream(ctx, l.pctx, method, req.GetPayload(), invoker)

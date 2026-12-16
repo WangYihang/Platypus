@@ -130,7 +130,7 @@ PDK; consult its docs.
 ### Listing directories
 
 `host_fs_listdir_page` takes a JSON request and returns one page of
-entries in byte-wise name order:
+entries, by default in byte-wise name order:
 
 ```json
 {"path": "/var/log", "cursor": "", "limit": 1000}
@@ -147,6 +147,48 @@ cursor is opaque and names a position in the sorted order, so it stays
 valid when entries are added or removed between calls. Loop until
 `next_cursor` is empty or your plugin has seen enough entries, so its
 memory is bounded by one page rather than by the directory's size.
+
+Name order has a cost: every page re-reads the whole directory on the
+agent, so walking an n-entry directory in pages of k costs O(n²/k).
+Plugins that only need every entry once (scans, audits, `/proc`) should
+ask for filesystem order instead:
+
+```json
+{"path": "/proc", "order": "fs", "cursor": "", "limit": 1000}
+```
+
+```json
+{"entries": [...], "next_cursor": "czE6NDI6Nw", "order": "fs"}
+```
+
+The agent opens the directory on the first request and keeps it open
+for the rest of the current plugin call, returning pages straight from
+`readdir`, so a full walk reads each entry once (O(n)) and holds one
+page in memory. Rules:
+
+- Entries come in no particular order. Sort what you collect if your
+  output should not depend on it.
+- `next_cursor` is valid only within the same plugin call. Every
+  directory still open closes when the call returns, fails or times out,
+  so a cursor cannot be saved and resumed in a later call or resumable
+  segment (keep what you need, such as a pid list, in your own state
+  instead). A cursor from another call is rejected with `invalid_cursor`.
+- At most 64 listings may be open at once in one call; opening another
+  fails with `too_many_open_listings`. A listing read to the end (empty
+  `next_cursor`) closes itself. If you stop early, release it with
+  `{"path": ..., "order": "fs", "cursor": "<next_cursor>", "close": true}`,
+  but only when the page said `"order": "fs"`.
+- Permission checks are the same as in name order: the path must be
+  under `fs.read`, after resolving symlinks.
+- Agents that do not know `order` ignore it and answer in name order
+  with a name cursor, without the `order` field. Treat `next_cursor` as
+  opaque and loop until it is empty, and the same code works on both,
+  only slower on the old agent. Agents that support it advertise the
+  `listdir_stream` feature flag; you don't need to require it.
+
+The system plugins' `walk_dir_pages` helper (for example in
+`examples/plugins/system/sys-info/src/lib.rs`) implements this loop,
+including the release on early stop.
 
 `host_fs_listdir` (plain path in, bare array out) is kept for older
 plugins. It returns only the first 10,000 entries in name order and

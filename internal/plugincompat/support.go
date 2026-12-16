@@ -37,6 +37,13 @@ const (
 	// coverage) without breaking the agent. An agent without it
 	// rejects such a response.
 	FeatureTolerantTypedResponses = "typed_response_unknown_fields"
+	// FeatureListdirStream: host_fs_listdir_page accepts
+	// "order": "fs" and streams the directory in filesystem order for
+	// the rest of the plugin call (#413). An agent without it ignores
+	// the field and pages in name order, which a plugin that treats
+	// next_cursor as opaque handles too, only slower; so plugins need
+	// not require this flag.
+	FeatureListdirStream = "listdir_stream"
 )
 
 // Advertisement is what an agent reports about its plugin runtime: the

@@ -97,7 +97,8 @@ func TestExtismKernelFunctions_Resolve(t *testing.T) {
 func TestAdvertisement(t *testing.T) {
 	a := Advertisement()
 	s := plugincompat.Resolve(&a)
-	if s.Legacy || !s.HostFunctions["host_fs_listdir_page"] || !s.HasFeature(plugincompat.FeatureContinuation) {
+	if s.Legacy || !s.HostFunctions["host_fs_listdir_page"] || !s.HasFeature(plugincompat.FeatureContinuation) ||
+		!s.HasFeature(plugincompat.FeatureListdirStream) {
 		t.Fatalf("advertisement = %+v", a)
 	}
 	p := AdvertisementProto()
