@@ -34,7 +34,7 @@ func TestEchoStream_RustExamplePluginRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Skipf("echo_stream.wasm not built (%v) — run `cargo build --release --target wasm32-unknown-unknown` in examples/plugins/echo-stream/", err)
 	}
-	manifestBytes, err := os.ReadFile(filepath.Join("..", "..", "..", "example", "plugins", "echo-stream", "plugin.yaml"))
+	manifestBytes, err := os.ReadFile(filepath.Join("..", "..", "..", "examples", "plugins", "echo-stream", "plugin.yaml"))
 	if err != nil {
 		t.Fatalf("read manifest: %v", err)
 	}
@@ -66,9 +66,13 @@ func TestEchoStream_RustExamplePluginRoundTrip(t *testing.T) {
 	}
 	defer reg.Close(context.Background())
 
+	parsed, err := ParseManifest([]byte(manifestStr))
+	if err != nil {
+		t.Fatalf("parse manifest: %v", err)
+	}
 	if err := reg.InstallFromBytes(context.Background(), InstallParams{
 		PluginID:        "com.platypus.example-echo-stream",
-		Version:         "1.0.0",
+		Version:         parsed.Version,
 		PublisherPubkey: []byte(EncodePublicKey(pk, "")),
 		Manifest:        []byte(manifestStr),
 		Wasm:            wasm,
@@ -164,6 +168,6 @@ func TestEchoStream_RustExamplePluginRoundTrip(t *testing.T) {
 
 func echoStreamWasmPath(t *testing.T) string {
 	t.Helper()
-	return filepath.Join("..", "..", "..", "example", "plugins", "echo-stream",
+	return filepath.Join("..", "..", "..", "examples", "plugins", "echo-stream",
 		"target", "wasm32-unknown-unknown", "release", "echo_stream.wasm")
 }
