@@ -70,3 +70,48 @@ func (m minLevel) WithAttrs(attrs []slog.Attr) slog.Handler {
 func (m minLevel) WithGroup(name string) slog.Handler {
 	return minLevel{Handler: m.Handler.WithGroup(name), min: m.min}
 }
+
+// InstallDefault makes slog's default logger, and with it the standard
+// library's log package, write through L: third-party and older code
+// that logs with slog.Default() or log.Printf ends up in the same JSON
+// output (and OTLP export) as everything else. It follows later
+// changes to L (base fields, the log file, the OTLP sink).
+func InstallDefault() {
+	slog.SetDefault(slog.New(liveHandler{}))
+}
+
+// liveHandler delegates to L's current handler, replaying the attrs
+// and groups it was derived with.
+type liveHandler struct {
+	derive []func(slog.Handler) slog.Handler
+}
+
+func (h liveHandler) current() slog.Handler {
+	mu.Lock()
+	c := L.Handler()
+	mu.Unlock()
+	for _, d := range h.derive {
+		c = d(c)
+	}
+	return c
+}
+
+func (h liveHandler) Enabled(ctx context.Context, l slog.Level) bool {
+	return h.current().Enabled(ctx, l)
+}
+
+func (h liveHandler) Handle(ctx context.Context, r slog.Record) error {
+	return h.current().Handle(ctx, r)
+}
+
+func (h liveHandler) with(d func(slog.Handler) slog.Handler) liveHandler {
+	return liveHandler{derive: append(append([]func(slog.Handler) slog.Handler(nil), h.derive...), d)}
+}
+
+func (h liveHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
+	return h.with(func(c slog.Handler) slog.Handler { return c.WithAttrs(attrs) })
+}
+
+func (h liveHandler) WithGroup(name string) slog.Handler {
+	return h.with(func(c slog.Handler) slog.Handler { return c.WithGroup(name) })
+}

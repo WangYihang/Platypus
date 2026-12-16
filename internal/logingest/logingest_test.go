@@ -277,3 +277,28 @@ func TestReject(t *testing.T) {
 		t.Fatalf("reject = %v, %v", &ctl, err)
 	}
 }
+
+func TestRelabelOpenStream(t *testing.T) {
+	sink := &capture{}
+	hub := New(Options{}, sink.emit)
+	hub.Relabel(testLabels) // no stream yet: ignored, nothing created
+	if hub.Status("a1").Streaming {
+		t.Fatal("relabel created a stream")
+	}
+	early := testLabels
+	early.Hostname, early.AgentVersion = "", ""
+	agent, done := serve(t, hub, early, logfwd.LevelWarn)
+	send(t, agent, &v2pb.LogBatch{Records: []*v2pb.LogRecord{warn("before")}})
+	waitFor(t, func() bool { return sink.count() == 1 })
+	hub.Relabel(testLabels)
+	send(t, agent, &v2pb.LogBatch{Records: []*v2pb.LogRecord{warn("after")}})
+	waitFor(t, func() bool { return sink.count() == 2 })
+	_ = agent.Close()
+	<-done
+	if l := sink.lines[0].labels; l.Hostname != "unknown" || l.AgentVersion != "unknown" {
+		t.Errorf("before relabel: %+v", l)
+	}
+	if l := sink.lines[1].labels; l.Hostname != "web-01" || l.AgentVersion != "1.2.3" {
+		t.Errorf("after relabel: %+v", l)
+	}
+}

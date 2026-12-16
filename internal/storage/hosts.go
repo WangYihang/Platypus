@@ -286,7 +286,7 @@ func (r *HostRepo) Upsert(ctx context.Context, ident *HostIdentity) (*Host, erro
 		merged := mergeHost(existing, ident)
 		merged.MachineID = newMachineID
 		merged.FingerprintFallback = newFallback
-		merged.Hostname = ident.Hostname
+		merged.Hostname = coalesceString(ident.Hostname, existing.Hostname)
 		merged.OS = coalesceString(ident.OS, existing.OS)
 		merged.Fingerprint = ident.Fingerprint
 		merged.LastSeenAt = ident.SeenAt.UTC()

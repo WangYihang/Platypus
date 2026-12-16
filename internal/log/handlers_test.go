@@ -3,6 +3,7 @@ package log
 import (
 	"bytes"
 	"context"
+	stdlog "log"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -127,5 +128,30 @@ func TestNewHandlerFormat(t *testing.T) {
 	slog.New(NewHandler(&buf, "json")).Warn("hello")
 	if !strings.HasPrefix(buf.String(), "{") {
 		t.Errorf("json format: %q", buf.String())
+	}
+}
+
+func TestInstallDefaultFollowsL(t *testing.T) {
+	prev := slog.Default()
+	defer slog.SetDefault(prev)
+	var first, second bytes.Buffer
+	SetHandler(slog.NewJSONHandler(&first, nil))
+	defer func() { base = nil; rebuild() }()
+	InstallDefault()
+	mesh := slog.Default().With("component", "mesh")
+
+	mesh.Info("one")
+	SetHandler(slog.NewJSONHandler(&second, nil)) // e.g. the OTLP sink added later
+	mesh.Info("two")
+	stdlog.Print("three")
+
+	if !strings.Contains(first.String(), `"msg":"one","component":"mesh"`) {
+		t.Errorf("first = %q", first.String())
+	}
+	if !strings.Contains(second.String(), `"msg":"two","component":"mesh"`) || !strings.Contains(second.String(), `"msg":"three"`) {
+		t.Errorf("second = %q", second.String())
+	}
+	if !slog.Default().WithGroup("g").Enabled(context.Background(), slog.LevelInfo) {
+		t.Error("default logger disabled at info")
 	}
 }

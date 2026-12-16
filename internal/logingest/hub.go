@@ -148,6 +148,18 @@ func (h *Hub) attach(labels Labels, c *conn) *agentState {
 	return st
 }
 
+// Relabel replaces the labels of the agent's open stream, for when
+// the server learns fresher host facts (hostname, agent version) after
+// the stream opened. No-op without an open stream.
+func (h *Hub) Relabel(labels Labels) {
+	labels = labels.Normalized()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if st := h.agents[labels.AgentID]; st != nil && st.conn != nil {
+		st.labels = labels
+	}
+}
+
 func (h *Hub) detach(agentID string, c *conn) {
 	h.mu.Lock()
 	defer h.mu.Unlock()

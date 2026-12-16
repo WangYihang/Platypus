@@ -7,8 +7,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Breaking changes
 
-- **#418** Server logs go to **stdout** (they went to stderr), as JSON,
-  and the server no longer writes `./platypus.log` by default:
+- **#418** Server logs go to **stdout** (they went to stderr), as JSON
+  (including lines from libraries that used Go's default logger), and
+  the server no longer writes `./platypus.log` by default:
   `--log-file` / `PLATYPUS_LOG_FILE` now defaults to empty. Set it to
   keep a file; it is now rotated by size (`--log-file-max-size`, 100
   MiB, `--log-file-max-backups`, 5). The agent logs JSON to stderr by

@@ -81,6 +81,7 @@ func main() {
 		"hostname", hostname,
 	)
 	log.SetLevel(cfg.LogLevel)
+	log.InstallDefault()
 	if logFileErr != nil {
 		log.L.Warn("log_file_open_failed", "path", cfg.LogFile, "error", logFileErr.Error())
 	}

@@ -267,3 +267,25 @@ func TestHostRepo_PluginSpecs_RoundtripPreservesRichFields(t *testing.T) {
 		t.Fatalf("first.schema_version = %d", first.SchemaVersion)
 	}
 }
+
+// A reconnect whose sys-info snapshot has no hostname (the sys-info
+// plugin not ready yet) keeps the last known one instead of blanking
+// it: the UI and the labels of forwarded logs (#418) read it.
+func TestHostRepo_Upsert_EmptyHostnameKeepsLastKnown(t *testing.T) {
+	db := newTestDB(t)
+	ctx := context.Background()
+	admin := seedUser(t, db, "admin", user.RoleAdmin)
+	proj := seedProject(t, db, "prod", "Production", admin)
+	ident := &storage.HostIdentity{ProjectID: proj.ID, MachineID: "m-1", Fingerprint: "fp-1", Hostname: "alpha-01", OS: "linux", SeenAt: time.Now().UTC()}
+	if _, err := db.Hosts().Upsert(ctx, ident); err != nil {
+		t.Fatal(err)
+	}
+	ident.Hostname = ""
+	h, err := db.Hosts().Upsert(ctx, ident)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h.Hostname != "alpha-01" {
+		t.Fatalf("hostname = %q, want alpha-01", h.Hostname)
+	}
+}

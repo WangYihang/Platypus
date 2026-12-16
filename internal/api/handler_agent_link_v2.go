@@ -614,6 +614,19 @@ func (h *AgentLinkHandler) logStreamContext(ctx context.Context, id linkIdentity
 	return labels, projectLogLevel(ctx, h.db, id.projectID)
 }
 
+// relabelLogs refreshes the labels of the agent's open log stream
+// from the host row just written: the stream can open before the
+// reconnect's sys-info refresh lands.
+func (h *AgentLinkHandler) relabelLogs(projectID, agentID string, host *storage.Host) {
+	if h.logs == nil || host == nil {
+		return
+	}
+	h.logs.Relabel(logingest.Labels{
+		ProjectID: projectID, AgentID: agentID,
+		HostID: host.ID, Hostname: host.Hostname, AgentVersion: host.BuildVersion,
+	})
+}
+
 // projectLogLevel is the project's forwarding level, or the default
 // when it cannot be read.
 func projectLogLevel(ctx context.Context, db *storage.DB, projectID string) logfwd.Level {
@@ -761,10 +774,12 @@ func (h *AgentLinkHandler) refreshHostFromSysInfo(agentID, projectID string) {
 		BIOSVersion:     s.BiosVersion,
 		GPUSummary:      summarizeGPUs(s.Gpus),
 	}
-	if _, err := h.db.Hosts().Upsert(ctx, ident); err != nil {
+	host, err := h.db.Hosts().Upsert(ctx, ident)
+	if err != nil {
 		log.Warn("agent link: host upsert failed: agent=%s err=%v", agentID, err)
 		return
 	}
+	h.relabelLogs(projectID, agentID, host)
 	// The agent's own advertisement (#406); absent on agents built
 	// before it, which stores NULL = legacy. Sent even when the
 	// sys-info plugin failed, so this does not depend on s.Error.
