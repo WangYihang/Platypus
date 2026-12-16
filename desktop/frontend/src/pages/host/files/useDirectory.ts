@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { ListDir } from "@wails/go/app/App";
+import { useOnValueChange } from "../../../lib/useOnValueChange";
 import type { FileEntryDTO } from "@wails/go/app/App";
 
 // useDirectory wraps the file-listing RPC for a session. Remembers
@@ -147,14 +148,15 @@ export function useDirectory(projectID: string, sessionHash: string, initialPath
 
     // Reset the path when the session changes — switching hosts
     // shouldn't carry a stale `/var/log` over from the previous one.
-    useEffect(() => {
-        setPath(readSavedPath(sessionHash, initialPath));
+    // Adjusted during render rather than from an effect, so the first
+    // paint after the switch already shows the new host's path.
+    useOnValueChange(sessionHash, (next) => {
+        setPath(readSavedPath(next, initialPath));
         // History is per-session: switching hosts should give the
         // user a fresh navigation slate, not a back stack pointing
         // into a directory tree that doesn't exist on the new host.
         setHistory({ back: [], forward: [] });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [sessionHash]);
+    });
 
     // Provide a typed errorString for backwards-compatible call sites
     // that render `error` as a string.

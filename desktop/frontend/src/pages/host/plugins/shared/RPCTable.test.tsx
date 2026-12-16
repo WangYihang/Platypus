@@ -15,7 +15,7 @@
 // elsewhere via the bulk handler's own integration tests).
 
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -888,6 +888,3 @@ describe("<RPCTable>", () => {
     });
 });
 
-// (Side-effect: vi.fn objects — also unused-export silenced.)
-const _ = fireEvent;
-void _;

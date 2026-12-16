@@ -8,6 +8,7 @@ import { humanizeError } from "../../../lib/humanizeError";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { useDragSensors } from "../../../lib/dnd";
+import { useOnValueChange } from "../../../lib/useOnValueChange";
 import FileContextMenu from "./FileContextMenu";
 
 import {
@@ -142,24 +143,24 @@ export default function FileBrowser({ projectID, sessionHash, host = null }: Pro
     // Reset selection when the filter narrows below current selection;
     // a row that scrolled out of view shouldn't keep its checkbox
     // checked.
-    useEffect(() => {
+    // visibleEntries is memoised on the filter (among others), so it
+    // changes identity whenever the filter does.
+    useOnValueChange(visibleEntries, (next) => {
         if (!filterTrimmed) return;
-        const live = new Set(visibleEntries.map((e) => e.name));
+        const live = new Set(next.map((e) => e.name));
         setSelected((prev) => {
-            const next = new Set<string>();
+            const kept = new Set<string>();
             prev.forEach((n) => {
-                if (live.has(n)) next.add(n);
+                if (live.has(n)) kept.add(n);
             });
-            return next.size === prev.size ? prev : next;
+            return kept.size === prev.size ? prev : kept;
         });
-    }, [visibleEntries, filterTrimmed]);
+    });
 
     const sensors = useDragSensors(5);
 
     // Reset selection on cd; preview-open / width state intentionally persists.
-    useEffect(() => {
-        setSelected(new Set());
-    }, [dir.path]);
+    useOnValueChange(dir.path, () => setSelected(new Set()));
 
     const selectedEntries = useMemo(
         () => visibleEntries.filter((e) => selected.has(e.name)),
@@ -175,9 +176,7 @@ export default function FileBrowser({ projectID, sessionHash, host = null }: Pro
     }, [preview.open, selectedEntries]);
 
     // Reset editMode whenever the previewed entry changes.
-    useEffect(() => {
-        setEditMode(false);
-    }, [previewEntry?.name]);
+    useOnValueChange(previewEntry?.name, () => setEditMode(false));
 
     const isEditableEntry = useCallback((entry: FileEntryDTO): boolean => {
         if (entry.isDir || entry.isSymlink) return false;

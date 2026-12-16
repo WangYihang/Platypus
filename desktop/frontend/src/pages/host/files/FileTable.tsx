@@ -1,9 +1,12 @@
 import * as React from "react";
 import { Fragment, useMemo } from "react";
 import {
+    columnResizingFeature,
+    columnSizingFeature,
     flexRender,
-    getCoreRowModel,
-    useReactTable,
+    rowSortingFeature,
+    tableFeatures,
+    useTable,
     type ColumnDef,
     type ColumnSizingState,
     type SortingState,
@@ -33,6 +36,16 @@ import type { FileEntryDTO } from "../../../platform/App.web";
 import type { Density } from "./useDensity";
 import { formatMode } from "./paths";
 import { humanize } from "../../../lib/format";
+
+// v9 tree-shakes features: register only what this table uses.
+// Sorting is manual (the parent sorts), but rowSortingFeature still
+// owns the header sort state and toggle handlers. columnSizingFeature
+// must be registered before columnResizingFeature.
+const fileTableFeatures = tableFeatures({
+    rowSortingFeature,
+    columnSizingFeature,
+    columnResizingFeature,
+});
 
 interface Props {
     entries: FileEntryDTO[];
@@ -159,7 +172,7 @@ export default function FileTable({
         },
     });
 
-    const columns = useMemo<ColumnDef<FileEntryDTO>[]>(
+    const columns = useMemo<ColumnDef<typeof fileTableFeatures, FileEntryDTO>[]>(
         () => [
             {
                 id: "select",
@@ -255,11 +268,12 @@ export default function FileTable({
         if (a !== b) setPersistedSizes(columnSizing);
     }, [columnSizing, persistedSizes, setPersistedSizes]);
 
-    // useReactTable returns fresh function identities each call, which
+    // useTable returns fresh function identities each call, which
     // React Compiler cannot memoise. Nothing to do from here — it is a
     // property of the library, not of this call site.
     // oxlint-disable-next-line react/incompatible-library
-    const table = useReactTable({
+    const table = useTable({
+        features: fileTableFeatures,
         data: entries,
         columns,
         state: { sorting, columnSizing },
@@ -270,7 +284,6 @@ export default function FileTable({
         onColumnSizingChange: setColumnSizing,
         enableColumnResizing: true,
         columnResizeMode: "onChange",
-        getCoreRowModel: getCoreRowModel(),
         manualSorting: true,
     });
 
@@ -383,7 +396,7 @@ export default function FileTable({
                             onSelectChange={(ev) => toggleRow(e, ev)}
                             onOpen={() => onOpen(e)}
                         >
-                            {row.getVisibleCells().map((cell) => {
+                            {row.getAllCells().map((cell) => {
                                 if (cell.column.id === "select") {
                                     return (
                                         <TableCell key={cell.id}>
