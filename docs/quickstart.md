@@ -1,0 +1,115 @@
+# Quickstart: one file
+
+`platypus-server` is the whole server: web UI, API, system plugins and
+database migrations are built in. This guide runs it from that single
+file, with nothing else installed.
+
+## 1. Get the binary
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/install.sh | sh
+```
+
+The script picks `platypus-server_<os>_<arch>` (linux or macOS, amd64
+or arm64) from the newest v2 release, checks its sha256 against the
+release's `checksums.txt` and, with OpenSSL 3, the Ed25519 signature
+on that file, then installs it to `/usr/local/bin`. Set
+`PLATYPUS_VERSION=v2.0.0-rc.1` for a given release and
+`PLATYPUS_RELEASE_PUBKEY` (the contents of
+[`scripts/release-signing.pub`](../scripts/release-signing.pub)) to pin
+the signing key.
+
+Or download it yourself from the
+[Releases page](https://github.com/WangYihang/Platypus/releases)
+(Windows too: `platypus-server_windows_amd64.exe`) and compare it with
+`checksums.txt`.
+
+## 2. Run it
+
+```bash
+platypus-server
+```
+
+No flags are needed. On first start the server:
+
+- creates `./data/` (mode 0700) with the SQLite database;
+- generates the CA key-encryption-key at `./data/ca.kek`, the project
+  CA, the server's TLS certificate and its agent-link (Noise) key;
+- picks `--external-addr` as this host's primary IP on port 9443 and
+  logs it (`external_addr_defaulted`);
+- downloads the ip2region geo databases from the release into
+  `./data/geo/` in the background (checksum and signature verified).
+  Without them everything works; geo / ISP columns stay empty;
+- writes the one-time admin secret to `./data/bootstrap.secret` and
+  prints the setup link. On a terminal the link carries the secret
+  (`https://<addr>/#bootstrap=<secret>`) and opens the first-admin
+  form pre-filled; in logs only the address appears.
+
+Open the link, accept the self-signed certificate, and create the
+first admin. The secret stops working once an admin exists.
+
+`platypus-server --version` prints the version; `platypus-server
+config print` shows every effective setting.
+
+## 3. Add hosts
+
+In the web UI, **Add host** gives a one-line `curl … | sh` command. The
+agent binaries it installs come from the same GitHub Release as the
+server: the server downloads the signed `agent-manifest.json` and each
+agent binary the first time it is asked for, verifies them against the
+release signing key baked into the server, and caches them under
+`./data/release-cache/<version>/`. Agents verify the manifest again
+with the same key before every self-upgrade.
+
+If the server cannot reach github.com, install links answer with an
+explicit error (HTTP 503 naming the cause). Then either set
+`--release-url` to a mirror with GitHub's layout, use a "full" build
+(below), or publish agent binaries under `./data/releases/`
+(`task release:dev` in a checkout).
+
+## 4. Keep it running (Linux)
+
+```bash
+sudo platypus-server install --external-addr platypus.example.com:9443
+```
+
+`install` copies the binary to `/usr/local/bin`, writes
+`/etc/systemd/system/platypus-server.service` and starts it:
+
+- state in `/var/lib/platypus` (`StateDirectory`), service runs as a
+  transient unprivileged user (`DynamicUser`), with systemd sandboxing;
+- the KEK is created in `/etc/platypus/ca.kek` (root only) and handed
+  to the service as a systemd credential, so the data directory never
+  holds the key that decrypts the CA private keys;
+- further settings go in `/etc/platypus/platypus.env` as `PLATYPUS_*`
+  variables ([configuration reference](configuration.md)).
+
+`--dry-run` prints the unit and the steps instead. The command only
+works on Linux; elsewhere run `platypus-server` under your own service
+manager, or use the container image.
+
+Then: `journalctl -u platypus-server -f`, and the first-admin secret
+is in `/var/lib/platypus/bootstrap.secret`.
+
+## Going to production
+
+- Set `--external-addr` to the DNS name agents use; it is in the TLS
+  certificate and in every install link.
+- Keep the KEK off the data volume (`install` does this): a copy of the
+  data directory plus `ca.kek` decrypts every CA private key. A bare
+  `platypus-server` keeps it in `./data/ca.kek` and warns about it
+  (`ca_kek_in_data_dir`).
+- Back up `/var/lib/platypus` (or `./data`) and, separately, the KEK.
+- Behind a TLS-terminating proxy, see `--listen-plain` in the
+  [configuration reference](configuration.md); for metrics and probes,
+  [observability](observability.md).
+
+## Variants
+
+- **Container images**: `ghcr.io/wangyihang/platypus-server` and
+  `ghcr.io/wangyihang/platypus-agent` (linux/amd64, linux/arm64), tagged
+  with the release version; `latest` follows final releases only.
+- **Full build** (`task build:full` in a checkout): the agent binaries
+  and geo databases are embedded in the server, so it needs no network
+  at all. It is larger (the agents for every platform are inside).
+- **From source**: `scripts/task build`, see the README.

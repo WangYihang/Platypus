@@ -39,6 +39,25 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   listing and install trust/platforms; `task lint -- docs` fails when
   the spec is out of date with the handler annotations.
 
+- **#420** One version for every binary, taken from the git tag at
+  build time (`pkg/version`, `-X …/pkg/version.Version=vX.Y.Z`); the
+  hard-coded `0.0.1` (agent, CLI, API) and `1.5.1` (server) are gone.
+  Builds without a tag report `v0.0.0-dev+<commit>`, so the
+  `platypus_build_info` metric, `/api/v1/info`, agent sysinfo and logs
+  show that instead of `1.5.1` / `0.0.1`. `platypus-server --version`
+  is new. Release archives are now bare binaries named
+  `platypus-{server,agent,cli}_<os>_<arch>[.exe]` (no tarballs, no
+  `data/` folder); the server binary was misnamed
+  `platypus-platypus-server` before.
+- **#420** `platypus-server` starts with no flags at all.
+  `--external-addr` is no longer required: it defaults to this host's
+  primary IP on port 9443 (`external_addr_defaulted` warning). With no
+  `--ca-kek`, `--ca-kek-file` or `--dev`, the server no longer refuses
+  to start: it generates the CA key-encryption-key at
+  `<data-dir>/ca.kek` and warns (`ca_kek_in_data_dir`). Deployments
+  that set a KEK source are unaffected; for production keep the KEK off
+  the data volume (`platypus-server install` does).
+
 - **#418** Server logs go to **stdout** (they went to stderr), as JSON
   (including lines from libraries that used Go's default logger), and
   the server no longer writes `./platypus.log` by default:
@@ -88,6 +107,38 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   forwarding role is now owned by `com.platypus.sys-tunnel-tcp`
   with the same wire stream type (`STREAM_TYPE_TUNNEL_PULL`).
   Operators using the old id in their baseline must update.
+
+### Added
+
+- **#420** Single-file deployment ([docs/quickstart.md](docs/quickstart.md)):
+  agent binaries for install links and self-upgrade are fetched lazily
+  from the server's own GitHub Release (`--release-url`, default
+  `https://github.com`; `off` disables), verified against the release
+  signing key and the sha256 in the signed manifest, and cached under
+  `<data-dir>/release-cache/`. `<data-dir>/releases` (`task release:dev`)
+  still wins when present. With no source, install endpoints answer 503
+  with the reason instead of 404. The ip2region geo databases download
+  the same way into `<data-dir>/geo/`; without them geo columns stay
+  empty. `task build:full` embeds agents and geo data (`-tags full`).
+- **#420** `platypus-server install [--dry-run]` writes and starts a
+  systemd unit (Linux only): `DynamicUser`, state in
+  `/var/lib/platypus`, KEK in `/etc/platypus/ca.kek` passed as a
+  systemd credential. `scripts/install.sh` downloads the right release
+  binary and checks its checksum (and, with OpenSSL 3, the signature).
+- **#420** The first-admin link: on a terminal the server prints
+  `https://<addr>/#bootstrap=<secret>`, which opens the setup form
+  pre-filled (the secret stays in the URL fragment, never sent to the
+  server). Logs carry only the address.
+- **#420** Release pipeline ([docs/releasing.md](docs/releasing.md)):
+  `task release:keygen` mints a dedicated Ed25519 release key (public
+  half committed as `scripts/release-signing.pub`); `task release
+  VERSION=…` builds static linux/darwin/windows × amd64/arm64 binaries,
+  signs `checksums.txt` and `agent-manifest.json`, creates the GitHub
+  Release (pre-release for `-rc.N`), pushes multi-arch
+  `ghcr.io/wangyihang/platypus-{server,agent}` images (`latest` only
+  for final releases) and, once it exists, the Helm chart.
+  `task release:snapshot` runs it all with a throwaway key and
+  publishes nothing. The Dockerfile cross-compiles under buildx.
 
 ### New plugins (Sprint 1)
 

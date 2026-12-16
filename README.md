@@ -133,7 +133,19 @@ Full notes in [`desktop/README.md`](./desktop/README.md).
 
 ### Install from release binaries
 
-Download the appropriate archive for your OS/arch from the [Releases page](https://github.com/WangYihang/Platypus/releases), extract, and run.
+The server is one file. [docs/quickstart.md](./docs/quickstart.md)
+walks through it:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/install.sh | sh
+platypus-server                      # creates ./data, prints the first-admin link
+sudo platypus-server install         # optional: systemd service (Linux)
+```
+
+Binaries for linux, macOS and Windows (amd64, arm64) and the signed
+`checksums.txt` are on the [Releases page](https://github.com/WangYihang/Platypus/releases);
+images are `ghcr.io/wangyihang/platypus-server` and `ghcr.io/wangyihang/platypus-agent`.
+Maintainers: [docs/releasing.md](./docs/releasing.md).
 
 ### Run with Docker
 
