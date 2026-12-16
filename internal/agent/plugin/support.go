@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"errors"
 	"sort"
 
 	"github.com/WangYihang/Platypus/internal/plugincompat"
@@ -60,4 +61,25 @@ func Advertisement() plugincompat.Advertisement {
 func AdvertisementProto() *v2pb.AgentSupport {
 	a := Advertisement()
 	return &v2pb.AgentSupport{HostFunctions: a.HostFunctions, Features: a.Features}
+}
+
+// CodeNeedsAgentUpgrade is the install error code for a plugin whose
+// manifest requires a feature this agent lacks. The server uses the
+// same code for its own compatibility gate.
+const CodeNeedsAgentUpgrade = "needs_agent_upgrade"
+
+// checkRequiredFeatures refuses a manifest whose requires_features
+// names a flag this agent build does not implement. The server gates
+// installs on the same check against the agent's advertisement; this
+// is the agent's own copy of that gate, for installs that bypass it.
+// The message reads "<id>@<version>: needs agent upgrade: missing
+// feature X".
+func checkRequiredFeatures(m *Manifest) error {
+	features := plugincompat.NormalizeFeatures(m.RequiresFeatures)
+	support := plugincompat.Resolve(&plugincompat.Advertisement{Features: SupportedFeatures()})
+	v := plugincompat.Check(plugincompat.Requirements{Features: features}, support)
+	if v.OK() {
+		return nil
+	}
+	return errors.New(m.ID + "@" + m.Version + ": " + v.Reason())
 }

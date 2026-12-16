@@ -158,6 +158,9 @@ func (r *Registry) InstallFromBytes(ctx context.Context, params InstallParams, p
 	if err := manifest.ValidateGranted(params.GrantedCapabilities); err != nil {
 		return failBytes("capability_overgrant", err)
 	}
+	if err := checkRequiredFeatures(manifest); err != nil {
+		return failBytes(CodeNeedsAgentUpgrade, err)
+	}
 
 	emit(v2pb.PluginInstallProgress_PHASE_EXTRACT, "", "")
 	if err := r.persistInstallBytes(params.PluginID, params.Version, manifest,

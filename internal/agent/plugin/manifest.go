@@ -150,8 +150,9 @@ type Manifest struct {
 	Signature    ManifestSignature    `yaml:"signature"`
 	// RequiresFeatures lists agent feature flags the plugin depends on
 	// beyond its wasm imports (see plugincompat.Feature*). The server
-	// reads it to hold the plugin back from agents that lack a flag;
-	// the agent itself does not act on it.
+	// reads it to hold the plugin back from agents that lack a flag,
+	// and the agent refuses the install itself when it lacks one
+	// (checkRequiredFeatures), for installs that bypass the server.
 	RequiresFeatures []string `yaml:"requires_features,omitempty"`
 	// Config declares the deployment-time configuration shape for
 	// this plugin. Optional — plugins that take all their parameters
