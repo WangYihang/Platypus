@@ -67,6 +67,9 @@ COPY --from=builder /out/platypus-server /usr/local/bin/platypus-server
 COPY --from=builder /out/xdb/ip2region_v4.xdb /usr/local/bin/data/ip2region_v4.xdb
 COPY --from=builder /out/xdb/ip2region_v6.xdb /usr/local/bin/data/ip2region_v6.xdb
 COPY --from=builder --chown=nonroot:nonroot /out/data /app/data
+# JSON logs (including lines forwarded by agents) go to stdout only,
+# for the container runtime's log collector; no log file in the image.
+ENV PLATYPUS_LOG_FILE=
 USER nonroot:nonroot
 EXPOSE 9443
 ENTRYPOINT ["/usr/local/bin/platypus-server"]

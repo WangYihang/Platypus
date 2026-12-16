@@ -7,6 +7,20 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Breaking changes
 
+- **#418** Server logs go to **stdout** (they went to stderr), as JSON,
+  and the server no longer writes `./platypus.log` by default:
+  `--log-file` / `PLATYPUS_LOG_FILE` now defaults to empty. Set it to
+  keep a file; it is now rotated by size (`--log-file-max-size`, 100
+  MiB, `--log-file-max-backups`, 5). The agent logs JSON to stderr by
+  default; `--log-format text` restores text. Agents forward their own
+  and their plugins' warnings and errors to the server over the agent
+  link (level per project in Settings, default `warn`), the server
+  writes them to its log with project/host/plugin labels and can
+  export logs over OTLP (`OTEL_LOGS_EXPORTER`, off by default). The
+  plugin **Logs** drawer and the new host **Logs** panel read the
+  server's recent window; `GET .../agents/:agent_id/plugins/:id/logs`
+  is no longer used by the UI. See docs/observability.md#logging.
+
 - **#428** The Makefile is gone; builds run through `Taskfile.yml`
   (go-task v3.55.0, via `scripts/task`). The verbs `build`, `dev`,
   `test`, `lint`, `fmt`, `check`, `gen`, `plugins`, `image`,

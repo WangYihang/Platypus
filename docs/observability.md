@@ -1,12 +1,16 @@
-# Observability: metrics, probes, tracing and profiling
+# Observability: metrics, probes, logs, tracing and profiling
 
 `platypus-server` exposes Kubernetes-style health probes, Prometheus
-metrics and Go pprof profiles, and can export OpenTelemetry traces and
+metrics and Go pprof profiles, writes JSON logs (its own and the lines
+its agents forward), and can export OpenTelemetry traces and logs and
 push continuous profiles to Pyroscope. The agent can optionally do the
-same. Tracing and the profile push are off by default on both.
+same. Tracing, OTLP log export and the profile push are off by default
+on both.
 
 * [Listeners](#listeners), [probes](#probe-contract),
   [server metrics](#server-metrics), [agent metrics](#agent-metrics)
+* [Logging](#logging) (agent log forwarding, labels, Loki, Promtail,
+  Alloy, Fluent Bit, Vector, OTLP)
 * [Tracing](#tracing) (OpenTelemetry: Tempo, Jaeger, any OTLP backend)
 * [Profiling](#profiling) (pprof, Pyroscope, Grafana Alloy)
 
@@ -117,6 +121,13 @@ global one. Label values are bounded:
 | `platypus_resumable_jobs_failed_total` | counter | | Jobs the runner moved to `failed`. |
 | `platypus_db_schema_version` | gauge | | Applied schema migration version. |
 | `platypus_db_file_size_bytes` | gauge | `file` = `db`, `wal` | SQLite file sizes on disk. |
+| `platypus_log_ingest_lines_total` | counter | `level` = `debug`, `info`, `warn`, `error`; `source` = `agent`, `plugin` | Forwarded log lines accepted from agents ([logging](#logging)). |
+| `platypus_log_ingest_bytes_total` | counter | | Wire bytes of accepted forwarded lines. |
+| `platypus_log_ingest_dropped_total` | counter | `reason` = `rate_limited`, `below_level`, `batch_too_large` | Forwarded lines the server discarded: over an agent's line or byte budget, under the project's level, or in an oversized batch. |
+| `platypus_log_ingest_truncated_total` | counter | | Forwarded lines the server cut to its size bounds. |
+| `platypus_log_ingest_streams` | gauge | | Agents with an open log forwarding stream. |
+| `platypus_agent_logs_dropped_total` | counter | `reason` = `buffer_full`, `rate_limited` | Lines agents report they could not forward, summed over agents. |
+| `platypus_agent_logs_truncated_total` | counter | | Lines agents report they cut to size, summed over agents. |
 | `platypus_db_query_duration_seconds` | histogram | `query` = `ping`, `schema_version`, `agents_enrolled`, `resumable_jobs` | Latency of the server's own probe and metrics queries. This is a cheap proxy for database latency. |
 | `go_sql_*{db_name="platypus"}` | various | `db_name` | `database/sql` pool statistics (`collectors.NewDBStatsCollector`): open, in-use and idle connections, wait count and duration, closed-connection counters. |
 | `go_*` | various | | Go runtime (goroutines, GC, memory). |
@@ -145,7 +156,254 @@ scrape; the rest of the scrape still succeeds.
 | `platypus_agent_link_attempts_total` | counter | `result` = `ok`, `pending`, `rejected`, `denied`, `error` | Link attempts to the server. |
 | `platypus_agent_plugin_calls_total` | counter | `plugin`, `method`, `result` = `ok`, `error` | Plugin calls served by this agent. Calls refused before dispatch (plugin not installed or disabled, method not declared) are labelled `other`/`other`. |
 | `platypus_agent_plugin_call_duration_seconds` | histogram | `plugin`, `method` | Plugin call latency on the agent. |
+| `platypus_agent_log_forward_sent_total` | counter | | Log lines written to the forwarding stream. |
+| `platypus_agent_log_forward_dropped_total` | counter | `reason` = `buffer_full`, `rate_limited` | Log lines this agent could not forward. |
+| `platypus_agent_log_forward_truncated_total` | counter | | Log lines cut to the size bounds before forwarding. |
+| `platypus_agent_log_forward_buffered_lines`, `platypus_agent_log_forward_buffered_bytes` | gauge | | What waits in the forwarding buffer (for example while the link is down). |
 | `go_*`, `process_*` | various | | Go runtime and process metrics. |
+
+## Logging
+
+### Server log output
+
+`platypus-server` writes one JSON object per line to **stdout**, for
+the container runtime or the service manager to collect. Every line
+has `time`, `level`, `msg`, `service` (`platypus-server`), `version`
+and `hostname`, plus `trace_id`/`span_id` while a span is active
+([log correlation](#log-correlation)).
+
+| Flag | Env | Default | Meaning |
+|---|---|---|---|
+| `--log-level` | `PLATYPUS_LOG_LEVEL` | `info` | Minimum level of the server's own lines. Forwarded agent lines follow each project's forwarding level instead. |
+| `--log-file` | `PLATYPUS_LOG_FILE` | empty | Also write the same JSON to this file (mode 0600). Empty means stdout only. The Docker image and `docker-compose.yml` set it empty. |
+| `--log-file-max-size` | `PLATYPUS_LOG_FILE_MAX_SIZE` | `100` | Rotate the file once it would grow past this many MiB. |
+| `--log-file-max-backups` | `PLATYPUS_LOG_FILE_MAX_BACKUPS` | `5` | Rotated copies to keep: `<file>.1` is the newest, `<file>.5` the oldest. `0` keeps none. |
+
+Rotation is size-based and done in-process (rename the file to `.1`,
+shift the older copies, reopen), so `logrotate` with `copytruncate`
+is not needed. It has no compression and no age limit; use a
+collector if you need either.
+
+The agent writes its own log to **stderr**, as JSON by default.
+`--log-format text` (`PLATYPUS_AGENT_LOG_FORMAT=text`) switches to
+`key=value` text, for reading by hand. The agent's `--log-level` and
+format only affect stderr; what it forwards is set by the server.
+
+### Agent log forwarding
+
+Each agent sends its own log lines and its plugins' log lines to the
+server it is linked to, over the existing encrypted agent link (a
+`STREAM_TYPE_LOG_FORWARD` stream inside the Noise session; nothing
+else is opened). The server:
+
+* writes each line to its own log output (stdout, the log file when
+  set, and OTLP when [log export](#otlp-log-export) is on), with the
+  labels below, so one collector covers the server and every agent;
+* keeps the most recent lines per host in memory, served to the Web
+  UI (host page, bottom panel, **Logs**; and a plugin's **Logs**
+  drawer) by `GET /api/v1/projects/:pid/hosts/:hid/logs`. This window
+  is not stored: it is empty after a server restart, and long-term
+  storage is the collector's job.
+
+Agents advertise the `log_forward` capability. An agent without it
+(installed before this feature) keeps working; the host page says its
+logs are not forwarded.
+
+**Levels.** Each project has a forwarding level, `warn` by default:
+lines at that level and above are forwarded. Project admins change it
+in **Settings → Log forwarding** (or `PATCH /api/v1/projects/:pid`
+with `{"log_forward_level": "info"}`); the server pushes it to every
+connected agent at once, without a reinstall or restart.
+
+| Level | Forwarded |
+|---|---|
+| `off` | nothing |
+| `error` | errors |
+| `warn` (default) | warnings and errors: failed links, plugin crashes, refused calls |
+| `info` | also routine events: link up, plugin loaded, RPCs served |
+| `debug` | everything; noisy, for troubleshooting one project |
+
+**Labels.** A forwarded line keeps its own `time` (when the server
+wrote it), `level` and `msg`, and gets:
+
+| Key | Value |
+|---|---|
+| `service` | `platypus-agent` (server lines have `platypus-server`) |
+| `source` | `agent` or `plugin` |
+| `project` | project id |
+| `host_id` | host id (stable across reinstalls of the same host row) |
+| `hostname` | the host's hostname, lower-cased |
+| `agent_id` | the agent's id |
+| `agent_version` | the agent's build version |
+| `plugin` | the plugin id (only when `source` is `plugin`) |
+| `agent_time` | when the agent logged the line |
+| `attrs` | the line's own key/value fields, as an object |
+
+Label values are normalised so they are safe as Loki or Prometheus
+labels: at most 64 bytes, characters outside `A-Z a-z 0-9 . _ + -`
+replaced with `_`, empty values become `unknown`, plugin ids and
+hostnames lower-cased. Index (promote to stream labels) only the
+bounded ones: `service`, `source`, `level`, `project`, and if you have
+few hosts `hostname`. Keep `host_id`, `agent_id`, `plugin` and
+`attrs` as structured metadata or log content.
+
+Example (one line on server stdout, wrapped here):
+
+```json
+{"time":"2026-12-16T10:00:01.52Z","level":"WARN","msg":"plugin call failed",
+ "service":"platypus-agent","source":"plugin","project":"5b1d...","host_id":"9f0e...",
+ "hostname":"web-01","agent_id":"a1b2...","agent_version":"v2.4.0","plugin":"com.example.scan",
+ "agent_time":"2026-12-16T10:00:01.31Z","attrs":{"error":"permission denied"}}
+```
+
+**Limits.** Forwarding never blocks the agent and never takes the
+link down; lines that do not fit are dropped and counted.
+
+| Where | Limit | Default |
+|---|---|---|
+| line | message | 4 KiB (cut on a UTF-8 boundary) |
+| line | fields | 16, keys 64 bytes, values 512 bytes |
+| agent | buffer | 2000 lines or 1 MiB; the oldest lines are evicted first (`buffer_full`) |
+| agent | rate | 50 lines/s, bursts of 500 (`rate_limited`) |
+| agent | batch | 200 lines or 128 KiB, sent at least every second |
+| server | per agent | 100 lines/s (bursts of 1000) and 256 KiB/s (bursts of 1 MiB) (`rate_limited`) |
+| server | batch | 1000 lines (`batch_too_large`) |
+| server | recent window | 1000 lines or 512 KiB per host |
+
+While the link is down the agent keeps buffering within these bounds
+and sends what is still buffered after it reconnects. A batch is only
+removed from the buffer once written, so a line can arrive twice if
+the link breaks mid-write. The agent reports its drop counts to the
+server, which exports them summed over agents as
+`platypus_agent_logs_dropped_total{reason}`; per-agent counts are on
+the agent's own `/metrics` (`platypus_agent_log_forward_*`). See
+[server metrics](#server-metrics) for the ingest counters.
+
+### Collectors
+
+Any collector that reads container or journald output works. Parse
+each line as JSON and keep the result as structured data.
+
+Promtail (Docker service discovery to Loki):
+
+```yaml
+scrape_configs:
+  - job_name: platypus
+    docker_sd_configs: [{ host: unix:///var/run/docker.sock }]
+    relabel_configs:
+      - source_labels: [__meta_docker_container_name]
+        regex: /.*platypus-server.*
+        action: keep
+    pipeline_stages:
+      - json:
+          expressions: { level: level, service: service, source: source, project: project, hostname: hostname }
+      - labels: { level: "", service: "", source: "", project: "" }
+      - structured_metadata: { hostname: "" }
+```
+
+Grafana Alloy:
+
+```alloy
+discovery.docker "platypus" { host = "unix:///var/run/docker.sock" }
+loki.source.docker "platypus" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.docker.platypus.targets
+  forward_to = [loki.process.platypus.receiver]
+}
+loki.process "platypus" {
+  stage.json   { expressions = { level = "", service = "", source = "", project = "" } }
+  stage.labels { values = { level = "", service = "", source = "", project = "" } }
+  forward_to = [loki.write.default.receiver]
+}
+loki.write "default" { endpoint { url = "http://loki:3100/loki/api/v1/push" } }
+```
+
+Fluent Bit (systemd unit, to Loki):
+
+```ini
+[INPUT]
+    Name            systemd
+    Systemd_Filter  _SYSTEMD_UNIT=platypus-server.service
+[FILTER]
+    Name      parser
+    Match     *
+    Key_Name  MESSAGE
+    Parser    json
+[OUTPUT]
+    Name        loki
+    Match       *
+    Host        loki
+    labels      job=platypus
+    label_keys  $service,$source,$level,$project
+```
+
+Vector:
+
+```toml
+[sources.platypus]
+type = "docker_logs"
+include_containers = ["platypus-server"]
+
+[transforms.parse]
+type = "remap"
+inputs = ["platypus"]
+source = ". = merge(., object!(parse_json!(.message)))"
+
+[sinks.loki]
+type = "loki"
+inputs = ["parse"]
+endpoint = "http://loki:3100"
+encoding.codec = "json"
+labels.service = "{{ service }}"
+labels.source = "{{ source }}"
+labels.level = "{{ level }}"
+labels.project = "{{ project }}"
+```
+
+### OTLP log export
+
+The server can also send its log lines, forwarded agent lines
+included, to an OTLP receiver (an OpenTelemetry Collector, Grafana
+Alloy, or Loki 3's native OTLP endpoint). It is **off by default** and
+turns on by the same rule as [tracing](#turning-it-on), with the logs
+variables:
+
+* `OTEL_LOGS_EXPORTER=otlp`, or
+* `OTEL_EXPORTER_OTLP_ENDPOINT` or `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`
+  set while `OTEL_LOGS_EXPORTER` is unset.
+
+`OTEL_LOGS_EXPORTER=none` or `OTEL_SDK_DISABLED=true` keeps it off;
+any other `OTEL_LOGS_EXPORTER` value stops startup. The protocol is
+`OTEL_EXPORTER_OTLP_LOGS_PROTOCOL` (else `OTEL_EXPORTER_OTLP_PROTOCOL`):
+`http/protobuf` (default, `/v1/logs` is appended to the base endpoint)
+or `grpc`. Headers, timeouts, compression and TLS come from the
+standard `OTEL_EXPORTER_OTLP_LOGS_*` / `OTEL_EXPORTER_OTLP_*`
+variables, and `OTEL_BLRP_*` tune the batch processor. The server logs
+`log_export_started` when it is on.
+
+Each record carries the same keys as the JSON line as log attributes
+(`attrs` as a map), the severity, the active trace and span ids, and
+the server's resource (`service.name=platypus-server`, unless
+`OTEL_SERVICE_NAME` says otherwise). The export receives every
+forwarded line the server accepts, and the server's own lines at
+`--log-level` and above. Agents do not export logs over OTLP
+themselves: their lines reach the backend through the server.
+
+Straight to Loki (3.0 or later):
+
+```sh
+export OTEL_LOGS_EXPORTER=otlp
+export OTEL_EXPORTER_OTLP_LOGS_ENDPOINT=http://loki:3100/otlp/v1/logs
+```
+
+With tracing already sending to an Alloy or Collector relay, setting
+`OTEL_LOGS_EXPORTER=otlp` is enough: logs go to the same
+`OTEL_EXPORTER_OTLP_ENDPOINT`. In Alloy, add
+`logs = [otelcol.exporter.otlphttp.loki.input]` to the receiver's
+`output` with an `otelcol.exporter.otlphttp "loki"` pointing at
+`http://loki:3100/otlp`. To promote attributes such as `source` and
+`project` to Loki stream labels, list them in Loki's
+`limits_config.otlp_config.log_attributes` with `action: index_label`.
 
 ## Tracing
 

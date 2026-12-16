@@ -21,6 +21,10 @@ services:
       - PLATYPUS_CA_KEK_GENERATE=${PLATYPUS_CA_KEK_GENERATE:-1}
       # Marketplace index written by the agent-publisher sidecar below.
       - PLATYPUS_PLUGIN_INDEX=${PLATYPUS_PLUGIN_INDEX:-file:///app/data/plugin-marketplace/index.json}
+      # Logs (with the lines agents forward) as JSON on stdout, read
+      # with `docker compose logs` or a collector (docs/observability.md).
+      # Set a path to also write a rotating file on the data volume.
+      - PLATYPUS_LOG_FILE=${PLATYPUS_LOG_FILE:-}
     restart: always
     depends_on:
       agent-publisher:
