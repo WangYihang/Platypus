@@ -50,6 +50,37 @@ var mandatorySystemPlugins = []string{
 // keep an orphan goroutine alive indefinitely.
 const pluginSyncTimeout = 2 * time.Minute
 
+// systemPluginCatalog is the enumerate-once snapshot of a system
+// bundle: the latest staged version of each plugin, and the publisher
+// public key. It depends only on the bundle, which is fixed at boot,
+// so the agent link enumerates it once (via the gate) and reuses it on
+// every connect instead of walking + parsing every manifest per
+// connect (#436).
+type systemPluginCatalog struct {
+	latestByID map[string]systemPluginInfo
+	pubkey     []byte
+}
+
+// loadSystemPluginCatalog walks the bundle once, reading the publisher
+// key and the latest version of each plugin.
+func loadSystemPluginCatalog(systemBundle fs.FS) (*systemPluginCatalog, error) {
+	pubkeyBytes, err := fs.ReadFile(systemBundle, "publisher.pub")
+	if err != nil {
+		return nil, fmt.Errorf("read publisher.pub: %w", err)
+	}
+	catalog, err := enumerateSystemPlugins(systemBundle)
+	if err != nil {
+		return nil, fmt.Errorf("enumerate system plugins: %w", err)
+	}
+	// enumerateSystemPlugins sorts by (id asc, version asc); the last
+	// row for any id is the highest staged version.
+	latestByID := make(map[string]systemPluginInfo, len(catalog))
+	for _, p := range catalog {
+		latestByID[p.ID] = p
+	}
+	return &systemPluginCatalog{latestByID: latestByID, pubkey: pubkeyBytes}, nil
+}
+
 // reconcileSystemPlugins brings the agent's installed plugin catalog
 // in line with hostBaseline ∪ mandatorySystemPlugins. Idempotent: a
 // re-run when every plugin is already installed is a single
@@ -102,6 +133,9 @@ func reconcileSystemPlugins(
 	if gate == nil {
 		gate = &pluginGate{support: plugincompat.Resolve(nil), now: time.Now, warnf: log.Warn, reqs: pluginRequirements}
 	}
+	// Batched block deletions (#436): clear() queues, flush() issues
+	// one DELETE at the end.
+	defer gate.flush(ctx, agentID)
 
 	// Index the host's rich specs by plugin_id so the install loop
 	// can look up per-plugin overrides (config_json, granted caps,
@@ -135,20 +169,19 @@ func reconcileSystemPlugins(
 		haveVersion[p.GetId()] = p.GetVersion()
 	}
 
-	pubkeyBytes, err := fs.ReadFile(systemBundle, "publisher.pub")
-	if err != nil {
-		return fmt.Errorf("read publisher.pub: %w", err)
+	// Enumerate-once (#436): the agent link primes gate.catalog with
+	// the boot-time snapshot; a nil catalog (tests / legacy) enumerates
+	// the bundle lazily here.
+	cat := gate.catalog
+	if cat == nil {
+		loaded, err := loadSystemPluginCatalog(systemBundle)
+		if err != nil {
+			return err
+		}
+		cat = loaded
 	}
-	catalog, err := enumerateSystemPlugins(systemBundle)
-	if err != nil {
-		return fmt.Errorf("enumerate system plugins: %w", err)
-	}
-	// enumerateSystemPlugins sorts by (id asc, version asc); the last
-	// row for any id is the highest staged version.
-	latestByID := make(map[string]systemPluginInfo, len(catalog))
-	for _, p := range catalog {
-		latestByID[p.ID] = p
-	}
+	pubkeyBytes := cat.pubkey
+	latestByID := cat.latestByID
 
 	for _, id := range desired {
 		info, ok := latestByID[id]

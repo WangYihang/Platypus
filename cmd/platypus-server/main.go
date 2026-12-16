@@ -494,12 +494,17 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	// catalog.
 	systemBundle := sysplugins.Resolve(cfg.DataDir)
 
+	// Shared CA-pool cache: the agent link (one project CA per connect)
+	// and the mesh link (all project CAs) both resolve trust through it,
+	// so a CA is parsed once per write, not once per connect / handshake.
+	caPool := api.NewCAPool(db)
+
 	// v2 agent link handler: yamux over a Noise channel inside the
 	// WebSocket, the agent authenticated by its project-CA certificate
 	// inside the handshake. agentLinkSvc was constructed upstream
 	// because SessionsV2Handler also depends on it for
 	// project-dispatch.
-	agentLinkH := api.NewAgentLinkHandler(agentLinkSvc, api.ProjectCA(db), linkKeys.Resolve).
+	agentLinkH := api.NewAgentLinkHandler(agentLinkSvc, caPool.ProjectCAFn(), linkKeys.Resolve).
 		WithAllowedHosts(allowAgentHost).
 		WithAnnouncedKeys(linkKeys.Live).
 		WithDB(db).
@@ -610,7 +615,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	api.RegisterV1AgentPluginRoutes(rest, pluginsHandler, rbac)
 	api.RegisterV1MarketplaceRoutes(rest, api.NewMarketplaceHandler(pluginCatalog), rbac)
 	if meshNode != nil {
-		meshLinkH := mesh.NewLinkHandler(meshNode, mesh.CertPoolFn(api.ProjectsCAPool(db)))
+		meshLinkH := mesh.NewLinkHandler(meshNode, mesh.CertPoolFn(caPool.CertPoolFn()))
 		rest.GET(mesh.LinkPath, gin.WrapH(meshLinkH))
 	}
 

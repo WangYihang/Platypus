@@ -66,13 +66,39 @@ type pluginGate struct {
 	// reqs memoises plugin imports; pluginRequirements unless a test
 	// swaps it.
 	reqs *plugincompat.Cache
+
+	// catalog, when set, is the enumerate-once system-plugin snapshot
+	// the agent link primes so reconcile reparses no manifests per
+	// connect (#436). Nil enumerates the bundle lazily.
+	catalog *systemPluginCatalog
+
+	// existing is the set of plugin ids that already have a block row
+	// for this agent, loaded with ONE SELECT at construction. clear
+	// consults it so a connect issues a DELETE only for blocks that
+	// actually exist, instead of one speculative DELETE per installed
+	// plugin (#436).
+	existing map[string]bool
+	// toClear accumulates plugin ids whose blocks should be dropped;
+	// flush deletes them in a single statement at the end of a
+	// reconcile.
+	toClear []string
 }
 
-// newPluginGate builds the reconciler's gate for agentID.
+// newPluginGate builds the reconciler's gate for agentID. It loads the
+// agent's existing install-block rows once so per-plugin clear() calls
+// become in-memory set checks rather than per-plugin DELETEs.
 func newPluginGate(ctx context.Context, db *storage.DB, agentID string) *pluginGate {
 	g := &pluginGate{support: supportForAgent(ctx, db, agentID), now: time.Now, warnf: log.Warn, reqs: pluginRequirements}
 	if db != nil {
 		g.blocks = db.PluginInstallBlocks()
+		if blocks, err := g.blocks.ListByAgent(ctx, agentID); err != nil {
+			log.Warn("plugin compat: load install blocks for %s: %v", agentID, err)
+		} else if len(blocks) > 0 {
+			g.existing = make(map[string]bool, len(blocks))
+			for _, b := range blocks {
+				g.existing[b.PluginID] = true
+			}
+		}
 	}
 	return g
 }
@@ -95,21 +121,58 @@ func (g *pluginGate) refuse(ctx context.Context, agentID, pluginID, version, ins
 	}, g.now())
 	if err != nil {
 		log.Warn("plugin sync: record block %s@%s on %s: %v", pluginID, version, agentID, err)
+	} else {
+		// A block now exists; drop any pending clear and remember it
+		// so flush doesn't try to delete it.
+		if g.existing == nil {
+			g.existing = map[string]bool{}
+		}
+		g.existing[pluginID] = true
+		g.unqueueClear(pluginID)
 	}
 	if changed || err != nil {
 		g.warnf("plugin sync: not installing %s@%s on %s: %s (%s)", pluginID, version, agentID, v.Reason(), keeping)
 	}
 }
 
-// clear drops a recorded refusal for (agent, plugin) once it no longer
-// applies.
+// clear marks a recorded refusal for (agent, plugin) to be dropped,
+// but only when such a block actually exists (per the one SELECT done
+// at gate construction). The deletion itself is batched into flush, so
+// a reconcile where nothing was blocked issues zero DELETEs (#436).
 func (g *pluginGate) clear(ctx context.Context, agentID, pluginID string) {
-	if g.blocks == nil {
+	_ = ctx
+	_ = agentID
+	if g.blocks == nil || !g.existing[pluginID] {
 		return
 	}
-	if _, err := g.blocks.Clear(ctx, agentID, pluginID); err != nil {
-		log.Warn("plugin sync: clear block %s on %s: %v", pluginID, agentID, err)
+	for _, id := range g.toClear {
+		if id == pluginID {
+			return
+		}
 	}
+	g.toClear = append(g.toClear, pluginID)
+}
+
+func (g *pluginGate) unqueueClear(pluginID string) {
+	for i, id := range g.toClear {
+		if id == pluginID {
+			g.toClear = append(g.toClear[:i], g.toClear[i+1:]...)
+			return
+		}
+	}
+}
+
+// flush deletes every block queued by clear in a single statement.
+// Called once at the end of a reconcile. No-op when nothing was
+// queued.
+func (g *pluginGate) flush(ctx context.Context, agentID string) {
+	if g.blocks == nil || len(g.toClear) == 0 {
+		return
+	}
+	if _, err := g.blocks.DeleteMany(ctx, agentID, g.toClear); err != nil {
+		log.Warn("plugin sync: clear blocks on %s: %v", agentID, err)
+	}
+	g.toClear = nil
 }
 
 // incompatibleJSON is the body every operator-initiated install path

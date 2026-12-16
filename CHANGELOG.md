@@ -182,6 +182,17 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   to the 50 KB prompt cap rather than to the recording size. The
   extracted text is unchanged.
 
+### Performance / scaling (#407)
+
+- **#436** Agent connect now does constant work regardless of how many
+  projects or plugins exist. Project-CA trust pools are cached and
+  parsed once per CA write (not once per connect / mesh handshake); the
+  embedded system-plugin bundle is enumerated once at startup instead
+  of re-walked and re-parsed on every connect; and the connect-time
+  reconciler loads an agent's plugin install-blocks with one SELECT and
+  clears stale ones with a single batched DELETE instead of one DELETE
+  per installed plugin. No behaviour or configuration change.
+
 ### New plugins (Sprint 1)
 
 - `com.platypus.sys-systemd-linux` — three RPCs over `systemctl`

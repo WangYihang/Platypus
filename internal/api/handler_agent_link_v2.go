@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"net"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -72,6 +73,12 @@ type AgentLinkHandler struct {
 	// logs, when set, serves the agents' log forwarding streams.
 	// Nil refuses them, and agents stop forwarding on that link.
 	logs *logingest.Hub
+
+	// sysCatalog is the enumerate-once snapshot of systemBundle, built
+	// lazily on the first connect and reused thereafter (#436).
+	sysCatalogOnce sync.Once
+	sysCatalog     *systemPluginCatalog
+	sysCatalogErr  error
 }
 
 // NewAgentLinkHandler builds the handler. keys resolves the server's
@@ -705,12 +712,33 @@ func (h *AgentLinkHandler) reconcilePlugins(agentID string, sess *link.Session) 
 		return
 	}
 	gate := newPluginGate(ctx, h.db, agentID)
+	cat, err := h.systemCatalog()
+	if err != nil {
+		log.L.Warn("plugin sync: system catalog",
+			"error", err.Error(),
+		)
+		return
+	}
+	gate.catalog = cat
 	if err := reconcileSystemPlugins(ctx, sess, agentID, host.PluginSpecs, host.OS, host.Arch, h.systemBundle, gate); err != nil {
 		log.L.Warn("plugin sync: reconcile",
 			"agent_id", agentID,
 			"error", err.Error(),
 		)
 	}
+}
+
+// systemCatalog returns the system-bundle snapshot, enumerating it at
+// most once per handler (#436). The bundle is fixed at boot, so every
+// connect reuses this instead of re-walking + reparsing manifests.
+func (h *AgentLinkHandler) systemCatalog() (*systemPluginCatalog, error) {
+	h.sysCatalogOnce.Do(func() {
+		if h.systemBundle == nil {
+			return
+		}
+		h.sysCatalog, h.sysCatalogErr = loadSystemPluginCatalog(h.systemBundle)
+	})
+	return h.sysCatalog, h.sysCatalogErr
 }
 
 func (h *AgentLinkHandler) refreshHostFromSysInfo(agentID, projectID string) {

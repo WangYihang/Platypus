@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 )
 
@@ -97,6 +98,31 @@ func (r *PluginInstallBlockRepo) Clear(ctx context.Context, agentID, pluginID st
 	}
 	n, err := res.RowsAffected()
 	return n > 0, err
+}
+
+// DeleteMany deletes the blocks for (agent, plugin) across every
+// pluginID in one statement, and returns how many rows were removed.
+// Empty pluginIDs is a no-op. Used by the connect-time reconciler to
+// clear stale refusals without a DELETE per installed plugin (#436).
+func (r *PluginInstallBlockRepo) DeleteMany(ctx context.Context, agentID string, pluginIDs []string) (int64, error) {
+	if agentID == "" || len(pluginIDs) == 0 {
+		return 0, nil
+	}
+	placeholders := make([]string, len(pluginIDs))
+	args := make([]any, 0, len(pluginIDs)+1)
+	args = append(args, agentID)
+	for i, id := range pluginIDs {
+		placeholders[i] = "?"
+		args = append(args, id)
+	}
+	//nolint:gosec // G202: literal fragments + "?" placeholders, values bound via args
+	q := `DELETE FROM plugin_install_blocks WHERE agent_id = ? AND plugin_id IN (` +
+		strings.Join(placeholders, ",") + `)`
+	res, err := r.db.ExecContext(ctx, q, args...)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
 }
 
 // ListByAgent returns the agent's blocks ordered by plugin id.
