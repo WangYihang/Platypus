@@ -256,13 +256,21 @@ type AuditorResult struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Id       string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Category string                 `protobuf:"bytes,2,opt,name=category,proto3" json:"category,omitempty"`
-	// "ok"      = auditor ran cleanly
-	// "skipped" = not applicable on this host
-	// "error"   = auditor ran and failed
-	Status        string `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"`
-	Error         string `protobuf:"bytes,4,opt,name=error,proto3" json:"error,omitempty"`
-	ElapsedMs     uint64 `protobuf:"varint,5,opt,name=elapsed_ms,json=elapsedMs,proto3" json:"elapsed_ms,omitempty"`
-	LeakCount     uint32 `protobuf:"varint,6,opt,name=leak_count,json=leakCount,proto3" json:"leak_count,omitempty"`
+	// "ok"        = auditor ran cleanly and covered its whole scope
+	// "truncated" = auditor ran but did not cover its whole scope (a
+	//
+	//	budget, page limit or queue cap cut it short); see
+	//	coverage. Never to be read as a pass.
+	//
+	// "skipped"   = not applicable on this host
+	// "error"     = auditor ran and failed
+	Status    string `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"`
+	Error     string `protobuf:"bytes,4,opt,name=error,proto3" json:"error,omitempty"`
+	ElapsedMs uint64 `protobuf:"varint,5,opt,name=elapsed_ms,json=elapsedMs,proto3" json:"elapsed_ms,omitempty"`
+	LeakCount uint32 `protobuf:"varint,6,opt,name=leak_count,json=leakCount,proto3" json:"leak_count,omitempty"`
+	// What the auditor looked at. Unset for auditors (or plugin
+	// versions) that do not report coverage.
+	Coverage      *AuditCoverage `protobuf:"bytes,7,opt,name=coverage,proto3" json:"coverage,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -339,6 +347,219 @@ func (x *AuditorResult) GetLeakCount() uint32 {
 	return 0
 }
 
+func (x *AuditorResult) GetCoverage() *AuditCoverage {
+	if x != nil {
+		return x.Coverage
+	}
+	return nil
+}
+
+// AuditCoverage says how much of its scope an auditor covered, so an
+// incomplete audit is visible instead of reading as clean. Counters
+// cover the whole round (all segments of a resumable job so far).
+type AuditCoverage struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Application directories derived from evidence (web server roots,
+	// service units, processes, container mounts, cron), and how many
+	// of them were walked / could not be read.
+	DerivedDirsFound      uint32 `protobuf:"varint,1,opt,name=derived_dirs_found,json=derivedDirsFound,proto3" json:"derived_dirs_found,omitempty"`
+	DerivedDirsScanned    uint32 `protobuf:"varint,2,opt,name=derived_dirs_scanned,json=derivedDirsScanned,proto3" json:"derived_dirs_scanned,omitempty"`
+	DerivedDirsUnreadable uint32 `protobuf:"varint,3,opt,name=derived_dirs_unreadable,json=derivedDirsUnreadable,proto3" json:"derived_dirs_unreadable,omitempty"`
+	// Walk roots (derived dirs, configured roots, standard deploy roots,
+	// home directories) in the round's queue, and how many are done.
+	RootsTotal   uint32 `protobuf:"varint,4,opt,name=roots_total,json=rootsTotal,proto3" json:"roots_total,omitempty"`
+	RootsScanned uint32 `protobuf:"varint,5,opt,name=roots_scanned,json=rootsScanned,proto3" json:"roots_scanned,omitempty"`
+	// Directories listed, skipped by exclude rules, cut at the per-
+	// directory entry limit, not readable, not descended because of the
+	// depth limit, or not descended because they hold a .git checkout.
+	DirsScanned      uint32 `protobuf:"varint,6,opt,name=dirs_scanned,json=dirsScanned,proto3" json:"dirs_scanned,omitempty"`
+	DirsExcluded     uint32 `protobuf:"varint,7,opt,name=dirs_excluded,json=dirsExcluded,proto3" json:"dirs_excluded,omitempty"`
+	DirsTruncated    uint32 `protobuf:"varint,8,opt,name=dirs_truncated,json=dirsTruncated,proto3" json:"dirs_truncated,omitempty"`
+	DirsUnreadable   uint32 `protobuf:"varint,9,opt,name=dirs_unreadable,json=dirsUnreadable,proto3" json:"dirs_unreadable,omitempty"`
+	DirsDepthLimited uint32 `protobuf:"varint,10,opt,name=dirs_depth_limited,json=dirsDepthLimited,proto3" json:"dirs_depth_limited,omitempty"`
+	DirsGitStopped   uint32 `protobuf:"varint,11,opt,name=dirs_git_stopped,json=dirsGitStopped,proto3" json:"dirs_git_stopped,omitempty"`
+	// Candidate files read and scanned.
+	FilesScanned uint32 `protobuf:"varint,12,opt,name=files_scanned,json=filesScanned,proto3" json:"files_scanned,omitempty"`
+	// Processes found / scanned / skipped (unreadable or over budget).
+	ProcessesTotal   uint32 `protobuf:"varint,13,opt,name=processes_total,json=processesTotal,proto3" json:"processes_total,omitempty"`
+	ProcessesScanned uint32 `protobuf:"varint,14,opt,name=processes_scanned,json=processesScanned,proto3" json:"processes_scanned,omitempty"`
+	ProcessesSkipped uint32 `protobuf:"varint,15,opt,name=processes_skipped,json=processesSkipped,proto3" json:"processes_skipped,omitempty"`
+	// Directory entries seen.
+	EntriesSeen uint64 `protobuf:"varint,16,opt,name=entries_seen,json=entriesSeen,proto3" json:"entries_seen,omitempty"`
+	// Segments this round has taken so far (1 for a one-shot audit).
+	Segments uint32 `protobuf:"varint,17,opt,name=segments,proto3" json:"segments,omitempty"`
+	// True when the auditor covered its whole scope with nothing cut
+	// (no budget stop, per-dir cap, unreadable dir or dropped leaks).
+	Complete bool `protobuf:"varint,18,opt,name=complete,proto3" json:"complete,omitempty"`
+	// Human-readable reasons for truncation or gaps.
+	Notes         []string `protobuf:"bytes,19,rep,name=notes,proto3" json:"notes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AuditCoverage) Reset() {
+	*x = AuditCoverage{}
+	mi := &file_sys_config_audit_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AuditCoverage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AuditCoverage) ProtoMessage() {}
+
+func (x *AuditCoverage) ProtoReflect() protoreflect.Message {
+	mi := &file_sys_config_audit_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AuditCoverage.ProtoReflect.Descriptor instead.
+func (*AuditCoverage) Descriptor() ([]byte, []int) {
+	return file_sys_config_audit_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *AuditCoverage) GetDerivedDirsFound() uint32 {
+	if x != nil {
+		return x.DerivedDirsFound
+	}
+	return 0
+}
+
+func (x *AuditCoverage) GetDerivedDirsScanned() uint32 {
+	if x != nil {
+		return x.DerivedDirsScanned
+	}
+	return 0
+}
+
+func (x *AuditCoverage) GetDerivedDirsUnreadable() uint32 {
+	if x != nil {
+		return x.DerivedDirsUnreadable
+	}
+	return 0
+}
+
+func (x *AuditCoverage) GetRootsTotal() uint32 {
+	if x != nil {
+		return x.RootsTotal
+	}
+	return 0
+}
+
+func (x *AuditCoverage) GetRootsScanned() uint32 {
+	if x != nil {
+		return x.RootsScanned
+	}
+	return 0
+}
+
+func (x *AuditCoverage) GetDirsScanned() uint32 {
+	if x != nil {
+		return x.DirsScanned
+	}
+	return 0
+}
+
+func (x *AuditCoverage) GetDirsExcluded() uint32 {
+	if x != nil {
+		return x.DirsExcluded
+	}
+	return 0
+}
+
+func (x *AuditCoverage) GetDirsTruncated() uint32 {
+	if x != nil {
+		return x.DirsTruncated
+	}
+	return 0
+}
+
+func (x *AuditCoverage) GetDirsUnreadable() uint32 {
+	if x != nil {
+		return x.DirsUnreadable
+	}
+	return 0
+}
+
+func (x *AuditCoverage) GetDirsDepthLimited() uint32 {
+	if x != nil {
+		return x.DirsDepthLimited
+	}
+	return 0
+}
+
+func (x *AuditCoverage) GetDirsGitStopped() uint32 {
+	if x != nil {
+		return x.DirsGitStopped
+	}
+	return 0
+}
+
+func (x *AuditCoverage) GetFilesScanned() uint32 {
+	if x != nil {
+		return x.FilesScanned
+	}
+	return 0
+}
+
+func (x *AuditCoverage) GetProcessesTotal() uint32 {
+	if x != nil {
+		return x.ProcessesTotal
+	}
+	return 0
+}
+
+func (x *AuditCoverage) GetProcessesScanned() uint32 {
+	if x != nil {
+		return x.ProcessesScanned
+	}
+	return 0
+}
+
+func (x *AuditCoverage) GetProcessesSkipped() uint32 {
+	if x != nil {
+		return x.ProcessesSkipped
+	}
+	return 0
+}
+
+func (x *AuditCoverage) GetEntriesSeen() uint64 {
+	if x != nil {
+		return x.EntriesSeen
+	}
+	return 0
+}
+
+func (x *AuditCoverage) GetSegments() uint32 {
+	if x != nil {
+		return x.Segments
+	}
+	return 0
+}
+
+func (x *AuditCoverage) GetComplete() bool {
+	if x != nil {
+		return x.Complete
+	}
+	return false
+}
+
+func (x *AuditCoverage) GetNotes() []string {
+	if x != nil {
+		return x.Notes
+	}
+	return nil
+}
+
 type ConfigAuditResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Leaks         []*ConfigLeak          `protobuf:"bytes,1,rep,name=leaks,proto3" json:"leaks,omitempty"`
@@ -364,7 +585,7 @@ type ConfigAuditResponse struct {
 
 func (x *ConfigAuditResponse) Reset() {
 	*x = ConfigAuditResponse{}
-	mi := &file_sys_config_audit_proto_msgTypes[3]
+	mi := &file_sys_config_audit_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -376,7 +597,7 @@ func (x *ConfigAuditResponse) String() string {
 func (*ConfigAuditResponse) ProtoMessage() {}
 
 func (x *ConfigAuditResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sys_config_audit_proto_msgTypes[3]
+	mi := &file_sys_config_audit_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -389,7 +610,7 @@ func (x *ConfigAuditResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigAuditResponse.ProtoReflect.Descriptor instead.
 func (*ConfigAuditResponse) Descriptor() ([]byte, []int) {
-	return file_sys_config_audit_proto_rawDescGZIP(), []int{3}
+	return file_sys_config_audit_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ConfigAuditResponse) GetLeaks() []*ConfigLeak {
@@ -456,7 +677,7 @@ type ListConfigAuditorsRequest struct {
 
 func (x *ListConfigAuditorsRequest) Reset() {
 	*x = ListConfigAuditorsRequest{}
-	mi := &file_sys_config_audit_proto_msgTypes[4]
+	mi := &file_sys_config_audit_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -468,7 +689,7 @@ func (x *ListConfigAuditorsRequest) String() string {
 func (*ListConfigAuditorsRequest) ProtoMessage() {}
 
 func (x *ListConfigAuditorsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sys_config_audit_proto_msgTypes[4]
+	mi := &file_sys_config_audit_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -481,7 +702,7 @@ func (x *ListConfigAuditorsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListConfigAuditorsRequest.ProtoReflect.Descriptor instead.
 func (*ListConfigAuditorsRequest) Descriptor() ([]byte, []int) {
-	return file_sys_config_audit_proto_rawDescGZIP(), []int{4}
+	return file_sys_config_audit_proto_rawDescGZIP(), []int{5}
 }
 
 type AvailableAuditor struct {
@@ -498,7 +719,7 @@ type AvailableAuditor struct {
 
 func (x *AvailableAuditor) Reset() {
 	*x = AvailableAuditor{}
-	mi := &file_sys_config_audit_proto_msgTypes[5]
+	mi := &file_sys_config_audit_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -510,7 +731,7 @@ func (x *AvailableAuditor) String() string {
 func (*AvailableAuditor) ProtoMessage() {}
 
 func (x *AvailableAuditor) ProtoReflect() protoreflect.Message {
-	mi := &file_sys_config_audit_proto_msgTypes[5]
+	mi := &file_sys_config_audit_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -523,7 +744,7 @@ func (x *AvailableAuditor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AvailableAuditor.ProtoReflect.Descriptor instead.
 func (*AvailableAuditor) Descriptor() ([]byte, []int) {
-	return file_sys_config_audit_proto_rawDescGZIP(), []int{5}
+	return file_sys_config_audit_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *AvailableAuditor) GetId() string {
@@ -578,7 +799,7 @@ type ListConfigAuditorsResponse struct {
 
 func (x *ListConfigAuditorsResponse) Reset() {
 	*x = ListConfigAuditorsResponse{}
-	mi := &file_sys_config_audit_proto_msgTypes[6]
+	mi := &file_sys_config_audit_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -590,7 +811,7 @@ func (x *ListConfigAuditorsResponse) String() string {
 func (*ListConfigAuditorsResponse) ProtoMessage() {}
 
 func (x *ListConfigAuditorsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sys_config_audit_proto_msgTypes[6]
+	mi := &file_sys_config_audit_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -603,7 +824,7 @@ func (x *ListConfigAuditorsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListConfigAuditorsResponse.ProtoReflect.Descriptor instead.
 func (*ListConfigAuditorsResponse) Descriptor() ([]byte, []int) {
-	return file_sys_config_audit_proto_rawDescGZIP(), []int{6}
+	return file_sys_config_audit_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListConfigAuditorsResponse) GetAuditors() []*AvailableAuditor {
@@ -651,7 +872,7 @@ const file_sys_config_audit_proto_rawDesc = "" +
 	" \x01(\tR\vremediation\x12\x1e\n" +
 	"\n" +
 	"references\x18\v \x03(\tR\n" +
-	"references\"\xa7\x01\n" +
+	"references\"\xdf\x01\n" +
 	"\rAuditorResult\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\bcategory\x18\x02 \x01(\tR\bcategory\x12\x16\n" +
@@ -660,7 +881,30 @@ const file_sys_config_audit_proto_rawDesc = "" +
 	"\n" +
 	"elapsed_ms\x18\x05 \x01(\x04R\telapsedMs\x12\x1d\n" +
 	"\n" +
-	"leak_count\x18\x06 \x01(\rR\tleakCount\"\xda\x02\n" +
+	"leak_count\x18\x06 \x01(\rR\tleakCount\x126\n" +
+	"\bcoverage\x18\a \x01(\v2\x1a.platypus.v2.AuditCoverageR\bcoverage\"\xf6\x05\n" +
+	"\rAuditCoverage\x12,\n" +
+	"\x12derived_dirs_found\x18\x01 \x01(\rR\x10derivedDirsFound\x120\n" +
+	"\x14derived_dirs_scanned\x18\x02 \x01(\rR\x12derivedDirsScanned\x126\n" +
+	"\x17derived_dirs_unreadable\x18\x03 \x01(\rR\x15derivedDirsUnreadable\x12\x1f\n" +
+	"\vroots_total\x18\x04 \x01(\rR\n" +
+	"rootsTotal\x12#\n" +
+	"\rroots_scanned\x18\x05 \x01(\rR\frootsScanned\x12!\n" +
+	"\fdirs_scanned\x18\x06 \x01(\rR\vdirsScanned\x12#\n" +
+	"\rdirs_excluded\x18\a \x01(\rR\fdirsExcluded\x12%\n" +
+	"\x0edirs_truncated\x18\b \x01(\rR\rdirsTruncated\x12'\n" +
+	"\x0fdirs_unreadable\x18\t \x01(\rR\x0edirsUnreadable\x12,\n" +
+	"\x12dirs_depth_limited\x18\n" +
+	" \x01(\rR\x10dirsDepthLimited\x12(\n" +
+	"\x10dirs_git_stopped\x18\v \x01(\rR\x0edirsGitStopped\x12#\n" +
+	"\rfiles_scanned\x18\f \x01(\rR\ffilesScanned\x12'\n" +
+	"\x0fprocesses_total\x18\r \x01(\rR\x0eprocessesTotal\x12+\n" +
+	"\x11processes_scanned\x18\x0e \x01(\rR\x10processesScanned\x12+\n" +
+	"\x11processes_skipped\x18\x0f \x01(\rR\x10processesSkipped\x12!\n" +
+	"\fentries_seen\x18\x10 \x01(\x04R\ventriesSeen\x12\x1a\n" +
+	"\bsegments\x18\x11 \x01(\rR\bsegments\x12\x1a\n" +
+	"\bcomplete\x18\x12 \x01(\bR\bcomplete\x12\x14\n" +
+	"\x05notes\x18\x13 \x03(\tR\x05notes\"\xda\x02\n" +
 	"\x13ConfigAuditResponse\x12-\n" +
 	"\x05leaks\x18\x01 \x03(\v2\x17.platypus.v2.ConfigLeakR\x05leaks\x126\n" +
 	"\bauditors\x18\x02 \x03(\v2\x1a.platypus.v2.AuditorResultR\bauditors\x12&\n" +
@@ -700,28 +944,30 @@ func file_sys_config_audit_proto_rawDescGZIP() []byte {
 	return file_sys_config_audit_proto_rawDescData
 }
 
-var file_sys_config_audit_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_sys_config_audit_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_sys_config_audit_proto_goTypes = []any{
 	(*ConfigAuditRequest)(nil),         // 0: platypus.v2.ConfigAuditRequest
 	(*ConfigLeak)(nil),                 // 1: platypus.v2.ConfigLeak
 	(*AuditorResult)(nil),              // 2: platypus.v2.AuditorResult
-	(*ConfigAuditResponse)(nil),        // 3: platypus.v2.ConfigAuditResponse
-	(*ListConfigAuditorsRequest)(nil),  // 4: platypus.v2.ListConfigAuditorsRequest
-	(*AvailableAuditor)(nil),           // 5: platypus.v2.AvailableAuditor
-	(*ListConfigAuditorsResponse)(nil), // 6: platypus.v2.ListConfigAuditorsResponse
-	(*PluginContinuation)(nil),         // 7: platypus.v2.PluginContinuation
+	(*AuditCoverage)(nil),              // 3: platypus.v2.AuditCoverage
+	(*ConfigAuditResponse)(nil),        // 4: platypus.v2.ConfigAuditResponse
+	(*ListConfigAuditorsRequest)(nil),  // 5: platypus.v2.ListConfigAuditorsRequest
+	(*AvailableAuditor)(nil),           // 6: platypus.v2.AvailableAuditor
+	(*ListConfigAuditorsResponse)(nil), // 7: platypus.v2.ListConfigAuditorsResponse
+	(*PluginContinuation)(nil),         // 8: platypus.v2.PluginContinuation
 }
 var file_sys_config_audit_proto_depIdxs = []int32{
-	7, // 0: platypus.v2.ConfigAuditRequest.continuation:type_name -> platypus.v2.PluginContinuation
-	1, // 1: platypus.v2.ConfigAuditResponse.leaks:type_name -> platypus.v2.ConfigLeak
-	2, // 2: platypus.v2.ConfigAuditResponse.auditors:type_name -> platypus.v2.AuditorResult
-	7, // 3: platypus.v2.ConfigAuditResponse.continuation:type_name -> platypus.v2.PluginContinuation
-	5, // 4: platypus.v2.ListConfigAuditorsResponse.auditors:type_name -> platypus.v2.AvailableAuditor
-	5, // [5:5] is the sub-list for method output_type
-	5, // [5:5] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	8, // 0: platypus.v2.ConfigAuditRequest.continuation:type_name -> platypus.v2.PluginContinuation
+	3, // 1: platypus.v2.AuditorResult.coverage:type_name -> platypus.v2.AuditCoverage
+	1, // 2: platypus.v2.ConfigAuditResponse.leaks:type_name -> platypus.v2.ConfigLeak
+	2, // 3: platypus.v2.ConfigAuditResponse.auditors:type_name -> platypus.v2.AuditorResult
+	8, // 4: platypus.v2.ConfigAuditResponse.continuation:type_name -> platypus.v2.PluginContinuation
+	6, // 5: platypus.v2.ListConfigAuditorsResponse.auditors:type_name -> platypus.v2.AvailableAuditor
+	6, // [6:6] is the sub-list for method output_type
+	6, // [6:6] is the sub-list for method input_type
+	6, // [6:6] is the sub-list for extension type_name
+	6, // [6:6] is the sub-list for extension extendee
+	0, // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_sys_config_audit_proto_init() }
@@ -736,7 +982,7 @@ func file_sys_config_audit_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_sys_config_audit_proto_rawDesc), len(file_sys_config_audit_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   7,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

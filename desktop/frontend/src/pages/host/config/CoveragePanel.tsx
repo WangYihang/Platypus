@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 
 import Mono from "../../../components/Mono";
 import { palette, radius, space } from "../../../layout/theme";
-import type { AuditorResult, AvailableAuditor } from "../../../lib/api";
+import type { AuditCoverage, AuditorResult, AvailableAuditor } from "../../../lib/api";
 
 interface Props {
     auditors: AvailableAuditor[];
@@ -287,14 +287,67 @@ function StatusBadge({
             <span style={{ fontSize: 11, color: palette.textMuted }}>skipped</span>
         );
     }
+    const coverage = coverageSummary(last.coverage);
+    if (last.status === "truncated") {
+        const leaks =
+            last.leak_count > 0
+                ? `, ${last.leak_count} leak${last.leak_count === 1 ? "" : "s"}`
+                : "";
+        return (
+            <span
+                style={{ fontSize: 11, color: palette.warning }}
+                title={
+                    "Scan did not cover the whole scope; not a clean pass." +
+                    (coverage ? `\n${coverage}` : "")
+                }
+            >
+                incomplete{leaks}
+            </span>
+        );
+    }
     if (last.leak_count > 0) {
         return (
-            <span style={{ fontSize: 11, color: palette.warning }}>
+            <span style={{ fontSize: 11, color: palette.warning }} title={coverage}>
                 {last.leak_count} leak{last.leak_count === 1 ? "" : "s"}
             </span>
         );
     }
-    return <span style={{ fontSize: 11, color: palette.success }}>clean</span>;
+    return (
+        <span style={{ fontSize: 11, color: palette.success }} title={coverage}>
+            clean
+        </span>
+    );
+}
+
+// coverageSummary renders the plugin's coverage counters as a tooltip.
+// Returns undefined when the plugin reported none (older plugins).
+function coverageSummary(c: AuditCoverage | undefined): string | undefined {
+    if (!c) return undefined;
+    const lines: string[] = [];
+    const n = (v: number | undefined) => v ?? 0;
+    if (n(c.derived_dirs_found) > 0) {
+        let s = `App dirs from evidence: ${n(c.derived_dirs_scanned)}/${n(c.derived_dirs_found)} scanned`;
+        if (n(c.derived_dirs_unreadable) > 0) s += `, ${n(c.derived_dirs_unreadable)} unreadable`;
+        lines.push(s);
+    }
+    if (n(c.roots_total) > 0) lines.push(`Roots: ${n(c.roots_scanned)}/${n(c.roots_total)} scanned`);
+    const dirBits: string[] = [];
+    if (n(c.dirs_scanned) > 0) dirBits.push(`${n(c.dirs_scanned)} scanned`);
+    if (n(c.dirs_excluded) > 0) dirBits.push(`${n(c.dirs_excluded)} excluded`);
+    if (n(c.dirs_git_stopped) > 0) dirBits.push(`${n(c.dirs_git_stopped)} git checkouts`);
+    if (n(c.dirs_truncated) > 0) dirBits.push(`${n(c.dirs_truncated)} truncated`);
+    if (n(c.dirs_unreadable) > 0) dirBits.push(`${n(c.dirs_unreadable)} unreadable`);
+    if (n(c.dirs_depth_limited) > 0) dirBits.push(`${n(c.dirs_depth_limited)} depth-limited`);
+    if (dirBits.length > 0) lines.push(`Dirs: ${dirBits.join(", ")}`);
+    if (n(c.files_scanned) > 0) lines.push(`Files read: ${n(c.files_scanned)}`);
+    if (n(c.processes_total) > 0) {
+        let s = `Processes: ${n(c.processes_scanned)}/${n(c.processes_total)} scanned`;
+        if (n(c.processes_skipped) > 0) s += `, ${n(c.processes_skipped)} skipped`;
+        lines.push(s);
+    }
+    if (n(c.segments) > 1) lines.push(`Segments: ${n(c.segments)}`);
+    for (const note of c.notes ?? []) lines.push(note);
+    return lines.length > 0 ? lines.join("\n") : undefined;
 }
 
 export default CoveragePanel;

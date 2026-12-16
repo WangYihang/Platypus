@@ -43,13 +43,41 @@ export interface ConfigLeak {
     scanned_at_unix?: number;
 }
 
+/** Per-auditor scan coverage (sys-config-audit 3.1.0+). Zero counters
+ *  are omitted by the server; `complete` is false whenever any part of
+ *  the auditor's scope was cut (budget, per-dir cap, unreadable dir). */
+export interface AuditCoverage {
+    derived_dirs_found?: number;
+    derived_dirs_scanned?: number;
+    derived_dirs_unreadable?: number;
+    roots_total?: number;
+    roots_scanned?: number;
+    dirs_scanned?: number;
+    dirs_excluded?: number;
+    dirs_truncated?: number;
+    dirs_unreadable?: number;
+    dirs_depth_limited?: number;
+    dirs_git_stopped?: number;
+    files_scanned?: number;
+    processes_total?: number;
+    processes_scanned?: number;
+    processes_skipped?: number;
+    entries_seen?: number;
+    segments?: number;
+    complete: boolean;
+    notes?: string[];
+}
+
 export interface AuditorResult {
     id: string;
     category: string;
-    status: "ok" | "skipped" | "error";
+    /** "truncated": the auditor ran but did not cover its whole scope;
+     *  never treat it as a clean pass. */
+    status: "ok" | "skipped" | "error" | "truncated";
     error?: string;
     elapsed_ms: number;
     leak_count: number;
+    coverage?: AuditCoverage;
 }
 
 export interface HostConfigAudit {

@@ -1,0 +1,928 @@
+// Evidence-driven application directories (#405). Instead of finding
+// apps by walking everything, derive where they live from what serves
+// or runs them: web server roots, service units, running processes,
+// container bind mounts and cron jobs. The walk scans these first, so
+// a deployed app is never lost to budget exhaustion.
+//
+// The parsers are pure functions over file text; gather() does the
+// host I/O. Every candidate goes through the same filter: system
+// paths, home roots and excluded paths are dropped, a file becomes
+// its directory (a trailing bin/ or sbin/ is stripped), nested
+// candidates collapse into their outermost directory.
+
+use crate::host::{is_denied, is_not_found, list_dir, read_quiet, Host};
+use crate::walk::{Budget, Excludes};
+use std::collections::BTreeMap;
+
+/// Cap on derived directories per round; more are reported, not walked.
+pub const MAX_DERIVED: usize = 256;
+/// Cap on evidence files read per source directory (sites-enabled, cron.d, ...).
+const MAX_SOURCE_FILES: usize = 200;
+/// Cap on processes inspected for evidence.
+pub const MAX_DERIVE_PIDS: usize = 8192;
+/// Cap on docker containers inspected.
+const MAX_CONTAINERS: usize = 500;
+/// Evidence files above this size are skipped.
+const MAX_EVIDENCE_BYTES: i64 = 1024 * 1024;
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Derived {
+    pub path: String,
+    pub source: &'static str,
+}
+
+#[derive(Debug, Default)]
+pub struct DeriveReport {
+    pub dirs: Vec<Derived>,
+    /// Candidates dropped because the cap was reached.
+    pub overflow: u32,
+    /// Candidates that no longer exist.
+    pub missing: u32,
+    /// Candidates dropped by exclude rules.
+    pub excluded: u32,
+    pub notes: Vec<String>,
+}
+
+// ============================================================
+// path helpers
+// ============================================================
+
+/// clean_path lexically normalises an absolute path: collapses "//",
+/// drops "." and resolves "..". None for relative paths, paths with
+/// shell variables or globs, and for "/".
+pub fn clean_path(p: &str) -> Option<String> {
+    let p = p.trim();
+    if !p.starts_with('/') {
+        return None;
+    }
+    if p.contains(['$', '*', '?', '{', '`', '\0']) {
+        return None;
+    }
+    let mut parts: Vec<&str> = Vec::new();
+    for c in p.split('/') {
+        match c {
+            "" | "." => {}
+            ".." => {
+                parts.pop();
+            }
+            c => parts.push(c),
+        }
+    }
+    if parts.is_empty() {
+        return None;
+    }
+    Some(format!("/{}", parts.join("/")))
+}
+
+/// join_clean resolves rel against base (a directory).
+pub fn join_clean(base: &str, rel: &str) -> Option<String> {
+    if rel.starts_with('/') {
+        return clean_path(rel);
+    }
+    clean_path(&format!("{base}/{rel}"))
+}
+
+fn under(p: &str, prefix: &str) -> bool {
+    p == prefix || (p.starts_with(prefix) && p.as_bytes().get(prefix.len()) == Some(&b'/'))
+}
+
+// Temp, log and cache trees (/tmp, /var/log, ...) are not listed: they
+// are default excludes, so an operator who replaces the excludes
+// decides about them.
+const SYSTEM_PREFIXES: &[&str] = &[
+    "/bin", "/sbin", "/lib", "/lib32", "/lib64", "/libx32", "/etc", "/proc", "/sys", "/dev",
+    "/run", "/boot", "/snap", "/nix", "/media", "/mnt", "/lost+found", "/var/lib", "/var/run",
+    "/var/lock", "/var/empty", "/var/mail", "/var/backups",
+];
+
+// /usr/local/<name> is an application directory unless <name> is one of
+// the standard hierarchy or a well-known toolchain.
+const USR_LOCAL_SYSTEM: &[&str] = &[
+    "bin", "sbin", "lib", "lib32", "lib64", "libexec", "include", "share", "etc", "man", "src",
+    "games", "go", "cuda", "node", "nvm", "cargo", "rustup", "aws-cli",
+];
+
+/// is_system_path: OS, package-manager, runtime and data trees that
+/// are never an application's own directory.
+pub fn is_system_path(p: &str) -> bool {
+    if p == "/" || p == "/usr" || p == "/var" || p == "/usr/local" {
+        return true;
+    }
+    if SYSTEM_PREFIXES.iter().any(|s| under(p, s)) {
+        return true;
+    }
+    if let Some(rest) = p.strip_prefix("/usr/local/") {
+        let first = rest.split('/').next().unwrap_or("");
+        return USR_LOCAL_SYSTEM.contains(&first);
+    }
+    under(p, "/usr")
+}
+
+/// is_home_root: "/root", "/home", "/home/<user>". These are walked in
+/// the home tier anyway; deriving them would only move a whole home
+/// directory to the front of the queue.
+pub fn is_home_root(p: &str) -> bool {
+    if p == "/root" || p == "/home" {
+        return true;
+    }
+    match p.strip_prefix("/home/") {
+        Some(rest) => !rest.contains('/'),
+        None => false,
+    }
+}
+
+/// strip_bin turns ".../app/bin" or ".../app/sbin" into ".../app".
+pub fn strip_bin(dir: &str) -> String {
+    for suffix in ["/bin", "/sbin"] {
+        if let Some(parent) = dir.strip_suffix(suffix) {
+            if !parent.is_empty() {
+                return parent.to_string();
+            }
+        }
+    }
+    dir.to_string()
+}
+
+pub fn parent_dir(p: &str) -> Option<String> {
+    let i = p.rfind('/')?;
+    if i == 0 {
+        return None;
+    }
+    Some(p[..i].to_string())
+}
+
+/// abs_paths_in_command pulls absolute paths out of a shell-ish command
+/// line: tokens are split on whitespace, shell operators, quotes and
+/// "=" (so --chdir=/srv/app and KEY=/path count).
+pub fn abs_paths_in_command(cmd: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for tok in cmd.split(|c: char| {
+        c.is_whitespace() || matches!(c, ';' | '|' | '&' | '<' | '>' | '(' | ')' | '\'' | '"' | '=' | ',')
+    }) {
+        let tok = tok.trim_end_matches(':');
+        if !tok.starts_with('/') {
+            continue;
+        }
+        if let Some(p) = clean_path(tok) {
+            if !out.contains(&p) {
+                out.push(p);
+            }
+        }
+    }
+    out
+}
+
+// ============================================================
+// parsers (pure)
+// ============================================================
+
+fn strip_quotes(s: &str) -> &str {
+    let s = s.trim();
+    for q in ['"', '\''] {
+        if s.len() >= 2 && s.starts_with(q) && s.ends_with(q) {
+            return &s[1..s.len() - 1];
+        }
+    }
+    s
+}
+
+/// nginx_paths returns the targets of `root` and `alias` directives.
+/// Paths containing variables are skipped.
+pub fn nginx_paths(text: &str) -> Vec<String> {
+    // Tokenise: comments stripped, quotes respected, ; { } as tokens.
+    let mut tokens: Vec<String> = Vec::new();
+    for line in text.lines() {
+        let mut cur = String::new();
+        let mut quote: Option<char> = None;
+        for c in line.chars() {
+            match quote {
+                Some(q) => {
+                    if c == q {
+                        quote = None;
+                    } else {
+                        cur.push(c);
+                    }
+                }
+                None => match c {
+                    '#' => break,
+                    '"' | '\'' => quote = Some(c),
+                    ';' | '{' | '}' => {
+                        if !cur.is_empty() {
+                            tokens.push(std::mem::take(&mut cur));
+                        }
+                        tokens.push(c.to_string());
+                    }
+                    c if c.is_whitespace() => {
+                        if !cur.is_empty() {
+                            tokens.push(std::mem::take(&mut cur));
+                        }
+                    }
+                    c => cur.push(c),
+                },
+            }
+        }
+        if !cur.is_empty() {
+            tokens.push(cur);
+        }
+    }
+    let mut out = Vec::new();
+    let mut stmt_start = true;
+    let mut i = 0;
+    while i < tokens.len() {
+        let t = tokens[i].as_str();
+        if t == ";" || t == "{" || t == "}" {
+            stmt_start = true;
+            i += 1;
+            continue;
+        }
+        if stmt_start && (t == "root" || t == "alias") {
+            if let Some(v) = tokens.get(i + 1) {
+                if let Some(p) = clean_path(v) {
+                    if !out.contains(&p) {
+                        out.push(p);
+                    }
+                }
+            }
+        }
+        stmt_start = false;
+        i += 1;
+    }
+    out
+}
+
+/// apache_paths returns DocumentRoot targets.
+pub fn apache_paths(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for line in text.lines() {
+        let t = line.trim();
+        if t.starts_with('#') {
+            continue;
+        }
+        let mut it = t.splitn(2, char::is_whitespace);
+        let key = it.next().unwrap_or("");
+        if !key.eq_ignore_ascii_case("DocumentRoot") {
+            continue;
+        }
+        let val = strip_quotes(it.next().unwrap_or(""));
+        if let Some(p) = clean_path(val) {
+            if !out.contains(&p) {
+                out.push(p);
+            }
+        }
+    }
+    out
+}
+
+/// systemd_paths returns WorkingDirectory= targets and the absolute
+/// paths of ExecStart= command lines (executable first).
+pub fn systemd_paths(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let push = |p: String, out: &mut Vec<String>| {
+        if !out.contains(&p) {
+            out.push(p);
+        }
+    };
+    for line in text.lines() {
+        let t = line.trim();
+        if t.starts_with('#') || t.starts_with(';') {
+            continue;
+        }
+        let (key, val) = match t.split_once('=') {
+            Some((k, v)) => (k.trim(), v.trim()),
+            None => continue,
+        };
+        match key {
+            "WorkingDirectory" => {
+                let v = strip_quotes(val.trim_start_matches('-'));
+                if let Some(p) = clean_path(v) {
+                    push(p, &mut out);
+                }
+            }
+            "ExecStart" => {
+                // Prefixes: @ - : + ! (and !!) modify how the command runs.
+                let v = val.trim_start_matches(['@', '-', ':', '+', '!']);
+                for p in abs_paths_in_command(v) {
+                    push(p, &mut out);
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// cron_paths returns absolute paths referenced by crontab entries
+/// (system crontabs with a user field and user crontabs alike: the
+/// schedule and user fields never start with "/").
+pub fn cron_paths(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for line in text.lines() {
+        let t = line.trim();
+        if t.is_empty() || t.starts_with('#') {
+            continue;
+        }
+        // Environment assignment: NAME=value before any whitespace.
+        let first = t.split_whitespace().next().unwrap_or("");
+        if first.contains('=') && !first.starts_with('/') {
+            continue;
+        }
+        for p in abs_paths_in_command(t) {
+            if !out.contains(&p) {
+                out.push(p);
+            }
+        }
+    }
+    out
+}
+
+/// docker_hostconfig_paths returns bind-mount sources from a container's
+/// hostconfig.json ("Binds": ["/src:/dst:ro"], "Mounts": [{Type, Source}]).
+pub fn docker_hostconfig_paths(json: &str) -> Vec<String> {
+    let v: serde_json::Value = match serde_json::from_str(json) {
+        Ok(v) => v,
+        Err(_) => return Vec::new(),
+    };
+    let mut out = Vec::new();
+    if let Some(binds) = v.get("Binds").and_then(|b| b.as_array()) {
+        for b in binds.iter().filter_map(|b| b.as_str()) {
+            let src = b.split(':').next().unwrap_or("");
+            if let Some(p) = clean_path(src) {
+                if !out.contains(&p) {
+                    out.push(p);
+                }
+            }
+        }
+    }
+    if let Some(mounts) = v.get("Mounts").and_then(|m| m.as_array()) {
+        for m in mounts {
+            if m.get("Type").and_then(|t| t.as_str()) != Some("bind") {
+                continue;
+            }
+            if let Some(p) = m.get("Source").and_then(|s| s.as_str()).and_then(clean_path) {
+                if !out.contains(&p) {
+                    out.push(p);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// docker_config_v2_paths returns bind-mount sources from a container's
+/// config.v2.json ("MountPoints": {dst: {"Source", "Type"}}).
+pub fn docker_config_v2_paths(json: &str) -> Vec<String> {
+    let v: serde_json::Value = match serde_json::from_str(json) {
+        Ok(v) => v,
+        Err(_) => return Vec::new(),
+    };
+    let mut out = Vec::new();
+    if let Some(mps) = v.get("MountPoints").and_then(|m| m.as_object()) {
+        for mp in mps.values() {
+            let ty = mp.get("Type").and_then(|t| t.as_str()).unwrap_or("");
+            let named = mp.get("Name").and_then(|t| t.as_str()).unwrap_or("");
+            if ty != "bind" && !(ty.is_empty() && named.is_empty()) {
+                continue;
+            }
+            if let Some(p) = mp.get("Source").and_then(|s| s.as_str()).and_then(clean_path) {
+                if !out.contains(&p) {
+                    out.push(p);
+                }
+            }
+        }
+    }
+    out
+}
+
+pub const COMPOSE_FILES: &[&str] = &[
+    "docker-compose.yml",
+    "docker-compose.yaml",
+    "compose.yml",
+    "compose.yaml",
+];
+
+/// compose_volume_sources returns host paths of bind mounts in a
+/// docker-compose file, resolved against its directory. Short syntax
+/// ("- ./app:/srv/app:ro", "- /data:/data") and long syntax
+/// ("source: ./app") are recognised; named volumes and ports are not
+/// paths and are ignored.
+pub fn compose_volume_sources(text: &str, compose_dir: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for line in text.lines() {
+        let t = line.trim();
+        if t.starts_with('#') {
+            continue;
+        }
+        let raw = if let Some(item) = t.strip_prefix("- ") {
+            let item = strip_quotes(item);
+            match item.split_once(':') {
+                Some((host, _)) => host,
+                None => continue,
+            }
+        } else if let Some(v) = t.strip_prefix("source:") {
+            strip_quotes(v)
+        } else {
+            continue;
+        };
+        let raw = raw.trim();
+        if !(raw.starts_with('/') || raw.starts_with("./") || raw.starts_with("../") || raw == ".") {
+            continue;
+        }
+        if let Some(p) = join_clean(compose_dir, raw) {
+            if !out.contains(&p) {
+                out.push(p);
+            }
+        }
+    }
+    out
+}
+
+const SCRIPT_EXTS: &[&str] = &[
+    ".js", ".mjs", ".cjs", ".ts", ".py", ".rb", ".php", ".jar", ".war", ".pl", ".ru",
+];
+
+/// CmdlineEvidence is what one process's argv says about where its app
+/// lives.
+#[derive(Debug, Default, PartialEq)]
+pub struct CmdlineEvidence {
+    /// Absolute paths: argv[0] and path-valued arguments.
+    pub abs: Vec<String>,
+    /// Relative script arguments (app.py, ./server.js): need the cwd.
+    pub relative_scripts: Vec<String>,
+}
+
+/// parse_cmdline reads a NUL-separated /proc/<pid>/cmdline.
+pub fn parse_cmdline(raw: &str) -> CmdlineEvidence {
+    let mut ev = CmdlineEvidence::default();
+    for (i, arg) in raw.split('\0').filter(|a| !a.is_empty()).enumerate() {
+        if i == 0 {
+            if let Some(p) = clean_path(arg) {
+                ev.abs.push(p);
+            }
+            continue;
+        }
+        for p in abs_paths_in_command(arg) {
+            if !ev.abs.contains(&p) {
+                ev.abs.push(p);
+            }
+        }
+        if !arg.starts_with('/') && !arg.starts_with('-') && !arg.contains('=') {
+            let lower = arg.to_ascii_lowercase();
+            if SCRIPT_EXTS.iter().any(|e| lower.ends_with(e)) && !ev.relative_scripts.contains(&arg.to_string()) {
+                ev.relative_scripts.push(arg.to_string());
+            }
+        }
+    }
+    ev
+}
+
+/// env_pwd returns PWD= from a NUL-separated environ.
+pub fn env_pwd(environ: &str) -> Option<String> {
+    environ
+        .split('\0')
+        .find_map(|kv| kv.strip_prefix("PWD="))
+        .and_then(clean_path)
+}
+
+/// in_container: a /proc/<pid>/cgroup naming a container runtime. Paths
+/// in such a process's argv are inside the container's filesystem;
+/// its host-side directories come from the docker mounts instead.
+pub fn in_container(cgroup: &str) -> bool {
+    ["docker", "containerd", "kubepods", "libpod", "lxc", "crio-", "machine.slice"]
+        .iter()
+        .any(|m| cgroup.contains(m))
+}
+
+// ============================================================
+// candidate set
+// ============================================================
+
+/// Candidates accumulates raw evidence paths per source, in order.
+#[derive(Default)]
+pub struct Candidates {
+    items: Vec<(String, &'static str)>,
+}
+
+impl Candidates {
+    pub fn add(&mut self, p: String, source: &'static str) {
+        if !self.items.iter().any(|(q, _)| *q == p) {
+            self.items.push((p, source));
+        }
+    }
+    pub fn add_all(&mut self, ps: Vec<String>, source: &'static str) {
+        for p in ps {
+            self.add(p, source);
+        }
+    }
+}
+
+/// resolve turns raw candidates into application directories: drops
+/// system paths, home roots and excluded paths, makes files into their
+/// directory (stripping a trailing bin/), drops paths that do not
+/// exist, collapses nested directories and caps the result.
+/// Candidates the plugin may not read are kept (the walk reports them
+/// as unreadable).
+pub fn resolve(h: &mut dyn Host, cands: Candidates, excludes: &Excludes, budget: &mut Budget) -> DeriveReport {
+    let mut rep = DeriveReport::default();
+    let mut dirs: Vec<Derived> = Vec::new();
+    for (raw, source) in cands.items {
+        if is_system_path(&raw) {
+            continue;
+        }
+        budget.charge(1);
+        let dir = match h.stat(&raw) {
+            Ok(st) if st.is_dir => raw,
+            Ok(_) => match parent_dir(&raw) {
+                Some(p) => strip_bin(&p),
+                None => continue,
+            },
+            Err(e) if is_not_found(&e) => {
+                rep.missing += 1;
+                continue;
+            }
+            // Denied: keep the path as-is (we cannot tell file from
+            // directory); the walk reports it as unreadable.
+            Err(_) => raw,
+        };
+        if is_system_path(&dir) || is_home_root(&dir) {
+            continue;
+        }
+        if excludes.path_excluded(&dir) {
+            rep.excluded += 1;
+            continue;
+        }
+        if !dirs.iter().any(|d| d.path == dir) {
+            dirs.push(Derived { path: dir, source });
+        }
+    }
+    // Nested candidates collapse into the outermost directory, which
+    // keeps its own (first-seen) source.
+    let all: Vec<String> = dirs.iter().map(|d| d.path.clone()).collect();
+    dirs.retain(|d| !all.iter().any(|o| *o != d.path && under(&d.path, o)));
+    if dirs.len() > MAX_DERIVED {
+        rep.overflow = (dirs.len() - MAX_DERIVED) as u32;
+        dirs.truncate(MAX_DERIVED);
+    }
+    let mut by_source: BTreeMap<&str, u32> = BTreeMap::new();
+    for d in &dirs {
+        *by_source.entry(d.source).or_default() += 1;
+    }
+    if !by_source.is_empty() {
+        let parts: Vec<String> = by_source.iter().map(|(s, n)| format!("{s} {n}")).collect();
+        rep.notes.push(format!("derived app dirs by source: {}", parts.join(", ")));
+    }
+    rep.dirs = dirs;
+    rep
+}
+
+// ============================================================
+// gather (host I/O)
+// ============================================================
+
+/// read_evidence reads one evidence file quietly (denials are normal:
+/// e.g. unit files symlinked out of the fs.read grant).
+fn read_evidence(h: &mut dyn Host, path: &str, budget: &mut Budget) -> Option<String> {
+    budget.charge(1);
+    let s = read_quiet(h, path)?;
+    if s.len() as i64 > MAX_EVIDENCE_BYTES {
+        return None;
+    }
+    Some(s)
+}
+
+/// read_dir_files reads the regular files of dir (one level) whose
+/// names pass `want`.
+fn read_dir_files(
+    h: &mut dyn Host,
+    dir: &str,
+    want: impl Fn(&str) -> bool,
+    budget: &mut Budget,
+) -> Vec<(String, String)> {
+    let entries = match list_dir(h, dir, MAX_SOURCE_FILES) {
+        Ok((v, _)) => v,
+        Err(_) => return Vec::new(),
+    };
+    budget.charge(entries.len() as u64);
+    let mut out = Vec::new();
+    for e in entries {
+        if e.is_dir || !want(&e.name) {
+            continue;
+        }
+        let path = format!("{dir}/{}", e.name);
+        if let Some(body) = read_evidence(h, &path, budget) {
+            out.push((path, body));
+        }
+    }
+    out
+}
+
+const NGINX_FILES: &[&str] = &["/etc/nginx/nginx.conf", "/usr/local/etc/nginx/nginx.conf"];
+const NGINX_DIRS: &[&str] = &[
+    "/etc/nginx/conf.d",
+    "/etc/nginx/sites-enabled",
+    "/usr/local/etc/nginx/conf.d",
+    "/usr/local/etc/nginx/servers",
+    "/usr/local/etc/nginx/sites-enabled",
+];
+const APACHE_FILES: &[&str] = &[
+    "/etc/apache2/apache2.conf",
+    "/etc/httpd/conf/httpd.conf",
+    "/usr/local/etc/apache24/httpd.conf",
+    "/usr/local/etc/httpd/httpd.conf",
+];
+const APACHE_DIRS: &[&str] = &[
+    "/etc/apache2/sites-enabled",
+    "/etc/apache2/conf-enabled",
+    "/etc/httpd/conf.d",
+    "/usr/local/etc/apache24/Includes",
+    "/usr/local/etc/apache24/extra",
+];
+const SYSTEMD_DIRS: &[&str] = &["/etc/systemd/system"];
+const CRON_FILES: &[&str] = &["/etc/crontab"];
+const CRON_DIRS: &[&str] = &["/etc/cron.d", "/var/spool/cron/crontabs", "/var/spool/cron"];
+const DOCKER_CONTAINERS: &str = "/var/lib/docker/containers";
+
+/// gather collects evidence from every source and resolves it.
+pub fn gather(h: &mut dyn Host, excludes: &Excludes, budget: &mut Budget) -> DeriveReport {
+    let mut c = Candidates::default();
+
+    // nginx
+    for f in NGINX_FILES {
+        if let Some(s) = read_evidence(h, f, budget) {
+            c.add_all(nginx_paths(&s), "nginx");
+        }
+    }
+    for d in NGINX_DIRS {
+        for (_, s) in read_dir_files(h, d, |_| true, budget) {
+            c.add_all(nginx_paths(&s), "nginx");
+        }
+    }
+    // apache
+    for f in APACHE_FILES {
+        if let Some(s) = read_evidence(h, f, budget) {
+            c.add_all(apache_paths(&s), "apache");
+        }
+    }
+    for d in APACHE_DIRS {
+        for (_, s) in read_dir_files(h, d, |n| n.ends_with(".conf"), budget) {
+            c.add_all(apache_paths(&s), "apache");
+        }
+    }
+    // systemd units written by the admin (vendor units under /lib are
+    // distro packages, not applications).
+    for d in SYSTEMD_DIRS {
+        for (_, s) in read_dir_files(h, d, |n| n.ends_with(".service"), budget) {
+            c.add_all(systemd_paths(&s), "systemd");
+        }
+    }
+    // cron
+    for f in CRON_FILES {
+        if let Some(s) = read_evidence(h, f, budget) {
+            c.add_all(cron_paths(&s), "cron");
+        }
+    }
+    for d in CRON_DIRS {
+        for (_, s) in read_dir_files(h, d, |n| !n.starts_with('.'), budget) {
+            c.add_all(cron_paths(&s), "cron");
+        }
+    }
+    // docker bind mounts
+    if let Ok((ids, _)) = list_dir(h, DOCKER_CONTAINERS, MAX_CONTAINERS) {
+        budget.charge(ids.len() as u64);
+        for id in ids.into_iter().filter(|e| e.is_dir) {
+            let base = format!("{DOCKER_CONTAINERS}/{}", id.name);
+            if let Some(s) = read_evidence(h, &format!("{base}/hostconfig.json"), budget) {
+                c.add_all(docker_hostconfig_paths(&s), "docker");
+            }
+            if let Some(s) = read_evidence(h, &format!("{base}/config.v2.json"), budget) {
+                c.add_all(docker_config_v2_paths(&s), "docker");
+            }
+        }
+    }
+    // processes
+    let mut notes = Vec::new();
+    let mut pids: Vec<u32> = Vec::new();
+    match list_dir(h, "/proc", 200_000) {
+        Ok((entries, _)) => {
+            budget.charge(entries.len() as u64);
+            pids = entries
+                .into_iter()
+                .filter(|e| e.is_dir)
+                .filter_map(|e| e.name.parse::<u32>().ok())
+                .filter(|p| *p > 0)
+                .collect();
+            pids.sort_unstable();
+        }
+        Err(e) if is_denied(&e) || !is_not_found(&e) => {
+            notes.push(format!("process evidence unavailable: {e}"));
+        }
+        Err(_) => {}
+    }
+    if pids.len() > MAX_DERIVE_PIDS {
+        notes.push(format!(
+            "process evidence: inspected the first {MAX_DERIVE_PIDS} of {} processes",
+            pids.len()
+        ));
+        pids.truncate(MAX_DERIVE_PIDS);
+    }
+    for pid in pids {
+        let raw = match read_evidence(h, &format!("/proc/{pid}/cmdline"), budget) {
+            Some(s) if !s.is_empty() => s,
+            _ => continue, // kernel thread, exited, or unreadable
+        };
+        let ev = parse_cmdline(&raw);
+        let useful = ev.abs.iter().any(|p| !is_system_path(p)) || !ev.relative_scripts.is_empty();
+        if !useful {
+            continue;
+        }
+        if read_evidence(h, &format!("/proc/{pid}/cgroup"), budget).is_some_and(|cg| in_container(&cg)) {
+            continue;
+        }
+        for p in ev.abs {
+            c.add(p, "process");
+        }
+        if !ev.relative_scripts.is_empty() {
+            // The host API has no readlink, so /proc/<pid>/cwd is read
+            // as the PWD the process was started with.
+            if let Some(pwd) = read_evidence(h, &format!("/proc/{pid}/environ"), budget).and_then(|e| env_pwd(&e)) {
+                for s in &ev.relative_scripts {
+                    if let Some(p) = join_clean(&pwd, s) {
+                        c.add(p, "process");
+                    }
+                }
+            }
+        }
+    }
+
+    let mut rep = resolve(h, c, excludes, budget);
+    rep.notes.extend(notes);
+    rep
+}
+
+// ============================================================
+// tests
+// ============================================================
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::host::fake::FakeHost;
+    use crate::walk::{Budget, Excludes};
+
+    #[test]
+    fn clean_path_normalises() {
+        assert_eq!(clean_path("/srv//app/./x/../y/"), Some("/srv/app/y".into()));
+        assert_eq!(clean_path("relative/x"), None);
+        assert_eq!(clean_path("/srv/$host/www"), None);
+        assert_eq!(clean_path("/"), None);
+        assert_eq!(join_clean("/srv/app", "./data"), Some("/srv/app/data".into()));
+        assert_eq!(join_clean("/srv/app", "../shared"), Some("/srv/shared".into()));
+    }
+
+    #[test]
+    fn system_paths() {
+        for p in ["/", "/usr/bin", "/usr/share/nginx/html", "/etc/nginx", "/var/lib/docker/x", "/usr/local/bin", "/run/user/0"] {
+            assert!(is_system_path(p), "{p}");
+        }
+        for p in ["/srv/app", "/var/www/html", "/opt/app", "/home/u/app", "/usr/local/myapp", "/data/app"] {
+            assert!(!is_system_path(p), "{p}");
+        }
+        assert!(is_home_root("/home/alice"));
+        assert!(is_home_root("/root"));
+        assert!(!is_home_root("/home/alice/app"));
+        assert_eq!(strip_bin("/opt/app/bin"), "/opt/app");
+        assert_eq!(strip_bin("/opt/app/sbin"), "/opt/app");
+        assert_eq!(strip_bin("/opt/app/lib"), "/opt/app/lib");
+    }
+
+    #[test]
+    fn nginx_root_and_alias() {
+        let conf = r#"
+# root /commented/out;
+server {
+    listen 80;
+    server_name example.com;
+    root /var/www/example/public;
+    location /static/ { alias "/srv/static/"; }
+    location /x { root /srv/$host; }   # variable: skipped
+    access_log /var/log/nginx/x.log;
+    set $root_dir /not/a/root;
+}
+"#;
+        assert_eq!(nginx_paths(conf), vec!["/var/www/example/public", "/srv/static"]);
+    }
+
+    #[test]
+    fn apache_document_root() {
+        let conf = "<VirtualHost *:80>\n  DocumentRoot \"/var/www/site one\"\n  documentroot /srv/b\n  # DocumentRoot /nope\n</VirtualHost>\n";
+        assert_eq!(apache_paths(conf), vec!["/var/www/site one", "/srv/b"]);
+    }
+
+    #[test]
+    fn systemd_working_dir_and_exec() {
+        let unit = "[Unit]\nDescription=x\n[Service]\nWorkingDirectory=-/srv/api\nExecStart=/usr/bin/node /srv/api/server.js --config=/etc/api.json\nExecStartPre=/opt/pre/bin/check\n# ExecStart=/nope\n";
+        assert_eq!(
+            systemd_paths(unit),
+            vec!["/srv/api", "/usr/bin/node", "/srv/api/server.js", "/etc/api.json"]
+        );
+        let unit2 = "[Service]\nExecStart=-!/opt/app/bin/app serve\nWorkingDirectory=~\n";
+        assert_eq!(systemd_paths(unit2), vec!["/opt/app/bin/app"]);
+    }
+
+    #[test]
+    fn cron_entries() {
+        let tab = "SHELL=/bin/sh\nPATH=/usr/bin\n# m h dom mon dow user command\n*/5 * * * * www-data cd /var/www/app && php artisan schedule:run >> /dev/null 2>&1\n@daily /opt/backup/bin/run.sh --target=/srv/backups\n";
+        assert_eq!(
+            cron_paths(tab),
+            vec!["/var/www/app", "/dev/null", "/opt/backup/bin/run.sh", "/srv/backups"]
+        );
+    }
+
+    #[test]
+    fn docker_mounts() {
+        let hc = r#"{"Binds":["/srv/app:/app:ro","named:/data"],"Mounts":[{"Type":"bind","Source":"/opt/conf"},{"Type":"volume","Source":"/var/lib/docker/volumes/x"}]}"#;
+        assert_eq!(docker_hostconfig_paths(hc), vec!["/srv/app", "/opt/conf"]);
+        let v2 = r#"{"MountPoints":{"/app":{"Source":"/srv/app2","Type":"bind"},"/data":{"Source":"/var/lib/docker/volumes/d/_data","Type":"volume","Name":"d"}}}"#;
+        assert_eq!(docker_config_v2_paths(v2), vec!["/srv/app2"]);
+        assert!(docker_hostconfig_paths("not json").is_empty());
+    }
+
+    #[test]
+    fn compose_volumes() {
+        let yml = "services:\n  web:\n    ports:\n      - \"8080:80\"\n    volumes:\n      - ./src:/app\n      - \"/srv/shared:/shared:ro\"\n      - data:/var/lib/data\n      - type: bind\n        source: ../config\n        target: /config\nvolumes:\n  data:\n";
+        assert_eq!(
+            compose_volume_sources(yml, "/srv/stack"),
+            vec!["/srv/stack/src", "/srv/shared", "/srv/config"]
+        );
+    }
+
+    #[test]
+    fn cmdline_and_pwd() {
+        let ev = parse_cmdline("/usr/bin/python3\0manage.py\0runserver\0--settings=/srv/proj/settings.py\0");
+        assert_eq!(ev.abs, vec!["/usr/bin/python3", "/srv/proj/settings.py"]);
+        assert_eq!(ev.relative_scripts, vec!["manage.py"]);
+        assert_eq!(env_pwd("HOME=/root\0PWD=/srv/proj\0X=1"), Some("/srv/proj".into()));
+        assert!(in_container("0::/system.slice/docker-abc.scope"));
+        assert!(!in_container("0::/system.slice/nginx.service"));
+    }
+
+    #[test]
+    fn resolve_filters_and_collapses() {
+        let mut h = FakeHost::new();
+        h.add_file("/srv/api/server.js", "x");
+        h.add_dir("/srv/api/public");
+        h.add_file("/opt/app/bin/app", "x");
+        h.add_dir("/home/u/proj/node_modules/x");
+        h.denied.insert("/data".into());
+        let mut c = Candidates::default();
+        c.add("/srv/api/public".into(), "nginx");
+        c.add("/srv/api/server.js".into(), "systemd");
+        c.add("/opt/app/bin/app".into(), "process");
+        c.add("/usr/bin/node".into(), "process");
+        c.add("/home/u/proj/node_modules/x".into(), "process");
+        c.add("/srv/gone".into(), "nginx");
+        c.add("/data/app".into(), "docker");
+        c.add("/home/u".into(), "process");
+        let ex = Excludes::defaults();
+        let mut b = Budget::unlimited();
+        let rep = resolve(&mut h, c, &ex, &mut b);
+        let got: Vec<(&str, &str)> = rep.dirs.iter().map(|d| (d.path.as_str(), d.source)).collect();
+        assert_eq!(got, vec![("/srv/api", "systemd"), ("/opt/app", "process"), ("/data/app", "docker")]);
+        assert_eq!(rep.missing, 1);
+        assert_eq!(rep.excluded, 1);
+    }
+
+    #[test]
+    fn gather_end_to_end() {
+        let mut h = FakeHost::new();
+        h.add_file("/etc/nginx/sites-enabled/site", "server { root /var/www/site; }");
+        h.add_dir("/var/www/site");
+        h.add_file("/etc/apache2/sites-enabled/a.conf", "DocumentRoot /srv/legacy\n");
+        h.add_dir("/srv/legacy");
+        h.add_file("/etc/systemd/system/api.service", "[Service]\nWorkingDirectory=/srv/api\n");
+        h.add_dir("/srv/api");
+        h.add_file("/etc/cron.d/job", "0 * * * * root /opt/jobs/run.sh\n");
+        h.add_file("/opt/jobs/run.sh", "#!/bin/sh");
+        h.add_file("/var/lib/docker/containers/abc/hostconfig.json", r#"{"Binds":["/srv/mounted:/m"]}"#);
+        h.add_dir("/srv/mounted");
+        h.add_file("/proc/42/cmdline", "node\0app.js\0");
+        h.add_file("/proc/42/cgroup", "0::/user.slice");
+        h.add_file("/proc/42/environ", "PWD=/home/u/web\0");
+        h.add_file("/home/u/web/app.js", "x");
+        h.add_file("/proc/43/cmdline", "/app/server\0");
+        h.add_file("/proc/43/cgroup", "0::/system.slice/docker-1.scope");
+        let mut b = Budget::unlimited();
+        let rep = gather(&mut h, &Excludes::defaults(), &mut b);
+        let got: Vec<(&str, &str)> = rep.dirs.iter().map(|d| (d.path.as_str(), d.source)).collect();
+        assert_eq!(
+            got,
+            vec![
+                ("/var/www/site", "nginx"),
+                ("/srv/legacy", "apache"),
+                ("/srv/api", "systemd"),
+                ("/opt/jobs", "cron"),
+                ("/srv/mounted", "docker"),
+                ("/home/u/web", "process"),
+            ]
+        );
+    }
+}

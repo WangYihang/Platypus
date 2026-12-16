@@ -41,8 +41,8 @@ type auditResponse struct {
 	RiskCounts    storage.RiskCounts `json:"risk_counts"`
 	Leaks         []leakResponse     `json:"leaks"`
 	// Auditors travels as the raw JSON the storage layer keeps; the
-	// shape (id/category/status/error/elapsed_ms/leak_count) matches
-	// the agent's AuditorResult proto.
+	// shape (id/category/status/error/elapsed_ms/leak_count/coverage,
+	// see configAuditorRow) matches the agent's AuditorResult proto.
 	AuditorsRaw json.RawMessage `json:"auditors"`
 }
 
@@ -369,6 +369,69 @@ func (h *HostsHandler) ListAvailableAuditors(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"auditors": out})
 }
 
+// configAuditorRow is one auditor's entry in ConfigAudit.AuditorsJSON
+// (and the API's "auditors" array): the AuditorResult proto in
+// snake_case, coverage included when the plugin reports it.
+type configAuditorRow struct {
+	ID        string             `json:"id"`
+	Category  string             `json:"category"`
+	Status    string             `json:"status"`
+	Error     string             `json:"error,omitempty"`
+	ElapsedMs uint64             `json:"elapsed_ms"`
+	LeakCount uint32             `json:"leak_count"`
+	Coverage  *auditCoverageJSON `json:"coverage,omitempty"`
+}
+
+// auditCoverageJSON mirrors v2pb.AuditCoverage.
+type auditCoverageJSON struct {
+	DerivedDirsFound      uint32   `json:"derived_dirs_found,omitempty"`
+	DerivedDirsScanned    uint32   `json:"derived_dirs_scanned,omitempty"`
+	DerivedDirsUnreadable uint32   `json:"derived_dirs_unreadable,omitempty"`
+	RootsTotal            uint32   `json:"roots_total,omitempty"`
+	RootsScanned          uint32   `json:"roots_scanned,omitempty"`
+	DirsScanned           uint32   `json:"dirs_scanned,omitempty"`
+	DirsExcluded          uint32   `json:"dirs_excluded,omitempty"`
+	DirsTruncated         uint32   `json:"dirs_truncated,omitempty"`
+	DirsUnreadable        uint32   `json:"dirs_unreadable,omitempty"`
+	DirsDepthLimited      uint32   `json:"dirs_depth_limited,omitempty"`
+	DirsGitStopped        uint32   `json:"dirs_git_stopped,omitempty"`
+	FilesScanned          uint32   `json:"files_scanned,omitempty"`
+	ProcessesTotal        uint32   `json:"processes_total,omitempty"`
+	ProcessesScanned      uint32   `json:"processes_scanned,omitempty"`
+	ProcessesSkipped      uint32   `json:"processes_skipped,omitempty"`
+	EntriesSeen           uint64   `json:"entries_seen,omitempty"`
+	Segments              uint32   `json:"segments,omitempty"`
+	Complete              bool     `json:"complete"`
+	Notes                 []string `json:"notes,omitempty"`
+}
+
+func coverageRow(c *v2pb.AuditCoverage) *auditCoverageJSON {
+	if c == nil {
+		return nil
+	}
+	return &auditCoverageJSON{
+		DerivedDirsFound:      c.GetDerivedDirsFound(),
+		DerivedDirsScanned:    c.GetDerivedDirsScanned(),
+		DerivedDirsUnreadable: c.GetDerivedDirsUnreadable(),
+		RootsTotal:            c.GetRootsTotal(),
+		RootsScanned:          c.GetRootsScanned(),
+		DirsScanned:           c.GetDirsScanned(),
+		DirsExcluded:          c.GetDirsExcluded(),
+		DirsTruncated:         c.GetDirsTruncated(),
+		DirsUnreadable:        c.GetDirsUnreadable(),
+		DirsDepthLimited:      c.GetDirsDepthLimited(),
+		DirsGitStopped:        c.GetDirsGitStopped(),
+		FilesScanned:          c.GetFilesScanned(),
+		ProcessesTotal:        c.GetProcessesTotal(),
+		ProcessesScanned:      c.GetProcessesScanned(),
+		ProcessesSkipped:      c.GetProcessesSkipped(),
+		EntriesSeen:           c.GetEntriesSeen(),
+		Segments:              c.GetSegments(),
+		Complete:              c.GetComplete(),
+		Notes:                 append([]string(nil), c.GetNotes()...),
+	}
+}
+
 // buildConfigAuditRows turns a ConfigAuditResponse into storage rows.
 // Mirrors buildStorageRows in handler_hosts_v1.go but for the audit
 // schema. Generates fresh row UUIDs so concurrent re-audits on the
@@ -377,23 +440,16 @@ func buildConfigAuditRows(projectID, hostID string, src *v2pb.ConfigAuditRespons
 	auditID := uuid.NewString()
 	auditorsJSON := []byte("[]")
 	if auditors := src.GetAuditors(); len(auditors) > 0 {
-		type auditorRow struct {
-			ID        string `json:"id"`
-			Category  string `json:"category"`
-			Status    string `json:"status"`
-			Error     string `json:"error,omitempty"`
-			ElapsedMs uint64 `json:"elapsed_ms"`
-			LeakCount uint32 `json:"leak_count"`
-		}
-		rows := make([]auditorRow, 0, len(auditors))
+		rows := make([]configAuditorRow, 0, len(auditors))
 		for _, a := range auditors {
-			rows = append(rows, auditorRow{
+			rows = append(rows, configAuditorRow{
 				ID:        a.GetId(),
 				Category:  a.GetCategory(),
 				Status:    a.GetStatus(),
 				Error:     a.GetError(),
 				ElapsedMs: a.GetElapsedMs(),
 				LeakCount: a.GetLeakCount(),
+				Coverage:  coverageRow(a.GetCoverage()),
 			})
 		}
 		if b, err := json.Marshal(rows); err == nil {
@@ -470,20 +526,12 @@ func mergePartialAudit(
 		merged = append(merged, &clone)
 	}
 
-	type auditorRow struct {
-		ID        string `json:"id"`
-		Category  string `json:"category"`
-		Status    string `json:"status"`
-		Error     string `json:"error,omitempty"`
-		ElapsedMs uint64 `json:"elapsed_ms"`
-		LeakCount uint32 `json:"leak_count"`
-	}
-	mergedAuditors := []auditorRow{}
+	mergedAuditors := []configAuditorRow{}
 	if len(freshAudit.AuditorsJSON) > 0 {
 		_ = json.Unmarshal([]byte(freshAudit.AuditorsJSON), &mergedAuditors)
 	}
 	if priorAudit.AuditorsJSON != "" {
-		var prior []auditorRow
+		var prior []configAuditorRow
 		if err := json.Unmarshal([]byte(priorAudit.AuditorsJSON), &prior); err == nil {
 			for _, p := range prior {
 				if _, hit := targeted[p.ID]; hit {

@@ -1,36 +1,36 @@
-// sys-config-audit v3 — broader credential-leak scanner. v2 shipped
-// only shell.history (substring patterns), cloud.aws (presence), and
-// ssh.private_keys (no-passphrase). The legacy Go reference at
-// internal/agent/config_audit/ implemented six auditors against
-// gitleaks v8 (160-rule ruleset). v3 ports all six over to wasm by
-// hand-curating ~50 high-signal regex rules in src/rules.rs and
-// expanding each auditor's source-set to match the legacy.
+// sys-config-audit — credential-leak and config-exposure scanner.
 //
-// Coverage:
+// Auditors:
 //   - shell.history       9 history filenames per home/root +
-//                         gitleaks-style rule pack +
-//                         3 behavioural patterns
-//   - cloud.aws           13 cloud/tool credential dotfiles per home
+//                         gitleaks-style rule pack + 3 behavioural
+//                         patterns
+//   - cloud.aws           cloud/tool credential dotfiles per home
 //                         (AWS, GCP, Azure, k8s, docker, npm, pypi,
 //                         netrc, git) + world-readable mode check
 //   - ssh.private_keys    PEM unencrypted private-key detection,
 //                         world-readable mode check, authorized_keys
 //                         entries with no restriction options
 //   - env.process         /proc/<pid>/environ scanner with per-proc
-//                         256 KiB and aggregate 4 MiB caps
+//                         256 KiB cap and a 4 MiB per-segment budget
 //   - db.config           gitleaks on my.cnf + .pgpass; structural
 //                         rules on pg_hba.conf trust, redis.conf
 //                         missing requirepass / protected-mode no,
 //                         mongod.conf missing auth
-//   - webapp.config       depth-bounded walk of /var/www, /srv,
-//                         /opt, and per-user homes for framework
-//                         config files (.env, wp-config.php,
-//                         settings.py, application.{yml,properties},
-//                         appsettings*.json, secrets.yml, ...);
-//                         scans + flags world-readable files
+//   - webapp.config       framework config files (.env, wp-config.php,
+//                         settings.py, application.yml, ...) found by
+//                         a prioritised walk: app dirs derived from
+//                         evidence first (derive.rs), then configured
+//                         roots, /var/www /srv /opt, homes (walk.rs)
 //
-// Capabilities: fs.read of /home, /root, /etc, /proc, /var/www,
-// /srv, /opt, /var/log, /usr/local/etc.
+// Segmented, resumable audits (#404 / #405): when the request carries
+// a `continuation` object the caller (the server's resumable job
+// runner) drives continuation, so the audit may stop at the segment
+// budget and return a continuation token; the round state lives in
+// host_kv (state.rs) and every segment returns the cumulative result.
+// Without a continuation object (the one-shot config-audit endpoint)
+// the whole audit runs in this call, bounded by the same budget per
+// bounded auditor, and anything it could not cover is reported as
+// "truncated" with coverage.
 
 // The plugin entry points and host calls only exist on wasm32, so a
 // native `cargo test` build sees everything they use as dead code.
@@ -40,89 +40,21 @@
 use extism_pdk::*;
 use serde::{Deserialize, Serialize};
 
+mod derive;
+mod host;
 mod rules;
+mod state;
+mod walk;
 
-#[cfg(target_arch = "wasm32")]
-#[host_fn("platypus")]
-extern "ExtismHost" {
-    fn host_fs_read(path: String) -> Json<Envelope>;
-    fn host_fs_listdir_page(req: String) -> Json<Envelope>;
-    fn host_fs_stat(path: String) -> Json<Envelope>;
-}
-
-// ---- host logging ----
-//
-// host_log is the agent's plugin log (shown per plugin in the UI). It
-// takes (level: i32, msg offset: i64), which #[host_fn] cannot
-// express (it passes every argument as a memory offset), so it is
-// declared as a raw import.
-#[cfg(target_arch = "wasm32")]
-#[link(wasm_import_module = "platypus")]
-extern "C" {
-    fn host_log(level: i32, msg: u64) -> i32;
-}
-
-#[cfg(target_arch = "wasm32")]
-const LOG_LEVEL_WARN: i32 = 2;
-
-// log_host_error records why a host call failed instead of silently
-// returning no data. A missing file is normal (the plugin probes
-// optional paths, and processes exit mid-walk), so ENOENT is not
-// logged. Each distinct message is logged once per plugin instance,
-// up to 256 messages, so walking /proc cannot flood the log.
-#[cfg(target_arch = "wasm32")]
-fn log_host_error(call: &str, path: &str, error: &str) {
-    use std::cell::RefCell;
-    use std::collections::HashSet;
-    thread_local! {
-        static LOGGED: RefCell<HashSet<String>> = RefCell::new(HashSet::new());
-    }
-    if error.contains("no such file or directory") {
-        return;
-    }
-    let msg = format!("{} {}: {}", call, path, error);
-    let first = LOGGED.with(|logged| {
-        let mut logged = logged.borrow_mut();
-        logged.len() < 256 && logged.insert(msg.clone())
-    });
-    if !first {
-        return;
-    }
-    if let Ok(mem) = Memory::from_bytes(msg.as_bytes()) {
-        unsafe {
-            host_log(LOG_LEVEL_WARN, mem.offset());
-        }
-        mem.free();
-    }
-}
-
-#[derive(Deserialize, Default)]
-struct Envelope {
-    ok: bool,
-    #[serde(default)]
-    data: serde_json::Value,
-    #[serde(default)]
-    error: String,
-}
-
-#[derive(Deserialize, Default)]
-struct DirEntryJSON {
-    name: String,
-    #[serde(default)]
-    is_dir: bool,
-    // Mode is the POSIX mode bits per host_fs.go's posixMode helper:
-    // low 9 = rwx perms, plus SUID (0o4000), SGID (0o2000), sticky
-    // (0o1000). Mask `& 0o007` to read the world bits and `& 0o004`
-    // for "world-readable", which the auditors flag on credential
-    // files.
-    #[serde(default)]
-    mode: u32,
-}
+use host::{for_each_dir_entry, list_dir_opt, now_ms, read_opt, DirEntryJSON, Host};
+#[cfg(test)]
+use host::{walk_dir_pages, ListdirPage, ListdirPageRequest, LISTDIR_PAGE_SIZE};
+use walk::{AuditConfig, Budget, Step, WebState};
 
 // ---- response shapes (mirrors v2pb encodings) -------------------
 
-#[derive(Serialize)]
-struct ConfigLeak {
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct ConfigLeak {
     id: String,
     #[serde(rename = "auditorId")]
     auditor_id: String,
@@ -135,21 +67,91 @@ struct ConfigLeak {
     pattern: String,
     description: String,
     remediation: String,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     references: Vec<String>,
+}
+
+/// Coverage mirrors v2pb.AuditCoverage: what an auditor covered, so an
+/// incomplete audit is visible instead of reading as clean.
+#[derive(Serialize, Deserialize, Default, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Coverage {
+    #[serde(skip_serializing_if = "is_zero_u32")]
+    pub derived_dirs_found: u32,
+    #[serde(skip_serializing_if = "is_zero_u32")]
+    pub derived_dirs_scanned: u32,
+    #[serde(skip_serializing_if = "is_zero_u32")]
+    pub derived_dirs_unreadable: u32,
+    #[serde(skip_serializing_if = "is_zero_u32")]
+    pub roots_total: u32,
+    #[serde(skip_serializing_if = "is_zero_u32")]
+    pub roots_scanned: u32,
+    #[serde(skip_serializing_if = "is_zero_u32")]
+    pub dirs_scanned: u32,
+    #[serde(skip_serializing_if = "is_zero_u32")]
+    pub dirs_excluded: u32,
+    #[serde(skip_serializing_if = "is_zero_u32")]
+    pub dirs_truncated: u32,
+    #[serde(skip_serializing_if = "is_zero_u32")]
+    pub dirs_unreadable: u32,
+    #[serde(skip_serializing_if = "is_zero_u32")]
+    pub dirs_depth_limited: u32,
+    #[serde(skip_serializing_if = "is_zero_u32")]
+    pub dirs_git_stopped: u32,
+    #[serde(skip_serializing_if = "is_zero_u32")]
+    pub files_scanned: u32,
+    #[serde(skip_serializing_if = "is_zero_u32")]
+    pub processes_total: u32,
+    #[serde(skip_serializing_if = "is_zero_u32")]
+    pub processes_scanned: u32,
+    #[serde(skip_serializing_if = "is_zero_u32")]
+    pub processes_skipped: u32,
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub entries_seen: u64,
+    #[serde(skip_serializing_if = "is_zero_u32")]
+    pub segments: u32,
+    #[serde(skip_serializing_if = "is_false")]
+    pub complete: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
+}
+
+const MAX_NOTES: usize = 20;
+
+impl Coverage {
+    pub fn note(&mut self, s: String) {
+        if self.notes.len() < MAX_NOTES && !self.notes.contains(&s) {
+            self.notes.push(s);
+        }
+    }
 }
 
 #[derive(Serialize)]
 struct AuditorResult {
     id: String,
     category: String,
-    status: String, // "ok" | "skipped" | "error"
+    status: String, // "ok" | "truncated" | "skipped" | "error"
     #[serde(skip_serializing_if = "String::is_empty")]
     error: String,
     #[serde(rename = "elapsedMs", skip_serializing_if = "is_zero_u64")]
     elapsed_ms: u64,
     #[serde(rename = "leakCount", skip_serializing_if = "is_zero_u32")]
     leak_count: u32,
+    coverage: Coverage,
+}
+
+#[derive(Serialize)]
+struct ProgressOut {
+    done: u64,
+    total: u64,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    note: String,
+}
+
+#[derive(Serialize)]
+struct ContinuationOut {
+    token: String,
+    progress: ProgressOut,
 }
 
 #[derive(Serialize)]
@@ -166,6 +168,8 @@ struct AuditResponse {
     total_count: u32,
     #[serde(rename = "hasMore", skip_serializing_if = "is_false")]
     has_more: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    continuation: Option<ContinuationOut>,
 }
 
 #[derive(Serialize)]
@@ -186,8 +190,14 @@ struct ListResponse {
     error: String,
 }
 
-#[derive(Deserialize, Default)]
-struct AuditRequest {
+#[derive(Deserialize, Default, Debug)]
+pub struct ContinuationIn {
+    #[serde(default)]
+    token: String,
+}
+
+#[derive(Deserialize, Default, Debug)]
+pub struct AuditRequest {
     #[serde(default, rename = "auditorIds", alias = "auditor_ids")]
     auditor_ids: Vec<String>,
     #[serde(default)]
@@ -196,6 +206,10 @@ struct AuditRequest {
     offset: u32,
     #[serde(default)]
     limit: u32,
+    // Present (even as {}) on every segment of a resumable job; absent
+    // on a one-shot audit. See docs/plugins/RESUMABLE_JOBS.md.
+    #[serde(default)]
+    continuation: Option<ContinuationIn>,
 }
 
 fn is_zero_u32(x: &u32) -> bool { *x == 0 }
@@ -206,6 +220,10 @@ fn is_false(b: &bool) -> bool { !*b }
 // Hard cap on returned leaks. 0 = unlimited (default), but the
 // hard ceiling stops a leaky host from sending megabytes per query.
 const HARD_LIMIT: u32 = 5_000;
+
+// Cap on leaks kept for a round (and stored in host_kv between
+// segments). Past it leaks are counted but dropped.
+const MAX_ROUND_LEAKS: usize = 5_000;
 
 fn paginate_leaks(items: Vec<ConfigLeak>, offset: u32, limit: u32) -> (Vec<ConfigLeak>, u32, bool) {
     let total = items.len() as u32;
@@ -219,60 +237,74 @@ fn paginate_leaks(items: Vec<ConfigLeak>, offset: u32, limit: u32) -> (Vec<Confi
 
 // ---- registered auditors ----------------------------------------
 
-#[cfg(target_arch = "wasm32")]
+type SimpleAuditor = fn(&mut dyn Host, &mut Coverage) -> Vec<ConfigLeak>;
+
+#[derive(Clone, Copy)]
+enum Kind {
+    /// Bounded by fixed per-home file lists: runs in one go.
+    Simple(SimpleAuditor),
+    /// Resumable: walks /proc by pid.
+    Env,
+    /// Resumable: the prioritised webapp walk.
+    Webapp,
+}
+
 struct Auditor {
     id: &'static str,
     category: &'static str,
     title: &'static str,
     description: &'static str,
-    run: fn() -> Vec<ConfigLeak>,
+    kind: Kind,
 }
 
-#[cfg(target_arch = "wasm32")]
 const AUDITORS: &[Auditor] = &[
     Auditor {
         id: "shell.history",
         category: "shell",
         title: "Shell and REPL history files",
         description: "Reads .bash_history, .zsh_history, .sh_history, .python_history, .mysql_history, .psql_history, .redis_history, .node_repl_history, .lesshst for each readable user. Flags credential-shaped strings via the gitleaks-style rule pack and three behavioural patterns (inline mysql -p, curl -u basic auth, export FOO_KEY=).",
-        run: audit_shell_history,
+        kind: Kind::Simple(audit_shell_history),
     },
     Auditor {
         id: "cloud.aws",
         category: "cloud",
         title: "Cloud and tool credential dotfiles",
         description: "Scans AWS, GCP, Azure, k8s, Docker, npm, pip, netrc, and git credential files in every user's home. Flags credential-shaped values with the rule pack and reports world-readable permission modes.",
-        run: audit_cloud_dotfiles,
+        kind: Kind::Simple(audit_cloud_dotfiles),
     },
     Auditor {
         id: "ssh.private_keys",
         category: "ssh",
         title: "SSH key material",
         description: "Inspects ~/.ssh for unencrypted private keys, world-readable key files, and authorized_keys entries that grant unrestricted access.",
-        run: audit_ssh_keys,
+        kind: Kind::Simple(audit_ssh_keys),
     },
     Auditor {
         id: "env.process",
         category: "env",
         title: "Process environment variables",
-        description: "Reads /proc/<pid>/environ for every readable process and scans NAME=VALUE pairs for credential-shaped values. Per-proc cap 256 KiB; aggregate budget 4 MiB.",
-        run: audit_env_process,
+        description: "Reads /proc/<pid>/environ for every readable process and scans NAME=VALUE pairs for credential-shaped values. Per-process cap 256 KiB; 4 MiB of environment per segment. Reports processes found / scanned / skipped; a one-shot audit that hits a budget is reported as truncated.",
+        kind: Kind::Env,
     },
     Auditor {
         id: "db.config",
         category: "database",
         title: "Database server configuration",
         description: "Reads MySQL/MariaDB/PostgreSQL/Redis/MongoDB config files. Flags inline passwords, trust-mode pg_hba.conf rows, missing redis requirepass/protected-mode, and mongod.conf without authorization.",
-        run: audit_db_config,
+        kind: Kind::Simple(audit_db_config),
     },
     Auditor {
         id: "webapp.config",
         category: "webapp",
         title: "Web application configuration files",
-        description: "Walks /var/www, /srv, /opt, and each user home for known framework config files (.env, wp-config.php, settings.py, application.yml, appsettings.json, database.yml, secrets.yml). Capped at 200 files visited and 4 levels deep.",
-        run: audit_webapp_config,
+        description: "Looks for framework config files (.env, wp-config.php, settings.py, application.yml, appsettings.json, database.yml, secrets.yml, ...). App directories derived from nginx root/alias, apache DocumentRoot, systemd WorkingDirectory/ExecStart, running processes, docker bind mounts, compose files and cron are walked first, then configured roots, /var/www, /srv, /opt, and home directories last. Excluded dirs (node_modules, vendor, caches, logs, data dirs) are skipped and developer checkouts (.git) are not descended. Runs in budgeted segments as a resumable job; reports coverage.",
+        kind: Kind::Webapp,
     },
 ];
+
+fn auditor_def(id: &str) -> Option<&'static Auditor> {
+    AUDITORS.iter().find(|a| a.id == id)
+}
 
 // ---- entry points -----------------------------------------------
 
@@ -299,39 +331,292 @@ pub fn list_config_auditors(_: ()) -> FnResult<String> {
 #[cfg(target_arch = "wasm32")]
 #[plugin_fn]
 pub fn config_audit(req: Json<AuditRequest>) -> FnResult<String> {
-    let want = &req.0.auditor_ids;
-    let want_cats = &req.0.categories;
-    let mut leaks = Vec::new();
-    let mut results = Vec::new();
-    for a in AUDITORS {
-        if !want.is_empty() && !want.iter().any(|w| w == a.id) {
-            continue;
-        }
-        if !want_cats.is_empty() && !want_cats.iter().any(|w| w == a.category) {
-            continue;
-        }
-        let mut found = (a.run)();
-        let count = found.len() as u32;
-        results.push(AuditorResult {
-            id: a.id.to_string(),
-            category: a.category.to_string(),
-            status: "ok".to_string(),
-            error: String::new(),
-            elapsed_ms: 0,
-            leak_count: count,
-        });
-        leaks.append(&mut found);
+    // Operator settings (plugin.yaml `config:`), delivered by the
+    // loader as the extism config key "platypus_config".
+    let raw = config::get("platypus_config").ok().flatten();
+    let cfg = walk::parse_config(raw.as_deref());
+    let mut h = host::WasmHost::default();
+    Ok(serde_json::to_string(&run_config_audit(&mut h, &req.0, &cfg))?)
+}
+
+// ---- orchestration ----------------------------------------------
+
+#[derive(Serialize, Deserialize, Default, Clone, Debug)]
+#[serde(default)]
+struct AuditorProgress {
+    id: String,
+    category: String,
+    done: bool,
+    /// Something was cut short (see coverage notes).
+    cut: bool,
+    error: String,
+    elapsed_ms: u64,
+    leak_count: u32,
+    leaks_dropped: u32,
+    coverage: Coverage,
+}
+
+#[derive(Serialize, Deserialize, Default, Debug)]
+#[serde(default)]
+struct EnvState {
+    /// Processes are handled in pid order; resume after this pid.
+    last_pid: u32,
+    handled: u32,
+    cov: Coverage,
+    cut: bool,
+}
+
+/// RoundState is everything a later segment needs: per-auditor
+/// progress, the cumulative leaks and the resumable auditors' queues.
+#[derive(Serialize, Deserialize, Default, Debug)]
+#[serde(default)]
+struct RoundState {
+    /// The token that resumes this state.
+    token: String,
+    round: u64,
+    /// Segments taken so far.
+    seq: u64,
+    auditors: Vec<AuditorProgress>,
+    leaks: Vec<ConfigLeak>,
+    env: Option<EnvState>,
+    web: Option<WebState>,
+    notes: Vec<String>,
+}
+
+fn select_auditors(req: &AuditRequest) -> Vec<&'static Auditor> {
+    AUDITORS
+        .iter()
+        .filter(|a| req.auditor_ids.is_empty() || req.auditor_ids.iter().any(|w| w == a.id))
+        .filter(|a| req.categories.is_empty() || req.categories.iter().any(|w| w == a.category))
+        .collect()
+}
+
+fn fresh_state(selected: &[&'static Auditor]) -> RoundState {
+    RoundState {
+        auditors: selected
+            .iter()
+            .map(|a| AuditorProgress { id: a.id.to_string(), category: a.category.to_string(), ..Default::default() })
+            .collect(),
+        ..Default::default()
     }
-    let (sliced, total, has_more) = paginate_leaks(leaks, req.0.offset, req.0.limit);
-    Ok(serde_json::to_string(&AuditResponse {
+}
+
+fn push_note(notes: &mut Vec<String>, n: String) {
+    if notes.len() < MAX_NOTES && !notes.contains(&n) {
+        notes.push(n);
+    }
+}
+
+/// load_round resumes the state saved for token, or explains why a new
+/// round starts instead.
+fn load_round(h: &mut dyn Host, token: &str, selected: &[&'static Auditor]) -> Result<RoundState, String> {
+    let body = match state::load(h, token) {
+        Ok(Some(b)) => b,
+        Ok(None) => return Err(format!("no resume state for token {token}; started a new round")),
+        Err(e) => return Err(format!("resume state unreadable ({e}); started a new round")),
+    };
+    let st: RoundState = serde_json::from_str(&body).map_err(|e| format!("resume state damaged ({e}); started a new round"))?;
+    let same = st.token == token
+        && st.auditors.len() == selected.len()
+        && st.auditors.iter().zip(selected).all(|(p, a)| p.id == a.id);
+    if !same {
+        return Err("resume state belongs to a different audit; started a new round".to_string());
+    }
+    Ok(st)
+}
+
+fn run_config_audit(h: &mut dyn Host, req: &AuditRequest, cfg: &AuditConfig) -> AuditResponse {
+    let selected = select_auditors(req);
+    let segmented = req.continuation.is_some();
+    let token_in = req.continuation.as_ref().map(|c| c.token.as_str()).unwrap_or("");
+
+    let mut st = fresh_state(&selected);
+    if segmented && !token_in.is_empty() {
+        match load_round(h, token_in, &selected) {
+            Ok(s) => st = s,
+            Err(n) => push_note(&mut st.notes, n),
+        }
+    }
+    if segmented && st.round == 0 {
+        match state::next_round(h) {
+            Ok(r) => st.round = r,
+            Err(e) => push_note(&mut st.notes, format!("host_kv unavailable ({e}): the audit cannot resume")),
+        }
+    }
+    st.seq += 1;
+    for n in &cfg.notes {
+        push_note(&mut st.notes, n.clone());
+    }
+
+    // Segmented: one budget for the whole segment. One-shot: each
+    // bounded auditor gets its own budget, so one cannot starve another.
+    let mut budget = Budget::from_config(cfg);
+    budget.start(h);
+    for i in 0..st.auditors.len() {
+        if st.auditors[i].done {
+            continue;
+        }
+        if segmented && budget.exhausted(h) {
+            break;
+        }
+        if !segmented {
+            budget = Budget::from_config(cfg);
+            budget.start(h);
+        }
+        let def = match auditor_def(&st.auditors[i].id) {
+            Some(d) => d,
+            None => {
+                st.auditors[i].done = true;
+                continue;
+            }
+        };
+        let t0 = now_ms(h);
+        let mut found: Vec<ConfigLeak> = Vec::new();
+        let done = match def.kind {
+            Kind::Simple(run) => {
+                let mut cov = Coverage::default();
+                found = run(h, &mut cov);
+                st.auditors[i].coverage = cov;
+                true
+            }
+            Kind::Env => {
+                let es = st.env.get_or_insert_with(EnvState::default);
+                let step = env_step(h, es, &mut budget, segmented, &mut found);
+                st.auditors[i].coverage = es.cov.clone();
+                st.auditors[i].cut = es.cut;
+                matches!(step, Step::Done)
+            }
+            Kind::Webapp => {
+                if st.web.is_none() {
+                    st.web = Some(walk::init_web(h, cfg, &mut budget));
+                    if !segmented {
+                        // Derivation has its own caps; the one-shot walk
+                        // gets the whole budget, derived dirs first.
+                        budget = Budget::from_config(cfg);
+                        budget.start(h);
+                    }
+                }
+                let ws = st.web.as_mut().expect("initialised above");
+                let step = walk::web_step(h, ws, cfg, &mut budget, segmented, &mut found);
+                st.auditors[i].coverage = ws.cov.clone();
+                st.auditors[i].cut = ws.cut;
+                matches!(step, Step::Done)
+            }
+        };
+        if let (Some(a), Some(b)) = (t0, now_ms(h)) {
+            st.auditors[i].elapsed_ms += b.saturating_sub(a);
+        }
+        st.auditors[i].leak_count += found.len() as u32;
+        for l in found {
+            if st.leaks.len() < MAX_ROUND_LEAKS {
+                st.leaks.push(l);
+            } else {
+                st.auditors[i].leaks_dropped += 1;
+            }
+        }
+        st.auditors[i].done = done;
+    }
+
+    let mut continuation = None;
+    if segmented && st.auditors.iter().any(|a| !a.done) {
+        let token = state::make_token(st.round, st.seq);
+        st.token = token.clone();
+        let saved = serde_json::to_string(&st)
+            .map_err(|e| e.to_string())
+            .and_then(|body| state::save(h, &token, &body));
+        match saved {
+            Ok(()) => continuation = Some(ContinuationOut { token, progress: progress(&st) }),
+            Err(e) => push_note(&mut st.notes, format!("resume state could not be saved ({e}); the audit stopped here")),
+        }
+    }
+    build_response(st, req, continuation.is_some(), continuation)
+}
+
+/// progress counts finished auditors, with webapp.config weighted by
+/// its roots, so the fraction moves during the long walk.
+fn progress(st: &RoundState) -> ProgressOut {
+    let (mut done, mut total) = (0u64, 0u64);
+    let mut note = format!("segment {}", st.seq);
+    for a in &st.auditors {
+        if a.id == "webapp.config" {
+            if let Some(ws) = &st.web {
+                let n = ws.roots.len().max(1) as u64;
+                total += n;
+                done += if a.done { n } else { (ws.next_root as u64).min(n) };
+                if !a.done {
+                    if let Some(r) = ws.roots.get(ws.next_root) {
+                        note.push_str(&format!(
+                            "; webapp.config root {}/{} ({}, {}), {} dirs",
+                            ws.next_root + 1,
+                            ws.roots.len(),
+                            r.path,
+                            walk::tier_name(r.tier),
+                            ws.cov.dirs_scanned
+                        ));
+                    }
+                }
+                continue;
+            }
+        }
+        total += 1;
+        if a.done {
+            done += 1;
+        } else if a.id == "env.process" {
+            if let Some(es) = &st.env {
+                note.push_str(&format!("; env.process {}/{} processes", es.handled, es.cov.processes_total));
+            }
+        }
+    }
+    ProgressOut { done, total, note }
+}
+
+fn build_response(st: RoundState, req: &AuditRequest, more: bool, continuation: Option<ContinuationOut>) -> AuditResponse {
+    let segments = st.seq as u32;
+    let auditors = st
+        .auditors
+        .iter()
+        .map(|a| {
+            let mut cov = a.coverage.clone();
+            cov.segments = segments;
+            for n in &st.notes {
+                cov.note(n.clone());
+            }
+            if a.leaks_dropped > 0 {
+                cov.note(format!("{} leaks over the round cap of {MAX_ROUND_LEAKS} were dropped", a.leaks_dropped));
+            }
+            if !a.done && more {
+                cov.note("round in progress: continues in the next segment".to_string());
+            }
+            cov.complete = a.done && !a.cut && a.leaks_dropped == 0 && a.error.is_empty();
+            let status = if !a.error.is_empty() {
+                "error"
+            } else if cov.complete {
+                "ok"
+            } else {
+                "truncated"
+            };
+            AuditorResult {
+                id: a.id.clone(),
+                category: a.category.clone(),
+                status: status.to_string(),
+                error: a.error.clone(),
+                elapsed_ms: a.elapsed_ms,
+                leak_count: a.leak_count,
+                coverage: cov,
+            }
+        })
+        .collect();
+    let (sliced, total, has_more) = paginate_leaks(st.leaks, req.offset, req.limit);
+    AuditResponse {
         leaks: sliced,
-        auditors: results,
+        auditors,
         started_at_unix: 0,
         elapsed_ms: 0,
         error: String::new(),
         total_count: total,
         has_more,
-    })?)
+        continuation,
+    }
 }
 
 // ============================================================
@@ -350,13 +635,12 @@ const SHELL_HISTORY_FILES: &[&str] = &[
     ".lesshst",
 ];
 
-#[cfg(target_arch = "wasm32")]
-fn audit_shell_history() -> Vec<ConfigLeak> {
+fn audit_shell_history(h: &mut dyn Host, cov: &mut Coverage) -> Vec<ConfigLeak> {
     let mut out = Vec::new();
-    for home in candidate_home_dirs() {
+    for home in home_dirs(h, cov) {
         for name in SHELL_HISTORY_FILES {
             let path = format!("{home}/{name}");
-            let raw = match read_string(&path) {
+            let raw = match read_file(h, cov, &path) {
                 Some(v) => v,
                 None => continue,
             };
@@ -650,13 +934,12 @@ const DOTFILE_TARGETS: &[DotfileTarget] = &[
     DotfileTarget { rel: ".gitconfig", max_bytes: 256 * 1024 },
 ];
 
-#[cfg(target_arch = "wasm32")]
-fn audit_cloud_dotfiles() -> Vec<ConfigLeak> {
+fn audit_cloud_dotfiles(h: &mut dyn Host, cov: &mut Coverage) -> Vec<ConfigLeak> {
     let mut out = Vec::new();
-    for home in candidate_home_dirs() {
+    for home in home_dirs(h, cov) {
         for t in DOTFILE_TARGETS {
             let path = format!("{home}/{}", t.rel);
-            let raw = match read_string(&path) {
+            let raw = match read_file(h, cov, &path) {
                 Some(v) => v,
                 None => continue,
             };
@@ -684,7 +967,7 @@ fn audit_cloud_dotfiles() -> Vec<ConfigLeak> {
                 });
             }
             // Permission check via the parent's listdir entry.
-            if let Some(entry) = stat_via_parent(&path) {
+            if let Some(entry) = stat_via_parent(h, &path) {
                 if entry.mode & 0o004 != 0 {
                     out.push(ConfigLeak {
                         id: "cloud.aws.world_readable".to_string(),
@@ -710,12 +993,11 @@ fn audit_cloud_dotfiles() -> Vec<ConfigLeak> {
 // ssh.private_keys
 // ============================================================
 
-#[cfg(target_arch = "wasm32")]
-fn audit_ssh_keys() -> Vec<ConfigLeak> {
+fn audit_ssh_keys(h: &mut dyn Host, cov: &mut Coverage) -> Vec<ConfigLeak> {
     let mut out = Vec::new();
-    for home in candidate_home_dirs() {
+    for home in home_dirs(h, cov) {
         let dir = format!("{home}/.ssh");
-        let entries = match list_dir(&dir, MAX_DIR_ENTRIES) {
+        let entries = match list_dir_opt(h, &dir, MAX_DIR_ENTRIES) {
             Some(v) => v,
             None => continue,
         };
@@ -724,7 +1006,7 @@ fn audit_ssh_keys() -> Vec<ConfigLeak> {
                 continue;
             }
             let path = format!("{dir}/{}", e.name);
-            let body = match read_string(&path) {
+            let body = match read_file(h, cov, &path) {
                 Some(v) => v,
                 None => continue,
             };
@@ -826,14 +1108,20 @@ fn check_authorized_keys(path: &str, body: &str) -> Vec<ConfigLeak> {
 // ============================================================
 
 const PER_PROC_ENV_CAP: usize = 256 * 1024;
+// Environment bytes read per segment (one-shot: per audit).
 const TOTAL_ENV_BUDGET: usize = 4 * 1024 * 1024;
+// MAX_PROC_ENTRIES caps the /proc listing. Only numeric names are
+// kept, as u32, so the cap bounds runtime, not memory.
+const MAX_PROC_ENTRIES: usize = 100_000;
 
-#[cfg(target_arch = "wasm32")]
-fn audit_env_process() -> Vec<ConfigLeak> {
-    // Only numeric directory names are PIDs. Keeping just the numbers
-    // holds the /proc listing to a few bytes per process.
+/// env_step scans process environments in pid order, resuming after
+/// es.last_pid. Out of budget it yields (segmented) or records the
+/// rest as skipped (one-shot).
+fn env_step(h: &mut dyn Host, es: &mut EnvState, budget: &mut Budget, segmented: bool, out: &mut Vec<ConfigLeak>) -> Step {
     let mut pids: Vec<u32> = Vec::new();
-    let listed = for_each_dir_entry("/proc", MAX_PROC_ENTRIES, |e| {
+    let mut listed = 0u64;
+    let listing = for_each_dir_entry(h, "/proc", MAX_PROC_ENTRIES, |e| {
+        listed += 1;
         if e.is_dir {
             if let Ok(pid) = e.name.parse::<u32>() {
                 if pid > 0 {
@@ -843,55 +1131,95 @@ fn audit_env_process() -> Vec<ConfigLeak> {
         }
         true
     });
-    if !listed {
-        return Vec::new(); // /proc not exposed (containers, non-linux).
+    budget.charge(listed);
+    match listing {
+        Err(e) => {
+            // /proc not exposed (containers, non-linux).
+            es.cov.note(format!("/proc not readable ({e}); no process environments scanned"));
+            return Step::Done;
+        }
+        Ok(true) => {
+            es.cut = true;
+            es.cov.note(format!("/proc listing cut at {MAX_PROC_ENTRIES} entries"));
+        }
+        Ok(false) => {}
     }
-    let mut out = Vec::new();
+    pids.sort_unstable();
+    pids.retain(|p| *p > es.last_pid);
+    es.cov.processes_total = es.handled + pids.len() as u32;
     let mut consumed: usize = 0;
-    for pid in pids {
-        if consumed >= TOTAL_ENV_BUDGET {
-            break;
+    for (i, &pid) in pids.iter().enumerate() {
+        // At least one process per call, so every segment makes progress.
+        if i > 0 && (consumed >= TOTAL_ENV_BUDGET || budget.exhausted(h)) {
+            if segmented {
+                return Step::Yield;
+            }
+            let rest = (pids.len() - i) as u32;
+            es.cov.processes_skipped += rest;
+            es.cut = true;
+            es.cov.note(format!(
+                "one-shot budget spent: {rest} processes not scanned; run it as a resumable job for full coverage"
+            ));
+            return Step::Done;
         }
+        es.handled += 1;
+        es.last_pid = pid;
+        budget.charge(1);
         let environ_path = format!("/proc/{pid}/environ");
-        let environ = match read_string(&environ_path) {
-            Some(v) => v,
-            None => continue, // permission denied / no env (kthread)
+        let environ = match h.read(&environ_path) {
+            Ok(v) => v,
+            Err(_) => continue, // exited, or permission denied
         };
+        es.cov.processes_scanned += 1;
         if environ.is_empty() {
-            continue;
+            continue; // kernel thread
         }
-        let bytes = environ.len().min(PER_PROC_ENV_CAP);
+        let bytes = floor_char_boundary(&environ, environ.len().min(PER_PROC_ENV_CAP));
         consumed += bytes;
-        let comm = read_string(&format!("/proc/{pid}/comm"))
+        let comm = read_opt(h, &format!("/proc/{pid}/comm"))
             .map(|s| s.trim().to_string())
             .unwrap_or_else(|| "?".to_string());
-        // Walk NUL-separated NAME=VALUE pairs.
-        for pair in environ[..bytes].split('\0') {
-            if pair.is_empty() {
-                continue;
-            }
-            let name = pair.split('=').next().unwrap_or("");
-            let loc = format!("pid={pid} comm={comm} env={name}");
-            if let Some((rule_idx, _, m)) = first_rule_match(pair) {
-                let r = &rules::RULES[rule_idx];
-                out.push(ConfigLeak {
-                    id: format!("env.process.gitleaks.{}", safe_id(r.id)),
-                    auditor_id: "env.process".to_string(),
-                    category: "env".to_string(),
-                    risk: r.risk.to_string(),
-                    title: r.title.to_string(),
-                    location: loc,
-                    match_redacted: redact(&m),
-                    pattern: r.id.to_string(),
-                    description: format!("Process {comm} (pid {pid}) has a {} value in its environment. Env vars are visible to every child process and to anyone with /proc read access for that uid.", r.title.to_lowercase()),
-                    remediation: format!("Restart the process after rotating the credential. Prefer reading secrets from a 600-perm file or a secret manager rather than leaving them in the env."),
-                    references: Vec::new(),
-                });
-            }
+        out.extend(scan_environ(pid, &comm, &environ[..bytes]));
+    }
+    Step::Done
+}
+
+fn floor_char_boundary(s: &str, mut i: usize) -> usize {
+    while i > 0 && !s.is_char_boundary(i) {
+        i -= 1;
+    }
+    i
+}
+
+/// scan_environ walks NUL-separated NAME=VALUE pairs.
+fn scan_environ(pid: u32, comm: &str, environ: &str) -> Vec<ConfigLeak> {
+    let mut out = Vec::new();
+    for pair in environ.split('\0') {
+        if pair.is_empty() {
+            continue;
+        }
+        let name = pair.split('=').next().unwrap_or("");
+        let loc = format!("pid={pid} comm={comm} env={name}");
+        if let Some((rule_idx, _, m)) = first_rule_match(pair) {
+            let r = &rules::RULES[rule_idx];
+            out.push(ConfigLeak {
+                id: format!("env.process.gitleaks.{}", safe_id(r.id)),
+                auditor_id: "env.process".to_string(),
+                category: "env".to_string(),
+                risk: r.risk.to_string(),
+                title: r.title.to_string(),
+                location: loc,
+                match_redacted: redact(&m),
+                pattern: r.id.to_string(),
+                description: format!("Process {comm} (pid {pid}) has a {} value in its environment. Env vars are visible to every child process and to anyone with /proc read access for that uid.", r.title.to_lowercase()),
+                remediation: "Restart the process after rotating the credential. Prefer reading secrets from a 600-perm file or a secret manager rather than leaving them in the env.".to_string(),
+                references: Vec::new(),
+            });
         }
     }
     out
 }
+
 
 // first_rule_match scans a single string against the rule pack and
 // returns the first hit. Used by env.process which feeds one
@@ -907,36 +1235,34 @@ fn first_rule_match(s: &str) -> Option<(usize, usize, String)> {
 const DB_CRED_FILES: &[&str] = &["/etc/mysql/my.cnf", "/etc/my.cnf"];
 const DB_CRED_PER_HOME: &[&str] = &[".my.cnf", ".pgpass"];
 
-#[cfg(target_arch = "wasm32")]
-fn audit_db_config() -> Vec<ConfigLeak> {
+fn audit_db_config(h: &mut dyn Host, cov: &mut Coverage) -> Vec<ConfigLeak> {
     let mut out = Vec::new();
     for p in DB_CRED_FILES {
-        out.extend(scan_db_cred(p));
+        out.extend(scan_db_cred(h, cov, p));
     }
-    for home in candidate_home_dirs() {
+    for home in home_dirs(h, cov) {
         for rel in DB_CRED_PER_HOME {
-            out.extend(scan_db_cred(&format!("{home}/{rel}")));
+            out.extend(scan_db_cred(h, cov, &format!("{home}/{rel}")));
         }
     }
     // pg_hba.conf — match common installs. Single-level glob via
     // listdir on /etc/postgresql/*/main/.
-    out.extend(check_pg_hba("/etc/postgresql/main/pg_hba.conf"));
-    if let Some(versioned_dirs) = list_dir("/etc/postgresql", MAX_DIR_ENTRIES) {
+    out.extend(check_pg_hba(h, cov, "/etc/postgresql/main/pg_hba.conf"));
+    if let Some(versioned_dirs) = list_dir_opt(h, "/etc/postgresql", MAX_DIR_ENTRIES) {
         for d in versioned_dirs.into_iter().filter(|e| e.is_dir) {
             let p = format!("/etc/postgresql/{}/main/pg_hba.conf", d.name);
-            out.extend(check_pg_hba(&p));
+            out.extend(check_pg_hba(h, cov, &p));
         }
     }
-    out.extend(check_redis("/etc/redis/redis.conf"));
-    out.extend(check_redis("/etc/redis.conf"));
-    out.extend(check_mongo("/etc/mongod.conf"));
-    out.extend(check_mongo("/etc/mongodb.conf"));
+    out.extend(check_redis(h, cov, "/etc/redis/redis.conf"));
+    out.extend(check_redis(h, cov, "/etc/redis.conf"));
+    out.extend(check_mongo(h, cov, "/etc/mongod.conf"));
+    out.extend(check_mongo(h, cov, "/etc/mongodb.conf"));
     out
 }
 
-#[cfg(target_arch = "wasm32")]
-fn scan_db_cred(path: &str) -> Vec<ConfigLeak> {
-    let raw = match read_string(path) {
+fn scan_db_cred(h: &mut dyn Host, cov: &mut Coverage, path: &str) -> Vec<ConfigLeak> {
+    let raw = match read_file(h, cov, path) {
         Some(v) => v,
         None => return Vec::new(),
     };
@@ -994,9 +1320,8 @@ fn scan_db_cred(path: &str) -> Vec<ConfigLeak> {
     out
 }
 
-#[cfg(target_arch = "wasm32")]
-fn check_pg_hba(path: &str) -> Vec<ConfigLeak> {
-    let raw = match read_string(path) {
+fn check_pg_hba(h: &mut dyn Host, cov: &mut Coverage, path: &str) -> Vec<ConfigLeak> {
+    let raw = match read_file(h, cov, path) {
         Some(v) => v,
         None => return Vec::new(),
     };
@@ -1040,9 +1365,8 @@ fn check_pg_hba(path: &str) -> Vec<ConfigLeak> {
     out
 }
 
-#[cfg(target_arch = "wasm32")]
-fn check_redis(path: &str) -> Vec<ConfigLeak> {
-    let raw = match read_string(path) {
+fn check_redis(h: &mut dyn Host, cov: &mut Coverage, path: &str) -> Vec<ConfigLeak> {
+    let raw = match read_file(h, cov, path) {
         Some(v) => v,
         None => return Vec::new(),
     };
@@ -1098,9 +1422,8 @@ fn check_redis(path: &str) -> Vec<ConfigLeak> {
     out
 }
 
-#[cfg(target_arch = "wasm32")]
-fn check_mongo(path: &str) -> Vec<ConfigLeak> {
-    let raw = match read_string(path) {
+fn check_mongo(h: &mut dyn Host, cov: &mut Coverage, path: &str) -> Vec<ConfigLeak> {
+    let raw = match read_file(h, cov, path) {
         Some(v) => v,
         None => return Vec::new(),
     };
@@ -1158,23 +1481,8 @@ fn mongo_auth_enabled(s: &str) -> bool {
 }
 
 // ============================================================
-// webapp.config
+// webapp.config — file matching and scanning (the walk is walk.rs)
 // ============================================================
-
-const WEBAPP_ROOTS: &[&str] = &["/var/www", "/srv", "/opt"];
-const WEBAPP_MAX_DEPTH: usize = 4;
-const WEBAPP_MAX_FILES: usize = 200;
-// Bound directory listings too: trees like /opt or a developer home
-// can hold tens of thousands of directories, and depth alone does not
-// stop the walk from spending minutes enumerating them.
-const WEBAPP_MAX_DIRS: usize = 1000;
-// And bound each directory's listing: only the first entries in name
-// order of a huge directory (a log or cache dir) are looked at.
-const WEBAPP_MAX_DIR_ENTRIES: usize = 10_000;
-// Skip oversized config files before loading them; checking only the
-// returned string meant the whole file (up to the host's read limit)
-// was parsed into wasm memory first.
-const WEBAPP_MAX_FILE_BYTES: i64 = 1024 * 1024;
 
 const WEBAPP_FILENAMES: &[&str] = &[
     ".env",
@@ -1194,106 +1502,6 @@ const WEBAPP_FILENAMES: &[&str] = &[
     "credentials.yml.enc",
 ];
 
-const WEBAPP_SKIP_DIRS: &[&str] = &[
-    "node_modules",
-    "vendor",
-    ".git",
-    ".cache",
-    "dist",
-    "build",
-];
-
-#[cfg(target_arch = "wasm32")]
-fn audit_webapp_config() -> Vec<ConfigLeak> {
-    let mut roots: Vec<String> = WEBAPP_ROOTS.iter().map(|s| (*s).to_string()).collect();
-    for h in candidate_home_dirs() {
-        roots.push(h);
-    }
-
-    let mut out = Vec::new();
-    let mut visited: usize = 0;
-    let mut dirs: usize = 0;
-
-    'outer: for root in roots {
-        // Pre-flight: skip if we can't list the root. One entry is
-        // enough to tell.
-        if !for_each_dir_entry(&root, 1, |_| false) {
-            continue;
-        }
-        let mut stack: Vec<(String, usize)> = vec![(root.clone(), 0)];
-        while let Some((dir, depth)) = stack.pop() {
-            if visited >= WEBAPP_MAX_FILES || dirs >= WEBAPP_MAX_DIRS {
-                break 'outer;
-            }
-            let entries = match list_dir(&dir, WEBAPP_MAX_DIR_ENTRIES) {
-                Some(v) => v,
-                None => continue,
-            };
-            dirs += 1;
-            for e in entries {
-                if visited >= WEBAPP_MAX_FILES {
-                    break 'outer;
-                }
-                let path = format!("{dir}/{}", e.name);
-                if e.is_dir {
-                    if WEBAPP_SKIP_DIRS.iter().any(|s| *s == e.name) {
-                        continue;
-                    }
-                    if depth + 1 <= WEBAPP_MAX_DEPTH {
-                        stack.push((path, depth + 1));
-                    }
-                    continue;
-                }
-                if !is_webapp_config_file(&e.name) {
-                    continue;
-                }
-                visited += 1;
-                if stat_size(&path).is_some_and(|sz| sz > WEBAPP_MAX_FILE_BYTES) {
-                    continue;
-                }
-                let raw = match read_string(&path) {
-                    Some(v) => v,
-                    None => continue,
-                };
-                if raw.len() > WEBAPP_MAX_FILE_BYTES as usize {
-                    continue;
-                }
-                for (rule_idx, lineno, m) in rules::scan_text(&raw) {
-                    let r = &rules::RULES[rule_idx];
-                    out.push(ConfigLeak {
-                        id: format!("webapp.config.gitleaks.{}", safe_id(r.id)),
-                        auditor_id: "webapp.config".to_string(),
-                        category: "webapp".to_string(),
-                        risk: r.risk.to_string(),
-                        title: r.title.to_string(),
-                        location: format!("{path}:{lineno}"),
-                        match_redacted: redact(&m),
-                        pattern: r.id.to_string(),
-                        description: format!("A {} value was found in this web-app config. If the file is shipped into a container image or readable by other UIDs, the credential's blast radius is the entire host.", r.title.to_lowercase()),
-                        remediation: "Read secrets from a sourced .env file outside the deploy tree (chmod 600), or inject via a secret manager / orchestrator.".to_string(),
-                        references: Vec::new(),
-                    });
-                }
-                if e.mode & 0o004 != 0 {
-                    out.push(ConfigLeak {
-                        id: "webapp.config.world_readable".to_string(),
-                        auditor_id: "webapp.config".to_string(),
-                        category: "webapp".to_string(),
-                        risk: "low".to_string(),
-                        title: "Web app config file is world-readable".to_string(),
-                        location: path.clone(),
-                        match_redacted: format!("mode={:04o}", e.mode & 0o7777),
-                        pattern: "behavior:world-readable".to_string(),
-                        description: "This config file's permission mode allows any local user to read it. If it contains secrets the blast radius is the entire host, not just the web-app's own UID.".to_string(),
-                        remediation: format!("Tighten with `chmod 640 {path}` (or 600) and ensure it's owned by the web-app user."),
-                        references: Vec::new(),
-                    });
-                }
-            }
-        }
-    }
-    out
-}
 
 fn is_webapp_config_file(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
@@ -1304,29 +1512,80 @@ fn is_webapp_config_file(name: &str) -> bool {
     lower.starts_with("appsettings.") && lower.ends_with(".json")
 }
 
-// ============================================================
-// helpers
-// ============================================================
-
-// candidate_home_dirs enumerates /home/<user>/ + /root.
-#[cfg(target_arch = "wasm32")]
-fn candidate_home_dirs() -> Vec<String> {
-    let mut out = vec!["/root".to_string()];
-    if let Some(homes) = list_dir("/home", MAX_DIR_ENTRIES) {
-        for e in homes.into_iter().filter(|e| e.is_dir) {
-            out.push(format!("/home/{}", e.name));
-        }
+/// scan_webapp_file runs the rule pack over one config file and flags a
+/// world-readable mode.
+fn scan_webapp_file(path: &str, raw: &str, mode: u32) -> Vec<ConfigLeak> {
+    let mut out = Vec::new();
+    for (rule_idx, lineno, m) in rules::scan_text(raw) {
+        let r = &rules::RULES[rule_idx];
+        out.push(ConfigLeak {
+            id: format!("webapp.config.gitleaks.{}", safe_id(r.id)),
+            auditor_id: "webapp.config".to_string(),
+            category: "webapp".to_string(),
+            risk: r.risk.to_string(),
+            title: r.title.to_string(),
+            location: format!("{path}:{lineno}"),
+            match_redacted: redact(&m),
+            pattern: r.id.to_string(),
+            description: format!("A {} value was found in this web-app config. If the file is shipped into a container image or readable by other UIDs, the credential's blast radius is the entire host.", r.title.to_lowercase()),
+            remediation: "Read secrets from a sourced .env file outside the deploy tree (chmod 600), or inject via a secret manager / orchestrator.".to_string(),
+            references: Vec::new(),
+        });
+    }
+    if mode & 0o004 != 0 {
+        out.push(ConfigLeak {
+            id: "webapp.config.world_readable".to_string(),
+            auditor_id: "webapp.config".to_string(),
+            category: "webapp".to_string(),
+            risk: "low".to_string(),
+            title: "Web app config file is world-readable".to_string(),
+            location: path.to_string(),
+            match_redacted: format!("mode={:04o}", mode & 0o7777),
+            pattern: "behavior:world-readable".to_string(),
+            description: "This config file's permission mode allows any local user to read it. If it contains secrets the blast radius is the entire host, not just the web-app's own UID.".to_string(),
+            remediation: format!("Tighten with `chmod 640 {path}` (or 600) and ensure it's owned by the web-app user."),
+            references: Vec::new(),
+        });
     }
     out
 }
 
+// ============================================================
+// helpers
+// ============================================================
+
+// MAX_DIR_ENTRIES caps how many entries one directory listing visits
+// (home dirs, .ssh, /etc/postgresql). Past it the listing is truncated
+// rather than failing.
+const MAX_DIR_ENTRIES: usize = 10_000;
+
+/// home_dirs enumerates /root + /home/<user>/ and records them as the
+/// auditor's roots.
+fn home_dirs(h: &mut dyn Host, cov: &mut Coverage) -> Vec<String> {
+    let mut out = vec!["/root".to_string()];
+    if let Some(homes) = list_dir_opt(h, "/home", MAX_DIR_ENTRIES) {
+        for e in homes.into_iter().filter(|e| e.is_dir) {
+            out.push(format!("/home/{}", e.name));
+        }
+    }
+    cov.roots_total = out.len() as u32;
+    cov.roots_scanned = out.len() as u32;
+    out
+}
+
+/// read_file reads one candidate file and counts it as scanned.
+fn read_file(h: &mut dyn Host, cov: &mut Coverage, path: &str) -> Option<String> {
+    let s = read_opt(h, path)?;
+    cov.files_scanned += 1;
+    Some(s)
+}
+
 // stat_via_parent fetches a directory entry from its parent listing
 // — the directory listing carries the lstat mode bits of each entry.
-#[cfg(target_arch = "wasm32")]
-fn stat_via_parent(path: &str) -> Option<DirEntryJSON> {
+fn stat_via_parent(h: &mut dyn Host, path: &str) -> Option<DirEntryJSON> {
     let (parent, name) = split_parent(path)?;
     let mut found = None;
-    for_each_dir_entry(&parent, MAX_DIR_ENTRIES, |e| {
+    let _ = for_each_dir_entry(h, &parent, MAX_DIR_ENTRIES, |e| {
         if e.name == name {
             found = Some(e);
             return false;
@@ -1373,151 +1632,6 @@ fn redact(s: &str) -> String {
     format!("{head}****{tail}")
 }
 
-#[cfg(target_arch = "wasm32")]
-fn read_string(path: &str) -> Option<String> {
-    let env: Envelope = unsafe { host_fs_read(path.to_string()).ok()?.0 };
-    if !env.ok {
-        log_host_error("fs_read", path, &env.error);
-        return None;
-    }
-    env.data.as_str().map(|s| s.to_string())
-}
-
-#[cfg(target_arch = "wasm32")]
-fn stat_size(path: &str) -> Option<i64> {
-    let env: Envelope = unsafe { host_fs_stat(path.to_string()).ok()?.0 };
-    if !env.ok {
-        log_host_error("fs_stat", path, &env.error);
-        return None;
-    }
-    env.data.get("size").and_then(|v| v.as_i64())
-}
-
-// ---------- paginated directory listing ----------
-//
-// host_fs_listdir_page returns one page of a directory in sorted name
-// order, {"entries": [...], "next_cursor": "..."}, with next_cursor
-// empty on the last page. Walking a directory a page at a time keeps
-// this plugin's memory bounded by the page size rather than by how
-// many entries happen to be on disk.
-
-const LISTDIR_PAGE_SIZE: usize = 1000;
-
-// MAX_DIR_ENTRIES caps how many entries one directory listing visits
-// (home dirs, .ssh, /etc/postgresql). Past it the listing is truncated
-// rather than failing.
-const MAX_DIR_ENTRIES: usize = 10_000;
-
-// MAX_PROC_ENTRIES caps the /proc walk of env.process. Only numeric
-// names are kept, as u32, so the cap bounds runtime, not memory.
-const MAX_PROC_ENTRIES: usize = 100_000;
-
-#[derive(Serialize)]
-struct ListdirPageRequest<'a> {
-    path: &'a str,
-    #[serde(skip_serializing_if = "str::is_empty")]
-    cursor: &'a str,
-    limit: usize,
-}
-
-#[derive(Deserialize)]
-struct ListdirPage<T> {
-    // A named default fn, unlike a bare `default`, does not make serde
-    // require T: Default.
-    #[serde(default = "Vec::new")]
-    entries: Vec<T>,
-    #[serde(default)]
-    next_cursor: String,
-}
-
-// walk_dir_pages runs the paging loop. `fetch(cursor, limit)` returns
-// one page; `visit` sees each entry in name order and returns false to
-// stop. At most `max_entries` entries are visited, and the last page
-// asks only for what is left, so the returned cursor resumes right
-// after the last visited entry ("" once the directory is exhausted or
-// `visit` stopped the walk). A failed fetch returns its error; entries
-// from earlier pages have already been visited by then.
-fn walk_dir_pages<T>(
-    max_entries: usize,
-    mut fetch: impl FnMut(&str, usize) -> Result<ListdirPage<T>, String>,
-    mut visit: impl FnMut(T) -> bool,
-) -> Result<String, String> {
-    let mut cursor = String::new();
-    let mut seen = 0usize;
-    loop {
-        let limit = LISTDIR_PAGE_SIZE.min(max_entries.saturating_sub(seen));
-        if limit == 0 {
-            return Ok(cursor);
-        }
-        let page = fetch(&cursor, limit)?;
-        for e in page.entries.into_iter().take(limit) {
-            seen += 1;
-            if !visit(e) {
-                return Ok(String::new());
-            }
-        }
-        // An empty or unchanged cursor ends the walk; the second guards
-        // against looping forever on a cursor that does not advance.
-        if page.next_cursor.is_empty() || page.next_cursor == cursor {
-            return Ok(String::new());
-        }
-        cursor = page.next_cursor;
-    }
-}
-
-#[cfg(target_arch = "wasm32")]
-fn fetch_listdir_page(
-    path: &str,
-    cursor: &str,
-    limit: usize,
-) -> Result<ListdirPage<DirEntryJSON>, String> {
-    let req = serde_json::to_string(&ListdirPageRequest {
-        path,
-        cursor,
-        limit,
-    })
-    .map_err(|e| e.to_string())?;
-    let env: Envelope = unsafe { host_fs_listdir_page(req) }
-        .map_err(|e| e.to_string())?
-        .0;
-    if !env.ok {
-        return Err(env.error);
-    }
-    serde_json::from_value(env.data).map_err(|e| format!("decode: {e}"))
-}
-
-// for_each_dir_entry visits up to max_entries entries of path, a page
-// at a time, stopping early when visit returns false. Returns false
-// (after logging) when listing failed.
-#[cfg(target_arch = "wasm32")]
-fn for_each_dir_entry(
-    path: &str,
-    max_entries: usize,
-    visit: impl FnMut(DirEntryJSON) -> bool,
-) -> bool {
-    match walk_dir_pages(max_entries, |c, l| fetch_listdir_page(path, c, l), visit) {
-        Ok(_) => true,
-        Err(e) => {
-            log_host_error("fs_listdir_page", path, &e);
-            false
-        }
-    }
-}
-
-// list_dir collects up to max_entries entries of path. None when the
-// first page could not be read; a later failure keeps what was read.
-#[cfg(target_arch = "wasm32")]
-fn list_dir(path: &str, max_entries: usize) -> Option<Vec<DirEntryJSON>> {
-    let mut out = Vec::new();
-    let ok = for_each_dir_entry(path, max_entries, |e| {
-        out.push(e);
-        true
-    });
-    if !ok && out.is_empty() {
-        return None;
-    }
-    Some(out)
-}
 
 // ============================================================
 // Pure-function unit tests (host build, not wasm)
@@ -1929,5 +2043,220 @@ mod listdir_page_tests {
             serde_json::from_str(r#"{"entries":["a"],"next_cursor":"x"}"#).unwrap();
         assert_eq!(page.entries, vec!["a".to_string()]);
         assert_eq!(page.next_cursor, "x");
+    }
+}
+
+// ============================================================
+// orchestration tests: one-shot vs segmented, resume, failure modes
+// ============================================================
+#[cfg(test)]
+mod audit_tests {
+    use super::*;
+    use crate::host::fake::FakeHost;
+
+    const AWS_KEY: &str = "AKIAIOSFODNN7EXAMPLE";
+
+    fn host_tree() -> FakeHost {
+        let mut h = FakeHost::new();
+        h.add_file("/etc/systemd/system/api.service", "[Service]\nWorkingDirectory=/data/api\n");
+        h.add_file("/data/api/.env", &format!("AWS_ACCESS_KEY_ID={AWS_KEY}\n"));
+        for i in 0..30 {
+            h.add_file(&format!("/srv/site{i:02}/config/.env"), "APP_ENV=prod\n");
+        }
+        h.add_file("/home/dev/.bash_history", &format!("export AWS_KEY={AWS_KEY}\n"));
+        h.add_file("/home/dev/proj/.env", "A=1\n");
+        h.add_file("/proc/7/environ", "PATH=/bin\0");
+        h.add_file("/proc/7/cmdline", "/usr/bin/sleep\x0010\0");
+        h.add_file("/proc/9/environ", &format!("AWS_ACCESS_KEY_ID={AWS_KEY}\0"));
+        h.add_file("/proc/9/comm", "worker\n");
+        h
+    }
+
+    fn req(ids: &[&str], token: Option<&str>) -> AuditRequest {
+        AuditRequest {
+            auditor_ids: ids.iter().map(|s| s.to_string()).collect(),
+            continuation: token.map(|t| ContinuationIn { token: t.to_string() }),
+            ..Default::default()
+        }
+    }
+
+    fn small_budget() -> AuditConfig {
+        let mut cfg = AuditConfig::default();
+        cfg.segment_max_entries = 1; // ~one directory per segment
+        cfg
+    }
+
+    fn status<'a>(r: &'a AuditResponse, id: &str) -> &'a AuditorResult {
+        r.auditors.iter().find(|a| a.id == id).unwrap()
+    }
+
+    /// run_job drives segments like the server's runner: a continuation
+    /// object on every segment, the returned token fed back.
+    fn run_job(h: &mut FakeHost, ids: &[&str], cfg: &AuditConfig) -> (AuditResponse, u32) {
+        let mut token = String::new();
+        for seg in 1..=500 {
+            let r = run_config_audit(h, &req(ids, Some(&token)), cfg);
+            match &r.continuation {
+                Some(c) => {
+                    assert!(!c.token.is_empty());
+                    assert!(c.progress.done <= c.progress.total);
+                    token = c.token.clone();
+                }
+                None => return (r, seg),
+            }
+        }
+        panic!("job did not finish");
+    }
+
+    #[test]
+    fn one_shot_runs_everything_in_one_call() {
+        let mut h = host_tree();
+        let r = run_config_audit(&mut h, &req(&[], None), &AuditConfig::default());
+        assert!(r.continuation.is_none());
+        assert!(h.kv.is_empty(), "one-shot must not touch host_kv");
+        assert_eq!(r.auditors.len(), AUDITORS.len());
+        for a in &r.auditors {
+            assert_eq!(a.status, "ok", "{} {:?}", a.id, a.coverage.notes);
+            assert!(a.coverage.complete);
+            assert_eq!(a.coverage.segments, 1);
+        }
+        let web = status(&r, "webapp.config");
+        assert_eq!(web.coverage.derived_dirs_found, 1);
+        assert_eq!(web.coverage.derived_dirs_scanned, 1);
+        assert_eq!(web.coverage.files_scanned, 32);
+        assert!(r.leaks.iter().any(|l| l.location.starts_with("/data/api/.env")));
+        let env = status(&r, "env.process");
+        assert_eq!(env.coverage.processes_total, 2);
+        assert_eq!(env.coverage.processes_scanned, 2);
+        assert!(r.leaks.iter().any(|l| l.auditor_id == "env.process" && l.location.contains("comm=worker")));
+    }
+
+    #[test]
+    fn one_shot_over_budget_is_truncated_not_continued() {
+        let mut h = host_tree();
+        let r = run_config_audit(&mut h, &req(&["webapp.config", "env.process"], None), &small_budget());
+        assert!(r.continuation.is_none(), "a one-shot caller never sends a next segment");
+        assert!(h.kv.is_empty());
+        let web = status(&r, "webapp.config");
+        assert_eq!(web.status, "truncated");
+        assert!(!web.coverage.complete);
+        // Derived dirs come first, so the app is still covered.
+        assert!(r.leaks.iter().any(|l| l.location.starts_with("/data/api/.env")));
+        let env = status(&r, "env.process");
+        assert_eq!(env.status, "truncated");
+        assert!(env.coverage.processes_skipped > 0);
+    }
+
+    #[test]
+    fn segmented_job_resumes_to_full_coverage() {
+        let mut one = host_tree();
+        let full = run_config_audit(&mut one, &req(&[], None), &AuditConfig::default());
+
+        let mut h = host_tree();
+        let (r, segments) = run_job(&mut h, &[], &small_budget());
+        assert!(segments > 10, "segments = {segments}");
+        for a in &r.auditors {
+            assert_eq!(a.status, "ok", "{} {:?}", a.id, a.coverage.notes);
+            assert_eq!(a.coverage.segments, segments);
+        }
+        // Cumulative result equals the unbudgeted one-shot audit.
+        assert_eq!(r.leaks.len(), full.leaks.len());
+        assert_eq!(r.total_count, full.total_count);
+        let (a, b) = (status(&r, "webapp.config"), status(&full, "webapp.config"));
+        assert_eq!(a.coverage.files_scanned, b.coverage.files_scanned);
+        assert_eq!(a.coverage.dirs_scanned, b.coverage.dirs_scanned);
+        // Only the two state slots plus the round counter are kept.
+        let slots: std::collections::BTreeSet<&str> =
+            h.kv.keys().map(|k| k.split('.').nth(1).unwrap()).collect();
+        assert!(slots.iter().all(|s| ["a", "b", "round"].contains(s)), "{slots:?}");
+    }
+
+    #[test]
+    fn intermediate_segments_are_cumulative_and_truncated() {
+        let mut h = host_tree();
+        let cfg = small_budget();
+        let r1 = run_config_audit(&mut h, &req(&["webapp.config"], Some("")), &cfg);
+        let c1 = r1.continuation.as_ref().expect("more work");
+        assert_eq!(status(&r1, "webapp.config").status, "truncated");
+        let r2 = run_config_audit(&mut h, &req(&["webapp.config"], Some(&c1.token)), &cfg);
+        assert!(r2.leaks.len() >= r1.leaks.len());
+        assert_eq!(status(&r2, "webapp.config").coverage.segments, 2);
+        let work = |r: &AuditResponse| {
+            let c = &status(r, "webapp.config").coverage;
+            c.dirs_scanned + c.roots_scanned
+        };
+        assert!(work(&r2) > work(&r1), "each segment makes progress");
+    }
+
+    #[test]
+    fn rerun_of_a_segment_is_idempotent() {
+        let mut h = host_tree();
+        let cfg = small_budget();
+        let r1 = run_config_audit(&mut h, &req(&["webapp.config"], Some("")), &cfg);
+        let t1 = r1.continuation.unwrap().token;
+        let a = run_config_audit(&mut h, &req(&["webapp.config"], Some(&t1)), &cfg);
+        // The server re-runs the segment for t1 (e.g. after a restart).
+        let b = run_config_audit(&mut h, &req(&["webapp.config"], Some(&t1)), &cfg);
+        assert_eq!(a.continuation.as_ref().unwrap().token, b.continuation.as_ref().unwrap().token);
+        assert_eq!(status(&a, "webapp.config").coverage, status(&b, "webapp.config").coverage);
+    }
+
+    #[test]
+    fn empty_token_starts_a_new_round() {
+        let mut h = host_tree();
+        let cfg = small_budget();
+        let r1 = run_config_audit(&mut h, &req(&["webapp.config"], Some("")), &cfg);
+        let t1 = r1.continuation.unwrap().token;
+        let r2 = run_config_audit(&mut h, &req(&["webapp.config"], Some("")), &cfg);
+        let t2 = r2.continuation.as_ref().unwrap().token.clone();
+        assert_ne!(t1, t2);
+        assert_eq!(status(&r2, "webapp.config").coverage.segments, 1);
+    }
+
+    #[test]
+    fn unknown_token_restarts_with_a_note() {
+        let mut h = host_tree();
+        let r = run_config_audit(&mut h, &req(&["db.config"], Some("r99s5")), &AuditConfig::default());
+        assert!(r.continuation.is_none());
+        let a = status(&r, "db.config");
+        assert_eq!(a.status, "ok");
+        assert!(a.coverage.notes.iter().any(|n| n.contains("started a new round")));
+    }
+
+    #[test]
+    fn kv_failure_ends_the_job_as_truncated() {
+        let mut h = host_tree();
+        h.kv_fail = true;
+        let r = run_config_audit(&mut h, &req(&["webapp.config"], Some("")), &small_budget());
+        assert!(r.continuation.is_none(), "no token that could not be resumed");
+        let a = status(&r, "webapp.config");
+        assert_eq!(a.status, "truncated");
+        assert!(a.coverage.notes.iter().any(|n| n.contains("could not be saved") || n.contains("host_kv unavailable")));
+    }
+
+    #[test]
+    fn request_json_shapes() {
+        // protojson from the agent bridge: lowerCamelCase, and an empty
+        // continuation message on the first segment.
+        let r: AuditRequest = serde_json::from_str(r#"{"auditorIds":["webapp.config"],"continuation":{}}"#).unwrap();
+        assert_eq!(r.auditor_ids, vec!["webapp.config"]);
+        assert_eq!(r.continuation.unwrap().token, "");
+        let r: AuditRequest = serde_json::from_str(r#"{"categories":["webapp"]}"#).unwrap();
+        assert!(r.continuation.is_none());
+        let r: AuditRequest = serde_json::from_str(r#"{"auditor_ids":["x"],"continuation":{"token":"r1s1"}}"#).unwrap();
+        assert_eq!(r.continuation.unwrap().token, "r1s1");
+    }
+
+    #[test]
+    fn response_json_shape() {
+        let mut h = host_tree();
+        let r = run_config_audit(&mut h, &req(&["webapp.config"], Some("")), &small_budget());
+        let v: serde_json::Value = serde_json::to_value(&r).unwrap();
+        assert!(v["continuation"]["token"].as_str().unwrap().starts_with('r'));
+        assert!(v["continuation"]["progress"]["total"].as_u64().unwrap() > 0);
+        let cov = &v["auditors"][0]["coverage"];
+        assert!(cov["rootsTotal"].as_u64().unwrap() > 0);
+        assert_eq!(cov["segments"], 1);
+        assert_eq!(v["auditors"][0]["status"], "truncated");
     }
 }

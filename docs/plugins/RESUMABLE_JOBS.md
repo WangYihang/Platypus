@@ -150,3 +150,18 @@ of `ConfigAuditRequest`, for example `{"auditor_ids": ["webapp.config"]}`.
 When the job completes, the server saves the final result in
 `host_config_audits`, exactly like a one-shot audit, so the Config tab
 shows it. The audit's start time and elapsed time cover the whole job.
+
+Since sys-config-audit 3.1.0 the plugin spreads a large audit over
+segments. Each segment stops after 30 s or 50,000 directory entries,
+whichever comes first (`segment.max_ms` / `segment.max_entries` in the
+plugin config), saves its queue in host_kv under `cfgaudit.*` keys and
+returns the cumulative result with a continuation token. The pause
+between segments is the server's. A one-shot audit (no `continuation`
+in the request) still runs in a single call under the same caps.
+
+Each `AuditorResult` carries a `coverage` block (roots, derived app
+dirs, dirs excluded / truncated / unreadable, processes, segments,
+notes). An auditor that did not cover its whole scope reports status
+`truncated`, which the UI shows as "incomplete", never as clean. The
+plugin needs the `kv` capability to resume; without it a segmented
+audit ends after its first segment with status `truncated`.

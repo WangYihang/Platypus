@@ -37,8 +37,11 @@ func ConfigAudit(reg *plugin.Registry) func(ctx context.Context, req *v2pb.Confi
 		if r.GetError() != "" {
 			return &v2pb.ConfigAuditResponse{Error: r.GetError()}
 		}
+		// DiscardUnknown: a newer plugin may report fields (coverage,
+		// continuation) this agent's proto does not know yet; dropping
+		// them beats failing the whole audit.
 		var out v2pb.ConfigAuditResponse
-		if err := protojson.Unmarshal(r.GetPayload(), &out); err != nil {
+		if err := protoUnmarshalLenient.Unmarshal(r.GetPayload(), &out); err != nil {
 			return &v2pb.ConfigAuditResponse{
 				Error: fmt.Sprintf("bridge: unmarshal protojson: %v", err),
 			}
