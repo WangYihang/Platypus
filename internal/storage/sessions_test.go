@@ -45,7 +45,7 @@ func TestSessions_InsertAndListForHost(t *testing.T) {
 		t.Fatalf("Insert: %v", err)
 	}
 
-	got, err := db.Sessions().ListForHost(ctx, host.ID)
+	got, _, err := db.Sessions().ListForHost(ctx, host.ID, storage.SessionListOpts{})
 	if err != nil {
 		t.Fatalf("ListForHost: %v", err)
 	}
@@ -142,7 +142,7 @@ func TestSessions_ListForProject(t *testing.T) {
 	insert("newest-live", now.Add(-10*time.Minute), true)
 
 	// No filters: all three rows, newest first.
-	all, err := db.Sessions().ListForProject(ctx, proj.ID, storage.SessionListOpts{})
+	all, _, err := db.Sessions().ListForProject(ctx, proj.ID, storage.SessionListOpts{})
 	if err != nil {
 		t.Fatalf("ListForProject: %v", err)
 	}
@@ -155,7 +155,7 @@ func TestSessions_ListForProject(t *testing.T) {
 
 	// Live=true drops the closed one.
 	live := true
-	liveOnly, err := db.Sessions().ListForProject(ctx, proj.ID, storage.SessionListOpts{Live: &live})
+	liveOnly, _, err := db.Sessions().ListForProject(ctx, proj.ID, storage.SessionListOpts{Live: &live})
 	if err != nil {
 		t.Fatalf("ListForProject live: %v", err)
 	}
@@ -165,7 +165,7 @@ func TestSessions_ListForProject(t *testing.T) {
 
 	// Live=false keeps only the closed one.
 	closed := false
-	closedOnly, err := db.Sessions().ListForProject(ctx, proj.ID, storage.SessionListOpts{Live: &closed})
+	closedOnly, _, err := db.Sessions().ListForProject(ctx, proj.ID, storage.SessionListOpts{Live: &closed})
 	if err != nil {
 		t.Fatalf("ListForProject closed: %v", err)
 	}
@@ -175,7 +175,7 @@ func TestSessions_ListForProject(t *testing.T) {
 
 	// Since 24h cutoff drops the 2-day-old row.
 	since := now.Add(-24 * time.Hour)
-	recent, err := db.Sessions().ListForProject(ctx, proj.ID, storage.SessionListOpts{Since: &since})
+	recent, _, err := db.Sessions().ListForProject(ctx, proj.ID, storage.SessionListOpts{Since: &since})
 	if err != nil {
 		t.Fatalf("ListForProject since: %v", err)
 	}
@@ -184,7 +184,7 @@ func TestSessions_ListForProject(t *testing.T) {
 	}
 
 	// Limit=1 only returns the newest.
-	one, err := db.Sessions().ListForProject(ctx, proj.ID, storage.SessionListOpts{Limit: 1})
+	one, _, err := db.Sessions().ListForProject(ctx, proj.ID, storage.SessionListOpts{Limit: 1})
 	if err != nil {
 		t.Fatalf("ListForProject limit: %v", err)
 	}

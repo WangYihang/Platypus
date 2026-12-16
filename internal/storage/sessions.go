@@ -3,7 +3,10 @@ package storage
 import (
 	"context"
 	"database/sql"
+	"encoding/base64"
 	"errors"
+	"fmt"
+	"strings"
 	"time"
 )
 
@@ -52,8 +55,17 @@ func (r *SessionRepo) Get(ctx context.Context, id string) (*Session, error) {
 	return r.queryOne(ctx, `WHERE id = ?`, id)
 }
 
-func (r *SessionRepo) ListForHost(ctx context.Context, hostID string) ([]*Session, error) {
-	return r.queryMany(ctx, `WHERE host_id = ? ORDER BY connected_at DESC`, hostID)
+// DefaultSessionListLimit is applied when SessionListOpts.Limit <= 0.
+const DefaultSessionListLimit = 50
+
+// MaxSessionListLimit caps a single page.
+const MaxSessionListLimit = 200
+
+// ListForHost returns a page of the host's sessions (live + historical)
+// newest first, plus an opaque keyset cursor for the next page ("" when
+// exhausted). Use opts.Limit / opts.Cursor to page.
+func (r *SessionRepo) ListForHost(ctx context.Context, hostID string, opts SessionListOpts) ([]*Session, string, error) {
+	return r.listPaged(ctx, []string{"host_id = ?"}, []any{hostID}, opts)
 }
 
 func (r *SessionRepo) ListLiveForProject(ctx context.Context, projectID string) ([]*Session, error) {
@@ -72,33 +84,107 @@ type SessionListOpts struct {
 	// or after the given timestamp. Used by the dashboard for "last 24h"
 	// time-series.
 	Since *time.Time
-	// Limit caps the result count; 0 means unbounded.
+	// Limit caps the page size; <= 0 means DefaultSessionListLimit.
+	// Capped at MaxSessionListLimit.
 	Limit int
+	// Cursor is an opaque keyset cursor from a prior page's next
+	// cursor. "" starts at the newest row.
+	Cursor string
 }
 
-// ListForProject returns sessions in the project, newest first, with
-// optional live + since + limit filters. Powers the SessionsPage list
-// view and the dashboard time-series chart.
-func (r *SessionRepo) ListForProject(ctx context.Context, projectID string, opts SessionListOpts) ([]*Session, error) {
-	where := `WHERE project_id = ?`
+// ListForProject returns a page of the project's sessions, newest
+// first, with optional live + since filters, plus an opaque keyset
+// cursor for the next page ("" when exhausted). Powers the SessionsPage
+// list view and the dashboard time-series chart.
+func (r *SessionRepo) ListForProject(ctx context.Context, projectID string, opts SessionListOpts) ([]*Session, string, error) {
+	where := []string{"project_id = ?"}
 	args := []any{projectID}
 	if opts.Live != nil {
 		if *opts.Live {
-			where += ` AND disconnected_at IS NULL`
+			where = append(where, "disconnected_at IS NULL")
 		} else {
-			where += ` AND disconnected_at IS NOT NULL`
+			where = append(where, "disconnected_at IS NOT NULL")
 		}
 	}
 	if opts.Since != nil {
-		where += ` AND connected_at >= ?`
+		where = append(where, "connected_at >= ?")
 		args = append(args, opts.Since.UTC())
 	}
-	where += ` ORDER BY connected_at DESC`
-	if opts.Limit > 0 {
-		where += ` LIMIT ?`
-		args = append(args, opts.Limit)
+	return r.listPaged(ctx, where, args, opts)
+}
+
+// listPaged runs a keyset-paginated session query. where/args are the
+// base predicates; it appends the cursor predicate, orders by
+// (connected_at DESC, id DESC) and over-fetches one row to compute the
+// next cursor. The ordering tiebreaker on id makes the keyset stable
+// when two sessions share a connected_at.
+func (r *SessionRepo) listPaged(ctx context.Context, where []string, args []any, opts SessionListOpts) ([]*Session, string, error) {
+	limit := opts.Limit
+	if limit <= 0 {
+		limit = DefaultSessionListLimit
 	}
-	return r.queryMany(ctx, where, args...)
+	if limit > MaxSessionListLimit {
+		limit = MaxSessionListLimit
+	}
+	if opts.Cursor != "" {
+		curAt, curID, err := decodeSessionCursor(opts.Cursor)
+		if err != nil {
+			return nil, "", fmt.Errorf("invalid cursor: %w", err)
+		}
+		where = append(where, "(connected_at < ? OR (connected_at = ? AND id < ?))")
+		args = append(args, curAt, curAt, curID)
+	}
+	q := " WHERE " + strings.Join(where, " AND ") + " ORDER BY connected_at DESC, id DESC LIMIT ?"
+	args = append(args, limit+1) // over-fetch one to detect "more"
+
+	out, err := r.queryMany(ctx, q, args...)
+	if err != nil {
+		return nil, "", err
+	}
+	var cursor string
+	if len(out) > limit {
+		last := out[limit-1]
+		cursor = encodeSessionCursor(last.ConnectedAt, last.ID)
+		out = out[:limit]
+	}
+	return out, cursor, nil
+}
+
+// DeleteClosedOlderThan removes closed (disconnected_at set) session
+// rows whose disconnect is older than cutoff, returning how many it
+// deleted. Live rows (disconnected_at NULL) are never touched. Backs
+// closed-session retention (#431).
+func (r *SessionRepo) DeleteClosedOlderThan(ctx context.Context, cutoff time.Time) (int64, error) {
+	res, err := r.db.ExecContext(ctx,
+		`DELETE FROM sessions WHERE disconnected_at IS NOT NULL AND disconnected_at < ?`,
+		cutoff.UTC())
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+// encodeSessionCursor packs (connected_at, id) into a URL-safe opaque
+// string. Clients treat it as opaque.
+func encodeSessionCursor(at time.Time, id string) string {
+	raw := fmt.Sprintf("%d|%s", at.UTC().UnixNano(), id)
+	return base64.RawURLEncoding.EncodeToString([]byte(raw))
+}
+
+func decodeSessionCursor(s string) (time.Time, string, error) {
+	raw, err := base64.RawURLEncoding.DecodeString(s)
+	if err != nil {
+		return time.Time{}, "", err
+	}
+	parts := strings.SplitN(string(raw), "|", 2)
+	if len(parts) != 2 {
+		return time.Time{}, "", errors.New("cursor format")
+	}
+	var ns int64
+	if _, err := fmt.Sscanf(parts[0], "%d", &ns); err != nil {
+		return time.Time{}, "", err
+	}
+	return time.Unix(0, ns).UTC(), parts[1], nil
 }
 
 // MarkDisconnected stamps disconnected_at on the row if it's currently

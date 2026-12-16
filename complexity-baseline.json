@@ -342,15 +342,8 @@
       "lang": "go",
       "metric": "cognitive",
       "file": "internal/api/handler_sessions_v2.go",
-      "func": "(*SessionsV2Handler).Dispatch",
-      "score": 18
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/api/handler_sessions_v2.go",
       "func": "(*SessionsV2Handler).ListForProject",
-      "score": 19
+      "score": 18
     },
     {
       "lang": "go",

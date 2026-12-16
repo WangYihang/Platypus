@@ -72,7 +72,11 @@ func (h *SessionsV2Handler) ListForHost(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "lookup host"})
 		return
 	}
-	sessions, err := h.db.Sessions().ListForHost(c.Request.Context(), hid)
+	opts, ok := parseSessionPageOpts(c)
+	if !ok {
+		return
+	}
+	sessions, next, err := h.db.Sessions().ListForHost(c.Request.Context(), hid, opts)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "list sessions"})
 		return
@@ -81,7 +85,26 @@ func (h *SessionsV2Handler) ListForHost(c *gin.Context) {
 	for _, s := range sessions {
 		out = append(out, toSessionResponse(s))
 	}
-	c.JSON(http.StatusOK, gin.H{"sessions": out})
+	c.JSON(http.StatusOK, gin.H{"sessions": out, "next_cursor": next})
+}
+
+// parseSessionPageOpts reads the shared keyset-pagination query params
+// (?limit=N, ?cursor=…) into SessionListOpts. On a bad value it writes
+// a 400 and returns ok=false.
+func parseSessionPageOpts(c *gin.Context) (storage.SessionListOpts, bool) {
+	opts := storage.SessionListOpts{}
+	if v, ok := c.GetQuery("limit"); ok {
+		var n int
+		if _, err := fmt.Sscanf(v, "%d", &n); err != nil || n < 0 {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "limit must be a non-negative integer"})
+			return opts, false
+		}
+		opts.Limit = n
+	}
+	if v, ok := c.GetQuery("cursor"); ok {
+		opts.Cursor = v
+	}
+	return opts, true
 }
 
 type dispatchV2Request struct {
@@ -121,58 +144,59 @@ func (h *SessionsV2Handler) Dispatch(c *gin.Context) {
 
 	dispatchStart := time.Now().UTC()
 
-	openRows, err := h.db.Sessions().ListLiveForProject(c.Request.Context(), c.Param("pid"))
+	ctx := c.Request.Context()
+	openRows, err := h.db.Sessions().ListLiveForProject(ctx, c.Param("pid"))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "list sessions"})
 		return
 	}
 	liveAgents := liveAgentSet(h.links)
+	// One host query for the whole project (not one GetByID per
+	// session): hostID -> agentID for every host whose agent is live.
+	hostAgent, err := h.liveAgentByHost(ctx, c.Param("pid"), liveAgents)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "list hosts"})
+		return
+	}
 
-	results := make([]dispatchV2Result, 0, len(openRows))
-	timeout := time.Duration(req.Timeout) * time.Second
-	var errCount int
+	// Build the fan-out input, preserving session order so results
+	// correlate by index. Audit-tail rows whose agent isn't live are
+	// dropped silently (see the handler doc); a true drop between here
+	// and the call surfaces below as a session-runtime-missing row.
+	type dispatchTarget struct{ sessionID, hostID string }
+	var agentIDs []string
+	var targets []dispatchTarget
 	for _, s := range openRows {
 		if !s.GroupDispatch {
 			continue
 		}
-		agentID, ok := h.resolveLiveAgentForSession(c.Request.Context(), s, liveAgents)
+		agentID, ok := hostAgent[s.HostID]
 		if !ok {
-			// Audit-tail row whose agent isn't actually live — drop
-			// it. A real "agent went down between filter and call"
-			// race shows up below as ErrAgentNotConnected and gets
-			// surfaced as a session-runtime-missing error row.
 			continue
 		}
-		ctx, cancel := context.WithTimeout(c.Request.Context(), timeout)
-		resp, err := core.CallAgentRPC(ctx, h.links, agentID, &v2pb.RpcRequest{
-			Payload: &v2pb.RpcRequest_Exec{Exec: &v2pb.ExecRequest{Command: req.Command}},
-		})
-		cancel()
-		switch {
-		case err != nil:
-			var notConnected *core.ErrAgentNotConnected
-			msg := err.Error()
-			if errors.As(err, &notConnected) {
-				msg = "session runtime missing"
-			}
-			results = append(results, dispatchV2Result{
-				SessionHash: s.ID, HostID: s.HostID, Error: msg,
-			})
+		agentIDs = append(agentIDs, agentID)
+		targets = append(targets, dispatchTarget{sessionID: s.ID, hostID: s.HostID})
+	}
+
+	timeout := time.Duration(req.Timeout) * time.Second
+	// Concurrent fan-out: every host runs in parallel (capped), so the
+	// batch latency tracks the slowest host, not the sum. Each call
+	// gets its own per-session timeout.
+	fanRes := core.FanOutRPC(ctx, agentIDs, &v2pb.RpcRequest{
+		Payload: &v2pb.RpcRequest_Exec{Exec: &v2pb.ExecRequest{Command: req.Command}},
+	}, core.FanOutOptions{}, func(fctx context.Context, agentID string, rq *v2pb.RpcRequest) (*v2pb.RpcResponse, error) {
+		cctx, cancel := context.WithTimeout(fctx, timeout)
+		defer cancel()
+		return core.CallAgentRPC(cctx, h.links, agentID, rq)
+	})
+
+	results := make([]dispatchV2Result, 0, len(fanRes))
+	var errCount int
+	for i, fr := range fanRes {
+		res, isErr := dispatchResultFor(targets[i].sessionID, targets[i].hostID, fr)
+		results = append(results, res)
+		if isErr {
 			errCount++
-		case resp.Error != "":
-			results = append(results, dispatchV2Result{
-				SessionHash: s.ID, HostID: s.HostID, Error: resp.Error,
-			})
-			errCount++
-		default:
-			e := resp.GetExec()
-			out := ""
-			if e != nil {
-				out = string(e.Stdout)
-			}
-			results = append(results, dispatchV2Result{
-				SessionHash: s.ID, HostID: s.HostID, Output: out,
-			})
 		}
 	}
 	c.JSON(http.StatusOK, gin.H{"count": len(results), "results": results})
@@ -204,6 +228,30 @@ func (h *SessionsV2Handler) Dispatch(c *gin.Context) {
 	})
 }
 
+// dispatchResultFor classifies one fan-out outcome into a per-session
+// result row, returning whether it counts as an error. A not-connected
+// agent (dropped between the host query and the call) reads as
+// "session runtime missing" rather than leaking the internal error.
+func dispatchResultFor(sessionID, hostID string, fr core.FanOutResult) (dispatchV2Result, bool) {
+	switch {
+	case fr.Err != nil:
+		var notConnected *core.ErrAgentNotConnected
+		msg := fr.Err.Error()
+		if errors.As(fr.Err, &notConnected) {
+			msg = "session runtime missing"
+		}
+		return dispatchV2Result{SessionHash: sessionID, HostID: hostID, Error: msg}, true
+	case fr.Resp.Error != "":
+		return dispatchV2Result{SessionHash: sessionID, HostID: hostID, Error: fr.Resp.Error}, true
+	default:
+		out := ""
+		if e := fr.Resp.GetExec(); e != nil {
+			out = string(e.Stdout)
+		}
+		return dispatchV2Result{SessionHash: sessionID, HostID: hostID, Output: out}, false
+	}
+}
+
 // liveAgentSet snapshots AgentLinkService into a set the handler can
 // O(1) probe per row. Cheap because AgentLinkService.IDs() already
 // returns a defensive slice; we just reshape it.
@@ -216,20 +264,26 @@ func liveAgentSet(links *core.AgentLinkService) map[string]struct{} {
 	return out
 }
 
-// resolveLiveAgentForSession returns the agent_id behind a session
-// row's host, but only if that agent is currently registered with
-// AgentLinkService. Returns ("", false) when the host has no agent_id
-// yet (transient enroll race) or the agent is not in the live set
-// (audit-tail row).
-func (h *SessionsV2Handler) resolveLiveAgentForSession(ctx context.Context, s *storage.Session, liveAgents map[string]struct{}) (string, bool) {
-	host, err := h.db.Hosts().GetByID(ctx, s.HostID)
-	if err != nil || host.AgentID == "" {
-		return "", false
+// liveAgentByHost returns, for the project, a map hostID -> agentID for
+// every host whose agent is currently registered in AgentLinkService.
+// One ListByProject query replaces the per-session Hosts().GetByID
+// lookups the dispatch + live-filter paths used to do (#431).
+func (h *SessionsV2Handler) liveAgentByHost(ctx context.Context, projectID string, liveAgents map[string]struct{}) (map[string]string, error) {
+	hosts, err := h.db.Hosts().ListByProject(ctx, projectID)
+	if err != nil {
+		return nil, err
 	}
-	if _, ok := liveAgents[host.AgentID]; !ok {
-		return "", false
+	out := make(map[string]string, len(hosts))
+	for _, host := range hosts {
+		if host.AgentID == "" {
+			continue
+		}
+		if _, ok := liveAgents[host.AgentID]; !ok {
+			continue
+		}
+		out[host.ID] = host.AgentID
 	}
-	return host.AgentID, true
+	return out, nil
 }
 
 // ListForProject handles GET /projects/:pid/sessions. Returns sessions
@@ -238,11 +292,16 @@ func (h *SessionsV2Handler) resolveLiveAgentForSession(ctx context.Context, s *s
 //	?live=true    only currently-connected sessions
 //	?live=false   only closed sessions
 //	?since=ISO    only sessions whose connected_at is >= the timestamp
-//	?limit=N      cap results at N rows (after sorting)
+//	?limit=N      page size (default 50, max 200)
+//	?cursor=…     opaque keyset cursor from a prior page's next_cursor
 //
-// Backs SessionsPage and the dashboard time-series chart.
+// The response carries next_cursor ("" when the last page was
+// returned). Backs SessionsPage and the dashboard time-series chart.
 func (h *SessionsV2Handler) ListForProject(c *gin.Context) {
-	opts := storage.SessionListOpts{}
+	opts, ok := parseSessionPageOpts(c)
+	if !ok {
+		return
+	}
 
 	if v, ok := c.GetQuery("live"); ok {
 		switch v {
@@ -265,16 +324,9 @@ func (h *SessionsV2Handler) ListForProject(c *gin.Context) {
 		}
 		opts.Since = &t
 	}
-	if v, ok := c.GetQuery("limit"); ok {
-		var n int
-		if _, err := fmt.Sscanf(v, "%d", &n); err != nil || n < 0 {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "limit must be a non-negative integer"})
-			return
-		}
-		opts.Limit = n
-	}
 
-	sessions, err := h.db.Sessions().ListForProject(c.Request.Context(), c.Param("pid"), opts)
+	ctx := c.Request.Context()
+	sessions, next, err := h.db.Sessions().ListForProject(ctx, c.Param("pid"), opts)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "list sessions"})
 		return
@@ -287,12 +339,18 @@ func (h *SessionsV2Handler) ListForProject(c *gin.Context) {
 	// — it can return rows the previous server instance left open
 	// after a SIGKILL. AgentLinkService is the only source of truth
 	// for "this link is alive", so we drop any row whose host's
-	// agent isn't in it.
+	// agent isn't in it. next_cursor still reflects the last DB row so
+	// the next page continues from where the DB left off. One host
+	// query backs the whole page (#431).
 	if opts.Live != nil && *opts.Live {
-		live := liveAgentSet(h.links)
+		hostAgent, err := h.liveAgentByHost(ctx, c.Param("pid"), liveAgentSet(h.links))
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "list hosts"})
+			return
+		}
 		filtered := sessions[:0]
 		for _, s := range sessions {
-			if _, ok := h.resolveLiveAgentForSession(c.Request.Context(), s, live); ok {
+			if _, ok := hostAgent[s.HostID]; ok {
 				filtered = append(filtered, s)
 			}
 		}
@@ -303,7 +361,7 @@ func (h *SessionsV2Handler) ListForProject(c *gin.Context) {
 	for _, s := range sessions {
 		out = append(out, toSessionResponse(s))
 	}
-	c.JSON(http.StatusOK, gin.H{"sessions": out})
+	c.JSON(http.StatusOK, gin.H{"sessions": out, "next_cursor": next})
 }
 
 // RegisterV1ProjectSessionsRoutes mounts the per-project session routes.

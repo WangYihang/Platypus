@@ -28,17 +28,18 @@ import "time"
 const (
 	// The two below name token *lifetimes*; gosec's G101 heuristic
 	// sees "token" in a string constant and assumes a credential.
-	KeyAuthAccessTokenTTL        = "auth.access_token_ttl"  //nolint:gosec // G101: setting key, not a credential
-	KeyAuthRefreshTokenTTL       = "auth.refresh_token_ttl" //nolint:gosec // G101: setting key, not a credential
-	KeyAuthPATDefaultTTL         = "auth.pat_default_ttl"
-	KeyDistributorChannel        = "distributor.channel"
-	KeyDistributorPresignedTTL   = "distributor.presigned_ttl"
-	KeyMeshDiscoveryLAN          = "mesh.discovery_lan"
-	KeyMeshDiscoveryIntervalSec  = "mesh.discovery_interval_seconds"
-	KeyAuditRetentionDays        = "audit.retention_days"
-	KeyMeshPeers                 = "mesh.peers"
-	KeyEnrollmentRequireApproval = "enrollment.require_approval"
-	KeyResumableJobRetentionDays = "resumable.retention_days"
+	KeyAuthAccessTokenTTL         = "auth.access_token_ttl"  //nolint:gosec // G101: setting key, not a credential
+	KeyAuthRefreshTokenTTL        = "auth.refresh_token_ttl" //nolint:gosec // G101: setting key, not a credential
+	KeyAuthPATDefaultTTL          = "auth.pat_default_ttl"
+	KeyDistributorChannel         = "distributor.channel"
+	KeyDistributorPresignedTTL    = "distributor.presigned_ttl"
+	KeyMeshDiscoveryLAN           = "mesh.discovery_lan"
+	KeyMeshDiscoveryIntervalSec   = "mesh.discovery_interval_seconds"
+	KeyAuditRetentionDays         = "audit.retention_days"
+	KeyMeshPeers                  = "mesh.peers"
+	KeyEnrollmentRequireApproval  = "enrollment.require_approval"
+	KeyResumableJobRetentionDays  = "resumable.retention_days"
+	KeyClosedSessionRetentionDays = "sessions.retention_days"
 )
 
 // Hardcoded defaults — the last line of the resolution chain. Must
@@ -61,6 +62,11 @@ const (
 	// transient operational state, so a finite default is safe and
 	// keeps the table from growing without bound. 0 = keep forever.
 	DefaultResumableJobRetentionDays = 30
+	// Closed (disconnected) sessions are pruned after this many days.
+	// The audit log (activities) keeps its own record of connects, so
+	// the session history table itself can be bounded. 0 = keep
+	// forever.
+	DefaultClosedSessionRetentionDays = 90
 	// Strict by default — every fresh agent enrollment lands in
 	// `pending` until an admin clicks Approve. Operators can flip
 	// this off for low-trust environments where every host is known

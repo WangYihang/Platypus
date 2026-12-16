@@ -109,6 +109,13 @@ var allDescriptors = []descriptorMeta{
 		Description: "Delete finished (done / failed / cancelled) resumable jobs older than this many days. 0 = keep forever.",
 	},
 	{
+		Key:         KeyClosedSessionRetentionDays,
+		Type:        typeInt,
+		Section:     "sessions",
+		Label:       "Closed session retention (days)",
+		Description: "Delete closed (disconnected) sessions older than this many days. 0 = keep forever.",
+	},
+	{
 		Key:         KeyEnrollmentRequireApproval,
 		Type:        typeBool,
 		Section:     "enrollment",
@@ -178,6 +185,8 @@ func (r *Registry) describeDefault(m descriptorMeta) any {
 		return int64(DefaultAuditRetentionDays)
 	case KeyResumableJobRetentionDays:
 		return int64(DefaultResumableJobRetentionDays)
+	case KeyClosedSessionRetentionDays:
+		return int64(DefaultClosedSessionRetentionDays)
 	case KeyMeshPeers:
 		return []string{}
 	case KeyEnrollmentRequireApproval:
@@ -260,6 +269,8 @@ func (r *Registry) describeEffective(m descriptorMeta) any {
 		return int64(r.AuditRetentionDays())
 	case KeyResumableJobRetentionDays:
 		return int64(r.ResumableJobRetentionDays())
+	case KeyClosedSessionRetentionDays:
+		return int64(r.ClosedSessionRetentionDays())
 	case KeyMeshPeers:
 		return r.MeshPeers()
 	case KeyEnrollmentRequireApproval:

@@ -129,6 +129,14 @@ func (r *Registry) ResumableJobRetentionDays() int {
 	})
 }
 
+// ClosedSessionRetentionDays is the number of days closed sessions are
+// kept before the retention reaper deletes them. 0 = keep forever.
+func (r *Registry) ClosedSessionRetentionDays() int {
+	return r.getInt(KeyClosedSessionRetentionDays, func() int {
+		return DefaultClosedSessionRetentionDays
+	})
+}
+
 // EnrollmentRequireApproval controls whether fresh agent enrollments
 // land in `pending` (true) or auto-promote to `approved` (false). The
 // per-PAT auto_approve flag overrides this — a PAT minted with

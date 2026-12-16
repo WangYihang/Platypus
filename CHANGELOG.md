@@ -184,6 +184,17 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Performance / scaling (#407)
 
+- **#431** Project group dispatch (`POST /projects/:pid/dispatch`) now
+  fans out to every eligible host concurrently (capped), so the request
+  latency tracks the slowest host instead of the sum of all hosts. The
+  live-session resolution does one host query per request instead of a
+  host lookup per session. Session list endpoints
+  (`GET /projects/:pid/sessions`, `GET …/hosts/:hid/sessions`) are
+  keyset-paginated: `?limit=` (default 50, max 200) and `?cursor=`, with
+  `next_cursor` in the response ("" on the last page). New setting
+  `sessions.retention_days` (default 90) prunes closed (disconnected)
+  sessions via the existing retention reaper; 0 keeps them forever.
+
 - **#432** The resumable-job runner scales to large job tables. Each
   tick now reads only jobs that are due (`state IN (running, paused,
   waiting) AND next_run_at <= now`, limited to the free segment slots)

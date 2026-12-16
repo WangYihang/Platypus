@@ -16,6 +16,9 @@ type RetentionProvider interface {
 	// ResumableJobRetentionDays bounds how long finished resumable jobs
 	// are kept (#432).
 	ResumableJobRetentionDays() int
+	// ClosedSessionRetentionDays bounds how long closed sessions are
+	// kept (#431).
+	ClosedSessionRetentionDays() int
 }
 
 // Reaper runs a background loop that deletes audit rows older than
@@ -66,6 +69,7 @@ func (r *Reaper) Run(ctx context.Context) {
 func (r *Reaper) sweep(ctx context.Context) {
 	r.sweepAudit(ctx)
 	r.sweepFinishedJobs(ctx)
+	r.sweepClosedSessions(ctx)
 }
 
 func (r *Reaper) sweepAudit(ctx context.Context) {
@@ -108,6 +112,29 @@ func (r *Reaper) sweepFinishedJobs(ctx context.Context) {
 	if n > 0 {
 		r.logger.Info("purged",
 			slog.String("kind", "resumable_job"),
+			slog.Int64("rows", n),
+			slog.Int("retention_days", days),
+			slog.String("cutoff", cutoff.Format(time.RFC3339)))
+	}
+}
+
+func (r *Reaper) sweepClosedSessions(ctx context.Context) {
+	days := r.settings.ClosedSessionRetentionDays()
+	if days <= 0 {
+		return // retention disabled
+	}
+	cutoff := time.Now().UTC().Add(-time.Duration(days) * 24 * time.Hour)
+	n, err := r.db.Sessions().DeleteClosedOlderThan(ctx, cutoff)
+	if err != nil {
+		r.logger.Warn("delete older than",
+			slog.String("kind", "session"),
+			slog.String("cutoff", cutoff.Format(time.RFC3339)),
+			slog.String("error", err.Error()))
+		return
+	}
+	if n > 0 {
+		r.logger.Info("purged",
+			slog.String("kind", "session"),
 			slog.Int64("rows", n),
 			slog.Int("retention_days", days),
 			slog.String("cutoff", cutoff.Format(time.RFC3339)))

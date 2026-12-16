@@ -11,12 +11,14 @@ import (
 )
 
 type fakeRetention struct {
-	audit int
-	jobs  int
+	audit    int
+	jobs     int
+	sessions int
 }
 
-func (f fakeRetention) AuditRetentionDays() int        { return f.audit }
-func (f fakeRetention) ResumableJobRetentionDays() int { return f.jobs }
+func (f fakeRetention) AuditRetentionDays() int         { return f.audit }
+func (f fakeRetention) ResumableJobRetentionDays() int  { return f.jobs }
+func (f fakeRetention) ClosedSessionRetentionDays() int { return f.sessions }
 
 // TestReaper_SweepPrunesFinishedJobs proves the existing retention
 // reaper also prunes finished resumable jobs per the setting (#432),
