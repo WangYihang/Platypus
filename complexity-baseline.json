@@ -425,13 +425,6 @@
     {
       "lang": "go",
       "metric": "cognitive",
-      "file": "internal/llm/extract.go",
-      "func": "stripANSI",
-      "score": 37
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
       "file": "internal/mesh/node.go",
       "func": "(*Node).reconcileLoop",
       "score": 24

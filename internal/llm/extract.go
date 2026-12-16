@@ -14,6 +14,20 @@ import (
 // session — final commands + final outputs.
 const MaxExtractBytes = 50 * 1024
 
+// tailKeep is the size of the bounded tail buffer ExtractFromCast
+// maintains while streaming: about 2× the output cap. Keeping 2× the
+// final cap means the last MaxExtractBytes bytes are always identical
+// to stripping the whole recording and taking its tail, while memory
+// stays O(MaxExtractBytes) instead of O(recording size). See
+// ExtractFromCast.
+const tailKeep = 2 * MaxExtractBytes
+
+// tailTrimAt is the high-water mark at which the tail buffer is shifted
+// back down to tailKeep. The slack (one MaxExtractBytes between shifts)
+// amortises the shift to O(1) per byte while capping the buffer's live
+// size at tailTrimAt.
+const tailTrimAt = 3 * MaxExtractBytes
+
 // ExtractFromCast reads an asciinema v2 .cast file and returns the
 // human-readable terminal text suitable for an LLM prompt:
 //
@@ -22,10 +36,19 @@ const MaxExtractBytes = 50 * 1024
 //   - strips ANSI / DEC private-mode escape sequences
 //   - tail-trims to MaxExtractBytes
 //
+// Memory is bounded: the cast is streamed a line at a time, output is
+// stripped of ANSI incrementally (escape sequences split across events
+// are carried over), and only a bounded tail (about 2× the cap) of the
+// cleaned text is retained. The result is byte-for-byte identical to
+// concatenating every output event, stripping ANSI over the whole
+// string, and keeping the last MaxExtractBytes.
+//
 // Errors propagate from the reader; a malformed event line is
 // skipped silently (matches asciinema-player's tolerant parser).
 func ExtractFromCast(r io.Reader) (string, error) {
-	var buf strings.Builder
+	tb := &tailBuf{keep: tailKeep, trimAt: tailTrimAt}
+	stripper := ansiStripper{sink: tb}
+
 	scanner := bufio.NewScanner(r)
 	// Cast lines can be long-ish — bash prompts with PROMPT_COMMAND
 	// hit ~1 KB easily. Bump the buffer to the same cap as the
@@ -58,89 +81,180 @@ func ExtractFromCast(r io.Reader) (string, error) {
 		if err := json.Unmarshal(ev[2], &payload); err != nil {
 			continue
 		}
-		buf.WriteString(payload)
+		stripper.feed(payload)
 	}
 	if err := scanner.Err(); err != nil {
 		return "", err
 	}
 
-	cleaned := stripANSI(buf.String())
-	if len(cleaned) > MaxExtractBytes {
-		cleaned = cleaned[len(cleaned)-MaxExtractBytes:]
+	data := tb.data
+	if len(data) > MaxExtractBytes {
+		data = data[len(data)-MaxExtractBytes:]
 	}
-	return cleaned, nil
+	return string(data), nil
 }
 
-// stripANSI removes the escape sequences a normal bash session
-// emits (CSI colours, cursor moves, mode toggles). We don't need
-// terminal-grade fidelity — the LLM only consumes plain text. The
-// hand-rolled state machine handles:
+// tailBuf keeps only the most recent bytes written to it. It never
+// grows past trimAt: once it does, the oldest bytes are dropped in
+// place so that the last keep bytes remain. Because the buffer always
+// holds a suffix of the full cleaned stream (and keep >= MaxExtractBytes
+// once the stream is large enough), taking its last MaxExtractBytes
+// yields the same bytes as trimming the full stream.
+type tailBuf struct {
+	data   []byte
+	keep   int
+	trimAt int
+}
+
+func (t *tailBuf) writeByte(c byte) {
+	t.data = append(t.data, c)
+	if len(t.data) > t.trimAt {
+		n := copy(t.data, t.data[len(t.data)-t.keep:])
+		t.data = t.data[:n]
+	}
+}
+
+func (t *tailBuf) deleteLast() {
+	if len(t.data) > 0 {
+		t.data = t.data[:len(t.data)-1]
+	}
+}
+
+// ansiSink receives the cleaned bytes an ansiStripper emits. deleteLast
+// drops the most recently emitted byte (for backspace handling).
+type ansiSink interface {
+	writeByte(byte)
+	deleteLast()
+}
+
+// ANSI stripper states. Kept across feed() calls so an escape sequence
+// split across two output events is handled correctly.
+const (
+	stNormal = iota
+	stEsc    // last byte was ESC (0x1b)
+	stCSI    // inside a CSI sequence (ESC [ ...), awaiting final byte
+	stOSC    // inside an OSC sequence (ESC ] ...), awaiting BEL or ST
+	stOSCEsc // inside OSC and saw ESC, awaiting '\' to complete ST
+)
+
+// ansiStripper removes the escape sequences a normal bash session
+// emits (CSI colours, cursor moves, mode toggles) one byte at a time,
+// writing the surviving text to its sink. It is the incremental form
+// of the old whole-string stripANSI and produces identical output. It
+// handles:
 //
-//   - CSI (ESC [ ... letter)
+//   - CSI (ESC [ ... letter), including DEC private-mode (ESC [ ? ...)
 //   - OSC (ESC ] ... ESC \ or BEL)
-//   - DEC private-mode (ESC [ ? ... letter)  → falls into CSI
 //   - single-char ESC sequences (ESC = / ESC > etc.)
 //
-// We also drop \r so the LLM sees clean line breaks.
-func stripANSI(s string) string {
-	var out strings.Builder
-	out.Grow(len(s))
-	i := 0
-	for i < len(s) {
-		c := s[i]
-		switch c {
-		case 0x1b: // ESC
-			if i+1 >= len(s) {
-				return out.String()
-			}
-			next := s[i+1]
-			switch next {
-			case '[':
-				// CSI: skip until a letter (final byte 0x40-0x7e).
-				j := i + 2
-				for j < len(s) && !isCSIFinal(s[j]) {
-					j++
-				}
-				if j < len(s) {
-					j++ // consume the final byte
-				}
-				i = j
-			case ']':
-				// OSC: skip until BEL (0x07) or ESC \ (ST).
-				j := i + 2
-				for j < len(s) && s[j] != 0x07 {
-					if s[j] == 0x1b && j+1 < len(s) && s[j+1] == '\\' {
-						j += 2
-						break
-					}
-					j++
-				}
-				if j < len(s) && s[j] == 0x07 {
-					j++
-				}
-				i = j
-			default:
-				// Single-char sequence (ESC = / ESC > / ESC 7 / ESC 8 / etc.).
-				i += 2
-			}
-		case '\r':
-			i++
-		case '\b':
-			// Backspace: drop both the backspace and the previous
-			// char in our output. Keeps `cd /usr/local/bin` clean
-			// from interactive line editing.
-			s := out.String()
-			if len(s) > 0 {
-				out.Reset()
-				out.WriteString(s[:len(s)-1])
-			}
-			i++
-		default:
-			out.WriteByte(c)
-			i++
-		}
+// It also drops \r so the LLM sees clean line breaks, and applies \b
+// by removing the previously emitted byte.
+type ansiStripper struct {
+	state int
+	sink  ansiSink
+}
+
+func (a *ansiStripper) feed(p string) {
+	for i := 0; i < len(p); i++ {
+		a.step(p[i])
 	}
-	return out.String()
+}
+
+// step advances the state machine by one byte. Each state has its own
+// handler so no single function grows past the complexity limit.
+func (a *ansiStripper) step(c byte) {
+	switch a.state {
+	case stEsc:
+		a.stepEsc(c)
+	case stCSI:
+		// Skip until a final byte (0x40-0x7e). Intermediate bytes,
+		// including the DEC private '?', are consumed silently.
+		if isCSIFinal(c) {
+			a.state = stNormal
+		}
+	case stOSC:
+		a.stepOSC(c)
+	case stOSCEsc:
+		a.stepOSCEsc(c)
+	default: // stNormal
+		a.stepNormal(c)
+	}
+}
+
+func (a *ansiStripper) stepNormal(c byte) {
+	switch c {
+	case 0x1b: // ESC
+		a.state = stEsc
+	case '\r':
+		// drop
+	case '\b':
+		// Backspace: drop the previously emitted char. Keeps
+		// `cd /usr/local/bin` clean from interactive line editing.
+		a.sink.deleteLast()
+	default:
+		a.sink.writeByte(c)
+	}
+}
+
+func (a *ansiStripper) stepEsc(c byte) {
+	switch c {
+	case '[':
+		a.state = stCSI
+	case ']':
+		a.state = stOSC
+	default:
+		// Single-char sequence (ESC = / ESC > / ESC 7 / ESC 8 / ...).
+		a.state = stNormal
+	}
+}
+
+func (a *ansiStripper) stepOSC(c byte) {
+	switch c {
+	case 0x07: // BEL terminates OSC
+		a.state = stNormal
+	case 0x1b: // maybe the start of ST (ESC \)
+		a.state = stOSCEsc
+	}
+}
+
+func (a *ansiStripper) stepOSCEsc(c byte) {
+	if c == '\\' {
+		// ST (ESC \) terminates OSC.
+		a.state = stNormal
+		return
+	}
+	// The ESC was a stray byte inside the OSC; re-examine c as a plain
+	// OSC byte (BEL ends it, another ESC may start ST).
+	a.state = stOSC
+	a.stepOSC(c)
+}
+
+// builderSink collects cleaned bytes into a strings.Builder; used by
+// stripANSI for whole-string stripping.
+type builderSink struct {
+	b strings.Builder
+}
+
+func (s *builderSink) writeByte(c byte) { _ = s.b.WriteByte(c) }
+
+func (s *builderSink) deleteLast() {
+	cur := s.b.String()
+	if len(cur) > 0 {
+		s.b.Reset()
+		s.b.WriteString(cur[:len(cur)-1])
+	}
+}
+
+// stripANSI removes escape sequences from a complete string. It is the
+// whole-string form of ansiStripper and shares its state machine, so
+// it stays in lock-step with the streaming path used by
+// ExtractFromCast.
+func stripANSI(s string) string {
+	var sink builderSink
+	sink.b.Grow(len(s))
+	stripper := ansiStripper{sink: &sink}
+	stripper.feed(s)
+	return sink.b.String()
 }
 
 func isCSIFinal(b byte) bool {
