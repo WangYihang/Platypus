@@ -18,6 +18,7 @@ import LanguageDetector from "i18next-browser-languagedetector";
 import { initReactI18next } from "react-i18next";
 
 import enCommon from "./locales/en-US/common.json";
+import enFiles from "./locales/en-US/files.json";
 import enLayout from "./locales/en-US/layout.json";
 import enLogin from "./locales/en-US/login.json";
 import enOnboarding from "./locales/en-US/onboarding.json";
@@ -26,6 +27,7 @@ import enProjectOverview from "./locales/en-US/projectOverview.json";
 import enSecurity from "./locales/en-US/security.json";
 
 import zhCommon from "./locales/zh-CN/common.json";
+import zhFiles from "./locales/zh-CN/files.json";
 import zhLayout from "./locales/zh-CN/layout.json";
 import zhLogin from "./locales/zh-CN/login.json";
 import zhOnboarding from "./locales/zh-CN/onboarding.json";
@@ -58,6 +60,7 @@ export const i18nReady = i18n
         supportedLngs: [...SUPPORTED_LANGUAGES],
         ns: [
             "common",
+            "files",
             "layout",
             "login",
             "onboarding",
@@ -74,6 +77,7 @@ export const i18nReady = i18n
         resources: {
             "en-US": {
                 common: enCommon,
+                files: enFiles,
                 layout: enLayout,
                 login: enLogin,
                 onboarding: enOnboarding,
@@ -83,6 +87,7 @@ export const i18nReady = i18n
             },
             "zh-CN": {
                 common: zhCommon,
+                files: zhFiles,
                 layout: zhLayout,
                 login: zhLogin,
                 onboarding: zhOnboarding,

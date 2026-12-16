@@ -1,0 +1,24 @@
+{
+    "pagination": {
+        "label": "Pages",
+        "first": "First page",
+        "prev": "Previous page",
+        "next": "Next page",
+        "last": "Last page",
+        "jump": "Go to page",
+        "pageOf": "Page {{page}} of {{pages}}",
+        "page": "Page {{page}}",
+        "items_one": "{{formatted}} item",
+        "items_other": "{{formatted}} items",
+        "pageSize": "Per page",
+        "asOf": "as of {{time}}",
+        "asOfHint": "The listing is a snapshot of the directory taken at this time. Refresh to read it again.",
+        "refresh": "Refresh",
+        "tooLarge": "This directory is too large to sort, search or count. Showing it in filesystem order, page by page."
+    },
+    "incomplete": {
+        "cursorOnly": "This agent pages this directory forward and back only, without a total. Upgrade the agent for page jumps, a total, and search and sorting over the whole directory.",
+        "cut": "Showing the first {{formatted}} entries; this directory may have more, but this agent cannot list past them. Upgrade the agent to see the rest.",
+        "scope": "Search, sorting and selection cover only this page."
+    }
+}

@@ -47,6 +47,10 @@ export interface PreferenceDefs {
     // the same default volume as $HOME on most distros so a rename
     // stays cheap. See trash.ts for the resolution rules.
     "ui.files.useTrash": boolean;
+    // Entries per page in the file browser (#414). One of
+    // FILE_PAGE_SIZES; the agent pages the directory, so only one
+    // page is ever rendered.
+    "ui.files.pageSize": 100 | 200 | 500;
 
     // --- Terminal
     "terminal.fontSize": number;
@@ -71,6 +75,7 @@ const DEFAULTS: PreferenceDefs = {
     "ui.files.foldersFirst": true,
     "ui.files.columnWidths": {},
     "ui.files.useTrash": false,
+    "ui.files.pageSize": 200,
     "terminal.fontSize": 13,
     "terminal.cursorBlink": true,
     "terminal.scrollback": 5000,

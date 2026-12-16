@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Fragment, useMemo } from "react";
+import { memo, useMemo } from "react";
 import {
     columnResizingFeature,
     columnSizingFeature,
@@ -13,13 +13,15 @@ import {
 } from "@tanstack/react-table";
 
 import { usePreference } from "../../../lib/preferences";
-import { useDraggable, useDroppable, useDndMonitor } from "@dnd-kit/core";
+import { useDraggable } from "@dnd-kit/core";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import dayjs from "dayjs";
 
 import { isHiddenEntry, pickFileIcon } from "./fileIcons";
 import EntryTooltip from "./EntryTooltip";
 import { joinPath } from "./paths";
+import { useSelectionCallbacks } from "./useSelectionCallbacks";
+import { ENTRY_DIR_ATTR, ENTRY_NAME_ATTR, useRowDropTarget } from "./useRowDropTarget";
 
 import {
     Table,
@@ -38,7 +40,7 @@ import { formatMode } from "./paths";
 import { humanize } from "../../../lib/format";
 
 // v9 tree-shakes features: register only what this table uses.
-// Sorting is manual (the parent sorts), but rowSortingFeature still
+// Sorting is manual (the server sorts), but rowSortingFeature still
 // owns the header sort state and toggle handlers. columnSizingFeature
 // must be registered before columnResizingFeature.
 const fileTableFeatures = tableFeatures({
@@ -55,98 +57,109 @@ interface Props {
     onOpen: (entry: FileEntryDTO) => void;
     sorting: SortingState;
     setSorting: (s: SortingState) => void;
-    // Called when the user drops an entry onto a droppable directory row
-    // or breadcrumb segment. We surface it here so the parent can issue
+    // Called when the user drops an entry onto a directory row or a
+    // breadcrumb segment. We surface it here so the parent can issue
     // the RenameFile RPC.
     onInternalMove?: (fromEntry: FileEntryDTO, toDir: string) => void;
-    // Optional row wrapper for cross-cutting concerns the table
-    // shouldn't have to know about (today: right-click context menu).
-    // The function receives the entry and the rendered <tr> and
-    // returns a node — usually the <tr> wrapped in a primitive that
-    // attaches its own listeners via Radix's `asChild` pattern.
-    wrapRow?: (entry: FileEntryDTO, node: React.ReactNode) => React.ReactNode;
     // Row-height density. "comfortable" preserves the historical
     // padding; "compact" tightens cell padding + drops the font size
     // a step so a denser screen fits more rows without scroll.
     density?: Density;
 }
 
-// DraggableRow wires dnd-kit's drag source to a single entry row. We
-// keep the drag id equal to the entry name so DndMonitor in the parent
-// can reconstruct the (from, to) pair without a custom data payload.
+// FileRow is one memoised table row (#414). Its props are the entry,
+// two booleans and callbacks of stable identity, so a selection
+// change re-renders only the rows whose selection changed, not the
+// whole page.
 //
-// `forwardRef` + `...rest` spread is load-bearing: per-row right-click
-// menus wrap each <DraggableRow> via `<ContextMenuTrigger asChild>`,
-// which clones the child to attach an `onContextMenu` listener and a
-// ref. Without these the contextmenu event bubbles up to the outer
-// empty-area trigger and the user sees the New file / Upload here
-// menu instead of the row's Open / Download / Rename / Delete menu.
-interface DraggableRowProps extends Omit<React.HTMLAttributes<HTMLTableRowElement>, "onSelect"> {
+// The row is a drag source only. The context menu and the drop
+// target are handled once for the whole listing (FileBrowser's
+// container handler and useRowDropTarget), which find the row through
+// its data-entry-* attributes, instead of a Radix trigger and a
+// dnd-kit droppable registered per row.
+interface FileRowProps {
     entry: FileEntryDTO;
+    currentPath: string;
     isSelected: boolean;
-    onSelectChange: (e: React.MouseEvent) => void;
-    onOpen: () => void;
-    isDroppable: boolean;
-    children: React.ReactNode;
+    isDropTarget: boolean;
+    onRowClick: (entry: FileEntryDTO, ev: React.MouseEvent) => void;
+    onToggle: (entry: FileEntryDTO) => void;
+    onOpen: (entry: FileEntryDTO) => void;
 }
 
-const DraggableRow = React.forwardRef<HTMLTableRowElement, DraggableRowProps>(function DraggableRow(
-    {
-        entry,
-        isSelected,
-        onSelectChange,
-        onOpen,
-        isDroppable,
-        children,
-        onClick: extraOnClick,
-        onDoubleClick: extraOnDoubleClick,
-        ...rest
-    },
-    forwardedRef,
-) {
+const FileRow = memo(function FileRow({
+    entry,
+    currentPath,
+    isSelected,
+    isDropTarget,
+    onRowClick,
+    onToggle,
+    onOpen,
+}: FileRowProps) {
     const drag = useDraggable({
         id: `row:${entry.name}`,
         data: { entry },
     });
-    const drop = useDroppable({
-        id: `drop:${entry.name}`,
-        data: { dirName: entry.name, isDir: entry.isDir },
-        disabled: !isDroppable,
-    });
-
-    const setRefs = (node: HTMLTableRowElement | null) => {
-        drag.setNodeRef(node);
-        if (isDroppable) drop.setNodeRef(node);
-        if (typeof forwardedRef === "function") forwardedRef(node);
-        else if (forwardedRef) forwardedRef.current = node;
-    };
-
+    const attrs = { [ENTRY_NAME_ATTR]: entry.name, [ENTRY_DIR_ATTR]: entry.isDir ? "true" : undefined };
     return (
         <TableRow
-            ref={setRefs}
+            ref={drag.setNodeRef}
+            {...attrs}
             data-selected={isSelected || undefined}
             className={cn(
                 "cursor-pointer select-none",
                 isSelected && "bg-accent",
-                drop.isOver && isDroppable && "outline outline-2 outline-primary",
+                isDropTarget && "outline outline-2 outline-primary",
                 drag.isDragging && "opacity-60",
             )}
-            onClick={(e) => {
-                onSelectChange(e);
-                extraOnClick?.(e);
-            }}
-            onDoubleClick={(e) => {
-                onOpen();
-                extraOnDoubleClick?.(e);
-            }}
+            onClick={(e) => onRowClick(entry, e)}
+            onDoubleClick={() => onOpen(entry)}
             {...drag.listeners}
             {...drag.attributes}
-            {...rest}
         >
-            {children}
+            <TableCell>
+                <Checkbox
+                    checked={isSelected}
+                    onCheckedChange={() => onToggle(entry)}
+                    onClick={(ev) => ev.stopPropagation()}
+                />
+            </TableCell>
+            <TableCell>
+                <NameCell entry={entry} currentPath={currentPath} />
+            </TableCell>
+            <TableCell>{entry.isDir ? "—" : humanize(entry.size)}</TableCell>
+            <TableCell>
+                <span className="font-mono text-xs">
+                    {formatMode(entry.mode, entry.isDir, entry.isSymlink)}
+                </span>
+            </TableCell>
+            <TableCell>
+                {entry.modTimeUnix ? (
+                    <span className="text-xs text-muted-foreground">
+                        {dayjs(entry.modTimeUnix / 1_000_000).format("YYYY-MM-DD HH:mm")}
+                    </span>
+                ) : (
+                    "—"
+                )}
+            </TableCell>
         </TableRow>
     );
 });
+
+function NameCell({ entry, currentPath }: { entry: FileEntryDTO; currentPath: string }) {
+    const { Icon, color } = pickFileIcon(entry);
+    return (
+        <EntryTooltip entry={entry} fullPath={joinPath(currentPath, entry.name)} side="right">
+            <div className={cn("flex items-center gap-2 font-mono", isHiddenEntry(entry) && "opacity-60")}>
+                <Icon className={cn("size-4", color)} />
+                <span>{entry.name}</span>
+                {entry.isSymlink && entry.symlinkTarget && (
+                    <span className="text-xs text-muted-foreground">→ {entry.symlinkTarget}</span>
+                )}
+            </div>
+        </EntryTooltip>
+    );
+}
 
 export default function FileTable({
     entries,
@@ -157,96 +170,36 @@ export default function FileTable({
     sorting,
     setSorting,
     onInternalMove,
-    wrapRow,
     density = "comfortable",
 }: Props) {
-    useDndMonitor({
-        onDragEnd(event) {
-            if (!onInternalMove) return;
-            const from = event.active.data.current?.entry as FileEntryDTO | undefined;
-            const toDir = event.over?.data.current?.dirName as string | undefined;
-            const toIsDir = event.over?.data.current?.isDir as boolean | undefined;
-            if (!from || !toDir || !toIsDir) return;
-            if (from.name === toDir) return;
-            onInternalMove(from, toDir);
-        },
-    });
+    const dropTarget = useRowDropTarget(onInternalMove);
+    const { onRowClick, onToggle, onOpenEntry } = useSelectionCallbacks(
+        selectedNames,
+        setSelectedNames,
+        onOpen,
+    );
 
+    // Column definitions drive the header only (labels, sort toggles,
+    // sizing); FileRow renders the cells, in the same order.
     const columns = useMemo<ColumnDef<typeof fileTableFeatures, FileEntryDTO>[]>(
         () => [
             {
                 id: "select",
                 header: () => <span className="sr-only">Select</span>,
-                cell: () => null, // checkbox is rendered inline below so the click target includes the row
                 enableSorting: false,
                 size: 36,
             },
-            {
-                accessorKey: "name",
-                header: "Name",
-                cell: ({ row }) => {
-                    const e = row.original;
-                    const { Icon, color } = pickFileIcon(e);
-                    const dim = isHiddenEntry(e);
-                    return (
-                        <EntryTooltip
-                            entry={e}
-                            fullPath={joinPath(currentPath, e.name)}
-                            side="right"
-                        >
-                            <div
-                                className={cn(
-                                    "flex items-center gap-2 font-mono",
-                                    dim && "opacity-60",
-                                )}
-                            >
-                                <Icon className={cn("size-4", color)} />
-                                <span>{e.name}</span>
-                                {e.isSymlink && e.symlinkTarget && (
-                                    <span className="text-xs text-muted-foreground">→ {e.symlinkTarget}</span>
-                                )}
-                            </div>
-                        </EntryTooltip>
-                    );
-                },
-            },
-            {
-                accessorKey: "size",
-                header: "Size",
-                cell: ({ row }) => (row.original.isDir ? "—" : humanize(row.original.size)),
-            },
-            {
-                accessorKey: "mode",
-                header: "Mode",
-                cell: ({ row }) => (
-                    <span className="font-mono text-xs">
-                        {formatMode(row.original.mode, row.original.isDir, row.original.isSymlink)}
-                    </span>
-                ),
-            },
-            {
-                accessorKey: "modTimeUnix",
-                header: "Modified",
-                cell: ({ row }) => {
-                    const ns = row.original.modTimeUnix;
-                    if (!ns) return "—";
-                    return (
-                        <span className="text-xs text-muted-foreground">
-                            {dayjs(ns / 1_000_000).format("YYYY-MM-DD HH:mm")}
-                        </span>
-                    );
-                },
-            },
+            { accessorKey: "name", header: "Name" },
+            { accessorKey: "size", header: "Size" },
+            { accessorKey: "mode", header: "Mode" },
+            { accessorKey: "modTimeUnix", header: "Modified" },
         ],
-        // currentPath is included so the EntryTooltip closure
-        // captures the live directory after a cd. Without this the
-        // tooltip would still render paths relative to the directory
-        // the table was first mounted at.
-        [currentPath],
+        [],
     );
 
-    // Sorting is applied at the parent (FileBrowser) so the same key
-    // reorders both the list and the grid view. We still pass the
+    // Sorting is applied by the agent (or, without browse snapshots,
+    // by FileBrowser) so the same key reorders both the list and the
+    // grid view. We still pass the
     // sort state into the table so the column header renders the
     // correct asc/desc indicator, but skip getSortedRowModel to avoid
     // double-sorting (and to support sort ids — e.g. "type" — that
@@ -286,18 +239,6 @@ export default function FileTable({
         columnResizeMode: "onChange",
         manualSorting: true,
     });
-
-    function toggleRow(entry: FileEntryDTO, ev: React.MouseEvent) {
-        const next = new Set(selectedNames);
-        if (ev.shiftKey || ev.metaKey || ev.ctrlKey) {
-            if (next.has(entry.name)) next.delete(entry.name);
-            else next.add(entry.name);
-        } else {
-            next.clear();
-            next.add(entry.name);
-        }
-        setSelectedNames(next);
-    }
 
     return (
         <Table
@@ -384,49 +325,18 @@ export default function FileTable({
                 ))}
             </TableHeader>
             <TableBody>
-                {table.getRowModel().rows.map((row) => {
-                    const e = row.original;
-                    const selected = selectedNames.has(e.name);
-                    const rowNode = (
-                        <DraggableRow
-                            key={e.name}
-                            entry={e}
-                            isSelected={selected}
-                            isDroppable={e.isDir}
-                            onSelectChange={(ev) => toggleRow(e, ev)}
-                            onOpen={() => onOpen(e)}
-                        >
-                            {row.getAllCells().map((cell) => {
-                                if (cell.column.id === "select") {
-                                    return (
-                                        <TableCell key={cell.id}>
-                                            <Checkbox
-                                                checked={selected}
-                                                onCheckedChange={() => {
-                                                    const next = new Set(selectedNames);
-                                                    if (selected) next.delete(e.name);
-                                                    else next.add(e.name);
-                                                    setSelectedNames(next);
-                                                }}
-                                                onClick={(ev) => ev.stopPropagation()}
-                                            />
-                                        </TableCell>
-                                    );
-                                }
-                                return (
-                                    <TableCell key={cell.id}>
-                                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                                    </TableCell>
-                                );
-                            })}
-                        </DraggableRow>
-                    );
-                    return wrapRow ? (
-                        <Fragment key={e.name}>{wrapRow(e, rowNode)}</Fragment>
-                    ) : (
-                        rowNode
-                    );
-                })}
+                {entries.map((e) => (
+                    <FileRow
+                        key={e.name}
+                        entry={e}
+                        currentPath={currentPath}
+                        isSelected={selectedNames.has(e.name)}
+                        isDropTarget={dropTarget === e.name}
+                        onRowClick={onRowClick}
+                        onToggle={onToggle}
+                        onOpen={onOpenEntry}
+                    />
+                ))}
                 {/* Empty / filter-narrowed-empty state lives in the
                     parent <FileBrowser> so it can offer CTAs. We
                     just render no rows. */}

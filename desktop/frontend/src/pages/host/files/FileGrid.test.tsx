@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { DndContext } from "@dnd-kit/core";
 
 import FileGrid from "./FileGrid";
+import * as fileIcons from "./fileIcons";
 import type { FileEntryDTO } from "../../../platform/App.web";
 
 const dir = (name: string): FileEntryDTO => ({
@@ -75,5 +76,29 @@ describe("<FileGrid>", () => {
         expect(setSelectedNames).toHaveBeenCalled();
         const arg = setSelectedNames.mock.calls[0][0] as Set<string>;
         expect(arg.has("a.txt")).toBe(true);
+    });
+
+    it("re-renders only the tiles whose selection changed", () => {
+        const entries = [file("a.txt"), file("b.txt"), file("c.txt")];
+        const spy = vi.spyOn(fileIcons, "pickFileIcon");
+        const onOpen = vi.fn();
+        const setSelectedNames = vi.fn();
+        const grid = (selected: Set<string>) => (
+            <DndContext>
+                <FileGrid
+                    entries={entries}
+                    currentPath="/x"
+                    selectedNames={selected}
+                    setSelectedNames={setSelectedNames}
+                    onOpen={onOpen}
+                />
+            </DndContext>
+        );
+        const { rerender } = render(grid(new Set()));
+        spy.mockClear();
+        rerender(grid(new Set(["b.txt"])));
+        const rendered = spy.mock.calls.map(([e]) => e.name);
+        expect(rendered).toEqual(["b.txt"]);
+        spy.mockRestore();
     });
 });
