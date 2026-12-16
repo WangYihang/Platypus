@@ -109,7 +109,8 @@ manifest (and operator confirmation at install time):
 | `host_log`                      | `log`       | Structured log line (always granted)              |
 | `host_kv_get` / `host_kv_put`   | `kv`        | Per-plugin namespaced scratch on disk             |
 | `host_fs_read`                  | `fs.read`   | Read a file under a manifest-allowlisted path     |
-| `host_fs_listdir`               | `fs.read`   | List a directory under the same allowlist          |
+| `host_fs_listdir_page`          | `fs.read`   | One page of a directory listing (see below)        |
+| `host_fs_listdir`               | `fs.read`   | Legacy: first page only, as a bare array           |
 | `host_fs_stat`                  | `fs.read`   | Stat a path under the same allowlist               |
 | `host_exec`                     | `exec`      | Run a command from the manifest's exact-path list  |
 | `host_sysinfo`                  | `sysinfo`   | Read-only host snapshot                            |
@@ -124,6 +125,31 @@ extism_pdk::host_fn!("platypus" "host_fs_read" (path: u64) -> u64);
 
 The wire convention for input/output offsets follows extism's own
 PDK; consult its docs.
+
+### Listing directories
+
+`host_fs_listdir_page` takes a JSON request and returns one page of
+entries in byte-wise name order:
+
+```json
+{"path": "/var/log", "cursor": "", "limit": 1000}
+```
+
+```json
+{"entries": [{"name": "a.log", "is_dir": false, "size": 12, "mtime_unix": 1700000000, "mode": 420}],
+ "next_cursor": "djE6YS5sb2c"}
+```
+
+`limit` defaults to 1,000 and is clamped to 10,000. Pass `next_cursor`
+back as `cursor` for the next page; it is empty on the last page. The
+cursor is opaque and names a position in the sorted order, so it stays
+valid when entries are added or removed between calls. Loop until
+`next_cursor` is empty or your plugin has seen enough entries, so its
+memory is bounded by one page rather than by the directory's size.
+
+`host_fs_listdir` (plain path in, bare array out) is kept for older
+plugins. It returns only the first 10,000 entries in name order and
+gives no cursor; new plugins should use `host_fs_listdir_page`.
 
 ### What the sandbox refuses
 

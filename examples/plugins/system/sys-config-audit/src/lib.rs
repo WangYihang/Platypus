@@ -46,7 +46,7 @@ mod rules;
 #[host_fn("platypus")]
 extern "ExtismHost" {
     fn host_fs_read(path: String) -> Json<Envelope>;
-    fn host_fs_listdir(path: String) -> Json<Envelope>;
+    fn host_fs_listdir_page(req: String) -> Json<Envelope>;
     fn host_fs_stat(path: String) -> Json<Envelope>;
 }
 
@@ -715,7 +715,7 @@ fn audit_ssh_keys() -> Vec<ConfigLeak> {
     let mut out = Vec::new();
     for home in candidate_home_dirs() {
         let dir = format!("{home}/.ssh");
-        let entries = match list_dir(&dir) {
+        let entries = match list_dir(&dir, MAX_DIR_ENTRIES) {
             Some(v) => v,
             None => continue,
         };
@@ -830,21 +830,25 @@ const TOTAL_ENV_BUDGET: usize = 4 * 1024 * 1024;
 
 #[cfg(target_arch = "wasm32")]
 fn audit_env_process() -> Vec<ConfigLeak> {
-    let entries = match list_dir("/proc") {
-        Some(v) => v,
-        None => return Vec::new(), // /proc not exposed (containers, non-linux).
-    };
+    // Only numeric directory names are PIDs. Keeping just the numbers
+    // holds the /proc listing to a few bytes per process.
+    let mut pids: Vec<u32> = Vec::new();
+    let listed = for_each_dir_entry("/proc", MAX_PROC_ENTRIES, |e| {
+        if e.is_dir {
+            if let Ok(pid) = e.name.parse::<u32>() {
+                if pid > 0 {
+                    pids.push(pid);
+                }
+            }
+        }
+        true
+    });
+    if !listed {
+        return Vec::new(); // /proc not exposed (containers, non-linux).
+    }
     let mut out = Vec::new();
     let mut consumed: usize = 0;
-    for e in entries {
-        // Only numeric directory names are PIDs.
-        if !e.is_dir {
-            continue;
-        }
-        let pid: u32 = match e.name.parse() {
-            Ok(v) if v > 0 => v,
-            _ => continue,
-        };
+    for pid in pids {
         if consumed >= TOTAL_ENV_BUDGET {
             break;
         }
@@ -917,7 +921,7 @@ fn audit_db_config() -> Vec<ConfigLeak> {
     // pg_hba.conf — match common installs. Single-level glob via
     // listdir on /etc/postgresql/*/main/.
     out.extend(check_pg_hba("/etc/postgresql/main/pg_hba.conf"));
-    if let Some(versioned_dirs) = list_dir("/etc/postgresql") {
+    if let Some(versioned_dirs) = list_dir("/etc/postgresql", MAX_DIR_ENTRIES) {
         for d in versioned_dirs.into_iter().filter(|e| e.is_dir) {
             let p = format!("/etc/postgresql/{}/main/pg_hba.conf", d.name);
             out.extend(check_pg_hba(&p));
@@ -1164,6 +1168,9 @@ const WEBAPP_MAX_FILES: usize = 200;
 // can hold tens of thousands of directories, and depth alone does not
 // stop the walk from spending minutes enumerating them.
 const WEBAPP_MAX_DIRS: usize = 1000;
+// And bound each directory's listing: only the first entries in name
+// order of a huge directory (a log or cache dir) are looked at.
+const WEBAPP_MAX_DIR_ENTRIES: usize = 10_000;
 // Skip oversized config files before loading them; checking only the
 // returned string meant the whole file (up to the host's read limit)
 // was parsed into wasm memory first.
@@ -1208,8 +1215,9 @@ fn audit_webapp_config() -> Vec<ConfigLeak> {
     let mut dirs: usize = 0;
 
     'outer: for root in roots {
-        // Pre-flight: skip if we can't list the root.
-        if list_dir(&root).is_none() {
+        // Pre-flight: skip if we can't list the root. One entry is
+        // enough to tell.
+        if !for_each_dir_entry(&root, 1, |_| false) {
             continue;
         }
         let mut stack: Vec<(String, usize)> = vec![(root.clone(), 0)];
@@ -1217,7 +1225,7 @@ fn audit_webapp_config() -> Vec<ConfigLeak> {
             if visited >= WEBAPP_MAX_FILES || dirs >= WEBAPP_MAX_DIRS {
                 break 'outer;
             }
-            let entries = match list_dir(&dir) {
+            let entries = match list_dir(&dir, WEBAPP_MAX_DIR_ENTRIES) {
                 Some(v) => v,
                 None => continue,
             };
@@ -1304,7 +1312,7 @@ fn is_webapp_config_file(name: &str) -> bool {
 #[cfg(target_arch = "wasm32")]
 fn candidate_home_dirs() -> Vec<String> {
     let mut out = vec!["/root".to_string()];
-    if let Some(homes) = list_dir("/home") {
+    if let Some(homes) = list_dir("/home", MAX_DIR_ENTRIES) {
         for e in homes.into_iter().filter(|e| e.is_dir) {
             out.push(format!("/home/{}", e.name));
         }
@@ -1313,12 +1321,19 @@ fn candidate_home_dirs() -> Vec<String> {
 }
 
 // stat_via_parent fetches a directory entry from its parent listing
-// — host_fs_listdir is the only path that surfaces mode bits.
+// — the directory listing carries the lstat mode bits of each entry.
 #[cfg(target_arch = "wasm32")]
 fn stat_via_parent(path: &str) -> Option<DirEntryJSON> {
     let (parent, name) = split_parent(path)?;
-    let entries = list_dir(&parent)?;
-    entries.into_iter().find(|e| e.name == name)
+    let mut found = None;
+    for_each_dir_entry(&parent, MAX_DIR_ENTRIES, |e| {
+        if e.name == name {
+            found = Some(e);
+            return false;
+        }
+        true
+    });
+    found
 }
 
 fn split_parent(path: &str) -> Option<(String, String)> {
@@ -1378,14 +1393,130 @@ fn stat_size(path: &str) -> Option<i64> {
     env.data.get("size").and_then(|v| v.as_i64())
 }
 
+// ---------- paginated directory listing ----------
+//
+// host_fs_listdir_page returns one page of a directory in sorted name
+// order, {"entries": [...], "next_cursor": "..."}, with next_cursor
+// empty on the last page. Walking a directory a page at a time keeps
+// this plugin's memory bounded by the page size rather than by how
+// many entries happen to be on disk.
+
+const LISTDIR_PAGE_SIZE: usize = 1000;
+
+// MAX_DIR_ENTRIES caps how many entries one directory listing visits
+// (home dirs, .ssh, /etc/postgresql). Past it the listing is truncated
+// rather than failing.
+const MAX_DIR_ENTRIES: usize = 10_000;
+
+// MAX_PROC_ENTRIES caps the /proc walk of env.process. Only numeric
+// names are kept, as u32, so the cap bounds runtime, not memory.
+const MAX_PROC_ENTRIES: usize = 100_000;
+
+#[derive(Serialize)]
+struct ListdirPageRequest<'a> {
+    path: &'a str,
+    #[serde(skip_serializing_if = "str::is_empty")]
+    cursor: &'a str,
+    limit: usize,
+}
+
+#[derive(Deserialize)]
+struct ListdirPage<T> {
+    // A named default fn, unlike a bare `default`, does not make serde
+    // require T: Default.
+    #[serde(default = "Vec::new")]
+    entries: Vec<T>,
+    #[serde(default)]
+    next_cursor: String,
+}
+
+// walk_dir_pages runs the paging loop. `fetch(cursor, limit)` returns
+// one page; `visit` sees each entry in name order and returns false to
+// stop. At most `max_entries` entries are visited, and the last page
+// asks only for what is left, so the returned cursor resumes right
+// after the last visited entry ("" once the directory is exhausted or
+// `visit` stopped the walk). A failed fetch returns its error; entries
+// from earlier pages have already been visited by then.
+fn walk_dir_pages<T>(
+    max_entries: usize,
+    mut fetch: impl FnMut(&str, usize) -> Result<ListdirPage<T>, String>,
+    mut visit: impl FnMut(T) -> bool,
+) -> Result<String, String> {
+    let mut cursor = String::new();
+    let mut seen = 0usize;
+    loop {
+        let limit = LISTDIR_PAGE_SIZE.min(max_entries.saturating_sub(seen));
+        if limit == 0 {
+            return Ok(cursor);
+        }
+        let page = fetch(&cursor, limit)?;
+        for e in page.entries.into_iter().take(limit) {
+            seen += 1;
+            if !visit(e) {
+                return Ok(String::new());
+            }
+        }
+        // An empty or unchanged cursor ends the walk; the second guards
+        // against looping forever on a cursor that does not advance.
+        if page.next_cursor.is_empty() || page.next_cursor == cursor {
+            return Ok(String::new());
+        }
+        cursor = page.next_cursor;
+    }
+}
+
 #[cfg(target_arch = "wasm32")]
-fn list_dir(path: &str) -> Option<Vec<DirEntryJSON>> {
-    let env: Envelope = unsafe { host_fs_listdir(path.to_string()).ok()?.0 };
+fn fetch_listdir_page(
+    path: &str,
+    cursor: &str,
+    limit: usize,
+) -> Result<ListdirPage<DirEntryJSON>, String> {
+    let req = serde_json::to_string(&ListdirPageRequest {
+        path,
+        cursor,
+        limit,
+    })
+    .map_err(|e| e.to_string())?;
+    let env: Envelope = unsafe { host_fs_listdir_page(req) }
+        .map_err(|e| e.to_string())?
+        .0;
     if !env.ok {
-        log_host_error("fs_listdir", path, &env.error);
+        return Err(env.error);
+    }
+    serde_json::from_value(env.data).map_err(|e| format!("decode: {e}"))
+}
+
+// for_each_dir_entry visits up to max_entries entries of path, a page
+// at a time, stopping early when visit returns false. Returns false
+// (after logging) when listing failed.
+#[cfg(target_arch = "wasm32")]
+fn for_each_dir_entry(
+    path: &str,
+    max_entries: usize,
+    visit: impl FnMut(DirEntryJSON) -> bool,
+) -> bool {
+    match walk_dir_pages(max_entries, |c, l| fetch_listdir_page(path, c, l), visit) {
+        Ok(_) => true,
+        Err(e) => {
+            log_host_error("fs_listdir_page", path, &e);
+            false
+        }
+    }
+}
+
+// list_dir collects up to max_entries entries of path. None when the
+// first page could not be read; a later failure keeps what was read.
+#[cfg(target_arch = "wasm32")]
+fn list_dir(path: &str, max_entries: usize) -> Option<Vec<DirEntryJSON>> {
+    let mut out = Vec::new();
+    let ok = for_each_dir_entry(path, max_entries, |e| {
+        out.push(e);
+        true
+    });
+    if !ok && out.is_empty() {
         return None;
     }
-    serde_json::from_value(env.data).ok()
+    Some(out)
 }
 
 // ============================================================
@@ -1641,5 +1772,162 @@ mod tests {
         assert!(!is_webapp_config_file("README.md"));
         assert!(!is_webapp_config_file("index.php"));
         assert!(!is_webapp_config_file("appsettings.txt"));
+    }
+}
+
+#[cfg(test)]
+mod listdir_page_tests {
+    use super::*;
+
+    // fake_dir serves pages over a sorted name list, using the last
+    // name of a page as its cursor, like the host does.
+    fn fake_dir(
+        names: &[&str],
+        calls: &mut Vec<usize>,
+        cursor: &str,
+        limit: usize,
+    ) -> Result<ListdirPage<String>, String> {
+        calls.push(limit);
+        let rest: Vec<String> = names
+            .iter()
+            .filter(|n| cursor.is_empty() || **n > cursor)
+            .map(|n| n.to_string())
+            .collect();
+        let more = rest.len() > limit;
+        let entries: Vec<String> = rest.into_iter().take(limit).collect();
+        let next_cursor = if more {
+            entries.last().cloned().unwrap_or_default()
+        } else {
+            String::new()
+        };
+        Ok(ListdirPage {
+            entries,
+            next_cursor,
+        })
+    }
+
+    fn names(n: usize) -> Vec<String> {
+        (0..n).map(|i| format!("n{i:05}")).collect()
+    }
+
+    #[test]
+    fn walks_every_page_in_order() {
+        let all = names(LISTDIR_PAGE_SIZE * 2 + 5);
+        let refs: Vec<&str> = all.iter().map(|s| s.as_str()).collect();
+        let mut calls = Vec::new();
+        let mut got = Vec::new();
+        let cursor = walk_dir_pages(
+            usize::MAX,
+            |c, l| fake_dir(&refs, &mut calls, c, l),
+            |e| {
+                got.push(e);
+                true
+            },
+        )
+        .unwrap();
+        assert_eq!(got, all);
+        assert_eq!(cursor, "");
+        assert_eq!(calls.len(), 3);
+    }
+
+    #[test]
+    fn stops_at_max_entries_with_resumable_cursor() {
+        let all = names(LISTDIR_PAGE_SIZE + 50);
+        let refs: Vec<&str> = all.iter().map(|s| s.as_str()).collect();
+        let max = LISTDIR_PAGE_SIZE + 10;
+        let mut calls = Vec::new();
+        let mut got = Vec::new();
+        let cursor = walk_dir_pages(
+            max,
+            |c, l| fake_dir(&refs, &mut calls, c, l),
+            |e| {
+                got.push(e);
+                true
+            },
+        )
+        .unwrap();
+        assert_eq!(got.len(), max);
+        assert_eq!(calls, vec![LISTDIR_PAGE_SIZE, 10]);
+        assert_eq!(cursor, all[max - 1]);
+    }
+
+    #[test]
+    fn visit_can_stop_early() {
+        let all = names(LISTDIR_PAGE_SIZE * 3);
+        let refs: Vec<&str> = all.iter().map(|s| s.as_str()).collect();
+        let mut calls = Vec::new();
+        let mut seen = 0;
+        let cursor = walk_dir_pages(
+            usize::MAX,
+            |c, l| fake_dir(&refs, &mut calls, c, l),
+            |_| {
+                seen += 1;
+                seen < 3
+            },
+        )
+        .unwrap();
+        assert_eq!(seen, 3);
+        assert_eq!(calls.len(), 1);
+        assert_eq!(cursor, "");
+    }
+
+    #[test]
+    fn fetch_error_is_returned() {
+        let mut visited = 0;
+        let mut first = true;
+        let err = walk_dir_pages(
+            usize::MAX,
+            |_, l| {
+                if first {
+                    first = false;
+                    Ok(ListdirPage {
+                        entries: (0..l).map(|i| i.to_string()).collect(),
+                        next_cursor: "c".to_string(),
+                    })
+                } else {
+                    Err("readdir: boom".to_string())
+                }
+            },
+            |_| {
+                visited += 1;
+                true
+            },
+        )
+        .unwrap_err();
+        assert_eq!(err, "readdir: boom");
+        assert_eq!(visited, LISTDIR_PAGE_SIZE);
+    }
+
+    #[test]
+    fn stuck_cursor_ends_walk() {
+        let mut calls = 0;
+        walk_dir_pages(
+            usize::MAX,
+            |_, _| {
+                calls += 1;
+                Ok(ListdirPage::<String> {
+                    entries: Vec::new(),
+                    next_cursor: "same".to_string(),
+                })
+            },
+            |_| true,
+        )
+        .unwrap();
+        assert_eq!(calls, 2);
+    }
+
+    #[test]
+    fn page_json_shape() {
+        let req = serde_json::to_string(&ListdirPageRequest {
+            path: "/etc",
+            cursor: "",
+            limit: 7,
+        })
+        .unwrap();
+        assert_eq!(req, r#"{"path":"/etc","limit":7}"#);
+        let page: ListdirPage<String> =
+            serde_json::from_str(r#"{"entries":["a"],"next_cursor":"x"}"#).unwrap();
+        assert_eq!(page.entries, vec!["a".to_string()]);
+        assert_eq!(page.next_cursor, "x");
     }
 }

@@ -1,7 +1,9 @@
 package plugin
 
 import (
+	"container/heap"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,7 +17,7 @@ import (
 	extism "github.com/extism/go-sdk"
 )
 
-// host_fs_read / host_fs_listdir / host_fs_stat give plugins read-only
+// host_fs_read / host_fs_listdir(_page) / host_fs_stat give plugins read-only
 // filesystem access bounded to manifest.capabilities.fs.read.paths.
 // Symlinks are resolved before the allowlist check so a symlink under
 // an allowed dir pointing somewhere unallowed (e.g. /etc/nginx/foo ->
@@ -228,35 +230,231 @@ func (pctx *pluginCtx) hostFSReadRange(_ context.Context, p *extism.CurrentPlugi
 	returnEnvelope(p, stack, okData(resp))
 }
 
-// maxListdirEntries bounds one host_fs_listdir response. Plugins
-// deserialize the whole listing into wasm memory, so an unbounded
-// directory (log dirs with hundreds of thousands of files, /proc on
-// very large hosts) could otherwise make a plugin hit its
-// max_memory_mb and abort mid-invocation. Directories above the cap
-// are reported as an error so callers can skip them explicitly.
-const maxListdirEntries = 10_000
+// Directory listings are paginated so a plugin's memory use is set by
+// the page it asks for, not by how many entries happen to be on disk.
+//
+// host_fs_listdir_page takes a JSON request
+//
+//	{"path": "/abs/dir", "cursor": "<opaque>", "limit": N}
+//
+// and returns, inside the usual envelope,
+//
+//	{"entries": [fsListEntry...], "next_cursor": "<opaque>"}
+//
+// Pages follow byte-wise sorted name order. The cursor encodes the
+// name of the last entry selected for the page, and the next page holds
+// the entries whose names sort strictly after it. Because a cursor
+// names a position in the order rather than an offset, it stays valid
+// when entries are added or removed between calls: a removed entry is
+// simply absent, an added one shows up on a later page if it sorts
+// after the cursor, and nothing already returned is returned again.
+// next_cursor is empty on the last page.
+//
+// host_fs_listdir (plain path in, bare JSON array out) is kept for
+// plugins built before pagination existed. It returns the first page
+// at the hard maximum size, with no error and no cursor: a directory
+// larger than that is truncated rather than failing, and callers that
+// need the rest must move to host_fs_listdir_page.
+const (
+	// listdirDefaultLimit is the page size when the request's limit is
+	// zero or negative.
+	listdirDefaultLimit = 1_000
+	// listdirMaxLimit is the largest page the host will build; larger
+	// limits are clamped. Matches the old single-response cap, which
+	// bounded the JSON a plugin had to decode to ~1 MiB.
+	listdirMaxLimit = 10_000
+	// listdirReadBatch is how many entries are pulled from the kernel
+	// per ReadDir call while scanning for a page.
+	listdirReadBatch = 512
+)
 
-// readDirEntries lists path, failing if it holds more than max
-// entries. It reads at most max+1 entries so neither the host slice
-// nor the encoded response grows past the cap. Results are sorted by
-// name, matching os.ReadDir.
-func readDirEntries(path string, max int) ([]fs.DirEntry, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	entries, err := f.ReadDir(max + 1)
-	if err != nil && !errors.Is(err, io.EOF) {
-		return nil, err
-	}
-	if len(entries) > max {
-		return nil, fmt.Errorf("too_many_entries: max=%d", max)
-	}
-	sort.Slice(entries, func(i, j int) bool { return entries[i].Name() < entries[j].Name() })
-	return entries, nil
+// fsListdirPageRequest is the JSON argument of host_fs_listdir_page.
+type fsListdirPageRequest struct {
+	Path   string `json:"path"`
+	Cursor string `json:"cursor,omitempty"`
+	Limit  int    `json:"limit,omitempty"`
 }
 
+// fsListdirPage is envelope.Data for host_fs_listdir_page.
+type fsListdirPage struct {
+	Entries    []fsListEntry `json:"entries"`
+	NextCursor string        `json:"next_cursor"`
+}
+
+// clampListdirLimit applies the default and hard maximum page sizes.
+func clampListdirLimit(limit int) int {
+	if limit <= 0 {
+		return listdirDefaultLimit
+	}
+	if limit > listdirMaxLimit {
+		return listdirMaxLimit
+	}
+	return limit
+}
+
+// encodeListdirCursor / decodeListdirCursor turn the last name of a
+// page into an opaque token and back. The "v1:" prefix leaves room to
+// change the encoding without misreading an old cursor.
+func encodeListdirCursor(lastName string) string {
+	return base64.RawURLEncoding.EncodeToString([]byte("v1:" + lastName))
+}
+
+func decodeListdirCursor(cursor string) (string, error) {
+	if cursor == "" {
+		return "", nil
+	}
+	b, err := base64.RawURLEncoding.DecodeString(cursor)
+	if err != nil || !strings.HasPrefix(string(b), "v1:") || len(b) == len("v1:") {
+		return "", errors.New("invalid_cursor")
+	}
+	return string(b[len("v1:"):]), nil
+}
+
+// dirEntryMaxHeap keeps the smallest names seen so far: the root is the
+// largest kept name, so it is the one evicted when the heap is full.
+type dirEntryMaxHeap []fs.DirEntry
+
+func (h dirEntryMaxHeap) Len() int           { return len(h) }
+func (h dirEntryMaxHeap) Less(i, j int) bool { return h[i].Name() > h[j].Name() }
+func (h dirEntryMaxHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+func (h *dirEntryMaxHeap) Push(x any)        { *h = append(*h, x.(fs.DirEntry)) }
+func (h *dirEntryMaxHeap) Pop() any {
+	old := *h
+	n := len(old)
+	x := old[n-1]
+	old[n-1] = nil
+	*h = old[:n-1]
+	return x
+}
+
+// readDirPage returns the first limit entries of dir, in sorted name
+// order, whose names sort strictly after `after` ("" = from the start),
+// and whether more such entries exist.
+//
+// Memory trade-off: directory order on disk is arbitrary, so finding
+// the next page in sorted order needs a look at every entry. Rather
+// than sort the whole directory, this streams it in ReadDir batches of
+// listdirReadBatch and keeps only the limit+1 smallest qualifying
+// entries in a bounded max-heap. Peak memory is therefore one read
+// batch plus limit+1 entries regardless of directory size; the extra
+// entry tells us whether another page follows. The cost moves to time:
+// every page re-reads the whole directory, O(n log limit) per page and
+// O(n²/limit · log limit) to walk all of it. For a 289k-entry directory
+// at the default 1,000 page size that is ~290 full scans, which is the
+// price of bounded memory plus stateless, add/delete-tolerant cursors.
+// Plugins are expected to stop paging once their own caps are reached,
+// so most never walk a huge directory to the end.
+func readDirPage(dir, after string, limit int) ([]fs.DirEntry, bool, error) {
+	f, err := os.Open(dir)
+	if err != nil {
+		return nil, false, err
+	}
+	defer f.Close()
+	keep := limit + 1
+	h := make(dirEntryMaxHeap, 0, keep)
+	for {
+		batch, err := f.ReadDir(listdirReadBatch)
+		for _, e := range batch {
+			name := e.Name()
+			if after != "" && name <= after {
+				continue
+			}
+			if h.Len() < keep {
+				heap.Push(&h, e)
+				continue
+			}
+			if name < h[0].Name() {
+				h[0] = e
+				heap.Fix(&h, 0)
+			}
+		}
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				break
+			}
+			return nil, false, err
+		}
+		if len(batch) == 0 {
+			break
+		}
+	}
+	entries := []fs.DirEntry(h)
+	sort.Slice(entries, func(i, j int) bool { return entries[i].Name() < entries[j].Name() })
+	more := len(entries) > limit
+	if more {
+		entries = entries[:limit]
+	}
+	return entries, more, nil
+}
+
+// listDirPage builds one host_fs_listdir_page response for an already
+// allowlist-checked directory. Entries that vanish between readdir and
+// lstat are skipped; the cursor still advances past them because it is
+// taken from the selected names, not from the returned ones.
+func listDirPage(dir, cursor string, limit int) (fsListdirPage, error) {
+	after, err := decodeListdirCursor(cursor)
+	if err != nil {
+		return fsListdirPage{}, err
+	}
+	limit = clampListdirLimit(limit)
+	entries, more, err := readDirPage(dir, after, limit)
+	if err != nil {
+		return fsListdirPage{}, fmt.Errorf("readdir: %w", err)
+	}
+	page := fsListdirPage{Entries: make([]fsListEntry, 0, len(entries))}
+	for _, e := range entries {
+		info, err := e.Info()
+		if err != nil {
+			continue
+		}
+		page.Entries = append(page.Entries, fsListEntry{
+			Name:    e.Name(),
+			IsDir:   e.IsDir(),
+			Size:    info.Size(),
+			ModTime: info.ModTime().Unix(),
+			Mode:    posixMode(info.Mode()),
+		})
+	}
+	if more {
+		page.NextCursor = encodeListdirCursor(entries[len(entries)-1].Name())
+	}
+	return page, nil
+}
+
+// hostFSListdirPage implements host_fs_listdir_page; see the comment
+// above listdirDefaultLimit for the request and response shapes.
+func (pctx *pluginCtx) hostFSListdirPage(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
+	if !pctx.granted[CapFSRead] {
+		returnEnvelope(p, stack, denied("fs.read"))
+		return
+	}
+	raw, err := readStringArg(p, stack[0])
+	if err != nil {
+		returnEnvelope(p, stack, failed("read_arg: "+err.Error()))
+		return
+	}
+	var req fsListdirPageRequest
+	if err := json.Unmarshal([]byte(raw), &req); err != nil {
+		returnEnvelope(p, stack, failed("parse_request: "+err.Error()))
+		return
+	}
+	clean, err := pctx.checkFSReadPath(req.Path)
+	if err != nil {
+		returnEnvelope(p, stack, failed(err.Error()))
+		return
+	}
+	page, err := listDirPage(clean, req.Cursor, req.Limit)
+	if err != nil {
+		returnEnvelope(p, stack, failed(err.Error()))
+		return
+	}
+	returnEnvelope(p, stack, okData(page))
+}
+
+// hostFSListdir implements the legacy host_fs_listdir: a plain path in,
+// a bare array out. It returns the first page at listdirMaxLimit, so
+// older plugins keep their response shape and still get a bounded
+// listing instead of an error on large directories.
 func (pctx *pluginCtx) hostFSListdir(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
 	if !pctx.granted[CapFSRead] {
 		returnEnvelope(p, stack, denied("fs.read"))
@@ -272,26 +470,12 @@ func (pctx *pluginCtx) hostFSListdir(_ context.Context, p *extism.CurrentPlugin,
 		returnEnvelope(p, stack, failed(err.Error()))
 		return
 	}
-	entries, err := readDirEntries(clean, maxListdirEntries)
+	page, err := listDirPage(clean, "", listdirMaxLimit)
 	if err != nil {
-		returnEnvelope(p, stack, failed("readdir: "+err.Error()))
+		returnEnvelope(p, stack, failed(err.Error()))
 		return
 	}
-	out := make([]fsListEntry, 0, len(entries))
-	for _, e := range entries {
-		info, err := e.Info()
-		if err != nil {
-			continue
-		}
-		out = append(out, fsListEntry{
-			Name:    e.Name(),
-			IsDir:   e.IsDir(),
-			Size:    info.Size(),
-			ModTime: info.ModTime().Unix(),
-			Mode:    posixMode(info.Mode()),
-		})
-	}
-	returnEnvelope(p, stack, okData(out))
+	returnEnvelope(p, stack, okData(page.Entries))
 }
 
 func (pctx *pluginCtx) hostFSStat(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {

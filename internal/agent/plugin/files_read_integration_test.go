@@ -32,9 +32,16 @@ import (
 // dispatch + host-fn path the production agent uses.
 func installSysFilesRead(t *testing.T) *plugin.Registry {
 	t.Helper()
-	wasm := stagedWasmBytes(t, "com.platypus.sys-files-read", stagedVersion(t, "com.platypus.sys-files-read"), "sys_files_read.wasm")
-	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-files-read", stagedVersion(t, "com.platypus.sys-files-read"))
+	version := stagedVersion(t, "com.platypus.sys-files-read")
+	wasm := stagedWasmBytes(t, "com.platypus.sys-files-read", version, "sys_files_read.wasm")
+	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-files-read", version)
+	return installSysFilesReadBytes(t, version, wasm, manifestBytes)
+}
 
+// installSysFilesReadBytes installs the given sys-files-read build,
+// signed with a fresh per-test key.
+func installSysFilesReadBytes(t *testing.T, version string, wasm, manifestBytes []byte) *plugin.Registry {
+	t.Helper()
 	pluginRoot := t.TempDir()
 	paths := plugin.NewPaths(pluginRoot)
 	sk, pk, err := plugin.GenerateKeyPair()
@@ -62,7 +69,7 @@ func installSysFilesRead(t *testing.T) *plugin.Registry {
 
 	if err := reg.InstallFromBytes(context.Background(), plugin.InstallParams{
 		PluginID:            "com.platypus.sys-files-read",
-		Version:             stagedVersion(t, "com.platypus.sys-files-read"),
+		Version:             version,
 		PublisherPubkey:     []byte(plugin.EncodePublicKey(pk, "")),
 		Manifest:            []byte(manifestStr),
 		Wasm:                wasm,

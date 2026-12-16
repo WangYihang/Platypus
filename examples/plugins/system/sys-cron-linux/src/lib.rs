@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 #[host_fn("platypus")]
 extern "ExtismHost" {
     fn host_fs_read(path: String) -> Json<Envelope>;
-    fn host_fs_listdir(path: String) -> Json<Envelope>;
+    fn host_fs_listdir_page(req: String) -> Json<Envelope>;
 }
 
 // ---- host logging ----
@@ -132,14 +132,15 @@ pub fn list_cron_jobs(req: Json<ListRequest>) -> FnResult<String> {
         jobs.extend(parse_system_crontab("/etc/crontab", &body, "system_crontab"));
     }
     // /etc/cron.d/* — same shape.
-    if let Some(entries) = list_dir("/etc/cron.d") {
-        for e in entries.into_iter().filter(|e| !e.is_dir && !e.name.starts_with('.')) {
+    for_each_dir_entry("/etc/cron.d", MAX_DIR_ENTRIES, |e| {
+        if !e.is_dir && !e.name.starts_with('.') {
             let path = format!("/etc/cron.d/{}", e.name);
             if let Some(body) = read_string(&path) {
                 jobs.extend(parse_system_crontab(&path, &body, "cron_d"));
             }
         }
-    }
+        true
+    });
     // /var/spool/cron/crontabs/* — Debian/Ubuntu per-user.
     jobs.extend(read_user_crontabs("/var/spool/cron/crontabs"));
     // /var/spool/cron/* — RHEL/Fedora per-user. Skip the
@@ -148,8 +149,8 @@ pub fn list_cron_jobs(req: Json<ListRequest>) -> FnResult<String> {
     // /etc/cron.{hourly,daily,weekly,monthly}/* — run-parts.
     for cadence in &["hourly", "daily", "weekly", "monthly"] {
         let dir = format!("/etc/cron.{cadence}");
-        if let Some(entries) = list_dir(&dir) {
-            for e in entries.into_iter().filter(|e| !e.is_dir && !e.name.starts_with('.')) {
+        for_each_dir_entry(&dir, MAX_DIR_ENTRIES, |e| {
+            if !e.is_dir && !e.name.starts_with('.') {
                 jobs.push(CronJob {
                     source: dir.clone(),
                     user: "root".to_string(),
@@ -160,7 +161,8 @@ pub fn list_cron_jobs(req: Json<ListRequest>) -> FnResult<String> {
                     enabled: true,
                 });
             }
-        }
+            true
+        });
     }
     // /etc/anacrontab — anacron schedules.
     if let Some(body) = read_string("/etc/anacrontab") {
@@ -180,23 +182,23 @@ pub fn list_cron_jobs(req: Json<ListRequest>) -> FnResult<String> {
 #[cfg(target_arch = "wasm32")]
 fn read_user_crontabs(dir: &str) -> Vec<CronJob> {
     let mut out = Vec::new();
-    let entries = match list_dir(dir) {
-        Some(v) => v,
-        None => return out,
-    };
-    for e in entries.into_iter().filter(|e| !e.is_dir && !e.name.starts_with('.')) {
+    for_each_dir_entry(dir, MAX_DIR_ENTRIES, |e| {
+        if e.is_dir || e.name.starts_with('.') {
+            return true;
+        }
         // Skip the "crontabs" subdir on Debian when we're walking
         // /var/spool/cron itself — the user listing lives one level
         // deeper there. (Debian: /var/spool/cron/crontabs/<user>;
         // RHEL: /var/spool/cron/<user>.)
         if dir == "/var/spool/cron" && e.name == "crontabs" {
-            continue;
+            return true;
         }
         let path = format!("{dir}/{}", e.name);
         if let Some(body) = read_string(&path) {
             out.extend(parse_user_crontab(&path, &e.name, &body));
         }
-    }
+        true
+    });
     out
 }
 
@@ -398,14 +400,111 @@ fn read_string(path: &str) -> Option<String> {
     env.data.as_str().map(|s| s.to_string())
 }
 
-#[cfg(target_arch = "wasm32")]
-fn list_dir(path: &str) -> Option<Vec<DirEntryJSON>> {
-    let env: Envelope = unsafe { host_fs_listdir(path.to_string()).ok()?.0 };
-    if !env.ok {
-        log_host_error("fs_listdir", path, &env.error);
-        return None;
+// ---------- paginated directory listing ----------
+//
+// host_fs_listdir_page returns one page of a directory in sorted name
+// order, {"entries": [...], "next_cursor": "..."}, with next_cursor
+// empty on the last page. Walking a directory a page at a time keeps
+// this plugin's memory bounded by the page size rather than by how
+// many entries happen to be on disk.
+
+const LISTDIR_PAGE_SIZE: usize = 1000;
+
+// MAX_DIR_ENTRIES caps how many entries one directory walk visits.
+// Past it the listing is truncated rather than failing; the plugin's
+// memory stays bounded by LISTDIR_PAGE_SIZE either way.
+const MAX_DIR_ENTRIES: usize = 10_000;
+
+#[derive(Serialize)]
+struct ListdirPageRequest<'a> {
+    path: &'a str,
+    #[serde(skip_serializing_if = "str::is_empty")]
+    cursor: &'a str,
+    limit: usize,
+}
+
+#[derive(Deserialize)]
+struct ListdirPage<T> {
+    // A named default fn, unlike a bare `default`, does not make serde
+    // require T: Default.
+    #[serde(default = "Vec::new")]
+    entries: Vec<T>,
+    #[serde(default)]
+    next_cursor: String,
+}
+
+// walk_dir_pages runs the paging loop. `fetch(cursor, limit)` returns
+// one page; `visit` sees each entry in name order and returns false to
+// stop. At most `max_entries` entries are visited, and the last page
+// asks only for what is left, so the returned cursor resumes right
+// after the last visited entry ("" once the directory is exhausted or
+// `visit` stopped the walk). A failed fetch returns its error; entries
+// from earlier pages have already been visited by then.
+fn walk_dir_pages<T>(
+    max_entries: usize,
+    mut fetch: impl FnMut(&str, usize) -> Result<ListdirPage<T>, String>,
+    mut visit: impl FnMut(T) -> bool,
+) -> Result<String, String> {
+    let mut cursor = String::new();
+    let mut seen = 0usize;
+    loop {
+        let limit = LISTDIR_PAGE_SIZE.min(max_entries.saturating_sub(seen));
+        if limit == 0 {
+            return Ok(cursor);
+        }
+        let page = fetch(&cursor, limit)?;
+        for e in page.entries.into_iter().take(limit) {
+            seen += 1;
+            if !visit(e) {
+                return Ok(String::new());
+            }
+        }
+        // An empty or unchanged cursor ends the walk; the second guards
+        // against looping forever on a cursor that does not advance.
+        if page.next_cursor.is_empty() || page.next_cursor == cursor {
+            return Ok(String::new());
+        }
+        cursor = page.next_cursor;
     }
-    serde_json::from_value(env.data).ok()
+}
+
+#[cfg(target_arch = "wasm32")]
+fn fetch_listdir_page(
+    path: &str,
+    cursor: &str,
+    limit: usize,
+) -> Result<ListdirPage<DirEntryJSON>, String> {
+    let req = serde_json::to_string(&ListdirPageRequest {
+        path,
+        cursor,
+        limit,
+    })
+    .map_err(|e| e.to_string())?;
+    let env: Envelope = unsafe { host_fs_listdir_page(req) }
+        .map_err(|e| e.to_string())?
+        .0;
+    if !env.ok {
+        return Err(env.error);
+    }
+    serde_json::from_value(env.data).map_err(|e| format!("decode: {e}"))
+}
+
+// for_each_dir_entry visits up to max_entries entries of path, a page
+// at a time, stopping early when visit returns false. Returns false
+// (after logging) when listing failed.
+#[cfg(target_arch = "wasm32")]
+fn for_each_dir_entry(
+    path: &str,
+    max_entries: usize,
+    visit: impl FnMut(DirEntryJSON) -> bool,
+) -> bool {
+    match walk_dir_pages(max_entries, |c, l| fetch_listdir_page(path, c, l), visit) {
+        Ok(_) => true,
+        Err(e) => {
+            log_host_error("fs_listdir_page", path, &e);
+            false
+        }
+    }
 }
 
 // ============================================================
@@ -591,5 +690,162 @@ SHELL=/bin/sh
         let body = "1 5 cron.daily\n";
         // Only 3 tokens — no command. Should be skipped.
         assert!(parse_anacrontab(body).is_empty());
+    }
+}
+
+#[cfg(test)]
+mod listdir_page_tests {
+    use super::*;
+
+    // fake_dir serves pages over a sorted name list, using the last
+    // name of a page as its cursor, like the host does.
+    fn fake_dir(
+        names: &[&str],
+        calls: &mut Vec<usize>,
+        cursor: &str,
+        limit: usize,
+    ) -> Result<ListdirPage<String>, String> {
+        calls.push(limit);
+        let rest: Vec<String> = names
+            .iter()
+            .filter(|n| cursor.is_empty() || **n > cursor)
+            .map(|n| n.to_string())
+            .collect();
+        let more = rest.len() > limit;
+        let entries: Vec<String> = rest.into_iter().take(limit).collect();
+        let next_cursor = if more {
+            entries.last().cloned().unwrap_or_default()
+        } else {
+            String::new()
+        };
+        Ok(ListdirPage {
+            entries,
+            next_cursor,
+        })
+    }
+
+    fn names(n: usize) -> Vec<String> {
+        (0..n).map(|i| format!("n{i:05}")).collect()
+    }
+
+    #[test]
+    fn walks_every_page_in_order() {
+        let all = names(LISTDIR_PAGE_SIZE * 2 + 5);
+        let refs: Vec<&str> = all.iter().map(|s| s.as_str()).collect();
+        let mut calls = Vec::new();
+        let mut got = Vec::new();
+        let cursor = walk_dir_pages(
+            usize::MAX,
+            |c, l| fake_dir(&refs, &mut calls, c, l),
+            |e| {
+                got.push(e);
+                true
+            },
+        )
+        .unwrap();
+        assert_eq!(got, all);
+        assert_eq!(cursor, "");
+        assert_eq!(calls.len(), 3);
+    }
+
+    #[test]
+    fn stops_at_max_entries_with_resumable_cursor() {
+        let all = names(LISTDIR_PAGE_SIZE + 50);
+        let refs: Vec<&str> = all.iter().map(|s| s.as_str()).collect();
+        let max = LISTDIR_PAGE_SIZE + 10;
+        let mut calls = Vec::new();
+        let mut got = Vec::new();
+        let cursor = walk_dir_pages(
+            max,
+            |c, l| fake_dir(&refs, &mut calls, c, l),
+            |e| {
+                got.push(e);
+                true
+            },
+        )
+        .unwrap();
+        assert_eq!(got.len(), max);
+        assert_eq!(calls, vec![LISTDIR_PAGE_SIZE, 10]);
+        assert_eq!(cursor, all[max - 1]);
+    }
+
+    #[test]
+    fn visit_can_stop_early() {
+        let all = names(LISTDIR_PAGE_SIZE * 3);
+        let refs: Vec<&str> = all.iter().map(|s| s.as_str()).collect();
+        let mut calls = Vec::new();
+        let mut seen = 0;
+        let cursor = walk_dir_pages(
+            usize::MAX,
+            |c, l| fake_dir(&refs, &mut calls, c, l),
+            |_| {
+                seen += 1;
+                seen < 3
+            },
+        )
+        .unwrap();
+        assert_eq!(seen, 3);
+        assert_eq!(calls.len(), 1);
+        assert_eq!(cursor, "");
+    }
+
+    #[test]
+    fn fetch_error_is_returned() {
+        let mut visited = 0;
+        let mut first = true;
+        let err = walk_dir_pages(
+            usize::MAX,
+            |_, l| {
+                if first {
+                    first = false;
+                    Ok(ListdirPage {
+                        entries: (0..l).map(|i| i.to_string()).collect(),
+                        next_cursor: "c".to_string(),
+                    })
+                } else {
+                    Err("readdir: boom".to_string())
+                }
+            },
+            |_| {
+                visited += 1;
+                true
+            },
+        )
+        .unwrap_err();
+        assert_eq!(err, "readdir: boom");
+        assert_eq!(visited, LISTDIR_PAGE_SIZE);
+    }
+
+    #[test]
+    fn stuck_cursor_ends_walk() {
+        let mut calls = 0;
+        walk_dir_pages(
+            usize::MAX,
+            |_, _| {
+                calls += 1;
+                Ok(ListdirPage::<String> {
+                    entries: Vec::new(),
+                    next_cursor: "same".to_string(),
+                })
+            },
+            |_| true,
+        )
+        .unwrap();
+        assert_eq!(calls, 2);
+    }
+
+    #[test]
+    fn page_json_shape() {
+        let req = serde_json::to_string(&ListdirPageRequest {
+            path: "/etc",
+            cursor: "",
+            limit: 7,
+        })
+        .unwrap();
+        assert_eq!(req, r#"{"path":"/etc","limit":7}"#);
+        let page: ListdirPage<String> =
+            serde_json::from_str(r#"{"entries":["a"],"next_cursor":"x"}"#).unwrap();
+        assert_eq!(page.entries, vec!["a".to_string()]);
+        assert_eq!(page.next_cursor, "x");
     }
 }

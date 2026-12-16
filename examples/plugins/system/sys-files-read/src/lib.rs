@@ -45,7 +45,7 @@ use std::io::Write;
 #[cfg(target_arch = "wasm32")]
 #[host_fn("platypus")]
 extern "ExtismHost" {
-    fn host_fs_listdir(path: String) -> Json<Envelope>;
+    fn host_fs_listdir_page(req: String) -> Json<Envelope>;
     fn host_fs_stat(path: String) -> Json<Envelope>;
     fn host_fs_read_range(req: String) -> Json<Envelope>;
     fn host_stream_write(bytes: Vec<u8>) -> Json<Envelope>;
@@ -169,13 +169,131 @@ fn call_stat_full(path: &str) -> Option<StatRespFull> {
     serde_json::from_value(env.data).ok()
 }
 
-#[cfg(target_arch = "wasm32")]
-fn call_listdir_full(path: &str) -> Option<Vec<ListEntryFull>> {
-    let env: Envelope = unsafe { host_fs_listdir(path.to_string()).ok()?.0 };
-    if !env.ok {
-        return None;
+// ---------- paginated directory listing ----------
+//
+// host_fs_listdir_page returns one page of a directory in sorted name
+// order, {"entries": [...], "next_cursor": "..."}, with next_cursor
+// empty on the last page. Walking a directory a page at a time keeps
+// this plugin's memory bounded by the page size rather than by how
+// many entries happen to be on disk.
+
+// Pages are larger here than in the other system plugins: scan and
+// archive walk whole trees, and every page re-reads the directory on
+// the agent side, so bigger pages mean fewer re-reads. 10,000 is the
+// host's hard maximum and decodes to a few MiB against this plugin's
+// 128 MiB budget.
+const LISTDIR_PAGE_SIZE: usize = 10_000;
+
+// LIST_DIR_MAX_ENTRIES caps one list_dir RPC response. A caller that
+// sends no limit gets up to this many entries plus a next_cursor to
+// continue from.
+const LIST_DIR_MAX_ENTRIES: usize = 10_000;
+
+#[derive(Serialize)]
+struct ListdirPageRequest<'a> {
+    path: &'a str,
+    #[serde(skip_serializing_if = "str::is_empty")]
+    cursor: &'a str,
+    limit: usize,
+}
+
+#[derive(Deserialize)]
+struct ListdirPage<T> {
+    // A named default fn, unlike a bare `default`, does not make serde
+    // require T: Default.
+    #[serde(default = "Vec::new")]
+    entries: Vec<T>,
+    #[serde(default)]
+    next_cursor: String,
+}
+
+// walk_dir_pages runs the paging loop. `fetch(cursor, limit)` returns
+// one page; `visit` sees each entry in name order and returns false to
+// stop. At most `max_entries` entries are visited, and the last page
+// asks only for what is left, so the returned cursor resumes right
+// after the last visited entry ("" once the directory is exhausted or
+// `visit` stopped the walk). A failed fetch returns its error; entries
+// from earlier pages have already been visited by then.
+// Only the tests use the from-the-start form here; the plugin always
+// passes the caller's cursor.
+#[cfg(test)]
+fn walk_dir_pages<T>(
+    max_entries: usize,
+    fetch: impl FnMut(&str, usize) -> Result<ListdirPage<T>, String>,
+    visit: impl FnMut(T) -> bool,
+) -> Result<String, String> {
+    walk_dir_pages_from("", max_entries, fetch, visit)
+}
+
+// walk_dir_pages_from is walk_dir_pages resuming after `start`, a
+// cursor from an earlier walk.
+fn walk_dir_pages_from<T>(
+    start: &str,
+    max_entries: usize,
+    mut fetch: impl FnMut(&str, usize) -> Result<ListdirPage<T>, String>,
+    mut visit: impl FnMut(T) -> bool,
+) -> Result<String, String> {
+    let mut cursor = start.to_string();
+    let mut seen = 0usize;
+    loop {
+        let limit = LISTDIR_PAGE_SIZE.min(max_entries.saturating_sub(seen));
+        if limit == 0 {
+            return Ok(cursor);
+        }
+        let page = fetch(&cursor, limit)?;
+        for e in page.entries.into_iter().take(limit) {
+            seen += 1;
+            if !visit(e) {
+                return Ok(String::new());
+            }
+        }
+        // An empty or unchanged cursor ends the walk; the second guards
+        // against looping forever on a cursor that does not advance.
+        if page.next_cursor.is_empty() || page.next_cursor == cursor {
+            return Ok(String::new());
+        }
+        cursor = page.next_cursor;
     }
-    serde_json::from_value(env.data).ok()
+}
+
+#[cfg(target_arch = "wasm32")]
+fn fetch_listdir_page(
+    path: &str,
+    cursor: &str,
+    limit: usize,
+) -> Result<ListdirPage<ListEntryFull>, String> {
+    let req = serde_json::to_string(&ListdirPageRequest {
+        path,
+        cursor,
+        limit,
+    })
+    .map_err(|e| e.to_string())?;
+    let env: Envelope = unsafe { host_fs_listdir_page(req) }
+        .map_err(|e| e.to_string())?
+        .0;
+    if !env.ok {
+        return Err(env.error);
+    }
+    serde_json::from_value(env.data).map_err(|e| format!("decode entries: {e}"))
+}
+
+// for_each_dir_entry visits up to max_entries entries of path, a page
+// at a time, starting after `cursor` ("" = from the start) and stopping
+// early when visit returns false. Returns the cursor to resume from
+// ("" when the directory was read to the end) or the host's error.
+#[cfg(target_arch = "wasm32")]
+fn for_each_dir_entry(
+    path: &str,
+    cursor: &str,
+    max_entries: usize,
+    visit: impl FnMut(ListEntryFull) -> bool,
+) -> Result<String, String> {
+    walk_dir_pages_from(
+        cursor,
+        max_entries,
+        |c, l| fetch_listdir_page(path, c, l),
+        visit,
+    )
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -205,6 +323,15 @@ fn call_read_range(path: &str, offset: i64, length: i64) -> Envelope {
     }
 }
 
+// join_child appends a directory entry's name to its parent path.
+fn join_child(dir: &str, name: &str) -> String {
+    if dir.ends_with('/') {
+        format!("{dir}{name}")
+    } else {
+        format!("{dir}/{name}")
+    }
+}
+
 // ============================================================
 // list_dir + stat (RPCs)
 // ============================================================
@@ -214,9 +341,19 @@ fn call_read_range(path: &str, offset: i64, length: i64) -> Envelope {
 // exports, and unmarshals the JSON response back into the proto
 // reply. See internal/agent/plugin/bridge/listdir.go + stat.go.
 
+// ListDirRequest takes optional paging fields. `cursor` resumes a
+// listing from an earlier response's next_cursor; `limit` caps the
+// entries returned (0 or absent = LIST_DIR_MAX_ENTRIES, larger values
+// are clamped to it). A caller that sends only `path`, like the
+// current agent bridge, gets the first LIST_DIR_MAX_ENTRIES entries in
+// name order.
 #[derive(Deserialize)]
 pub struct ListDirRequest {
     pub path: String,
+    #[serde(default)]
+    pub cursor: String,
+    #[serde(default)]
+    pub limit: usize,
 }
 
 #[derive(Serialize)]
@@ -233,8 +370,32 @@ pub struct FileEntry {
 #[derive(Serialize)]
 pub struct ListDirResponse {
     pub entries: Vec<FileEntry>,
+    // next_cursor is set when the directory holds more entries than
+    // were returned; pass it back as `cursor` to continue.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub next_cursor: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub error: String,
+}
+
+fn list_dir_limit(requested: usize) -> usize {
+    if requested == 0 {
+        LIST_DIR_MAX_ENTRIES
+    } else {
+        requested.min(LIST_DIR_MAX_ENTRIES)
+    }
+}
+
+// host_fs_listdir_page returns mtime in seconds; the wire type wants
+// nanoseconds. Converting here keeps the bridge wrapper schema-clean.
+fn list_entry_to_file_entry(e: ListEntryFull) -> FileEntry {
+    FileEntry {
+        name: e.name,
+        mode: if e.is_dir { 0o040000 } else { 0o100000 },
+        size: e.size,
+        mtime_unix_nano: e.mtime_unix.saturating_mul(1_000_000_000),
+        symlink_target: String::new(),
+    }
 }
 
 #[derive(Deserialize)]
@@ -253,38 +414,24 @@ pub struct StatResponse {
 #[cfg(target_arch = "wasm32")]
 #[plugin_fn]
 pub fn list_dir(req: Json<ListDirRequest>) -> FnResult<Json<ListDirResponse>> {
-    let env: Envelope = unsafe { host_fs_listdir(req.0.path.clone())?.0 };
-    if !env.ok {
-        return Ok(Json(ListDirResponse {
+    let req = req.0;
+    let mut entries = Vec::new();
+    let res = for_each_dir_entry(&req.path, &req.cursor, list_dir_limit(req.limit), |e| {
+        entries.push(list_entry_to_file_entry(e));
+        true
+    });
+    Ok(Json(match res {
+        Ok(next_cursor) => ListDirResponse {
+            entries,
+            next_cursor,
+            error: String::new(),
+        },
+        // Keep the old contract: an error means no entries.
+        Err(error) => ListDirResponse {
             entries: Vec::new(),
-            error: env.error,
-        }));
-    }
-    let raw_entries: Vec<HostFsEntry> = match serde_json::from_value(env.data) {
-        Ok(v) => v,
-        Err(e) => {
-            return Ok(Json(ListDirResponse {
-                entries: Vec::new(),
-                error: format!("decode entries: {}", e),
-            }))
-        }
-    };
-    // host_fs_listdir returns mtime in seconds; the wire type wants
-    // nanoseconds. Multiplying here keeps the bridge wrapper
-    // schema-clean.
-    let entries = raw_entries
-        .into_iter()
-        .map(|e| FileEntry {
-            name: e.name,
-            mode: if e.is_dir { 0o040000 } else { 0o100000 },
-            size: e.size,
-            mtime_unix_nano: e.mtime_unix.saturating_mul(1_000_000_000),
-            symlink_target: String::new(),
-        })
-        .collect();
-    Ok(Json(ListDirResponse {
-        entries,
-        error: String::new(),
+            next_cursor: String::new(),
+            error,
+        },
     }))
 }
 
@@ -492,7 +639,7 @@ fn write_file_chunk(data: &[u8], eof: bool, error: &str, source_bytes_so_far: i6
 // scan (stream)
 // ============================================================
 //
-// Walks the requested paths via host_fs_listdir + host_fs_stat
+// Walks the requested paths via host_fs_listdir_page + host_fs_stat
 // (recurses into subdirectories), then emits a single
 // FileScanResponse via host_stream_write matching the legacy
 // handler's wire format.
@@ -548,24 +695,17 @@ pub fn scan(input: Vec<u8>) -> FnResult<()> {
 fn scan_walk(root: &str, counts: &mut ScanCounts) {
     let mut stack: Vec<String> = vec![root.to_string()];
     while let Some(dir) = stack.pop() {
-        let entries = match call_listdir_full(&dir) {
-            Some(e) => e,
-            None => continue,
-        };
-        for e in entries {
-            let path = if dir.ends_with('/') {
-                format!("{}{}", dir, e.name)
-            } else {
-                format!("{}/{}", dir, e.name)
-            };
+        // Unreadable directories are skipped, as before paging.
+        let _ = for_each_dir_entry(&dir, "", usize::MAX, |e| {
             if e.is_dir {
                 counts.dirs += 1;
-                stack.push(path);
+                stack.push(join_child(&dir, &e.name));
             } else {
                 counts.files += 1;
                 counts.bytes += e.size;
             }
-        }
+            true
+        });
     }
 }
 
@@ -814,16 +954,12 @@ fn write_tar<W: Write>(paths: &[String], out: &mut W) -> Result<(), Error> {
 fn walk_tar_dir<W: Write>(out: &mut W, abs_dir: &str, name_prefix: &str) -> Result<(), Error> {
     let mut stack: Vec<(String, String)> = vec![(abs_dir.to_string(), name_prefix.to_string())];
     while let Some((cur_abs, cur_prefix)) = stack.pop() {
-        let entries = match call_listdir_full(&cur_abs) {
-            Some(e) => e,
-            None => continue,
-        };
-        for e in entries {
-            let abs_child = if cur_abs.ends_with('/') {
-                format!("{}{}", cur_abs, e.name)
-            } else {
-                format!("{}/{}", cur_abs, e.name)
-            };
+        // Entries are written as each page arrives, so a huge
+        // directory never sits in memory whole. A failed tar write
+        // stops the walk; an unreadable directory is skipped.
+        let mut write_err: Option<Error> = None;
+        let _ = for_each_dir_entry(&cur_abs, "", usize::MAX, |e| {
+            let abs_child = join_child(&cur_abs, &e.name);
             let arc_child = if cur_prefix.is_empty() {
                 e.name.clone()
             } else {
@@ -837,7 +973,10 @@ fn walk_tar_dir<W: Write>(out: &mut W, abs_dir: &str, name_prefix: &str) -> Resu
                     mtime_unix: e.mtime_unix,
                     _name: String::new(),
                 });
-                emit_tar_dir(out, &arc_child, &stat)?;
+                if let Err(err) = emit_tar_dir(out, &arc_child, &stat) {
+                    write_err = Some(err);
+                    return false;
+                }
                 stack.push((abs_child, arc_child));
             } else {
                 let stat = call_stat_full(&abs_child).unwrap_or(StatRespFull {
@@ -847,10 +986,13 @@ fn walk_tar_dir<W: Write>(out: &mut W, abs_dir: &str, name_prefix: &str) -> Resu
                     mtime_unix: e.mtime_unix,
                     _name: String::new(),
                 });
-                if let Err(_) = emit_tar_file(out, &abs_child, &arc_child, &stat) {
-                    continue;
-                }
+                // A file that fails mid-copy is skipped, as before.
+                let _ = emit_tar_file(out, &abs_child, &arc_child, &stat);
             }
+            true
+        });
+        if let Some(err) = write_err {
+            return Err(err);
         }
     }
     Ok(())
@@ -1317,5 +1459,223 @@ mod tests {
         for level in 1..=8 {
             assert_eq!(clamp_gz_level(level), level as u32);
         }
+    }
+}
+
+#[cfg(test)]
+mod listdir_page_tests {
+    use super::*;
+
+    // fake_dir serves pages over a sorted name list, using the last
+    // name of a page as its cursor, like the host does.
+    fn fake_dir(
+        names: &[&str],
+        calls: &mut Vec<usize>,
+        cursor: &str,
+        limit: usize,
+    ) -> Result<ListdirPage<String>, String> {
+        calls.push(limit);
+        let rest: Vec<String> = names
+            .iter()
+            .filter(|n| cursor.is_empty() || **n > cursor)
+            .map(|n| n.to_string())
+            .collect();
+        let more = rest.len() > limit;
+        let entries: Vec<String> = rest.into_iter().take(limit).collect();
+        let next_cursor = if more {
+            entries.last().cloned().unwrap_or_default()
+        } else {
+            String::new()
+        };
+        Ok(ListdirPage {
+            entries,
+            next_cursor,
+        })
+    }
+
+    fn names(n: usize) -> Vec<String> {
+        (0..n).map(|i| format!("n{i:05}")).collect()
+    }
+
+    #[test]
+    fn walks_every_page_in_order() {
+        let all = names(LISTDIR_PAGE_SIZE * 2 + 5);
+        let refs: Vec<&str> = all.iter().map(|s| s.as_str()).collect();
+        let mut calls = Vec::new();
+        let mut got = Vec::new();
+        let cursor = walk_dir_pages(
+            usize::MAX,
+            |c, l| fake_dir(&refs, &mut calls, c, l),
+            |e| {
+                got.push(e);
+                true
+            },
+        )
+        .unwrap();
+        assert_eq!(got, all);
+        assert_eq!(cursor, "");
+        assert_eq!(calls.len(), 3);
+    }
+
+    #[test]
+    fn stops_at_max_entries_with_resumable_cursor() {
+        let all = names(LISTDIR_PAGE_SIZE + 50);
+        let refs: Vec<&str> = all.iter().map(|s| s.as_str()).collect();
+        let max = LISTDIR_PAGE_SIZE + 10;
+        let mut calls = Vec::new();
+        let mut got = Vec::new();
+        let cursor = walk_dir_pages(
+            max,
+            |c, l| fake_dir(&refs, &mut calls, c, l),
+            |e| {
+                got.push(e);
+                true
+            },
+        )
+        .unwrap();
+        assert_eq!(got.len(), max);
+        assert_eq!(calls, vec![LISTDIR_PAGE_SIZE, 10]);
+        assert_eq!(cursor, all[max - 1]);
+    }
+
+    #[test]
+    fn visit_can_stop_early() {
+        let all = names(LISTDIR_PAGE_SIZE * 3);
+        let refs: Vec<&str> = all.iter().map(|s| s.as_str()).collect();
+        let mut calls = Vec::new();
+        let mut seen = 0;
+        let cursor = walk_dir_pages(
+            usize::MAX,
+            |c, l| fake_dir(&refs, &mut calls, c, l),
+            |_| {
+                seen += 1;
+                seen < 3
+            },
+        )
+        .unwrap();
+        assert_eq!(seen, 3);
+        assert_eq!(calls.len(), 1);
+        assert_eq!(cursor, "");
+    }
+
+    #[test]
+    fn fetch_error_is_returned() {
+        let mut visited = 0;
+        let mut first = true;
+        let err = walk_dir_pages(
+            usize::MAX,
+            |_, l| {
+                if first {
+                    first = false;
+                    Ok(ListdirPage {
+                        entries: (0..l).map(|i| i.to_string()).collect(),
+                        next_cursor: "c".to_string(),
+                    })
+                } else {
+                    Err("readdir: boom".to_string())
+                }
+            },
+            |_| {
+                visited += 1;
+                true
+            },
+        )
+        .unwrap_err();
+        assert_eq!(err, "readdir: boom");
+        assert_eq!(visited, LISTDIR_PAGE_SIZE);
+    }
+
+    #[test]
+    fn stuck_cursor_ends_walk() {
+        let mut calls = 0;
+        walk_dir_pages(
+            usize::MAX,
+            |_, _| {
+                calls += 1;
+                Ok(ListdirPage::<String> {
+                    entries: Vec::new(),
+                    next_cursor: "same".to_string(),
+                })
+            },
+            |_| true,
+        )
+        .unwrap();
+        assert_eq!(calls, 2);
+    }
+
+    #[test]
+    fn page_json_shape() {
+        let req = serde_json::to_string(&ListdirPageRequest {
+            path: "/etc",
+            cursor: "",
+            limit: 7,
+        })
+        .unwrap();
+        assert_eq!(req, r#"{"path":"/etc","limit":7}"#);
+        let page: ListdirPage<String> =
+            serde_json::from_str(r#"{"entries":["a"],"next_cursor":"x"}"#).unwrap();
+        assert_eq!(page.entries, vec!["a".to_string()]);
+        assert_eq!(page.next_cursor, "x");
+    }
+}
+
+#[cfg(test)]
+mod list_dir_paging_tests {
+    use super::*;
+
+    #[test]
+    fn list_dir_limit_defaults_and_clamps() {
+        assert_eq!(list_dir_limit(0), LIST_DIR_MAX_ENTRIES);
+        assert_eq!(list_dir_limit(5), 5);
+        assert_eq!(
+            list_dir_limit(LIST_DIR_MAX_ENTRIES + 1),
+            LIST_DIR_MAX_ENTRIES
+        );
+    }
+
+    #[test]
+    fn walk_resumes_after_start_cursor() {
+        let all: Vec<String> = (0..30).map(|i| format!("n{i:02}")).collect();
+        let mut got = Vec::new();
+        let mut cursors = Vec::new();
+        let next = walk_dir_pages_from(
+            "n09",
+            10,
+            |c, l| {
+                cursors.push(c.to_string());
+                let rest: Vec<String> = all.iter().filter(|n| n.as_str() > c).cloned().collect();
+                let more = rest.len() > l;
+                let entries: Vec<String> = rest.into_iter().take(l).collect();
+                let next_cursor = if more {
+                    entries.last().cloned().unwrap()
+                } else {
+                    String::new()
+                };
+                Ok(ListdirPage {
+                    entries,
+                    next_cursor,
+                })
+            },
+            |e| {
+                got.push(e);
+                true
+            },
+        )
+        .unwrap();
+        assert_eq!(cursors, vec!["n09".to_string()]);
+        assert_eq!(got, all[10..20].to_vec());
+        assert_eq!(next, "n19");
+    }
+
+    #[test]
+    fn list_dir_response_omits_empty_cursor() {
+        let resp = ListDirResponse {
+            entries: Vec::new(),
+            next_cursor: String::new(),
+            error: String::new(),
+        };
+        assert_eq!(serde_json::to_string(&resp).unwrap(), r#"{"entries":[]}"#);
+        let req: ListDirRequest = serde_json::from_str(r#"{"path":"/"}"#).unwrap();
+        assert_eq!((req.cursor.as_str(), req.limit), ("", 0));
     }
 }
