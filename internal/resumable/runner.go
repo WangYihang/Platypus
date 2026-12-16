@@ -234,6 +234,31 @@ func (r *Runner) Cancel(ctx context.Context, id string) (bool, error) {
 	return true, nil
 }
 
+// ReasonHostArchived is the error recorded on jobs cancelled because
+// their host was archived.
+const ReasonHostArchived = "host archived"
+
+// CancelForHost cancels every running or paused job of hostID,
+// recording reason on each, and aborts any segment in flight. Returns
+// how many jobs it cancelled.
+func (r *Runner) CancelForHost(ctx context.Context, hostID, reason string) (int, error) {
+	ids, err := r.db.ResumableJobs().CancelActiveForHost(ctx, hostID, reason, r.clock.Now())
+	if err != nil {
+		return 0, err
+	}
+	r.mu.Lock()
+	for _, id := range ids {
+		if cancel := r.inflight[id]; cancel != nil {
+			cancel()
+		}
+	}
+	r.mu.Unlock()
+	for _, id := range ids {
+		r.logger.Info("job.cancel", "job_id", id, "host_id", hostID, "reason", reason)
+	}
+	return len(ids), nil
+}
+
 func (r *Runner) poke() {
 	select {
 	case r.wake <- struct{}{}:
@@ -580,7 +605,9 @@ func (r *Runner) scheduleTargets(ctx context.Context, sc *storage.ResumableJobSc
 	}
 	out := make([]target, 0, len(list))
 	for _, h := range list {
-		if h.AgentID == "" || (h.ApprovalStatus != "" && h.ApprovalStatus != storage.HostApprovalApproved) {
+		// ListByProject already drops archived hosts; the check keeps
+		// that guarantee local to the schedule.
+		if h.AgentID == "" || h.ArchivedAt != nil || (h.ApprovalStatus != "" && h.ApprovalStatus != storage.HostApprovalApproved) {
 			continue
 		}
 		out = append(out, target{h.ID, h.AgentID})

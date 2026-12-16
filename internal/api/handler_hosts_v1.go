@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/ipinfo"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/resumable"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -21,8 +23,16 @@ import (
 // HostsHandler serves per-project host aggregation routes. Host writes
 // happen out-of-band (agent handshake) — this handler is read-only.
 type HostsHandler struct {
-	db  *storage.DB
-	svc *core.AgentLinkService
+	db       *storage.DB
+	svc      *core.AgentLinkService
+	hostJobs HostJobCanceller
+}
+
+// HostJobCanceller cancels a host's background jobs. The resumable
+// runner implements it; Archive calls it so a paused job does not wait
+// forever for an agent that will not return under that host.
+type HostJobCanceller interface {
+	CancelForHost(ctx context.Context, hostID, reason string) (int, error)
 }
 
 func NewHostsHandler(db *storage.DB) *HostsHandler {
@@ -34,6 +44,13 @@ func NewHostsHandler(db *storage.DB) *HostsHandler {
 // live lookup keep working without it.
 func (h *HostsHandler) WithAgentLinks(svc *core.AgentLinkService) *HostsHandler {
 	h.svc = svc
+	return h
+}
+
+// WithHostJobs attaches the canceller Archive uses for the host's
+// running or paused resumable jobs. Optional.
+func (h *HostsHandler) WithHostJobs(c HostJobCanceller) *HostsHandler {
+	h.hostJobs = c
 	return h
 }
 
@@ -1055,6 +1072,7 @@ func (h *HostsHandler) Archive(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "archive host"})
 		return
 	}
+	h.cancelHostJobs(c.Request.Context(), hostID)
 
 	pid := projectID
 	RecordActivity(c, ActivityInput{
@@ -1069,6 +1087,17 @@ func (h *HostsHandler) Archive(c *gin.Context) {
 		At:          now,
 	})
 	c.JSON(http.StatusOK, gin.H{"status": "archived"})
+}
+
+// cancelHostJobs cancels the archived host's active resumable jobs.
+// Best effort: the archive itself has already succeeded.
+func (h *HostsHandler) cancelHostJobs(ctx context.Context, hostID string) {
+	if h.hostJobs == nil {
+		return
+	}
+	if _, err := h.hostJobs.CancelForHost(ctx, hostID, resumable.ReasonHostArchived); err != nil {
+		log.Warn("hosts: archive %s: cancel jobs: %v", hostID, err)
+	}
 }
 
 // Restore handles POST /projects/:pid/hosts/:hid/restore, undoing an

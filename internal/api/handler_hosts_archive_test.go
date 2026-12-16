@@ -7,6 +7,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gin-gonic/gin"
+
+	"github.com/WangYihang/Platypus/internal/optoken"
+	"github.com/WangYihang/Platypus/internal/resumable"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 )
@@ -166,5 +170,58 @@ func TestHosts_ArchivedListing_NotMistakenForHostID(t *testing.T) {
 	}
 	if resp.Hosts == nil {
 		t.Error("expected a hosts array, got null — the route resolved to something else")
+	}
+}
+
+// Archiving a host cancels its running and paused resumable jobs with
+// the reason "host archived", so they do not wait forever for an agent
+// that will not come back under that host (#411).
+func TestHosts_Archive_CancelsResumableJobs(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	db, err := storage.Open(":memory:")
+	if err != nil {
+		t.Fatalf("storage.Open: %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	rbac := NewRBAC(db, NewTokenVerifier(db, optoken.NewCache(64, 30*time.Second)))
+	runner := resumable.New(db, nil, nil)
+	r := gin.New()
+	RegisterV1HostsRoutes(r, NewHostsHandler(db).WithHostJobs(runner), rbac)
+
+	admin := seedUserForAPITest(t, db, "admin", user.RoleAdmin)
+	proj := seedProjectForAPITest(t, db, "prod", admin)
+	h := seedArchiveHost(t, db, proj.ID, "retired")
+	keep := seedArchiveHost(t, db, proj.ID, "kept")
+	tok := mintBearerForUserID(t, db, admin.ID, user.RoleAdmin)
+
+	ctx := context.Background()
+	now := time.Now().UnixMilli()
+	seed := func(id, hostID, method, state string) {
+		t.Helper()
+		if err := db.ResumableJobs().Create(ctx, &storage.ResumableJob{
+			ID: id, ProjectID: proj.ID, HostID: hostID, AgentID: "agent-" + hostID, PluginID: "p", Method: method,
+			RequestJSON: "{}", State: state, CreatedAt: now, UpdatedAt: now, NextRunAt: now,
+		}); err != nil {
+			t.Fatalf("seed job %s: %v", id, err)
+		}
+	}
+	seed("running", h.ID, "a", storage.ResumableStateRunning)
+	seed("paused", h.ID, "b", storage.ResumableStatePaused)
+	seed("other", keep.ID, "a", storage.ResumableStatePaused)
+
+	if w := probeReqWithPath(r, "DELETE", "/api/v1/projects/"+proj.ID+"/hosts/"+h.ID, tok, nil); w.Code != http.StatusOK {
+		t.Fatalf("DELETE status=%d body=%s", w.Code, w.Body.String())
+	}
+	for _, id := range []string{"running", "paused"} {
+		j, err := db.ResumableJobs().Get(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if j.State != storage.ResumableStateCancelled || j.Error != "host archived" {
+			t.Errorf("job %s = %s / %q, want cancelled / host archived", id, j.State, j.Error)
+		}
+	}
+	if j, _ := db.ResumableJobs().Get(ctx, "other"); j.State != storage.ResumableStatePaused {
+		t.Errorf("other host's job = %s, want paused", j.State)
 	}
 }

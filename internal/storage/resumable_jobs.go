@@ -288,6 +288,34 @@ func (r *ResumableJobsRepo) Cancel(ctx context.Context, id string, at time.Time)
 	return false, nil
 }
 
+// CancelActiveForHost moves every running / paused job of hostID to
+// cancelled with reason recorded in error, and returns the ids it
+// cancelled. Used when the host is archived: its agent will not come
+// back under that host, so a paused job would otherwise wait forever.
+func (r *ResumableJobsRepo) CancelActiveForHost(ctx context.Context, hostID, reason string, at time.Time) ([]string, error) {
+	if hostID == "" {
+		return nil, nil
+	}
+	ms := at.UnixMilli()
+	rows, err := r.db.QueryContext(ctx, `
+		UPDATE resumable_jobs SET state = 'cancelled', error = ?, updated_at = ?, finished_at = ?
+		 WHERE host_id = ? AND state IN ('running','paused')
+		RETURNING id`, reason, ms, ms, hostID)
+	if err != nil {
+		return nil, fmt.Errorf("resumable_jobs: cancel for host: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	ids := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
 // --- schedules ---
 
 const scheduleCols = "id, project_id, agent_id, plugin_id, method, request_json, pause_ms, every, enabled, " +
