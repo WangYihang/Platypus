@@ -96,7 +96,7 @@ export async function PickDirectoryToSave(_title?: string): Promise<string> {
 // project-scoped under /api/v1/projects/:pid/agents/:agent_id/...:
 //   GET    .../fs/read?path=&offset=&length=   → octet-stream
 //   PUT    .../fs/write?path=&append=&mkdirs=  → { bytes_written }
-//   GET    .../fs/list?path=                   → { entries }
+//   GET    .../fs/list?path=&cursor=&limit=    → { entries, next_cursor, complete, paged }
 //   GET    .../fs/stat?path=                   → { entry }
 //   DELETE .../fs/remove?path=&recursive=      → 200 or 502
 //   POST   .../fs/rename?from=&to=             → 200 or 502
@@ -193,8 +193,10 @@ export async function DownloadFolder(
     const stack: string[] = [root];
     while (stack.length > 0) {
         const dir = stack.pop() as string;
-        const list = await ListDir(projectID, sessionHash, dir, 0, 0);
-        for (const entry of list.entries) {
+        // Every page: a folder download must not drop entries past the
+        // first 10,000.
+        const entries = await ListDirAll(projectID, sessionHash, dir);
+        for (const entry of entries) {
             if (entry.error) continue;
             if (entry.isSymlink) continue;
             const child = dir.endsWith("/") ? `${dir}${entry.name}` : `${dir}/${entry.name}`;
@@ -387,6 +389,85 @@ export function adaptEntry(e: V2FileEntry): FileEntryDTO {
     };
 }
 
+// ListDirPage is one page of a directory listing (#409).
+//   - nextCursor: pass back to ListDirPage for the next page; "" on the
+//     last page and from agents that cannot page.
+//   - complete: the listing provably reached the end of the directory.
+//     False with a nextCursor, and when an agent that cannot page
+//     returned exactly its 10,000-entry maximum (it may have cut the
+//     directory there, with no way to ask for the rest).
+//   - paged: the agent honours cursors. False for agents built before
+//     paging, or running a sys-files-read that predates it.
+export interface ListDirPage {
+    entries: FileEntryDTO[];
+    nextCursor: string;
+    complete: boolean;
+    paged: boolean;
+}
+
+export async function ListDirPage(
+    projectID: string,
+    sessionHash: string,
+    path: string,
+    cursor = "",
+    limit = 0,
+): Promise<ListDirPage> {
+    const q = new URLSearchParams({ path });
+    if (cursor) q.set("cursor", cursor);
+    if (limit > 0) q.set("limit", String(limit));
+    const resp = await apiJSON<{
+        entries?: V2FileEntry[];
+        next_cursor?: string;
+        complete?: boolean;
+        paged?: boolean;
+    }>(fsURL(projectID, sessionHash, `list?${q}`));
+    const entries = (resp.entries || []).map(adaptEntry);
+    const nextCursor = resp.next_cursor || "";
+    return {
+        entries,
+        nextCursor,
+        // A server built before paging sends neither field; its
+        // listing is whatever the agent returned, so treat it like an
+        // agent that cannot page: complete unless it hit the cap.
+        complete: resp.complete ?? (nextCursor === "" && entries.length !== LIST_DIR_AGENT_PAGE_MAX),
+        paged: resp.paged ?? false,
+    };
+}
+
+// LIST_DIR_AGENT_PAGE_MAX mirrors the agent's per-reply maximum
+// (internal/api listDirAgentPageMax).
+export const LIST_DIR_AGENT_PAGE_MAX = 10_000;
+
+// ListDirAll pages through a whole directory. Use it for walks that
+// must see every entry (folder download); interactive listings use
+// ListDirPage so a huge directory renders its first page right away.
+// Throws when the agent cannot page and its listing may be cut, rather
+// than silently working from part of the directory.
+export async function ListDirAll(
+    projectID: string,
+    sessionHash: string,
+    path: string,
+): Promise<FileEntryDTO[]> {
+    const out: FileEntryDTO[] = [];
+    let cursor = "";
+    for (;;) {
+        const page = await ListDirPage(projectID, sessionHash, path, cursor);
+        out.push(...page.entries);
+        if (page.nextCursor && page.nextCursor !== cursor) {
+            cursor = page.nextCursor;
+            continue;
+        }
+        if (!page.complete) {
+            throw new Error(
+                `${path}: listing stopped after ${out.length} entries and this agent cannot list the rest; upgrade the agent`,
+            );
+        }
+        return out;
+    }
+}
+
+// ListDir keeps the desktop binding's signature and returns the first
+// page only; eof is false when there is more (or may be more).
 export async function ListDir(
     projectID: string,
     sessionHash: string,
@@ -394,15 +475,8 @@ export async function ListDir(
     _offset: number,
     _limit: number,
 ): Promise<ListDirResult> {
-    // v2 fs/list returns the full directory in a single call; offset/limit
-    // are ignored server-side. The desktop signature is kept so callers
-    // don't need to branch.
-    const q = new URLSearchParams({ path });
-    const resp = await apiJSON<{ entries?: V2FileEntry[] }>(
-        fsURL(projectID, sessionHash, `list?${q}`),
-    );
-    const entries = (resp.entries || []).map(adaptEntry);
-    return { entries, total: entries.length, eof: true };
+    const page = await ListDirPage(projectID, sessionHash, path);
+    return { entries: page.entries, total: page.entries.length, eof: page.complete };
 }
 
 export async function StatFile(projectID: string, sessionHash: string, path: string): Promise<FileEntryDTO> {

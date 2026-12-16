@@ -62,6 +62,7 @@ import { usePreviewPane } from "./usePreviewPane";
 import FilePreview, { SMALL_FILE_LIMIT } from "./FilePreview";
 import FilesChrome, { type FilesChromeHandle } from "./FilesChrome";
 import EmptyDirectoryState from "./EmptyDirectoryState";
+import IncompleteListingNotice from "./IncompleteListingNotice";
 import { pickViewerKind } from "./viewerKind";
 
 interface Props {
@@ -592,7 +593,13 @@ export default function FileBrowser({ projectID, sessionHash, host = null }: Pro
                   selectedEntries.reduce((acc, e) => acc + (e.size || 0), 0),
               )}`
             : ""
-    }${!dir.eof ? ` · first ${dir.entries.length} of ${dir.total}` : ""}`;
+    }${
+        !dir.complete
+            ? ` · ${dir.entries.length.toLocaleString("en-US")} loaded, ${
+                  dir.hasMore ? "more available" : "listing may be incomplete"
+              }`
+            : ""
+    }`;
     const previewExpanded = preview.open && !!previewEntry;
 
     const listing = (
@@ -718,6 +725,16 @@ export default function FileBrowser({ projectID, sessionHash, host = null }: Pro
                     setFilter={setFilter}
                     handleRef={chromeRef}
                 />
+
+                {!dir.complete && !dir.error && (
+                    <IncompleteListingNotice
+                        loaded={dir.entries.length}
+                        hasMore={dir.hasMore}
+                        loadingMore={dir.loadingMore}
+                        loadMoreError={dir.loadMoreError}
+                        onLoadMore={dir.loadMore}
+                    />
+                )}
 
                 {previewExpanded ? (
                     <Split

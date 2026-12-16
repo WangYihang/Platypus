@@ -326,12 +326,11 @@ func (a *App) DownloadFolder(sessionID, remotePath, localDir string) error {
 }
 
 func (a *App) downloadFolderRecursive(sessionID, remoteDir, localDir string) error {
-	const pageLimit = int64(0) // 0 == agent default page size
-	listing, err := a.ListDir(sessionID, remoteDir, 0, pageLimit)
+	entries, err := listAllEntries(a, sessionID, remoteDir)
 	if err != nil {
 		return fmt.Errorf("list %s: %w", remoteDir, err)
 	}
-	for _, e := range listing.Entries {
+	for _, e := range entries {
 		if e.Err != "" {
 			// Surface unreadable children but keep walking — typical
 			// causes are EACCES on /proc or /root and aborting on

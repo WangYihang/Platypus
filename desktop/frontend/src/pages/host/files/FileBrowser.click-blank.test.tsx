@@ -19,18 +19,19 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 // file grid via an uncaught render error) would still trip this test.
 //
 // Mock the Wails App bindings before importing FileBrowser; the
-// platform shim normally ships ListDir / ReadFile / etc., we replace
+// platform shim normally ships ListDirPage / ReadFile / etc., we replace
 // them with vi.fn so the test exercises pure UI behaviour without
 // spinning up an agent.
 vi.mock("@wails/go/app/App", () => ({
-    ListDir: vi.fn(async () => ({
+    ListDirPage: vi.fn(async () => ({
         entries: [
             { name: "Photos", size: 0, mode: 0o755, modTimeUnix: 0, isDir: true, isSymlink: false },
             { name: "screenshot.png", size: 207 * 1024, mode: 0o644, modTimeUnix: 0, isDir: false, isSymlink: false, mime: "image/png" },
             { name: "find.json", size: 881 * 1024, mode: 0o644, modTimeUnix: 0, isDir: false, isSymlink: false, mime: "application/json" },
         ],
-        total: 3,
-        eof: true,
+        nextCursor: "",
+        complete: true,
+        paged: true,
     })),
     ReadFile: vi.fn(async () => new Uint8Array([0x89, 0x50, 0x4e, 0x47])),
     WriteFile: vi.fn(async () => undefined),

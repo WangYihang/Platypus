@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 
-import { ListDir } from "@wails/go/app/App";
+import { ListDirPage } from "@wails/go/app/App";
 import { useOnValueChange } from "../../../lib/useOnValueChange";
 import type { FileEntryDTO } from "@wails/go/app/App";
 
@@ -12,6 +12,12 @@ import type { FileEntryDTO } from "@wails/go/app/App";
 // directories and back is instant after the first visit, with a
 // background refetch behind it.
 //
+// Large directories come in pages (#409): the first page loads with
+// the path, loadMore() appends the next one. `complete` is false while
+// the loaded entries may not be the whole directory, either because
+// there is a next page (hasMore) or because the agent cannot page and
+// may have cut the listing (hasMore false).
+//
 // Why a custom localStorage key instead of `lib/preferences`? The
 // path is per-session-hash; the typed registry's keys are global,
 // and adding a Map<sessionHash, path> there would just move the
@@ -19,15 +25,6 @@ import type { FileEntryDTO } from "@wails/go/app/App";
 // surgical.
 
 const LAST_DIR_KEY = (sessionHash: string) => `platypus:lastDir:${sessionHash}`;
-
-export interface DirectoryState {
-    path: string;
-    entries: FileEntryDTO[];
-    total: number;
-    eof: boolean;
-    loading: boolean;
-    error: string | null;
-}
 
 function readSavedPath(sessionHash: string, fallback: string): string {
     try {
@@ -64,9 +61,20 @@ export function useDirectory(projectID: string, sessionHash: string, initialPath
 
     const queryKey = ["directory", projectID, sessionHash, path] as const;
 
-    const { data, isFetching: loading, error, refetch } = useQuery({
+    const {
+        data,
+        isFetching,
+        isFetchingNextPage,
+        error,
+        refetch,
+        fetchNextPage,
+        hasNextPage,
+        isFetchNextPageError,
+    } = useInfiniteQuery({
         queryKey,
-        queryFn: () => ListDir(projectID, sessionHash, path, 0, 0),
+        queryFn: ({ pageParam }) => ListDirPage(projectID, sessionHash, path, pageParam),
+        initialPageParam: "",
+        getNextPageParam: (last) => last.nextCursor || undefined,
         // The directory contents are scoped to a live session — once
         // we leave, the cache value goes stale instantly. Keep the
         // entry around briefly so a quick "Up → re-cd same dir"
@@ -80,6 +88,9 @@ export function useDirectory(projectID: string, sessionHash: string, initialPath
         // the entries explicitly via `setState({...s, loading:true})`.
         placeholderData: keepPreviousData,
     });
+    // Loading a further page is not a reload of the listing: the
+    // toolbar spinner and the empty-state check only follow the latter.
+    const loading = isFetching && !isFetchingNextPage;
 
     useEffect(() => {
         if (data) writeSavedPath(sessionHash, path);
@@ -160,12 +171,28 @@ export function useDirectory(projectID: string, sessionHash: string, initialPath
 
     // Provide a typed errorString for backwards-compatible call sites
     // that render `error` as a string.
-    const errorString =
+    // A failed "load more" keeps the loaded entries on screen and is
+    // reported as loadMoreError; only a failed (re)load of the listing
+    // itself is `error`.
+    const errorText =
         error == null
             ? null
             : String(error instanceof Error ? error.message : error);
+    const errorString = isFetchNextPageError ? null : errorText;
+    const loadMoreError = isFetchNextPageError ? errorText : null;
 
-    const entries = useMemo(() => data?.entries ?? [], [data?.entries]);
+    const pages = data?.pages;
+    const entries = useMemo<FileEntryDTO[]>(
+        () => (pages ? pages.flatMap((p) => p.entries) : []),
+        [pages],
+    );
+    const lastPage = pages?.[pages.length - 1];
+    const hasMore = !!hasNextPage;
+    const complete = lastPage ? lastPage.complete && !hasMore : true;
+
+    const loadMore = useCallback(() => {
+        if (!isFetchingNextPage) void fetchNextPage();
+    }, [fetchNextPage, isFetchingNextPage]);
 
     // Memoised as a whole. Every consumer of this hook puts the
     // returned object, or something derived from it, into a dependency
@@ -182,8 +209,11 @@ export function useDirectory(projectID: string, sessionHash: string, initialPath
         () => ({
             path,
             entries,
-            total: data?.total ?? 0,
-            eof: data?.eof ?? true,
+            complete,
+            hasMore,
+            loadMore,
+            loadingMore: isFetchingNextPage,
+            loadMoreError,
             loading,
             error: errorString,
             cd,
@@ -196,8 +226,11 @@ export function useDirectory(projectID: string, sessionHash: string, initialPath
         [
             path,
             entries,
-            data?.total,
-            data?.eof,
+            complete,
+            hasMore,
+            loadMore,
+            isFetchingNextPage,
+            loadMoreError,
             loading,
             errorString,
             cd,

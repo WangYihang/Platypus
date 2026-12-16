@@ -32,6 +32,27 @@ type fsClient interface {
 	ReadFile(sessionID, path string, offset, size int64) ([]byte, error)
 }
 
+// listAllEntries pages through a directory with ListDir's offset/EOF
+// contract until EOF, so a walk never stops at the first page of a
+// large directory (#409). A page that is empty before EOF is an error:
+// the listing cannot make progress and its result would be partial.
+func listAllEntries(c fsClient, sessionID, dir string) ([]FileEntryDTO, error) {
+	var out []FileEntryDTO
+	for {
+		page, err := c.ListDir(sessionID, dir, int64(len(out)), 0)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, page.Entries...)
+		if page.EOF {
+			return out, nil
+		}
+		if len(page.Entries) == 0 {
+			return nil, fmt.Errorf("listing stopped after %d entries before the end of the directory", len(out))
+		}
+	}
+}
+
 // DownloadArchive packages one or more remote paths into a single
 // archive file on disk. Each remote file is read in archiveChunkSize
 // chunks and streamed straight into the archive writer (which itself
@@ -138,11 +159,11 @@ func writeTarEntry(
 		if err := tw.WriteHeader(hdr); err != nil {
 			return fmt.Errorf("tar header %s: %w", archivePath, err)
 		}
-		listing, err := c.ListDir(sessionID, remotePath, 0, 0)
+		entries, err := listAllEntries(c, sessionID, remotePath)
 		if err != nil {
 			return fmt.Errorf("list %s: %w", remotePath, err)
 		}
-		for _, e := range listing.Entries {
+		for _, e := range entries {
 			if e.Err != "" {
 				// Surface the unreadable child in the archive as a
 				// 0-byte placeholder named with a "[unreadable]"
@@ -217,11 +238,11 @@ func writeZipEntry(
 		if _, err := zw.Create(archivePath + "/"); err != nil {
 			return fmt.Errorf("zip dir %s: %w", archivePath, err)
 		}
-		listing, err := c.ListDir(sessionID, remotePath, 0, 0)
+		entries, err := listAllEntries(c, sessionID, remotePath)
 		if err != nil {
 			return fmt.Errorf("list %s: %w", remotePath, err)
 		}
-		for _, e := range listing.Entries {
+		for _, e := range entries {
 			if e.Err != "" || e.IsSymlink {
 				continue
 			}

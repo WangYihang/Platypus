@@ -25,6 +25,9 @@ import (
 type memFS struct {
 	files     map[string]*memFile
 	readCalls []int64
+	// pageSize > 0 makes ListDir return at most that many entries per
+	// call, honouring offset, like a server paging a large directory.
+	pageSize int
 }
 
 type memFile struct {
@@ -73,7 +76,7 @@ func (m *memFS) StatFile(_, p string) (FileEntryDTO, error) {
 	}, nil
 }
 
-func (m *memFS) ListDir(_, dir string, _, _ int64) (ListDirResult, error) {
+func (m *memFS) ListDir(_, dir string, offset, _ int64) (ListDirResult, error) {
 	d, ok := m.files[dir]
 	if !ok || !d.isDir {
 		return ListDirResult{}, fmt.Errorf("list %s: not a directory", dir)
@@ -101,7 +104,15 @@ func (m *memFS) ListDir(_, dir string, _, _ int64) (ListDirResult, error) {
 		})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
-	return ListDirResult{Entries: out, Total: int64(len(out)), EOF: true}, nil
+	total := int64(len(out))
+	if m.pageSize > 0 {
+		out = out[min(offset, total):]
+		if len(out) > m.pageSize {
+			out = out[:m.pageSize]
+		}
+		return ListDirResult{Entries: out, Total: total, EOF: offset+int64(len(out)) >= total}, nil
+	}
+	return ListDirResult{Entries: out, Total: total, EOF: true}, nil
 }
 
 func (m *memFS) ReadFile(_, p string, off, size int64) ([]byte, error) {
@@ -355,5 +366,27 @@ func TestApp_DownloadArchive_WritesToDisk(t *testing.T) {
 	}
 	if len(b) < 2 || b[0] != 0x1f || b[1] != 0x8b {
 		t.Errorf("expected gzip magic at start, got % x", b[:min(2, len(b))])
+	}
+}
+
+// A directory larger than one ListDir page is archived whole: the walk
+// pages to EOF instead of stopping after the first page (#409).
+func TestWriteArchive_PagesLargeDirectory(t *testing.T) {
+	fs := newMemFS()
+	fs.pageSize = 2
+	for i := 0; i < 5; i++ {
+		fs.addFile(fmt.Sprintf("/data/f%d.txt", i), []byte{byte('a' + i)})
+	}
+
+	var buf bytes.Buffer
+	if err := writeArchive(fs, "sid", []string{"/data"}, &buf, "tar"); err != nil {
+		t.Fatalf("writeArchive: %v", err)
+	}
+	got := readArchiveTar(t, tar.NewReader(&buf))
+	for i := 0; i < 5; i++ {
+		name := fmt.Sprintf("data/f%d.txt", i)
+		if got[name] != string(rune('a'+i)) {
+			t.Errorf("%s = %q; entries: %v", name, got[name], keysOf(got))
+		}
 	}
 }
