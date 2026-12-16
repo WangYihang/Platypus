@@ -3,13 +3,14 @@ package api
 import (
 	"context"
 	"crypto/x509"
+	"fmt"
 
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// ProjectsCAPool returns the closure AgentLinkHandler uses to
-// validate agent client certificates. The closure rebuilds the
+// ProjectsCAPool returns the closure the mesh link handler uses to
+// validate peer client certificates. The closure rebuilds the
 // x509.CertPool on every call so that newly-created projects — and
 // rotated CAs — become trust anchors without a server restart.
 //
@@ -43,5 +44,22 @@ func ProjectsCAPool(db *storage.DB) CertPoolFunc {
 			}
 		}
 		return pool
+	}
+}
+
+// ProjectCA returns the ProjectCAFunc the agent link uses: the trust
+// pool for one project's CA, read fresh on every handshake so a CA
+// created or rotated at runtime takes effect immediately.
+func ProjectCA(db *storage.DB) ProjectCAFunc {
+	return func(ctx context.Context, projectID string) (*x509.CertPool, error) {
+		ca, err := db.ProjectCA().Get(ctx, projectID)
+		if err != nil {
+			return nil, err
+		}
+		pool := x509.NewCertPool()
+		if !pool.AppendCertsFromPEM([]byte(ca.CertPEM)) {
+			return nil, fmt.Errorf("project %s: CA PEM does not parse", projectID)
+		}
+		return pool, nil
 	}
 }

@@ -130,5 +130,5 @@ explains what's in scope and how to report privately.
 Worth knowing before you change agent- or plugin-side code: the plugin
 sandbox's filesystem allowlist (`internal/agent/plugin/host_fs.go`,
 `host_fs_write.go`) is a real security boundary, and so is enrollment
-and the mTLS setup between agent and server. Changes there get read
+and the agent link handshake between agent and server. Changes there get read
 closely, and they need tests.

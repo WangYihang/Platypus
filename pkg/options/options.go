@@ -9,6 +9,7 @@
 package options
 
 import (
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"os"
@@ -28,6 +29,13 @@ type Options struct {
 	RemotePort int
 	DataDir    string
 
+	// ServerKey is the server's Noise static public key the install
+	// command pins (base64url). Empty on restarts.
+	ServerKey string
+	// TLSCAPEM is an optional extra CA bundle (PEM) trusted for the
+	// outer HTTPS hop in addition to the system roots.
+	TLSCAPEM []byte
+
 	MeshListen            string
 	MeshPeers             []string
 	MeshAdvertise         []string
@@ -41,6 +49,9 @@ const (
 	EnvInstallTokenFile = "PLATYPUS_INSTALL_TOKEN_FILE"
 	EnvServerAddr       = "PLATYPUS_SERVER"
 	EnvDataDir          = "PLATYPUS_DATA_DIR"
+	EnvServerKey        = "PLATYPUS_SERVER_KEY"
+	EnvTLSCA            = "PLATYPUS_TLS_CA"
+	EnvTLSCAFile        = "PLATYPUS_TLS_CA_FILE"
 )
 
 var (
@@ -54,6 +65,12 @@ type cli struct {
 	TokenFile string `name:"install-token-file" env:"PLATYPUS_INSTALL_TOKEN_FILE" placeholder:"PATH" help:"Read the install token from this file (trailing newline trimmed), e.g. a Docker or Kubernetes secret. Mutually exclusive with the positional token / PLATYPUS_INSTALL_TOKEN."`
 
 	Server string `name:"server" env:"PLATYPUS_SERVER" placeholder:"HOST:PORT" help:"Server endpoint. Falls back to the embedded prefix in --install-token (when present) or persisted state."`
+
+	ServerKey string `name:"server-key" env:"PLATYPUS_SERVER_KEY" placeholder:"KEY" help:"The server's link public key (base64url), as printed in the install command. Pinned at first enrollment: the agent only enrolls with, and links to, a server holding this key, whatever TLS proxy sits in between. Not needed after enrollment."`
+
+	TLSCA string `name:"tls-ca" env:"PLATYPUS_TLS_CA" placeholder:"BASE64-PEM" help:"Extra CA certificate(s) for the HTTPS connection to the server, base64-encoded PEM, trusted in addition to the system roots. Only needed when the server (or a proxy in front of it) uses a private CA. Persisted at enrollment."`
+
+	TLSCAFile string `name:"tls-ca-file" env:"PLATYPUS_TLS_CA_FILE" placeholder:"PATH" help:"Like --tls-ca, but read PEM from this file."`
 
 	DataDir string `name:"data-dir" env:"PLATYPUS_DATA_DIR" placeholder:"PATH" help:"Persistent state root. Defaults to ~/.platypus/agent (or /var/lib/platypus when running as root)."`
 
@@ -98,8 +115,15 @@ func parseArgs(argv []string) (*Options, error) {
 		return nil, err
 	}
 
+	tlsCA, err := resolveTLSCA(c.TLSCA, c.TLSCAFile)
+	if err != nil {
+		return nil, err
+	}
+
 	opts := &Options{
 		Token:                 token,
+		ServerKey:             strings.TrimSpace(c.ServerKey),
+		TLSCAPEM:              tlsCA,
 		DataDir:               c.DataDir,
 		MeshListen:            c.MeshListen,
 		MeshPeers:             append([]string(nil), c.MeshPeers...),
@@ -126,6 +150,28 @@ func parseArgs(argv []string) (*Options, error) {
 		}
 	}
 	return opts, nil
+}
+
+// resolveTLSCA returns the PEM bytes of the extra outer-TLS CA from
+// either the base64 value or the file (not both).
+func resolveTLSCA(b64, path string) ([]byte, error) {
+	switch {
+	case b64 != "" && path != "":
+		return nil, errors.New("--tls-ca and --tls-ca-file are mutually exclusive")
+	case path != "":
+		b, err := os.ReadFile(path) //nolint:gosec // operator-supplied path
+		if err != nil {
+			return nil, fmt.Errorf("--tls-ca-file: %w", err)
+		}
+		return b, nil
+	case b64 != "":
+		b, err := base64.StdEncoding.DecodeString(strings.TrimSpace(b64))
+		if err != nil {
+			return nil, fmt.Errorf("--tls-ca: not base64: %w", err)
+		}
+		return b, nil
+	}
+	return nil, nil
 }
 
 // splitTokenWithServer parses a "host:port@<token>" prefix off the

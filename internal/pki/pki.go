@@ -315,7 +315,8 @@ type ServerCertResult struct {
 // This is the counterpart to IssueAgentCert for the "who watches the
 // watcher" problem: without it the ingress falls back to a stand-alone
 // self-signed leaf which nothing in the agent trust graph chains to,
-// and agents with PLATYPUS_PROJECT_CA set refuse the handshake.
+// and agents would need a separately distributed TLS CA for the
+// HTTPS hop.
 func (s *Service) IssueServerCert(ctx context.Context, projectID string, hosts []string, issuedByUser string) (*ServerCertResult, error) {
 	if len(hosts) == 0 {
 		return nil, errors.New("pki: IssueServerCert: hosts must be non-empty")

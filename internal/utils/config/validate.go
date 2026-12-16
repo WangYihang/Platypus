@@ -32,6 +32,7 @@ func (o *Options) Check() error {
 		o.validateLLMBaseURL,
 		o.validatePluginIndex,
 		o.validateDurations,
+		o.validateAgentHostnames,
 	}
 	var errs []error
 	for _, check := range checks {
@@ -156,6 +157,20 @@ func checkURL(raw string, schemes ...string) error {
 func (o *Options) validateDurations() error {
 	if o.ResumablePause < 0 {
 		return fmt.Errorf("--resumable-pause (PLATYPUS_RESUMABLE_PAUSE) %s: must not be negative", o.ResumablePause)
+	}
+	return nil
+}
+
+// validateAgentHostnames accepts bare hostnames or IP literals: no
+// scheme, path, port or whitespace.
+func (o *Options) validateAgentHostnames() error {
+	for _, h := range o.AgentHostnames {
+		if strings.TrimSpace(h) == "" || strings.ContainsAny(h, " \t/@") {
+			return fmt.Errorf("--agent-hostname (PLATYPUS_AGENT_HOSTNAMES) %q: must be a bare hostname or IP address, e.g. platypus.example.com", h)
+		}
+		if _, _, err := net.SplitHostPort(h); err == nil {
+			return fmt.Errorf("--agent-hostname (PLATYPUS_AGENT_HOSTNAMES) %q: drop the port; give the hostname only", h)
+		}
 	}
 	return nil
 }

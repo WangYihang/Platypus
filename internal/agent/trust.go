@@ -1,58 +1,78 @@
 package agent
 
 import (
+	"crypto/tls"
 	"crypto/x509"
-	"encoding/base64"
 	"encoding/pem"
 	"errors"
-	"fmt"
 )
 
-// ProjectCAEnvVar is the name of the environment variable the install
-// script populates with the project's trust anchor. The value is a
-// base64-encoded PEM CERTIFICATE block; agents load it on startup to
-// pin the server's TLS chain (killing InsecureSkipVerify on the
-// agent→server hop).
-const ProjectCAEnvVar = "PLATYPUS_PROJECT_CA"
+// ALPNAgent is the ALPN value the agent advertises on its outbound
+// HTTPS connections. WebSocket over h2 needs extended CONNECT (which
+// coder/websocket doesn't implement), so we pin http/1.1.
+const ALPNAgent = "http/1.1"
 
-// Sentinel errors returned by LoadProjectCA. Callers (the dialer,
-// logging) branch on these to produce useful messages without having
-// to string-match.
-var (
-	ErrProjectCABadBase64 = errors.New("agent: PLATYPUS_PROJECT_CA is not valid base64")
-	ErrProjectCABadPEM    = errors.New("agent: PLATYPUS_PROJECT_CA does not contain a CERTIFICATE PEM block")
-	ErrProjectCABadCert   = errors.New("agent: PLATYPUS_PROJECT_CA PEM is not a parseable x509 certificate")
-)
+// ErrTLSCANoCerts is returned when an extra outer-TLS CA bundle holds
+// no parseable CERTIFICATE block.
+var ErrTLSCANoCerts = errors.New("agent: TLS CA bundle holds no valid CERTIFICATE block")
 
-// LoadProjectCA parses the base64-wrapped PEM value the install
-// script sets in PLATYPUS_PROJECT_CA. Returns a fresh *x509.CertPool
-// containing only that anchor, or (nil, nil) when the env var is
-// empty (legacy installs that predate the v2 enroll flow).
-//
-// The caller is expected to read os.Getenv("PLATYPUS_PROJECT_CA")
-// and pass it in; tests inject the value directly to avoid t.Setenv
-// gymnastics.
-func LoadProjectCA(envValue string) (*x509.CertPool, error) {
-	if envValue == "" {
-		return nil, nil
+// OuterTLSConfig returns the TLS configuration for the agent's HTTPS
+// hop to the server (enrollment, the agent link WebSocket, upgrade
+// downloads). That hop may end at any TLS-terminating proxy, ingress
+// or CDN, so it is ordinary web PKI: the system roots, plus extraCAPEM
+// when the server (or an internal proxy) uses a private CA. Server
+// identity is not established here but by the pinned Noise server key
+// inside the link and the enrollment exchange.
+func OuterTLSConfig(extraCAPEM []byte) (*tls.Config, error) {
+	cfg := &tls.Config{
+		MinVersion: tls.VersionTLS12,
+		NextProtos: []string{ALPNAgent},
 	}
-
-	decoded, err := base64.StdEncoding.DecodeString(envValue)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrProjectCABadBase64, err)
+	if len(extraCAPEM) == 0 {
+		return cfg, nil // nil RootCAs = system roots
 	}
-
-	block, _ := pem.Decode(decoded)
-	if block == nil || block.Type != "CERTIFICATE" {
-		return nil, ErrProjectCABadPEM
+	pool, err := x509.SystemCertPool()
+	if err != nil || pool == nil {
+		pool = x509.NewCertPool()
 	}
-
-	cert, err := x509.ParseCertificate(block.Bytes)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrProjectCABadCert, err)
+	if !appendCerts(pool, extraCAPEM) {
+		return nil, ErrTLSCANoCerts
 	}
+	cfg.RootCAs = pool
+	return cfg, nil
+}
 
-	pool := x509.NewCertPool()
-	pool.AddCert(cert)
-	return pool, nil
+// appendCerts adds every parseable CERTIFICATE block in pemBytes to
+// pool and reports whether at least one was added.
+func appendCerts(pool *x509.CertPool, pemBytes []byte) bool {
+	added := false
+	for rest := pemBytes; ; {
+		var block *pem.Block
+		block, rest = pem.Decode(rest)
+		if block == nil {
+			return added
+		}
+		if block.Type != "CERTIFICATE" {
+			continue
+		}
+		cert, err := x509.ParseCertificate(block.Bytes)
+		if err != nil {
+			continue
+		}
+		pool.AddCert(cert)
+		added = true
+	}
+}
+
+// ResolveTLSCA picks the extra outer-TLS CA to use: the explicitly
+// configured bundle when there is one, otherwise the one the active
+// enrollment under root persisted at install time.
+func ResolveTLSCA(root string, explicit []byte) []byte {
+	if len(explicit) > 0 {
+		return explicit
+	}
+	if id, err := LoadActiveIdentity(root); err == nil {
+		return id.TLSCAPEM
+	}
+	return nil
 }

@@ -167,7 +167,7 @@ func TestRenderBundleCommandsFor_KeysMatchScript(t *testing.T) {
 	const url = "https://example.test/api/v1/install/dl_abc.def"
 	for _, target := range []string{"linux", "darwin", "windows", ""} {
 		scriptInsecure, scriptStrict, _, _ := renderInstallCommandsFor(url, target)
-		bundleInsecure, bundleStrict, _, _ := renderBundleCommandsFor(url, target)
+		bundleInsecure, bundleStrict, _, _ := renderBundleCommandsFor(url, target, "")
 		assertKeys(t, bundleInsecure, mapKeys(scriptInsecure))
 		assertKeys(t, bundleStrict, mapKeys(scriptStrict))
 	}
@@ -204,4 +204,27 @@ func mapKeys(m map[string]string) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// Bundle commands pin the server key from the copied command itself:
+// --server-key beats the key inside the (possibly unverified) bundle
+// download.
+func TestRenderBundleCommandsFor_PinServerKey(t *testing.T) {
+	const url = "https://example.test/api/v1/install/dl_abc.def?format=bundle"
+	const key = "AbCd-_0123456789abcdefghijklmnopqrstuvwxyzAB"
+	for _, target := range []string{"linux", "windows"} {
+		insecure, strict, _, _ := renderBundleCommandsFor(url, target, key)
+		for name, cmd := range insecure {
+			assertContains(t, target+"/"+name+"/insecure", cmd, "--server-key "+key+" ")
+		}
+		for name, cmd := range strict {
+			assertContains(t, target+"/"+name+"/strict", cmd, "--server-key "+key+" ")
+		}
+	}
+	scriptInsecure, _, _, _ := renderInstallCommandsFor(url, "linux")
+	for name, cmd := range scriptInsecure {
+		if strings.Contains(cmd, "--server-key") {
+			t.Errorf("script command %s carries --server-key: %q", name, cmd)
+		}
+	}
 }

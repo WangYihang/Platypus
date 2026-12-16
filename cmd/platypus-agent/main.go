@@ -2,9 +2,7 @@ package main
 
 import (
 	"context"
-	"crypto/tls"
 	"crypto/x509"
-	"encoding/base64"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -57,12 +55,11 @@ func main() {
 	}
 
 	// Self-contained install bundle: when the user pasted a
-	// `pinst_<base64>` token, expand it into the equivalent (token +
-	// server + CA bytes) trio so the rest of bootstrap stays
-	// unchanged. Explicit --server still wins — escape hatch for an
+	// `pinst_<base64>` token, expand it into the equivalent token,
+	// server, server key and TLS CA so the rest of bootstrap stays
+	// unchanged. Explicit flags still win — escape hatch for an
 	// admin debugging an unrelated server.
-	bundleCAOverride, err := expandInstallBundle(opts)
-	if err != nil {
+	if err := expandInstallBundle(opts); err != nil {
 		printUsage(err)
 		os.Exit(1)
 	}
@@ -162,34 +159,10 @@ func main() {
 		ctx,
 	)
 
-	// Bundle-expanded CA bytes win over the env-var path: the bundle
-	// is the most specific source for "this enrollment's project CA".
-	// Falls back to PLATYPUS_PROJECT_CA when no bundle was supplied.
-	var caPEM []byte
-	var caPool *x509.CertPool
-	if len(bundleCAOverride) > 0 {
-		caPEM = bundleCAOverride
-		caPool = x509.NewCertPool()
-		if !caPool.AppendCertsFromPEM(caPEM) {
-			logger.Error("install bundle CA: no valid CERTIFICATE blocks")
-			os.Exit(1)
-		}
-	} else {
-		caEnv := os.Getenv(agent.ProjectCAEnvVar)
-		caPool, err = agent.LoadProjectCA(caEnv)
-		if err != nil {
-			logger.Error("parse project CA env var", slog.String("error", err.Error()))
-			os.Exit(1)
-		}
-		if caEnv != "" {
-			decoded, decodeErr := base64.StdEncoding.DecodeString(caEnv)
-			if decodeErr != nil {
-				logger.Error("decode project CA env var", slog.String("error", decodeErr.Error()))
-				os.Exit(1)
-			}
-			caPEM = decoded
-		}
-	}
+	// Extra CA for the outer HTTPS hop: the one given on the command
+	// line, else the one persisted at enrollment. System roots are
+	// always trusted; server identity rests on the pinned link key.
+	tlsCAPEM := agent.ResolveTLSCA(identityDir, opts.TLSCAPEM)
 
 	// Bootstrap can run before the agent has any persisted identity
 	// (fresh install) so we promote agent_id into the log base fields
@@ -235,8 +208,8 @@ func main() {
 			ServerURL:       fmt.Sprintf("wss://%s/api/v1/agent/link", endpoint),
 			EnrollURL:       fmt.Sprintf("https://%s", endpoint),
 			PAT:             opts.Token,
-			ProjectCAPEM:    caPEM,
-			ProjectCA:       caPool,
+			ServerKey:       opts.ServerKey,
+			TLSCAPEM:        opts.TLSCAPEM,
 			Hostname:        hostname,
 			BuildVersion:    version.Version,
 			BuildCommit:     version.Commit,
@@ -258,11 +231,13 @@ func main() {
 				return err
 			}
 			// Hard reject: the cert is dead from the server's
-			// perspective. Stop retrying — backoff.Permanent breaks
-			// the loop.
-			if errors.Is(err, link.ErrApprovalRejected) {
-				logger.Error("agent enrollment rejected by administrator; the locally-stored cert is no longer accepted; obtain a fresh install token and re-enroll",
+			// perspective (rejected, revoked, wrong project) or the
+			// agent has no server key to authenticate the server.
+			// Stop retrying — backoff.Permanent breaks the loop.
+			if errors.Is(err, link.ErrApprovalRejected) || errors.Is(err, link.ErrLinkDenied) || errors.Is(err, agent.ErrNoServerKey) {
+				logger.Error("agent cannot link to the server; obtain a fresh install command and re-enroll",
 					slog.String("endpoint", endpoint),
+					slog.String("error", err.Error()),
 				)
 				return backoff.Permanent(err)
 			}
@@ -309,7 +284,7 @@ func main() {
 				ListConfigAuditors: pluginbridge.ListConfigAuditors(pluginRegistry),
 				PluginCall:         pluginRegistry.Invoke,
 			},
-			Upgrade:      buildUpgradeHandler(logger, fmt.Sprintf("https://%s", endpoint), caPool),
+			Upgrade:      buildUpgradeHandler(logger, fmt.Sprintf("https://%s", endpoint), tlsCAPEM),
 			PluginMgmt:   pluginRegistry.HandleMgmt,
 			PluginStream: pluginRegistry.DispatchStream,
 		})
@@ -447,7 +422,8 @@ func certPoolFromPEM(caPEM []byte) (*x509.CertPool, error) {
 }
 
 // buildUpgradeHandler wires an UpgradeRunner against this binary's
-// resolved path, the project CA pool, and the baked-in signing
+// resolved path, the outer-TLS trust (system roots + optional extra
+// CA), and the baked-in signing
 // pubkey. Returns a UpgradeHandler closure suitable for
 // AgentHandlerDeps.Upgrade.
 //
@@ -457,7 +433,7 @@ func certPoolFromPEM(caPEM []byte) (*x509.CertPool, error) {
 // pubkey (release pipeline didn't sign), or os.Executable failed.
 // Both cases are logged once at startup so operators see the
 // degraded mode without trawling the wire.
-func buildUpgradeHandler(logger *slog.Logger, distributorBaseURL string, caPool *x509.CertPool) agent.UpgradeHandler {
+func buildUpgradeHandler(logger *slog.Logger, distributorBaseURL string, tlsCAPEM []byte) agent.UpgradeHandler {
 	if agent.SigningPublicKey == "" {
 		logger.Warn("self-upgrade disabled: AGENT_SIGNING_PUBKEY not baked into this build (build with -ldflags '-X github.com/WangYihang/Platypus/internal/agent.SigningPublicKey=<base64-pubkey>')")
 		return nil
@@ -470,7 +446,7 @@ func buildUpgradeHandler(logger *slog.Logger, distributorBaseURL string, caPool 
 	}
 	runner := &agent.UpgradeRunner{
 		DistributorBaseURL:  distributorBaseURL,
-		HTTPClient:          newDistributorHTTPClient(caPool),
+		HTTPClient:          newDistributorHTTPClient(logger, tlsCAPEM),
 		SigningPublicKeyB64: agent.SigningPublicKey,
 		BinaryPath:          binPath,
 		ExitFn:              os.Exit,
@@ -478,20 +454,26 @@ func buildUpgradeHandler(logger *slog.Logger, distributorBaseURL string, caPool 
 	return runner.Handle
 }
 
-// newDistributorHTTPClient mirrors the TLS posture of EnrollClient:
-// project CA in the root pool, http/1.1 only, generous timeout
+// newDistributorHTTPClient uses ordinary HTTPS trust — system roots
+// plus the optional extra CA — like the rest of the agent's outer
+// hop. Authenticity of what it downloads rests on the manifest and
+// artifact signatures (SigningPublicKey), not on the TLS peer, so the
+// download works through any TLS-terminating proxy. Generous timeout
 // because artifact downloads can run minutes on slow links. Reused
 // across all phases of one upgrade so the manifest, signature, and
 // artifact GETs share a single TLS handshake.
-func newDistributorHTTPClient(caPool *x509.CertPool) *http.Client {
+func newDistributorHTTPClient(logger *slog.Logger, tlsCAPEM []byte) *http.Client {
+	tlsCfg, err := agent.OuterTLSConfig(tlsCAPEM)
+	if err != nil {
+		logger.Warn("self-upgrade: ignoring unusable extra TLS CA; using system roots",
+			slog.String("error", err.Error()))
+		tlsCfg, _ = agent.OuterTLSConfig(nil)
+	}
 	return &http.Client{
 		Timeout: 10 * time.Minute, // big binaries on slow links
 		Transport: &http.Transport{
-			TLSClientConfig: &tls.Config{
-				MinVersion: tls.VersionTLS12,
-				RootCAs:    caPool,
-				NextProtos: []string{"http/1.1"},
-			},
+			Proxy:           http.ProxyFromEnvironment,
+			TLSClientConfig: tlsCfg,
 		},
 	}
 }
@@ -514,7 +496,8 @@ func agentIDFromURIs(uris []*url.URL) string {
 // projectIDFromURIs is the project_id companion to agentIDFromURIs.
 // Lets the agent side derive the project from the enrolled cert
 // without an extra config flag — the same data the server side
-// already pins via mTLS chain validation.
+// already checks when it verifies the cert carried in the link
+// handshake.
 func projectIDFromURIs(uris []*url.URL) string {
 	for _, u := range uris {
 		if u == nil || u.Scheme != "platypus" || u.Host != "project" {
@@ -526,20 +509,18 @@ func projectIDFromURIs(uris []*url.URL) string {
 }
 
 // expandInstallBundle inspects opts.Token for the `pinst_` prefix
-// and, when present, replaces opts.Token / opts.RemoteHost /
-// opts.RemotePort with the bundle's contents and returns the bundle's
-// CA PEM bytes for the caller to plug into the TLS path. Explicit
-// --server (or PLATYPUS_SERVER) wins over the bundle's server endpoint.
+// and, when present, replaces opts.Token with the bundle's PAT and
+// fills opts.RemoteHost / RemotePort, opts.ServerKey and opts.TLSCAPEM
+// from the bundle where the operator didn't set them explicitly.
 //
-// Returns nil bytes (and no error) when no bundle was supplied, so
-// the legacy code path stays a no-op.
-func expandInstallBundle(opts *options.Options) ([]byte, error) {
+// No-op (nil error) when no bundle was supplied.
+func expandInstallBundle(opts *options.Options) error {
 	if !installbundle.Looks(opts.Token) {
-		return nil, nil
+		return nil
 	}
 	b, err := installbundle.Decode(opts.Token)
 	if err != nil {
-		return nil, fmt.Errorf("install bundle: %w", err)
+		return fmt.Errorf("install bundle: %w", err)
 	}
 	opts.Token = b.PAT
 	if opts.RemoteHost == "" || opts.RemotePort == 0 {
@@ -547,12 +528,18 @@ func expandInstallBundle(opts *options.Options) ([]byte, error) {
 		// didn't override on the CLI / env var.
 		host, port, err := splitBundleHostPort(b.Server)
 		if err != nil {
-			return nil, fmt.Errorf("install bundle: %w", err)
+			return fmt.Errorf("install bundle: %w", err)
 		}
 		opts.RemoteHost = host
 		opts.RemotePort = port
 	}
-	return []byte(b.CACertPEM), nil
+	if opts.ServerKey == "" {
+		opts.ServerKey = b.ServerKey
+	}
+	if len(opts.TLSCAPEM) == 0 && b.TLSCAPEM != "" {
+		opts.TLSCAPEM = []byte(b.TLSCAPEM)
+	}
+	return nil
 }
 
 // splitBundleHostPort splits a "host:port" string. Mirrors the
@@ -579,8 +566,10 @@ func splitBundleHostPort(s string) (string, int, error) {
 func printUsage(err error) {
 	fmt.Fprintln(os.Stderr, "platypus-agent — connect a host to a Platypus server")
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, "First-run bootstrap needs both an install token and a server address.")
-	fmt.Fprintln(os.Stderr, "Pass them as: platypus-agent --server HOST:PORT <install-token>")
+	fmt.Fprintln(os.Stderr, "First-run bootstrap needs an install token, the server address and the")
+	fmt.Fprintln(os.Stderr, "server's link key (all three are in the install command from the Web UI).")
+	fmt.Fprintln(os.Stderr, "Pass them as: platypus-agent --server HOST:PORT --server-key KEY <install-token>")
+	fmt.Fprintln(os.Stderr, "Or as a single install bundle: platypus-agent pinst_...")
 	fmt.Fprintln(os.Stderr, "Or as a single token from the Web UI: platypus-agent <HOST:PORT@token>")
 	fmt.Fprintln(os.Stderr, "Or via env: "+options.EnvServerAddr+" + "+options.EnvInstallToken)
 	fmt.Fprintln(os.Stderr)

@@ -8,16 +8,37 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 )
 
-// Identity bundles the three PEM+key artefacts a v2 agent needs to
-// dial the server: its private key, its client certificate (signed
-// by the project CA during enrollment), and the project CA itself
-// (used to verify the server's TLS chain).
+// Identity bundles what a v2 agent needs to dial the server: its
+// private key, its client certificate (signed by the project CA
+// during enrollment and presented inside the Noise handshake), the
+// project CA (mesh peers verify each other against it), and the
+// server trust it pinned at install time.
 type Identity struct {
 	PrivateKey ed25519.PrivateKey
 	CertPEM    []byte
 	CAPEM      []byte
+
+	// ServerKeys are the server's Noise static public keys the agent
+	// accepts, encoded with link.EncodeServerKey, primary first. The
+	// install command seeds the list; the server's link welcome keeps
+	// it current across key rotations.
+	ServerKeys []string
+	// TLSCAPEM is an optional extra trust anchor for the outer HTTPS
+	// hop (system roots are always trusted).
+	TLSCAPEM []byte
+
+	// Dir is the directory the identity was loaded from or saved to.
+	// Not persisted.
+	Dir string
+}
+
+// PinsServerKey reports whether key is one of the pinned server keys.
+func (id *Identity) PinsServerKey(key string) bool {
+	return slices.Contains(id.ServerKeys, strings.TrimSpace(key))
 }
 
 // ErrIdentityNotFound is returned by LoadIdentity when any of the
@@ -32,6 +53,9 @@ const (
 	keyFileName = "client.key"
 	crtFileName = "client.crt"
 	caFileName  = "project_ca.crt"
+
+	serverKeysFileName = "server_keys"
+	tlsCAFileName      = "tls_ca.crt"
 )
 
 // SaveIdentity writes the private key as a PKCS#8 PEM block plus the
@@ -113,9 +137,75 @@ func LoadIdentity(dir string) (*Identity, error) {
 		return nil, fmt.Errorf("agent: LoadIdentity: private key type %T is not Ed25519", parsed)
 	}
 
-	return &Identity{
+	id := &Identity{
 		PrivateKey: priv,
 		CertPEM:    crtBytes,
 		CAPEM:      caBytes,
-	}, nil
+		Dir:        dir,
+	}
+	if err := loadServerTrust(dir, id); err != nil {
+		return nil, err
+	}
+	return id, nil
+}
+
+// SaveServerTrust persists the pinned server keys (one per line,
+// primary first) and, when non-empty, the extra outer-TLS CA into
+// dir. An empty tlsCAPEM leaves any existing CA file alone.
+func SaveServerTrust(dir string, keys []string, tlsCAPEM []byte) error {
+	if len(keys) == 0 {
+		return errors.New("agent: SaveServerTrust: no server keys")
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return fmt.Errorf("agent: SaveServerTrust mkdir %s: %w", dir, err)
+	}
+	body := []byte(strings.Join(keys, "\n") + "\n")
+	if err := writeFileAtomic(filepath.Join(dir, serverKeysFileName), body); err != nil {
+		return fmt.Errorf("agent: SaveServerTrust write keys: %w", err)
+	}
+	if len(tlsCAPEM) == 0 {
+		return nil
+	}
+	if err := writeFileAtomic(filepath.Join(dir, tlsCAFileName), tlsCAPEM); err != nil {
+		return fmt.Errorf("agent: SaveServerTrust write TLS CA: %w", err)
+	}
+	return nil
+}
+
+// writeFileAtomic writes via a temp file + rename so a crash never
+// leaves a truncated key list behind.
+func writeFileAtomic(path string, body []byte) error {
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, body, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
+}
+
+// loadServerTrust fills id.ServerKeys / id.TLSCAPEM from dir. Both
+// files are optional here; BootstrapV2 refuses to dial without keys.
+func loadServerTrust(dir string, id *Identity) error {
+	keys, err := readOptional(filepath.Join(dir, serverKeysFileName))
+	if err != nil {
+		return fmt.Errorf("agent: LoadIdentity read server keys: %w", err)
+	}
+	for _, line := range strings.Split(string(keys), "\n") {
+		if k := strings.TrimSpace(line); k != "" {
+			id.ServerKeys = append(id.ServerKeys, k)
+		}
+	}
+	id.TLSCAPEM, err = readOptional(filepath.Join(dir, tlsCAFileName))
+	if err != nil {
+		return fmt.Errorf("agent: LoadIdentity read TLS CA: %w", err)
+	}
+	return nil
+}
+
+// readOptional reads path, mapping "does not exist" to (nil, nil).
+func readOptional(path string) ([]byte, error) {
+	b, err := os.ReadFile(path) //nolint:gosec // path is under the agent's own state dir
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	return b, err
 }

@@ -1,23 +1,20 @@
 import { ChildProcess, spawn } from "node:child_process";
-import { Buffer } from "node:buffer";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { test as base } from "@playwright/test";
 
 import { AGENT_BINARY, BACKEND_HOST, BACKEND_PORT, MESH_PSK_FILENAME, backendURL } from "./env";
-import { getProjectCA, issuePAT, listProjectHosts, waitForHosts } from "./api";
+import { agentTrustEnv, getInstallTrust, issuePAT, listProjectHosts, waitForHosts } from "./api";
 
 // Per-project enrollment credentials minted lazily on first use and
 // shared across every spec in the run. max_uses is bumped high enough
-// that dozens of agents can redeem the single PAT. The CA comes from
-// /api/v1/projects/:pid/ca — since the server auto-issues its ingress
-// leaf from the same project CA (see cmd/platypus-server/main.go ::
-// issueIngressLeafFromProjectCA), pinning that CA in the agent
-// completes the handshake without any separate certificate wiring.
+// that dozens of agents can redeem the single PAT. The trust material
+// (server link key + extra TLS CA) comes from /api/v1/install/trust,
+// the same values install commands carry.
 interface EnrollCreds {
     pat: string;
-    caBase64: string;
+    trustEnv: Record<string, string>;
 }
 const enrollCache = new Map<string, Promise<EnrollCreds>>();
 
@@ -40,10 +37,10 @@ async function ensureEnrollCreds(projectID: string): Promise<EnrollCreds> {
             ttl_seconds: 3600,
             max_uses: 100,
         });
-        const ca = await getProjectCA(backendURL, adminToken, projectID);
+        const trust = await getInstallTrust(backendURL, adminToken);
         return {
             pat: pat.token,
-            caBase64: Buffer.from(ca.cert_pem, "utf8").toString("base64"),
+            trustEnv: agentTrustEnv(trust),
         };
     })();
     enrollCache.set(projectID, p);
@@ -57,7 +54,7 @@ export interface AgentHandle {
 }
 
 // spawnAgent is the canonical way to start a platypus-agent against
-// the e2e backend. Handles PAT minting, project CA injection, identity
+// the e2e backend. Handles PAT minting, server trust injection, identity
 // dir isolation, and the host-appears wait.
 //
 // Mesh is opt-in: set pskFile (and optionally meshListen / peers).
@@ -98,7 +95,7 @@ export async function spawnAgent(opts: SpawnAgentOpts): Promise<AgentHandle> {
         stdio: ["ignore", "pipe", "pipe"],
         env: {
             ...process.env,
-            PLATYPUS_PROJECT_CA: creds.caBase64,
+            ...creds.trustEnv,
         },
     });
     if (!proc.pid) throw new Error(`failed to spawn agent: ${opts.labelForLogs || "agent"}`);

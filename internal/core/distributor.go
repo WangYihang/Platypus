@@ -270,6 +270,14 @@ func serveInstallScript(c *gin.Context) {
 		c.String(http.StatusBadRequest, "missing install token")
 		return
 	}
+	// Resolve the server key before consuming the token: a script
+	// without it could not enroll, and the token would be burnt.
+	pins, err := resolveInstallPins(c.Request.Context())
+	if err != nil {
+		log.Error("distributor: resolve server link key: %s", err)
+		c.String(http.StatusServiceUnavailable, "server link key unavailable")
+		return
+	}
 
 	res, err := enrollSvc.ConsumeInstallDownload(c.Request.Context(), token, enrollment.ConsumeContext{
 		ClientIP: c.ClientIP(),
@@ -281,31 +289,40 @@ func serveInstallScript(c *gin.Context) {
 		c.String(http.StatusBadRequest, "invalid install token")
 		return
 	}
-	switch res.Outcome {
-	case "success":
-		// fall through
-	case "unknown_id", "invalid_secret":
-		c.String(http.StatusNotFound, "install token not found")
-		return
-	case "expired":
-		c.String(http.StatusGone, "install token expired")
-		return
-	case "revoked":
-		c.String(http.StatusGone, "install token revoked")
-		return
-	case "already_consumed":
-		c.String(http.StatusGone, "install token already used")
-		return
-	default:
-		c.String(http.StatusInternalServerError, "install failed")
+	if status, msg := consumeOutcomeStatus(res.Outcome); status != http.StatusOK {
+		c.String(status, "%s", msg)
 		return
 	}
+	writeInstallResponse(c, res, pins)
+}
 
+// consumeOutcomeStatus maps a consume outcome to an HTTP status and
+// message; 200 means success.
+func consumeOutcomeStatus(outcome string) (int, string) {
+	switch outcome {
+	case "success":
+		return http.StatusOK, ""
+	case "unknown_id", "invalid_secret":
+		return http.StatusNotFound, "install token not found"
+	case "expired":
+		return http.StatusGone, "install token expired"
+	case "revoked":
+		return http.StatusGone, "install token revoked"
+	case "already_consumed":
+		return http.StatusGone, "install token already used"
+	default:
+		return http.StatusInternalServerError, "install failed"
+	}
+}
+
+// writeInstallResponse renders the bundle, PowerShell or POSIX form.
+func writeInstallResponse(c *gin.Context, res *enrollment.ConsumeResult, pins installPins) {
 	if c.Query("format") == "bundle" {
 		bundle, err := installbundle.Encode(installbundle.Bundle{
 			Server:    res.ServerEndpoint,
 			PAT:       res.PATPlaintext,
-			CACertPEM: res.ProjectCAPEM,
+			ServerKey: pins.ServerKey,
+			TLSCAPEM:  pins.TLSCAPEM,
 			ProjectID: res.ProjectID,
 		})
 		if err != nil {
@@ -320,7 +337,7 @@ func serveInstallScript(c *gin.Context) {
 
 	forceInsecureDownload := strings.EqualFold(c.Query("download_tls"), "insecure")
 	if c.Query("os") == "windows" {
-		script := renderInstallScriptPS1(res, c.Request.Host, forceInsecureDownload)
+		script := renderInstallScriptPS1(res, pins, c.Request.Host, forceInsecureDownload)
 		// text/plain so the response stays inside `iwr | iex` happily;
 		// PowerShell doesn't need a special MIME and treats anything
 		// printable as script text.
@@ -329,14 +346,14 @@ func serveInstallScript(c *gin.Context) {
 		return
 	}
 
-	script := renderInstallScript(res, c.Request.Host, forceInsecureDownload)
+	script := renderInstallScript(res, pins, c.Request.Host, forceInsecureDownload)
 	c.Header("Content-Type", "text/x-shellscript; charset=utf-8")
 	c.String(http.StatusOK, script)
 }
 
 // renderInstallScript builds the POSIX shell script that downloads the
 // agent binary from the current channel's manifest and runs it with the
-// freshly-minted PAT injected via --token.
+// freshly-minted PAT and the pinned server key.
 //
 // The script detects GOOS/GOARCH via `uname` at run time and pulls from
 // /v1/artifacts/{os}/{arch}/latest — the distributor resolves "latest"
@@ -346,19 +363,11 @@ func serveInstallScript(c *gin.Context) {
 // Kept deliberately tiny — admins and security reviewers should be able
 // to read the whole thing in one screen and verify it doesn't do
 // anything surprising.
-func renderInstallScript(r *enrollment.ConsumeResult, distributorHost string, forceInsecureDownload bool) string {
-	endpoint := r.ServerEndpoint
-	host, port := splitHostPort(endpoint)
-	// The distributor base URL (scheme://host[:port]) the agent will
-	// hit for the artifact. Unified ingress always terminates TLS.
-	//
-	// TLS verification policy: when the project has a CA initialised the
-	// server stamps it into the script via PLATYPUS_PROJECT_CA and the
-	// downloader pins on it (--cacert). When no CA is available we refuse
-	// to download by default — the operator must opt in explicitly with
-	// PLATYPUS_INSECURE_DOWNLOAD=1, with a loud warning. This prevents a
-	// network attacker from replacing the agent binary on a default
-	// install (CVE-class: MITM → remote code execution as root).
+func renderInstallScript(r *enrollment.ConsumeResult, pins installPins, distributorHost string, forceInsecureDownload bool) string {
+	host, port := splitHostPort(r.ServerEndpoint)
+	// The distributor base URL (scheme://host[:port]) the agent
+	// binary is fetched from. Always HTTPS: either the server's own
+	// listener or the TLS-terminating proxy in front of it.
 	base := "https://" + shellQuoteHostInline(distributorHost)
 	lines := []string{
 		"#!/bin/sh",
@@ -369,14 +378,17 @@ func renderInstallScript(r *enrollment.ConsumeResult, distributorHost string, fo
 		"AGENT_HOST=" + shellQuote(host),
 		"AGENT_PORT=" + shellQuote(port),
 		"AGENT_TOKEN=" + shellQuote(r.PATPlaintext),
+		// The server's link key: the agent authenticates the server
+		// by it end to end, whatever terminates TLS in between.
+		"AGENT_SERVER_KEY=" + shellQuote(pins.ServerKey),
 	}
-	if r.ProjectCAPEM != "" {
-		// base64 so the PEM's literal newlines survive the shell
-		// round trip; the downloader below decodes this into a
-		// temp file fed to curl --cacert.
+	if pins.TLSCAPEM != "" {
+		// The CA behind the server's own TLS certificate. base64 so
+		// the PEM's newlines survive the shell round trip; the agent
+		// reads PLATYPUS_TLS_CA and adds it to the system roots.
 		lines = append(lines,
-			"PLATYPUS_PROJECT_CA="+shellQuote(base64.StdEncoding.EncodeToString([]byte(r.ProjectCAPEM))),
-			"export PLATYPUS_PROJECT_CA",
+			"PLATYPUS_TLS_CA="+shellQuote(base64.StdEncoding.EncodeToString([]byte(pins.TLSCAPEM))),
+			"export PLATYPUS_TLS_CA",
 		)
 	}
 	lines = append(lines,
@@ -388,89 +400,99 @@ func renderInstallScript(r *enrollment.ConsumeResult, distributorHost string, fo
 		"esac",
 		"CA_FILE=\"\"",
 		"trap 'if [ -n \"$CA_FILE\" ] && [ -f \"$CA_FILE\" ]; then rm -f \"$CA_FILE\"; fi' EXIT",
-		// TLS_MODE is the per-tool trust mode the download function
-		// consults. "ca" → use $CA_FILE; "insecure" → skip
-		// verification. We compute it once here so each downloader
-		// branch in download_with_fallback stays branch-light.
-		"TLS_MODE=\"\"",
 	)
-	if forceInsecureDownload {
-		lines = append(lines,
-			"echo 'warning: insecure download mode forced by install command selection; skipping TLS verification on agent download' >&2",
-			"TLS_MODE=insecure",
-		)
-	} else {
-		lines = append(lines,
-			"if [ -n \"${PLATYPUS_PROJECT_CA-}\" ]; then",
-			"  CA_FILE=$(mktemp /tmp/platypus-ca-XXXXXX.pem)",
-			"  printf '%s' \"$PLATYPUS_PROJECT_CA\" | base64 -d > \"$CA_FILE\"",
-			"  TLS_MODE=ca",
-			"elif [ \"${PLATYPUS_INSECURE_DOWNLOAD-0}"+"\" = \"1\" ]; then",
-			"  echo 'warning: PLATYPUS_INSECURE_DOWNLOAD=1, skipping TLS verification on agent download' >&2",
-			"  TLS_MODE=insecure",
-			"else",
-			"  echo 'platypus: server has no project CA in this install script and PLATYPUS_INSECURE_DOWNLOAD is not set' >&2",
-			"  echo 'platypus: refusing to download agent binary without TLS trust anchor (MITM risk)' >&2",
-			"  echo 'platypus: ask the server admin to initialise a project CA, or re-run with PLATYPUS_INSECURE_DOWNLOAD=1 if you accept the risk' >&2",
-			"  exit 1",
-			"fi",
-		)
-	}
+	lines = append(lines, posixTLSMode(pins, forceInsecureDownload)...)
+	lines = append(lines, posixDownloadFunc...)
+	url := base + "/v1/artifacts/\"$OS\"/\"$ARCH\"/latest"
 	lines = append(lines,
-		// download_with_fallback fetches $1 → $2 by trying curl, then
-		// wget, then python3, then fetch (BSD), in that order. Each
-		// branch honours $TLS_MODE. Returns 0 on first success, 1 if
-		// every tool either is missing or failed. Keeping the cascade
-		// inline (instead of a helper script) preserves the
-		// "auditable in one screen" property of the install payload.
-		//
-		// Why a cascade is necessary even after the outer one-liner
-		// works: macOS ships curl linked against an old LibreSSL that
-		// throws "unsupported algorithm" against some self-signed
-		// server certs. The outer command may have used wget/python3
-		// to get past that, but the inner fetch of the agent binary
-		// hits the same broken curl unless we fall through.
-		"download_with_fallback() {",
-		"  _url=$1",
-		"  _out=$2",
-		"  if command -v curl >/dev/null 2>&1; then",
-		"    _flag=\"-k\"",
-		"    [ \"$TLS_MODE\" = ca ] && _flag=\"--cacert $CA_FILE\"",
-		"    if curl -fsSL --tlsv1.2 $_flag \"$_url\" -o \"$_out\" 2>/dev/null; then return 0; fi",
-		"    echo 'platypus: curl failed, trying wget...' >&2",
-		"  fi",
-		"  if command -v wget >/dev/null 2>&1; then",
-		"    _flag=\"--no-check-certificate\"",
-		"    [ \"$TLS_MODE\" = ca ] && _flag=\"--ca-certificate=$CA_FILE\"",
-		"    if wget -q $_flag \"$_url\" -O \"$_out\" 2>/dev/null; then return 0; fi",
-		"    echo 'platypus: wget failed, trying python3...' >&2",
-		"  fi",
-		"  if command -v python3 >/dev/null 2>&1; then",
-		"    if PLATYPUS_URL=\"$_url\" PLATYPUS_OUT=\"$_out\" PLATYPUS_TLS=\"$TLS_MODE\" PLATYPUS_CA=\"$CA_FILE\" python3 -c '\nimport os, ssl, sys, urllib.request\nmode=os.environ.get(\"PLATYPUS_TLS\",\"\")\nif mode==\"ca\":\n    ctx=ssl.create_default_context(cafile=os.environ[\"PLATYPUS_CA\"])\nelse:\n    ctx=ssl._create_unverified_context()\nwith urllib.request.urlopen(os.environ[\"PLATYPUS_URL\"], context=ctx) as r, open(os.environ[\"PLATYPUS_OUT\"],\"wb\") as f:\n    while True:\n        b=r.read(65536)\n        if not b: break\n        f.write(b)\n' 2>/dev/null; then return 0; fi",
-		"    echo 'platypus: python3 failed, trying fetch...' >&2",
-		"  fi",
-		"  if command -v fetch >/dev/null 2>&1; then",
-		"    _flag=\"--no-verify-peer\"",
-		"    [ \"$TLS_MODE\" = ca ] && _flag=\"--ca-cert=$CA_FILE\"",
-		"    if fetch -q $_flag -o \"$_out\" \"$_url\" 2>/dev/null; then return 0; fi",
-		"  fi",
-		"  echo 'platypus: no working downloader (curl/wget/python3/fetch all missing or failed)' >&2",
-		"  return 1",
-		"}",
 		"BIN=$(mktemp /tmp/platypus-agent-XXXXXX)",
-		"download_with_fallback "+base+"/v1/artifacts/\"$OS\"/\"$ARCH\"/latest \"$BIN\"",
+		// TLS_MODE=ca tries the server's CA first and falls back to
+		// the system roots, so the same script works whether the
+		// server serves its own certificate or sits behind a proxy
+		// with a public one. Both are verified connections.
+		"download_with_fallback "+url+" \"$BIN\" || { [ \"$TLS_MODE\" = ca ] && echo 'platypus: retrying the download with the system trust store' >&2 && TLS_MODE=system && download_with_fallback "+url+" \"$BIN\"; }",
 		"chmod +x \"$BIN\"",
+		// exec replaces the shell, so the EXIT trap would not run.
+		"if [ -n \"$CA_FILE\" ]; then rm -f \"$CA_FILE\"; fi",
 		// Single --server flag carries host:port, token stays positional.
-		"exec \"$BIN\" --server \"$AGENT_HOST:$AGENT_PORT\" \"$AGENT_TOKEN\"",
+		"exec \"$BIN\" --server \"$AGENT_HOST:$AGENT_PORT\" --server-key \"$AGENT_SERVER_KEY\" \"$AGENT_TOKEN\"",
 	)
 	return strings.Join(lines, "\n") + "\n"
+}
+
+// posixTLSMode sets TLS_MODE for the binary download: "insecure"
+// when the operator forced it, "ca" when the server serves a
+// certificate from its own CA, otherwise "system" (system trust
+// store, verified).
+func posixTLSMode(pins installPins, forceInsecureDownload bool) []string {
+	switch {
+	case forceInsecureDownload:
+		return []string{
+			"echo 'warning: insecure download mode forced by install command selection; skipping TLS verification on agent download' >&2",
+			"TLS_MODE=insecure",
+		}
+	case pins.TLSCAPEM != "":
+		return []string{
+			"CA_FILE=$(mktemp /tmp/platypus-ca-XXXXXX.pem)",
+			"printf '%s' \"$PLATYPUS_TLS_CA\" | base64 -d > \"$CA_FILE\"",
+			"TLS_MODE=ca",
+		}
+	default:
+		return []string{"TLS_MODE=system"}
+	}
+}
+
+// posixDownloadFunc fetches $1 → $2 by trying curl, then wget, then
+// python3, then fetch (BSD), in that order. Each branch honours
+// $TLS_MODE. Returns 0 on first success, 1 if every tool either is
+// missing or failed. Keeping the cascade inline (instead of a helper
+// script) preserves the "auditable in one screen" property of the
+// install payload.
+//
+// Why a cascade is necessary even after the outer one-liner works:
+// macOS ships curl linked against an old LibreSSL that throws
+// "unsupported algorithm" against some self-signed server certs. The
+// outer command may have used wget/python3 to get past that, but the
+// inner fetch of the agent binary hits the same broken curl unless we
+// fall through.
+var posixDownloadFunc = []string{
+	"download_with_fallback() {",
+	"  _url=$1",
+	"  _out=$2",
+	"  if command -v curl >/dev/null 2>&1; then",
+	"    _flag=\"\"",
+	"    [ \"$TLS_MODE\" = insecure ] && _flag=\"-k\"",
+	"    [ \"$TLS_MODE\" = ca ] && _flag=\"--cacert $CA_FILE\"",
+	"    if curl -fsSL --tlsv1.2 $_flag \"$_url\" -o \"$_out\" 2>/dev/null; then return 0; fi",
+	"    echo 'platypus: curl failed, trying wget...' >&2",
+	"  fi",
+	"  if command -v wget >/dev/null 2>&1; then",
+	"    _flag=\"\"",
+	"    [ \"$TLS_MODE\" = insecure ] && _flag=\"--no-check-certificate\"",
+	"    [ \"$TLS_MODE\" = ca ] && _flag=\"--ca-certificate=$CA_FILE\"",
+	"    if wget -q $_flag \"$_url\" -O \"$_out\" 2>/dev/null; then return 0; fi",
+	"    echo 'platypus: wget failed, trying python3...' >&2",
+	"  fi",
+	"  if command -v python3 >/dev/null 2>&1; then",
+	"    if PLATYPUS_URL=\"$_url\" PLATYPUS_OUT=\"$_out\" PLATYPUS_TLS=\"$TLS_MODE\" PLATYPUS_CA=\"$CA_FILE\" python3 -c '\nimport os, ssl, sys, urllib.request\nmode=os.environ.get(\"PLATYPUS_TLS\",\"\")\nif mode==\"ca\":\n    ctx=ssl.create_default_context(cafile=os.environ[\"PLATYPUS_CA\"])\nelif mode==\"insecure\":\n    ctx=ssl._create_unverified_context()\nelse:\n    ctx=ssl.create_default_context()\nwith urllib.request.urlopen(os.environ[\"PLATYPUS_URL\"], context=ctx) as r, open(os.environ[\"PLATYPUS_OUT\"],\"wb\") as f:\n    while True:\n        b=r.read(65536)\n        if not b: break\n        f.write(b)\n' 2>/dev/null; then return 0; fi",
+	"    echo 'platypus: python3 failed, trying fetch...' >&2",
+	"  fi",
+	"  if command -v fetch >/dev/null 2>&1; then",
+	"    _flag=\"\"",
+	"    [ \"$TLS_MODE\" = insecure ] && _flag=\"--no-verify-peer\"",
+	"    [ \"$TLS_MODE\" = ca ] && _flag=\"--ca-cert=$CA_FILE\"",
+	"    if fetch -q $_flag -o \"$_out\" \"$_url\" 2>/dev/null; then return 0; fi",
+	"  fi",
+	"  echo 'platypus: no working downloader (curl/wget/python3/fetch all missing or failed)' >&2",
+	"  return 1",
+	"}",
 }
 
 // renderInstallScriptPS1 builds the PowerShell counterpart to
 // renderInstallScript for Windows targets. Same shape as the POSIX
 // script: download the agent for the detected arch from the current
-// channel's manifest (pinned to the project CA when available), then
-// exec it with the freshly-minted PAT.
+// channel's manifest, then exec it with the freshly-minted PAT and
+// the pinned server key.
 //
 // Reachable only via `?os=windows` on the install endpoint — the
 // admin-facing one-liner forces that query string when the wizard's
@@ -480,9 +502,8 @@ func renderInstallScript(r *enrollment.ConsumeResult, distributorHost string, fo
 // Kept short for the same reason the unix script is: an operator (or
 // SOC reviewer) should be able to read the whole thing in one screen
 // and verify it does nothing surprising.
-func renderInstallScriptPS1(r *enrollment.ConsumeResult, distributorHost string, forceInsecureDownload bool) string {
-	endpoint := r.ServerEndpoint
-	host, port := splitHostPort(endpoint)
+func renderInstallScriptPS1(r *enrollment.ConsumeResult, pins installPins, distributorHost string, forceInsecureDownload bool) string {
+	host, port := splitHostPort(r.ServerEndpoint)
 	base := "https://" + distributorHost
 	lines := []string{
 		"# Platypus agent bootstrap (Windows / PowerShell).",
@@ -500,45 +521,15 @@ func renderInstallScriptPS1(r *enrollment.ConsumeResult, distributorHost string,
 		"$AgentHost = " + psQuote(host),
 		"$AgentPort = " + psQuote(port),
 		"$AgentToken = " + psQuote(r.PATPlaintext),
+		"$AgentServerKey = " + psQuote(pins.ServerKey),
 		"$DistBase  = " + psQuote(base),
 	}
-	if forceInsecureDownload {
+	if pins.TLSCAPEM != "" {
 		lines = append(lines,
-			"Write-Warning 'insecure download mode forced by install command selection; skipping TLS verification on agent download'",
-			"[System.Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }",
-		)
-	} else if r.ProjectCAPEM != "" {
-		// CA pinning in PowerShell: install a per-process server-cert
-		// validator that accepts a chain only when it terminates at
-		// the project CA. Mirrors the unix script's `curl --cacert`.
-		lines = append(lines,
-			"$CaB64 = "+psQuote(base64.StdEncoding.EncodeToString([]byte(r.ProjectCAPEM))),
-			"$Ca = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2(,[Convert]::FromBase64String($CaB64))",
-			"[System.Net.ServicePointManager]::ServerCertificateValidationCallback = {",
-			"  param($s, $cert, $chain, $err)",
-			"  $c = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($cert)",
-			"  $ch = New-Object System.Security.Cryptography.X509Certificates.X509Chain",
-			"  $ch.ChainPolicy.ExtraStore.Add($Ca) | Out-Null",
-			"  $ch.ChainPolicy.RevocationMode = 'NoCheck'",
-			"  $ch.ChainPolicy.VerificationFlags = 'AllowUnknownCertificateAuthority'",
-			"  if (-not $ch.Build($c)) { return $false }",
-			"  foreach ($e in $ch.ChainElements) {",
-			"    if ($e.Certificate.Thumbprint -eq $Ca.Thumbprint) { return $true }",
-			"  }",
-			"  return $false",
-			"}",
-		)
-	} else {
-		lines = append(lines,
-			"if ($env:PLATYPUS_INSECURE_DOWNLOAD -eq '1') {",
-			"  Write-Warning 'PLATYPUS_INSECURE_DOWNLOAD=1, skipping TLS verification on agent download'",
-			"  [System.Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }",
-			"} else {",
-			"  Write-Error 'platypus: server has no project CA in this install script and PLATYPUS_INSECURE_DOWNLOAD is not set. Refusing to download agent binary without TLS trust anchor (MITM risk). Ask the server admin to initialise a project CA, or re-run with $env:PLATYPUS_INSECURE_DOWNLOAD=1 if you accept the risk.'",
-			"  exit 1",
-			"}",
+			"$env:PLATYPUS_TLS_CA = "+psQuote(base64.StdEncoding.EncodeToString([]byte(pins.TLSCAPEM))),
 		)
 	}
+	lines = append(lines, ps1TLSValidation(pins, forceInsecureDownload)...)
 	lines = append(lines,
 		"switch ($env:PROCESSOR_ARCHITECTURE) {",
 		"  'AMD64' { $Arch = 'amd64' }",
@@ -551,9 +542,7 @@ func renderInstallScriptPS1(r *enrollment.ConsumeResult, distributorHost string,
 		// Try Invoke-WebRequest first (works on every supported PS
 		// version), fall through to Start-BitsTransfer (built-in
 		// since Windows 7) when IWR fails — useful when corporate
-		// proxies block IWR but allow BITS, or when older PS chokes
-		// on a TLS combination the CertificateValidationCallback
-		// override didn't appease.
+		// proxies block IWR but allow BITS.
 		"$DownloadOk = $false",
 		"try {",
 		"  Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile $Bin",
@@ -573,10 +562,10 @@ func renderInstallScriptPS1(r *enrollment.ConsumeResult, distributorHost string,
 			"  Write-Error \"Invoke-WebRequest failed in force-insecure mode: $($_.Exception.Message)\"; exit 1",
 		)
 	} else {
-		// Cert-pinning mode: IWR honours the SPM callback so the
-		// only reasons it fails here are network-level. BITS is a
-		// useful escape hatch on locked-down hosts that block IWR
-		// but allow background transfers.
+		// Verified mode: IWR honours the SPM callback so the only
+		// reasons it fails here are network-level. BITS (system
+		// trust store) is a useful escape hatch on locked-down hosts
+		// that block IWR but allow background transfers.
 		lines = append(lines,
 			"  Write-Warning \"Invoke-WebRequest failed: $($_.Exception.Message). Trying Start-BitsTransfer...\"",
 			"  try { Start-BitsTransfer -Source $Url -Destination $Bin -ErrorAction Stop; $DownloadOk = $true }",
@@ -587,9 +576,43 @@ func renderInstallScriptPS1(r *enrollment.ConsumeResult, distributorHost string,
 		"}",
 		"if (-not $DownloadOk) { Write-Error 'platypus: no working downloader on this Windows host'; exit 1 }",
 		// Single --server flag carries host:port, token stays positional.
-		"& $Bin --server \"${AgentHost}:${AgentPort}\" $AgentToken",
+		"& $Bin --server \"${AgentHost}:${AgentPort}\" --server-key $AgentServerKey $AgentToken",
 	)
 	return strings.Join(lines, "\r\n") + "\r\n"
+}
+
+// ps1TLSValidation installs the download's certificate check: accept
+// anything when the operator forced insecure mode; with the server's
+// own CA, accept a chain the system trusts or one ending at that CA;
+// otherwise leave the system trust store in charge.
+func ps1TLSValidation(pins installPins, forceInsecureDownload bool) []string {
+	switch {
+	case forceInsecureDownload:
+		return []string{
+			"Write-Warning 'insecure download mode forced by install command selection; skipping TLS verification on agent download'",
+			"[System.Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }",
+		}
+	case pins.TLSCAPEM != "":
+		return []string{
+			"$Ca = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2(,[Convert]::FromBase64String($env:PLATYPUS_TLS_CA))",
+			"[System.Net.ServicePointManager]::ServerCertificateValidationCallback = {",
+			"  param($s, $cert, $chain, $err)",
+			"  if ($err -eq [System.Net.Security.SslPolicyErrors]::None) { return $true }",
+			"  $c = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($cert)",
+			"  $ch = New-Object System.Security.Cryptography.X509Certificates.X509Chain",
+			"  $ch.ChainPolicy.ExtraStore.Add($Ca) | Out-Null",
+			"  $ch.ChainPolicy.RevocationMode = 'NoCheck'",
+			"  $ch.ChainPolicy.VerificationFlags = 'AllowUnknownCertificateAuthority'",
+			"  if (-not $ch.Build($c)) { return $false }",
+			"  foreach ($e in $ch.ChainElements) {",
+			"    if ($e.Certificate.Thumbprint -eq $Ca.Thumbprint) { return $true }",
+			"  }",
+			"  return $false",
+			"}",
+		}
+	default:
+		return nil
+	}
 }
 
 // psQuote wraps a string for safe interpolation inside a PowerShell

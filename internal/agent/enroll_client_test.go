@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/ed25519"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -12,6 +13,7 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
+	"github.com/WangYihang/Platypus/internal/link"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -27,7 +29,7 @@ import (
 // EnrollRequest it emits an EnrollResponse with caller-supplied
 // agent_id / project_id and a pass-through of the CSR pubkey in a
 // dummy "cert" blob so the test can verify the roundtrip.
-func fakeEnrollServer(t *testing.T, wantPAT string) *httptest.Server {
+func fakeEnrollServer(t *testing.T, wantPAT string, serverKey link.StaticKey) *httptest.Server {
 	t.Helper()
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v1/agents/enroll", func(w http.ResponseWriter, r *http.Request) {
@@ -41,8 +43,16 @@ func fakeEnrollServer(t *testing.T, wantPAT string) *httptest.Server {
 			t.Errorf("read body: %v", err)
 			return
 		}
+		if ct := r.Header.Get("Content-Type"); ct != link.ContentTypeEnroll {
+			t.Errorf("Content-Type = %q", ct)
+		}
+		plain, sealer, err := link.OpenEnrollRequest(body, link.ServerConfig{Keys: link.StaticKeys(serverKey)})
+		if err != nil {
+			http.Error(w, "bad seal", http.StatusBadRequest)
+			return
+		}
 		var req v2pb.EnrollRequest
-		if err := proto.Unmarshal(body, &req); err != nil {
+		if err := proto.Unmarshal(plain, &req); err != nil {
 			http.Error(w, "bad request", http.StatusBadRequest)
 			return
 		}
@@ -65,18 +75,34 @@ func fakeEnrollServer(t *testing.T, wantPAT string) *httptest.Server {
 			http.Error(w, "marshal", http.StatusInternalServerError)
 			return
 		}
-		w.Header().Set("Content-Type", "application/x-protobuf-platypus-v2")
-		_, _ = w.Write(out)
+		sealed, err := sealer.Seal(out)
+		if err != nil {
+			http.Error(w, "seal", http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", link.ContentTypeEnroll)
+		_, _ = w.Write(sealed)
 	})
 	return httptest.NewServer(mux)
 }
 
+func mustEnrollKey(t *testing.T) link.StaticKey {
+	t.Helper()
+	k, err := link.GenerateStaticKey()
+	if err != nil {
+		t.Fatalf("GenerateStaticKey: %v", err)
+	}
+	return k
+}
+
 func TestEnroll_HappyPath(t *testing.T) {
-	srv := fakeEnrollServer(t, "plt_goodpat")
+	key := mustEnrollKey(t)
+	srv := fakeEnrollServer(t, "plt_goodpat", key)
 	defer srv.Close()
 
 	id, err := Enroll(context.Background(), EnrollOptions{
 		ServerURL:       srv.URL,
+		ServerKey:       key.Public,
 		PAT:             "plt_goodpat",
 		Hostname:        "unit-test",
 		BuildVersion:    "1.5.1-test",
@@ -104,12 +130,50 @@ func TestEnroll_HappyPath(t *testing.T) {
 	}
 }
 
-func TestEnroll_UnauthorizedPAT(t *testing.T) {
-	srv := fakeEnrollServer(t, "plt_realpat")
+// A responder that does not hold the pinned key cannot even read the
+// request, let alone forge a response the agent accepts.
+func TestEnroll_WrongServerKey(t *testing.T) {
+	srv := fakeEnrollServer(t, "plt_goodpat", mustEnrollKey(t))
 	defer srv.Close()
 
 	_, err := Enroll(context.Background(), EnrollOptions{
 		ServerURL: srv.URL,
+		ServerKey: mustEnrollKey(t).Public,
+		PAT:       "plt_goodpat",
+	})
+	if err == nil {
+		t.Fatal("Enroll succeeded against a server without the pinned key")
+	}
+}
+
+// A man in the middle (a proxy) that substitutes its own 200 body is
+// rejected: the body does not authenticate under the pinned key.
+func TestEnroll_ForgedResponseRejected(t *testing.T) {
+	key := mustEnrollKey(t)
+	forged := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		out, _ := proto.Marshal(&v2pb.EnrollResponse{AgentId: "evil", CertPem: []byte("x"), CaPem: []byte("y")})
+		_, _ = w.Write(out)
+	}))
+	defer forged.Close()
+
+	_, err := Enroll(context.Background(), EnrollOptions{
+		ServerURL: forged.URL,
+		ServerKey: key.Public,
+		PAT:       "plt_goodpat",
+	})
+	if !errors.Is(err, link.ErrHandshake) {
+		t.Fatalf("err = %v, want link.ErrHandshake", err)
+	}
+}
+
+func TestEnroll_UnauthorizedPAT(t *testing.T) {
+	key := mustEnrollKey(t)
+	srv := fakeEnrollServer(t, "plt_realpat", key)
+	defer srv.Close()
+
+	_, err := Enroll(context.Background(), EnrollOptions{
+		ServerURL: srv.URL,
+		ServerKey: key.Public,
 		PAT:       "plt_wrongpat",
 	})
 	if err == nil {
@@ -126,6 +190,7 @@ func TestEnroll_ServerDown(t *testing.T) {
 	// on most systems.
 	_, err := Enroll(context.Background(), EnrollOptions{
 		ServerURL: "http://127.0.0.1:1",
+		ServerKey: mustEnrollKey(t).Public,
 		PAT:       "plt_whatever",
 	})
 	if err == nil {

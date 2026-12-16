@@ -42,6 +42,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/cryptobox"
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/ingress"
+	"github.com/WangYihang/Platypus/internal/linkkey"
 	"github.com/WangYihang/Platypus/internal/llm"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/mesh"
@@ -74,8 +75,8 @@ func main() {
 	)
 
 	cfg, command := parseFlags()
-	if command == "config print" {
-		os.Exit(runConfigPrint(cfg))
+	if code, ok := runSubcommand(cfg, command); ok {
+		os.Exit(code)
 	}
 	log.SetLevel(cfg.LogLevel)
 	api.SetDevMode(cfg.Dev)
@@ -155,6 +156,10 @@ func main() {
 			"hint", "previous instance exited without graceful shutdown — audit-tail disconnected_at stamps are best-effort approximations of crash time")
 	}
 
+	// The server's agent-link static key: generated on first start,
+	// sealed at rest with the KEK, pinned by agents at install.
+	linkKeys := setupLinkKeys(ctx, db)
+
 	ingressAddr := cfg.Listen
 	publicAddr := cfg.ExternalAddr
 	api.PublicAddr = publicAddr
@@ -182,74 +187,20 @@ func main() {
 		meshNode = node
 	}
 
-	// Custom TLS leaf is opt-in via the cert.pem / key.pem file
-	// convention under <data_dir>. When both files exist they're used
-	// directly; otherwise we self-issue a leaf from the project CA
-	// (the only chain agents with PLATYPUS_PROJECT_CA pinned will
-	// trust) and persist the result to disk so the next startup
-	// reuses the same fingerprint — without persistence every restart
-	// would mint a new leaf and invalidate every browser's "trust this
-	// cert" exception.
-	certPath, keyPath := cfg.CertPath(), cfg.KeyPath()
-	wantHosts := certHostsForSAN(cfg)
-	// SAN drift: if the operator changed --external-addr after the
-	// previous run, the on-disk cert no longer covers the new host.
-	// Drop the stale leaf so the auto-issue path below mints a fresh
-	// one with the right SAN. We don't try to preserve user-provided
-	// certs here — operators bringing their own cert set
-	// PLATYPUS_TLS_CERT_FILE explicitly (future) and shouldn't drop
-	// PEMs into the auto-managed path.
-	if fileExists(certPath) && fileExists(keyPath) && !certCoversHosts(certPath, wantHosts) {
-		log.L.Info("ingress_tls_cert_san_mismatch_reissue",
-			"path", certPath,
-			"want_hosts", wantHosts,
-			"hint", "external-addr changed since last run; the auto-managed leaf will be re-issued",
-		)
-		_ = os.Remove(certPath)
-		_ = os.Remove(keyPath)
-	}
-	customCert := fileExists(certPath) && fileExists(keyPath)
-	certSource := ingress.CertSource{}
-	if customCert {
-		certSource.CertFile = certPath
-		certSource.KeyFile = keyPath
-	} else {
-		if issued, certPEM, keyPEM, err := issueIngressLeafFromProjectCA(ctx, pkiSvc, cfg); err != nil {
-			log.L.Warn("ingress_tls_autoissue_failed",
-				"error", err.Error(),
-				"hint", "falling back to stand-alone self-signed cert; agents that pin PLATYPUS_PROJECT_CA will fail the handshake",
-			)
-			// Standalone self-signed fallback writes its own PEM to
-			// disk through certSource.PersistTo so that path also
-			// survives restarts.
-			certSource.PersistTo = ingress.PersistTarget{CertPath: certPath, KeyPath: keyPath}
-		} else {
-			certSource.InMemoryCert = issued
-			persistAutoIssuedLeaf(certPath, keyPath, certPEM, keyPEM)
-		}
-	}
-	tlsCfg, err := ingress.BuildTLSConfig(certSource, ingress.DefaultProtocols)
-	if err != nil {
-		log.Error("ingress: build tls config: %v", err)
-		os.Exit(1)
-	}
-	logIngressCertFingerprint(tlsCfg)
+	// Public listener: the server's own TLS by default, plain HTTP
+	// behind a TLS-terminating proxy with --listen-plain. Install
+	// commands carry the pinned link key plus, when the server's own
+	// certificate needs one, an extra TLS anchor.
+	ingressLn := openIngress(ctx, cfg, pkiSvc, db)
+	core.SetInstallTrust(core.InstallTrust{
+		ServerKey: func(ctx context.Context) (string, error) {
+			k, err := linkKeys.Primary(ctx)
+			return k.Encoded(), err
+		},
+		TLSCAPEM: ingressLn.installTLSCA,
+	})
 
-	// Mesh peers + the /api/v1/mesh/link handler re-verify the chain
-	// against a live project-CA pool, so we accept client certs when
-	// presented but don't force them on every connection (browsers,
-	// the REST API, and the bootstrap install endpoint connect without
-	// one).
-	tlsCfg.ClientAuth = tls.RequestClientCert
-
-	rawListener, err := net.Listen("tcp", ingressAddr)
-	if err != nil {
-		log.Error("ingress: listen %s: %v", ingressAddr, err)
-		os.Exit(1)
-	}
-	tlsListener := tls.NewListener(rawListener, tlsCfg)
-
-	rest, agentLinkSvc, recMgr := buildRESTEngine(ctx, cfg, db, pkiSvc, settingsReg, meshNode)
+	rest, agentLinkSvc, recMgr := buildRESTEngine(ctx, cfg, db, pkiSvc, settingsReg, meshNode, linkKeys)
 
 	go activity.NewReaper(db, settingsReg, log.L).Run(ctx)
 
@@ -261,7 +212,7 @@ func main() {
 		Protocols: ingress.HTTP1And2(),
 	}
 	go func() {
-		if err := httpSrv.Serve(tlsListener); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err := httpSrv.Serve(ingressLn); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Error("ingress: %v", err)
 		}
 	}()
@@ -269,7 +220,8 @@ func main() {
 	log.L.Info("ingress_ready",
 		"listen", ingressAddr,
 		"external_addr", publicAddr,
-		"custom_tls", customCert,
+		"custom_tls", ingressLn.customCert,
+		"plain_http", cfg.ListenPlain,
 	)
 
 	log.L.Info("server_running")
@@ -327,8 +279,9 @@ func main() {
 type serverCLI struct {
 	config.Options
 
-	Serve     struct{}  `cmd:"" default:"1" help:"Run the server (the default when no command is given)."`
-	ConfigCmd configCmd `cmd:"" name:"config" help:"Inspect the configuration."`
+	Serve     struct{}   `cmd:"" default:"1" help:"Run the server (the default when no command is given)."`
+	ConfigCmd configCmd  `cmd:"" name:"config" help:"Inspect the configuration."`
+	LinkKey   linkKeyCmd `cmd:"" name:"link-key" help:"Show or rotate the server's agent-link key."`
 }
 
 type configCmd struct {
@@ -465,7 +418,7 @@ func fileExistsDir(path string) bool {
 	return info.IsDir()
 }
 
-func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc *pki.Service, settingsReg *settings.Registry, meshNode *mesh.Node) (http.Handler, *core.AgentLinkService, *recording.Manager) {
+func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc *pki.Service, settingsReg *settings.Registry, meshNode *mesh.Node, linkKeys *linkkey.Store) (http.Handler, *core.AgentLinkService, *recording.Manager) {
 	rest := api.CreateRESTfulAPIServer()
 
 	auth := api.NewAuth()
@@ -502,8 +455,12 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	// the public HTTPS origin the server is reachable at so
 	// admin-minted install links copy straight into `curl -k ... | sh`.
 	distributorBase := "https://" + api.PublicAddr
-	installH := api.NewInstallTokensHandler(db, enrollSvc, distributorBase)
-	enrollV2H := api.NewEnrollV2Handler(enrollSvc, pkiSvc).WithDB(db).WithApprovalPolicy(settingsReg)
+	allowAgentHost := agentHostAllowlist(cfg)
+	installH := api.NewInstallTokensHandler(db, enrollSvc, distributorBase).WithAllowedHosts(allowAgentHost)
+	enrollV2H := api.NewEnrollV2Handler(enrollSvc, pkiSvc, linkKeys.Resolve).
+		WithAllowedHosts(allowAgentHost).
+		WithDB(db).
+		WithApprovalPolicy(settingsReg)
 
 	// systemBundle resolves to <data-dir>/system-plugins/ when the
 	// operator has staged their own override (publisher.pub at the
@@ -513,10 +470,14 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	// catalog.
 	systemBundle := sysplugins.Resolve(cfg.DataDir)
 
-	// v2 agent link handler (yamux-over-WebSocket, mTLS-auth'd).
-	// agentLinkSvc was constructed upstream because SessionsV2Handler
-	// also depends on it for project-dispatch.
-	agentLinkH := api.NewAgentLinkHandler(agentLinkSvc, api.ProjectsCAPool(db)).
+	// v2 agent link handler: yamux over a Noise channel inside the
+	// WebSocket, the agent authenticated by its project-CA certificate
+	// inside the handshake. agentLinkSvc was constructed upstream
+	// because SessionsV2Handler also depends on it for
+	// project-dispatch.
+	agentLinkH := api.NewAgentLinkHandler(agentLinkSvc, api.ProjectCA(db), linkKeys.Resolve).
+		WithAllowedHosts(allowAgentHost).
+		WithAnnouncedKeys(linkKeys.Live).
 		WithDB(db).
 		WithSystemBundle(systemBundle)
 	activitiesH := api.NewActivitiesHandler(db)
@@ -818,7 +779,9 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 // optional; we never abort server startup over it.
 //
 // issueIngressLeafFromProjectCA self-issues a server TLS leaf from
-// the same project CA agents pin via PLATYPUS_PROJECT_CA. Returns
+// the project CA. Agents do not need to trust it for identity (the
+// link authenticates the server by its pinned Noise key); install
+// scripts hand it to agents as the extra CA for the HTTPS hop. Returns
 // nil, err if the project CA isn't available yet (e.g. KEK
 // misconfigured) — the caller logs the error and falls back to the
 // stand-alone self-signed leaf. Hosts for the SAN come from

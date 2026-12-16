@@ -473,7 +473,7 @@ describe("<PluginsTab>", () => {
 // (useMutation / useState / useMemo), so the render where an agent
 // finished enrolling called more hooks than the one before it. That is
 // exactly the transition the empty state promises — "Plugins can be
-// managed once the agent's mTLS handshake completes" — and it threw
+// managed once the agent has connected" — and it threw
 // "Rendered more hooks than during the previous render" instead.
 describe("<PluginsTab> agent enrolls while mounted", () => {
     it("survives agentID going from empty to set", async () => {

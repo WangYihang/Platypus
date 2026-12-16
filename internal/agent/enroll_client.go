@@ -5,37 +5,45 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/tls"
-	"crypto/x509"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"time"
 
 	"google.golang.org/protobuf/proto"
 
+	"github.com/WangYihang/Platypus/internal/link"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
 // EnrollOptions carries the inputs needed for a single POST to
-// /api/v1/agents/enroll. ProjectCA / InsecureSkipVerify control how
-// the HTTPS chain to the server is validated: on a first-run agent
-// that has the install-script-provided CA in PLATYPUS_PROJECT_CA,
-// ProjectCA is populated and InsecureSkipVerify stays false; when
-// the operator runs the agent with no CA material (local dev) they
-// can opt into InsecureSkipVerify.
+// /api/v1/agents/enroll.
+//
+// The request travels as a Noise NK message sealed to ServerKey (the
+// server static key pinned by the install command), and the response
+// must authenticate under the same key. TLSConfig only governs the
+// outer HTTPS hop, which may end at a TLS-terminating proxy: neither
+// the PAT nor the issued certificate is readable there, and a proxy
+// cannot substitute its own response.
 //
 // HTTPClient is an optional override so tests can inject a stub
 // server's client — production callers leave it nil and get a
 // freshly-built client with a 30s timeout.
 type EnrollOptions struct {
-	ServerURL          string
-	PAT                string
-	Hostname           string
-	MachineID          string
-	ProjectCA          *x509.CertPool
-	InsecureSkipVerify bool
-	HTTPClient         *http.Client
+	ServerURL  string
+	PAT        string
+	Hostname   string
+	MachineID  string
+	TLSConfig  *tls.Config
+	HTTPClient *http.Client
+
+	// ServerKey is the pinned server static public key (32 bytes).
+	ServerKey []byte
+	// ServerHost is the hostname bound into the sealed request; empty
+	// means the host of ServerURL.
+	ServerHost string
 
 	// Build identity, sourced from pkg/version. All optional; the
 	// server treats them as advisory display fields.
@@ -92,6 +100,9 @@ func Enroll(ctx context.Context, opts EnrollOptions) (*EnrollResult, error) {
 	if opts.PAT == "" {
 		return nil, errors.New("agent: Enroll: PAT required")
 	}
+	if len(opts.ServerKey) == 0 {
+		return nil, errors.New("agent: Enroll: pinned ServerKey required")
+	}
 
 	csrPEM, priv, err := GenerateCSR()
 	if err != nil {
@@ -138,49 +149,9 @@ func Enroll(ctx context.Context, opts EnrollOptions) (*EnrollResult, error) {
 	if err != nil {
 		return nil, fmt.Errorf("agent: Enroll marshal request: %w", err)
 	}
-
-	client := opts.HTTPClient
-	if client == nil {
-		client = &http.Client{
-			Timeout: 30 * time.Second,
-			Transport: &http.Transport{
-				TLSClientConfig: &tls.Config{
-					MinVersion:         tls.VersionTLS12,
-					RootCAs:            opts.ProjectCA,
-					InsecureSkipVerify: opts.InsecureSkipVerify, //nolint:gosec // opt-in via opts
-					// http.Transport here isn't wrapped with the
-					// http2 configurator, so pin http/1.1 in ALPN.
-					NextProtos: []string{"http/1.1"},
-				},
-			},
-		}
-	}
-
-	url := opts.ServerURL + "/api/v1/agents/enroll"
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(reqBody))
+	respBody, err := postSealedEnroll(ctx, opts, reqBody)
 	if err != nil {
-		return nil, fmt.Errorf("agent: Enroll build request: %w", err)
-	}
-	req.Header.Set("Content-Type", "application/x-protobuf-platypus-v2")
-
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("agent: Enroll POST %s: %w", url, err)
-	}
-	defer resp.Body.Close()
-
-	respBody, err := io.ReadAll(io.LimitReader(resp.Body, 64*1024))
-	if err != nil {
-		return nil, fmt.Errorf("agent: Enroll read response: %w", err)
-	}
-
-	if resp.StatusCode != http.StatusOK {
-		// The server's text bodies are short, human-readable messages
-		// (e.g. "enroll: PAT rejected: expired"). Including them verbatim
-		// makes agent logs actionable without leaking anything the
-		// operator didn't already have.
-		return nil, fmt.Errorf("%w: status %d: %s",
-			ErrEnrollBadResponse, resp.StatusCode, bytes.TrimSpace(respBody))
+		return nil, err
 	}
 
 	var parsed v2pb.EnrollResponse
@@ -203,4 +174,70 @@ func Enroll(ctx context.Context, opts EnrollOptions) (*EnrollResult, error) {
 		ProjectID:  parsed.ProjectId,
 		ExpiresAt:  time.Unix(parsed.CertExpiresUnix, 0),
 	}, nil
+}
+
+// postSealedEnroll seals reqBody to the pinned server key, POSTs it,
+// and returns the authenticated, decrypted response payload.
+func postSealedEnroll(ctx context.Context, opts EnrollOptions, reqBody []byte) ([]byte, error) {
+	endpoint := opts.ServerURL + "/api/v1/agents/enroll"
+	host := opts.ServerHost
+	if host == "" {
+		u, err := url.Parse(opts.ServerURL)
+		if err != nil {
+			return nil, fmt.Errorf("agent: Enroll parse server URL: %w", err)
+		}
+		host = u.Hostname()
+	}
+	sealed, opener, err := link.SealEnrollRequest(opts.ServerKey, host, reqBody)
+	if err != nil {
+		return nil, fmt.Errorf("agent: Enroll seal request: %w", err)
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(sealed))
+	if err != nil {
+		return nil, fmt.Errorf("agent: Enroll build request: %w", err)
+	}
+	req.Header.Set("Content-Type", link.ContentTypeEnroll)
+
+	resp, err := enrollHTTPClient(opts).Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("agent: Enroll POST %s: %w", endpoint, err)
+	}
+	defer resp.Body.Close()
+
+	respBody, err := io.ReadAll(io.LimitReader(resp.Body, 128*1024))
+	if err != nil {
+		return nil, fmt.Errorf("agent: Enroll read response: %w", err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		// Error bodies are short plaintext messages from the server
+		// (or whatever sits in front of it); they are unauthenticated
+		// and only ever logged.
+		return nil, fmt.Errorf("%w: status %d: %s",
+			ErrEnrollBadResponse, resp.StatusCode, bytes.TrimSpace(respBody))
+	}
+	payload, err := opener.Open(respBody)
+	if err != nil {
+		return nil, fmt.Errorf("agent: Enroll: %w", err)
+	}
+	return payload, nil
+}
+
+// enrollHTTPClient returns opts.HTTPClient or a fresh client using
+// opts.TLSConfig (system roots when nil).
+func enrollHTTPClient(opts EnrollOptions) *http.Client {
+	if opts.HTTPClient != nil {
+		return opts.HTTPClient
+	}
+	tlsCfg := opts.TLSConfig
+	if tlsCfg == nil {
+		tlsCfg = &tls.Config{MinVersion: tls.VersionTLS12, NextProtos: []string{ALPNAgent}}
+	}
+	return &http.Client{
+		Timeout: 30 * time.Second,
+		Transport: &http.Transport{
+			Proxy:           http.ProxyFromEnvironment,
+			TLSClientConfig: tlsCfg,
+		},
+	}
 }

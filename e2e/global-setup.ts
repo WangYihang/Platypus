@@ -298,12 +298,19 @@ async function startBaselineAgent(
             }),
         })
     ).json()) as { token: string };
-    const caResp = (await (
-        await fetch(`${backendURL}/api/v1/projects/${projectID}/ca`, {
-            headers: { Authorization: `Bearer ${adminToken}` },
-        })
-    ).json()) as { cert_pem: string };
-    const caBase64 = Buffer.from(caResp.cert_pem, "utf8").toString("base64");
+    // Server link key + extra TLS CA, exactly what install commands
+    // hand a real agent.
+    const trustResp = await fetch(`${backendURL}/api/v1/install/trust`, {
+        headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    if (!trustResp.ok) {
+        throw new Error(`install trust → ${trustResp.status}: ${await trustResp.text()}`);
+    }
+    const trust = (await trustResp.json()) as { server_key: string; tls_ca_pem?: string };
+    const trustEnv: Record<string, string> = { PLATYPUS_SERVER_KEY: trust.server_key };
+    if (trust.tls_ca_pem) {
+        trustEnv.PLATYPUS_TLS_CA = Buffer.from(trust.tls_ca_pem, "utf8").toString("base64");
+    }
 
     const agentHome = path.join(tmpdir, "baseline-agent");
     mkdirSync(agentHome, { recursive: true });
@@ -326,7 +333,7 @@ async function startBaselineAgent(
         {
             cwd: tmpdir,
             stdio: ["ignore", "pipe", "pipe"],
-            env: { ...process.env, PLATYPUS_PROJECT_CA: caBase64 },
+            env: { ...process.env, ...trustEnv },
         },
     );
     process.env.PLATYPUS_E2E_AGENT_PID = String(agent.pid);

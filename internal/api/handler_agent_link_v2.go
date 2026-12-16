@@ -2,17 +2,17 @@ package api
 
 import (
 	"context"
+	"crypto/ed25519"
+	"crypto/subtle"
 	"crypto/x509"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"net"
-	"net/http"
 	"strings"
 	"time"
 
-	"github.com/coder/websocket"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
@@ -24,26 +24,43 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// CertPoolFunc returns the live project-CA pool the handler should
-// verify client certs against. Passing a function rather than a
-// *x509.CertPool lets the server swap pools at runtime when
-// operators rotate a project CA without restarting the process.
+// CertPoolFunc returns the live project-CA pool. Passing a function
+// rather than a *x509.CertPool lets the server swap pools at runtime
+// when operators rotate a project CA without restarting the process.
+// The mesh link handler still uses it; the agent link verifies
+// against the agent's own project CA (ProjectCAFunc).
 type CertPoolFunc func() *x509.CertPool
 
+// ProjectCAFunc returns the trust pool holding exactly one project's
+// CA, or storage.ErrNotFound when the project has none.
+type ProjectCAFunc func(ctx context.Context, projectID string) (*x509.CertPool, error)
+
 // AgentLinkHandler serves the v2 agent link endpoint. Agents dial
-// here with an mTLS client certificate (issued by the project CA
-// via POST /api/v1/agents/enroll); the handler verifies the chain,
-// extracts agent_id from the URI SAN, upgrades to WebSocket, wraps
-// the connection in a yamux server Session, and registers that
-// Session in the process-wide AgentLinkService so other API
-// handlers can open streams against the agent.
+// here over WebSocket — through any number of TLS-terminating
+// proxies — and run a Noise XK handshake against the server's static
+// key (internal/link). The handshake proves the agent holds its
+// identity key; the handler then checks the certificate the agent
+// sent inside it (chain to the agent's project CA, ClientAuth usage,
+// issued by this server and not revoked, key equal to the handshake
+// key, host approved), answers with an encrypted welcome, wraps the
+// encrypted connection in a yamux server Session, and registers that
+// Session in the process-wide AgentLinkService so other API handlers
+// can open streams against the agent.
 type AgentLinkHandler struct {
-	svc      *core.AgentLinkService
-	caPoolFn CertPoolFunc
-	// db is optional; when set, the handler refreshes the matching
-	// hosts row with the agent's latest SysInfo snapshot shortly
-	// after each successful link connect. Kept optional so tests
-	// that exercise the auth / ws plumbing don't need a DB.
+	svc       *core.AgentLinkService
+	projectCA ProjectCAFunc
+	keys      link.KeyResolver
+	// allowHost restricts the hostnames agents may bind into the
+	// handshake. Nil accepts any.
+	allowHost func(string) bool
+	// announceKeys lists the server keys a connecting agent should
+	// pin, primary first. Nil announces nothing.
+	announceKeys func(context.Context) ([]string, error)
+	// db is optional; when set, the handler enforces revocation and
+	// the approval gate and refreshes the matching hosts row with the
+	// agent's latest SysInfo snapshot shortly after each successful
+	// link connect. Kept optional so tests that exercise the
+	// handshake plumbing don't need a DB.
 	db *storage.DB
 	// systemBundle, when non-nil, lets the handler reconcile the
 	// agent's installed system plugins against the host's
@@ -51,15 +68,32 @@ type AgentLinkHandler struct {
 	systemBundle fs.FS
 }
 
-func NewAgentLinkHandler(svc *core.AgentLinkService, caPoolFn CertPoolFunc) *AgentLinkHandler {
-	return &AgentLinkHandler{svc: svc, caPoolFn: caPoolFn}
+// NewAgentLinkHandler builds the handler. keys resolves the server's
+// Noise static keys (internal/linkkey in production).
+func NewAgentLinkHandler(svc *core.AgentLinkService, projectCA ProjectCAFunc, keys link.KeyResolver) *AgentLinkHandler {
+	return &AgentLinkHandler{svc: svc, projectCA: projectCA, keys: keys}
 }
 
-// WithDB enables post-connect host info refresh. Call this during
-// bootstrap when the DB is available; repeated calls replace the
-// handle so wiring is idempotent.
+// WithDB enables revocation checks, the approval gate and post-connect
+// host info refresh. Call this during bootstrap when the DB is
+// available; repeated calls replace the handle so wiring is
+// idempotent.
 func (h *AgentLinkHandler) WithDB(db *storage.DB) *AgentLinkHandler {
 	h.db = db
+	return h
+}
+
+// WithAllowedHosts restricts the server hostnames agents may bind into
+// the handshake prologue.
+func (h *AgentLinkHandler) WithAllowedHosts(allow func(string) bool) *AgentLinkHandler {
+	h.allowHost = allow
+	return h
+}
+
+// WithAnnouncedKeys makes every welcome carry the server keys agents
+// should pin, so a key rotation reaches them over the existing link.
+func (h *AgentLinkHandler) WithAnnouncedKeys(fn func(context.Context) ([]string, error)) *AgentLinkHandler {
+	h.announceKeys = fn
 	return h
 }
 
@@ -74,122 +108,193 @@ func (h *AgentLinkHandler) WithSystemBundle(bundle fs.FS) *AgentLinkHandler {
 	return h
 }
 
-// Handle is the Gin handler.
-//
-//   - 401 when no client cert is presented
-//   - 401 when the presented cert doesn't chain to the project CA
-//   - 400 when the cert lacks a platypus://agent/<id> URI SAN
-//   - on success: WS Upgrade, register Session, run accept loop
-//
-// The accept loop is a stub for now: every stream is closed
-// immediately with a StreamReject referencing "not-yet-implemented".
-// Subsequent commits wire up per-stream-type dispatch.
+// linkIdentity is an agent whose link was accepted.
+type linkIdentity struct {
+	agentID   string
+	projectID string
+}
+
+// errLinkDenied marks certificate problems that are the agent's fault
+// (answered with WelcomeDenied) as opposed to server-side failures.
+var errLinkDenied = errors.New("agent link denied")
+
+func denyf(format string, args ...any) error {
+	return fmt.Errorf("%w: %s", errLinkDenied, fmt.Sprintf(format, args...))
+}
+
+// Handle is the Gin handler: WebSocket upgrade, Noise handshake,
+// identity checks, encrypted welcome, then the yamux accept loop. A
+// refused agent learns why from the welcome; nothing about the
+// refusal travels in clear.
 func (h *AgentLinkHandler) Handle(c *gin.Context) {
 	linkStart := time.Now()
-	if c.Request.TLS == nil || len(c.Request.TLS.PeerCertificates) == 0 {
-		log.L.Warn("link.cert_missing",
-			"remote_addr", c.Request.RemoteAddr,
-			"client_ip", c.ClientIP(),
-		)
-		c.String(http.StatusUnauthorized, "agent link: client certificate required")
-		return
-	}
-	leaf := c.Request.TLS.PeerCertificates[0]
-
-	// Chain verification — TLS handshake may have accepted the cert
-	// under ClientAuth: RequestClientCert (which does NOT verify), so
-	// we must validate against the project CA pool ourselves.
-	if _, err := leaf.Verify(x509.VerifyOptions{
-		Roots:     h.caPoolFn(),
-		KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
-	}); err != nil {
-		log.L.Warn("link.cert_verify_failed",
+	peer, err := link.Accept(c.Writer, c.Request, link.ServerConfig{Keys: h.keys, AllowHost: h.allowHost})
+	if err != nil {
+		log.L.Warn("link.handshake_failed",
 			"remote_addr", c.Request.RemoteAddr,
 			"client_ip", c.ClientIP(),
 			"error", err.Error(),
 		)
-		c.String(http.StatusUnauthorized, "agent link: client cert verification failed: %s", err)
 		return
 	}
+	id, welcome := h.authorize(c.Request.Context(), peer)
+	if welcome.Status == link.WelcomeOK {
+		welcome.ServerKeys = h.serverKeysToPin(c.Request.Context())
+	} else {
+		log.L.Warn("link.refused",
+			"agent_id", id.agentID,
+			"project_id", id.projectID,
+			"client_ip", c.ClientIP(),
+			"status", welcome.Status,
+			"reason", welcome.Message,
+		)
+	}
+	conn, err := peer.Respond(welcome)
+	if err != nil || conn == nil {
+		return
+	}
+	h.serveLink(c, conn, id, linkStart)
+}
 
+// authorize decides on a peer whose handshake completed.
+func (h *AgentLinkHandler) authorize(ctx context.Context, peer *link.Peer) (linkIdentity, link.Welcome) {
+	id, err := h.verifyAgentCert(ctx, peer)
+	if err != nil {
+		if errors.Is(err, errLinkDenied) {
+			return id, link.Welcome{Status: link.WelcomeDenied, Message: err.Error()}
+		}
+		return id, link.Welcome{Status: link.WelcomeError, Message: "server error checking agent certificate"}
+	}
+	return id, h.approvalVerdict(ctx, id)
+}
+
+// verifyAgentCert runs the identity checks on the certificate the
+// agent sent inside the handshake.
+func (h *AgentLinkHandler) verifyAgentCert(ctx context.Context, peer *link.Peer) (linkIdentity, error) {
+	leaf, err := x509.ParseCertificate(peer.Hello.Cert)
+	if err != nil {
+		return linkIdentity{}, denyf("parse certificate: %v", err)
+	}
 	agentID, projectID, err := parseAgentSANs(leaf)
 	if err != nil {
-		log.L.Warn("link.san_parse_failed",
-			"remote_addr", c.Request.RemoteAddr,
-			"client_ip", c.ClientIP(),
-			"error", err.Error(),
-		)
-		c.String(http.StatusBadRequest, "agent link: %s", err)
-		return
+		return linkIdentity{}, denyf("%v", err)
 	}
-
-	// Approval gate. The cert chain proves "this agent_id was issued
-	// by the project CA", but issuance happens on PAT redeem — a
-	// leaked PAT can clear that bar. We require the operator to have
-	// flipped the host to `approved` before letting the link open;
-	// `pending` agents are turned away with a recognizable HTTP code
-	// (425 Too Early) so the agent client can drive a friendly retry
-	// loop. `rejected` agents get 403 — the cert is dead from the
-	// server's perspective.
-	if h.db != nil {
-		host, lookupErr := h.db.Hosts().GetByAgentID(c.Request.Context(), agentID)
-		switch {
-		case lookupErr != nil && !errors.Is(lookupErr, storage.ErrNotFound):
-			log.L.Warn("link.host_lookup_failed",
-				"agent_id", agentID,
-				"error", lookupErr.Error(),
-			)
-			c.String(http.StatusInternalServerError, "agent link: host lookup")
-			return
-		case lookupErr == nil:
-			switch host.ApprovalStatus {
-			case storage.HostApprovalRejected:
-				log.L.Warn("link.rejected_by_admin",
-					"agent_id", agentID,
-					"project_id", projectID,
-					"client_ip", c.ClientIP(),
-					"decided_by", host.ApprovalDecidedBy,
-				)
-				c.Header("X-Platypus-Approval-Status", "rejected")
-				c.String(http.StatusForbidden, "agent link: enrollment rejected by administrator")
-				return
-			case storage.HostApprovalPending:
-				log.L.Info("link.pending_approval",
-					"agent_id", agentID,
-					"project_id", projectID,
-					"client_ip", c.ClientIP(),
-				)
-				c.Header("X-Platypus-Approval-Status", "pending")
-				c.String(http.StatusTooEarly, "agent link: awaiting admin approval; retry later")
-				return
-			}
-		}
-		// ErrNotFound on lookup means no hosts row was inserted at
-		// enroll time (unlikely now that we always Upsert) — fall
-		// through to accept the link rather than blocking; the
-		// background SysInfo refresh will re-run Upsert on connect
-		// and catch up the row.
+	id := linkIdentity{agentID: agentID, projectID: projectID}
+	pool, err := h.projectCA(ctx, projectID)
+	if errors.Is(err, storage.ErrNotFound) {
+		return id, denyf("unknown project %q", projectID)
 	}
-
-	wsConn, err := websocket.Accept(c.Writer, c.Request, &websocket.AcceptOptions{
-		Subprotocols: []string{link.Subprotocol},
-	})
 	if err != nil {
-		log.L.Warn("link.ws_upgrade_failed",
-			"agent_id", agentID,
-			"project_id", projectID,
-			"client_ip", c.ClientIP(),
-			"error", err.Error(),
-		)
-		return
+		return id, fmt.Errorf("load project CA: %w", err)
 	}
-	// CloseNow on error paths; on normal path the yamux Close
-	// cascades into a graceful WS close via NetConn.
-	defer func() { _ = wsConn.CloseNow() }()
+	// Verify against this project's CA only: a certificate signed by
+	// one project's CA cannot claim another project.
+	if _, err := leaf.Verify(x509.VerifyOptions{
+		Roots:     pool,
+		KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
+	}); err != nil {
+		return id, denyf("certificate verification failed: %v", err)
+	}
+	if err := matchHandshakeKey(leaf, peer.Static); err != nil {
+		return id, err
+	}
+	return id, h.checkIssued(ctx, projectID, leaf)
+}
 
-	nc := websocket.NetConn(context.Background(), wsConn, websocket.MessageBinary)
-	sess, err := link.NewServerSession(nc)
+// matchHandshakeKey requires the certificate's Ed25519 key to be the
+// key the agent proved in the handshake: otherwise anyone holding a
+// copy of a (public) certificate could present it.
+func matchHandshakeKey(leaf *x509.Certificate, static []byte) error {
+	pub, ok := leaf.PublicKey.(ed25519.PublicKey)
+	if !ok {
+		return denyf("certificate key is %T, want Ed25519", leaf.PublicKey)
+	}
+	want, err := link.X25519FromEd25519Public(pub)
 	if err != nil {
+		return denyf("%v", err)
+	}
+	if subtle.ConstantTimeCompare(want, static) != 1 {
+		return denyf("certificate key does not match the handshake key")
+	}
+	return nil
+}
+
+// checkIssued requires the certificate to be one this server issued
+// and has not revoked. Skipped without a DB (handshake-only tests).
+func (h *AgentLinkHandler) checkIssued(ctx context.Context, projectID string, leaf *x509.Certificate) error {
+	if h.db == nil {
+		return nil
+	}
+	if !leaf.SerialNumber.IsInt64() {
+		return denyf("certificate serial out of range")
+	}
+	row, err := h.db.IssuedCerts().Get(ctx, projectID, leaf.SerialNumber.Int64())
+	if errors.Is(err, storage.ErrNotFound) {
+		return denyf("certificate serial %s was not issued by this server", leaf.SerialNumber)
+	}
+	if err != nil {
+		return fmt.Errorf("look up issued certificate: %w", err)
+	}
+	if row.RevokedAt != nil {
+		return denyf("certificate serial %s is revoked", leaf.SerialNumber)
+	}
+	return nil
+}
+
+// approvalVerdict applies the approval gate. The cert chain proves
+// "this agent_id was issued by the project CA", but issuance happens
+// on install-token redeem — a leaked token can clear that bar. The
+// operator must have flipped the host to `approved` before the link
+// opens; `pending` agents get a recognizable status so the agent can
+// drive a friendly retry loop, and `rejected` agents are told to stop.
+func (h *AgentLinkHandler) approvalVerdict(ctx context.Context, id linkIdentity) link.Welcome {
+	if h.db == nil {
+		return link.Welcome{Status: link.WelcomeOK}
+	}
+	host, err := h.db.Hosts().GetByAgentID(ctx, id.agentID)
+	if errors.Is(err, storage.ErrNotFound) {
+		// No hosts row was inserted at enroll time (unlikely now that
+		// we always Upsert) — accept rather than block; the background
+		// SysInfo refresh re-runs Upsert on connect and catches up.
+		return link.Welcome{Status: link.WelcomeOK}
+	}
+	if err != nil {
+		log.L.Warn("link.host_lookup_failed", "agent_id", id.agentID, "error", err.Error())
+		return link.Welcome{Status: link.WelcomeError, Message: "host lookup failed"}
+	}
+	if host.ProjectID != id.projectID {
+		return link.Welcome{Status: link.WelcomeDenied, Message: "certificate project does not match the host's project"}
+	}
+	switch host.ApprovalStatus {
+	case storage.HostApprovalRejected:
+		return link.Welcome{Status: link.WelcomeRejected, Message: "enrollment rejected by administrator"}
+	case storage.HostApprovalPending:
+		return link.Welcome{Status: link.WelcomePending, Message: "awaiting admin approval; retry later"}
+	}
+	return link.Welcome{Status: link.WelcomeOK}
+}
+
+// serverKeysToPin returns the keys announced in the welcome. Errors
+// only cost the agent a key refresh, so they are logged and dropped.
+func (h *AgentLinkHandler) serverKeysToPin(ctx context.Context) []string {
+	if h.announceKeys == nil {
+		return nil
+	}
+	keys, err := h.announceKeys(ctx)
+	if err != nil {
+		log.L.Warn("link.announce_keys_failed", "error", err.Error())
+		return nil
+	}
+	return keys
+}
+
+// serveLink runs an accepted link: yamux session, registration,
+// background host bookkeeping and the stream accept loop.
+func (h *AgentLinkHandler) serveLink(c *gin.Context, conn net.Conn, id linkIdentity, linkStart time.Time) {
+	agentID, projectID := id.agentID, id.projectID
+	sess, err := link.NewServerSession(conn)
+	if err != nil {
+		_ = conn.Close()
 		log.L.Warn("link.yamux_init_failed",
 			"agent_id", agentID,
 			"project_id", projectID,
@@ -230,89 +335,84 @@ func (h *AgentLinkHandler) Handle(c *gin.Context) {
 		"client_ip", c.ClientIP(),
 	)
 
+	if h.db != nil {
+		stop := h.startHostBookkeeping(c, sess, id)
+		defer stop()
+	}
+	h.acceptStreams(c, sess, id, linkSessionID, linkStart)
+}
+
+// startHostBookkeeping launches the per-link background work and
+// returns the function that ends it.
+func (h *AgentLinkHandler) startHostBookkeeping(c *gin.Context, sess *link.Session, id linkIdentity) func() {
+	agentID, projectID := id.agentID, id.projectID
 	// Fire-and-forget: fetch a fresh SysInfo snapshot and upsert the
 	// host row so the Web UI reflects this reconnect within a few
-	// seconds. Errors are logged but don't affect the link — the
-	// agent is already serving RPCs to end users.
-	if h.db != nil {
-		// Reconcile the agent's installed system plugins against the
-		// host's baseline_plugin_ids ∪ mandatory core. Each missing
-		// plugin gets pushed via PluginMgmt:install, sourced from the
-		// configured system bundle dir. Idempotent: on a steady-state
-		// reconnect this is a single PluginMgmt:list and nothing else.
-		//
-		// The refresh runs first, in the same goroutine: it stores
-		// the agent's plugin-runtime advertisement (#406), and the
-		// reconciler must judge the agent that just connected — e.g.
-		// one that was upgraded — not the build it ran last time.
-		go func() {
-			h.refreshHostFromSysInfo(agentID, projectID)
-			if h.systemBundle != nil {
-				h.reconcilePlugins(agentID, sess)
-			}
-		}()
-		// Long-lived heartbeat: bump hosts.last_seen_at on a tick so
-		// the Web UI's "online" presence dot (60s lookback against
-		// last_seen_at; see desktop/.../lib/time.ts:isOnline) stays
-		// green for the entire lifetime of a quiet link, not just
-		// the first 60s after connect. Stops automatically when the
-		// gin request context cancels (which happens on link drop).
-		heartbeatCtx, stopHeartbeat := context.WithCancel(c.Request.Context())
-		defer stopHeartbeat()
-		go h.heartbeatHostLastSeen(heartbeatCtx, agentID)
+	// seconds, then reconcile the agent's installed system plugins
+	// against the host's baseline_plugin_ids ∪ mandatory core. The
+	// refresh runs first, in the same goroutine: it stores the
+	// agent's plugin-runtime advertisement (#406), and the reconciler
+	// must judge the agent that just connected — e.g. one that was
+	// upgraded — not the build it ran last time.
+	go func() {
+		h.refreshHostFromSysInfo(agentID, projectID)
+		if h.systemBundle != nil {
+			h.reconcilePlugins(agentID, sess)
+		}
+	}()
+	// Long-lived heartbeat: bump hosts.last_seen_at on a tick so the
+	// Web UI's "online" presence dot stays green for the entire
+	// lifetime of a quiet link. Stops when the link drops.
+	heartbeatCtx, stopHeartbeat := context.WithCancel(c.Request.Context())
+	go h.heartbeatHostLastSeen(heartbeatCtx, agentID)
 
-		// Materialise a sessions row so the per-host UI mounts its
-		// Terminal / Files tabs (TerminalTab gates on a live session
-		// and renders "No live session" otherwise) and the project-
-		// wide Sessions list shows the linked agent. Stamped
-		// disconnected_at on the deferred path below so historical
-		// queries reflect actual disconnect time, not "still live".
-		if sessionID := h.startLiveSession(c, agentID, projectID); sessionID != "" {
-			defer h.endLiveSession(sessionID, agentID, projectID)
+	// Materialise a sessions row so the per-host UI mounts its
+	// Terminal / Files tabs and the project-wide Sessions list shows
+	// the linked agent. Stamped disconnected_at on the way out so
+	// historical queries reflect actual disconnect time.
+	sessionID := h.startLiveSession(c, agentID, projectID)
+	return func() {
+		stopHeartbeat()
+		if sessionID != "" {
+			h.endLiveSession(sessionID, agentID, projectID)
 		}
 	}
+}
 
+// acceptStreams runs the yamux accept loop until the link ends.
+func (h *AgentLinkHandler) acceptStreams(c *gin.Context, sess *link.Session, id linkIdentity, linkSessionID string, linkStart time.Time) {
 	for {
 		hdr, stream, err := sess.Accept()
 		if err != nil {
-			if errors.Is(err, io.EOF) {
-				log.L.Info("link.disconnected",
-					"agent_id", agentID,
-					"project_id", projectID,
-					"link_session_id", linkSessionID,
-					"reason", "peer_eof",
-					"elapsed_ms", time.Since(linkStart).Milliseconds(),
-				)
-				return
-			}
-			// Treat "shutdown via our own Close" as a clean exit.
-			if c.Request.Context().Err() != nil {
-				log.L.Info("link.disconnected",
-					"agent_id", agentID,
-					"project_id", projectID,
-					"link_session_id", linkSessionID,
-					"reason", "ctx_cancelled",
-					"elapsed_ms", time.Since(linkStart).Milliseconds(),
-				)
-				return
-			}
-			log.L.Warn("link.accept_failed",
-				"agent_id", agentID,
-				"project_id", projectID,
-				"link_session_id", linkSessionID,
-				"error", err.Error(),
-				"elapsed_ms", time.Since(linkStart).Milliseconds(),
-			)
+			h.logLinkEnd(c, id, linkSessionID, linkStart, err)
 			return
 		}
 		log.L.Debug("link.stream_accept",
-			"agent_id", agentID,
-			"project_id", projectID,
+			"agent_id", id.agentID,
+			"project_id", id.projectID,
 			"link_session_id", linkSessionID,
 			"stream_type", hdr.GetType().String(),
 			"correlation_id", hdr.GetCorrelationId(),
 		)
-		go h.dispatchStream(agentID, hdr, stream)
+		go h.dispatchStream(id.agentID, hdr, stream)
+	}
+}
+
+func (h *AgentLinkHandler) logLinkEnd(c *gin.Context, id linkIdentity, linkSessionID string, linkStart time.Time, err error) {
+	fields := []any{
+		"agent_id", id.agentID,
+		"project_id", id.projectID,
+		"link_session_id", linkSessionID,
+		"elapsed_ms", time.Since(linkStart).Milliseconds(),
+	}
+	switch {
+	case errors.Is(err, io.EOF):
+		log.L.Info("link.disconnected", append(fields, "reason", "peer_eof")...)
+	case c.Request.Context().Err() != nil:
+		// Shutdown via our own Close: a clean exit.
+		log.L.Info("link.disconnected", append(fields, "reason", "ctx_cancelled")...)
+	default:
+		log.L.Warn("link.accept_failed", append(fields, "error", err.Error())...)
 	}
 }
 
@@ -493,7 +593,8 @@ func parseAgentSANs(leaf *x509.Certificate) (string, string, error) {
 }
 
 // RegisterV2AgentLinkRoute mounts the endpoint. No RBAC middleware —
-// the mTLS chain IS the credential, and it's verified in-handler.
+// the Noise handshake plus the agent certificate inside it are the
+// credential, and both are verified in-handler.
 func RegisterV2AgentLinkRoute(engine *gin.Engine, h *AgentLinkHandler) {
 	engine.GET("/api/v1/agent/link", h.Handle)
 }

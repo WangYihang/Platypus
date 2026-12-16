@@ -56,6 +56,10 @@ type Options struct {
 
 	Listen string `name:"listen" env:"PLATYPUS_LISTEN" placeholder:"HOST:PORT" help:"Bind address. Defaults to 0.0.0.0:<port-of-external-addr>."`
 
+	ListenPlain bool `name:"listen-plain" env:"PLATYPUS_LISTEN_PLAIN" help:"Serve plain HTTP (no TLS) on --listen, for a trusted TLS-terminating reverse proxy, Ingress or CDN in front of the server. Agent links and enrollment stay end-to-end encrypted (Noise, pinned server key); the Web UI and API rely on the proxy for TLS. Agent-to-agent mesh links to the server need the server's own TLS and do not work in this mode. Only bind it where nothing but the proxy can connect."`
+
+	AgentHostnames []string `name:"agent-hostname" env:"PLATYPUS_AGENT_HOSTNAMES" placeholder:"HOST" help:"Extra hostnames agents may use to reach this server, besides the host of --external-addr and the loopback names. Agents bind the hostname they dial into the link handshake, and the server refuses hostnames it does not answer for. Repeatable; comma-separated in the environment."`
+
 	// --- Mesh overlay -------------------------------------------------
 
 	MeshProjectID string `name:"mesh-project" env:"PLATYPUS_MESH_PROJECT" default:"default" placeholder:"NAME" help:"Project ID under whose CA the mesh leaf is issued. Most deployments leave this at default."`

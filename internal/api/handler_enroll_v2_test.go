@@ -17,6 +17,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/enrollment"
+	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/pki"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -27,6 +28,23 @@ import (
 // fresh KEK, pre-minted project + PAT. Returns the router, the raw
 // PAT plaintext the agent should present, and the project's CA.
 func enrollV2TestSetup(t *testing.T) (*gin.Engine, string, *storage.Project) {
+	r, pat, proj, _ := enrollV2TestSetupKey(t)
+	return r, pat, proj
+}
+
+var testEnrollServerKey link.StaticKey
+
+func init() {
+	k, err := link.GenerateStaticKey()
+	if err != nil {
+		panic(err)
+	}
+	testEnrollServerKey = k
+}
+
+// enrollV2TestSetupKey is enrollV2TestSetup that also returns the
+// server key the handler holds.
+func enrollV2TestSetupKey(t *testing.T) (*gin.Engine, string, *storage.Project, link.StaticKey) {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 
@@ -73,10 +91,30 @@ func enrollV2TestSetup(t *testing.T) (*gin.Engine, string, *storage.Project) {
 		t.Fatalf("MintEnrollmentToken: %v", err)
 	}
 
-	h := NewEnrollV2Handler(enrollSvc, pkiSvc)
+	h := NewEnrollV2Handler(enrollSvc, pkiSvc, link.StaticKeys(testEnrollServerKey)).
+		WithAllowedHosts(func(h string) bool { return h == "platypus.test" })
 	r := gin.New()
 	RegisterV2AgentEnrollRoute(r, h)
-	return r, patRes.PlaintextToken, proj
+	return r, patRes.PlaintextToken, proj, testEnrollServerKey
+}
+
+// postSealedEnroll seals req to serverKey for host, POSTs it, and
+// returns the recorder plus the opener for a 200 response.
+func postSealedEnroll(t *testing.T, r *gin.Engine, serverKey []byte, host string, req *v2pb.EnrollRequest) (*httptest.ResponseRecorder, *link.EnrollOpener) {
+	t.Helper()
+	plain, err := proto.Marshal(req)
+	if err != nil {
+		t.Fatalf("marshal request: %v", err)
+	}
+	body, opener, err := link.SealEnrollRequest(serverKey, host, plain)
+	if err != nil {
+		t.Fatalf("SealEnrollRequest: %v", err)
+	}
+	w := httptest.NewRecorder()
+	httpReq := httptest.NewRequest(http.MethodPost, "/api/v1/agents/enroll", bytes.NewReader(body))
+	httpReq.Header.Set("Content-Type", link.ContentTypeEnroll)
+	r.ServeHTTP(w, httpReq)
+	return w, opener
 }
 
 // generateEd25519CSR returns a PEM PKCS#10 CSR signed with a fresh
@@ -95,33 +133,33 @@ func generateEd25519CSR(t *testing.T) (csrPEM []byte, pub ed25519.PublicKey) {
 	return
 }
 
-// Happy path: POST EnrollRequest with valid PAT + fresh CSR → 200
-// with a leaf cert signed by the project CA and bound to a new
-// agent_id.
+// Happy path: POST a sealed EnrollRequest with valid PAT + fresh CSR
+// → 200 with a sealed response holding a leaf cert signed by the
+// project CA and bound to a new agent_id.
 func TestEnrollV2_HappyPath(t *testing.T) {
-	r, pat, proj := enrollV2TestSetup(t)
+	r, pat, proj, key := enrollV2TestSetupKey(t)
 	csrPEM, csrPub := generateEd25519CSR(t)
 
-	reqBody, err := proto.Marshal(&v2pb.EnrollRequest{
+	w, opener := postSealedEnroll(t, r, key.Public, "platypus.test", &v2pb.EnrollRequest{
 		Pat:      pat,
 		CsrPem:   csrPEM,
 		Hostname: "unit-test-host",
 	})
-	if err != nil {
-		t.Fatalf("marshal request: %v", err)
-	}
-
-	w := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/agents/enroll",
-		bytes.NewReader(reqBody))
-	req.Header.Set("Content-Type", ContentTypeEnrollV2)
-	r.ServeHTTP(w, req)
-
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d; body = %s", w.Code, w.Body.String())
 	}
+	if ct := w.Header().Get("Content-Type"); ct != link.ContentTypeEnroll {
+		t.Fatalf("Content-Type = %q", ct)
+	}
+	if bytes.Contains(w.Body.Bytes(), []byte("CERTIFICATE")) {
+		t.Fatal("response body carries the certificate in clear")
+	}
+	plain, err := opener.Open(w.Body.Bytes())
+	if err != nil {
+		t.Fatalf("open response: %v", err)
+	}
 	var resp v2pb.EnrollResponse
-	if err := proto.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+	if err := proto.Unmarshal(plain, &resp); err != nil {
 		t.Fatalf("unmarshal response: %v", err)
 	}
 	if resp.ProjectId != proj.ID {
@@ -148,12 +186,52 @@ func TestEnrollV2_HappyPath(t *testing.T) {
 	}
 }
 
+// A plaintext (unsealed) protobuf body is refused without touching
+// the PAT.
+func TestEnrollV2_PlaintextBodyRefused(t *testing.T) {
+	r, pat, _ := enrollV2TestSetup(t)
+	csrPEM, _ := generateEd25519CSR(t)
+	body, _ := proto.Marshal(&v2pb.EnrollRequest{Pat: pat, CsrPem: csrPEM})
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/agents/enroll", bytes.NewReader(body))
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d; want 400; body = %s", w.Code, w.Body.String())
+	}
+	// The PAT is still good.
+	w, _ = postSealedEnroll(t, r, testEnrollServerKey.Public, "platypus.test", &v2pb.EnrollRequest{Pat: pat, CsrPem: csrPEM})
+	if w.Code != http.StatusOK {
+		t.Fatalf("PAT burnt by a refused request: status = %d; body = %s", w.Code, w.Body.String())
+	}
+}
+
+// A request sealed to another server's key is refused with 421.
+func TestEnrollV2_WrongServerKey(t *testing.T) {
+	r, pat, _ := enrollV2TestSetup(t)
+	csrPEM, _ := generateEd25519CSR(t)
+	other, _ := link.GenerateStaticKey()
+	w, _ := postSealedEnroll(t, r, other.Public, "platypus.test", &v2pb.EnrollRequest{Pat: pat, CsrPem: csrPEM})
+	if w.Code != http.StatusMisdirectedRequest {
+		t.Fatalf("status = %d; want 421; body = %s", w.Code, w.Body.String())
+	}
+}
+
+// A hostname the server does not answer for is refused with 403.
+func TestEnrollV2_HostNotAllowed(t *testing.T) {
+	r, pat, _ := enrollV2TestSetup(t)
+	csrPEM, _ := generateEd25519CSR(t)
+	w, _ := postSealedEnroll(t, r, testEnrollServerKey.Public, "evil.test", &v2pb.EnrollRequest{Pat: pat, CsrPem: csrPEM})
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("status = %d; want 403; body = %s", w.Code, w.Body.String())
+	}
+}
+
 // Malformed request body → 400 without touching the PAT.
 func TestEnrollV2_MalformedBody(t *testing.T) {
 	r, _, _ := enrollV2TestSetup(t)
 	w := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/agents/enroll",
-		bytes.NewReader([]byte("not a protobuf")))
+		bytes.NewReader([]byte("not a sealed request")))
 	r.ServeHTTP(w, req)
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d; want 400; body = %s", w.Code, w.Body.String())
@@ -164,14 +242,10 @@ func TestEnrollV2_MalformedBody(t *testing.T) {
 func TestEnrollV2_InvalidPAT(t *testing.T) {
 	r, _, _ := enrollV2TestSetup(t)
 	csrPEM, _ := generateEd25519CSR(t)
-	body, _ := proto.Marshal(&v2pb.EnrollRequest{
+	w, _ := postSealedEnroll(t, r, testEnrollServerKey.Public, "platypus.test", &v2pb.EnrollRequest{
 		Pat:    "plt_bogus.deadbeef",
 		CsrPem: csrPEM,
 	})
-	w := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/agents/enroll",
-		bytes.NewReader(body))
-	r.ServeHTTP(w, req)
 	if w.Code != http.StatusUnauthorized {
 		t.Fatalf("status = %d; want 401; body = %s", w.Code, w.Body.String())
 	}
@@ -180,11 +254,7 @@ func TestEnrollV2_InvalidPAT(t *testing.T) {
 // Missing CSR → 400.
 func TestEnrollV2_MissingCSR(t *testing.T) {
 	r, pat, _ := enrollV2TestSetup(t)
-	body, _ := proto.Marshal(&v2pb.EnrollRequest{Pat: pat})
-	w := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/agents/enroll",
-		bytes.NewReader(body))
-	r.ServeHTTP(w, req)
+	w, _ := postSealedEnroll(t, r, testEnrollServerKey.Public, "platypus.test", &v2pb.EnrollRequest{Pat: pat})
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d; want 400; body = %s", w.Code, w.Body.String())
 	}

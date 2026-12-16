@@ -21,6 +21,7 @@ import (
 // sees the stream, reads a byte off it, confirms it's the one the
 // client wrote.
 func TestServe_DispatchesStreams(t *testing.T) {
+	tl := newTestLink(t)
 	gotHdr := make(chan *v2pb.StreamHeader, 1)
 	gotPayload := make(chan string, 1)
 
@@ -36,7 +37,7 @@ func TestServe_DispatchesStreams(t *testing.T) {
 	}
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if err := Serve(r.Context(), w, r, handler); err != nil {
+		if err := Serve(r.Context(), w, r, tl.serveOptions(), handler); err != nil {
 			t.Logf("Serve returned: %v", err)
 		}
 	}))
@@ -46,7 +47,7 @@ func TestServe_DispatchesStreams(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 
-	sess, err := Dial(ctx, DialOptions{URL: wsURL})
+	sess, err := Dial(ctx, tl.dialOptions(wsURL))
 	if err != nil {
 		t.Fatalf("Dial: %v", err)
 	}
@@ -85,6 +86,7 @@ func TestServe_DispatchesStreams(t *testing.T) {
 // its own handler goroutine. Verifies the accept loop isn't
 // serialising handler execution.
 func TestServe_HandlesConcurrentStreams(t *testing.T) {
+	tl := newTestLink(t)
 	const N = 8
 	var mu sync.Mutex
 	var seen []string
@@ -96,7 +98,7 @@ func TestServe_HandlesConcurrentStreams(t *testing.T) {
 		mu.Unlock()
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_ = Serve(r.Context(), w, r, handler)
+		_ = Serve(r.Context(), w, r, tl.serveOptions(), handler)
 	}))
 	defer srv.Close()
 
@@ -104,7 +106,7 @@ func TestServe_HandlesConcurrentStreams(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 
-	sess, err := Dial(ctx, DialOptions{URL: wsURL})
+	sess, err := Dial(ctx, tl.dialOptions(wsURL))
 	if err != nil {
 		t.Fatalf("Dial: %v", err)
 	}
@@ -139,9 +141,10 @@ func TestServe_HandlesConcurrentStreams(t *testing.T) {
 // If the client never opens a stream and closes the session, Serve
 // returns cleanly without the test hanging.
 func TestServe_ReturnsOnCleanClose(t *testing.T) {
+	tl := newTestLink(t)
 	handlerCalled := false
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_ = Serve(r.Context(), w, r, func(context.Context, *v2pb.StreamHeader, io.ReadWriteCloser) {
+		_ = Serve(r.Context(), w, r, tl.serveOptions(), func(context.Context, *v2pb.StreamHeader, io.ReadWriteCloser) {
 			handlerCalled = true
 		})
 	}))
@@ -151,7 +154,7 @@ func TestServe_ReturnsOnCleanClose(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 
-	sess, err := Dial(ctx, DialOptions{URL: wsURL})
+	sess, err := Dial(ctx, tl.dialOptions(wsURL))
 	if err != nil {
 		t.Fatalf("Dial: %v", err)
 	}

@@ -212,18 +212,25 @@ To enrol a new managed host:
 The server-rendered one-liner looks like:
 
 ```bash
-curl -fsSL https://<server>:9443/api/v1/install/<one-shot-token> | sh
+curl -fsSL https://<server>/api/v1/install/<one-shot-token> | sh
 ```
 
 The single-use install token expires shortly after issuance and is
 burnt on the first successful hit. The script the server returns:
 
-* embeds the project CA so the agent binary download is verified with
-  `curl --cacert` (no `-k`, no TOFU);
-* injects a single-use PAT so the agent can complete enrolment and
-  obtain its mTLS client certificate;
-* refuses to run if the server has no project CA configured, unless
-  the operator explicitly sets `PLATYPUS_INSECURE_DOWNLOAD=1`.
+* pins the server's link key (`--server-key`), which is what actually
+  authenticates the server: enrolment and the agent link run a Noise
+  handshake inside the HTTPS connection, so they work through any
+  TLS-terminating reverse proxy, Ingress or CDN;
+* uses normal HTTPS trust (system roots) for downloads, plus the
+  server's own CA when the server serves a certificate that system
+  roots do not trust;
+* injects a single-use PAT so the agent can enrol and obtain its
+  project certificate.
+
+See [docs/agent-link.md](./docs/agent-link.md) for the protocol,
+deploying behind a proxy (`--listen-plain`, `--agent-hostname`) and
+rotating the server link key.
 
 > **Do not** hand-write `curl http://...` URLs against the legacy
 > `/agent/<host>:<port>` path — that flow is removed. Always render

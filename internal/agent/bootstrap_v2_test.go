@@ -8,7 +8,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
-	"io"
+	"errors"
 	"math/big"
 	"net"
 	"net/http"
@@ -18,17 +18,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/coder/websocket"
-
 	"github.com/WangYihang/Platypus/internal/link"
-	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// BootstrapV2 wires LoadIdentity / Enroll / SaveIdentity /
-// BuildDialerTLSConfig / Dial into a single "get me a live v2
-// session" call. Tests cover the two happy branches (already
-// enrolled vs fresh install) and the "no PAT and no identity" hard
-// error.
+// BootstrapV2 wires LoadIdentity / Enroll / SaveIdentity / Dial into
+// a single "get me a live v2 session" call. Tests cover reuse of an
+// enrolled identity, server-key pinning and rotation, approval
+// verdicts and the "no PAT and no identity" hard error.
 
 // linkTestPKI mints a throwaway CA + server cert + pre-signed agent
 // client cert, plus bytes you can drop into an Identity for the
@@ -99,30 +95,30 @@ func mintLinkTestPKI(t *testing.T, agentID, projectID string) *linkTestPKI {
 	}
 }
 
-// stubLinkServer stands up a TLS server that accepts the WebSocket
-// upgrade at /api/v1/agent/link and runs a yamux server session
-// long enough for Bootstrap's happy path to exercise the full chain.
-// Streams are no-ops — we close any stream the client opens.
-func stubLinkServer(t *testing.T, pki *linkTestPKI) *httptest.Server {
+// stubLinkServer stands up a TLS server that accepts the agent link
+// at /api/v1/agent/link with serverKey, answers with welcome, and runs
+// a yamux server session long enough for Bootstrap's happy path to
+// exercise the full chain. It records the certificate (DER) each
+// agent presented inside the handshake.
+func stubLinkServer(t *testing.T, pki *linkTestPKI, serverKey link.StaticKey, welcome link.Welcome) (*httptest.Server, chan []byte) {
 	t.Helper()
+	certs := make(chan []byte, 4)
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v1/agent/link", func(w http.ResponseWriter, r *http.Request) {
-		c, err := websocket.Accept(w, r, &websocket.AcceptOptions{
-			Subprotocols: []string{link.Subprotocol},
-		})
+		peer, err := link.Accept(w, r, link.ServerConfig{Keys: link.StaticKeys(serverKey)})
 		if err != nil {
-			t.Errorf("Accept: %v", err)
 			return
 		}
-		defer func() { _ = c.CloseNow() }()
-
-		nc := websocket.NetConn(context.Background(), c, websocket.MessageBinary)
-		sess, err := link.NewServerSession(nc)
+		certs <- peer.Hello.Cert
+		conn, err := peer.Respond(welcome)
+		if err != nil || conn == nil {
+			return
+		}
+		sess, err := link.NewServerSession(conn)
 		if err != nil {
 			return
 		}
 		defer func() { _ = sess.Close() }()
-
 		for {
 			_, stream, err := sess.Accept()
 			if err != nil {
@@ -134,45 +130,158 @@ func stubLinkServer(t *testing.T, pki *linkTestPKI) *httptest.Server {
 	srv := httptest.NewUnstartedServer(mux)
 	srv.TLS = &tls.Config{
 		Certificates: []tls.Certificate{pki.serverTLS},
-		ClientAuth:   tls.RequestClientCert,
 		MinVersion:   tls.VersionTLS12,
 	}
 	srv.StartTLS()
-	return srv
+	return srv, certs
 }
 
-// Silence unused-import warnings if this test file shrinks.
-var (
-	_ = io.ReadWriteCloser(nil)
-	_ = v2pb.StreamType(0)
-)
-
-// BootstrapV2 with an existing identity on disk: it must not reach
-// out to an enroll endpoint; just load + dial.
-func TestBootstrapV2_ReusesExistingIdentity(t *testing.T) {
-	pki := mintLinkTestPKI(t, "agent-existing", "proj-1")
-	dir := t.TempDir()
-	if err := SaveIdentity(dir, pki.agentKey, pki.agentCertPEM, pki.caPEM); err != nil {
+// saveEnrolled writes pki's agent identity as the active enrollment
+// under root, pinning serverKeys.
+func saveEnrolled(t *testing.T, root string, pki *linkTestPKI, serverKeys ...string) string {
+	t.Helper()
+	fp, err := CAFingerprint(pki.caPEM)
+	if err != nil {
+		t.Fatalf("CAFingerprint: %v", err)
+	}
+	sub := IdentitySubdir(root, fp)
+	if err := SaveIdentity(sub, pki.agentKey, pki.agentCertPEM, pki.caPEM); err != nil {
 		t.Fatalf("SaveIdentity: %v", err)
 	}
+	if err := SaveServerTrust(sub, serverKeys, pki.caPEM); err != nil {
+		t.Fatalf("SaveServerTrust: %v", err)
+	}
+	if err := WriteActive(root, fp); err != nil {
+		t.Fatalf("WriteActive: %v", err)
+	}
+	return sub
+}
 
-	srv := stubLinkServer(t, pki)
+func mustServerKey(t *testing.T) link.StaticKey {
+	t.Helper()
+	k, err := link.GenerateStaticKey()
+	if err != nil {
+		t.Fatalf("GenerateStaticKey: %v", err)
+	}
+	return k
+}
+
+func wsURL(srv *httptest.Server) string {
+	return strings.Replace(srv.URL, "https://", "wss://", 1) + "/api/v1/agent/link"
+}
+
+// BootstrapV2 with an existing identity on disk: it must not reach
+// out to an enroll endpoint; just load + dial, presenting the stored
+// certificate inside the handshake. The persisted TLS CA is what makes
+// the test server's certificate trusted.
+func TestBootstrapV2_ReusesExistingIdentity(t *testing.T) {
+	pki := mintLinkTestPKI(t, "agent-existing", "proj-1")
+	serverKey := mustServerKey(t)
+	root := t.TempDir()
+	saveEnrolled(t, root, pki, link.EncodeServerKey(serverKey.Public))
+
+	srv, certs := stubLinkServer(t, pki, serverKey, link.Welcome{Status: link.WelcomeOK})
 	defer srv.Close()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-
-	wsURL := strings.Replace(srv.URL, "https://", "wss://", 1) + "/api/v1/agent/link"
-	sess, err := BootstrapV2(ctx, BootstrapV2Options{
-		IdentityDir: dir,
-		ServerURL:   wsURL,
-		// PAT / EnrollURL / ProjectCAPem intentionally empty — the
-		// existing identity should be reused without any enroll hit.
-	})
+	sess, err := BootstrapV2(ctx, BootstrapV2Options{IdentityDir: root, ServerURL: wsURL(srv)})
 	if err != nil {
 		t.Fatalf("BootstrapV2: %v", err)
 	}
 	sess.Close()
+	block, _ := pem.Decode(pki.agentCertPEM)
+	if got := <-certs; string(got) != string(block.Bytes) {
+		t.Fatal("server did not receive the agent certificate in the handshake")
+	}
+}
+
+// A server holding a different static key than the one pinned must
+// be refused, even though its TLS certificate is trusted.
+func TestBootstrapV2_WrongServerKeyRefused(t *testing.T) {
+	pki := mintLinkTestPKI(t, "agent-x", "proj-1")
+	pinned := mustServerKey(t)
+	impostor := mustServerKey(t)
+	root := t.TempDir()
+	saveEnrolled(t, root, pki, link.EncodeServerKey(pinned.Public))
+
+	srv, _ := stubLinkServer(t, pki, impostor, link.Welcome{Status: link.WelcomeOK})
+	defer srv.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if sess, err := BootstrapV2(ctx, BootstrapV2Options{IdentityDir: root, ServerURL: wsURL(srv)}); err == nil {
+		sess.Close()
+		t.Fatal("BootstrapV2 succeeded against a server with the wrong static key")
+	}
+}
+
+// The welcome's server key list replaces the pinned one: that is how
+// a server key rotation reaches agents.
+func TestBootstrapV2_LearnsRotatedServerKeys(t *testing.T) {
+	pki := mintLinkTestPKI(t, "agent-rot", "proj-1")
+	oldKey := mustServerKey(t)
+	newKey := mustServerKey(t)
+	root := t.TempDir()
+	sub := saveEnrolled(t, root, pki, link.EncodeServerKey(oldKey.Public))
+
+	announced := []string{link.EncodeServerKey(newKey.Public), link.EncodeServerKey(oldKey.Public)}
+	srv, _ := stubLinkServer(t, pki, oldKey, link.Welcome{Status: link.WelcomeOK, ServerKeys: announced})
+	defer srv.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	sess, err := BootstrapV2(ctx, BootstrapV2Options{IdentityDir: root, ServerURL: wsURL(srv)})
+	if err != nil {
+		t.Fatalf("BootstrapV2: %v", err)
+	}
+	sess.Close()
+	id, err := LoadIdentity(sub)
+	if err != nil {
+		t.Fatalf("LoadIdentity: %v", err)
+	}
+	if strings.Join(id.ServerKeys, ",") != strings.Join(announced, ",") {
+		t.Fatalf("ServerKeys = %v, want %v", id.ServerKeys, announced)
+	}
+}
+
+// Pending approval arrives inside the authenticated channel and maps
+// to link.ErrPendingApproval.
+func TestBootstrapV2_PendingApproval(t *testing.T) {
+	pki := mintLinkTestPKI(t, "agent-p", "proj-1")
+	serverKey := mustServerKey(t)
+	root := t.TempDir()
+	saveEnrolled(t, root, pki, link.EncodeServerKey(serverKey.Public))
+
+	srv, _ := stubLinkServer(t, pki, serverKey, link.Welcome{Status: link.WelcomePending})
+	defer srv.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_, err := BootstrapV2(ctx, BootstrapV2Options{IdentityDir: root, ServerURL: wsURL(srv)})
+	if !errors.Is(err, link.ErrPendingApproval) {
+		t.Fatalf("err = %v, want ErrPendingApproval", err)
+	}
+}
+
+// An identity from an agent that predates the Noise link has no
+// pinned server key: BootstrapV2 must refuse rather than dial blind.
+func TestBootstrapV2_LegacyIdentityNeedsReinstall(t *testing.T) {
+	pki := mintLinkTestPKI(t, "agent-old", "proj-1")
+	root := t.TempDir()
+	fp, _ := CAFingerprint(pki.caPEM)
+	if err := SaveIdentity(IdentitySubdir(root, fp), pki.agentKey, pki.agentCertPEM, pki.caPEM); err != nil {
+		t.Fatalf("SaveIdentity: %v", err)
+	}
+	_ = WriteActive(root, fp)
+
+	_, err := BootstrapV2(context.Background(), BootstrapV2Options{
+		IdentityDir: root,
+		ServerURL:   "wss://example.invalid/api/v1/agent/link",
+	})
+	if !errors.Is(err, ErrNoServerKey) {
+		t.Fatalf("err = %v, want ErrNoServerKey", err)
+	}
 }
 
 // No identity on disk and no PAT → BootstrapV2 must fail early and

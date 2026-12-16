@@ -1,6 +1,7 @@
 package core
 
 import (
+	"context"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -47,6 +48,7 @@ func TestServeInstallScript_BundleFormat(t *testing.T) {
 	svc := enrollment.New(db)
 	SetEnrollment(svc)
 	t.Cleanup(func() { SetEnrollment(nil) })
+	setTestInstallTrust(t)
 
 	mint, err := svc.MintInstallArtifact(t.Context(), enrollment.MintInstallArtifactInput{
 		ProjectID:      "p1",
@@ -93,6 +95,59 @@ func TestServeInstallScript_BundleFormat(t *testing.T) {
 	if got.ProjectID != "p1" {
 		t.Errorf("ProjectID=%q, want p1", got.ProjectID)
 	}
+	if got.ServerKey != testServerKey {
+		t.Errorf("ServerKey=%q, want %q", got.ServerKey, testServerKey)
+	}
+	if got.TLSCAPEM != "ca-pem" {
+		t.Errorf("TLSCAPEM=%q, want ca-pem", got.TLSCAPEM)
+	}
+}
+
+func setTestInstallTrust(t *testing.T) {
+	t.Helper()
+	SetInstallTrust(InstallTrust{
+		ServerKey: func(context.Context) (string, error) { return testServerKey, nil },
+		TLSCAPEM:  "ca-pem",
+	})
+	t.Cleanup(func() { SetInstallTrust(InstallTrust{}) })
+}
+
+// Without a server key the install endpoint refuses before burning
+// the single-use token: the agent could not enroll anyway.
+func TestServeInstallScript_NoServerKeyKeepsToken(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	db, err := storage.Open(":memory:")
+	if err != nil {
+		t.Fatalf("storage.Open: %v", err)
+	}
+	t.Cleanup(func() { db.Close() })
+	admin := &user.User{ID: "u", Username: "u", PasswordHash: "h", Role: user.RoleAdmin, CreatedAt: time.Now().UTC()}
+	_ = db.Users().Create(t.Context(), admin)
+	_ = db.Projects().Create(t.Context(), &storage.Project{ID: "p1", Slug: "p1", Name: "test", CreatedAt: time.Now().UTC(), CreatedBy: admin.ID})
+	svc := enrollment.New(db)
+	SetEnrollment(svc)
+	t.Cleanup(func() { SetEnrollment(nil) })
+	SetInstallTrust(InstallTrust{})
+
+	mint, _ := svc.MintInstallArtifact(t.Context(), enrollment.MintInstallArtifactInput{
+		ProjectID: "p1", IssuedByUser: admin.ID,
+		ServerEndpoint: "h:1", TTL: time.Minute, PATTTL: time.Minute,
+	})
+	r := gin.New()
+	r.GET("/api/v1/install/:token", serveInstallScript)
+	url := "/api/v1/install/" + mint.PlaintextDownloadToken + "?format=bundle"
+
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest("GET", url, nil))
+	if w.Code != 503 {
+		t.Fatalf("status=%d, want 503", w.Code)
+	}
+	setTestInstallTrust(t)
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest("GET", url, nil))
+	if w.Code != 200 {
+		t.Fatalf("after configuring the key: status=%d body=%s, want 200 (token not burnt)", w.Code, w.Body.String())
+	}
 }
 
 // TestServeInstallScript_BundleConsumeAlreadyUsed: the bundle path
@@ -119,6 +174,7 @@ func TestServeInstallScript_BundleConsumeAlreadyUsed(t *testing.T) {
 	svc := enrollment.New(db)
 	SetEnrollment(svc)
 	t.Cleanup(func() { SetEnrollment(nil) })
+	setTestInstallTrust(t)
 
 	mint, _ := svc.MintInstallArtifact(t.Context(), enrollment.MintInstallArtifactInput{
 		ProjectID: "p1", IssuedByUser: admin.ID,

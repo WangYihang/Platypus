@@ -71,6 +71,8 @@ need it.
 | `--external-addr` (required) | `PLATYPUS_EXTERNAL_ADDR` |  | Address agents reach (drives TLS cert SAN). For deployments behind NAT or DNS this differs from --listen. |
 | `--data-dir` | `PLATYPUS_DATA_DIR` | `./data` | Persistent state root: SQLite DB, recordings, release artifacts, optional TLS cert. |
 | `--listen` | `PLATYPUS_LISTEN` |  | Bind address. Defaults to 0.0.0.0:&lt;port-of-external-addr&gt;. |
+| `--listen-plain` | `PLATYPUS_LISTEN_PLAIN` |  | Serve plain HTTP (no TLS) on --listen, for a trusted TLS-terminating reverse proxy, Ingress or CDN in front of the server. Agent links and enrollment stay end-to-end encrypted (Noise, pinned server key); the Web UI and API rely on the proxy for TLS. Agent-to-agent mesh links to the server need the server's own TLS and do not work in this mode. Only bind it where nothing but the proxy can connect. |
+| `--agent-hostname` | `PLATYPUS_AGENT_HOSTNAMES` |  | Extra hostnames agents may use to reach this server, besides the host of --external-addr and the loopback names. Agents bind the hostname they dial into the link handshake, and the server refuses hostnames it does not answer for. Repeatable; comma-separated in the environment. |
 | `--mesh-project` | `PLATYPUS_MESH_PROJECT` | `default` | Project ID under whose CA the mesh leaf is issued. Most deployments leave this at default. |
 | `--resumable-pause` | `PLATYPUS_RESUMABLE_PAUSE` | `5s` | Default pause between two segments of a resumable plugin job (jobs and schedules may override it per request). |
 | `--log-level` | `PLATYPUS_LOG_LEVEL` | `info` | Minimum log level: debug, info, warn or error (case-insensitive). |
@@ -96,6 +98,9 @@ directory, so the install token is needed on first run only.
 | `<install-token>` (positional) | `PLATYPUS_INSTALL_TOKEN` |  | **secret** Install token (PAT) to redeem on first run; ignored after enrollment. May embed server as 'host:port@&lt;token&gt;', or be a 'pinst_' install bundle. |
 | `--install-token-file` | `PLATYPUS_INSTALL_TOKEN_FILE` |  | Read the install token from this file (trailing newline trimmed), e.g. a Docker or Kubernetes secret. Mutually exclusive with the positional token / PLATYPUS_INSTALL_TOKEN. |
 | `--server` | `PLATYPUS_SERVER` |  | Server endpoint. Falls back to the embedded prefix in --install-token (when present) or persisted state. |
+| `--server-key` | `PLATYPUS_SERVER_KEY` |  | The server's link public key (base64url), as printed in the install command. Pinned at first enrollment: the agent only enrolls with, and links to, a server holding this key, whatever TLS proxy sits in between. Not needed after enrollment. |
+| `--tls-ca` | `PLATYPUS_TLS_CA` |  | Extra CA certificate(s) for the HTTPS connection to the server, base64-encoded PEM, trusted in addition to the system roots. Only needed when the server (or a proxy in front of it) uses a private CA. Persisted at enrollment. |
+| `--tls-ca-file` | `PLATYPUS_TLS_CA_FILE` |  | Like --tls-ca, but read PEM from this file. |
 | `--data-dir` | `PLATYPUS_DATA_DIR` |  | Persistent state root. Defaults to ~/.platypus/agent (or /var/lib/platypus when running as root). |
 | `--mesh-listen` |  |  | Address to accept inbound mesh links from peers (NAT-relay / hub-and-spoke fan-out). Empty = leaf-only (the typical configuration). |
 | `--mesh-discovery` |  | `true` | Enable mDNS LAN discovery. |

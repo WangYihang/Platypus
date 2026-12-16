@@ -105,3 +105,44 @@ func TestSaveIdentity_CreatesDir(t *testing.T) {
 		t.Fatalf("dir mode = %o; want 0700", info.Mode().Perm())
 	}
 }
+
+func TestSaveServerTrust_RoundTrip(t *testing.T) {
+	dir := t.TempDir()
+	_, priv, _ := ed25519.GenerateKey(rand.Reader)
+	if err := SaveIdentity(dir, priv, []byte("cert"), []byte("ca")); err != nil {
+		t.Fatalf("SaveIdentity: %v", err)
+	}
+	id, err := LoadIdentity(dir)
+	if err != nil {
+		t.Fatalf("LoadIdentity: %v", err)
+	}
+	if len(id.ServerKeys) != 0 || id.TLSCAPEM != nil {
+		t.Fatalf("fresh identity has server trust: %+v", id)
+	}
+	if err := SaveServerTrust(dir, []string{"k1", "k2"}, []byte("tls-ca")); err != nil {
+		t.Fatalf("SaveServerTrust: %v", err)
+	}
+	// A key-only update keeps the TLS CA.
+	if err := SaveServerTrust(dir, []string{"k3", "k1"}, nil); err != nil {
+		t.Fatalf("SaveServerTrust: %v", err)
+	}
+	id, err = LoadIdentity(dir)
+	if err != nil {
+		t.Fatalf("LoadIdentity: %v", err)
+	}
+	if len(id.ServerKeys) != 2 || id.ServerKeys[0] != "k3" || id.ServerKeys[1] != "k1" {
+		t.Fatalf("ServerKeys = %v", id.ServerKeys)
+	}
+	if string(id.TLSCAPEM) != "tls-ca" {
+		t.Fatalf("TLSCAPEM = %q", id.TLSCAPEM)
+	}
+	if !id.PinsServerKey("k1") || id.PinsServerKey("k2") {
+		t.Fatal("PinsServerKey mismatch")
+	}
+	if id.Dir != dir {
+		t.Fatalf("Dir = %q", id.Dir)
+	}
+	if err := SaveServerTrust(dir, nil, nil); err == nil {
+		t.Fatal("SaveServerTrust with no keys should fail")
+	}
+}

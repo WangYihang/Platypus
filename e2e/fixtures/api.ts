@@ -1,3 +1,4 @@
+import { Buffer } from "node:buffer";
 // Tiny REST helpers used by globalSetup to seed the database. Avoid
 // pulling in axios/got — these run before tests so a fetch wrapper
 // keeps the dep surface small.
@@ -122,27 +123,34 @@ export async function issuePAT(
     );
 }
 
-export interface ProjectCAResp {
-    project_id: string;
-    cert_pem: string;
-    created_at: string;
-    created_by_user: string;
-    serial_counter: number;
+export interface InstallTrustResp {
+    server_key: string;
+    tls_ca_pem?: string;
 }
 
-// getProjectCA fetches the PEM-encoded CA cert for the project. The
-// agent loads this (base64-wrapped) from PLATYPUS_PROJECT_CA on
-// startup to pin the server chain.
-export async function getProjectCA(
+// getInstallTrust fetches what a hand-installed agent needs besides
+// an enrollment token: the server link key it pins (--server-key /
+// PLATYPUS_SERVER_KEY) and, when the server serves its own TLS
+// certificate, the extra CA for the HTTPS hop (PLATYPUS_TLS_CA,
+// base64 PEM).
+export async function getInstallTrust(
     backendURL: string,
     adminToken: string,
-    projectID: string,
-): Promise<ProjectCAResp> {
-    const r = await fetch(`${backendURL}/api/v1/projects/${projectID}/ca`, {
+): Promise<InstallTrustResp> {
+    const r = await fetch(`${backendURL}/api/v1/install/trust`, {
         headers: { Authorization: `Bearer ${adminToken}` },
     });
-    if (!r.ok) throw new Error(`get project CA → ${r.status}: ${await r.text()}`);
-    return (await r.json()) as ProjectCAResp;
+    if (!r.ok) throw new Error(`get install trust → ${r.status}: ${await r.text()}`);
+    return (await r.json()) as InstallTrustResp;
+}
+
+// agentTrustEnv turns install trust into the agent's environment.
+export function agentTrustEnv(trust: InstallTrustResp): Record<string, string> {
+    const env: Record<string, string> = { PLATYPUS_SERVER_KEY: trust.server_key };
+    if (trust.tls_ca_pem) {
+        env.PLATYPUS_TLS_CA = Buffer.from(trust.tls_ca_pem, "utf8").toString("base64");
+    }
+    return env;
 }
 
 export async function listProjects(

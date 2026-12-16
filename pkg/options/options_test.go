@@ -1,6 +1,7 @@
 package options
 
 import (
+	"encoding/base64"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,6 +18,7 @@ func clearAgentEnv(t *testing.T) {
 	t.Helper()
 	for _, k := range []string{
 		EnvInstallToken, EnvInstallTokenFile, EnvServerAddr, EnvDataDir,
+		EnvServerKey, EnvTLSCA, EnvTLSCAFile,
 	} {
 		t.Setenv(k, "")
 	}
@@ -173,5 +175,49 @@ func TestParseArgs_TokenAndTokenFileConflict(t *testing.T) {
 	_, err := parseArgs([]string{"--install-token-file", path, "--server", "h:1", "plt_c.d"})
 	if err == nil || !strings.Contains(err.Error(), "both set") {
 		t.Fatalf("want 'both set' error, got %v", err)
+	}
+}
+
+func TestParseArgs_ServerKeyAndTLSCA(t *testing.T) {
+	clearAgentEnv(t)
+	pemBytes := "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n"
+	opts, err := parseArgs([]string{
+		"--server", "h:1", "--server-key", " abc ",
+		"--tls-ca", base64.StdEncoding.EncodeToString([]byte(pemBytes)), "plt_x.y",
+	})
+	if err != nil {
+		t.Fatalf("parseArgs: %v", err)
+	}
+	if opts.ServerKey != "abc" {
+		t.Fatalf("ServerKey = %q", opts.ServerKey)
+	}
+	if string(opts.TLSCAPEM) != pemBytes {
+		t.Fatalf("TLSCAPEM = %q", opts.TLSCAPEM)
+	}
+}
+
+func TestParseArgs_TLSCAFile(t *testing.T) {
+	clearAgentEnv(t)
+	path := filepath.Join(t.TempDir(), "ca.pem")
+	if err := os.WriteFile(path, []byte("pem"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(EnvTLSCAFile, path)
+	opts, err := parseArgs([]string{"plt_x.y"})
+	if err != nil {
+		t.Fatalf("parseArgs: %v", err)
+	}
+	if string(opts.TLSCAPEM) != "pem" {
+		t.Fatalf("TLSCAPEM = %q", opts.TLSCAPEM)
+	}
+	if _, err := parseArgs([]string{"--tls-ca", "cGVt", "plt_x.y"}); err == nil {
+		t.Fatal("--tls-ca with --tls-ca-file should fail")
+	}
+}
+
+func TestParseArgs_TLSCABadBase64(t *testing.T) {
+	clearAgentEnv(t)
+	if _, err := parseArgs([]string{"--tls-ca", "!!!", "plt_x.y"}); err == nil {
+		t.Fatal("bad base64 should fail")
 	}
 }

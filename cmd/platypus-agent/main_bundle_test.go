@@ -9,13 +9,14 @@ import (
 )
 
 // TestExpandInstallBundle_HappyPath verifies the bundle expander
-// rewrites Token / RemoteHost / RemotePort and surfaces the CA bytes
-// to the caller.
+// rewrites Token / RemoteHost / RemotePort and fills the pinned server
+// key and the extra TLS CA.
 func TestExpandInstallBundle_HappyPath(t *testing.T) {
 	wire, err := installbundle.Encode(installbundle.Bundle{
 		Server:    "agent.corp:9443",
 		PAT:       "plt_abc.def",
-		CACertPEM: "-----BEGIN CERTIFICATE-----\nfake\n-----END CERTIFICATE-----\n",
+		ServerKey: "server-key-b64",
+		TLSCAPEM:  "-----BEGIN CERTIFICATE-----\nfake\n-----END CERTIFICATE-----\n",
 		ProjectID: "demo",
 	})
 	if err != nil {
@@ -23,8 +24,7 @@ func TestExpandInstallBundle_HappyPath(t *testing.T) {
 	}
 	opts := &options.Options{Token: wire}
 
-	caPEM, err := expandInstallBundle(opts)
-	if err != nil {
+	if err := expandInstallBundle(opts); err != nil {
 		t.Fatalf("expandInstallBundle: %v", err)
 	}
 	if opts.Token != "plt_abc.def" {
@@ -33,48 +33,55 @@ func TestExpandInstallBundle_HappyPath(t *testing.T) {
 	if opts.RemoteHost != "agent.corp" || opts.RemotePort != 9443 {
 		t.Errorf("server = %s:%d, want agent.corp:9443", opts.RemoteHost, opts.RemotePort)
 	}
-	if !strings.HasPrefix(string(caPEM), "-----BEGIN CERTIFICATE-----") {
-		t.Errorf("CA bytes not surfaced: %q", string(caPEM))
+	if opts.ServerKey != "server-key-b64" {
+		t.Errorf("ServerKey = %q", opts.ServerKey)
+	}
+	if !strings.HasPrefix(string(opts.TLSCAPEM), "-----BEGIN CERTIFICATE-----") {
+		t.Errorf("TLS CA not surfaced: %q", string(opts.TLSCAPEM))
 	}
 }
 
-// TestExpandInstallBundle_ExplicitFlagsWin: a --host / --port pair on
-// the CLI overrides the bundle's server endpoint. Use case: admin
-// debugging a bundle generated against a different staging server.
+// TestExpandInstallBundle_ExplicitFlagsWin: --server / --server-key on
+// the CLI override the bundle's values. Use case: admin debugging a
+// bundle generated against a different staging server.
 func TestExpandInstallBundle_ExplicitFlagsWin(t *testing.T) {
 	wire, _ := installbundle.Encode(installbundle.Bundle{
-		Server: "bundle.corp:1111",
-		PAT:    "plt_x.y",
+		Server:    "bundle.corp:1111",
+		PAT:       "plt_x.y",
+		ServerKey: "bundle-key",
 	})
 	opts := &options.Options{
 		Token:      wire,
 		RemoteHost: "override.corp",
 		RemotePort: 2222,
+		ServerKey:  "flag-key",
 	}
-	if _, err := expandInstallBundle(opts); err != nil {
+	if err := expandInstallBundle(opts); err != nil {
 		t.Fatalf("expandInstallBundle: %v", err)
 	}
 	if opts.RemoteHost != "override.corp" || opts.RemotePort != 2222 {
 		t.Fatalf("flag override lost: server = %s:%d", opts.RemoteHost, opts.RemotePort)
 	}
+	if opts.ServerKey != "flag-key" {
+		t.Fatalf("ServerKey = %q, want flag-key", opts.ServerKey)
+	}
+	if opts.TLSCAPEM != nil {
+		t.Fatalf("TLSCAPEM = %q, want nil", opts.TLSCAPEM)
+	}
 }
 
-// TestExpandInstallBundle_NonBundleNoOp: a plain `plt_` token (legacy
-// flow) leaves opts untouched and returns no CA override.
+// TestExpandInstallBundle_NonBundleNoOp: a plain `plt_` token leaves
+// opts untouched.
 func TestExpandInstallBundle_NonBundleNoOp(t *testing.T) {
 	opts := &options.Options{
 		Token:      "plt_x.y",
 		RemoteHost: "h",
 		RemotePort: 1,
 	}
-	caPEM, err := expandInstallBundle(opts)
-	if err != nil {
+	if err := expandInstallBundle(opts); err != nil {
 		t.Fatalf("expandInstallBundle: %v", err)
 	}
-	if caPEM != nil {
-		t.Errorf("non-bundle token should not produce CA override: %q", string(caPEM))
-	}
-	if opts.Token != "plt_x.y" || opts.RemoteHost != "h" || opts.RemotePort != 1 {
+	if opts.Token != "plt_x.y" || opts.RemoteHost != "h" || opts.RemotePort != 1 || opts.ServerKey != "" {
 		t.Errorf("opts mutated: %+v", opts)
 	}
 }
@@ -84,7 +91,7 @@ func TestExpandInstallBundle_NonBundleNoOp(t *testing.T) {
 // hint instead of a silent fallback to "no token".
 func TestExpandInstallBundle_Malformed(t *testing.T) {
 	opts := &options.Options{Token: "pinst_!!!notbase64"}
-	if _, err := expandInstallBundle(opts); err == nil {
+	if err := expandInstallBundle(opts); err == nil {
 		t.Fatal("malformed bundle should error")
 	}
 }

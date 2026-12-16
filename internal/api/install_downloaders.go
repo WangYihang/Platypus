@@ -35,6 +35,21 @@ type renderOpts struct {
 	// (-k / --no-check-certificate / ServerCertificateValidationCallback).
 	// false omits those flags for prod servers with a real cert.
 	insecure bool
+	// serverKey, when set on a bundle command, is passed to the agent
+	// as --server-key. The flag beats the key inside the fetched
+	// bundle, so the pin comes from the command the admin copied out
+	// of the authenticated Web UI rather than from the (possibly
+	// unverified, -k) download. base64url, so shell-safe unquoted.
+	serverKey string
+}
+
+// agentFlags renders the extra platypus-agent flags for a bundle
+// command (with a trailing space), or "".
+func agentFlags(opts renderOpts) string {
+	if opts.serverKey == "" {
+		return ""
+	}
+	return "--server-key " + opts.serverKey + " "
 }
 
 const (
@@ -83,7 +98,7 @@ func renderInstallCommandsFor(url, targetOS string) (
 	insecureCommands, strictCommands map[string]string,
 	insecureDefault, strictDefault string,
 ) {
-	return renderCommandsForURLs(url, url, targetOS, false)
+	return renderCommandsForURLs(url, url, targetOS, false, "")
 }
 
 // renderBundleCommandsFor is the bundle-shape sibling: same registry,
@@ -91,18 +106,18 @@ func renderInstallCommandsFor(url, targetOS string) (
 // the fetched pinst_ token instead of piping the body to a shell.
 // Bundle URLs use the same value for both flavours — the agent CLI
 // handles trust independently and ignores skip_verify.
-func renderBundleCommandsFor(url, targetOS string) (
+func renderBundleCommandsFor(url, targetOS, serverKey string) (
 	insecureCommands, strictCommands map[string]string,
 	insecureDefault, strictDefault string,
 ) {
-	return renderCommandsForURLs(url, url, targetOS, true)
+	return renderCommandsForURLs(url, url, targetOS, true, serverKey)
 }
 
 // renderCommandsForURLs is the shared driver. Walks the registry
 // filtered by OS family, runs each entry's render twice (insecure +
 // strict) against potentially-distinct URLs, records the first
 // family entry's render as the family default.
-func renderCommandsForURLs(insecureURL, strictURL, targetOS string, asBundle bool) (
+func renderCommandsForURLs(insecureURL, strictURL, targetOS string, asBundle bool, serverKey string) (
 	insecure, strict map[string]string,
 	insecureDefault, strictDefault string,
 ) {
@@ -113,8 +128,8 @@ func renderCommandsForURLs(insecureURL, strictURL, targetOS string, asBundle boo
 		if d.osFamily != family {
 			continue
 		}
-		insecureCmd := d.render(insecureURL, renderOpts{asBundle: asBundle, insecure: true})
-		strictCmd := d.render(strictURL, renderOpts{asBundle: asBundle, insecure: false})
+		insecureCmd := d.render(insecureURL, renderOpts{asBundle: asBundle, insecure: true, serverKey: serverKey})
+		strictCmd := d.render(strictURL, renderOpts{asBundle: asBundle, insecure: false, serverKey: serverKey})
 		insecure[d.name] = insecureCmd
 		strict[d.name] = strictCmd
 		if insecureDefault == "" {
@@ -143,7 +158,7 @@ func renderCurl(url string, opts renderOpts) string {
 		flag = "-k "
 	}
 	fetch := "curl -fsSL --tlsv1.2 " + flag + url
-	return wrapUnix(fetch, opts.asBundle)
+	return wrapUnix(fetch, opts)
 }
 
 func renderWget(url string, opts renderOpts) string {
@@ -152,7 +167,7 @@ func renderWget(url string, opts renderOpts) string {
 		flag = "--no-check-certificate "
 	}
 	fetch := "wget -qO- " + flag + url
-	return wrapUnix(fetch, opts.asBundle)
+	return wrapUnix(fetch, opts)
 }
 
 func renderPython3(url string, opts renderOpts) string {
@@ -166,7 +181,7 @@ func renderPython3(url string, opts renderOpts) string {
 		fetch = "python3 -c \"import urllib.request as u;print(u.urlopen('" +
 			url + "').read().decode())\""
 	}
-	return wrapUnix(fetch, opts.asBundle)
+	return wrapUnix(fetch, opts)
 }
 
 func renderPHP(url string, opts renderOpts) string {
@@ -177,7 +192,7 @@ func renderPHP(url string, opts renderOpts) string {
 	} else {
 		fetch = "php -r \"echo file_get_contents('" + url + "');\""
 	}
-	return wrapUnix(fetch, opts.asBundle)
+	return wrapUnix(fetch, opts)
 }
 
 func renderRuby(url string, opts renderOpts) string {
@@ -188,7 +203,7 @@ func renderRuby(url string, opts renderOpts) string {
 	} else {
 		fetch = "ruby -ropen-uri -e \"puts URI.open('" + url + "').read\""
 	}
-	return wrapUnix(fetch, opts.asBundle)
+	return wrapUnix(fetch, opts)
 }
 
 func renderPowerShell(url string, opts renderOpts) string {
@@ -207,7 +222,7 @@ func renderPowerShell(url string, opts renderOpts) string {
 		// runs in a script block so the SecurityProtocol override is
 		// scoped to this invocation only (defensive — we don't want
 		// to leave the runspace's TLS state mutated).
-		body := setup + "& platypus-agent.exe (Invoke-RestMethod -UseBasicParsing -Uri '" + url + "')"
+		body := setup + "& platypus-agent.exe " + agentFlags(opts) + "(Invoke-RestMethod -UseBasicParsing -Uri '" + url + "')"
 		return `powershell -ExecutionPolicy Bypass -Command "& { ` + body + ` }"`
 	}
 	body := setup + "iwr -useb '" + url + "' | iex"
@@ -226,7 +241,7 @@ func renderPwsh(url string, opts renderOpts) string {
 		skip = "-SkipCertificateCheck "
 	}
 	if opts.asBundle {
-		body := setup + "& platypus-agent.exe (Invoke-RestMethod " + skip + "-UseBasicParsing -Uri '" + url + "')"
+		body := setup + "& platypus-agent.exe " + agentFlags(opts) + "(Invoke-RestMethod " + skip + "-UseBasicParsing -Uri '" + url + "')"
 		return `pwsh -ExecutionPolicy Bypass -Command "& { ` + body + ` }"`
 	}
 	body := setup + "iwr -useb " + skip + "'" + url + "' | iex"
@@ -235,9 +250,9 @@ func renderPwsh(url string, opts renderOpts) string {
 
 // wrapUnix takes a bare "fetch URL → stdout" command and wraps it in
 // either `| sh` (script) or `platypus-agent "$(...)"` (bundle).
-func wrapUnix(fetch string, asBundle bool) string {
-	if asBundle {
-		return `platypus-agent "$(` + fetch + `)"`
+func wrapUnix(fetch string, opts renderOpts) string {
+	if opts.asBundle {
+		return `platypus-agent ` + agentFlags(opts) + `"$(` + fetch + `)"`
 	}
 	return fetch + " | sh"
 }

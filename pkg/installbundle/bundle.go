@@ -6,7 +6,11 @@
 //
 //	server      — host:port the agent should dial after enrollment
 //	pat         — single-use enrollment token (`plt_<id>.<secret>`)
-//	ca_pem      — project CA the agent pins for mTLS
+//	server_key  — the server's Noise static public key (base64url);
+//	              the agent pins it for enrollment and the agent link
+//	tls_ca_pem  — optional extra CA for the outer HTTPS layer, only
+//	              set when the server terminates TLS itself with a
+//	              certificate issued by its project CA
 //	project_id  — informational; the agent also derives this from
 //	              the issued cert's URI SAN, but having it in the
 //	              bundle lets the agent log it before enrollment
@@ -52,11 +56,17 @@ type Bundle struct {
 	// Single-use; consumed by /api/v1/agents/enroll on first call.
 	PAT string `json:"pat"`
 
-	// CACertPEM is the project CA's certificate PEM. The agent pins
-	// this for mTLS to the server endpoint above. Empty when the
-	// project hasn't initialised a CA — agents fall back to the
-	// `PLATYPUS_INSECURE_DOWNLOAD=1` opt-in.
-	CACertPEM string `json:"ca_pem,omitempty"`
+	// ServerKey is the server's Noise static public key (base64url,
+	// 32 bytes). The agent pins it: enrollment responses and the
+	// agent link are authenticated against this key, independent of
+	// whatever TLS certificate the outer HTTPS layer presents.
+	ServerKey string `json:"server_key"`
+
+	// TLSCAPEM is an optional extra trust anchor (PEM) for the outer
+	// HTTPS connection, added to the system roots. Set only when the
+	// server serves its own project-CA-issued certificate; empty when
+	// the server sits behind a proxy with a publicly trusted cert.
+	TLSCAPEM string `json:"tls_ca_pem,omitempty"`
 
 	// ProjectID is the project this bundle enrols into. Carried for
 	// agent-side logging before the cert is in hand; the
@@ -67,10 +77,10 @@ type Bundle struct {
 // CurrentSchema is the value Encode stamps on every bundle. Bumped
 // when an incompatible field shape lands; old agents seeing a higher
 // number must error out (see Decode).
-const CurrentSchema = 1
+const CurrentSchema = 2
 
 // minSupportedSchema is the oldest schema version Decode accepts.
-const minSupportedSchema = 1
+const minSupportedSchema = 2
 
 // ErrMalformed is returned by Decode for any parse failure (missing
 // prefix, bad base64, bad JSON, unknown schema). Callers map this to
@@ -78,7 +88,7 @@ const minSupportedSchema = 1
 var ErrMalformed = errors.New("installbundle: malformed bundle")
 
 // Encode serialises b into the wire format. b.Schema is overridden
-// with CurrentSchema; Server and PAT are required (empty strings
+// with CurrentSchema; Server, PAT and ServerKey are required (empty strings
 // produce an error so we never silently emit a token that won't
 // boot an agent).
 func Encode(b Bundle) (string, error) {
@@ -87,6 +97,9 @@ func Encode(b Bundle) (string, error) {
 	}
 	if b.PAT == "" {
 		return "", errors.New("installbundle: Encode: PAT required")
+	}
+	if b.ServerKey == "" {
+		return "", errors.New("installbundle: Encode: ServerKey required")
 	}
 	b.Schema = CurrentSchema
 	raw, err := json.Marshal(b)
@@ -122,8 +135,8 @@ func Decode(raw string) (*Bundle, error) {
 		return nil, fmt.Errorf("installbundle: unsupported schema v=%d (this build understands v=%d..v=%d)",
 			b.Schema, minSupportedSchema, CurrentSchema)
 	}
-	if b.Server == "" || b.PAT == "" {
-		return nil, fmt.Errorf("%w: missing required field (server / pat)", ErrMalformed)
+	if b.Server == "" || b.PAT == "" || b.ServerKey == "" {
+		return nil, fmt.Errorf("%w: missing required field (server / pat / server_key)", ErrMalformed)
 	}
 	return &b, nil
 }

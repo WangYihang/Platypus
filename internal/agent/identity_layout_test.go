@@ -7,6 +7,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"errors"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -242,18 +243,18 @@ func TestLoadOrEnroll_FirstRunNoPAT(t *testing.T) {
 	}
 }
 
-// First-run with a PAT but no env CA must point operators at the
-// install-script env var so they don't keep retrying with just the
-// PAT.
-func TestLoadOrEnroll_FirstRunNoCA(t *testing.T) {
+// First-run with a PAT but no server key must point operators at the
+// install command's --server-key so they don't keep retrying with
+// just the PAT.
+func TestLoadOrEnroll_FirstRunNoServerKey(t *testing.T) {
 	root := t.TempDir()
 	_, err := loadOrEnroll(context.Background(), root, BootstrapV2Options{
 		PAT: "plt_test",
 	})
-	if err == nil {
-		t.Fatal("expected error when PAT is set but env CA is not")
+	if !errors.Is(err, ErrNoServerKey) {
+		t.Fatalf("err = %v, want ErrNoServerKey", err)
 	}
-	if !strings.Contains(err.Error(), "PLATYPUS_PROJECT_CA") {
-		t.Fatalf("error %q should mention PLATYPUS_PROJECT_CA env var", err.Error())
+	if !strings.Contains(err.Error(), "--server-key") {
+		t.Fatalf("error %q should mention --server-key", err.Error())
 	}
 }

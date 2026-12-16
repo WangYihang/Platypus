@@ -11,6 +11,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/enrollment"
+	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 )
@@ -28,6 +29,11 @@ type InstallTokensHandler struct {
 	// field so server bootstrap can inject something like
 	// "http://1.2.3.4:13339" derived from distributor config.
 	defaultDistributorBase string
+
+	// allowHost, when set, vets the host of server_endpoint: agents
+	// bind that hostname into the link handshake and the server only
+	// answers for the hostnames it allows.
+	allowHost func(string) bool
 }
 
 func NewInstallTokensHandler(db *storage.DB, enroll *enrollment.Service, distributorBase string) *InstallTokensHandler {
@@ -36,6 +42,14 @@ func NewInstallTokensHandler(db *storage.DB, enroll *enrollment.Service, distrib
 		enroll:                 enroll,
 		defaultDistributorBase: distributorBase,
 	}
+}
+
+// WithAllowedHosts makes Issue refuse a server_endpoint whose host the
+// agent link would reject, so the mistake shows up when the install
+// command is made rather than on the host being installed.
+func (h *InstallTokensHandler) WithAllowedHosts(allow func(string) bool) *InstallTokensHandler {
+	h.allowHost = allow
+	return h
 }
 
 // --- Request / Response shapes -------------------------------------------
@@ -175,6 +189,11 @@ func (h *InstallTokensHandler) Issue(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+	if h.allowHost != nil && !h.allowHost(link.NormalizeHost(req.ServerEndpoint)) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "server_endpoint host " + link.NormalizeHost(req.ServerEndpoint) +
+			" is not a hostname this server answers agents on; use the host of --external-addr or add it with --agent-hostname"})
+		return
+	}
 
 	res, err := h.enroll.MintInstallArtifact(c.Request.Context(), enrollment.MintInstallArtifactInput{
 		ProjectID:           projectID,
@@ -272,7 +291,7 @@ func (h *InstallTokensHandler) renderInstallCommands(
 	} else {
 		insecureURL += "?download_tls=insecure"
 	}
-	return renderCommandsForURLs(insecureURL, url, targetOS, false)
+	return renderCommandsForURLs(insecureURL, url, targetOS, false, "")
 }
 
 // renderBundleCommands is the bundle-shape sibling — same registry,
@@ -286,7 +305,9 @@ func (h *InstallTokensHandler) renderBundleCommands(
 	req *http.Request, token, targetOS string,
 ) (insecure, strict map[string]string, insecureDefault, strictDefault string) {
 	bundleURL := h.distributorBase(req) + "/api/v1/install/" + token + "?format=bundle"
-	return renderBundleCommandsFor(bundleURL, targetOS)
+	// Best effort: without the key the bundle's own copy applies.
+	serverKey, _ := core.InstallServerKey(req.Context())
+	return renderBundleCommandsFor(bundleURL, targetOS, serverKey)
 }
 
 // List handles GET /projects/:pid/install-artifacts.
@@ -393,6 +414,30 @@ func RegisterV1InstallTokenRoutes(engine *gin.Engine, h *InstallTokensHandler, r
 		rbac.RequireAuth(),
 		h.Platforms,
 	)
+	// /api/v1/install/trust is what an agent installed by hand needs
+	// besides an enrollment token: the server link key to pin and,
+	// when the server's own TLS certificate needs one, the extra CA.
+	engine.GET("/api/v1/install/trust",
+		rbac.RequireAuth(),
+		h.Trust,
+	)
+}
+
+// installTrustResponse is the agent-side trust material: pass
+// server_key as --server-key and tls_ca_pem (if any) as --tls-ca-file.
+type installTrustResponse struct {
+	ServerKey string `json:"server_key"`
+	TLSCAPEM  string `json:"tls_ca_pem,omitempty"`
+}
+
+// Trust handles GET /api/v1/install/trust.
+func (h *InstallTokensHandler) Trust(c *gin.Context) {
+	key, err := core.InstallServerKey(c.Request.Context())
+	if err != nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "server link key unavailable"})
+		return
+	}
+	c.JSON(http.StatusOK, installTrustResponse{ServerKey: key, TLSCAPEM: core.InstallTLSCA()})
 }
 
 // installPlatform is the slimmed-down (os, arch) shape the install

@@ -2,11 +2,16 @@ package agent
 
 import (
 	"context"
-	"crypto/x509"
+	"encoding/pem"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
 
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/log"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -15,28 +20,27 @@ import (
 // required; the rest are only consulted on the "fresh install"
 // branch.
 //
-// ProjectCAPEM (raw bytes) drives both per-CA layout dispatch (its
-// fingerprint picks the on-disk subdirectory under IdentityDir) and
-// is parsed into the trust pool used for the enroll POST. When the
-// caller already has a parsed pool — same bytes, parsed once — it
-// can hand it in via ProjectCA to skip the re-parse, but the bytes
-// are always required so different CAs land in different subdirs.
+// ServerKey is the server's Noise static public key from the install
+// command (--server-key / install bundle). On an install run it is
+// authoritative: an identity on disk that does not pin it belongs to
+// a different server, so the agent enrolls afresh. On a plain restart
+// it is empty and the keys persisted with the active identity apply.
 //
-// On a restart that doesn't re-run the install script,
-// PLATYPUS_PROJECT_CA isn't set, so ProjectCAPEM is empty and
-// BootstrapV2 falls back to the active-pointer file under
-// IdentityDir to find the previously-enrolled subdirectory.
+// TLSCAPEM is an optional extra trust anchor for the outer HTTPS hop
+// (system roots are always trusted). Empty on a restart means "use
+// the one persisted at install time, if any".
 type BootstrapV2Options struct {
 	IdentityDir string // root dir; per-CA subdir resolved internally
 	ServerURL   string // wss://host:port (link endpoint path is appended)
 	EnrollURL   string // https://host:port (enroll endpoint path is appended)
 
+	ServerKey string
+	TLSCAPEM  []byte
+
 	// Enroll-only fields.
-	PAT          string
-	ProjectCAPEM []byte
-	ProjectCA    *x509.CertPool
-	Hostname     string
-	MachineID    string
+	PAT       string
+	Hostname  string
+	MachineID string
 
 	// Build identity, sourced from pkg/version. Forwarded to the
 	// server so the host row records exactly which binary is on
@@ -59,23 +63,24 @@ type BootstrapV2Options struct {
 	AgentSupport *v2pb.AgentSupport
 }
 
+// ErrNoServerKey is returned when the agent has no pinned server key
+// to authenticate the server with: a first run without --server-key,
+// or an identity enrolled by an agent that predates the Noise link.
+var ErrNoServerKey = errors.New("agent: no pinned server key; reinstall with a current install command (it carries --server-key)")
+
 // BootstrapV2 returns a live link.Session, running the full agent-
 // side bring-up:
 //
 //  1. Migrate any legacy flat-layout identity into the per-CA subdir
-//     scheme so old installs keep working without re-enrollment.
-//  2. Resolve the active per-CA subdir: from ProjectCAPEM's
-//     fingerprint when the install script set PLATYPUS_PROJECT_CA,
-//     otherwise from the active-pointer file written on a previous
-//     successful enrollment.
-//  3. Try LoadIdentity(subdir). If found, skip to step 6.
-//  4. Require PAT + EnrollURL + ProjectCA(PEM); call Enroll.
-//  5. SaveIdentity into the subdir scoped to the new CA's fingerprint
-//     (which may differ from step 2's subdir if Enroll surprised us
-//     with a different CA — in that case the resolved subdir
-//     follows the response, and the active pointer updates to match).
-//  6. BuildDialerTLSConfig from the identity.
-//  7. Dial ServerURL (as wss://) with the TLS config.
+//     scheme.
+//  2. Load the active identity. Reuse it unless the install command
+//     pins a server key it doesn't know.
+//  3. Otherwise enroll with the PAT over a Noise-sealed request to
+//     the pinned server key, and persist the identity plus the pinned
+//     key (and extra TLS CA) under the per-CA subdir of the response.
+//  4. Dial ServerURL: outer TLS against system roots (+ extra CA),
+//     then the Noise XK handshake against the pinned server key with
+//     the agent's certificate inside.
 //
 // The caller owns the returned *link.Session and must Close it.
 func BootstrapV2(ctx context.Context, opts BootstrapV2Options) (*link.Session, error) {
@@ -95,96 +100,143 @@ func BootstrapV2(ctx context.Context, opts BootstrapV2Options) (*link.Session, e
 	if err != nil {
 		return nil, err
 	}
+	if len(id.ServerKeys) == 0 {
+		return nil, ErrNoServerKey
+	}
 
 	// Best-effort: refresh the active pointer so a later restart
-	// without PLATYPUS_PROJECT_CA still finds the right subdir. Stale
-	// pointer is recoverable (next install-script run rewrites it),
-	// so we don't fail the bootstrap on this.
-	currentFP, fpErr := CAFingerprint(id.CAPEM)
-	if fpErr == nil {
-		_ = WriteActive(root, currentFP)
+	// finds the right subdir.
+	if fp, fpErr := CAFingerprint(id.CAPEM); fpErr == nil {
+		_ = WriteActive(root, fp)
 	}
 
-	tlsCfg, err := BuildDialerTLSConfig(id)
-	if err != nil {
-		return nil, fmt.Errorf("agent: BootstrapV2 build TLS config: %w", err)
-	}
-
-	sess, err := link.Dial(ctx, link.DialOptions{
-		URL:       opts.ServerURL,
-		TLSConfig: tlsCfg,
-	})
+	sess, err := dialLink(ctx, id, opts)
 	if err != nil {
 		return nil, fmt.Errorf("agent: BootstrapV2 dial: %w", err)
 	}
 	return sess, nil
 }
 
-// loadOrEnroll resolves the per-CA subdir, either loading the
-// previously-saved identity or kicking off a fresh enrollment, and
-// returns a usable Identity. Three branches:
-//
-//  1. PLATYPUS_PROJECT_CA bytes were passed in (install script run).
-//     They're authoritative — they pin the caller to "this is the
-//     server you trust now" — so we look at the subdir keyed by
-//     their fingerprint. Missing identity there means first contact
-//     with this CA: enroll and save.
-//  2. No env CA, but the active-pointer file points at a previously-
-//     enrolled subdir. Restart-after-install path: just load it.
-//  3. Neither env CA nor active pointer. The agent has never enrolled
-//     and is missing the trust anchor for first enrollment — produce
-//     a message that names the missing piece (PAT vs CA env var) so
-//     operators see a useful hint instead of a bare "not found".
-func loadOrEnroll(ctx context.Context, root string, opts BootstrapV2Options) (*Identity, error) {
-	if len(opts.ProjectCAPEM) > 0 {
-		fp, err := CAFingerprint(opts.ProjectCAPEM)
-		if err != nil {
-			return nil, fmt.Errorf("agent: BootstrapV2: ProjectCAPEM fingerprint: %w", err)
-		}
-		sub := IdentitySubdir(root, fp)
-		id, err := LoadIdentity(sub)
-		if err == nil {
-			return id, nil
-		}
-		if !errors.Is(err, ErrIdentityNotFound) {
-			return nil, fmt.Errorf("agent: BootstrapV2 load identity: %w", err)
-		}
-		return enrollAndPersist(ctx, opts)
-	}
-
-	active, err := ReadActive(root)
+// dialLink opens the agent link with id, trying the pinned server
+// keys in order (primary first) until one is accepted. Verdicts from
+// the server (pending, rejected, denied) end the loop: they come from
+// an authenticated server, so another key would not change them.
+func dialLink(ctx context.Context, id *Identity, opts BootstrapV2Options) (*link.Session, error) {
+	base, err := linkDialOptions(id, opts)
 	if err != nil {
-		return nil, fmt.Errorf("agent: BootstrapV2 read active: %w", err)
+		return nil, err
 	}
-	if active != "" {
-		id, err := LoadIdentity(IdentitySubdir(root, active))
-		if err == nil {
-			return id, nil
+	var lastErr error
+	for _, encoded := range id.ServerKeys {
+		key, err := link.ParseServerKey(encoded)
+		if err != nil {
+			lastErr = err
+			continue
 		}
-		if !errors.Is(err, ErrIdentityNotFound) {
-			return nil, fmt.Errorf("agent: BootstrapV2 load identity: %w", err)
+		dopts := base
+		dopts.ServerKey = key
+		sess, err := link.Dial(ctx, dopts)
+		if err == nil || isServerVerdict(err) || ctx.Err() != nil {
+			return sess, err
 		}
-		// Pointer dangles (someone removed the subdir under us);
-		// fall through to the first-run error path.
+		lastErr = err
 	}
-
-	if opts.PAT == "" {
-		return nil, errors.New("agent: BootstrapV2: no identity on disk and no PAT; cannot enroll")
-	}
-	return nil, errors.New("agent: BootstrapV2: no identity on disk and PLATYPUS_PROJECT_CA env var is empty; first enrollment needs the install script's project CA")
+	return nil, lastErr
 }
 
-// enrollAndPersist handles the "no identity on disk" branch: POST
-// the PAT + CSR to the enroll endpoint, then save the cert + key +
-// CA into the subdir keyed by the *response's* CA fingerprint (which
-// in the normal case matches the env CA the caller passed in, but
-// stays correct if the server is in the middle of rotating keys).
+// isServerVerdict reports whether err is an authenticated refusal
+// from the server rather than a transport or handshake failure.
+func isServerVerdict(err error) bool {
+	return errors.Is(err, link.ErrPendingApproval) ||
+		errors.Is(err, link.ErrApprovalRejected) ||
+		errors.Is(err, link.ErrLinkDenied)
+}
+
+// linkDialOptions builds the key-independent part of the dial
+// options from the identity.
+func linkDialOptions(id *Identity, opts BootstrapV2Options) (link.DialOptions, error) {
+	static, err := link.StaticKeyFromEd25519(id.PrivateKey)
+	if err != nil {
+		return link.DialOptions{}, fmt.Errorf("agent: derive link key: %w", err)
+	}
+	block, _ := pem.Decode(id.CertPEM)
+	if block == nil || block.Type != "CERTIFICATE" {
+		return link.DialOptions{}, errors.New("agent: identity certificate is not a CERTIFICATE PEM block")
+	}
+	caPEM := opts.TLSCAPEM
+	if len(caPEM) == 0 {
+		caPEM = id.TLSCAPEM
+	}
+	tlsCfg, err := OuterTLSConfig(caPEM)
+	if err != nil {
+		return link.DialOptions{}, err
+	}
+	return link.DialOptions{
+		URL:       opts.ServerURL,
+		TLSConfig: tlsCfg,
+		Static:    static,
+		Cert:      block.Bytes,
+		OnWelcome: func(w *link.Welcome) { rememberServerKeys(id, w.ServerKeys) },
+	}, nil
+}
+
+// rememberServerKeys persists the server's current key set from its
+// welcome when it differs from what the agent pins. This is how a
+// server key rotation reaches agents: the welcome is authenticated
+// by a key the agent already trusts.
+func rememberServerKeys(id *Identity, announced []string) {
+	keys := make([]string, 0, len(announced))
+	for _, k := range announced {
+		if _, err := link.ParseServerKey(k); err == nil {
+			keys = append(keys, k)
+		}
+	}
+	if len(keys) == 0 || slices.Equal(keys, id.ServerKeys) || id.Dir == "" {
+		return
+	}
+	if err := SaveServerTrust(id.Dir, keys, nil); err != nil {
+		log.L.Warn("agent: persist rotated server keys", "error", err.Error())
+		return
+	}
+	id.ServerKeys = keys
+	log.L.Info("agent: updated pinned server keys", "count", len(keys))
+}
+
+// loadOrEnroll returns the identity to dial with: the active one on
+// disk when it pins opts.ServerKey (or no key was given, i.e. a plain
+// restart), otherwise a fresh enrollment.
+func loadOrEnroll(ctx context.Context, root string, opts BootstrapV2Options) (*Identity, error) {
+	id, err := LoadActiveIdentity(root)
+	if err == nil && (opts.ServerKey == "" || id.PinsServerKey(opts.ServerKey)) {
+		return id, nil
+	}
+	if err != nil && !errors.Is(err, ErrIdentityNotFound) {
+		return nil, fmt.Errorf("agent: BootstrapV2 load identity: %w", err)
+	}
+	return enrollAndPersist(ctx, opts)
+}
+
+// enrollAndPersist handles the "no usable identity on disk" branch:
+// POST the PAT + CSR sealed to the pinned server key, then save the
+// cert + key + CA and the server trust into the subdir keyed by the
+// response's CA fingerprint.
 func enrollAndPersist(ctx context.Context, opts BootstrapV2Options) (*Identity, error) {
 	if opts.PAT == "" {
 		return nil, errors.New("agent: BootstrapV2: no identity on disk and no PAT; cannot enroll")
 	}
+	if opts.ServerKey == "" {
+		return nil, ErrNoServerKey
+	}
 	if opts.EnrollURL == "" {
 		return nil, errors.New("agent: BootstrapV2: EnrollURL required when enrolling")
+	}
+	serverKey, err := link.ParseServerKey(opts.ServerKey)
+	if err != nil {
+		return nil, fmt.Errorf("agent: BootstrapV2: --server-key: %w", err)
+	}
+	tlsCfg, err := OuterTLSConfig(opts.TLSCAPEM)
+	if err != nil {
+		return nil, err
 	}
 	// Capture a warm system snapshot once so the enrollment record
 	// carries hardware / OS / network details. The server persists
@@ -201,16 +253,19 @@ func enrollAndPersist(ctx context.Context, opts BootstrapV2Options) (*Identity, 
 		BuildCommit:     opts.BuildCommit,
 		BuildDate:       opts.BuildDate,
 		ProtocolVersion: opts.ProtocolVersion,
-		ProjectCA:       opts.ProjectCA,
+		ServerKey:       serverKey,
+		TLSConfig:       tlsCfg,
 		SysInfo:         snap,
 	})
 	if err != nil {
 		return nil, err
 	}
-	// Subdir is keyed by the *response's* CA — almost always identical
-	// to opts.ProjectCAPEM, but if the server is mid-rotation the
-	// response is the authoritative trust anchor (it's the one the
-	// dial pool gets built from), so let it pick the layout slot.
+	return persistEnrollment(opts, res)
+}
+
+// persistEnrollment writes a fresh enrollment to disk and points the
+// active pointer at it.
+func persistEnrollment(opts BootstrapV2Options, res *EnrollResult) (*Identity, error) {
 	fp, err := CAFingerprint(res.Identity.CAPEM)
 	if err != nil {
 		return nil, fmt.Errorf("agent: BootstrapV2 enroll: response CA fingerprint: %w", err)
@@ -219,8 +274,21 @@ func enrollAndPersist(ctx context.Context, opts BootstrapV2Options) (*Identity, 
 	if err := SaveIdentity(sub, res.PrivateKey, res.Identity.CertPEM, res.Identity.CAPEM); err != nil {
 		return nil, fmt.Errorf("agent: BootstrapV2 persist identity: %w", err)
 	}
+	// A re-enrollment without an extra CA must not keep trusting the
+	// previous install's.
+	if err := os.Remove(filepath.Join(sub, tlsCAFileName)); err != nil && !os.IsNotExist(err) {
+		return nil, fmt.Errorf("agent: BootstrapV2 clear TLS CA: %w", err)
+	}
+	keys := []string{strings.TrimSpace(opts.ServerKey)}
+	if err := SaveServerTrust(sub, keys, opts.TLSCAPEM); err != nil {
+		return nil, fmt.Errorf("agent: BootstrapV2 persist server trust: %w", err)
+	}
 	if err := WriteActive(opts.IdentityDir, fp); err != nil {
 		return nil, fmt.Errorf("agent: BootstrapV2 update active pointer: %w", err)
 	}
-	return &res.Identity, nil
+	id := res.Identity
+	id.ServerKeys = keys
+	id.TLSCAPEM = opts.TLSCAPEM
+	id.Dir = sub
+	return &id, nil
 }

@@ -13,9 +13,9 @@ import (
 )
 
 // activeFile holds the CA fingerprint of the currently-active enrollment
-// under the identity root. Restarts that don't carry PLATYPUS_PROJECT_CA
-// (the install script only sets it on the first run) read this file to
-// find the per-CA subdirectory that owns the live identity + mesh state.
+// under the identity root. Restarts read this file to find the per-CA
+// subdirectory that owns the live identity, pinned server keys and
+// mesh state.
 const activeFile = "active"
 
 // ResolveIdentityDir returns the effective persistent state ROOT — the
@@ -97,10 +97,22 @@ func HasPersistedIdentity(root string) bool {
 	if err != nil || fp == "" {
 		return false
 	}
-	if _, err := LoadIdentity(root); err == nil {
-		return true
+	_, err = LoadIdentity(IdentitySubdir(root, fp))
+	return err == nil
+}
+
+// LoadActiveIdentity loads the identity the active pointer under
+// root names. Returns ErrIdentityNotFound when there is no pointer or
+// the subdirectory it names holds no identity.
+func LoadActiveIdentity(root string) (*Identity, error) {
+	fp, err := ReadActive(root)
+	if err != nil {
+		return nil, err
 	}
-	return false
+	if fp == "" {
+		return nil, ErrIdentityNotFound
+	}
+	return LoadIdentity(IdentitySubdir(root, fp))
 }
 
 // ReadActive returns the active fingerprint stored under root, or

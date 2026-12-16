@@ -23,35 +23,64 @@ import (
 // blocking I/O without starving the accept loop.
 type StreamHandler func(ctx context.Context, hdr *v2pb.StreamHeader, stream io.ReadWriteCloser)
 
-// Serve is the HTTP handler for the agent-link endpoint. It upgrades
-// to WebSocket (requiring the v2 subprotocol), wraps the resulting
-// connection in a yamux server Session, and runs an accept loop
-// that dispatches each new stream to a goroutine running handler.
-//
-// Blocks until the session closes (peer disconnect, ctx cancellation,
-// or fatal yamux error). Returns nil on a graceful peer-initiated
-// close; a non-nil error indicates something went wrong before the
-// session could be established, or the accept loop tripped on a
-// non-EOF error.
-func Serve(ctx context.Context, w http.ResponseWriter, r *http.Request, handler StreamHandler) error {
-	if handler == nil {
-		return errors.New("link: Serve: handler required")
-	}
-
+// Accept upgrades r to a WebSocket (requiring the link subprotocol)
+// and runs the server side of the Noise handshake. The caller decides
+// on the returned peer's identity and must call Peer.Respond (or
+// Peer.Close) exactly once.
+func Accept(w http.ResponseWriter, r *http.Request, cfg ServerConfig) (*Peer, error) {
 	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{
 		Subprotocols: []string{Subprotocol},
 	})
 	if err != nil {
-		return fmt.Errorf("link: ws upgrade: %w", err)
+		return nil, fmt.Errorf("link: ws upgrade: %w", err)
 	}
-	// CloseNow short-circuits the WS close handshake on the error
-	// path; on graceful return below we let the yamux Close unwind
-	// the underlying net.Conn which cleanly closes the WS.
-	defer func() { _ = c.CloseNow() }()
-
+	if c.Subprotocol() != Subprotocol {
+		_ = c.Close(websocket.StatusPolicyViolation, "link subprotocol "+Subprotocol+" required")
+		return nil, errors.New("link: peer did not offer subprotocol " + Subprotocol)
+	}
+	// The background context is intentional: the returned connection
+	// outlives the handshake and yamux drives its own deadlines.
 	nc := websocket.NetConn(context.Background(), c, websocket.MessageBinary)
-	sess, err := NewServerSession(nc)
+	return ServerHandshake(nc, cfg)
+}
+
+// ServeOptions configures Serve.
+type ServeOptions struct {
+	ServerConfig
+	// Authorize decides on the authenticated peer. Nil accepts every
+	// peer that completed the handshake.
+	Authorize func(*Peer) Welcome
+}
+
+// Serve is a self-contained HTTP handler for the link endpoint: it
+// accepts the WebSocket, runs the handshake, asks opts.Authorize, then
+// wraps the encrypted connection in a yamux server Session and runs
+// an accept loop that dispatches each new stream to a goroutine
+// running handler. The production server uses Accept directly so it
+// can register sessions; Serve exists for tests and small embeddings.
+//
+// Blocks until the session closes (peer disconnect, ctx cancellation,
+// or fatal yamux error). Returns nil on a graceful peer-initiated
+// close or a refused peer.
+func Serve(ctx context.Context, w http.ResponseWriter, r *http.Request, opts ServeOptions, handler StreamHandler) error {
+	if handler == nil {
+		return errors.New("link: Serve: handler required")
+	}
+	peer, err := Accept(w, r, opts.ServerConfig)
 	if err != nil {
+		return err
+	}
+	welcome := Welcome{Status: WelcomeOK}
+	if opts.Authorize != nil {
+		welcome = opts.Authorize(peer)
+	}
+	conn, err := peer.Respond(welcome)
+	if err != nil || conn == nil {
+		return err
+	}
+	sess, err := NewServerSession(conn)
+	if err != nil {
+		_ = conn.Close()
 		return err
 	}
 	defer func() { _ = sess.Close() }()
@@ -69,16 +98,11 @@ func Serve(ctx context.Context, w http.ResponseWriter, r *http.Request, handler 
 	for {
 		hdr, stream, err := sess.Accept()
 		if err != nil {
-			if errors.Is(err, io.EOF) {
+			if errors.Is(err, io.EOF) || acceptCtx.Err() != nil {
+				// Yamux returns a non-EOF error when the session is
+				// torn down by our own Close from the ctx goroutine
+				// above — treat that the same as EOF.
 				return nil
-			}
-			// Yamux returns a non-EOF error when the session is
-			// being torn down by our own Close call from the ctx
-			// goroutine above — treat that the same as EOF.
-			select {
-			case <-acceptCtx.Done():
-				return nil
-			default:
 			}
 			return err
 		}

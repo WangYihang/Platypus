@@ -2,8 +2,6 @@ package api
 
 import (
 	"context"
-	"crypto/tls"
-	"crypto/x509"
 	"encoding/json"
 	"io"
 	"net"
@@ -542,12 +540,7 @@ func dialFakeLinkAgent(t *testing.T, srvURL string, pki *agentLinkTestPKI, adver
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	sess, err := link.Dial(ctx, link.DialOptions{
-		URL: strings.Replace(srvURL, "https://", "wss://", 1) + "/api/v1/agent/link",
-		TLSConfig: &tls.Config{
-			Certificates: []tls.Certificate{pki.clientTLS}, RootCAs: pki.caPool, MinVersion: tls.VersionTLS12,
-		},
-	})
+	sess, err := link.Dial(ctx, pki.dialOptions(t, srvURL))
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
@@ -673,16 +666,8 @@ func TestFleetUpgrade_EndToEnd_BlocksClearAfterReadvertise(t *testing.T) {
 	}
 
 	pki := mintAgentLinkPKI(t, agentID, e.projectID)
-	linkH := NewAgentLinkHandler(svc, func() *x509.CertPool { return pki.caPool }).
-		WithDB(db).WithSystemBundle(os.DirFS(root))
-	r := gin.New()
-	RegisterV2AgentLinkRoute(r, linkH)
-	linkSrv := httptest.NewUnstartedServer(r)
-	linkSrv.TLS = &tls.Config{
-		Certificates: []tls.Certificate{pki.serverTLS}, ClientAuth: tls.RequestClientCert, MinVersion: tls.VersionTLS12,
-	}
-	linkSrv.StartTLS()
-	t.Cleanup(linkSrv.Close)
+	pki.recordIssued(t, db, agentID)
+	linkSrv := pki.startLinkServer(t, pki.handler(svc).WithDB(db).WithSystemBundle(os.DirFS(root)))
 
 	// 1. The legacy agent (no advertisement) keeps 1.0.0.
 	old := dialFakeLinkAgent(t, linkSrv.URL, pki, nil, map[string]string{pluginID: "1.0.0"})

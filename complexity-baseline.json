@@ -7,7 +7,7 @@
       "metric": "cognitive",
       "file": "cmd/platypus-agent/main.go",
       "func": "main",
-      "score": 57
+      "score": 47
     },
     {
       "lang": "go",
@@ -21,14 +21,7 @@
       "metric": "cognitive",
       "file": "cmd/platypus-server/main.go",
       "func": "buildRESTEngine",
-      "score": 37
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "cmd/platypus-server/main.go",
-      "func": "main",
-      "score": 23
+      "score": 29
     },
     {
       "lang": "go",
@@ -243,13 +236,6 @@
     {
       "lang": "go",
       "metric": "cognitive",
-      "file": "internal/api/handler_agent_link_v2.go",
-      "func": "(*AgentLinkHandler).Handle",
-      "score": 29
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
       "file": "internal/api/handler_bulk_exec_v2.go",
       "func": "v2BulkExec",
       "score": 27
@@ -281,13 +267,6 @@
       "file": "internal/api/handler_config_audit_v1.go",
       "func": "mergePartialAudit",
       "score": 17
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/api/handler_enroll_v2.go",
-      "func": "(*EnrollV2Handler).Enroll",
-      "score": 16
     },
     {
       "lang": "go",

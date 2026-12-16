@@ -252,7 +252,7 @@ export default function PluginsTab({
         return (
             <EmptyState
                 title="Agent not enrolled"
-                description="This host record exists but no agent has connected yet. Plugins can be managed once the agent's mTLS handshake completes."
+                description="This host record exists but no agent has connected yet. Plugins can be managed once the agent has connected."
             />
         );
     }

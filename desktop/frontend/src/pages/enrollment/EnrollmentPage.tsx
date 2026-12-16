@@ -34,7 +34,7 @@ type EnrollmentTab = (typeof TABS)[number];
 // The backend tables / code paths still use the historical "PAT"
 // name (PATPanel etc.) but exposing that acronym led users to confuse
 // them with account-scoped API tokens; they are not. They burn on
-// first enrollment; mTLS takes over for everything after.
+// first enrollment; the agent's project certificate takes over after.
 export default function EnrollmentPage() {
     const project = useCurrentProject();
     const navigate = useNavigate();

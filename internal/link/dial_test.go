@@ -8,8 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/coder/websocket"
-
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -27,18 +25,20 @@ import (
 // individual stream. An earlier version returned as soon as it had
 // handled one, which tore the whole yamux session down underneath a
 // client that was still inside its own Open call — see the loop below.
-func fakeLinkServer(t *testing.T, onStream func(hdr *v2pb.StreamHeader, stream interface{ Write(p []byte) (int, error) })) *httptest.Server {
+func fakeLinkServer(t *testing.T, tl *testLink, onStream func(hdr *v2pb.StreamHeader, stream interface{ Write(p []byte) (int, error) })) *httptest.Server {
 	t.Helper()
 	mux := http.NewServeMux()
 	mux.HandleFunc("/agent/link", func(w http.ResponseWriter, r *http.Request) {
-		c, err := websocket.Accept(w, r, &websocket.AcceptOptions{
-			Subprotocols: []string{"ptps-link-v2"},
-		})
+		peer, err := Accept(w, r, tl.serverConfig())
 		if err != nil {
 			t.Errorf("Accept: %v", err)
 			return
 		}
-		nc := websocket.NetConn(context.Background(), c, websocket.MessageBinary)
+		nc, err := peer.Respond(Welcome{Status: WelcomeOK})
+		if err != nil {
+			t.Errorf("Respond: %v", err)
+			return
+		}
 		defer nc.Close()
 
 		sess, err := NewServerSession(nc)
@@ -81,7 +81,8 @@ func fakeLinkServer(t *testing.T, onStream func(hdr *v2pb.StreamHeader, stream i
 func TestDial_OpenRoundtrip(t *testing.T) {
 	gotType := make(chan v2pb.StreamType, 1)
 	gotCorr := make(chan string, 1)
-	srv := fakeLinkServer(t, func(hdr *v2pb.StreamHeader, stream interface{ Write(p []byte) (int, error) }) {
+	tl := newTestLink(t)
+	srv := fakeLinkServer(t, tl, func(hdr *v2pb.StreamHeader, stream interface{ Write(p []byte) (int, error) }) {
 		gotType <- hdr.Type
 		gotCorr <- hdr.CorrelationId
 	})
@@ -91,7 +92,7 @@ func TestDial_OpenRoundtrip(t *testing.T) {
 	defer cancel()
 
 	wsURL := strings.Replace(srv.URL, "http://", "ws://", 1) + "/agent/link"
-	sess, err := Dial(ctx, DialOptions{URL: wsURL})
+	sess, err := Dial(ctx, tl.dialOptions(wsURL))
 	if err != nil {
 		t.Fatalf("Dial: %v", err)
 	}

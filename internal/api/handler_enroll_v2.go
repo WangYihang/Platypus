@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -12,17 +13,24 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/enrollment"
+	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/pki"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// EnrollV2Handler implements POST /api/v1/agents/enroll, the
-// protobuf-over-HTTPS endpoint that replaces the in-band Envelope
-// AgentEnrollRequest. Agents PAT-authenticate here and receive a
-// client certificate; the cert IS their long-term identity for all
-// future connections (no session_token).
+// EnrollV2Handler implements POST /api/v1/agents/enroll. Agents
+// redeem an install token (PAT) here and receive a client certificate;
+// the cert IS their long-term identity for all future link handshakes
+// (no session_token).
+//
+// The request and response bodies are one Noise NK round trip
+// (link.SealEnrollRequest / link.OpenEnrollRequest): the request,
+// install token included, is readable only by this server, and the
+// response is authenticated by the server's static key the agent
+// pinned at install. Enrollment therefore works through any
+// TLS-terminating proxy without trusting it.
 //
 // On the happy path, exactly one leaf cert lands in the DB per call.
 // The PAT is consumed atomically inside enrollment.RedeemEnrollmentToken;
@@ -34,6 +42,10 @@ import (
 type EnrollV2Handler struct {
 	enroll *enrollment.Service
 	pki    *pki.Service
+	// keys resolves the server's Noise static keys; allowHost
+	// restricts the hostname bound into the request (nil = any).
+	keys      link.KeyResolver
+	allowHost func(string) bool
 	// db is optional; when set, the handler upserts a hosts row on
 	// every successful enrollment so the Web UI has something to
 	// render even before the agent opens its first link. Keeping it
@@ -54,18 +66,20 @@ type ApprovalPolicy interface {
 	EnrollmentRequireApproval() bool
 }
 
-// ContentTypeEnrollV2 is the MIME the endpoint accepts and
-// returns. We keep v2 payloads on a distinct media type so any
-// future HTTP caching / proxy layer treats them as opaque binary.
-const ContentTypeEnrollV2 = "application/x-protobuf-platypus-v2"
+// maxEnrollRequestBytes caps the request body: a preamble plus one
+// Noise message. Anything larger is either a buggy client or a
+// malicious one trying to DoS the parser.
+const maxEnrollRequestBytes = 64*1024 + 512
 
-// maxEnrollRequestBytes caps the request body. A CSR + identifying
-// fields should be well under 8 KiB; anything larger is either a
-// buggy client or a malicious one trying to DoS the parser.
-const maxEnrollRequestBytes = 64 * 1024
+func NewEnrollV2Handler(enroll *enrollment.Service, pkiSvc *pki.Service, keys link.KeyResolver) *EnrollV2Handler {
+	return &EnrollV2Handler{enroll: enroll, pki: pkiSvc, keys: keys}
+}
 
-func NewEnrollV2Handler(enroll *enrollment.Service, pkiSvc *pki.Service) *EnrollV2Handler {
-	return &EnrollV2Handler{enroll: enroll, pki: pkiSvc}
+// WithAllowedHosts restricts the server hostnames agents may bind into
+// the sealed request.
+func (h *EnrollV2Handler) WithAllowedHosts(allow func(string) bool) *EnrollV2Handler {
+	h.allowHost = allow
+	return h
 }
 
 // WithDB attaches a storage handle so the handler can upsert a hosts
@@ -85,12 +99,27 @@ func (h *EnrollV2Handler) WithApprovalPolicy(p ApprovalPolicy) *EnrollV2Handler 
 	return h
 }
 
-// Enroll is the POST handler. Request body is a protobuf
-// v2pb.EnrollRequest; response body is a protobuf v2pb.EnrollResponse.
-// Errors short-circuit with the appropriate HTTP status:
+// enrollError is a refusal with its HTTP status. Refusals travel in
+// clear text: they carry nothing secret, and an attacker who could
+// forge one could equally drop the request.
+type enrollError struct {
+	status int
+	msg    string
+}
+
+func enrollFail(status int, format string, args ...any) *enrollError {
+	return &enrollError{status: status, msg: fmt.Sprintf(format, args...)}
+}
+
+// Enroll is the POST handler. The opened payload is a protobuf
+// v2pb.EnrollRequest; the sealed response payload a protobuf
+// v2pb.EnrollResponse. Errors short-circuit with the appropriate
+// HTTP status and a plain-text body:
 //
-//	400 malformed request or CSR
+//	400 malformed or unopenable request, or bad CSR
 //	401 PAT rejected (malformed / revoked / exhausted / expired)
+//	403 hostname not served by this server
+//	421 request sealed to a server key this server does not hold
 //	500 cert issuance failure (PAT already consumed; operator must mint a new one)
 //	503 PKI not configured on this server
 func (h *EnrollV2Handler) Enroll(c *gin.Context) {
@@ -98,29 +127,62 @@ func (h *EnrollV2Handler) Enroll(c *gin.Context) {
 		c.String(http.StatusServiceUnavailable, "enroll: PKI not configured on this server")
 		return
 	}
+	req, sealer, ferr := h.openRequest(c)
+	if ferr != nil {
+		c.String(ferr.status, "%s", ferr.msg)
+		return
+	}
+	resp, ferr := h.enrollRequest(c, req)
+	if ferr != nil {
+		c.String(ferr.status, "%s", ferr.msg)
+		return
+	}
+	out, err := proto.Marshal(resp)
+	if err != nil {
+		c.String(http.StatusInternalServerError, "enroll: marshal response: %s", err)
+		return
+	}
+	sealed, err := sealer.Seal(out)
+	if err != nil {
+		c.String(http.StatusInternalServerError, "enroll: seal response: %s", err)
+		return
+	}
+	c.Data(http.StatusOK, link.ContentTypeEnroll, sealed)
+}
 
+// openRequest reads, decrypts and parses the request body.
+func (h *EnrollV2Handler) openRequest(c *gin.Context) (*v2pb.EnrollRequest, *link.EnrollSealer, *enrollError) {
 	body, err := io.ReadAll(io.LimitReader(c.Request.Body, maxEnrollRequestBytes+1))
 	if err != nil {
-		c.String(http.StatusBadRequest, "enroll: read body: %s", err)
-		return
+		return nil, nil, enrollFail(http.StatusBadRequest, "enroll: read body: %s", err)
 	}
 	if len(body) > maxEnrollRequestBytes {
-		c.String(http.StatusRequestEntityTooLarge, "enroll: request exceeds %d bytes", maxEnrollRequestBytes)
-		return
+		return nil, nil, enrollFail(http.StatusRequestEntityTooLarge, "enroll: request exceeds %d bytes", maxEnrollRequestBytes)
 	}
-
+	payload, sealer, err := link.OpenEnrollRequest(body, link.ServerConfig{Keys: h.keys, AllowHost: h.allowHost})
+	switch {
+	case errors.Is(err, link.ErrHostNotAllowed):
+		return nil, nil, enrollFail(http.StatusForbidden, "enroll: %s", err)
+	case errors.Is(err, link.ErrUnknownServerKey):
+		return nil, nil, enrollFail(http.StatusMisdirectedRequest, "enroll: %s (the install command pins another server's key)", err)
+	case err != nil:
+		return nil, nil, enrollFail(http.StatusBadRequest, "enroll: open request: %s", err)
+	}
 	var req v2pb.EnrollRequest
-	if err := proto.Unmarshal(body, &req); err != nil {
-		c.String(http.StatusBadRequest, "enroll: parse request: %s", err)
-		return
+	if err := proto.Unmarshal(payload, &req); err != nil {
+		return nil, nil, enrollFail(http.StatusBadRequest, "enroll: parse request: %s", err)
 	}
+	return &req, sealer, nil
+}
+
+// enrollRequest redeems the PAT, issues the certificate and records
+// the host.
+func (h *EnrollV2Handler) enrollRequest(c *gin.Context, req *v2pb.EnrollRequest) (*v2pb.EnrollResponse, *enrollError) {
 	if req.Pat == "" {
-		c.String(http.StatusUnauthorized, "enroll: PAT required (mTLS renewal not yet implemented)")
-		return
+		return nil, enrollFail(http.StatusUnauthorized, "enroll: PAT required")
 	}
 	if len(req.CsrPem) == 0 {
-		c.String(http.StatusBadRequest, "enroll: csr_pem required")
-		return
+		return nil, enrollFail(http.StatusBadRequest, "enroll: csr_pem required")
 	}
 
 	rctx := enrollment.RedeemContext{
@@ -134,14 +196,12 @@ func (h *EnrollV2Handler) Enroll(c *gin.Context) {
 	}
 	redeemed, err := h.enroll.RedeemEnrollmentToken(c.Request.Context(), req.Pat, rctx)
 	if err != nil {
-		c.String(http.StatusInternalServerError, "enroll: redeem PAT: %s", err)
-		return
+		return nil, enrollFail(http.StatusInternalServerError, "enroll: redeem PAT: %s", err)
 	}
 	if redeemed.Outcome != "success" {
 		// "malformed" / "unknown" / "revoked" / "exhausted" / "expired"
 		// / "machine_mismatch". All of them map to 401.
-		c.String(http.StatusUnauthorized, "enroll: PAT rejected: %s", redeemed.Outcome)
-		return
+		return nil, enrollFail(http.StatusUnauthorized, "enroll: PAT rejected: %s", redeemed.Outcome)
 	}
 
 	issued, err := h.pki.IssueAgentLeafFromCSR(c.Request.Context(), pki.CSRInput{
@@ -157,8 +217,7 @@ func (h *EnrollV2Handler) Enroll(c *gin.Context) {
 		// diagnose (e.g. wrong key algorithm, malformed CSR PEM).
 		log.Error("enroll: IssueAgentLeafFromCSR: agent=%s project=%s err=%v",
 			redeemed.AgentID, redeemed.ProjectID, err)
-		c.String(http.StatusInternalServerError, "enroll: issue cert: %s", err)
-		return
+		return nil, enrollFail(http.StatusInternalServerError, "enroll: issue cert: %s", err)
 	}
 
 	// Persist a host row keyed on (project, agent_id) so the Web UI
@@ -166,44 +225,39 @@ func (h *EnrollV2Handler) Enroll(c *gin.Context) {
 	// We swallow DB errors — a transient SQLite hiccup should not
 	// break enrollment; the next agent reconnect will retry the
 	// upsert via the link handler.
-	//
-	// Approval policy:
-	//   - PAT.auto_approve=true → host lands in `approved` regardless of policy.
-	//   - global require_approval=false → host lands in `approved`.
-	//   - otherwise (the safe default) → host lands in `pending`,
-	//     link handler will reject WS upgrades until an admin clicks
-	//     Approve.
-	initialApproval := storage.HostApprovalPending
-	if redeemed.AutoApprove {
-		initialApproval = storage.HostApprovalApproved
-	} else if h.approvalPolicy != nil && !h.approvalPolicy.EnrollmentRequireApproval() {
-		initialApproval = storage.HostApprovalApproved
-	}
 	if h.db != nil {
-		if err := upsertHostFromEnroll(c.Request.Context(), h.db, redeemed, &req, initialApproval); err != nil {
+		if err := upsertHostFromEnroll(c.Request.Context(), h.db, redeemed, req, h.initialApproval(redeemed)); err != nil {
 			log.Warn("enroll: host upsert failed: agent=%s err=%v", redeemed.AgentID, err)
 		}
 	}
 
-	resp := &v2pb.EnrollResponse{
+	return &v2pb.EnrollResponse{
 		CertPem:         []byte(issued.CertPEM),
 		CaPem:           []byte(issued.CAPem),
 		AgentId:         redeemed.AgentID,
 		ProjectId:       redeemed.ProjectID,
 		CertExpiresUnix: issued.NotAfter.Unix(),
+	}, nil
+}
+
+// initialApproval applies the approval policy:
+//   - PAT.auto_approve=true → host lands in `approved` regardless of policy.
+//   - global require_approval=false → host lands in `approved`.
+//   - otherwise (the safe default) → host lands in `pending`, and the
+//     link handler refuses the link until an admin clicks Approve.
+func (h *EnrollV2Handler) initialApproval(redeemed *enrollment.RedeemResult) storage.HostApprovalStatus {
+	if redeemed.AutoApprove {
+		return storage.HostApprovalApproved
 	}
-	out, err := proto.Marshal(resp)
-	if err != nil {
-		c.String(http.StatusInternalServerError, "enroll: marshal response: %s", err)
-		return
+	if h.approvalPolicy != nil && !h.approvalPolicy.EnrollmentRequireApproval() {
+		return storage.HostApprovalApproved
 	}
-	c.Data(http.StatusOK, ContentTypeEnrollV2, out)
+	return storage.HostApprovalPending
 }
 
 // RegisterV2AgentEnrollRoute wires the enroll endpoint. No auth
-// middleware — the PAT inside the request body IS the credential.
-// Once mTLS is mandatory in Phase II, we'll add a second entrypoint
-// that accepts a renewal with client cert + fresh CSR.
+// middleware — the PAT inside the sealed request body IS the
+// credential.
 func RegisterV2AgentEnrollRoute(engine *gin.Engine, h *EnrollV2Handler) {
 	engine.POST("/api/v1/agents/enroll", h.Enroll)
 }

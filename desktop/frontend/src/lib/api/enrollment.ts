@@ -4,7 +4,7 @@ import { authFetch, authJSON } from "../auth";
 // and URL segments still use the historical "PAT" name; the UI calls
 // them enrollment tokens. They are NOT account-scoped API tokens —
 // they're one-shot agent-bootstrap secrets that burn on first /enroll
-// and are replaced by an mTLS cert.
+// and are replaced by the agent's project certificate.
 //
 // The plaintext `plt_*` only ever comes back in the response to POST;
 // every list / get strips it.

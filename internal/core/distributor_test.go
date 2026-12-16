@@ -7,115 +7,93 @@ import (
 	"github.com/WangYihang/Platypus/internal/enrollment"
 )
 
-// TestRenderInstallScript_PinsProjectCA locks the H1 fix in: when the
-// server has a project CA, the rendered script must verify the artifact
-// download against it (--cacert), not skip TLS verification.
-func TestRenderInstallScript_PinsProjectCA(t *testing.T) {
-	r := &enrollment.ConsumeResult{
+const testServerKey = "c2VydmVyLWtleS1zZXJ2ZXIta2V5LXNlcnZlci1rZXk"
+
+var testPinsWithCA = installPins{
+	ServerKey: testServerKey,
+	TLSCAPEM:  "-----BEGIN CERTIFICATE-----\nfake\n-----END CERTIFICATE-----\n",
+}
+
+func testConsume() *enrollment.ConsumeResult {
+	return &enrollment.ConsumeResult{
 		ServerEndpoint: "agent.example.com:13337",
 		PATPlaintext:   "plt_id.secret",
-		ProjectCAPEM:   "-----BEGIN CERTIFICATE-----\nfake\n-----END CERTIFICATE-----\n",
-	}
-	got := renderInstallScript(r, "distributor.example.com", false)
-
-	if strings.Contains(got, "curl -fsSLk ") {
-		t.Errorf("rendered script still uses 'curl -fsSLk' — TLS verification skipped\n%s", got)
-	}
-	if !strings.Contains(got, "PLATYPUS_PROJECT_CA=") {
-		t.Errorf("script missing PLATYPUS_PROJECT_CA env var\n%s", got)
-	}
-	if !strings.Contains(got, "--cacert $CA_FILE") {
-		t.Errorf("script does not pin curl to the project CA via --cacert\n%s", got)
-	}
-	if !strings.Contains(got, "base64 -d") {
-		t.Errorf("script does not decode the embedded CA into a temp file\n%s", got)
 	}
 }
 
-// TestRenderInstallScriptPS1_PinsProjectCA mirrors the unix CA-pinning
-// test for the Windows / PowerShell branch: when a project CA is
-// configured, the rendered script must validate the agent download
-// chain against it (custom ServerCertificateValidationCallback), not
-// disable verification.
-func TestRenderInstallScriptPS1_PinsProjectCA(t *testing.T) {
-	r := &enrollment.ConsumeResult{
-		ServerEndpoint: "agent.example.com:13337",
-		PATPlaintext:   "plt_id.secret",
-		ProjectCAPEM:   "-----BEGIN CERTIFICATE-----\nfake\n-----END CERTIFICATE-----\n",
+// The script must hand the agent the pinned server key: it is what
+// authenticates the server, end to end through any TLS proxy.
+func TestRenderInstallScript_PinsServerKey(t *testing.T) {
+	got := renderInstallScript(testConsume(), installPins{ServerKey: testServerKey}, "distributor.example.com", false)
+	if !strings.Contains(got, "AGENT_SERVER_KEY='"+testServerKey+"'") {
+		t.Errorf("script does not embed the server key\n%s", got)
 	}
-	got := renderInstallScriptPS1(r, "distributor.example.com", false)
-
-	if !strings.Contains(got, "$CaB64 = ") {
-		t.Errorf("PS1 script missing project-CA blob\n%s", got)
+	if !strings.Contains(got, `--server-key "$AGENT_SERVER_KEY"`) {
+		t.Errorf("script does not pass --server-key to the agent\n%s", got)
 	}
-	if !strings.Contains(got, "X509Certificate2") {
-		t.Errorf("PS1 script does not load the project CA into a cert object\n%s", got)
-	}
-	if !strings.Contains(got, "ServerCertificateValidationCallback") {
-		t.Errorf("PS1 script does not install a server-cert validator pinned to the CA\n%s", got)
-	}
-	if !strings.Contains(got, "$AgentToken = '") {
-		t.Errorf("PS1 script does not embed the PAT\n%s", got)
-	}
-	if !strings.Contains(got, "/v1/artifacts/windows/$Arch/latest") {
-		t.Errorf("PS1 script does not download the windows artifact for the detected arch\n%s", got)
-	}
-	// Lock in the TLS 1.2 protocol force: Windows PowerShell 5.1
-	// defaults to Ssl3|Tls (TLS 1.0), which the ingress listener
-	// rejects, surfacing the misleading "Could not create SSL/TLS
-	// secure channel" error long before cert validation runs.
-	if !strings.Contains(got, "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12") {
-		t.Errorf("PS1 script does not force TLS 1.2 on ServicePointManager\n%s", got)
+	if strings.Contains(got, "PLATYPUS_PROJECT_CA") {
+		t.Errorf("script still references the retired PLATYPUS_PROJECT_CA\n%s", got)
 	}
 }
 
-// TestRenderInstallScriptPS1_RefusesInsecureByDefault is the PowerShell
-// counterpart to TestRenderInstallScript_RefusesInsecureByDefault. When
-// no project CA is available the script must NOT silently disable TLS
-// validation; operators have to opt in via $env:PLATYPUS_INSECURE_DOWNLOAD=1.
-func TestRenderInstallScriptPS1_RefusesInsecureByDefault(t *testing.T) {
-	r := &enrollment.ConsumeResult{
-		ServerEndpoint: "agent.example.com:13337",
-		PATPlaintext:   "plt_id.secret",
-		// ProjectCAPEM intentionally empty.
-	}
-	got := renderInstallScriptPS1(r, "distributor.example.com", false)
+// With the server's own CA, the download verifies against it (and
+// falls back to the system roots, still verified); the agent gets the
+// CA through PLATYPUS_TLS_CA.
+func TestRenderInstallScript_ServerCA(t *testing.T) {
+	got := renderInstallScript(testConsume(), testPinsWithCA, "distributor.example.com", false)
 
-	if strings.Contains(got, "$CaB64 = ") {
-		t.Errorf("PS1 script unexpectedly embeds CA blob when none was configured\n%s", got)
+	if strings.Contains(got, "curl -fsSLk ") || strings.Contains(got, "TLS_MODE=insecure") {
+		t.Errorf("script skips TLS verification\n%s", got)
 	}
-	if !strings.Contains(got, "PLATYPUS_INSECURE_DOWNLOAD") {
-		t.Errorf("PS1 script does not gate insecure download behind PLATYPUS_INSECURE_DOWNLOAD\n%s", got)
-	}
-	if !strings.Contains(got, "Refusing to download agent binary") {
-		t.Errorf("PS1 script does not refuse insecure download by default\n%s", got)
+	for _, want := range []string{"PLATYPUS_TLS_CA=", "export PLATYPUS_TLS_CA", "--cacert $CA_FILE", "base64 -d", "TLS_MODE=ca", "TLS_MODE=system"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("script missing %q\n%s", want, got)
+		}
 	}
 }
 
-// TestRenderInstallScript_RefusesInsecureByDefault locks the no-CA
-// branch: if no project CA is configured the script must NOT silently
-// fall back to -k. Operators must opt in via PLATYPUS_INSECURE_DOWNLOAD=1.
-func TestRenderInstallScript_RefusesInsecureByDefault(t *testing.T) {
-	r := &enrollment.ConsumeResult{
-		ServerEndpoint: "agent.example.com:13337",
-		PATPlaintext:   "plt_id.secret",
-		// ProjectCAPEM intentionally empty.
+// Without a server CA (public certificate on the server or the proxy
+// in front of it) the download uses the system trust store — verified,
+// not skipped, and no longer refused.
+func TestRenderInstallScript_SystemTrustByDefault(t *testing.T) {
+	got := renderInstallScript(testConsume(), installPins{ServerKey: testServerKey}, "distributor.example.com", false)
+	if !strings.Contains(got, "TLS_MODE=system") {
+		t.Errorf("script does not default to the system trust store\n%s", got)
 	}
-	got := renderInstallScript(r, "distributor.example.com", false)
+	if strings.Contains(got, "PLATYPUS_TLS_CA=") || strings.Contains(got, "TLS_MODE=insecure") {
+		t.Errorf("unexpected CA / insecure mode\n%s", got)
+	}
+}
 
-	if strings.Contains(got, "PLATYPUS_PROJECT_CA=") {
-		t.Errorf("script unexpectedly exports PLATYPUS_PROJECT_CA when none was configured\n%s", got)
+func TestRenderInstallScriptPS1_ServerCA(t *testing.T) {
+	got := renderInstallScriptPS1(testConsume(), testPinsWithCA, "distributor.example.com", false)
+
+	for _, want := range []string{
+		"$env:PLATYPUS_TLS_CA = ",
+		"X509Certificate2",
+		"ServerCertificateValidationCallback",
+		"SslPolicyErrors]::None",
+		"$AgentToken = '",
+		"$AgentServerKey = '" + testServerKey + "'",
+		"--server-key $AgentServerKey",
+		"/v1/artifacts/windows/$Arch/latest",
+		// Windows PowerShell 5.1 defaults to TLS 1.0, which the
+		// ingress listener rejects.
+		"[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("PS1 script missing %q\n%s", want, got)
+		}
 	}
-	if !strings.Contains(got, "PLATYPUS_INSECURE_DOWNLOAD") {
-		t.Errorf("script does not gate insecure download behind PLATYPUS_INSECURE_DOWNLOAD\n%s", got)
+}
+
+func TestRenderInstallScriptPS1_SystemTrustByDefault(t *testing.T) {
+	got := renderInstallScriptPS1(testConsume(), installPins{ServerKey: testServerKey}, "distributor.example.com", false)
+	if strings.Contains(got, "ServerCertificateValidationCallback") {
+		t.Errorf("PS1 script overrides certificate validation without a server CA\n%s", got)
 	}
-	if !strings.Contains(got, "refusing to download agent binary without TLS trust anchor") {
-		t.Errorf("script does not refuse insecure download by default\n%s", got)
-	}
-	// Sanity: the script must still exit before curl when neither CA nor
-	// the override is set. Look for the explicit `exit 1` in the else branch.
-	if !strings.Contains(got, "exit 1\nfi\n") {
-		t.Errorf("script does not abort before reaching curl in the no-CA / no-override branch\n%s", got)
+	if !strings.Contains(got, "--server-key $AgentServerKey") {
+		t.Errorf("PS1 script does not pass --server-key\n%s", got)
 	}
 }
 
@@ -126,12 +104,7 @@ func TestRenderInstallScript_RefusesInsecureByDefault(t *testing.T) {
 // succeeds. Without this, a single broken curl on the target host
 // blocks the whole install even though wget / python3 would work.
 func TestRenderInstallScript_DownloadCascade(t *testing.T) {
-	r := &enrollment.ConsumeResult{
-		ServerEndpoint: "agent.example.com:13337",
-		PATPlaintext:   "plt_id.secret",
-		ProjectCAPEM:   "-----BEGIN CERTIFICATE-----\nfake\n-----END CERTIFICATE-----\n",
-	}
-	got := renderInstallScript(r, "distributor.example.com", false)
+	got := renderInstallScript(testConsume(), testPinsWithCA, "distributor.example.com", false)
 
 	// The download_with_fallback shell function must be present and
 	// must call download_with_fallback for the binary fetch.
@@ -181,12 +154,7 @@ func TestRenderInstallScript_DownloadCascade(t *testing.T) {
 }
 
 func TestRenderInstallScript_ForceInsecureDownload(t *testing.T) {
-	r := &enrollment.ConsumeResult{
-		ServerEndpoint: "agent.example.com:13337",
-		PATPlaintext:   "plt_id.secret",
-		ProjectCAPEM:   "-----BEGIN CERTIFICATE-----\nfake\n-----END CERTIFICATE-----\n",
-	}
-	got := renderInstallScript(r, "distributor.example.com", true)
+	got := renderInstallScript(testConsume(), testPinsWithCA, "distributor.example.com", true)
 	if !strings.Contains(got, "TLS_MODE=insecure") {
 		t.Fatalf("script should force insecure TLS mode when download_tls=insecure\n%s", got)
 	}
@@ -203,16 +171,11 @@ func TestRenderInstallScript_ForceInsecureDownload(t *testing.T) {
 // the IWR result with a misleading "certificate authority is invalid"
 // error from the BITS layer.
 func TestRenderInstallScriptPS1_ForceInsecureDownload(t *testing.T) {
-	r := &enrollment.ConsumeResult{
-		ServerEndpoint: "agent.example.com:13337",
-		PATPlaintext:   "plt_id.secret",
-		ProjectCAPEM:   "-----BEGIN CERTIFICATE-----\nfake\n-----END CERTIFICATE-----\n",
-	}
-	got := renderInstallScriptPS1(r, "distributor.example.com", true)
+	got := renderInstallScriptPS1(testConsume(), testPinsWithCA, "distributor.example.com", true)
 	if !strings.Contains(got, "ServerCertificateValidationCallback = { $true }") {
 		t.Fatalf("PS1 script should force callback=true when download_tls=insecure\n%s", got)
 	}
-	if strings.Contains(got, "$CaB64 = ") {
+	if strings.Contains(got, "$Ca = ") {
 		t.Fatalf("PS1 script should not install CA-pinning callback in force-insecure mode\n%s", got)
 	}
 	if strings.Contains(got, "Start-BitsTransfer") {

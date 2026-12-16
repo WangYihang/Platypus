@@ -13,7 +13,8 @@ func TestRoundTrip(t *testing.T) {
 	want := installbundle.Bundle{
 		Server:    "platypus.corp:9443",
 		PAT:       "plt_abc.def",
-		CACertPEM: "-----BEGIN CERTIFICATE-----\nMIIB...\n-----END CERTIFICATE-----\n",
+		ServerKey: "c2VydmVyLWtleQ",
+		TLSCAPEM:  "-----BEGIN CERTIFICATE-----\nMIIB...\n-----END CERTIFICATE-----\n",
 		ProjectID: "default",
 	}
 	wire, err := installbundle.Encode(want)
@@ -28,7 +29,7 @@ func TestRoundTrip(t *testing.T) {
 		t.Fatalf("Decode: %v", err)
 	}
 	if got.Server != want.Server || got.PAT != want.PAT ||
-		got.CACertPEM != want.CACertPEM || got.ProjectID != want.ProjectID {
+		got.ServerKey != want.ServerKey || got.TLSCAPEM != want.TLSCAPEM || got.ProjectID != want.ProjectID {
 		t.Fatalf("round-trip mismatch:\n got=%+v\nwant=%+v", *got, want)
 	}
 	if got.Schema != installbundle.CurrentSchema {
@@ -37,13 +38,17 @@ func TestRoundTrip(t *testing.T) {
 }
 
 func TestEncode_RequiresServerAndPAT(t *testing.T) {
-	_, err := installbundle.Encode(installbundle.Bundle{PAT: "plt_x.y"})
+	_, err := installbundle.Encode(installbundle.Bundle{PAT: "plt_x.y", ServerKey: "k"})
 	if err == nil {
 		t.Fatal("Encode without Server should error")
 	}
-	_, err = installbundle.Encode(installbundle.Bundle{Server: "h:1"})
+	_, err = installbundle.Encode(installbundle.Bundle{Server: "h:1", ServerKey: "k"})
 	if err == nil {
 		t.Fatal("Encode without PAT should error")
+	}
+	_, err = installbundle.Encode(installbundle.Bundle{Server: "h:1", PAT: "plt_x.y"})
+	if err == nil {
+		t.Fatal("Encode without ServerKey should error")
 	}
 }
 
@@ -57,7 +62,8 @@ func TestDecode_ErrorPaths(t *testing.T) {
 		{"no prefix", "plt_abc.def"},
 		{"bad base64", "pinst_!!!"},
 		{"bad json", "pinst_" + base64Encode(`not json`)},
-		{"missing fields", "pinst_" + base64Encode(`{"v":1}`)},
+		{"missing fields", "pinst_" + base64Encode(`{"v":2}`)},
+		{"missing server key", "pinst_" + base64Encode(`{"v":2,"server":"h:1","pat":"plt_x.y"}`)},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -75,6 +81,12 @@ func TestDecode_ErrorPaths(t *testing.T) {
 // TestDecode_ForwardCompatGuard: a v=99 bundle from a future server
 // must not be silently parsed as a known schema.
 func TestDecode_ForwardCompatGuard(t *testing.T) {
+	// v=1 bundles pinned the project CA for mTLS; agents of this
+	// build no longer speak that link and must refuse them.
+	old := "pinst_" + base64Encode(`{"v":1,"server":"h:1","pat":"plt_x.y","ca_pem":"x"}`)
+	if _, err := installbundle.Decode(old); err == nil {
+		t.Fatal("v=1 bundle should error")
+	}
 	wire := "pinst_" + base64Encode(`{"v":99,"server":"h:1","pat":"plt_x.y"}`)
 	if _, err := installbundle.Decode(wire); err == nil {
 		t.Fatal("future schema should error")
@@ -101,8 +113,8 @@ func TestLooks(t *testing.T) {
 // the URL-unsafe alphabet.
 func TestWireURLSafety(t *testing.T) {
 	wire, err := installbundle.Encode(installbundle.Bundle{
-		Server: "h:1", PAT: "plt_a.b",
-		CACertPEM: strings.Repeat("//==++", 32),
+		Server: "h:1", PAT: "plt_a.b", ServerKey: "k",
+		TLSCAPEM: strings.Repeat("//==++", 32),
 	})
 	if err != nil {
 		t.Fatalf("Encode: %v", err)
