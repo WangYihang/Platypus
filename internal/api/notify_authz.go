@@ -3,29 +3,8 @@ package api
 import (
 	"context"
 
-	"gopkg.in/olahol/melody.v1"
-
 	"github.com/WangYihang/Platypus/internal/user"
 )
-
-// notifyPrincipalKey is the melody session key holding the *Principal
-// a /notify connection authenticated as. Absent for the legacy
-// single-secret token, which names no user.
-const notifyPrincipalKey = "platypus.notify.principal"
-
-// notifySessionPrincipal returns the principal a /notify session
-// authenticated as, or nil.
-func notifySessionPrincipal(s *melody.Session) *Principal {
-	if s == nil {
-		return nil
-	}
-	v, ok := s.Get(notifyPrincipalKey)
-	if !ok {
-		return nil
-	}
-	p, _ := v.(*Principal)
-	return p
-}
 
 // CanReadProject reports whether p may read project projectID: the
 // rule RequireProjectRole(pid, viewer) applies to GET

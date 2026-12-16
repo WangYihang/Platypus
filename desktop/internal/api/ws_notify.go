@@ -59,7 +59,9 @@ type Notifier struct {
 // NewNotifier builds a Notifier. serverURL should be the full ws(s):// URL
 // to the /notify endpoint (e.g. ws://127.0.0.1:7331/notify) OR the http(s)
 // base URL of the server, in which case "/notify" is appended automatically.
-// token is reserved for when the server adds Bearer auth on /notify.
+// token is sent as a Bearer header. With the legacy server-secret token
+// the server treats the connection as naming no user and sends it only
+// events that carry no project data (#437).
 func NewNotifier(serverURL, token string, h EventHandler) *Notifier {
 	return &Notifier{
 		url:     normaliseNotifyURL(serverURL),

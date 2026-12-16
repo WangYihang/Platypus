@@ -525,7 +525,14 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	// See agent_releases.go.
 	registerDistributor(rest, cfg, settingsReg)
 
-	api.RegisterWebSocketRoutes(rest, auth)
+	// /notify: every event is delivered only to connections allowed
+	// to see it, and a socket follows its session (closed on logout
+	// or revocation, current role on each event) (#437).
+	notifyHub := api.NewNotifyHub(rbac.CanReadProject, tokenVerifier.Refresh)
+	tokenVerifier.OnInvalidate(notifyHub.ForgetToken)
+	usersH.WithUserChangeHook(notifyHub.ForgetUser)
+	go notifyHub.Run(ctx)
+	api.RegisterWebSocketRoutes(rest, auth, notifyHub)
 	api.RegisterV1Routes(rest, auth)
 	api.RegisterV1AuthRoutes(rest, authH, usersH, rbac)
 	api.RegisterV1ProjectsRoutes(rest, projectsH, rbac)
@@ -671,13 +678,9 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	// lifecycle events.
 	transferCancels := api.NewTransferCancelRegistry()
 	transferRecorder := api.NewDBTransferRecorder(db)
-	var archiveBroadcaster *api.EventBroadcaster
-	if core.Ctx.NotifyWebSocket != nil {
-		archiveBroadcaster = api.NewEventBroadcasterFromMelody(core.Ctx.NotifyWebSocket)
-		// Fleet cards refetch (by ETag) when their project's host list
-		// changes instead of polling fast (#435).
-		go api.NewHostListNotifier(db, core.Ctx.NotifyWebSocket, rbac.CanReadProject).Run(ctx)
-	}
+	// Fleet cards refetch (by ETag) when their project's host list
+	// changes instead of polling fast (#435).
+	go api.NewHostListNotifier(db, notifyHub).Run(ctx)
 	previewSigner, err := api.NewPreviewSigner()
 	if err != nil {
 		// crypto/rand failing at startup means the kernel CSPRNG is
@@ -689,7 +692,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		Service:       agentLinkSvc,
 		RBAC:          rbac,
 		Recorder:      transferRecorder,
-		Broadcaster:   archiveBroadcaster,
+		Broadcaster:   notifyHub,
 		Cancels:       transferCancels,
 		Hosts:         db.Hosts(),
 		PreviewSigner: previewSigner,

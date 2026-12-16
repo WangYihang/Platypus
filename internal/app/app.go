@@ -7,7 +7,6 @@ package app
 
 import (
 	"github.com/gin-gonic/gin"
-	"gopkg.in/olahol/melody.v1"
 
 	"github.com/WangYihang/Platypus/internal/session"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -21,10 +20,6 @@ import (
 type App struct {
 	Config   *config.Options
 	Sessions *session.Manager
-
-	// NotifyWebSocket fans topology / lifecycle events out to the
-	// browser UI in /notify.
-	NotifyWebSocket *melody.Melody
 
 	// Distributor is the object-store-backed agent binary server.
 	// Typed as interface{} to keep app free of a core import cycle.

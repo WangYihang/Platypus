@@ -20,10 +20,27 @@ import (
 // itself assumes the caller has already passed that check.
 type UsersHandler struct {
 	db *storage.DB
+	// onUserChanged, if set, runs after a user's role or password
+	// changes or the user is deleted (the /notify hub re-checks that
+	// user's open sockets).
+	onUserChanged func(userID string)
 }
 
 func NewUsersHandler(db *storage.DB) *UsersHandler {
 	return &UsersHandler{db: db}
+}
+
+// WithUserChangeHook sets fn to run after a user's role or password
+// changes or the user is deleted.
+func (h *UsersHandler) WithUserChangeHook(fn func(userID string)) *UsersHandler {
+	h.onUserChanged = fn
+	return h
+}
+
+func (h *UsersHandler) userChanged(id string) {
+	if h.onUserChanged != nil {
+		h.onUserChanged(id)
+	}
 }
 
 type createUserRequest struct {
@@ -116,6 +133,10 @@ func (h *UsersHandler) Update(c *gin.Context) {
 	}
 	id := c.Param("id")
 	ctx := c.Request.Context()
+	// Open /notify sockets follow the new role, or close once the
+	// password reset revoked their session. Harmless when nothing
+	// changed.
+	defer h.userChanged(id)
 
 	if req.Role != nil {
 		role, err := user.ParseRole(*req.Role)
@@ -194,6 +215,7 @@ func (h *UsersHandler) Delete(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "delete user"})
 		return
 	}
+	h.userChanged(id)
 	empty := ""
 	RecordActivity(c, ActivityInput{
 		ProjectID:  &empty,

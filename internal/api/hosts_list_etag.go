@@ -5,13 +5,10 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
-
-	"gopkg.in/olahol/melody.v1"
 
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -91,41 +88,16 @@ type HostListNotifier struct {
 type ProjectReadCheck func(ctx context.Context, p *Principal, projectID string) bool
 
 // NewHostListNotifier binds the notifier to the database and the
-// /notify socket; canRead scopes each event to the users who may
+// /notify hub, which delivers each event only to the users who may
 // read its project.
-func NewHostListNotifier(db *storage.DB, ws *melody.Melody, canRead ProjectReadCheck) *HostListNotifier {
+func NewHostListNotifier(db *storage.DB, hub *NotifyHub) *HostListNotifier {
 	return &HostListNotifier{
 		db: db, interval: 3 * time.Second, now: time.Now,
-		listeners: ws.Len,
+		listeners: hub.Len,
 		publish: func(pid string) {
-			publishToProjectReaders(ws, canRead, HostListNotifyEvent, pid)
+			hub.Publish(ProjectScope(pid), HostListNotifyEvent, map[string]string{"project_id": pid})
 		},
 	}
-}
-
-// publishToProjectReaders sends {"type": event, "data": {"project_id":
-// pid}} to the /notify sessions whose principal canRead pid. Sessions
-// without a principal (legacy token) get nothing. Decisions are cached
-// per principal for this one event, since one user often has several
-// tabs open.
-func publishToProjectReaders(ws *melody.Melody, canRead ProjectReadCheck, event, pid string) {
-	msg, err := json.Marshal(Event{Type: event, Data: map[string]string{"project_id": pid}})
-	if err != nil {
-		return
-	}
-	decided := map[*Principal]bool{}
-	_ = ws.BroadcastFilter(msg, func(s *melody.Session) bool {
-		p := notifySessionPrincipal(s)
-		if p == nil {
-			return false
-		}
-		ok, seen := decided[p]
-		if !seen {
-			ok = canRead(context.Background(), p, pid)
-			decided[p] = ok
-		}
-		return ok
-	})
 }
 
 // Run ticks until ctx is done.

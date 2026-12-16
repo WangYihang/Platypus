@@ -17,6 +17,9 @@ type TokenVerifier struct {
 	db    *storage.DB
 	cache *optoken.Cache
 	clock func() time.Time
+	// onInvalidate, if set, also hears every Invalidate (the /notify
+	// hub re-checks that token's open sockets).
+	onInvalidate func(tokenID string)
 }
 
 // NewTokenVerifier constructs a verifier sharing the storage handle
@@ -154,6 +157,65 @@ func (v *TokenVerifier) Verify(ctx context.Context, raw string) (*Principal, str
 // node invalidation is out of scope until Platypus runs multi-node.)
 func (v *TokenVerifier) Invalidate(tokenID string) {
 	v.cache.Invalidate(tokenID)
+	if v.onInvalidate != nil {
+		v.onInvalidate(tokenID)
+	}
+}
+
+// OnInvalidate registers fn to run after every Invalidate. Set once at
+// startup, before the server takes requests.
+func (v *TokenVerifier) OnInvalidate(fn func(tokenID string)) {
+	v.onInvalidate = fn
+}
+
+// Refresh re-reads an already-authenticated principal's token row and
+// user, without the secret: ok is false once the token is revoked or
+// expired (sessions: idle-expired too) or the user is gone, and the
+// principal returned carries the user's current role and scopes. The
+// /notify hub calls it so an open socket follows revocation and role
+// changes. It does not push the idle window forward.
+func (v *TokenVerifier) Refresh(ctx context.Context, p *Principal) (*Principal, bool) {
+	if p == nil || p.TokenID == "" {
+		return nil, false
+	}
+	userID, scopes, ok := v.liveToken(ctx, p)
+	if !ok || userID != p.UserID {
+		return nil, false
+	}
+	u, err := v.db.Users().GetByID(ctx, userID)
+	if err != nil {
+		return nil, false
+	}
+	ceiling, err := v.rolePermissions(ctx, string(u.Role))
+	if err != nil {
+		return nil, false
+	}
+	cur := *p
+	cur.Role, cur.Username = u.Role, u.Username
+	if p.Kind == PrincipalUser {
+		cur.Scopes = ceiling
+	} else {
+		cur.Scopes = optoken.IntersectScopes(scopes, ceiling)
+	}
+	return &cur, true
+}
+
+// liveToken loads p's token row and reports whether it is still
+// usable, with its owner and (PATs) stored scopes.
+func (v *TokenVerifier) liveToken(ctx context.Context, p *Principal) (userID string, scopes []string, ok bool) {
+	now := v.clock()
+	if p.Kind == PrincipalUser {
+		s, err := v.db.AuthTokens().GetSession(ctx, p.TokenID)
+		if err != nil || s.Revoked || !s.ExpiresAt.After(now) || !s.IdleExpiresAt.After(now) {
+			return "", nil, false
+		}
+		return s.UserID, nil, true
+	}
+	t, err := v.db.AuthTokens().GetPAT(ctx, p.TokenID)
+	if err != nil || t.Revoked || !t.ExpiresAt.After(now) {
+		return "", nil, false
+	}
+	return t.UserID, t.Scopes, true
 }
 
 // rolePermissions returns the live permission set for a role slug.

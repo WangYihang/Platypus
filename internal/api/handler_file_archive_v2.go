@@ -66,10 +66,12 @@ type HostLookup interface {
 // site readable as we add more (cancellation registry, ID
 // generator, broadcaster).
 type FileArchiveDeps struct {
-	Service     *core.AgentLinkService
-	RBAC        *RBAC
-	Recorder    TransferRecorder
-	Broadcaster *EventBroadcaster  // optional; nil to skip WS events
+	Service  *core.AgentLinkService
+	RBAC     *RBAC
+	Recorder TransferRecorder
+	// Broadcaster sends file_transfer_updated over /notify, scoped to
+	// the transfer's project; optional, nil to skip WS events.
+	Broadcaster NotifyPublisher
 	Activity    *activity.Recorder // optional; nil to skip audit logging
 	Cancels     *TransferCancelRegistry
 	IDGenerator func() string // optional; defaults to uuid.NewString
@@ -574,7 +576,9 @@ func broadcastTransfer(deps FileArchiveDeps, ft *storage.FileTransfer, paths []s
 	if ft.FinishedAt != nil {
 		ev.FinishedAt = ft.FinishedAt.Format(time.RFC3339Nano)
 	}
-	deps.Broadcaster.Broadcast(EventTypeFileTransferUpdated, ev)
+	// Same audience as GET /projects/:pid/transfers: the project's
+	// readers (viewer and up) and global admins.
+	deps.Broadcaster.Publish(ProjectScope(ft.ProjectID), EventTypeFileTransferUpdated, ev)
 }
 
 // v2FileDownloadTracked is the tracked counterpart of the legacy

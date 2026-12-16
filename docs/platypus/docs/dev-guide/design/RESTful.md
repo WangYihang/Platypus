@@ -46,5 +46,7 @@ Quick reference:
 
 ## WebSocket
 
-* `GET /notify?ticket=…`  — server-push events (new session, duplicate, …)
+* `GET /notify?ticket=…`  — server-push events (new session, duplicate, …);
+  each event reaches only the users allowed to see it, and the socket
+  is closed when its session is revoked
 * `GET /ws/:hash?ticket=…` — interactive terminal for an agent

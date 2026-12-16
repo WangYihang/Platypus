@@ -7,6 +7,24 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Breaking changes
 
+- **#437** (security) `/notify` delivers every event only to the
+  connections allowed to see it. `file_transfer_updated` (project,
+  host, user, paths, status and byte counts of a transfer) used to go
+  to every connected client; it now goes, like `hosts.changed`, only
+  to users who may list the project's transfers via REST (a member
+  with viewer rights or a global admin). An open socket now follows
+  its session: it is closed on logout, session or token revocation,
+  password change and user deletion, and each event re-checks the
+  session (cached for 5s, with a sweep every 15s), so a revoked or
+  expired session receives nothing further and a role change applies
+  without reconnecting. The legacy server-secret token is still accepted on `/notify`
+  (the Wails desktop client connects with it) but such a connection
+  names no user and receives only events without project data; no
+  event type is of that kind today, so it receives nothing. Events
+  are sent through one hub that requires each event type to be
+  declared with its scope and refuses `project_id` in unscoped
+  events.
+
 - **#435** `GET /api/v1/projects/:pid/hosts` sends an `ETag` and answers
   `If-None-Match` with `304 Not Modified` (no body) while nothing the
   host cards show has changed: host rows, approval, version, archive,

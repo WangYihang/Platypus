@@ -20,7 +20,7 @@ func setupWSRouter(t *testing.T) (*gin.Engine, *Auth, string) {
 	auth := NewAuth()
 	r := gin.New()
 	RegisterV1Routes(r, auth)
-	RegisterWebSocketRoutes(r, auth)
+	RegisterWebSocketRoutes(r, auth, NewNotifyHub(nil, nil))
 	return r, auth, auth.CreateToken()
 }
 
