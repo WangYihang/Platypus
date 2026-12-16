@@ -5,7 +5,10 @@
 # under internal/webui/dist/ before `go build`. Doing it in a separate
 # stage keeps the Go image free of Node and lets pnpm install cache on
 # the lockfile alone.
-FROM node:26-alpine AS frontend-builder
+# The build stages run on the build machine's platform ($BUILDPLATFORM)
+# and cross-compile, so `docker buildx build --platform linux/amd64,linux/arm64`
+# (the release images, scripts/release.sh) needs no emulation.
+FROM --platform=$BUILDPLATFORM node:26-alpine AS frontend-builder
 WORKDIR /fe
 # pnpm via corepack — matches CI's pnpm/action-setup@v6 (version: 10).
 # desktop/frontend/pnpm-lock.yaml is lockfileVersion 9.0, the format
@@ -18,7 +21,7 @@ COPY desktop/frontend/ ./
 RUN pnpm run build:web
 
 # Stage 1: Build the binaries
-FROM golang:1.27 AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27 AS builder
 
 WORKDIR /app
 
@@ -43,11 +46,28 @@ RUN ./scripts/fetch-ip2region.sh --v6 \
     && cp internal/ipinfo/data/ip2region_v4.xdb /out/xdb/ \
     && cp internal/ipinfo/data/ip2region_v6.xdb /out/xdb/
 
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" \
-    -o /out/platypus-server ./cmd/platypus-server
-
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" \
-    -o /out/platypus-agent ./cmd/platypus-agent
+# Release builds pass the tag, commit, date and the release signing
+# public key (scripts/release.sh); a plain `docker build` reports the
+# dev version derived from the VCS stamp.
+ARG TARGETOS=linux
+ARG TARGETARCH
+ARG VERSION=
+ARG COMMIT=
+ARG DATE=
+ARG RELEASE_PUBKEY_B64=
+RUN set -eu; \
+    ld="-s -w"; \
+    if [ -n "$VERSION" ]; then \
+      ld="$ld -X github.com/WangYihang/Platypus/pkg/version.Version=$VERSION -X github.com/WangYihang/Platypus/pkg/version.Commit=$COMMIT -X github.com/WangYihang/Platypus/pkg/version.Date=$DATE"; \
+    fi; \
+    srv="$ld"; agt="$ld"; \
+    if [ -n "$RELEASE_PUBKEY_B64" ]; then \
+      srv="$srv -X github.com/WangYihang/Platypus/internal/releases.PublicKey=$RELEASE_PUBKEY_B64"; \
+      agt="$agt -X github.com/WangYihang/Platypus/internal/agent.SigningPublicKey=$RELEASE_PUBKEY_B64"; \
+    fi; \
+    export CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH"; \
+    go build -trimpath -ldflags="$srv" -o /out/platypus-server ./cmd/platypus-server; \
+    go build -trimpath -ldflags="$agt" -o /out/platypus-agent ./cmd/platypus-agent
 
 # Empty dir baked into the server image so a fresh `platypus_data`
 # named volume mounted at /app/data inherits 65532:65532 from the

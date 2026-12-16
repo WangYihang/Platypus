@@ -103,7 +103,7 @@ builds:
       - { goos: android, goarch: mips64le }
     ldflags:
       - -s -w
-      - -X "github.com/WangYihang/Platypus/pkg/version.Version={{.Version}}"
+      - -X "github.com/WangYihang/Platypus/pkg/version.Version=v0.0.0-dev+{{.ShortCommit}}"
       - -X "github.com/WangYihang/Platypus/pkg/version.Commit={{.Commit}}"
       - -X "github.com/WangYihang/Platypus/pkg/version.Date={{.Date}}"
       - -X "github.com/WangYihang/Platypus/internal/agent.SigningPublicKey={{ .Env.AGENT_SIGNING_PUBKEY_B64 }}"

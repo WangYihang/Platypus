@@ -5,3 +5,15 @@ README.md
 node_modules/
 web/frontend/node_modules/
 web/ttyd/node_modules/
+
+# Never send signing secrets, local state or build output into a build
+# context (scripts/release.sh builds the release images from this tree).
+scripts/.release-signing.secret
+scripts/.system-signing.secret
+scripts/.agent-signing.*
+data/
+dist/
+build/
+.claude/
+**/node_modules/
+**/target/

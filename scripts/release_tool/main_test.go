@@ -1,0 +1,135 @@
+package main
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/WangYihang/Platypus/internal/releases"
+)
+
+func TestKeygenRefusesOverwrite(t *testing.T) {
+	dir := t.TempDir()
+	secret, pub := filepath.Join(dir, ".release-signing.secret"), filepath.Join(dir, "release-signing.pub")
+	if err := keygen(secret, pub, &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	st, err := os.Stat(secret)
+	if err != nil || st.Mode().Perm() != 0o600 {
+		t.Fatalf("secret mode = %v, %v", st.Mode().Perm(), err)
+	}
+	if err := checkPair(secret, pub); err != nil {
+		t.Fatalf("checkPair: %v", err)
+	}
+	before, _ := os.ReadFile(secret)
+	if err := keygen(secret, pub, &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), "refusing") {
+		t.Fatalf("second keygen: %v", err)
+	}
+	if after, _ := os.ReadFile(secret); !bytes.Equal(before, after) {
+		t.Fatal("secret overwritten")
+	}
+	// A pub file alone (e.g. committed, secret lost) also blocks keygen.
+	_ = os.Remove(secret)
+	if err := keygen(secret, pub, &bytes.Buffer{}); err == nil {
+		t.Fatal("keygen replaced the committed public key")
+	}
+}
+
+func TestCheckPairMismatch(t *testing.T) {
+	a, b := t.TempDir(), t.TempDir()
+	for _, d := range []string{a, b} {
+		if err := keygen(filepath.Join(d, "s"), filepath.Join(d, "p"), &bytes.Buffer{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := checkPair(filepath.Join(a, "s"), filepath.Join(b, "p")); err == nil {
+		t.Fatal("mismatched pair accepted")
+	}
+	if err := checkPair(filepath.Join(a, "missing"), filepath.Join(a, "p")); err == nil {
+		t.Fatal("missing secret accepted")
+	}
+}
+
+func TestParseAgentAsset(t *testing.T) {
+	cases := map[string][2]string{
+		"platypus-agent_linux_amd64":       {"linux", "amd64"},
+		"platypus-agent_windows_arm64.exe": {"windows", "arm64"},
+		"platypus-agent_linux_mips64le":    {"linux", "mips64le"},
+	}
+	for name, want := range cases {
+		goos, arch, ok := parseAgentAsset(name)
+		if !ok || goos != want[0] || arch != want[1] {
+			t.Errorf("%s = %s/%s %v", name, goos, arch, ok)
+		}
+	}
+	for _, name := range []string{"platypus-server_linux_amd64", "platypus-agent_linux", "checksums.txt", "platypus-agent_linux_arm_v7"} {
+		if _, _, ok := parseAgentAsset(name); ok {
+			t.Errorf("%s parsed as an agent binary", name)
+		}
+	}
+}
+
+// sign-release then verify, as the release pipeline runs them; then the
+// server's verifier accepts the result.
+func TestSignReleaseRoundTrip(t *testing.T) {
+	keys, dist := t.TempDir(), t.TempDir()
+	secret, pub := filepath.Join(keys, "s"), filepath.Join(keys, "p")
+	if err := keygen(secret, pub, &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	var lines []string
+	for name, body := range map[string]string{
+		"platypus-agent_linux_amd64":       "agent-linux",
+		"platypus-agent_windows_amd64.exe": "agent-windows",
+		"platypus-server_linux_amd64":      "server",
+	} {
+		if err := os.WriteFile(filepath.Join(dist, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		sum := sha256.Sum256([]byte(body))
+		lines = append(lines, fmt.Sprintf("%s  %s", hex.EncodeToString(sum[:]), name))
+	}
+	checksums := filepath.Join(dist, "checksums.txt")
+	if err := os.WriteFile(checksums, []byte(strings.Join(lines, "\n")+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := run([]string{"sign-release", "-secret", secret, "-checksums", checksums, "-version", "v2.0.0-rc.1"}); err != nil {
+		t.Fatalf("sign-release: %v", err)
+	}
+	if err := verifyRelease(pub, dist, &bytes.Buffer{}); err != nil {
+		t.Fatalf("verify: %v", err)
+	}
+
+	raw, _ := os.ReadFile(filepath.Join(dist, releases.AgentManifestAsset))
+	sig, _ := os.ReadFile(filepath.Join(dist, releases.AgentManifestAsset+releases.SignatureSuffix))
+	b64, _ := os.ReadFile(pub)
+	key, err := releases.ParsePublicKey(string(b64))
+	if err != nil || releases.Verify(key, raw, sig) != nil {
+		t.Fatalf("server-side verification failed: %v", err)
+	}
+	var m manifest
+	if err := json.Unmarshal(raw, &m); err != nil || m.Version != "v2.0.0-rc.1" || len(m.Artifacts) != 2 {
+		t.Fatalf("manifest = %+v, %v", m, err)
+	}
+
+	// A tampered binary fails verification.
+	if err := os.WriteFile(filepath.Join(dist, "platypus-agent_linux_amd64"), []byte("evil"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := verifyRelease(pub, dist, &bytes.Buffer{}); err == nil {
+		t.Fatal("tampered binary verified")
+	}
+	// So does a manifest signed by another key.
+	other := t.TempDir()
+	_ = keygen(filepath.Join(other, "s"), filepath.Join(other, "p"), &bytes.Buffer{})
+	if err := verifyRelease(filepath.Join(other, "p"), dist, &bytes.Buffer{}); !errors.Is(err, releases.ErrSignature) {
+		t.Fatalf("unknown key: %v", err)
+	}
+}

@@ -114,6 +114,11 @@ scripts/.system-signing.secret
 # agents keep verifying upgrade manifests.
 scripts/.agent-signing.*
 
+# Release signing secret (`task release:keygen`). Only the maintainer's
+# machine holds it; back it up offline (docs/releasing.md). The public
+# half, scripts/release-signing.pub, IS committed.
+scripts/.release-signing.secret
+
 # Server runtime data (default --data-dir): SQLite DB, recordings,
 # release tree, optional TLS cert, dev CA KEK, bootstrap secret.
 # Wipe with `rm -rf data` to reset local state.

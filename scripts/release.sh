@@ -1,0 +1,182 @@
+#!/usr/bin/env bash
+#
+# release.sh — the whole release, for `task release` / `task release:snapshot`.
+# Runs on the maintainer's machine today and unchanged in CI later.
+# docs/releasing.md walks through it.
+#
+#   scripts/release.sh vX.Y.Z[-rc.N]              publish
+#   scripts/release.sh --snapshot [vX.Y.Z]        build and verify everything, publish nothing
+#
+# Publish:
+#   1. checks: clean tree, HEAD tagged VERSION, release key present and
+#      matching the committed scripts/release-signing.pub
+#   2. goreleaser: static binaries, checksums.txt and agent-manifest.json
+#      signed with the release key, GitHub Release (pre-release for -rc.N)
+#   3. verifies the signed assets in dist/
+#   4. multi-arch images ghcr.io/wangyihang/platypus-{server,agent}:VERSION
+#      (and :latest unless VERSION is a pre-release), docker buildx --push
+#   5. the Helm chart as OCI to oci://ghcr.io/wangyihang/charts, only once
+#      deploy/helm/platypus exists
+#
+# Snapshot: the same steps with a throwaway signing key under
+# build/release-snapshot/, goreleaser --snapshot, images built for this
+# machine's platform only and loaded into the local docker, chart
+# packaged but not pushed. Set SKIP_IMAGES=1 to leave images out.
+#
+# Environment:
+#   RELEASE_SIGNING_KEY  secret key path (default scripts/.release-signing.secret)
+#   IMAGE_REPO           image registry/owner (default ghcr.io/wangyihang)
+#   CHART_REPO           chart OCI repo (default oci://ghcr.io/wangyihang/charts)
+#   GITHUB_TOKEN         for goreleaser; taken from `gh auth token` when unset
+
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+PUB_FILE=scripts/release-signing.pub
+IMAGE_REPO="${IMAGE_REPO:-ghcr.io/wangyihang}"
+CHART_REPO="${CHART_REPO:-oci://ghcr.io/wangyihang/charts}"
+CHART_DIR=deploy/helm/platypus
+PLATFORMS=linux/amd64,linux/arm64
+
+die() { printf '\033[31mrelease: %s\033[0m\n' "$*" >&2; exit 1; }
+step() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
+
+snapshot=0
+if [ "${1:-}" = "--snapshot" ]; then
+  snapshot=1
+  shift
+fi
+VERSION="${1:-}"
+if [ "$snapshot" = 1 ] && [ -z "$VERSION" ]; then
+  VERSION="v0.0.0-snapshot+$(git rev-parse --short=12 HEAD)"
+fi
+[ -n "$VERSION" ] || die "usage: $0 vX.Y.Z[-rc.N]  |  $0 --snapshot [vX.Y.Z]"
+[[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?(\+[0-9A-Za-z.]+)?$ ]] \
+  || die "VERSION $VERSION is not vMAJOR.MINOR.PATCH[-pre], e.g. v2.0.0-rc.1"
+
+prerelease=0
+case "${VERSION%%+*}" in *-*) prerelease=1 ;; esac
+
+need() { command -v "$1" >/dev/null || die "$1 not found: $2"; }
+need goreleaser 'go install github.com/goreleaser/goreleaser/v2@latest'
+need go 'https://go.dev/dl/'
+
+preflight_publish() {
+  [ -z "$(git status --porcelain)" ] || die "the working tree is not clean; commit or stash first"
+  [ "$(git describe --tags --exact-match 2>/dev/null || true)" = "$VERSION" ] \
+    || die "HEAD is not tagged $VERSION: git tag -s $VERSION -m $VERSION && git push origin $VERSION"
+  [ -f "$PUB_FILE" ] || die "$PUB_FILE is missing: run \`task release:keygen\` once and commit $PUB_FILE (docs/releasing.md)"
+  RELEASE_SIGNING_KEY="${RELEASE_SIGNING_KEY:-scripts/.release-signing.secret}"
+  go run ./scripts/release_tool check -secret "$RELEASE_SIGNING_KEY" -pub "$PUB_FILE" \
+    || die "release key check failed (restore $RELEASE_SIGNING_KEY from your backup)"
+  if [ -z "${GITHUB_TOKEN:-}" ]; then
+    need gh 'https://cli.github.com/ (or set GITHUB_TOKEN)'
+    GITHUB_TOKEN="$(gh auth token)" || die "no GITHUB_TOKEN and \`gh auth token\` failed"
+    export GITHUB_TOKEN
+  fi
+  need docker 'https://docs.docker.com/get-docker/'
+  docker buildx version >/dev/null 2>&1 || die "docker buildx is required for the multi-arch images"
+}
+
+preflight_snapshot() {
+  # Never touch the real key: a throwaway pair under build/ signs the
+  # snapshot, so the whole signing path is exercised.
+  local dir=build/release-snapshot
+  rm -rf "$dir"
+  mkdir -p "$dir"
+  go run ./scripts/release_tool keygen -secret "$dir/signing.secret" -pub "$dir/signing.pub" >/dev/null
+  RELEASE_SIGNING_KEY="$dir/signing.secret"
+  PUB_FILE="$dir/signing.pub"
+  # The geo databases are release assets. Offline, stand in placeholders
+  # for this run only, so the rest of the pipeline can still be tried.
+  if ! scripts/task data -- v6; then
+    local xdb
+    for xdb in internal/ipinfo/data/ip2region_v4.xdb internal/ipinfo/data/ip2region_v6.xdb; do
+      if [ ! -s "$xdb" ]; then
+        echo "snapshot placeholder, not a geo database" >"$xdb"
+        PLACEHOLDERS+=("$xdb")
+      fi
+    done
+    printf '\033[33mnote: ip2region download failed; the snapshot ships placeholder geo files\033[0m\n'
+  fi
+  if [ ! -f scripts/release-signing.pub ]; then
+    printf '\033[33mnote: scripts/release-signing.pub is missing; `task release` would refuse to run until `task release:keygen` has been run and the file committed.\033[0m\n'
+  fi
+}
+
+PLACEHOLDERS=()
+cleanup() { [ ${#PLACEHOLDERS[@]} -eq 0 ] || rm -f "${PLACEHOLDERS[@]}"; }
+trap cleanup EXIT
+
+if [ "$snapshot" = 1 ]; then preflight_snapshot; else preflight_publish; fi
+
+RELEASE_PUBKEY_B64="$(tr -d '\n' <"$PUB_FILE")"
+export PLATYPUS_VERSION="$VERSION" RELEASE_PUBKEY_B64 RELEASE_SIGNING_KEY
+
+step "goreleaser $VERSION"
+if [ "$snapshot" = 1 ]; then
+  goreleaser release --clean --snapshot
+else
+  goreleaser release --clean
+fi
+
+step "verify signed assets"
+go run ./scripts/release_tool verify -pub "$PUB_FILE" -dir dist
+
+build_images() {
+  local commit date tags target
+  commit="$(git rev-parse HEAD)"
+  date="$(git show -s --format=%cI HEAD)"
+  for target in server agent; do
+    tags=(-t "$IMAGE_REPO/platypus-$target:$VERSION")
+    if [ "$snapshot" = 0 ] && [ "$prerelease" = 0 ]; then
+      tags+=(-t "$IMAGE_REPO/platypus-$target:latest")
+    fi
+    local args=(
+      --target "$target"
+      --build-arg "VERSION=$VERSION"
+      --build-arg "COMMIT=$commit"
+      --build-arg "DATE=$date"
+      --build-arg "RELEASE_PUBKEY_B64=$RELEASE_PUBKEY_B64"
+      --label "org.opencontainers.image.source=https://github.com/WangYihang/Platypus"
+      --label "org.opencontainers.image.version=$VERSION"
+      --label "org.opencontainers.image.revision=$commit"
+      "${tags[@]}"
+    )
+    if [ "$snapshot" = 1 ]; then
+      docker buildx build --load "${args[@]}" .
+    else
+      docker buildx build --platform "$PLATFORMS" --push "${args[@]}" .
+    fi
+  done
+}
+
+if [ "${SKIP_IMAGES:-0}" = 1 ]; then
+  step "images skipped (SKIP_IMAGES=1)"
+else
+  need docker 'https://docs.docker.com/get-docker/'
+  # Image tags cannot hold "+": snapshot versions use "-" there.
+  VERSION_TAG="${VERSION//+/-}"
+  step "images $IMAGE_REPO/platypus-{server,agent}:$VERSION_TAG$([ "$snapshot" = 1 ] && echo ' (local platform, not pushed)')"
+  VERSION="$VERSION_TAG" build_images
+fi
+
+if [ -d "$CHART_DIR" ]; then
+  need helm 'https://helm.sh/docs/intro/install/'
+  step "helm chart $CHART_DIR"
+  mkdir -p dist/helm
+  helm package "$CHART_DIR" --version "${VERSION#v}" --app-version "$VERSION" -d dist/helm
+  if [ "$snapshot" = 0 ]; then
+    helm push dist/helm/platypus-"${VERSION#v}".tgz "$CHART_REPO"
+  fi
+else
+  step "no $CHART_DIR yet; chart step skipped"
+fi
+
+if [ "$snapshot" = 1 ]; then
+  step "snapshot $VERSION done: assets in dist/, nothing published"
+else
+  step "released $VERSION"
+  echo "First release? Make the GHCR packages public once (docs/releasing.md)."
+fi

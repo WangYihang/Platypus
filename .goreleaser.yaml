@@ -1,254 +1,217 @@
-# This is an example .goreleaser.yml file with some sensible defaults.
-# Make sure to check the documentation at https://goreleaser.com
+# Release build: `task release VERSION=vX.Y.Z[-rc.N]` (publishes) and
+# `task release:snapshot` (everything but publishing). Both go through
+# scripts/release.sh, which sets the environment this file reads:
+#
+#   PLATYPUS_VERSION      the release tag, v-prefixed; the one version
+#                         every binary reports (pkg/version)
+#   RELEASE_PUBKEY_B64    release signing public key (scripts/release-signing.pub),
+#                         baked into the server and the agent
+#   RELEASE_SIGNING_KEY   path of the matching secret, used by the sign step
+#
+# Release assets are bare binaries with stable names, so
+# https://github.com/WangYihang/Platypus/releases/latest/download/<name>
+# always works:
+#
+#   platypus-server_<os>_<arch>[.exe]   linux/darwin/windows x amd64/arm64
+#   platypus-cli_<os>_<arch>[.exe]      same matrix
+#   platypus-agent_<os>_<arch>[.exe]    every platform the agent supports
+#   ip2region_v4.xdb, ip2region_v6.xdb  geo databases the server downloads
+#   checksums.txt(.sig)                 sha256 of all of the above, signed
+#   agent-manifest.json(.sig)           signed agent manifest the server serves
+#   release-signing.pub, install.sh
+#
+# See docs/releasing.md. `task release:dev` keeps its own config,
+# .goreleaser.dev.yaml, for the local agent tree.
 
-# The lines below are called `modelines`. See `:help modeline`
-# Feel free to remove those if you don't want/need to use them.
 # yaml-language-server: $schema=https://goreleaser.com/static/schema.json
-# vim: set ts=2 sw=2 tw=0 fo=cnqoj
-
 version: 2
+
+project_name: platypus
+
+env:
+  - CGO_ENABLED=0
 
 before:
   hooks:
-    # You may remove this if you don't use go modules.
-    - go mod tidy
-    # you may remove this if you don't need go generate
-    - go generate ./...
-    # Build the React web UI and stage it under internal/webui/dist/
-    # so platypus-server's //go:embed picks up the bundle. Keeps
-    # `task release:snapshot` / `task release` self-contained — no
-    # external CI step required to ship a UI-bearing binary. Requires
-    # Node + pnpm on the release host.
+    # The web UI bundle the server embeds (internal/webui/dist/), and the
+    # ip2region v4 + v6 databases published next to the binaries.
     - scripts/task build -- ts
-    # Pull the ip2region v4 + v6 xdb files into internal/ipinfo/data/
-    # so the archives section can ship them alongside the server binary
-    # at data/ip2region_v{4,6}.xdb. Without the files the server still
-    # runs; geo / ISP enrichment just stays blank.
     - scripts/task data -- v6
 
 builds:
   - id: platypus-server
-    main: cmd/platypus-server/main.go
-    binary: platypus-platypus-server
-    env:
-      - CGO_ENABLED=0
-    goos:
-      - aix
-      - android
-      - darwin
-      - dragonfly
-      - freebsd
-      - illumos
-      - ios
-      - js
-      - linux
-      - netbsd
-      - openbsd
-      - plan9
-      - solaris
-      - wasip1
-      - windows
-    goarch:
-      - "386"
-      - amd64
-      - arm
-      - arm64
-      - loong64
-      - mips
-      - mips64
-      - mips64le
-      - mipsle
-      - ppc64
-      - ppc64le
-      - riscv64
-      - s390x
-      - wasm
-    ignore:
-      - goos: android
-        goarch: "386"
-      - goos: android
-        goarch: amd64
-      - goos: android
-        goarch: arm64
-      - goos: android
-        goarch: arm
-      - goos: ios
-        goarch: arm64
-      - goos: js
-        goarch: wasm
-      - goos: plan9
-        goarch: amd64
-      - goos: plan9
-        goarch: "386"
-      - goos: plan9
-        goarch: arm64
-      - goos: plan9
-        goarch: arm
-      - goos: wasip1
-        goarch: wasm
-      - goos: aix
-        goarch: ppc64
-      - goos: freebsd
-        goarch: "386"
-      - goos: freebsd
-        goarch: arm
-      - goos: freebsd
-        goarch: arm64
-      - goos: freebsd
-        goarch: amd64
-      - goos: netbsd
-        goarch: amd64
-      - goos: netbsd
-        goarch: "386"
-      - goos: netbsd
-        goarch: arm64
-      - goos: netbsd
-        goarch: arm
-      - goos: openbsd
-        goarch: amd64
-      - goos: openbsd
-        goarch: arm
-      - goos: openbsd
-        goarch: arm64
-      - goos: openbsd
-        goarch: "386"
-      - goos: solaris
-        goarch: amd64
-      - goos: dragonfly
-        goarch: amd64
-      - goos: illumos
-        goarch: amd64
+    main: ./cmd/platypus-server
+    binary: platypus-server
+    flags: [-trimpath]
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
     ldflags:
       - -s -w
-      - -X "github.com/WangYihang/Platypus/pkg/version.Version={{.Version}}"
-      - -X "github.com/WangYihang/Platypus/pkg/version.Commit={{.Commit}}"
-      - -X "github.com/WangYihang/Platypus/pkg/version.Date={{.Date}}"
+      - -X github.com/WangYihang/Platypus/pkg/version.Version={{ .Env.PLATYPUS_VERSION }}
+      - -X github.com/WangYihang/Platypus/pkg/version.Commit={{ .FullCommit }}
+      - -X github.com/WangYihang/Platypus/pkg/version.Date={{ .CommitDate }}
+      - -X github.com/WangYihang/Platypus/internal/releases.PublicKey={{ .Env.RELEASE_PUBKEY_B64 }}
 
-  - id: platypus-agent
-    main: cmd/platypus-agent/main.go
-    binary: platypus-agent
-    env:
-      - CGO_ENABLED=0
-    goos:
-      - aix
-      - android
-      - darwin
-      - dragonfly
-      - freebsd
-      - illumos
-      - ios
-      - js
-      - linux
-      - netbsd
-      - openbsd
-      - plan9
-      - solaris
-      - wasip1
-      - windows
-    goarch:
-      - "386"
-      - amd64
-      - arm
-      - arm64
-      - loong64
-      - mips
-      - mips64
-      - mips64le
-      - mipsle
-      - ppc64
-      - ppc64le
-      - riscv64
-      - s390x
-      - wasm
-    ignore:
-      - goos: android
-        goarch: "386"
-      - goos: android
-        goarch: amd64
-      - goos: android
-        goarch: arm64
-      - goos: android
-        goarch: arm
-      - goos: ios
-        goarch: arm64
-      - goos: js
-        goarch: wasm
-      - goos: plan9
-        goarch: amd64
-      - goos: plan9
-        goarch: "386"
-      - goos: plan9
-        goarch: arm64
-      - goos: plan9
-        goarch: arm
-      - goos: wasip1
-        goarch: wasm
-      - goos: aix
-        goarch: ppc64
-      - goos: openbsd
-        goarch: "386"
-      - goos: freebsd
-        goarch: amd64
-      - goos: illumos
-        goarch: amd64
+  - id: platypus-cli
+    main: ./cmd/platypus-cli
+    binary: platypus-cli
+    flags: [-trimpath]
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
     ldflags:
       - -s -w
-      - -X "github.com/WangYihang/Platypus/pkg/version.Version={{.Version}}"
-      - -X "github.com/WangYihang/Platypus/pkg/version.Commit={{.Commit}}"
-      - -X "github.com/WangYihang/Platypus/pkg/version.Date={{.Date}}"
-      - -X "github.com/WangYihang/Platypus/internal/agent.SigningPublicKey={{ .Env.AGENT_SIGNING_PUBKEY_B64 }}"
+      - -X github.com/WangYihang/Platypus/pkg/version.Version={{ .Env.PLATYPUS_VERSION }}
+      - -X github.com/WangYihang/Platypus/pkg/version.Commit={{ .FullCommit }}
+      - -X github.com/WangYihang/Platypus/pkg/version.Date={{ .CommitDate }}
+
+  # Same platform matrix as .goreleaser.dev.yaml (see the comments
+  # there): what install links and self-upgrade can serve.
+  - id: platypus-agent
+    main: ./cmd/platypus-agent
+    binary: platypus-agent
+    flags: [-trimpath]
+    goos: [linux, darwin, windows, freebsd, openbsd, netbsd, android]
+    goarch: [amd64, arm64, arm, "386", riscv64, ppc64le, s390x, loong64, mips, mipsle, mips64, mips64le]
+    # softfloat MIPS variants run unchanged on hardfloat CPUs (the
+    # hardfloat → softfloat penalty is <1 % for the agent's workload),
+    # so we ship one universal variant rather than two. This covers
+    # ancient FPU-less SoHo router SoCs (older Broadcom / Atheros)
+    # without leaving them out of the matrix.
+    gomips: [softfloat]
+    ignore:
+      # darwin: only amd64 + arm64 are valid Go targets.
+      - { goos: darwin, goarch: "386" }
+      - { goos: darwin, goarch: arm }
+      - { goos: darwin, goarch: riscv64 }
+      - { goos: darwin, goarch: ppc64le }
+      - { goos: darwin, goarch: s390x }
+      - { goos: darwin, goarch: loong64 }
+      - { goos: darwin, goarch: mips }
+      - { goos: darwin, goarch: mipsle }
+      - { goos: darwin, goarch: mips64 }
+      - { goos: darwin, goarch: mips64le }
+      # windows: amd64 + arm64 + 386 only — the others either don't
+      # exist as Go targets or fail in our pinned gopsutil.
+      - { goos: windows, goarch: arm }
+      - { goos: windows, goarch: riscv64 }
+      - { goos: windows, goarch: ppc64le }
+      - { goos: windows, goarch: s390x }
+      - { goos: windows, goarch: loong64 }
+      - { goos: windows, goarch: mips }
+      - { goos: windows, goarch: mipsle }
+      - { goos: windows, goarch: mips64 }
+      - { goos: windows, goarch: mips64le }
+      # freebsd: only the three smoke-tested combos.
+      - { goos: freebsd, goarch: arm }
+      - { goos: freebsd, goarch: riscv64 }
+      - { goos: freebsd, goarch: ppc64le }
+      - { goos: freebsd, goarch: s390x }
+      - { goos: freebsd, goarch: loong64 }
+      - { goos: freebsd, goarch: mips }
+      - { goos: freebsd, goarch: mipsle }
+      - { goos: freebsd, goarch: mips64 }
+      - { goos: freebsd, goarch: mips64le }
+      # openbsd: amd64 + arm64 only.
+      - { goos: openbsd, goarch: "386" }
+      - { goos: openbsd, goarch: arm }
+      - { goos: openbsd, goarch: riscv64 }
+      - { goos: openbsd, goarch: ppc64le }
+      - { goos: openbsd, goarch: s390x }
+      - { goos: openbsd, goarch: loong64 }
+      - { goos: openbsd, goarch: mips }
+      - { goos: openbsd, goarch: mipsle }
+      - { goos: openbsd, goarch: mips64 }
+      - { goos: openbsd, goarch: mips64le }
+      # netbsd: amd64 + arm64 only — gopsutil's netbsd Statvfs/cpuTimes
+      # bindings are amd64-specific and don't compile elsewhere.
+      - { goos: netbsd, goarch: "386" }
+      - { goos: netbsd, goarch: arm }
+      - { goos: netbsd, goarch: riscv64 }
+      - { goos: netbsd, goarch: ppc64le }
+      - { goos: netbsd, goarch: s390x }
+      - { goos: netbsd, goarch: loong64 }
+      - { goos: netbsd, goarch: mips }
+      - { goos: netbsd, goarch: mipsle }
+      - { goos: netbsd, goarch: mips64 }
+      - { goos: netbsd, goarch: mips64le }
+      # android: only arm64 builds cleanly with CGO_ENABLED=0. The
+      # other arches force external (cgo) linking and need the NDK
+      # toolchain — out of scope for the local-dev flow. arm64
+      # binaries run on stock Android (rooted) and inside Termux;
+      # without root some sysinfo bits return blank because Android's
+      # SELinux profile sandboxes /proc/<other-pid>/* — the network
+      # / cpu / memory counters still work.
+      - { goos: android, goarch: amd64 }
+      - { goos: android, goarch: arm }
+      - { goos: android, goarch: "386" }
+      - { goos: android, goarch: riscv64 }
+      - { goos: android, goarch: ppc64le }
+      - { goos: android, goarch: s390x }
+      - { goos: android, goarch: loong64 }
+      - { goos: android, goarch: mips }
+      - { goos: android, goarch: mipsle }
+      - { goos: android, goarch: mips64 }
+      - { goos: android, goarch: mips64le }
+    ldflags:
+      - -s -w
+      - -X github.com/WangYihang/Platypus/pkg/version.Version={{ .Env.PLATYPUS_VERSION }}
+      - -X github.com/WangYihang/Platypus/pkg/version.Commit={{ .FullCommit }}
+      - -X github.com/WangYihang/Platypus/pkg/version.Date={{ .CommitDate }}
+      - -X github.com/WangYihang/Platypus/internal/agent.SigningPublicKey={{ .Env.RELEASE_PUBKEY_B64 }}
+
+# Agent binaries only (the download each install pays for); skipped
+# when upx is not installed. Same platform list as the dev config.
+upx:
+  - enabled: true
+    ids: [platypus-agent]
+    goos: [linux, windows]
+    goarch: [amd64, "386", arm64, arm, mips, mipsle, ppc64le]
+    compress: best
+    lzma: true
 
 archives:
-  - format: tar.gz
-    # this name template makes the OS and Arch compatible with the results of `uname`.
-    name_template: >-
-      {{ .ProjectName }}_
-      {{- title .Os }}_
-      {{- if eq .Arch "amd64" }}x86_64
-      {{- else if eq .Arch "386" }}i386
-      {{- else }}{{ .Arch }}{{ end }}
-      {{- if .Arm }}v{{ .Arm }}{{ end }}
-    # use zip for windows archives
-    format_overrides:
-      - goos: windows
-        format: zip
-    files:
-      - README.md
-      - assets/*
-      # Ship the v4 + v6 ip2region xdbs at data/ip2region_v{4,6}.xdb
-      # inside the archive so they land next to the server binary on
-      # extract — the ipinfo loader probes <exec dir>/data/ and picks
-      # them up automatically. Bundling v6 is what lets the dual-stack
-      # public-IP geo lookup attribute IPv6 addresses to country / ISP
-      # without an extra deploy step.
-      - src: internal/ipinfo/data/ip2region_v4.xdb
-        dst: data/ip2region_v4.xdb
-        strip_parent: false
-      - src: internal/ipinfo/data/ip2region_v6.xdb
-        dst: data/ip2region_v6.xdb
-        strip_parent: false
+  - id: binaries
+    formats: [binary]
+    name_template: "{{ .Binary }}_{{ .Os }}_{{ .Arch }}"
+
+checksum:
+  name_template: checksums.txt
+  extra_files:
+    - glob: internal/ipinfo/data/ip2region_v4.xdb
+    - glob: internal/ipinfo/data/ip2region_v6.xdb
+
+# Signs checksums.txt and writes + signs agent-manifest.json.
+signs:
+  - id: release
+    artifacts: checksum
+    cmd: go
+    args:
+      - run
+      - ./scripts/release_tool
+      - sign-release
+      - -secret={{ .Env.RELEASE_SIGNING_KEY }}
+      - -checksums=${artifact}
+      - -version={{ .Env.PLATYPUS_VERSION }}
+    signature: "${artifact}.sig"
+
+release:
+  github:
+    owner: WangYihang
+    name: Platypus
+  # v2.0.0-rc.1 and the like are marked pre-release.
+  prerelease: auto
+  name_template: "{{ .Env.PLATYPUS_VERSION }}"
+  extra_files:
+    - glob: dist/agent-manifest.json
+    - glob: dist/agent-manifest.json.sig
+    - glob: internal/ipinfo/data/ip2region_v4.xdb
+    - glob: internal/ipinfo/data/ip2region_v6.xdb
+    - glob: scripts/release-signing.pub
+    - glob: scripts/install.sh
 
 changelog:
   sort: asc
   filters:
     exclude:
-      - "^docs:"
-      - "^test:"
-
-upx:
-  -
-    # Whether to enable it or not.
-    enabled: true
-
-    # Filter by build ID.
-    ids: [ "platypus-server", "platypus-agent" ]
-
-    # Compress argument.
-    # Valid options are from '1' (faster) to '9' (better), and 'best'.
-    compress: best
-
-    # Whether to try LZMA (slower).
-    lzma: true
-
-    # Whether to try all methods and filters (slow).
-    brute: false
+      - "^docs"
+      - "^test"

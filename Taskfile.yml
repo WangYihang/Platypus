@@ -70,6 +70,16 @@ vars:
   DEV_SIGNING_KEY: scripts/.agent-signing.pem
   DEV_SIGNING_PUBKEY: scripts/.agent-signing.pub.b64
   DATA_DIR: '{{.DATA_DIR | default "data"}}'
+
+  # One version for every binary (pkg/version): the git tag when HEAD
+  # sits exactly on one, else empty and the binary reports
+  # v0.0.0-dev+<sha> from the VCS stamp. VERSION=… overrides.
+  BUILD_VERSION:
+    sh: '{{if .VERSION}}echo "{{.VERSION}}"{{else}}git describe --tags --exact-match --match "v*" 2>/dev/null || true{{end}}'
+  # Release signing public key (task release:keygen), committed once the
+  # maintainer has minted it; baked into the server so it can verify
+  # release downloads.
+  RELEASE_PUBKEY_FILE: scripts/release-signing.pub
   RELEASES_VERSION: '{{.RELEASES_VERSION | default "0.0.0-dev"}}'
   RELEASES_CHANNEL: '{{.RELEASES_CHANNEL | default "stable"}}'
 
@@ -310,24 +320,44 @@ tasks:
         if: '{{and (has .ITEM (splitList " " .SCOPES)) (eq (.IMAGE_PUSH | default "") "1")}}'
 
   release:
-    desc: 'VERSION=vX.Y.Z: goreleaser binaries + GitHub release, then images'
+    desc: 'VERSION=vX.Y.Z[-rc.N]: signed binaries, GitHub Release, GHCR images, Helm chart'
     summary: |
-      Runs `goreleaser release --clean` (binaries, archives, GitHub release)
-      for the tag VERSION, which must point at HEAD, then builds the server
-      and agent images tagged VERSION (IMAGE_PUSH=1 pushes them).
-      `task release:snapshot` builds the same binaries locally without
-      publishing.
+      Runs scripts/release.sh VERSION on the maintainer's machine (or CI):
+      checks a clean tree tagged VERSION and the release key
+      (scripts/.release-signing.secret against the committed
+      scripts/release-signing.pub, failing loudly if either is missing),
+      then goreleaser builds static linux/darwin/windows x amd64/arm64
+      binaries (agents for every supported platform), signs checksums.txt
+      and agent-manifest.json and creates the GitHub Release (pre-release
+      for -rc.N); docker buildx pushes ghcr.io/wangyihang/platypus-{server,agent}
+      for linux/amd64+arm64 (:latest only for final releases), and the
+      Helm chart goes to oci://ghcr.io/wangyihang/charts once
+      deploy/helm/platypus exists. See docs/releasing.md.
     requires:
       vars: [VERSION]
-    preconditions:
-      - sh: command -v goreleaser
-        msg: 'goreleaser not found: go install github.com/goreleaser/goreleaser/v2@latest'
-      - sh: '[ "$(git describe --tags --exact-match 2>/dev/null)" = "{{.VERSION}}" ]'
-        msg: 'HEAD is not tagged {{.VERSION}}: git tag {{.VERSION}} first'
     cmds:
-      - goreleaser release --clean
-      - task: image
-        vars: { SCOPES: server agent, IMAGE_TAG: '{{.VERSION}}' }
+      - scripts/release.sh "{{.VERSION}}"
+
+  release:snapshot:
+    desc: The whole release pipeline with a throwaway key, publishing nothing  [SKIP_IMAGES=1]
+    summary: |
+      scripts/release.sh --snapshot: goreleaser --snapshot (all binaries,
+      checksums, signed agent manifest) signed with a throwaway key under
+      build/release-snapshot/, verification of the result, images for this
+      machine's platform loaded into the local docker (SKIP_IMAGES=1 skips
+      them) and the Helm chart packaged when it exists. Output in dist/.
+    cmds:
+      - scripts/release.sh --snapshot {{.VERSION}}
+
+  release:keygen:
+    desc: Mint the release signing key once (secret gitignored, public key committed)
+    summary: |
+      Writes scripts/.release-signing.secret (Ed25519, PKCS#8 PEM, mode 0600,
+      gitignored) and scripts/release-signing.pub (base64, commit it). Refuses
+      to overwrite either: agents built with a key only trust that key.
+      Back the secret up offline right away (docs/releasing.md).
+    cmds:
+      - '{{.GO}} run ./scripts/release_tool keygen'
 
   clean:
     desc: 'Remove build output; rust (plugin target dirs) is opt-in  [-- go ts docs rust]'
@@ -380,6 +410,25 @@ tasks:
           LANGS: go ts rust
           EXTRA: '-write{{if eq (.ALLOW_GROW | default "") "1"}} -allow-grow{{end}}'
 
+  build:full:
+    desc: 'build/platypus-server-full: the server with agent binaries and geo data embedded (-tags full)'
+    summary: |
+      Stages the agent release tree under {{.DATA_DIR}}/releases (run
+      `task release:dev` first) and the ip2region databases (`task data -- v6`)
+      into internal/bundled/payload/, then builds the server with -tags full.
+      That binary serves install links and geo lookups with no network and
+      no files next to it. The payload is gitignored.
+    preconditions:
+      - sh: test -f {{.DATA_DIR}}/releases/manifest/{{.RELEASES_CHANNEL}}.json
+        msg: 'no agent release tree under {{.DATA_DIR}}/releases: run `task release:dev` first'
+    cmds:
+      - rm -rf internal/bundled/payload/releases internal/bundled/payload/geo
+      - mkdir -p internal/bundled/payload/geo
+      - cp -R {{.DATA_DIR}}/releases internal/bundled/payload/releases
+      - cp internal/ipinfo/data/*.xdb internal/bundled/payload/geo/ 2>/dev/null || echo "no ip2region data (task data -- v6); the full build ships without geo"
+      - task: _build:bin
+        vars: { BIN: platypus-server, OUT: platypus-server-full, TAGS: '-tags full' }
+
   release:dev:
     desc: Signed local-dev agent release tree under data/releases/ (mints a dev key once)
     summary: |
@@ -414,14 +463,6 @@ tasks:
         --releases-dir {{.DATA_DIR}}/releases
         --version {{.RELEASES_VERSION}} --channel {{.RELEASES_CHANNEL}}
         --privkey {{.DEV_SIGNING_KEY}}
-
-  release:snapshot:
-    desc: goreleaser build of the release binaries, without publishing
-    preconditions:
-      - sh: command -v goreleaser
-        msg: 'goreleaser not found: go install github.com/goreleaser/goreleaser/v2@latest'
-    cmds:
-      - goreleaser build --snapshot --clean
 
   desktop:deps:
     desc: Install the Wails CLI and the frontend packages
@@ -589,8 +630,12 @@ tasks:
       PUBKEY:
         sh: '{{if .AGENT_SIGNING_PUBKEY}}echo "{{.AGENT_SIGNING_PUBKEY}}"{{else}}cat {{.DEV_SIGNING_PUBKEY}} 2>/dev/null || true{{end}}'
       AGENT_LDFLAGS: '{{if eq .BIN "platypus-agent"}} -X github.com/WangYihang/Platypus/internal/agent.SigningPublicKey={{.PUBKEY}}{{end}}'
+      RELEASE_PUBKEY:
+        sh: 'cat {{.RELEASE_PUBKEY_FILE}} 2>/dev/null || true'
+      SERVER_LDFLAGS: '{{if and (eq .BIN "platypus-server") .RELEASE_PUBKEY}} -X github.com/WangYihang/Platypus/internal/releases.PublicKey={{.RELEASE_PUBKEY}}{{end}}'
+      VERSION_LDFLAGS: '{{if .BUILD_VERSION}} -X github.com/WangYihang/Platypus/pkg/version.Version={{.BUILD_VERSION}}{{end}}'
     cmds:
-      - '{{.GO}} build -trimpath -ldflags="{{.LDFLAGS}}{{.AGENT_LDFLAGS}}" -o {{.BUILD_DIR}}/{{.BIN}}{{exeExt}} ./cmd/{{.BIN}}'
+      - '{{.GO}} build -trimpath {{.TAGS}} -ldflags="{{.LDFLAGS}}{{.VERSION_LDFLAGS}}{{.AGENT_LDFLAGS}}{{.SERVER_LDFLAGS}}" -o {{.BUILD_DIR}}/{{.OUT | default .BIN}}{{exeExt}} ./cmd/{{.BIN}}'
 
   _build:rust:
     internal: true
