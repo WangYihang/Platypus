@@ -67,7 +67,7 @@ func ListConfigAuditors(reg *plugin.Registry) func(ctx context.Context, req *v2p
 			return &v2pb.ListConfigAuditorsResponse{Error: r.GetError()}
 		}
 		var out v2pb.ListConfigAuditorsResponse
-		if err := protojson.Unmarshal(r.GetPayload(), &out); err != nil {
+		if err := protoUnmarshalLenient.Unmarshal(r.GetPayload(), &out); err != nil {
 			return &v2pb.ListConfigAuditorsResponse{
 				Error: fmt.Sprintf("bridge: unmarshal protojson: %v", err),
 			}

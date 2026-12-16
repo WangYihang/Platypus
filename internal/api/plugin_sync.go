@@ -171,9 +171,9 @@ func reconcileSystemPlugins(
 			gate.clear(ctx, agentID, id)
 			continue
 		}
-		req, reqErr := gate.reqs.ForVersion(requirementsSourceSystem, info.ID, info.Version, func() ([]byte, error) {
-			_, wasm, _, err := readSystemBundle(systemBundle, info.ID, info.Version)
-			return wasm, err
+		req, reqErr := gate.reqs.ForVersion(requirementsSourceSystem, info.ID, info.Version, func() ([]byte, []byte, error) {
+			manifest, wasm, _, err := readSystemBundle(systemBundle, info.ID, info.Version)
+			return wasm, manifest, err
 		})
 		if reqErr != nil {
 			// The agent verifies and loads the build itself and

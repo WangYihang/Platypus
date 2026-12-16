@@ -80,7 +80,7 @@ func (h *AgentPluginsHandler) Install(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "signature_b64: " + err.Error()})
 		return
 	}
-	req, reqErr := pluginRequirements.ForBytes(body.PluginID, body.Version, wasmBytes)
+	req, reqErr := pluginRequirements.ForBytes(body.PluginID, body.Version, wasmBytes, manifestBytes)
 	if refuseIncompatibleInstall(c, h.db, c.Param("agent_id"), body.PluginID, body.Version, req, reqErr) {
 		return
 	}

@@ -109,7 +109,7 @@ func (h *AgentPluginsHandler) InstallFromMarketplace(c *gin.Context) {
 	}
 	publisherPubkey := row.PublisherPubkey
 
-	compatReq, compatErr := pluginRequirements.ForBytes(body.PluginID, body.Version, wasmBytes)
+	compatReq, compatErr := pluginRequirements.ForBytes(body.PluginID, body.Version, wasmBytes, manifestBytes)
 	if refuseIncompatibleInstall(c, h.db, c.Param("agent_id"), body.PluginID, body.Version, compatReq, compatErr) {
 		return
 	}

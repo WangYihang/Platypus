@@ -171,6 +171,21 @@ other unknown module are refused on every agent. Logic lives in
 So importing a new host function raises the agent version your plugin
 needs.
 
+Some dependencies don't show up as imports, such as a new field in a
+typed response that an older agent's bridge would reject. Declare those
+in `plugin.yaml` as feature flags, and the server gates on them the same
+way (`missing feature <name>`):
+
+```yaml
+requires_features:
+  - typed_response_unknown_fields   # agent ignores unknown response fields
+  - plugin_continuation             # agent knows the resumable-job field
+```
+
+The known flags are the `Feature*` constants in
+`internal/plugincompat/support.go`. Agents ignore this key, so declaring
+it is safe on any agent version.
+
 ### What the sandbox refuses
 
 WebAssembly's linear memory means anything not exposed via a host

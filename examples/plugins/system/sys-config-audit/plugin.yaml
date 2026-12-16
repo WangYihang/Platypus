@@ -139,6 +139,15 @@ capabilities:
       - /var/lib/docker/containers
   kv: true
 
+# Agent features this build needs beyond its wasm imports. The server
+# holds the plugin back from agents that don't advertise them.
+#   typed_response_unknown_fields — responses carry `coverage`, which
+#     an older agent's bridge would reject.
+#   plugin_continuation — segmented audits use the `continuation` field.
+requires_features:
+  - typed_response_unknown_fields
+  - plugin_continuation
+
 resources:
   max_memory_mb: 64
   max_invocation_ms: 120000

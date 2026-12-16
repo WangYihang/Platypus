@@ -225,9 +225,9 @@ func TestCheckFeature(t *testing.T) {
 func TestCache(t *testing.T) {
 	c := plugincompat.NewCache()
 	loads := 0
-	load := func() ([]byte, error) {
+	load := func() ([]byte, []byte, error) {
 		loads++
-		return wasmtest.Module(wasmtest.Funcs("platypus", "host_fs_listdir_page")...), nil
+		return wasmtest.Module(wasmtest.Funcs("platypus", "host_fs_listdir_page")...), nil, nil
 	}
 	for i := 0; i < 3; i++ {
 		r, err := c.ForVersion("system", "p", "1.0.0", load)
@@ -242,13 +242,52 @@ func TestCache(t *testing.T) {
 		t.Fatalf("new version must load: loads=%d err=%v", loads, err)
 	}
 	// Errors are not cached.
-	if _, err := c.ForVersion("system", "bad", "1", func() ([]byte, error) { return []byte("x"), nil }); err == nil {
+	if _, err := c.ForVersion("system", "bad", "1", func() ([]byte, []byte, error) { return []byte("x"), nil, nil }); err == nil {
 		t.Fatal("garbage parsed")
 	}
 	// Same id+version, different bytes: distinct entries.
-	a, _ := c.ForBytes("p", "1", wasmtest.Module(wasmtest.Funcs("platypus", "host_log")...))
-	b, _ := c.ForBytes("p", "1", wasmtest.Module(wasmtest.Funcs("platypus", "host_exec")...))
+	a, _ := c.ForBytes("p", "1", wasmtest.Module(wasmtest.Funcs("platypus", "host_log")...), nil)
+	b, _ := c.ForBytes("p", "1", wasmtest.Module(wasmtest.Funcs("platypus", "host_exec")...), nil)
 	if a.HostFunctions[0] != "host_log" || b.HostFunctions[0] != "host_exec" {
 		t.Fatalf("a=%+v b=%+v", a, b)
+	}
+}
+
+func TestManifestFeatures(t *testing.T) {
+	got, err := plugincompat.ManifestFeatures([]byte("id: x\nrequires_features: [b, a, \"\", a]\n"))
+	if err != nil || len(got) != 2 || got[0] != "a" || got[1] != "b" {
+		t.Fatalf("got %v err %v", got, err)
+	}
+	if got, err := plugincompat.ManifestFeatures(nil); err != nil || got != nil {
+		t.Fatalf("nil manifest: %v %v", got, err)
+	}
+	if _, err := plugincompat.ManifestFeatures([]byte(":\n\t- [")); err == nil {
+		t.Fatal("garbage manifest parsed")
+	}
+}
+
+func TestCheck_ManifestFeatures(t *testing.T) {
+	c := plugincompat.NewCache()
+	wasm := wasmtest.Module(wasmtest.Funcs("platypus", "host_log")...)
+	manifest := []byte("requires_features: [" + plugincompat.FeatureTolerantTypedResponses + "]\n")
+	req, err := c.ForBytes("p", "1", wasm, manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := plugincompat.Check(req, plugincompat.Resolve(&plugincompat.Advertisement{HostFunctions: []string{"host_log"}}))
+	if v.Reason() != "needs agent upgrade: missing feature "+plugincompat.FeatureTolerantTypedResponses {
+		t.Fatalf("reason = %q", v.Reason())
+	}
+	ok := plugincompat.Check(req, plugincompat.Resolve(&plugincompat.Advertisement{
+		HostFunctions: []string{"host_log"},
+		Features:      []string{plugincompat.FeatureTolerantTypedResponses},
+	}))
+	if !ok.OK() {
+		t.Fatalf("advertised feature refused: %+v", ok)
+	}
+	// Same wasm, manifest without the requirement: a separate entry.
+	plain, _ := c.ForBytes("p", "1", wasm, []byte("id: p\n"))
+	if len(plain.Features) != 0 {
+		t.Fatalf("plain = %+v", plain)
 	}
 }

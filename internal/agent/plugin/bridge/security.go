@@ -40,7 +40,7 @@ func SecurityScan(reg *plugin.Registry) func(ctx context.Context, req *v2pb.Secu
 			return &v2pb.SecurityScanResponse{Error: r.GetError()}
 		}
 		var out v2pb.SecurityScanResponse
-		if err := protojson.Unmarshal(r.GetPayload(), &out); err != nil {
+		if err := protoUnmarshalLenient.Unmarshal(r.GetPayload(), &out); err != nil {
 			return &v2pb.SecurityScanResponse{
 				Error: fmt.Sprintf("bridge: unmarshal protojson: %v", err),
 			}
@@ -66,7 +66,7 @@ func ListSecurityChecks(reg *plugin.Registry) func(ctx context.Context, req *v2p
 			return &v2pb.ListSecurityChecksResponse{Error: r.GetError()}
 		}
 		var out v2pb.ListSecurityChecksResponse
-		if err := protojson.Unmarshal(r.GetPayload(), &out); err != nil {
+		if err := protoUnmarshalLenient.Unmarshal(r.GetPayload(), &out); err != nil {
 			return &v2pb.ListSecurityChecksResponse{
 				Error: fmt.Sprintf("bridge: unmarshal protojson: %v", err),
 			}

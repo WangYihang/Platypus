@@ -94,7 +94,7 @@ func (h *AgentPluginsHandler) InstallFromSystem(c *gin.Context) {
 		return
 	}
 	compatReq, compatErr := pluginRequirements.ForVersion(requirementsSourceSystem, body.PluginID, body.Version,
-		func() ([]byte, error) { return wasmBytes, nil })
+		func() ([]byte, []byte, error) { return wasmBytes, manifestBytes, nil })
 	if refuseIncompatibleInstall(c, h.db, c.Param("agent_id"), body.PluginID, body.Version, compatReq, compatErr) {
 		return
 	}

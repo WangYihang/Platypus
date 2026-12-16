@@ -31,6 +31,12 @@ const (
 	// (ConfigAuditRequest.continuation). An agent without it rejects
 	// that field, so a resumable job on it would fail mid-way.
 	FeatureContinuation = "plugin_continuation"
+	// FeatureTolerantTypedResponses: the agent's typed-RPC bridges
+	// ignore unknown fields when decoding a plugin's JSON response, so
+	// a plugin may add response fields (e.g. sys-config-audit 3.1.0's
+	// coverage) without breaking the agent. An agent without it
+	// rejects such a response.
+	FeatureTolerantTypedResponses = "typed_response_unknown_fields"
 )
 
 // Advertisement is what an agent reports about its plugin runtime: the
@@ -127,6 +133,10 @@ type Requirements struct {
 	// Unresolvable are imports from modules no agent provides, as
 	// "module::name".
 	Unresolvable []string
+	// Features are the agent feature flags the plugin's manifest
+	// declares in requires_features: protocol changes a wasm import
+	// list cannot show, such as a new field in a typed response.
+	Features []string
 }
 
 var kernelSet = toSet(ExtismKernelFunctions)
@@ -199,6 +209,11 @@ func Check(req Requirements, s Support) Verdict {
 	for _, f := range req.Kernel {
 		if !kernelSet[f] {
 			v.Missing = append(v.Missing, ModuleExtismKernel+"::"+f)
+		}
+	}
+	for _, f := range req.Features {
+		if !s.HasFeature(f) {
+			v.Missing = append(v.Missing, "feature "+f)
 		}
 	}
 	return v

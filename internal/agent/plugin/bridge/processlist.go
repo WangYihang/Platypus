@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"runtime"
 
-	"google.golang.org/protobuf/encoding/protojson"
-
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -56,7 +54,7 @@ func ProcessList(reg *plugin.Registry) func(ctx context.Context, req *v2pb.Proce
 			return &v2pb.ProcessListResponse{Error: r.GetError()}
 		}
 		var out v2pb.ProcessListResponse
-		if err := protojson.Unmarshal(r.GetPayload(), &out); err != nil {
+		if err := protoUnmarshalLenient.Unmarshal(r.GetPayload(), &out); err != nil {
 			return &v2pb.ProcessListResponse{
 				Error: fmt.Sprintf("bridge: unmarshal protojson: %v", err),
 			}

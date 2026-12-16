@@ -34,6 +34,9 @@ func SupportedFeatures() []string {
 		// ConfigAuditResponse through protojson with this build's
 		// generated code, which knows their `continuation` fields.
 		plugincompat.FeatureContinuation,
+		// Every typed-RPC bridge decodes plugin responses with
+		// DiscardUnknown (bridge.protoUnmarshalLenient).
+		plugincompat.FeatureTolerantTypedResponses,
 	}
 }
 

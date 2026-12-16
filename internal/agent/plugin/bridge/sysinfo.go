@@ -4,8 +4,6 @@ import (
 	"context"
 	"fmt"
 
-	"google.golang.org/protobuf/encoding/protojson"
-
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -33,7 +31,7 @@ func SysInfo(reg *plugin.Registry) func(ctx context.Context, req *v2pb.SysInfoRe
 			return &v2pb.SysInfoResponse{Error: r.GetError(), AgentSupport: plugin.AdvertisementProto()}
 		}
 		var out v2pb.SysInfoResponse
-		if err := protojson.Unmarshal(r.GetPayload(), &out); err != nil {
+		if err := protoUnmarshalLenient.Unmarshal(r.GetPayload(), &out); err != nil {
 			return &v2pb.SysInfoResponse{
 				Error:        fmt.Sprintf("bridge: unmarshal protojson: %v", err),
 				AgentSupport: plugin.AdvertisementProto(),
