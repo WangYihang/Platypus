@@ -20,11 +20,18 @@ import { qk } from "../../lib/queryKeys";
 // agent will reconnect and the next heartbeat will refresh it
 // naturally, and a stale-while-the-agent-restarts read shows the
 // pre-upgrade values harmlessly.
-export function useAgentUpgradeMutation(projectID: string, hostID: string) {
+//
+// The endpoint is keyed by agent id, which is not the host row id;
+// agentID defaults to hostID only for callers that know them equal.
+export function useAgentUpgradeMutation(
+    projectID: string,
+    hostID: string,
+    agentID: string = hostID,
+) {
     const qc = useQueryClient();
     return useMutation<AgentUpgradeResponse, Error, AgentUpgradeRequest>({
         mutationFn: (body: AgentUpgradeRequest) =>
-            triggerAgentUpgrade(projectID, hostID, body),
+            triggerAgentUpgrade(projectID, agentID, body),
         // Status-code policy on the server: 200 / 202 for every case
         // where the upgrade flow actually ran, 5xx only when the
         // request never reached the agent. So onSuccess fires for
@@ -53,6 +60,7 @@ export function useAgentUpgradeMutation(projectID: string, hostID: string) {
             }
             void qc.invalidateQueries({ queryKey: qk.hosts(projectID) });
             void qc.invalidateQueries({ queryKey: qk.host(projectID, hostID) });
+            void qc.invalidateQueries({ queryKey: qk.agentUpgradeSummary(projectID) });
         },
         onError: (e) => toast.error(humanizeError(e)),
     });

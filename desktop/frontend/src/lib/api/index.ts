@@ -19,3 +19,4 @@ export * from "./activities";
 export * from "./topology";
 export * from "./recordings";
 export * from "./marketplace";
+export * from "./agent_upgrades";

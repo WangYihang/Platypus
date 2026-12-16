@@ -30,16 +30,19 @@ import { useAgentUpgradeMutation } from "./useAgentUpgrade";
 export function UpgradeAgentButton({
     projectID,
     hostID,
+    agentID,
     currentVersion,
     latestVersion,
 }: {
     projectID: string;
     hostID: string;
+    /** The host's agent id; the upgrade endpoint is keyed by it. */
+    agentID?: string;
     currentVersion: string | undefined;
     latestVersion: string | undefined;
 }) {
     const [open, setOpen] = useState(false);
-    const upgradeMu = useAgentUpgradeMutation(projectID, hostID);
+    const upgradeMu = useAgentUpgradeMutation(projectID, hostID, agentID ?? hostID);
 
     if (!latestVersion) return null;
     const isCurrent = currentVersion === latestVersion;

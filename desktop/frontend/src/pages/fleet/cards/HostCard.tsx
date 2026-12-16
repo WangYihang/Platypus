@@ -5,7 +5,8 @@ import RemoteAddr from "../../../components/RemoteAddr";
 import StatusDot from "../../../components/StatusDot";
 import StatusPill from "../../../components/StatusPill";
 import { palette, radius, space } from "../../../layout/theme";
-import { Host } from "../../../lib/api";
+import type { AgentUpgradeHost, Host } from "../../../lib/api";
+import AgentUpgradeBadge from "../AgentUpgradeBadge";
 import { fromNow, isOnline } from "../../../lib/time";
 
 import ApprovalActions from "./ApprovalActions";
@@ -21,6 +22,9 @@ interface Props {
     rejecting: boolean;
     onApprove: () => void;
     onReject: () => void;
+    /** Set when the host needs an agent upgrade (#408). */
+    upgrade?: AgentUpgradeHost;
+    latestAgentVersion?: string;
 }
 
 // HostCard is one tile in the Fleet card grid. Three visual modes,
@@ -42,6 +46,8 @@ export default function HostCard({
     rejecting,
     onApprove,
     onReject,
+    upgrade,
+    latestAgentVersion,
 }: Props) {
     const online = isOnline(host.last_seen_at);
     const primary =
@@ -102,6 +108,7 @@ export default function HostCard({
                 </span>
                 {pending && <StatusPill tone="warning">pending</StatusPill>}
                 {rejected && <StatusPill tone="neutral">rejected</StatusPill>}
+                <AgentUpgradeBadge row={upgrade} latest={latestAgentVersion} />
                 <SecurityBadge
                     counts={host.security_severity_counts ?? null}
                     scannedAtUnix={host.security_scanned_at_unix}

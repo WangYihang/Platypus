@@ -274,6 +274,7 @@ export default function InfoTab({
                                         <UpgradeAgentButton
                                             projectID={host.project_id}
                                             hostID={host.id}
+                                            agentID={host.agent_id}
                                             currentVersion={buildVersion}
                                             latestVersion={latestVersion}
                                         />

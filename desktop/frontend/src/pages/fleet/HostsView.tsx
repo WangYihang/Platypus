@@ -13,6 +13,7 @@ import { usePreference } from "../../lib/preferences";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
+import AgentUpgradeBanner from "./AgentUpgradeBanner";
 import HostsCardPanel from "./HostsCardPanel";
 import HostsPanel from "./HostsPanel";
 
@@ -46,6 +47,7 @@ export default function HostsView() {
 // across the C4 split (timeline/graph values fall through to "table"
 // because those views moved to dedicated sub-tabs).
 function HostsListOnly() {
+    const project = useCurrentProject();
     const [stored, setStored] = usePreference("ui.fleet.defaultView");
     const view: HostsLensView = (VIEWS as readonly string[]).includes(stored)
         ? (stored as HostsLensView)
@@ -53,6 +55,11 @@ function HostsListOnly() {
 
     return (
         <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+            {/* Agents too old for the current plugins (#408). Renders
+                nothing when no host is affected. */}
+            <div style={{ flexShrink: 0 }}>
+                <AgentUpgradeBanner projectID={project.id} />
+            </div>
             <div
                 style={{
                     flexShrink: 0,

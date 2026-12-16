@@ -49,6 +49,10 @@ export const qk = {
         ["pendingHostsCount", projectId] as const,
     archivedHosts: (projectId: string) =>
         ["archivedHosts", projectId] as const,
+    agentUpgradeSummary: (projectId: string) =>
+        ["agentUpgradeSummary", projectId] as const,
+    agentUpgradeBatch: (projectId: string, batchId: string) =>
+        ["agentUpgradeBatch", projectId, batchId] as const,
     accountPATs: (includeRevoked: boolean) =>
         ["accountPATs", includeRevoked] as const,
 

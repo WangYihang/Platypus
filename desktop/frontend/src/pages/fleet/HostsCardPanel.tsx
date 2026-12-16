@@ -18,6 +18,7 @@ import EnrollAgentTile from "./cards/EnrollAgentTile";
 import HostCard from "./cards/HostCard";
 import PendingArtifactCard from "./cards/PendingArtifactCard";
 import { useApprovalMutations } from "./cards/useApprovalMutations";
+import { upgradeRowsByHostID, useAgentUpgradeSummary } from "./agentUpgrades";
 
 // HostsCardPanel renders the Fleet inventory as a responsive grid of
 // cards. After the 2026-04 enrollment IA pass, the grid composes
@@ -50,6 +51,8 @@ export default function HostsCardPanel() {
     const hostsQuery = useProjectHosts(project.id, {
         refetchInterval: POLL_INTERVAL_MS,
     });
+    const { data: upgrades } = useAgentUpgradeSummary(project.id);
+    const upgradeByHost = useMemo(() => upgradeRowsByHostID(upgrades), [upgrades]);
     const artifactsKey = ["installArtifactsActive", project.id] as const;
     const artifactsQuery = useQuery({
         queryKey: artifactsKey,
@@ -157,6 +160,10 @@ export default function HostsCardPanel() {
                             <HostCard
                                 key={h.id}
                                 host={h}
+                                upgrade={upgradeByHost.get(h.id)}
+                                latestAgentVersion={
+                                    upgrades?.latest_agent_version || undefined
+                                }
                                 approving={
                                     approveMu.isPending &&
                                     approveMu.variables?.hid === h.id

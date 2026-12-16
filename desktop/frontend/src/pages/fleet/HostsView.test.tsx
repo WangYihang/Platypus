@@ -14,6 +14,7 @@ vi.mock("./HostsPanel", () => ({ default: () => <div /> }));
 
 vi.mock("../../lib/api", () => ({
     listHosts: vi.fn().mockResolvedValue([]),
+    getAgentUpgradeSummary: vi.fn().mockResolvedValue({ affected_hosts: 0, hosts: [] }),
 }));
 
 import HostsView from "./HostsView";

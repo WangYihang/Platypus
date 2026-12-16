@@ -25,6 +25,9 @@ import { qk } from "../../lib/queryKeys";
 import { useProjectHosts } from "../../lib/queries/hosts";
 import { fromNow, isOnline } from "../../lib/time";
 
+import AgentUpgradeBadge from "./AgentUpgradeBadge";
+import { upgradeRowsByHostID, useAgentUpgradeSummary } from "./agentUpgrades";
+
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -51,8 +54,12 @@ export default function HostsPanel() {
         error,
         isFetching: loading,
     } = useProjectHosts(project.id);
-    const refresh = () =>
-        queryClient.invalidateQueries({ queryKey: qk.hosts(project.id) });
+    const { data: upgrades } = useAgentUpgradeSummary(project.id);
+    const upgradeByHost = useMemo(() => upgradeRowsByHostID(upgrades), [upgrades]);
+    const refresh = () => {
+        void queryClient.invalidateQueries({ queryKey: qk.agentUpgradeSummary(project.id) });
+        return queryClient.invalidateQueries({ queryKey: qk.hosts(project.id) });
+    };
 
     // Surface fetch errors as a toast on the way in (the panel
     // continues to render the previous data underneath). Replicates
@@ -177,6 +184,13 @@ export default function HostsPanel() {
                                                     <span className="font-medium text-text-primary">
                                                         {primary}
                                                     </span>
+                                                    <AgentUpgradeBadge
+                                                        row={upgradeByHost.get(h.id)}
+                                                        latest={
+                                                            upgrades?.latest_agent_version ||
+                                                            undefined
+                                                        }
+                                                    />
                                                 </div>
                                             </TableCell>
                                             <TableCell>{renderOSCell(h)}</TableCell>

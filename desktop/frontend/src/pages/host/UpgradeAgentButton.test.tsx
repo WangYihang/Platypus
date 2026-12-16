@@ -152,4 +152,28 @@ describe("<UpgradeAgentButton>", () => {
             });
         });
     });
+
+    // The endpoint is /agents/:agent_id/upgrade; a host row id there
+    // finds no connected agent.
+    it("targets the host's agent id, not its row id", async () => {
+        const trigger = vi.mocked(triggerAgentUpgrade);
+        trigger.mockResolvedValueOnce({ status: "exited", phase: "PHASE_EXITING" });
+        renderInClient(
+            <UpgradeAgentButton
+                projectID="p1"
+                hostID="h1"
+                agentID="agent-1"
+                currentVersion="1.5.0"
+                latestVersion="1.6.0"
+            />,
+        );
+        fireEvent.click(screen.getByTestId("host-upgrade-button"));
+        fireEvent.click(await screen.findByTestId("host-upgrade-confirm"));
+        await waitFor(() => {
+            expect(trigger).toHaveBeenCalledWith("p1", "agent-1", {
+                target_version: "1.6.0",
+                channel: "stable",
+            });
+        });
+    });
 });
