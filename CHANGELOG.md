@@ -140,6 +140,28 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `task release:snapshot` runs it all with a throwaway key and
   publishes nothing. The Dockerfile cross-compiles under buildx.
 
+### Changes
+
+- **#434** `host_exec` no longer buffers a command's stdout/stderr
+  without limit. Each stream is now capped: a request may set
+  `max_output_bytes`, and when a stream exceeds it the agent keeps the
+  **tail** (the end of the output — final log lines, the error that
+  ended it) and sets `stdout_truncated` / `stderr_truncated` in the
+  result. Requests without the field (every plugin built before the
+  cap) get a generous 16 MiB default applied by the agent, and anything
+  larger than 64 MiB is clamped, so a flooding command (package lists,
+  `journalctl`, `log show`, Windows event logs) can no longer grow the
+  agent's memory without bound. Agents advertise the `exec_max_output`
+  feature; a plugin that must have the cap enforced or must read the
+  truncated flags declares it in `requires_features`. `sys-pkg-linux`
+  (1.1.0) now sets an explicit 8 MiB bound on its package-list exec.
+
+- **#433** Recording AI-summary extraction (`internal/llm`) streams the
+  `.cast` file and keeps only a bounded tail instead of holding the
+  whole decoded recording twice in memory; memory is now proportional
+  to the 50 KB prompt cap rather than to the recording size. The
+  extracted text is unchanged.
+
 ### New plugins (Sprint 1)
 
 - `com.platypus.sys-systemd-linux` — three RPCs over `systemctl`

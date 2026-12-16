@@ -127,6 +127,37 @@ extism_pdk::host_fn!("platypus" "host_fs_read" (path: u64) -> u64);
 The wire convention for input/output offsets follows extism's own
 PDK; consult its docs.
 
+### Running commands and capturing output
+
+`host_exec` runs one command from your manifest's exact-path allowlist
+and returns its exit code, stdout and stderr as a JSON object. Each
+captured stream is bounded: the request may set `max_output_bytes`, and
+the agent keeps only that many bytes per stream. When it is absent (the
+default for any build that predates the cap) the agent applies a
+generous default of 16 MiB, so a command that floods — package lists,
+`journalctl`, `log show`, Windows event logs — can no longer grow the
+agent's memory without limit.
+
+**The tail is kept.** When a stream exceeds the cap the agent discards
+the *start* and keeps the last `max_output_bytes`, because the end of a
+command's output (the final log lines, the error that ended it) is
+almost always what a plugin needs. The response then sets
+`stdout_truncated` / `stderr_truncated` so you can tell. A truncated
+stream may begin mid-line; parse tolerantly (skip the first partial
+line) as the shipped system plugins do.
+
+```json
+{ "command": "/usr/bin/journalctl", "args": ["-o", "json"],
+  "timeout_ms": 25000, "max_output_bytes": 4194304 }
+```
+
+Setting `max_output_bytes` is a hint on older agents: a build before
+this cap ignores the field, applies no limit, and never sets the
+truncated flags. If your plugin *must* have the cap enforced or must
+read the truncated flags, require the `exec_max_output` feature flag
+(see below). If you only want to lower the default as insurance and can
+live with an older agent ignoring it, you need not require it.
+
 ### Listing directories
 
 `host_fs_listdir_page` takes a JSON request and returns one page of
@@ -281,6 +312,7 @@ way (`missing feature <name>`):
 requires_features:
   - typed_response_unknown_fields   # agent ignores unknown response fields
   - plugin_continuation             # agent knows the resumable-job field
+  - exec_max_output                 # host_exec enforces max_output_bytes + truncated flags
 ```
 
 The known flags are the `Feature*` constants in

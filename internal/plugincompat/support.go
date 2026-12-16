@@ -58,6 +58,16 @@ const (
 	// agent without it forwards nothing; the server shows its logs
 	// view as unavailable for that host.
 	FeatureLogForward = "log_forward"
+	// FeatureExecMaxOutput: host_exec honours the request's
+	// max_output_bytes cap, bounding each captured stream and keeping
+	// its tail, and reports stdout_truncated / stderr_truncated in the
+	// response (#434). An agent without it ignores the field (older
+	// agents already apply no cap and buffer the whole output) and
+	// never sets the truncated flags, so a plugin only needs to
+	// require this when it must have the cap enforced or must read the
+	// truncated flags; a plugin that merely sets a limit as a hint
+	// need not require it.
+	FeatureExecMaxOutput = "exec_max_output"
 )
 
 // Advertisement is what an agent reports about its plugin runtime: the

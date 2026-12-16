@@ -39,7 +39,21 @@ struct ExecRequest {
     args: Vec<String>,
     #[serde(rename = "timeout_ms")]
     timeout_ms: u32,
+    // Bound the captured stream so a host with an enormous package set
+    // cannot make the agent buffer the whole `dpkg-query`/`dnf list`
+    // dump. Unlike the log plugins, this command is not line-capped, so
+    // its raw output grows with the installed-package count. The agent
+    // keeps the tail and we parse tolerantly (a partial first line is
+    // skipped). Sent as a hint: an agent built before the cap ignores
+    // the field (it already buffers in full), so we need not require
+    // the `exec_max_output` feature.
+    #[serde(rename = "max_output_bytes")]
+    max_output_bytes: u64,
 }
+
+// 8 MiB comfortably holds ~100k package lines; well under the agent's
+// 16 MiB default but an explicit, plugin-owned bound.
+const EXEC_MAX_OUTPUT_BYTES: u64 = 8 * 1024 * 1024;
 
 #[derive(Deserialize, Default)]
 struct ExecResponse {
@@ -266,6 +280,7 @@ fn detect_backend() -> Option<Backend> {
             command: "/bin/sh".to_string(),
             args: vec!["-c".to_string(), probe_cmd],
             timeout_ms: 3_000,
+            max_output_bytes: 4096,
         };
         let body = serde_json::to_string(&req).ok()?;
         let env: Envelope = unsafe { host_exec(body).ok()?.0 };
@@ -329,6 +344,7 @@ fn run_list_installed(backend: Backend, timeout_ms: u32) -> Result<ExecResponse,
         command,
         args,
         timeout_ms,
+        max_output_bytes: EXEC_MAX_OUTPUT_BYTES,
     };
     let body = serde_json::to_string(&req).map_err(|e| format!("encode_exec_req: {}", e))?;
     let env: Envelope = unsafe {
@@ -377,6 +393,7 @@ fn run_list_upgradable(backend: Backend, timeout_ms: u32) -> Result<ExecResponse
         command,
         args,
         timeout_ms,
+        max_output_bytes: EXEC_MAX_OUTPUT_BYTES,
     };
     let body = serde_json::to_string(&req).map_err(|e| format!("encode_exec_req: {}", e))?;
     let env: Envelope = unsafe {

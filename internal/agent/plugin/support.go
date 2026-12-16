@@ -45,6 +45,10 @@ func SupportedFeatures() []string {
 		// The agent ships its logs on STREAM_TYPE_LOG_FORWARD
 		// (internal/agent/logship).
 		plugincompat.FeatureLogForward,
+		// host_exec bounds each captured stream to max_output_bytes,
+		// keeps the tail, and reports stdout_truncated/stderr_truncated
+		// (internal/agent/plugin/host_exec.go).
+		plugincompat.FeatureExecMaxOutput,
 	}
 }
 
