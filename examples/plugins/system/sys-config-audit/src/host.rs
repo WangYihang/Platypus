@@ -38,6 +38,9 @@ pub trait Host {
     /// Whole-file read. Err carries the host's error string.
     fn read(&mut self, path: &str) -> Result<String, String>;
     fn stat(&mut self, path: &str) -> Result<StatInfo, String>;
+    /// A symlink's target as readlink(2) returns it, not followed
+    /// (host_fs_readlink). Err carries the host's error string.
+    fn readlink(&mut self, path: &str) -> Result<String, String>;
     /// One page of a directory listing (host_fs_listdir_page).
     fn list_page(
         &mut self,
@@ -223,6 +226,7 @@ mod wasm {
         fn host_fs_read(path: String) -> Json<Envelope>;
         fn host_fs_listdir_page(req: String) -> Json<Envelope>;
         fn host_fs_stat(path: String) -> Json<Envelope>;
+        fn host_fs_readlink(path: String) -> Json<Envelope>;
         fn host_kv_get(key: String) -> Json<Envelope>;
         fn host_kv_put(key: String, val: String) -> Json<Envelope>;
     }
@@ -278,6 +282,14 @@ mod wasm {
             })
         }
 
+        fn readlink(&mut self, path: &str) -> Result<String, String> {
+            let v = call(unsafe { host_fs_readlink(path.to_string()) })?;
+            v.get("target")
+                .and_then(|t| t.as_str())
+                .map(|s| s.to_string())
+                .ok_or_else(|| "fs_readlink: no target".to_string())
+        }
+
         fn list_page(
             &mut self,
             path: &str,
@@ -328,6 +340,12 @@ pub mod fake {
         pub dirs: BTreeSet<String>,
         pub modes: BTreeMap<String, u32>,
         pub denied: BTreeSet<String>,
+        /// Symlinks: path -> raw target, as host_fs_readlink returns it.
+        pub links: BTreeMap<String, String>,
+        /// Paths whose readlink fails as for another user's process.
+        pub readlink_denied: BTreeSet<String>,
+        /// Fail every readlink like an agent without host_fs_readlink.
+        pub no_readlink: bool,
         pub kv: BTreeMap<String, String>,
         pub kv_fail: bool,
         pub clock_ms: u64,
@@ -431,6 +449,23 @@ pub mod fake {
                 Some(b) => Ok(StatInfo { is_dir: false, size: b.len() as i64 }),
                 None => Err("stat: no such file or directory".into()),
             }
+        }
+        fn readlink(&mut self, path: &str) -> Result<String, String> {
+            self.tick();
+            if self.no_readlink {
+                return Err("fs_readlink: unavailable".into());
+            }
+            self.check(path)?;
+            if self.readlink_denied.contains(path) {
+                return Err(format!("readlink: readlink {path}: permission denied"));
+            }
+            if let Some(t) = self.links.get(path) {
+                return Ok(t.clone());
+            }
+            if self.dirs.contains(path) || self.files.contains_key(path) {
+                return Err("not_a_symlink".into());
+            }
+            Err(format!("readlink: lstat {path}: no such file or directory"))
         }
         fn list_page(
             &mut self,

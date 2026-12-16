@@ -444,9 +444,12 @@ const SCRIPT_EXTS: &[&str] = &[
 /// lives.
 #[derive(Debug, Default, PartialEq)]
 pub struct CmdlineEvidence {
-    /// Absolute paths: argv[0] and path-valued arguments.
+    /// argv[0] when absolute: the fallback for /proc/<pid>/exe.
+    pub argv0: Option<String>,
+    /// Absolute path-valued arguments (argv[1..]).
     pub abs: Vec<String>,
-    /// Relative script arguments (app.py, ./server.js): need the cwd.
+    /// Relative paths that need the cwd: script arguments (app.py,
+    /// ./server.js) and a relative argv[0] with a directory (./bin/app).
     pub relative_scripts: Vec<String>,
 }
 
@@ -455,8 +458,10 @@ pub fn parse_cmdline(raw: &str) -> CmdlineEvidence {
     let mut ev = CmdlineEvidence::default();
     for (i, arg) in raw.split('\0').filter(|a| !a.is_empty()).enumerate() {
         if i == 0 {
-            if let Some(p) = clean_path(arg) {
-                ev.abs.push(p);
+            if arg.starts_with('/') {
+                ev.argv0 = clean_path(arg);
+            } else if arg.contains('/') && !arg.contains(char::is_whitespace) {
+                ev.relative_scripts.push(arg.to_string());
             }
             continue;
         }
@@ -481,6 +486,38 @@ pub fn env_pwd(environ: &str) -> Option<String> {
         .split('\0')
         .find_map(|kv| kv.strip_prefix("PWD="))
         .and_then(clean_path)
+}
+
+/// LinkPath is a /proc/<pid>/{exe,cwd} target read with readlink.
+#[derive(Debug, PartialEq)]
+pub struct LinkPath {
+    pub path: String,
+    /// Linux appends " (deleted)" to the target once the file or
+    /// directory has been unlinked (e.g. a binary replaced by a deploy).
+    pub deleted: bool,
+}
+
+/// parse_proc_link cleans a /proc/<pid>/{exe,cwd} readlink result.
+/// None for anything that is not an absolute path (anon inodes,
+/// "/" itself, paths with shell metacharacters).
+pub fn parse_proc_link(target: &str) -> Option<LinkPath> {
+    let (raw, deleted) = match target.strip_suffix(" (deleted)") {
+        Some(p) => (p, true),
+        None => (target, false),
+    };
+    clean_path(raw).map(|path| LinkPath { path, deleted })
+}
+
+/// exe_candidate turns a process's executable into an evidence path. A
+/// deleted executable contributes its directory instead: the file is
+/// gone (often replaced in place, often not), but the app directory
+/// usually still exists.
+pub fn exe_candidate(exe: &LinkPath) -> Option<String> {
+    if exe.deleted {
+        parent_dir(&exe.path).map(|d| strip_bin(&d))
+    } else {
+        Some(exe.path.clone())
+    }
 }
 
 /// in_container: a /proc/<pid>/cgroup naming a container runtime. Paths
@@ -724,38 +761,101 @@ pub fn gather(h: &mut dyn Host, excludes: &Excludes, budget: &mut Budget) -> Der
         ));
         pids.truncate(MAX_DERIVE_PIDS);
     }
+    // The agent's own mount namespace: a process in another one (a
+    // container) sees a different filesystem, so its paths are not
+    // paths on this host.
+    let own_mnt = h.readlink("/proc/self/ns/mnt").ok();
+    let (mut via_readlink, mut approximated) = (0u32, 0u32);
     for pid in pids {
         let raw = match read_evidence(h, &format!("/proc/{pid}/cmdline"), budget) {
             Some(s) if !s.is_empty() => s,
             _ => continue, // kernel thread, exited, or unreadable
         };
         let ev = parse_cmdline(&raw);
-        let useful = ev.abs.iter().any(|p| !is_system_path(p)) || !ev.relative_scripts.is_empty();
+        budget.charge(1);
+        let exe = h.readlink(&format!("/proc/{pid}/exe")).ok().and_then(|t| parse_proc_link(&t));
+        let useful = exe.as_ref().is_some_and(|e| !is_system_path(&e.path))
+            || ev.argv0.as_ref().is_some_and(|p| !is_system_path(p))
+            || ev.abs.iter().any(|p| !is_system_path(p))
+            || !ev.relative_scripts.is_empty();
         if !useful {
             continue;
         }
-        if read_evidence(h, &format!("/proc/{pid}/cgroup"), budget).is_some_and(|cg| in_container(&cg)) {
+        if foreign_mount_ns(h, own_mnt.as_deref(), pid, budget) {
             continue;
+        }
+        // /proc/<pid>/exe when the agent may read it (same user, or
+        // root); argv[0] otherwise.
+        let mut approx = false;
+        match exe.as_ref().and_then(exe_candidate) {
+            Some(p) => c.add(p, "process"),
+            None => {
+                approx = true;
+                if let Some(p) = ev.argv0 {
+                    c.add(p, "process");
+                }
+            }
         }
         for p in ev.abs {
             c.add(p, "process");
         }
         if !ev.relative_scripts.is_empty() {
-            // The host API has no readlink, so /proc/<pid>/cwd is read
-            // as the PWD the process was started with.
-            if let Some(pwd) = read_evidence(h, &format!("/proc/{pid}/environ"), budget).and_then(|e| env_pwd(&e)) {
+            // /proc/<pid>/cwd when readable; otherwise the PWD the
+            // process was started with, which misses a later chdir.
+            budget.charge(1);
+            let cwd = h
+                .readlink(&format!("/proc/{pid}/cwd"))
+                .ok()
+                .and_then(|t| parse_proc_link(&t))
+                .filter(|l| !l.deleted)
+                .map(|l| l.path);
+            let base = match cwd {
+                Some(d) => Some(d),
+                None => {
+                    approx = true;
+                    read_evidence(h, &format!("/proc/{pid}/environ"), budget).and_then(|e| env_pwd(&e))
+                }
+            };
+            if let Some(base) = base {
                 for s in &ev.relative_scripts {
-                    if let Some(p) = join_clean(&pwd, s) {
+                    if let Some(p) = join_clean(&base, s) {
                         c.add(p, "process");
                     }
                 }
             }
         }
+        if approx {
+            approximated += 1;
+        } else {
+            via_readlink += 1;
+        }
+    }
+    if approximated > 0 {
+        notes.push(format!(
+            "process evidence: {approximated} of {} processes could not be read via /proc/<pid>/exe or cwd; \
+             their paths were approximated from the command line and PWD",
+            approximated + via_readlink
+        ));
     }
 
     let mut rep = resolve(h, c, excludes, budget);
     rep.notes.extend(notes);
     rep
+}
+
+/// foreign_mount_ns: pid runs in another mount namespace than the
+/// agent. Compares the /proc/<pid>/ns/mnt links; when either cannot be
+/// read (another user's process under an unprivileged agent, or an
+/// agent without host_fs_readlink) it falls back to the cgroup naming
+/// a container runtime.
+fn foreign_mount_ns(h: &mut dyn Host, own_mnt: Option<&str>, pid: u32, budget: &mut Budget) -> bool {
+    if let Some(own) = own_mnt {
+        budget.charge(1);
+        if let Ok(ns) = h.readlink(&format!("/proc/{pid}/ns/mnt")) {
+            return ns != own;
+        }
+    }
+    read_evidence(h, &format!("/proc/{pid}/cgroup"), budget).is_some_and(|cg| in_container(&cg))
 }
 
 // ============================================================
@@ -858,8 +958,14 @@ server {
     #[test]
     fn cmdline_and_pwd() {
         let ev = parse_cmdline("/usr/bin/python3\0manage.py\0runserver\0--settings=/srv/proj/settings.py\0");
-        assert_eq!(ev.abs, vec!["/usr/bin/python3", "/srv/proj/settings.py"]);
+        assert_eq!(ev.argv0.as_deref(), Some("/usr/bin/python3"));
+        assert_eq!(ev.abs, vec!["/srv/proj/settings.py"]);
         assert_eq!(ev.relative_scripts, vec!["manage.py"]);
+        let ev = parse_cmdline("./bin/server\0--port\08080\0");
+        assert_eq!(ev.argv0, None);
+        assert_eq!(ev.relative_scripts, vec!["./bin/server"]);
+        // A rewritten process title is not a path.
+        assert_eq!(parse_cmdline("nginx: master process /usr/sbin/nginx").relative_scripts, Vec::<String>::new());
         assert_eq!(env_pwd("HOME=/root\0PWD=/srv/proj\0X=1"), Some("/srv/proj".into()));
         assert!(in_container("0::/system.slice/docker-abc.scope"));
         assert!(!in_container("0::/system.slice/nginx.service"));
@@ -924,5 +1030,109 @@ server {
                 ("/home/u/web", "process"),
             ]
         );
+    }
+
+    #[test]
+    fn proc_links() {
+        assert_eq!(parse_proc_link("/srv/app/server"), Some(LinkPath { path: "/srv/app/server".into(), deleted: false }));
+        let del = parse_proc_link("/srv/app/bin/server (deleted)").unwrap();
+        assert_eq!(del, LinkPath { path: "/srv/app/bin/server".into(), deleted: true });
+        assert_eq!(exe_candidate(&del).as_deref(), Some("/srv/app"));
+        assert_eq!(exe_candidate(&parse_proc_link("/opt/x/run").unwrap()).as_deref(), Some("/opt/x/run"));
+        assert_eq!(parse_proc_link("/"), None);
+        assert_eq!(parse_proc_link("pipe:[1234]"), None);
+        assert_eq!(parse_proc_link("anon_inode:[eventfd]"), None);
+    }
+
+    const HOST_NS: &str = "mnt:[4026531841]";
+
+    /// A host whose processes are only fully known through readlink:
+    /// argv and PWD alone point to the wrong places.
+    fn readlink_host() -> FakeHost {
+        let mut h = FakeHost::new();
+        h.links.insert("/proc/self/ns/mnt".into(), HOST_NS.into());
+        // 42: `node app.js`, chdir'd after start: PWD is stale.
+        h.add_file("/proc/42/cmdline", "node\0app.js\0");
+        h.add_file("/proc/42/cgroup", "0::/user.slice");
+        h.add_file("/proc/42/environ", "PWD=/home/u/stale\0");
+        h.links.insert("/proc/42/exe".into(), "/usr/bin/node".into());
+        h.links.insert("/proc/42/cwd".into(), "/srv/web".into());
+        h.links.insert("/proc/42/ns/mnt".into(), HOST_NS.into());
+        h.add_file("/srv/web/app.js", "x");
+        h.add_file("/home/u/stale/app.js", "x");
+        // 44: started with a relative path and no script extension.
+        h.add_file("/proc/44/cmdline", "server\0--port\08080\0");
+        h.add_file("/proc/44/cgroup", "0::/system.slice/svc.service");
+        h.links.insert("/proc/44/exe".into(), "/opt/svc/bin/server".into());
+        h.links.insert("/proc/44/cwd".into(), "/".into());
+        h.links.insert("/proc/44/ns/mnt".into(), HOST_NS.into());
+        h.add_file("/opt/svc/bin/server", "x");
+        // 45: binary deleted by a deploy; argv[0] is a misleading title.
+        h.add_file("/proc/45/cmdline", "/usr/local/bin/worker-title\0");
+        h.add_file("/proc/45/cgroup", "0::/system.slice/old.service");
+        h.links.insert("/proc/45/exe".into(), "/srv/old/bin/app (deleted)".into());
+        h.links.insert("/proc/45/ns/mnt".into(), HOST_NS.into());
+        h.add_dir("/srv/old/bin");
+        // 43: another mount namespace (container), even though its
+        // cgroup does not say so.
+        h.add_file("/proc/43/cmdline", "/app/server\0");
+        h.add_file("/proc/43/cgroup", "0::/user.slice");
+        h.links.insert("/proc/43/exe".into(), "/app/server".into());
+        h.links.insert("/proc/43/ns/mnt".into(), "mnt:[4026532999]".into());
+        h.add_file("/app/server", "x");
+        // 46: a docker-ish cgroup but the host's mount namespace: its
+        // paths are host paths.
+        h.add_file("/proc/46/cmdline", "/srv/hostns/run\0");
+        h.add_file("/proc/46/cgroup", "0::/system.slice/docker-1.scope");
+        h.links.insert("/proc/46/exe".into(), "/srv/hostns/run".into());
+        h.links.insert("/proc/46/ns/mnt".into(), HOST_NS.into());
+        h.add_file("/srv/hostns/run", "x");
+        h
+    }
+
+    fn derived(rep: &DeriveReport) -> Vec<&str> {
+        rep.dirs.iter().map(|d| d.path.as_str()).collect()
+    }
+
+    #[test]
+    fn gather_processes_via_readlink() {
+        let mut h = readlink_host();
+        let rep = gather(&mut h, &Excludes::defaults(), &mut Budget::unlimited());
+        assert_eq!(derived(&rep), vec!["/srv/web", "/opt/svc", "/srv/old", "/srv/hostns"], "{:?}", rep.notes);
+        assert!(rep.dirs.iter().all(|d| d.source == "process"));
+        assert!(!rep.notes.iter().any(|n| n.contains("approximated")), "{:?}", rep.notes);
+    }
+
+    #[test]
+    fn gather_processes_fall_back_without_readlink() {
+        // Agent without host_fs_readlink: argv[0], PWD and the cgroup.
+        let mut h = readlink_host();
+        h.no_readlink = true;
+        let rep = gather(&mut h, &Excludes::defaults(), &mut Budget::unlimited());
+        // 42 resolves against the stale PWD, 43 (cgroup looks like the
+        // host) is taken at its word, 44 has nothing absolute, 45 is
+        // judged by its title (missing), 46 looks like a container.
+        assert_eq!(derived(&rep), vec!["/home/u/stale", "/app"], "{:?}", rep.notes);
+        assert!(rep.notes.iter().any(|n| n.contains("2 of 2 processes could not be read")), "{:?}", rep.notes);
+    }
+
+    #[test]
+    fn gather_processes_fall_back_per_process() {
+        // Another user's process under an unprivileged agent: its links
+        // are unreadable, the rest still use readlink.
+        let mut h = readlink_host();
+        for l in ["exe", "cwd", "ns/mnt"] {
+            h.readlink_denied.insert(format!("/proc/42/{l}"));
+        }
+        let rep = gather(&mut h, &Excludes::defaults(), &mut Budget::unlimited());
+        assert_eq!(derived(&rep), vec!["/home/u/stale", "/opt/svc", "/srv/old", "/srv/hostns"], "{:?}", rep.notes);
+        assert!(rep.notes.iter().any(|n| n.contains("1 of 4 processes could not be read")), "{:?}", rep.notes);
+
+        // The ns link is unreadable but the cgroup names a container:
+        // still skipped.
+        let mut h = readlink_host();
+        h.readlink_denied.insert("/proc/46/ns/mnt".into());
+        let rep = gather(&mut h, &Excludes::defaults(), &mut Budget::unlimited());
+        assert!(!derived(&rep).contains(&"/srv/hostns"), "{:?}", derived(&rep));
     }
 }

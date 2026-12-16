@@ -24,6 +24,13 @@ import (
 // the entry budget the only one and the run deterministic.
 func sourceSysConfigAudit(t *testing.T, root, configJSON string) (*plugin.Registry, plugin.Paths) {
 	t.Helper()
+	return sourceSysConfigAuditGrant(t, []string{root}, configJSON)
+}
+
+// sourceSysConfigAuditGrant is sourceSysConfigAudit with the fs.read
+// grant narrowed to the given paths.
+func sourceSysConfigAuditGrant(t *testing.T, grantPaths []string, configJSON string) (*plugin.Registry, plugin.Paths) {
+	t.Helper()
 	src := filepath.Join("..", "..", "..", "examples", "plugins", "system", "sys-config-audit")
 	wasm, err := os.ReadFile(filepath.Join(src, "target", "wasm32-unknown-unknown", "release", "sys_config_audit.wasm"))
 	if err != nil {
@@ -42,7 +49,11 @@ func sourceSysConfigAudit(t *testing.T, root, configJSON string) (*plugin.Regist
 	if !grant.Match(manifest) {
 		t.Fatal("fs.read block not found in plugin.yaml")
 	}
-	manifest = grant.ReplaceAll(manifest, []byte("fs.read:\n    paths:\n      - "+root+"\n"))
+	block := "fs.read:\n    paths:\n"
+	for _, p := range grantPaths {
+		block += "      - " + p + "\n"
+	}
+	manifest = grant.ReplaceAll(manifest, []byte(block))
 
 	paths := plugin.NewPaths(t.TempDir())
 	sk, pk, err := plugin.GenerateKeyPair()

@@ -1,7 +1,7 @@
 api_version: 1
 id: com.platypus.sys-config-audit
 name: Config audit (system)
-version: 3.1.0
+version: 3.1.1
 author:
   name: Platypus
   email: dev@example.com
@@ -40,12 +40,16 @@ description: |
        /usr/local/etc/nginx), apache DocumentRoot (/etc/apache2,
        /etc/httpd, /usr/local/etc/apache24), systemd WorkingDirectory/
        ExecStart (/etc/systemd/system/*.service), running processes
-       (/proc/<pid>/cmdline paths; PWD from environ for relative
-       scripts, as the host has no readlink for /proc/<pid>/cwd), docker
-       bind mounts (/var/lib/docker/containers/*/{hostconfig,config.v2}
-       .json), docker-compose volumes found during the walk, and paths
-       in /etc/crontab, /etc/cron.d, /var/spool/cron. System paths,
-       container processes and home roots are ignored; at most 256.
+       (/proc/<pid>/exe, and /proc/<pid>/cwd for relative scripts, read
+       with host_fs_readlink; path arguments from /proc/<pid>/cmdline;
+       where the links cannot be read, argv[0] and PWD from environ
+       instead), docker bind mounts
+       (/var/lib/docker/containers/*/{hostconfig,config.v2}.json),
+       docker-compose volumes found during the walk, and paths in
+       /etc/crontab, /etc/cron.d, /var/spool/cron. System paths, home
+       roots and processes in another mount namespace (containers:
+       /proc/<pid>/ns/mnt, or the cgroup when that cannot be read) are
+       ignored; at most 256.
     2. webapp.extra_roots from the config.
     3. /var/www, /srv, /opt          (when webapp.broad_walk)
     4. /root and /home/*             (when webapp.broad_walk)
@@ -114,7 +118,8 @@ rpc:
 #   /home, /root  — per-user history, dotfiles, ssh keys; home tier of
 #                   the webapp walk
 #   /etc          — db config; nginx / apache / systemd / cron evidence
-#   /proc         — env scanner, process evidence, /proc/uptime clock
+#   /proc         — env scanner, process evidence (incl. the exe, cwd
+#                   and ns/mnt links), /proc/uptime clock
 #   /var/www, /srv, /opt
 #                 — standard webapp roots
 #   /usr/local/etc — non-distro database and web server installs
