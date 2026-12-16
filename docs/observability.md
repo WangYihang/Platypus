@@ -14,6 +14,11 @@ on both.
 * [Tracing](#tracing) (OpenTelemetry: Tempo, Jaeger, any OTLP backend)
 * [Profiling](#profiling) (pprof, Pyroscope, Grafana Alloy)
 
+For a ready-made local stack (Prometheus, Grafana with dashboards,
+Loki, Tempo and Pyroscope, wired to the server), see the
+`observability` profile in [Docker Compose](deploy-compose.md#observability-profile).
+The dashboards are in `deploy/grafana/dashboards`.
+
 ## Listeners
 
 | Listener | Address | Serves |
@@ -177,7 +182,7 @@ example) are written the same way; nothing goes to stderr.
 | Flag | Env | Default | Meaning |
 |---|---|---|---|
 | `--log-level` | `PLATYPUS_LOG_LEVEL` | `info` | Minimum level of the server's own lines. Forwarded agent lines follow each project's forwarding level instead. |
-| `--log-file` | `PLATYPUS_LOG_FILE` | empty | Also write the same JSON to this file (mode 0600). Empty means stdout only. The Docker image and `docker-compose.yml` set it empty. |
+| `--log-file` | `PLATYPUS_LOG_FILE` | empty | Also write the same JSON to this file (mode 0600). Empty means stdout only. The Docker image and the Compose files set it empty. |
 | `--log-file-max-size` | `PLATYPUS_LOG_FILE_MAX_SIZE` | `100` | Rotate the file once it would grow past this many MiB. |
 | `--log-file-max-backups` | `PLATYPUS_LOG_FILE_MAX_BACKUPS` | `5` | Rotated copies to keep: `<file>.1` is the newest, `<file>.5` the oldest. `0` keeps none. |
 

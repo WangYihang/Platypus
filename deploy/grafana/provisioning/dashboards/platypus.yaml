@@ -1,0 +1,15 @@
+# Loads the Platypus dashboards (../../dashboards/*.json) into a
+# "Platypus" folder. Shared by deploy/compose and the Helm chart; point
+# PLATYPUS_DASHBOARDS_DIR at wherever the JSON files are mounted.
+apiVersion: 1
+
+providers:
+  - name: platypus
+    folder: Platypus
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    updateIntervalSeconds: 60
+    options:
+      path: ${PLATYPUS_DASHBOARDS_DIR}
+      foldersFromFilesStructure: false

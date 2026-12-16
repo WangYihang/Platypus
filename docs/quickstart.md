@@ -109,6 +109,8 @@ is in `/var/lib/platypus/bootstrap.secret`.
 - **Container images**: `ghcr.io/wangyihang/platypus-server` and
   `ghcr.io/wangyihang/platypus-agent` (linux/amd64, linux/arm64), tagged
   with the release version; `latest` follows final releases only.
+  [Docker Compose](deploy-compose.md) runs the server image with an
+  optional observability stack and reverse proxy.
 - **Full build** (`task build:full` in a checkout): the agent binaries
   and geo databases are embedded in the server, so it needs no network
   at all. It is larger (the agents for every platform are inside).

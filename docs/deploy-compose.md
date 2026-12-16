@@ -1,0 +1,268 @@
+# Deploying with Docker Compose
+
+`deploy/compose/docker-compose.yml` runs `platypus-server` from the
+released image, with its data on a named volume and the CA
+key-encryption-key (KEK) as a Compose secret. Two optional profiles add
+a local observability stack and a reverse proxy with automatic HTTPS.
+
+| Service | Profile | Published | Purpose |
+|---|---|---|---|
+| `platypus-server` | always | `${PLATYPUS_BIND:-0.0.0.0}:${PLATYPUS_PORT:-9443}` | Web UI, API, agent links, install scripts (TLS) |
+| `prometheus`, `loki`, `tempo`, `pyroscope` | `observability` | no | metrics, logs, traces, profiles |
+| `grafana` | `observability` | `127.0.0.1:${GRAFANA_PORT:-3000}` | dashboards |
+| `caddy` | `proxy` | `80`, `443` | TLS with a publicly trusted certificate |
+
+The server's ops listener (`/metrics`, `/debug/pprof/`, probes on port
+9464) is reachable on the Compose network only, for Prometheus; it is
+never published. For development from a checkout, use
+`docker-compose.dev.yml` at the repository root instead (it builds the
+images and runs the dev agent publisher).
+
+* [Quickstart](#quickstart)
+* [Configuration](#configuration)
+* [Upgrading](#upgrading)
+* [Backup and restore](#backup-and-restore)
+* [Observability profile](#observability-profile)
+* [Reverse proxy profile](#reverse-proxy-profile)
+
+## Quickstart
+
+You need Docker with the Compose plugin (`docker compose version`) and
+`openssl`. Get the `deploy/` directory of the release you run (it holds
+the Compose file, its configuration and the Grafana dashboards):
+
+```bash
+git clone --depth 1 --branch v2.0.0-rc.1 https://github.com/WangYihang/Platypus
+cd Platypus/deploy/compose
+```
+
+1. Settings. Copy the example and set at least `PLATYPUS_EXTERNAL_ADDR`,
+   the `host:port` agents dial. It goes into the server's TLS
+   certificate and every install link.
+
+   ```bash
+   cp .env.example .env
+   echo PLATYPUS_EXTERNAL_ADDR=platypus.example.com:9443 >> .env
+   ```
+
+2. The KEK. It encrypts every project CA private key. The server runs
+   as uid 65532, which must be able to read the file:
+
+   ```bash
+   (umask 077 && mkdir -p secrets && openssl rand -hex 32 > secrets/ca.kek)
+   sudo chown 65532:65532 secrets/ca.kek
+   ```
+
+   Back this file up now, somewhere other than the data volume backups
+   ([below](#backup-and-restore)). Without it the CA keys, and so every
+   enrolled agent, are lost.
+
+3. Start it and wait until it is healthy:
+
+   ```bash
+   docker compose up -d --wait
+   ```
+
+4. Create the first admin. Open `https://<PLATYPUS_EXTERNAL_ADDR>/` and
+   paste the one-time secret:
+
+   ```bash
+   docker compose cp platypus-server:/app/data/bootstrap.secret - | tar -xO
+   ```
+
+   The image has no shell, so `docker compose exec ... cat` does not
+   work; `docker compose cp` does. The file is removed once an admin
+   exists.
+
+`docker compose ps` shows the health status: the healthcheck runs
+`platypus-server healthcheck`, which asks `/readyz` on the ops listener
+(database, migrations, data directory; see
+[observability](observability.md#probe-contract)). Logs are JSON on
+stdout: `docker compose logs -f platypus-server`. The json-file log
+driver keeps 5 files of 50 MB per container.
+
+## Configuration
+
+Settings come from `.env` (see `.env.example`); every server setting in
+the [configuration reference](configuration.md) can also be added
+under `environment:` in an override file. The Compose file fixes the
+ones the container layout depends on: `PLATYPUS_LISTEN=0.0.0.0:9443`,
+`PLATYPUS_METRICS_LISTEN=0.0.0.0:9464`, `PLATYPUS_DATA_DIR=/app/data`
+and `PLATYPUS_CA_KEK_FILE=/run/secrets/platypus_ca_kek`.
+
+| `.env` variable | Default | Meaning |
+|---|---|---|
+| `PLATYPUS_VERSION` | `v2.0.0-rc.1` | Image tag. Pin a release; `latest` only follows final releases ([releasing](releasing.md)). |
+| `PLATYPUS_IMAGE` | `ghcr.io/wangyihang/platypus-server` | Image repository, for a mirror. |
+| `PLATYPUS_EXTERNAL_ADDR` | `localhost:9443` | `host:port` agents dial. |
+| `PLATYPUS_AGENT_HOSTNAMES` | | Other names agents may dial, comma-separated. |
+| `PLATYPUS_BIND`, `PLATYPUS_PORT` | `0.0.0.0`, `9443` | Where the server's port is published on the host. |
+| `PLATYPUS_CA_KEK_SECRET` | `./secrets/ca.kek` | Host file with the KEK. |
+| `PLATYPUS_LOG_LEVEL` | `info` | |
+| `PLATYPUS_PLUGIN_INDEX` | | Marketplace index URL. |
+| `PLATYPUS_RELEASE_URL` | `https://github.com` | Where agent binaries and geo data are fetched from; `off` for none. |
+| `PLATYPUS_CPUS`, `PLATYPUS_MEMORY` | `2`, `2g` | Resource limits. |
+| `COMPOSE_PROFILES` | | `observability`, `proxy`, or both, comma-separated. |
+
+The server container runs as uid 65532 with a read-only root
+filesystem (only `/app/data` and a small `/tmp` are writable), no
+capabilities and `no-new-privileges`. It restarts unless stopped, and
+gets 40 s to drain connections on `docker compose stop`.
+
+Other secrets work the same way as the KEK: add a Compose secret and
+point the setting's `_FILE` variant at it. For example, in
+`docker-compose.override.yml` next to the Compose file (Compose reads
+it automatically):
+
+```yaml
+services:
+  platypus-server:
+    secrets: [llm_api_key]
+    environment:
+      PLATYPUS_LLM_API_KEY_FILE: /run/secrets/llm_api_key
+secrets:
+  llm_api_key:
+    file: ./secrets/llm_api_key   # chown 65532 like ca.kek
+```
+
+## Upgrading
+
+1. Read the [changelog](../CHANGELOG.md) between your version and the
+   new one, and [back up](#backup-and-restore) the data volume.
+2. Use the `deploy/` directory of the new release (configuration and
+   dashboards may have changed), keeping your `.env` and `secrets/`.
+3. Set `PLATYPUS_VERSION` in `.env` to the new tag, then:
+
+   ```bash
+   docker compose pull
+   docker compose up -d --wait
+   ```
+
+Database migrations run at start; `/readyz`, and so the healthcheck,
+fails until they have. Agents reconnect on their own. Migrations only
+go forward: to go back to an older version, restore the backup taken
+before the upgrade.
+
+## Backup and restore
+
+Two things make a complete backup, and they belong in **different**
+places: the data volume (database, recordings, TLS key, link keys) and
+the KEK. Whoever holds both can decrypt every CA private key; whoever
+loses the KEK loses the CA keys.
+
+The volume is `platypus_platypus_data` (Compose project `platypus`).
+Stop the server for a consistent copy of the SQLite database:
+
+```bash
+docker compose stop platypus-server
+docker run --rm -v platypus_platypus_data:/data:ro -v "$PWD":/backup alpine:3.22 \
+  tar czf /backup/platypus-data-$(date +%F).tar.gz -C /data .
+docker compose start platypus-server
+```
+
+Restore into a fresh volume, with the KEK the backup was made with in
+`secrets/ca.kek`:
+
+```bash
+docker compose down
+docker volume rm platypus_platypus_data
+docker compose up --no-start
+docker run --rm -v platypus_platypus_data:/data -v "$PWD":/backup:ro alpine:3.22 \
+  tar xzpf /backup/platypus-data-2026-12-16.tar.gz -C /data
+docker compose up -d --wait
+```
+
+## Observability profile
+
+The `observability` profile adds Prometheus, Loki, Tempo, Pyroscope and
+Grafana, preconfigured for this server. Turn it on in `.env`:
+
+```bash
+COMPOSE_PROFILES=observability
+PLATYPUS_OBSERVABILITY=1
+```
+
+and run `docker compose up -d --wait`. (One-off: `PLATYPUS_OBSERVABILITY=1
+docker compose --profile observability up -d`.)
+
+| Signal | Path | Server setting |
+|---|---|---|
+| Metrics | Prometheus scrapes `platypus-server:9464/metrics` every 15 s | always on |
+| Traces | OTLP/HTTP to Tempo | `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://tempo:4318/v1/traces` |
+| Logs | OTLP/HTTP to Loki's native OTLP endpoint; the server's lines and the lines agents forward | `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT=http://loki:3100/otlp/v1/logs` |
+| Profiles | pushed to Pyroscope every 15 s | `PLATYPUS_PYROSCOPE_URL=http://pyroscope:4040` |
+
+`PLATYPUS_OBSERVABILITY=1` fills in the three server settings in the
+right column; each stays off while empty. Setting one of them in `.env`
+yourself wins, so the server can send a signal to another backend
+(Grafana Cloud, an OpenTelemetry Collector) with or without the
+profile. `OTEL_RESOURCE_ATTRIBUTES` (default
+`deployment.environment.name=production`) is passed through; for other
+`OTEL_*` settings, such as sampling, use an override file. See
+[observability](observability.md) for every variable.
+
+Grafana listens on `127.0.0.1:3000` (`GRAFANA_PORT`); reach it with
+`ssh -L 3000:127.0.0.1:3000 <host>`. The first login is `admin`/`admin`
+(or `GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD`) and asks for a new
+password. The **Platypus** folder holds two dashboards:
+
+- **Platypus / Server**: HTTP traffic, latency and errors, agent links,
+  server-to-agent RPC rates, errors and latency, plugin calls,
+  resumable jobs, log ingest and drops, the database, the Go runtime,
+  and the server's log lines.
+- **Platypus / Fleet**: enrolled and connected agents by OS and
+  version, link churn, plugin and RPC usage, agent log forwarding and
+  drops, and the lines agents forward, with the hosts that log the most
+  warnings and errors.
+
+In Grafana, log lines link to their trace (`trace_id`) and traces to
+their log lines. In Loki, `service`
+(`platypus-server` or `platypus-agent`) and `source` (`agent` or
+`plugin`) are stream labels next to `service_name`; `project`,
+`hostname`, `host_id`, `agent_id` and `plugin` are structured metadata,
+for example:
+
+```logql
+{service_name="platypus-server", service="platypus-agent"} | hostname="web-01"
+```
+
+Retention is 15 days in Prometheus (`PROMETHEUS_RETENTION`) and 14 days
+in Loki and Tempo; each keeps its data on its own named volume. Only
+the server's own metrics are scraped: agents serve metrics only when
+their `--metrics-listen` is set, on their own hosts.
+
+The Grafana provisioning (`deploy/grafana/provisioning`) and dashboards
+(`deploy/grafana/dashboards`) are shared with the Helm chart. The
+datasource file reads its URLs from `PLATYPUS_PROMETHEUS_URL`,
+`PLATYPUS_LOKI_URL`, `PLATYPUS_TEMPO_URL` and `PLATYPUS_PYROSCOPE_URL`
+in Grafana's environment, and the dashboards pick their datasources
+through variables that default to the provisioned UIDs (`prometheus`,
+`loki`), so they also work with an existing Grafana: import the JSON
+and choose the datasources at the top of each dashboard.
+
+## Reverse proxy profile
+
+The `proxy` profile puts [Caddy](https://caddyserver.com) in front of
+the server. Caddy gets a publicly trusted certificate for
+`PLATYPUS_DOMAIN` from Let's Encrypt (ports 80 and 443 must reach this
+machine and the name must resolve to it) and forwards everything,
+agent WebSockets included, to the server. Agent links stay end-to-end
+encrypted inside their Noise session, whatever the proxy sees
+([agent links](agent-link.md#running-behind-a-tls-terminating-proxy)).
+
+```bash
+COMPOSE_PROFILES=proxy
+PLATYPUS_DOMAIN=platypus.example.com
+PLATYPUS_EXTERNAL_ADDR=platypus.example.com:443
+PLATYPUS_BIND=127.0.0.1        # the server's own port stays private
+```
+
+Install commands generated after the change use the new address;
+reinstall agents enrolled against the old one.
+
+Caddy reaches the server over the Compose network with the server's
+own (self-signed) TLS and does not verify that hop
+(`deploy/compose/config/Caddyfile`). To drop TLS on it instead, set
+`PLATYPUS_LISTEN_PLAIN: "1"` on the server in an override file and
+change the `reverse_proxy` target to `http://platypus-server:9443`;
+agent-to-agent mesh links to the server then stop working.

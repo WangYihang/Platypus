@@ -1,0 +1,62 @@
+# Grafana datasources for the Platypus dashboards, shared by
+# deploy/compose (observability profile) and the Helm chart.
+#
+# The dashboards in ../../dashboards select their datasources by these
+# UIDs (as the defaults of their ds_* variables), so keep them stable.
+# Grafana expands the ${PLATYPUS_*_URL} variables from its environment
+# when it loads this file; set them on the Grafana container.
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: ${PLATYPUS_PROMETHEUS_URL}
+    isDefault: true
+    jsonData:
+      httpMethod: POST
+      timeInterval: 15s
+
+  - name: Loki
+    uid: loki
+    type: loki
+    access: proxy
+    url: ${PLATYPUS_LOKI_URL}
+    jsonData:
+      maxLines: 1000
+      # Log lines carry trace_id while a span is active: link them to Tempo.
+      derivedFields:
+        - name: trace_id
+          datasourceUid: tempo
+          matcherType: label
+          matcherRegex: trace_id
+          url: "$${__value.raw}"
+          urlDisplayLabel: View trace
+
+  - name: Tempo
+    uid: tempo
+    type: tempo
+    access: proxy
+    url: ${PLATYPUS_TEMPO_URL}
+    jsonData:
+      tracesToLogsV2:
+        datasourceUid: loki
+        spanStartTimeShift: -5m
+        spanEndTimeShift: 5m
+        filterByTraceID: true
+        tags:
+          - key: service.name
+            value: service_name
+      tracesToMetrics:
+        datasourceUid: prometheus
+      lokiSearch:
+        datasourceUid: loki
+      nodeGraph:
+        enabled: true
+
+  - name: Pyroscope
+    uid: pyroscope
+    type: grafana-pyroscope-datasource
+    access: proxy
+    url: ${PLATYPUS_PYROSCOPE_URL}

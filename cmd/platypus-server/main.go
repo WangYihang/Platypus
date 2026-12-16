@@ -297,10 +297,11 @@ type serverCLI struct {
 
 	Version kong.VersionFlag `help:"Print the version and exit."`
 
-	Serve     struct{}   `cmd:"" default:"1" help:"Run the server (the default when no command is given)."`
-	ConfigCmd configCmd  `cmd:"" name:"config" help:"Inspect the configuration."`
-	LinkKey   linkKeyCmd `cmd:"" name:"link-key" help:"Show or rotate the server's agent-link key."`
-	Install   installCmd `cmd:"" name:"install" help:"Install this binary as a systemd service (Linux) and start it."`
+	Serve     struct{}       `cmd:"" default:"1" help:"Run the server (the default when no command is given)."`
+	ConfigCmd configCmd      `cmd:"" name:"config" help:"Inspect the configuration."`
+	LinkKey   linkKeyCmd     `cmd:"" name:"link-key" help:"Show or rotate the server's agent-link key."`
+	Install   installCmd     `cmd:"" name:"install" help:"Install this binary as a systemd service (Linux) and start it."`
+	Health    healthcheckCmd `cmd:"" name:"healthcheck" help:"Probe the running server's /readyz; exit 0 when ready (for container healthchecks)."`
 }
 
 type configCmd struct {
@@ -335,7 +336,7 @@ func parseFlags() (*serverCLI, string) {
 		exitConfigError(err)
 	}
 	command := kctx.Command()
-	if command != "config print" {
+	if command != "config print" && command != "healthcheck" {
 		if err := cli.Check(); err != nil {
 			exitConfigError(err)
 		}

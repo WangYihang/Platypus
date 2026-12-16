@@ -108,8 +108,8 @@ ENTRYPOINT ["/usr/local/bin/platypus-agent"]
 # shared platypus_data volume at /output/releases/ (mounted by the
 # compose `agent-publisher` sidecar). The platypus-server's LocalStore
 # reads the same path through PLATYPUS_DATA_DIR=/app/data, so a fresh
-# `docker compose up` lands a working enrollment flow without any
-# extra credentials / object store. Not used in production —
+# `docker compose -f docker-compose.dev.yml up` lands a working
+# enrollment flow without any extra credentials / object store. Not used in production —
 # production releases run scripts/release-publish.sh from CI with a
 # vault-stored signing key, then rsync the resulting tree onto the
 # server's data volume.

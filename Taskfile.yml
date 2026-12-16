@@ -165,7 +165,9 @@ tasks:
         go          go vet + golangci-lint (pinned) over the root module
         desktop     go vet over desktop/internal
         ts          tsc --noEmit + oxlint over desktop/frontend
-        docs        tsc over docs/platypus, swagger drift (docs/swagger.* vs swag)
+        docs        tsc over docs/platypus, swagger drift (docs/swagger.* vs swag),
+                    `docker compose config` over the Compose files (skipped
+                    without docker compose)
         complexity  complexity ratchet for Go, TS and Rust (see complexity:check)
     vars:
       ALL: rust go desktop ts docs complexity
@@ -337,6 +339,23 @@ tasks:
       vars: [VERSION]
     cmds:
       - scripts/release.sh "{{.VERSION}}"
+
+  compose:smoke:
+    desc: 'Bring deploy/compose up, reach /readyz, tear it down; PROFILES=observability for the full stack'
+    summary: |
+      Runs deploy/compose/smoke-test.sh under a throwaway project name
+      (everything, volumes included, is removed afterwards). Uses the
+      image docker-compose.yml names; to test a local build:
+        scripts/task image -- server IMAGE_TAG=dev
+        scripts/task compose:smoke IMAGE_TAG=dev
+      PROFILES=observability also checks that Prometheus scrapes the
+      server and that traces, logs and profiles reach Tempo, Loki and
+      Pyroscope. See docs/deploy-compose.md.
+    preconditions:
+      - sh: docker compose version
+        msg: 'docker compose not found: https://docs.docker.com/compose/install/'
+    cmds:
+      - '{{if .IMAGE_TAG}}PLATYPUS_VERSION={{.IMAGE_TAG}} {{end}}SMOKE_PROFILES="{{.PROFILES}}" deploy/compose/smoke-test.sh'
 
   release:snapshot:
     desc: The whole release pipeline with a throwaway key, publishing nothing  [SKIP_IMAGES=1]
@@ -825,6 +844,7 @@ tasks:
     cmds:
       - cd docs/platypus && pnpm run typecheck
       - task: _lint:swagger
+      - deploy/compose/check-config.sh
 
   # Regenerates swagger into build/ and fails when docs/ differs, so a
   # handler annotation change cannot land without `task gen -- swagger`.

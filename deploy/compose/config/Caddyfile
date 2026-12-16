@@ -1,0 +1,15 @@
+# Caddy for the proxy profile: automatic HTTPS for PLATYPUS_DOMAIN in
+# front of platypus-server. Agent links are WebSockets on the same port;
+# Caddy passes them through, and their Noise session stays end-to-end
+# between agent and server (docs/agent-link.md).
+{$PLATYPUS_DOMAIN} {
+	reverse_proxy https://platypus-server:9443 {
+		# The server's own certificate is self-signed. This hop never
+		# leaves the compose network; to drop TLS on it instead, run the
+		# server with PLATYPUS_LISTEN_PLAIN=1 and proxy to
+		# http://platypus-server:9443 (docs/deploy-compose.md).
+		transport http {
+			tls_insecure_skip_verify
+		}
+	}
+}

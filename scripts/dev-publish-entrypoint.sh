@@ -71,7 +71,7 @@ bash scripts/release-publish.sh
 # After agent binaries are signed + published, build the example wasm
 # plugins, sign them with a per-volume dev publisher key, stage them
 # under /output/plugin-marketplace/, and write an index.json the
-# server can refresh from. docker-compose.yml points the server's
+# server can refresh from. docker-compose.dev.yml points the server's
 # PLATYPUS_PLUGIN_INDEX at
 #   file:///app/data/plugin-marketplace/index.json
 # (and --dev auto-detects it), so a fresh `docker compose up` lands a
@@ -203,7 +203,7 @@ echo "→ staged system bundle under $SYSTEM_OUT"
 # (its <data-dir> is mapped to /app/data on the runtime side); the
 # publisher writes /output/plugin-marketplace/... (its mount of the same
 # volume). file:// URLs need to use the SERVER's path so we hard-code
-# /app/data here; docker-compose.yml sets PLATYPUS_PLUGIN_INDEX to the
+# /app/data here; docker-compose.dev.yml sets PLATYPUS_PLUGIN_INDEX to the
 # matching file:// URL.
 echo "→ generating index.json"
 SERVER_BUNDLE_PATH=/app/data/plugin-marketplace \

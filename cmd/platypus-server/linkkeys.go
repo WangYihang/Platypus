@@ -66,6 +66,8 @@ func runSubcommand(cli *serverCLI, command string) (code int, ok bool) {
 		return runInstall(cfg, cli.Install, os.Stdout), true
 	case command == "config print":
 		return runConfigPrint(cfg), true
+	case command == "healthcheck":
+		return runHealthcheck(cfg, cli.Health, os.Stderr), true
 	case strings.HasPrefix(command, "link-key"):
 		return runLinkKey(cfg, strings.TrimSpace(strings.TrimPrefix(command, "link-key")), os.Stdout), true
 	}

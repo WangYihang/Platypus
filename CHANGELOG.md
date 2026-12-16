@@ -58,6 +58,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   that set a KEK source are unaffected; for production keep the KEK off
   the data volume (`platypus-server install` does).
 
+- **#421** The development Compose file moved from `docker-compose.yml`
+  to `docker-compose.dev.yml`: run `docker compose -f
+  docker-compose.dev.yml up` (or set `COMPOSE_FILE`). Production
+  deployments use `deploy/compose` instead.
+
 - **#418** Server logs go to **stdout** (they went to stderr), as JSON
   (including lines from libraries that used Go's default logger), and
   the server no longer writes `./platypus.log` by default:
@@ -139,6 +144,21 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   for final releases) and, once it exists, the Helm chart.
   `task release:snapshot` runs it all with a throwaway key and
   publishes nothing. The Dockerfile cross-compiles under buildx.
+- **#421** Production Docker Compose ([docs/deploy-compose.md](docs/deploy-compose.md)):
+  `deploy/compose/docker-compose.yml` runs the released server image
+  (`PLATYPUS_VERSION`) with a named volume, the KEK as a Compose secret
+  (`PLATYPUS_CA_KEK_FILE`), a `/readyz` healthcheck, a read-only root
+  filesystem and resource limits; the ops listener is reachable only
+  on the Compose network. The `observability` profile adds Prometheus,
+  Grafana, Loki, Tempo and Pyroscope; with `PLATYPUS_OBSERVABILITY=1`
+  the server exports traces, logs and profiles to them. The `proxy`
+  profile adds Caddy with automatic HTTPS. Grafana dashboards
+  (`deploy/grafana/dashboards`: server overview and fleet) and
+  datasource provisioning are shared with the Helm chart.
+  `platypus-server healthcheck` probes `/readyz` for container
+  healthchecks (the image has no shell). `task compose:smoke` brings the
+  stack up and checks it; `task lint -- docs` runs `docker compose
+  config` over both Compose files when Docker is installed.
 
 ### Changes
 

@@ -53,12 +53,21 @@ connect to the same server simultaneously.
 
 ### One-Click Deployment (Recommended)
 
-The fastest way to get a full Platypus system running (including the Server, Web UI, and a MinIO-backed Agent Distributor) is using Docker Compose:
+For production, [`deploy/compose`](./deploy/compose) runs the released
+server image with a named volume, the CA key as a Compose secret, a
+`/readyz` healthcheck, and optional profiles for a local
+observability stack (Prometheus, Grafana, Loki, Tempo, Pyroscope) and
+a Caddy reverse proxy with automatic HTTPS. See
+[docs/deploy-compose.md](./docs/deploy-compose.md).
+
+To try the current source instead, `docker-compose.dev.yml` builds the
+server from this checkout and runs a sidecar that publishes dev-signed
+agent binaries and the example plugins:
 
 ```bash
 git clone https://github.com/WangYihang/Platypus
 cd Platypus
-docker-compose up -d
+docker compose -f docker-compose.dev.yml up -d   # or: export COMPOSE_FILE=docker-compose.dev.yml
 ```
 
 *   **Web UI**: Open `https://localhost:9443` in your browser (the
@@ -67,7 +76,7 @@ docker-compose up -d
 *   **Login**: The `bootstrap_secret` is written to
     `/app/data/bootstrap.secret` inside the container on first boot
     (mode 0600). Read it with
-    `docker compose exec platypus-server cat /app/data/bootstrap.secret`,
+    `docker compose -f docker-compose.dev.yml cp platypus-server:/app/data/bootstrap.secret - | tar -xO`,
     use it once to create the first admin, then delete the file. After
     bootstrap completes the secret is no longer accepted.
 *   **Add Agents**: Click "Add Agent" in the UI to get a one-line
@@ -164,7 +173,8 @@ volume, so a copy of the volume alone cannot decrypt the CA keys. With
 Docker or Kubernetes secrets, mount the key as a file and set
 `PLATYPUS_CA_KEK_FILE` instead; with `PLATYPUS_CA_KEK_GENERATE=1` the
 server creates that file on first start (this is what
-`docker compose up` does). Every setting can also come
+`docker-compose.dev.yml` does; [`deploy/compose`](./docs/deploy-compose.md)
+uses a Compose secret). Every setting can also come
 from a YAML file (`--config`); `platypus-server config print` shows
 the effective configuration with secrets redacted. See
 [`docs/configuration.md`](./docs/configuration.md) for the full

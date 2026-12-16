@@ -1,0 +1,194 @@
+# Production Docker Compose for platypus-server.
+#
+#   cd deploy/compose
+#   cp .env.example .env                      # then edit it
+#   umask 077 && mkdir -p secrets && openssl rand -hex 32 > secrets/ca.kek
+#   sudo chown 65532:65532 secrets/ca.kek     # the server runs as uid 65532
+#   docker compose up -d
+#
+# Profiles (off unless asked for, e.g. COMPOSE_PROFILES=observability in .env):
+#   observability  Prometheus, Grafana, Loki, Tempo and Pyroscope, wired to
+#                  the server. Set PLATYPUS_OBSERVABILITY=1 too, so the server
+#                  exports traces, logs and profiles to them.
+#   proxy          Caddy in front of the server with automatic HTTPS.
+#
+# docs/deploy-compose.md covers upgrades, backups and both profiles.
+# Development from a checkout uses ../../docker-compose.dev.yml instead.
+
+name: platypus
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 50m
+    max-file: "5"
+
+services:
+  platypus-server:
+    image: ${PLATYPUS_IMAGE:-ghcr.io/wangyihang/platypus-server}:${PLATYPUS_VERSION:-v2.0.0-rc.1}
+    restart: unless-stopped
+    # Same uid as the image's distroless `nonroot` user.
+    user: "65532:65532"
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    # The server drains connections for up to 30 s on SIGTERM.
+    stop_grace_period: 40s
+    ports:
+      # Web UI, API, agent links and install scripts (TLS).
+      - "${PLATYPUS_BIND:-0.0.0.0}:${PLATYPUS_PORT:-9443}:9443"
+    # The ops listener (9464: /metrics, /debug/pprof/, probes) is reachable
+    # on the compose network only, for Prometheus. It is never published.
+    expose:
+      - "9464"
+    volumes:
+      - platypus_data:/app/data
+    secrets:
+      - platypus_ca_kek
+    environment:
+      # host:port agents dial; it is in the TLS certificate and every
+      # install link. Set it in .env.
+      PLATYPUS_EXTERNAL_ADDR: ${PLATYPUS_EXTERNAL_ADDR:-localhost:9443}
+      PLATYPUS_AGENT_HOSTNAMES: ${PLATYPUS_AGENT_HOSTNAMES:-}
+      PLATYPUS_LISTEN: 0.0.0.0:9443
+      PLATYPUS_METRICS_LISTEN: 0.0.0.0:9464
+      PLATYPUS_DATA_DIR: /app/data
+      # The CA key-encryption-key, kept off the data volume.
+      PLATYPUS_CA_KEK_FILE: /run/secrets/platypus_ca_kek
+      PLATYPUS_LOG_LEVEL: ${PLATYPUS_LOG_LEVEL:-info}
+      PLATYPUS_PLUGIN_INDEX: ${PLATYPUS_PLUGIN_INDEX:-}
+      PLATYPUS_RELEASE_URL: ${PLATYPUS_RELEASE_URL:-https://github.com}
+      # Telemetry export: each is off while empty. PLATYPUS_OBSERVABILITY=1
+      # points them at the observability profile; set one explicitly to
+      # use another backend instead (docs/observability.md).
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-${PLATYPUS_OBSERVABILITY:+http://tempo:4318/v1/traces}}
+      OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: ${OTEL_EXPORTER_OTLP_LOGS_ENDPOINT:-${PLATYPUS_OBSERVABILITY:+http://loki:3100/otlp/v1/logs}}
+      OTEL_RESOURCE_ATTRIBUTES: ${OTEL_RESOURCE_ATTRIBUTES:-deployment.environment.name=production}
+      PLATYPUS_PYROSCOPE_URL: ${PLATYPUS_PYROSCOPE_URL:-${PLATYPUS_OBSERVABILITY:+http://pyroscope:4040}}
+    healthcheck:
+      # Probes /readyz on the ops listener (database, migrations, data dir).
+      test: ["CMD", "/usr/local/bin/platypus-server", "healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+    deploy:
+      resources:
+        limits:
+          cpus: "${PLATYPUS_CPUS:-2}"
+          memory: ${PLATYPUS_MEMORY:-2g}
+        reservations:
+          memory: 256m
+    logging: *logging
+
+  # ---------- profile: proxy ----------
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    profiles: [proxy]
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      PLATYPUS_DOMAIN: ${PLATYPUS_DOMAIN:-localhost}
+    volumes:
+      - ./config/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      platypus-server:
+        condition: service_healthy
+    logging: *logging
+
+  # ---------- profile: observability ----------
+  # Only Grafana is published, on loopback; reach it over SSH or put it
+  # behind your own proxy. Dashboards and datasources are provisioned
+  # from ../grafana (shared with the Helm chart).
+
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    profiles: [observability]
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION:-15d}
+    volumes:
+      - ./config/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    logging: *logging
+
+  loki:
+    image: grafana/loki:3.7.11
+    profiles: [observability]
+    restart: unless-stopped
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    volumes:
+      - ./config/loki.yaml:/etc/loki/loki.yaml:ro
+      - loki_data:/loki
+    logging: *logging
+
+  tempo:
+    image: grafana/tempo:3.1.2
+    profiles: [observability]
+    restart: unless-stopped
+    command: ["-target=all", "-config.file=/etc/tempo/tempo.yaml"]
+    volumes:
+      - ./config/tempo.yaml:/etc/tempo/tempo.yaml:ro
+      - tempo_data:/var/tempo
+    logging: *logging
+
+  pyroscope:
+    image: grafana/pyroscope:2.5.1
+    profiles: [observability]
+    restart: unless-stopped
+    volumes:
+      - pyroscope_data:/data
+    logging: *logging
+
+  grafana:
+    image: grafana/grafana:13.3.3
+    profiles: [observability]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      # admin/admin asks for a new password at the first login.
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      # Read by ../grafana/provisioning/datasources/platypus.yaml.
+      PLATYPUS_PROMETHEUS_URL: http://prometheus:9090
+      PLATYPUS_LOKI_URL: http://loki:3100
+      PLATYPUS_TEMPO_URL: http://tempo:3200
+      PLATYPUS_PYROSCOPE_URL: http://pyroscope:4040
+      PLATYPUS_DASHBOARDS_DIR: /var/lib/grafana/dashboards/platypus
+    volumes:
+      - ../grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../grafana/dashboards:/var/lib/grafana/dashboards/platypus:ro
+      - grafana_data:/var/lib/grafana
+    depends_on: [prometheus, loki, tempo, pyroscope]
+    logging: *logging
+
+secrets:
+  platypus_ca_kek:
+    # 64 hex characters: openssl rand -hex 32
+    file: ${PLATYPUS_CA_KEK_SECRET:-./secrets/ca.kek}
+
+volumes:
+  platypus_data:
+  caddy_data:
+  caddy_config:
+  prometheus_data:
+  loki_data:
+  tempo_data:
+  pyroscope_data:
+  grafana_data:

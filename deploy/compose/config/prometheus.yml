@@ -1,0 +1,24 @@
+# Prometheus for the observability profile of docker-compose.yml.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # platypus-server's ops listener (PLATYPUS_METRICS_LISTEN=0.0.0.0:9464),
+  # reachable on the compose network only.
+  - job_name: platypus-server
+    static_configs:
+      - targets: ["platypus-server:9464"]
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+  - job_name: loki
+    static_configs:
+      - targets: ["loki:3100"]
+  - job_name: tempo
+    static_configs:
+      - targets: ["tempo:3200"]
+  - job_name: pyroscope
+    static_configs:
+      - targets: ["pyroscope:4040"]
