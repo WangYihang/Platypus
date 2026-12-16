@@ -99,6 +99,12 @@ updates:
       # dependency. Bumping pdfjs-dist on its own puts two copies in the
       # graph; it moves when react-pdf moves.
       - dependency-name: pdfjs-dist
+      # jsdom 31 hands Vitest 5 Blobs it cannot read ("Vitest cannot
+      # read the bytes of a jsdom Blob"), failing archive-download.test.
+      # Hold jsdom on 30 until Vitest ships a fix, then drop this.
+      - dependency-name: jsdom
+        update-types:
+          - version-update:semver-major
 
   - package-ecosystem: npm
     directory: "/e2e"

@@ -5,12 +5,13 @@
 # under internal/webui/dist/ before `go build`. Doing it in a separate
 # stage keeps the Go image free of Node and lets pnpm install cache on
 # the lockfile alone.
-FROM node:22-alpine AS frontend-builder
+FROM node:26-alpine AS frontend-builder
 WORKDIR /fe
 # pnpm via corepack — matches CI's pnpm/action-setup@v6 (version: 10).
 # desktop/frontend/pnpm-lock.yaml is lockfileVersion 9.0, the format
-# pnpm 10 writes natively, so --frozen-lockfile stays strict.
-RUN corepack enable
+# pnpm 10 writes natively, so --frozen-lockfile stays strict. Node 25+
+# no longer bundles corepack, so install it from npm first.
+RUN npm install -g corepack && corepack enable
 COPY desktop/frontend/package.json desktop/frontend/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY desktop/frontend/ ./
@@ -57,7 +58,7 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" \
 RUN mkdir -p /out/data
 
 # Stage 2: Server runtime
-FROM gcr.io/distroless/static-debian12:nonroot AS server
+FROM gcr.io/distroless/static-debian13:nonroot AS server
 WORKDIR /app
 COPY --from=builder /out/platypus-server /usr/local/bin/platypus-server
 # ip2region xdb at <exec dir>/data/ — first hit in the runtime
@@ -71,7 +72,7 @@ EXPOSE 9443
 ENTRYPOINT ["/usr/local/bin/platypus-server"]
 
 # Stage 3: Agent runtime
-FROM gcr.io/distroless/static-debian12:nonroot AS agent
+FROM gcr.io/distroless/static-debian13:nonroot AS agent
 WORKDIR /app
 COPY --from=builder /out/platypus-agent /usr/local/bin/platypus-agent
 USER nonroot:nonroot
