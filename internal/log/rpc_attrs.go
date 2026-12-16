@@ -69,7 +69,13 @@ func RPCRequestAttr(payload any) slog.Attr {
 			"timeout_ms", e.GetTimeoutMs(),
 		)
 	case *v2pb.RpcRequest_ListDir:
-		return slog.Group("request", "path", r.ListDir.GetPath())
+		// The cursor is opaque and may embed a file name; log only
+		// whether one was sent.
+		return slog.Group("request",
+			"path", r.ListDir.GetPath(),
+			"continued", r.ListDir.GetCursor() != "",
+			"limit", r.ListDir.GetLimit(),
+		)
 	case *v2pb.RpcRequest_Stat:
 		return slog.Group("request", "path", r.Stat.GetPath())
 	case *v2pb.RpcRequest_Delete:
@@ -143,6 +149,8 @@ func RPCResponseAttr(payload any) slog.Attr {
 	case *v2pb.RpcResponse_ListDir:
 		return slog.Group("response",
 			"entry_count", len(r.ListDir.GetEntries()),
+			"paged", r.ListDir.GetPaged(),
+			"has_more", r.ListDir.GetNextCursor() != "",
 		)
 	case *v2pb.RpcResponse_Stat:
 		e := r.Stat.GetEntry()

@@ -46,6 +46,20 @@ type rpcTestEnv struct {
 // build requests with newRPCRequest.
 func setupRPCAgent(t *testing.T, agentID string, handler func(*v2pb.RpcRequest) *v2pb.RpcResponse) *rpcTestEnv {
 	t.Helper()
+	return setupRPCAgentStreams(t, agentID, func(s io.ReadWriteCloser) {
+		var req v2pb.RpcRequest
+		if err := link.ReadFrame(s, &req); err != nil {
+			return
+		}
+		resp := handler(&req)
+		_ = link.WriteFrame(s, resp)
+	})
+}
+
+// setupRPCAgentStreams is setupRPCAgent with the agent side of each
+// RPC stream handed to serve as-is (e.g. agent.ServeRPCStream).
+func setupRPCAgentStreams(t *testing.T, agentID string, serve func(io.ReadWriteCloser)) *rpcTestEnv {
+	t.Helper()
 	fixture := newAgentRouteFixture(t, agentID)
 
 	svc := core.NewAgentLinkService()
@@ -78,12 +92,7 @@ func setupRPCAgent(t *testing.T, agentID string, handler func(*v2pb.RpcRequest) 
 			}
 			go func(s io.ReadWriteCloser) {
 				defer s.Close()
-				var req v2pb.RpcRequest
-				if err := link.ReadFrame(s, &req); err != nil {
-					return
-				}
-				resp := handler(&req)
-				_ = link.WriteFrame(s, resp)
+				serve(s)
 			}(stream)
 		}
 	}()

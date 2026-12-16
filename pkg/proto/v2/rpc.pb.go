@@ -813,9 +813,17 @@ func (x *FileEntry) GetSymlinkTarget() string {
 	return ""
 }
 
+// ListDir pages through a directory in name order (#409). A request
+// with only `path` gets the first page at the agent's default size.
 type ListDirRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Path  string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	// cursor resumes a listing from an earlier response's next_cursor.
+	// Opaque; empty = from the start.
+	Cursor string `protobuf:"bytes,2,opt,name=cursor,proto3" json:"cursor,omitempty"`
+	// limit caps the entries returned; 0 = the agent's default (10,000).
+	// The agent clamps larger values to its maximum (10,000).
+	Limit         uint32 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -857,10 +865,33 @@ func (x *ListDirRequest) GetPath() string {
 	return ""
 }
 
+func (x *ListDirRequest) GetCursor() string {
+	if x != nil {
+		return x.Cursor
+	}
+	return ""
+}
+
+func (x *ListDirRequest) GetLimit() uint32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
 type ListDirResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Entries       []*FileEntry           `protobuf:"bytes,1,rep,name=entries,proto3" json:"entries,omitempty"`
-	Error         string                 `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Entries []*FileEntry           `protobuf:"bytes,1,rep,name=entries,proto3" json:"entries,omitempty"`
+	Error   string                 `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
+	// next_cursor is set when the directory holds more entries; send it
+	// back as ListDirRequest.cursor to continue. Only meaningful when
+	// paged is true.
+	NextCursor string `protobuf:"bytes,3,opt,name=next_cursor,json=nextCursor,proto3" json:"next_cursor,omitempty"`
+	// paged is true when the agent honoured cursor/limit, so an empty
+	// next_cursor means the listing reached the end. Agents built before
+	// #409, or running a sys-files-read that cannot page, leave it false:
+	// they ignore cursor and return a single, possibly truncated, page.
+	Paged         bool `protobuf:"varint,4,opt,name=paged,proto3" json:"paged,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -907,6 +938,20 @@ func (x *ListDirResponse) GetError() string {
 		return x.Error
 	}
 	return ""
+}
+
+func (x *ListDirResponse) GetNextCursor() string {
+	if x != nil {
+		return x.NextCursor
+	}
+	return ""
+}
+
+func (x *ListDirResponse) GetPaged() bool {
+	if x != nil {
+		return x.Paged
+	}
+	return false
 }
 
 type StatRequest struct {
@@ -1460,12 +1505,17 @@ const file_rpc_proto_rawDesc = "" +
 	"\x04mode\x18\x02 \x01(\rR\x04mode\x12\x12\n" +
 	"\x04size\x18\x03 \x01(\x03R\x04size\x12&\n" +
 	"\x0fmtime_unix_nano\x18\x04 \x01(\x03R\rmtimeUnixNano\x12%\n" +
-	"\x0esymlink_target\x18\x05 \x01(\tR\rsymlinkTarget\"$\n" +
+	"\x0esymlink_target\x18\x05 \x01(\tR\rsymlinkTarget\"R\n" +
 	"\x0eListDirRequest\x12\x12\n" +
-	"\x04path\x18\x01 \x01(\tR\x04path\"Y\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12\x16\n" +
+	"\x06cursor\x18\x02 \x01(\tR\x06cursor\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\rR\x05limit\"\x90\x01\n" +
 	"\x0fListDirResponse\x120\n" +
 	"\aentries\x18\x01 \x03(\v2\x16.platypus.v2.FileEntryR\aentries\x12\x14\n" +
-	"\x05error\x18\x02 \x01(\tR\x05error\"!\n" +
+	"\x05error\x18\x02 \x01(\tR\x05error\x12\x1f\n" +
+	"\vnext_cursor\x18\x03 \x01(\tR\n" +
+	"nextCursor\x12\x14\n" +
+	"\x05paged\x18\x04 \x01(\bR\x05paged\"!\n" +
 	"\vStatRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\"R\n" +
 	"\fStatResponse\x12,\n" +

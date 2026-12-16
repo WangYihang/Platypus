@@ -41,6 +41,19 @@ func (r *Registry) HasInstalledVersion(pluginID, version string) bool {
 	return ok && e.Version == version
 }
 
+// LoadedVersion returns the version of the loaded plugin `pluginID`,
+// or ok=false when no such plugin is loaded. Bridges use it to tell
+// whether the installed build speaks a newer request shape.
+func (r *Registry) LoadedVersion(pluginID string) (version string, ok bool) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	l, ok := r.plugins[pluginID]
+	if !ok {
+		return "", false
+	}
+	return l.entry.Version, true
+}
+
 // Tail returns the most recent N log lines for one plugin, or
 // (nil, os.ErrNotExist) when the plugin id is unknown.
 func (r *Registry) Tail(pluginID string, n int) ([]*v2pb.PluginLogEntry, error) {

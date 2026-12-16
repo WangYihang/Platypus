@@ -207,22 +207,94 @@ func callOrAbort(c *gin.Context, svc *core.AgentLinkService, req *v2pb.RpcReques
 	return resp
 }
 
+// listDirAgentPageMax is the most entries an agent returns in one
+// list_dir reply: the host_fs_listdir(_page) hard maximum (#403). An
+// agent that cannot page (built before #409, or running a
+// sys-files-read older than 1.0.3) cuts a bigger directory at exactly
+// this many entries without saying so, so a non-paged reply of this
+// size may be incomplete.
+const listDirAgentPageMax = 10_000
+
+// listDirCannotPagePrefix starts the error an agent's list_dir bridge
+// returns when it is asked to continue a listing its plugin cannot
+// page (bridge.ErrListDirCannotPage).
+const listDirCannotPagePrefix = "list_dir_cannot_page"
+
+// listDirResponseJSON is the /fs/list body.
+//
+//   - entries: this page, in the agent's order (name order for agents
+//     that page).
+//   - next_cursor: pass back as ?cursor= for the next page; absent on
+//     the last page and from agents that cannot page.
+//   - paged: the agent honoured cursor/limit. False for older agents,
+//     which return one page and ignore ?cursor=.
+//   - complete: the listing provably reached the end of the directory.
+//     False when there is a next_cursor, and when a non-paging agent
+//     returned exactly listDirAgentPageMax entries (it may have cut the
+//     directory there).
+type listDirResponseJSON struct {
+	Entries    []*RestFileEntry `json:"entries"`
+	NextCursor string           `json:"next_cursor,omitempty"`
+	Paged      bool             `json:"paged"`
+	Complete   bool             `json:"complete"`
+}
+
 func v2RPCListDir(svc *core.AgentLinkService) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		path := c.Query("path")
-		c.Set(activityMetaKey, map[string]any{"path": path})
+		cursor := c.Query("cursor")
+		var limit uint64
+		if s := c.Query("limit"); s != "" {
+			var err error
+			limit, err = strconv.ParseUint(s, 10, 32)
+			if err != nil {
+				c.String(http.StatusBadRequest, "invalid limit %q", s)
+				return
+			}
+		}
+		meta := map[string]any{"path": path}
+		if cursor != "" {
+			meta["continued"] = true
+		}
+		c.Set(activityMetaKey, meta)
 		resp := callOrAbort(c, svc, &v2pb.RpcRequest{
-			Payload: &v2pb.RpcRequest_ListDir{ListDir: &v2pb.ListDirRequest{Path: path}},
+			Payload: &v2pb.RpcRequest_ListDir{ListDir: &v2pb.ListDirRequest{
+				Path:   path,
+				Cursor: cursor,
+				Limit:  uint32(limit),
+			}},
 		})
 		if resp == nil {
 			return
 		}
 		ld := resp.GetListDir()
+		if strings.HasPrefix(ld.Error, listDirCannotPagePrefix) {
+			c.String(http.StatusNotImplemented, "%s", ld.Error)
+			return
+		}
 		if ld.Error != "" {
 			c.String(http.StatusBadGateway, "%s", ld.Error)
 			return
 		}
-		c.JSON(http.StatusOK, gin.H{"entries": EnrichFileEntries(ld.Entries)})
+		// An agent built before #409 drops the cursor and answers with
+		// the first page again; passing that on would duplicate what the
+		// caller already has.
+		if cursor != "" && !ld.Paged {
+			c.String(http.StatusNotImplemented,
+				"%s: this agent cannot continue a directory listing; upgrade the agent", listDirCannotPagePrefix)
+			return
+		}
+		out := listDirResponseJSON{
+			Entries: EnrichFileEntries(ld.Entries),
+			Paged:   ld.Paged,
+		}
+		if ld.Paged {
+			out.NextCursor = ld.NextCursor
+			out.Complete = ld.NextCursor == ""
+		} else {
+			out.Complete = len(ld.Entries) != listDirAgentPageMax
+		}
+		c.JSON(http.StatusOK, out)
 	}
 }
 
