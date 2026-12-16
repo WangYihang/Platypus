@@ -45,6 +45,9 @@ type FakeTransferRecorder struct {
 	created []*storage.FileTransfer
 	updates []TransferProgressUpdate
 	finals  []TransferFinalUpdate
+	// finishCh is closed (and cleared) by the next Finish; see
+	// waitFinals.
+	finishCh chan struct{}
 }
 
 type TransferProgressUpdate struct {
@@ -85,7 +88,42 @@ func (f *FakeTransferRecorder) Finish(_ context.Context, id, status string, byte
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.finals = append(f.finals, TransferFinalUpdate{ID: id, Status: status, Bytes: bytes, Wire: wireBytes, Error: errMsg})
+	if f.finishCh != nil {
+		close(f.finishCh)
+		f.finishCh = nil
+	}
 	return nil
+}
+
+// waitFinals blocks until Finish has been called at least n times and
+// returns a snapshot of the final updates.
+//
+// A test cannot assume Finish has run just because it read the response
+// body to EOF. When a handler sets Content-Length, the client sees EOF
+// as soon as the last byte is flushed, while the handler records the
+// final status only after that, on its way out.
+func (f *FakeTransferRecorder) waitFinals(t *testing.T, n int) []TransferFinalUpdate {
+	t.Helper()
+	deadline := time.After(5 * time.Second)
+	for {
+		f.mu.Lock()
+		if len(f.finals) >= n {
+			out := append([]TransferFinalUpdate(nil), f.finals...)
+			f.mu.Unlock()
+			return out
+		}
+		if f.finishCh == nil {
+			f.finishCh = make(chan struct{})
+		}
+		ch := f.finishCh
+		got := len(f.finals)
+		f.mu.Unlock()
+		select {
+		case <-ch:
+		case <-deadline:
+			t.Fatalf("recorder.Finish called %d times after 5s; want %d", got, n)
+		}
+	}
 }
 
 func setupArchiveAgent(t *testing.T, agentID string,
@@ -508,9 +546,11 @@ func TestFileV2_DownloadTracked(t *testing.T) {
 		t.Errorf("X-Transfer-Id = %q; want ft-test-1", id)
 	}
 
+	// /fs/read sets Content-Length, so the body can hit EOF before the
+	// handler has recorded the final status.
+	finals := a.recorder.waitFinals(t, 1)
 	a.recorder.mu.Lock()
 	created := append([]*storage.FileTransfer(nil), a.recorder.created...)
-	finals := append([]TransferFinalUpdate(nil), a.recorder.finals...)
 	a.recorder.mu.Unlock()
 
 	if len(created) != 1 {
