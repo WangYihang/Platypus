@@ -12,6 +12,7 @@ import Card from "../components/Card";
 import Mono from "../components/Mono";
 import WizardCard from "../components/WizardCard";
 import { bootstrap, login } from "../lib/auth";
+import { readBootstrapSecret } from "../lib/bootstrapLink";
 import { showAdminCreatedToast } from "../lib/bootstrapToast";
 import { defaultServerURL, getServer, listServers } from "../lib/servers";
 import { font, palette, space } from "../layout/theme";
@@ -71,6 +72,9 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
     // persists in the saved server profile after that.
     const defaultURL = pinnedProfile?.url || initialURL || defaultServerURL();
     const hasSavedServers = listServers().length > 0;
+    // A first-admin link (#bootstrap=<secret>) opens the setup tab
+    // pre-filled. Read once: the fragment is stripped on read.
+    const [linkSecret] = useState(() => (pinnedProfile ? null : readBootstrapSecret()));
 
     const loginForm = useForm<LoginFormValues>({
         resolver: zodResolver(loginSchema),
@@ -78,7 +82,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
     });
     const bootstrapForm = useForm<BootstrapFormValues>({
         resolver: zodResolver(bootstrapSchema),
-        defaultValues: { url: defaultURL, secret: "", username: "admin", password: "" },
+        defaultValues: { url: defaultURL, secret: linkSecret ?? "", username: "admin", password: "" },
     });
 
     async function doLogin(v: LoginFormValues) {
@@ -164,7 +168,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                 </div>
 
                 <Card padding={6}>
-                    <Tabs defaultValue="login" className="w-full">
+                    <Tabs defaultValue={linkSecret ? "bootstrap" : "login"} className="w-full">
                         <TabsList className="mb-4 grid w-full grid-cols-2">
                             <TabsTrigger value="login">{t("tabs.login")}</TabsTrigger>
                             <TabsTrigger value="bootstrap">{t("tabs.bootstrap")}</TabsTrigger>
