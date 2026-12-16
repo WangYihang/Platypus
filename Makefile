@@ -34,6 +34,7 @@ IP2REGION_V4 := internal/ipinfo/data/ip2region_v4.xdb
 
 .DEFAULT_GOAL := all
 .PHONY: all build proto test lint fmt vet tidy clean release snapshot help swag \
+        check check-go check-frontend check-docs check-plugins check-vulns \
         hooks pre-commit data data-v6 releases check-deps \
         example-plugins stage-system-plugins \
         desktop-deps desktop-dev desktop-build desktop-test desktop-bindings \
@@ -84,6 +85,8 @@ help:
 	@echo "  make                  data + web UI + binaries (full local dev build)"
 	@echo "  make build            Go binaries only (fast iteration)"
 	@echo "  make check-deps       Survey required + optional toolchain (install hints)"
+	@echo "  make check            Run before pushing: Go vet/lint/tests, frontend, docs"
+	@echo "                        typecheck, plugins, vulnerability scan"
 	@echo ""
 	@echo "Server / agent / CLI:"
 	@echo "  proto                 Regenerate protobuf code"
@@ -148,7 +151,17 @@ $(BIN_PATHS): $(PROTO_V2_OUT)
 test:
 	$(GO) test -race -count=1 -timeout=600s ./...
 
-lint:    ; golangci-lint run ./...
+# Tools run at a pinned version through `go run`, so no global install
+# (or a stale one built by an older Go) gets in the way. The toolchain
+# is pinned too: `go run tool@version` would otherwise build with the
+# older Go the tool's go.mod names, which cannot read this repo's
+# export data.
+GO_TOOLCHAIN          := $(shell sed -n 's/^toolchain //p' go.mod)
+GO_RUN_TOOL            = GOTOOLCHAIN=$(GO_TOOLCHAIN) $(GO) run
+GOLANGCI_LINT_VERSION ?= v2.16.0
+OSV_SCANNER_VERSION   ?= v2.7.1
+
+lint:    ; $(GO_RUN_TOOL) github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION) run ./...
 fmt:     ; $(GO) fmt ./...
 vet:     ; $(GO) vet ./...
 tidy:    ; $(GO) mod tidy
@@ -156,6 +169,40 @@ hooks:       ; pre-commit install
 pre-commit:  ; pre-commit run --all-files
 snapshot:    ; goreleaser build --snapshot --clean
 release:     ; goreleaser release --clean
+
+# ---------- Local check ----------
+# CI does not run for this repo, so `make check` is the gate to run
+# before pushing. It covers what the CI workflows cover, plus the
+# plugins and a dependency vulnerability scan; the slower build-only
+# steps (docs build, desktop package, Docker image) stay separate.
+
+check: check-go check-frontend check-docs check-plugins check-vulns
+	@printf '\033[32m✓ make check passed\033[0m\n'
+
+check-go: vet lint test desktop-test
+
+check-frontend:
+	@$(call require-bin,pnpm,npm i -g pnpm)
+	cd desktop/frontend && pnpm install --frozen-lockfile && pnpm exec tsc --noEmit && pnpm run lint && pnpm test
+
+check-docs:
+	@$(call require-bin,pnpm,npm i -g pnpm)
+	cd docs/platypus && pnpm install --frozen-lockfile && pnpm run typecheck
+
+# Native unit tests plus the wasm build. Dead-code warnings are only
+# real in the wasm build (see the cfg_attr at the top of each lib.rs),
+# and there any warning fails the check.
+check-plugins:
+	@$(call require-bin,cargo,https://rustup.rs/  +  rustup target add wasm32-unknown-unknown)
+	@for d in examples/plugins/*/Cargo.toml examples/plugins/system/*/Cargo.toml; do \
+	  dir=$$(dirname $$d); echo "→ $$(basename $$dir)"; \
+	  (cd $$dir && RUSTFLAGS="-D warnings" cargo build -q --release --target wasm32-unknown-unknown \
+	    && cargo test -q >/dev/null) || exit 1; \
+	done
+
+# Scans every lockfile (Go, pnpm, Cargo) against osv.dev.
+check-vulns:
+	$(GO_RUN_TOOL) github.com/google/osv-scanner/v2/cmd/osv-scanner@$(OSV_SCANNER_VERSION) scan source -r .
 
 SWAG ?= $(shell $(GO) env GOPATH)/bin/swag
 swag:
