@@ -25,6 +25,8 @@ func (o *Options) PostParse() error {
 // loads every *_FILE secret. It has no side effects beyond reading
 // files and must run exactly once per parse.
 func (o *Options) Resolve() error {
+	o.resolveExternalAddr()
+	o.resolveKEKDefault()
 	if err := o.resolveListen(); err != nil {
 		return err
 	}
@@ -42,6 +44,59 @@ func (o *Options) Resolve() error {
 	}
 	o.PyroscopePassword = pw
 	return nil
+}
+
+// DefaultPort is the port of the derived --external-addr default.
+const DefaultPort = "9443"
+
+// ExternalAddrDefaulted is set by Resolve when --external-addr was not
+// given and the server picked one; main logs it so the operator knows
+// which address install links will carry.
+func (o *Options) ExternalAddrDefaulted() bool { return o.externalAddrDefaulted }
+
+// KEKDefaulted reports whether Resolve fell back to generating the KEK
+// at <data-dir>/ca.kek because no KEK source was configured.
+func (o *Options) KEKDefaulted() bool { return o.kekDefaulted }
+
+// resolveExternalAddr derives --external-addr when it is empty: the
+// address of the interface that routes to the internet, else
+// localhost, on DefaultPort. This lets a bare `platypus-server` start;
+// install links then point at that address until it is set explicitly.
+func (o *Options) resolveExternalAddr() {
+	if o.ExternalAddr != "" {
+		return
+	}
+	o.ExternalAddr = net.JoinHostPort(DetectHost(), DefaultPort)
+	o.externalAddrDefaulted = true
+}
+
+// DetectHost returns the IP of the interface the kernel would use to
+// reach the public internet, or "localhost". Dialing UDP only selects
+// a route; no packet is sent.
+func DetectHost() string {
+	conn, err := net.Dial("udp", "192.0.2.1:9") // TEST-NET-1, never answered
+	if err != nil {
+		return "localhost"
+	}
+	defer func() { _ = conn.Close() }()
+	addr, ok := conn.LocalAddr().(*net.UDPAddr)
+	if !ok || addr.IP.IsUnspecified() || addr.IP.IsLoopback() {
+		return "localhost"
+	}
+	return addr.IP.String()
+}
+
+// resolveKEKDefault makes a bare start work: with no --ca-kek,
+// --ca-kek-file or --dev, the KEK is generated at <data-dir>/ca.kek
+// (mode 0600) on first start and reused afterwards. main warns about
+// it, as the key then sits next to the database it protects.
+func (o *Options) resolveKEKDefault() {
+	if o.CAKEK != "" || o.CAKEKFile != "" || o.Dev {
+		return
+	}
+	o.CAKEKFile = o.CAKEKPath()
+	o.CAKEKGenerate = true
+	o.kekDefaulted = true
 }
 
 // resolveListen defaults --listen to 0.0.0.0:<external port>.

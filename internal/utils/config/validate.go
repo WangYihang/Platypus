@@ -33,6 +33,7 @@ func (o *Options) Check() error {
 		o.validateLogFile,
 		o.validateLLMBaseURL,
 		o.validatePluginIndex,
+		o.validateReleaseURL,
 		o.validateDurations,
 		o.validateAgentHostnames,
 		o.validateProfiling,
@@ -160,6 +161,16 @@ func (o *Options) validatePluginIndex() error {
 	}
 	if err := checkURL(o.PluginIndex, "http", "https", "file"); err != nil {
 		return fmt.Errorf("--plugin-index (PLATYPUS_PLUGIN_INDEX) %q: %w", o.PluginIndex, err)
+	}
+	return nil
+}
+
+func (o *Options) validateReleaseURL() error {
+	if o.ReleaseURL == "" || o.ReleaseURL == "off" {
+		return nil
+	}
+	if err := checkURL(o.ReleaseURL, "http", "https"); err != nil {
+		return fmt.Errorf("--release-url (PLATYPUS_RELEASE_URL) %q: %w; or off to disable downloads", o.ReleaseURL, err)
 	}
 	return nil
 }

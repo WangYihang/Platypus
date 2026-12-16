@@ -68,7 +68,7 @@ need it.
 | Flag | Environment variable | Default | Description |
 | --- | --- | --- | --- |
 | `--config` | `PLATYPUS_CONFIG` |  | Optional YAML config file. Keys are setting names (e.g. external-addr or external_addr). Precedence: flag &gt; env &gt; config file &gt; default. |
-| `--external-addr` (required) | `PLATYPUS_EXTERNAL_ADDR` |  | Address agents reach (drives TLS cert SAN). For deployments behind NAT or DNS this differs from --listen. |
+| `--external-addr` | `PLATYPUS_EXTERNAL_ADDR` |  | Address agents reach (drives TLS cert SAN). For deployments behind NAT or DNS this differs from --listen. Empty: &lt;this host's primary IP&gt;:9443 (localhost:9443 when there is no route), logged at startup; set it explicitly for anything but a first try. |
 | `--data-dir` | `PLATYPUS_DATA_DIR` | `./data` | Persistent state root: SQLite DB, recordings, release artifacts, optional TLS cert. |
 | `--listen` | `PLATYPUS_LISTEN` |  | Bind address. Defaults to 0.0.0.0:&lt;port-of-external-addr&gt;. |
 | `--listen-plain` | `PLATYPUS_LISTEN_PLAIN` |  | Serve plain HTTP (no TLS) on --listen, for a trusted TLS-terminating reverse proxy, Ingress or CDN in front of the server. Agent links and enrollment stay end-to-end encrypted (Noise, pinned server key); the Web UI and API rely on the proxy for TLS. Agent-to-agent mesh links to the server need the server's own TLS and do not work in this mode. Only bind it where nothing but the proxy can connect. |
@@ -87,11 +87,12 @@ need it.
 | `--log-file-max-backups` | `PLATYPUS_LOG_FILE_MAX_BACKUPS` | `5` | Rotated --log-file copies to keep (&lt;file&gt;.1 is the newest). 0 keeps none. |
 | `--plugin-index` | `PLATYPUS_PLUGIN_INDEX` |  | Plugin marketplace index URL (https://, http:// or file://). Empty = no marketplace; the Marketplace tab stays empty. |
 | `--plugin-index-refresh-interval` | `PLATYPUS_PLUGIN_INDEX_REFRESH_INTERVAL` | `15m` | How often the marketplace index is re-fetched. 0 disables the periodic refresh (manual refresh keeps working). |
+| `--release-url` | `PLATYPUS_RELEASE_URL` | `https://github.com` | Where the official release of this server's version is fetched from (&lt;url&gt;/&lt;repo&gt;/releases/download/&lt;version&gt;/): agent binaries for install links and self-upgrade, and the ip2region geo databases. Every file is checked against the release's checksums and their Ed25519 signature before use, and cached under &lt;data-dir&gt;. A mirror with the same layout works. Agent binaries under &lt;data-dir&gt;/releases or embedded in a full build take precedence. off disables downloads. |
 | `--llm-base-url` | `PLATYPUS_LLM_BASE_URL` | `https://api.openai.com/v1` | OpenAI-compatible API base URL used to summarise terminal recordings. |
 | `--llm-api-key` | `PLATYPUS_LLM_API_KEY` |  | **secret** API key for --llm-base-url. Empty disables recording summaries. |
 | `--llm-api-key-file` | `PLATYPUS_LLM_API_KEY_FILE` |  | Read --llm-api-key from this file (trailing newline trimmed). Mutually exclusive with --llm-api-key. |
 | `--llm-model` | `PLATYPUS_LLM_MODEL` | `gpt-4o-mini` | Model name sent to --llm-base-url. |
-| `--ca-kek` | `PLATYPUS_CA_KEK` |  | **secret** 32-byte CA private-key encryption key, hex-encoded (64 chars; generate with: openssl rand -hex 32). Required unless --ca-kek-file or --dev is used. |
+| `--ca-kek` | `PLATYPUS_CA_KEK` |  | **secret** 32-byte CA private-key encryption key, hex-encoded (64 chars; generate with: openssl rand -hex 32). With no --ca-kek, --ca-kek-file or --dev the server creates &lt;data-dir&gt;/ca.kek on first start and warns; production deployments should keep the key off the data volume. |
 | `--ca-kek-file` | `PLATYPUS_CA_KEK_FILE` |  | Read --ca-kek from this file (trailing newline trimmed). Mutually exclusive with --ca-kek. |
 | `--ca-kek-generate` | `PLATYPUS_CA_KEK_GENERATE` |  | When --ca-kek-file does not exist yet, create it (mode 0600) with a fresh random key on first start. Keep that file off the data volume in production: whoever reads both can decrypt every CA private key. |
 | `--dev` | `PLATYPUS_DEV` |  | Development mode: accepts cross-origin WebSocket upgrades (Vite dev server), falls back to &lt;data-dir&gt;/ca.kek for the CA key and auto-detects &lt;data-dir&gt;/plugin-marketplace/index.json. Never enable in production. |

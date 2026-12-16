@@ -77,13 +77,22 @@ func clearEnv(t *testing.T) {
 	}
 }
 
-// L0: external_addr is the only required field. A blank env should
-// fail at parse time so operators see the missing value loudly
-// instead of booting with an empty cert SAN.
-func TestParseRequiresExternalAddr(t *testing.T) {
-	_, err := parseFromEnv(t, nil)
-	if err == nil {
-		t.Fatal("parse with no env should fail; PLATYPUS_EXTERNAL_ADDR is required")
+// L0: nothing is required. A bare start derives --external-addr
+// (<detected host>:9443) and --listen from it, and flags both defaults.
+func TestParseDefaultsExternalAddr(t *testing.T) {
+	opts, err := parseFromEnv(t, nil)
+	if err != nil {
+		t.Fatalf("parse with no env: %v", err)
+	}
+	host, port, err := net.SplitHostPort(opts.ExternalAddr)
+	if err != nil || host == "" || port != config.DefaultPort {
+		t.Fatalf("ExternalAddr = %q; want <host>:%s", opts.ExternalAddr, config.DefaultPort)
+	}
+	if !opts.ExternalAddrDefaulted() {
+		t.Error("ExternalAddrDefaulted = false for a derived address")
+	}
+	if opts.Listen != "0.0.0.0:"+config.DefaultPort {
+		t.Errorf("Listen = %q", opts.Listen)
 	}
 }
 

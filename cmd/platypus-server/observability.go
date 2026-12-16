@@ -18,7 +18,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/telemetry"
 	"github.com/WangYihang/Platypus/internal/utils/config"
-	"github.com/WangYihang/Platypus/internal/utils/update"
+	"github.com/WangYihang/Platypus/pkg/version"
 )
 
 // dataDirProbeTTL caches the data-dir writability probe so frequent
@@ -57,7 +57,7 @@ func setupObservability(ctx context.Context, cfg *config.Options, db *storage.DB
 		return nil, err
 	}
 	reg := metrics.Register(metrics.Deps{
-		Version:         update.Version,
+		Version:         version.Version,
 		DB:              db,
 		DBPath:          cfg.DBPath(),
 		ConnectedAgents: agents.Count,
@@ -80,12 +80,12 @@ const telemetryShutdownTimeout = 5 * time.Second
 // function that flushes and stops both. Invalid OTEL_* settings or a
 // push that cannot start stop the server: the operator asked for it.
 func startTelemetry(ctx context.Context, cfg *config.Options) func() {
-	tracing, err := telemetry.SetupTracing(ctx, telemetry.ServiceServer, update.Version)
+	tracing, err := telemetry.SetupTracing(ctx, telemetry.ServiceServer, version.Version)
 	if err != nil {
 		log.Error("tracing: %v", err)
 		os.Exit(1)
 	}
-	stopProfiling, err := telemetry.StartProfiling(cfg.Profiling(telemetry.ServiceServer, update.Version))
+	stopProfiling, err := telemetry.StartProfiling(cfg.Profiling(telemetry.ServiceServer, version.Version))
 	if err != nil {
 		log.Error("profiling: %v", err)
 		os.Exit(1)
@@ -111,7 +111,7 @@ func startTelemetry(ctx context.Context, cfg *config.Options) func() {
 // and makes every server line, and every line agents forward, go to
 // it besides stdout. Invalid settings stop the server.
 func startLogExport(ctx context.Context) *telemetry.LogExport {
-	exp, err := telemetry.SetupLogExport(ctx, telemetry.ServiceServer, update.Version)
+	exp, err := telemetry.SetupLogExport(ctx, telemetry.ServiceServer, version.Version)
 	if err != nil {
 		log.Error("log export: %v", err)
 		os.Exit(1)

@@ -161,14 +161,28 @@ func TestCAKEKGenerate(t *testing.T) {
 	}
 }
 
-// Without any KEK source the server refuses to start, unless --dev.
-func TestKEKRequiredOutsideDev(t *testing.T) {
-	_, err := parseArgs(t, []string{"--external-addr", "a:1"}, nil)
-	if !errors.Is(err, config.ErrInvalid) || !strings.Contains(err.Error(), "PLATYPUS_CA_KEK_FILE") {
-		t.Fatalf("want actionable ErrInvalid, got %v", err)
+// Without any KEK source the server generates <data-dir>/ca.kek on
+// first start (and says so); --dev keeps its own fallback.
+func TestKEKDefaultsToDataDir(t *testing.T) {
+	dir := t.TempDir()
+	opts, err := parseArgs(t, []string{"--external-addr", "a:1", "--data-dir", dir}, nil)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
 	}
-	if _, err := parseArgs(t, []string{"--external-addr", "a:1", "--dev"}, nil); err != nil {
-		t.Errorf("--dev should allow the on-disk fallback: %v", err)
+	if !opts.KEKDefaulted() || !opts.CAKEKGenerate || opts.CAKEKFile != opts.CAKEKPath() {
+		t.Fatalf("want generate at %s; got file=%q generate=%v defaulted=%v",
+			opts.CAKEKPath(), opts.CAKEKFile, opts.CAKEKGenerate, opts.KEKDefaulted())
+	}
+	dev, err := parseArgs(t, []string{"--external-addr", "a:1", "--dev"}, nil)
+	if err != nil {
+		t.Fatalf("--dev: %v", err)
+	}
+	if dev.KEKDefaulted() || dev.CAKEKFile != "" {
+		t.Errorf("--dev should keep its own fallback, got file=%q", dev.CAKEKFile)
+	}
+	explicit, err := parseArgs(t, []string{"--external-addr", "a:1", "--ca-kek", strings.Repeat("ab", 32)}, nil)
+	if err != nil || explicit.KEKDefaulted() {
+		t.Errorf("explicit --ca-kek: err=%v defaulted=%v", err, explicit.KEKDefaulted())
 	}
 }
 

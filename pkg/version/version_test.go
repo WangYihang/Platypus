@@ -1,0 +1,52 @@
+package version
+
+import "testing"
+
+func TestDevVersion(t *testing.T) {
+	cases := []struct {
+		rev   string
+		dirty bool
+		want  string
+	}{
+		{"", false, "v0.0.0-dev"},
+		{"0123456789abcdef0123", false, "v0.0.0-dev+0123456789ab"},
+		{"abc", true, "v0.0.0-dev+abc.dirty"},
+	}
+	for _, c := range cases {
+		if got := devVersion(c.rev, c.dirty); got != c.want {
+			t.Errorf("devVersion(%q, %v) = %q, want %q", c.rev, c.dirty, got, c.want)
+		}
+	}
+}
+
+func TestFillKeepsInjectedValues(t *testing.T) {
+	saved := [3]string{Version, Commit, Date}
+	t.Cleanup(func() { Version, Commit, Date = saved[0], saved[1], saved[2] })
+
+	Version, Commit, Date = "v2.0.0-rc.1", "deadbeef", "2026-01-02T03:04:05Z"
+	fill("cafef00d", "2020-01-01T00:00:00Z", true)
+	if Version != "v2.0.0-rc.1" || Commit != "deadbeef" || Date != "2026-01-02T03:04:05Z" {
+		t.Fatalf("injected values overwritten: %q %q %q", Version, Commit, Date)
+	}
+
+	Version, Commit, Date = DevVersion, "", ""
+	fill("cafef00d", "2020-01-01T00:00:00Z", false)
+	if Version != "v0.0.0-dev+cafef00d" || Commit != "cafef00d" || Date != "2020-01-01T00:00:00Z" {
+		t.Fatalf("dev fill = %q %q %q", Version, Commit, Date)
+	}
+
+	Version, Commit, Date = DevVersion, "", ""
+	fill("", "", false)
+	if Version != DevVersion || Commit != "unknown" || Date == "" {
+		t.Fatalf("no-vcs fill = %q %q %q", Version, Commit, Date)
+	}
+}
+
+func TestIsDevAndPrerelease(t *testing.T) {
+	if !IsDev("v0.0.0-dev+abc") || !IsDev("") || IsDev("v2.0.0-rc.1") {
+		t.Error("IsDev misclassifies")
+	}
+	if !IsPrerelease("v2.0.0-rc.1") || IsPrerelease("v2.0.0") || IsPrerelease("v2.0.0+meta-data") {
+		t.Error("IsPrerelease misclassifies")
+	}
+}

@@ -37,7 +37,6 @@ import (
 	"github.com/WangYihang/Platypus/internal/api"
 	"github.com/WangYihang/Platypus/internal/app"
 	"github.com/WangYihang/Platypus/internal/core"
-	"github.com/WangYihang/Platypus/internal/core/artifact"
 	corepluginpkg "github.com/WangYihang/Platypus/internal/core/plugin"
 	"github.com/WangYihang/Platypus/internal/cryptobox"
 	"github.com/WangYihang/Platypus/internal/enrollment"
@@ -56,8 +55,8 @@ import (
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/utils/config"
-	"github.com/WangYihang/Platypus/internal/utils/update"
 	"github.com/WangYihang/Platypus/internal/webui"
+	"github.com/WangYihang/Platypus/pkg/version"
 
 	// Import the generated OpenAPI docs so `swag init`'s output is wired
 	// into the binary. The swagger UI handler in internal/api looks up
@@ -68,8 +67,9 @@ import (
 const shutdownTimeout = 30 * time.Second
 
 func main() {
-	cfg, command := parseFlags()
-	if code, ok := runSubcommand(cfg, command); ok {
+	cli, command := parseFlags()
+	cfg := &cli.Options
+	if code, ok := runSubcommand(cli, command); ok {
 		os.Exit(code)
 	}
 	// JSON to stdout, plus the rotating --log-file when one is set.
@@ -77,7 +77,7 @@ func main() {
 	hostname, _ := os.Hostname()
 	log.SetBaseFields(
 		"service", "platypus-server",
-		"version", update.Version,
+		"version", version.Version,
 		"hostname", hostname,
 	)
 	log.SetLevel(cfg.LogLevel)
@@ -86,7 +86,7 @@ func main() {
 		log.L.Warn("log_file_open_failed", "path", cfg.LogFile, "error", logFileErr.Error())
 	}
 	api.SetDevMode(cfg.Dev)
-	log.L.Info("server_starting", "version", update.Version,
+	log.L.Info("server_starting", "version", version.Version,
 		"data_dir", cfg.DataDir,
 		"listen", cfg.Listen,
 		"external_addr", cfg.ExternalAddr,
@@ -128,6 +128,8 @@ func main() {
 	}
 	core.Ctx.Storage = db
 	log.Success("Storage: %s", dbPath)
+	logStartupDefaults(cfg)
+	startGeo(ctx, cfg)
 
 	// KEK source policy lives in config.Options.Check; by now one of
 	// --ca-kek(-file), --ca-kek-generate or --dev is known to be set.
@@ -246,7 +248,7 @@ func main() {
 		TargetType:  "server",
 		TargetLabel: "platypus-server",
 		Meta: map[string]any{
-			"version":      update.Version,
+			"version":      version.Version,
 			"listen":       ingressAddr,
 			"external":     publicAddr,
 			"data_dir":     cfg.DataDir,
@@ -263,7 +265,7 @@ func main() {
 		TargetType:  "server",
 		TargetLabel: "platypus-server",
 		Meta: map[string]any{
-			"version": update.Version,
+			"version": version.Version,
 			"reason":  "signal",
 		},
 	})
@@ -293,9 +295,12 @@ func main() {
 type serverCLI struct {
 	config.Options
 
+	Version kong.VersionFlag `help:"Print the version and exit."`
+
 	Serve     struct{}   `cmd:"" default:"1" help:"Run the server (the default when no command is given)."`
 	ConfigCmd configCmd  `cmd:"" name:"config" help:"Inspect the configuration."`
 	LinkKey   linkKeyCmd `cmd:"" name:"link-key" help:"Show or rotate the server's agent-link key."`
+	Install   installCmd `cmd:"" name:"install" help:"Install this binary as a systemd service (Linux) and start it."`
 }
 
 type configCmd struct {
@@ -308,12 +313,12 @@ type configCmd struct {
 // selected command ("serve" or "config print"). For serve the options
 // are also validated; config print validates after printing so an
 // operator can see what the server would have used.
-func parseFlags() (*config.Options, string) {
+func parseFlags() (*serverCLI, string) {
 	var cli serverCLI
 	parser, err := config.NewParser(&cli,
 		kong.Name("platypus-server"),
 		kong.Description("Platypus host management hub. Configure via flags, PLATYPUS_* env vars or a YAML file (--config); see docs/configuration.md."),
-		kong.Vars{"version": update.Version},
+		kong.Vars{"version": version.Version},
 		kong.UsageOnError(),
 	)
 	if err != nil {
@@ -335,7 +340,7 @@ func parseFlags() (*config.Options, string) {
 			exitConfigError(err)
 		}
 	}
-	return &cli.Options, command
+	return &cli, command
 }
 
 // exitConfigError reports a configuration error without the --help
@@ -507,29 +512,12 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	api.SetActivityRecorder(api.NewActivityRecorder(db))
 	core.SetEnrollment(enrollSvc)
 
-	// Distributor (manifest + installer) is enabled when an operator
-	// has populated <data_dir>/releases/ with a signed manifest +
-	// matching binaries (or a CI rsync has). When the directory is
-	// missing we skip wiring entirely — agent self-upgrade fails
-	// gracefully (404 on manifest fetch) but every other admin
-	// surface keeps working.
-	releasesDir := cfg.ReleasesDir()
-	if fileExistsDir(releasesDir) {
-		store, err := artifact.NewLocalStore(releasesDir)
-		if err != nil {
-			log.Error("distributor: init local artifact store at %s: %v", releasesDir, err)
-			os.Exit(1)
-		}
-		core.RegisterDistributorRoutes(rest, core.DistributorArgs{
-			Settings: settingsReg,
-			Store:    store,
-		})
-		log.L.Info("distributor_enabled", "root", releasesDir)
-	} else {
-		log.L.Info("distributor_disabled",
-			"hint", "drop a signed release tree under "+releasesDir+" to enable agent self-upgrade",
-		)
-	}
+	// Distributor (manifest + installer): agent binaries come from
+	// <data_dir>/releases/ when an operator (or `task release:dev`)
+	// populated it, else from the binaries embedded in a "full" build,
+	// else lazily from the official GitHub Release of this version.
+	// See agent_releases.go.
+	registerDistributor(rest, cfg, settingsReg)
 
 	api.RegisterWebSocketRoutes(rest, auth)
 	api.RegisterV1Routes(rest, auth)
@@ -758,32 +746,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	// <data-dir>/bootstrap.secret with mode 0600 and log only the path.
 	// When an admin exists, log a redacted marker so operators can see
 	// the server is up without leaking anything.
-	bootstrapPath := filepath.Join(cfg.DataDir, "bootstrap.secret")
-	adminCount, _ := db.Users().Count(ctx)
-	if adminCount == 0 {
-		_ = os.MkdirAll(cfg.DataDir, 0o700)
-		if err := os.WriteFile(bootstrapPath, []byte(auth.GetSecret()+"\n"), 0o600); err != nil {
-			log.L.Warn("bootstrap_secret_write_failed",
-				"path", bootstrapPath,
-				"error", err.Error(),
-				"hint", "first-run admin bootstrap will be unreachable until this is resolved",
-			)
-		} else {
-			log.L.Info("bootstrap_secret_written",
-				"path", bootstrapPath,
-				"hint", "use this once to create the first admin, then delete it",
-			)
-		}
-	} else {
-		// Tidy up any leftover bootstrap.secret from an earlier first-run.
-		// Best-effort: ignore not-exist; surface anything else as a warn.
-		if err := os.Remove(bootstrapPath); err != nil && !os.IsNotExist(err) {
-			log.L.Warn("bootstrap_secret_cleanup_failed",
-				"path", bootstrapPath,
-				"error", err.Error(),
-			)
-		}
-	}
+	handleBootstrapSecret(ctx, cfg, db, auth.GetSecret())
 	log.L.Info("api_ready",
 		"bootstrap_secret", "<redacted; see bootstrap.secret in data dir on first run>",
 		"public_base", "https://"+api.PublicAddr,

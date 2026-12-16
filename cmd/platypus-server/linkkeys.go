@@ -59,8 +59,11 @@ func agentHostAllowlist(cfg *config.Options) func(string) bool {
 }
 
 // runSubcommand runs the one-shot commands. ok is false for "serve".
-func runSubcommand(cfg *config.Options, command string) (code int, ok bool) {
+func runSubcommand(cli *serverCLI, command string) (code int, ok bool) {
+	cfg := &cli.Options
 	switch {
+	case command == "install":
+		return runInstall(cfg, cli.Install, os.Stdout), true
 	case command == "config print":
 		return runConfigPrint(cfg), true
 	case strings.HasPrefix(command, "link-key"):

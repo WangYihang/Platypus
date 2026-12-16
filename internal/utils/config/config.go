@@ -53,7 +53,7 @@ type Options struct {
 
 	// --- Required / commonly set --------------------------------------
 
-	ExternalAddr string `name:"external-addr" env:"PLATYPUS_EXTERNAL_ADDR" required:"" placeholder:"HOST:PORT" help:"Address agents reach (drives TLS cert SAN). For deployments behind NAT or DNS this differs from --listen."`
+	ExternalAddr string `name:"external-addr" env:"PLATYPUS_EXTERNAL_ADDR" placeholder:"HOST:PORT" help:"Address agents reach (drives TLS cert SAN). For deployments behind NAT or DNS this differs from --listen. Empty: <this host's primary IP>:9443 (localhost:9443 when there is no route), logged at startup; set it explicitly for anything but a first try."`
 
 	DataDir string `name:"data-dir" env:"PLATYPUS_DATA_DIR" default:"./data" placeholder:"PATH" help:"Persistent state root: SQLite DB, recordings, release artifacts, optional TLS cert."`
 
@@ -103,6 +103,10 @@ type Options struct {
 
 	PluginIndexRefreshInterval time.Duration `name:"plugin-index-refresh-interval" env:"PLATYPUS_PLUGIN_INDEX_REFRESH_INTERVAL" default:"15m" placeholder:"DURATION" help:"How often the marketplace index is re-fetched. 0 disables the periodic refresh (manual refresh keeps working)."`
 
+	// --- Release downloads ---------------------------------------------
+
+	ReleaseURL string `name:"release-url" env:"PLATYPUS_RELEASE_URL" default:"https://github.com" placeholder:"URL" help:"Where the official release of this server's version is fetched from (<url>/<repo>/releases/download/<version>/): agent binaries for install links and self-upgrade, and the ip2region geo databases. Every file is checked against the release's checksums and their Ed25519 signature before use, and cached under <data-dir>. A mirror with the same layout works. Agent binaries under <data-dir>/releases or embedded in a full build take precedence. off disables downloads."`
+
 	// --- Recording summaries (LLM) ------------------------------------
 
 	LLMBaseURL string `name:"llm-base-url" env:"PLATYPUS_LLM_BASE_URL" default:"https://api.openai.com/v1" placeholder:"URL" help:"OpenAI-compatible API base URL used to summarise terminal recordings."`
@@ -115,13 +119,17 @@ type Options struct {
 
 	// --- CA key-encryption-key ----------------------------------------
 
-	CAKEK string `name:"ca-kek" env:"PLATYPUS_CA_KEK" secret:"true" placeholder:"HEX" help:"32-byte CA private-key encryption key, hex-encoded (64 chars; generate with: openssl rand -hex 32). Required unless --ca-kek-file or --dev is used."`
+	CAKEK string `name:"ca-kek" env:"PLATYPUS_CA_KEK" secret:"true" placeholder:"HEX" help:"32-byte CA private-key encryption key, hex-encoded (64 chars; generate with: openssl rand -hex 32). With no --ca-kek, --ca-kek-file or --dev the server creates <data-dir>/ca.kek on first start and warns; production deployments should keep the key off the data volume."`
 
 	CAKEKFile string `name:"ca-kek-file" env:"PLATYPUS_CA_KEK_FILE" placeholder:"PATH" help:"Read --ca-kek from this file (trailing newline trimmed). Mutually exclusive with --ca-kek."`
 
 	CAKEKGenerate bool `name:"ca-kek-generate" env:"PLATYPUS_CA_KEK_GENERATE" help:"When --ca-kek-file does not exist yet, create it (mode 0600) with a fresh random key on first start. Keep that file off the data volume in production: whoever reads both can decrypt every CA private key."`
 
 	Dev bool `name:"dev" env:"PLATYPUS_DEV" help:"Development mode: accepts cross-origin WebSocket upgrades (Vite dev server), falls back to <data-dir>/ca.kek for the CA key and auto-detects <data-dir>/plugin-marketplace/index.json. Never enable in production."`
+
+	// Set by Resolve; not settings.
+	externalAddrDefaulted bool
+	kekDefaulted          bool
 }
 
 // LogFileConfig is the optional rotating log file.
