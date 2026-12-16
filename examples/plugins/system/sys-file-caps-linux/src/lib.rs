@@ -441,7 +441,6 @@ mod tests {
     #[test]
     fn parse_skips_blank_and_garbage_lines() {
         let stdout = "\
-
 /usr/bin/ping cap_net_raw=ep
 
 random line with no caps

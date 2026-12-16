@@ -51,8 +51,7 @@ struct ExecResponse {
 
 #[derive(Deserialize, Default)]
 struct ListRequest {
-    #[serde(default)]
-    include_disabled: bool,
+    // `include_disabled` (sys-firewall-linux) is not read here. serde drops the field.
     #[serde(default)]
     filter: String,
     #[serde(default)]
@@ -363,7 +362,6 @@ block in proto tcp from any to any port = 23
     #[test]
     fn parse_skips_comments_and_blanks() {
         let stdout = "\
-
 # comment
 # another
 pass in proto tcp from any to any port = 22

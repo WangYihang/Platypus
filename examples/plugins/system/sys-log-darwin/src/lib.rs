@@ -61,8 +61,7 @@ struct QueryRequest {
     lines: u32,
     #[serde(default)]
     reverse: bool,
-    #[serde(default)]
-    boot: String, // unused on darwin (no boot-id concept exposed by `log show`)
+    // `boot` (sys-journald-linux) is not read here: `log show` has no boot id. serde drops the field.
     #[serde(default, rename = "afterCursor", alias = "after_cursor")]
     after_cursor: String,
     #[serde(default, rename = "beforeCursor", alias = "before_cursor")]
@@ -129,8 +128,6 @@ struct LogRecord {
     process_image_path: String,
     #[serde(default, rename = "subsystem")]
     subsystem: String,
-    #[serde(default, rename = "category")]
-    category: String,
     #[serde(default, rename = "messageType")]
     message_type: String,
     #[serde(default, rename = "timestamp")]

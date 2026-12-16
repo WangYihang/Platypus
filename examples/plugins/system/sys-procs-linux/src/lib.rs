@@ -42,18 +42,12 @@ struct Envelope {
     ok: bool,
     #[serde(default)]
     data: serde_json::Value,
-    #[serde(default)]
-    error: String,
 }
 
 #[derive(Deserialize)]
 struct DirEntryJSON {
     name: String,
     is_dir: bool,
-    #[serde(default)]
-    size: i64,
-    #[serde(default)]
-    mtime_unix: i64,
 }
 
 #[derive(Deserialize)]
@@ -158,24 +152,8 @@ fn list_pids() -> Vec<u32> {
 // the per-pid reads (the common race that all /proc walkers hit).
 #[cfg(target_arch = "wasm32")]
 fn read_one_process(pid: u32, user_map: &HashMap<u32, String>) -> Option<ProcessInfo> {
-    // /proc/<pid>/stat: space-delimited fields, but field 2 (the
-    // command name) is wrapped in parens and can itself contain
-    // spaces. Parse: prefix-up-to-first-'('; then matched-paren
-    // command; then space-delimited rest.
-    let stat = read_string(&format!("/proc/{}/stat", pid))?;
-    let lparen = stat.find('(')?;
-    let rparen = stat.rfind(')')?;
-    if rparen < lparen {
-        return None;
-    }
-    let pid_field = stat[..lparen].trim().parse::<u32>().ok()?;
-    let comm = stat[lparen + 1..rparen].to_string();
-    let after = stat[rparen + 1..].trim();
-    let rest: Vec<&str> = after.split_whitespace().collect();
-    // After the command, fields are 1-indexed in proc(5) starting at
-    // "state". So rest[0] = state, rest[1] = ppid, ...
-    let status_char = rest.get(0).copied().unwrap_or("?").to_string();
-    let ppid: u32 = rest.get(1).and_then(|s| s.parse().ok()).unwrap_or(0);
+    // /proc/<pid>/stat: see parse_proc_stat for the format.
+    let stat = parse_proc_stat(&read_string(&format!("/proc/{}/stat", pid))?)?;
 
     // /proc/<pid>/cmdline: NUL-separated argv; gopsutil truncates at
     // 512 bytes for the wire and we mirror that.
@@ -197,30 +175,20 @@ fn read_one_process(pid: u32, user_map: &HashMap<u32, String>) -> Option<Process
         .map(|n| n.saturating_mul(PAGE_SIZE))
         .unwrap_or(0);
 
-    // /proc/<pid>/status: key/value lines. We need Threads + Uid.
+    // /proc/<pid>/status: Threads + the real Uid, mapped to a name.
     let status = read_string(&format!("/proc/{}/status", pid)).unwrap_or_default();
-    let mut num_threads: u32 = 0;
-    let mut user = String::new();
-    for line in status.lines() {
-        if let Some(rest) = line.strip_prefix("Threads:") {
-            num_threads = rest.trim().parse().unwrap_or(0);
-        } else if let Some(rest) = line.strip_prefix("Uid:") {
-            // "Uid: <real> <eff> <saved> <fs>" — use real.
-            if let Some(uid_str) = rest.split_whitespace().next() {
-                if let Ok(uid) = uid_str.parse::<u32>() {
-                    user = user_map.get(&uid).cloned().unwrap_or_else(|| uid.to_string());
-                }
-            }
-        }
-    }
+    let (num_threads, uid) = parse_proc_status(&status);
+    let user = uid
+        .map(|uid| user_map.get(&uid).cloned().unwrap_or_else(|| uid.to_string()))
+        .unwrap_or_default();
 
     Some(ProcessInfo {
-        pid: pid_field,
-        ppid,
+        pid: stat.pid,
+        ppid: stat.ppid,
         user,
-        name: comm,
+        name: stat.comm,
         cmdline: cmdline_joined,
-        status: status_char,
+        status: stat.state,
         cpu_percent: 0.0,
         mem_percent: 0.0,
         rss_bytes,
@@ -241,14 +209,8 @@ fn read_passwd_map() -> HashMap<u32, String> {
         Some(v) => v,
         None => return out,
     };
-    for line in s.lines() {
-        let mut parts = line.split(':');
-        let name = parts.next().unwrap_or("");
-        let _x = parts.next();
-        let uid_str = parts.next().unwrap_or("");
-        if let Ok(uid) = uid_str.parse::<u32>() {
-            out.insert(uid, name.to_string());
-        }
+    for (uid, name) in s.lines().filter_map(parse_passwd_line) {
+        out.insert(uid, name);
     }
     out
 }

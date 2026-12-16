@@ -47,8 +47,6 @@ struct Envelope {
     ok: bool,
     #[serde(default)]
     data: serde_json::Value,
-    #[serde(default)]
-    error: String,
 }
 
 #[derive(Deserialize)]

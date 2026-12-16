@@ -49,8 +49,6 @@ struct Envelope {
     ok: bool,
     #[serde(default)]
     data: serde_json::Value,
-    #[serde(default)]
-    error: String,
 }
 
 #[derive(Deserialize, Default)]
@@ -58,10 +56,6 @@ struct DirEntryJSON {
     name: String,
     #[serde(default)]
     is_dir: bool,
-    #[serde(default)]
-    size: i64,
-    #[serde(default)]
-    mtime_unix: i64,
     // Mode is the POSIX mode bits per host_fs.go's posixMode helper:
     // low 9 = rwx perms, plus SUID (0o4000), SGID (0o2000), sticky
     // (0o1000). Mask `& 0o007` to read the world bits and `& 0o004`

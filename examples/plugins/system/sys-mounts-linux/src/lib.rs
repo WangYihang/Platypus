@@ -23,8 +23,6 @@ struct Envelope {
     ok: bool,
     #[serde(default)]
     data: serde_json::Value,
-    #[serde(default)]
-    error: String,
 }
 
 // ---- request / response wire shapes ----
@@ -262,7 +260,6 @@ proc /proc proc rw,nosuid,nodev,noexec,relatime 0 0
     #[test]
     fn parse_proc_mounts_skips_blank_and_short() {
         let body = "\
-
 /dev/sda1 /
 short
 /dev/sda1 / ext4 rw 0 0

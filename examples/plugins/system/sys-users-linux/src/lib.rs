@@ -20,8 +20,6 @@ struct Envelope {
     ok: bool,
     #[serde(default)]
     data: serde_json::Value,
-    #[serde(default)]
-    error: String,
 }
 
 #[derive(Deserialize, Default)]
@@ -315,7 +313,6 @@ alice:x:1000:1000:Alice Smith,,,:/home/alice:/bin/bash
     #[test]
     fn parse_passwd_skips_garbage() {
         let body = "\
-
 # comment
 malformed:line:without:enough:fields
 root:x:0:0:root:/root:/bin/bash

@@ -68,8 +68,7 @@ struct QueryRequest {
     lines: u32,
     #[serde(default)]
     reverse: bool,
-    #[serde(default)]
-    boot: String,
+    // `boot` (sys-journald-linux) is not read here: the Windows event log has no boot id. serde drops the field.
     #[serde(default, rename = "afterCursor", alias = "after_cursor")]
     after_cursor: String,
     #[serde(default, rename = "beforeCursor", alias = "before_cursor")]

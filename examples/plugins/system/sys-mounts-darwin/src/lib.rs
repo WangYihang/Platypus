@@ -51,8 +51,7 @@ struct ExecResponse {
 struct ListRequest {
     #[serde(default)]
     include_pseudo: bool,
-    #[serde(default)]
-    include_active_fstab: bool,
+    // `include_active_fstab` (sys-mounts-linux) is not read here. serde drops the field.
 }
 
 #[derive(Serialize, Default)]

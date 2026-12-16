@@ -132,8 +132,6 @@ struct ListEntryFull {
     is_dir: bool,
     #[serde(default)]
     size: i64,
-    #[serde(default)]
-    mode: u32,
     #[serde(default, rename = "mtime_unix")]
     mtime_unix: i64,
 }

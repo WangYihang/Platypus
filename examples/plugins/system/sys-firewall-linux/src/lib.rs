@@ -43,8 +43,6 @@ struct ExecResponse {
     exit_code: i32,
     #[serde(default)]
     stdout: String,
-    #[serde(default)]
-    stderr: String,
 }
 
 // ---- request / response wire shapes ----

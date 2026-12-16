@@ -43,18 +43,12 @@ struct Envelope {
     ok: bool,
     #[serde(default)]
     data: serde_json::Value,
-    #[serde(default)]
-    error: String,
 }
 
 #[derive(Deserialize)]
 struct DirEntryJSON {
     name: String,
     is_dir: bool,
-    #[serde(default)]
-    size: i64,
-    #[serde(default)]
-    mtime_unix: i64,
 }
 
 // ---------- response shape ----------
