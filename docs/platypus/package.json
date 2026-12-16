@@ -30,9 +30,15 @@
     "@types/react": "^19.3.4",
     "typescript": "~7.0.2"
   },
-  "overrides": {
-    "serialize-javascript": "^7.0.5",
-    "webpackbar": "^7.0.0"
+  "pnpm": {
+    "overrides": {
+      "serialize-javascript": "^7.1.5",
+      "webpackbar": "^7.0.0",
+      "tinypool": "^2.2.0",
+      "websocket-driver": "^0.8.3",
+      "uuid": "^14.0.3",
+      "css-what": "^8.1.0"
+    }
   },
   "browserslist": {
     "production": [
