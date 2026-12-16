@@ -609,7 +609,7 @@
       "metric": "cognitive",
       "file": "examples/plugins/system/sys-config-audit/src/derive.rs",
       "func": "gather",
-      "score": 32
+      "score": 37
     },
     {
       "lang": "rust",
