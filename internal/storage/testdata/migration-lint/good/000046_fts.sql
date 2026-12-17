@@ -1,0 +1,1 @@
+CREATE VIRTUAL TABLE t_fts USING fts5(a);
