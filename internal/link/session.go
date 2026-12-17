@@ -34,6 +34,42 @@ type Session struct {
 
 	mu            sync.RWMutex
 	linkSessionID string
+
+	// opener, when set, makes this a remote session (#425): the agent's
+	// link is held by another server replica and every stream is
+	// opened through the replica-to-replica channel instead of a local
+	// yamux session. sess is nil then.
+	opener StreamOpener
+}
+
+// StreamOpener opens a raw stream to an agent whose link lives
+// elsewhere: the bytes written go to the agent as if written on a
+// fresh yamux stream of its link, StreamHeader first.
+type StreamOpener func(ctx context.Context) (io.ReadWriteCloser, error)
+
+// NewRemoteSession returns a Session whose streams open through
+// opener: a link held by another server replica. linkSessionID is that
+// link's id. Open and OpenContext behave as on a local session; Accept
+// fails and Close is a no-op (the owning replica holds the link).
+func NewRemoteSession(opener StreamOpener, linkSessionID string) *Session {
+	return &Session{opener: opener, linkSessionID: linkSessionID}
+}
+
+// Remote reports whether the session is held by another replica.
+func (s *Session) Remote() bool { return s.opener != nil }
+
+// OpenRaw opens a yamux stream on a local session without writing a
+// StreamHeader: the replica forwarding the stream writes it, so the
+// agent sees exactly what a local caller would have sent.
+func (s *Session) OpenRaw() (io.ReadWriteCloser, error) {
+	if s.opener != nil {
+		return nil, errors.New("link: OpenRaw on a remote session")
+	}
+	stream, err := s.sess.OpenStream()
+	if err != nil {
+		return nil, fmt.Errorf("link: open stream: %w", err)
+	}
+	return stream, nil
 }
 
 // NewClientSession wraps conn in the client role of yamux. The
@@ -84,6 +120,9 @@ func (s *Session) LinkSessionID() string {
 // Close tears down the yamux session (and the underlying conn).
 // Pending streams get io.EOF on subsequent reads.
 func (s *Session) Close() error {
+	if s.opener != nil {
+		return nil
+	}
 	if s.client {
 		notifyState(StateDisconnected)
 	}
@@ -111,7 +150,15 @@ func (s *Session) Open(t v2pb.StreamType, metadata []byte, correlationID string)
 // stream join the caller's trace (nothing is added when tracing is
 // off).
 func (s *Session) OpenContext(ctx context.Context, t v2pb.StreamType, metadata []byte, correlationID string) (io.ReadWriteCloser, error) {
-	stream, err := s.sess.OpenStream()
+	var (
+		stream io.ReadWriteCloser
+		err    error
+	)
+	if s.opener != nil {
+		stream, err = s.opener(ctx)
+	} else {
+		stream, err = s.sess.OpenStream()
+	}
 	if err != nil {
 		return nil, fmt.Errorf("link: open stream: %w", err)
 	}
@@ -138,6 +185,9 @@ func (s *Session) OpenContext(ctx context.Context, t v2pb.StreamType, metadata [
 //
 // Returns io.EOF when the peer has closed the session cleanly.
 func (s *Session) Accept() (*v2pb.StreamHeader, io.ReadWriteCloser, error) {
+	if s.opener != nil {
+		return nil, nil, errors.New("link: Accept on a remote session")
+	}
 	stream, err := s.sess.AcceptStream()
 	if err != nil {
 		if errors.Is(err, yamux.ErrSessionShutdown) {
