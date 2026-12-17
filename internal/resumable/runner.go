@@ -274,6 +274,10 @@ func (r *Runner) poke() {
 	}
 }
 
+// Nudge makes the tick loop run now: another replica woke an agent's
+// jobs (#425).
+func (r *Runner) Nudge() { r.poke() }
+
 // Run ticks until ctx is cancelled, then waits for in-flight segments
 // (whose contexts derive from ctx) to return.
 func (r *Runner) Run(ctx context.Context) {

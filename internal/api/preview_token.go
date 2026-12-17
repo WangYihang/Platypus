@@ -56,6 +56,16 @@ func NewPreviewSigner() (*PreviewSigner, error) {
 	return &PreviewSigner{secret: s, ttl: DefaultPreviewTTL, now: time.Now}, nil
 }
 
+// NewSharedPreviewSigner derives the HMAC secret from a secret every
+// replica holds (the replica secret, #425), so a preview URL minted by
+// one replica verifies on another. The derived key is used for nothing
+// else.
+func NewSharedPreviewSigner(clusterSecret []byte) *PreviewSigner {
+	m := hmac.New(sha256.New, clusterSecret)
+	m.Write([]byte("platypus-preview-token/v1"))
+	return &PreviewSigner{secret: m.Sum(nil), ttl: DefaultPreviewTTL, now: time.Now}
+}
+
 // Sign returns (token, exp). exp is the unix-seconds wall-clock the
 // caller embeds into the URL; both fields ride next to each other so
 // the verifier can distinguish a token tampered to extend its TTL

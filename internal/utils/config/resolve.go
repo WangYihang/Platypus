@@ -46,6 +46,9 @@ func (o *Options) Resolve() error {
 	if err := o.resolveDatabaseURL(); err != nil {
 		return err
 	}
+	if err := o.resolveReplica(); err != nil {
+		return err
+	}
 	return o.resolveObjectsSecrets()
 }
 

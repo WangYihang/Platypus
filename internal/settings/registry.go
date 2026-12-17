@@ -29,6 +29,31 @@ type Registry struct {
 	// so we don't retry the DB lookup on every read when nothing is
 	// overridden.
 	cache sync.Map // string → *cacheEntry
+
+	// onChange hears every Set / Reset after the write, so the cluster
+	// bus can drop the key from the other replicas' caches (#425).
+	onChange []func(key string)
+}
+
+// OnChange adds fn to the listeners of every Set / Reset. Register at
+// startup.
+func (r *Registry) OnChange(fn func(key string)) { r.onChange = append(r.onChange, fn) }
+
+// InvalidateLocal drops key from this process's cache (a change made
+// on another replica); "" drops every key.
+func (r *Registry) InvalidateLocal(key string) {
+	if key == "" {
+		r.cache.Clear()
+		return
+	}
+	r.cache.Delete(key)
+}
+
+func (r *Registry) changed(key string) {
+	r.cache.Delete(key)
+	for _, fn := range r.onChange {
+		fn(key)
+	}
 }
 
 type cacheEntry struct {
@@ -317,7 +342,7 @@ func (r *Registry) Set(ctx context.Context, key, rawJSON, byUserID string) error
 	if err := r.db.AdminSettings().Upsert(ctx, key, rawJSON, byUserID, now); err != nil {
 		return err
 	}
-	r.cache.Delete(key)
+	r.changed(key)
 	activity.RecordWithContext(ctx, activity.Input{
 		ActorType:   storage.ActorTypeUser,
 		ActorUser:   byUserID,
@@ -347,7 +372,7 @@ func (r *Registry) Reset(ctx context.Context, key, byUserID string) error {
 	if err := r.db.AdminSettings().Delete(ctx, key); err != nil {
 		return err
 	}
-	r.cache.Delete(key)
+	r.changed(key)
 	activity.RecordWithContext(ctx, activity.Input{
 		ActorType:   storage.ActorTypeUser,
 		ActorUser:   byUserID,

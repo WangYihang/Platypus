@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"sort"
@@ -59,6 +60,21 @@ type FleetUpgradesHandler struct {
 	// busy maps agent_id → batch id of the upgrade running or queued
 	// for it, so two batches never upgrade one agent at once.
 	busy map[string]string
+
+	// shared, when set (multi-replica, #425), mirrors every batch into
+	// agent_upgrade_batches: any replica answers GET for it, a batch on
+	// another replica counts for busy, and the leader closes the
+	// batches of a replica that died. replicaID owns the batches this
+	// replica runs.
+	shared    *storage.UpgradeBatchesRepo
+	replicaID string
+}
+
+// WithSharedBatches mirrors batches into the database for the other
+// replicas (#425).
+func (h *FleetUpgradesHandler) WithSharedBatches(db *storage.DB, replicaID string) *FleetUpgradesHandler {
+	h.shared, h.replicaID = db.UpgradeBatches(), replicaID
+	return h
 }
 
 // defaultBulkUpgradeConcurrency bounds parallel upgrades per batch.
@@ -381,6 +397,8 @@ type upgradeBatchJSON struct {
 // durable record, a batch is only the live progress view.
 type upgradeBatch struct {
 	json upgradeBatchJSON
+	// savedAt is when the shared copy was last written (#425).
+	savedAt time.Time
 }
 
 // BulkUpgrade handles POST /api/v1/projects/:pid/agent_upgrades.
@@ -467,6 +485,7 @@ func (h *FleetUpgradesHandler) BulkUpgrade(rbac *RBAC) gin.HandlerFunc {
 			b.json.Items = append(b.json.Items, item)
 		}
 
+		remoteBusy := h.sharedBusy(ctx)
 		h.mu.Lock()
 		h.pruneLocked(now)
 		var queued []int
@@ -479,6 +498,9 @@ func (h *FleetUpgradesHandler) BulkUpgrade(rbac *RBAC) gin.HandlerFunc {
 			case h.busy[it.AgentID] != "":
 				it.State = upgradeItemSkippedBusy
 				it.ErrorMessage = "already being upgraded by batch " + h.busy[it.AgentID]
+			case remoteBusy[it.AgentID] != "":
+				it.State = upgradeItemSkippedBusy
+				it.ErrorMessage = "already being upgraded by batch " + remoteBusy[it.AgentID]
 			default:
 				h.busy[it.AgentID] = batchID
 				queued = append(queued, i)
@@ -491,6 +513,7 @@ func (h *FleetUpgradesHandler) BulkUpgrade(rbac *RBAC) gin.HandlerFunc {
 		h.batches[batchID] = b
 		snapshot := cloneBatch(b.json)
 		h.mu.Unlock()
+		h.createShared(ctx, snapshot)
 
 		record := func(in ActivityInput) {
 			in.ActorType, in.ActorUser, in.ActorTokenID = tmpl.ActorType, tmpl.ActorUser, tmpl.ActorTokenID
@@ -548,6 +571,7 @@ func (h *FleetUpgradesHandler) runBatch(
 	b.json.Done = true
 	b.json.FinishedAtMs = h.now().UnixMilli()
 	h.mu.Unlock()
+	h.saveShared(b, true)
 }
 
 func (h *FleetUpgradesHandler) runItem(
@@ -558,6 +582,7 @@ func (h *FleetUpgradesHandler) runItem(
 		h.mu.Lock()
 		fn(&b.json.Items[i])
 		h.mu.Unlock()
+		h.saveShared(b, false)
 	}
 	agentID := b.json.Items[i].AgentID // immutable after creation
 	update(func(it *upgradeBatchItemJSON) {
@@ -629,6 +654,9 @@ func (h *FleetUpgradesHandler) GetBatch(c *gin.Context) {
 		snapshot = cloneBatch(b.json)
 	}
 	h.mu.Unlock()
+	if !ok {
+		snapshot, ok = h.loadShared(c.Request.Context(), c.Param("batch_id"))
+	}
 	if !ok || snapshot.ProjectID != c.Param("pid") {
 		c.JSON(http.StatusNotFound, gin.H{"error": "batch not found"})
 		return
@@ -644,6 +672,140 @@ func (h *FleetUpgradesHandler) pruneLocked(now time.Time) {
 			delete(h.batches, id)
 		}
 	}
+}
+
+// ---- shared batches (#425) ------------------------------------------
+
+// sharedSaveInterval throttles progress writes of one batch; state
+// changes of an item (start, finish) and the batch's end always write.
+const sharedSaveInterval = time.Second
+
+func batchStatus(b upgradeBatchJSON) string {
+	if b.Done {
+		return storage.UpgradeBatchDone
+	}
+	return storage.UpgradeBatchRunning
+}
+
+func (h *FleetUpgradesHandler) createShared(ctx context.Context, b upgradeBatchJSON) {
+	if h.shared == nil {
+		return
+	}
+	raw, _ := json.Marshal(b)
+	now := h.now()
+	if err := h.shared.Create(ctx, storage.UpgradeBatch{
+		ID: b.ID, ProjectID: b.ProjectID, OwnerReplica: h.replicaID,
+		Status: batchStatus(b), State: string(raw), CreatedAt: now, UpdatedAt: now,
+	}); err != nil {
+		log.L.Warn("agent upgrade batch: share", "batch_id", b.ID, "error", err.Error())
+	}
+}
+
+// saveShared writes b's current state; progress-only updates at most
+// once per sharedSaveInterval unless force.
+func (h *FleetUpgradesHandler) saveShared(b *upgradeBatch, force bool) {
+	if h.shared == nil {
+		return
+	}
+	now := h.now()
+	h.mu.Lock()
+	if !force && now.Sub(b.savedAt) < sharedSaveInterval {
+		h.mu.Unlock()
+		return
+	}
+	b.savedAt = now
+	snap := cloneBatch(b.json)
+	h.mu.Unlock()
+	raw, _ := json.Marshal(snap)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := h.shared.Update(ctx, snap.ID, batchStatus(snap), string(raw), now); err != nil {
+		log.L.Warn("agent upgrade batch: save", "batch_id", snap.ID, "error", err.Error())
+	}
+}
+
+func (h *FleetUpgradesHandler) loadShared(ctx context.Context, id string) (upgradeBatchJSON, bool) {
+	if h.shared == nil {
+		return upgradeBatchJSON{}, false
+	}
+	row, err := h.shared.Get(ctx, id)
+	if err != nil {
+		return upgradeBatchJSON{}, false
+	}
+	var b upgradeBatchJSON
+	if json.Unmarshal([]byte(row.State), &b) != nil {
+		return upgradeBatchJSON{}, false
+	}
+	return b, true
+}
+
+// sharedBusy maps agent_id → batch id for the agents another replica's
+// unfinished batch has queued or running.
+func (h *FleetUpgradesHandler) sharedBusy(ctx context.Context) map[string]string {
+	out := map[string]string{}
+	if h.shared == nil {
+		return out
+	}
+	rows, err := h.shared.Unfinished(ctx)
+	if err != nil {
+		return out
+	}
+	for _, row := range rows {
+		if row.OwnerReplica == h.replicaID {
+			continue // this replica's own batches are in h.busy
+		}
+		var b upgradeBatchJSON
+		if json.Unmarshal([]byte(row.State), &b) != nil {
+			continue
+		}
+		for _, it := range b.Items {
+			if it.State == upgradeItemQueued || it.State == upgradeItemRunning {
+				out[it.AgentID] = b.ID
+			}
+		}
+	}
+	return out
+}
+
+// CloseOrphanedBatches finishes the unfinished batches of replicas
+// without a heartbeat after liveSince: their queued and running items
+// become errors (the upgrade may or may not have happened; the host
+// page shows the agent's version). The cluster janitor calls it on the
+// leader.
+func (h *FleetUpgradesHandler) CloseOrphanedBatches(ctx context.Context, liveSince time.Time) (int, error) {
+	if h.shared == nil {
+		return 0, nil
+	}
+	rows, err := h.shared.DeadOwned(ctx, liveSince)
+	if err != nil {
+		return 0, err
+	}
+	now := h.now()
+	closed := 0
+	for _, row := range rows {
+		var b upgradeBatchJSON
+		if json.Unmarshal([]byte(row.State), &b) != nil {
+			b = upgradeBatchJSON{ID: row.ID, ProjectID: row.ProjectID}
+		}
+		for i := range b.Items {
+			it := &b.Items[i]
+			if it.State == upgradeItemQueued || it.State == upgradeItemRunning {
+				it.State = upgradeItemError
+				it.ErrorMessage = "server replica stopped during the upgrade"
+				it.FinishedAtMs = now.UnixMilli()
+			}
+		}
+		b.Done, b.FinishedAtMs = true, now.UnixMilli()
+		raw, _ := json.Marshal(b)
+		if err := h.shared.Update(ctx, row.ID, storage.UpgradeBatchDone, string(raw), now); err != nil {
+			return closed, err
+		}
+		closed++
+	}
+	if err := h.shared.DeleteFinishedBefore(ctx, now.Add(-h.retention)); err != nil {
+		return closed, err
+	}
+	return closed, nil
 }
 
 func cloneBatch(b upgradeBatchJSON) upgradeBatchJSON {

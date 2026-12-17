@@ -11,6 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/optoken"
+	"github.com/WangYihang/Platypus/internal/storage"
 )
 
 // Auth manages Bearer Token authentication for the API.
@@ -18,7 +19,7 @@ type Auth struct {
 	mu        sync.RWMutex
 	tokens    map[string]bool // valid tokens (legacy single-secret path)
 	secret    string          // server secret for obtaining tokens
-	wsTickets *wsTicketStore  // short-lived one-shot tickets for WS auth
+	wsTickets wsTicketBackend // short-lived one-shot tickets for WS auth
 	// opaqueVerifier, if set, lets Middleware also accept opaque
 	// session tokens alongside the legacy single-secret path.
 	// Wired by main.go after the verifier is constructed so that
@@ -86,6 +87,13 @@ func (a *Auth) bearerPrincipal(ctx context.Context, token string) (p *Principal,
 // GetSecret returns the server secret (printed at startup for operator).
 func (a *Auth) GetSecret() string {
 	return a.secret
+}
+
+// UseSharedWSTickets keeps WebSocket tickets in the database, so a
+// ticket minted on one replica opens a socket on another (#425). Call
+// at startup, before SetOpaqueVerifier.
+func (a *Auth) UseSharedWSTickets(db *storage.DB) {
+	a.wsTickets = newDBTicketStore(db)
 }
 
 // SetOpaqueVerifier enables opaque-token (session) acceptance in

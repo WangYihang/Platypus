@@ -22,6 +22,7 @@ type TokenVerifier struct {
 	// drops tickets minted for them. See Invalidate.
 	onInvalidate     []func(tokenID string)
 	onInvalidateUser []func(userID string)
+	onInvalidateRole []func(slug string)
 }
 
 // NewTokenVerifier constructs a verifier sharing the storage handle
@@ -176,18 +177,17 @@ func (v *TokenVerifier) Verify(ctx context.Context, raw string) (*Principal, str
 // in-memory state keyed by token or user. RBAC project gates read
 // project_members on every request and cache nothing.
 //
-// Multiple replicas (#425): these calls only reach this process. A
-// replica that did not handle the revoking request keeps its cached
-// entry for up to one TTL. The hook point for cross-replica
-// invalidation is here: a revocation bus registers with OnInvalidate
-// and OnInvalidateUser to publish what this replica revoked, and
-// calls InvalidateLocal / InvalidateUserLocal for what it receives
-// (the *Local forms do not notify listeners, so a received event is
-// not republished). An alternative that needs no bus is a per-user
-// revocation generation column, bumped in the same transaction as
-// the revoking write and stored in the cached entry; but checking it
-// on every cache hit costs the DB read the cache exists to avoid, so
-// it is not done while Platypus runs one replica.
+// Multiple replicas (#425): the cluster bus registers with
+// OnInvalidate, OnInvalidateUser and OnInvalidateRole to publish what
+// this replica revoked, and every other replica applies what it
+// receives with InvalidateLocal / InvalidateUserLocal /
+// InvalidateRoleLocal (plus its own /notify hub; WebSocket tickets
+// live in the database there). The *Local forms do not notify
+// listeners, so a received event is not republished. When the bus
+// listener reconnects (it may have missed events) InvalidateAllLocal
+// empties the cache. An alternative that needs no bus is a per-user
+// revocation generation column checked on every cache hit, which costs
+// the DB read the cache exists to avoid.
 
 // Invalidate drops the cache entry for tokenID and notifies the
 // listeners. Called by the token revoke handlers after the storage
@@ -227,7 +227,25 @@ func (v *TokenVerifier) InvalidateUserLocal(userID string) {
 // InvalidateRole drops every cached token whose holder has role slug,
 // so edits to the role's permissions apply on the next request.
 func (v *TokenVerifier) InvalidateRole(slug string) {
+	v.InvalidateRoleLocal(slug)
+	for _, fn := range v.onInvalidateRole {
+		fn(slug)
+	}
+}
+
+// InvalidateRoleLocal is InvalidateRole without telling the listeners.
+func (v *TokenVerifier) InvalidateRoleLocal(slug string) {
 	v.cache.InvalidateMatching(func(e *optoken.Verified) bool { return string(e.Role) == slug })
+}
+
+// InvalidateAllLocal empties the cache. A replica whose bus listener
+// reconnected calls it, since it may have missed revocations.
+func (v *TokenVerifier) InvalidateAllLocal() { v.cache.InvalidateAll() }
+
+// OnInvalidateRole adds fn to the listeners that hear every
+// InvalidateRole. Register at startup.
+func (v *TokenVerifier) OnInvalidateRole(fn func(slug string)) {
+	v.onInvalidateRole = append(v.onInvalidateRole, fn)
 }
 
 // OnInvalidate adds fn to the listeners that hear every Invalidate.

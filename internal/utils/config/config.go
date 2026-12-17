@@ -153,6 +153,20 @@ type Options struct {
 
 	ObjectsPresignTTL time.Duration `name:"objects-presign-ttl" env:"PLATYPUS_OBJECTS_PRESIGN_TTL" default:"0s" placeholder:"DURATION" help:"With --objects-backend s3, the Download button of a recording fetches it from a presigned bucket URL valid this long (GET /api/v1/projects/:pid/recordings/:id/download_url), so the bytes do not pass through the server. The browser must be able to reach the bucket endpoint. 0 (the default) streams every download through the server. At most 168h."`
 
+	// --- Multiple replicas ----------------------------------------------
+
+	Cluster bool `name:"cluster" env:"PLATYPUS_CLUSTER" help:"Run as one replica of a multi-replica deployment: agents connect to any replica and requests for an agent are forwarded to the replica holding its link, revocations and live events reach every replica, and one elected replica runs the background jobs. Needs --database-url postgres://... and --objects-backend s3 (the server refuses to start otherwise) and --replica-secret. See docs/design/multi-replica.md."`
+
+	ReplicaID string `name:"replica-id" env:"PLATYPUS_REPLICA_ID" placeholder:"ID" help:"This replica's id, unique in the deployment and stable across its restarts (a StatefulSet pod name). Empty: the hostname."`
+
+	ReplicaListen string `name:"replica-listen" env:"PLATYPUS_REPLICA_LISTEN" default:"0.0.0.0:9444" placeholder:"HOST:PORT" help:"With --cluster, where the replica-to-replica channel listens. Other replicas connect here to reach the agents this replica holds; keep it on a cluster-internal network, never the public listener (the channel is authenticated and encrypted with --replica-secret)."`
+
+	ReplicaAdvertise string `name:"replica-advertise" env:"PLATYPUS_REPLICA_ADVERTISE" placeholder:"HOST:PORT" help:"With --cluster, the address other replicas dial to reach this one (e.g. the pod IP or its headless-service name and the --replica-listen port). Empty: <hostname>:<port of --replica-listen>."`
+
+	ReplicaSecret string `name:"replica-secret" env:"PLATYPUS_REPLICA_SECRET" secret:"true" placeholder:"SECRET" help:"With --cluster, the secret every replica of the deployment shares (at least 32 characters; generate with: openssl rand -hex 32). It authenticates and encrypts the replica channel and signs file-preview URLs so any replica accepts them."`
+
+	ReplicaSecretFile string `name:"replica-secret-file" env:"PLATYPUS_REPLICA_SECRET_FILE" placeholder:"PATH" help:"Read --replica-secret from this file (trailing newline trimmed). Mutually exclusive with --replica-secret."`
+
 	// --- CA key-encryption-key ----------------------------------------
 
 	CAKEK string `name:"ca-kek" env:"PLATYPUS_CA_KEK" secret:"true" placeholder:"HEX" help:"32-byte CA private-key encryption key, hex-encoded (64 chars; generate with: openssl rand -hex 32). With no --ca-kek, --ca-kek-file or --dev the server creates <data-dir>/ca.kek on first start and warns; production deployments should keep the key off the data volume."`

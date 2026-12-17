@@ -19,6 +19,16 @@ import (
 type HostLogsHandler struct {
 	db  *storage.DB
 	hub *logingest.Hub
+	// fwd sends the request to the replica holding the agent's link,
+	// whose window has its lines (#425). Nil on a single server.
+	fwd AgentRequestForwarder
+}
+
+// WithForwarder serves hosts whose agent another replica holds from
+// that replica.
+func (h *HostLogsHandler) WithForwarder(f AgentRequestForwarder) *HostLogsHandler {
+	h.fwd = f
+	return h
 }
 
 // NewHostLogsHandler builds the handler.
@@ -73,6 +83,9 @@ func (h *HostLogsHandler) List(c *gin.Context) {
 	}
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "lookup host"})
+		return
+	}
+	if forwardToAgentReplica(c, h.fwd, host.AgentID) {
 		return
 	}
 	resp := hostLogsResponse{

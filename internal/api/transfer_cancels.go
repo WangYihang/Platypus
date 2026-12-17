@@ -14,18 +14,37 @@ import (
 // response.
 //
 // Implementation notes:
-//   - The registry is a process-local in-memory map. Cancellation
-//     therefore only works when the cancel-issuing API request lands
-//     on the same server process as the in-flight transfer. In a
-//     load-balanced deployment we'd persist a "cancel requested" bit
-//     in the DB and have the streaming goroutine poll it; that
-//     refactor stays an option without breaking this API.
+//   - The registry is a process-local in-memory map. With several
+//     replicas (#425) a cancel for a transfer another replica runs is
+//     relayed over the cluster bus (WithRemote / CancelAnywhere).
 //   - Cancel returns false when the ID is unknown — useful so the
 //     HTTP cancel handler can respond 404 cleanly rather than
 //     pretending the cancel succeeded.
 type TransferCancelRegistry struct {
 	mu      sync.Mutex
 	cancels map[string]context.CancelFunc
+	// remote, when set (multi-replica, #425), asks the other replicas
+	// to cancel a transfer this one does not run.
+	remote func(id string)
+}
+
+// WithRemote sets the hook that relays a cancel to the other replicas.
+func (r *TransferCancelRegistry) WithRemote(fn func(id string)) *TransferCancelRegistry {
+	r.remote = fn
+	return r
+}
+
+// CancelAnywhere cancels id here or, when it runs on another replica
+// (inFlight: its row says pending or running), relays the cancel there.
+func (r *TransferCancelRegistry) CancelAnywhere(id string, inFlight bool) bool {
+	if r.Cancel(id) {
+		return true
+	}
+	if r.remote != nil && inFlight {
+		r.remote(id)
+		return true
+	}
+	return false
 }
 
 // NewTransferCancelRegistry constructs an empty registry.

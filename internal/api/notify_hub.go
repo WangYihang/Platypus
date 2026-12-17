@@ -87,6 +87,36 @@ type NotifyHub struct {
 	mu       sync.Mutex
 	sessions map[*melody.Session]bool // value: closed by us
 	checked  map[string]notifyCheck   // by token id
+
+	// onPublish hears every event Publish sends, so the cluster bus
+	// can deliver it to browsers connected to the other replicas
+	// (#425).
+	onPublish []func(RelayedEvent)
+}
+
+// RelayedEvent is a /notify event as it travels between replicas.
+type RelayedEvent struct {
+	ProjectID     string          `json:"project_id,omitempty"`
+	NoProjectData bool            `json:"no_project_data,omitempty"`
+	Type          string          `json:"type"`
+	Data          json.RawMessage `json:"data"`
+}
+
+// OnPublish adds fn to the listeners of every Publish. Register at
+// startup.
+func (h *NotifyHub) OnPublish(fn func(RelayedEvent)) {
+	h.onPublish = append(h.onPublish, fn)
+}
+
+// PublishRelayed delivers an event another replica published to this
+// replica's connections, under the same scope rules, without relaying
+// it further.
+func (h *NotifyHub) PublishRelayed(ev RelayedEvent) {
+	scope := ProjectScope(ev.ProjectID)
+	if ev.NoProjectData {
+		scope = NoProjectDataScope()
+	}
+	h.PublishLocal(scope, ev.Type, ev.Data)
 }
 
 type notifyCheck struct {
@@ -159,9 +189,27 @@ func notifySessionPrincipal(s *melody.Session) *Principal {
 // malformed scope, an undeclared event type, or project data under
 // NoProjectDataScope is logged and dropped.
 func (h *NotifyHub) Publish(scope NotifyScope, eventType string, data interface{}) {
+	if !h.PublishLocal(scope, eventType, data) || len(h.onPublish) == 0 {
+		return
+	}
+	raw, err := json.Marshal(data)
+	if err != nil {
+		return
+	}
+	ev := RelayedEvent{ProjectID: scope.projectID, NoProjectData: scope.noProjectData, Type: eventType, Data: raw}
+	for _, fn := range h.onPublish {
+		fn(ev)
+	}
+}
+
+// PublishLocal is Publish limited to this replica's connections: for
+// events every replica produces on its own (the host-list notifier
+// polls the shared database on each replica). It reports whether the
+// event was valid.
+func (h *NotifyHub) PublishLocal(scope NotifyScope, eventType string, data interface{}) bool {
 	msg, ok := h.encode(scope, eventType, data)
 	if !ok {
-		return
+		return false
 	}
 	ctx := context.Background()
 	decided := map[*Principal]bool{} // one lookup per user per event
@@ -171,6 +219,7 @@ func (h *NotifyHub) Publish(scope NotifyScope, eventType string, data interface{
 		}
 		_ = s.Write(msg)
 	}
+	return true
 }
 
 // encode validates scope against the event registry and marshals the

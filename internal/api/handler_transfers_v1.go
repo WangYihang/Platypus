@@ -145,7 +145,8 @@ func cancelTransfer(deps TransferRoutesDeps) gin.HandlerFunc {
 			c.JSON(http.StatusNotFound, gin.H{"error": "transfer not found"})
 			return
 		}
-		if !deps.Cancels.Cancel(id) {
+		inFlight := ft.Status == storage.TransferStatusPending || ft.Status == storage.TransferStatusRunning
+		if !deps.Cancels.CancelAnywhere(id, inFlight) {
 			// Row exists but the in-flight goroutine is gone — most
 			// commonly the transfer already finished. Treat that as
 			// 404 too: nothing to cancel.

@@ -10,6 +10,7 @@ import (
 	"io"
 	"io/fs"
 	"net"
+	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -84,6 +85,17 @@ type AgentLinkHandler struct {
 	// successful link registration. Wires the resumable runner's
 	// agent-connect wake (#432); nil disables it.
 	onAgentConnect func(agentID string)
+
+	// draining, when set and true, refuses new links before the
+	// WebSocket upgrade with 503, so the agent retries and the load
+	// balancer sends it to another replica (#425, drain for #438).
+	draining func() bool
+}
+
+// WithDraining refuses new links while draining() is true.
+func (h *AgentLinkHandler) WithDraining(draining func() bool) *AgentLinkHandler {
+	h.draining = draining
+	return h
 }
 
 // NewAgentLinkHandler builds the handler. keys resolves the server's
@@ -162,6 +174,11 @@ func denyf(format string, args ...any) error {
 // refusal travels in clear.
 func (h *AgentLinkHandler) Handle(c *gin.Context) {
 	linkStart := time.Now()
+	if h.draining != nil && h.draining() {
+		c.Header("Retry-After", "1")
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "server replica is draining; reconnect"})
+		return
+	}
 	peer, err := link.Accept(c.Writer, c.Request, link.ServerConfig{Keys: h.keys, AllowHost: h.allowHost})
 	if err != nil {
 		metrics.AgentConnect("handshake_failed")

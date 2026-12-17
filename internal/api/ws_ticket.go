@@ -1,9 +1,28 @@
 package api
 
 import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"sync"
 	"time"
+
+	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/storage"
 )
+
+// wsTicketBackend issues and redeems WebSocket tickets: in memory on a
+// single server (wsTicketStore), in the database with several replicas
+// (dbTicketStore).
+type wsTicketBackend interface {
+	Issue() string
+	IssueFor(p *Principal) string
+	Consume(t string) bool
+	ConsumePrincipal(t string) (*Principal, bool)
+	ForgetToken(tokenID string)
+	ForgetUser(userID string)
+}
 
 // wsTicketTTL is how long a freshly-issued ticket remains valid. Short enough
 // that a leaked ticket is useless minutes later; long enough that normal
@@ -17,7 +36,8 @@ const wsTicketTTL = 60 * time.Second
 //   - random 32-byte hex strings (64 chars)
 //   - valid for wsTicketTTL
 //   - one-shot (Consume deletes on success)
-//   - stored in memory (single-node C2 assumption)
+//   - stored in memory on a single server; dbTicketStore shares them
+//     between replicas (#425)
 //
 // The zero value is NOT usable — use newWSTicketStore.
 type wsTicketStore struct {
@@ -120,4 +140,77 @@ func (s *wsTicketStore) expireTicket(t string) {
 		tk.exp = time.Now().Add(-time.Hour)
 		s.tickets[t] = tk
 	}
+}
+
+// dbTicketStore keeps tickets in the ws_tickets table, by SHA-256, so
+// every replica can redeem them (#425). Same rules as wsTicketStore.
+type dbTicketStore struct {
+	db  *storage.DB
+	now func() time.Time
+}
+
+func newDBTicketStore(db *storage.DB) *dbTicketStore {
+	return &dbTicketStore{db: db, now: time.Now}
+}
+
+func ticketHash(t string) string {
+	sum := sha256.Sum256([]byte(t))
+	return hex.EncodeToString(sum[:])
+}
+
+func (s *dbTicketStore) Issue() string { return s.IssueFor(nil) }
+
+func (s *dbTicketStore) IssueFor(p *Principal) string {
+	t := generateRandomHex(32)
+	var tokenID, userID, principal string
+	if p != nil {
+		tokenID, userID = p.TokenID, p.UserID
+		if b, err := json.Marshal(p); err == nil {
+			principal = string(b)
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := s.db.WSTickets().Insert(ctx, ticketHash(t), tokenID, userID, principal, s.now().Add(wsTicketTTL)); err != nil {
+		log.L.Error("ws ticket: store", "error", err.Error())
+		return generateRandomHex(32) // a ticket that redeems nowhere
+	}
+	return t
+}
+
+func (s *dbTicketStore) Consume(t string) bool {
+	_, ok := s.ConsumePrincipal(t)
+	return ok
+}
+
+func (s *dbTicketStore) ConsumePrincipal(t string) (*Principal, bool) {
+	if t == "" {
+		return nil, false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	raw, ok, err := s.db.WSTickets().Consume(ctx, ticketHash(t), s.now())
+	if err != nil || !ok {
+		return nil, false
+	}
+	if raw == "" {
+		return nil, true
+	}
+	var p Principal
+	if err := json.Unmarshal([]byte(raw), &p); err != nil {
+		return nil, false
+	}
+	return &p, true
+}
+
+func (s *dbTicketStore) ForgetToken(tokenID string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_ = s.db.WSTickets().DeleteByToken(ctx, tokenID)
+}
+
+func (s *dbTicketStore) ForgetUser(userID string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_ = s.db.WSTickets().DeleteByUser(ctx, userID)
 }
