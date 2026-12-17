@@ -35,7 +35,8 @@ services:
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
-    # The server drains connections for up to 30 s on SIGTERM.
+    # On SIGTERM the server drains for up to PLATYPUS_SHUTDOWN_GRACE
+    # (default 20 s) plus ~15 s of cleanup (docs/upgrading.md).
     stop_grace_period: 40s
     ports:
       # Web UI, API, agent links and install scripts (TLS).

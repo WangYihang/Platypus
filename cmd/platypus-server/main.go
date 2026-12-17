@@ -320,6 +320,7 @@ type serverCLI struct {
 	LinkKey   linkKeyCmd     `cmd:"" name:"link-key" help:"Show or rotate the server's agent-link key."`
 	Install   installCmd     `cmd:"" name:"install" help:"Install this binary as a systemd service (Linux) and start it."`
 	Health    healthcheckCmd `cmd:"" name:"healthcheck" help:"Probe the running server's /readyz; exit 0 when ready (for container healthchecks)."`
+	PreStop   preStopCmd     `cmd:"" name:"pre-stop" help:"Sleep before shutdown so load balancers stop routing here (a Kubernetes preStop hook for images without a shell)."`
 	Objects   objectsCmd     `cmd:"" name:"objects" help:"Manage the object store (recordings, agent binaries, plugin artefacts)."`
 	DB        dbCmd          `cmd:"" name:"db" help:"Offline database maintenance (e.g. migrate SQLite to PostgreSQL)."`
 }
@@ -369,7 +370,7 @@ func parseFlags() (*serverCLI, string) {
 	// config print and healthcheck validate on their own terms; the offline
 	// db maintenance commands take their databases on the flags and do not
 	// need the full server configuration (KEK, external-addr, …) to be valid.
-	if command != "config print" && command != "healthcheck" && command != "objects migrate" &&
+	if command != "config print" && command != "healthcheck" && command != "pre-stop" && command != "objects migrate" &&
 		!strings.HasPrefix(command, "db ") {
 		if err := cli.Check(); err != nil {
 			exitConfigError(err)

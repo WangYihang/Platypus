@@ -119,6 +119,16 @@
           "items": {
             "type": "string"
           }
+        },
+        "shutdownGraceSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "How long the server lets in-flight requests and streams finish on SIGTERM (--shutdown-grace)."
+        },
+        "preStopDelaySeconds": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "preStop sleep before SIGTERM, so load balancers stop routing to the pod first. 0 disables the hook."
         }
       },
       "additionalProperties": false
@@ -433,7 +443,19 @@
     },
     "terminationGracePeriodSeconds": {
       "type": "integer",
-      "minimum": 0
+      "minimum": 0,
+      "description": "At least server.preStopDelaySeconds + server.shutdownGraceSeconds + 15."
+    },
+    "rollout": {
+      "type": "object",
+      "properties": {
+        "partition": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "StatefulSet rollingUpdate partition: only pods with an ordinal >= partition are updated (canary)."
+        }
+      },
+      "additionalProperties": false
     },
     "resources": {
       "type": "object"

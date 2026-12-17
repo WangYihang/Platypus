@@ -74,6 +74,15 @@ server:
   env: []
   envFrom: []
   extraArgs: []
+  # Graceful shutdown (docs/upgrading.md). On SIGTERM the server turns
+  # /readyz to 503, refuses new agent links, hands its agents over to
+  # the other replicas and lets in-flight requests and streams finish
+  # for up to shutdownGraceSeconds (--shutdown-grace).
+  shutdownGraceSeconds: 20
+  # The preStop hook sleeps this long before the kubelet sends SIGTERM,
+  # so the endpoints and the load balancers stop routing to the pod
+  # first (`platypus-server pre-stop`; the image has no shell). 0: no hook.
+  preStopDelaySeconds: 5
 
 # The server's YAML config file (--config, docs/configuration.md), as a
 # ConfigMap. Keys are setting names. The chart sets listen, data-dir,
@@ -223,8 +232,18 @@ nodeSelector: {}
 tolerations: []
 affinity: {}
 topologySpreadConstraints: []
-# The server drains connections for up to 30 s on SIGTERM.
-terminationGracePeriodSeconds: 40
+# Must cover server.preStopDelaySeconds + server.shutdownGraceSeconds
+# + 15 s (agent hand-over spread and final cleanup); the chart refuses
+# a smaller value. Past it the kubelet kills the server.
+terminationGracePeriodSeconds: 45
+
+# StatefulSet rolling update (docs/upgrading.md#kubernetes). Pods are
+# replaced one at a time, highest ordinal first, each only once the
+# previous one is Ready. partition N updates only the pods with an
+# ordinal >= N: set it to replicaCount - 1 to canary one replica, then
+# lower it to 0 to finish the rollout.
+rollout:
+  partition: 0
 
 resources:
   requests:
@@ -260,11 +279,13 @@ livenessProbe:
   periodSeconds: 10
   timeoutSeconds: 3
   failureThreshold: 3
+# readinessProbe reacts within ~10 s; on SIGTERM /readyz answers 503
+# at once, and the endpoints already drop a terminating pod.
 readinessProbe:
   httpGet: {path: /readyz, port: ops}
-  periodSeconds: 10
+  periodSeconds: 5
   timeoutSeconds: 3
-  failureThreshold: 3
+  failureThreshold: 2
 
 # /tmp is the only writable path besides the data directory.
 tmpSizeLimit: 64Mi

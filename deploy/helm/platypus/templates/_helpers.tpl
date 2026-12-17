@@ -115,6 +115,18 @@ refuses to start without one.
 {{- end -}}
 {{- end -}}
 
+{{/*
+Refuses a terminationGracePeriodSeconds that would cut the graceful
+shutdown short: the preStop sleep, the drain grace, and 15 s for the
+agent hand-over spread and the final cleanup (docs/upgrading.md).
+*/}}
+{{- define "platypus.checkShutdown" -}}
+{{- $need := add (int .Values.server.preStopDelaySeconds) (int .Values.server.shutdownGraceSeconds) 15 -}}
+{{- if lt (int .Values.terminationGracePeriodSeconds) (int $need) -}}
+{{- fail (printf "terminationGracePeriodSeconds (%d) must be at least server.preStopDelaySeconds + server.shutdownGraceSeconds + 15 = %d" (int .Values.terminationGracePeriodSeconds) (int $need)) -}}
+{{- end -}}
+{{- end -}}
+
 {{- define "platypus.tlsSecretName" -}}
 {{- default (printf "%s-tls" (include "platypus.fullname" .)) .Values.ingress.tls.secretName -}}
 {{- end -}}

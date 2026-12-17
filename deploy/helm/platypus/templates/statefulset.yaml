@@ -1,4 +1,5 @@
 {{- include "platypus.checkCluster" . }}
+{{- include "platypus.checkShutdown" . }}
 {{- $cluster := eq (include "platypus.cluster" .) "true" }}
 {{- $fullname := include "platypus.fullname" . }}
 {{- $plain := eq (include "platypus.listenPlain" .) "true" }}
@@ -24,6 +25,8 @@ spec:
   podManagementPolicy: OrderedReady
   updateStrategy:
     type: RollingUpdate
+    rollingUpdate:
+      partition: {{ .Values.rollout.partition }}
   {{- if and .Values.persistence.enabled (not .Values.persistence.existingClaim) }}
   persistentVolumeClaimRetentionPolicy:
     {{- toYaml .Values.persistence.retentionPolicy | nindent 4 }}
@@ -89,6 +92,8 @@ spec:
             {{- end }}
             - name: PLATYPUS_CA_KEK_FILE
               value: /run/secrets/platypus-kek/ca.kek
+            - name: PLATYPUS_SHUTDOWN_GRACE
+              value: "{{ .Values.server.shutdownGraceSeconds }}s"
             {{- if $cluster }}
             # Multi-replica (docs/design/multi-replica.md): the pod name
             # is the replica id, the pod IP the address the other
@@ -187,6 +192,12 @@ spec:
           {{- with .Values.readinessProbe }}
           readinessProbe:
             {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.server.preStopDelaySeconds }}
+          lifecycle:
+            preStop:
+              exec:
+                command: [/usr/local/bin/platypus-server, pre-stop, --delay, "{{ . }}s"]
           {{- end }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}

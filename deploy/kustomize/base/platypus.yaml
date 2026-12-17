@@ -132,6 +132,8 @@ spec:
   podManagementPolicy: OrderedReady
   updateStrategy:
     type: RollingUpdate
+    rollingUpdate:
+      partition: 0
   persistentVolumeClaimRetentionPolicy:
     whenDeleted: Retain
     whenScaled: Retain
@@ -151,7 +153,7 @@ spec:
       serviceAccountName: platypus
       automountServiceAccountToken: false
       enableServiceLinks: false
-      terminationGracePeriodSeconds: 40
+      terminationGracePeriodSeconds: 45
       securityContext:
         fsGroup: 65532
         fsGroupChangePolicy: OnRootMismatch
@@ -177,6 +179,8 @@ spec:
               value: "platypus.example.com:443"
             - name: PLATYPUS_CA_KEK_FILE
               value: /run/secrets/platypus-kek/ca.kek
+            - name: PLATYPUS_SHUTDOWN_GRACE
+              value: "20s"
             - name: PLATYPUS_CONFIG
               value: /etc/platypus/config.yaml
           ports:
@@ -201,12 +205,16 @@ spec:
             periodSeconds: 10
             timeoutSeconds: 3
           readinessProbe:
-            failureThreshold: 3
+            failureThreshold: 2
             httpGet:
               path: /readyz
               port: ops
-            periodSeconds: 10
+            periodSeconds: 5
             timeoutSeconds: 3
+          lifecycle:
+            preStop:
+              exec:
+                command: [/usr/local/bin/platypus-server, pre-stop, --delay, "5s"]
           resources:
             limits:
               memory: 2Gi

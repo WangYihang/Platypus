@@ -57,6 +57,7 @@ refuse "replicaCount=2 on SQLite" --set replicaCount=2 --set objectStorage.backe
 refuse "replicaCount=0" --set replicaCount=0
 refuse "an unknown value" --set observability.typo=1
 refuse "an Ingress without hostname" --set ingress.enabled=true
+refuse "a termination grace shorter than the drain" --set terminationGracePeriodSeconds=30
 
 deploy/kustomize/render.sh --check
 echo "✓ helm chart checks passed"

@@ -68,6 +68,8 @@ func runSubcommand(cli *serverCLI, command string) (code int, ok bool) {
 		return runConfigPrint(cfg), true
 	case command == "healthcheck":
 		return runHealthcheck(cfg, cli.Health, os.Stderr), true
+	case command == "pre-stop":
+		return runPreStop(cli.PreStop), true
 	case command == "objects migrate":
 		return runObjects(cfg, cli.Objects.Migrate, os.Stdout), true
 	case strings.HasPrefix(command, "link-key"):
