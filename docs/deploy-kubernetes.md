@@ -106,6 +106,7 @@ unknown keys and wrong types. The main values:
 | `config` | `{log-level: info}` | The server's [config file](configuration.md), e.g. `plugin-index`, `release-url`, `llm-base-url`. |
 | `kek.existingSecret`, `kek.secretKey` | `""`, `ca.kek` | The KEK Secret. |
 | `secrets.existingSecret`, `secrets.llmApiKey`, `secrets.pyroscopePassword` | | Other secret settings. |
+| `objectStorage.backend`, `objectStorage.s3.*`, `objectStorage.presignTTL` | `local` | Keep recordings, agent binaries and plugin artefacts in an S3-compatible bucket; credentials from `objectStorage.s3.existingSecret` or the pod's AWS role. See [object storage](object-storage.md). |
 | `persistence.size`, `.storageClass`, `.existingClaim` | `10Gi` | The data volume. Its claim is kept when the StatefulSet is deleted (`persistence.retentionPolicy`). |
 | `service.type` | `ClusterIP` | `LoadBalancer` exposes the server directly. |
 | `ingress.*`, `httpRoute.*` | off | See [Exposing the server](#exposing-the-server). |
@@ -126,7 +127,7 @@ The probes use the ops port:
 * `startupProbe` on `/livez` allows five minutes for migrations;
 * `livenessProbe` on `/livez`;
 * `readinessProbe` on `/readyz`, which checks the database, the
-  migrations and the data dir (see
+  migrations, the data dir and, with S3, the bucket (see
   [observability](observability.md#probe-contract)).
 
 The chart sets some settings itself, as environment variables:

@@ -71,6 +71,7 @@ Runs every check, each with a 2 s timeout:
 | `database` | a ping of the SQLite database succeeds |
 | `migrations` | `schema_migrations` is at the version this binary migrates to |
 | `data_dir` | a temp file can be created, written and removed in `--data-dir`. The result is cached for 5 s, so frequent probes cannot hammer the disk |
+| `objects` | only with `--objects-backend s3`: a `HEAD` of one key in the bucket answers (found or not found). Cached for 10 s. See [object storage](object-storage.md) |
 
 When every check passes, the probe answers `200`:
 
@@ -134,6 +135,9 @@ global one. Label values are bounded:
 | `platypus_log_ingest_streams` | gauge | | Agents with an open log forwarding stream. |
 | `platypus_agent_logs_dropped_total` | counter | `reason` = `buffer_full`, `rate_limited` | Lines agents report they could not forward, summed over agents. |
 | `platypus_agent_logs_truncated_total` | counter | | Lines agents report they cut to size, summed over agents. |
+| `platypus_objects_operations_total` | counter | `backend` = `local`, `s3`; `op` = `put`, `get`, `stat`, `delete`, `list`; `result` = `ok`, `not_found`, `error` | [Object store](object-storage.md) operations. |
+| `platypus_objects_operation_duration_seconds` | histogram | `backend`, `op` | Object store latency. A `get` lasts until its body is closed. |
+| `platypus_objects_bytes_total` | counter | `backend`, `op` = `put`, `get` | Bytes written to and read from the object store. |
 | `platypus_db_query_duration_seconds` | histogram | `query` = `ping`, `schema_version`, `agents_enrolled`, `resumable_jobs` | Latency of the server's own probe and metrics queries. This is a cheap proxy for database latency. |
 | `go_sql_*{db_name="platypus"}` | various | `db_name` | `database/sql` pool statistics (`collectors.NewDBStatsCollector`): open, in-use and idle connections, wait count and duration, closed-connection counters. |
 | `go_*` | various | | Go runtime (goroutines, GC, memory). |
@@ -472,6 +476,7 @@ shuts down cleanly.
 | `agent.rpc <method>`, `agent.rpc plugin_call <plugin>/<method>` | client | server, every RPC to an agent (`core.CallAgentRPC`) | `rpc.system=platypus`, `rpc.method`, `platypus.agent_id`, `platypus.plugin_id`, `platypus.plugin_method`, `platypus.rpc.result` (`ok`, `app_error`, `transport_error`, `agent_offline`); status error unless `ok` |
 | `resumable.segment` | internal | server, one per segment of a resumable plugin job (a new trace per segment) | `platypus.job_id`, `platypus.agent_id`, `platypus.plugin_id`, `platypus.plugin_method`, `platypus.job_segment`, `platypus.segment_outcome`, `platypus.job_state` |
 | `sql.conn.query`, `sql.conn.exec`, `sql.conn.begin_tx`, `sql.tx.commit`, ... | client | server, every SQLite statement made **inside** one of the spans above (statements outside a trace, such as background sweeps and metric scrapes, make no span) | `db.system.name=sqlite`, `db.query.text` (with `?` placeholders; bound arguments are never recorded) |
+| `objects.put`, `objects.get`, `objects.stat`, `objects.delete`, `objects.list` | internal | server, every [object store](object-storage.md) operation inside a trace | `objects.backend`, `objects.key`, `objects.bytes` (bytes moved), `objects.size`, `objects.range_offset`, `objects.range_length`; status error on failure (not on a missing key) |
 | `rpc.serve <method>` | server | agent, every RPC it serves; the child of the server's `agent.rpc` span | `rpc.system`, `rpc.method`, `platypus.correlation_id`; status error on an RPC-level error |
 | `agent.stream <STREAM_TYPE>` | server | agent, a non-RPC stream (such as `STREAM_TYPE_FILE_SCAN`) whose header carried trace context; streams without one make no span | `platypus.correlation_id` |
 | `plugin.call <plugin>/<method>` | internal | agent, every plugin call (the typed RPCs such as `list_dir` are plugin calls too) | `platypus.plugin_id`, `platypus.plugin_method`, `platypus.plugin_request_bytes`; status error when the call fails |

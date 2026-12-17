@@ -101,6 +101,7 @@ and `PLATYPUS_CA_KEK_FILE=/run/secrets/platypus_ca_kek`.
 | `PLATYPUS_LOG_LEVEL` | `info` | |
 | `PLATYPUS_PLUGIN_INDEX` | | Marketplace index URL. |
 | `PLATYPUS_RELEASE_URL` | `https://github.com` | Where agent binaries and geo data are fetched from; `off` for none. |
+| `PLATYPUS_OBJECTS_*` | `local` | Keep recordings, agent binaries and plugin artefacts in an S3-compatible bucket. See [object storage](object-storage.md). |
 | `PLATYPUS_CPUS`, `PLATYPUS_MEMORY` | `2`, `2g` | Resource limits. |
 | `COMPOSE_PROFILES` | | `observability`, `proxy`, or both, comma-separated. |
 

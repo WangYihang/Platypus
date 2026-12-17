@@ -112,9 +112,9 @@ objectStorage:
     existingSecret: ""
     accessKeyIdKey: access-key-id
     secretAccessKeyKey: secret-access-key
-  # Recording downloads redirect to presigned bucket URLs valid this
-  # long (the browser must reach the bucket). 0s streams them through
-  # the server.
+  # Recording downloads in the Web UI use presigned bucket URLs valid
+  # this long (the browser must reach the bucket endpoint). 0s streams
+  # them through the server.
   presignTTL: 0s
 
 persistence:

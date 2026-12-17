@@ -175,6 +175,31 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- **#424** Object storage ([docs/object-storage.md](docs/object-storage.md)):
+  recordings, agent release files, the agent release cache and
+  marketplace plugin artefacts go through one object store.
+  `--objects-backend local` (the default) keeps them under `--data-dir`
+  with the existing layout; `--objects-backend s3` puts them in an
+  S3-compatible bucket (AWS S3, MinIO, R2; `--objects-s3-endpoint`,
+  `-region`, `-bucket`, `-prefix`, `-path-style`, static credentials
+  with `_FILE` variants or the AWS credential chain), so several
+  replicas can share them. Reads and writes stream (multipart above
+  16 MiB); recording downloads honour `Range`. A recording is now
+  written to `<data-dir>/spool/recordings/` while the session runs and
+  copied to the store when it ends (failed uploads are retried, and
+  retried again at startup). With `--objects-presign-ttl`, the Web UI
+  downloads recordings from a presigned bucket URL
+  (`GET /api/v1/projects/:pid/recordings/:id/download_url`, 404 when
+  off). Marketplace installs cache the verified artefacts under
+  `plugin-artifacts/`. `platypus-server objects migrate --to s3 [--dry-run]
+  [--no-verify]` copies existing files to the bucket and checks their
+  sha256; it is idempotent. New `/readyz` check `objects` (S3 only),
+  metrics `platypus_objects_{operations,bytes}_total` and
+  `platypus_objects_operation_duration_seconds`, and `objects.<op>`
+  spans. Compose (`PLATYPUS_OBJECTS_*`) and Helm (`objectStorage.*`,
+  credentials from an existing Secret) expose the settings;
+  `scripts/task test -- s3` runs the S3 tests against MinIO and fails
+  instead of skipping.
 - **#420** Single-file deployment ([docs/quickstart.md](docs/quickstart.md)):
   agent binaries for install links and self-upgrade are fetched lazily
   from the server's own GitHub Release (`--release-url`, default
