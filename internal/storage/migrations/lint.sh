@@ -87,7 +87,8 @@ for f in "$dir"/*.sql; do
 		err "$base contains a destructive statement (DROP TABLE/COLUMN or RENAME)."
 		echo "  Rolling upgrades forbid this (#438): make the migration additive, or, only" >&2
 		echo "  when the old version is gone, mark it a contract step with a line:" >&2
-		echo "    -- platypus:contract <why this drop/rename is now safe>" >&2
+		echo "    -- platypus:contract [requires=NNNNNN] <why this drop/rename is now safe>" >&2
+		echo "  (requires= names the oldest server version that may run on the result; see docs/upgrading.md)" >&2
 	fi
 	if [[ "$base" != *.postgres.sql ]] && [ "$v" -gt "$baseline" ] && [ -z "${override[$v]:-}" ]; then
 		hit="$(printf '%s' "$stripped" | grep -oiE "$sqlite_only" | head -n1 || true)"
