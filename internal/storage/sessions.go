@@ -31,22 +31,25 @@ type Session struct {
 	DisconnectedAt *time.Time
 }
 
-func (db *DB) Sessions() *SessionRepo { return &SessionRepo{db: db.DB} }
+func (db *DB) Sessions() *SessionRepo { return &SessionRepo{db: db.DB, replicaID: db.ReplicaID} }
 
-type SessionRepo struct{ db *sql.DB }
+type SessionRepo struct {
+	db        *sql.DB
+	replicaID string
+}
 
 func (r *SessionRepo) Insert(ctx context.Context, s *Session) error {
 	_, err := r.db.ExecContext(ctx, `
 		INSERT INTO sessions
 		  (id, project_id, ingress_addr, host_id, alias, "user", remote_addr,
 		   version, python2, python3, interfaces_json, group_dispatch,
-		   connected_at, disconnected_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+		   connected_at, disconnected_at, replica_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
 		s.ID, s.ProjectID, s.IngressAddr, s.HostID,
 		nullIfEmpty(s.Alias), nullIfEmpty(s.User), nullIfEmpty(s.RemoteAddr),
 		nullIfEmpty(s.Version), nullIfEmpty(s.Python2), nullIfEmpty(s.Python3),
 		nullIfEmpty(s.InterfacesJSON), s.GroupDispatch,
-		s.ConnectedAt.UTC(),
+		s.ConnectedAt.UTC(), nullIfEmpty(r.replicaID),
 	)
 	return err
 }
@@ -218,6 +221,20 @@ func (r *SessionRepo) StampOpenAuditRowsClosed(ctx context.Context) (int64, erro
 	res, err := r.db.ExecContext(ctx,
 		`UPDATE sessions SET disconnected_at = ? WHERE disconnected_at IS NULL`,
 		time.Now().UTC())
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+// StampReclaimableAuditRowsClosed is StampOpenAuditRowsClosed for a
+// multi-replica deployment (#425): it closes only the rows of this
+// replica (replicaID) or of a dead one (no heartbeat after liveSince),
+// never a link another live replica still holds.
+func (r *SessionRepo) StampReclaimableAuditRowsClosed(ctx context.Context, replicaID string, liveSince time.Time) (int64, error) {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE sessions SET disconnected_at = ? WHERE disconnected_at IS NULL AND `+reclaimableOwnerClause,
+		time.Now().UTC(), replicaID, liveSince.UTC())
 	if err != nil {
 		return 0, err
 	}

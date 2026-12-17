@@ -47,6 +47,11 @@ const pgBaselineVersion = 44
 type DB struct {
 	*sql.DB
 	Dialect Dialect
+	// ReplicaID names the server replica using this handle in a
+	// multi-replica deployment (#425); rows that only that replica can
+	// close (open terminal recordings, agent sessions) are stamped with
+	// it. Empty on a single server. Set once at startup.
+	ReplicaID string
 }
 
 // memDBCounter gives each ":memory:" Open() call a process-unique name so

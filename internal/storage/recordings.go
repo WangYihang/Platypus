@@ -61,10 +61,13 @@ type RecordingFilter struct {
 }
 
 func (db *DB) TerminalRecordings() *RecordingsRepo {
-	return &RecordingsRepo{db: db.DB}
+	return &RecordingsRepo{db: db.DB, replicaID: db.ReplicaID}
 }
 
-type RecordingsRepo struct{ db *sql.DB }
+type RecordingsRepo struct {
+	db        *sql.DB
+	replicaID string
+}
 
 const recordingColumns = "id, project_id, host_id, agent_id, user_id, cols, rows, shell, title, file_path, size_bytes, duration_ms, frame_count, status, error_message, started_at, ended_at, summary"
 
@@ -98,13 +101,13 @@ func (r *RecordingsRepo) Create(ctx context.Context, rec *TerminalRecording) err
 			id, project_id, host_id, agent_id, user_id,
 			cols, rows, shell, title, file_path,
 			size_bytes, duration_ms, frame_count, status, error_message,
-			started_at, ended_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+			started_at, ended_at, replica_id
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)
 	`,
 		rec.ID, rec.ProjectID, rec.HostID, rec.AgentID, rec.UserID,
 		rec.Cols, rec.Rows, rec.Shell, rec.Title, rec.FilePath,
 		rec.SizeBytes, rec.DurationMs, rec.FrameCount, rec.Status, rec.ErrorMessage,
-		rec.StartedAt.UTC(),
+		rec.StartedAt.UTC(), nullIfEmpty(r.replicaID),
 	)
 	return err
 }
@@ -232,6 +235,22 @@ func (r *RecordingsRepo) MarkAbandoned(ctx context.Context, msg string, at time.
 		   SET status = 'failed', error_message = ?, ended_at = ?
 		 WHERE status = 'recording'
 	`, msg, at.UTC())
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+// MarkAbandonedReclaimable is MarkAbandoned for a multi-replica
+// deployment (#425): only the recordings this replica (replicaID) or a
+// dead replica (no heartbeat after liveSince) was writing are closed,
+// never one another live replica is still recording.
+func (r *RecordingsRepo) MarkAbandonedReclaimable(ctx context.Context, msg string, at time.Time, replicaID string, liveSince time.Time) (int64, error) {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE terminal_recordings
+		   SET status = 'failed', error_message = ?, ended_at = ?
+		 WHERE status = 'recording' AND `+reclaimableOwnerClause,
+		msg, at.UTC(), replicaID, liveSince.UTC())
 	if err != nil {
 		return 0, err
 	}
