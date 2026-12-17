@@ -76,10 +76,28 @@ a comment line:
 ALTER TABLE hosts DROP COLUMN old_thing;
 ```
 
+The marker also tells older servers to stay away. Applying a contract
+migration records it in `schema_contracts` with the oldest server version
+that may run on the result: the migration's own version, or the one given
+as `requires=NNNNNN` right after the marker
+(`-- platypus:contract requires=000052 why`). A server whose newest known
+migration is below that refuses to start and fails `/readyz`. Expand
+migrations record nothing, so a server one release behind keeps running on
+a schema with more tables and columns than it knows: that is what lets two
+versions share the database during a rollout. Hence the **two-release
+rule**: release N adds the new shape (expand), a later release removes the
+old one (contract), and an upgrade across a contract migration needs every
+older server stopped first. See [upgrading](upgrading.md#the-two-release-rule).
+
+Migrations run once: the whole run, including reading the current version,
+happens in one transaction holding the write lock (a PostgreSQL advisory
+lock, `BEGIN IMMEDIATE` on SQLite). Replicas that start together wait for
+each other and the later ones find nothing to do.
+
 `task lint` runs `internal/storage/migrations/lint.sh`, which rejects an
 unmarked destructive statement in any migration added after this rule landed
 (earlier migrations are grandfathered via the `.lint-grandfathered` manifest).
-This is the first piece of #438.
+It is part of #438.
 
 ### Writing a migration that works on both databases
 

@@ -294,6 +294,7 @@ agent that's dialled in), Terminal, Files, Tunnels, Listeners.
 
 * [REST API](./docs/RESTful.md)
 * [Metrics, health probes, tracing and profiling](./docs/observability.md)
+* [Upgrading the server](./docs/upgrading.md): restarts, and rolling upgrades with no downtime on several replicas
 * Python SDK
 
 ## Other materials

@@ -1,0 +1,206 @@
+# Upgrading the server
+
+What an upgrade costs depends on how the server runs:
+
+| Deployment | What an upgrade looks like |
+|---|---|
+| Single binary (systemd) | A restart. Expect a few seconds of downtime. |
+| Docker Compose | A container restart. Expect a few seconds of downtime, plus the image pull if you did not pull first. |
+| Kubernetes, one replica | A pod restart. Expect downtime while the new pod starts and passes `/readyz`, usually 10 to 30 s. |
+| Kubernetes, several replicas | A rolling update with no downtime: requests are served throughout and agents move to the replicas still running. |
+
+The first three have downtime because only one server holds the agent
+links and serves the API. Agents reconnect on their own when the server
+comes back (randomized backoff, at most a minute between attempts), and
+background jobs resume where they stopped. Only the several-replica
+setup needs PostgreSQL and S3 object storage
+([several replicas](deploy-kubernetes.md#several-replicas)).
+
+Whatever the deployment:
+
+1. Read the [changelog](../CHANGELOG.md) between your version and the
+   new one.
+2. Back up the database and the KEK
+   ([Compose](deploy-compose.md#backup-and-restore),
+   [Kubernetes](deploy-kubernetes.md#backup-and-restore)).
+3. Upgrade one release at a time when a release says so (see
+   [the two-release rule](#the-two-release-rule)).
+
+Migrations only go forward. To go back to an older version, restore the
+backup taken before the upgrade.
+
+## What the server does on SIGTERM
+
+Every deployment stops the server with SIGTERM (systemd, `docker
+compose`, the kubelet). The server then drains instead of exiting at
+once:
+
+1. `/readyz` answers 503 straight away, so load balancers stop sending
+   new requests.
+2. It refuses new agent links (`503 Retry-After: 1`) and, with several
+   replicas, gives up the leader role, so the background jobs move to
+   another replica at once.
+3. It hands its agents over. Each link stops taking new streams, waits
+   for the open ones (an RPC, a terminal, a file transfer) to finish,
+   then tells the agent to reconnect within 3 s (a random delay, so a
+   replica's agents do not all reconnect at the same moment) and
+   closes. Behind a load balancer the agent lands on another replica.
+   Requests for an agent in transit wait for it to land instead of
+   failing.
+4. In-flight HTTP requests and long-lived streams get up to
+   `--shutdown-grace` (`PLATYPUS_SHUTDOWN_GRACE`, default 20 s) to
+   finish.
+5. Anything still open when the grace ends is closed with a reason. A
+   terminal closes with WebSocket code 1012 and reason
+   `connection_moved`, and the Web UI prints "connection moved: the
+   server is restarting for an upgrade. Reopen the terminal to
+   continue." Reopening it reaches the agent wherever it reconnected.
+   A file transfer cut this way is marked failed with a "connection
+   moved" message; start it again.
+6. It waits for recording summaries, leaves the cluster and exits.
+
+Drain and clean-up take at most `--shutdown-grace` plus about 15 s.
+Give the process manager at least that much before it kills the server:
+Compose's `stop_grace_period` is 40 s, the chart's
+`terminationGracePeriodSeconds` is 45 s, and systemd's default
+`TimeoutStopSec` is 90 s.
+
+## Single binary
+
+```bash
+sudo systemctl stop platypus-server
+sudo install -m 0755 platypus-server-<new> /usr/local/bin/platypus-server
+sudo systemctl start platypus-server
+```
+
+Migrations run at start. Agents reconnect within a minute, usually a few
+seconds. A terminal open during the upgrade is closed with the "connection
+moved" message; reopen it.
+
+## Docker Compose
+
+See [deploy-compose: upgrading](deploy-compose.md#upgrading). Pull the
+image first (`docker compose pull`) to keep the restart short, then
+`docker compose up -d --wait`. The healthcheck uses `/readyz`, so `--wait`
+returns once migrations ran and the server is ready.
+
+## Kubernetes
+
+See [deploy-kubernetes: upgrading](deploy-kubernetes.md#upgrading) for
+the commands. With several replicas the chart sets up a rolling update
+with no downtime:
+
+* **One pod at a time.** The StatefulSet replaces the highest ordinal
+  first and waits for each new pod to be Ready before it replaces the
+  next one. The PodDisruptionBudget (`maxUnavailable: 1`) keeps node
+  drains to one replica at a time as well.
+* **preStop.** Before SIGTERM, the pod's preStop hook sleeps
+  `server.preStopDelaySeconds` (5 s; `platypus-server pre-stop`, as the
+  image has no shell). Kubernetes removes a terminating pod from the
+  Service endpoints at once, but kube-proxy, the Ingress controller and
+  cloud load balancers take a moment to notice; the sleep covers that,
+  so no new connection reaches a pod that already stopped listening.
+* **Grace.** `server.shutdownGraceSeconds` (20 s) is passed as
+  `PLATYPUS_SHUTDOWN_GRACE`. `terminationGracePeriodSeconds` (45 s) must
+  be at least preStop + grace + 15 s; the chart refuses to render
+  otherwise.
+* **Readiness.** `/readyz` is probed every 5 s and two failures take the
+  pod out of the endpoints, so a replica that loses its database stops
+  getting requests within about 10 s. A draining pod is already out.
+* **Migrations.** The first new pod runs the new migrations at start,
+  inside one transaction holding a PostgreSQL advisory lock, so they run
+  exactly once even if several pods start together. The old pods keep
+  running on the newer schema (expand migrations only, see below) and
+  stay ready.
+
+### Canary with a partition
+
+`rollout.partition` (default 0) is the StatefulSet's
+`rollingUpdate.partition`: only pods with an ordinal at or above it are
+updated. To try a release on one replica first:
+
+```bash
+helm upgrade platypus … --set rollout.partition=2   # with 3 replicas: only platypus-2
+kubectl -n platypus rollout status statefulset/platypus
+# watch it, then finish the rollout
+helm upgrade platypus … --set rollout.partition=0
+```
+
+While the partition holds, both versions run side by side, which the
+[version-skew rules](#version-skew) allow. If the canary misbehaves and
+the release added only expand migrations, setting the old image back
+works: the old version runs on the newer schema. A release with a
+contract migration cannot be rolled back that way; restore the backup.
+
+### Argo CD
+
+Argo CD applies the same StatefulSet, so a sync after changing the chart
+version or `image.tag` rolls the replicas the same way. Two things to
+know:
+
+* Argo CD's health check waits for the StatefulSet rollout, so the
+  Application stays Progressing until the last pod is Ready.
+* For a canary, commit `rollout.partition` in the Application's values,
+  sync, check, then commit `0` and sync again.
+
+See [deploy-kubernetes: Argo CD](deploy-kubernetes.md#argo-cd).
+
+## The two-release rule
+
+During a rolling update two server versions share one database. A
+migration must therefore keep the previous version working:
+
+* **Expand** (any release): add tables, nullable columns or columns with
+  a default, indexes, triggers. The old version ignores what it does not
+  know.
+* **Contract** (a later release): drop or rename what the old version
+  used, rebuild a table. Only once no server older than the expand
+  release runs.
+
+So a breaking schema change takes two releases: release N adds the new
+shape and writes both; release N+1 (or later) removes the old shape with
+a migration marked `-- platypus:contract`. Upgrading from N-1 straight to
+N+1 is then not a rolling upgrade: stop all replicas of N-1, or go
+through N first. The changelog says when a release contains a contract
+migration.
+
+A server checks the schema at start and in `/readyz`:
+
+| Schema in the database | The server |
+|---|---|
+| Older than the binary | Migrates it (once, under the lock) and starts. |
+| Same | Starts. |
+| Newer, expand migrations only | Starts and stays ready: this is N-1 during a rollout. |
+| Newer, with a contract migration that needs a newer server | Refuses to start (`database schema is newer than this server supports`); `/readyz` of a running one fails. |
+
+A contract migration names the oldest server that may run on it:
+`-- platypus:contract requires=000052 <why>` means only servers that know
+migration 52 may run on the schema once it is applied. Without
+`requires=` it is the contract migration's own version. Contributor
+rules are in [database](database.md#migrations-and-the-expandcontract-rule).
+
+## Version skew
+
+During a rollout, and while a canary partition holds, replicas of two
+consecutive releases run together, and agents of several releases stay
+connected. What each side promises:
+
+* **Replica to replica.** The replica channel negotiates a protocol
+  version per connection; an operation an older replica does not know
+  is answered `unsupported_op` and the caller falls back. Bus events
+  carry a version and unknown fields and topics are ignored. Tested
+  with a fake older peer (`internal/cluster/skew_test.go`).
+* **Web UI and REST API.** JSON changes are additive within a major
+  version: new fields and new endpoints only. A field is never removed,
+  renamed or given a new meaning, so a page loaded from the new replica
+  works against the old one and the other way round. A field to retire
+  is deprecated first (and documented in the changelog) and removed in
+  a later major version.
+* **Agents.** A server keeps accepting agents of the previous protocol
+  version: `MinSupportedProtocolVersion` may trail `ProtocolVersion` by
+  at most one and never rises in the same release
+  (`internal/link/version.go`, held by a test). New stream types and
+  messages are optional: an older agent rejects an unknown stream type
+  (the drain notice included) and the server falls back: such an
+  agent simply reconnects with its own backoff when its link closes.
+  Upgrade the agents after the servers.

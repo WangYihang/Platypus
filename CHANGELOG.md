@@ -175,6 +175,41 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- **#438** Zero-downtime rolling upgrades
+  ([docs/upgrading.md](docs/upgrading.md)).
+  - On SIGTERM the server drains, in every mode: `/readyz` answers 503
+    at once, new agent links get `503 Retry-After: 1`, the leader lease
+    is resigned, and in-flight requests and streams get
+    `--shutdown-grace` (`PLATYPUS_SHUTDOWN_GRACE`, default 20 s). Agents
+    are handed over: each link closes once its open streams finished,
+    after a `STREAM_TYPE_LINK_DRAIN` notice telling the agent to
+    reconnect within 3 s; with several replicas, requests for an agent
+    in transit wait for it to land on another replica instead of
+    failing. Terminals still open when the grace ends close with
+    WebSocket code 1012 and reason `connection_moved`, which the Web UI
+    and the desktop app show as "connection moved, reopen"; cut file
+    transfers fail with the same message.
+  - Agents reconnect with full-jitter exponential backoff (1 s base,
+    1 min cap, reset after a link that stayed up 10 s) and honour the
+    drain notice's random delay.
+  - A server runs on a database schema newer than it knows as long as
+    the extra migrations are expand-only, so one release behind keeps
+    working during a rollout. Contract migrations are recorded in the
+    new `schema_contracts` table; `-- platypus:contract requires=NNNNNN`
+    names the oldest server that may run after it, and an older one
+    refuses to start (`/readyz` fails). Migrations still run once, under
+    the write lock.
+  - `platypus-server pre-stop --delay 5s`: a preStop hook for the
+    shell-less image.
+  - Helm chart: `server.shutdownGraceSeconds` (20),
+    `server.preStopDelaySeconds` (5), `terminationGracePeriodSeconds`
+    40 → 45 (the chart refuses less than preStop + grace + 15 s),
+    `rollout.partition` for canaries, readiness probed every 5 s with a
+    failure threshold of 2.
+  - Version-skew policy: REST/JSON changes are additive within a major
+    version, the replica channel and bus tolerate the previous release,
+    and the server keeps accepting agents one protocol version older.
+
 - **#425** Several server replicas
   ([docs/design/multi-replica.md](docs/design/multi-replica.md)).
   `--cluster` (with `--replica-id`, `--replica-listen` (default

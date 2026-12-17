@@ -271,26 +271,72 @@ transaction path at a time. Re-run the benchmark to check the gain.
 
 ## Draining and rolling upgrades (#438)
 
-`Node.Drain(ctx, spread)` is the hook for #438:
+On SIGTERM `drain.State.Shutdown` (`internal/drain`) runs, in every
+mode; the operator view is in [upgrading](../upgrading.md).
 
-1. It marks the replica as draining. The heartbeat row carries the
-   flag, and `/api/v1/agent/link` answers new agent links with
-   `503 Retry-After: 1`, so the load balancer or the agent retries
-   elsewhere.
-2. It resigns the leader lease, so the singleton work moves at once.
-3. It closes its agent links spread over `spread` (5 s on SIGTERM). The
-   agents reconnect through the load balancer to the other replicas.
-   Forwarded streams to agents not yet moved keep working meanwhile.
+1. **Not ready.** The drain state flips; `/readyz` includes it and
+   answers 503 at once, and `/api/v1/agent/link` answers new agent
+   links `503 Retry-After: 1`.
+2. **Begin.** `Node.BeginDrain` marks the heartbeat row draining and
+   resigns the leader lease, so the singleton work (resumable jobs,
+   janitor, …) moves at once; the elector cancels its tasks, and an
+   interrupted resumable segment is retried from its last token by the
+   new leader. A single server resigns its local elector.
+3. **Hand-over** (`AgentLinkService.Handover`), alongside the HTTP
+   drain. The replica announces the agents it is about to drop
+   (`agents.moving` with a deadline), then, staggered over 5 s and
+   250 ms after the announcement, each link: `BeginMove` (new streams
+   are refused with `ErrLinkMoving`, which the replica channel reports
+   as `not_here`), `WaitIdle` until its open streams end or the grace
+   does, `SendDrain` (a `STREAM_TYPE_LINK_DRAIN` stream carrying
+   `LinkDrain{reconnect_within_ms: 3000}`), close. The agent waits a
+   random delay below that before reconnecting through the load
+   balancer (full-jitter backoff otherwise). An older agent rejects the
+   stream type and reconnects with its own backoff.
+4. **Requests follow the agent.** A stream opened to an agent in transit
+   (on any replica, the draining one included: its local lookup falls
+   back to the cluster while the link is moving) waits until the agent
+   registers elsewhere, up to the announced deadline (at most 30 s). A
+   forward that gets `not_here` or finds the owner gone does the same.
+   Opening a stream is a handshake that has not reached the agent, so
+   waiting and opening it elsewhere is safe. The agent counts as landed
+   on its next registration anywhere, a replacement pod of the same
+   name included. A replica that starts during a rollout asks the
+   others which agents are in transit (`agents.moving.query`).
+5. **Grace.** HTTP requests and tracked long-lived streams (terminals,
+   archive transfers) get `--shutdown-grace`. Then the state expires:
+   terminals are closed with WebSocket code 1012 and reason
+   `connection_moved` (the UI says "connection moved, reopen"), cut
+   transfers are marked failed with that message, `/notify` sockets are
+   closed with the same code (the browser reconnects to another
+   replica), and 2 s later the HTTP server closes what is left.
+6. The server waits for recording summaries and calls `Close`, which
+   deletes its presence and heartbeat rows, so others stop routing here
+   without waiting for the janitor.
 
-On SIGTERM the server drains, waits for recording summaries, stops the
-HTTP server, and then deletes its presence and heartbeat rows (`Close`).
-Agents do not have to wait for the janitor. #438 can build on this:
-readiness that follows the draining flag, connection hand-off, and
-version-skew checks using `server_replicas.version` and
-`proto_version`.
+Version skew: the replica channel negotiates its protocol version per
+connection and answers unknown operations `unsupported_op`; bus events
+ignore unknown topics and fields (`skew_test.go` uses a fake older
+peer). Migrations follow the expand/contract rule, so N-1 replicas run
+on the N schema during a rollout ([database](../database.md)).
 
-The migration is additive and passes the expand/contract lint, so N-1
-replicas can run against the N schema during a rollout.
+The done-when is `TestRollingUpgrade` (`internal/api`): three replicas
+behind a modelled load balancer, twelve agents, continuous API requests
+and resumable jobs; each replica is drained, stopped and replaced in
+turn, the first successor applying an expand migration. No request
+fails, every agent ends online on a new replica, every job completes
+without restarting, and a terminal open past the grace closes with
+`connection_moved`.
+
+Known limits:
+
+* A live terminal does not migrate: it is closed with the moved reason
+  and the user reopens it.
+* `/notify` sockets are not waited for; they are closed when the grace
+  ends and the browser reconnects.
+* A replica that starts after every peer forgot a move (all peers
+  restarted within the reconnect window) treats the agent as offline
+  until it reconnects, a few seconds at most.
 
 ## Observability
 

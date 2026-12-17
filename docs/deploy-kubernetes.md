@@ -118,6 +118,8 @@ unknown keys and wrong types. The main values:
 | `resources` | 100m CPU and 256Mi requested, 2Gi memory limit | |
 | `networkPolicy.enabled` | `true` | The main port is open to anyone, or to `networkPolicy.ingressFrom`. The ops port is open to this namespace and to `networkPolicy.metricsFrom`. Egress is open unless `networkPolicy.egress` is set. |
 | `replicaCount`, `cluster.*` | `1` | See [Several replicas](#several-replicas). |
+| `server.shutdownGraceSeconds`, `server.preStopDelaySeconds`, `terminationGracePeriodSeconds` | `20`, `5`, `45` | Graceful shutdown: the preStop sleep, then the drain grace (`--shutdown-grace`). The chart refuses a termination grace below preStop + grace + 15 s. See [upgrading](upgrading.md#kubernetes). |
+| `rollout.partition` | `0` | StatefulSet `rollingUpdate.partition`: only pods with an ordinal at or above it are updated, for a canary. |
 | `podDisruptionBudget.enabled` | `false` | With one replica, `minAvailable: 1` makes node drains wait until you delete the pod yourself. With several replicas a PDB with `maxUnavailable` (1) is always rendered. |
 | `metrics.serviceMonitor.enabled`, `metrics.prometheusRule.enabled` | `false` | For the Prometheus Operator. |
 | `observability.enabled` | `true` | The in-cluster stack. See [Observability](#observability). |
@@ -363,9 +365,12 @@ The workload stays a StatefulSet:
 * each replica has its own volume for the recording spool;
 * ordered rollouts replace one replica at a time.
 
-On SIGTERM a replica stops accepting agent links, hands the leader role
-over, and closes its agent links over 5 s, so agents reconnect to the
-others (the hook #438 builds on).
+On SIGTERM a replica drains: `/readyz` fails at once, it stops accepting
+agent links, hands the leader role over, and hands its agents over to
+the others (each link once its open streams finished), while in-flight
+requests get up to `server.shutdownGraceSeconds` to finish. Replacing
+the replicas one at a time is therefore a rolling upgrade with no
+downtime ([upgrading](upgrading.md#kubernetes)).
 
 To go from one replica to several:
 
@@ -389,10 +394,20 @@ Agents need no change.
    ```
 
 The StatefulSet replaces the pod. With one server, there is a short
-outage while the new pod starts. With several replicas the pods are
-replaced one at a time, and agents move to the replicas still running. Migrations run at start, and `/readyz`
-fails until they finish; the startup probe allows five minutes. Agents
+outage while the new pod starts (typically 10 to 30 s). With several
+replicas the pods are replaced one at a time, highest ordinal first,
+with no downtime: each pod leaves the Service during its preStop sleep,
+drains on SIGTERM and hands its agents to the replicas still running,
+and the next pod goes only once its successor is Ready. Migrations run
+at start, exactly once (the first new pod takes the database lock), and
+`/readyz` fails until they finish; the startup probe allows five
+minutes. The old pods keep running on the migrated schema. Agents
 reconnect on their own.
+
+The settings involved (`server.shutdownGraceSeconds`,
+`server.preStopDelaySeconds`, `terminationGracePeriodSeconds`,
+`rollout.partition` for a canary) and the rules that make two versions
+coexist are in [upgrading](upgrading.md).
 
 Migrations only go forward. To go back to an older version, restore
 the backup taken before the upgrade.
