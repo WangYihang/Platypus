@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"sync"
+	"time"
 
 	"google.golang.org/protobuf/proto"
 
@@ -45,6 +46,11 @@ type AgentHandlerDeps struct {
 	// tests that don't need the wasm path), the type switch handles
 	// only the four built-ins above and rejects everything else.
 	PluginStream PluginStreamDispatcher
+
+	// OnDrain hears the server's drain notice (STREAM_TYPE_LINK_DRAIN,
+	// #438): the link is about to close and the agent should reconnect
+	// after a random delay below within. Nil rejects the stream type.
+	OnDrain func(within time.Duration, reason string)
 }
 
 // PluginStreamDispatcher is the signature for the
@@ -128,9 +134,24 @@ func ServeLink(ctx context.Context, sess *link.Session, deps AgentHandlerDeps) e
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			dispatchAgentStream(ctx, hdr, stream, deps)
+			dispatchStream(ctx, hdr, stream, deps)
 		}()
 	}
+}
+
+// dispatchStream handles the server's drain notice and passes every
+// other stream to dispatchAgentStream.
+func dispatchStream(ctx context.Context, hdr *v2pb.StreamHeader, stream io.ReadWriteCloser, deps AgentHandlerDeps) {
+	if hdr.GetType() == v2pb.StreamType_STREAM_TYPE_LINK_DRAIN && deps.OnDrain != nil {
+		within, reason, err := ReadLinkDrain(hdr, stream)
+		if err != nil {
+			log.Warn("agent: malformed drain notice: %v", err)
+			return
+		}
+		deps.OnDrain(within, reason)
+		return
+	}
+	dispatchAgentStream(ctx, hdr, stream, deps)
 }
 
 // dispatchAgentStream picks the handler for hdr.Type. Unknown

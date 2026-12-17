@@ -17,8 +17,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/cenkalti/backoff/v4"
-
 	"github.com/WangYihang/Platypus/internal/agent"
 	pluginrt "github.com/WangYihang/Platypus/internal/agent/plugin"
 	pluginbridge "github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
@@ -144,13 +142,10 @@ func main() {
 	// RPCs that need plugins return plugin_not_installed and the
 	// UI shows a friendly install prompt.
 
-	bo := backoff.WithContext(
-		backoff.NewExponentialBackOff(
-			backoff.WithMaxInterval(1*time.Minute),
-			backoff.WithMaxElapsedTime(0),
-		),
-		ctx,
-	)
+	// Reconnect delays: exponential with full jitter, and a random
+	// delay within the bound a draining server sends (#438), so the
+	// agents of a stopping replica do not stampede the others.
+	reconnect := agent.NewBackoff()
 
 	// Extra CA for the outer HTTPS hop: the one given on the command
 	// line, else the one persisted at enrollment. System roots are
@@ -185,9 +180,9 @@ func main() {
 	}
 
 	var connectAttempt int
-	connect := func() error {
+	connect := func() (time.Duration, error) {
 		if ctx.Err() != nil {
-			return backoff.Permanent(ctx.Err())
+			return 0, agent.Permanent(ctx.Err())
 		}
 		connectAttempt++
 		dialStart := time.Now()
@@ -221,7 +216,7 @@ func main() {
 					slog.String("endpoint", endpoint),
 					slog.Int("attempt", connectAttempt),
 				)
-				return err
+				return 0, err
 			}
 			// Hard reject: the cert is dead from the server's
 			// perspective (rejected, revoked, wrong project) or the
@@ -232,7 +227,7 @@ func main() {
 					slog.String("endpoint", endpoint),
 					slog.String("error", err.Error()),
 				)
-				return backoff.Permanent(err)
+				return 0, agent.Permanent(err)
 			}
 			logger.Warn("agent bootstrap failed",
 				slog.String("endpoint", endpoint),
@@ -240,7 +235,7 @@ func main() {
 				slog.Duration("elapsed", time.Since(dialStart)),
 				slog.String("error", err.Error()),
 			)
-			return err
+			return 0, err
 		}
 		defer sess.Close()
 		promoteAgentID()
@@ -282,6 +277,11 @@ func main() {
 			Upgrade:      buildUpgradeHandler(logger, fmt.Sprintf("https://%s", endpoint), tlsCAPEM),
 			PluginMgmt:   pluginRegistry.HandleMgmt,
 			PluginStream: pluginRegistry.DispatchStream,
+			OnDrain: func(within time.Duration, reason string) {
+				logger.Info("server is draining; reconnecting after a random delay",
+					slog.String("reason", reason), slog.Duration("within", within))
+				reconnect.Drained(within)
+			},
 		})
 		reason := "peer_close"
 		if serveErr != nil {
@@ -293,7 +293,7 @@ func main() {
 			slog.Duration("link_duration", time.Since(linkStart)),
 			slog.String("reason", reason),
 		)
-		return serveErr
+		return time.Since(linkStart), serveErr
 	}
 
 	notify := func(err error, next time.Duration) {
@@ -309,7 +309,7 @@ func main() {
 			slog.Int("attempt", connectAttempt),
 		)
 	}
-	if err := backoff.RetryNotify(connect, bo, notify); err != nil {
+	if err := agent.ReconnectLoop(ctx, reconnect, connect, notify); err != nil {
 		logger.Error("connection loop terminated", slog.String("error", err.Error()))
 		os.Exit(1)
 	}

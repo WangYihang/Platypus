@@ -100,6 +100,24 @@ enum StreamType {
   // LogForwardControl carrying reject_code, so the agent stops
   // forwarding on that link.
   STREAM_TYPE_LOG_FORWARD = 11;
+
+  // Server -> agent (#438): the server is draining (stopping for an
+  // upgrade or a restart) and is about to close this link. Metadata:
+  // LinkDrain. The agent reads nothing more and closes the stream.
+  // When the link then drops it waits a random delay below
+  // reconnect_within_ms before reconnecting, instead of retrying at
+  // once, so the agents of one replica do not all land on the others
+  // together. An older agent rejects the type (unsupported_type) and
+  // reconnects with its usual backoff.
+  STREAM_TYPE_LINK_DRAIN = 12;
+}
+
+// LinkDrain is the StreamHeader.metadata of STREAM_TYPE_LINK_DRAIN.
+message LinkDrain {
+  // Upper bound of the random delay before reconnecting.
+  uint32 reconnect_within_ms = 1;
+  // Why the server is draining, for the agent log ("shutdown").
+  string reason = 2;
 }
 
 // StreamHeader is the first protobuf message on every new yamux

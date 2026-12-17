@@ -8,7 +8,6 @@ require (
 	filippo.io/edwards25519 v1.2.0
 	github.com/XSAM/otelsql v0.44.0
 	github.com/alecthomas/kong v1.17.0
-	github.com/cenkalti/backoff/v4 v4.3.0
 	github.com/charmbracelet/huh v1.0.1
 	github.com/coder/websocket v1.8.16
 	github.com/creack/pty v1.1.24

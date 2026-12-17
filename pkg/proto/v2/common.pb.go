@@ -110,6 +110,15 @@ const (
 	// LogForwardControl carrying reject_code, so the agent stops
 	// forwarding on that link.
 	StreamType_STREAM_TYPE_LOG_FORWARD StreamType = 11
+	// Server -> agent (#438): the server is draining (stopping for an
+	// upgrade or a restart) and is about to close this link. Metadata:
+	// LinkDrain. The agent reads nothing more and closes the stream.
+	// When the link then drops it waits a random delay below
+	// reconnect_within_ms before reconnecting, instead of retrying at
+	// once, so the agents of one replica do not all land on the others
+	// together. An older agent rejects the type (unsupported_type) and
+	// reconnects with its usual backoff.
+	StreamType_STREAM_TYPE_LINK_DRAIN StreamType = 12
 )
 
 // Enum value maps for StreamType.
@@ -127,6 +136,7 @@ var (
 		9:  "STREAM_TYPE_PLUGIN_MGMT",
 		10: "STREAM_TYPE_PLUGIN_STREAM",
 		11: "STREAM_TYPE_LOG_FORWARD",
+		12: "STREAM_TYPE_LINK_DRAIN",
 	}
 	StreamType_value = map[string]int32{
 		"STREAM_TYPE_UNSPECIFIED":   0,
@@ -141,6 +151,7 @@ var (
 		"STREAM_TYPE_PLUGIN_MGMT":   9,
 		"STREAM_TYPE_PLUGIN_STREAM": 10,
 		"STREAM_TYPE_LOG_FORWARD":   11,
+		"STREAM_TYPE_LINK_DRAIN":    12,
 	}
 )
 
@@ -169,6 +180,61 @@ func (x StreamType) Number() protoreflect.EnumNumber {
 // Deprecated: Use StreamType.Descriptor instead.
 func (StreamType) EnumDescriptor() ([]byte, []int) {
 	return file_common_proto_rawDescGZIP(), []int{0}
+}
+
+// LinkDrain is the StreamHeader.metadata of STREAM_TYPE_LINK_DRAIN.
+type LinkDrain struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Upper bound of the random delay before reconnecting.
+	ReconnectWithinMs uint32 `protobuf:"varint,1,opt,name=reconnect_within_ms,json=reconnectWithinMs,proto3" json:"reconnect_within_ms,omitempty"`
+	// Why the server is draining, for the agent log ("shutdown").
+	Reason        string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LinkDrain) Reset() {
+	*x = LinkDrain{}
+	mi := &file_common_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LinkDrain) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LinkDrain) ProtoMessage() {}
+
+func (x *LinkDrain) ProtoReflect() protoreflect.Message {
+	mi := &file_common_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LinkDrain.ProtoReflect.Descriptor instead.
+func (*LinkDrain) Descriptor() ([]byte, []int) {
+	return file_common_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *LinkDrain) GetReconnectWithinMs() uint32 {
+	if x != nil {
+		return x.ReconnectWithinMs
+	}
+	return 0
+}
+
+func (x *LinkDrain) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
 }
 
 // StreamHeader is the first protobuf message on every new yamux
@@ -206,7 +272,7 @@ type StreamHeader struct {
 
 func (x *StreamHeader) Reset() {
 	*x = StreamHeader{}
-	mi := &file_common_proto_msgTypes[0]
+	mi := &file_common_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -218,7 +284,7 @@ func (x *StreamHeader) String() string {
 func (*StreamHeader) ProtoMessage() {}
 
 func (x *StreamHeader) ProtoReflect() protoreflect.Message {
-	mi := &file_common_proto_msgTypes[0]
+	mi := &file_common_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -231,7 +297,7 @@ func (x *StreamHeader) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StreamHeader.ProtoReflect.Descriptor instead.
 func (*StreamHeader) Descriptor() ([]byte, []int) {
-	return file_common_proto_rawDescGZIP(), []int{0}
+	return file_common_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *StreamHeader) GetType() StreamType {
@@ -280,7 +346,7 @@ type StreamAccept struct {
 
 func (x *StreamAccept) Reset() {
 	*x = StreamAccept{}
-	mi := &file_common_proto_msgTypes[1]
+	mi := &file_common_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -292,7 +358,7 @@ func (x *StreamAccept) String() string {
 func (*StreamAccept) ProtoMessage() {}
 
 func (x *StreamAccept) ProtoReflect() protoreflect.Message {
-	mi := &file_common_proto_msgTypes[1]
+	mi := &file_common_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -305,7 +371,7 @@ func (x *StreamAccept) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StreamAccept.ProtoReflect.Descriptor instead.
 func (*StreamAccept) Descriptor() ([]byte, []int) {
-	return file_common_proto_rawDescGZIP(), []int{1}
+	return file_common_proto_rawDescGZIP(), []int{2}
 }
 
 // StreamReject is the receiver's negative acknowledgement. The
@@ -325,7 +391,7 @@ type StreamReject struct {
 
 func (x *StreamReject) Reset() {
 	*x = StreamReject{}
-	mi := &file_common_proto_msgTypes[2]
+	mi := &file_common_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -337,7 +403,7 @@ func (x *StreamReject) String() string {
 func (*StreamReject) ProtoMessage() {}
 
 func (x *StreamReject) ProtoReflect() protoreflect.Message {
-	mi := &file_common_proto_msgTypes[2]
+	mi := &file_common_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -350,7 +416,7 @@ func (x *StreamReject) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StreamReject.ProtoReflect.Descriptor instead.
 func (*StreamReject) Descriptor() ([]byte, []int) {
-	return file_common_proto_rawDescGZIP(), []int{2}
+	return file_common_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *StreamReject) GetCode() string {
@@ -371,7 +437,10 @@ var File_common_proto protoreflect.FileDescriptor
 
 const file_common_proto_rawDesc = "" +
 	"\n" +
-	"\fcommon.proto\x12\vplatypus.v2\"\xb9\x02\n" +
+	"\fcommon.proto\x12\vplatypus.v2\"S\n" +
+	"\tLinkDrain\x12.\n" +
+	"\x13reconnect_within_ms\x18\x01 \x01(\rR\x11reconnectWithinMs\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\"\xb9\x02\n" +
 	"\fStreamHeader\x12+\n" +
 	"\x04type\x18\x01 \x01(\x0e2\x17.platypus.v2.StreamTypeR\x04type\x12\x1a\n" +
 	"\bmetadata\x18\x02 \x01(\fR\bmetadata\x12%\n" +
@@ -384,7 +453,7 @@ const file_common_proto_rawDesc = "" +
 	"\fStreamAccept\"<\n" +
 	"\fStreamReject\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage*\xdb\x02\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage*\xf7\x02\n" +
 	"\n" +
 	"StreamType\x12\x1b\n" +
 	"\x17STREAM_TYPE_UNSPECIFIED\x10\x00\x12\x1c\n" +
@@ -399,7 +468,8 @@ const file_common_proto_rawDesc = "" +
 	"\x17STREAM_TYPE_PLUGIN_MGMT\x10\t\x12\x1d\n" +
 	"\x19STREAM_TYPE_PLUGIN_STREAM\x10\n" +
 	"\x12\x1b\n" +
-	"\x17STREAM_TYPE_LOG_FORWARD\x10\vB2Z0github.com/WangYihang/Platypus/pkg/proto/v2;v2pbb\x06proto3"
+	"\x17STREAM_TYPE_LOG_FORWARD\x10\v\x12\x1a\n" +
+	"\x16STREAM_TYPE_LINK_DRAIN\x10\fB2Z0github.com/WangYihang/Platypus/pkg/proto/v2;v2pbb\x06proto3"
 
 var (
 	file_common_proto_rawDescOnce sync.Once
@@ -414,17 +484,18 @@ func file_common_proto_rawDescGZIP() []byte {
 }
 
 var file_common_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_common_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_common_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_common_proto_goTypes = []any{
 	(StreamType)(0),      // 0: platypus.v2.StreamType
-	(*StreamHeader)(nil), // 1: platypus.v2.StreamHeader
-	(*StreamAccept)(nil), // 2: platypus.v2.StreamAccept
-	(*StreamReject)(nil), // 3: platypus.v2.StreamReject
-	nil,                  // 4: platypus.v2.StreamHeader.TraceContextEntry
+	(*LinkDrain)(nil),    // 1: platypus.v2.LinkDrain
+	(*StreamHeader)(nil), // 2: platypus.v2.StreamHeader
+	(*StreamAccept)(nil), // 3: platypus.v2.StreamAccept
+	(*StreamReject)(nil), // 4: platypus.v2.StreamReject
+	nil,                  // 5: platypus.v2.StreamHeader.TraceContextEntry
 }
 var file_common_proto_depIdxs = []int32{
 	0, // 0: platypus.v2.StreamHeader.type:type_name -> platypus.v2.StreamType
-	4, // 1: platypus.v2.StreamHeader.trace_context:type_name -> platypus.v2.StreamHeader.TraceContextEntry
+	5, // 1: platypus.v2.StreamHeader.trace_context:type_name -> platypus.v2.StreamHeader.TraceContextEntry
 	2, // [2:2] is the sub-list for method output_type
 	2, // [2:2] is the sub-list for method input_type
 	2, // [2:2] is the sub-list for extension type_name
@@ -443,7 +514,7 @@ func file_common_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_common_proto_rawDesc), len(file_common_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   4,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
