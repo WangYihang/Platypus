@@ -69,10 +69,16 @@ type s3Target struct {
 // one was started. Use it as `func TestMain(m *testing.M) { objstoretest.Main(m) }`.
 func Main(m *testing.M) {
 	code := m.Run()
+	Cleanup()
+	os.Exit(code)
+}
+
+// Cleanup removes the MinIO container if one was started, for a TestMain
+// that does more than Main.
+func Cleanup() {
 	if container != "" {
 		_ = exec.Command("docker", "rm", "-f", container).Run() //nolint:gosec // G204: id from docker run
 	}
-	os.Exit(code)
 }
 
 // S3 returns an S3 store on the test bucket under a fresh prefix, or

@@ -150,8 +150,12 @@ tasks:
         s3       the object-store tests against S3 (not in the default set):
                  PLATYPUS_TEST_S3_URL, else a pinned MinIO container (needs
                  docker); fails instead of skipping when neither works
+        postgres the storage suite and migrate-to-postgres on PostgreSQL only
+                 (not in the default set): PLATYPUS_TEST_POSTGRES_URL, else a
+                 pinned postgres:17 container (needs docker); fails instead
+                 of skipping when neither works
     vars:
-      ALL: rust go desktop ts s3
+      ALL: rust go desktop ts s3 postgres
       SCOPES: '{{.SCOPES | default .ARGS | default "rust go desktop ts"}}'
       BAD: '{{if not .FROM_CHECK}}{{range splitList " " .SCOPES}}{{if and . (not (has . (splitList " " $.ALL)))}}{{.}} {{end}}{{end}}{{end}}'
     preconditions: *scopes
@@ -823,6 +827,18 @@ tasks:
       PLATYPUS_TEST_S3_REQUIRED: '1'
     cmds:
       - '{{.GO}} test -race -count=1 -timeout=900s -run "S3|Presigned|ObjectsMigrate" ./internal/objstore/... ./internal/recording/ ./internal/releases/ ./internal/api/ ./cmd/platypus-server/'
+
+  # `go test ./...` already runs the storage suite a second time on
+  # PostgreSQL whenever a server is reachable (internal/storage/pgtest);
+  # this scope runs only that pass and makes it mandatory.
+  _test:postgres:
+    internal: true
+    env:
+      PLATYPUS_TEST_DB: postgres
+      PLATYPUS_TEST_POSTGRES_REQUIRED: '1'
+    cmds:
+      - '{{.GO}} test -race -count=1 -timeout=900s ./internal/storage/...'
+      - '{{.GO}} test -race -count=1 -timeout=900s -run MigrateToPostgres ./cmd/platypus-server/'
 
   _test:desktop:
     internal: true

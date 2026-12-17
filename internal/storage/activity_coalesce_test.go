@@ -261,6 +261,7 @@ func TestActivities_SearchFTS(t *testing.T) {
 		{At: base, Category: storage.CategoryCommand, Action: "command.exec", Meta: `{"command":"uname -a"}`},
 		{At: base.Add(time.Second), Category: storage.CategoryFile, Action: "download.file", TargetLabel: "/etc/passwd"},
 		{At: base.Add(2 * time.Second), Category: storage.CategoryAdmin, Action: "user.create", TargetLabel: "carol"},
+		{At: base.Add(3 * time.Second), Category: storage.CategoryFile, Action: "upload.file", TargetLabel: "/srv/Café-menü_v2.txt"},
 	}
 	for _, r := range rows {
 		record(t, db, r)
@@ -269,18 +270,24 @@ func TestActivities_SearchFTS(t *testing.T) {
 		q    string
 		want []string // actions, newest first
 	}{
-		{"command", []string{"command.exec"}},                            // action
-		{"command.exec", []string{"command.exec"}},                       // dotted action
-		{"/etc/pass", []string{"download.file"}},                         // target label, prefix
-		{"passwd", []string{"download.file"}},                            // target label term
-		{"uname", []string{"command.exec"}},                              // meta
-		{"CAROL", []string{"user.create"}},                               // case-insensitive
-		{"user carol", []string{"user.create"}},                          // terms are ANDed
-		{"user passwd", nil},                                             // ... across the row
-		{`"quote" OR`, nil},                                              // operators are literal text
-		{"nomatch", nil},                                                 // no hit
-		{"///", nil},                                                     // nothing searchable
-		{"  ", []string{"user.create", "download.file", "command.exec"}}, // blank = no filter
+		{"command", []string{"command.exec"}},      // action
+		{"command.exec", []string{"command.exec"}}, // dotted action
+		{"/etc/pass", []string{"download.file"}},   // target label, prefix
+		{"passwd", []string{"download.file"}},      // target label term
+		{"uname", []string{"command.exec"}},        // meta
+		{"CAROL", []string{"user.create"}},         // case-insensitive
+		{"user carol", []string{"user.create"}},    // terms are ANDed
+		{"user passwd", nil},                       // ... across the row
+		{`"quote" OR`, nil},                        // operators are literal text
+		{"nomatch", nil},                           // no hit
+		{"///", nil},                               // nothing searchable
+		{"cafe", []string{"upload.file"}},          // accents folded (index side)
+		{"MENÜ", []string{"upload.file"}},          // accents folded (query side)
+		{"menu_v2", []string{"upload.file"}},       // punctuation splits tokens
+		{"v2.tx", []string{"upload.file"}},         // phrase, last token a prefix
+		{"txt.v2", nil},                            // phrase order matters
+		{"caf.menu", nil},                          // only the last token is a prefix
+		{"  ", []string{"upload.file", "user.create", "download.file", "command.exec"}}, // blank = no filter
 	}
 	for _, tc := range cases {
 		got, _, err := db.Activities().List(ctx, storage.ActivityFilter{Search: tc.q})

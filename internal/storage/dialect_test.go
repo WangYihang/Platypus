@@ -1,6 +1,11 @@
 package storage
 
-import "testing"
+import (
+	"database/sql"
+	"database/sql/driver"
+	"testing"
+	"time"
+)
 
 func TestPostgresRebind(t *testing.T) {
 	pg := postgresDialect{}
@@ -13,6 +18,16 @@ func TestPostgresRebind(t *testing.T) {
 		{"WHERE note='what?' AND id=?", "WHERE note='what?' AND id=$1"},
 		// many placeholders cross the single-digit boundary.
 		{"?,?,?,?,?,?,?,?,?,?,?", "$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11"},
+		// escaped quotes keep the literal open.
+		{"WHERE a='it''s?' AND b=?", "WHERE a='it''s?' AND b=$1"},
+		// quoted identifiers, line and block comments are skipped, and
+		// an apostrophe in a comment does not open a string.
+		{`SELECT "odd?col" FROM t WHERE a=?`, `SELECT "odd?col" FROM t WHERE a=$1`},
+		{"-- don't? bind\nSELECT ?", "-- don't? bind\nSELECT $1"},
+		{"/* who's? */ SELECT ? /* ? */", "/* who's? */ SELECT $1 /* ? */"},
+		// unterminated spans run to the end.
+		{"SELECT ? -- trailing?", "SELECT $1 -- trailing?"},
+		{"SELECT 'open?", "SELECT 'open?"},
 	}
 	for _, c := range cases {
 		if got := pg.Rebind(c.in); got != c.want {
@@ -74,5 +89,25 @@ func TestOpenURLSQLiteMatchesOpen(t *testing.T) {
 	}
 	if v != want {
 		t.Fatalf("schema version = %d, want %d", v, want)
+	}
+}
+
+func TestPGArgsConvertBoolsAndTimes(t *testing.T) {
+	yes := true
+	ts := time.Date(2026, 1, 2, 3, 4, 5, 123456789, time.UTC)
+	args := []driver.NamedValue{
+		{Ordinal: 1, Value: true}, {Ordinal: 2, Value: false}, {Ordinal: 3, Value: &yes},
+		{Ordinal: 4, Value: (*bool)(nil)}, {Ordinal: 5, Value: sql.NullBool{Bool: true, Valid: true}},
+		{Ordinal: 6, Value: sql.NullBool{}}, {Ordinal: 7, Value: ts}, {Ordinal: 8, Value: "s"},
+	}
+	want := []any{int64(1), int64(0), int64(1), nil, int64(1), nil,
+		time.Date(2026, 1, 2, 3, 4, 5, 123456000, time.UTC), "s"}
+	for i, a := range pgArgs(args) {
+		if a.Value != want[i] {
+			t.Errorf("arg %d = %#v; want %#v", i+1, a.Value, want[i])
+		}
+	}
+	if q := pgQuery("SELECT ?", nil); q != "SELECT ?" {
+		t.Errorf("argument-less statement rebound: %q", q)
 	}
 }

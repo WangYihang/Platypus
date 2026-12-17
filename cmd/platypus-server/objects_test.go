@@ -13,8 +13,6 @@ import (
 	"github.com/WangYihang/Platypus/internal/utils/config"
 )
 
-func TestMain(m *testing.M) { objstoretest.Main(m) }
-
 func TestObjectsMigrate(t *testing.T) {
 	endpoint, user, secret, bucket := objstoretest.Endpoint(t)
 	dataDir := t.TempDir()

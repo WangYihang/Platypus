@@ -1,11 +1,21 @@
-// Package pgtest gives tests throwaway PostgreSQL databases.
+// Package pgtest gives tests throwaway PostgreSQL databases, so the
+// storage suite (and anything else that wants to) runs on both backends.
 //
-// The suite runs against PostgreSQL when PLATYPUS_TEST_DB=postgres; the
-// server to use is named by PLATYPUS_TEST_POSTGRES_URL, a URL whose role may
-// create databases (scripts/test-postgres.sh starts a pinned postgres:17
-// container and sets both). Each test gets its own database, cloned from a
-// migrated template and dropped when the test ends, so tests stay isolated
-// and may run in parallel. See docs/database.md.
+// The PostgreSQL server comes from, in order:
+//
+//  1. PLATYPUS_TEST_POSTGRES_URL, a URL whose role may create databases,
+//     e.g. postgres://postgres:secret@127.0.0.1:5432/postgres?sslmode=disable;
+//  2. a throwaway container from the pinned Image when `docker info`
+//     works;
+//  3. otherwise the PostgreSQL variant is skipped with a notice, or fails
+//     when PLATYPUS_TEST_POSTGRES_REQUIRED=1 (`task test -- postgres`
+//     sets it).
+//
+// A package whose whole suite should run on both backends calls Main from
+// its TestMain: the tests run once on SQLite, then the test binary runs
+// again with PLATYPUS_TEST_DB=postgres, where each test gets its own
+// database cloned from a migrated template and dropped when it ends. See
+// docs/database.md.
 package pgtest
 
 import (
@@ -16,30 +26,175 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"os/exec"
+	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib" // registers the "pgx" driver for the admin connection
 )
 
-// Environment variables that select and locate the test server.
+// Image is the pinned PostgreSQL server image the harness starts.
+// Override with PLATYPUS_TEST_POSTGRES_IMAGE.
+const Image = "postgres:17"
+
+// Environment variables the harness reads.
 const (
-	EnvBackend = "PLATYPUS_TEST_DB"
-	EnvURL     = "PLATYPUS_TEST_POSTGRES_URL"
+	EnvBackend  = "PLATYPUS_TEST_DB"
+	EnvURL      = "PLATYPUS_TEST_POSTGRES_URL"
+	EnvRequired = "PLATYPUS_TEST_POSTGRES_REQUIRED"
+	EnvImage    = "PLATYPUS_TEST_POSTGRES_IMAGE"
 )
 
-// Enabled reports whether this test run targets PostgreSQL.
+const testPassword = "platypus-test"
+
+var (
+	once      sync.Once
+	adminURL  string
+	targetErr error
+	container string
+)
+
+// Enabled reports whether this test process targets PostgreSQL.
 func Enabled() bool { return os.Getenv(EnvBackend) == "postgres" }
 
-// AdminURL returns the server URL from PLATYPUS_TEST_POSTGRES_URL, failing
-// the test when it is unset: a run that asked for Postgres must not
-// silently fall back to SQLite.
+func required() bool { return os.Getenv(EnvRequired) == "1" }
+
+// Main runs the package's tests and exits. In a SQLite process (the
+// default) it then runs the same test binary again with
+// PLATYPUS_TEST_DB=postgres when a PostgreSQL server is available; with
+// PLATYPUS_TEST_DB=postgres set by the caller it runs the tests once, on
+// PostgreSQL. Any container it started is removed before exiting. Use it
+// as `func TestMain(m *testing.M) { pgtest.Main(m) }`.
+func Main(m *testing.M) {
+	code := m.Run()
+	if !Enabled() {
+		code = max(code, rerunOnPostgres())
+	}
+	Cleanup()
+	os.Exit(code)
+}
+
+// rerunOnPostgres runs this test binary again with PLATYPUS_TEST_DB=postgres
+// and returns its exit code: 0 with a notice when no server is available,
+// 1 when one is required.
+func rerunOnPostgres() int {
+	u, err := resolve()
+	if err != nil {
+		if required() {
+			fmt.Fprintf(os.Stderr, "FAIL: PostgreSQL tests required but no server: %v\n", err)
+			return 1
+		}
+		fmt.Printf("NOTICE: skipping the PostgreSQL run of this package: %v. Set %s or make `docker info` work to run it.\n", err, EnvURL)
+		return 0
+	}
+	fmt.Println("=== PostgreSQL run (PLATYPUS_TEST_DB=postgres)")
+	cmd := exec.Command(os.Args[0], os.Args[1:]...) //nolint:gosec // G204: re-running this test binary
+	cmd.Env = append(os.Environ(), EnvBackend+"=postgres", EnvURL+"="+u)
+	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+	if err := cmd.Run(); err != nil {
+		if ee, ok := err.(*exec.ExitError); ok {
+			return ee.ExitCode()
+		}
+		fmt.Fprintf(os.Stderr, "FAIL: PostgreSQL run: %v\n", err)
+		return 1
+	}
+	return 0
+}
+
+// Cleanup removes the container this process started, if any. Packages
+// that use AdminURL without Main call it after m.Run.
+func Cleanup() {
+	if container != "" {
+		_ = exec.Command("docker", "rm", "-f", container).Run() //nolint:gosec // G204: id from docker run
+	}
+}
+
+// AdminURL returns the server URL. In a PostgreSQL run (or with
+// PLATYPUS_TEST_POSTGRES_REQUIRED=1) a missing server fails the test;
+// otherwise the test is skipped with a notice.
 func AdminURL(tb testing.TB) string {
 	tb.Helper()
-	u := os.Getenv(EnvURL)
-	if u == "" {
-		tb.Fatalf("%s=postgres but %s is not set (scripts/test-postgres.sh sets both)", EnvBackend, EnvURL)
+	u, err := resolve()
+	if err != nil {
+		if Enabled() || required() {
+			tb.Fatalf("PostgreSQL tests required but no server: %v", err)
+		}
+		tb.Skipf("NOTICE: skipping the PostgreSQL variant: %v. Set %s or make `docker info` work to run it.", err, EnvURL)
 	}
 	return u
+}
+
+func resolve() (string, error) {
+	once.Do(func() {
+		if u := os.Getenv(EnvURL); u != "" {
+			adminURL = u
+			targetErr = ping(context.Background(), u)
+			return
+		}
+		adminURL, targetErr = startContainer()
+	})
+	return adminURL, targetErr
+}
+
+func startContainer() (string, error) {
+	if _, err := exec.LookPath("docker"); err != nil {
+		return "", fmt.Errorf("docker not found")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	if out, err := exec.CommandContext(ctx, "docker", "info").CombinedOutput(); err != nil {
+		return "", fmt.Errorf("docker info failed: %s", firstLine(out, err))
+	}
+	image := os.Getenv(EnvImage)
+	if image == "" {
+		image = Image
+	}
+	// fsync off and a tmpfs data directory: a test server, not a
+	// durable one.
+	out, err := exec.CommandContext(ctx, "docker", "run", "-d", "--rm", "-p", "127.0.0.1::5432", //nolint:gosec // G204: fixed args + pinned image
+		"-e", "POSTGRES_PASSWORD="+testPassword, "--tmpfs", "/var/lib/postgresql/data",
+		image, "-c", "fsync=off", "-c", "full_page_writes=off", "-c", "max_connections=300").CombinedOutput()
+	if err != nil {
+		return "", fmt.Errorf("docker run %s: %s", image, firstLine(out, err))
+	}
+	container = strings.TrimSpace(string(out))
+	out, err = exec.CommandContext(ctx, "docker", "port", container, "5432/tcp").Output() //nolint:gosec // G204: id from docker run
+	if err != nil {
+		return "", fmt.Errorf("docker port: %w", err)
+	}
+	hostPort := strings.TrimSpace(strings.SplitN(string(out), "\n", 2)[0])
+	u := "postgres://postgres:" + testPassword + "@" + hostPort + "/postgres?sslmode=disable"
+	return u, waitReady(ctx, u)
+}
+
+// waitReady polls until the server accepts TCP connections. The image's
+// first-start initialisation listens on its Unix socket only, so a TCP
+// answer means the final server is up.
+func waitReady(ctx context.Context, u string) error {
+	for {
+		err := ping(ctx, u)
+		if err == nil {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("postgres not ready: %w (last error: %v)", ctx.Err(), err)
+		case <-time.After(250 * time.Millisecond):
+		}
+	}
+}
+
+func ping(ctx context.Context, u string) error {
+	db, err := sql.Open("pgx", u)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = db.Close() }()
+	pctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	return db.PingContext(pctx)
 }
 
 // WithDatabase returns base with its database name replaced by name.
@@ -74,12 +229,12 @@ func DatabaseExists(ctx context.Context, admin *sql.DB, name string) (bool, erro
 func NewDatabase(tb testing.TB, template string) string {
 	tb.Helper()
 	admin := Admin(tb)
-	defer admin.Close()
+	defer func() { _ = admin.Close() }()
 
 	name := "platypus_t_" + randomSuffix(tb)
-	stmt := `CREATE DATABASE ` + quote(name)
+	stmt := `CREATE DATABASE ` + Quote(name) //nolint:gosec // G202: generated name, quoted
 	if template != "" {
-		stmt += ` TEMPLATE ` + quote(template)
+		stmt += ` TEMPLATE ` + Quote(template)
 	}
 	if _, err := admin.Exec(stmt); err != nil {
 		tb.Fatalf("pgtest: %s: %v", stmt, err)
@@ -97,8 +252,8 @@ func NewDatabase(tb testing.TB, template string) string {
 func Drop(tb testing.TB, name string) {
 	tb.Helper()
 	admin := Admin(tb)
-	defer admin.Close()
-	if _, err := admin.Exec(`DROP DATABASE IF EXISTS ` + quote(name) + ` WITH (FORCE)`); err != nil {
+	defer func() { _ = admin.Close() }()
+	if _, err := admin.Exec(`DROP DATABASE IF EXISTS ` + Quote(name) + ` WITH (FORCE)`); err != nil {
 		tb.Errorf("pgtest: drop database %s: %v", name, err)
 	}
 }
@@ -111,15 +266,18 @@ func randomSuffix(tb testing.TB) string {
 	return hex.EncodeToString(b[:])
 }
 
-// quote quotes an identifier. Names here are generated, but quoting keeps
-// the statements correct for any template name a caller passes.
-func quote(ident string) string {
-	out := []byte{'"'}
-	for i := 0; i < len(ident); i++ {
-		if ident[i] == '"' {
-			out = append(out, '"')
-		}
-		out = append(out, ident[i])
+// Quote quotes an identifier.
+func Quote(ident string) string {
+	return `"` + strings.ReplaceAll(ident, `"`, `""`) + `"`
+}
+
+func firstLine(out []byte, err error) string {
+	s := strings.TrimSpace(string(out))
+	if i := strings.IndexByte(s, '\n'); i >= 0 {
+		s = s[:i]
 	}
-	return string(append(out, '"'))
+	if s == "" {
+		return err.Error()
+	}
+	return s
 }
