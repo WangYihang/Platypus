@@ -1,7 +1,8 @@
 # Deploying on Kubernetes
 
 The Helm chart `deploy/helm/platypus` runs `platypus-server` as a
-single-replica StatefulSet with its data on a PersistentVolumeClaim.
+StatefulSet with its data on a PersistentVolumeClaim: one replica by
+default, or [several](#several-replicas) with PostgreSQL and S3.
 By default it also runs an in-cluster observability stack (Prometheus,
 Grafana, Loki, Tempo, Pyroscope) wired to the server. Each release
 publishes the chart to `oci://ghcr.io/wangyihang/charts/platypus`, with
@@ -9,24 +10,28 @@ the server's version minus the `v`.
 
 | Object | Purpose |
 |---|---|
-| StatefulSet `<release>` (1 replica) | the server; data dir on the PVC `data-<release>-0` |
+| StatefulSet `<release>` (`replicaCount`, 1 by default) | the server; data dir on the PVC `data-<release>-<n>` |
+| Service `<release>-replicas` (headless, with several replicas) | the replica-to-replica channel on 9444, cluster-internal only |
+| Secret `<release>-replica` (with several replicas, unless `cluster.existingSecret`) | the shared replica secret |
 | Service `<release>` | Web UI, API, install scripts and agent links (port 9443) |
 | Service `<release>-ops` (headless) | `/metrics`, `/debug/pprof/`, `/livez`, `/readyz` on 9464, cluster-internal only |
 | Ingress or HTTPRoute (optional) | the one public hostname, TLS terminated there |
 | Secret `<release>-kek` (unless `kek.existingSecret`) | the CA key-encryption-key |
 | ConfigMap `<release>-config` | the server's YAML config file (`config:` values) |
-| NetworkPolicy, ServiceAccount (no API token), PDB (optional) | |
+| NetworkPolicy, ServiceAccount (no API token), PDB (optional; always with several replicas) | |
 | ServiceMonitor, PrometheusRule (optional) | for the Prometheus Operator |
 | ConfigMaps `<release>-dashboard-*`, `<release>-grafana-datasources` | dashboards and datasources for a Grafana sidecar |
 | `prometheus`, `grafana`, `loki`, `tempo`, `pyroscope` dependencies | the observability stack (`observability.enabled`) |
 
-Phase 1 runs exactly one server, because its state is SQLite on a
-ReadWriteOnce volume. The values schema fixes `replicaCount` to 1.
+With the default SQLite database and local object storage the chart
+runs exactly one server. `replicaCount > 1` needs PostgreSQL and S3;
+the schema and templates refuse it otherwise.
 
 * [Install](#install)
 * [Values](#values)
 * [Exposing the server](#exposing-the-server): Ingress, cert-manager, Gateway API, LoadBalancer
 * [The KEK and other secrets](#the-kek-and-other-secrets)
+* [Several replicas](#several-replicas)
 * [Upgrading](#upgrading)
 * [Backup and restore](#backup-and-restore)
 * [Observability](#observability)
@@ -112,7 +117,8 @@ unknown keys and wrong types. The main values:
 | `ingress.*`, `httpRoute.*` | off | See [Exposing the server](#exposing-the-server). |
 | `resources` | 100m CPU and 256Mi requested, 2Gi memory limit | |
 | `networkPolicy.enabled` | `true` | The main port is open to anyone, or to `networkPolicy.ingressFrom`. The ops port is open to this namespace and to `networkPolicy.metricsFrom`. Egress is open unless `networkPolicy.egress` is set. |
-| `podDisruptionBudget.enabled` | `false` | With one replica, `minAvailable: 1` makes node drains wait until you delete the pod yourself. |
+| `replicaCount`, `cluster.*` | `1` | See [Several replicas](#several-replicas). |
+| `podDisruptionBudget.enabled` | `false` | With one replica, `minAvailable: 1` makes node drains wait until you delete the pod yourself. With several replicas a PDB with `maxUnavailable` (1) is always rendered. |
 | `metrics.serviceMonitor.enabled`, `metrics.prometheusRule.enabled` | `false` | For the Prometheus Operator. |
 | `observability.enabled` | `true` | The in-cluster stack. See [Observability](#observability). |
 | `server.env`, `server.envFrom`, `server.extraArgs` | | Anything else. `server.env` entries win over the chart's. |
@@ -315,6 +321,60 @@ the same way. Either:
 
 For anything else, use `server.env` with `valueFrom`.
 
+## Several replicas
+
+Several replicas share one PostgreSQL database and one S3 bucket. Agents
+and browsers can reach any replica through the Service. A request for an
+agent held by another replica is forwarded to it over an internal,
+encrypted channel. Revocations and live events reach every replica, and
+one elected replica runs the background jobs. The design, its limits
+and its metrics are in [multi-replica](design/multi-replica.md).
+
+```yaml
+replicaCount: 3
+secrets:
+  existingSecret: platypus-secrets   # with a database-url key (postgres://…)
+objectStorage:
+  backend: s3
+  s3: {endpoint: …, bucket: …, existingSecret: platypus-s3}
+cluster:
+  # Optional: a Secret you manage with a replica-secret key of at least
+  # 32 characters. Without it the chart creates <release>-replica once.
+  existingSecret: platypus-replica
+```
+
+The chart then:
+
+* sets `PLATYPUS_CLUSTER`, uses the pod name as the replica id, and
+  advertises the pod IP on `cluster.port` (9444);
+* adds the headless Service `<release>-replicas`, plus a NetworkPolicy
+  rule that admits only the other replicas to that port;
+* renders a PodDisruptionBudget with `maxUnavailable: 1`.
+
+`helm template` fails if `replicaCount > 1` (or `cluster.enabled`) is
+set with SQLite, local object storage or `persistence.existingClaim`.
+The server itself also refuses to start with `--cluster` on SQLite or
+local storage.
+
+The workload stays a StatefulSet:
+
+* each replica keeps a stable id across restarts, so it reclaims its own
+  rows at once;
+* each replica has its own volume for the recording spool;
+* ordered rollouts replace one replica at a time.
+
+On SIGTERM a replica stops accepting agent links, hands the leader role
+over, and closes its agent links over 5 s, so agents reconnect to the
+others (the hook #438 builds on).
+
+To go from one replica to several:
+
+1. Move to PostgreSQL and S3 with one replica.
+2. Optionally set `cluster.enabled: true`.
+3. Raise `replicaCount`.
+
+Agents need no change.
+
 ## Upgrading
 
 1. Read the [changelog](../CHANGELOG.md), and
@@ -329,7 +389,8 @@ For anything else, use `server.env` with `valueFrom`.
    ```
 
 The StatefulSet replaces the pod. With one server, there is a short
-outage while the new pod starts. Migrations run at start, and `/readyz`
+outage while the new pod starts. With several replicas the pods are
+replaced one at a time, and agents move to the replicas still running. Migrations run at start, and `/readyz`
 fails until they finish; the startup probe allows five minutes. Agents
 reconnect on their own.
 

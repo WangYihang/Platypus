@@ -1,0 +1,349 @@
+# Multiple server replicas (#425)
+
+`platypus-server --cluster` runs the server as one replica of a
+deployment. Agents and browsers may reach any replica. A request for an
+agent connected to another replica is forwarded to that replica.
+Revocations and live events reach every replica. One elected replica
+runs the background jobs.
+
+This page covers the design. [Kubernetes](../deploy-kubernetes.md#several-replicas)
+shows how to deploy it, and [configuration](../configuration.md) lists the
+flags.
+
+* [Requirements](#requirements)
+* [Replica identity and presence](#replica-identity-and-presence)
+* [Routing requests to an agent's replica](#routing-requests-to-an-agents-replica)
+* [The replica channel](#the-replica-channel)
+* [Cross-replica events](#cross-replica-events)
+* [Leader election and singleton work](#leader-election-and-singleton-work)
+* [Startup cleanup and the janitor](#startup-cleanup-and-the-janitor)
+* [The global write lock](#the-global-write-lock)
+* [Draining and rolling upgrades (#438)](#draining-and-rolling-upgrades-438)
+* [Observability](#observability)
+* [Limits and caveats](#limits-and-caveats)
+* [Testing](#testing)
+
+## Requirements
+
+Several replicas need storage they can all reach. `--cluster` refuses to
+start without:
+
+| Requirement | Why |
+|---|---|
+| `--database-url postgres://…` ([database](../database.md)) | All shared state lives in one database: presence, leases, tickets and every existing table. SQLite is a single-process database. |
+| `--objects-backend s3` ([object storage](../object-storage.md)) | A recording written by one replica must be readable by another. The same goes for cached agent binaries and plugin artefacts. |
+| `--replica-secret` (at least 32 characters, the same on every replica) | It authenticates and encrypts the replica channel. It also derives the key that signs file-preview URLs, so a URL minted by one replica verifies on any other. |
+| A unique `--replica-id` per replica, stable across restarts | A restarted replica reclaims the rows its previous run left behind. In Kubernetes this is the StatefulSet pod name. |
+| `--replica-advertise host:port`, reachable by the other replicas | Where other replicas dial this one (in Kubernetes, the pod IP). `--replica-listen` (default `0.0.0.0:9444`) must stay off the public network. |
+| The same KEK (`--ca-kek`) on every replica | Project CA keys are sealed with it. |
+
+Without `--cluster`, nothing changes. A single server, on SQLite or on
+Postgres, keeps the in-process behaviour. The bus drops every event and
+the elector always leads, so the wiring has no "if clustered" branches.
+If a server without `--cluster` starts on a Postgres database that live
+replicas are using, it logs `cluster_replicas_without_cluster_flag`.
+
+## Replica identity and presence
+
+Migration `000045_cluster_replicas` adds these tables. It is additive:
+new tables, plus a nullable `replica_id` column on `terminal_recordings`
+and `sessions`.
+
+| Table | Rows |
+|---|---|
+| `server_replicas` | One per replica: id, boot id (random per process), advertise address, version, protocol version, draining flag and `heartbeat_at`. The heartbeat runs every 2 s. A replica counts as live while its heartbeat is less than 10 s old (5 heartbeats). |
+| `agent_link_presence` | One per connected agent: the replica holding the link, the link session id and `connected_at`. Written when an agent registers and removed when it disconnects. |
+| `cluster_leases` | Named leases: holder (`replica-id/boot-id`), epoch and expiry. |
+| `ws_tickets` | WebSocket tickets (SHA-256 of the ticket), so a ticket minted on one replica opens a socket on another. |
+| `agent_upgrade_batches` | Fleet upgrade batches mirrored from the replica running them. |
+
+`core.AgentLinkService` is still the in-memory registry of the links
+this replica holds. With `--cluster` it also asks the node:
+
+* `Register` and `Unregister` write and delete the presence row.
+  `Register` also publishes `agent.registered` on the bus.
+* `Get`, `GetWithSessionID` and `IDs` fall back to the other replicas'
+  presence. They read a snapshot of the presence rows of live replicas,
+  cached for at most 2 s and dropped at once when `agent.registered`
+  arrives. A miss returns a remote `link.Session`.
+* `All` and `Count` stay local: the `platypus_agents_connected` gauge is
+  per replica, so a sum over instances gives the fleet total.
+
+When an agent reconnects to another replica, the `agent.registered` event
+reaches the replica that held it before. That replica closes its old
+link if that link was established before the new one
+(`CloseIfConnectedBefore`). The time check stops a late event from
+closing a newer link.
+
+## Routing requests to an agent's replica
+
+Almost everything the API does with an agent opens a yamux stream on its
+`link.Session` (`Open`/`OpenContext`). Examples are RPCs, terminals,
+file read, write, archive and scan, plugin install and calls, bulk
+operations, single and fleet upgrades, and resumable job segments. A
+remote session (`link.NewRemoteSession`) implements `OpenContext` by
+opening an `agent.stream` on the replica channel to the replica holding
+the agent. That replica opens the stream on the agent's real link,
+header included, and then splices raw bytes both ways. Handlers do not
+know the difference, so every stream type the server opens to an agent
+is forwarded. No stream type returns a "cannot forward" error.
+
+If the owner no longer holds the agent (`not_here`), the opener reads
+presence again once and retries. If the agent is gone, the caller sees
+the same "agent offline" error as on a single server.
+
+HTTP-level forwarding is used only where state lives in the owner's
+memory rather than on the agent:
+
+| Route | Why |
+|---|---|
+| `GET /api/v1/projects/:pid/hosts/:hid/logs` (host log window) | The recent forwarded-log window of an agent is kept by the replica that receives its log stream. |
+
+That request goes as-is over the channel (op `http`) and the owning
+replica serves it with the same gin engine. A request that was already
+forwarded is never forwarded again (`cluster.IsForwarded`).
+
+These stay on the owning replica and need no forwarding:
+
+* Streams the agent opens to the server, such as log forwarding.
+* Mesh links, which each replica runs for itself.
+* Things done when an agent connects: system plugin reconcile and
+  waking its resumable jobs. These are partitioned by agent, so no
+  singleton is needed.
+
+## The replica channel
+
+The channel is plain TCP on `--replica-listen`, wrapped as follows:
+
+1. Noise `NNpsk0` (`internal/link/replica.go`). The pre-shared key is
+   `sha256("platypus-replica-psk/v1\0" + secret)`. A peer with a
+   different secret fails the handshake, and traffic is encrypted.
+   Both sides send a `hello`: replica id, protocol `min` and `max`. The
+   pair uses the highest version both speak, and refuses to connect if
+   there is none.
+2. yamux. Each replica keeps one session per peer address.
+3. Each stream starts with a request frame (u32 length + JSON:
+   `op`, `agent_id`, stream type, metadata, correlation id) and a
+   response frame (`ok` or an error code). After that the stream carries
+   raw bytes.
+
+Versioning, for rolling upgrades: this release speaks protocol 1, and
+`MinProtoVersion` = 1. Fields are only ever added to the JSON frames.
+An unknown op is answered with `unsupported_op` rather than dropping the
+stream. A new op therefore never breaks a peer one release older (N-1),
+as long as `MinProtoVersion` is raised only after that release is gone.
+Each replica publishes its protocol version in its heartbeat row.
+
+The channel is internal. It is never served on the public listener. The
+Helm chart exposes it only through a headless Service and a
+NetworkPolicy rule that admits the other replicas.
+
+## Cross-replica events
+
+`cluster.Bus` is PostgreSQL `LISTEN`/`NOTIFY` on channel
+`platypus_cluster`. Each event is an envelope `{v, o, t, d}`: version,
+origin (`replica-id/boot-id`), topic and data. A replica skips its own
+events, because the publisher has already applied them. Payloads stay
+under 7900 bytes (NOTIFY allows 8000), and a larger one is dropped and
+counted. The listener reconnects with backoff. After every (re)connect
+it runs the resync hooks, since events may have been missed while it
+was down. On a single server the bus is `LocalBus` and does nothing.
+
+| Topic | Published on | Applied with |
+|---|---|---|
+| `token.invalidate`, `user.invalidate`, `role.invalidate` | `TokenVerifier.Invalidate*` (#439 hooks: logout, revocation, password change, user and role changes) | `Invalidate*Local` and `NotifyHub.ForgetToken` / `ForgetUser`, which close that user's `/notify` sockets |
+| `notify.publish` | `NotifyHub.Publish` | `NotifyHub.PublishRelayed`, under the same scope rules (project membership is checked on the receiving replica) |
+| `setting.invalidate` | `settings.Registry.Set` / `Reset` | `Registry.InvalidateLocal` |
+| `transfer.cancel` | cancelling a pending or running transfer this replica does not run | the local cancel registry |
+| `resumable.wake`, `resumable.cancel` | the job runner (new or woken jobs, cancels) | `Runner.Nudge`, `Runner.AbortLocal` on the leader |
+| `logfwd.level` | a project's log-forwarding level change | pushed to the agents this replica holds |
+| `agent.registered` | an agent link registering | presence snapshot refresh and closing a superseded link |
+
+On resync, every cached token and setting is dropped. They are read
+again from the database on next use, so a missed revocation is never
+honoured from a stale cache. The token cache TTL (30 s) is the second
+line of defence if the bus is down. The ws ticket store and the
+preview signer need no events: tickets live in `ws_tickets`, and
+preview URLs are verified with a key derived from the shared secret.
+
+The host-list notifier (#435) still runs on every replica. It polls the
+shared database and publishes only to its own sockets (`PublishLocal`),
+so events are not doubled.
+
+## Leader election and singleton work
+
+`cluster.Elector` holds the `leader` lease in `cluster_leases`:
+
+* `TryAcquire` takes the lease when it is free or expired, and bumps the
+  epoch.
+* The leader renews every TTL/3 (TTL 10 s). Renewal succeeds only while
+  the lease has not expired.
+* The leader stops its tasks when a renewal fails, or when it has not
+  renewed for TTL - TTL/3. That is before anyone else can acquire the
+  lease, so two replicas never run the work at once while clocks agree.
+* On shutdown or drain the leader releases the lease, setting its expiry
+  in the past, so the next replica takes over within one retry interval
+  instead of a TTL.
+
+The elector runs these tasks:
+
+| Task | Before |
+|---|---|
+| resumable job runner and schedules (#404/#432/#436) | `go resumableRunner.Run` |
+| activity retention reaper | `go reaper.Run` |
+| plugin index refresh | `go pluginCatalog.RefreshLoop` |
+| cluster janitor | new |
+
+On a single server the elector always leads, so these run exactly as
+before.
+
+Only the leader's runner executes segments. A job started or cancelled
+on another replica is written to the database. The `resumable.wake` or
+`resumable.cancel` event then makes the leader act at once instead of
+on its next tick.
+
+Agent upgrade batches (#408) are the exception: they are not moved to
+the leader. A batch runs on the replica that accepted it, because
+re-running a half-finished binary swap on another replica is not safe.
+The batch is mirrored to `agent_upgrade_batches` (throttled to one write
+per second, plus a final write). `GET` works on any replica. The "agent
+is already being upgraded" check covers batches on every replica. When
+the owning replica dies, the janitor marks its unfinished items as
+failed ("server replica stopped during the upgrade").
+
+## Startup cleanup and the janitor
+
+At startup a single server still closes every open audit row and fails
+every `recording` row its previous run left. With `--cluster` it touches
+only rows whose `replica_id` is its own id, or belongs to a replica with
+no live heartbeat (`MarkAbandonedReclaimable`,
+`StampReclaimableAuditRowsClosed`). Restarting one replica therefore
+never fails a recording that another replica is still writing.
+
+The janitor runs on the leader once every liveness period (10 s). It:
+
+* drops the presence rows of dead replicas, so their agents stop
+  resolving and reconnect elsewhere;
+* fails the recordings and closes the session audit rows of dead
+  replicas;
+* closes upgrade batches orphaned by dead replicas;
+* deletes expired ws tickets, and the heartbeat rows of replicas dead
+  for more than an hour.
+
+Rows with a NULL `replica_id` are written by a single server or a build
+from before this change. The janitor never touches them; the startup
+sweep of a single server still does.
+
+## The global write lock
+
+On Postgres every write transaction takes
+`pg_advisory_xact_lock(0x706c6174)` ([postgres](postgres.md)). This keeps
+the SQLite guarantee that write transactions are serialised. Because
+the lock is database-wide, the guarantee also holds across replicas.
+
+`BenchmarkPGWriteLock` (`internal/storage/writelock_bench_test.go`)
+measures small write transactions (BEGIN, one upsert, COMMIT) from 16
+concurrent writers on a 4-CPU machine:
+
+| | 1 pool | 3 pools (3 replicas) |
+|---|---|---|
+| with the lock | ≈ 3,000 tx/s (331 µs) | ≈ 2,900 tx/s (345 µs) |
+| without the lock | ≈ 9,600 tx/s (104 µs) | ≈ 11,000 tx/s (91 µs) |
+
+**Decision: keep the lock.**
+
+* Throughput does not drop as replicas are added; the lock caps the
+  whole cluster at about 3,000 write *transactions* per second.
+* The hot writes of a large fleet are autocommit statements, which never
+  take the lock: heartbeats, `last_seen_at`, presence rows, metrics
+  samples and log lines.
+* Transactions are rare: token redemption, activity coalescing, the
+  resumable runner's claims, lease acquisition and migrations.
+* Several of those transactions are read-modify-write and rely on the
+  lock, for example single-use token redemption and the latest-scan
+  pointer. Narrowing the lock means auditing each one for
+  `SELECT … FOR UPDATE` or a unique index. A missed one fails silently.
+* The new cluster code adds one transaction per lease attempt (every
+  ~3 s per replica). Presence and heartbeat writes are autocommit.
+
+Narrow the lock only when a measured workload is limited by it, one
+transaction path at a time. Re-run the benchmark to check the gain.
+
+## Draining and rolling upgrades (#438)
+
+`Node.Drain(ctx, spread)` is the hook for #438:
+
+1. It marks the replica as draining. The heartbeat row carries the
+   flag, and `/api/v1/agent/link` answers new agent links with
+   `503 Retry-After: 1`, so the load balancer or the agent retries
+   elsewhere.
+2. It resigns the leader lease, so the singleton work moves at once.
+3. It closes its agent links spread over `spread` (5 s on SIGTERM). The
+   agents reconnect through the load balancer to the other replicas.
+   Forwarded streams to agents not yet moved keep working meanwhile.
+
+On SIGTERM the server drains, waits for recording summaries, stops the
+HTTP server, and then deletes its presence and heartbeat rows (`Close`).
+Agents do not have to wait for the janitor. #438 can build on this:
+readiness that follows the draining flag, connection hand-off, and
+version-skew checks using `server_replicas.version` and
+`proto_version`.
+
+The migration is additive and passes the expand/contract lint, so N-1
+replicas can run against the N schema during a rollout.
+
+## Observability
+
+| Metric | Meaning |
+|---|---|
+| `platypus_cluster_replica_info{replica}` | 1, carrying this replica's id. |
+| `platypus_cluster_leader` | 1 while this replica holds the leader lease. |
+| `platypus_cluster_leader_changes_total` | Leadership gained or lost. |
+| `platypus_cluster_forwarded_streams_total{direction,kind,result}` | Streams (`agent_stream`) and requests (`http`) forwarded out to, or served in for, other replicas. |
+| `platypus_cluster_forward_open_seconds{kind}` | Time to open a forwarded stream. |
+| `platypus_cluster_bus_events_total{direction,result}` | Bus events sent and received; `dropped` counts oversized ones. |
+| `platypus_cluster_replicas_live` | Replicas with a live heartbeat. |
+
+Log lines from `internal/cluster` carry the replica id on start. Every
+log line carries `hostname`, which is the pod name (the replica id) in
+Kubernetes.
+
+## Limits and caveats
+
+* **Rate limits are per replica.** The agent RPC rate limiter
+  (`rpc_rate.go`) keeps its counters in memory, so N replicas allow up
+  to N times the configured rate.
+* **The legacy server-secret token and the bootstrap secret are per
+  process.** The desktop client's single-secret token is accepted only
+  by the replica that printed it. Create the first admin through one
+  replica (the bootstrap flow is one-shot anyway).
+* **Clock skew** between replicas must stay well below the lease TTL
+  (10 s). Lease and liveness times come from each replica's clock. Run
+  NTP.
+* **Traces** do not yet continue across the forwarding hop. A forwarded
+  call appears as two traces, one on each replica.
+* **Agent-initiated streams** (log forwarding) are served by the
+  replica holding the link. Their data reaches the others through the
+  database, or through HTTP forwarding for the in-memory log window.
+
+## Testing
+
+* `internal/cluster`: forwarding, wrong-secret refusal, HTTP forwarding,
+  leader failover and version negotiation, on SQLite.
+* `internal/storage/cluster_test.go`: every new repository, on SQLite and
+  Postgres.
+* `internal/api/cluster_integration_test.go`
+  (`TestMultiReplicaCluster`): three in-process replicas on one Postgres
+  database and one MinIO bucket, each with its own pool, token cache,
+  `/notify` hub, registry, channel, bus and elector. It shows that:
+  * an agent connected to replica A answers an RPC through B, and a
+    terminal opened through C;
+  * restarting B leaves C's live recording alone and fails a dead
+    replica's recording;
+  * a ws ticket minted on A opens `/notify` on B, and a project event
+    published on A reaches that socket;
+  * a token revoked on A is rejected by B at once, even though B has it
+    cached, and B's socket is closed;
+  * killing the leader without a clean shutdown moves the singleton work
+    to another replica within the lease TTL, and the janitor sweeps the
+    dead replica's presence.

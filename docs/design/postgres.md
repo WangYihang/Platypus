@@ -78,8 +78,10 @@ unchanged on Postgres:
 
 The global write lock is the conservative first step: it makes every
 existing transaction exactly as serialised as on SQLite, without auditing
-each for `SELECT … FOR UPDATE`. Narrowing it (row locks per path) is an
-optimisation for #425 once multi-replica write throughput matters.
+each for `SELECT … FOR UPDATE`. #425 measured it with several replicas
+and kept it: it caps write *transactions* at about 3,000/s for the whole
+cluster, and the hot writes are autocommit statements that do not take
+it. See [multi-replica](multi-replica.md#the-global-write-lock).
 
 `OpenURL(url)` dispatches on the scheme: empty / a path / `file:` /
 `sqlite:` → `Open` (unchanged SQLite path); `postgres://` /
@@ -186,12 +188,13 @@ single-use token redemption, concurrent creation of one active resumable job.
 Compose: optional `PLATYPUS_DATABASE_URL`. Helm: optional
 `secrets.databaseUrl` (or a `database-url` key in an existing Secret). No
 production Postgres is bundled: use a managed service or an operator
-(CloudNativePG, Zalando). The chart keeps one replica until #425.
+(CloudNativePG, Zalando). Several replicas need it
+([multi-replica](multi-replica.md)).
 
 ## 9. Follow-ups
 
-- #425: multiple replicas; narrow the global write lock to row locks where
-  write throughput needs it.
+- Narrow the global write lock to row locks, path by path, if a measured
+  workload is ever limited by it (#425 kept it; see multi-replica.md).
 - #438: rolling upgrades on top of the expand/contract lint.
 - Native `boolean` columns are a possible contract-phase refinement; not
   needed for correctness.

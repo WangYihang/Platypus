@@ -175,6 +175,40 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- **#425** Several server replicas
+  ([docs/design/multi-replica.md](docs/design/multi-replica.md)).
+  `--cluster` (with `--replica-id`, `--replica-listen` (default
+  `0.0.0.0:9444`), `--replica-advertise` and `--replica-secret` / `_FILE`)
+  runs the server as one replica of a deployment. It refuses to start
+  without PostgreSQL and `--objects-backend s3`.
+  - Agents and browsers may reach any replica. Every stream to an agent
+    (RPC, terminal, files, plugins, upgrades, job segments) is forwarded
+    to the replica holding its link, over an internal Noise channel that
+    carries a protocol version. The host log window is forwarded as an
+    HTTP request.
+  - Token, user and role revocations, `/notify` events, settings changes,
+    transfer cancels and job wakes reach every replica through
+    PostgreSQL `LISTEN`/`NOTIFY`. WebSocket tickets live in the database
+    and preview URLs are signed with a shared key, so either works on any
+    replica.
+  - One replica, elected by a database lease, runs the job runner and
+    schedules, activity retention, the plugin index refresh and a janitor
+    that cleans up after dead replicas. Upgrade batches run on the
+    replica that accepted them and are visible from all.
+  - Startup cleanup only touches the replica's own rows and those of
+    dead replicas, so restarting one replica no longer fails recordings
+    live on another.
+  - On SIGTERM a replica refuses new agent links (503), gives up the
+    leader lease and moves its agents to the others.
+  - New `platypus_cluster_*` metrics.
+  - The Helm chart accepts `replicaCount > 1` with PostgreSQL and
+    `objectStorage.backend: s3`, adding a headless `-replicas` Service, a
+    replica secret, a NetworkPolicy rule and a PodDisruptionBudget.
+  - Migration 45 is additive: five new tables and a nullable
+    `replica_id` on `terminal_recordings` and `sessions`. Without
+    `--cluster` nothing changes. The global Postgres write lock is kept
+    (measured, see the design doc).
+
 - **#424** Object storage ([docs/object-storage.md](docs/object-storage.md)):
   recordings, agent release files, the agent release cache and
   marketplace plugin artefacts go through one object store.

@@ -154,9 +154,9 @@ Helm chart — operating a database is a deployment decision. Use one of:
 
 Point `--database-url` at it. In the Helm chart set `secrets.databaseUrl` (or a
 `database-url` key in `secrets.existingSecret`); in Compose set
-`PLATYPUS_DATABASE_URL`. The chart keeps `replicaCount: 1` until multi-replica
-support lands (#425); PostgreSQL is the prerequisite that makes lifting that
-possible.
+`PLATYPUS_DATABASE_URL`. PostgreSQL is required to run several replicas
+(`--cluster`, `replicaCount > 1` in the chart); see
+[multi-replica](design/multi-replica.md).
 
 ## Testing against PostgreSQL
 

@@ -138,6 +138,13 @@ global one. Label values are bounded:
 | `platypus_objects_operations_total` | counter | `backend` = `local`, `s3`; `op` = `put`, `get`, `stat`, `delete`, `list`; `result` = `ok`, `not_found`, `error` | [Object store](object-storage.md) operations. |
 | `platypus_objects_operation_duration_seconds` | histogram | `backend`, `op` | Object store latency. A `get` lasts until its body is closed. |
 | `platypus_objects_bytes_total` | counter | `backend`, `op` = `put`, `get` | Bytes written to and read from the object store. |
+| `platypus_cluster_replica_info` | gauge | `replica` | Always 1 with `--cluster`; carries the replica id ([multi-replica](design/multi-replica.md#observability)). |
+| `platypus_cluster_leader` | gauge | | 1 while this replica holds the leader lease and runs the singleton work. |
+| `platypus_cluster_leader_changes_total` | counter | | Times this replica gained or lost the leader lease. |
+| `platypus_cluster_forwarded_streams_total` | counter | `direction` = `in`, `out`; `kind` = `agent_stream`, `http`; `result` = `ok`, `not_here`, `error` | Agent streams and requests forwarded between replicas. |
+| `platypus_cluster_forward_open_seconds` | histogram | `kind` | Time to open a forwarded stream on the replica holding the agent. |
+| `platypus_cluster_bus_events_total` | counter | `direction` = `in`, `out`; `result` = `ok`, `error`, `dropped` | Cross-replica bus events. |
+| `platypus_cluster_replicas_live` | gauge | | Replicas with a recent heartbeat. |
 | `platypus_db_query_duration_seconds` | histogram | `query` = `ping`, `schema_version`, `agents_enrolled`, `resumable_jobs` | Latency of the server's own probe and metrics queries. This is a cheap proxy for database latency. |
 | `go_sql_*{db_name="platypus"}` | various | `db_name` | `database/sql` pool statistics (`collectors.NewDBStatsCollector`): open, in-use and idle connections, wait count and duration, closed-connection counters. |
 | `go_*` | various | | Go runtime (goroutines, GC, memory). |
