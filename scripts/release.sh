@@ -112,6 +112,9 @@ trap cleanup EXIT
 if [ "$snapshot" = 1 ]; then preflight_snapshot; else preflight_publish; fi
 
 RELEASE_PUBKEY_B64="$(tr -d '\n' <"$PUB_FILE")"
+# Pin the tag goreleaser uses: other tags in the clone (e.g. archive/*)
+# are not valid versions and must not be picked by `git describe`.
+export GORELEASER_CURRENT_TAG="$VERSION"
 export PLATYPUS_VERSION="$VERSION" RELEASE_PUBKEY_B64 RELEASE_SIGNING_KEY
 
 step "goreleaser $VERSION"
