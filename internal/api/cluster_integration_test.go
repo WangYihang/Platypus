@@ -54,7 +54,6 @@ type itReplica struct {
 type itCluster struct {
 	t       *testing.T
 	pgURL   string
-	store   *recording.Manager
 	secret  []byte
 	leaders sync.Map // replica id -> bool (leading now)
 }

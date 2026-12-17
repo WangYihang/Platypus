@@ -84,9 +84,9 @@ func (r *ReplicasRepo) DeleteDead(ctx context.Context, before time.Time) ([]stri
 }
 
 func (r *ReplicasRepo) list(ctx context.Context, where string, args ...any) ([]Replica, error) {
-	rows, err := r.db.QueryContext(ctx, `
-		SELECT id, boot_id, addr, version, proto_version, draining, started_at, heartbeat_at
-		  FROM server_replicas `+where, args...)
+	// where is a literal clause from this file; values are bound via args.
+	q := `SELECT id, boot_id, addr, version, proto_version, draining, started_at, heartbeat_at FROM server_replicas ` + where //nolint:gosec // G202: literal clause
+	rows, err := r.db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -437,9 +437,9 @@ func (r *UpgradeBatchesRepo) DeleteFinishedBefore(ctx context.Context, t time.Ti
 }
 
 func (r *UpgradeBatchesRepo) list(ctx context.Context, where string, args ...any) ([]UpgradeBatch, error) {
-	rows, err := r.db.QueryContext(ctx, `
-		SELECT id, project_id, owner_replica, status, state, created_at, updated_at
-		  FROM agent_upgrade_batches `+where, args...)
+	// where is a literal clause from this file; values are bound via args.
+	q := `SELECT id, project_id, owner_replica, status, state, created_at, updated_at FROM agent_upgrade_batches ` + where //nolint:gosec // G202: literal clause
+	rows, err := r.db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err
 	}
