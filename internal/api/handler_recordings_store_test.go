@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -16,10 +17,18 @@ import (
 	"github.com/WangYihang/Platypus/internal/objstore/objstoretest"
 	"github.com/WangYihang/Platypus/internal/recording"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/storage/pgtest"
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
-func TestMain(m *testing.M) { objstoretest.Main(m) }
+// TestMain removes the MinIO and PostgreSQL containers the S3 and
+// multi-replica tests may have started.
+func TestMain(m *testing.M) {
+	code := m.Run()
+	objstoretest.Cleanup()
+	pgtest.Cleanup()
+	os.Exit(code)
+}
 
 const testCast = "{\"version\":2,\"width\":80,\"height\":24}\n[0.1, \"o\", \"hello\"]\n"
 

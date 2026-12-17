@@ -36,6 +36,7 @@ const (
 	TopicSettingInvalidate  = "setting.invalidate"
 	TopicTransferCancel     = "transfer.cancel"
 	TopicResumableWake      = "resumable.wake"
+	TopicResumableCancel    = "resumable.cancel"
 	TopicAgentRegistered    = "agent.registered"
 	TopicLogForwardLevel    = "logfwd.level"
 	TopicWSTicketInvalidate = "wsticket.invalidate"

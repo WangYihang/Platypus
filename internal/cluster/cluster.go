@@ -55,8 +55,19 @@ type Config struct {
 	Liveness time.Duration
 	// LeaseTTL is the leader lease's time to live.
 	LeaseTTL time.Duration
+	// BootID tells this process apart from earlier runs of the same
+	// replica; random when empty. NewBootID makes one, so the bus can
+	// be built with the holder id before the node.
+	BootID string
 	// Logger receives the cluster's log lines.
 	Logger *slog.Logger
+}
+
+// NewBootID returns a random boot id.
+func NewBootID() string {
+	var b [8]byte
+	_, _ = rand.Read(b[:])
+	return hex.EncodeToString(b[:])
 }
 
 func (c Config) withDefaults() Config {
@@ -124,13 +135,12 @@ func New(db *storage.DB, links *core.AgentLinkService, bus Bus, cfg Config) (*No
 	if bus == nil {
 		bus = LocalBus{}
 	}
-	var b [8]byte
-	if _, err := rand.Read(b[:]); err != nil {
-		return nil, err
+	if cfg.BootID == "" {
+		cfg.BootID = NewBootID()
 	}
 	n := &Node{
 		cfg: cfg, db: db, links: links, bus: bus, logger: cfg.Logger,
-		psk: link.ReplicaPSK(cfg.Secret), bootID: hex.EncodeToString(b[:]),
+		psk: link.ReplicaPSK(cfg.Secret), bootID: cfg.BootID,
 		started: time.Now().UTC(), conns: map[*yamux.Session]struct{}{},
 	}
 	n.pool = newPool(n)

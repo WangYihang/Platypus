@@ -118,6 +118,12 @@ type Runner struct {
 	wg       sync.WaitGroup
 	sem      chan struct{}
 	wake     chan struct{}
+
+	// Cluster relays (#425): with several replicas only the leader runs
+	// segments, so a wake or cancel taken on another replica is passed
+	// on. Nil on a single server.
+	onWake   func()
+	onCancel func(ids []string)
 }
 
 // Option customises a Runner.
@@ -131,6 +137,14 @@ func WithConfig(c Config) Option { return func(r *Runner) { r.cfg = c.withDefaul
 
 // WithLogger overrides the logger.
 func WithLogger(l *slog.Logger) Option { return func(r *Runner) { r.logger = l } }
+
+// WithClusterRelay passes wakes and cancels taken on this replica to
+// the others (#425): onWake when new work is due, onCancel with the
+// ids of jobs cancelled here, whose segment may run on the leader.
+// The receiving side calls Nudge and AbortLocal.
+func WithClusterRelay(onWake func(), onCancel func(ids []string)) Option {
+	return func(r *Runner) { r.onWake, r.onCancel = onWake, onCancel }
+}
 
 // New builds a Runner. presence may be nil, in which case every agent
 // is assumed online and offline agents are detected by the invoker
@@ -232,14 +246,25 @@ func (r *Runner) Cancel(ctx context.Context, id string) (bool, error) {
 	if err != nil || !ok {
 		return ok, err
 	}
-	r.mu.Lock()
-	cancel := r.inflight[id]
-	r.mu.Unlock()
-	if cancel != nil {
-		cancel()
+	r.AbortLocal([]string{id})
+	if r.onCancel != nil {
+		r.onCancel([]string{id})
 	}
 	r.logger.Info("job.cancel", "job_id", id)
 	return true, nil
+}
+
+// AbortLocal aborts the segments of ids running on this replica, if
+// any. Another replica calls it (through the bus) for jobs it
+// cancelled.
+func (r *Runner) AbortLocal(ids []string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, id := range ids {
+		if cancel := r.inflight[id]; cancel != nil {
+			cancel()
+		}
+	}
 }
 
 // ReasonHostArchived is the error recorded on jobs cancelled because
@@ -254,13 +279,10 @@ func (r *Runner) CancelForHost(ctx context.Context, hostID, reason string) (int,
 	if err != nil {
 		return 0, err
 	}
-	r.mu.Lock()
-	for _, id := range ids {
-		if cancel := r.inflight[id]; cancel != nil {
-			cancel()
-		}
+	r.AbortLocal(ids)
+	if len(ids) > 0 && r.onCancel != nil {
+		r.onCancel(ids)
 	}
-	r.mu.Unlock()
 	for _, id := range ids {
 		r.logger.Info("job.cancel", "job_id", id, "host_id", hostID, "reason", reason)
 	}
@@ -268,15 +290,20 @@ func (r *Runner) CancelForHost(ctx context.Context, hostID, reason string) (int,
 }
 
 func (r *Runner) poke() {
+	r.Nudge()
+	if r.onWake != nil {
+		r.onWake()
+	}
+}
+
+// Nudge makes this replica's tick loop run now; another replica calls
+// it (through the bus) after waking or starting jobs (#425).
+func (r *Runner) Nudge() {
 	select {
 	case r.wake <- struct{}{}:
 	default:
 	}
 }
-
-// Nudge makes the tick loop run now: another replica woke an agent's
-// jobs (#425).
-func (r *Runner) Nudge() { r.poke() }
 
 // Run ticks until ctx is cancelled, then waits for in-flight segments
 // (whose contexts derive from ctx) to return.

@@ -162,7 +162,13 @@ func main() {
 	// against it on every read. The sweep just stops historical
 	// queries from seeing eternally-open audit windows for links the
 	// previous server never got to close (SIGKILL, OOM, etc.).
-	if n, err := db.Sessions().StampOpenAuditRowsClosed(ctx); err != nil {
+	//
+	// With --cluster only this replica's rows and those of dead
+	// replicas are closed: the others' links are live (#425).
+	cl := setupCluster(cfg, db)
+	cl.startBus(ctx)
+	warnUnclustered(ctx, cfg, db)
+	if n, err := cl.closeAuditTails(ctx, db); err != nil {
 		log.L.Warn("historical_session_audit_close_failed", "error", err.Error())
 	} else if n > 0 {
 		log.L.Info("historical_session_audit_close", "rows", n,
@@ -214,13 +220,16 @@ func main() {
 	})
 
 	objects := openObjects(ctx, cfg)
-	rest, agentLinkSvc, recMgr := buildRESTEngine(ctx, cfg, db, pkiSvc, settingsReg, meshNode, linkKeys, objects)
+	rest, agentLinkSvc, recMgr := buildRESTEngine(ctx, cfg, db, pkiSvc, settingsReg, meshNode, linkKeys, objects, cl)
 	if _, err := setupObservability(ctx, cfg, db, rest, agentLinkSvc, objects); err != nil {
 		log.Error("observability: %v (set --metrics-listen to another address, or off to disable)", err)
 		os.Exit(1)
 	}
 
-	go activity.NewReaper(db, settingsReg, log.L).Run(ctx)
+	// Singleton work runs on the elected replica only (#425); on a
+	// single server the elector always leads.
+	cl.elector.Add("activity-reaper", activity.NewReaper(db, settingsReg, log.L).Run)
+	cl.start(ctx, rest)
 
 	httpSrv := &http.Server{
 		Handler:           rest,
@@ -277,7 +286,13 @@ func main() {
 	// http.Server.Shutdown does not track hijacked conns, so without
 	// this sweep Shutdown waits the full grace window for handlers
 	// that would never return on their own.
-	agentLinkSvc.CloseAll()
+	//
+	// With --cluster the replica first stops taking agent links and
+	// gives up the leader lease, and its agents move to the other
+	// replicas over a few seconds (the #438 drain hook).
+	drainCtx, cancelDrain := context.WithTimeout(context.Background(), shutdownTimeout)
+	cl.drain(drainCtx)
+	cancelDrain()
 
 	// Drain in-flight recording summarisers. They run on their own
 	// background contexts (a request-scoped one would be cancelled
@@ -288,6 +303,7 @@ func main() {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
 	_ = httpSrv.Shutdown(shutdownCtx)
+	cl.close(shutdownCtx)
 	log.Success("Server stopped cleanly")
 }
 
@@ -456,7 +472,7 @@ func fileExistsDir(path string) bool {
 	return info.IsDir()
 }
 
-func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc *pki.Service, settingsReg *settings.Registry, meshNode *mesh.Node, linkKeys *linkkey.Store, objects objstore.Store) (*gin.Engine, *core.AgentLinkService, *recording.Manager) {
+func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc *pki.Service, settingsReg *settings.Registry, meshNode *mesh.Node, linkKeys *linkkey.Store, objects objstore.Store, cl *clusterRuntime) (*gin.Engine, *core.AgentLinkService, *recording.Manager) {
 	rest := api.CreateRESTfulAPIServer()
 
 	auth := api.NewAuth()
@@ -468,6 +484,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	// authenticator after the JWT pair was retired in Phase 2.
 	authTokenCache := optoken.NewCache(4096, 30*time.Second)
 	tokenVerifier := api.NewTokenVerifier(db, authTokenCache)
+	cl.sharedTickets(auth, db)
 	auth.SetOpaqueVerifier(tokenVerifier)
 
 	authH := api.NewAuthHandler(db, tokenVerifier, auth.GetSecret())
@@ -479,12 +496,12 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	// the server's own log stream and a per-host recent window; a
 	// project's forwarding level is pushed to its agents on change.
 	logHub := logingest.New(logingest.Options{}, nil)
-	projectsH := api.NewProjectsHandler(db).WithLogForwardNotifier(logHub.SetProjectLevel)
+	projectsH := api.NewProjectsHandler(db).WithLogForwardNotifier(api.RelayLogLevel(cl.bus, logHub.SetProjectLevel))
 
 	// Agent link service registers live v2 agents by agent_id; every
 	// downstream handler that needs to reach an agent (sessionsH's
 	// dispatch, terminal, file REST, RPC REST) looks it up here.
-	agentLinkSvc := core.NewAgentLinkService()
+	agentLinkSvc := cl.links
 	hostsH := api.NewHostsHandler(db).WithAgentLinks(agentLinkSvc)
 	sessionsH := api.NewSessionsV2Handler(db, agentLinkSvc)
 
@@ -558,7 +575,8 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	api.RegisterV1AuthRoutes(rest, authH, usersH, rbac)
 	api.RegisterV1ProjectsRoutes(rest, projectsH, rbac)
 	api.RegisterV1HostsRoutes(rest, hostsH, rbac)
-	api.RegisterV1HostLogsRoutes(rest, api.NewHostLogsHandler(db, logHub), rbac)
+	hostLogsH := api.NewHostLogsHandler(db, logHub)
+	api.RegisterV1HostLogsRoutes(rest, hostLogsH, rbac)
 	api.RegisterV1ConfigAuditRoutes(rest, hostsH, rbac)
 
 	// Resumable plugin jobs (#404): the runner drives segmented plugin
@@ -567,13 +585,14 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	resumableInv := resumable.NewRPCInvoker(agentLinkSvc)
 	resumableRunner := resumable.New(db, resumableInv, resumableInv,
 		resumable.WithLogger(log.L),
+		api.ResumableRelay(cl.bus),
 		resumable.WithConfig(resumable.Config{DefaultPause: cfg.ResumablePause}))
 	resumableRunner.RegisterCompletionHook(resumable.ConfigAuditPluginID, resumable.ConfigAuditMethod,
 		api.ConfigAuditCompletionHook(db))
 	hostsH.WithHostJobs(resumableRunner)
 	// Wake an agent's waiting jobs the moment its link reconnects (#432).
 	agentLinkH.WithAgentConnectHook(resumableRunner.WakeAgent)
-	go resumableRunner.Run(ctx)
+	cl.elector.Add("resumable-runner", resumableRunner.Run)
 	api.RegisterV1ResumableJobRoutes(rest, api.NewResumableJobsHandler(db, resumableRunner), rbac)
 	api.RegisterV1SecurityFindingsRoutes(rest, api.NewSecurityFindingsHandler(db), rbac)
 	api.RegisterV1ProjectSessionsRoutes(rest, sessionsH, rbac)
@@ -587,7 +606,8 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	api.RegisterV2AgentEnrollRoute(rest, enrollV2H)
 	api.RegisterV2AgentLinkRoute(rest, agentLinkH)
 	api.RegisterV1AgentUpgradeRoutes(rest, api.NewAgentUpgradeHandler(agentLinkSvc), rbac)
-	api.RegisterV1FleetUpgradeRoutes(rest, api.NewFleetUpgradesHandler(db, agentLinkSvc), rbac)
+	fleetH := api.NewFleetUpgradesHandler(db, agentLinkSvc)
+	api.RegisterV1FleetUpgradeRoutes(rest, fleetH, rbac)
 
 	// Marketplace catalog: server-side mirror of the platypus-plugins
 	// git index repo. --plugin-index / PLATYPUS_PLUGIN_INDEX names the
@@ -606,7 +626,9 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	// --plugin-index-refresh-interval disables the loop entirely;
 	// manual REST refresh keeps working.
 	if cfg.PluginIndexRefreshInterval > 0 && pluginIndexURL != "" {
-		go pluginCatalog.RefreshLoop(ctx, cfg.PluginIndexRefreshInterval)
+		cl.elector.Add("plugin-index-refresh", func(ctx context.Context) {
+			pluginCatalog.RefreshLoop(ctx, cfg.PluginIndexRefreshInterval)
+		})
 	}
 
 	// install_marketplace endpoint needs the catalog to look up
@@ -662,7 +684,9 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	// without graceful shutdown leaves rows in `recording` state. Mark
 	// them failed so the UI can render them as truncated rather than
 	// "still recording" forever.
-	if n, err := db.TerminalRecordings().MarkAbandoned(ctx, "server restarted before session ended", time.Now().UTC()); err != nil {
+	// With --cluster only this replica's and dead replicas' rows: a
+	// recording live on another replica is not touched (#425).
+	if n, err := cl.abandonRecordings(ctx, db, "server restarted before session ended"); err != nil {
 		log.L.Warn("recording_audit_close_failed", "error", err.Error())
 	} else if n > 0 {
 		log.L.Info("recording_audit_close", "rows", n)
@@ -699,7 +723,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	// Fleet cards refetch (by ETag) when their project's host list
 	// changes instead of polling fast (#435).
 	go api.NewHostListNotifier(db, notifyHub).Run(ctx)
-	previewSigner, err := api.NewPreviewSigner()
+	previewSigner, err := cl.previewSigner()
 	if err != nil {
 		// crypto/rand failing at startup means the kernel CSPRNG is
 		// unavailable — there's no useful degraded mode for an HTTP
@@ -719,6 +743,13 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		DB:      db,
 		RBAC:    rbac,
 		Cancels: transferCancels,
+	})
+	cl.wire(db, clusterHooks{
+		relay: api.ClusterRelay{
+			Verifier: tokenVerifier, Notify: notifyHub, Settings: settingsReg,
+			Transfers: transferCancels, Runner: resumableRunner, LogLevel: logHub.SetProjectLevel,
+		},
+		hostLogs: hostLogsH, agentLink: agentLinkH, fleet: fleetH,
 	})
 	api.RegisterV2AgentRPCRoutes(rest, agentLinkSvc, rbac)
 	api.RegisterV2BulkRPCRoutes(rest, agentLinkSvc, rbac)
@@ -741,7 +772,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 
 	// Point the info endpoint at our live agent link registry so
 	// /api/v1/info's session_count reflects actual v2 connections.
-	api.LiveAgentCounter = func() int { return len(agentLinkSvc.All()) }
+	api.LiveAgentCounter = func() int { return len(agentLinkSvc.IDs()) }
 
 	// Wire the cross-project counts the status bar polls at 1 Hz.
 	// Online threshold matches the desktop frontend's
