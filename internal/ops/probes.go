@@ -133,7 +133,17 @@ type SchemaVersioner interface {
 	SchemaVersion(ctx context.Context) (int64, error)
 }
 
-// MigrationsCheck requires the database to be at schema version want.
+// ContractReader is optionally implemented by a SchemaVersioner: the
+// oldest schema version a server must know to run on the database
+// (its contract migrations, #438).
+type ContractReader interface {
+	SchemaRequires(ctx context.Context) (int64, error)
+}
+
+// MigrationsCheck requires the database to be at least at schema
+// version want. A newer schema is fine during a rolling upgrade (the
+// next release applied its additive migrations), unless one of its
+// contract migrations needs a server newer than this one.
 func MigrationsCheck(db SchemaVersioner, want int64) Check {
 	return Check{Name: "migrations", Fn: func(ctx context.Context) error {
 		got, err := db.SchemaVersion(ctx)
@@ -141,8 +151,18 @@ func MigrationsCheck(db SchemaVersioner, want int64) Check {
 			log.L.Debug("readyz.schema_version_failed", "error", err.Error())
 			return errors.New("schema version unreadable")
 		}
-		if got != want {
+		if got < want {
 			return fmt.Errorf("schema at version %d, want %d", got, want)
+		}
+		if cr, ok := db.(ContractReader); ok && got > want {
+			req, err := cr.SchemaRequires(ctx)
+			if err != nil {
+				log.L.Debug("readyz.schema_contracts_failed", "error", err.Error())
+				return errors.New("schema contracts unreadable")
+			}
+			if req > want {
+				return fmt.Errorf("schema needs a server that knows version %d, this one knows %d", req, want)
+			}
 		}
 		return nil
 	}}

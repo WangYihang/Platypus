@@ -118,13 +118,23 @@ func TestReadyzFailsWhenDataDirNotWritable(t *testing.T) {
 	}
 }
 
-func TestReadyzFailsWhenSchemaAhead(t *testing.T) {
+// A schema ahead of this binary is fine while the migrations ahead are
+// additive (a rolling upgrade, #438); a contract migration that needs a
+// newer server fails readiness.
+func TestReadyzSchemaAhead(t *testing.T) {
 	dir := t.TempDir()
 	db := openObsDB(t, dir)
-	if _, err := db.Exec(`INSERT INTO schema_migrations(version, applied_at) VALUES (999999, 0)`); err != nil {
+	if _, err := db.Exec(`INSERT INTO schema_migrations(version, applied_at) VALUES (999998, 0)`); err != nil {
 		t.Fatal(err)
 	}
-	code, rep := getReport(t, probeEngine(t, dir, db), "/readyz")
+	h := probeEngine(t, dir, db)
+	if code, rep := getReport(t, h, "/readyz"); code != http.StatusOK {
+		t.Fatalf("/readyz with an expand-only schema ahead = %d %+v; want 200", code, rep)
+	}
+	if _, err := db.Exec(`INSERT INTO schema_contracts(version, requires) VALUES (999999, 999999)`); err != nil {
+		t.Fatal(err)
+	}
+	code, rep := getReport(t, h, "/readyz")
 	if code != http.StatusServiceUnavailable || rep.Checks["migrations"].Status != ops.StatusFail {
 		t.Fatalf("/readyz = %d %+v; want 503 with migrations failing", code, rep)
 	}

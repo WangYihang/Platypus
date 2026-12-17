@@ -8,18 +8,9 @@ import (
 
 // expectedSchema caches the highest embedded migration version; the
 // embedded set cannot change at runtime.
-var expectedSchema = sync.OnceValues(func() (int64, error) {
-	// The set of versions is identical across dialects (only bodies may
-	// differ), so the dialect is irrelevant for the highest-version query.
-	all, err := loadMigrations(0, dialectSQLite)
-	if err != nil {
-		return 0, err
-	}
-	if len(all) == 0 {
-		return 0, nil
-	}
-	return all[len(all)-1].version, nil
-})
+// The set of versions is identical across dialects (only bodies may
+// differ), so the dialect is irrelevant for the highest-version query.
+var expectedSchema = sync.OnceValues(func() (int64, error) { return highestVersion(migrationsFS) })
 
 // ExpectedSchemaVersion is the schema version this binary migrates
 // to: the highest embedded migration.
@@ -33,6 +24,19 @@ func (db *DB) SchemaVersion(ctx context.Context) (int64, error) {
 		`SELECT COALESCE(MAX(version), 0) FROM schema_migrations`,
 	).Scan(&v); err != nil {
 		return 0, fmt.Errorf("read schema version: %w", err)
+	}
+	return v, nil
+}
+
+// SchemaRequires returns the oldest schema version a server must know
+// to run on this database: the highest `requires` of the contract
+// migrations applied so far (#438), 0 when there are none.
+func (db *DB) SchemaRequires(ctx context.Context) (int64, error) {
+	var v int64
+	if err := db.QueryRowContext(ctx,
+		`SELECT COALESCE(MAX(requires), 0) FROM schema_contracts`,
+	).Scan(&v); err != nil {
+		return 0, fmt.Errorf("read schema contracts: %w", err)
 	}
 	return v, nil
 }

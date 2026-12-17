@@ -68,7 +68,11 @@ var memDBCounter atomic.Uint64
 // the single-conn pinning the previous version used is no longer needed.
 // If anything fails mid-setup the partially-opened connection is closed
 // and an error is returned — callers never see half-migrated state.
-func Open(path string) (*DB, error) {
+func Open(path string) (*DB, error) { return openWith(path, migrationsFS) }
+
+// openWith is Open with the migration files taken from files (tests
+// simulate another release with their own set).
+func openWith(path string, files fs.FS) (*DB, error) {
 	raw, err := otelsql.Open("sqlite", buildDSN(path), dbTraceOptions(sqliteDialect{})...)
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite %q: %w", path, err)
@@ -77,7 +81,7 @@ func Open(path string) (*DB, error) {
 		return nil, closeWith(raw, fmt.Errorf("ping sqlite %q: %w", path, err))
 	}
 	dialect := Dialect(sqliteDialect{})
-	if err := runMigrations(raw, dialect); err != nil {
+	if err := runMigrationsFrom(raw, dialect, files); err != nil {
 		return nil, closeWith(raw, err)
 	}
 	return &DB{DB: raw, Dialect: dialect}, nil
@@ -92,10 +96,13 @@ func Open(path string) (*DB, error) {
 // a sqlite: URL — is treated as a SQLite path and delegates to Open, so the
 // single-binary default is byte-for-byte the historical behaviour. Both are
 // wrapped in the same otelsql options, keeping #417 tracing on both backends.
-func OpenURL(url string) (*DB, error) {
+func OpenURL(url string) (*DB, error) { return openURLWith(url, migrationsFS) }
+
+// openURLWith is OpenURL with the migration files taken from files.
+func openURLWith(url string, files fs.FS) (*DB, error) {
 	dialect, isSQLite := dialectForURL(url)
 	if isSQLite {
-		return Open(sqlitePathFromURL(url))
+		return openWith(sqlitePathFromURL(url), files)
 	}
 	connector, err := newPGConnector(url)
 	if err != nil {
@@ -106,7 +113,7 @@ func OpenURL(url string) (*DB, error) {
 	if err := raw.Ping(); err != nil {
 		return nil, closeWith(raw, fmt.Errorf("ping postgres: %w", err))
 	}
-	if err := runMigrations(raw, dialect); err != nil {
+	if err := runMigrationsFrom(raw, dialect, files); err != nil {
 		return nil, closeWith(raw, err)
 	}
 	return &DB{DB: raw, Dialect: dialect}, nil
@@ -206,22 +213,32 @@ func closeWith(db *sql.DB, orig error) error {
 // closes the *sql.DB the caller still owns). Under -race those leaked
 // goroutines accumulated until the suite deadlocked at 120s.
 func runMigrations(db *sql.DB, dialect Dialect) error {
-	if _, err := db.Exec(`
-        CREATE TABLE IF NOT EXISTS schema_migrations (
-            version    INTEGER PRIMARY KEY,
-            applied_at INTEGER NOT NULL
-        )`); err != nil {
-		return fmt.Errorf("create schema_migrations: %w", err)
-	}
+	return runMigrationsFrom(db, dialect, migrationsFS)
+}
 
-	// The version is read inside the write transaction: on SQLite BEGIN
-	// IMMEDIATE, on Postgres the advisory write lock (pgdriver.go), so two
-	// processes starting at once apply the pending set exactly once.
+// runMigrationsFrom is runMigrations over the migration files in files.
+//
+// Rolling upgrades (#438): two releases share the database while one
+// replaces the other, so the database may be AHEAD of this binary. That
+// is fine while every migration ahead is additive (expand); the server
+// starts and runs on the newer schema. A migration marked
+// `-- platypus:contract` (a drop or rename) is recorded in
+// schema_contracts with the oldest schema a server must know to run on
+// it; a server older than that refuses to start (ErrSchemaTooNew).
+func runMigrationsFrom(db *sql.DB, dialect Dialect, files fs.FS) error {
+	// The bookkeeping tables are created and the version read inside the
+	// write transaction: on SQLite BEGIN IMMEDIATE, on Postgres the
+	// advisory write lock (pgdriver.go), so two processes starting at
+	// once (two releases during a rolling upgrade) apply the pending set
+	// exactly once.
 	tx, err := db.Begin()
 	if err != nil {
 		return fmt.Errorf("begin migration tx: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
+	if err := createBookkeeping(tx); err != nil {
+		return err
+	}
 
 	var current int64
 	if err := tx.QueryRow(
@@ -229,8 +246,11 @@ func runMigrations(db *sql.DB, dialect Dialect) error {
 	).Scan(&current); err != nil {
 		return fmt.Errorf("read current schema version: %w", err)
 	}
+	if err := checkContracts(tx, files); err != nil {
+		return err
+	}
 
-	pending, err := pendingMigrations(current, dialect.Name())
+	pending, err := pendingMigrations(files, current, dialect.Name())
 	if err != nil {
 		return err
 	}
@@ -240,12 +260,18 @@ func runMigrations(db *sql.DB, dialect Dialect) error {
 
 	record := dialect.Rebind(
 		`INSERT INTO schema_migrations(version, applied_at) VALUES (?, ` + dialect.Now() + `)`)
+	contract := dialect.Rebind(`INSERT INTO schema_contracts(version, requires) VALUES (?, ?)`)
 	for _, mig := range pending {
 		if _, err := tx.Exec(mig.body); err != nil {
 			return fmt.Errorf("apply migration %06d_%s: %w", mig.version, mig.name, err)
 		}
 		if _, err := tx.Exec(record, mig.version); err != nil {
 			return fmt.Errorf("record migration %06d_%s: %w", mig.version, mig.name, err)
+		}
+		if req, ok := contractRequires(mig); ok {
+			if _, err := tx.Exec(contract, mig.version, req); err != nil {
+				return fmt.Errorf("record contract %06d_%s: %w", mig.version, mig.name, err)
+			}
 		}
 	}
 	if err := tx.Commit(); err != nil {
@@ -254,13 +280,97 @@ func runMigrations(db *sql.DB, dialect Dialect) error {
 	return nil
 }
 
+func createBookkeeping(tx *sql.Tx) error {
+	if _, err := tx.Exec(`
+        CREATE TABLE IF NOT EXISTS schema_migrations (
+            version    INTEGER PRIMARY KEY,
+            applied_at INTEGER NOT NULL
+        )`); err != nil {
+		return fmt.Errorf("create schema_migrations: %w", err)
+	}
+	// One row per applied contract migration: requires is the oldest
+	// schema version a server must know to run on the database after it.
+	if _, err := tx.Exec(`
+        CREATE TABLE IF NOT EXISTS schema_contracts (
+            version  INTEGER PRIMARY KEY,
+            requires INTEGER NOT NULL
+        )`); err != nil {
+		return fmt.Errorf("create schema_contracts: %w", err)
+	}
+	return nil
+}
+
+// ErrSchemaTooNew means the database holds a contract migration (a drop
+// or rename) this server predates: running on it could break. Upgrade
+// the server, or restore the backup taken before the upgrade.
+var ErrSchemaTooNew = errors.New("database schema is newer than this server supports")
+
+// checkContracts refuses a database whose contract migrations need a
+// newer server than this one (the highest version in files).
+func checkContracts(q interface {
+	QueryRow(string, ...any) *sql.Row
+}, files fs.FS) error {
+	known, err := highestVersion(files)
+	if err != nil {
+		return err
+	}
+	var requires int64
+	if err := q.QueryRow(`SELECT COALESCE(MAX(requires), 0) FROM schema_contracts`).Scan(&requires); err != nil {
+		return fmt.Errorf("read schema contracts: %w", err)
+	}
+	if requires > known {
+		return fmt.Errorf("%w: a contract migration needs a server that knows schema %d, this one knows %d (see docs/upgrading.md)",
+			ErrSchemaTooNew, requires, known)
+	}
+	return nil
+}
+
+// contractMarker starts the line that marks a migration as a contract
+// step (lint.sh enforces it on drops and renames):
+//
+//	-- platypus:contract [requires=NNNNNN] <why this is safe now>
+//
+// requires is the oldest schema version a server must know to run on
+// the result; it defaults to the migration's own version, i.e. every
+// older server refuses to start. Under the two-release rule it names
+// the first migration of the release that stopped using what is
+// dropped, so that release keeps running during the upgrade.
+const contractMarker = "-- platypus:contract"
+
+func contractRequires(m migration) (int64, bool) {
+	for _, line := range strings.Split(m.body, "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, contractMarker) {
+			continue
+		}
+		for _, f := range strings.Fields(line[len(contractMarker):]) {
+			if v, ok := strings.CutPrefix(f, "requires="); ok {
+				if n, err := strconv.ParseInt(v, 10, 64); err == nil && n > 0 {
+					return n, true
+				}
+			}
+		}
+		return m.version, true
+	}
+	return 0, false
+}
+
+// highestVersion is the highest migration version in files.
+func highestVersion(files fs.FS) (int64, error) {
+	all, err := loadMigrationsFrom(files, 0, dialectSQLite)
+	if err != nil || len(all) == 0 {
+		return 0, err
+	}
+	return all[len(all)-1].version, nil
+}
+
 // pendingMigrations returns the migrations to apply to a database at
 // version current. On PostgreSQL an empty database starts from the
 // baseline; a Postgres database below the baseline cannot exist (none was
 // ever created that way) and is rejected.
-func pendingMigrations(current int64, dialect string) ([]migration, error) {
+func pendingMigrations(files fs.FS, current int64, dialect string) ([]migration, error) {
 	if dialect != dialectPostgres || current >= pgBaselineVersion {
-		return loadMigrations(current, dialect)
+		return loadMigrationsFrom(files, current, dialect)
 	}
 	if current != 0 {
 		return nil, fmt.Errorf("postgres schema at version %d predates the baseline %d", current, pgBaselineVersion)
@@ -269,7 +379,7 @@ func pendingMigrations(current int64, dialect string) ([]migration, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read postgres baseline: %w", err)
 	}
-	rest, err := loadMigrations(pgBaselineVersion, dialect)
+	rest, err := loadMigrationsFrom(files, pgBaselineVersion, dialect)
 	if err != nil {
 		return nil, err
 	}
@@ -296,7 +406,13 @@ type migration struct {
 // starts from the baseline, see pendingMigrations). See
 // docs/design/postgres.md.
 func loadMigrations(after int64, dialect string) ([]migration, error) {
-	entries, err := fs.ReadDir(migrationsFS, "migrations")
+	return loadMigrationsFrom(migrationsFS, after, dialect)
+}
+
+// loadMigrationsFrom is loadMigrations over the files under
+// migrations/ in files.
+func loadMigrationsFrom(files fs.FS, after int64, dialect string) ([]migration, error) {
+	entries, err := fs.ReadDir(files, "migrations")
 	if err != nil {
 		return nil, fmt.Errorf("read embedded migrations: %w", err)
 	}
@@ -309,7 +425,7 @@ func loadMigrations(after int64, dialect string) ([]migration, error) {
 		if v <= after {
 			continue
 		}
-		mig, err := vr.resolve(v, dialect)
+		mig, err := vr.resolve(files, v, dialect)
 		if err != nil {
 			return nil, err
 		}
@@ -370,7 +486,7 @@ func parseMigrationName(fname string) (version int64, name string, isPG bool, er
 
 // resolve reads the body for this version appropriate to the dialect: the
 // Postgres override when present and asked for, otherwise the shared body.
-func (vr *migVariants) resolve(v int64, dialect string) (migration, error) {
+func (vr *migVariants) resolve(files fs.FS, v int64, dialect string) (migration, error) {
 	if vr.base == "" {
 		return migration{}, fmt.Errorf("migration %06d has a .postgres override but no shared .sql body", v)
 	}
@@ -378,7 +494,7 @@ func (vr *migVariants) resolve(v int64, dialect string) (migration, error) {
 	if dialect == dialectPostgres && vr.pg != "" {
 		file = vr.pg
 	}
-	body, err := fs.ReadFile(migrationsFS, path.Join("migrations", file))
+	body, err := fs.ReadFile(files, path.Join("migrations", file))
 	if err != nil {
 		return migration{}, fmt.Errorf("read migration %q: %w", file, err)
 	}

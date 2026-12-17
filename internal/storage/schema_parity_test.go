@@ -66,7 +66,7 @@ SELECT m.name || '.' || c.name || ' ' ||
        END || ' ' || CASE WHEN c."notnull" = 1 OR c.pk = 1 THEN 'not null' ELSE 'null' END
   FROM sqlite_master m, pragma_table_info(m.name) c
  WHERE m.type = 'table' AND m.name NOT LIKE 'sqlite_%'
-   AND m.name != 'schema_migrations' AND m.name NOT LIKE 'activities_fts%'`
+   AND m.name NOT IN ('schema_migrations', 'schema_contracts') AND m.name NOT LIKE 'activities_fts%'`
 
 const postgresColumnsSQL = `
 SELECT table_name || '.' || column_name || ' ' ||
@@ -79,7 +79,7 @@ SELECT table_name || '.' || column_name || ' ' ||
        END || ' ' || CASE WHEN is_nullable = 'NO' THEN 'not null' ELSE 'null' END
   FROM information_schema.columns
  WHERE table_schema = current_schema()
-   AND table_name != 'schema_migrations'
+   AND table_name NOT IN ('schema_migrations', 'schema_contracts')
    AND NOT (table_name = 'activities' AND column_name = 'search_vec')`
 
 const sqliteIndexesSQL = `
