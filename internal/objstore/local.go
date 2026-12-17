@@ -179,21 +179,30 @@ func (l *Local) List(ctx context.Context, prefix string, fn func(Info) error) er
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if strings.HasPrefix(d.Name(), ".") && p != base {
-			if d.IsDir() {
-				return filepath.SkipDir
-			}
+		if p == base {
 			return nil
 		}
-		if !d.Type().IsRegular() {
-			return nil
-		}
-		return l.visit(p, d, prefix, fn)
+		return l.walkEntry(p, d, prefix, fn)
 	})
 	if err != nil {
 		return fmt.Errorf("objstore: list %q: %w", prefix, err)
 	}
 	return nil
+}
+
+// walkEntry skips dot-files and dot-directories and anything but
+// regular files, and reports the rest.
+func (l *Local) walkEntry(p string, d fs.DirEntry, prefix string, fn func(Info) error) error {
+	if strings.HasPrefix(d.Name(), ".") {
+		if d.IsDir() {
+			return filepath.SkipDir
+		}
+		return nil
+	}
+	if !d.Type().IsRegular() {
+		return nil
+	}
+	return l.visit(p, d, prefix, fn)
 }
 
 func (l *Local) visit(p string, d fs.DirEntry, prefix string, fn func(Info) error) error {

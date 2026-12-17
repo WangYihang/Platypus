@@ -2,10 +2,7 @@ package releases
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
-	"io"
 	"os"
 	"path/filepath"
 )
@@ -43,18 +40,4 @@ func (c *Client) FetchFiles(ctx context.Context, dir string, names ...string) ([
 func fileExists(p string) bool {
 	st, err := os.Stat(p)
 	return err == nil && st.Mode().IsRegular()
-}
-
-// fileSHA256 is the hex sha256 of a file, or "" when it can't be read.
-func fileSHA256(p string) string {
-	f, err := os.Open(p) //nolint:gosec // G304: path built from a verified manifest
-	if err != nil {
-		return ""
-	}
-	defer func() { _ = f.Close() }()
-	h := sha256.New()
-	if _, err := io.Copy(h, f); err != nil {
-		return ""
-	}
-	return hex.EncodeToString(h.Sum(nil))
 }
