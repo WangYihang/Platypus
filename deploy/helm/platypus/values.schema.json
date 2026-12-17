@@ -128,6 +128,9 @@
         },
         "pyroscopePassword": {
           "type": "string"
+        },
+        "databaseUrl": {
+          "type": "string"
         }
       },
       "additionalProperties": false

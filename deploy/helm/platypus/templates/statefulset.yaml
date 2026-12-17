@@ -6,7 +6,7 @@
 {{- $traces := include "platypus.obs.tracesEndpoint" . }}
 {{- $logs := include "platypus.obs.logsEndpoint" . }}
 {{- $profiles := include "platypus.obs.pyroscopeURL" . }}
-{{- $secretKeys := or .Values.secrets.existingSecret .Values.secrets.llmApiKey .Values.secrets.pyroscopePassword }}
+{{- $secretKeys := or .Values.secrets.existingSecret .Values.secrets.llmApiKey .Values.secrets.pyroscopePassword .Values.secrets.databaseUrl }}
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -101,6 +101,14 @@ spec:
                 secretKeyRef:
                   name: {{ include "platypus.secretsName" . }}
                   key: pyroscope-password
+                  optional: true
+            # PostgreSQL URL for a high-availability deployment; absent
+            # (optional) leaves the server on SQLite. See docs/database.md.
+            - name: PLATYPUS_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "platypus.secretsName" . }}
+                  key: database-url
                   optional: true
             {{- end }}
             {{- if $traces }}

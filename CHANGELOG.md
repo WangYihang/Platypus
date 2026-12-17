@@ -200,6 +200,28 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   credentials from an existing Secret) expose the settings;
   `scripts/task test -- s3` runs the S3 tests against MinIO and fails
   instead of skipping.
+- **#423** PostgreSQL support groundwork, keeping SQLite the default
+  ([docs/database.md](docs/database.md),
+  [docs/design/postgres.md](docs/design/postgres.md)). `--database-url`
+  (`PLATYPUS_DATABASE_URL`, with a `_FILE` secret variant) selects the
+  backend: empty keeps the single-file SQLite store at
+  `<data-dir>/platypus.db`; a `postgres://…` URL uses PostgreSQL via the pgx
+  driver. A small dialect layer on `storage.DB` (`Rebind`, `Now`) and a
+  dialect-aware migration runner (per-version `.postgres.sql` overrides) let
+  the same code target both; OpenTelemetry tracing (#417) stays on both.
+  `platypus-server db migrate-to-postgres --from <sqlite> --to <url>` copies a
+  stopped server's data across, verifying row counts. Compose
+  (`PLATYPUS_DATABASE_URL`) and the Helm chart (`secrets.databaseUrl`) gain an
+  optional external/managed Postgres URL; no production Postgres is bundled,
+  and the chart stays at one replica until #425. The Postgres schema
+  migrations and per-repository query conversion land incrementally; the
+  SQLite path is unchanged.
+- **#438** Migration lint (`internal/storage/migrations/lint.sh`, run by
+  `task lint`): new migrations may only add columns, tables and indexes —
+  `DROP TABLE`/`DROP COLUMN`, `RENAME` and table rebuilds are rejected unless
+  marked `-- platypus:contract`. This is the first piece of zero-downtime
+  rolling upgrades (expand/contract migrations); the rule is documented in
+  [docs/database.md](docs/database.md). Existing migrations are grandfathered.
 - **#420** Single-file deployment ([docs/quickstart.md](docs/quickstart.md)):
   agent binaries for install links and self-upgrade are fetched lazily
   from the server's own GitHub Release (`--release-url`, default
