@@ -72,6 +72,8 @@ func runSubcommand(cli *serverCLI, command string) (code int, ok bool) {
 		return runObjects(cfg, cli.Objects.Migrate, os.Stdout), true
 	case strings.HasPrefix(command, "link-key"):
 		return runLinkKey(cfg, strings.TrimSpace(strings.TrimPrefix(command, "link-key")), os.Stdout), true
+	case command == "db migrate-to-postgres":
+		return runDBMigrate(cli.DB.MigrateToPostgres, os.Stdout), true
 	}
 	return 0, false
 }
@@ -79,7 +81,7 @@ func runSubcommand(cli *serverCLI, command string) (code int, ok bool) {
 // runLinkKey implements `platypus-server link-key show|rotate|retire`
 // against the configured data dir and returns the exit code.
 func runLinkKey(cfg *config.Options, sub string, out io.Writer) int {
-	db, err := storage.Open(cfg.DBPath())
+	db, err := storage.OpenURL(cfg.DatabaseDSN())
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "platypus-server: open database:", err)
 		return 1

@@ -63,6 +63,12 @@ type Options struct {
 
 	DataDir string `name:"data-dir" env:"PLATYPUS_DATA_DIR" default:"./data" placeholder:"PATH" help:"Persistent state root: SQLite DB, recordings, release artifacts, optional TLS cert."`
 
+	// --- Database -----------------------------------------------------
+
+	DatabaseURL string `name:"database-url" env:"PLATYPUS_DATABASE_URL" secret:"true" placeholder:"URL" help:"Server database. Empty (the default) uses the single-file SQLite store at <data-dir>/platypus.db, for single-binary and small deployments. A postgres://user:pass@host:5432/dbname[?sslmode=require] URL uses PostgreSQL instead, for high-availability multi-replica deployments; see docs/database.md. A sqlite:/path or file: URL also selects SQLite explicitly."`
+
+	DatabaseURLFile string `name:"database-url-file" env:"PLATYPUS_DATABASE_URL_FILE" placeholder:"PATH" help:"Read --database-url from this file (trailing newline trimmed), for a Docker/Kubernetes secret that holds the Postgres password inside the URL. Mutually exclusive with --database-url."`
+
 	// --- Network ------------------------------------------------------
 
 	Listen string `name:"listen" env:"PLATYPUS_LISTEN" placeholder:"HOST:PORT" help:"Bind address. Defaults to 0.0.0.0:<port-of-external-addr>."`
@@ -194,6 +200,17 @@ func (o *Options) Profiling(service, version string) telemetry.Profiling {
 // DBPath is the SQLite database path: always <data_dir>/platypus.db.
 // Centralised so call sites don't accidentally derive different paths.
 func (o *Options) DBPath() string { return joinPath(o.DataDir, "platypus.db") }
+
+// DatabaseDSN is the URL/path passed to storage.OpenURL: the configured
+// --database-url when set (a postgres:// or sqlite: URL), otherwise the
+// default SQLite file at <data-dir>/platypus.db. Centralised so every
+// entry point (serve, link-key, the migration tool) opens the same store.
+func (o *Options) DatabaseDSN() string {
+	if o.DatabaseURL != "" {
+		return o.DatabaseURL
+	}
+	return o.DBPath()
+}
 
 // RecordingDir is the directory under which terminal session
 // recordings are written. Always <data_dir>/recordings.

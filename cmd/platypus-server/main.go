@@ -121,14 +121,19 @@ func main() {
 	// Open the persistent store before anything else that needs it
 	// (enrollment, PKI, install tokens). Distributor / REST / agent
 	// all share the same handle.
-	dbPath := cfg.DBPath()
-	db, err := storage.Open(dbPath)
+	dsn := cfg.DatabaseDSN()
+	db, err := storage.OpenURL(dsn)
 	if err != nil {
-		log.Error("open database %q: %v", dbPath, err)
+		log.Error("open database: %v", err)
 		os.Exit(1)
 	}
 	core.Ctx.Storage = db
-	log.Success("Storage: %s", dbPath)
+	// Never log the DSN itself: a postgres:// URL carries the password.
+	if db.Dialect.Name() == "postgres" {
+		log.Success("Storage: postgres")
+	} else {
+		log.Success("Storage: %s", cfg.DBPath())
+	}
 	logStartupDefaults(cfg)
 	startGeo(ctx, cfg)
 
@@ -305,6 +310,7 @@ type serverCLI struct {
 	Install   installCmd     `cmd:"" name:"install" help:"Install this binary as a systemd service (Linux) and start it."`
 	Health    healthcheckCmd `cmd:"" name:"healthcheck" help:"Probe the running server's /readyz; exit 0 when ready (for container healthchecks)."`
 	Objects   objectsCmd     `cmd:"" name:"objects" help:"Manage the object store (recordings, agent binaries, plugin artefacts)."`
+	DB        dbCmd          `cmd:"" name:"db" help:"Offline database maintenance (e.g. migrate SQLite to PostgreSQL)."`
 }
 
 type configCmd struct {
@@ -339,7 +345,11 @@ func parseFlags() (*serverCLI, string) {
 		exitConfigError(err)
 	}
 	command := kctx.Command()
-	if command != "config print" && command != "healthcheck" && command != "objects migrate" {
+	// config print and healthcheck validate on their own terms; the offline
+	// db maintenance commands take their databases on the flags and do not
+	// need the full server configuration (KEK, external-addr, …) to be valid.
+	if command != "config print" && command != "healthcheck" && command != "objects migrate" &&
+		!strings.HasPrefix(command, "db ") {
 		if err := cli.Check(); err != nil {
 			exitConfigError(err)
 		}

@@ -9,7 +9,9 @@ import (
 // expectedSchema caches the highest embedded migration version; the
 // embedded set cannot change at runtime.
 var expectedSchema = sync.OnceValues(func() (int64, error) {
-	all, err := loadMigrations(0)
+	// The set of versions is identical across dialects (only bodies may
+	// differ), so the dialect is irrelevant for the highest-version query.
+	all, err := loadMigrations(0, dialectSQLite)
 	if err != nil {
 		return 0, err
 	}

@@ -27,6 +27,7 @@ func (o *Options) Check() error {
 		o.validateListen,
 		o.validateMetricsListen,
 		o.validateDataDir,
+		o.validateDatabaseURL,
 		o.validateMeshProject,
 		o.validateKEK,
 		o.validateLogLevel,
@@ -98,6 +99,31 @@ func (o *Options) validateDataDir() error {
 		return errors.New("--data-dir (PLATYPUS_DATA_DIR) must not be empty")
 	}
 	return nil
+}
+
+// validateDatabaseURL accepts an empty value (the SQLite default), a
+// postgres:// / postgresql:// URL with a host, or a sqlite:/file: SQLite
+// selector. The password inside a Postgres URL is not inspected here.
+func (o *Options) validateDatabaseURL() error {
+	raw := strings.TrimSpace(o.DatabaseURL)
+	if raw == "" {
+		return nil
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return fmt.Errorf("--database-url (PLATYPUS_DATABASE_URL): %w", err)
+	}
+	switch u.Scheme {
+	case "postgres", "postgresql":
+		if u.Host == "" {
+			return errors.New("--database-url (PLATYPUS_DATABASE_URL): postgres URL needs a host, e.g. postgres://user:pass@db:5432/platypus")
+		}
+		return nil
+	case "sqlite", "file":
+		return nil
+	default:
+		return fmt.Errorf("--database-url (PLATYPUS_DATABASE_URL) %q: scheme must be postgres://, postgresql://, sqlite: or file: (empty uses the SQLite file under --data-dir)", raw)
+	}
 }
 
 func (o *Options) validateMeshProject() error {

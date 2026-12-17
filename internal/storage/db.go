@@ -17,7 +17,8 @@ import (
 	"sync/atomic"
 
 	"github.com/XSAM/otelsql"
-	_ "modernc.org/sqlite" // pure-Go driver; keeps the server CGO-free for cross-compiles
+	_ "github.com/jackc/pgx/v5/stdlib" // database/sql driver "pgx" for PostgreSQL
+	_ "modernc.org/sqlite"             // pure-Go driver; keeps the server CGO-free for cross-compiles
 )
 
 //go:embed migrations/*.sql
@@ -25,8 +26,14 @@ var migrationsFS embed.FS
 
 // DB wraps *sql.DB so we can add lifecycle helpers later without changing
 // call-sites. It exposes the embedded *sql.DB directly via struct promotion.
+//
+// Dialect carries which backend this handle talks to (SQLite by default,
+// PostgreSQL when opened from a postgres:// URL). Repositories use it for the
+// few SQL constructs that differ between the two; see dialect.go and
+// docs/design/postgres.md.
 type DB struct {
 	*sql.DB
+	Dialect Dialect
 }
 
 // memDBCounter gives each ":memory:" Open() call a process-unique name so
@@ -51,10 +58,58 @@ func Open(path string) (*DB, error) {
 	if err := raw.Ping(); err != nil {
 		return nil, closeWith(raw, fmt.Errorf("ping sqlite %q: %w", path, err))
 	}
-	if err := runMigrations(raw); err != nil {
+	dialect := Dialect(sqliteDialect{})
+	if err := runMigrations(raw, dialect); err != nil {
 		return nil, closeWith(raw, err)
 	}
-	return &DB{DB: raw}, nil
+	return &DB{DB: raw, Dialect: dialect}, nil
+}
+
+// OpenURL opens the database named by a configuration URL and runs every
+// pending migration, the one entry point that understands both backends.
+//
+// A postgres:// (or postgresql://) URL opens PostgreSQL through the pgx
+// stdlib driver; anything else — a bare filesystem path, a file: URI or a
+// sqlite: URL — is treated as a SQLite path and delegates to Open, so the
+// single-binary default is byte-for-byte the historical behaviour. The pgx
+// connection is wrapped in the same otelsql options as SQLite, keeping #417
+// tracing on both backends.
+//
+// PostgreSQL is phase 2 of #423: the equivalent Postgres migrations are added
+// per docs/design/postgres.md. Until they exist, opening a postgres:// URL
+// connects and then fails in runMigrations, since the shared migration bodies
+// are SQLite DDL — the SQLite path, the only one the default build and the
+// test suite exercise, is unaffected.
+func OpenURL(url string) (*DB, error) {
+	dialect, isSQLite := dialectForURL(url)
+	if isSQLite {
+		return Open(sqlitePathFromURL(url))
+	}
+	raw, err := otelsql.Open("pgx", url, dbTraceOptions()...)
+	if err != nil {
+		return nil, fmt.Errorf("open postgres: %w", err)
+	}
+	if err := raw.Ping(); err != nil {
+		return nil, closeWith(raw, fmt.Errorf("ping postgres: %w", err))
+	}
+	if err := runMigrations(raw, dialect); err != nil {
+		return nil, closeWith(raw, err)
+	}
+	return &DB{DB: raw, Dialect: dialect}, nil
+}
+
+// sqlitePathFromURL strips a sqlite: scheme prefix so callers may write
+// sqlite:/var/lib/platypus.db; a bare path or a file: URI is passed through
+// to Open unchanged (Open's buildDSN handles file:).
+func sqlitePathFromURL(url string) string {
+	switch {
+	case strings.HasPrefix(url, "sqlite://"):
+		return strings.TrimPrefix(url, "sqlite://")
+	case strings.HasPrefix(url, "sqlite:"):
+		return strings.TrimPrefix(url, "sqlite:")
+	default:
+		return url
+	}
 }
 
 // buildDSN turns a caller-facing path ("/var/lib/platypus.db" or
@@ -136,7 +191,7 @@ func closeWith(db *sql.DB, orig error) error {
 // never drained on early Up() exit, and the driver's Close() helpfully
 // closes the *sql.DB the caller still owns). Under -race those leaked
 // goroutines accumulated until the suite deadlocked at 120s.
-func runMigrations(db *sql.DB) error {
+func runMigrations(db *sql.DB, dialect Dialect) error {
 	if _, err := db.Exec(`
         CREATE TABLE IF NOT EXISTS schema_migrations (
             version    INTEGER PRIMARY KEY,
@@ -152,13 +207,16 @@ func runMigrations(db *sql.DB) error {
 		return fmt.Errorf("read current schema version: %w", err)
 	}
 
-	pending, err := loadMigrations(current)
+	pending, err := loadMigrations(current, dialect.Name())
 	if err != nil {
 		return err
 	}
 	if len(pending) == 0 {
 		return nil
 	}
+
+	record := dialect.Rebind(
+		`INSERT INTO schema_migrations(version, applied_at) VALUES (?, ` + dialect.Now() + `)`)
 
 	tx, err := db.Begin()
 	if err != nil {
@@ -170,10 +228,7 @@ func runMigrations(db *sql.DB) error {
 		if _, err := tx.Exec(mig.body); err != nil {
 			return fmt.Errorf("apply migration %06d_%s: %w", mig.version, mig.name, err)
 		}
-		if _, err := tx.Exec(
-			`INSERT INTO schema_migrations(version, applied_at) VALUES (?, unixepoch())`,
-			mig.version,
-		); err != nil {
+		if _, err := tx.Exec(record, mig.version); err != nil {
 			return fmt.Errorf("record migration %06d_%s: %w", mig.version, mig.name, err)
 		}
 	}
@@ -190,14 +245,28 @@ type migration struct {
 }
 
 // loadMigrations returns every migration with version > after, ordered by
-// version ascending. Filenames must match `NNNNNN_name.sql`; anything
-// else is rejected loudly so a typo doesn't silently get skipped.
-func loadMigrations(after int64) ([]migration, error) {
+// version ascending, for the given dialect ("sqlite" or "postgres").
+//
+// Filenames must match `NNNNNN_name.sql`; anything else is rejected loudly so
+// a typo doesn't silently get skipped. A file whose name (after the version
+// prefix) ends in `.postgres` is a Postgres-specific override for that
+// version — e.g. 000041_activities_coalesce_fts.up.postgres.sql supplies the
+// tsvector/GIN body that replaces the SQLite FTS5 body of
+// 000041_activities_coalesce_fts.up.sql. The shared `.sql` file is the
+// canonical/SQLite body and must always exist; the `.postgres.sql` sibling is
+// optional and used only when dialect is "postgres". Version numbers are the
+// same across both backends. See docs/design/postgres.md.
+func loadMigrations(after int64, dialect string) ([]migration, error) {
 	entries, err := fs.ReadDir(migrationsFS, "migrations")
 	if err != nil {
 		return nil, fmt.Errorf("read embedded migrations: %w", err)
 	}
-	out := make([]migration, 0, len(entries))
+	type variants struct {
+		name string // canonical name (shared body)
+		base string // filename of the shared/SQLite body
+		pg   string // filename of the postgres override, or ""
+	}
+	byVersion := make(map[int64]*variants)
 	for _, ent := range entries {
 		if ent.IsDir() || !strings.HasSuffix(ent.Name(), ".sql") {
 			continue
@@ -211,14 +280,38 @@ func loadMigrations(after int64) ([]migration, error) {
 		if err != nil {
 			return nil, fmt.Errorf("malformed migration version in %q: %w", ent.Name(), err)
 		}
+		mName := name[i+1:]
+		isPG := strings.HasSuffix(mName, ".postgres")
+		vr := byVersion[v]
+		if vr == nil {
+			vr = &variants{}
+			byVersion[v] = vr
+		}
+		if isPG {
+			vr.pg = ent.Name()
+		} else {
+			vr.base = ent.Name()
+			vr.name = mName
+		}
+	}
+
+	out := make([]migration, 0, len(byVersion))
+	for v, vr := range byVersion {
 		if v <= after {
 			continue
 		}
-		body, err := fs.ReadFile(migrationsFS, path.Join("migrations", ent.Name()))
-		if err != nil {
-			return nil, fmt.Errorf("read migration %q: %w", ent.Name(), err)
+		if vr.base == "" {
+			return nil, fmt.Errorf("migration %06d has a .postgres override but no shared .sql body", v)
 		}
-		out = append(out, migration{version: v, name: name[i+1:], body: string(body)})
+		file := vr.base
+		if dialect == dialectPostgres && vr.pg != "" {
+			file = vr.pg
+		}
+		body, err := fs.ReadFile(migrationsFS, path.Join("migrations", file))
+		if err != nil {
+			return nil, fmt.Errorf("read migration %q: %w", file, err)
+		}
+		out = append(out, migration{version: v, name: vr.name, body: string(body)})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].version < out[j].version })
 	return out, nil

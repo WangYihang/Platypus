@@ -302,7 +302,7 @@ func TestSecurityLatest_MigrationBackfillMatchesLegacyQueries(t *testing.T) {
 	})
 	snap := takeLegacySnapshot(t, raw, fx)
 
-	if err := runMigrations(raw); err != nil {
+	if err := runMigrations(raw, sqliteDialect{}); err != nil {
 		t.Fatalf("runMigrations: %v", err)
 	}
 	assertMatchesLegacy(t, db, fx, snap)

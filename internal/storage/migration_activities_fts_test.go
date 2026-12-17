@@ -14,7 +14,7 @@ func migrateTo(t *testing.T, db *sql.DB, version int64) {
 	if _, err := db.Exec(`CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL)`); err != nil {
 		t.Fatalf("schema_migrations: %v", err)
 	}
-	all, err := loadMigrations(0)
+	all, err := loadMigrations(0, dialectSQLite)
 	if err != nil {
 		t.Fatalf("loadMigrations: %v", err)
 	}
@@ -57,7 +57,7 @@ func TestMigration_ActivitiesFTS_Backfill(t *testing.T) {
 		}
 	}
 
-	if err := runMigrations(raw); err != nil {
+	if err := runMigrations(raw, sqliteDialect{}); err != nil {
 		t.Fatalf("runMigrations: %v", err)
 	}
 	repo := &ActivityRepo{db: raw}

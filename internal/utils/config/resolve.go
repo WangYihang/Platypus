@@ -43,7 +43,20 @@ func (o *Options) Resolve() error {
 		return err
 	}
 	o.PyroscopePassword = pw
+	if err := o.resolveDatabaseURL(); err != nil {
+		return err
+	}
 	return o.resolveObjectsSecrets()
+}
+
+// resolveDatabaseURL loads --database-url-file.
+func (o *Options) resolveDatabaseURL() error {
+	dbURL, err := secretfile.Resolve("--database-url", o.DatabaseURL, o.DatabaseURLFile)
+	if err != nil {
+		return err
+	}
+	o.DatabaseURL = dbURL
+	return nil
 }
 
 // resolveObjectsSecrets loads the S3 credential *_FILE settings.
