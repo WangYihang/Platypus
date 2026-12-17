@@ -26,6 +26,13 @@ package link
 // flagged in the host list (and, in a later pass, automatically
 // queued for an upgrade push). Today both consts equal 1; the
 // floor only moves forward when a real breaking change ships.
+//
+// Version skew (docs/upgrading.md#version-skew): a rolling upgrade
+// leaves agents of the previous release connected to the new server,
+// so the floor may trail ProtocolVersion by at most one and never
+// rises in the same release as ProtocolVersion:
+// MinSupportedProtocolVersion <= max(1, ProtocolVersion-1). A test
+// holds this.
 const (
 	ProtocolVersion             uint32 = 1
 	MinSupportedProtocolVersion uint32 = 1
