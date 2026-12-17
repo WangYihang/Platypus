@@ -144,16 +144,17 @@ tasks:
       Scopes, in run order:
         rust     cargo test in every plugin crate
         go       go test -race over the root module (30 min per-package timeout);
-                 builds the plugin wasm first, as some integration tests load it
+                 builds the plugin wasm first, as some integration tests load it.
+                 The storage suite runs on SQLite and PostgreSQL (a pinned
+                 postgres:17 container, or PLATYPUS_TEST_POSTGRES_URL); it
+                 fails without one unless PLATYPUS_SKIP_POSTGRES=1
         desktop  go test -race over desktop/internal
         ts       vitest over desktop/frontend
         s3       the object-store tests against S3 (not in the default set):
                  PLATYPUS_TEST_S3_URL, else a pinned MinIO container (needs
                  docker); fails instead of skipping when neither works
-        postgres the storage suite and migrate-to-postgres on PostgreSQL only
-                 (not in the default set): PLATYPUS_TEST_POSTGRES_URL, else a
-                 pinned postgres:17 container (needs docker); fails instead
-                 of skipping when neither works
+        postgres only the PostgreSQL pass of the storage suite and
+                 migrate-to-postgres (not in the default set; `go` covers it)
     vars:
       ALL: rust go desktop ts s3 postgres
       SCOPES: '{{.SCOPES | default .ARGS | default "rust go desktop ts"}}'
@@ -817,6 +818,12 @@ tasks:
         if: command -v cargo >/dev/null
       - cmd: echo "cargo not found - Go tests that load plugin wasm will skip"
         if: '! command -v cargo >/dev/null'
+      # The storage suite (and the migrate-to-postgres test) also runs on
+      # PostgreSQL, started via Docker; without it this fails unless
+      # PLATYPUS_SKIP_POSTGRES=1 (#423). go test hides a passing package's
+      # output, so warn here too.
+      - cmd: 'echo "WARNING: PLATYPUS_SKIP_POSTGRES=1 - the PostgreSQL half of the storage suite is NOT running" >&2'
+        if: '[ "${PLATYPUS_SKIP_POSTGRES:-}" = 1 ]'
       - '{{.GO}} test -race -count=1 -timeout=1800s ./...'
 
   # The S3 variants also run inside `go test ./...` whenever MinIO is
@@ -828,14 +835,13 @@ tasks:
     cmds:
       - '{{.GO}} test -race -count=1 -timeout=900s -run "S3|Presigned|ObjectsMigrate" ./internal/objstore/... ./internal/recording/ ./internal/releases/ ./internal/api/ ./cmd/platypus-server/'
 
-  # `go test ./...` already runs the storage suite a second time on
-  # PostgreSQL whenever a server is reachable (internal/storage/pgtest);
-  # this scope runs only that pass and makes it mandatory.
+  # `go test ./...` already runs the storage suite on PostgreSQL alongside
+  # SQLite (internal/storage/pgtest); this scope runs only the PostgreSQL
+  # pass, for a quick iteration on the second backend.
   _test:postgres:
     internal: true
     env:
       PLATYPUS_TEST_DB: postgres
-      PLATYPUS_TEST_POSTGRES_REQUIRED: '1'
     cmds:
       - '{{.GO}} test -race -count=1 -timeout=900s ./internal/storage/...'
       - '{{.GO}} test -race -count=1 -timeout=900s -run MigrateToPostgres ./cmd/platypus-server/'

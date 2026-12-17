@@ -7,22 +7,25 @@
 //     e.g. postgres://postgres:secret@127.0.0.1:5432/postgres?sslmode=disable;
 //  2. a throwaway container from the pinned Image when `docker info`
 //     works;
-//  3. otherwise the PostgreSQL variant is skipped with a notice, or fails
-//     when PLATYPUS_TEST_POSTGRES_REQUIRED=1 (`task test -- postgres`
-//     sets it).
+//  3. otherwise the PostgreSQL run FAILS: the two backends must not drift,
+//     so `go test` (and `task check`) never skips it silently. Machines
+//     without Docker opt out explicitly with PLATYPUS_SKIP_POSTGRES=1,
+//     which skips it with a loud warning.
 //
 // A package whose whole suite should run on both backends calls Main from
-// its TestMain: the tests run once on SQLite, then the test binary runs
-// again with PLATYPUS_TEST_DB=postgres, where each test gets its own
-// database cloned from a migrated template and dropped when it ends. See
-// docs/database.md.
+// its TestMain: the tests run on SQLite while the same test binary runs
+// concurrently with PLATYPUS_TEST_DB=postgres, where each test gets its
+// own database cloned from a migrated template and dropped when it ends.
+// See docs/database.md.
 package pgtest
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -41,10 +44,10 @@ const Image = "postgres:17"
 
 // Environment variables the harness reads.
 const (
-	EnvBackend  = "PLATYPUS_TEST_DB"
-	EnvURL      = "PLATYPUS_TEST_POSTGRES_URL"
-	EnvRequired = "PLATYPUS_TEST_POSTGRES_REQUIRED"
-	EnvImage    = "PLATYPUS_TEST_POSTGRES_IMAGE"
+	EnvBackend = "PLATYPUS_TEST_DB"
+	EnvURL     = "PLATYPUS_TEST_POSTGRES_URL"
+	EnvSkip    = "PLATYPUS_SKIP_POSTGRES"
+	EnvImage   = "PLATYPUS_TEST_POSTGRES_IMAGE"
 )
 
 const testPassword = "platypus-test"
@@ -59,48 +62,91 @@ var (
 // Enabled reports whether this test process targets PostgreSQL.
 func Enabled() bool { return os.Getenv(EnvBackend) == "postgres" }
 
-func required() bool { return os.Getenv(EnvRequired) == "1" }
+// Skipped reports whether the PostgreSQL run is explicitly opted out of
+// with PLATYPUS_SKIP_POSTGRES=1 (and this process does not target
+// PostgreSQL itself).
+func Skipped() bool { return os.Getenv(EnvSkip) == "1" && !Enabled() }
 
-// Main runs the package's tests and exits. In a SQLite process (the
-// default) it then runs the same test binary again with
-// PLATYPUS_TEST_DB=postgres when a PostgreSQL server is available; with
-// PLATYPUS_TEST_DB=postgres set by the caller it runs the tests once, on
-// PostgreSQL. Any container it started is removed before exiting. Use it
-// as `func TestMain(m *testing.M) { pgtest.Main(m) }`.
-func Main(m *testing.M) {
-	code := m.Run()
-	if !Enabled() {
-		code = max(code, rerunOnPostgres())
-	}
-	Cleanup()
-	os.Exit(code)
+func skipWarning() string {
+	return "WARNING: " + EnvSkip + "=1: the PostgreSQL half of the storage suite is NOT running; " +
+		"changes may break the PostgreSQL backend unnoticed. Unset it where Docker or " + EnvURL + " is available."
 }
 
-// rerunOnPostgres runs this test binary again with PLATYPUS_TEST_DB=postgres
-// and returns its exit code: 0 with a notice when no server is available,
-// 1 when one is required.
-func rerunOnPostgres() int {
+func noServer(err error) string {
+	return fmt.Sprintf("FAIL: the storage suite must also run on PostgreSQL, but no server is available: %v. "+
+		"Make `docker info` work (the harness starts %s itself), set %s, or opt out with %s=1.",
+		err, Image, EnvURL, EnvSkip)
+}
+
+// Main runs the package's tests and exits. In a default (SQLite) process
+// it also runs the same test binary with PLATYPUS_TEST_DB=postgres,
+// concurrently with the SQLite tests, and prints its output afterwards;
+// a PostgreSQL server that cannot be found or started fails the run
+// unless PLATYPUS_SKIP_POSTGRES=1. With PLATYPUS_TEST_DB=postgres set by
+// the caller it runs the tests once, on PostgreSQL. Any container it
+// started is removed before exiting. Use it as
+// `func TestMain(m *testing.M) { pgtest.Main(m) }`.
+func Main(m *testing.M) {
+	var pg *pgRun
+	pgErr := 0
+	switch {
+	case Enabled():
+	case Skipped():
+		fmt.Fprintln(os.Stderr, skipWarning())
+	default:
+		var err error
+		if pg, err = startPostgresRun(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			pgErr = 1
+		}
+	}
+	code := m.Run()
+	if pg != nil {
+		code = max(code, pg.wait())
+	}
+	Cleanup()
+	os.Exit(max(code, pgErr))
+}
+
+// pgRun is the PostgreSQL run of this test binary, running in the
+// background while the SQLite tests run.
+type pgRun struct {
+	cmd  *exec.Cmd
+	out  bytes.Buffer
+	done chan error
+}
+
+func startPostgresRun() (*pgRun, error) {
 	u, err := resolve()
 	if err != nil {
-		if required() {
-			fmt.Fprintf(os.Stderr, "FAIL: PostgreSQL tests required but no server: %v\n", err)
-			return 1
-		}
-		fmt.Printf("NOTICE: skipping the PostgreSQL run of this package: %v. Set %s or make `docker info` work to run it.\n", err, EnvURL)
-		return 0
+		return nil, errors.New(noServer(err))
 	}
+	r := &pgRun{done: make(chan error, 1)}
+	r.cmd = exec.Command(os.Args[0], os.Args[1:]...) //nolint:gosec // G204: re-running this test binary
+	r.cmd.Env = append(os.Environ(), EnvBackend+"=postgres", EnvURL+"="+u)
+	r.cmd.Stdout, r.cmd.Stderr = &r.out, &r.out
+	if err := r.cmd.Start(); err != nil {
+		return nil, fmt.Errorf("FAIL: start the PostgreSQL run: %w", err)
+	}
+	go func() { r.done <- r.cmd.Wait() }()
+	return r, nil
+}
+
+// wait prints the PostgreSQL run's output and returns its exit code.
+func (r *pgRun) wait() int {
+	err := <-r.done
 	fmt.Println("=== PostgreSQL run (PLATYPUS_TEST_DB=postgres)")
-	cmd := exec.Command(os.Args[0], os.Args[1:]...) //nolint:gosec // G204: re-running this test binary
-	cmd.Env = append(os.Environ(), EnvBackend+"=postgres", EnvURL+"="+u)
-	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
-	if err := cmd.Run(); err != nil {
-		if ee, ok := err.(*exec.ExitError); ok {
-			return ee.ExitCode()
-		}
+	_, _ = os.Stdout.Write(r.out.Bytes())
+	var ee *exec.ExitError
+	switch {
+	case err == nil:
+		return 0
+	case errors.As(err, &ee):
+		return max(ee.ExitCode(), 1)
+	default:
 		fmt.Fprintf(os.Stderr, "FAIL: PostgreSQL run: %v\n", err)
 		return 1
 	}
-	return 0
 }
 
 // Cleanup removes the container this process started, if any. Packages
@@ -111,17 +157,17 @@ func Cleanup() {
 	}
 }
 
-// AdminURL returns the server URL. In a PostgreSQL run (or with
-// PLATYPUS_TEST_POSTGRES_REQUIRED=1) a missing server fails the test;
-// otherwise the test is skipped with a notice.
+// AdminURL returns the server URL, starting a container if needed. A
+// missing server fails the test unless PLATYPUS_SKIP_POSTGRES=1, which
+// skips it with a warning.
 func AdminURL(tb testing.TB) string {
 	tb.Helper()
+	if Skipped() {
+		tb.Skip(skipWarning())
+	}
 	u, err := resolve()
 	if err != nil {
-		if Enabled() || required() {
-			tb.Fatalf("PostgreSQL tests required but no server: %v", err)
-		}
-		tb.Skipf("NOTICE: skipping the PostgreSQL variant: %v. Set %s or make `docker info` work to run it.", err, EnvURL)
+		tb.Fatal(noServer(err))
 	}
 	return u
 }
