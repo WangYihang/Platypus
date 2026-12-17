@@ -257,6 +257,20 @@ func (r *RecordingsRepo) MarkAbandonedReclaimable(ctx context.Context, msg strin
 	return res.RowsAffected()
 }
 
+// MarkDeadReplicasAbandoned closes the recordings of replicas without a
+// heartbeat after liveSince (#425): their writer is gone.
+func (r *RecordingsRepo) MarkDeadReplicasAbandoned(ctx context.Context, msg string, at, liveSince time.Time) (int64, error) {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE terminal_recordings
+		   SET status = 'failed', error_message = ?, ended_at = ?
+		 WHERE status = 'recording' AND `+deadOwnerClause,
+		msg, at.UTC(), liveSince.UTC())
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
 func buildRecordingWhere(f RecordingFilter) ([]string, []any) {
 	var conds []string
 	var args []any

@@ -34,9 +34,9 @@ func TestReplicasAndPresence(t *testing.T) {
 	if _, err := pres.Lookup(ctx, "ag2", now.Add(-10*time.Second)); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("agent on a dead replica: %v", err)
 	}
-	ids, err := pres.LiveAgentIDs(ctx, now.Add(-10*time.Second), "b")
-	if err != nil || len(ids) != 1 || ids[0] != "ag1" {
-		t.Fatalf("live ids = %v, %v", ids, err)
+	rows, err := pres.LiveRemote(ctx, now.Add(-10*time.Second), "b")
+	if err != nil || len(rows) != 1 || rows[0].AgentID != "ag1" || rows[0].ReplicaAddr != "a:9444" {
+		t.Fatalf("live remote = %+v, %v", rows, err)
 	}
 	// A reconnect to b takes the row over; a's late disconnect keeps it.
 	must(t, pres.Upsert(ctx, AgentPresence{AgentID: "ag1", ReplicaID: "b", LinkSessionID: "s3", ConnectedAt: now}))
@@ -145,5 +145,38 @@ func must(t *testing.T, err error) {
 	t.Helper()
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestDeadReplicaCleanup(t *testing.T) {
+	db := openTestDB(t, ":memory:")
+	ctx := context.Background()
+	now := time.Now().UTC()
+	must(t, db.Replicas().Heartbeat(ctx, Replica{ID: "live", BootID: "1", StartedAt: now, HeartbeatAt: now}))
+	must(t, db.Replicas().Heartbeat(ctx, Replica{ID: "dead", BootID: "1", StartedAt: now, HeartbeatAt: now.Add(-time.Hour)}))
+	pid := seedProjectForCluster(t, db)
+	for _, owner := range []string{"live", "dead", ""} {
+		h := *db
+		h.ReplicaID = owner
+		must(t, h.TerminalRecordings().Create(ctx, &TerminalRecording{
+			ID: "rec-" + owner, ProjectID: pid, HostID: "h", FilePath: "x",
+			Status: RecordingStatusRecording, StartedAt: now,
+		}))
+	}
+	n, err := db.TerminalRecordings().MarkDeadReplicasAbandoned(ctx, "gone", now, now.Add(-time.Minute))
+	if err != nil || n != 1 {
+		t.Fatalf("marked %d, %v (want only the dead replica's)", n, err)
+	}
+	b := db.UpgradeBatches()
+	must(t, b.Create(ctx, UpgradeBatch{ID: "b1", ProjectID: pid, OwnerReplica: "dead", Status: UpgradeBatchRunning, State: "{}", CreatedAt: now, UpdatedAt: now}))
+	must(t, b.Create(ctx, UpgradeBatch{ID: "b2", ProjectID: pid, OwnerReplica: "live", Status: UpgradeBatchRunning, State: "{}", CreatedAt: now, UpdatedAt: now}))
+	dead, err := b.DeadOwned(ctx, now.Add(-time.Minute))
+	if err != nil || len(dead) != 1 || dead[0].ID != "b1" {
+		t.Fatalf("dead-owned = %+v, %v", dead, err)
+	}
+	must(t, b.Update(ctx, "b1", UpgradeBatchDone, `{"done":true}`, now))
+	got, err := b.Get(ctx, "b1")
+	if err != nil || got.Status != UpgradeBatchDone || got.State != `{"done":true}` {
+		t.Fatalf("get = %+v, %v", got, err)
 	}
 }

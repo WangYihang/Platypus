@@ -185,11 +185,11 @@ func (r *PresenceRepo) Lookup(ctx context.Context, agentID string, liveSince tim
 	return &p, nil
 }
 
-// LiveAgentIDs lists the agents held by live replicas other than
-// exceptReplica.
-func (r *PresenceRepo) LiveAgentIDs(ctx context.Context, liveSince time.Time, exceptReplica string) ([]string, error) {
+// LiveRemote lists the presence rows of live replicas other than
+// exceptReplica, with each replica's channel address.
+func (r *PresenceRepo) LiveRemote(ctx context.Context, liveSince time.Time, exceptReplica string) ([]AgentPresence, error) {
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT p.agent_id
+		SELECT p.agent_id, p.replica_id, s.addr, p.link_session_id, p.connected_at
 		  FROM agent_link_presence p
 		  JOIN server_replicas s ON s.id = p.replica_id
 		 WHERE s.heartbeat_at > ? AND p.replica_id <> ?`, liveSince.UTC(), exceptReplica)
@@ -197,15 +197,23 @@ func (r *PresenceRepo) LiveAgentIDs(ctx context.Context, liveSince time.Time, ex
 		return nil, err
 	}
 	defer func() { _ = rows.Close() }()
-	var out []string
+	var out []AgentPresence
 	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
+		var p AgentPresence
+		if err := rows.Scan(&p.AgentID, &p.ReplicaID, &p.ReplicaAddr, &p.LinkSessionID, &p.ConnectedAt); err != nil {
 			return nil, err
 		}
-		out = append(out, id)
+		out = append(out, p)
 	}
 	return out, rows.Err()
+}
+
+// DeadOwned lists the unfinished batches whose owner replica has no
+// heartbeat after liveSince.
+func (r *UpgradeBatchesRepo) DeadOwned(ctx context.Context, liveSince time.Time) ([]UpgradeBatch, error) {
+	return r.list(ctx, `WHERE status <> ? AND owner_replica <> ''
+		AND owner_replica NOT IN (SELECT id FROM server_replicas WHERE heartbeat_at > ?)`,
+		UpgradeBatchDone, liveSince.UTC())
 }
 
 // Lease is one cluster_leases row.
@@ -372,9 +380,10 @@ const (
 // UpgradeBatch is one agent_upgrade_batches row; State is the batch's
 // API JSON.
 type UpgradeBatch struct {
-	ID        string
-	ProjectID string
-	Status    string
+	ID           string
+	ProjectID    string
+	OwnerReplica string
+	Status       string
 	State     string
 	CreatedAt time.Time
 	UpdatedAt time.Time
@@ -389,9 +398,9 @@ func (db *DB) UpgradeBatches() *UpgradeBatchesRepo { return &UpgradeBatchesRepo{
 // Create inserts a batch.
 func (r *UpgradeBatchesRepo) Create(ctx context.Context, b UpgradeBatch) error {
 	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO agent_upgrade_batches (id, project_id, status, state, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?)`,
-		b.ID, b.ProjectID, b.Status, b.State, b.CreatedAt.UTC(), b.UpdatedAt.UTC())
+		INSERT INTO agent_upgrade_batches (id, project_id, owner_replica, status, state, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		b.ID, b.ProjectID, b.OwnerReplica, b.Status, b.State, b.CreatedAt.UTC(), b.UpdatedAt.UTC())
 	return err
 }
 
@@ -429,7 +438,7 @@ func (r *UpgradeBatchesRepo) DeleteFinishedBefore(ctx context.Context, t time.Ti
 
 func (r *UpgradeBatchesRepo) list(ctx context.Context, where string, args ...any) ([]UpgradeBatch, error) {
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT id, project_id, status, state, created_at, updated_at
+		SELECT id, project_id, owner_replica, status, state, created_at, updated_at
 		  FROM agent_upgrade_batches `+where, args...)
 	if err != nil {
 		return nil, err
@@ -438,13 +447,20 @@ func (r *UpgradeBatchesRepo) list(ctx context.Context, where string, args ...any
 	var out []UpgradeBatch
 	for rows.Next() {
 		var b UpgradeBatch
-		if err := rows.Scan(&b.ID, &b.ProjectID, &b.Status, &b.State, &b.CreatedAt, &b.UpdatedAt); err != nil {
+		if err := rows.Scan(&b.ID, &b.ProjectID, &b.OwnerReplica, &b.Status, &b.State, &b.CreatedAt, &b.UpdatedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, b)
 	}
 	return out, rows.Err()
 }
+
+// deadOwnerClause is the predicate "this row's replica_id names a
+// replica without a recent heartbeat". Rows without an owner are left
+// alone: during a rolling upgrade from a single-replica build they may
+// belong to a live replica that does not stamp them.
+const deadOwnerClause = `(replica_id IS NOT NULL AND replica_id <> ''
+	AND replica_id NOT IN (SELECT id FROM server_replicas WHERE heartbeat_at > ?))`
 
 // reclaimableOwnerClause is the predicate "this row's replica_id names this
 // replica, no replica (single-replica rows) or a replica without a

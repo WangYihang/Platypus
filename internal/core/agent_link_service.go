@@ -27,6 +27,36 @@ import (
 type AgentLinkService struct {
 	mu    sync.RWMutex
 	links map[string]*linkRecord
+
+	// Multi-replica hooks (#425), nil on a single server. presence
+	// hears every register / unregister so the shared presence table
+	// knows which replica holds each agent; remote resolves agents
+	// whose link another replica holds.
+	presence LinkPresence
+	remote   RemoteLinks
+}
+
+// LinkPresence hears this replica's link registrations (#425).
+type LinkPresence interface {
+	Registered(agentID, sessionID string)
+	Unregistered(agentID, sessionID string)
+}
+
+// RemoteLinks resolves agents whose link another replica holds (#425).
+type RemoteLinks interface {
+	// Lookup returns a remote session for agentID (streams forwarded
+	// to the owning replica) and that link's session id.
+	Lookup(agentID string) (sess *link.Session, sessionID string, ok bool)
+	// RemoteIDs lists the agents other live replicas hold.
+	RemoteIDs() []string
+}
+
+// SetCluster attaches the multi-replica hooks. Call once at startup,
+// before links register.
+func (s *AgentLinkService) SetCluster(p LinkPresence, r RemoteLinks) {
+	s.mu.Lock()
+	s.presence, s.remote = p, r
+	s.mu.Unlock()
 }
 
 // linkRecord bundles a live agent Session with its server-generated
@@ -56,11 +86,15 @@ func (s *AgentLinkService) Register(agentID string, sess *link.Session) (session
 		connectedAt: time.Now().UTC(),
 	}
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	if prev := s.links[agentID]; prev != nil {
 		displaced = prev.sess
 	}
 	s.links[agentID] = rec
+	presence := s.presence
+	s.mu.Unlock()
+	if presence != nil {
+		presence.Registered(agentID, rec.sessionID)
+	}
 	return rec.sessionID, displaced
 }
 
@@ -72,30 +106,35 @@ func (s *AgentLinkService) Register(agentID string, sess *link.Session) (session
 // Does NOT Close the session — the caller owns its lifecycle.
 func (s *AgentLinkService) Unregister(agentID string, sess *link.Session) {
 	s.mu.Lock()
+	var removed string
 	if rec, ok := s.links[agentID]; ok && rec.sess == sess {
 		delete(s.links, agentID)
+		removed = rec.sessionID
 	}
+	presence := s.presence
 	s.mu.Unlock()
+	if presence != nil && removed != "" {
+		presence.Unregistered(agentID, removed)
+	}
 }
 
-// Get looks up the session for agentID. The bool return
-// distinguishes "no agent with that id" from "registered agent but
-// nil session" (which should never happen, but defend).
-func (s *AgentLinkService) Get(agentID string) (*link.Session, bool) {
+// CloseIfConnectedBefore closes this replica's link for agentID when
+// it was registered before t: the agent reconnected (to another
+// replica) at t and the old link only lingers until its keepalive
+// fails. Its handler's deferred Unregister then removes it.
+func (s *AgentLinkService) CloseIfConnectedBefore(agentID string, t time.Time) {
 	s.mu.RLock()
 	rec, ok := s.links[agentID]
 	s.mu.RUnlock()
-	if !ok {
-		return nil, false
+	if ok && rec.connectedAt.Before(t) {
+		_ = rec.sess.Close()
 	}
-	return rec.sess, true
 }
 
-// GetWithSessionID is the variant CallAgentRPC uses: returns both
-// the live Session and its server-generated id in one lookup so the
-// per-call log line and the StreamHeader can carry the same value
-// without a second lock acquisition.
-func (s *AgentLinkService) GetWithSessionID(agentID string) (sess *link.Session, sessionID string, ok bool) {
+// GetLocal is Get limited to links this replica holds. The replica
+// channel serves forwarded streams from it, so a stale presence row
+// can never bounce a stream back and forth.
+func (s *AgentLinkService) GetLocal(agentID string) (sess *link.Session, sessionID string, ok bool) {
 	s.mu.RLock()
 	rec, ok := s.links[agentID]
 	s.mu.RUnlock()
@@ -105,19 +144,50 @@ func (s *AgentLinkService) GetWithSessionID(agentID string) (sess *link.Session,
 	return rec.sess, rec.sessionID, true
 }
 
+// remoteLookup resolves agentID on another replica, if any.
+func (s *AgentLinkService) remoteLookup(agentID string) (*link.Session, string, bool) {
+	s.mu.RLock()
+	remote := s.remote
+	s.mu.RUnlock()
+	if remote == nil {
+		return nil, "", false
+	}
+	return remote.Lookup(agentID)
+}
+
+// Get looks up the session for agentID. The bool return
+// distinguishes "no agent with that id" from "registered agent but
+// nil session" (which should never happen, but defend).
+//
+// With several replicas (#425) an agent whose link another replica
+// holds resolves to a remote session: its streams are forwarded to
+// that replica.
+func (s *AgentLinkService) Get(agentID string) (*link.Session, bool) {
+	sess, _, ok := s.GetWithSessionID(agentID)
+	return sess, ok
+}
+
+// GetWithSessionID is the variant CallAgentRPC uses: returns both
+// the live Session and its server-generated id in one lookup so the
+// per-call log line and the StreamHeader can carry the same value
+// without a second lock acquisition.
+func (s *AgentLinkService) GetWithSessionID(agentID string) (sess *link.Session, sessionID string, ok bool) {
+	if sess, sessionID, ok = s.GetLocal(agentID); ok {
+		return sess, sessionID, true
+	}
+	return s.remoteLookup(agentID)
+}
+
 // SessionIDFor returns just the session_id for agentID. Empty when
 // the agent isn't registered. Cheap for handlers that only need the
 // id for a log line.
 func (s *AgentLinkService) SessionIDFor(agentID string) string {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	if rec, ok := s.links[agentID]; ok {
-		return rec.sessionID
-	}
-	return ""
+	_, id, _ := s.GetWithSessionID(agentID)
+	return id
 }
 
-// All returns a defensive copy of the registry. Callers iterate
+// All returns a defensive copy of this replica's registry (remote
+// links are not included). Callers iterate
 // the returned map freely; mutating it doesn't affect the
 // registry.
 func (s *AgentLinkService) All() map[string]*link.Session {
@@ -145,7 +215,7 @@ func (s *AgentLinkService) CloseAll() {
 	}
 }
 
-// Count returns the number of live links.
+// Count returns the number of live links this replica holds.
 func (s *AgentLinkService) Count() int {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -158,12 +228,28 @@ func (s *AgentLinkService) Count() int {
 // (the "is this row's agent actually live right now?" check the
 // sessions handler uses to filter audit-tail rows out of the live
 // view).
+//
+// With several replicas (#425) it covers every live replica.
 func (s *AgentLinkService) IDs() []string {
 	s.mu.RLock()
-	defer s.mu.RUnlock()
 	out := make([]string, 0, len(s.links))
 	for k := range s.links {
 		out = append(out, k)
+	}
+	remote := s.remote
+	s.mu.RUnlock()
+	if remote == nil {
+		return out
+	}
+	seen := make(map[string]struct{}, len(out))
+	for _, id := range out {
+		seen[id] = struct{}{}
+	}
+	for _, id := range remote.RemoteIDs() {
+		if _, dup := seen[id]; !dup {
+			seen[id] = struct{}{}
+			out = append(out, id)
+		}
 	}
 	return out
 }

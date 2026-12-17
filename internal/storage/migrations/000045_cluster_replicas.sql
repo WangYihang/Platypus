@@ -52,13 +52,15 @@ CREATE TABLE ws_tickets (
 );
 CREATE INDEX idx_ws_tickets_expires ON ws_tickets(expires_at);
 
--- agent_upgrade_batches: bulk agent upgrades (#408), run by the leader
--- and readable from every replica. state is the batch as the API
--- returns it (JSON).
+-- agent_upgrade_batches: bulk agent upgrades (#408), run by the replica
+-- that accepted them and readable from every replica. state is the
+-- batch as the API returns it (JSON). A batch whose owner replica dies
+-- is closed by the leader.
 CREATE TABLE agent_upgrade_batches (
-    id         TEXT PRIMARY KEY,
-    project_id TEXT NOT NULL,
-    status     TEXT NOT NULL,
+    id            TEXT PRIMARY KEY,
+    project_id    TEXT NOT NULL,
+    owner_replica TEXT NOT NULL DEFAULT '',
+    status        TEXT NOT NULL,
     state      TEXT NOT NULL,
     created_at DATETIME NOT NULL,
     updated_at DATETIME NOT NULL

@@ -241,6 +241,18 @@ func (r *SessionRepo) StampReclaimableAuditRowsClosed(ctx context.Context, repli
 	return res.RowsAffected()
 }
 
+// StampDeadReplicaRowsClosed closes the open rows of replicas without a
+// heartbeat after liveSince (#425).
+func (r *SessionRepo) StampDeadReplicaRowsClosed(ctx context.Context, liveSince time.Time) (int64, error) {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE sessions SET disconnected_at = ? WHERE disconnected_at IS NULL AND `+deadOwnerClause,
+		time.Now().UTC(), liveSince.UTC())
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
 // SetGroupDispatch flips the group_dispatch flag on a session row. The
 // runtime object in core keeps its own mirror; this persists the choice
 // so it survives restart.
