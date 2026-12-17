@@ -20,6 +20,8 @@ import (
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/core/artifact"
+	"github.com/WangYihang/Platypus/internal/objstore"
+	"github.com/WangYihang/Platypus/internal/objstore/objstoretest"
 )
 
 // fakeRelease is an httptest server holding one release's assets,
@@ -199,7 +201,7 @@ func agentRelease(t *testing.T, bin []byte) *fakeRelease {
 func TestAgentStoreFetchesLazilyAndCaches(t *testing.T) {
 	f := agentRelease(t, []byte("agent-binary"))
 	dir := t.TempDir()
-	s := &AgentStore{Client: f.client(), Dir: dir}
+	s := &AgentStore{Client: f.client(), Objects: localObjects(t, dir), KeyPrefix: "release-cache/v2.0.0/"}
 	ctx := context.Background()
 
 	raw, err := s.GetObject(ctx, "manifest/stable.json")
@@ -231,7 +233,7 @@ func TestAgentStoreFetchesLazilyAndCaches(t *testing.T) {
 
 	// A fresh store on the same dir starts from the verified cache.
 	f.srv.Close()
-	s2 := &AgentStore{Client: f.client(), Dir: dir}
+	s2 := &AgentStore{Client: f.client(), Objects: localObjects(t, dir), KeyPrefix: "release-cache/v2.0.0/"}
 	if _, _, _, err := s2.GetObjectReader(ctx, "platypus-agent_v2.0.0_linux_amd64"); err != nil {
 		t.Fatalf("cached store: %v", err)
 	}
@@ -240,7 +242,7 @@ func TestAgentStoreFetchesLazilyAndCaches(t *testing.T) {
 func TestAgentStoreRejectsTamperedBinary(t *testing.T) {
 	f := agentRelease(t, []byte("agent-binary"))
 	f.assets["platypus-agent_v2.0.0_linux_amd64"] = []byte("evil")
-	s := &AgentStore{Client: f.client(), Dir: t.TempDir()}
+	s := &AgentStore{Client: f.client(), Objects: localObjects(t, t.TempDir())}
 	_, _, _, err := s.GetObjectReader(context.Background(), "platypus-agent_v2.0.0_linux_amd64")
 	if !errors.Is(err, ErrChecksum) || !errors.Is(err, artifact.ErrUnavailable) {
 		t.Fatalf("err = %v, want ErrChecksum wrapped in ErrUnavailable", err)
@@ -250,7 +252,7 @@ func TestAgentStoreRejectsTamperedBinary(t *testing.T) {
 func TestAgentStoreUnavailable(t *testing.T) {
 	f := agentRelease(t, []byte("bin"))
 	f.assets[AgentManifestAsset] = []byte(`{"version":"v9","artifacts":[]}`) // signature now stale
-	s := &AgentStore{Client: f.client(), Dir: t.TempDir()}
+	s := &AgentStore{Client: f.client(), Objects: localObjects(t, t.TempDir())}
 	_, err := s.GetObject(context.Background(), "manifest/stable.json")
 	if !errors.Is(err, ErrSignature) || !errors.Is(err, artifact.ErrUnavailable) {
 		t.Fatalf("err = %v", err)
@@ -261,3 +263,57 @@ func TestAgentStoreUnavailable(t *testing.T) {
 		t.Error("failed manifest fetch retried immediately")
 	}
 }
+
+func localObjects(t *testing.T, dir string) objstore.Store {
+	t.Helper()
+	l, err := objstore.NewLocal(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return l
+}
+
+// The release cache works the same on S3: a second store (another
+// replica) serves the binary the first one cached, without the release.
+func TestAgentStoreSharedS3Cache(t *testing.T) {
+	f := agentRelease(t, []byte("agent-binary"))
+	objects := objstoretest.S3(t)
+	ctx := context.Background()
+	a := &AgentStore{Client: f.client(), Objects: objects, KeyPrefix: "release-cache/v2.0.0/"}
+	r, _, _, err := a.GetObjectReader(ctx, "platypus-agent_v2.0.0_linux_amd64")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = r.Close()
+	f.srv.Close()
+	b := &AgentStore{Client: f.client(), Objects: objects, KeyPrefix: "release-cache/v2.0.0/"}
+	r, n, _, err := b.GetObjectReader(ctx, "platypus-agent_v2.0.0_linux_amd64")
+	if err != nil {
+		t.Fatalf("second replica: %v", err)
+	}
+	data, _ := io.ReadAll(r)
+	_ = r.Close()
+	if string(data) != "agent-binary" || n != int64(len(data)) {
+		t.Fatalf("second replica served %q", data)
+	}
+}
+
+// A tampered cached binary is replaced by a fresh verified download.
+func TestAgentStoreReplacesTamperedCache(t *testing.T) {
+	f := agentRelease(t, []byte("agent-binary"))
+	objects := localObjects(t, t.TempDir())
+	ctx := context.Background()
+	_ = objstore.PutBytes(ctx, objects, "assets/platypus-agent_v2.0.0_linux_amd64", []byte("evil"), objstore.PutOptions{})
+	s := &AgentStore{Client: f.client(), Objects: objects}
+	r, _, _, err := s.GetObjectReader(ctx, "platypus-agent_v2.0.0_linux_amd64")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ := io.ReadAll(r)
+	_ = r.Close()
+	if string(data) != "agent-binary" {
+		t.Fatalf("served %q", data)
+	}
+}
+
+func TestMain(m *testing.M) { objstoretest.Main(m) }

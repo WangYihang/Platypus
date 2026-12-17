@@ -79,6 +79,19 @@ export async function fetchRecordingCastBlob(pid: string, id: string): Promise<B
     return r.blob();
 }
 
+// A presigned object-store URL for downloading the cast straight from
+// the bucket, or null when the server streams downloads itself
+// (--objects-presign-ttl off, or a local object store).
+export async function getRecordingDownloadURL(pid: string, id: string): Promise<string | null> {
+    try {
+        const r = await authJSON<{ url: string }>(`/api/v1/projects/${pid}/recordings/${id}/download_url`);
+        return r.url || null;
+    } catch (e) {
+        if (e instanceof Error && e.message.startsWith("404:")) return null;
+        throw e;
+    }
+}
+
 export async function updateRecording(
     pid: string,
     id: string,

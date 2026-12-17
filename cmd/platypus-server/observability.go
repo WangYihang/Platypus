@@ -14,6 +14,7 @@ import (
 	corepluginpkg "github.com/WangYihang/Platypus/internal/core/plugin"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/metrics"
+	"github.com/WangYihang/Platypus/internal/objstore"
 	"github.com/WangYihang/Platypus/internal/ops"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/telemetry"
@@ -28,16 +29,20 @@ const dataDirProbeTTL = 5 * time.Second
 // readinessProbes are the /readyz checks: the database answers a
 // ping, its schema is at the version this binary migrates to, and the
 // data dir accepts new files.
-func readinessProbes(cfg *config.Options, db *storage.DB) (*ops.Probes, error) {
+func readinessProbes(cfg *config.Options, db *storage.DB, objects objstore.Store) (*ops.Probes, error) {
 	want, err := storage.ExpectedSchemaVersion()
 	if err != nil {
 		return nil, err
 	}
-	return ops.NewProbes(
+	checks := []ops.Check{
 		ops.DBCheck(metrics.TimedPinger{P: db}),
 		ops.MigrationsCheck(db, want),
 		ops.DataDirCheck(cfg.DataDir, dataDirProbeTTL),
-	), nil
+	}
+	if c, ok := objectsCheck(objects); ok {
+		checks = append(checks, c)
+	}
+	return ops.NewProbes(checks...), nil
 }
 
 // setupObservability mounts the probes on the public engine and
@@ -45,8 +50,8 @@ func readinessProbes(cfg *config.Options, db *storage.DB) (*ops.Probes, error) {
 // --metrics-listen is off. It returns the ops listener's address (nil
 // when off), and an error when the listener cannot bind, so a
 // misconfigured port fails startup visibly.
-func setupObservability(ctx context.Context, cfg *config.Options, db *storage.DB, rest *gin.Engine, agents *core.AgentLinkService) (net.Addr, error) {
-	probes, err := readinessProbes(cfg, db)
+func setupObservability(ctx context.Context, cfg *config.Options, db *storage.DB, rest *gin.Engine, agents *core.AgentLinkService, objects objstore.Store) (net.Addr, error) {
+	probes, err := readinessProbes(cfg, db, objects)
 	if err != nil {
 		return nil, err
 	}

@@ -47,6 +47,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/logingest"
 	"github.com/WangYihang/Platypus/internal/mesh"
 	"github.com/WangYihang/Platypus/internal/metrics"
+	"github.com/WangYihang/Platypus/internal/objstore"
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/pki"
 	"github.com/WangYihang/Platypus/internal/recording"
@@ -212,8 +213,9 @@ func main() {
 		TLSCAPEM: ingressLn.installTLSCA,
 	})
 
-	rest, agentLinkSvc, recMgr := buildRESTEngine(ctx, cfg, db, pkiSvc, settingsReg, meshNode, linkKeys)
-	if _, err := setupObservability(ctx, cfg, db, rest, agentLinkSvc); err != nil {
+	objects := openObjects(ctx, cfg)
+	rest, agentLinkSvc, recMgr := buildRESTEngine(ctx, cfg, db, pkiSvc, settingsReg, meshNode, linkKeys, objects)
+	if _, err := setupObservability(ctx, cfg, db, rest, agentLinkSvc, objects); err != nil {
 		log.Error("observability: %v (set --metrics-listen to another address, or off to disable)", err)
 		os.Exit(1)
 	}
@@ -302,6 +304,7 @@ type serverCLI struct {
 	LinkKey   linkKeyCmd     `cmd:"" name:"link-key" help:"Show or rotate the server's agent-link key."`
 	Install   installCmd     `cmd:"" name:"install" help:"Install this binary as a systemd service (Linux) and start it."`
 	Health    healthcheckCmd `cmd:"" name:"healthcheck" help:"Probe the running server's /readyz; exit 0 when ready (for container healthchecks)."`
+	Objects   objectsCmd     `cmd:"" name:"objects" help:"Manage the object store (recordings, agent binaries, plugin artefacts)."`
 }
 
 type configCmd struct {
@@ -336,7 +339,7 @@ func parseFlags() (*serverCLI, string) {
 		exitConfigError(err)
 	}
 	command := kctx.Command()
-	if command != "config print" && command != "healthcheck" {
+	if command != "config print" && command != "healthcheck" && command != "objects migrate" {
 		if err := cli.Check(); err != nil {
 			exitConfigError(err)
 		}
@@ -438,7 +441,7 @@ func fileExistsDir(path string) bool {
 	return info.IsDir()
 }
 
-func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc *pki.Service, settingsReg *settings.Registry, meshNode *mesh.Node, linkKeys *linkkey.Store) (*gin.Engine, *core.AgentLinkService, *recording.Manager) {
+func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc *pki.Service, settingsReg *settings.Registry, meshNode *mesh.Node, linkKeys *linkkey.Store, objects objstore.Store) (*gin.Engine, *core.AgentLinkService, *recording.Manager) {
 	rest := api.CreateRESTfulAPIServer()
 
 	auth := api.NewAuth()
@@ -526,7 +529,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	// populated it, else from the binaries embedded in a "full" build,
 	// else lazily from the official GitHub Release of this version.
 	// See agent_releases.go.
-	registerDistributor(rest, cfg, settingsReg)
+	registerDistributor(rest, cfg, settingsReg, objects)
 
 	// /notify: every event is delivered only to connections allowed
 	// to see it, and a socket follows its session (closed on logout
@@ -599,6 +602,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	// is unconfigured).
 	pluginsHandler := api.NewAgentPluginsHandler(agentLinkSvc).
 		WithDB(db).
+		WithArtefactCache(objects).
 		WithMarketplace(
 			api.CatalogFunc(func(ctx context.Context, pluginID, version string) (api.MarketplaceRow, bool, error) {
 				row, ok, err := pluginCatalog.Get(ctx, pluginID, version)
@@ -632,21 +636,12 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	}
 
 	// Terminal session recording: every operator shell is mirrored to
-	// an asciinema v2 cast file under <data_dir>/recordings.
-	// Recording is always on; the dir is created up-front so a slow
-	// first session doesn't pay the mkdir cost.
-	recDir := cfg.RecordingDir()
-	if err := os.MkdirAll(recDir, 0o700); err != nil {
-		log.L.Warn("recording_dir_create_failed",
-			"dir", recDir,
-			"error", err.Error(),
-			"hint", "recordings will fail until this directory is writable",
-		)
-	} else {
-		log.L.Info("terminal_recording_enabled", "dir", recDir)
-	}
-	recMgr := recording.New(db, recDir, true).
+	// an asciinema v2 cast file, spooled locally while the session is
+	// live and stored as recordings/<id>.cast in the object store when
+	// it ends (<data_dir>/recordings on the local backend).
+	recMgr := recording.NewWithStore(db, objects, recordingsPrefix, recordingSpoolDir(cfg), true).
 		WithLLM(llm.New(cfg.LLMBaseURL, cfg.LLMAPIKey, cfg.LLMModel))
+	log.L.Info("terminal_recording_enabled", "backend", objects.Backend(), "spool", recordingSpoolDir(cfg))
 
 	// Audit-tail close for recordings: a previous instance that exited
 	// without graceful shutdown leaves rows in `recording` state. Mark
@@ -656,6 +651,11 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		log.L.Warn("recording_audit_close_failed", "error", err.Error())
 	} else if n > 0 {
 		log.L.Info("recording_audit_close", "rows", n)
+	}
+	if n, err := recMgr.RecoverSpool(); err != nil {
+		log.L.Warn("recording_spool_recover_failed", "uploaded", n, "error", err.Error())
+	} else if n > 0 {
+		log.L.Info("recording_spool_recovered", "uploaded", n)
 	}
 
 	// Host-id lookup callback consumed by the v2 terminal handler so
@@ -670,7 +670,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	})
 
 	api.RegisterV2TerminalRoute(rest, agentLinkSvc, rbac, recMgr)
-	api.RegisterV1RecordingRoutes(rest, api.NewRecordingsHandler(db, recMgr), rbac)
+	api.RegisterV1RecordingRoutes(rest, api.NewRecordingsHandler(db, recMgr).WithPresignedDownloads(cfg.ObjectsPresignTTL), rbac)
 	api.RegisterV2FileRoutes(rest, agentLinkSvc, rbac)
 	// File-transfer archive + scan + transfers REST API. The cancel
 	// registry is shared between the streaming handler (which

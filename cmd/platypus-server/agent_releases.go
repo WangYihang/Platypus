@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/core/artifact"
 	"github.com/WangYihang/Platypus/internal/ipinfo"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/objstore"
 	"github.com/WangYihang/Platypus/internal/releases"
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/utils/config"
@@ -25,11 +27,15 @@ import (
 //  1. <data-dir>/releases, published by an operator or `task release:dev`
 //  2. the tree embedded in a "full" build
 //  3. the official GitHub Release of this version, fetched lazily,
-//     verified and cached under <data-dir>/release-cache/<version>
+//     verified and cached in the object store under
+//     release-cache/<version>/ (<data-dir>/release-cache/<version> on
+//     the local backend)
+//
+// With the S3 object backend, releases/ in the bucket comes first.
 //
 // With none of them the routes still answer, with 503 and the reason.
-func registerDistributor(rest *gin.Engine, cfg *config.Options, settingsReg *settings.Registry) {
-	store, source := agentReleaseStore(cfg)
+func registerDistributor(rest *gin.Engine, cfg *config.Options, settingsReg *settings.Registry, objects objstore.Store) {
+	store, source := agentReleaseStore(cfg, objects)
 	core.RegisterDistributorRoutes(rest, core.DistributorArgs{
 		Settings: settingsReg,
 		Store:    store,
@@ -41,7 +47,15 @@ func registerDistributor(rest *gin.Engine, cfg *config.Options, settingsReg *set
 	log.L.Info("distributor_enabled", "source", source)
 }
 
-func agentReleaseStore(cfg *config.Options) (artifact.Store, string) {
+func agentReleaseStore(cfg *config.Options, objects objstore.Store) (artifact.Store, string) {
+	if objects.Backend() != objstore.BackendLocal {
+		bucket := &artifact.ObjectStore{Objects: objects, Root: releasesPrefix}
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if bucket.HasReleases(ctx) {
+			return bucket, objects.Backend() + ":" + releasesPrefix
+		}
+	}
 	if dir := cfg.ReleasesDir(); fileExistsDir(dir) {
 		store, err := artifact.NewLocalStore(dir)
 		if err == nil {
@@ -57,8 +71,9 @@ func agentReleaseStore(cfg *config.Options) (artifact.Store, string) {
 		return artifact.Unavailable{Reason: reason}, ""
 	}
 	return &releases.AgentStore{
-		Client: client,
-		Dir:    filepath.Join(cfg.DataDir, "release-cache", version.Version),
+		Client:    client,
+		Objects:   objects,
+		KeyPrefix: releaseCachePrefix + version.Version + "/",
 	}, client.URL
 }
 

@@ -15,6 +15,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/objstore"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -39,6 +40,9 @@ type AgentPluginsHandler struct {
 	// (#406) for the install compatibility check and the recorded
 	// install blocks. Without it every agent is treated as legacy.
 	db *storage.DB
+	// artefacts (optional) caches verified marketplace artefacts; see
+	// WithArtefactCache.
+	artefacts objstore.Store
 }
 
 // WithDB attaches the database the compatibility check reads.

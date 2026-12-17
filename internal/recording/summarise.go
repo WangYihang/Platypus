@@ -3,7 +3,6 @@ package recording
 import (
 	"context"
 	"fmt"
-	"os"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/llm"
@@ -80,11 +79,7 @@ func (m *Manager) summariseOne(ctx context.Context, recID string) error {
 		return nil
 	}
 
-	path := m.PathFor(rec)
-	if path == "" {
-		return nil
-	}
-	f, err := os.Open(path)
+	f, _, err := m.Open(ctx, rec)
 	if err != nil {
 		return fmt.Errorf("open cast: %w", err)
 	}

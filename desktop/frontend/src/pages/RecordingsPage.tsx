@@ -13,6 +13,7 @@ import {
     RecordingStatus,
     TerminalRecording,
     deleteRecording,
+    getRecordingDownloadURL,
     listRecordings,
     updateRecording,
 } from "../lib/api";
@@ -157,9 +158,18 @@ export default function RecordingsPage() {
     };
 
     // <a download> can't carry an Authorization header, so we fetch the blob
-    // and trigger a synthetic anchor click.
+    // and trigger a synthetic anchor click — unless the server hands out a
+    // presigned bucket URL, which the browser can download directly.
     const downloadRecording = async (rec: TerminalRecording) => {
         try {
+            const presigned = await getRecordingDownloadURL(project.id, rec.id);
+            if (presigned) {
+                const a = document.createElement("a");
+                a.href = presigned;
+                a.rel = "noopener";
+                a.click();
+                return;
+            }
             const session = getSession();
             if (!session) throw new Error("not logged in");
             const r = await fetch(

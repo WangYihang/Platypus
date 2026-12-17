@@ -14,6 +14,8 @@ package metrics
 
 import (
 	"github.com/prometheus/client_golang/prometheus"
+
+	"github.com/WangYihang/Platypus/internal/objstore"
 )
 
 const namespace = "platypus"
@@ -98,7 +100,7 @@ func staticCollectors() []prometheus.Collector {
 		agentConnects, agentDisconnects, agentDisplaced,
 		rpcCalls, rpcDuration, pluginCalls, pluginDuration,
 		resumableSegments, resumableFailed, dbQueryDuration,
-	}, logCollectors()...)
+	}, append(logCollectors(), objstore.Collectors()...)...)
 }
 
 // Fixed label sets, pre-created at init so the hot path never builds

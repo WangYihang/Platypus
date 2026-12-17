@@ -34,7 +34,7 @@ func probeEngine(t *testing.T, dataDir string, db *storage.DB) http.Handler {
 	t.Helper()
 	rest := api.CreateRESTfulAPIServer()
 	cfg := &config.Options{DataDir: dataDir, MetricsListen: ""}
-	addr, err := setupObservability(t.Context(), cfg, db, rest, core.NewAgentLinkService())
+	addr, err := setupObservability(t.Context(), cfg, db, rest, core.NewAgentLinkService(), nil)
 	if err != nil {
 		t.Fatalf("setupObservability: %v", err)
 	}
@@ -136,7 +136,7 @@ func TestOpsListenerServesMetricsAndProbes(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	cfg := &config.Options{DataDir: dir, MetricsListen: "127.0.0.1:0"}
-	addr, err := setupObservability(ctx, cfg, db, api.CreateRESTfulAPIServer(), core.NewAgentLinkService())
+	addr, err := setupObservability(ctx, cfg, db, api.CreateRESTfulAPIServer(), core.NewAgentLinkService(), nil)
 	if err != nil || addr == nil {
 		t.Fatalf("setupObservability = %v, %v; want a listener", addr, err)
 	}

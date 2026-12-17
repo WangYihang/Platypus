@@ -208,7 +208,7 @@ func TestFinish_DropsEmptyRecording(t *testing.T) {
 		t.Fatalf("Begin: %v", err)
 	}
 	id := sess.ID()
-	castPath := sess.AbsolutePath()
+	castPath := sess.SpoolPath()
 
 	// No WriteOutput calls at all — zero frames.
 	sess.Finish(ctx, "")

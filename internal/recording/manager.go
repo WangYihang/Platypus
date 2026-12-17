@@ -5,19 +5,44 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"fmt"
+	"io"
 	"os"
+	"path"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/llm"
+	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/objstore"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
+
+// castContentType is the media type stored with every cast object.
+const castContentType = "application/x-asciicast"
+
+// uploadTimeout bounds one upload of a finished cast to the store.
+const uploadTimeout = 5 * time.Minute
+
+// uploadRetries is how many more times a failed upload is retried in
+// the background (with doubling delays from uploadRetryDelay) before
+// the cast is left in the spool for the next start's RecoverSpool.
+const uploadRetries = 4
+
+var uploadRetryDelay = 2 * time.Second
 
 // Manager coordinates cast-file storage + the terminal_recordings DB
 // rows. The terminal handler asks for a Session at shell-open and
 // hands all stdout/stderr/resize events to it; on close, the manager
 // finalises the file and stamps ended_at + size_bytes on the row.
+//
+// A live session is written to a local spool file (<spool>/<id>.cast)
+// and uploaded to the object store under <prefix><id>.cast when it
+// finishes, so the store only ever sees whole, write-once objects
+// (S3 has no append). Casts left in the spool by a crash are uploaded
+// by RecoverSpool at the next start.
 //
 // Disabled is the no-op flag: when recordings are turned off (no
 // config or explicit Enabled=false) every Begin call returns a Session
@@ -25,7 +50,9 @@ import (
 // the terminal handler stay free of "is recording on?" branches.
 type Manager struct {
 	db       *storage.DB
-	dir      string
+	objects  objstore.Store
+	prefix   string // object key prefix, e.g. "recordings/"
+	spool    string // local directory live casts are written to
 	disabled bool
 
 	// llm is the summariser client. Always non-nil (llm.FromEnv never
@@ -38,13 +65,28 @@ type Manager struct {
 	wg  sync.WaitGroup
 }
 
-// New constructs a Manager. dir is the absolute path where .cast files
-// are written; disabled=true bypasses both the file and DB writes.
+// New constructs a Manager storing casts as files in dir (a Local
+// object store over dir, spooling under dir/.spool). enabled=false
+// bypasses both the file and DB writes.
 func New(db *storage.DB, dir string, enabled bool) *Manager {
+	var store objstore.Store
+	if dir != "" {
+		if l, err := objstore.NewLocal(dir); err == nil {
+			store = l
+		}
+	}
+	return NewWithStore(db, store, "", filepath.Join(dir, ".spool"), enabled && store != nil)
+}
+
+// NewWithStore constructs a Manager storing finished casts in store
+// under prefix (e.g. "recordings/"), spooling live ones in spoolDir.
+func NewWithStore(db *storage.DB, store objstore.Store, prefix, spoolDir string, enabled bool) *Manager {
 	return &Manager{
 		db:       db,
-		dir:      dir,
-		disabled: !enabled || db == nil || dir == "",
+		objects:  store,
+		prefix:   prefix,
+		spool:    spoolDir,
+		disabled: !enabled || db == nil || store == nil || spoolDir == "",
 		llm:      llm.FromEnv(),
 		sem:      make(chan struct{}, maxConcurrentSummaries),
 	}
@@ -65,8 +107,8 @@ func (m *Manager) WithLLM(c *llm.Client) *Manager {
 // for the handler to decide whether to log "recording started".
 func (m *Manager) Enabled() bool { return !m.disabled }
 
-// Dir returns the cast-file storage directory.
-func (m *Manager) Dir() string { return m.dir }
+// Store returns the object store finished casts live in.
+func (m *Manager) Store() objstore.Store { return m.objects }
 
 // BeginInput captures the input parameters for a new recording.
 // ProjectID, HostID, and StartedAt are required when recording is
@@ -98,7 +140,7 @@ func (m *Manager) Begin(ctx context.Context, in BeginInput) (*Session, error) {
 		return nil, err
 	}
 	relPath := id + ".cast"
-	absPath := filepath.Join(m.dir, relPath)
+	absPath := filepath.Join(m.spool, relPath)
 
 	startedAt := in.StartedAt
 	if startedAt.IsZero() {
@@ -235,6 +277,11 @@ func (s *Session) Finish(ctx context.Context, errMsg string) {
 		return
 	}
 
+	// Upload before stamping the row, so a finished row's cast is in
+	// the store by the time anyone can ask for it. Deliberately not on
+	// ctx: the terminal handler's context may already be gone.
+	uploaded := s.manager.upload(s.id, s.absPath) == nil
+
 	status := storage.RecordingStatusCompleted
 	if errMsg != "" {
 		status = storage.RecordingStatusFailed
@@ -248,44 +295,136 @@ func (s *Session) Finish(ctx context.Context, errMsg string) {
 	// truncated mid-command, so the model would be describing an
 	// accident rather than what the operator did. Returns immediately;
 	// the work runs on its own context (see Manager.summarise).
-	if status == storage.RecordingStatusCompleted {
+	summarise := status == storage.RecordingStatusCompleted
+	if !uploaded {
+		s.manager.retryUpload(s.id, s.absPath, summarise)
+		return
+	}
+	if summarise {
 		s.manager.summarise(s.id)
 	}
 }
 
-// AbsolutePath returns the on-disk file path. Empty for disabled
-// sessions. Useful for the file-download handler.
-func (s *Session) AbsolutePath() string {
+// upload moves a finished spool file into the store and removes it.
+func (m *Manager) upload(id, spoolPath string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), uploadTimeout)
+	defer cancel()
+	f, err := os.Open(spoolPath) //nolint:gosec // G304: <spool>/<random id>.cast
+	if err != nil {
+		return err
+	}
+	defer func() { _ = f.Close() }()
+	st, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	if _, err := m.objects.Put(ctx, m.prefix+id+".cast", f, st.Size(), objstore.PutOptions{ContentType: castContentType}); err != nil {
+		log.L.Warn("recording_upload_failed", "id", id, "error", err.Error())
+		return err
+	}
+	_ = os.Remove(spoolPath)
+	return nil
+}
+
+// retryUpload keeps trying a failed upload in the background. The
+// cast stays in the spool until it succeeds; RecoverSpool picks up
+// whatever is left at the next start.
+func (m *Manager) retryUpload(id, spoolPath string, summarise bool) {
+	m.wg.Add(1)
+	go func() {
+		defer m.wg.Done()
+		delay := uploadRetryDelay
+		for range uploadRetries {
+			time.Sleep(delay)
+			delay *= 2
+			if m.upload(id, spoolPath) == nil {
+				if summarise {
+					m.summarise(id)
+				}
+				return
+			}
+		}
+		log.L.Error("recording_upload_gave_up", "id", id, "spool", spoolPath,
+			"hint", "the cast stays in the spool and is uploaded at the next server start")
+	}()
+}
+
+// RecoverSpool uploads casts a previous run left in the spool (the
+// server stopped mid-session or could not reach the store). Their rows
+// were already closed by MarkAbandoned or Finish. Returns how many
+// casts were uploaded.
+func (m *Manager) RecoverSpool() (int, error) {
+	if m.disabled {
+		return 0, nil
+	}
+	entries, err := os.ReadDir(m.spool)
+	if errors.Is(err, os.ErrNotExist) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	var errs []error
+	for _, e := range entries {
+		id, ok := strings.CutSuffix(e.Name(), ".cast")
+		if !ok || !e.Type().IsRegular() || objstore.CheckKey(e.Name()) != nil {
+			continue
+		}
+		if err := m.upload(id, filepath.Join(m.spool, e.Name())); err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		n++
+	}
+	return n, errors.Join(errs...)
+}
+
+// SpoolPath returns the local file the live session is written to.
+// Empty for disabled sessions.
+func (s *Session) SpoolPath() string {
 	if s == nil || s.disabled {
 		return ""
 	}
 	return s.absPath
 }
 
-// PathFor returns the on-disk path for a recording id. Used by the
-// download handler to stream cast files identified by DB row.
-func (m *Manager) PathFor(rec *storage.TerminalRecording) string {
+// Key returns the object key of a recording's cast. Rows store the
+// file name (<id>.cast); older rows may hold an absolute path under
+// the old recordings directory, of which only the name is kept.
+func (m *Manager) Key(rec *storage.TerminalRecording) (string, error) {
 	if rec == nil || rec.FilePath == "" {
-		return ""
+		return "", fmt.Errorf("recording has no cast file: %w", objstore.ErrNotExist)
 	}
-	if filepath.IsAbs(rec.FilePath) {
-		return rec.FilePath
+	name := path.Base(filepath.ToSlash(rec.FilePath))
+	key := m.prefix + name
+	if err := objstore.CheckKey(key); err != nil {
+		return "", err
 	}
-	return filepath.Join(m.dir, rec.FilePath)
+	return key, nil
 }
 
-// DeleteFile unlinks the on-disk cast file for a recording. Missing
-// files are not an error — the row may be stamped without ever having
-// been flushed (Begin failure path).
-func (m *Manager) DeleteFile(rec *storage.TerminalRecording) error {
-	p := m.PathFor(rec)
-	if p == "" {
+// Open streams a recording's cast from the store.
+func (m *Manager) Open(ctx context.Context, rec *storage.TerminalRecording) (io.ReadCloser, objstore.Info, error) {
+	key, err := m.Key(rec)
+	if err != nil {
+		return nil, objstore.Info{}, err
+	}
+	return m.objects.Get(ctx, key, nil)
+}
+
+// DeleteFile removes a recording's cast from the store. A missing
+// cast is not an error — the row may be stamped without ever having
+// been uploaded (Begin failure path).
+func (m *Manager) DeleteFile(ctx context.Context, rec *storage.TerminalRecording) error {
+	key, err := m.Key(rec)
+	if errors.Is(err, objstore.ErrNotExist) {
 		return nil
 	}
-	if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err != nil {
 		return err
 	}
-	return nil
+	return m.objects.Delete(ctx, key)
 }
 
 // newID returns a 16-byte hex string. URL- and filename-safe; matches

@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -12,22 +11,32 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/objstore"
 	"github.com/WangYihang/Platypus/internal/recording"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
 // RecordingsHandler exposes the per-project terminal recording APIs.
-// The cast files live on disk under recMgr.Dir(); the DB row carries
-// summary metadata (size, duration, status) that the UI list page
-// uses to render cards without hitting the filesystem.
+// The cast files live in the object store (recMgr.Store()); the DB row
+// carries summary metadata (size, duration, status) that the UI list
+// page uses to render cards without touching the store.
 type RecordingsHandler struct {
 	db     *storage.DB
 	recMgr *recording.Manager
+	// presignTTL > 0 enables DownloadURL when the store can sign.
+	presignTTL time.Duration
 }
 
 func NewRecordingsHandler(db *storage.DB, recMgr *recording.Manager) *RecordingsHandler {
 	return &RecordingsHandler{db: db, recMgr: recMgr}
+}
+
+// WithPresignedDownloads enables DownloadURL: presigned object-store
+// URLs valid for ttl (0 disables).
+func (h *RecordingsHandler) WithPresignedDownloads(ttl time.Duration) *RecordingsHandler {
+	h.presignTTL = ttl
+	return h
 }
 
 // recordingResponse is the wire shape for a single row. Username +
@@ -219,39 +228,89 @@ func (h *RecordingsHandler) Download(c *gin.Context) {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "recording disabled"})
 		return
 	}
-	path := h.recMgr.PathFor(rec)
-	if path == "" {
-		c.JSON(http.StatusNotFound, gin.H{"error": "recording file unavailable"})
-		return
+	ctx := c.Request.Context()
+	store := h.recMgr.Store()
+	key, err := h.recMgr.Key(rec)
+	var info objstore.Info
+	if err == nil {
+		info, err = store.Stat(ctx, key)
 	}
-	f, err := os.Open(path)
 	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
+		if errors.Is(err, objstore.ErrNotExist) {
 			c.JSON(http.StatusGone, gin.H{"error": "recording file removed"})
 			return
 		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "open recording"})
 		return
 	}
-	defer func() { _ = f.Close() }()
 
-	stat, err := f.Stat()
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "stat recording"})
-		return
-	}
-
-	filename := fmt.Sprintf("recording-%s.cast", rec.ID)
+	filename := castFilename(rec)
 	if c.Query("download") == "1" {
 		c.Header("Content-Disposition", `attachment; filename="`+filename+`"`)
 	} else {
 		c.Header("Content-Disposition", `inline; filename="`+filename+`"`)
 	}
 	// asciinema v2 is JSON Lines; advertise it as text. Players that
-	// fetch via Range still work because http.ServeContent honours it.
+	// fetch via Range still work because http.ServeContent honours it,
+	// and a range is one ranged read of the store.
 	c.Header("Content-Type", "application/x-asciicast; charset=utf-8")
 	c.Header("Cache-Control", "private, max-age=86400")
-	http.ServeContent(c.Writer, c.Request, filename, stat.ModTime(), f)
+	rs := objstore.NewReadSeeker(ctx, store, key, info.Size)
+	defer func() { _ = rs.Close() }()
+	http.ServeContent(c.Writer, c.Request, filename, info.ModTime, rs)
+}
+
+func castFilename(rec *storage.TerminalRecording) string {
+	return fmt.Sprintf("recording-%s.cast", rec.ID)
+}
+
+// downloadURLResponse is the body of DownloadURL.
+type downloadURLResponse struct {
+	URL       string    `json:"url"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// DownloadURL handles GET /projects/:pid/recordings/:id/download_url.
+// With --objects-presign-ttl set and an S3 store it returns a
+// presigned URL the browser can navigate to (an attachment download
+// straight from the bucket, no CORS needed); otherwise 404, and the
+// client falls back to /cast?download=1.
+func (h *RecordingsHandler) DownloadURL(c *gin.Context) {
+	rec, err := h.lookup(c)
+	if err != nil {
+		return
+	}
+	if rec.Status == storage.RecordingStatusRecording {
+		c.JSON(http.StatusConflict, gin.H{"error": "recording still in progress"})
+		return
+	}
+	var p objstore.Presigner
+	if h.recMgr != nil {
+		p, _ = h.recMgr.Store().(objstore.Presigner)
+	}
+	if h.presignTTL <= 0 || p == nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "presigned downloads are off on this server"})
+		return
+	}
+	key, err := h.recMgr.Key(rec)
+	if err == nil {
+		_, err = h.recMgr.Store().Stat(c.Request.Context(), key)
+	}
+	if errors.Is(err, objstore.ErrNotExist) {
+		c.JSON(http.StatusGone, gin.H{"error": "recording file removed"})
+		return
+	}
+	var u string
+	if err == nil {
+		u, err = p.PresignGet(c.Request.Context(), key, h.presignTTL, castFilename(rec))
+	}
+	if err != nil {
+		log.L.Warn("recording_presign_failed", "id", rec.ID, "error", err.Error())
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "presign recording"})
+		return
+	}
+	c.Header("Cache-Control", "no-store")
+	c.JSON(http.StatusOK, downloadURLResponse{URL: u, ExpiresAt: time.Now().Add(h.presignTTL).UTC()})
 }
 
 // updateRequest is the body for PATCH /projects/:pid/recordings/:id.
@@ -312,7 +371,7 @@ func (h *RecordingsHandler) Delete(c *gin.Context) {
 		return
 	}
 	if h.recMgr != nil {
-		if err := h.recMgr.DeleteFile(rec); err != nil {
+		if err := h.recMgr.DeleteFile(c.Request.Context(), rec); err != nil {
 			log.L.Warn("recording_file_unlink_failed",
 				"id", rec.ID,
 				"error", err.Error(),
@@ -365,6 +424,7 @@ func RegisterV1RecordingRoutes(engine *gin.Engine, h *RecordingsHandler, rbac *R
 		g.GET("", h.List)
 		g.GET("/:id", h.Get)
 		g.GET("/:id/cast", h.Download)
+		g.GET("/:id/download_url", h.DownloadURL)
 	}
 	op := engine.Group("/api/v1/projects/:pid/recordings")
 	op.Use(rbac.RequireAuth(), rbac.RequireProjectRole("pid", user.RoleOperator))

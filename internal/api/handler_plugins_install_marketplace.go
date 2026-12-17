@@ -97,7 +97,7 @@ func (h *AgentPluginsHandler) InstallFromMarketplace(c *gin.Context) {
 	fetchCtx, fetchCancel := context.WithTimeout(c.Request.Context(), pluginInstallTimeout)
 	defer fetchCancel()
 
-	manifestBytes, wasmBytes, sigBytes, fetchErr := fetchArtefacts(fetchCtx, h.fetcher, row)
+	manifestBytes, wasmBytes, sigBytes, fetchErr := h.loadArtefacts(fetchCtx, row)
 	if fetchErr != nil {
 		c.JSON(http.StatusBadGateway, gin.H{"error": fetchErr.Error()})
 		return
