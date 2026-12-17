@@ -1,0 +1,12 @@
+# Object storage in an S3-compatible bucket with static credentials
+# from an existing Secret (docs/object-storage.md).
+objectStorage:
+  backend: s3
+  s3:
+    endpoint: http://minio.minio:9000
+    region: us-east-1
+    bucket: platypus
+    prefix: prod
+    pathStyle: true
+    existingSecret: platypus-s3
+  presignTTL: 10m

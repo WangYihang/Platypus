@@ -86,6 +86,37 @@ secrets:
   llmApiKey: ""
   pyroscopePassword: ""
 
+# Where large files live: terminal recordings, cached agent binaries,
+# agent releases and plugin artefacts (docs/object-storage.md). local
+# keeps them on the data volume; s3 keeps them in an S3-compatible
+# bucket (AWS S3, MinIO, Cloudflare R2), which several replicas can
+# share. Copy existing files first with
+#   kubectl exec <pod> -- platypus-server objects migrate --to s3
+# (with the s3 settings below in its environment), then switch.
+objectStorage:
+  backend: local
+  s3:
+    # e.g. https://s3.eu-west-1.amazonaws.com or http://minio.minio:9000.
+    # Empty: AWS S3.
+    endpoint: ""
+    region: ""
+    # Must exist; the server does not create it.
+    bucket: ""
+    # Key prefix inside the bucket, e.g. platypus/prod.
+    prefix: ""
+    # Path-style requests; MinIO and most self-hosted services need it.
+    pathStyle: false
+    # A Secret you manage with the static credentials, under the keys
+    # below. Empty: the AWS credential chain, e.g. IRSA or EKS Pod
+    # Identity through serviceAccount.annotations.
+    existingSecret: ""
+    accessKeyIdKey: access-key-id
+    secretAccessKeyKey: secret-access-key
+  # Recording downloads redirect to presigned bucket URLs valid this
+  # long (the browser must reach the bucket). 0s streams them through
+  # the server.
+  presignTTL: 0s
+
 persistence:
   # The data directory: SQLite database, recordings, TLS key, link keys.
   enabled: true

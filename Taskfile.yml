@@ -147,9 +147,12 @@ tasks:
                  builds the plugin wasm first, as some integration tests load it
         desktop  go test -race over desktop/internal
         ts       vitest over desktop/frontend
+        s3       the object-store tests against S3 (not in the default set):
+                 PLATYPUS_TEST_S3_URL, else a pinned MinIO container (needs
+                 docker); fails instead of skipping when neither works
     vars:
-      ALL: rust go desktop ts
-      SCOPES: '{{.SCOPES | default .ARGS | default .ALL}}'
+      ALL: rust go desktop ts s3
+      SCOPES: '{{.SCOPES | default .ARGS | default "rust go desktop ts"}}'
       BAD: '{{if not .FROM_CHECK}}{{range splitList " " .SCOPES}}{{if and . (not (has . (splitList " " $.ALL)))}}{{.}} {{end}}{{end}}{{end}}'
     preconditions: *scopes
     cmds:
@@ -811,6 +814,15 @@ tasks:
       - cmd: echo "cargo not found - Go tests that load plugin wasm will skip"
         if: '! command -v cargo >/dev/null'
       - '{{.GO}} test -race -count=1 -timeout=1800s ./...'
+
+  # The S3 variants also run inside `go test ./...` whenever MinIO is
+  # reachable; this scope makes them mandatory.
+  _test:s3:
+    internal: true
+    env:
+      PLATYPUS_TEST_S3_REQUIRED: '1'
+    cmds:
+      - '{{.GO}} test -race -count=1 -timeout=900s -run "S3|Presigned|ObjectsMigrate" ./internal/objstore/... ./internal/recording/ ./internal/releases/ ./internal/api/ ./cmd/platypus-server/'
 
   _test:desktop:
     internal: true

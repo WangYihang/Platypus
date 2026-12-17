@@ -172,3 +172,52 @@ name, else <release>-<chart>).
 {{- with include "platypus.obs.lokiURL" . }}{{ printf "%s/otlp/v1/logs" (trimSuffix "/" .) }}{{ end -}}
 {{- end -}}
 {{- end -}}
+
+{{/*
+Object storage settings (docs/object-storage.md) as environment
+variables. Static S3 credentials come from objectStorage.s3.existingSecret.
+*/}}
+{{- define "platypus.objectStorageEnv" -}}
+{{- $o := .Values.objectStorage -}}
+{{- if eq $o.backend "s3" -}}
+{{- if not $o.s3.bucket -}}
+{{- fail "objectStorage.backend is s3 but objectStorage.s3.bucket is empty" -}}
+{{- end -}}
+- name: PLATYPUS_OBJECTS_BACKEND
+  value: s3
+- name: PLATYPUS_OBJECTS_S3_BUCKET
+  value: {{ $o.s3.bucket | quote }}
+{{- with $o.s3.endpoint }}
+- name: PLATYPUS_OBJECTS_S3_ENDPOINT
+  value: {{ . | quote }}
+{{- end }}
+{{- with $o.s3.region }}
+- name: PLATYPUS_OBJECTS_S3_REGION
+  value: {{ . | quote }}
+{{- end }}
+{{- with $o.s3.prefix }}
+- name: PLATYPUS_OBJECTS_S3_PREFIX
+  value: {{ . | quote }}
+{{- end }}
+{{- if $o.s3.pathStyle }}
+- name: PLATYPUS_OBJECTS_S3_PATH_STYLE
+  value: "true"
+{{- end }}
+{{- with $o.s3.existingSecret }}
+- name: PLATYPUS_OBJECTS_S3_ACCESS_KEY_ID
+  valueFrom:
+    secretKeyRef:
+      name: {{ . }}
+      key: {{ $o.s3.accessKeyIdKey }}
+- name: PLATYPUS_OBJECTS_S3_SECRET_ACCESS_KEY
+  valueFrom:
+    secretKeyRef:
+      name: {{ . }}
+      key: {{ $o.s3.secretAccessKeyKey }}
+{{- end }}
+{{- with $o.presignTTL }}
+- name: PLATYPUS_OBJECTS_PRESIGN_TTL
+  value: {{ . | quote }}
+{{- end }}
+{{- end -}}
+{{- end -}}

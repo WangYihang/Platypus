@@ -61,6 +61,19 @@ services:
       PLATYPUS_LOG_LEVEL: ${PLATYPUS_LOG_LEVEL:-info}
       PLATYPUS_PLUGIN_INDEX: ${PLATYPUS_PLUGIN_INDEX:-}
       PLATYPUS_RELEASE_URL: ${PLATYPUS_RELEASE_URL:-https://github.com}
+      # Object storage (docs/object-storage.md): local keeps recordings,
+      # agent binaries and plugin artefacts on the data volume; s3 keeps
+      # them in an S3-compatible bucket. Set the PLATYPUS_OBJECTS_* lines
+      # in .env.
+      PLATYPUS_OBJECTS_BACKEND: ${PLATYPUS_OBJECTS_BACKEND:-local}
+      PLATYPUS_OBJECTS_S3_ENDPOINT: ${PLATYPUS_OBJECTS_S3_ENDPOINT:-}
+      PLATYPUS_OBJECTS_S3_REGION: ${PLATYPUS_OBJECTS_S3_REGION:-}
+      PLATYPUS_OBJECTS_S3_BUCKET: ${PLATYPUS_OBJECTS_S3_BUCKET:-}
+      PLATYPUS_OBJECTS_S3_PREFIX: ${PLATYPUS_OBJECTS_S3_PREFIX:-}
+      PLATYPUS_OBJECTS_S3_PATH_STYLE: ${PLATYPUS_OBJECTS_S3_PATH_STYLE:-false}
+      PLATYPUS_OBJECTS_S3_ACCESS_KEY_ID: ${PLATYPUS_OBJECTS_S3_ACCESS_KEY_ID:-}
+      PLATYPUS_OBJECTS_S3_SECRET_ACCESS_KEY: ${PLATYPUS_OBJECTS_S3_SECRET_ACCESS_KEY:-}
+      PLATYPUS_OBJECTS_PRESIGN_TTL: ${PLATYPUS_OBJECTS_PRESIGN_TTL:-0s}
       # Telemetry export: each is off while empty. PLATYPUS_OBSERVABILITY=1
       # points them at the observability profile; set one explicitly to
       # use another backend instead (docs/observability.md).

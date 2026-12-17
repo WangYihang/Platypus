@@ -82,6 +82,9 @@ spec:
             {{- end }}
             - name: PLATYPUS_CA_KEK_FILE
               value: /run/secrets/platypus-kek/ca.kek
+            {{- if eq .Values.objectStorage.backend "s3" }}
+            {{- include "platypus.objectStorageEnv" . | nindent 12 }}
+            {{- end }}
             {{- if .Values.config }}
             - name: PLATYPUS_CONFIG
               value: /etc/platypus/config.yaml
