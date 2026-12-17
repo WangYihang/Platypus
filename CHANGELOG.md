@@ -219,13 +219,17 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   verifying every table's row count; a failed run changes nothing. Compose
   (`PLATYPUS_DATABASE_URL`) and Helm (`secrets.databaseUrl`) take an
   external/managed database URL; no production Postgres is bundled and the
-  chart stays at one replica (#425). The storage suite runs on SQLite and,
-  when a server or docker is available, again on PostgreSQL;
-  `scripts/task test -- postgres` makes the PostgreSQL pass mandatory.
+  chart stays at one replica (#425). The storage suite runs on SQLite and PostgreSQL in
+  every `go test` / `task check` (a `postgres:17` container is started via
+  Docker) and fails when PostgreSQL is unavailable unless
+  `PLATYPUS_SKIP_POSTGRES=1`; `scripts/task test -- postgres` runs only the
+  PostgreSQL pass.
 - **#438** Migration lint (`internal/storage/migrations/lint.sh`, run by
   `task lint`): new migrations may only add columns, tables and indexes —
   `DROP TABLE`/`DROP COLUMN`, `RENAME` and table rebuilds are rejected unless
-  marked `-- platypus:contract`. This is the first piece of zero-downtime
+  marked `-- platypus:contract`. It also rejects SQLite-only SQL in a shared
+  migration without a `.postgres.sql` sibling, orphan overrides and gaps or
+  duplicates in the numbering. This is the first piece of zero-downtime
   rolling upgrades (expand/contract migrations); the rule is documented in
   [docs/database.md](docs/database.md). Existing migrations are grandfathered.
 - **#420** Single-file deployment ([docs/quickstart.md](docs/quickstart.md)):

@@ -54,7 +54,9 @@ the pgx stdlib connector, so the repositories' SQLite-flavoured SQL runs
 unchanged on Postgres:
 
 - **Placeholders.** A statement with arguments is rebound `?` → `$1, $2, …`,
-  skipping string literals, quoted identifiers and comments. Statements
+  skipping string literals, quoted identifiers, comments and dollar-quoted
+  bodies; every other `?` is a parameter (so jsonb's `?` operators are not
+  usable from repository SQL). Statements
   without arguments (migration bodies, which contain dollar-quoted
   PL/pgSQL) pass through verbatim.
 - **Booleans.** The schema keeps SQLite's 0/1 integer flags, so `bool`
@@ -126,13 +128,33 @@ they match the index exactly. The coalescing `UPDATE` (count/last_at) does
 not touch the vector, as on SQLite. `unaccent` is a trusted extension
 (PG ≥ 13), created by the baseline.
 
-## 5. Destructive-migration lint (first piece of #438)
+## 5. Migration lint (first piece of #438) and drift guards
 
-`task lint` runs `internal/storage/migrations/lint.sh`: a new migration
-containing `DROP TABLE`, `DROP COLUMN`, `RENAME` or the SQLite rebuild idiom
-fails unless marked `-- platypus:contract`. Migrations up to 44 are
-grandfathered by `.lint-grandfathered`. The Postgres baseline is outside the
-checked directory (it is the one-off equivalent of grandfathered history).
+`task lint` runs `internal/storage/migrations/lint.sh`
+(`TestMigrationLint` covers it with fixtures under
+`internal/storage/testdata/migration-lint/`). It fails when:
+
+- a new migration contains `DROP TABLE`, `DROP COLUMN`, `RENAME` or the
+  SQLite rebuild idiom without a `-- platypus:contract` marker;
+- a shared migration after the baseline (≥ 45) uses a SQLite-only construct
+  (`INSERT OR`, `REPLACE INTO`, `AUTOINCREMENT`, `datetime(`, `strftime(`,
+  `julianday(`, `unixepoch(`, `PRAGMA`, `WITHOUT ROWID`, FTS5 / `USING fts`,
+  `GLOB`, backtick identifiers, the `DATETIME` / `BLOB` column types) and
+  has no `.postgres.sql` sibling — shared files run verbatim on both;
+- a `.postgres.sql` file has no base file, or a file name is malformed;
+- version numbers have gaps or duplicates.
+
+Migrations up to 44 are grandfathered by `.lint-grandfathered`. The Postgres
+baseline is outside the checked directory (it is the one-off equivalent of
+grandfathered history).
+
+The other guards: the storage suite runs on both backends in every
+`go test` / `task check` (§7) and fails when PostgreSQL is unavailable;
+`TestPostgresSchemaMatchesSQLite` is part of that run; the driver wrapper
+has unit tests (rebinding across quotes, comments and dollar quotes,
+argument conversion) and a PostgreSQL test that write transactions take
+the advisory lock and read-only ones do not. The contributor rules are in
+[docs/database.md](../database.md#writing-a-migration-that-works-on-both-databases).
 
 ## 6. Migration tool
 
@@ -149,13 +171,14 @@ data is refused unless `--truncate`.
 
 ## 7. Tests
 
-`internal/storage`'s `TestMain` (`pgtest.Main`) runs the suite on SQLite,
-then re-runs the test binary with `PLATYPUS_TEST_DB=postgres` against
-`PLATYPUS_TEST_POSTGRES_URL` or a throwaway `postgres:17` container (when
-`docker info` works), or prints a notice and skips. Each Postgres test gets
-its own database cloned from a migrated template (named by a hash of the
-migrations). `task test -- postgres` runs only the Postgres pass and fails
-without a server. Race tests run on both: concurrent coalescing, concurrent
+`internal/storage`'s `TestMain` (`pgtest.Main`) runs the suite on SQLite
+while the same test binary runs concurrently with `PLATYPUS_TEST_DB=postgres`
+against `PLATYPUS_TEST_POSTGRES_URL` or a throwaway `postgres:17` container
+it starts; the wall time stays that of the slower SQLite pass. With no
+server the run fails; `PLATYPUS_SKIP_POSTGRES=1` is the explicit, loudly
+warned opt-out for machines without Docker. Each Postgres test gets its own
+database cloned from a migrated template (named by a hash of the
+migrations). `task test -- postgres` runs only the Postgres pass. Race tests run on both: concurrent coalescing, concurrent
 single-use token redemption, concurrent creation of one active resumable job.
 
 ## 8. Deployment

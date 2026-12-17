@@ -81,6 +81,34 @@ unmarked destructive statement in any migration added after this rule landed
 (earlier migrations are grandfathered via the `.lint-grandfathered` manifest).
 This is the first piece of #438.
 
+### Writing a migration that works on both databases
+
+1. **Number.** Take the next free number after the highest file in
+   `internal/storage/migrations/`; the lint fails on gaps and duplicates.
+2. **Write portable SQL** in `NNNNNN_name.sql` where you can: `CREATE TABLE`,
+   `ALTER TABLE … ADD COLUMN`, `CREATE [UNIQUE] INDEX … [WHERE …]`,
+   `INSERT … ON CONFLICT DO NOTHING`, `CURRENT_TIMESTAMP`, with `TEXT`,
+   `BIGINT` (ids, counters, 0/1 flags) and `DOUBLE PRECISION` columns. A shared
+   file runs verbatim on PostgreSQL — nothing translates it — so timestamp
+   columns (`DATETIME` here, `TIMESTAMPTZ` there), binary columns (`BLOB` /
+   `BYTEA`), auto-increment ids and anything trigger- or FTS-related need an
+   override.
+3. **Otherwise add a `NNNNNN_name.postgres.sql` sibling** with the same version
+   and the PostgreSQL body. The lint rejects SQLite-only constructs in a shared
+   file that has no sibling: `INSERT OR …`, `REPLACE INTO`, `AUTOINCREMENT`,
+   `datetime(`/`strftime(`/`julianday(`/`unixepoch(`, `PRAGMA`,
+   `WITHOUT ROWID`, FTS5 / `USING fts…`, `GLOB`, backtick identifiers and the
+   `DATETIME` / `BLOB` types. A
+   `.postgres.sql` file without its base file fails too.
+4. **Stay additive** (above); a contract step needs `-- platypus:contract`.
+5. **Name reserved words** in double quotes (`"user"`, `"current_user"`).
+   Repository SQL is written once with `?` placeholders; every bare `?` is a
+   parameter on PostgreSQL, so jsonb's `?`/`?|`/`?&` operators are not
+   available (use `jsonb_exists()`).
+6. **Run both suites**: `go test ./internal/storage/` covers SQLite and
+   PostgreSQL, and `TestPostgresSchemaMatchesSQLite` fails when the two schemas
+   differ in tables, columns, indexes (unique / partial), triggers or seed rows.
+
 ## Full-text search parity
 
 Activity search (#427) uses SQLite FTS5 (word-prefix AND matching). The
@@ -132,17 +160,17 @@ possible.
 
 ## Testing against PostgreSQL
 
-`go test ./internal/storage/...` runs the storage suite on SQLite and then
-again on PostgreSQL: against `PLATYPUS_TEST_POSTGRES_URL` (a role that may
-create databases, e.g.
+`go test ./internal/storage/...` (and so `task check`) runs the storage suite
+on SQLite and, concurrently, on PostgreSQL: against
+`PLATYPUS_TEST_POSTGRES_URL` (a role that may create databases, e.g.
 `postgres://postgres:secret@127.0.0.1:5432/postgres?sslmode=disable`) or, when
-that is unset and `docker info` works, a throwaway `postgres:17` container
-(`PLATYPUS_TEST_POSTGRES_IMAGE` overrides the image). Without either the
-PostgreSQL pass is skipped with a notice (visible with `go test -v`), so
-`task check` passes without docker. `scripts/task test -- postgres` runs only
-the PostgreSQL pass (storage suite and `migrate-to-postgres`) and fails when no
-server is available. Each test gets its own database, cloned from a migrated
-template and dropped afterwards.
+that is unset, a throwaway `postgres:17` container the harness starts itself
+(`PLATYPUS_TEST_POSTGRES_IMAGE` overrides the image). **When neither works the
+run fails** — the backends must not drift silently. On a machine without Docker,
+`PLATYPUS_SKIP_POSTGRES=1` opts out with a loud warning; don't use it for a
+change that touches storage. `scripts/task test -- postgres` runs only the
+PostgreSQL pass (storage suite and `migrate-to-postgres`). Each test gets its
+own database, cloned from a migrated template and dropped afterwards.
 
 In tests, `storage.OpenTestDB` (via `newTestDB` / `newTestDBFile`) opens the
 backend of the current pass; tests of SQLite-only behaviour (query plans,

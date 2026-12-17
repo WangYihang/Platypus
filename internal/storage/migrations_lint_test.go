@@ -27,6 +27,7 @@ func TestMigrationLint(t *testing.T) {
 	want := map[string]string{
 		"bad_autoincrement":   "AUTOINCREMENT",
 		"bad_backtick":        "SQLite-only",
+		"bad_datetime_type":   "DATETIME",
 		"bad_drop_column":     "destructive",
 		"bad_duplicate":       "duplicate version",
 		"bad_gap":             "is missing",

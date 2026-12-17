@@ -39,8 +39,10 @@ grandfathered() {
 	[ -f "$manifest" ] && grep -qxF "$1" "$manifest"
 }
 
-# SQLite-only constructs (extended regex, matched case-insensitively).
-sqlite_only='insert[[:space:]]+or[[:space:]]|replace[[:space:]]+into|autoincrement|datetime[[:space:]]*\(|strftime[[:space:]]*\(|julianday[[:space:]]*\(|unixepoch[[:space:]]*\(|pragma[[:space:]]|without[[:space:]]+rowid|fts5|using[[:space:]]+fts|[[:space:]]glob[[:space:]]|`'
+# SQLite-only constructs (extended regex, matched case-insensitively),
+# including the DATETIME and BLOB column types (TIMESTAMPTZ / BYTEA on
+# PostgreSQL).
+sqlite_only='insert[[:space:]]+or[[:space:]]|replace[[:space:]]+into|autoincrement|datetime[[:space:]]*\(|strftime[[:space:]]*\(|julianday[[:space:]]*\(|unixepoch[[:space:]]*\(|pragma[[:space:]]|without[[:space:]]+rowid|fts5|using[[:space:]]+fts|[[:space:]]glob[[:space:]]|`|(^|[^[:alnum:]_])(datetime|blob)([^[:alnum:]_(]|$)'
 destructive='drop[[:space:]]+table|drop[[:space:]]+column|rename[[:space:]]+to|rename[[:space:]]+column'
 
 declare -A shared=() override=()

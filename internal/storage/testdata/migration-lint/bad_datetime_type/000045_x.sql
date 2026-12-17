@@ -1,0 +1,4 @@
+CREATE TABLE notes (
+  id TEXT PRIMARY KEY,
+  created_at DATETIME NOT NULL
+);
