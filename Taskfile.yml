@@ -859,6 +859,9 @@ tasks:
     cmds:
       - '{{.GO}} vet ./...'
       - '{{.GO_RUN_TOOL}} github.com/golangci/golangci-lint/v2/cmd/golangci-lint@{{.GOLANGCI_LINT_VERSION}} run ./...'
+      # Reject destructive statements in new migrations (first piece of #438,
+      # zero-downtime rolling upgrades); see docs/database.md.
+      - internal/storage/migrations/lint.sh
 
   _lint:desktop:
     internal: true
