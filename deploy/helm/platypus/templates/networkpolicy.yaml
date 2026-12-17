@@ -35,6 +35,16 @@ spec:
         {{- with .Values.networkPolicy.metricsFrom }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
+    {{- if eq (include "platypus.cluster" .) "true" }}
+    # The replica-to-replica channel: only the other replicas.
+    - ports:
+        - port: replica
+          protocol: TCP
+      from:
+        - podSelector:
+            matchLabels:
+              {{- include "platypus.selectorLabels" . | nindent 14 }}
+    {{- end }}
   {{- with .Values.networkPolicy.egress }}
   egress:
     {{- toYaml . | nindent 4 }}

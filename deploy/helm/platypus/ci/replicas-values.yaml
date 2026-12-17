@@ -1,0 +1,14 @@
+# Three replicas (docs/design/multi-replica.md): PostgreSQL and an
+# S3-compatible bucket shared by all of them, a replica secret you manage.
+replicaCount: 3
+secrets:
+  existingSecret: platypus-secrets
+cluster:
+  existingSecret: platypus-replica
+objectStorage:
+  backend: s3
+  s3:
+    endpoint: http://minio.minio:9000
+    bucket: platypus
+    pathStyle: true
+    existingSecret: platypus-s3

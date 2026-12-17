@@ -1,6 +1,5 @@
-{{- if ne (int .Values.replicaCount) 1 }}
-{{- fail "replicaCount must be 1: the server keeps its state in SQLite on one volume (phase 1)" }}
-{{- end }}
+{{- include "platypus.checkCluster" . }}
+{{- $cluster := eq (include "platypus.cluster" .) "true" }}
 {{- $fullname := include "platypus.fullname" . }}
 {{- $plain := eq (include "platypus.listenPlain" .) "true" }}
 {{- $traces := include "platypus.obs.tracesEndpoint" . }}
@@ -15,8 +14,12 @@ metadata:
   labels:
     {{- include "platypus.labels" . | nindent 4 }}
     app.kubernetes.io/component: server
+{{- /* A StatefulSet, also with several replicas: each replica keeps a
+stable id (its pod name, --replica-id), so a restarted replica reclaims
+the rows its previous run left at once, and its own volume for the
+recording spool; ordered rollouts suit the drain-based upgrade (#438). */}}
 spec:
-  replicas: 1
+  replicas: {{ .Values.replicaCount }}
   serviceName: {{ $fullname }}-ops
   podManagementPolicy: OrderedReady
   updateStrategy:
@@ -38,6 +41,10 @@ spec:
         {{- end }}
       annotations:
         checksum/config: {{ toYaml .Values.config | sha256sum }}
+        {{- if $cluster }}
+        # Replicas must agree on --cluster; a change restarts them all.
+        checksum/cluster: {{ toYaml .Values.cluster | sha256sum }}
+        {{- end }}
         {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
@@ -82,6 +89,29 @@ spec:
             {{- end }}
             - name: PLATYPUS_CA_KEK_FILE
               value: /run/secrets/platypus-kek/ca.kek
+            {{- if $cluster }}
+            # Multi-replica (docs/design/multi-replica.md): the pod name
+            # is the replica id, the pod IP the address the other
+            # replicas dial.
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: PLATYPUS_CLUSTER
+              value: "1"
+            - name: PLATYPUS_REPLICA_ID
+              value: $(POD_NAME)
+            - name: PLATYPUS_REPLICA_LISTEN
+              value: "0.0.0.0:{{ .Values.cluster.port }}"
+            - name: PLATYPUS_REPLICA_ADVERTISE
+              value: "$(POD_IP):{{ .Values.cluster.port }}"
+            - name: PLATYPUS_REPLICA_SECRET_FILE
+              value: /run/secrets/platypus-replica/replica-secret
+            {{- end }}
             {{- if eq .Values.objectStorage.backend "s3" }}
             {{- include "platypus.objectStorageEnv" . | nindent 12 }}
             {{- end }}
@@ -141,6 +171,11 @@ spec:
             - name: ops
               containerPort: {{ .Values.server.opsPort }}
               protocol: TCP
+            {{- if $cluster }}
+            - name: replica
+              containerPort: {{ .Values.cluster.port }}
+              protocol: TCP
+            {{- end }}
           {{- with .Values.startupProbe }}
           startupProbe:
             {{- toYaml . | nindent 12 }}
@@ -165,6 +200,11 @@ spec:
             - name: kek
               mountPath: /run/secrets/platypus-kek
               readOnly: true
+            {{- if $cluster }}
+            - name: replica-secret
+              mountPath: /run/secrets/platypus-replica
+              readOnly: true
+            {{- end }}
             {{- if .Values.config }}
             - name: config
               mountPath: /etc/platypus
@@ -181,6 +221,15 @@ spec:
             items:
               - key: {{ .Values.kek.secretKey }}
                 path: ca.kek
+        {{- if $cluster }}
+        - name: replica-secret
+          secret:
+            secretName: {{ include "platypus.replicaSecretName" . }}
+            defaultMode: 0440
+            items:
+              - key: {{ .Values.cluster.secretKey }}
+                path: replica-secret
+        {{- end }}
         {{- if .Values.config }}
         - name: config
           configMap:

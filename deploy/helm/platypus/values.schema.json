@@ -44,8 +44,31 @@
       "type": "array"
     },
     "replicaCount": {
-      "const": 1,
-      "description": "Phase 1 runs exactly one server (SQLite on one volume)."
+      "type": "integer",
+      "minimum": 1,
+      "description": "Server replicas. More than 1 needs PostgreSQL (secrets.databaseUrl or secrets.existingSecret) and objectStorage.backend s3 (docs/design/multi-replica.md)."
+    },
+    "cluster": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Run the server with --cluster even with one replica (on whenever replicaCount > 1)."
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "existingSecret": {
+          "type": "string"
+        },
+        "secretKey": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
     },
     "hostname": {
       "type": "string",
@@ -465,6 +488,12 @@
             "integer",
             "string"
           ]
+        },
+        "maxUnavailable": {
+          "type": [
+            "integer",
+            "string"
+          ]
         }
       },
       "additionalProperties": false
@@ -663,5 +692,67 @@
     "pyroscope": {
       "type": "object"
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "replicaCount": {
+            "minimum": 2
+          }
+        },
+        "required": [
+          "replicaCount"
+        ]
+      },
+      "then": {
+        "properties": {
+          "objectStorage": {
+            "properties": {
+              "backend": {
+                "const": "s3",
+                "description": "replicaCount > 1 needs the s3 object storage backend: local storage is not shared between replicas."
+              }
+            },
+            "required": [
+              "backend"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "cluster": {
+            "properties": {
+              "enabled": {
+                "const": true
+              }
+            },
+            "required": [
+              "enabled"
+            ]
+          }
+        },
+        "required": [
+          "cluster"
+        ]
+      },
+      "then": {
+        "properties": {
+          "objectStorage": {
+            "properties": {
+              "backend": {
+                "const": "s3"
+              }
+            },
+            "required": [
+              "backend"
+            ]
+          }
+        }
+      }
+    }
+  ]
 }

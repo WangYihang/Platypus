@@ -13,9 +13,33 @@ image:
   pullPolicy: IfNotPresent
 imagePullSecrets: []
 
-# Phase 1 runs exactly one server (SQLite on a ReadWriteOnce volume).
-# values.schema.json rejects any other value.
+# Server replicas. One works with any storage. More than one
+# (docs/design/multi-replica.md) needs PostgreSQL (secrets.databaseUrl,
+# or database-url in secrets.existingSecret) and objectStorage.backend
+# s3; the chart refuses to render otherwise. Agents and browsers may
+# land on any replica: requests for an agent are forwarded to the
+# replica holding its link, and one elected replica runs the background
+# jobs.
 replicaCount: 1
+
+# Multi-replica settings, used whenever replicaCount > 1 (or enabled).
+cluster:
+  # Run with --cluster even with one replica, e.g. to scale later
+  # without switching modes. Needs PostgreSQL and s3 like replicaCount > 1.
+  enabled: false
+  # Replica-to-replica channel (--replica-listen), reachable only by the
+  # other replicas (headless Service <fullname>-replicas and the
+  # NetworkPolicy). Encrypted and authenticated with the replica secret.
+  port: 9444
+  # A Secret you manage holding the shared replica secret (at least 32
+  # characters) under secretKey. Create it with:
+  #   kubectl create secret generic platypus-replica \
+  #     --from-literal=replica-secret="$(openssl rand -hex 32)"
+  # Without it the chart creates <fullname>-replica once, with a random
+  # secret, and keeps it across upgrades (lookup; use existingSecret
+  # with Argo CD or other `helm template` based tools).
+  existingSecret: ""
+  secretKey: replica-secret
 
 # The one public hostname for the Web UI, the API and agent links
 # (agents dial a WebSocket on /api/v1/agent/link on the same HTTPS
@@ -87,13 +111,13 @@ secrets:
   pyroscopePassword: ""
   # PostgreSQL connection URL (--database-url), for a high-availability
   # deployment. Empty keeps the single-file SQLite store on the
-  # persistence volume (the phase-1 default). The URL carries the
+  # persistence volume (one replica only). The URL carries the
   # password, so it goes through a Secret, not a plain env var.
   #
   # This chart does NOT bundle a production PostgreSQL: point this at a
   # managed database (RDS, Cloud SQL, …) or one run by an operator such
   # as CloudNativePG or the Zalando postgres-operator. See
-  # docs/database.md. replicaCount stays 1 until #425.
+  # docs/database.md. Required for replicaCount > 1.
   #   databaseUrl: postgres://platypus:pass@db.example:5432/platypus?sslmode=require
   databaseUrl: ""
 
@@ -261,8 +285,11 @@ networkPolicy:
 podDisruptionBudget:
   # With one replica a PDB either blocks node drains (minAvailable: 1,
   # the drain waits until you delete the pod yourself) or does nothing.
+  # With replicaCount > 1 a PDB is always rendered, with maxUnavailable
+  # below, so a node drain moves one replica at a time.
   enabled: false
   minAvailable: 1
+  maxUnavailable: 1
 
 metrics:
   # For the Prometheus Operator (kube-prometheus-stack). The bundled

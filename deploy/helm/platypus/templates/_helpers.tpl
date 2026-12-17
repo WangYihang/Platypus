@@ -79,6 +79,42 @@ app.kubernetes.io/part-of: platypus
 {{- default (printf "%s-secrets" (include "platypus.fullname" .)) .Values.secrets.existingSecret -}}
 {{- end -}}
 
+{{/*
+"true" when the server runs as one replica of a cluster (--cluster):
+replicaCount > 1 or cluster.enabled. It then needs PostgreSQL and s3,
+which platypus.checkCluster enforces.
+*/}}
+{{- define "platypus.cluster" -}}
+{{- if or (gt (int .Values.replicaCount) 1) .Values.cluster.enabled -}}true{{- end -}}
+{{- end -}}
+
+{{- define "platypus.replicaSecretName" -}}
+{{- default (printf "%s-replica" (include "platypus.fullname" .)) .Values.cluster.existingSecret -}}
+{{- end -}}
+
+{{/*
+Refuses a multi-replica deployment on storage that is not shared: the
+replicas share one PostgreSQL database and one S3 bucket. A database URL
+in secrets.existingSecret cannot be checked here; the server itself
+refuses to start without one.
+*/}}
+{{- define "platypus.checkCluster" -}}
+{{- if eq (include "platypus.cluster" .) "true" -}}
+{{- if not (or .Values.secrets.databaseUrl .Values.secrets.existingSecret) -}}
+{{- fail "replicaCount > 1 (or cluster.enabled) needs PostgreSQL: set secrets.databaseUrl, or database-url in secrets.existingSecret. SQLite is a single-server database." -}}
+{{- end -}}
+{{- if and .Values.secrets.databaseUrl (not (regexMatch "^postgres(ql)?://" .Values.secrets.databaseUrl)) -}}
+{{- fail "replicaCount > 1 (or cluster.enabled) needs secrets.databaseUrl to be a postgres:// URL" -}}
+{{- end -}}
+{{- if ne .Values.objectStorage.backend "s3" -}}
+{{- fail "replicaCount > 1 (or cluster.enabled) needs objectStorage.backend s3: local object storage is not shared between replicas" -}}
+{{- end -}}
+{{- if .Values.persistence.existingClaim -}}
+{{- fail "replicaCount > 1 (or cluster.enabled) cannot use persistence.existingClaim: every replica needs a volume of its own (leave it empty for the StatefulSet's volume claim template)" -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
 {{- define "platypus.tlsSecretName" -}}
 {{- default (printf "%s-tls" (include "platypus.fullname" .)) .Values.ingress.tls.secretName -}}
 {{- end -}}

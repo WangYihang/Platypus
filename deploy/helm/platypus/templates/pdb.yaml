@@ -1,4 +1,5 @@
-{{- if .Values.podDisruptionBudget.enabled }}
+{{- $multi := gt (int .Values.replicaCount) 1 }}
+{{- if or .Values.podDisruptionBudget.enabled $multi }}
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
@@ -7,7 +8,13 @@ metadata:
   labels:
     {{- include "platypus.labels" . | nindent 4 }}
 spec:
+  {{- if $multi }}
+  # Several replicas: a node drain moves them one at a time; each hands
+  # its agents to the others as it stops.
+  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  {{- else }}
   minAvailable: {{ .Values.podDisruptionBudget.minAvailable }}
+  {{- end }}
   selector:
     matchLabels:
       {{- include "platypus.selectorLabels" . | nindent 6 }}

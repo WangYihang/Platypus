@@ -58,3 +58,27 @@ spec:
       port: {{ .Values.server.opsPort }}
       targetPort: ops
       protocol: TCP
+{{- if eq (include "platypus.cluster" .) "true" }}
+---
+# The replica-to-replica channel (multi-replica): headless and
+# cluster-internal, never exposed. Replicas advertise their pod IP; this
+# Service names the port for the NetworkPolicy and for operators.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fullname }}-replicas
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "platypus.labels" . | nindent 4 }}
+    app.kubernetes.io/component: replicas
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    {{- include "platypus.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: replica
+      port: {{ .Values.cluster.port }}
+      targetPort: replica
+      protocol: TCP
+{{- end }}

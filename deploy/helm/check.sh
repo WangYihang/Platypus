@@ -51,7 +51,10 @@ refuse() {
 		exit 1
 	fi
 }
-refuse "replicaCount=2" --set replicaCount=2
+refuse "replicaCount=2 on SQLite and local storage" --set replicaCount=2
+refuse "replicaCount=2 on local storage" --set replicaCount=2 --set secrets.databaseUrl=postgres://u:p@db/platypus
+refuse "replicaCount=2 on SQLite" --set replicaCount=2 --set objectStorage.backend=s3
+refuse "replicaCount=0" --set replicaCount=0
 refuse "an unknown value" --set observability.typo=1
 refuse "an Ingress without hostname" --set ingress.enabled=true
 
