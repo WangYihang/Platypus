@@ -43,6 +43,21 @@ func (o *Options) Resolve() error {
 		return err
 	}
 	o.PyroscopePassword = pw
+	return o.resolveObjectsSecrets()
+}
+
+// resolveObjectsSecrets loads the S3 credential *_FILE settings.
+func (o *Options) resolveObjectsSecrets() error {
+	id, err := secretfile.Resolve("--objects-s3-access-key-id", o.ObjectsS3AccessKeyID, o.ObjectsS3AccessKeyIDFile)
+	if err != nil {
+		return err
+	}
+	o.ObjectsS3AccessKeyID = id
+	secret, err := secretfile.Resolve("--objects-s3-secret-access-key", o.ObjectsS3SecretAccessKey, o.ObjectsS3SecretAccessKeyFile)
+	if err != nil {
+		return err
+	}
+	o.ObjectsS3SecretAccessKey = secret
 	return nil
 }
 

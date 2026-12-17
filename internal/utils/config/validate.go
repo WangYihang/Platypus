@@ -37,6 +37,7 @@ func (o *Options) Check() error {
 		o.validateDurations,
 		o.validateAgentHostnames,
 		o.validateProfiling,
+		o.validateObjects,
 	}
 	var errs []error
 	for _, check := range checks {

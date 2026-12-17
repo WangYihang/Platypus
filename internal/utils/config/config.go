@@ -18,6 +18,12 @@
 //	recordings/                — terminal session captures (auto)
 //	releases/<channel>/...     — agent release artifacts (operator drops in)
 //	cert.pem + key.pem         — custom TLS leaf (optional; otherwise self-signed)
+//	release-cache/<version>/   — agent binaries fetched from the release (auto)
+//	plugin-artifacts/          — marketplace plugin artefacts (auto)
+//
+// recordings/, releases/, release-cache/ and plugin-artifacts/ are
+// object-store keys: with --objects-backend s3 they live in the bucket
+// instead (see ObjectsConfig and internal/objstore).
 //
 // Anything not in this list is admin-UI policy (TTLs, channels,
 // discovery toggles) and lives in the admin_settings DB table, not
@@ -116,6 +122,30 @@ type Options struct {
 	LLMAPIKeyFile string `name:"llm-api-key-file" env:"PLATYPUS_LLM_API_KEY_FILE" placeholder:"PATH" help:"Read --llm-api-key from this file (trailing newline trimmed). Mutually exclusive with --llm-api-key."`
 
 	LLMModel string `name:"llm-model" env:"PLATYPUS_LLM_MODEL" default:"gpt-4o-mini" placeholder:"NAME" help:"Model name sent to --llm-base-url."`
+
+	// --- Object storage ------------------------------------------------
+
+	ObjectsBackend string `name:"objects-backend" env:"PLATYPUS_OBJECTS_BACKEND" default:"local" enum:"local,s3" placeholder:"BACKEND" help:"Where large files live (terminal recordings, cached agent binaries and release manifests, operator-published agent releases, marketplace plugin artefacts): local keeps them under --data-dir; s3 keeps them in an S3-compatible bucket (AWS S3, MinIO, Cloudflare R2, ...) so several server replicas can share them. Copy existing files across with 'platypus-server objects migrate --to s3' before switching. See docs/object-storage.md."`
+
+	ObjectsS3Endpoint string `name:"objects-s3-endpoint" env:"PLATYPUS_OBJECTS_S3_ENDPOINT" placeholder:"URL" help:"S3 service URL, e.g. https://s3.eu-west-1.amazonaws.com, http://minio:9000 or https://<account>.r2.cloudflarestorage.com. A bare host[:port] means https. Empty is AWS S3."`
+
+	ObjectsS3Region string `name:"objects-s3-region" env:"PLATYPUS_OBJECTS_S3_REGION" placeholder:"REGION" help:"Bucket region (e.g. eu-west-1; auto for R2). Empty lets the client discover it."`
+
+	ObjectsS3Bucket string `name:"objects-s3-bucket" env:"PLATYPUS_OBJECTS_S3_BUCKET" placeholder:"NAME" help:"Bucket for --objects-backend s3. It must exist; the server checks it at startup and does not create it."`
+
+	ObjectsS3Prefix string `name:"objects-s3-prefix" env:"PLATYPUS_OBJECTS_S3_PREFIX" placeholder:"PREFIX" help:"Key prefix inside the bucket, so one bucket can hold several deployments (e.g. platypus/prod)."`
+
+	ObjectsS3PathStyle bool `name:"objects-s3-path-style" env:"PLATYPUS_OBJECTS_S3_PATH_STYLE" help:"Use path-style requests (http://host/bucket/key). MinIO and most self-hosted services need it; AWS S3 and R2 do not."`
+
+	ObjectsS3AccessKeyID string `name:"objects-s3-access-key-id" env:"PLATYPUS_OBJECTS_S3_ACCESS_KEY_ID" placeholder:"ID" help:"Static access key id. With neither this nor --objects-s3-secret-access-key the standard AWS chain is used: AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY, the shared credentials file, then the instance or pod identity (EC2, ECS, EKS IRSA)."`
+
+	ObjectsS3AccessKeyIDFile string `name:"objects-s3-access-key-id-file" env:"PLATYPUS_OBJECTS_S3_ACCESS_KEY_ID_FILE" placeholder:"PATH" help:"Read --objects-s3-access-key-id from this file (trailing newline trimmed). Mutually exclusive with --objects-s3-access-key-id."`
+
+	ObjectsS3SecretAccessKey string `name:"objects-s3-secret-access-key" env:"PLATYPUS_OBJECTS_S3_SECRET_ACCESS_KEY" secret:"true" placeholder:"KEY" help:"Static secret access key, set together with --objects-s3-access-key-id."`
+
+	ObjectsS3SecretAccessKeyFile string `name:"objects-s3-secret-access-key-file" env:"PLATYPUS_OBJECTS_S3_SECRET_ACCESS_KEY_FILE" placeholder:"PATH" help:"Read --objects-s3-secret-access-key from this file (trailing newline trimmed). Mutually exclusive with --objects-s3-secret-access-key."`
+
+	ObjectsPresignTTL time.Duration `name:"objects-presign-ttl" env:"PLATYPUS_OBJECTS_PRESIGN_TTL" default:"0s" placeholder:"DURATION" help:"With --objects-backend s3, answer recording downloads (the Download button) with a redirect to a presigned bucket URL valid this long, so the bytes do not pass through the server. The browser must be able to reach the bucket endpoint. 0 (the default) streams every download through the server. At most 168h."`
 
 	// --- CA key-encryption-key ----------------------------------------
 
