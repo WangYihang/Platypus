@@ -194,19 +194,23 @@ func (r *SecurityScansRepo) Save(ctx context.Context, scan *SecurityScan, findin
 
 	// Point the host at its newest remaining scan. Done after the prune
 	// so the pointer can never name a deleted scan; an index seek on
-	// (host_id, started_at_unix DESC).
+	// (host_id, started_at_unix DESC). Among scans that started in the
+	// same second the last one saved wins: the scan being saved, else
+	// the one the pointer already names (portable stand-ins for SQLite's
+	// rowid order, which PostgreSQL does not have).
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO host_security_latest_scans (host_id, project_id, scan_id, started_at_unix)
 		SELECT host_id, project_id, id, started_at_unix
 		  FROM host_security_scans
 		 WHERE host_id = ?
-		 ORDER BY started_at_unix DESC, rowid DESC
+		 ORDER BY started_at_unix DESC, (id = ?) DESC,
+		          (id = (SELECT scan_id FROM host_security_latest_scans WHERE host_id = ?)) DESC
 		 LIMIT 1
 		ON CONFLICT(host_id) DO UPDATE SET
 		   project_id      = excluded.project_id,
 		   scan_id         = excluded.scan_id,
 		   started_at_unix = excluded.started_at_unix`,
-		scan.HostID,
+		scan.HostID, scan.ID, scan.HostID,
 	); err != nil {
 		return fmt.Errorf("security_scans: update latest pointer: %w", err)
 	}
@@ -512,12 +516,16 @@ func scanFindingRow(row interface{ Scan(...any) error }) (*SecurityFinding, erro
 	return &f, nil
 }
 
-// latestScanRow breaks started_at ties the way the latest-scan pointer
-// does (last saved wins), so the host tab and the fleet summary agree.
+// latestScanRow breaks started_at ties in favour of the scan the
+// latest-scan pointer names (last saved wins), so the host tab and the
+// fleet summary agree.
 func (r *SecurityScansRepo) latestScanRow(ctx context.Context, hostID string) (*SecurityScan, error) {
 	row := r.db.QueryRowContext(ctx,
-		scanSelectColumns+` FROM host_security_scans WHERE host_id = ? ORDER BY started_at_unix DESC, rowid DESC LIMIT 1`,
-		hostID,
+		scanSelectColumns+` FROM host_security_scans WHERE host_id = ?
+		 ORDER BY started_at_unix DESC,
+		          (id = (SELECT scan_id FROM host_security_latest_scans WHERE host_id = ?)) DESC
+		 LIMIT 1`,
+		hostID, hostID,
 	)
 	s, err := scanScanRow(row)
 	if err != nil {

@@ -8,8 +8,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
-	sqlite3 "modernc.org/sqlite"
-	sqlite3lib "modernc.org/sqlite/lib"
 
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -244,15 +242,7 @@ func (h *UsersHandler) Delete(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 
-// isUniqueViolation inspects a modernc.org/sqlite driver error and returns
-// true iff it represents a UNIQUE constraint failure. Used to map
-// username collisions to 409 Conflict instead of 500.
-func isUniqueViolation(err error) bool {
-	var sqliteErr *sqlite3.Error
-	if !errors.As(err, &sqliteErr) {
-		return false
-	}
-	code := sqliteErr.Code()
-	return code == sqlite3lib.SQLITE_CONSTRAINT_UNIQUE ||
-		code == sqlite3lib.SQLITE_CONSTRAINT_PRIMARYKEY
-}
+// isUniqueViolation reports a UNIQUE / PRIMARY KEY failure on either
+// database backend. Used to map username collisions to 409 Conflict
+// instead of 500.
+func isUniqueViolation(err error) bool { return storage.IsUniqueViolation(err) }

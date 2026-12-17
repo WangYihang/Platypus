@@ -11,27 +11,22 @@ import (
 
 func newTestDB(t *testing.T) *storage.DB {
 	t.Helper()
-	db, err := storage.Open(":memory:")
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
-	t.Cleanup(func() { db.Close() })
-	return db
+	return storage.OpenTestDB(t, ":memory:")
 }
 
-// newTestDBFile opens a temp-file SQLite database. Required for tests
-// that exercise multiple connections concurrently — the modernc.org
-// driver's ":memory:" gives each pool connection its own database, so
-// concurrent writes see "no such table" on the unmigrated siblings.
+// newTestDBFile opens a temp-file SQLite database (or a Postgres one, see
+// storage.OpenTestDB). Tests that exercise several connections
+// concurrently use it: a file database runs them in WAL mode, where the
+// shared-cache ":memory:" database would serialise on table locks.
 func newTestDBFile(t *testing.T) *storage.DB {
 	t.Helper()
-	dir := t.TempDir()
-	db, err := storage.Open(dir + "/test.db")
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
-	t.Cleanup(func() { db.Close() })
-	return db
+	return storage.OpenTestDB(t, t.TempDir()+"/test.db")
+}
+
+// sameTime compares two timestamps at the precision both backends store:
+// PostgreSQL keeps microseconds (the driver truncates), SQLite more.
+func sameTime(a, b time.Time) bool {
+	return a.Truncate(time.Microsecond).Equal(b.Truncate(time.Microsecond))
 }
 
 func seedUser(t *testing.T, db *storage.DB, username string, role user.Role) *user.User {

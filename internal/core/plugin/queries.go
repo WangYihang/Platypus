@@ -75,12 +75,11 @@ func (c *Catalog) Search(ctx context.Context, q string) ([]PluginRow, error) {
 	if q == "" {
 		rows, err = c.db.QueryContext(ctx, baseQuery+` ORDER BY name`)
 	} else {
-		// LIKE on lowercase name. SQLite's LIKE is case-insensitive
-		// for ASCII by default; for unicode-correctness this would
-		// want LOWER(name) LIKE LOWER(?), but the manifests' name
-		// fields are ASCII in practice.
+		// Case-insensitive substring match. LOWER on both sides
+		// because SQLite's LIKE ignores ASCII case and PostgreSQL's
+		// does not.
 		rows, err = c.db.QueryContext(ctx,
-			baseQuery+` AND name LIKE ? ORDER BY name`, "%"+q+"%")
+			baseQuery+` AND LOWER(name) LIKE LOWER(?) ORDER BY name`, "%"+q+"%")
 	}
 	if err != nil {
 		return nil, err

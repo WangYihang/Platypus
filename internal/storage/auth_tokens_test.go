@@ -12,11 +12,7 @@ import (
 
 func newAuthDB(t *testing.T) *storage.DB {
 	t.Helper()
-	db, err := storage.Open(":memory:")
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := storage.OpenTestDB(t, ":memory:")
 	return db
 }
 

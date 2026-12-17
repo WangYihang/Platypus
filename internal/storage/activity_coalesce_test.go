@@ -337,6 +337,9 @@ func TestActivities_SearchFTSStaysInSync(t *testing.T) {
 	if n := search("beta"); n != 0 {
 		t.Fatalf("after delete: beta hits = %d; want 0", n)
 	}
+	if storage.OnPostgres() {
+		return // the search document is a column of the row: no index to leak
+	}
 	var idx int
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM activities_fts WHERE activities_fts MATCH 'etc'`).Scan(&idx); err != nil {
 		t.Fatalf("fts count: %v", err)
@@ -351,10 +354,14 @@ func TestActivities_CountCapped(t *testing.T) {
 	ctx := context.Background()
 	// Bulk insert past the cap in one statement; Record would take
 	// a while for 10k rows.
+	now := `strftime('%Y-%m-%dT%H:%M:%fZ','now')`
+	if storage.OnPostgres() {
+		now = `now()`
+	}
 	if _, err := db.ExecContext(ctx, `
 		WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
 		INSERT INTO activities (at, actor_type, category, action, outcome, meta)
-		SELECT strftime('%Y-%m-%dT%H:%M:%fZ','now'), 'system', 'command', 'command.exec', 'success', '{"n":"bulk"}' FROM n`,
+		SELECT `+now+`, 'system', 'command', 'command.exec', 'success', '{"n":"bulk"}' FROM n`,
 		storage.ActivityCountCap+5); err != nil {
 		t.Fatalf("bulk insert: %v", err)
 	}
@@ -380,6 +387,7 @@ func TestActivities_CountCapped(t *testing.T) {
 // The "latest open row for this key" lookup must be an index seek on
 // the partial coalescing index, not a scan of the log.
 func TestActivities_CoalesceLookupUsesIndex(t *testing.T) {
+	storage.SkipOnPostgres(t, "EXPLAIN QUERY PLAN is SQLite's")
 	db := newTestDB(t)
 	rows, err := db.QueryContext(context.Background(), `
 		EXPLAIN QUERY PLAN

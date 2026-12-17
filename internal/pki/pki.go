@@ -149,7 +149,7 @@ func (s *Service) createCA(ctx context.Context, projectID, createdBy string) (*s
 		// Two admins racing to mint a CA could both land here; the
 		// PRIMARY KEY violation tells us the other one won, and we
 		// simply return their row.
-		if isUniqueViolation(err) {
+		if storage.IsUniqueViolation(err) {
 			return s.db.ProjectCA().Get(ctx, projectID)
 		}
 		return nil, fmt.Errorf("pki: persist CA: %w", err)
@@ -640,17 +640,4 @@ func (s *Service) BuildCRL(ctx context.Context, projectID string) ([]byte, error
 		NextUpdate:                now.Add(24 * time.Hour),
 	}
 	return x509.CreateRevocationList(rand.Reader, tmpl, caCert, caPriv)
-}
-
-// isUniqueViolation mirrors the helper in internal/storage.
-func isUniqueViolation(err error) bool {
-	if err == nil {
-		return false
-	}
-	return containsUnique(err.Error())
-}
-
-func containsUnique(s string) bool {
-	return len(s) > 0 && (s == "UNIQUE constraint failed" ||
-		(len(s) >= 24 && s[:24] == "UNIQUE constraint failed"))
 }

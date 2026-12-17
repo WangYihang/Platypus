@@ -92,6 +92,9 @@ func TestListDue_ReadsOnlyDueRows(t *testing.T) {
 	}
 
 	// The plan seeks the partial due index and needs no sort step.
+	if storage.OnPostgres() {
+		return // EXPLAIN QUERY PLAN is SQLite's
+	}
 	plan := queryPlan(t, db, `
 		EXPLAIN QUERY PLAN
 		SELECT id, agent_id, state, next_run_at FROM resumable_jobs
@@ -108,6 +111,7 @@ func TestListDue_ReadsOnlyDueRows(t *testing.T) {
 // TestPanelQuery_UsesAgentPluginMethodIndex proves the per-host/plugin/
 // method panel query seeks its dedicated index (#432).
 func TestPanelQuery_UsesAgentPluginMethodIndex(t *testing.T) {
+	storage.SkipOnPostgres(t, "EXPLAIN QUERY PLAN is SQLite's")
 	db := newTestDB(t)
 	plan := queryPlan(t, db, `
 		EXPLAIN QUERY PLAN

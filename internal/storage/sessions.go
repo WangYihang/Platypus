@@ -38,7 +38,7 @@ type SessionRepo struct{ db *sql.DB }
 func (r *SessionRepo) Insert(ctx context.Context, s *Session) error {
 	_, err := r.db.ExecContext(ctx, `
 		INSERT INTO sessions
-		  (id, project_id, ingress_addr, host_id, alias, user, remote_addr,
+		  (id, project_id, ingress_addr, host_id, alias, "user", remote_addr,
 		   version, python2, python3, interfaces_json, group_dispatch,
 		   connected_at, disconnected_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
@@ -237,7 +237,7 @@ func (r *SessionRepo) SetGroupDispatch(ctx context.Context, id string, on bool) 
 }
 
 const sessionSelect = `
-	SELECT id, project_id, ingress_addr, host_id, alias, user, remote_addr,
+	SELECT id, project_id, ingress_addr, host_id, alias, "user", remote_addr,
 	       version, python2, python3, interfaces_json, group_dispatch,
 	       connected_at, disconnected_at
 	  FROM sessions`

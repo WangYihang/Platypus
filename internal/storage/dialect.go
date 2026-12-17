@@ -48,31 +48,56 @@ func (postgresDialect) Name() string { return dialectPostgres }
 func (postgresDialect) Now() string  { return "extract(epoch from now())::bigint" }
 
 // Rebind turns the '?' placeholders used throughout the repositories into
-// PostgreSQL's $1, $2, … Positional order is preserved. Any '?' that falls
-// inside a single-quoted string literal is passed through untouched so a
-// literal question mark in data or a jsonb path operator is not mangled.
+// PostgreSQL's $1, $2, … Positional order is preserved. A '?' inside a
+// single-quoted string literal, a double-quoted identifier, a -- line
+// comment or a /* block comment */ is passed through untouched, and an
+// apostrophe inside a comment does not start a string.
 func (postgresDialect) Rebind(q string) string {
 	var b strings.Builder
 	b.Grow(len(q) + 8)
-	inString := false
 	arg := 0
-	for i := 0; i < len(q); i++ {
-		c := q[i]
-		switch {
-		case c == '\'':
-			// Toggle string state; '' (an escaped quote) stays "in string"
-			// because it toggles twice.
-			inString = !inString
-			b.WriteByte(c)
-		case c == '?' && !inString:
+	for i := 0; i < len(q); {
+		if end := skipSQLSpan(q, i); end > i {
+			b.WriteString(q[i:end])
+			i = end
+			continue
+		}
+		if q[i] == '?' {
 			arg++
 			b.WriteByte('$')
 			b.WriteString(itoa(arg))
-		default:
-			b.WriteByte(c)
+		} else {
+			b.WriteByte(q[i])
 		}
+		i++
 	}
 	return b.String()
+}
+
+// skipSQLSpan returns the end of the quoted string, quoted identifier or
+// comment starting at q[i], or i when none starts there. An unterminated
+// span runs to the end of q.
+func skipSQLSpan(q string, i int) int {
+	switch {
+	case q[i] == '\'' || q[i] == '"':
+		// A doubled quote ('' or "") is an escaped quote: the scan simply
+		// closes and immediately reopens the span.
+		if j := strings.IndexByte(q[i+1:], q[i]); j >= 0 {
+			return i + 1 + j + 1
+		}
+		return len(q)
+	case strings.HasPrefix(q[i:], "--"):
+		if j := strings.IndexByte(q[i:], '\n'); j >= 0 {
+			return i + j
+		}
+		return len(q)
+	case strings.HasPrefix(q[i:], "/*"):
+		if j := strings.Index(q[i+2:], "*/"); j >= 0 {
+			return i + 2 + j + 2
+		}
+		return len(q)
+	}
+	return i
 }
 
 // itoa is a tiny allocation-free positive-int formatter for Rebind's hot
@@ -101,4 +126,13 @@ func dialectForURL(url string) (Dialect, bool) {
 	default:
 		return sqliteDialect{}, true
 	}
+}
+
+// dialectOf names db's backend. A DB built without a Dialect (tests that
+// wrap a raw SQLite handle) is SQLite.
+func dialectOf(db *DB) string {
+	if db == nil || db.Dialect == nil {
+		return dialectSQLite
+	}
+	return db.Dialect.Name()
 }

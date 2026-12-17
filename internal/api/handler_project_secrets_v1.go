@@ -105,7 +105,7 @@ func (h *ProjectSecretsHandler) Create(c *gin.Context) {
 		projectID, req.Name, req.Description, claims.UserID, plaintext,
 	)
 	if err != nil {
-		if strings.Contains(err.Error(), "idx_project_secrets_active_name") || strings.Contains(err.Error(), "UNIQUE") {
+		if storage.IsUniqueViolation(err) {
 			h.audit(c, "project_secret.create", "", projectID, req.Name, "denied", "duplicate name")
 			c.JSON(http.StatusConflict, gin.H{
 				"error": "a secret with that name is already active in this project (revoke the old one first)",

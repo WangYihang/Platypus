@@ -17,15 +17,15 @@ func TestQuerySpansOnlyInsideATrace(t *testing.T) {
 	t.Cleanup(func() { _ = tp.Shutdown(context.Background()) })
 	otel.SetTracerProvider(tp)
 
-	db, err := Open(":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := openTestDB(t, ":memory:")
 	exp.Reset()
+	wantSystem := "sqlite"
+	if onPostgres() {
+		wantSystem = "postgresql"
+	}
 
 	var n int
-	if err := db.QueryRowContext(context.Background(), "SELECT ?", 41).Scan(&n); err != nil {
+	if err := db.QueryRowContext(context.Background(), "SELECT CAST(? AS INTEGER)", 41).Scan(&n); err != nil {
 		t.Fatal(err)
 	}
 	if got := len(exp.GetSpans()); got != 0 {
@@ -33,7 +33,7 @@ func TestQuerySpansOnlyInsideATrace(t *testing.T) {
 	}
 
 	ctx, parent := tp.Tracer("test").Start(context.Background(), "request")
-	if err := db.QueryRowContext(ctx, "SELECT ?", "secret-arg").Scan(new(string)); err != nil {
+	if err := db.QueryRowContext(ctx, "SELECT CAST(? AS TEXT)", "secret-arg").Scan(new(string)); err != nil {
 		t.Fatal(err)
 	}
 	parent.End()
@@ -47,7 +47,7 @@ func TestQuerySpansOnlyInsideATrace(t *testing.T) {
 			if kv.Value.String() == "secret-arg" {
 				t.Errorf("span %s carries a bound argument (%s)", s.Name, kv.Key)
 			}
-			if kv.Key == "db.system.name" && kv.Value.AsString() != "sqlite" {
+			if kv.Key == "db.system.name" && kv.Value.AsString() != wantSystem {
 				t.Errorf("db.system.name = %s", kv.Value.AsString())
 			}
 		}

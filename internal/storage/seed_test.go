@@ -12,11 +12,7 @@ import (
 // subsequent calls without error or duplicate inserts. Idempotency is
 // the contract the server main relies on across restarts.
 func TestEnsureSystemUser_Idempotent(t *testing.T) {
-	db, err := storage.Open(":memory:")
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := storage.OpenTestDB(t, ":memory:")
 
 	ctx := context.Background()
 
@@ -47,11 +43,7 @@ func TestEnsureSystemUser_Idempotent(t *testing.T) {
 // DefaultProjectID so cfg.Mesh.ProjectID = "default" resolves to it,
 // and whose created_by FK points at the system user.
 func TestEnsureDefaultProject_FKAndIdempotent(t *testing.T) {
-	db, err := storage.Open(":memory:")
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := storage.OpenTestDB(t, ":memory:")
 
 	ctx := context.Background()
 
@@ -83,7 +75,7 @@ func TestEnsureDefaultProject_FKAndIdempotent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("EnsureDefaultProject (second): %v", err)
 	}
-	if !p1.CreatedAt.Equal(p2.CreatedAt) {
+	if !sameTime(p1.CreatedAt, p2.CreatedAt) {
 		t.Fatalf("created_at changed between calls: %v vs %v", p1.CreatedAt, p2.CreatedAt)
 	}
 }
@@ -93,11 +85,7 @@ func TestEnsureDefaultProject_FKAndIdempotent(t *testing.T) {
 // flip that check — if it did, the /bootstrap tab would 409 on a
 // brand-new install.
 func TestSystemUserHiddenFromListAndCount(t *testing.T) {
-	db, err := storage.Open(":memory:")
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := storage.OpenTestDB(t, ":memory:")
 
 	ctx := context.Background()
 	if _, err := storage.EnsureSystemUser(ctx, db); err != nil {
@@ -131,13 +119,9 @@ func TestSystemUserHiddenFromListAndCount(t *testing.T) {
 // which EnsureSystemUser/EnsureDefaultProject rely on to distinguish
 // "create it" from "real error" branches.
 func TestGetByID_NotFoundSentinel(t *testing.T) {
-	db, err := storage.Open(":memory:")
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := storage.OpenTestDB(t, ":memory:")
 
-	_, err = db.Users().GetByID(context.Background(), "nope")
+	_, err := db.Users().GetByID(context.Background(), "nope")
 	if !errors.Is(err, storage.ErrNotFound) {
 		t.Fatalf("err = %v; want ErrNotFound", err)
 	}

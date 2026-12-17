@@ -51,7 +51,7 @@ func TestHostRepo_UpsertByMachineID_MergesRepeatedCalls(t *testing.T) {
 	if h2.ID != h1.ID {
 		t.Fatalf("upsert created a new row: h1=%s h2=%s", h1.ID, h2.ID)
 	}
-	if !h2.FirstSeenAt.Equal(h1.FirstSeenAt) {
+	if !sameTime(h2.FirstSeenAt, h1.FirstSeenAt) {
 		t.Fatalf("first_seen_at drifted: %v vs %v", h2.FirstSeenAt, h1.FirstSeenAt)
 	}
 	if !h2.LastSeenAt.After(h1.LastSeenAt) {
@@ -200,7 +200,7 @@ func TestHostRepo_TouchLastSeen(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetByAgentID: %v", err)
 	}
-	if !got.LastSeenAt.Equal(t1) {
+	if !sameTime(got.LastSeenAt, t1) {
 		t.Fatalf("after touch: LastSeenAt = %v; want %v", got.LastSeenAt, t1)
 	}
 

@@ -170,8 +170,11 @@ func (r *ResumableJobsRepo) Create(ctx context.Context, j *ResumableJob) error {
 		j.PauseMs, j.Error, j.ScheduleID, j.CreatedBy, j.CreatedAt, j.UpdatedAt, j.NextRunAt, nullableMs(j.FinishedAt),
 		j.Result,
 	)
-	if err != nil && strings.Contains(err.Error(), "UNIQUE constraint failed") &&
-		strings.Contains(err.Error(), "resumable_jobs.agent_id") {
+	// The one-active-job rule is the partial unique index
+	// idx_resumable_jobs_one_active, which makes concurrent Creates safe
+	// on both backends; SQLite names it by its columns.
+	if what, ok := uniqueViolation(err); ok &&
+		(what == "idx_resumable_jobs_one_active" || strings.Contains(what, "resumable_jobs.agent_id")) {
 		return ErrActiveJobExists
 	}
 	if err != nil {

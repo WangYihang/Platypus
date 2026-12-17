@@ -130,7 +130,7 @@ func (h *EnrollmentPresetsHandler) Create(c *gin.Context) {
 		// SQLite's UNIQUE error doesn't get a distinct sentinel here, so
 		// best-effort match: the index name is the only stable string we
 		// can rely on across drivers.
-		if strings.Contains(err.Error(), "idx_enrollment_presets_name") || strings.Contains(err.Error(), "UNIQUE") {
+		if storage.IsUniqueViolation(err) {
 			h.audit(c, "enrollment_preset.create", id, projectID, req, "denied", "duplicate name")
 			c.JSON(http.StatusConflict, gin.H{"error": "a preset with that name already exists in this project"})
 			return
@@ -220,7 +220,7 @@ func (h *EnrollmentPresetsHandler) Update(c *gin.Context) {
 	existing.UpdatedAt = time.Now().UTC()
 
 	if err := h.db.EnrollmentPresets().Update(c.Request.Context(), existing); err != nil {
-		if strings.Contains(err.Error(), "idx_enrollment_presets_name") || strings.Contains(err.Error(), "UNIQUE") {
+		if storage.IsUniqueViolation(err) {
 			h.audit(c, "enrollment_preset.update", presetID, projectID, req, "denied", "duplicate name")
 			c.JSON(http.StatusConflict, gin.H{"error": "a preset with that name already exists in this project"})
 			return

@@ -273,11 +273,7 @@ func assertMatchesLegacy(t *testing.T, db *DB, fx securityFixture, snap legacySn
 // pointer-based queries exactly as the old per-row-subquery queries
 // return them on the same data.
 func TestSecurityLatest_SaveMatchesLegacyQueries(t *testing.T) {
-	db, err := Open(":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := openTestDB(t, ":memory:")
 	fx := seedSecurityFixture(t, db, func(scan *SecurityScan, findings []*SecurityFinding) {
 		if err := db.SecurityScans().Save(context.Background(), scan, findings); err != nil {
 			t.Fatalf("Save: %v", err)
@@ -367,11 +363,8 @@ func assertPlan(t *testing.T, name, plan string, indexes ...string) {
 }
 
 func TestSecurityLatest_QueryPlansUseIndexes(t *testing.T) {
-	db, err := Open(":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	skipOnPostgres(t, "EXPLAIN QUERY PLAN is SQLite's")
+	db := openTestDB(t, ":memory:")
 	// ANALYZE-free plans: what a fresh install gets.
 	cursor := encodeFindingCursor(&SecurityFinding{ID: "x", Severity: SeverityHigh, ScannedAtUnix: 5})
 	for name, filter := range map[string]ListFindingsFilter{
@@ -401,11 +394,7 @@ func TestSecurityLatest_QueryPlansUseIndexes(t *testing.T) {
 // The pointer follows the newest scan by started_at, not the last one
 // saved, survives retention, and goes away with the host.
 func TestSecurityLatest_PointerMaintainedBySave(t *testing.T) {
-	db, err := Open(":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := openTestDB(t, ":memory:")
 	ctx := context.Background()
 	fx := seedSecurityFixture(t, db, func(*SecurityScan, []*SecurityFinding) {})
 	host := fx.hosts[0]

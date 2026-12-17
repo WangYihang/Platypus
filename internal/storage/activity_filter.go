@@ -8,8 +8,8 @@ import (
 // activityWhere turns a filter (minus Limit and Cursor) into WHERE
 // predicates and their arguments. List and Count share it so the
 // header total always matches the listing.
-func activityWhere(f ActivityFilter) ([]string, []any) {
-	w := &whereBuilder{}
+func activityWhere(f ActivityFilter, dialect string) ([]string, []any) {
+	w := &whereBuilder{dialect: dialect}
 	w.project(f.ProjectID, f.IncludeGlobal)
 	w.in("category", f.Categories)
 	w.in("action", f.Actions)
@@ -30,8 +30,9 @@ func activityWhere(f ActivityFilter) ([]string, []any) {
 }
 
 type whereBuilder struct {
-	where []string
-	args  []any
+	dialect string
+	where   []string
+	args    []any
 }
 
 func (w *whereBuilder) add(clause string, args ...any) {
@@ -74,19 +75,46 @@ func (w *whereBuilder) project(pid *string, includeGlobal bool) {
 }
 
 // search narrows to rows whose action, target_label or meta match the
-// free-text query in the activities_fts index. The FTS subquery yields
-// only the matching rowids, so the cost follows the matches rather than
-// the table size. A query with no searchable term matches nothing.
+// free-text query. On SQLite that is the activities_fts FTS5 index: the
+// subquery yields only the matching rowids, so the cost follows the
+// matches rather than the table size. On PostgreSQL it is the GIN-indexed
+// activities.search_vec tsvector, queried with the same semantics (see
+// tsMatchQuery). A query with no searchable term matches nothing.
 func (w *whereBuilder) search(s string) {
 	if strings.TrimSpace(s) == "" {
 		return
 	}
-	q := ftsMatchQuery(s)
-	if q == "" {
-		w.add(`0`)
+	if w.dialect == dialectPostgres {
+		if q := tsMatchQuery(s); q != "" {
+			w.add(`search_vec @@ to_tsquery('simple', lower(unaccent(?)))`, q)
+			return
+		}
+	} else if q := ftsMatchQuery(s); q != "" {
+		w.add(`id IN (SELECT rowid FROM activities_fts WHERE activities_fts MATCH ?)`, q)
 		return
 	}
-	w.add(`id IN (SELECT rowid FROM activities_fts WHERE activities_fts MATCH ?)`, q)
+	w.add(`1 = 0`)
+}
+
+// tsMatchQuery is ftsMatchQuery for a PostgreSQL tsquery. Each term is
+// split into its letter/digit runs the way the indexing side
+// (activities_search_vector) splits documents; the runs must appear
+// adjacent and in order (<->), the last as a prefix (:*), and the terms
+// are ANDed: the FTS5 prefix-phrase semantics. Lower-casing and accent
+// folding happen in SQL so they match the index exactly.
+func tsMatchQuery(s string) string {
+	var parts []string
+	for _, term := range strings.Fields(s) {
+		toks := strings.FieldsFunc(term, func(r rune) bool { return !isSearchable(r) })
+		if len(toks) == 0 {
+			continue
+		}
+		for i, t := range toks {
+			toks[i] = "'" + t + "'"
+		}
+		parts = append(parts, strings.Join(toks, " <-> ")+":*")
+	}
+	return strings.Join(parts, " & ")
 }
 
 // ftsMatchQuery turns free text into an FTS5 query: every

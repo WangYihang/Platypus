@@ -15,14 +15,32 @@ import (
 // host_list_rev_host_update, or a change to it would not move the
 // revision and the fleet would keep answering 304.
 func TestHostListRevs_UpdateTriggerCoversEveryColumn(t *testing.T) {
-	db, err := Open(":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := openTestDB(t, ":memory:")
 
+	listed := triggerUpdateColumns(t, db, "host_list_rev_host_update")
+	var want []string
+	if !onPostgres() {
+		want = queryStrings(t, db, `SELECT name FROM pragma_table_info('hosts') WHERE name != 'last_seen_at' ORDER BY name`)
+	} else {
+		want = queryStrings(t, db, `SELECT column_name FROM information_schema.columns
+			WHERE table_schema = current_schema() AND table_name = 'hosts' AND column_name != 'last_seen_at'
+			ORDER BY column_name`)
+	}
+	if strings.Join(listed, ",") != strings.Join(want, ",") {
+		t.Fatalf("trigger columns\n got  %v\n want %v (all hosts columns but last_seen_at)", listed, want)
+	}
+}
+
+// triggerUpdateColumns returns the sorted UPDATE OF column list of a
+// trigger: parsed from its SQL on SQLite, from the catalog on PostgreSQL.
+func triggerUpdateColumns(t *testing.T, db *DB, name string) []string {
+	t.Helper()
+	if onPostgres() {
+		return queryStrings(t, db, `SELECT event_object_column FROM information_schema.triggered_update_columns
+			WHERE trigger_name = ? ORDER BY event_object_column`, name)
+	}
 	var trigger string
-	if err := db.QueryRow(`SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'host_list_rev_host_update'`).Scan(&trigger); err != nil {
+	if err := db.QueryRow(`SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = ?`, name).Scan(&trigger); err != nil {
 		t.Fatalf("trigger: %v", err)
 	}
 	m := regexp.MustCompile(`(?s)UPDATE OF(.*?)ON hosts`).FindStringSubmatch(trigger)
@@ -34,33 +52,35 @@ func TestHostListRevs_UpdateTriggerCoversEveryColumn(t *testing.T) {
 		listed = append(listed, strings.TrimSpace(c))
 	}
 	sort.Strings(listed)
+	return listed
+}
 
-	rows, err := db.Query(`SELECT name FROM pragma_table_info('hosts') WHERE name != 'last_seen_at' ORDER BY name`)
+// queryStrings returns the single string column of a query's rows.
+func queryStrings(t *testing.T, db *DB, query string, args ...any) []string {
+	t.Helper()
+	rows, err := db.Query(query, args...)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = rows.Close() }()
-	var want []string
+	var out []string
 	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
+		var s string
+		if err := rows.Scan(&s); err != nil {
 			t.Fatal(err)
 		}
-		want = append(want, name)
+		out = append(out, s)
 	}
-	if strings.Join(listed, ",") != strings.Join(want, ",") {
-		t.Fatalf("trigger columns\n got  %v\n want %v (all hosts columns but last_seen_at)", listed, want)
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
 	}
+	return out
 }
 
 // The revision moves on every change the fleet cards show and stays put
 // on a heartbeat.
 func TestHostListRevs_BumpsOnChangesNotHeartbeats(t *testing.T) {
-	db, err := Open(":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := openTestDB(t, ":memory:")
 	ctx := context.Background()
 	u := &user.User{ID: "u1", Username: "admin", PasswordHash: "x", Role: user.RoleAdmin, CreatedAt: time.Now().UTC()}
 	if err := db.Users().Create(ctx, u); err != nil {

@@ -58,9 +58,10 @@ func (r *MeshStatsRepo) InsertLinkStats(ctx context.Context, rows []MeshLinkStat
 		}
 	}()
 	stmt, err := tx.PrepareContext(ctx, `
-		INSERT OR IGNORE INTO mesh_link_stats
+		INSERT INTO mesh_link_stats
 		  (ts, project_id, node_a, node_b, bytes_in, bytes_out, msgs_in, msgs_out, rtt_ns)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT DO NOTHING`)
 	if err != nil {
 		return err
 	}
@@ -99,9 +100,10 @@ func (r *MeshStatsRepo) InsertMachineStats(ctx context.Context, rows []MachineSt
 		}
 	}()
 	stmt, err := tx.PrepareContext(ctx, `
-		INSERT OR IGNORE INTO machine_stats
+		INSERT INTO machine_stats
 		  (ts, host_id, project_id, cpu_percent, mem_percent)
-		VALUES (?, ?, ?, ?, ?)`)
+		VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT DO NOTHING`)
 	if err != nil {
 		return err
 	}

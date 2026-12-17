@@ -10,11 +10,7 @@ import (
 // and returns a MeshStatsRepo for it.
 func newMeshStatsDB(t *testing.T) *DB {
 	t.Helper()
-	db, err := Open(":memory:")
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := openTestDB(t, ":memory:")
 	return db
 }
 

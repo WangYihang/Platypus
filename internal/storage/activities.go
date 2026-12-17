@@ -85,11 +85,12 @@ const (
 // Activities returns the repo handle. Kept short to match the rest of
 // the storage API (db.Users(), db.Projects(), …).
 func (db *DB) Activities() *ActivityRepo {
-	return &ActivityRepo{db: db.DB}
+	return &ActivityRepo{db: db.DB, dialect: dialectOf(db)}
 }
 
 type ActivityRepo struct {
-	db *sql.DB
+	db      *sql.DB
+	dialect string
 }
 
 // Record inserts one activity row, or folds it into a recent
@@ -139,15 +140,15 @@ func normalizeActivity(e *Activity) error {
 	return nil
 }
 
-// execer is the subset of *sql.DB / *sql.Tx insertActivity needs.
-type execer interface {
-	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+// queryRower is the subset of *sql.DB / *sql.Tx insertActivity needs.
+type queryRower interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
 // insertActivity writes e as a new row. coalesceKey is "" for rows that
 // never coalesce (stored as NULL, so they stay out of the partial
 // coalescing index).
-func insertActivity(ctx context.Context, x execer, e *Activity, coalesceKey string) error {
+func insertActivity(ctx context.Context, x queryRower, e *Activity, coalesceKey string) error {
 	var projectID any
 	if e.ProjectID != nil && *e.ProjectID != "" {
 		projectID = *e.ProjectID
@@ -157,13 +158,16 @@ func insertActivity(ctx context.Context, x execer, e *Activity, coalesceKey stri
 		duration = *e.DurationMs
 	}
 
-	res, err := x.ExecContext(ctx, `
+	// RETURNING (SQLite 3.35+, PostgreSQL) rather than LastInsertId,
+	// which the pgx driver does not support.
+	err := x.QueryRowContext(ctx, `
 		INSERT INTO activities (
 			at, project_id, actor_type, actor_user, actor_ip, actor_ua,
 			actor_token_id, category, action, target_type, target_id,
 			target_label, outcome, error, duration_ms, request_id,
 			session_id, meta, coalesce_key
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		RETURNING id`,
 		e.At.UTC(),
 		projectID,
 		e.ActorType,
@@ -183,12 +187,9 @@ func insertActivity(ctx context.Context, x execer, e *Activity, coalesceKey stri
 		nullableString(e.SessionID),
 		nullableString(e.Meta),
 		nullableString(coalesceKey),
-	)
+	).Scan(&e.ID)
 	if err != nil {
 		return err
-	}
-	if id, err := res.LastInsertId(); err == nil {
-		e.ID = id
 	}
 	if e.Count == 0 {
 		e.Count = 1
@@ -249,7 +250,7 @@ func (r *ActivityRepo) List(ctx context.Context, f ActivityFilter) ([]*Activity,
 		       target_id, target_label, outcome, error, duration_ms,
 		       request_id, session_id, meta, count, last_at
 		  FROM activities`
-	where, args := activityWhere(f)
+	where, args := activityWhere(f, r.dialect)
 
 	// Keyset cursor: (at DESC, id DESC). The cursor encodes the last row
 	// returned; WHERE (at, id) < (cursor.at, cursor.id) in the reverse
@@ -318,7 +319,7 @@ const ActivityCountCap = 10000
 // may skip it on hot paths.
 func (r *ActivityRepo) Count(ctx context.Context, f ActivityFilter) (n int64, capped bool, err error) {
 	f.Cursor = ""
-	where, args := activityWhere(f)
+	where, args := activityWhere(f, r.dialect)
 	q := appendWhere(`SELECT 1 FROM activities`, where) + ` LIMIT ?`
 	args = append(args, ActivityCountCap+1)
 	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(1) FROM (`+q+`)`, args...).Scan(&n); err != nil {

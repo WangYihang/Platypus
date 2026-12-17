@@ -1,7 +1,9 @@
-// Package storage wraps the SQLite connection and schema migrations used by
-// the rest of the server. A single Open() call is the only entry point; it
-// runs every pending migration before returning, so callers never see a
-// partially-migrated database.
+// Package storage wraps the database connection and schema migrations used
+// by the rest of the server. SQLite (the default, single-binary backend) and
+// PostgreSQL are both supported; Open (SQLite path) and OpenURL (either
+// backend, chosen by the URL) are the entry points. Both run every pending
+// migration before returning, so callers never see a partially-migrated
+// database. See docs/database.md and docs/design/postgres.md.
 package storage
 
 import (
@@ -17,12 +19,23 @@ import (
 	"sync/atomic"
 
 	"github.com/XSAM/otelsql"
-	_ "github.com/jackc/pgx/v5/stdlib" // database/sql driver "pgx" for PostgreSQL
-	_ "modernc.org/sqlite"             // pure-Go driver; keeps the server CGO-free for cross-compiles
+	_ "modernc.org/sqlite" // pure-Go driver; keeps the server CGO-free for cross-compiles
 )
 
 //go:embed migrations/*.sql
 var migrationsFS embed.FS
+
+// postgresBaselineFS holds the PostgreSQL baseline: the schema the SQLite
+// chain reaches at pgBaselineVersion, in one step. A fresh Postgres database
+// applies it instead of migrations 1..pgBaselineVersion; see
+// migrations/postgres/000044_baseline.sql.
+//
+//go:embed migrations/postgres/*.sql
+var postgresBaselineFS embed.FS
+
+// pgBaselineVersion is the migration version the PostgreSQL baseline
+// stands for.
+const pgBaselineVersion = 44
 
 // DB wraps *sql.DB so we can add lifecycle helpers later without changing
 // call-sites. It exposes the embedded *sql.DB directly via struct promotion.
@@ -51,7 +64,7 @@ var memDBCounter atomic.Uint64
 // If anything fails mid-setup the partially-opened connection is closed
 // and an error is returned — callers never see half-migrated state.
 func Open(path string) (*DB, error) {
-	raw, err := otelsql.Open("sqlite", buildDSN(path), dbTraceOptions()...)
+	raw, err := otelsql.Open("sqlite", buildDSN(path), dbTraceOptions(sqliteDialect{})...)
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite %q: %w", path, err)
 	}
@@ -69,26 +82,22 @@ func Open(path string) (*DB, error) {
 // pending migration, the one entry point that understands both backends.
 //
 // A postgres:// (or postgresql://) URL opens PostgreSQL through the pgx
-// stdlib driver; anything else — a bare filesystem path, a file: URI or a
-// sqlite: URL — is treated as a SQLite path and delegates to Open, so the
-// single-binary default is byte-for-byte the historical behaviour. The pgx
-// connection is wrapped in the same otelsql options as SQLite, keeping #417
-// tracing on both backends.
-//
-// PostgreSQL is phase 2 of #423: the equivalent Postgres migrations are added
-// per docs/design/postgres.md. Until they exist, opening a postgres:// URL
-// connects and then fails in runMigrations, since the shared migration bodies
-// are SQLite DDL — the SQLite path, the only one the default build and the
-// test suite exercise, is unaffected.
+// stdlib driver, wrapped (pgdriver.go) so the SQLite-flavoured repository
+// SQL runs unchanged; anything else — a bare filesystem path, a file: URI or
+// a sqlite: URL — is treated as a SQLite path and delegates to Open, so the
+// single-binary default is byte-for-byte the historical behaviour. Both are
+// wrapped in the same otelsql options, keeping #417 tracing on both backends.
 func OpenURL(url string) (*DB, error) {
 	dialect, isSQLite := dialectForURL(url)
 	if isSQLite {
 		return Open(sqlitePathFromURL(url))
 	}
-	raw, err := otelsql.Open("pgx", url, dbTraceOptions()...)
+	connector, err := newPGConnector(url)
 	if err != nil {
 		return nil, fmt.Errorf("open postgres: %w", err)
 	}
+	raw := otelsql.OpenDB(connector, dbTraceOptions(dialect)...)
+	raw.SetMaxIdleConns(10)
 	if err := raw.Ping(); err != nil {
 		return nil, closeWith(raw, fmt.Errorf("ping postgres: %w", err))
 	}
@@ -200,14 +209,23 @@ func runMigrations(db *sql.DB, dialect Dialect) error {
 		return fmt.Errorf("create schema_migrations: %w", err)
 	}
 
+	// The version is read inside the write transaction: on SQLite BEGIN
+	// IMMEDIATE, on Postgres the advisory write lock (pgdriver.go), so two
+	// processes starting at once apply the pending set exactly once.
+	tx, err := db.Begin()
+	if err != nil {
+		return fmt.Errorf("begin migration tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
 	var current int64
-	if err := db.QueryRow(
+	if err := tx.QueryRow(
 		`SELECT COALESCE(MAX(version), 0) FROM schema_migrations`,
 	).Scan(&current); err != nil {
 		return fmt.Errorf("read current schema version: %w", err)
 	}
 
-	pending, err := loadMigrations(current, dialect.Name())
+	pending, err := pendingMigrations(current, dialect.Name())
 	if err != nil {
 		return err
 	}
@@ -217,13 +235,6 @@ func runMigrations(db *sql.DB, dialect Dialect) error {
 
 	record := dialect.Rebind(
 		`INSERT INTO schema_migrations(version, applied_at) VALUES (?, ` + dialect.Now() + `)`)
-
-	tx, err := db.Begin()
-	if err != nil {
-		return fmt.Errorf("begin migration tx: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-
 	for _, mig := range pending {
 		if _, err := tx.Exec(mig.body); err != nil {
 			return fmt.Errorf("apply migration %06d_%s: %w", mig.version, mig.name, err)
@@ -236,6 +247,29 @@ func runMigrations(db *sql.DB, dialect Dialect) error {
 		return fmt.Errorf("commit migrations: %w", err)
 	}
 	return nil
+}
+
+// pendingMigrations returns the migrations to apply to a database at
+// version current. On PostgreSQL an empty database starts from the
+// baseline; a Postgres database below the baseline cannot exist (none was
+// ever created that way) and is rejected.
+func pendingMigrations(current int64, dialect string) ([]migration, error) {
+	if dialect != dialectPostgres || current >= pgBaselineVersion {
+		return loadMigrations(current, dialect)
+	}
+	if current != 0 {
+		return nil, fmt.Errorf("postgres schema at version %d predates the baseline %d", current, pgBaselineVersion)
+	}
+	body, err := fs.ReadFile(postgresBaselineFS, fmt.Sprintf("migrations/postgres/%06d_baseline.sql", pgBaselineVersion))
+	if err != nil {
+		return nil, fmt.Errorf("read postgres baseline: %w", err)
+	}
+	rest, err := loadMigrations(pgBaselineVersion, dialect)
+	if err != nil {
+		return nil, err
+	}
+	base := migration{version: pgBaselineVersion, name: "baseline", body: string(body)}
+	return append([]migration{base}, rest...), nil
 }
 
 type migration struct {

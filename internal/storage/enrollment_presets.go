@@ -256,18 +256,19 @@ func (r *EnrollmentPresetRepo) SeedSystemPresets(
 		}
 		ttl := 300 // 5 minutes — same default as the wizard's TTL step
 		maxUses := 1
-		// INSERT OR IGNORE leans on the (project_id, name) UNIQUE
+		// ON CONFLICT DO NOTHING leans on the (project_id, name) UNIQUE
 		// index. A second concurrent caller racing the seed step ends
 		// up no-op'd cleanly instead of duplicating rows.
 		_, err = r.db.ExecContext(ctx, `
-			INSERT OR IGNORE INTO enrollment_presets (
+			INSERT INTO enrollment_presets (
 				preset_id, project_id, name, description,
 				server_endpoint, target_os, target_arch,
 				ttl_seconds, pat_max_uses,
 				auto_approve, skip_tls_verification,
 				plugin_specs, pat_description,
 				is_seed, created_by_user, created_at, updated_at
-			) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, 0, 1, NULL, NULL, 1, ?, ?, ?)`,
+			) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, 0, 1, NULL, NULL, 1, ?, ?, ?)
+			ON CONFLICT DO NOTHING`,
 			id, projectID, spec.Name, nullableString(spec.Comment),
 			spec.OS, spec.Arch,
 			ttl, maxUses,

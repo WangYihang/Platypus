@@ -263,7 +263,10 @@ func buildRecordingWhere(f RecordingFilter) ([]string, []any) {
 	}
 	if q := strings.TrimSpace(f.Q); q != "" {
 		needle := "%" + q + "%"
-		conds = append(conds, "(title LIKE ? OR shell LIKE ? OR host_id LIKE ? OR agent_id LIKE ?)")
+		// LOWER on both sides: SQLite's LIKE ignores ASCII case,
+		// PostgreSQL's does not.
+		conds = append(conds, "(LOWER(title) LIKE LOWER(?) OR LOWER(shell) LIKE LOWER(?)"+
+			" OR LOWER(host_id) LIKE LOWER(?) OR LOWER(agent_id) LIKE LOWER(?))")
 		args = append(args, needle, needle, needle, needle)
 	}
 	return conds, args
