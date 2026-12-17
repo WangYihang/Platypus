@@ -17,10 +17,13 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/cluster"
 	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/objstore/objstoretest"
+	"github.com/WangYihang/Platypus/internal/ops"
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/recording"
+	"github.com/WangYihang/Platypus/internal/resumable"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/storage/pgtest"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -46,8 +49,12 @@ type itReplica struct {
 	verifier *TokenVerifier
 	notify   *NotifyHub
 	auth     *Auth
+	dr       *drain.State
+	runner   *resumable.Runner // with itCluster.runner set
 	srv      *httptest.Server
+	ctx      context.Context // ends when the replica stops
 	cancel   context.CancelFunc
+	stopped  sync.Once
 }
 
 // itCluster is the shared state of one test cluster.
@@ -56,6 +63,8 @@ type itCluster struct {
 	pgURL   string
 	secret  []byte
 	leaders sync.Map // replica id -> bool (leading now)
+	// runner, when set, runs resumable jobs on the elected replica.
+	runner *resumable.Config
 }
 
 func (c *itCluster) start(id string) *itReplica {
@@ -67,7 +76,7 @@ func (c *itCluster) start(id string) *itReplica {
 	}
 	db.ReplicaID = id
 	ctx, cancel := context.WithCancel(context.Background())
-	r := &itReplica{id: id, db: db, cancel: cancel, links: core.NewAgentLinkService()}
+	r := &itReplica{id: id, db: db, ctx: ctx, cancel: cancel, links: core.NewAgentLinkService(), dr: drain.New()}
 
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -100,14 +109,24 @@ func (c *itCluster) start(id string) *itReplica {
 	r.auth = NewAuth()
 	r.auth.UseSharedWSTickets(db)
 	r.auth.SetOpaqueVerifier(r.verifier)
-	WireClusterBus(bus, ClusterRelay{Verifier: r.verifier, Notify: r.notify})
+	if c.runner != nil {
+		inv := resumable.NewRPCInvoker(r.links)
+		r.runner = resumable.New(db, inv, inv, resumable.WithLogger(logger), ResumableRelay(bus), resumable.WithConfig(*c.runner))
+	}
+	WireClusterBus(bus, ClusterRelay{Verifier: r.verifier, Notify: r.notify, Runner: r.runner})
 
 	recMgr := recording.NewWithStore(db, objstoretest.S3(t), "recordings", t.TempDir(), true)
 	engine := gin.New()
 	RegisterWebSocketRoutes(engine, r.auth, r.notify)
 	RegisterV2AgentRPCRoutes(engine, r.links, rbac)
 	RegisterV2TerminalRoute(engine, r.links, rbac, recMgr)
-	r.node.SetHTTPHandler(engine)
+	want, err := storage.ExpectedSchemaVersion()
+	if err != nil {
+		t.Fatal(err)
+	}
+	engine.GET("/readyz", gin.WrapH(ops.NewProbes(ops.DBCheck(db), ops.MigrationsCheck(db, want), r.dr.Check())))
+	handler := r.dr.Handler(engine)
+	r.node.SetHTTPHandler(handler)
 	if err := r.node.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -118,18 +137,23 @@ func (c *itCluster) start(id string) *itReplica {
 		c.leaders.Store(id, false)
 	})
 	el.Add("janitor", r.node.Janitor(nil))
+	if r.runner != nil {
+		el.Add("resumable-runner", r.runner.Run)
+	}
 	go el.Run(ctx)
-	r.srv = httptest.NewServer(engine)
+	r.srv = httptest.NewServer(handler)
 	t.Cleanup(func() { r.stop() })
 	return r
 }
 
 // stop shuts the replica down the way main does.
 func (r *itReplica) stop() {
-	r.srv.Close()
-	r.node.Close(context.Background())
-	r.cancel()
-	_ = r.db.Close()
+	r.stopped.Do(func() {
+		r.srv.Close()
+		r.node.Close(context.Background())
+		r.cancel()
+		_ = r.db.Close()
+	})
 }
 
 // kill simulates a crash: the database goes away first, so the lease
