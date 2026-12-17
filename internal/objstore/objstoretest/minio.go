@@ -8,8 +8,10 @@
 //     (path-style; the bucket is created when missing);
 //  2. a throwaway MinIO container (MinIOImage) when `docker info`
 //     works;
-//  3. otherwise the test is skipped with a notice, or fails when
-//     PLATYPUS_TEST_S3_REQUIRED=1 (`task test -- s3` sets it).
+//  3. otherwise the test FAILS, naming the ways out, like the
+//     PostgreSQL harness (#423): the phase-2 multi-replica tests must
+//     not pass by skipping. PLATYPUS_SKIP_S3=1 opts out explicitly and
+//     skips with a loud warning.
 //
 // A package using S3 must call Main from its TestMain so the container
 // is removed afterwards.
@@ -44,9 +46,17 @@ const MinIOImage = "pgsty/minio:RELEASE.2026-08-04T00-00-00Z"
 // Environment variables the harness reads.
 const (
 	EnvS3URL      = "PLATYPUS_TEST_S3_URL"
-	EnvRequired   = "PLATYPUS_TEST_S3_REQUIRED"
+	EnvSkip       = "PLATYPUS_SKIP_S3"
 	EnvMinIOImage = "PLATYPUS_TEST_MINIO_IMAGE"
+	// EnvRequired is accepted and ignored: a missing S3 service always
+	// fails now unless EnvSkip is set.
+	EnvRequired = "PLATYPUS_TEST_S3_REQUIRED"
 )
+
+// bucketReadyWait bounds the wait for a fresh MinIO to accept bucket
+// calls: /minio/health/ready can answer 200 while S3 calls still get
+// "Server not initialized yet".
+const bucketReadyWait = 60 * time.Second
 
 const (
 	testUser   = "platypus"
@@ -81,17 +91,33 @@ func Cleanup() {
 	}
 }
 
-// S3 returns an S3 store on the test bucket under a fresh prefix, or
-// skips (fails, with PLATYPUS_TEST_S3_REQUIRED=1) when no S3 service is
-// available.
+// Skipped reports whether S3 tests are switched off (PLATYPUS_SKIP_S3=1
+// and no PLATYPUS_TEST_S3_URL).
+func Skipped() bool { return os.Getenv(EnvSkip) == "1" && os.Getenv(EnvS3URL) == "" }
+
+// SkipWarning is what a skipped S3 test (and `task test`) prints.
+func SkipWarning() string {
+	return "WARNING: " + EnvSkip + "=1: the S3 (MinIO) tests are NOT running, including the multi-replica " +
+		"and rolling-upgrade tests; object-store and cluster changes may break unnoticed. " +
+		"Unset it where Docker or " + EnvS3URL + " is available."
+}
+
+func noService(err error) string {
+	return fmt.Sprintf("FAIL: the S3 tests need an S3 service, but none is available: %v. "+
+		"Make `docker info` work (the harness starts %s itself), set %s, or opt out with %s=1.",
+		err, MinIOImage, EnvS3URL, EnvSkip)
+}
+
+// S3 returns an S3 store on the test bucket under a fresh prefix. With
+// no S3 service the test fails, unless PLATYPUS_SKIP_S3=1 skips it.
 func S3(t testing.TB) *objstore.S3 {
 	t.Helper()
+	if Skipped() {
+		t.Skip(SkipWarning())
+	}
 	once.Do(func() { target, targetErr = resolveTarget() })
 	if targetErr != nil {
-		if os.Getenv(EnvRequired) == "1" {
-			t.Fatalf("S3 tests required but no S3 service: %v", targetErr)
-		}
-		t.Skipf("NOTICE: skipping the S3 (MinIO) variant: %v. Set %s or make `docker info` work to run it.", targetErr, EnvS3URL)
+		t.Fatal(noService(targetErr))
 	}
 	var b [6]byte
 	_, _ = rand.Read(b[:])
@@ -107,7 +133,8 @@ func S3(t testing.TB) *objstore.S3 {
 }
 
 // Endpoint returns the S3 service the harness uses (for tests that
-// build their own configuration), skipping like S3 when there is none.
+// build their own configuration), failing or skipping like S3 when
+// there is none.
 func Endpoint(t testing.TB) (endpoint, user, secret, bucket string) {
 	t.Helper()
 	_ = S3(t)
@@ -197,16 +224,38 @@ func ensureBucket(tg *s3Target) error {
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), bucketReadyWait)
 	defer cancel()
-	ok, err := c.BucketExists(ctx, tg.bucket)
+	// A MinIO that just started may answer "Server not initialized yet"
+	// (or refuse connections) for a while: retry with backoff.
+	delay := 100 * time.Millisecond
+	for {
+		err = makeBucket(ctx, c, tg.bucket)
+		if err == nil {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("bucket %s not usable after %s: %w", tg.bucket, bucketReadyWait, err)
+		case <-time.After(delay):
+		}
+		delay = min(2*delay, 2*time.Second)
+	}
+}
+
+func makeBucket(ctx context.Context, c *minio.Client, bucket string) error {
+	ok, err := c.BucketExists(ctx, bucket)
 	if err != nil {
-		return fmt.Errorf("bucket %s: %w", tg.bucket, err)
+		return err
 	}
 	if ok {
 		return nil
 	}
-	return c.MakeBucket(ctx, tg.bucket, minio.MakeBucketOptions{})
+	err = c.MakeBucket(ctx, bucket, minio.MakeBucketOptions{})
+	if err != nil && minio.ToErrorResponse(err).Code == "BucketAlreadyOwnedByYou" {
+		return nil
+	}
+	return err
 }
 
 func firstLine(out []byte, err error) string {

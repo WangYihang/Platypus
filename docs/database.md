@@ -190,6 +190,11 @@ change that touches storage. `scripts/task test -- postgres` runs only the
 PostgreSQL pass (storage suite and `migrate-to-postgres`). Each test gets its
 own database, cloned from a migrated template and dropped afterwards.
 
+The multi-replica tests (`TestMultiReplicaCluster`, `TestRollingUpgrade`)
+need PostgreSQL and S3 (MinIO) together. S3 follows the same rule: no
+service fails the run, `PLATYPUS_SKIP_S3=1` opts out with a warning (see
+[object storage](object-storage.md#testing)).
+
 In tests, `storage.OpenTestDB` (via `newTestDB` / `newTestDBFile`) opens the
 backend of the current pass; tests of SQLite-only behaviour (query plans,
 pragmas, FTS5 internals) call `SkipOnPostgres`.

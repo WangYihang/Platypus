@@ -199,7 +199,12 @@ backend and, when Docker works, on a throw-away MinIO container
 `internal/objstore/objstoretest/minio.go`; override with
 `PLATYPUS_TEST_MINIO_IMAGE`). To use an existing service instead, set
 `PLATYPUS_TEST_S3_URL=http://key:secret@host:9000/bucket` (each test
-uses its own random prefix). Without either, the S3 variants are
-skipped with a `NOTICE`. `scripts/task test -- s3` runs every S3 test
-and fails instead of skipping. The suite includes a 128 MiB streaming
+uses its own random prefix). **Without either, the S3 tests fail**, with a
+message naming the ways out; they include the multi-replica and
+rolling-upgrade tests, which must not pass by skipping. On a machine
+without Docker, `PLATYPUS_SKIP_S3=1` skips them with a loud warning (also
+printed by `task test` and `task check`); don't use it for a change to
+object storage or the cluster. `scripts/task test -- s3` runs only the S3
+tests. The harness retries bucket creation for up to 60 s while a fresh
+MinIO still answers "Server not initialized yet". The suite includes a 128 MiB streaming
 round trip that fails if the heap grows by more than a bounded amount.

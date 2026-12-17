@@ -147,12 +147,15 @@ tasks:
                  builds the plugin wasm first, as some integration tests load it.
                  The storage suite runs on SQLite and PostgreSQL (a pinned
                  postgres:17 container, or PLATYPUS_TEST_POSTGRES_URL); it
-                 fails without one unless PLATYPUS_SKIP_POSTGRES=1
+                 fails without one unless PLATYPUS_SKIP_POSTGRES=1. The S3
+                 variants (object store, multi-replica and rolling-upgrade
+                 tests) need PLATYPUS_TEST_S3_URL or a MinIO container the
+                 harness starts; they fail without one unless PLATYPUS_SKIP_S3=1
         desktop  go test -race over desktop/internal
         ts       vitest over desktop/frontend
-        s3       the object-store tests against S3 (not in the default set):
-                 PLATYPUS_TEST_S3_URL, else a pinned MinIO container (needs
-                 docker); fails instead of skipping when neither works
+        s3       only the S3 tests (not in the default set; `go` covers
+                 them): PLATYPUS_TEST_S3_URL, else a pinned MinIO container
+                 (needs docker); fails when neither works
         postgres only the PostgreSQL pass of the storage suite and
                  migrate-to-postgres (not in the default set; `go` covers it)
     vars:
@@ -824,16 +827,18 @@ tasks:
       # output, so warn here too.
       - cmd: 'echo "WARNING: PLATYPUS_SKIP_POSTGRES=1 - the PostgreSQL half of the storage suite is NOT running" >&2'
         if: '[ "${PLATYPUS_SKIP_POSTGRES:-}" = 1 ]'
+      # Likewise the S3 tests, which include the multi-replica and
+      # rolling-upgrade done-when tests (#438).
+      - cmd: 'echo "WARNING: PLATYPUS_SKIP_S3=1 - the S3 tests (object store, multi-replica, rolling upgrade) are NOT running" >&2'
+        if: '[ "${PLATYPUS_SKIP_S3:-}" = 1 ] && [ -z "${PLATYPUS_TEST_S3_URL:-}" ]'
       - '{{.GO}} test -race -count=1 -timeout=1800s ./...'
 
-  # The S3 variants also run inside `go test ./...` whenever MinIO is
-  # reachable; this scope makes them mandatory.
+  # `go test ./...` already runs the S3 variants (and fails without an
+  # S3 service unless PLATYPUS_SKIP_S3=1); this scope runs only them.
   _test:s3:
     internal: true
-    env:
-      PLATYPUS_TEST_S3_REQUIRED: '1'
     cmds:
-      - '{{.GO}} test -race -count=1 -timeout=900s -run "S3|Presigned|ObjectsMigrate" ./internal/objstore/... ./internal/recording/ ./internal/releases/ ./internal/api/ ./cmd/platypus-server/'
+      - '{{.GO}} test -race -count=1 -timeout=900s -run "S3|Presigned|ObjectsMigrate|MultiReplica|RollingUpgrade" ./internal/objstore/... ./internal/recording/ ./internal/releases/ ./internal/api/ ./cmd/platypus-server/'
 
   # `go test ./...` already runs the storage suite on PostgreSQL alongside
   # SQLite (internal/storage/pgtest); this scope runs only the PostgreSQL
