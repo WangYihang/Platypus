@@ -28,6 +28,12 @@ func TestPostgresRebind(t *testing.T) {
 		// unterminated spans run to the end.
 		{"SELECT ? -- trailing?", "SELECT $1 -- trailing?"},
 		{"SELECT 'open?", "SELECT 'open?"},
+		// dollar-quoted bodies are skipped; $n placeholders are not quotes.
+		{"DO $$ BEGIN PERFORM '?'; END $$; SELECT ?", "DO $$ BEGIN PERFORM '?'; END $$; SELECT $1"},
+		{"SELECT $fn$ a ? b $fn$, ?", "SELECT $fn$ a ? b $fn$, $1"},
+		{"SELECT $1, ?", "SELECT $1, $1"},
+		// every bare '?' is a placeholder, including a doubled one.
+		{"SELECT ??", "SELECT $1$2"},
 	}
 	for _, c := range cases {
 		if got := pg.Rebind(c.in); got != c.want {

@@ -50,8 +50,11 @@ func (postgresDialect) Now() string  { return "extract(epoch from now())::bigint
 // Rebind turns the '?' placeholders used throughout the repositories into
 // PostgreSQL's $1, $2, … Positional order is preserved. A '?' inside a
 // single-quoted string literal, a double-quoted identifier, a -- line
-// comment or a /* block comment */ is passed through untouched, and an
-// apostrophe inside a comment does not start a string.
+// comment, a /* block comment */ or a $tag$ dollar-quoted body is passed
+// through untouched, and an apostrophe inside a comment does not start a
+// string. Every other '?' is a placeholder, so PostgreSQL's jsonb ?, ?|
+// and ?& operators cannot be written in repository SQL: use
+// jsonb_exists() and friends.
 func (postgresDialect) Rebind(q string) string {
 	var b strings.Builder
 	b.Grow(len(q) + 8)
@@ -96,9 +99,31 @@ func skipSQLSpan(q string, i int) int {
 			return i + 2 + j + 2
 		}
 		return len(q)
+	case q[i] == '$':
+		return skipDollarQuoted(q, i)
 	}
 	return i
 }
+
+// skipDollarQuoted returns the end of a PostgreSQL dollar-quoted string
+// ($$…$$ or $tag$…$tag$) starting at q[i], or i when q[i] does not open
+// one ($1 is a placeholder, not a quote).
+func skipDollarQuoted(q string, i int) int {
+	j := i + 1
+	for j < len(q) && (q[j] == '_' || isASCIILetter(q[j]) || (j > i+1 && q[j] >= '0' && q[j] <= '9')) {
+		j++
+	}
+	if j >= len(q) || q[j] != '$' {
+		return i
+	}
+	tag := q[i : j+1]
+	if k := strings.Index(q[j+1:], tag); k >= 0 {
+		return j + 1 + k + len(tag)
+	}
+	return len(q)
+}
+
+func isASCIILetter(c byte) bool { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') }
 
 // itoa is a tiny allocation-free positive-int formatter for Rebind's hot
 // path (strconv.Itoa would do, but this keeps Rebind free of imports beyond
