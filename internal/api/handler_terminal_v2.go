@@ -83,7 +83,7 @@ func NewV2TerminalHandler(svc *core.AgentLinkService, recMgr *recording.Manager)
 		// "connection moved, reopen".
 		dr := drain.FromContext(c.Request.Context())
 		defer dr.Track()()
-		go cancelOnDrainExpiry(ctx, cancel, dr)
+		go closeOnDrainExpiry(ctx, ws, dr)
 
 		// Audit "shell open" up-front so an attempt that drops mid-way
 		// (browser closed before the first frame, agent rejected the
@@ -126,12 +126,15 @@ func NewV2TerminalHandler(svc *core.AgentLinkService, recMgr *recording.Manager)
 	}
 }
 
-// cancelOnDrainExpiry cancels a long-lived stream's context when the
-// draining server's grace ends (#438).
-func cancelOnDrainExpiry(ctx context.Context, cancel context.CancelFunc, dr *drain.State) {
+// closeOnDrainExpiry closes a long-lived terminal with the moved
+// reason when the drain grace ends. Closing (rather than cancelling the
+// context, which makes the WebSocket library drop the connection
+// without a close frame) lets the browser see the reason; the read
+// loop then ends and the agent stream with it (#438).
+func closeOnDrainExpiry(ctx context.Context, ws *websocket.Conn, dr *drain.State) {
 	select {
 	case <-dr.Expired():
-		cancel()
+		_ = ws.Close(websocket.StatusCode(drain.CloseCode), drain.CloseReason)
 	case <-ctx.Done():
 	}
 }

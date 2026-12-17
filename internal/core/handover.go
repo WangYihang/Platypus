@@ -26,6 +26,11 @@ type HandoverOptions struct {
 	Moving func(agentIDs []string)
 }
 
+// announceLead is the head start the Moving announcement gets over the
+// first refused stream, so the other replicas already know to wait for
+// the agents when the draining one first answers "not here".
+const announceLead = 250 * time.Millisecond
+
 // drainAckWait bounds how long a hand-over waits for the agent to take
 // the drain notice before closing the link.
 const drainAckWait = time.Second
@@ -41,12 +46,14 @@ func (s *AgentLinkService) Handover(ctx context.Context, o HandoverOptions) {
 	if len(links) == 0 {
 		return
 	}
+	lead := time.Duration(0)
 	if o.Moving != nil {
 		ids := make([]string, 0, len(links))
 		for id := range links {
 			ids = append(ids, id)
 		}
 		o.Moving(ids)
+		lead = announceLead
 	}
 	idleCtx, cancel := ctx, context.CancelFunc(func() {})
 	if !o.IdleBy.IsZero() {
@@ -57,7 +64,7 @@ func (s *AgentLinkService) Handover(ctx context.Context, o HandoverOptions) {
 	var wg sync.WaitGroup
 	i := 0
 	for _, sess := range links {
-		delay := step * time.Duration(i)
+		delay := lead + step*time.Duration(i)
 		i++
 		wg.Add(1)
 		go func() {

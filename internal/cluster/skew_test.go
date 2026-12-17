@@ -190,7 +190,7 @@ func TestBusToleratesSkew(t *testing.T) {
 	got := 0
 	b.Subscribe(TopicAgentRegistered, func(json.RawMessage) { got++ })
 	for _, payload := range []string{
-		`{"v":1,"o":"other/1","t":"agent.registered","d":{"agent_id":"x"}}`,           // N-1: fewer fields
+		`{"v":1,"o":"other/1","t":"agent.registered","d":{"agent_id":"x"}}`,            // N-1: fewer fields
 		`{"v":1,"o":"other/1","t":"agent.registered","d":{"agent_id":"x","zone":"z"}}`, // N+1: more fields
 		`{"v":1,"o":"other/1","t":"future.topic","d":{"a":1}}`,                         // unknown topic
 		`{"v":2,"o":"other/1","t":"agent.registered","d":{}}`,                          // newer envelope

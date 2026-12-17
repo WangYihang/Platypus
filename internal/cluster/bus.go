@@ -39,6 +39,7 @@ const (
 	TopicResumableCancel    = "resumable.cancel"
 	TopicAgentRegistered    = "agent.registered"
 	TopicAgentsMoving       = "agents.moving"
+	TopicAgentsMovingQuery  = "agents.moving.query"
 	TopicLogForwardLevel    = "logfwd.level"
 	TopicWSTicketInvalidate = "wsticket.invalidate"
 )

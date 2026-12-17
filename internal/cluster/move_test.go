@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"io"
 	"net"
+	"reflect"
+	"sort"
+	"sync"
 	"testing"
 	"time"
 
@@ -77,7 +80,7 @@ func TestStreamsFollowAMovingAgent(t *testing.T) {
 			},
 		})
 	}()
-	time.Sleep(100 * time.Millisecond) // the link refuses new streams now
+	time.Sleep(400 * time.Millisecond) // past the announcement lead: the link refuses new streams now
 
 	// Opened while agent-1 is still on a (moving): served where it lands.
 	opened := make(chan error, 1)
@@ -123,5 +126,64 @@ func expect(t *testing.T, r io.Reader, want string) {
 	buf := make([]byte, len(want))
 	if _, err := io.ReadFull(r, buf); err != nil || string(buf) != want {
 		t.Fatalf("read %q %v; want %q", buf, err, want)
+	}
+}
+
+// capturingBus records what is published.
+type capturingBus struct {
+	LocalBus
+	mu  sync.Mutex
+	got []agentsMoving
+}
+
+func (b *capturingBus) Publish(topic string, data any) {
+	if topic != TopicAgentsMoving {
+		return
+	}
+	b.mu.Lock()
+	b.got = append(b.got, data.(agentsMoving))
+	b.mu.Unlock()
+}
+
+// A replica that starts while agents are in transit asks the others;
+// they answer with the moves they know, grouped by the replica left,
+// so the newcomer waits for those agents too.
+func TestMovingQueryAnswersKnownMoves(t *testing.T) {
+	bus := &capturingBus{}
+	n, err := New(openDB(t), core.NewAgentLinkService(), bus, Config{
+		ReplicaID: "b", Listen: "127.0.0.1:0", Advertise: "127.0.0.1:0", Secret: []byte("0123456789abcdef-secret"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	until := time.Now().UTC().Add(5 * time.Second)
+	n.noteMoving(agentsMoving{ReplicaID: "a", AgentIDs: []string{"x", "y"}, Until: until})
+	n.noteMoving(agentsMoving{ReplicaID: "c", AgentIDs: []string{"z"}, Until: until})
+	n.noteMoving(agentsMoving{ReplicaID: "d", AgentIDs: []string{"gone"}, Until: time.Now().Add(-time.Second)})
+	n.landed("y")
+
+	n.onMovingQuery(nil)
+	got := map[string][]string{}
+	for _, ev := range bus.got {
+		ids := append([]string(nil), ev.AgentIDs...)
+		sort.Strings(ids)
+		got[ev.ReplicaID] = append(got[ev.ReplicaID], ids...)
+		if !ev.Until.Equal(until) {
+			t.Errorf("%s: until %v, want %v", ev.ReplicaID, ev.Until, until)
+		}
+	}
+	want := map[string][]string{"a": {"x"}, "c": {"z"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("answered %v, want %v", got, want)
+	}
+
+	// The newcomer takes the answer like any announcement.
+	fresh, _ := New(openDB(t), core.NewAgentLinkService(), LocalBus{}, Config{
+		ReplicaID: "e", Listen: "127.0.0.1:0", Advertise: "127.0.0.1:0", Secret: []byte("0123456789abcdef-secret"),
+	})
+	raw, _ := json.Marshal(bus.got[0])
+	fresh.onAgentsMoving(raw)
+	if !fresh.MovingAgent(bus.got[0].AgentIDs[0]) {
+		t.Fatal("the newcomer does not wait for the agent in transit")
 	}
 }

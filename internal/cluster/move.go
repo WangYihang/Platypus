@@ -79,6 +79,43 @@ func (n *Node) noteMoving(ev agentsMoving) {
 	}
 }
 
+// onMovingQuery: a replica that just started asks which agents are in
+// transit. Answer with what this one knows, grouped by the replica
+// they leave, so the newcomer waits for them instead of failing.
+func (n *Node) onMovingQuery(json.RawMessage) {
+	for _, ev := range n.movingByReplica() {
+		for ids := ev.AgentIDs; len(ids) > 0; {
+			k := min(len(ids), movingChunk)
+			n.bus.Publish(TopicAgentsMoving, agentsMoving{ReplicaID: ev.ReplicaID, AgentIDs: ids[:k], Until: ev.Until})
+			ids = ids[k:]
+		}
+	}
+}
+
+// movingByReplica groups the live moving entries by the replica they
+// leave (with the latest deadline among them).
+func (n *Node) movingByReplica() map[string]*agentsMoving {
+	n.moveMu.Lock()
+	defer n.moveMu.Unlock()
+	now := time.Now()
+	out := map[string]*agentsMoving{}
+	for id, e := range n.moving {
+		if now.After(e.until) {
+			continue
+		}
+		ev := out[e.from]
+		if ev == nil {
+			ev = &agentsMoving{ReplicaID: e.from}
+			out[e.from] = ev
+		}
+		ev.AgentIDs = append(ev.AgentIDs, id)
+		if e.until.After(ev.Until) {
+			ev.Until = e.until
+		}
+	}
+	return out
+}
+
 func (n *Node) landed(agentID string) {
 	n.moveMu.Lock()
 	delete(n.moving, agentID)
@@ -144,7 +181,9 @@ func (n *Node) tryOpenMoved(ctx context.Context, agentID, from string) (io.ReadW
 	}
 	n.invalidateRemote()
 	p, ok := n.snapshot()[agentID]
-	if !ok || p.ReplicaID == from {
+	// Back on a replica of the same name is landed too (a StatefulSet
+	// pod replaced under its name): its registration ended the move.
+	if _, still := n.movingFrom(agentID); !ok || (p.ReplicaID == from && still) {
 		return nil, false, nil
 	}
 	st, err := n.openAgentStream(ctx, p.ReplicaAddr, agentID)

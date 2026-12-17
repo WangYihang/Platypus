@@ -217,10 +217,14 @@ func (n *Node) Start(ctx context.Context) error {
 	}
 	n.bus.Subscribe(TopicAgentRegistered, n.onAgentRegistered)
 	n.bus.Subscribe(TopicAgentsMoving, n.onAgentsMoving)
+	n.bus.Subscribe(TopicAgentsMovingQuery, n.onMovingQuery)
 	n.bus.OnResync(n.invalidateRemote)
 	n.links.SetCluster(n, n)
 	metrics.ClusterReplica(n.cfg.ReplicaID)
 	go n.heartbeatLoop(ctx)
+	// Agents a draining replica handed over may still be in transit:
+	// ask the others what they know, so this replica waits for them too.
+	n.bus.Publish(TopicAgentsMovingQuery, struct{}{})
 	n.logger.Info("cluster: replica started", "replica_id", n.cfg.ReplicaID,
 		"listen", ln.Addr().String(), "advertise", n.cfg.Advertise, "proto", ProtoVersion)
 	return nil
@@ -378,10 +382,13 @@ func (n *Node) agentOpener(agentID string, p storage.AgentPresence) link.StreamO
 	return func(ctx context.Context) (io.ReadWriteCloser, error) {
 		start := time.Now()
 		st, err := n.openAgentStream(ctx, p.ReplicaAddr, agentID)
-		if errors.Is(err, ErrNotHere) {
+		e, moving := n.movingFrom(agentID)
+		if errors.Is(err, ErrNotHere) || (err != nil && moving) {
+			// Not there (any more), or its replica already left while
+			// handing it over: wait for the agent to land.
 			metrics.ClusterForward("out", "agent_stream", codeNotHere)
 			until := time.Now().Add(movePoll) // one more look, as before
-			if e, moving := n.movingFrom(agentID); moving {
+			if moving {
 				until = e.until
 			}
 			st, err = n.awaitAgent(ctx, agentID, p.ReplicaID, until)
