@@ -801,11 +801,13 @@ export async function OpenTerminal(projectID: string, sessionHash: string): Prom
         }
     });
 
-    ws.addEventListener("close", () => {
+    ws.addEventListener("close", (ev) => {
         if (term.closed) return;
         term.closed = true;
         terminals.delete(termID);
-        emitEvent(`terminal:closed:${termID}`);
+        // A draining server (#438) closes with 1012 "connection_moved";
+        // the reason lets the terminal say so.
+        emitEvent(`terminal:closed:${termID}`, ev.reason);
     });
 
     ws.addEventListener("error", () => {

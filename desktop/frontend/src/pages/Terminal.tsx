@@ -12,6 +12,7 @@ import {
 import { EventsOff, EventsOn } from "@wails/runtime/runtime";
 import { palette } from "../layout/theme";
 import { readPreference } from "../lib/preferences";
+import { terminalClosedMessage } from "../lib/terminalClose";
 import { useGlobalTerminalSafe } from "../terminal/GlobalTerminalContext";
 
 interface Props {
@@ -226,8 +227,8 @@ export default function Terminal({ projectID, sessionHash, shellId, onClose }: P
                         xterm.write(`\r\n[decode err: ${String(e)}]\r\n`);
                     }
                 });
-                EventsOn(`terminal:closed:${id}`, () => {
-                    xterm.write("\r\n[connection closed]\r\n");
+                EventsOn(`terminal:closed:${id}`, (reason?: string) => {
+                    xterm.write(terminalClosedMessage(reason));
                     onCloseRef.current?.();
                 });
                 cleanupFns.push(() => {
