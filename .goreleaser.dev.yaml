@@ -15,7 +15,7 @@ project_name: platypus
 
 builds:
   - id: platypus-agent
-    main: cmd/platypus-agent/main.go
+    main: ./cmd/platypus-agent
     binary: platypus-agent
     env:
       - CGO_ENABLED=0

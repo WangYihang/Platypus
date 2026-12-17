@@ -115,7 +115,12 @@ is in `/var/lib/platypus/bootstrap.secret`.
   (or `deploy/helm/platypus`), with an optional in-cluster
   observability stack, Argo CD examples and a kustomize base; see
   [Kubernetes](deploy-kubernetes.md).
-- **Full build** (`task build:full` in a checkout): the agent binaries
-  and geo databases are embedded in the server, so it needs no network
-  at all. It is larger (the agents for every platform are inside).
+- **Full build** (`scripts/task build:full` in a checkout): the web UI,
+  the agent binaries and (after `scripts/task data -- v6`) the geo
+  databases are embedded in the server, so it needs no network at all.
+  It builds the UI and a signed dev agent release first (needs Node,
+  `goreleaser` and `openssl`), and it is large
+  (about 650 MB: agents for every platform are inside). This is also
+  the way to run a single file before any release exists:
+  `./build/platypus-server-full`, then continue at step 2.
 - **From source**: `scripts/task build`, see the README.

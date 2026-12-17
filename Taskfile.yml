@@ -464,15 +464,15 @@ tasks:
   build:full:
     desc: 'build/platypus-server-full: the server with agent binaries and geo data embedded (-tags full)'
     summary: |
-      Stages the agent release tree under {{.DATA_DIR}}/releases (run
-      `task release:dev` first) and the ip2region databases (`task data -- v6`)
+      Builds the web UI bundle and the signed agent release tree under
+      {{.DATA_DIR}}/releases (`task release:dev`, skipped while unchanged),
+      stages it and the ip2region databases (`task data -- v6`, optional)
       into internal/bundled/payload/, then builds the server with -tags full.
-      That binary serves install links and geo lookups with no network and
-      no files next to it. The payload is gitignored.
-    preconditions:
-      - sh: test -f {{.DATA_DIR}}/releases/manifest/{{.RELEASES_CHANNEL}}.json
-        msg: 'no agent release tree under {{.DATA_DIR}}/releases: run `task release:dev` first'
+      That binary serves the web UI, install links and geo lookups with no
+      network and no files next to it. The payload is gitignored.
     cmds:
+      - task: _build:ts
+      - task: release:dev
       - rm -rf internal/bundled/payload/releases internal/bundled/payload/geo
       - mkdir -p internal/bundled/payload/geo
       - cp -R {{.DATA_DIR}}/releases internal/bundled/payload/releases
