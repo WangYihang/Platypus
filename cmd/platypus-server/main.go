@@ -128,12 +128,7 @@ func main() {
 		os.Exit(1)
 	}
 	core.Ctx.Storage = db
-	// Never log the DSN itself: a postgres:// URL carries the password.
-	if db.Dialect.Name() == "postgres" {
-		log.Success("Storage: postgres")
-	} else {
-		log.Success("Storage: %s", cfg.DBPath())
-	}
+	log.Success("Storage: %s", storageLabel(db, cfg))
 	logStartupDefaults(cfg)
 	startGeo(ctx, cfg)
 
@@ -315,6 +310,16 @@ type serverCLI struct {
 
 type configCmd struct {
 	Print struct{} `cmd:"" help:"Print the effective configuration as YAML, secrets redacted, then validate it."`
+}
+
+// storageLabel is a human-readable description of the opened store for the
+// startup log. It never includes the DSN: a postgres:// URL carries the
+// password, so Postgres is logged as just "postgres".
+func storageLabel(db *storage.DB, cfg *config.Options) string {
+	if db.Dialect.Name() == "postgres" {
+		return "postgres"
+	}
+	return cfg.DBPath()
 }
 
 // parseFlags reads CLI flags, env vars and the optional config file

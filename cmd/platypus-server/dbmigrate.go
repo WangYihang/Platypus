@@ -1,6 +1,7 @@
 package main
 
 import (
+	"database/sql"
 	"fmt"
 	"io"
 	"os"
@@ -121,20 +122,11 @@ func migratableTables(src, dst *storage.DB) ([]string, error) {
 }
 
 // copyTable copies every row of one table from src to dst and returns the row
-// count. The target table is optionally truncated first; otherwise a
-// non-empty target table is an error so a half-done migration is never
-// silently extended.
+// count, verifying it afterwards.
 func copyTable(src, dst *storage.DB, table string, truncate bool) (int, error) {
-	if truncate {
-		if _, err := dst.Exec(`TRUNCATE TABLE ` + quoteIdent(table) + ` CASCADE`); err != nil {
-			return 0, fmt.Errorf("truncate: %w", err)
-		}
-	} else if n, err := tableCount(dst, table); err != nil {
+	if err := prepareTarget(dst, table, truncate); err != nil {
 		return 0, err
-	} else if n != 0 {
-		return 0, fmt.Errorf("target not empty (%d rows); pass --truncate to overwrite", n)
 	}
-
 	rows, err := src.Query(`SELECT * FROM ` + quoteIdent(table))
 	if err != nil {
 		return 0, err
@@ -144,12 +136,47 @@ func copyTable(src, dst *storage.DB, table string, truncate bool) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	insert := insertStmt(dst.Dialect, table, cols)
+	n, err := copyRows(dst, rows, insertStmt(dst.Dialect, table, cols), len(cols))
+	if err != nil {
+		return 0, err
+	}
+	got, err := tableCount(dst, table)
+	if err != nil {
+		return 0, err
+	}
+	if got != n {
+		return 0, fmt.Errorf("row count mismatch after copy: wrote %d, target has %d", n, got)
+	}
+	return n, nil
+}
 
+// prepareTarget empties the target table when truncate is set; otherwise it
+// requires the target to be empty, so a half-done migration is never silently
+// extended.
+func prepareTarget(dst *storage.DB, table string, truncate bool) error {
+	if truncate {
+		if _, err := dst.Exec(`TRUNCATE TABLE ` + quoteIdent(table) + ` CASCADE`); err != nil {
+			return fmt.Errorf("truncate: %w", err)
+		}
+		return nil
+	}
+	n, err := tableCount(dst, table)
+	if err != nil {
+		return err
+	}
+	if n != 0 {
+		return fmt.Errorf("target not empty (%d rows); pass --truncate to overwrite", n)
+	}
+	return nil
+}
+
+// copyRows streams every row from rows into dst with the prepared insert, one
+// row per Exec, and returns the number copied.
+func copyRows(dst *storage.DB, rows *sql.Rows, insert string, ncols int) (int, error) {
 	n := 0
 	for rows.Next() {
-		vals := make([]any, len(cols))
-		ptrs := make([]any, len(cols))
+		vals := make([]any, ncols)
+		ptrs := make([]any, ncols)
 		for i := range vals {
 			ptrs[i] = &vals[i]
 		}
@@ -161,16 +188,7 @@ func copyTable(src, dst *storage.DB, table string, truncate bool) (int, error) {
 		}
 		n++
 	}
-	if err := rows.Err(); err != nil {
-		return 0, err
-	}
-
-	if got, err := tableCount(dst, table); err != nil {
-		return 0, err
-	} else if got != n {
-		return 0, fmt.Errorf("row count mismatch after copy: wrote %d, target has %d", n, got)
-	}
-	return n, nil
+	return n, rows.Err()
 }
 
 // insertStmt builds a positional INSERT for the given columns, rebound to the

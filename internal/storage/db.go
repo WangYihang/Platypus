@@ -261,58 +261,87 @@ func loadMigrations(after int64, dialect string) ([]migration, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read embedded migrations: %w", err)
 	}
-	type variants struct {
-		name string // canonical name (shared body)
-		base string // filename of the shared/SQLite body
-		pg   string // filename of the postgres override, or ""
+	byVersion, err := collectMigrationVariants(entries)
+	if err != nil {
+		return nil, err
 	}
-	byVersion := make(map[int64]*variants)
-	for _, ent := range entries {
-		if ent.IsDir() || !strings.HasSuffix(ent.Name(), ".sql") {
-			continue
-		}
-		name := strings.TrimSuffix(ent.Name(), ".sql")
-		i := strings.IndexByte(name, '_')
-		if i <= 0 {
-			return nil, fmt.Errorf("malformed migration filename %q (want NNNNNN_name.sql)", ent.Name())
-		}
-		v, err := strconv.ParseInt(name[:i], 10, 64)
-		if err != nil {
-			return nil, fmt.Errorf("malformed migration version in %q: %w", ent.Name(), err)
-		}
-		mName := name[i+1:]
-		isPG := strings.HasSuffix(mName, ".postgres")
-		vr := byVersion[v]
-		if vr == nil {
-			vr = &variants{}
-			byVersion[v] = vr
-		}
-		if isPG {
-			vr.pg = ent.Name()
-		} else {
-			vr.base = ent.Name()
-			vr.name = mName
-		}
-	}
-
 	out := make([]migration, 0, len(byVersion))
 	for v, vr := range byVersion {
 		if v <= after {
 			continue
 		}
-		if vr.base == "" {
-			return nil, fmt.Errorf("migration %06d has a .postgres override but no shared .sql body", v)
-		}
-		file := vr.base
-		if dialect == dialectPostgres && vr.pg != "" {
-			file = vr.pg
-		}
-		body, err := fs.ReadFile(migrationsFS, path.Join("migrations", file))
+		mig, err := vr.resolve(v, dialect)
 		if err != nil {
-			return nil, fmt.Errorf("read migration %q: %w", file, err)
+			return nil, err
 		}
-		out = append(out, migration{version: v, name: vr.name, body: string(body)})
+		out = append(out, mig)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].version < out[j].version })
 	return out, nil
+}
+
+// migVariants holds the files that make up one migration version: the shared
+// (canonical/SQLite) body and an optional Postgres override.
+type migVariants struct {
+	name string // canonical name (from the shared body)
+	base string // filename of the shared/SQLite body
+	pg   string // filename of the postgres override, or ""
+}
+
+// collectMigrationVariants groups the embedded migration files by version.
+func collectMigrationVariants(entries []fs.DirEntry) (map[int64]*migVariants, error) {
+	byVersion := make(map[int64]*migVariants)
+	for _, ent := range entries {
+		if ent.IsDir() || !strings.HasSuffix(ent.Name(), ".sql") {
+			continue
+		}
+		v, mName, isPG, err := parseMigrationName(ent.Name())
+		if err != nil {
+			return nil, err
+		}
+		vr := byVersion[v]
+		if vr == nil {
+			vr = &migVariants{}
+			byVersion[v] = vr
+		}
+		if isPG {
+			vr.pg = ent.Name()
+		} else {
+			vr.base, vr.name = ent.Name(), mName
+		}
+	}
+	return byVersion, nil
+}
+
+// parseMigrationName splits NNNNNN_name[.postgres].sql into its version, its
+// name (without the .sql suffix) and whether it is a Postgres override.
+func parseMigrationName(fname string) (version int64, name string, isPG bool, err error) {
+	trimmed := strings.TrimSuffix(fname, ".sql")
+	i := strings.IndexByte(trimmed, '_')
+	if i <= 0 {
+		return 0, "", false, fmt.Errorf("malformed migration filename %q (want NNNNNN_name.sql)", fname)
+	}
+	v, err := strconv.ParseInt(trimmed[:i], 10, 64)
+	if err != nil {
+		return 0, "", false, fmt.Errorf("malformed migration version in %q: %w", fname, err)
+	}
+	mName := trimmed[i+1:]
+	return v, mName, strings.HasSuffix(mName, ".postgres"), nil
+}
+
+// resolve reads the body for this version appropriate to the dialect: the
+// Postgres override when present and asked for, otherwise the shared body.
+func (vr *migVariants) resolve(v int64, dialect string) (migration, error) {
+	if vr.base == "" {
+		return migration{}, fmt.Errorf("migration %06d has a .postgres override but no shared .sql body", v)
+	}
+	file := vr.base
+	if dialect == dialectPostgres && vr.pg != "" {
+		file = vr.pg
+	}
+	body, err := fs.ReadFile(migrationsFS, path.Join("migrations", file))
+	if err != nil {
+		return migration{}, fmt.Errorf("read migration %q: %w", file, err)
+	}
+	return migration{version: v, name: vr.name, body: string(body)}, nil
 }
