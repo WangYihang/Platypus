@@ -29,21 +29,33 @@ startup logs only `Storage: postgres` or the SQLite path.
 Tracing (OpenTelemetry, #417) and the `/readyz` database probe work the same on
 both backends.
 
-> **Status.** The dialect layer, driver selection, configuration and the
-> rolling-upgrade migration lint are in place. The Postgres schema migrations
-> and the per-repository query conversion are being landed incrementally
-> (`docs/design/postgres.md`); until they ship, a `postgres://` URL connects
-> but the migrations step reports that the Postgres schema is not yet bundled.
-> The SQLite path is unaffected.
+### Requirements and behaviour on PostgreSQL
+
+- PostgreSQL 13 or later (tested with 17). The role needs to create tables,
+  functions and triggers in its schema, and the `unaccent` extension
+  (trusted since PostgreSQL 13, so a database owner can create it) — the
+  first start creates the schema and the extension.
+- The first start on an empty database creates the whole schema in one
+  step; later upgrades apply migrations as on SQLite.
+- Write transactions are serialised database-wide with an advisory lock,
+  exactly as SQLite serialises writers, so every code path behaves the same
+  on both backends; reads run concurrently.
+- Timestamps are stored with microsecond precision (SQLite keeps what Go
+  produces).
+- Activity search has the same semantics on both backends: case- and
+  accent-insensitive, every word must match, the last word of a phrase as a
+  prefix.
 
 ## Migrations and the expand/contract rule
 
 Schema migrations live in `internal/storage/migrations/` as
 `NNNNNN_name.sql`, replayed in order on startup; the highest applied version is
-recorded in `schema_migrations`. A Postgres-specific body for a version, where
-the SQL genuinely differs (full-text search, trigger syntax), is a
-`NNNNNN_name.postgres.sql` sibling with the **same version number**; the plain
-`.sql` file is the canonical/SQLite body.
+recorded in `schema_migrations`. On PostgreSQL an empty database starts from
+`migrations/postgres/000044_baseline.sql`, the equivalent of the SQLite chain up
+to version 44, and later versions are shared. Where the SQL of a version must
+differ (full-text search, trigger syntax), a `NNNNNN_name.postgres.sql` sibling
+with the **same version number** is used on PostgreSQL; the plain `.sql` file is
+the SQLite (and default) body. A new migration that needs one adds both.
 
 To support **zero-downtime rolling upgrades** (#438), where two server versions
 share one database during a rollout, new migrations must be **additive
@@ -72,9 +84,10 @@ This is the first piece of #438.
 ## Full-text search parity
 
 Activity search (#427) uses SQLite FTS5 (word-prefix AND matching). The
-Postgres equivalent is a `tsvector` column with a GIN index, queried with a
-`tok:*` prefix `to_tsquery`, giving the same search semantics. The query layer
-picks the predicate by dialect. See `docs/design/postgres.md`.
+Postgres equivalent is the `activities.search_vec` `tsvector` column with a GIN
+index, kept by a trigger and queried with `to_tsquery`, tokenised the same way
+(lower-cased, accents folded, letter/digit runs). See
+[docs/design/postgres.md](design/postgres.md).
 
 ## Migrating an existing SQLite deployment to PostgreSQL
 
@@ -86,10 +99,18 @@ platypus-server db migrate-to-postgres \
   --to  'postgres://platypus:pass@db:5432/platypus?sslmode=require'
 ```
 
-It runs the Postgres migrations on the target, copies every table (verifying
-row counts), and refuses a non-empty target unless `--truncate` is given, so it
-is safe to re-run against an empty database. Point the server at the same
-`--database-url` and start it.
+Before copying it brings both databases to this binary's schema (the source
+SQLite file is migrated exactly as starting the server would). The copy is one
+transaction on the target: every table, the activity search index and the id
+sequences, with each table's row count verified against the source. If
+anything fails, nothing is written, so fix the cause and run it again. A target
+that already holds data is refused unless `--truncate` is given, which replaces
+it. Then point the server at the same `--database-url` and start it; keep the
+SQLite file as a backup until you are satisfied.
+
+Run the command with the same server version that last ran on the SQLite file
+(or a newer one). The database URL can also come from a file:
+`--to "$(cat /run/secrets/database-url)"`.
 
 ## Running PostgreSQL
 
@@ -108,3 +129,21 @@ Point `--database-url` at it. In the Helm chart set `secrets.databaseUrl` (or a
 `PLATYPUS_DATABASE_URL`. The chart keeps `replicaCount: 1` until multi-replica
 support lands (#425); PostgreSQL is the prerequisite that makes lifting that
 possible.
+
+## Testing against PostgreSQL
+
+`go test ./internal/storage/...` runs the storage suite on SQLite and then
+again on PostgreSQL: against `PLATYPUS_TEST_POSTGRES_URL` (a role that may
+create databases, e.g.
+`postgres://postgres:secret@127.0.0.1:5432/postgres?sslmode=disable`) or, when
+that is unset and `docker info` works, a throwaway `postgres:17` container
+(`PLATYPUS_TEST_POSTGRES_IMAGE` overrides the image). Without either the
+PostgreSQL pass is skipped with a notice (visible with `go test -v`), so
+`task check` passes without docker. `scripts/task test -- postgres` runs only
+the PostgreSQL pass (storage suite and `migrate-to-postgres`) and fails when no
+server is available. Each test gets its own database, cloned from a migrated
+template and dropped afterwards.
+
+In tests, `storage.OpenTestDB` (via `newTestDB` / `newTestDBFile`) opens the
+backend of the current pass; tests of SQLite-only behaviour (query plans,
+pragmas, FTS5 internals) call `SkipOnPostgres`.

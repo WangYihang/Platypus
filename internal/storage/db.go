@@ -284,12 +284,12 @@ type migration struct {
 // Filenames must match `NNNNNN_name.sql`; anything else is rejected loudly so
 // a typo doesn't silently get skipped. A file whose name (after the version
 // prefix) ends in `.postgres` is a Postgres-specific override for that
-// version — e.g. 000041_activities_coalesce_fts.up.postgres.sql supplies the
-// tsvector/GIN body that replaces the SQLite FTS5 body of
-// 000041_activities_coalesce_fts.up.sql. The shared `.sql` file is the
-// canonical/SQLite body and must always exist; the `.postgres.sql` sibling is
-// optional and used only when dialect is "postgres". Version numbers are the
-// same across both backends. See docs/design/postgres.md.
+// version: 000045_foo.postgres.sql replaces 000045_foo.sql on PostgreSQL.
+// The shared `.sql` file is the canonical/SQLite body and must always exist;
+// the `.postgres.sql` sibling is optional and used only when dialect is
+// "postgres". Version numbers are the same across both backends (Postgres
+// starts from the baseline, see pendingMigrations). See
+// docs/design/postgres.md.
 func loadMigrations(after int64, dialect string) ([]migration, error) {
 	entries, err := fs.ReadDir(migrationsFS, "migrations")
 	if err != nil {

@@ -200,22 +200,28 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   credentials from an existing Secret) expose the settings;
   `scripts/task test -- s3` runs the S3 tests against MinIO and fails
   instead of skipping.
-- **#423** PostgreSQL support groundwork, keeping SQLite the default
-  ([docs/database.md](docs/database.md),
+- **#423** PostgreSQL as a second server database, SQLite staying the
+  default ([docs/database.md](docs/database.md),
   [docs/design/postgres.md](docs/design/postgres.md)). `--database-url`
-  (`PLATYPUS_DATABASE_URL`, with a `_FILE` secret variant) selects the
-  backend: empty keeps the single-file SQLite store at
-  `<data-dir>/platypus.db`; a `postgres://…` URL uses PostgreSQL via the pgx
-  driver. A small dialect layer on `storage.DB` (`Rebind`, `Now`) and a
-  dialect-aware migration runner (per-version `.postgres.sql` overrides) let
-  the same code target both; OpenTelemetry tracing (#417) stays on both.
-  `platypus-server db migrate-to-postgres --from <sqlite> --to <url>` copies a
-  stopped server's data across, verifying row counts. Compose
-  (`PLATYPUS_DATABASE_URL`) and the Helm chart (`secrets.databaseUrl`) gain an
-  optional external/managed Postgres URL; no production Postgres is bundled,
-  and the chart stays at one replica until #425. The Postgres schema
-  migrations and per-repository query conversion land incrementally; the
-  SQLite path is unchanged.
+  (`PLATYPUS_DATABASE_URL`, `_FILE` variant for the password-bearing URL):
+  empty keeps `<data-dir>/platypus.db`; a `postgres://…` URL runs the
+  server on PostgreSQL ≥ 13 through pgx, with OpenTelemetry tracing as on
+  SQLite. A fresh Postgres database gets the whole schema from one baseline
+  migration (version 44); later migrations share version numbers, with
+  optional `.postgres.sql` bodies. Repositories run unchanged on both
+  through a small dialect layer and a driver wrapper (placeholders, 0/1
+  flags, microsecond timestamps, write transactions serialised by an
+  advisory lock as SQLite serialises writers); activity search uses a
+  GIN-indexed `tsvector` with the FTS5 semantics. Unique-constraint
+  conflicts map to 409 on both (`storage.IsUniqueViolation`).
+  `platypus-server db migrate-to-postgres --from <sqlite> --to <url>
+  [--truncate]` copies a stopped server's data in one transaction,
+  verifying every table's row count; a failed run changes nothing. Compose
+  (`PLATYPUS_DATABASE_URL`) and Helm (`secrets.databaseUrl`) take an
+  external/managed database URL; no production Postgres is bundled and the
+  chart stays at one replica (#425). The storage suite runs on SQLite and,
+  when a server or docker is available, again on PostgreSQL;
+  `scripts/task test -- postgres` makes the PostgreSQL pass mandatory.
 - **#438** Migration lint (`internal/storage/migrations/lint.sh`, run by
   `task lint`): new migrations may only add columns, tables and indexes —
   `DROP TABLE`/`DROP COLUMN`, `RENAME` and table rebuilds are rejected unless
