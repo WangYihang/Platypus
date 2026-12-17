@@ -1,0 +1,105 @@
+package drain
+
+import (
+	"context"
+	"io"
+	"net"
+	"net/http"
+	"sync/atomic"
+	"testing"
+	"time"
+)
+
+func TestShutdownLetsInFlightRequestsFinish(t *testing.T) {
+	s := New()
+	if err := s.Check().Fn(t.Context()); err != nil {
+		t.Fatalf("ready before the drain: %v", err)
+	}
+	started := make(chan struct{})
+	release := make(chan struct{})
+	mux := http.NewServeMux()
+	mux.HandleFunc("/slow", func(w http.ResponseWriter, r *http.Request) {
+		if FromContext(r.Context()) != s {
+			t.Error("request context lacks the drain state")
+		}
+		close(started)
+		<-release
+		_, _ = io.WriteString(w, "done")
+	})
+	srv := &http.Server{Handler: s.Handler(mux), ReadHeaderTimeout: time.Second}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() { _ = srv.Serve(ln) }()
+
+	body := make(chan string, 1)
+	go func() {
+		resp, err := http.Get("http://" + ln.Addr().String() + "/slow")
+		if err != nil {
+			body <- "error: " + err.Error()
+			return
+		}
+		b, _ := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		body <- string(b)
+	}()
+	<-started
+
+	var handedOver atomic.Bool
+	var idleBy time.Time
+	done := make(chan struct{})
+	go func() {
+		s.Shutdown(t.Context(), Plan{Grace: 5 * time.Second, HTTP: srv,
+			Handover: func(_ context.Context, by time.Time) { idleBy = by; handedOver.Store(true) }})
+		close(done)
+	}()
+	time.Sleep(50 * time.Millisecond)
+	if err := s.Check().Fn(t.Context()); err == nil {
+		t.Fatal("/readyz check passes while draining")
+	}
+	if _, err := net.DialTimeout("tcp", ln.Addr().String(), 200*time.Millisecond); err == nil {
+		t.Error("a draining server still accepts connections")
+	}
+	close(release)
+	if got := <-body; got != "done" {
+		t.Fatalf("in-flight request: %q", got)
+	}
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		t.Fatal("Shutdown did not return once the request finished")
+	}
+	if !handedOver.Load() || idleBy.IsZero() {
+		t.Fatal("the agent hand-over did not run")
+	}
+	if !s.IsExpired() {
+		t.Fatal("grace not marked over")
+	}
+}
+
+func TestShutdownCutsLongStreamsAtTheGrace(t *testing.T) {
+	s := New()
+	end := s.Track()
+	cut := make(chan time.Duration, 1)
+	start := time.Now()
+	go func() {
+		<-s.Expired() // a terminal closes itself with CloseReason
+		cut <- time.Since(start)
+		end()
+	}()
+	s.Shutdown(t.Context(), Plan{Grace: 300 * time.Millisecond})
+	if d := <-cut; d < 300*time.Millisecond || d > 2*time.Second {
+		t.Fatalf("long stream cut after %s; want at the grace", d)
+	}
+}
+
+func TestNilStateNeverDrains(t *testing.T) {
+	var s *State
+	s.Begin()
+	s.Expire()
+	s.Track()()
+	if s.Draining() || s.IsExpired() || FromContext(context.Background()) != nil {
+		t.Fatal("a nil State drains")
+	}
+}

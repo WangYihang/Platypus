@@ -7,6 +7,8 @@ import (
 	"io"
 	"net"
 	"sync"
+	"sync/atomic"
+	"time"
 
 	"github.com/hashicorp/yamux"
 	"google.golang.org/protobuf/proto"
@@ -40,6 +42,70 @@ type Session struct {
 	// opened through the replica-to-replica channel instead of a local
 	// yamux session. sess is nil then.
 	opener StreamOpener
+
+	// Drain hand-over (#438) on a local session: active counts the
+	// streams this side opened that are not closed yet; once moving is
+	// set new ones are refused with ErrLinkMoving.
+	active atomic.Int64
+	moving atomic.Bool
+}
+
+// ErrLinkMoving is returned when opening a stream on a link the server
+// is handing over (draining): the agent is about to reconnect, to
+// another replica in a cluster.
+var ErrLinkMoving = errors.New("link: agent link is moving to another server")
+
+// BeginMove refuses new streams on this session (ErrLinkMoving); the
+// open ones carry on. See WaitIdle.
+func (s *Session) BeginMove() { s.moving.Store(true) }
+
+// Moving reports whether BeginMove was called.
+func (s *Session) Moving() bool { return s.moving.Load() }
+
+// WaitIdle returns once every stream this side opened is closed, or ctx
+// ends (it then returns ctx's error). Call after BeginMove, so the
+// count can only go down.
+func (s *Session) WaitIdle(ctx context.Context) error {
+	t := time.NewTicker(20 * time.Millisecond)
+	defer t.Stop()
+	for s.active.Load() > 0 {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-t.C:
+		}
+	}
+	return nil
+}
+
+// openTracked opens a yamux stream counted in active, unless the
+// session is moving. The count goes up before the moving check, so a
+// WaitIdle that started after BeginMove never misses it.
+func (s *Session) openTracked() (io.ReadWriteCloser, error) {
+	s.active.Add(1)
+	if s.moving.Load() {
+		s.active.Add(-1)
+		return nil, ErrLinkMoving
+	}
+	st, err := s.sess.OpenStream()
+	if err != nil {
+		s.active.Add(-1)
+		return nil, err
+	}
+	return &trackedStream{Stream: st, s: s}, nil
+}
+
+// trackedStream is a yamux stream (deadlines included) whose Close
+// leaves the session's active count once.
+type trackedStream struct {
+	*yamux.Stream
+	s    *Session
+	once sync.Once
+}
+
+func (t *trackedStream) Close() error {
+	t.once.Do(func() { t.s.active.Add(-1) })
+	return t.Stream.Close()
 }
 
 // StreamOpener opens a raw stream to an agent whose link lives
@@ -65,7 +131,7 @@ func (s *Session) OpenRaw() (io.ReadWriteCloser, error) {
 	if s.opener != nil {
 		return nil, errors.New("link: OpenRaw on a remote session")
 	}
-	stream, err := s.sess.OpenStream()
+	stream, err := s.openTracked()
 	if err != nil {
 		return nil, fmt.Errorf("link: open stream: %w", err)
 	}
@@ -157,7 +223,7 @@ func (s *Session) OpenContext(ctx context.Context, t v2pb.StreamType, metadata [
 	if s.opener != nil {
 		stream, err = s.opener(ctx)
 	} else {
-		stream, err = s.sess.OpenStream()
+		stream, err = s.openTracked()
 	}
 	if err != nil {
 		return nil, fmt.Errorf("link: open stream: %w", err)
@@ -229,4 +295,35 @@ func unmarshalMeta(b []byte, m proto.Message) error {
 		return nil
 	}
 	return proto.Unmarshal(b, m)
+}
+
+// SendDrain tells the agent the server is draining (#438): one
+// STREAM_TYPE_LINK_DRAIN stream carrying LinkDrain. It waits (up to
+// wait) for the agent to close the stream, so the frame is delivered
+// before the caller closes the link. An agent that predates the stream
+// type rejects it, which is just as good. It bypasses BeginMove.
+func (s *Session) SendDrain(reconnectWithin time.Duration, reason string, wait time.Duration) error {
+	if s.opener != nil {
+		return errors.New("link: SendDrain on a remote session")
+	}
+	st, err := s.sess.OpenStream()
+	if err != nil {
+		return fmt.Errorf("link: open drain stream: %w", err)
+	}
+	defer func() { _ = st.Close() }()
+	meta, err := proto.Marshal(&v2pb.LinkDrain{
+		ReconnectWithinMs: uint32(reconnectWithin.Milliseconds()), //nolint:gosec // G115: a few seconds
+		Reason:            reason,
+	})
+	if err != nil {
+		return err
+	}
+	if err := WriteFrame(st, &v2pb.StreamHeader{
+		Type: v2pb.StreamType_STREAM_TYPE_LINK_DRAIN, Metadata: meta, LinkSessionId: s.LinkSessionID(),
+	}); err != nil {
+		return fmt.Errorf("link: write drain header: %w", err)
+	}
+	_ = st.SetReadDeadline(time.Now().Add(wait))
+	_, _ = io.Copy(io.Discard, st)
+	return nil
 }

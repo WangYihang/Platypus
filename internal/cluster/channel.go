@@ -197,13 +197,19 @@ func (n *Node) serveStream(st *yamux.Stream) {
 
 func (n *Node) serveAgentStream(st *yamux.Stream, req request) {
 	sess, lsid, ok := n.links.GetLocal(req.AgentID)
-	if !ok {
+	if !ok || sess.Moving() {
 		metrics.ClusterForward("in", "agent_stream", codeNotHere)
 		_ = writeFrame(st, response{Code: codeNotHere, Error: ErrNotHere.Error()})
 		_ = st.Close()
 		return
 	}
 	agent, err := sess.OpenRaw()
+	if errors.Is(err, link.ErrLinkMoving) {
+		metrics.ClusterForward("in", "agent_stream", codeNotHere)
+		_ = writeFrame(st, response{Code: codeNotHere, Error: ErrNotHere.Error()})
+		_ = st.Close()
+		return
+	}
 	if err != nil {
 		metrics.ClusterForward("in", "agent_stream", "error")
 		_ = writeFrame(st, response{Code: codeOpenFailed, Error: err.Error()})

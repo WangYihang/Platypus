@@ -173,9 +173,36 @@ func (s *AgentLinkService) Get(agentID string) (*link.Session, bool) {
 // without a second lock acquisition.
 func (s *AgentLinkService) GetWithSessionID(agentID string) (sess *link.Session, sessionID string, ok bool) {
 	if sess, sessionID, ok = s.GetLocal(agentID); ok {
+		// A link being handed over (#438) refuses new streams; with
+		// several replicas the agent is reached where it reconnects.
+		if !sess.Moving() {
+			return sess, sessionID, true
+		}
+		if rs, rid, rok := s.remoteLookup(agentID); rok {
+			return rs, rid, true
+		}
 		return sess, sessionID, true
 	}
 	return s.remoteLookup(agentID)
+}
+
+// mover is optionally implemented by RemoteLinks: whether a draining
+// replica is handing agentID's link over (#438).
+type mover interface {
+	MovingAgent(agentID string) bool
+}
+
+// Moving reports whether agentID's link is being handed over by a
+// draining server (#438), here or, with several replicas, on another
+// replica: a stream to it that just broke was cut by the move.
+func (s *AgentLinkService) Moving(agentID string) bool {
+	if sess, _, ok := s.GetLocal(agentID); ok && sess.Moving() {
+		return true
+	}
+	s.mu.RLock()
+	m, ok := s.remote.(mover)
+	s.mu.RUnlock()
+	return ok && m.MovingAgent(agentID)
 }
 
 // SessionIDFor returns just the session_id for agentID. Empty when

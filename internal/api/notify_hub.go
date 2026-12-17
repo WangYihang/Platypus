@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"gopkg.in/olahol/melody.v1"
 
+	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/log"
 )
 
@@ -169,6 +170,13 @@ func (h *NotifyHub) handle(c *gin.Context) {
 		keys = map[string]interface{}{notifyPrincipalKey: p}
 	}
 	_ = h.ws.HandleRequestWithKeys(c.Writer, c.Request, keys)
+}
+
+// CloseMoved closes every /notify socket with the drain close reason
+// (#438) when the server stops; the Web UI reconnects through the load
+// balancer to another replica.
+func (h *NotifyHub) CloseMoved() {
+	_ = h.ws.CloseWithMsg(melody.FormatCloseMessage(drain.CloseCode, drain.CloseReason))
 }
 
 // notifySessionPrincipal returns the principal a /notify session

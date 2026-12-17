@@ -75,6 +75,8 @@ type Options struct {
 
 	ListenPlain bool `name:"listen-plain" env:"PLATYPUS_LISTEN_PLAIN" help:"Serve plain HTTP (no TLS) on --listen, for a trusted TLS-terminating reverse proxy, Ingress or CDN in front of the server. Agent links and enrollment stay end-to-end encrypted (Noise, pinned server key); the Web UI and API rely on the proxy for TLS. Agent-to-agent mesh links to the server need the server's own TLS and do not work in this mode. Only bind it where nothing but the proxy can connect."`
 
+	ShutdownGrace time.Duration `name:"shutdown-grace" env:"PLATYPUS_SHUTDOWN_GRACE" default:"20s" placeholder:"DURATION" help:"On SIGTERM the server drains: /readyz answers 503 at once, new agent links are refused, agent links are handed over (to the other replicas with --cluster), and in-flight requests, terminals and transfers get this long to finish before they are closed with a \"connection moved\" reason. Keep it below the orchestrator's kill timeout (Kubernetes terminationGracePeriodSeconds, Docker stop timeout) minus about 15 s. See docs/upgrading.md."`
+
 	AgentHostnames []string `name:"agent-hostname" env:"PLATYPUS_AGENT_HOSTNAMES" placeholder:"HOST" help:"Extra hostnames agents may use to reach this server, besides the host of --external-addr and the loopback names. Agents bind the hostname they dial into the link handshake, and the server refuses hostnames it does not answer for. Repeatable; comma-separated in the environment."`
 
 	// --- Observability ------------------------------------------------

@@ -14,6 +14,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/recording"
@@ -77,6 +78,12 @@ func NewV2TerminalHandler(svc *core.AgentLinkService, recMgr *recording.Manager)
 
 		ctx, cancel := context.WithCancel(c.Request.Context())
 		defer cancel()
+		// A draining server (#438) lets the terminal run until its
+		// grace ends, then closes it with a reason the UI shows as
+		// "connection moved, reopen".
+		dr := drain.FromContext(c.Request.Context())
+		defer dr.Track()()
+		go cancelOnDrainExpiry(ctx, cancel, dr)
 
 		// Audit "shell open" up-front so an attempt that drops mid-way
 		// (browser closed before the first frame, agent rejected the
@@ -97,6 +104,7 @@ func NewV2TerminalHandler(svc *core.AgentLinkService, recMgr *recording.Manager)
 		if runErr != nil && !errors.Is(runErr, context.Canceled) {
 			log.Debug("v2 terminal %s: %v", agentID, runErr)
 		}
+		closeIfMoved(ws, dr, svc, agentID)
 
 		closeOutcome := storage.OutcomeSuccess
 		var closeErr string
@@ -115,6 +123,25 @@ func NewV2TerminalHandler(svc *core.AgentLinkService, recMgr *recording.Manager)
 			DurationMs: &dur,
 			At:         time.Now().UTC(),
 		})
+	}
+}
+
+// cancelOnDrainExpiry cancels a long-lived stream's context when the
+// draining server's grace ends (#438).
+func cancelOnDrainExpiry(ctx context.Context, cancel context.CancelFunc, dr *drain.State) {
+	select {
+	case <-dr.Expired():
+		cancel()
+	case <-ctx.Done():
+	}
+}
+
+// closeIfMoved closes a terminal cut by a drain, here (the grace
+// ended) or on the replica holding the agent's link (it is moving),
+// with the reason the Web UI shows as "connection moved, reopen".
+func closeIfMoved(ws *websocket.Conn, dr *drain.State, svc *core.AgentLinkService, agentID string) {
+	if dr.IsExpired() || svc.Moving(agentID) {
+		_ = ws.Close(websocket.StatusCode(drain.CloseCode), drain.CloseReason)
 	}
 }
 

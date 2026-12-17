@@ -258,24 +258,33 @@ func runMigrationsFrom(db *sql.DB, dialect Dialect, files fs.FS) error {
 		return nil
 	}
 
-	record := dialect.Rebind(
-		`INSERT INTO schema_migrations(version, applied_at) VALUES (?, ` + dialect.Now() + `)`)
-	contract := dialect.Rebind(`INSERT INTO schema_contracts(version, requires) VALUES (?, ?)`)
 	for _, mig := range pending {
-		if _, err := tx.Exec(mig.body); err != nil {
-			return fmt.Errorf("apply migration %06d_%s: %w", mig.version, mig.name, err)
-		}
-		if _, err := tx.Exec(record, mig.version); err != nil {
-			return fmt.Errorf("record migration %06d_%s: %w", mig.version, mig.name, err)
-		}
-		if req, ok := contractRequires(mig); ok {
-			if _, err := tx.Exec(contract, mig.version, req); err != nil {
-				return fmt.Errorf("record contract %06d_%s: %w", mig.version, mig.name, err)
-			}
+		if err := applyMigration(tx, dialect, mig); err != nil {
+			return err
 		}
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit migrations: %w", err)
+	}
+	return nil
+}
+
+// applyMigration runs one migration and records it (and, for a
+// contract step, what it requires).
+func applyMigration(tx *sql.Tx, dialect Dialect, mig migration) error {
+	if _, err := tx.Exec(mig.body); err != nil {
+		return fmt.Errorf("apply migration %06d_%s: %w", mig.version, mig.name, err)
+	}
+	record := dialect.Rebind(
+		`INSERT INTO schema_migrations(version, applied_at) VALUES (?, ` + dialect.Now() + `)`)
+	if _, err := tx.Exec(record, mig.version); err != nil {
+		return fmt.Errorf("record migration %06d_%s: %w", mig.version, mig.name, err)
+	}
+	if req, ok := contractRequires(mig); ok {
+		contract := dialect.Rebind(`INSERT INTO schema_contracts(version, requires) VALUES (?, ?)`)
+		if _, err := tx.Exec(contract, mig.version, req); err != nil {
+			return fmt.Errorf("record contract %06d_%s: %w", mig.version, mig.name, err)
+		}
 	}
 	return nil
 }

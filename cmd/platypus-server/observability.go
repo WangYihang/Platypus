@@ -29,7 +29,7 @@ const dataDirProbeTTL = 5 * time.Second
 // readinessProbes are the /readyz checks: the database answers a
 // ping, its schema is at the version this binary migrates to, and the
 // data dir accepts new files.
-func readinessProbes(cfg *config.Options, db *storage.DB, objects objstore.Store) (*ops.Probes, error) {
+func readinessProbes(cfg *config.Options, db *storage.DB, objects objstore.Store, extra ...ops.Check) (*ops.Probes, error) {
 	want, err := storage.ExpectedSchemaVersion()
 	if err != nil {
 		return nil, err
@@ -42,7 +42,7 @@ func readinessProbes(cfg *config.Options, db *storage.DB, objects objstore.Store
 	if c, ok := objectsCheck(objects); ok {
 		checks = append(checks, c)
 	}
-	return ops.NewProbes(checks...), nil
+	return ops.NewProbes(append(checks, extra...)...), nil
 }
 
 // setupObservability mounts the probes on the public engine and
@@ -50,8 +50,9 @@ func readinessProbes(cfg *config.Options, db *storage.DB, objects objstore.Store
 // --metrics-listen is off. It returns the ops listener's address (nil
 // when off), and an error when the listener cannot bind, so a
 // misconfigured port fails startup visibly.
-func setupObservability(ctx context.Context, cfg *config.Options, db *storage.DB, rest *gin.Engine, agents *core.AgentLinkService, objects objstore.Store) (net.Addr, error) {
-	probes, err := readinessProbes(cfg, db, objects)
+// extra adds readiness checks (the drain state).
+func setupObservability(ctx context.Context, cfg *config.Options, db *storage.DB, rest *gin.Engine, agents *core.AgentLinkService, objects objstore.Store, extra ...ops.Check) (net.Addr, error) {
+	probes, err := readinessProbes(cfg, db, objects, extra...)
 	if err != nil {
 		return nil, err
 	}

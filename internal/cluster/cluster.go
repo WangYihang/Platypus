@@ -113,6 +113,11 @@ type Node struct {
 	remote   map[string]storage.AgentPresence
 	remoteAt time.Time
 
+	// moving lists agents whose link a draining replica is handing
+	// over (#438), until they register again.
+	moveMu sync.Mutex
+	moving map[string]moveEntry
+
 	transport *http.Transport
 }
 
@@ -142,6 +147,7 @@ func New(db *storage.DB, links *core.AgentLinkService, bus Bus, cfg Config) (*No
 		cfg: cfg, db: db, links: links, bus: bus, logger: cfg.Logger,
 		psk: link.ReplicaPSK(cfg.Secret), bootID: cfg.BootID,
 		started: time.Now().UTC(), conns: map[*yamux.Session]struct{}{},
+		moving: map[string]moveEntry{},
 	}
 	n.pool = newPool(n)
 	n.elector = NewElector(db, LeaderLease, n.Holder(), cfg.LeaseTTL, cfg.Logger)
@@ -210,6 +216,7 @@ func (n *Node) Start(ctx context.Context) error {
 		go func() { _ = n.httpSrv.Serve(n.httpLn) }()
 	}
 	n.bus.Subscribe(TopicAgentRegistered, n.onAgentRegistered)
+	n.bus.Subscribe(TopicAgentsMoving, n.onAgentsMoving)
 	n.bus.OnResync(n.invalidateRemote)
 	n.links.SetCluster(n, n)
 	metrics.ClusterReplica(n.cfg.ReplicaID)
@@ -271,6 +278,7 @@ func (n *Node) Registered(agentID, sessionID string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	now := time.Now().UTC()
+	n.landed(agentID)
 	if err := n.db.AgentPresence().Upsert(ctx, storage.AgentPresence{
 		AgentID: agentID, ReplicaID: n.cfg.ReplicaID, LinkSessionID: sessionID, ConnectedAt: now,
 	}); err != nil {
@@ -299,6 +307,7 @@ func (n *Node) onAgentRegistered(raw json.RawMessage) {
 		return
 	}
 	n.invalidateRemote()
+	n.landed(ev.AgentID)
 	if ev.ReplicaID != n.cfg.ReplicaID && !ev.ConnectedAt.IsZero() {
 		n.links.CloseIfConnectedBefore(ev.AgentID, ev.ConnectedAt)
 	}
@@ -342,6 +351,9 @@ func (n *Node) snapshot() map[string]storage.AgentPresence {
 func (n *Node) Lookup(agentID string) (*link.Session, string, bool) {
 	p, ok := n.snapshot()[agentID]
 	if !ok {
+		if e, moving := n.movingFrom(agentID); moving {
+			return n.movingSession(agentID, e), "", true
+		}
 		return nil, "", false
 	}
 	return link.NewRemoteSession(n.agentOpener(agentID, p), p.LinkSessionID), p.LinkSessionID, true
@@ -358,18 +370,21 @@ func (n *Node) RemoteIDs() []string {
 }
 
 // agentOpener opens a forwarded stream to agentID on the replica p
-// names. If that replica no longer holds the agent (it moved), the
-// presence snapshot is refreshed and the new owner tried once.
+// names. If that replica no longer holds the agent (it moved, or is
+// handing it over while draining), the stream opens wherever the agent
+// lands: at once when the presence already shows it elsewhere, after
+// waiting for it when it is announced as moving (#438).
 func (n *Node) agentOpener(agentID string, p storage.AgentPresence) link.StreamOpener {
 	return func(ctx context.Context) (io.ReadWriteCloser, error) {
 		start := time.Now()
 		st, err := n.openAgentStream(ctx, p.ReplicaAddr, agentID)
 		if errors.Is(err, ErrNotHere) {
 			metrics.ClusterForward("out", "agent_stream", codeNotHere)
-			n.invalidateRemote()
-			if np, ok := n.snapshot()[agentID]; ok && np.ReplicaID != p.ReplicaID {
-				st, err = n.openAgentStream(ctx, np.ReplicaAddr, agentID)
+			until := time.Now().Add(movePoll) // one more look, as before
+			if e, moving := n.movingFrom(agentID); moving {
+				until = e.until
 			}
+			st, err = n.awaitAgent(ctx, agentID, p.ReplicaID, until)
 		}
 		if err != nil {
 			metrics.ClusterForward("out", "agent_stream", "error")
@@ -461,37 +476,18 @@ func (n *Node) untrackConn(s *yamux.Session) {
 	n.connMu.Unlock()
 }
 
-// Draining reports whether Drain was called: the replica no longer
-// accepts agent links.
+// Draining reports whether BeginDrain was called.
 func (n *Node) Draining() bool { return n.draining.Load() }
 
-// Drain is the hook #438 builds on: the replica stops accepting agent
-// links (Draining), publishes that in its heartbeat, gives up the
-// leader lease so another replica takes the singleton work over at
-// once, and closes its agent links spread over spread so the agents
-// reconnect (through the load balancer) to the other replicas. It
-// returns when every link is closed or ctx ends. Forwarded streams to
-// the agents still connected keep working while it runs.
-func (n *Node) Drain(ctx context.Context, spread time.Duration) {
+// BeginDrain starts this replica's drain (#438): it publishes the
+// draining flag in its heartbeat and gives up the leader lease, so the
+// singleton work moves to another replica at once. The server's drain
+// (internal/drain) then hands the agent links over with
+// core.AgentLinkService.Handover, announcing them with AnnounceMoving.
+func (n *Node) BeginDrain(ctx context.Context) {
 	n.draining.Store(true)
 	_ = n.heartbeat(ctx)
 	n.elector.Resign()
-	ids := n.links.All()
-	if len(ids) == 0 {
-		return
-	}
-	step := spread / time.Duration(len(ids))
-	// Closing a link runs its handler's deferred Unregister, which
-	// drops the presence row.
-	for _, sess := range ids {
-		_ = sess.Close()
-		if step > 0 {
-			sleep(ctx, step)
-		}
-		if ctx.Err() != nil {
-			return
-		}
-	}
 }
 
 // Close leaves the cluster: the presence rows and the heartbeat row of

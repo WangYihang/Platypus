@@ -9,6 +9,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/api"
 	"github.com/WangYihang/Platypus/internal/cluster"
 	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/utils/config"
@@ -25,6 +26,7 @@ type clusterRuntime struct {
 	pgBus   *cluster.PGBus // nil on a single server
 	elector *cluster.Elector
 	links   *core.AgentLinkService
+	dr      *drain.State // this server's drain (#438), every mode
 	secret  []byte
 	batches cluster.BatchCloser // set by wire
 }
@@ -32,6 +34,11 @@ type clusterRuntime struct {
 // drainSpread is how long a stopping replica takes to hand its agents
 // over to the other replicas, so they do not all reconnect at once.
 const drainSpread = 5 * time.Second
+
+// reconnectWithin is the drain notice's bound on the random delay
+// before an agent reconnects (#438): with drainSpread it spreads the
+// agents of a stopping replica over the others.
+const reconnectWithin = 3 * time.Second
 
 // setupCluster builds the cluster runtime. With --cluster it stamps the
 // replica id on the rows this process writes and builds the bus and
@@ -41,6 +48,7 @@ func setupCluster(cfg *config.Options, db *storage.DB) *clusterRuntime {
 		bus:     cluster.LocalBus{},
 		elector: cluster.NewLocalElector(),
 		links:   core.NewAgentLinkService(),
+		dr:      drain.New(),
 	}
 	if !cfg.Cluster {
 		return cl
@@ -137,11 +145,11 @@ func (cl *clusterRuntime) sharedTickets(auth *api.Auth, db *storage.DB) {
 // --cluster, attaches the node to the handlers that forward or drain.
 func (cl *clusterRuntime) wire(db *storage.DB, h clusterHooks) {
 	api.WireClusterBus(cl.bus, h.relay)
+	h.agentLink.WithDraining(cl.dr.Draining)
 	if cl.node == nil {
 		return
 	}
 	h.hostLogs.WithForwarder(cl.node)
-	h.agentLink.WithDraining(cl.node.Draining)
 	h.fleet.WithSharedBatches(db, cl.node.ReplicaID())
 	cl.batches = h.fleet
 }
@@ -152,7 +160,7 @@ func (cl *clusterRuntime) wire(db *storage.DB, h clusterHooks) {
 // task was added.
 func (cl *clusterRuntime) start(ctx context.Context, rest http.Handler) {
 	if cl.node != nil {
-		cl.node.SetHTTPHandler(rest)
+		cl.node.SetHTTPHandler(cl.dr.Handler(rest))
 		if err := cl.node.Start(ctx); err != nil {
 			log.Error("cluster: %v", err)
 			os.Exit(1)
@@ -162,15 +170,37 @@ func (cl *clusterRuntime) start(ctx context.Context, rest http.Handler) {
 	go cl.elector.Run(ctx)
 }
 
-// drain hands this replica's agents to the others and gives up the
-// leader lease before the HTTP server stops (the #438 drain hook).
-func (cl *clusterRuntime) drain(ctx context.Context) {
-	if cl.node == nil {
-		cl.links.CloseAll()
-		return
+// shutdown drains the server (#438, internal/drain): /readyz fails
+// and agent links are refused at once, the leader lease is given up,
+// the agent links are handed over (spread over drainSpread with
+// --cluster so the other replicas are not stampeded; a single server
+// has nowhere to send them and closes them as soon as they are idle)
+// and in-flight requests and streams get grace.
+func (cl *clusterRuntime) shutdown(ctx context.Context, srv *http.Server, grace time.Duration) {
+	opts := core.HandoverOptions{ReconnectWithin: reconnectWithin}
+	if cl.node != nil {
+		opts.Spread = drainSpread
+		opts.Moving = func(ids []string) {
+			cl.node.AnnounceMoving(ids, grace+drainSpread+reconnectWithin+5*time.Second)
+		}
 	}
-	cl.node.Drain(ctx, drainSpread)
-	cl.links.CloseAll()
+	cl.dr.Shutdown(ctx, drain.Plan{
+		Grace: grace,
+		HTTP:  srv,
+		Begin: func(ctx context.Context) {
+			if cl.node != nil {
+				cl.node.BeginDrain(ctx)
+				return
+			}
+			cl.elector.Resign()
+		},
+		Handover: func(ctx context.Context, idleBy time.Time) {
+			opts.IdleBy = idleBy
+			cl.links.Handover(ctx, opts)
+			cl.links.CloseAll() // links registered in a race with the drain
+		},
+		Logger: log.L,
+	})
 }
 
 // close leaves the cluster once the HTTP server stopped.

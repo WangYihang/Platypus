@@ -253,6 +253,7 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 // activity action so the unified audit log distinguishes uploads
 // from downloads at a glance.
 func finalizeUpload(deps FileArchiveDeps, ft *storage.FileTransfer, status string, bytes int64, errMsg string, dst string) {
+	status, errMsg = movedOutcome(deps, status, errMsg)
 	at := time.Now().UTC()
 	ft.Status = status
 	ft.BytesTransferred = bytes

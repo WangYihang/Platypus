@@ -19,6 +19,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -87,6 +88,19 @@ type FileArchiveDeps struct {
 	// that don't exercise the preview-token route, but production
 	// must wire one or the browser-direct preview path stays disabled.
 	PreviewSigner *PreviewSigner
+	// Drain is the server's drain state (#438): a transfer cut when its
+	// grace ended is recorded as failed with drain.MovedMessage. Nil
+	// in tests.
+	Drain *drain.State
+}
+
+// movedOutcome turns the outcome of a transfer cut by the end of the
+// drain grace into a failure that says why (#438).
+func movedOutcome(deps FileArchiveDeps, status, errMsg string) (string, string) {
+	if status != storage.TransferStatusDone && deps.Drain.IsExpired() {
+		return storage.TransferStatusFailed, drain.MovedMessage
+	}
+	return status, errMsg
 }
 
 // FileTransferEvent is the wire shape of WS payloads for transfer
@@ -515,6 +529,7 @@ func statusFromCtx(ctx context.Context, fallback string) string {
 }
 
 func finalizeTransfer(deps FileArchiveDeps, ft *storage.FileTransfer, status string, bytes, wireBytes int64, errMsg string, paths []string) {
+	status, errMsg = movedOutcome(deps, status, errMsg)
 	at := time.Now().UTC()
 	ft.Status = status
 	ft.BytesTransferred = bytes

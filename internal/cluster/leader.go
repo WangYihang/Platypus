@@ -80,8 +80,18 @@ func (e *Elector) Resign() { e.once.Do(func() { close(e.resign) }) }
 // until ctx ends.
 func (e *Elector) Run(ctx context.Context) {
 	if e.local {
+		// A single server leads until it drains (Resign) or stops.
+		tctx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		go func() {
+			select {
+			case <-e.resign:
+				cancel()
+			case <-tctx.Done():
+			}
+		}()
 		e.setLeader(true)
-		e.runTasks(ctx)
+		e.runTasks(tctx)
 		e.setLeader(false)
 		return
 	}

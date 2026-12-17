@@ -65,7 +65,9 @@ import (
 	_ "github.com/WangYihang/Platypus/docs"
 )
 
-const shutdownTimeout = 30 * time.Second
+// shutdownSlack is added to --shutdown-grace for the steps after the
+// drain (recording summaries, leaving the cluster) before giving up.
+const shutdownSlack = 10 * time.Second
 
 func main() {
 	cli, command := parseFlags()
@@ -95,8 +97,13 @@ func main() {
 
 	core.Ctx = app.New(cfg)
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	// SIGTERM starts the drain (#438); ctx, the lifetime of the
+	// server's background work (cluster heartbeat and bus, /notify, the
+	// ops listener serving /readyz), ends only once the drain is done.
+	sigCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	ctx, stopRun := context.WithCancel(context.Background())
+	defer stopRun()
 
 	// Tracing (OTEL_*) and the Pyroscope push; both off by default.
 	stopTelemetry := startTelemetry(ctx, cfg)
@@ -221,7 +228,7 @@ func main() {
 
 	objects := openObjects(ctx, cfg)
 	rest, agentLinkSvc, recMgr := buildRESTEngine(ctx, cfg, db, pkiSvc, settingsReg, meshNode, linkKeys, objects, cl)
-	if _, err := setupObservability(ctx, cfg, db, rest, agentLinkSvc, objects); err != nil {
+	if _, err := setupObservability(ctx, cfg, db, rest, agentLinkSvc, objects, cl.dr.Check()); err != nil {
 		log.Error("observability: %v (set --metrics-listen to another address, or off to disable)", err)
 		os.Exit(1)
 	}
@@ -232,7 +239,7 @@ func main() {
 	cl.start(ctx, rest)
 
 	httpSrv := &http.Server{
-		Handler:           rest,
+		Handler:           cl.dr.Handler(rest),
 		ReadHeaderTimeout: 10 * time.Second,
 		// net/http serves HTTP/2 itself on a TLS listener whose
 		// NextProtos offers "h2" (ingress.DefaultProtocols).
@@ -267,8 +274,9 @@ func main() {
 		},
 	})
 
-	<-ctx.Done()
-	log.Info("Shutdown signal received, draining connections...")
+	<-sigCtx.Done()
+	log.L.Info("shutdown_draining", "grace", cfg.ShutdownGrace.String(),
+		"hint", "/readyz answers 503; in-flight requests and streams get the grace to finish")
 
 	api.RecordSystemActivity(context.Background(), api.ActivityInput{
 		Category:    "server",
@@ -281,29 +289,21 @@ func main() {
 		},
 	})
 
-	// Tear down hijacked agent-link WS connections first. Their accept
-	// loops block in yamux until the underlying session closes —
-	// http.Server.Shutdown does not track hijacked conns, so without
-	// this sweep Shutdown waits the full grace window for handlers
-	// that would never return on their own.
-	//
-	// With --cluster the replica first stops taking agent links and
-	// gives up the leader lease, and its agents move to the other
-	// replicas over a few seconds (the #438 drain hook).
-	drainCtx, cancelDrain := context.WithTimeout(context.Background(), shutdownTimeout)
-	cl.drain(drainCtx)
-	cancelDrain()
+	// The drain (#438): not ready at once, no new agent links, agent
+	// links handed over (to the other replicas with --cluster), and
+	// in-flight requests, terminals and transfers get --shutdown-grace
+	// before what is left is closed with a "connection moved" reason.
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownGrace+drainSpread+shutdownSlack)
+	defer cancel()
+	cl.shutdown(shutdownCtx, httpSrv, cfg.ShutdownGrace)
 
 	// Drain in-flight recording summarisers. They run on their own
 	// background contexts (a request-scoped one would be cancelled
 	// before the LLM answers), so without this the process could exit
 	// with a summary half-written.
 	recMgr.Wait()
-
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
-	defer cancel()
-	_ = httpSrv.Shutdown(shutdownCtx)
 	cl.close(shutdownCtx)
+	stopRun()
 	log.Success("Server stopped cleanly")
 }
 
@@ -570,6 +570,10 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	tokenVerifier.OnInvalidate(notifyHub.ForgetToken)
 	tokenVerifier.OnInvalidateUser(notifyHub.ForgetUser)
 	go notifyHub.Run(ctx)
+	go func() { // a draining server closes /notify once its grace ends (#438)
+		<-cl.dr.Expired()
+		notifyHub.CloseMoved()
+	}()
 	api.RegisterWebSocketRoutes(rest, auth, notifyHub)
 	api.RegisterV1Routes(rest, auth)
 	api.RegisterV1AuthRoutes(rest, authH, usersH, rbac)
@@ -738,6 +742,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		Cancels:       transferCancels,
 		Hosts:         db.Hosts(),
 		PreviewSigner: previewSigner,
+		Drain:         cl.dr,
 	})
 	api.RegisterV1TransferRoutes(rest, api.TransferRoutesDeps{
 		DB:      db,
