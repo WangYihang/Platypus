@@ -384,9 +384,9 @@ type UpgradeBatch struct {
 	ProjectID    string
 	OwnerReplica string
 	Status       string
-	State     string
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	State        string
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
 }
 
 // UpgradeBatchesRepo reads and writes agent_upgrade_batches.
