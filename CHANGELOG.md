@@ -244,6 +244,18 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- **#439** (security) Every revocation clears the REST token
+  verification cache before the response is sent, so the revoked
+  token is refused on the very next request instead of for up to 30s
+  more: logout, session and PAT revocation, own-password change (other
+  sessions), admin password reset, admin role change and user delete.
+  Edits to a role's permissions apply to its holders' cached tokens
+  at once too, and WebSocket tickets minted with a revoked token or
+  for a changed user are dropped. With several replicas (#425) the
+  invalidation still reaches only the replica that handled the
+  request; the hook point for a cross-replica bus is documented in
+  `internal/api/token_verifier.go`.
+
 - **#434** `host_exec` no longer buffers a command's stdout/stderr
   without limit. Each stream is now capped: a request may set
   `max_output_bytes`, and when a stream exceeds it the agent keeps the

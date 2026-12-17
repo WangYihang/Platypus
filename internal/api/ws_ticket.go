@@ -88,6 +88,29 @@ func (s *wsTicketStore) ConsumePrincipal(t string) (*Principal, bool) {
 	return tk.principal, true
 }
 
+// forget drops every outstanding ticket whose principal match selects,
+// so a ticket minted before a revocation cannot open a socket after
+// it. Legacy-token tickets (nil principal) are never matched.
+func (s *wsTicketStore) forget(match func(*Principal) bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for k, tk := range s.tickets {
+		if tk.principal != nil && match(tk.principal) {
+			delete(s.tickets, k)
+		}
+	}
+}
+
+// ForgetToken drops the tickets minted with tokenID.
+func (s *wsTicketStore) ForgetToken(tokenID string) {
+	s.forget(func(p *Principal) bool { return p.TokenID == tokenID })
+}
+
+// ForgetUser drops the tickets minted for userID.
+func (s *wsTicketStore) ForgetUser(userID string) {
+	s.forget(func(p *Principal) bool { return p.UserID == userID })
+}
+
 // expireTicket is a test hook that rewinds a ticket's expiry to the past.
 // Production code never calls this.
 func (s *wsTicketStore) expireTicket(t string) {

@@ -17,10 +17,27 @@ import (
 // (admin) at the routing layer; the handler itself relies on that gate.
 type AdminRolesHandler struct {
 	db *storage.DB
+	// onRoleChanged, if set, runs after a role's permissions are
+	// edited, before the response is written. Production wires it to
+	// TokenVerifier.InvalidateRole so cached tokens of the role's
+	// holders pick up the new permission set at once (#439).
+	onRoleChanged func(slug string)
 }
 
 func NewAdminRolesHandler(db *storage.DB) *AdminRolesHandler {
 	return &AdminRolesHandler{db: db}
+}
+
+// WithRoleChangeHook sets fn to run after a role is updated.
+func (h *AdminRolesHandler) WithRoleChangeHook(fn func(slug string)) *AdminRolesHandler {
+	h.onRoleChanged = fn
+	return h
+}
+
+func (h *AdminRolesHandler) roleChanged(slug string) {
+	if h.onRoleChanged != nil {
+		h.onRoleChanged(slug)
+	}
 }
 
 // --- Wire shapes ----------------------------------------------------------
@@ -264,6 +281,7 @@ func (h *AdminRolesHandler) UpdateRole(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	h.roleChanged(slug)
 	h.audit(c, "role.update", slug, gin.H{
 		"permissions": perms,
 	}, "success", "")

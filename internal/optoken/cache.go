@@ -136,6 +136,26 @@ func (c *Cache) Invalidate(id string) {
 	}
 }
 
+// InvalidateMatching drops every entry whose value match selects and
+// returns how many it dropped. Synchronous like Invalidate. Used for
+// revocations that name a user or a role rather than one token id
+// (admin password reset, role change, user delete); O(n) in the
+// cache size, which is fine for these rare admin writes.
+func (c *Cache) InvalidateMatching(match func(*Verified) bool) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	n := 0
+	for el := c.order.Front(); el != nil; {
+		next := el.Next()
+		if match(el.Value.(*cacheEntry).val) {
+			c.removeElement(el)
+			n++
+		}
+		el = next
+	}
+	return n
+}
+
 // InvalidateAll drops every entry. Used in tests and on signing-key
 // rotation (every cached principal must be re-verified against the new
 // state).

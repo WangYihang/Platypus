@@ -310,8 +310,8 @@ func (h *NotifyHub) ForgetToken(tokenID string) {
 
 // ForgetUser drops the cached checks for one user's tokens and closes
 // the sockets that are no longer valid; the rest pick up the user's
-// new role on their next event. Wired to the admin user update and
-// delete handlers.
+// new role on their next event. Wired to TokenVerifier.InvalidateUser
+// (admin user update and delete).
 func (h *NotifyHub) ForgetUser(userID string) {
 	h.recheck(func(p *Principal) bool { return p.UserID == userID })
 }

@@ -91,8 +91,12 @@ func (a *Auth) GetSecret() string {
 // SetOpaqueVerifier enables opaque-token (session) acceptance in
 // Middleware(). Pass the same TokenVerifier used by RBAC. Optional —
 // without it Middleware() only accepts legacy single-secret tokens.
+// It also subscribes the WebSocket ticket store to v's revocations,
+// so a ticket minted with a token dies with it.
 func (a *Auth) SetOpaqueVerifier(v *TokenVerifier) {
 	a.opaqueVerifier = v
+	v.OnInvalidate(a.wsTickets.ForgetToken)
+	v.OnInvalidateUser(a.wsTickets.ForgetUser)
 }
 
 // CreateToken generates a new bearer token and registers it.

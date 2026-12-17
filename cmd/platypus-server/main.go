@@ -453,7 +453,10 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	auth.SetOpaqueVerifier(tokenVerifier)
 
 	authH := api.NewAuthHandler(db, tokenVerifier, auth.GetSecret())
-	usersH := api.NewUsersHandler(db)
+	// Every user-level revocation (admin password reset, role change,
+	// user delete) clears that user's cached tokens before the
+	// response goes out (#439).
+	usersH := api.NewUsersHandler(db).WithUserChangeHook(tokenVerifier.InvalidateUser)
 	// Agent log forwarding (#418): agents' and plugins' lines land in
 	// the server's own log stream and a per-host recent window; a
 	// project's forwarding level is pushed to its agents on change.
@@ -472,7 +475,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	enrollPresetsH := api.NewEnrollmentPresetsHandler(db)
 	projectSecretsH := api.NewProjectSecretsHandler(db)
 	accountPATH := api.NewAccountPATHandler(db, tokenVerifier)
-	adminRolesH := api.NewAdminRolesHandler(db)
+	adminRolesH := api.NewAdminRolesHandler(db).WithRoleChangeHook(tokenVerifier.InvalidateRole)
 
 	// /api/v1/install/<token> and /v1/manifest/* now live on the same
 	// gin engine — no dedicated distributor port. distributorBase is
@@ -530,7 +533,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	// or revocation, current role on each event) (#437).
 	notifyHub := api.NewNotifyHub(rbac.CanReadProject, tokenVerifier.Refresh)
 	tokenVerifier.OnInvalidate(notifyHub.ForgetToken)
-	usersH.WithUserChangeHook(notifyHub.ForgetUser)
+	tokenVerifier.OnInvalidateUser(notifyHub.ForgetUser)
 	go notifyHub.Run(ctx)
 	api.RegisterWebSocketRoutes(rest, auth, notifyHub)
 	api.RegisterV1Routes(rest, auth)

@@ -17,9 +17,11 @@ type TokenVerifier struct {
 	db    *storage.DB
 	cache *optoken.Cache
 	clock func() time.Time
-	// onInvalidate, if set, also hears every Invalidate (the /notify
-	// hub re-checks that token's open sockets).
-	onInvalidate func(tokenID string)
+	// Listeners that also hear every revocation: the /notify hub
+	// re-checks the matching open sockets, the WebSocket ticket store
+	// drops tickets minted for them. See Invalidate.
+	onInvalidate     []func(tokenID string)
+	onInvalidateUser []func(userID string)
 }
 
 // NewTokenVerifier constructs a verifier sharing the storage handle
@@ -92,8 +94,10 @@ func (v *TokenVerifier) Verify(ctx context.Context, raw string) (*Principal, str
 		return nil, reason, nil
 	}
 
-	// Sessions inherit role/username from the live users row so a
-	// demote takes effect within one cache TTL (≤30s). PATs do the
+	// Sessions inherit role/username from the live users row; the
+	// admin user and role handlers clear the cache on every change
+	// (InvalidateUser / InvalidateRole), so a demote applies on the
+	// next request, and the cache TTL bounds a missed one. PATs do the
 	// same role refresh AND intersect their stored scope set against
 	// the user's current role-permission ceiling — so a token issued
 	// when its issuer was admin loses write scopes the moment the
@@ -151,21 +155,92 @@ func (v *TokenVerifier) Verify(ctx context.Context, raw string) (*Principal, str
 	return PrincipalFromVerified(verified), "success", nil
 }
 
-// Invalidate drops the cache entry for tokenID. Called by the token
-// revoke / rotate handlers after the storage write commits, so the
-// next request observes the change immediately on this node. (Cross-
-// node invalidation is out of scope until Platypus runs multi-node.)
+// Revocation and the verification cache (#439)
+//
+// Verify caches a successful lookup for the cache TTL (30s in
+// production), so every write that revokes a token or changes what
+// it grants must also clear the cache, or the old grant keeps
+// working until the entry ages out. The write paths call:
+//
+//	Invalidate(tokenID)   logout, session revocation, PAT revocation,
+//	                      the other sessions on an own-password change
+//	InvalidateUser(id)    admin password reset, admin role change,
+//	                      user delete (UsersHandler's change hook)
+//	InvalidateRole(slug)  role permission edits (AdminRolesHandler)
+//
+// always after the storage write commits and before the response is
+// written, so the caller's next request already sees the change.
+// Each call clears this verifier's cache and then tells the
+// listeners registered with OnInvalidate / OnInvalidateUser (the
+// /notify hub, the WebSocket ticket store), which are the only other
+// in-memory state keyed by token or user. RBAC project gates read
+// project_members on every request and cache nothing.
+//
+// Multiple replicas (#425): these calls only reach this process. A
+// replica that did not handle the revoking request keeps its cached
+// entry for up to one TTL. The hook point for cross-replica
+// invalidation is here: a revocation bus registers with OnInvalidate
+// and OnInvalidateUser to publish what this replica revoked, and
+// calls InvalidateLocal / InvalidateUserLocal for what it receives
+// (the *Local forms do not notify listeners, so a received event is
+// not republished). An alternative that needs no bus is a per-user
+// revocation generation column, bumped in the same transaction as
+// the revoking write and stored in the cached entry; but checking it
+// on every cache hit costs the DB read the cache exists to avoid, so
+// it is not done while Platypus runs one replica.
+
+// Invalidate drops the cache entry for tokenID and notifies the
+// listeners. Called by the token revoke handlers after the storage
+// write commits, so the next request observes the change at once.
 func (v *TokenVerifier) Invalidate(tokenID string) {
-	v.cache.Invalidate(tokenID)
-	if v.onInvalidate != nil {
-		v.onInvalidate(tokenID)
+	v.InvalidateLocal(tokenID)
+	for _, fn := range v.onInvalidate {
+		fn(tokenID)
 	}
 }
 
-// OnInvalidate registers fn to run after every Invalidate. Set once at
-// startup, before the server takes requests.
+// InvalidateLocal drops the cache entry for tokenID without telling
+// the listeners.
+func (v *TokenVerifier) InvalidateLocal(tokenID string) {
+	v.cache.Invalidate(tokenID)
+}
+
+// InvalidateUser drops every cached token of userID (sessions and
+// PATs) and notifies the listeners. Called after a write that
+// revokes the user's tokens or changes their role, or deletes them.
+func (v *TokenVerifier) InvalidateUser(userID string) {
+	v.InvalidateUserLocal(userID)
+	for _, fn := range v.onInvalidateUser {
+		fn(userID)
+	}
+}
+
+// InvalidateUserLocal is InvalidateUser without telling the
+// listeners.
+func (v *TokenVerifier) InvalidateUserLocal(userID string) {
+	if userID == "" {
+		return
+	}
+	v.cache.InvalidateMatching(func(e *optoken.Verified) bool { return e.UserID == userID })
+}
+
+// InvalidateRole drops every cached token whose holder has role slug,
+// so edits to the role's permissions apply on the next request.
+func (v *TokenVerifier) InvalidateRole(slug string) {
+	v.cache.InvalidateMatching(func(e *optoken.Verified) bool { return string(e.Role) == slug })
+}
+
+// OnInvalidate adds fn to the listeners that hear every Invalidate.
+// Register at startup, before the server takes requests.
 func (v *TokenVerifier) OnInvalidate(fn func(tokenID string)) {
-	v.onInvalidate = fn
+	v.onInvalidate = append(v.onInvalidate, fn)
+}
+
+// OnInvalidateUser adds fn to the listeners that hear every
+// InvalidateUser. Register at startup, before the server takes
+// requests.
+func (v *TokenVerifier) OnInvalidateUser(fn func(userID string)) {
+	v.onInvalidateUser = append(v.onInvalidateUser, fn)
 }
 
 // Refresh re-reads an already-authenticated principal's token row and

@@ -21,8 +21,10 @@ import (
 type UsersHandler struct {
 	db *storage.DB
 	// onUserChanged, if set, runs after a user's role or password
-	// changes or the user is deleted (the /notify hub re-checks that
-	// user's open sockets).
+	// changes or the user is deleted, before the response is written.
+	// Production wires it to TokenVerifier.InvalidateUser, which
+	// clears the user's cached tokens and re-checks their /notify
+	// sockets (#437, #439).
 	onUserChanged func(userID string)
 }
 
@@ -133,50 +135,12 @@ func (h *UsersHandler) Update(c *gin.Context) {
 	}
 	id := c.Param("id")
 	ctx := c.Request.Context()
-	// Open /notify sockets follow the new role, or close once the
-	// password reset revoked their session. Harmless when nothing
-	// changed.
-	defer h.userChanged(id)
 
-	if req.Role != nil {
-		role, err := user.ParseRole(*req.Role)
-		if err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-			return
-		}
-		if err := h.db.Users().UpdateRole(ctx, id, role); err != nil {
-			if errors.Is(err, storage.ErrNotFound) {
-				c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
-				return
-			}
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "update role"})
-			return
-		}
+	if req.Role != nil && !h.updateRole(c, id, *req.Role) {
+		return
 	}
-	if req.Password != nil {
-		hashed, err := user.HashPassword(*req.Password)
-		if err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-			return
-		}
-		if err := h.db.Users().UpdatePasswordHash(ctx, id, hashed); err != nil {
-			if errors.Is(err, storage.ErrNotFound) {
-				c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
-				return
-			}
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "update password"})
-			return
-		}
-		// Password change invalidates every existing user_session for
-		// the target user. Other live tabs lose access on next request.
-		// Other token kinds owned by the user are left alone — they have their
-		// own rotation lifecycle and the change of an issuer's
-		// password doesn't imply intent to kill their tokens.
-		actor := ""
-		if p, ok := PrincipalFromContext(c); ok {
-			actor = p.UserID
-		}
-		_, _ = h.db.AuthTokens().RevokeAllSessionsForUser(ctx, id, actor, "admin password reset", time.Now().UTC())
+	if req.Password != nil && !h.resetPassword(c, id, *req.Password) {
+		return
 	}
 
 	u, err := h.db.Users().GetByID(ctx, id)
@@ -202,6 +166,59 @@ func (h *UsersHandler) Update(c *gin.Context) {
 		Meta:        meta,
 	})
 	c.JSON(http.StatusOK, userBody{ID: u.ID, Username: u.Username, Role: u.Role})
+}
+
+// updateRole applies a role change and, before anything is written
+// to the response, tells the change hook: the user's cached tokens
+// must not keep the old role (#439). Reports false once it has
+// written an error.
+func (h *UsersHandler) updateRole(c *gin.Context, id, raw string) bool {
+	role, err := user.ParseRole(raw)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return false
+	}
+	if err := h.db.Users().UpdateRole(c.Request.Context(), id, role); err != nil {
+		if errors.Is(err, storage.ErrNotFound) {
+			c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
+			return false
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "update role"})
+		return false
+	}
+	h.userChanged(id)
+	return true
+}
+
+// resetPassword sets a new password and revokes every user_session of
+// the user; other live tabs lose access on their next request. Other
+// token kinds the user owns are left alone: they have their own
+// rotation lifecycle, and a password reset does not imply intent to
+// kill them. The change hook runs before the response is written, so
+// the revoked sessions are refused at once (#439). Reports false once
+// it has written an error.
+func (h *UsersHandler) resetPassword(c *gin.Context, id, password string) bool {
+	ctx := c.Request.Context()
+	hashed, err := user.HashPassword(password)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return false
+	}
+	if err := h.db.Users().UpdatePasswordHash(ctx, id, hashed); err != nil {
+		if errors.Is(err, storage.ErrNotFound) {
+			c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
+			return false
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "update password"})
+		return false
+	}
+	actor := ""
+	if p, ok := PrincipalFromContext(c); ok {
+		actor = p.UserID
+	}
+	_, _ = h.db.AuthTokens().RevokeAllSessionsForUser(ctx, id, actor, "admin password reset", time.Now().UTC())
+	h.userChanged(id)
+	return true
 }
 
 func (h *UsersHandler) Delete(c *gin.Context) {

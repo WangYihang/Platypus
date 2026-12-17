@@ -369,13 +369,6 @@
     {
       "lang": "go",
       "metric": "cognitive",
-      "file": "internal/api/handler_users_v1.go",
-      "func": "(*UsersHandler).Update",
-      "score": 22
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
       "file": "internal/api/plugin_sync.go",
       "func": "reconcileSystemPlugins",
       "score": 29

@@ -220,3 +220,16 @@ func (f *fakeClock) advance(d time.Duration) {
 	defer f.mu.Unlock()
 	f.now = f.now.Add(d)
 }
+
+func TestCache_InvalidateMatching(t *testing.T) {
+	c := optoken.NewCache(8, time.Hour)
+	c.Put("a", &optoken.Verified{UserID: "u1"})
+	c.Put("b", &optoken.Verified{UserID: "u2"})
+	c.Put("c", &optoken.Verified{UserID: "u1"})
+	if n := c.InvalidateMatching(func(v *optoken.Verified) bool { return v.UserID == "u1" }); n != 2 {
+		t.Fatalf("dropped %d, want 2", n)
+	}
+	if _, ok := c.Get("b"); !ok || c.Len() != 1 {
+		t.Fatalf("wrong entries left: len=%d", c.Len())
+	}
+}
