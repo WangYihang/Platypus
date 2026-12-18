@@ -48,11 +48,11 @@ interface Props {
 }
 
 // InstallPanel is the management view for issued install commands —
-// the one-shot `curl ... | sh` artifacts an admin can hand out to a
-// host so it can self-bootstrap. Lists active (or all) artifacts
-// with an inline revoke control; "Generate install command" opens
-// the issue dialog and on success pops the result dialog with the
-// copyable command.
+// `curl ... | sh` links an admin can hand out to hosts so they can
+// self-bootstrap. Links are one-shot by default and can allow multiple
+// fetches via max_uses. Lists active (or all) artifacts with an inline
+// revoke control; "Generate install command" opens the issue dialog
+// and on success pops the result dialog with the copyable command.
 export default function InstallPanel({ projectID, projectSlug }: Props) {
     const queryClient = useQueryClient();
     const [filter, setFilter] = useState<"active" | "all">("active");
@@ -216,8 +216,9 @@ function InstallArtifactsTable({
                     <TableHead className="w-[120px]">Target</TableHead>
                     <TableHead>Server</TableHead>
                     <TableHead className="w-[110px]">Status</TableHead>
+                    <TableHead className="w-[90px]">Uses</TableHead>
                     <TableHead className="w-[120px]">Expires</TableHead>
-                    <TableHead>Consumed</TableHead>
+                    <TableHead>Last used</TableHead>
                     <TableHead className="w-[80px]" />
                 </TableRow>
             </TableHeader>
@@ -240,6 +241,9 @@ function InstallArtifactsTable({
                         <TableCell>
                             <StatusBadge status={r.status} />
                         </TableCell>
+                        <TableCell>
+                            {r.uses ?? 0}/{r.max_uses ?? 1}
+                        </TableCell>
                         <TableCell>{fromNow(r.expires_at)}</TableCell>
                         <TableCell>
                             {r.consumed_at ? (
@@ -252,7 +256,7 @@ function InstallArtifactsTable({
                             )}
                         </TableCell>
                         <TableCell>
-                            {!r.revoked && !r.consumed_at && (
+                            {!r.revoked && r.status !== "consumed" && (
                                 <Button
                                     variant="ghost"
                                     size="sm"

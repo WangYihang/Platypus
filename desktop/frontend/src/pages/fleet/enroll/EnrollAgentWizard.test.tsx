@@ -150,6 +150,10 @@ describe("<EnrollAgentWizard>", () => {
         await user.click(screen.getByTestId("enroll-wizard-next")); // os -> arch
         await user.click(screen.getByTestId("enroll-wizard-next")); // arch -> ttl
         await screen.findByTestId("enroll-wizard-ttl");
+        await user.type(
+            screen.getByTestId("enroll-wizard-install-max-uses"),
+            "5",
+        );
         await user.click(screen.getByTestId("enroll-wizard-next")); // ttl -> pat uses
         await screen.findByTestId("enroll-wizard-pat-max-uses");
         await user.click(screen.getByTestId("enroll-wizard-next")); // pat uses -> auto approve
@@ -171,6 +175,7 @@ describe("<EnrollAgentWizard>", () => {
         const [, body] = issueInstallArtifact.mock.calls[0];
         expect(body.target_os).toBeUndefined();
         expect(body.target_arch).toBeUndefined();
+        expect(body.max_uses).toBe(5);
         // Result step renders the install command verbatim.
         expect(
             screen.getByText(
@@ -348,6 +353,7 @@ describe("<EnrollAgentWizard>", () => {
             target_os: "linux",
             target_arch: "amd64",
             ttl_seconds: 600,
+            max_uses: 10,
             pat_max_uses: 1,
             auto_approve: false,
             skip_tls_verification: true,
@@ -387,6 +393,7 @@ describe("<EnrollAgentWizard>", () => {
         expect(body.target_os).toBe("linux");
         expect(body.target_arch).toBe("amd64");
         expect(body.ttl_seconds).toBe(600);
+        expect(body.max_uses).toBe(10);
         expect(body.pat_max_uses).toBe(1);
         // Wizard sends plugin_specs (rich shape) lifted directly
         // from preset.plugin_specs.

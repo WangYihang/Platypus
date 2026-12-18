@@ -21,7 +21,7 @@ interface Props {
 //  • script  — `<downloader> ... | sh` (or `iwr | iex` on Windows)
 //  • bundle  — `platypus-agent "$(<downloader> ...)"`
 //
-// Both consume the same single-use install token, so the operator
+// Both consume the same install token (one use per fetch), so the operator
 // picks one — never both. The downloader sub-picker on each tab lets
 // them switch between curl / wget / python3 / php / ruby (unix) or
 // powershell / pwsh (windows) without re-issuing the token, which
@@ -103,6 +103,9 @@ export default function RunStep({ result, initialSkipTLS = true }: Props) {
             <div style={{ fontSize: 13, color: palette.textSecondary }}>
                 Run this on the target machine. The agent appears in Fleet
                 automatically once it dials back — usually within 10 seconds.
+                {(result.max_uses ?? 1) > 1
+                    ? ` This link can be fetched up to ${result.max_uses} times.`
+                    : ""}
             </div>
             <Tabs value={tab} onValueChange={(v) => setTab(v as "script" | "bundle")}>
                 <TabsList>

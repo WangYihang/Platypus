@@ -59,6 +59,7 @@ export default function EnrollAgentWizard() {
     const [serverEndpoint, setServerEndpoint] = useState("");
     const [liveServerEndpoint, setLiveServerEndpoint] = useState("");
     const [ttlSeconds, setTtlSeconds] = useState<number | undefined>(undefined);
+    const [installMaxUses, setInstallMaxUses] = useState<number | undefined>(undefined);
     const [patMaxUses, setPatMaxUses] = useState<number | undefined>(undefined);
     const [autoApprove, setAutoApprove] = useState(false);
     // pluginSpecs is the rich operator-authored shape — plugin_id +
@@ -93,6 +94,7 @@ export default function EnrollAgentWizard() {
         setTargetOS("");
         setTargetArch("");
         setTtlSeconds(undefined);
+        setInstallMaxUses(undefined);
         setPatMaxUses(undefined);
         setAutoApprove(false);
         setPluginSpecs([]);
@@ -183,6 +185,7 @@ export default function EnrollAgentWizard() {
                 target_os: targetOS || undefined,
                 target_arch: targetArch || undefined,
                 ttl_seconds: ttlSeconds,
+                max_uses: installMaxUses,
                 pat_max_uses: patMaxUses,
                 auto_approve: autoApprove,
                 pat_description: description.trim() || undefined,
@@ -227,6 +230,7 @@ export default function EnrollAgentWizard() {
         setTargetOS(p.target_os || "");
         setTargetArch(p.target_arch || "");
         setTtlSeconds(p.ttl_seconds);
+        setInstallMaxUses(p.max_uses);
         setPatMaxUses(p.pat_max_uses);
         setAutoApprove(p.auto_approve);
         setSkipTLSVerification(p.skip_tls_verification);
@@ -244,6 +248,7 @@ export default function EnrollAgentWizard() {
         setTargetOS(p.target_os || "");
         setTargetArch(p.target_arch || "");
         setTtlSeconds(p.ttl_seconds);
+        setInstallMaxUses(p.max_uses);
         setPatMaxUses(p.pat_max_uses);
         setAutoApprove(p.auto_approve);
         setSkipTLSVerification(p.skip_tls_verification);
@@ -262,8 +267,10 @@ export default function EnrollAgentWizard() {
             patMaxUses === undefined ||
             (Number.isFinite(patMaxUses) && patMaxUses > 0)) &&
         (step !== "ttl" ||
-            ttlSeconds === undefined ||
-            (Number.isFinite(ttlSeconds) && ttlSeconds > 0));
+            ((ttlSeconds === undefined ||
+                (Number.isFinite(ttlSeconds) && ttlSeconds > 0)) &&
+                (installMaxUses === undefined ||
+                    (Number.isFinite(installMaxUses) && installMaxUses > 0))));
 
     function goNext() {
         if (!canNext || isLastBeforeRun) return;
@@ -309,6 +316,11 @@ export default function EnrollAgentWizard() {
             editStep: "ttl",
         },
         {
+            label: "Install URL max uses",
+            value: installMaxUses ? String(installMaxUses) : "Default (1)",
+            editStep: "ttl",
+        },
+        {
             label: "PAT max uses",
             value: patMaxUses ? String(patMaxUses) : "Default (1)",
             editStep: "pat_max_uses",
@@ -342,8 +354,9 @@ export default function EnrollAgentWizard() {
                 <DialogHeader>
                     <DialogTitle>Enroll agent</DialogTitle>
                     <DialogDescription>
-                        Generate a one-shot install command for a new host. The agent
-                        appears in Fleet automatically once it dials back.
+                        Generate an install command for a new host. The link is
+                        one-shot by default, or reusable up to max uses for fleet
+                        installs. The agent appears in Fleet once it dials back.
                     </DialogDescription>
                 </DialogHeader>
 
@@ -414,7 +427,12 @@ export default function EnrollAgentWizard() {
                     />
                 )}
                 {step === "ttl" && (
-                    <TTLStep ttlSeconds={ttlSeconds} onChange={setTtlSeconds} />
+                    <TTLStep
+                        ttlSeconds={ttlSeconds}
+                        onChange={setTtlSeconds}
+                        maxUses={installMaxUses}
+                        onMaxUsesChange={setInstallMaxUses}
+                    />
                 )}
                 {step === "pat_max_uses" && (
                     <PATMaxUsesStep
@@ -458,6 +476,7 @@ export default function EnrollAgentWizard() {
                             target_os: targetOS || undefined,
                             target_arch: targetArch || undefined,
                             ttl_seconds: ttlSeconds,
+                            max_uses: installMaxUses,
                             pat_max_uses: patMaxUses,
                             auto_approve: autoApprove,
                             skip_tls_verification: skipTLSVerification,

@@ -35,10 +35,11 @@ const (
 )
 
 // InstallDownloadToken backs one row in install_download_tokens. It is
-// minted by an admin and consumed exactly once by `curl /api/v1/install/<id>`,
-// at which point a fresh PAT gets minted atomically and embedded in
-// the rendered bootstrap script. The plaintext secret only exists in
-// memory at mint and at consume time; the stored column is SHA-256(secret).
+// minted by an admin and can be consumed up to MaxUses times (default 1)
+// by `curl /api/v1/install/<id>`. Each successful consume atomically
+// mints a fresh PAT and burns one use; the plaintext secret only exists
+// in memory at mint and at consume time; the stored column is
+// SHA-256(secret).
 type InstallDownloadToken struct {
 	DownloadID          string
 	SecretHash          []byte
@@ -53,10 +54,16 @@ type InstallDownloadToken struct {
 	PATMaxUses          int
 	PATBindingMachineID string
 	PATDescription      string
-	ConsumedAt          *time.Time
-	ConsumedIP          string
-	ConsumedUA          string
-	ConsumedPATID       string
+	// MaxUses caps how many times the install link can be fetched.
+	// Default 1 preserves the original one-shot behaviour; larger
+	// values make the link reusable for fleet bootstrap. Uses counts
+	// successful fetches (each mints a fresh single-use PAT).
+	MaxUses       int
+	Uses          int
+	ConsumedAt    *time.Time
+	ConsumedIP    string
+	ConsumedUA    string
+	ConsumedPATID string
 	// AutoApprove propagates into the PAT minted at consume time —
 	// the resulting host enrolls straight to `approved` instead of
 	// the default `pending`. See migration 000022.
@@ -76,27 +83,41 @@ type InstallDownloadToken struct {
 }
 
 // InstallDownloadStatus is derived (never materialised). Separate from
-// EnrollmentStatus because "consumed" here means "the admin's `curl`
-// happened", which is a different state than "the enrollment token was
-// redeemed by an agent".
+// EnrollmentStatus because "consumed" here means "all uses of the
+// admin's install link were fetched", which is a different state than
+// "the enrollment token was redeemed by an agent".
 type InstallDownloadStatus string
 
 const (
 	InstallDownloadPending  InstallDownloadStatus = "pending"
+	InstallDownloadActive   InstallDownloadStatus = "active"
 	InstallDownloadConsumed InstallDownloadStatus = "consumed"
 	InstallDownloadExpired  InstallDownloadStatus = "expired"
 	InstallDownloadRevoked  InstallDownloadStatus = "revoked"
 )
+
+// exhausted reports whether the link has no uses left. The
+// max_uses == 1 && ConsumedAt != nil arm keeps a row consumed by an
+// older replica (which predates the uses counter and only wrote
+// consumed_at) exhausted during a rolling upgrade.
+func (t *InstallDownloadToken) exhausted() bool {
+	if t.Uses >= t.MaxUses {
+		return true
+	}
+	return t.MaxUses <= 1 && t.ConsumedAt != nil
+}
 
 // Status resolves the token's state at the given wall clock.
 func (t *InstallDownloadToken) Status(now time.Time) InstallDownloadStatus {
 	switch {
 	case t.Revoked:
 		return InstallDownloadRevoked
-	case t.ConsumedAt != nil:
+	case t.exhausted():
 		return InstallDownloadConsumed
 	case !t.ExpiresAt.After(now):
 		return InstallDownloadExpired
+	case t.Uses > 0:
+		return InstallDownloadActive
 	default:
 		return InstallDownloadPending
 	}
@@ -119,6 +140,10 @@ func (r *InstallDownloadTokenRepo) Create(ctx context.Context, t *InstallDownloa
 	if t.PATMaxUses <= 0 {
 		t.PATMaxUses = 1
 	}
+	if t.MaxUses <= 0 {
+		t.MaxUses = 1
+	}
+	t.Uses = 0
 	autoApprove := 0
 	if t.AutoApprove {
 		autoApprove = 1
@@ -129,10 +154,11 @@ func (r *InstallDownloadTokenRepo) Create(ctx context.Context, t *InstallDownloa
 			issued_at, expires_at, target_os, target_arch,
 			server_endpoint, pat_ttl_seconds, pat_max_uses, pat_binding_machine_id,
 			pat_description, auto_approve, plugin_specs,
+			max_uses, uses,
 			consumed_at, consumed_ip, consumed_ua,
 			consumed_pat_id, revoked, revoked_at, revoked_by_user, revoked_reason
 		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-		          NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL)`,
+		          ?, 0, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL)`,
 		t.DownloadID, t.SecretHash, t.ProjectID, t.IssuedByUser,
 		t.IssuedAt.UTC(), t.ExpiresAt.UTC(),
 		nullableString(t.TargetOS), nullableString(t.TargetArch),
@@ -141,6 +167,7 @@ func (r *InstallDownloadTokenRepo) Create(ctx context.Context, t *InstallDownloa
 		nullableString(t.PATDescription),
 		autoApprove,
 		encodeInstallTokenSpecs(t),
+		t.MaxUses,
 	)
 	return err
 }
@@ -156,11 +183,18 @@ func (r *InstallDownloadTokenRepo) Get(ctx context.Context, id string) (*Install
 // baseline plugin allowlist (which is stored on the install token row,
 // not the PAT) and copy it onto the freshly-created hosts row.
 //
+// A reusable install link mints a fresh PAT on every fetch, so the
+// mapping lives in install_download_pats; the legacy consumed_pat_id
+// fallback keeps older rows (and tests that insert directly) working.
+//
 // Returns ErrNotFound when no install token claims that PAT — either
 // the PAT was minted directly via /api/v1/pat-tokens (no install
 // flow) or the join is broken.
 func (r *InstallDownloadTokenRepo) GetByConsumedPATID(ctx context.Context, patID string) (*InstallDownloadToken, error) {
-	row := r.db.QueryRowContext(ctx, installDownloadColumns+` WHERE consumed_pat_id = ?`, patID)
+	row := r.db.QueryRowContext(ctx, installDownloadColumns+`
+		WHERE consumed_pat_id = ?
+		   OR download_id = (SELECT download_id FROM install_download_pats WHERE pat_token_id = ?)
+		LIMIT 1`, patID, patID)
 	return scanInstallDownloadSingle(row)
 }
 
@@ -192,11 +226,14 @@ func (r *InstallDownloadTokenRepo) ListByProject(ctx context.Context, projectID 
 	return out, rows.Err()
 }
 
-// TryConsume atomically marks a download token as consumed if it is
-// still redeemable. Returns a status string for audit; callers must log
-// the returned outcome verbatim whether or not consumed == nil. On
-// "success" the token's consumed_at / consumed_ip / consumed_ua / consumed_pat_id
-// columns are persisted and the returned struct reflects that.
+// TryConsume atomically burns one use of a download token if it is
+// still redeemable (Uses < MaxUses, unrevoked, unexpired). Returns a
+// status string for audit; callers must log the returned outcome
+// verbatim whether or not the token was consumed. On "success" the
+// token's uses / consumed_at / consumed_ip / consumed_ua /
+// consumed_pat_id columns are persisted and the returned struct
+// reflects that. consumed_* always describes the most recent fetch;
+// install_download_events keeps the full attempt history.
 //
 // The patID parameter is the id of the PAT that the enrollment service
 // just minted — it's passed in here so the two rows are linked inside
@@ -235,7 +272,7 @@ func (r *InstallDownloadTokenRepo) TryConsume(
 	if t.Revoked {
 		return t, InstallOutcomeRevoked, nil
 	}
-	if t.ConsumedAt != nil {
+	if t.exhausted() {
 		return t, InstallOutcomeAlreadyConsumed, nil
 	}
 	if !t.ExpiresAt.After(now) {
@@ -243,13 +280,16 @@ func (r *InstallDownloadTokenRepo) TryConsume(
 	}
 
 	// Atomic commit. The WHERE clause re-asserts liveness so two racing
-	// transactions can't both win — only one ends up with RowsAffected=1.
+	// transactions can't both win beyond max_uses — each caller gets
+	// its own increment while uses < max_uses.
 	res, err := tx.ExecContext(ctx, `
 		UPDATE install_download_tokens
-		   SET consumed_at = ?, consumed_ip = ?, consumed_ua = ?, consumed_pat_id = ?
+		   SET uses = uses + 1,
+		       consumed_at = ?, consumed_ip = ?, consumed_ua = ?, consumed_pat_id = ?
 		 WHERE download_id = ?
 		   AND revoked = 0
-		   AND consumed_at IS NULL
+		   AND uses < max_uses
+		   AND (max_uses > 1 OR consumed_at IS NULL)
 		   AND expires_at > ?`,
 		now.UTC(),
 		nullableString(clientIP),
@@ -266,8 +306,17 @@ func (r *InstallDownloadTokenRepo) TryConsume(
 	if n == 0 {
 		return t, InstallOutcomeAlreadyConsumed, nil
 	}
+	if patID != "" {
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO install_download_pats (pat_token_id, download_id, used_at)
+			VALUES (?, ?, ?)`,
+			patID, downloadID, now.UTC()); err != nil {
+			return nil, "", err
+		}
+	}
 
 	nowPtr := now.UTC()
+	t.Uses++
 	t.ConsumedAt = &nowPtr
 	t.ConsumedIP = clientIP
 	t.ConsumedUA = clientUA
@@ -308,6 +357,7 @@ const installDownloadColumns = `
 	       issued_at, expires_at, target_os, target_arch,
 	       server_endpoint, pat_ttl_seconds, pat_max_uses, pat_binding_machine_id,
 	       pat_description, auto_approve, plugin_specs,
+	       max_uses, uses,
 	       consumed_at, consumed_ip, consumed_ua,
 	       consumed_pat_id, revoked, revoked_at, revoked_by_user, revoked_reason
 	  FROM install_download_tokens`
@@ -343,6 +393,7 @@ func scanInstallDownloadToken(row rowScanner) (*InstallDownloadToken, error) {
 		&t.IssuedAt, &t.ExpiresAt, &tOS, &tArch,
 		&t.ServerEndpoint, &t.PATTTLSeconds, &t.PATMaxUses, &bindMID,
 		&patDesc, &autoApprove, &baselineCSV,
+		&t.MaxUses, &t.Uses,
 		&consAt, &consIP, &consUA,
 		&consPAT, &revoked, &revAt, &revBy, &revReas,
 	)

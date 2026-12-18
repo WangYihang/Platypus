@@ -163,7 +163,8 @@ function PresetCard({
         : "Auto-detect";
     const policyBits: string[] = [];
     if (preset.ttl_seconds) policyBits.push(`${preset.ttl_seconds}s TTL`);
-    if (preset.pat_max_uses) policyBits.push(`${preset.pat_max_uses}× use`);
+    if (preset.max_uses) policyBits.push(`${preset.max_uses}× link use`);
+    if (preset.pat_max_uses) policyBits.push(`${preset.pat_max_uses}× PAT use`);
     policyBits.push(preset.auto_approve ? "auto-approve" : "manual approval");
     if (preset.plugin_specs && preset.plugin_specs.length > 0) {
         policyBits.push(`${preset.plugin_specs.length} plugin(s)`);

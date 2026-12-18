@@ -232,3 +232,78 @@ func TestConsumeInstallDownload_Expired(t *testing.T) {
 		t.Fatalf("Outcome = %q; want expired", res.Outcome)
 	}
 }
+
+// A reusable install link mints a fresh PAT per fetch. Every PAT must
+// redeem independently, and each must still recover the install link's
+// plugin baseline after later fetches overwrite consumed_pat_id.
+func TestConsumeInstallDownload_ReusableLink(t *testing.T) {
+	svc := newSvc(t)
+	admin, proj := bootstrap(t, svc.DB())
+	ctx := context.Background()
+
+	artifact, err := svc.Svc.MintInstallArtifact(ctx, enrollment.MintInstallArtifactInput{
+		ProjectID:      proj.ID,
+		IssuedByUser:   admin.ID,
+		ServerEndpoint: "127.0.0.1:13337",
+		MaxUses:        2,
+		PluginSpecs: []storage.PluginSpec{
+			{PluginID: "com.platypus.sys-info"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("MintInstallArtifact: %v", err)
+	}
+	if artifact.MaxUses != 2 {
+		t.Fatalf("artifact.MaxUses = %d; want 2", artifact.MaxUses)
+	}
+
+	first, err := svc.Svc.ConsumeInstallDownload(ctx, artifact.PlaintextDownloadToken,
+		enrollment.ConsumeContext{ClientIP: "10.0.0.5"})
+	if err != nil {
+		t.Fatalf("first ConsumeInstallDownload: %v", err)
+	}
+	if first.Outcome != "success" {
+		t.Fatalf("first Outcome = %q; want success", first.Outcome)
+	}
+	second, err := svc.Svc.ConsumeInstallDownload(ctx, artifact.PlaintextDownloadToken,
+		enrollment.ConsumeContext{ClientIP: "10.0.0.6"})
+	if err != nil {
+		t.Fatalf("second ConsumeInstallDownload: %v", err)
+	}
+	if second.Outcome != "success" {
+		t.Fatalf("second Outcome = %q; want success", second.Outcome)
+	}
+	if first.PATPlaintext == second.PATPlaintext {
+		t.Fatal("reusable install link reissued the same PAT")
+	}
+
+	// Both PATs remain redeemable; the first is redeemed after the
+	// second fetch has already overwritten consumed_pat_id.
+	r1, err := svc.Svc.RedeemEnrollmentToken(ctx, first.PATPlaintext, enrollment.RedeemContext{
+		ClientIP: "10.0.0.5", MachineID: "m1",
+	})
+	if err != nil || r1.Outcome != "success" {
+		t.Fatalf("Redeem first PAT: %v / %q", err, r1.Outcome)
+	}
+	if len(r1.PluginSpecs) != 1 || r1.PluginSpecs[0].PluginID != "com.platypus.sys-info" {
+		t.Fatalf("first PluginSpecs = %+v", r1.PluginSpecs)
+	}
+	r2, err := svc.Svc.RedeemEnrollmentToken(ctx, second.PATPlaintext, enrollment.RedeemContext{
+		ClientIP: "10.0.0.6", MachineID: "m2",
+	})
+	if err != nil || r2.Outcome != "success" {
+		t.Fatalf("Redeem second PAT: %v / %q", err, r2.Outcome)
+	}
+	if len(r2.PluginSpecs) != 1 || r2.PluginSpecs[0].PluginID != "com.platypus.sys-info" {
+		t.Fatalf("second PluginSpecs = %+v", r2.PluginSpecs)
+	}
+
+	third, err := svc.Svc.ConsumeInstallDownload(ctx, artifact.PlaintextDownloadToken,
+		enrollment.ConsumeContext{ClientIP: "10.0.0.7"})
+	if err != nil {
+		t.Fatalf("third ConsumeInstallDownload: %v", err)
+	}
+	if third.Outcome != "already_consumed" {
+		t.Fatalf("third Outcome = %q; want already_consumed", third.Outcome)
+	}
+}

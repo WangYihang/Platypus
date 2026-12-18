@@ -16,10 +16,12 @@ import (
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
-// InstallTokensHandler serves the admin side of the "one-shot download
-// link → embedded PAT" bootstrap flow. The public counterpart lives on
-// the Distributor (core.CreateDistributorServer); this handler only
-// mints, lists, and revokes.
+// InstallTokensHandler serves the admin side of the "download link →
+// embedded PAT" bootstrap flow. Links are one-shot by default and can
+// be made reusable with max_uses; each fetch still mints a fresh PAT.
+// The public counterpart lives on the Distributor
+// (core.CreateDistributorServer); this handler only mints, lists, and
+// revokes.
 type InstallTokensHandler struct {
 	db     *storage.DB
 	enroll *enrollment.Service
@@ -59,6 +61,7 @@ type issueInstallRequest struct {
 	TargetOS            string `json:"target_os"`
 	TargetArch          string `json:"target_arch"`
 	TTLSeconds          int    `json:"ttl_seconds"`
+	MaxUses             int    `json:"max_uses"`
 	PATTTLSeconds       int    `json:"pat_ttl_seconds"`
 	PATMaxUses          int    `json:"pat_max_uses"`
 	PATBindingMachineID string `json:"pat_binding_machine_id"`
@@ -86,6 +89,8 @@ type issueInstallResponse struct {
 	DownloadID     string    `json:"download_id"`
 	DownloadToken  string    `json:"download_token"` // dl_<id>.<secret>
 	ExpiresAt      time.Time `json:"expires_at"`
+	MaxUses        int       `json:"max_uses"`
+	Uses           int       `json:"uses"`
 	ServerEndpoint string    `json:"server_endpoint"`
 	TargetOS       string    `json:"target_os,omitempty"`
 	TargetArch     string    `json:"target_arch,omitempty"`
@@ -136,6 +141,8 @@ type installListItem struct {
 	ServerEndpoint      string               `json:"server_endpoint"`
 	TargetOS            string               `json:"target_os,omitempty"`
 	TargetArch          string               `json:"target_arch,omitempty"`
+	MaxUses             int                  `json:"max_uses"`
+	Uses                int                  `json:"uses"`
 	PATTTLSeconds       int                  `json:"pat_ttl_seconds"`
 	PATMaxUses          int                  `json:"pat_max_uses"`
 	PATBindingMachineID string               `json:"pat_binding_machine_id,omitempty"`
@@ -160,6 +167,8 @@ func toInstallListItem(t *storage.InstallDownloadToken, now time.Time) installLi
 		ServerEndpoint:      t.ServerEndpoint,
 		TargetOS:            t.TargetOS,
 		TargetArch:          t.TargetArch,
+		MaxUses:             t.MaxUses,
+		Uses:                t.Uses,
 		PATTTLSeconds:       t.PATTTLSeconds,
 		PATMaxUses:          t.PATMaxUses,
 		PATBindingMachineID: t.PATBindingMachineID,
@@ -202,6 +211,7 @@ func (h *InstallTokensHandler) Issue(c *gin.Context) {
 		TargetOS:            req.TargetOS,
 		TargetArch:          req.TargetArch,
 		TTL:                 time.Duration(req.TTLSeconds) * time.Second,
+		MaxUses:             req.MaxUses,
 		PATTTL:              time.Duration(req.PATTTLSeconds) * time.Second,
 		PATMaxUses:          req.PATMaxUses,
 		PATBindingMachineID: req.PATBindingMachineID,
@@ -222,6 +232,8 @@ func (h *InstallTokensHandler) Issue(c *gin.Context) {
 		DownloadID:            res.DownloadID,
 		DownloadToken:         res.PlaintextDownloadToken,
 		ExpiresAt:             res.ExpiresAt,
+		MaxUses:               res.MaxUses,
+		Uses:                  0,
 		ServerEndpoint:        res.ServerEndpoint,
 		TargetOS:              res.TargetOS,
 		TargetArch:            res.TargetArch,

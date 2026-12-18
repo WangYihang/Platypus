@@ -38,7 +38,7 @@ export default function ReviewStep({
     return (
         <div className="space-y-3" data-testid="enroll-wizard-review">
             <div style={{ fontSize: 13, color: palette.textSecondary }}>
-                Review configuration before generating one-shot commands.
+                Review configuration before generating the install command.
             </div>
             <div className="space-y-2">
                 {summary.map((item) => (

@@ -13,12 +13,18 @@
 
 import type { ReactNode } from "react";
 
-export type EnrollmentStatus = "pending" | "consumed" | "expired" | "revoked";
+export type EnrollmentStatus =
+    | "pending"
+    | "active"
+    | "consumed"
+    | "expired"
+    | "revoked";
 
 export type StatusTone = "neutral" | "success" | "warning" | "danger" | "info";
 
 export const STATUS_LABEL: Record<EnrollmentStatus, string> = {
     pending: "Unused",
+    active: "Active",
     consumed: "Used",
     expired: "Expired",
     revoked: "Revoked",
@@ -26,6 +32,7 @@ export const STATUS_LABEL: Record<EnrollmentStatus, string> = {
 
 export const STATUS_TONE: Record<EnrollmentStatus, StatusTone> = {
     pending: "info",
+    active: "info",
     consumed: "success",
     expired: "warning",
     revoked: "danger",

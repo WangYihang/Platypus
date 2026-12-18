@@ -35,6 +35,7 @@ func TestEnrollmentPresets_CreateGetList(t *testing.T) {
 		TargetOS:            "linux",
 		TargetArch:          "amd64",
 		TTLSeconds:          intPtr(300),
+		MaxUses:             intPtr(20),
 		PATMaxUses:          intPtr(1),
 		AutoApprove:         false,
 		SkipTLSVerification: true,
@@ -60,6 +61,9 @@ func TestEnrollmentPresets_CreateGetList(t *testing.T) {
 	}
 	if got.TTLSeconds == nil || *got.TTLSeconds != 300 {
 		t.Fatalf("TTLSeconds = %v; want *300", got.TTLSeconds)
+	}
+	if got.MaxUses == nil || *got.MaxUses != 20 {
+		t.Fatalf("MaxUses = %v; want *20", got.MaxUses)
 	}
 	if !got.SkipTLSVerification || got.AutoApprove {
 		t.Fatalf("flags: skipTLS=%v autoApprove=%v", got.SkipTLSVerification, got.AutoApprove)

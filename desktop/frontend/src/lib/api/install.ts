@@ -1,7 +1,8 @@
 import { authFetch, authJSON } from "../auth";
 
-// "Generate a one-shot curl command to install an agent". The returned
-// install_command is ready to paste.
+// "Generate a curl command to install an agent". The returned
+// install_command is ready to paste. Links are one-shot by default and
+// can be made reusable with max_uses.
 
 export interface InstallArtifactListItem {
     download_id: string;
@@ -9,6 +10,8 @@ export interface InstallArtifactListItem {
     issued_by_user: string;
     issued_at: string;
     expires_at: string;
+    max_uses: number;
+    uses: number;
     server_endpoint: string;
     target_os?: string;
     target_arch?: string;
@@ -31,13 +34,15 @@ export interface InstallArtifactListItem {
     auto_approve?: boolean;
     revoked: boolean;
     revoked_at?: string;
-    status: "pending" | "consumed" | "expired" | "revoked";
+    status: "pending" | "active" | "consumed" | "expired" | "revoked";
 }
 
 export interface IssueInstallResponse {
     download_id: string;
     download_token: string; // dl_<id>.<secret>
     expires_at: string;
+    max_uses: number;
+    uses: number;
     server_endpoint: string;
     target_os?: string;
     target_arch?: string;
@@ -58,8 +63,8 @@ export interface IssueInstallResponse {
     // TLS verification" toggle when OFF.
     install_commands_strict?: Record<string, string>;
     // Per-downloader bundle one-liners — `platypus-agent "$(...)"`
-    // (unix) or PowerShell equivalent. Same single-use install
-    // token under the hood (consuming script burns it equally).
+    // (unix) or PowerShell equivalent. Same install token under the
+    // hood (each fetch burns one use; one-shot unless max_uses > 1).
     // The FE used to compose these client-side; now they come from
     // the BE registry so insecure-flag conventions live in one
     // place.
@@ -67,7 +72,7 @@ export interface IssueInstallResponse {
     bundle_commands_strict?: Record<string, string>;
     // pinst_<base64> self-contained token (when curled). For targets
     // that can't pipe to a shell — paste the resulting token straight
-    // into platypus-agent. Same single-use install token as install_command.
+    // into platypus-agent. Same install token as install_command.
     bundle_url: string;
 }
 
@@ -76,6 +81,7 @@ export interface IssueInstallRequest {
     target_os?: string;
     target_arch?: string;
     ttl_seconds?: number;
+    max_uses?: number;
     pat_ttl_seconds?: number;
     pat_max_uses?: number;
     pat_binding_machine_id?: string;

@@ -15,6 +15,7 @@ import (
 func TestIssueInstallRequest_AcceptsPluginSpecs(t *testing.T) {
 	body := []byte(`{
 		"server_endpoint": "1.2.3.4:13337",
+		"max_uses": 25,
 		"plugin_specs": [
 			{"plugin_id":"p1","version":"v1","schema_version":1},
 			{"plugin_id":"p2"}
@@ -23,6 +24,9 @@ func TestIssueInstallRequest_AcceptsPluginSpecs(t *testing.T) {
 	var req issueInstallRequest
 	if err := json.Unmarshal(body, &req); err != nil {
 		t.Fatalf("unmarshal: %v", err)
+	}
+	if req.MaxUses != 25 {
+		t.Fatalf("MaxUses = %d, want 25", req.MaxUses)
 	}
 	if len(req.PluginSpecs) != 2 {
 		t.Fatalf("PluginSpecs len = %d, want 2", len(req.PluginSpecs))

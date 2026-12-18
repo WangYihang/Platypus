@@ -16,9 +16,8 @@ import (
 
 // EnrollmentPresetsHandler serves the project-scoped CRUD for saved
 // enrollment configurations. Presets are operator inputs only — every
-// preset use still mints a fresh single-use install token via the
-// install-artifact flow — so this handler stays pure storage with
-// audit logging on writes.
+// preset use still mints a fresh install token via the install-artifact
+// flow — so this handler stays pure storage with audit logging on writes.
 type EnrollmentPresetsHandler struct {
 	db *storage.DB
 }
@@ -36,6 +35,7 @@ type upsertEnrollmentPresetRequest struct {
 	TargetOS            string               `json:"target_os"`
 	TargetArch          string               `json:"target_arch"`
 	TTLSeconds          *int                 `json:"ttl_seconds"`
+	MaxUses             *int                 `json:"max_uses"`
 	PATMaxUses          *int                 `json:"pat_max_uses"`
 	AutoApprove         bool                 `json:"auto_approve"`
 	SkipTLSVerification bool                 `json:"skip_tls_verification"`
@@ -52,6 +52,7 @@ type enrollmentPresetItem struct {
 	TargetOS            string               `json:"target_os,omitempty"`
 	TargetArch          string               `json:"target_arch,omitempty"`
 	TTLSeconds          *int                 `json:"ttl_seconds,omitempty"`
+	MaxUses             *int                 `json:"max_uses,omitempty"`
 	PATMaxUses          *int                 `json:"pat_max_uses,omitempty"`
 	AutoApprove         bool                 `json:"auto_approve"`
 	SkipTLSVerification bool                 `json:"skip_tls_verification"`
@@ -73,6 +74,7 @@ func toEnrollmentPresetItem(p *storage.EnrollmentPreset) enrollmentPresetItem {
 		TargetOS:            p.TargetOS,
 		TargetArch:          p.TargetArch,
 		TTLSeconds:          p.TTLSeconds,
+		MaxUses:             p.MaxUses,
 		PATMaxUses:          p.PATMaxUses,
 		AutoApprove:         p.AutoApprove,
 		SkipTLSVerification: p.SkipTLSVerification,
@@ -117,6 +119,7 @@ func (h *EnrollmentPresetsHandler) Create(c *gin.Context) {
 		TargetOS:            req.TargetOS,
 		TargetArch:          req.TargetArch,
 		TTLSeconds:          req.TTLSeconds,
+		MaxUses:             req.MaxUses,
 		PATMaxUses:          req.PATMaxUses,
 		AutoApprove:         req.AutoApprove,
 		SkipTLSVerification: req.SkipTLSVerification,
@@ -212,6 +215,7 @@ func (h *EnrollmentPresetsHandler) Update(c *gin.Context) {
 	existing.TargetOS = req.TargetOS
 	existing.TargetArch = req.TargetArch
 	existing.TTLSeconds = req.TTLSeconds
+	existing.MaxUses = req.MaxUses
 	existing.PATMaxUses = req.PATMaxUses
 	existing.AutoApprove = req.AutoApprove
 	existing.SkipTLSVerification = req.SkipTLSVerification

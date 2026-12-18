@@ -16,6 +16,7 @@ export const installSchema = z.object({
     target_os: z.string().optional(),
     target_arch: z.string().optional(),
     ttl_seconds: z.number().int().positive().optional(),
+    max_uses: z.number().int().positive().optional(),
     auto_approve: z.boolean().optional(),
 });
 export type InstallFormValues = z.infer<typeof installSchema>;

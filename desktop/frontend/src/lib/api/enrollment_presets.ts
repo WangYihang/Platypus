@@ -8,8 +8,8 @@ import type { PluginSpecRef } from "./install";
 // of walking the 11-step flow every time.
 //
 // Presets are NOT credentials — every preset use still mints a fresh
-// single-use install token via /install-artifacts. This API is purely
-// the saved-input-template surface.
+// install token via /install-artifacts. This API is purely the
+// saved-input-template surface.
 
 export interface EnrollmentPreset {
     preset_id: string;
@@ -20,6 +20,7 @@ export interface EnrollmentPreset {
     target_os?: string;
     target_arch?: string;
     ttl_seconds?: number;
+    max_uses?: number;
     pat_max_uses?: number;
     auto_approve: boolean;
     skip_tls_verification: boolean;

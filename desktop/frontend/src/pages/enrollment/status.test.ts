@@ -19,13 +19,15 @@ import { STATUS_LABEL, STATUS_TONE } from "./status";
 describe("enrollment status maps", () => {
     it("labels each status with the user-friendly word", () => {
         expect(STATUS_LABEL.pending).toBe("Unused");
+        expect(STATUS_LABEL.active).toBe("Active");
         expect(STATUS_LABEL.consumed).toBe("Used");
         expect(STATUS_LABEL.expired).toBe("Expired");
         expect(STATUS_LABEL.revoked).toBe("Revoked");
     });
 
-    it("colours pending as info — NOT neutral — so 'ready' reads as ready", () => {
+    it("colours pending and active as info — NOT neutral — so 'ready' reads as ready", () => {
         expect(STATUS_TONE.pending).toBe("info");
+        expect(STATUS_TONE.active).toBe("info");
     });
 
     it("keeps consumed=success, expired=warning, revoked=danger", () => {

@@ -53,9 +53,12 @@ config print` shows every effective setting.
 
 ## 3. Add hosts
 
-In the web UI, **Add host** gives a one-line `curl … | sh` command. The
-agent binaries it installs come from the same GitHub Release as the
-server: the server downloads the signed `agent-manifest.json` and each
+In the web UI, **Add host** gives a one-line `curl … | sh` command.
+Install links are single-use by default; raise **Max URL uses** and
+**Expires in** when generating the command to get a long-lived,
+reusable `curl … | sh` link for fleet bootstrap (each fetch still mints
+a fresh single-use enrollment token). The agent binaries it installs
+come from the same GitHub Release as the server: the server downloads the signed `agent-manifest.json` and each
 agent binary the first time it is asked for, verifies them against the
 release signing key baked into the server, and caches them under
 `./data/release-cache/<version>/`. Agents verify the manifest again

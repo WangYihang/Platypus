@@ -12,9 +12,10 @@ import (
 )
 
 const (
-	// InstallPrefix tags one-shot download handles issued by the admin
-	// REST surface. Visible in curl commands / logs so secret scanners
-	// can pick them up.
+	// InstallPrefix tags download handles issued by the admin REST
+	// surface. Visible in curl commands / logs so secret scanners can
+	// pick them up. Each handle is single-use by default, but max_uses
+	// can make it reusable for fleet bootstrap.
 	InstallPrefix = "dl_"
 
 	// DefaultInstallTTL applies when the admin leaves it unset on a
@@ -39,6 +40,7 @@ type InstallArtifact struct {
 	ServerEndpoint         string
 	TargetOS               string
 	TargetArch             string
+	MaxUses                int
 }
 
 // MintInstallArtifactInput groups the admin-supplied knobs. ServerEndpoint
@@ -50,6 +52,7 @@ type MintInstallArtifactInput struct {
 	TargetOS            string        // optional: "linux", "darwin", "windows"
 	TargetArch          string        // optional: "amd64", "arm64"
 	TTL                 time.Duration // default DefaultInstallTTL
+	MaxUses             int           // fetches allowed before the link is exhausted; default 1
 	PATTTL              time.Duration // propagated into the minted PAT
 	PATMaxUses          int
 	PATBindingMachineID string
@@ -99,6 +102,10 @@ func (s *Service) MintInstallArtifact(ctx context.Context, in MintInstallArtifac
 	if patMaxUses <= 0 {
 		patMaxUses = 1
 	}
+	maxUses := in.MaxUses
+	if maxUses <= 0 {
+		maxUses = 1
+	}
 
 	id, _, hash, full, err := generate(InstallPrefix)
 	if err != nil {
@@ -115,6 +122,7 @@ func (s *Service) MintInstallArtifact(ctx context.Context, in MintInstallArtifac
 		TargetOS:            in.TargetOS,
 		TargetArch:          in.TargetArch,
 		ServerEndpoint:      in.ServerEndpoint,
+		MaxUses:             maxUses,
 		PATTTLSeconds:       int(patTTL / time.Second),
 		PATMaxUses:          patMaxUses,
 		PATBindingMachineID: in.PATBindingMachineID,
@@ -132,6 +140,7 @@ func (s *Service) MintInstallArtifact(ctx context.Context, in MintInstallArtifac
 		ServerEndpoint:         in.ServerEndpoint,
 		TargetOS:               in.TargetOS,
 		TargetArch:             in.TargetArch,
+		MaxUses:                tok.MaxUses,
 	}, nil
 }
 

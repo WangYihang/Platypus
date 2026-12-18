@@ -36,8 +36,8 @@ interface Props {
 //    execution isn't desirable. The agent binary is presumed to
 //    already be on the box.
 //
-// Both consume the same single-use install token, so the operator
-// picks one or the other but never both. After dismissing the
+// Both consume the same install token (one use per fetch), so the
+// operator picks one or the other for this push. After dismissing the
 // dialog, the page redirects to Fleet with `?await=enroll` so the
 // EnrollmentWaitBanner picks up the next dial-back.
 export default function IssuedInstallDialog({
@@ -102,7 +102,10 @@ export default function IssuedInstallDialog({
                     <DialogTitle>Install command generated</DialogTitle>
                     <DialogDescription>
                         This is the only time the command is shown. After closing, the
-                        server discards the plaintext.
+                        server discards the plaintext.{" "}
+                        {(result?.max_uses ?? 1) > 1
+                            ? `This link can be fetched up to ${result?.max_uses} times.`
+                            : "This link can be fetched once."}
                     </DialogDescription>
                 </DialogHeader>
                 <Tabs value={tab} onValueChange={(v) => setTab(v as "script" | "bundle")}>

@@ -25,6 +25,7 @@ type EnrollmentPreset struct {
 	TargetOS            string
 	TargetArch          string
 	TTLSeconds          *int
+	MaxUses             *int
 	PATMaxUses          *int
 	AutoApprove         bool
 	SkipTLSVerification bool
@@ -102,14 +103,14 @@ func (r *EnrollmentPresetRepo) Create(ctx context.Context, p *EnrollmentPreset) 
 		INSERT INTO enrollment_presets (
 			preset_id, project_id, name, description,
 			server_endpoint, target_os, target_arch,
-			ttl_seconds, pat_max_uses,
+			ttl_seconds, max_uses, pat_max_uses,
 			auto_approve, skip_tls_verification,
 			plugin_specs, pat_description,
 			is_seed, created_by_user, created_at, updated_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		p.PresetID, p.ProjectID, p.Name, nullableString(p.Description),
 		nullableString(p.ServerEndpoint), nullableString(p.TargetOS), nullableString(p.TargetArch),
-		nullableIntPtr(p.TTLSeconds), nullableIntPtr(p.PATMaxUses),
+		nullableIntPtr(p.TTLSeconds), nullableIntPtr(p.MaxUses), nullableIntPtr(p.PATMaxUses),
 		boolToInt(p.AutoApprove), boolToInt(p.SkipTLSVerification),
 		specsJSON, nullableString(p.PATDescription),
 		boolToInt(p.IsSeed), nullableString(p.CreatedByUser),
@@ -123,7 +124,7 @@ func (r *EnrollmentPresetRepo) Get(ctx context.Context, presetID string) (*Enrol
 	row := r.db.QueryRowContext(ctx, `
 		SELECT preset_id, project_id, name, description,
 		       server_endpoint, target_os, target_arch,
-		       ttl_seconds, pat_max_uses,
+		       ttl_seconds, max_uses, pat_max_uses,
 		       auto_approve, skip_tls_verification,
 		       plugin_specs, pat_description,
 		       is_seed, created_by_user, created_at, updated_at
@@ -140,7 +141,7 @@ func (r *EnrollmentPresetRepo) ListByProject(ctx context.Context, projectID stri
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT preset_id, project_id, name, description,
 		       server_endpoint, target_os, target_arch,
-		       ttl_seconds, pat_max_uses,
+		       ttl_seconds, max_uses, pat_max_uses,
 		       auto_approve, skip_tls_verification,
 		       plugin_specs, pat_description,
 		       is_seed, created_by_user, created_at, updated_at
@@ -175,14 +176,14 @@ func (r *EnrollmentPresetRepo) Update(ctx context.Context, p *EnrollmentPreset) 
 		UPDATE enrollment_presets
 		   SET name = ?, description = ?,
 		       server_endpoint = ?, target_os = ?, target_arch = ?,
-		       ttl_seconds = ?, pat_max_uses = ?,
+		       ttl_seconds = ?, max_uses = ?, pat_max_uses = ?,
 		       auto_approve = ?, skip_tls_verification = ?,
 		       plugin_specs = ?, pat_description = ?,
 		       updated_at = ?
 		 WHERE preset_id = ?`,
 		p.Name, nullableString(p.Description),
 		nullableString(p.ServerEndpoint), nullableString(p.TargetOS), nullableString(p.TargetArch),
-		nullableIntPtr(p.TTLSeconds), nullableIntPtr(p.PATMaxUses),
+		nullableIntPtr(p.TTLSeconds), nullableIntPtr(p.MaxUses), nullableIntPtr(p.PATMaxUses),
 		boolToInt(p.AutoApprove), boolToInt(p.SkipTLSVerification),
 		specsJSON, nullableString(p.PATDescription),
 		p.UpdatedAt.UTC(),
@@ -263,11 +264,11 @@ func (r *EnrollmentPresetRepo) SeedSystemPresets(
 			INSERT INTO enrollment_presets (
 				preset_id, project_id, name, description,
 				server_endpoint, target_os, target_arch,
-				ttl_seconds, pat_max_uses,
+				ttl_seconds, max_uses, pat_max_uses,
 				auto_approve, skip_tls_verification,
 				plugin_specs, pat_description,
 				is_seed, created_by_user, created_at, updated_at
-			) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, 0, 1, NULL, NULL, 1, ?, ?, ?)
+			) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, NULL, ?, 0, 1, NULL, NULL, 1, ?, ?, ?)
 			ON CONFLICT DO NOTHING`,
 			id, projectID, spec.Name, nullableString(spec.Comment),
 			spec.OS, spec.Arch,
@@ -293,6 +294,7 @@ func scanEnrollmentPreset(row rowScanner) (*EnrollmentPreset, error) {
 		arch        sql.NullString
 		ttl         sql.NullInt64
 		maxUses     sql.NullInt64
+		patMaxUses  sql.NullInt64
 		autoApprove int
 		skipTLS     int
 		specs       sql.NullString
@@ -303,7 +305,7 @@ func scanEnrollmentPreset(row rowScanner) (*EnrollmentPreset, error) {
 	err := row.Scan(
 		&p.PresetID, &p.ProjectID, &p.Name, &desc,
 		&serverEp, &os, &arch,
-		&ttl, &maxUses,
+		&ttl, &maxUses, &patMaxUses,
 		&autoApprove, &skipTLS,
 		&specs, &patDesc,
 		&isSeed, &byUser, &p.CreatedAt, &p.UpdatedAt,
@@ -321,6 +323,10 @@ func scanEnrollmentPreset(row rowScanner) (*EnrollmentPreset, error) {
 	}
 	if maxUses.Valid {
 		v := int(maxUses.Int64)
+		p.MaxUses = &v
+	}
+	if patMaxUses.Valid {
+		v := int(patMaxUses.Int64)
 		p.PATMaxUses = &v
 	}
 	p.AutoApprove = autoApprove == 1

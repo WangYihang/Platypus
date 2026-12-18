@@ -114,8 +114,9 @@ export default function IssueInstallDialog({
                 <DialogHeader>
                     <DialogTitle>Generate install command</DialogTitle>
                     <DialogDescription>
-                        One-shot `curl ... | sh` bootstrap that issues a single-use
-                        enrollment token on first fetch.
+                        `curl ... | sh` bootstrap that issues a fresh enrollment
+                        token on every fetch. One-shot by default; raise max uses
+                        for a reusable fleet install link.
                     </DialogDescription>
                 </DialogHeader>
                 <Form {...form}>
@@ -170,7 +171,41 @@ export default function IssueInstallDialog({
                                         How long the install URL stays valid.{" "}
                                         {typeof field.value === "number" && field.value > 0
                                             ? `= ${formatSeconds(field.value)}`
-                                            : "Default 300 (= 5m)."}
+                                            : "Default 300 (= 5m). Use 2592000 for 30d or 31536000 for 1y."}
+                                    </FormDescription>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="max_uses"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Max uses</FormLabel>
+                                    <FormControl>
+                                        <Input
+                                            type="number"
+                                            inputMode="numeric"
+                                            placeholder="1"
+                                            value={field.value ?? ""}
+                                            onChange={(e) =>
+                                                field.onChange(
+                                                    e.target.value === ""
+                                                        ? undefined
+                                                        : Number(e.target.value),
+                                                )
+                                            }
+                                            onBlur={field.onBlur}
+                                            name={field.name}
+                                            ref={field.ref}
+                                        />
+                                    </FormControl>
+                                    <FormDescription>
+                                        How many times this install URL can be fetched.
+                                        Each fetch mints a fresh single-use enrollment
+                                        token. Default 1 (one-shot); set higher for a
+                                        reusable install link.
                                     </FormDescription>
                                     <FormMessage />
                                 </FormItem>

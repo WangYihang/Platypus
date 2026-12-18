@@ -10,7 +10,8 @@ export default function PATMaxUsesStep({ patMaxUses, onChange }: Props) {
     return (
         <div className="space-y-3" data-testid="enroll-wizard-pat-max-uses">
             <div style={{ fontSize: 13, color: palette.textSecondary }}>
-                Set max redemptions for the PAT minted from this install link.
+                Set max redemptions for each PAT minted from this install link.
+                (Use the previous step for how many times the URL itself can be fetched.)
             </div>
             <Input
                 type="number"

@@ -318,3 +318,162 @@ func TestInstallDownloadEvents_RecordUnknownID(t *testing.T) {
 		t.Fatalf("len = %d", len(evts))
 	}
 }
+
+// A reusable install link burns one use per fetch, stays active while
+// it has uses left, and refuses further fetches once max_uses is
+// reached. Every minted PAT stays linked to the parent link.
+func TestInstallTokens_TryConsume_MultiUse(t *testing.T) {
+	db := newTestDB(t)
+	admin := seedUser(t, db, "admin", user.RoleAdmin)
+	proj := seedProject(t, db, "p1", "Project 1", admin)
+	ctx := context.Background()
+
+	secret := []byte("multi-use")
+	tok := &storage.InstallDownloadToken{
+		DownloadID:     "dl_multi",
+		SecretHash:     hashBytes(secret),
+		ProjectID:      proj.ID,
+		IssuedByUser:   admin.ID,
+		IssuedAt:       time.Now().UTC(),
+		ExpiresAt:      time.Now().Add(time.Hour).UTC(),
+		ServerEndpoint: "127.0.0.1:13337",
+		PATTTLSeconds:  3600,
+		MaxUses:        3,
+	}
+	if err := db.InstallDownloadTokens().Create(ctx, tok); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	got, err := db.InstallDownloadTokens().Get(ctx, tok.DownloadID)
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if got.MaxUses != 3 || got.Uses != 0 {
+		t.Fatalf("uses/max = %d/%d; want 0/3", got.Uses, got.MaxUses)
+	}
+	if got.Status(time.Now()) != storage.InstallDownloadPending {
+		t.Fatalf("initial status = %v; want pending", got.Status(time.Now()))
+	}
+
+	pats := []string{"plt_u1", "plt_u2", "plt_u3", "plt_u4"}
+	for _, p := range pats {
+		seedEnrollmentToken(t, db, p, proj.ID, admin.ID, []byte("x"), time.Hour, 1)
+	}
+
+	for i := 0; i < 3; i++ {
+		got, outcome, err := db.InstallDownloadTokens().TryConsume(
+			ctx, "dl_multi", secret, "10.0.0.1", "curl/8.0", pats[i], time.Now())
+		if err != nil {
+			t.Fatalf("TryConsume %d: %v", i+1, err)
+		}
+		if outcome != storage.InstallOutcomeSuccess {
+			t.Fatalf("use %d outcome = %q; want success", i+1, outcome)
+		}
+		if got.Uses != i+1 || got.MaxUses != 3 {
+			t.Fatalf("use %d uses/max = %d/%d", i+1, got.Uses, got.MaxUses)
+		}
+		if i < 2 {
+			if got.Status(time.Now()) != storage.InstallDownloadActive {
+				t.Fatalf("use %d status = %v; want active", i+1, got.Status(time.Now()))
+			}
+		} else if got.Status(time.Now()) != storage.InstallDownloadConsumed {
+			t.Fatalf("final status = %v; want consumed", got.Status(time.Now()))
+		}
+
+		parent, err := db.InstallDownloadTokens().GetByConsumedPATID(ctx, pats[i])
+		if err != nil || parent.DownloadID != "dl_multi" {
+			t.Fatalf("GetByConsumedPATID(%s) = %v, %v", pats[i], parent, err)
+		}
+	}
+
+	fourth, outcome, err := db.InstallDownloadTokens().TryConsume(
+		ctx, "dl_multi", secret, "10.0.0.1", "curl/8.0", pats[3], time.Now())
+	if err != nil {
+		t.Fatalf("fourth TryConsume: %v", err)
+	}
+	if outcome != storage.InstallOutcomeAlreadyConsumed {
+		t.Fatalf("fourth outcome = %q; want already_consumed", outcome)
+	}
+	if fourth.Uses != 3 {
+		t.Fatalf("fourth uses = %d; want 3 (unchanged)", fourth.Uses)
+	}
+	// The earlier PATs must still resolve to the parent link even
+	// though consumed_pat_id now points at the latest one.
+	for _, p := range pats[:3] {
+		if parent, err := db.InstallDownloadTokens().GetByConsumedPATID(ctx, p); err != nil || parent.DownloadID != "dl_multi" {
+			t.Fatalf("GetByConsumedPATID(%s) after full use = %v, %v", p, parent, err)
+		}
+	}
+}
+
+// Concurrent fetches against a max_uses > 1 link must consume exactly
+// max_uses slots, never more.
+func TestInstallTokens_TryConsume_ConcurrentMultiUse(t *testing.T) {
+	db := newTestDBFile(t)
+	admin := seedUser(t, db, "admin", user.RoleAdmin)
+	proj := seedProject(t, db, "p1", "Project 1", admin)
+	secret := []byte("race-multi")
+	tok := &storage.InstallDownloadToken{
+		DownloadID:     "dl_race_multi",
+		SecretHash:     hashBytes(secret),
+		ProjectID:      proj.ID,
+		IssuedByUser:   admin.ID,
+		IssuedAt:       time.Now().UTC(),
+		ExpiresAt:      time.Now().Add(time.Hour).UTC(),
+		ServerEndpoint: "127.0.0.1:13337",
+		PATTTLSeconds:  3600,
+		MaxUses:        3,
+	}
+	if err := db.InstallDownloadTokens().Create(context.Background(), tok); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+
+	const N = 8
+	pats := make([]string, N)
+	for i := 0; i < N; i++ {
+		pats[i] = "plt_race_multi_" + string(rune('a'+i))
+		seedEnrollmentToken(t, db, pats[i], proj.ID, admin.ID, []byte("unused"), time.Hour, 1)
+	}
+	var wg sync.WaitGroup
+	outcomes := make([]storage.InstallTokenOutcome, N)
+	errs := make([]error, N)
+	start := make(chan struct{})
+	for i := 0; i < N; i++ {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			<-start
+			_, o, err := db.InstallDownloadTokens().TryConsume(
+				context.Background(), "dl_race_multi", secret, "1.1.1.1", "ua",
+				pats[idx], time.Now())
+			outcomes[idx] = o
+			errs[idx] = err
+		}(i)
+	}
+	close(start)
+	wg.Wait()
+
+	successes := 0
+	for i, o := range outcomes {
+		if errs[i] != nil {
+			t.Errorf("goroutine %d err: %v", i, errs[i])
+			continue
+		}
+		switch o {
+		case storage.InstallOutcomeSuccess:
+			successes++
+		case storage.InstallOutcomeAlreadyConsumed:
+		default:
+			t.Errorf("unexpected outcome %q", o)
+		}
+	}
+	if successes != 3 {
+		t.Fatalf("successes = %d; want exactly 3", successes)
+	}
+	got, err := db.InstallDownloadTokens().Get(context.Background(), "dl_race_multi")
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if got.Uses != 3 {
+		t.Fatalf("Uses = %d; want 3", got.Uses)
+	}
+}
