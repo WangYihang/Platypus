@@ -93,24 +93,9 @@ func (s *Service) authorize(ctx context.Context, c *Call) error {
 	}
 	switch {
 	case sc.Host != nil:
-		project := sc.Host.Project
-		if project == "" {
-			project = sc.Project
-		}
-		if project != "" {
-			if err := s.authz.Authorize(ctx, p, action, authz.Resource{ProjectID: project}); err != nil {
-				return fromAuthz(err)
-			}
-		}
-		host, err := s.resolveHost(ctx, c, sc.Host, project)
-		if err != nil {
+		if err := s.scopeHost(ctx, c, sc); err != nil {
 			return err
 		}
-		if project == "" {
-			project = host.ProjectID
-		}
-		c.Host = host
-		c.Resource = authz.Resource{ProjectID: project, Hosts: []authz.Host{{ID: host.ID, ProjectID: host.ProjectID}}}
 	case sc.Project != "":
 		c.Resource = authz.Resource{ProjectID: sc.Project}
 	case sc.AllProjects:
@@ -124,6 +109,32 @@ func (s *Service) authorize(ctx context.Context, c *Call) error {
 	if err := s.authz.Authorize(ctx, p, action, c.Resource); err != nil {
 		return fromAuthz(err)
 	}
+	return nil
+}
+
+// scopeHost resolves a host-scoped request into c.Host and c.Resource.
+// A project named in the request is authorized before the host lookup,
+// so a caller without access learns nothing about its hosts.
+func (s *Service) scopeHost(ctx context.Context, c *Call, sc Scope) error {
+	project := sc.Host.Project
+	if project == "" {
+		project = sc.Project
+	}
+	if project != "" {
+		err := s.authz.Authorize(ctx, &c.Caller.Principal, c.Spec.Action, authz.Resource{ProjectID: project})
+		if err != nil {
+			return fromAuthz(err)
+		}
+	}
+	host, err := s.resolveHost(ctx, c, sc.Host, project)
+	if err != nil {
+		return err
+	}
+	if project == "" {
+		project = host.ProjectID
+	}
+	c.Host = host
+	c.Resource = authz.Resource{ProjectID: project, Hosts: []authz.Host{{ID: host.ID, ProjectID: host.ProjectID}}}
 	return nil
 }
 

@@ -83,17 +83,9 @@ func (s *Service) hostByName(ctx context.Context, c *Call, ref, project string) 
 	} else if err != nil && !errors.Is(err, storage.ErrNotFound) {
 		return nil, &Error{Kind: KindInternal, Msg: "lookup host", Err: err}
 	}
-	var matches []*storage.Host
-	for _, pid := range projects {
-		hosts, err := s.db.Hosts().ListByProject(ctx, pid)
-		if err != nil {
-			return nil, &Error{Kind: KindInternal, Msg: "list hosts", Err: err}
-		}
-		for _, h := range hosts {
-			if strings.EqualFold(h.Hostname, ref) || (h.PrimaryAlias != "" && strings.EqualFold(h.PrimaryAlias, ref)) {
-				matches = append(matches, h)
-			}
-		}
+	matches, err := s.hostsNamed(ctx, ref, projects)
+	if err != nil {
+		return nil, err
 	}
 	switch len(matches) {
 	case 0:
@@ -102,6 +94,28 @@ func (s *Service) hostByName(ctx context.Context, c *Call, ref, project string) 
 		return matches[0], nil
 	}
 	return nil, ambiguous(ref, matches)
+}
+
+// hostsNamed lists the hosts in projects whose hostname or primary
+// alias is ref, case-insensitively.
+func (s *Service) hostsNamed(ctx context.Context, ref string, projects []string) ([]*storage.Host, error) {
+	var matches []*storage.Host
+	for _, pid := range projects {
+		hosts, err := s.db.Hosts().ListByProject(ctx, pid)
+		if err != nil {
+			return nil, &Error{Kind: KindInternal, Msg: "list hosts", Err: err}
+		}
+		for _, h := range hosts {
+			if namedAs(h, ref) {
+				matches = append(matches, h)
+			}
+		}
+	}
+	return matches, nil
+}
+
+func namedAs(h *storage.Host, ref string) bool {
+	return strings.EqualFold(h.Hostname, ref) || (h.PrimaryAlias != "" && strings.EqualFold(h.PrimaryAlias, ref))
 }
 
 func ambiguous(ref string, matches []*storage.Host) error {
