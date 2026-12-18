@@ -14,6 +14,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -37,16 +38,16 @@ type rpcAuditMeta struct {
 // rpcAuditTable maps the symbolic method name passed to
 // logRPCHandler to the audit category/action recorded for that
 // endpoint. Keeping this in one place means a new RPC method only
-// has to (a) add a route, (b) add an entry here.
+// has to (a) add a route, (b) add an entry here. Methods served by
+// the operation layer (list_dir, exec) are absent: the operation
+// records their row itself, for every transport.
 var rpcAuditTable = map[string]rpcAuditMeta{
-	"list_dir": {storage.CategoryFile, "file.list"},
 	"stat":     {storage.CategoryFile, "file.stat"},
 	"delete":   {storage.CategoryFile, "file.delete"},
 	"rename":   {storage.CategoryFile, "file.rename"},
 	"mkdir":    {storage.CategoryFile, "file.mkdir"},
 	"chmod":    {storage.CategoryFile, "file.chmod"},
 	"sys_info": {storage.CategoryAgent, "agent.sysinfo"},
-	"exec":     {storage.CategoryCommand, "command.exec"},
 }
 
 // RegisterV2AgentRPCRoutes wires the one-shot RPC endpoints into
@@ -69,6 +70,7 @@ var rpcAuditTable = map[string]rpcAuditMeta{
 // ops (list, stat, sys) require viewer; mutations (delete, rename,
 // mkdir, chmod, exec) require operator.
 func RegisterV2AgentRPCRoutes(engine *gin.Engine, svc *core.AgentLinkService, rbac *RBAC) {
+	ops := operations.New(operations.Deps{DB: rbac.storage, Links: svc, Limiter: rbac.RPCThrottle()})
 	base := engine.Group("/api/v1/projects/:pid/agents/:agent_id")
 	base.Use(rbac.RequireAuth())
 
@@ -77,7 +79,7 @@ func RegisterV2AgentRPCRoutes(engine *gin.Engine, svc *core.AgentLinkService, rb
 		rbac.RequireProjectRole("pid", user.RoleViewer),
 		rbac.RequireAgentInProject("pid", "agent_id"),
 	)
-	viewer.GET("/fs/list", logRPCHandler("list_dir", v2RPCListDir(svc)))
+	viewer.GET("/fs/list", logRPCHandler("list_dir", v2RPCListDir(ops)))
 	viewer.GET("/fs/stat", logRPCHandler("stat", v2RPCStat(svc)))
 	viewer.GET("/sys", logRPCHandler("sys_info", v2RPCSysInfo(svc)))
 
@@ -96,7 +98,7 @@ func RegisterV2AgentRPCRoutes(engine *gin.Engine, svc *core.AgentLinkService, rb
 	operator.POST("/fs/rename", logRPCHandler("rename", v2RPCRename(svc)))
 	operator.POST("/fs/mkdir", logRPCHandler("mkdir", v2RPCMkdir(svc)))
 	operator.PATCH("/fs/mode", logRPCHandler("chmod", v2RPCChmod(svc)))
-	operator.POST("/exec", logRPCHandler("exec", v2RPCExec(svc)))
+	operator.POST("/exec", logRPCHandler("exec", v2RPCExec(ops)))
 }
 
 // logRPCHandler wraps a per-endpoint gin handler with start / finish
@@ -208,24 +210,13 @@ func callOrAbort(c *gin.Context, svc *core.AgentLinkService, req *v2pb.RpcReques
 	return resp
 }
 
-// listDirAgentPageMax is the most entries an agent returns in one
-// list_dir reply: the host_fs_listdir(_page) hard maximum (#403). An
-// agent that cannot page (built before #409, or running a
-// sys-files-read older than 1.0.3) cuts a bigger directory at exactly
-// this many entries without saying so, so a non-paged reply of this
-// size may be incomplete.
-const listDirAgentPageMax = 10_000
-
-// listDirCannotPagePrefix starts the error an agent's list_dir bridge
-// returns when it is asked to continue a listing its plugin cannot
-// page (bridge.ErrListDirCannotPage).
-const listDirCannotPagePrefix = "list_dir_cannot_page"
-
-// listDirCannotBrowsePrefix starts the error an agent's list_dir bridge
-// returns when a browse request needs a snapshot its plugin cannot
-// serve (bridge.ErrListDirCannotBrowse), and the one this handler
-// returns for an agent that dropped the browse fields altogether.
-const listDirCannotBrowsePrefix = "list_dir_cannot_browse"
+// The list_dir limits and error prefixes live with the fs_list
+// operation; these aliases keep the handler's names.
+const (
+	listDirAgentPageMax       = operations.ListDirAgentPageMax
+	listDirCannotBrowsePrefix = operations.ListDirCannotBrowsePrefix
+	listDirCannotPagePrefix   = operations.ListDirCannotPagePrefix
+)
 
 // listDirSorts are the accepted ?sort= values.
 var listDirSorts = map[string]bool{"": true, "name": true, "size": true, "mtime": true, "mode": true, "type": true}
@@ -337,59 +328,32 @@ func parseListDirQuery(c *gin.Context) (listDirQuery, error) {
 	return listDirQuery{req: req, needsSnapshot: req.Snapshot != "" || offset > 0 || req.FsOrder}, nil
 }
 
-// listDirAuditMeta is the activity-row meta of a /fs/list call.
-func listDirAuditMeta(req *v2pb.ListDirRequest) map[string]any {
-	meta := map[string]any{"path": req.GetPath()}
-	if req.GetCursor() != "" || req.GetOffset() > 0 {
-		meta["continued"] = true
-	}
-	if req.GetFilter() != "" {
-		meta["filter"] = req.GetFilter()
-	}
-	return meta
-}
-
-func v2RPCListDir(svc *core.AgentLinkService) gin.HandlerFunc {
+// v2RPCListDir adapts GET /fs/list to the fs_list operation.
+func v2RPCListDir(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		q, err := parseListDirQuery(c)
 		if err != nil {
 			c.String(http.StatusBadRequest, "%s", err)
 			return
 		}
-		c.Set(activityMetaKey, listDirAuditMeta(q.req))
-		resp := callOrAbort(c, svc, &v2pb.RpcRequest{
-			Payload: &v2pb.RpcRequest_ListDir{ListDir: q.req},
+		res, err := ops.FsList.Do(c.Request.Context(), restCaller(c), &operations.FsListRequest{
+			HostTarget:    restAgentTarget(c),
+			Dir:           q.req,
+			NeedsSnapshot: q.needsSnapshot,
 		})
-		if resp == nil {
+		if err != nil {
+			writeRPCOpError(c, err)
 			return
 		}
-		ld := resp.GetListDir()
-		if status, msg := listDirReplyError(q, ld); status != 0 {
-			c.String(status, "%s", msg)
-			return
-		}
-		c.JSON(http.StatusOK, listDirReplyBody(ld))
+		c.JSON(http.StatusOK, listDirReplyBody(res.Reply))
 	}
 }
 
-// listDirReplyError maps an agent reply that must not reach the client
-// as a page to an HTTP status and message; 0 when the reply is fine.
-func listDirReplyError(q listDirQuery, ld *v2pb.ListDirResponse) (int, string) {
-	switch {
-	case strings.HasPrefix(ld.Error, listDirCannotPagePrefix), strings.HasPrefix(ld.Error, listDirCannotBrowsePrefix):
-		return http.StatusNotImplemented, ld.Error
-	case ld.Error != "":
-		return http.StatusBadGateway, ld.Error
-	case q.req.GetCursor() != "" && !ld.Paged:
-		// An agent built before #409 drops the cursor and answers with
-		// the first page again; passing that on would duplicate what
-		// the caller already has.
-		return http.StatusNotImplemented, listDirCannotPagePrefix + ": this agent cannot continue a directory listing; upgrade the agent"
-	case q.needsSnapshot && !ld.Browse:
-		// Likewise an agent built before #414 drops snapshot/offset.
-		return http.StatusNotImplemented, listDirCannotBrowsePrefix + ": this agent cannot page a directory by offset; upgrade the agent"
-	}
-	return 0, ""
+// writeRPCOpError writes an operation error the way the agent RPC
+// routes always have: the status from operations.HTTPStatus and the
+// message as text/plain.
+func writeRPCOpError(c *gin.Context, err error) {
+	c.String(operations.HTTPStatus(err), "%s", err.Error())
 }
 
 // listDirReplyBody builds the /fs/list body from an agent reply.
@@ -561,7 +525,8 @@ type v2RPCExecBody struct {
 	TimeoutMs uint32            `json:"timeout_ms"`
 }
 
-func v2RPCExec(svc *core.AgentLinkService) gin.HandlerFunc {
+// v2RPCExec adapts POST /exec to the exec operation.
+func v2RPCExec(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		body, err := io.ReadAll(io.LimitReader(c.Request.Body, 64*1024))
 		if err != nil {
@@ -573,72 +538,26 @@ func v2RPCExec(svc *core.AgentLinkService) gin.HandlerFunc {
 			c.String(http.StatusBadRequest, "parse body: %s", err)
 			return
 		}
-		if in.Command == "" {
-			c.String(http.StatusBadRequest, "command required")
+		res, err := ops.Exec.Do(c.Request.Context(), restCaller(c), &operations.ExecRequest{
+			HostTarget: restAgentTarget(c),
+			Command:    in.Command,
+			Args:       in.Args,
+			Cwd:        in.Cwd,
+			Env:        in.Env,
+			TimeoutMs:  in.TimeoutMs,
+		})
+		if err != nil {
+			writeRPCOpError(c, err)
 			return
 		}
-		// Stash the meta first so the audit row reflects what the
-		// user attempted, even if the RPC layer aborts. Args go in
-		// truncated form so a "rg foo /" with thousands of paths
-		// doesn't bloat the activity row; full args land in
-		// structured logs at the agent.
-		c.Set(activityMetaKey, map[string]any{
-			"command": truncateForAudit(in.Command, 256),
-			"args":    truncateArgsForAudit(in.Args, 16, 64),
-			"cwd":     in.Cwd,
-		})
-		resp := callOrAbort(c, svc, &v2pb.RpcRequest{
-			Payload: &v2pb.RpcRequest_Exec{Exec: &v2pb.ExecRequest{
-				Command:   in.Command,
-				Args:      in.Args,
-				Cwd:       in.Cwd,
-				Env:       in.Env,
-				TimeoutMs: in.TimeoutMs,
-			}},
-		})
-		if resp == nil {
-			return
-		}
-		e := resp.GetExec()
-		// Augment the meta with the agent-reported result so the
-		// audit row distinguishes "exec ran, exit 0" from "exec ran,
-		// exit 137".
-		c.Set(activityMetaKey, map[string]any{
-			"command":   truncateForAudit(in.Command, 256),
-			"args":      truncateArgsForAudit(in.Args, 16, 64),
-			"cwd":       in.Cwd,
-			"exit_code": e.ExitCode,
-			"agent_err": e.Error,
-		})
 		c.JSON(http.StatusOK, gin.H{
-			"stdout":    string(e.Stdout),
-			"stderr":    string(e.Stderr),
-			"exit_code": e.ExitCode,
-			"error":     e.Error,
+			"stdout":    res.Stdout,
+			"stderr":    res.Stderr,
+			"exit_code": res.ExitCode,
+			"error":     res.Error,
 		})
 	}
 }
 
-// truncateForAudit clips a string to n runes with an ellipsis when
-// it overflows. Used to keep the activities.meta column bounded
-// regardless of caller-supplied payload size.
-func truncateForAudit(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n] + "…"
-}
-
-// truncateArgsForAudit caps the slice at maxArgs entries and each
-// entry to maxLen runes. Audit rows summarise; full fidelity lives
-// in the agent-side execution log.
-func truncateArgsForAudit(args []string, maxArgs, maxLen int) []string {
-	if len(args) > maxArgs {
-		args = args[:maxArgs]
-	}
-	out := make([]string, len(args))
-	for i, a := range args {
-		out[i] = truncateForAudit(a, maxLen)
-	}
-	return out
-}
+// truncateForAudit clips a string for an activity row.
+func truncateForAudit(s string, n int) string { return operations.TruncateForAudit(s, n) }

@@ -11,13 +11,14 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
 // hostOnlineWindow is how recently a host must have been seen to count
 // as online. Matches the frontend's ONLINE_WINDOW_MS and the agent
 // link's 20s heartbeat with room for a missed tick.
-const hostOnlineWindow = 60 * time.Second
+const hostOnlineWindow = operations.HostOnlineWindow
 
 // hostListBootNonce makes ETags from an earlier server process (or a
 // restored database whose revisions repeat) never match.
@@ -28,7 +29,7 @@ var hostListBootNonce = func() string {
 }()
 
 func hostOnline(lastSeen, now time.Time) bool {
-	return now.Sub(lastSeen) < hostOnlineWindow
+	return operations.HostOnline(lastSeen, now)
 }
 
 // hostListETag fingerprints everything GET /projects/:pid/hosts shows:

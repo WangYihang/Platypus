@@ -1,0 +1,179 @@
+package operations
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/storage"
+)
+
+// SideEffect classifies what an operation does to the world. MCP maps
+// it to tool annotations (readOnlyHint / destructiveHint).
+type SideEffect int
+
+// Side-effect classes.
+const (
+	// ReadOnly changes nothing.
+	ReadOnly SideEffect = iota
+	// Additive changes state but destroys nothing (create, upload).
+	Additive
+	// Destructive may change or destroy anything (exec, delete).
+	Destructive
+)
+
+// AuditSpec is the activity row an operation writes.
+type AuditSpec struct {
+	Category string
+	Action   string
+	// Reads marks a metadata read: recorded only for origins that
+	// audit reads (see Origin.auditsReads).
+	Reads bool
+}
+
+// Spec declares an operation. Every field but RateLimited and Audit is
+// required; define panics otherwise.
+type Spec struct {
+	// Name is the operation's stable identifier, also its MCP tool
+	// name: lower_snake_case.
+	Name string
+	// Action is the permission the caller needs on the resolved
+	// resource. Required: there is no unauthorized operation.
+	Action     authz.Action
+	SideEffect SideEffect
+	// RateLimited draws one token from the caller's RPC budget.
+	RateLimited bool
+	// Audit, when set, records one activity row per call.
+	Audit *AuditSpec
+}
+
+// Scope is the resource an operation acts on, as the request names
+// it. The authorize interceptor turns it into an authz.Resource.
+type Scope struct {
+	// Project is the project id, when the request names one.
+	Project string
+	// Host is the target host, for operations on one host.
+	Host *HostTarget
+	// AllProjects: the operation spans every project the caller may
+	// act on; the interceptor fills Call.Projects with them.
+	AllProjects bool
+}
+
+// Scoped is implemented by every request type: it names the resource
+// the operation acts on, so authorization needs no per-operation code.
+type Scoped interface {
+	scope() Scope
+}
+
+// Call is one invocation travelling down the interceptor chain.
+type Call struct {
+	Spec    *Spec
+	Caller  *Caller
+	Request Scoped
+	// Set by the authorize interceptor.
+	Resource authz.Resource
+	Host     *storage.Host
+	Projects []string
+	// Meta is the activity row's meta; Run adds to it.
+	Meta  map[string]any
+	Start time.Time
+}
+
+func (c *Call) setMeta(k string, v any) {
+	if c.Meta == nil {
+		c.Meta = map[string]any{}
+	}
+	c.Meta[k] = v
+}
+
+// Handler runs a call.
+type Handler func(ctx context.Context, c *Call) (any, error)
+
+// Interceptor is one named link of the chain.
+type Interceptor struct {
+	Name string
+	Wrap func(next Handler) Handler
+}
+
+// authorizeName is the interceptor buildChain insists on.
+const authorizeName = "authorize"
+
+// buildChain wraps final in interceptors, the first one outermost.
+// It panics when the authorize interceptor is missing: an operation
+// cannot run without authorization.
+func buildChain(interceptors []Interceptor, final Handler) Handler {
+	found := false
+	for _, ic := range interceptors {
+		if ic.Name == authorizeName {
+			found = true
+		}
+	}
+	if !found {
+		panic("operations: interceptor chain without " + authorizeName)
+	}
+	h := final
+	for i := len(interceptors) - 1; i >= 0; i-- {
+		h = interceptors[i].Wrap(h)
+	}
+	return h
+}
+
+// Op is a registered operation with typed request and result.
+type Op[Req any, Res any] struct {
+	spec Spec
+	run  Handler
+}
+
+// Spec returns the operation's declaration.
+func (o *Op[Req, Res]) Spec() Spec { return o.spec }
+
+// Do runs the operation for caller through the full chain.
+func (o *Op[Req, Res]) Do(ctx context.Context, caller *Caller, req *Req) (*Res, error) {
+	if caller == nil {
+		return nil, Errorf(KindUnauthenticated, "unauthenticated")
+	}
+	if req == nil {
+		req = new(Req)
+	}
+	scoped, _ := any(req).(Scoped)
+	out, err := o.run(ctx, &Call{Spec: &o.spec, Caller: caller, Request: scoped, Start: time.Now()})
+	res, _ := out.(*Res)
+	return res, err
+}
+
+// RunFunc is an operation's business logic.
+type RunFunc[Req any, Res any] func(ctx context.Context, c *Call, req *Req) (*Res, error)
+
+// define registers an operation on s: validates its Spec and wraps
+// run in s's chain. Panics on an invalid declaration so a mistake
+// fails at startup, not at the first call.
+func define[Req any, Res any](s *Service, spec Spec, run RunFunc[Req, Res]) *Op[Req, Res] {
+	if spec.Name == "" {
+		panic("operations: operation without a name")
+	}
+	if spec.Action == "" {
+		panic(fmt.Sprintf("operations: %s declares no authz action", spec.Name))
+	}
+	if run == nil {
+		panic(fmt.Sprintf("operations: %s has no Run", spec.Name))
+	}
+	if _, ok := any(new(Req)).(Scoped); !ok {
+		panic(fmt.Sprintf("operations: %s request does not implement Scoped", spec.Name))
+	}
+	for _, other := range s.specs {
+		if other.Name == spec.Name {
+			panic("operations: duplicate operation " + spec.Name)
+		}
+	}
+	final := func(ctx context.Context, c *Call) (any, error) {
+		req, _ := any(c.Request).(*Req)
+		res, err := run(ctx, c, req)
+		if err != nil {
+			return nil, err
+		}
+		return res, nil
+	}
+	s.specs = append(s.specs, spec)
+	return &Op[Req, Res]{spec: spec, run: buildChain(s.chain, final)}
+}

@@ -14,6 +14,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/ipinfo"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/resumable"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -26,6 +27,9 @@ type HostsHandler struct {
 	db       *storage.DB
 	svc      *core.AgentLinkService
 	hostJobs HostJobCanceller
+	// ops serves the routes migrated to the operation layer (list,
+	// get, processes).
+	ops *operations.Service
 }
 
 // HostJobCanceller cancels a host's background jobs. The resumable
@@ -36,7 +40,7 @@ type HostJobCanceller interface {
 }
 
 func NewHostsHandler(db *storage.DB) *HostsHandler {
-	return &HostsHandler{db: db}
+	return &HostsHandler{db: db, ops: operations.New(operations.Deps{DB: db})}
 }
 
 // WithAgentLinks attaches the live-link registry so GetSysInfo can
@@ -44,6 +48,7 @@ func NewHostsHandler(db *storage.DB) *HostsHandler {
 // live lookup keep working without it.
 func (h *HostsHandler) WithAgentLinks(svc *core.AgentLinkService) *HostsHandler {
 	h.svc = svc
+	h.ops = operations.New(operations.Deps{DB: h.db, Links: svc})
 	return h
 }
 
@@ -235,40 +240,33 @@ func toHostResponse(h *storage.Host) hostResponse {
 func (h *HostsHandler) List(c *gin.Context) {
 	pid := c.Param("pid")
 	ctx := c.Request.Context()
+	caller := restCaller(c)
 	now := time.Now()
-	rev, seen, err := h.db.Hosts().HostListRevision(ctx, pid)
+	rev, err := h.ops.HostsRevision.Do(ctx, caller, &operations.HostsRevisionRequest{Project: pid})
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "list hosts"})
+		writeOpJSONError(c, err)
 		return
 	}
-	etag := hostListETag(rev, seen, now)
+	etag := hostListETag(rev.Rev, rev.Seen, now)
 	c.Header("ETag", etag)
 	c.Header("Cache-Control", "private, no-cache")
 	if etagMatches(c.GetHeader("If-None-Match"), etag) {
 		c.Status(http.StatusNotModified)
 		return
 	}
-	hosts, err := h.db.Hosts().ListByProject(ctx, pid)
+	res, err := h.ops.ListHosts.Do(ctx, caller, &operations.ListHostsRequest{Project: pid, WithSecurity: true})
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "list hosts"})
+		writeOpJSONError(c, err)
 		return
 	}
-	summaries, err := h.db.SecurityScans().LatestSummariesForProject(ctx, pid)
-	if err != nil {
-		// Don't fail the whole list response over the enrichment —
-		// log and continue with empty summaries.
-		log.L.Warn("hosts.list: scan summary fetch failed",
-			"project_id", pid, "error", err.Error())
-		summaries = nil
-	}
-	out := make([]hostResponse, 0, len(hosts))
-	for _, host := range hosts {
-		row := toHostResponse(host)
-		row.Online = hostOnline(host.LastSeenAt, now)
-		if s, ok := summaries[host.ID]; ok {
-			counts := s.Counts
+	out := make([]hostResponse, 0, len(res.Hosts))
+	for _, v := range res.Hosts {
+		row := toHostResponse(v.Row)
+		row.Online = hostOnline(v.Row.LastSeenAt, now)
+		if v.Security != nil {
+			counts := v.Security.Counts
 			row.SecuritySeverityCounts = &counts
-			row.SecurityScannedAtUnix = s.StartedAtUnix
+			row.SecurityScannedAtUnix = v.Security.StartedAtUnix
 		}
 		out = append(out, row)
 	}
@@ -276,20 +274,17 @@ func (h *HostsHandler) List(c *gin.Context) {
 }
 
 // Get handles GET /projects/:pid/hosts/:hid. A host in project A must not
-// be reachable via project B's URL — enforced by checking host.ProjectID
-// against :pid and returning 404 on mismatch.
+// be reachable via project B's URL — the get_host operation looks the
+// host up within :pid and answers 404 otherwise.
 func (h *HostsHandler) Get(c *gin.Context) {
-	pid := c.Param("pid")
-	host, err := h.db.Hosts().GetByID(c.Request.Context(), c.Param("hid"))
-	if errors.Is(err, storage.ErrNotFound) || (err == nil && host.ProjectID != pid) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "host not found"})
-		return
-	}
+	v, err := h.ops.GetHost.Do(c.Request.Context(), restCaller(c), &operations.GetHostRequest{
+		HostTarget: operations.HostTarget{Project: c.Param("pid"), HostID: c.Param("hid")},
+	})
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "lookup host"})
+		writeOpJSONError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, toHostResponse(host))
+	c.JSON(http.StatusOK, toHostResponse(v.Row))
 }
 
 // GetSysInfo handles GET /projects/:pid/hosts/:hid/sysinfo and
@@ -390,50 +385,39 @@ func (h *HostsHandler) GetProcesses(c *gin.Context) {
 		)
 	}()
 
-	if h.svc == nil {
-		c.JSON(http.StatusNotImplemented, gin.H{"error": "live process list not configured"})
-		return
-	}
-	pid := c.Param("pid")
-	host, err := h.db.Hosts().GetByID(c.Request.Context(), c.Param("hid"))
-	if errors.Is(err, storage.ErrNotFound) || (err == nil && host.ProjectID != pid) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "host not found"})
-		return
-	}
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "lookup host"})
-		return
-	}
-	if host.AgentID == "" {
-		c.JSON(http.StatusNotFound, gin.H{"error": "host has no registered agent"})
-		return
-	}
-
-	resp, err := core.CallAgentRPC(c.Request.Context(), h.svc, host.AgentID, &v2pb.RpcRequest{
-		Payload: &v2pb.RpcRequest_ProcessList{ProcessList: &v2pb.ProcessListRequest{
-			TopN:   topN,
-			SortBy: sortBy,
-		}},
+	res, err := h.ops.ListProcesses.Do(c.Request.Context(), restCaller(c), &operations.ListProcessesRequest{
+		HostTarget: operations.HostTarget{Project: c.Param("pid"), HostID: c.Param("hid")},
+		Sort:       sortBy,
+		Limit:      topN,
 	})
 	if err != nil {
-		var notConnected *core.ErrAgentNotConnected
-		if errors.As(err, &notConnected) {
-			c.JSON(http.StatusNotFound, gin.H{"error": "agent not connected"})
-			return
-		}
-		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
+		writeHostRPCError(c, err)
 		return
 	}
-	if resp.Error != "" {
-		c.JSON(http.StatusBadGateway, gin.H{"error": resp.Error})
-		return
-	}
-	pl := resp.GetProcessList()
+	pl := res.Raw
 	if pl != nil {
 		returned = len(pl.Processes)
 		totalCount = pl.TotalCount
 	}
 	c.JSON(http.StatusOK, pl)
+}
+
+// writeHostRPCError writes an operation error the way the live host
+// routes (sysinfo, processes) always have: {"error": msg}, "agent not
+// connected" for an offline agent and the bare transport error for a
+// failed call.
+func writeHostRPCError(c *gin.Context, err error) {
+	msg := err.Error()
+	var e *operations.Error
+	if errors.As(err, &e) {
+		switch {
+		case e.Kind == operations.KindOffline:
+			msg = "agent not connected"
+		case e.Kind == operations.KindUpstream && e.Err != nil:
+			msg = e.Err.Error()
+		}
+	}
+	c.JSON(operations.HTTPStatus(err), gin.H{"error": msg})
 }
 
 // --- Security scan ---

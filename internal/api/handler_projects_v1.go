@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/WangYihang/Platypus/internal/logfwd"
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 )
@@ -19,7 +20,8 @@ import (
 // gate via RBAC middleware (RequireAuth + either RequireGlobalRole or
 // RequireProjectRole depending on the route).
 type ProjectsHandler struct {
-	db *storage.DB
+	db  *storage.DB
+	ops *operations.Service
 	// onLogForwardLevel, when set, is told about every change of a
 	// project's log forwarding level so connected agents get it.
 	onLogForwardLevel func(projectID string, level logfwd.Level)
@@ -33,7 +35,7 @@ func (h *ProjectsHandler) WithLogForwardNotifier(fn func(projectID string, level
 }
 
 func NewProjectsHandler(db *storage.DB) *ProjectsHandler {
-	return &ProjectsHandler{db: db}
+	return &ProjectsHandler{db: db, ops: operations.New(operations.Deps{DB: db})}
 }
 
 // slugPattern matches "prod", "staging-eu", "red_team_2026". Rejects slashes,
@@ -130,19 +132,19 @@ func (h *ProjectsHandler) Create(c *gin.Context) {
 // global admins see everything; everyone else sees only projects they
 // hold a project_members row in.
 func (h *ProjectsHandler) List(c *gin.Context) {
-	claims, ok := ClaimsFromContext(c)
-	if !ok {
+	caller := restCaller(c)
+	if caller == nil {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "no claims"})
 		return
 	}
-	projects, err := h.db.Projects().ListForUser(c.Request.Context(), claims.UserID, claims.Role)
+	res, err := h.ops.ListProjects.Do(c.Request.Context(), caller, &operations.ListProjectsRequest{})
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "list projects"})
+		writeOpJSONError(c, err)
 		return
 	}
-	out := make([]projectResponse, 0, len(projects))
-	for _, p := range projects {
-		out = append(out, toProjectResponse(p))
+	out := make([]projectResponse, 0, len(res.Projects))
+	for _, p := range res.Projects {
+		out = append(out, toProjectResponse(p.Row))
 	}
 	c.JSON(http.StatusOK, gin.H{"projects": out})
 }

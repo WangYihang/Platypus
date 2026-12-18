@@ -112,7 +112,10 @@ Inside `internal/`, the pieces you're most likely to want:
 `agent/` (agent-side, including the WASM plugin host and its capability
 sandbox), `core/` (server-side session and link handling), `api/` (HTTP
 handlers), `storage/` (sqlite repos), `mesh/` (peer-to-peer links),
-`link/` (the yamux framing both ends share).
+`link/` (the yamux framing both ends share), `operations/` (the
+operation layer that REST and MCP both call; see
+[docs/contributing/operations.md](docs/contributing/operations.md)
+before adding an endpoint or tool), `authz/` (authorization).
 
 ## Commits and pull requests
 

@@ -1,0 +1,247 @@
+// Package authz is the server's authorization layer: one decision,
+// "may this principal perform this action on this resource?", taken
+// in one place for every transport (HTTP, MCP, later CLI).
+//
+// Authentication is not done here: adapters verify the credential and
+// hand over a Principal. Business logic is not done here either: the
+// operation layer (internal/operations) declares which Action each
+// operation needs and resolves the Resource from its request; this
+// package only decides.
+//
+// The model is the one already in the database: an Action is a
+// permission slug (role_permissions.perm_slug, e.g. hosts:read), a
+// global admin passes every project check, any other principal needs
+// a project_members row whose role holds the permission. A personal
+// access token is additionally limited to the scopes stored on it,
+// which are permission slugs as well.
+package authz
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+
+	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/user"
+)
+
+// Action is a named permission, matching a row of the permissions
+// table. Every operation declares one.
+type Action string
+
+// The actions the operation layer uses today. Their strings are the
+// permission slugs seeded by migration 000019.
+const (
+	// Authenticated needs nothing beyond a verified principal. Used by
+	// operations whose result is already filtered to what the caller
+	// may see (e.g. listing one's own projects).
+	Authenticated Action = "authenticated"
+	ProjectsRead  Action = "projects:read"
+	HostsRead     Action = "hosts:read"
+	HostsExec     Action = "hosts:exec"
+	FilesRead     Action = "files:read"
+)
+
+// Principal is an authenticated subject as authz sees it.
+type Principal struct {
+	UserID   string
+	Username string
+	// Role is the global role (users.role); for a token, its owner's.
+	Role user.Role
+	// TokenID is set when the request carried a personal access token.
+	TokenID string
+	// Token marks a personal access token (as opposed to a browser
+	// session).
+	Token bool
+	// EnforceScopes limits the principal to Scopes. Adapters set it
+	// for tokens on surfaces that enforce token scopes (MCP); the REST
+	// routes do not enforce them yet, and keep that behaviour.
+	EnforceScopes bool
+	Scopes        []string
+}
+
+// IsGlobalAdmin reports whether the principal bypasses project
+// membership.
+func (p *Principal) IsGlobalAdmin() bool {
+	return p != nil && p.Role == user.RoleAdmin
+}
+
+// Host is a host named by a resource: its id and the project it
+// belongs to.
+type Host struct {
+	ID        string
+	ProjectID string
+}
+
+// Resource is what an action applies to. An empty ProjectID means a
+// global resource (only Authenticated is allowed on it today).
+type Resource struct {
+	ProjectID string
+	// Hosts must all belong to ProjectID.
+	Hosts []Host
+}
+
+// Errors returned by Authorize. Callers map them with errors.Is.
+var (
+	ErrUnauthenticated = errors.New("unauthenticated")
+	ErrForbidden       = errors.New("forbidden")
+	ErrNotFound        = errors.New("not found")
+)
+
+// Denied is the error Authorize returns: one of the sentinel errors
+// above plus a message for the client.
+type Denied struct {
+	Kind error
+	Msg  string
+}
+
+func (d *Denied) Error() string { return d.Msg }
+func (d *Denied) Unwrap() error { return d.Kind }
+
+func deny(kind error, format string, args ...any) error {
+	return &Denied{Kind: kind, Msg: fmt.Sprintf(format, args...)}
+}
+
+// Authorizer takes the decisions. It reads roles and memberships from
+// storage on each call; the queries are single-row index lookups.
+type Authorizer struct {
+	db *storage.DB
+}
+
+// New returns an Authorizer over db.
+func New(db *storage.DB) *Authorizer { return &Authorizer{db: db} }
+
+// Authorize decides whether p may perform action on res. A nil error
+// is the only "yes"; everything else denies.
+func (a *Authorizer) Authorize(ctx context.Context, p *Principal, action Action, res Resource) error {
+	if p == nil || p.UserID == "" {
+		return deny(ErrUnauthenticated, "unauthenticated")
+	}
+	if action == "" {
+		return deny(ErrForbidden, "no action declared")
+	}
+	if action == Authenticated {
+		return nil
+	}
+	if err := CheckScope(p, action); err != nil {
+		return err
+	}
+	if res.ProjectID == "" {
+		return deny(ErrForbidden, "%s needs a project", action)
+	}
+	if err := a.projectAllows(ctx, p, action, res.ProjectID); err != nil {
+		return err
+	}
+	for _, h := range res.Hosts {
+		if h.ProjectID != res.ProjectID {
+			return deny(ErrForbidden, "host not in project")
+		}
+	}
+	return nil
+}
+
+// CheckScope is the principal-only part of Authorize: a personal
+// access token must carry the action among its scopes. Checked before
+// any resource lookup so a token without the scope learns nothing
+// about resources.
+func CheckScope(p *Principal, action Action) error {
+	if p == nil || p.UserID == "" {
+		return deny(ErrUnauthenticated, "unauthenticated")
+	}
+	if action != Authenticated && p.EnforceScopes && !slices.Contains(p.Scopes, string(action)) {
+		return deny(ErrForbidden, "token lacks scope %s", action)
+	}
+	return nil
+}
+
+// projectAllows applies the membership rule: a global admin passes on
+// any existing project (unknown project: not found), anyone else
+// needs a member role holding the action (unknown project or no
+// membership: forbidden, so project ids do not leak).
+func (a *Authorizer) projectAllows(ctx context.Context, p *Principal, action Action, projectID string) error {
+	if p.IsGlobalAdmin() {
+		if _, err := a.db.Projects().GetByID(ctx, projectID); err != nil {
+			if errors.Is(err, storage.ErrNotFound) {
+				return deny(ErrNotFound, "project not found")
+			}
+			return fmt.Errorf("project lookup: %w", err)
+		}
+		return nil
+	}
+	role, err := a.db.Projects().MemberRole(ctx, projectID, p.UserID)
+	if errors.Is(err, storage.ErrNotFound) {
+		return deny(ErrForbidden, "insufficient project role")
+	}
+	if err != nil {
+		return fmt.Errorf("project member lookup: %w", err)
+	}
+	ok, err := a.db.Roles().HasPermission(ctx, string(role), string(action))
+	if err != nil {
+		return fmt.Errorf("role lookup: %w", err)
+	}
+	if !ok {
+		return deny(ErrForbidden, "insufficient project role")
+	}
+	return nil
+}
+
+// VisibleProjects returns the ids of the projects on which p may
+// perform action, for operations that span projects (a list, a host
+// looked up by name). Same rules as Authorize.
+func (a *Authorizer) VisibleProjects(ctx context.Context, p *Principal, action Action) ([]string, error) {
+	if p == nil || p.UserID == "" {
+		return nil, deny(ErrUnauthenticated, "unauthenticated")
+	}
+	if p.EnforceScopes && action != Authenticated && !slices.Contains(p.Scopes, string(action)) {
+		return nil, nil
+	}
+	projects, err := a.db.Projects().ListForUser(ctx, p.UserID, p.Role)
+	if err != nil {
+		return nil, fmt.Errorf("list projects: %w", err)
+	}
+	out := make([]string, 0, len(projects))
+	for _, pr := range projects {
+		if action == Authenticated || p.IsGlobalAdmin() {
+			out = append(out, pr.ID)
+			continue
+		}
+		err := a.projectAllows(ctx, p, action, pr.ID)
+		switch {
+		case err == nil:
+			out = append(out, pr.ID)
+		case errors.Is(err, ErrForbidden), errors.Is(err, ErrNotFound):
+		default:
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// RoleHasAllOf reports whether the role userRole holds every
+// permission of minRole: the "permission superset" rule the HTTP
+// middleware (RBAC.RequireProjectRole / RequireGlobalRole) uses to
+// compare a custom role with a builtin minimum. Unknown roles fail
+// closed.
+func RoleHasAllOf(ctx context.Context, db *storage.DB, userRole, minRole string) (bool, error) {
+	if userRole == "" {
+		return false, nil
+	}
+	minR, err := db.Roles().Get(ctx, minRole)
+	if err != nil {
+		if errors.Is(err, storage.ErrNotFound) {
+			return false, nil
+		}
+		return false, err
+	}
+	for _, perm := range minR.Permissions {
+		ok, err := db.Roles().HasPermission(ctx, userRole, perm)
+		if err != nil {
+			return false, err
+		}
+		if !ok {
+			return false, nil
+		}
+	}
+	return true, nil
+}

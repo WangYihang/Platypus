@@ -1,0 +1,60 @@
+package operations
+
+import (
+	"context"
+	"time"
+
+	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/storage"
+)
+
+// ListProjectsRequest lists the projects the caller can see.
+type ListProjectsRequest struct {
+	Cursor string `json:"cursor,omitempty" jsonschema:"Opaque cursor from a previous next_cursor."`
+	Limit  int    `json:"limit,omitempty" jsonschema:"Page size (default 100, at most 500)."`
+}
+
+func (*ListProjectsRequest) scope() Scope { return Scope{} }
+
+// Project is one project in a listing.
+type Project struct {
+	ID        string    `json:"id"`
+	Name      string    `json:"name"`
+	Slug      string    `json:"slug"`
+	CreatedAt time.Time `json:"created_at"`
+	// Row is the storage row, for adapters that render more fields.
+	Row *storage.Project `json:"-"`
+}
+
+// ListProjectsResult is a page of projects.
+type ListProjectsResult struct {
+	Projects   []Project `json:"projects"`
+	NextCursor string    `json:"next_cursor,omitempty" jsonschema:"Pass as cursor for the next page; absent on the last page."`
+	Total      int       `json:"total"`
+}
+
+var projectPages = pageBounds{def: 100, max: 500}
+
+func (s *Service) registerProjects() {
+	s.ListProjects = define(s, Spec{
+		Name:   "list_projects",
+		Action: authz.Authenticated, // the listing is filtered by membership
+		Audit:  &AuditSpec{Category: storage.CategoryProject, Action: "project.list", Reads: true},
+	}, s.listProjects)
+}
+
+func (s *Service) listProjects(ctx context.Context, c *Call, req *ListProjectsRequest) (*ListProjectsResult, error) {
+	rows, err := s.db.Projects().ListForUser(ctx, c.Caller.UserID, c.Caller.Role)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "list projects", Err: err}
+	}
+	pageRows, next, err := page(rows, req.Cursor, req.Limit, projectPages, c.Caller.Origin.bounded())
+	if err != nil {
+		return nil, err
+	}
+	out := &ListProjectsResult{Projects: make([]Project, 0, len(pageRows)), NextCursor: next, Total: len(rows)}
+	for _, p := range pageRows {
+		out.Projects = append(out.Projects, Project{ID: p.ID, Name: p.Name, Slug: p.Slug, CreatedAt: p.CreatedAt, Row: p})
+	}
+	return out, nil
+}

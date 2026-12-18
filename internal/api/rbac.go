@@ -9,6 +9,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -252,28 +253,7 @@ func (r *RBAC) RequireScope(scope string) gin.HandlerFunc {
 // unknown (e.g. dropped after a migration); (false, err) only on a
 // real DB failure so the caller can distinguish 403 from 500.
 func (r *RBAC) roleHasAllOf(ctx context.Context, userRoleSlug, minRoleSlug string) (bool, error) {
-	if userRoleSlug == "" {
-		return false, nil
-	}
-	minRole, err := r.storage.Roles().Get(ctx, minRoleSlug)
-	if err != nil {
-		if errors.Is(err, storage.ErrNotFound) {
-			// A min role removed at runtime is a misconfiguration —
-			// fail closed (deny everyone) rather than fail open.
-			return false, nil
-		}
-		return false, err
-	}
-	for _, perm := range minRole.Permissions {
-		ok, err := r.storage.Roles().HasPermission(ctx, userRoleSlug, perm)
-		if err != nil {
-			return false, err
-		}
-		if !ok {
-			return false, nil
-		}
-	}
-	return true, nil
+	return authz.RoleHasAllOf(ctx, r.storage, userRoleSlug, minRoleSlug)
 }
 
 func abortUnauthorized(c *gin.Context, reason string) {

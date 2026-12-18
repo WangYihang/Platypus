@@ -1,0 +1,196 @@
+package operations
+
+import (
+	"context"
+	"time"
+
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+
+	"github.com/WangYihang/Platypus/internal/activity"
+	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/telemetry"
+)
+
+// Limiter is a per-key token bucket (the HTTP RPC throttle).
+type Limiter interface {
+	Allow(key string) bool
+}
+
+// defaultChain is the fixed chain every operation runs through, outer
+// to inner. It is the same for every operation and every transport.
+func (s *Service) defaultChain() []Interceptor {
+	return []Interceptor{
+		{Name: "trace", Wrap: traceInterceptor},
+		// Audit sits outside authorize so refused calls (denied, rate
+		// limited) are recorded too.
+		{Name: "audit", Wrap: auditInterceptor},
+		{Name: authorizeName, Wrap: s.authorizeInterceptor},
+		{Name: "rate_limit", Wrap: s.rateLimitInterceptor},
+	}
+}
+
+// ChainNames lists the interceptors in the order they run.
+func (s *Service) ChainNames() []string {
+	out := make([]string, 0, len(s.chain))
+	for _, ic := range s.chain {
+		out = append(out, ic.Name)
+	}
+	return out
+}
+
+// traceInterceptor opens a span and logs one line per call.
+func traceInterceptor(next Handler) Handler {
+	return func(ctx context.Context, c *Call) (any, error) {
+		ctx, span := telemetry.Tracer().Start(ctx, "operation "+c.Spec.Name)
+		defer span.End()
+		span.SetAttributes(
+			attribute.String("operation.name", c.Spec.Name),
+			attribute.String("operation.origin", string(c.Caller.Origin)),
+		)
+		out, err := next(ctx, c)
+		fields := []any{
+			"operation", c.Spec.Name,
+			"origin", string(c.Caller.Origin),
+			"user_id", c.Caller.UserID,
+			"elapsed_ms", time.Since(c.Start).Milliseconds(),
+		}
+		if c.Host != nil {
+			fields = append(fields, "host_id", c.Host.ID, "agent_id", c.Host.AgentID)
+		}
+		if err != nil {
+			span.SetStatus(codes.Error, err.Error())
+			log.L.InfoContext(ctx, "operation.error", append(fields, "kind", KindOf(err).String(), "error", err.Error())...)
+		} else {
+			log.L.DebugContext(ctx, "operation.ok", fields...)
+		}
+		return out, err
+	}
+}
+
+// authorizeInterceptor resolves the request's Scope into a resource
+// and asks authz. Nothing below it runs on a denial.
+func (s *Service) authorizeInterceptor(next Handler) Handler {
+	return func(ctx context.Context, c *Call) (any, error) {
+		if c.Request == nil {
+			return nil, Errorf(KindInvalidArgument, "missing request")
+		}
+		if err := s.authorize(ctx, c); err != nil {
+			return nil, err
+		}
+		return next(ctx, c)
+	}
+}
+
+func (s *Service) authorize(ctx context.Context, c *Call) error {
+	sc := c.Request.scope()
+	action := c.Spec.Action
+	p := &c.Caller.Principal
+	if err := authz.CheckScope(p, action); err != nil {
+		return fromAuthz(err)
+	}
+	switch {
+	case sc.Host != nil:
+		project := sc.Host.Project
+		if project == "" {
+			project = sc.Project
+		}
+		if project != "" {
+			if err := s.authz.Authorize(ctx, p, action, authz.Resource{ProjectID: project}); err != nil {
+				return fromAuthz(err)
+			}
+		}
+		host, err := s.resolveHost(ctx, c, sc.Host, project)
+		if err != nil {
+			return err
+		}
+		if project == "" {
+			project = host.ProjectID
+		}
+		c.Host = host
+		c.Resource = authz.Resource{ProjectID: project, Hosts: []authz.Host{{ID: host.ID, ProjectID: host.ProjectID}}}
+	case sc.Project != "":
+		c.Resource = authz.Resource{ProjectID: sc.Project}
+	case sc.AllProjects:
+		ids, err := s.authz.VisibleProjects(ctx, p, action)
+		if err != nil {
+			return fromAuthz(err)
+		}
+		c.Projects = ids
+		return nil
+	}
+	if err := s.authz.Authorize(ctx, p, action, c.Resource); err != nil {
+		return fromAuthz(err)
+	}
+	return nil
+}
+
+// rateLimitInterceptor draws from the caller's RPC budget for
+// operations that declare RateLimited. REST calls are skipped: their
+// routes still carry RBAC.RequireRPCRateLimit, which charges the same
+// bucket, until the HTTP middleware is retired (#441).
+func (s *Service) rateLimitInterceptor(next Handler) Handler {
+	return func(ctx context.Context, c *Call) (any, error) {
+		if c.Spec.RateLimited && s.limiter != nil && c.Caller.Origin != OriginREST {
+			if !s.limiter.Allow(c.Caller.rateKey()) {
+				return nil, Errorf(KindRateLimited, "rpc rate limit exceeded — slow down")
+			}
+		}
+		return next(ctx, c)
+	}
+}
+
+// auditInterceptor writes the operation's activity row.
+func auditInterceptor(next Handler) Handler {
+	return func(ctx context.Context, c *Call) (any, error) {
+		out, err := next(ctx, c)
+		a := c.Spec.Audit
+		if a == nil || (a.Reads && !c.Caller.Origin.auditsReads()) {
+			return out, err
+		}
+		activity.Record(auditRow(c, err))
+		return out, err
+	}
+}
+
+func auditRow(c *Call, err error) activity.Input {
+	dur := time.Since(c.Start).Milliseconds()
+	in := activity.Input{
+		Category:   c.Spec.Audit.Category,
+		Action:     c.Spec.Audit.Action,
+		DurationMs: &dur,
+		At:         c.Start.UTC(),
+		ActorIP:    c.Caller.IP,
+		ActorUA:    c.Caller.UserAgent,
+		RequestID:  c.Caller.RequestID,
+		ActorUser:  c.Caller.UserID,
+		ActorType:  storage.ActorTypeUser,
+		Outcome:    storage.OutcomeSuccess,
+	}
+	if c.Caller.Token {
+		in.ActorType = storage.ActorTypeAPIToken
+		in.ActorTokenID = c.Caller.TokenID
+	}
+	if pid := c.Resource.ProjectID; pid != "" {
+		in.ProjectID = &pid
+	}
+	if c.Host != nil {
+		in.TargetType, in.TargetID = "agent", c.Host.AgentID
+	}
+	if err != nil {
+		in.Outcome = storage.OutcomeError
+		in.Error = err.Error()
+	}
+	if c.Caller.Origin != OriginREST {
+		c.setMeta("origin", string(c.Caller.Origin))
+		if c.Caller.Client != "" {
+			c.setMeta("client", c.Caller.Client)
+		}
+	}
+	if c.Meta != nil {
+		in.Meta = c.Meta
+	}
+	return in
+}

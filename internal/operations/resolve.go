@@ -1,0 +1,126 @@
+package operations
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+
+	"github.com/WangYihang/Platypus/internal/storage"
+)
+
+// HostTarget names one host. MCP callers fill Host (an id or a unique
+// hostname, optionally narrowed by Project); the HTTP adapter, whose
+// routes carry exact ids, fills HostID or AgentID instead.
+type HostTarget struct {
+	Project string `json:"project,omitempty" jsonschema:"Project id. Optional; narrows the host lookup to one project."`
+	Host    string `json:"host" jsonschema:"Host id, or a hostname that is unique among the hosts you can see."`
+	HostID  string `json:"-"`
+	AgentID string `json:"-"`
+}
+
+// maxAmbiguous bounds the candidates an ambiguity error lists.
+const maxAmbiguous = 10
+
+// resolveHost finds the host t names. project, when set, has already
+// been authorized and must contain the host.
+func (s *Service) resolveHost(ctx context.Context, c *Call, t *HostTarget, project string) (*storage.Host, error) {
+	switch {
+	case t.HostID != "":
+		return s.hostByID(ctx, t.HostID, project)
+	case t.AgentID != "":
+		return s.hostByAgentID(ctx, c, t.AgentID)
+	case t.Host != "":
+		return s.hostByName(ctx, c, t.Host, project)
+	}
+	return nil, Errorf(KindInvalidArgument, "host required")
+}
+
+func (s *Service) hostByID(ctx context.Context, id, project string) (*storage.Host, error) {
+	h, err := s.db.Hosts().GetByID(ctx, id)
+	if errors.Is(err, storage.ErrNotFound) || (err == nil && project != "" && h.ProjectID != project) {
+		return nil, Errorf(KindNotFound, "host not found")
+	}
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "lookup host", Err: err}
+	}
+	return h, nil
+}
+
+// hostByAgentID mirrors RBAC.RequireAgentInProject: an unknown agent
+// is "not found" for a global admin and "not in project" for anyone
+// else, so agent ids do not leak. A host in another project is
+// refused by authz's host-in-project check.
+func (s *Service) hostByAgentID(ctx context.Context, c *Call, agentID string) (*storage.Host, error) {
+	h, err := s.db.Hosts().GetByAgentID(ctx, agentID)
+	if errors.Is(err, storage.ErrNotFound) {
+		if c.Caller.IsGlobalAdmin() {
+			return nil, Errorf(KindNotFound, "agent not found")
+		}
+		return nil, Errorf(KindForbidden, "agent not in project")
+	}
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "agent lookup", Err: err}
+	}
+	return h, nil
+}
+
+// hostByName resolves an MCP-style reference: a host id, else a
+// hostname (or primary alias) unique among the hosts the caller may
+// act on. Hosts the caller cannot see are "not found", never
+// "forbidden", so names do not leak.
+func (s *Service) hostByName(ctx context.Context, c *Call, ref, project string) (*storage.Host, error) {
+	projects := []string{project}
+	if project == "" {
+		ids, err := s.authz.VisibleProjects(ctx, &c.Caller.Principal, c.Spec.Action)
+		if err != nil {
+			return nil, fromAuthz(err)
+		}
+		projects = ids
+	}
+	if h, err := s.db.Hosts().GetByID(ctx, ref); err == nil && h.ArchivedAt == nil && slices.Contains(projects, h.ProjectID) {
+		return h, nil
+	} else if err != nil && !errors.Is(err, storage.ErrNotFound) {
+		return nil, &Error{Kind: KindInternal, Msg: "lookup host", Err: err}
+	}
+	var matches []*storage.Host
+	for _, pid := range projects {
+		hosts, err := s.db.Hosts().ListByProject(ctx, pid)
+		if err != nil {
+			return nil, &Error{Kind: KindInternal, Msg: "list hosts", Err: err}
+		}
+		for _, h := range hosts {
+			if strings.EqualFold(h.Hostname, ref) || (h.PrimaryAlias != "" && strings.EqualFold(h.PrimaryAlias, ref)) {
+				matches = append(matches, h)
+			}
+		}
+	}
+	switch len(matches) {
+	case 0:
+		return nil, Errorf(KindNotFound, "no host with id or hostname %q", ref)
+	case 1:
+		return matches[0], nil
+	}
+	return nil, ambiguous(ref, matches)
+}
+
+func ambiguous(ref string, matches []*storage.Host) error {
+	var b strings.Builder
+	b.WriteString("host ")
+	b.WriteString(strconvQuote(ref))
+	b.WriteString(" is ambiguous; use one of these host ids:")
+	for i, h := range matches {
+		if i == maxAmbiguous {
+			b.WriteString(" …")
+			break
+		}
+		b.WriteString(" ")
+		b.WriteString(h.ID)
+		b.WriteString(" (")
+		b.WriteString(h.Hostname)
+		b.WriteString(", project ")
+		b.WriteString(h.ProjectID)
+		b.WriteString(")")
+	}
+	return Errorf(KindInvalidArgument, "%s", b.String())
+}
