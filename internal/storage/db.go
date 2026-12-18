@@ -18,9 +18,11 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	"github.com/XSAM/otelsql"
-	_ "modernc.org/sqlite" // pure-Go driver; keeps the server CGO-free for cross-compiles
+	"modernc.org/sqlite" // pure-Go driver; keeps the server CGO-free for cross-compiles
+	sqlite3 "modernc.org/sqlite/lib"
 )
 
 //go:embed migrations/*.sql
@@ -78,7 +80,7 @@ func openWith(path string, files fs.FS) (*DB, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite %q: %w", path, err)
 	}
-	if err := raw.Ping(); err != nil {
+	if err := pingSQLite(raw); err != nil {
 		return nil, closeWith(raw, fmt.Errorf("ping sqlite %q: %w", path, err))
 	}
 	dialect := Dialect(sqliteDialect{})
@@ -594,4 +596,31 @@ func (vr *migVariants) resolve(files fs.FS, v int64, dialect string) (migration,
 		return migration{}, fmt.Errorf("read migration %q: %w", file, err)
 	}
 	return migration{version: v, name: vr.name, body: string(body)}, nil
+}
+
+// pingSQLite opens the first connection, retrying while the file is
+// busy. The DSN pragmas run on that connection, and switching a fresh
+// database to WAL needs an exclusive lock that SQLite does not wait for
+// through busy_timeout: two processes opening a new file at the same
+// moment (a rolling upgrade, tests) would otherwise fail at once.
+func pingSQLite(raw *sql.DB) error {
+	deadline := time.Now().Add(10 * time.Second)
+	wait := 5 * time.Millisecond
+	for {
+		err := raw.Ping()
+		if err == nil || !isSQLiteBusy(err) || time.Now().After(deadline) {
+			return err
+		}
+		time.Sleep(wait)
+		wait = min(2*wait, 250*time.Millisecond)
+	}
+}
+
+func isSQLiteBusy(err error) bool {
+	var se *sqlite.Error
+	if errors.As(err, &se) {
+		code := se.Code() & 0xff
+		return code == sqlite3.SQLITE_BUSY || code == sqlite3.SQLITE_LOCKED
+	}
+	return false
 }
