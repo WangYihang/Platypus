@@ -163,7 +163,7 @@ type ConsumeResult struct {
 	// PluginSpecs surfaces the operator's chosen baseline back to
 	// the consume path so the host writer can stamp version +
 	// caps + config onto the host record. Empty means "agent runs
-	// with mandatory core only" (sys-info).
+	// with mandatory core only" (sys-info + inventory collectors).
 	PluginSpecs []storage.PluginSpec
 }
 

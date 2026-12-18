@@ -48,6 +48,490 @@ import RunStep from "./steps/RunStep";
 import { STEPS, Step } from "./steps";
 import { useEnrollWizardOpen } from "./useEnrollWizardOpen";
 
+type InstallPlatformsState = ReturnType<typeof useInstallPlatforms>;
+
+type ReviewSummaryRow = {
+    label: string;
+    value: string;
+    editStep: Step;
+};
+
+type PresetFields = {
+    serverEndpoint: string;
+    targetOS: string;
+    targetArch: string;
+    ttlSeconds: number | undefined;
+    installMaxUses: number | undefined;
+    patMaxUses: number | undefined;
+    autoApprove: boolean;
+    skipTLSVerification: boolean;
+    pluginSpecs: PluginSpecDraft[];
+    description: string;
+};
+
+function buildArchsByOS(platforms: InstallPlatformsState): Map<string, string[]> {
+    const map = new Map<string, string[]>();
+    if (platforms.status !== "ready") return map;
+    const tmp = new Map<string, Set<string>>();
+    for (const p of platforms.platforms) {
+        let set = tmp.get(p.os);
+        if (!set) {
+            set = new Set<string>();
+            tmp.set(p.os, set);
+        }
+        set.add(p.arch);
+    }
+    for (const [os, set] of tmp) {
+        map.set(os, [...set].sort(preferredOrder(ARCH_ORDER)));
+    }
+    return map;
+}
+
+function presetFields(p: EnrollmentPreset, liveServerEndpoint: string): PresetFields {
+    return {
+        serverEndpoint: p.server_endpoint || liveServerEndpoint || "",
+        targetOS: p.target_os || "",
+        targetArch: p.target_arch || "",
+        ttlSeconds: p.ttl_seconds,
+        installMaxUses: p.max_uses,
+        patMaxUses: p.pat_max_uses,
+        autoApprove: p.auto_approve,
+        skipTLSVerification: p.skip_tls_verification,
+        pluginSpecs: (p.plugin_specs ?? []) as PluginSpecDraft[],
+        description: p.pat_description ?? "",
+    };
+}
+
+function canAdvanceStep(
+    step: Step,
+    serverEndpoint: string,
+    patMaxUses: number | undefined,
+    ttlSeconds: number | undefined,
+    installMaxUses: number | undefined,
+): boolean {
+    if (step === "server") return !!serverEndpoint.trim();
+    if (step === "pat_max_uses") {
+        return (
+            patMaxUses === undefined ||
+            (Number.isFinite(patMaxUses) && patMaxUses > 0)
+        );
+    }
+    if (step !== "ttl") return true;
+    const ttlOk =
+        ttlSeconds === undefined ||
+        (Number.isFinite(ttlSeconds) && ttlSeconds > 0);
+    const usesOk =
+        installMaxUses === undefined ||
+        (Number.isFinite(installMaxUses) && installMaxUses > 0);
+    return ttlOk && usesOk;
+}
+
+function buildReviewSummary(input: {
+    serverEndpoint: string;
+    skipTLSVerification: boolean;
+    targetOS: string;
+    targetArch: string;
+    ttlSeconds?: number;
+    installMaxUses?: number;
+    patMaxUses?: number;
+    autoApprove: boolean;
+    pluginSpecs: PluginSpecDraft[];
+    description: string;
+}): ReviewSummaryRow[] {
+    return [
+        {
+            label: "Server endpoint",
+            value: input.serverEndpoint.trim() || "(required)",
+            editStep: "server",
+        },
+        {
+            label: "Download TLS",
+            value: input.skipTLSVerification
+                ? "Skip verification"
+                : "Strict verification",
+            editStep: "download_tls",
+        },
+        {
+            label: "Target OS",
+            value: input.targetOS ? osLabel(input.targetOS) : "Auto-detect",
+            editStep: "os",
+        },
+        {
+            label: "Target Arch",
+            value: input.targetArch ? archLabel(input.targetArch) : "Auto-detect",
+            editStep: "arch",
+        },
+        {
+            label: "Install URL TTL",
+            value: input.ttlSeconds ? `${input.ttlSeconds}s` : "Default (300s)",
+            editStep: "ttl",
+        },
+        {
+            label: "Install URL max uses",
+            value: input.installMaxUses ? String(input.installMaxUses) : "Default (1)",
+            editStep: "ttl",
+        },
+        {
+            label: "PAT max uses",
+            value: input.patMaxUses ? String(input.patMaxUses) : "Default (1)",
+            editStep: "pat_max_uses",
+        },
+        {
+            label: "Approval policy",
+            value: input.autoApprove ? "Auto-approve" : "Manual approval",
+            editStep: "auto_approve",
+        },
+        {
+            label: "Baseline plugins",
+            value:
+                input.pluginSpecs.length === 0
+                    ? "(none — agent boots empty)"
+                    : `${input.pluginSpecs.length}: ${input.pluginSpecs.map((s) => s.plugin_id).join(", ")}`,
+            editStep: "baseline_plugins",
+        },
+        {
+            label: "Description",
+            value: input.description.trim() || "(none)",
+            editStep: "description",
+        },
+    ];
+}
+
+function removePreset(state: PresetsState, id: string): PresetsState {
+    if (state.status !== "ready") return state;
+    return {
+        status: "ready",
+        presets: state.presets.filter((p) => p.preset_id !== id),
+    };
+}
+
+function handlePresetSaved(
+    id: string,
+    projectID: string,
+    setEditingPresetID: (id: string | null) => void,
+    setPresets: (state: PresetsState) => void,
+) {
+    setEditingPresetID(id);
+    // Refresh the cached list so the next time the operator hits Back
+    // on the picker they see the just-saved row.
+    listEnrollmentPresets(projectID)
+        .then((rows) => setPresets({ status: "ready", presets: rows }))
+        .catch(() => {
+            /* leave stale; list refreshes on next open */
+        });
+}
+
+function loadWizardInitialData(
+    open: boolean,
+    projectID: string,
+    onEndpoint: (endpoint: string) => void,
+    onLiveEndpoint: (endpoint: string) => void,
+    setPresets: (state: PresetsState) => void,
+) {
+    if (!open) return;
+    // Best-effort prefill. Failures fall through to a blank input —
+    // the operator just types it in step 3.
+    getServerInfo()
+        .then((info) => {
+            if (info.public_addr) {
+                onEndpoint(info.public_addr);
+                onLiveEndpoint(info.public_addr);
+            }
+        })
+        .catch(() => {
+            /* leave blank */
+        });
+
+    // Synchronising with a fetch that also seeds server-side defaults on first open. The
+    // write makes it a mutation, not a query.
+    setPresets({ status: "loading" });
+    listEnrollmentPresets(projectID)
+        .then(async (rows) => {
+            // First open of a fresh project: the list comes back
+            // empty, so seed three system defaults from the live
+            // install manifest. Idempotent on the server (INSERT
+            // OR IGNORE keyed on (project_id, name)) so this stays
+            // safe even if a second client races us.
+            if (rows.length === 0) {
+                try {
+                    const seeded = await seedEnrollmentPresets(projectID);
+                    setPresets({ status: "ready", presets: seeded });
+                    return;
+                } catch {
+                    // Seeding is opportunistic. If the BE refuses
+                    // (no manifest, distributor disabled, …) we
+                    // still want the picker to render its empty
+                    // state instead of blocking on the seed step.
+                    setPresets({ status: "ready", presets: [] });
+                    return;
+                }
+            }
+            setPresets({ status: "ready", presets: rows });
+        })
+        .catch((e) => {
+            setPresets({ status: "error", message: humanizeError(e) });
+        });
+}
+
+interface WizardStepViewProps {
+    step: Step;
+    projectID: string;
+    presets: PresetsState;
+    platforms: InstallPlatformsState;
+    osList: string[];
+    archList: string[];
+    targetOS: string;
+    targetArch: string;
+    serverEndpoint: string;
+    skipTLSVerification: boolean;
+    ttlSeconds: number | undefined;
+    installMaxUses: number | undefined;
+    patMaxUses: number | undefined;
+    autoApprove: boolean;
+    pluginSpecs: PluginSpecDraft[];
+    description: string;
+    liveServerEndpoint: string;
+    issued: IssueInstallResponse | null;
+    editingPresetID: string | null;
+    reviewSummary: ReviewSummaryRow[];
+    setStep: (step: Step) => void;
+    setTargetOS: (v: string) => void;
+    setTargetArch: (v: string) => void;
+    setServerEndpoint: (v: string) => void;
+    setSkipTLSVerification: (v: boolean) => void;
+    setTtlSeconds: (v: number | undefined) => void;
+    setInstallMaxUses: (v: number | undefined) => void;
+    setPatMaxUses: (v: number | undefined) => void;
+    setAutoApprove: (v: boolean) => void;
+    setPluginSpecs: (v: PluginSpecDraft[]) => void;
+    setDescription: (v: string) => void;
+    setPresets: (state: PresetsState) => void;
+    setEditingPresetID: (id: string | null) => void;
+    onPickPreset: (p: EnrollmentPreset) => void;
+    onEditPreset: (p: EnrollmentPreset) => void;
+}
+
+async function issueInstallCommand(args: {
+    projectID: string;
+    serverEndpoint: string;
+    targetOS: string;
+    targetArch: string;
+    ttlSeconds: number | undefined;
+    installMaxUses: number | undefined;
+    patMaxUses: number | undefined;
+    autoApprove: boolean;
+    description: string;
+    pluginSpecs: PluginSpecDraft[];
+}): Promise<IssueInstallResponse> {
+    return issueInstallArtifact(args.projectID, {
+        server_endpoint: args.serverEndpoint.trim(),
+        target_os: args.targetOS || undefined,
+        target_arch: args.targetArch || undefined,
+        ttl_seconds: args.ttlSeconds,
+        max_uses: args.installMaxUses,
+        pat_max_uses: args.patMaxUses,
+        auto_approve: args.autoApprove,
+        pat_description: args.description.trim() || undefined,
+        plugin_specs:
+            args.pluginSpecs.length > 0
+                ? (args.pluginSpecs as PluginSpecRef[])
+                : undefined,
+    });
+}
+
+function nextWizardStep(
+    step: Step,
+    currentIdx: number,
+    canNext: boolean,
+    isLastBeforeRun: boolean,
+): Step | null {
+    if (!canNext || isLastBeforeRun) return null;
+    // pick_preset doesn't have a Next — the picker carries its own
+    // "Use" / "Start blank" affordances. Defensive guard so the
+    // keyboard / external Next path can't silently advance past it.
+    if (step === "pick_preset") return null;
+    const next = STEPS[currentIdx + 1];
+    if (next && next !== "run") return next;
+    return null;
+}
+
+function previousWizardStep(currentIdx: number, isFirst: boolean): Step | null {
+    if (isFirst) return null;
+    const prev = STEPS[currentIdx - 1];
+    return prev ?? null;
+}
+
+function onOSPicked(
+    v: string,
+    setTargetOS: (v: string) => void,
+    setTargetArch: (v: string) => void,
+    setStep: (step: Step) => void,
+) {
+    setTargetOS(v);
+    // Switching OS invalidates the prior arch pick — the same arch name
+    // on a different OS is still a re-pick, not a carry-over.
+    setTargetArch("");
+    // Auto-advance to the arch step on a confirmed pick. Empty `v`
+    // means the operator deselected — stay put so they can re-pick.
+    if (v) setStep("arch");
+}
+
+function WizardStepView(p: WizardStepViewProps) {
+    switch (p.step) {
+        case "pick_preset":
+            return (
+                <PickPresetStep
+                    projectID={p.projectID}
+                    state={p.presets}
+                    liveServerEndpoint={p.liveServerEndpoint}
+                    onPick={p.onPickPreset}
+                    onStartBlank={() => {
+                        p.setEditingPresetID(null);
+                        p.setStep("server");
+                    }}
+                    onEdit={p.onEditPreset}
+                    onDeleted={(id) =>
+                        p.setPresets(removePreset(p.presets, id))
+                    }
+                />
+            );
+        case "server":
+            return (
+                <ServerEndpointStep
+                    serverEndpoint={p.serverEndpoint}
+                    onChange={p.setServerEndpoint}
+                />
+            );
+        case "download_tls":
+            return (
+                <DownloadTLSStep
+                    skipTLS={p.skipTLSVerification}
+                    onSkipTLSChange={p.setSkipTLSVerification}
+                />
+            );
+        case "os":
+            return (
+                <OSStep
+                    platforms={p.platforms}
+                    osList={p.osList}
+                    value={p.targetOS}
+                    onChange={(v) =>
+                        onOSPicked(
+                            v,
+                            p.setTargetOS,
+                            p.setTargetArch,
+                            p.setStep,
+                        )
+                    }
+                />
+            );
+        case "arch":
+            return (
+                <ArchStep
+                    os={p.targetOS}
+                    archList={p.archList}
+                    value={p.targetArch}
+                    onChange={p.setTargetArch}
+                />
+            );
+        case "ttl":
+            return (
+                <TTLStep
+                    ttlSeconds={p.ttlSeconds}
+                    onChange={p.setTtlSeconds}
+                    maxUses={p.installMaxUses}
+                    onMaxUsesChange={p.setInstallMaxUses}
+                />
+            );
+        case "pat_max_uses":
+            return (
+                <PATMaxUsesStep
+                    patMaxUses={p.patMaxUses}
+                    onChange={p.setPatMaxUses}
+                />
+            );
+        case "auto_approve":
+            return (
+                <AutoApproveStep
+                    autoApprove={p.autoApprove}
+                    onChange={p.setAutoApprove}
+                />
+            );
+        case "baseline_plugins":
+            return (
+                <BaselinePluginsStep
+                    value={p.pluginSpecs}
+                    onChange={p.setPluginSpecs}
+                />
+            );
+        case "description":
+            return (
+                <DescriptionStep
+                    description={p.description}
+                    onChange={p.setDescription}
+                />
+            );
+        case "review":
+            return (
+                <ReviewStep
+                    summary={p.reviewSummary}
+                    onEdit={p.setStep}
+                    projectID={p.projectID}
+                    editingPresetID={p.editingPresetID}
+                    presetSnapshot={buildPresetSnapshot(p)}
+                    onSaved={(id) =>
+                        handlePresetSaved(
+                            id,
+                            p.projectID,
+                            p.setEditingPresetID,
+                            p.setPresets,
+                        )
+                    }
+                />
+            );
+        case "run":
+            return (
+                <RunStepSlot
+                    issued={p.issued}
+                    skipTLSVerification={p.skipTLSVerification}
+                />
+            );
+        default:
+            return null;
+    }
+}
+
+function buildPresetSnapshot(p: WizardStepViewProps) {
+    // The wizard doesn't carry a "preset name" field; the operator
+    // types one in the Save form. Pass an empty string here so the
+    // form starts blank.
+    return {
+        name: "",
+        description: undefined,
+        server_endpoint: p.serverEndpoint.trim() || undefined,
+        target_os: p.targetOS || undefined,
+        target_arch: p.targetArch || undefined,
+        ttl_seconds: p.ttlSeconds,
+        max_uses: p.installMaxUses,
+        pat_max_uses: p.patMaxUses,
+        auto_approve: p.autoApprove,
+        skip_tls_verification: p.skipTLSVerification,
+        plugin_specs: p.pluginSpecs.length > 0 ? p.pluginSpecs : undefined,
+        pat_description: p.description.trim() || undefined,
+    };
+}
+
+function RunStepSlot({
+    issued,
+    skipTLSVerification,
+}: {
+    issued: IssueInstallResponse | null;
+    skipTLSVerification: boolean;
+}) {
+    if (!issued) return null;
+    return <RunStep result={issued} initialSkipTLS={skipTLSVerification} />;
+}
+
 export default function EnrollAgentWizard() {
     const project = useCurrentProject();
     const { open, setOpen } = useEnrollWizardOpen();
@@ -106,93 +590,42 @@ export default function EnrollAgentWizard() {
     });
 
     useEffect(() => {
-        if (!open) return;
-
-        // Best-effort prefill. Failures fall through to a blank input
-        // — the operator just types it in step 3.
-        getServerInfo()
-            .then((info) => {
-                if (info.public_addr) {
-                    setServerEndpoint(info.public_addr);
-                    setLiveServerEndpoint(info.public_addr);
-                }
-            })
-            .catch(() => {
-                /* leave blank */
-            });
-
-
-        // Synchronising with a fetch that also seeds server-side defaults on first open. The
-        // write makes it a mutation, not a query.
-        // oxlint-disable-next-line react/set-state-in-effect
-        setPresets({ status: "loading" });
-        listEnrollmentPresets(project.id)
-            .then(async (rows) => {
-                // First open of a fresh project: the list comes back
-                // empty, so seed three system defaults from the live
-                // install manifest. Idempotent on the server (INSERT
-                // OR IGNORE keyed on (project_id, name)) so this stays
-                // safe even if a second client races us.
-                if (rows.length === 0) {
-                    try {
-                        const seeded = await seedEnrollmentPresets(project.id);
-                        setPresets({ status: "ready", presets: seeded });
-                        return;
-                    } catch {
-                        // Seeding is opportunistic. If the BE refuses
-                        // (no manifest, distributor disabled, …) we
-                        // still want the picker to render its empty
-                        // state instead of blocking on the seed step.
-                        setPresets({ status: "ready", presets: [] });
-                        return;
-                    }
-                }
-                setPresets({ status: "ready", presets: rows });
-            })
-            .catch((e) => {
-                setPresets({ status: "error", message: humanizeError(e) });
-            });
+        // The helper owns the loading/error branches so this effect
+        // stays a single synchronous kick-off.
+        loadWizardInitialData(
+            open,
+            project.id,
+            setServerEndpoint,
+            setLiveServerEndpoint,
+            setPresets,
+        );
     }, [open, project.id]);
 
     // Index the flat platform list by OS so step 2 can show only
     // architectures the active channel actually publishes for the OS
     // step 1 picked.
-    const archsByOS = useMemo(() => {
-        const map = new Map<string, string[]>();
-        if (platforms.status !== "ready") return map;
-        const tmp = new Map<string, Set<string>>();
-        for (const p of platforms.platforms) {
-            if (!tmp.has(p.os)) tmp.set(p.os, new Set());
-            tmp.get(p.os)!.add(p.arch);
-        }
-        for (const [os, set] of tmp) {
-            map.set(os, [...set].sort(preferredOrder(ARCH_ORDER)));
-        }
-        return map;
-    }, [platforms]);
+    const archsByOS = useMemo(() => buildArchsByOS(platforms), [platforms]);
     const osList = useMemo(
         () => [...archsByOS.keys()].sort(preferredOrder(OS_ORDER)),
         [archsByOS],
     );
-    const archList = targetOS ? (archsByOS.get(targetOS) ?? []) : [];
+    const archList = archsByOS.get(targetOS) ?? [];
 
     async function generateCommands() {
         if (!serverEndpoint.trim()) return;
         setSubmitting(true);
         try {
-            const r = await issueInstallArtifact(project.id, {
-                server_endpoint: serverEndpoint.trim(),
-                target_os: targetOS || undefined,
-                target_arch: targetArch || undefined,
-                ttl_seconds: ttlSeconds,
-                max_uses: installMaxUses,
-                pat_max_uses: patMaxUses,
-                auto_approve: autoApprove,
-                pat_description: description.trim() || undefined,
-                plugin_specs:
-                    pluginSpecs.length > 0
-                        ? (pluginSpecs as PluginSpecRef[])
-                        : undefined,
+            const r = await issueInstallCommand({
+                projectID: project.id,
+                serverEndpoint,
+                targetOS,
+                targetArch,
+                ttlSeconds,
+                installMaxUses,
+                patMaxUses,
+                autoApprove,
+                description,
+                pluginSpecs,
             });
             setIssued(r);
             setStep("run");
@@ -210,32 +643,27 @@ export default function EnrollAgentWizard() {
         setOpen(false, { key: "await", value: "enroll" });
     }
 
-    // specsFromPreset projects an EnrollmentPreset's plugin
-    // selection into the wizard's PluginSpecDraft[] state. The
-    // rich plugin_specs[] is the only carrier the server emits
-    // since PR 5; the wizard simply unwraps it.
-    function specsFromPreset(p: EnrollmentPreset): PluginSpecDraft[] {
-        return (p.plugin_specs ?? []) as PluginSpecDraft[];
+    function snapToPreset(p: EnrollmentPreset) {
+        const f = presetFields(p, liveServerEndpoint);
+        setServerEndpoint(f.serverEndpoint);
+        setTargetOS(f.targetOS);
+        setTargetArch(f.targetArch);
+        setTtlSeconds(f.ttlSeconds);
+        setInstallMaxUses(f.installMaxUses);
+        setPatMaxUses(f.patMaxUses);
+        setAutoApprove(f.autoApprove);
+        setSkipTLSVerification(f.skipTLSVerification);
+        setPluginSpecs(f.pluginSpecs);
+        setDescription(f.description);
     }
 
     // applyPreset snaps every wizard field to the preset's saved
     // values and jumps the operator straight to Review. Server
     // endpoint falls back to the live server when the preset doesn't
     // carry one (older presets, or a deliberate "use whatever the
-    // server is right now" choice). The picker shows a stale-server
-    // warning if the saved endpoint diverges from the live one — by
-    // the time we apply, the operator has already acknowledged it.
+    // server is right now" choice).
     function applyPreset(p: EnrollmentPreset) {
-        setServerEndpoint(p.server_endpoint || liveServerEndpoint || "");
-        setTargetOS(p.target_os || "");
-        setTargetArch(p.target_arch || "");
-        setTtlSeconds(p.ttl_seconds);
-        setInstallMaxUses(p.max_uses);
-        setPatMaxUses(p.pat_max_uses);
-        setAutoApprove(p.auto_approve);
-        setSkipTLSVerification(p.skip_tls_verification);
-        setPluginSpecs(specsFromPreset(p));
-        setDescription(p.pat_description ?? "");
+        snapToPreset(p);
         setEditingPresetID(null);
         setStep("review");
     }
@@ -244,16 +672,7 @@ export default function EnrollAgentWizard() {
     // operator at the Server step. The Review step's "Save as preset"
     // PUTs (rather than POSTs) while editingPresetID is non-null.
     function editPreset(p: EnrollmentPreset) {
-        setServerEndpoint(p.server_endpoint || liveServerEndpoint || "");
-        setTargetOS(p.target_os || "");
-        setTargetArch(p.target_arch || "");
-        setTtlSeconds(p.ttl_seconds);
-        setInstallMaxUses(p.max_uses);
-        setPatMaxUses(p.pat_max_uses);
-        setAutoApprove(p.auto_approve);
-        setSkipTLSVerification(p.skip_tls_verification);
-        setPluginSpecs(specsFromPreset(p));
-        setDescription(p.pat_description ?? "");
+        snapToPreset(p);
         setEditingPresetID(p.preset_id);
         setStep("server");
     }
@@ -261,89 +680,36 @@ export default function EnrollAgentWizard() {
     const currentIdx = STEPS.indexOf(step);
     const isFirst = currentIdx <= 0;
     const isLastBeforeRun = step === "review";
-    const canNext =
-        (step !== "server" || !!serverEndpoint.trim()) &&
-        (step !== "pat_max_uses" ||
-            patMaxUses === undefined ||
-            (Number.isFinite(patMaxUses) && patMaxUses > 0)) &&
-        (step !== "ttl" ||
-            ((ttlSeconds === undefined ||
-                (Number.isFinite(ttlSeconds) && ttlSeconds > 0)) &&
-                (installMaxUses === undefined ||
-                    (Number.isFinite(installMaxUses) && installMaxUses > 0))));
+    const canNext = canAdvanceStep(
+        step,
+        serverEndpoint,
+        patMaxUses,
+        ttlSeconds,
+        installMaxUses,
+    );
 
     function goNext() {
-        if (!canNext || isLastBeforeRun) return;
-        // pick_preset doesn't have a Next — the picker carries its
-        // own "Use" / "Start blank" affordances. Defensive guard so
-        // the keyboard / external Next path can't silently advance
-        // past it.
-        if (step === "pick_preset") return;
-        const next = STEPS[currentIdx + 1];
-        if (next && next !== "run") setStep(next);
+        const next = nextWizardStep(step, currentIdx, canNext, isLastBeforeRun);
+        if (next) setStep(next);
     }
 
     function goBack() {
-        if (isFirst) return;
-        const prev = STEPS[currentIdx - 1];
+        const prev = previousWizardStep(currentIdx, isFirst);
         if (prev) setStep(prev);
     }
 
-    const reviewSummary: Array<{ label: string; value: string; editStep: Step }> = [
-        {
-            label: "Server endpoint",
-            value: serverEndpoint.trim() || "(required)",
-            editStep: "server",
-        },
-        {
-            label: "Download TLS",
-            value: skipTLSVerification ? "Skip verification" : "Strict verification",
-            editStep: "download_tls",
-        },
-        {
-            label: "Target OS",
-            value: targetOS ? osLabel(targetOS) : "Auto-detect",
-            editStep: "os",
-        },
-        {
-            label: "Target Arch",
-            value: targetArch ? archLabel(targetArch) : "Auto-detect",
-            editStep: "arch",
-        },
-        {
-            label: "Install URL TTL",
-            value: ttlSeconds ? `${ttlSeconds}s` : "Default (300s)",
-            editStep: "ttl",
-        },
-        {
-            label: "Install URL max uses",
-            value: installMaxUses ? String(installMaxUses) : "Default (1)",
-            editStep: "ttl",
-        },
-        {
-            label: "PAT max uses",
-            value: patMaxUses ? String(patMaxUses) : "Default (1)",
-            editStep: "pat_max_uses",
-        },
-        {
-            label: "Approval policy",
-            value: autoApprove ? "Auto-approve" : "Manual approval",
-            editStep: "auto_approve",
-        },
-        {
-            label: "Baseline plugins",
-            value:
-                pluginSpecs.length === 0
-                    ? "(none — agent boots empty)"
-                    : `${pluginSpecs.length}: ${pluginSpecs.map((s) => s.plugin_id).join(", ")}`,
-            editStep: "baseline_plugins",
-        },
-        {
-            label: "Description",
-            value: description.trim() || "(none)",
-            editStep: "description",
-        },
-    ];
+    const reviewSummary = buildReviewSummary({
+        serverEndpoint,
+        skipTLSVerification,
+        targetOS,
+        targetArch,
+        ttlSeconds,
+        installMaxUses,
+        patMaxUses,
+        autoApprove,
+        pluginSpecs,
+        description,
+    });
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>
@@ -362,155 +728,43 @@ export default function EnrollAgentWizard() {
 
                 <StepIndicator current={step} />
 
-                {step === "pick_preset" && (
-                    <PickPresetStep
-                        projectID={project.id}
-                        state={presets}
-                        liveServerEndpoint={liveServerEndpoint}
-                        onPick={applyPreset}
-                        onStartBlank={() => {
-                            setEditingPresetID(null);
-                            setStep("server");
-                        }}
-                        onEdit={editPreset}
-                        onDeleted={(id) => {
-                            if (presets.status !== "ready") return;
-                            setPresets({
-                                status: "ready",
-                                presets: presets.presets.filter(
-                                    (p) => p.preset_id !== id,
-                                ),
-                            });
-                        }}
-                    />
-                )}
-                {step === "server" && (
-                    <ServerEndpointStep
-                        serverEndpoint={serverEndpoint}
-                        onChange={setServerEndpoint}
-                    />
-                )}
-                {step === "download_tls" && (
-                    <DownloadTLSStep
-                        skipTLS={skipTLSVerification}
-                        onSkipTLSChange={setSkipTLSVerification}
-                    />
-                )}
-                {step === "os" && (
-                    <OSStep
-                        platforms={platforms}
-                        osList={osList}
-                        value={targetOS}
-                        onChange={(v) => {
-                            setTargetOS(v);
-                            // Switching OS invalidates the prior arch
-                            // pick — the same arch name on a
-                            // different OS is still a re-pick, not a
-                            // carry-over, otherwise the cascade can
-                            // drift out of sync silently.
-                            setTargetArch("");
-                            // Auto-advance to the arch step on a
-                            // confirmed pick. Empty `v` means the
-                            // operator deselected (ToggleGroup single
-                            // toggles off on a second click) — stay
-                            // put so they can re-pick.
-                            if (v) setStep("arch");
-                        }}
-                    />
-                )}
-                {step === "arch" && (
-                    <ArchStep
-                        os={targetOS}
-                        archList={archList}
-                        value={targetArch}
-                        onChange={setTargetArch}
-                    />
-                )}
-                {step === "ttl" && (
-                    <TTLStep
-                        ttlSeconds={ttlSeconds}
-                        onChange={setTtlSeconds}
-                        maxUses={installMaxUses}
-                        onMaxUsesChange={setInstallMaxUses}
-                    />
-                )}
-                {step === "pat_max_uses" && (
-                    <PATMaxUsesStep
-                        patMaxUses={patMaxUses}
-                        onChange={setPatMaxUses}
-                    />
-                )}
-                {step === "auto_approve" && (
-                    <AutoApproveStep
-                        autoApprove={autoApprove}
-                        onChange={setAutoApprove}
-                    />
-                )}
-                {step === "baseline_plugins" && (
-                    <BaselinePluginsStep
-                        value={pluginSpecs}
-                        onChange={setPluginSpecs}
-                    />
-                )}
-                {step === "description" && (
-                    <DescriptionStep
-                        description={description}
-                        onChange={setDescription}
-                    />
-                )}
-                {step === "review" && (
-                    <ReviewStep
-                        summary={reviewSummary}
-                        onEdit={setStep}
-                        projectID={project.id}
-                        editingPresetID={editingPresetID}
-                        presetSnapshot={{
-                            // The wizard doesn't carry a "preset name"
-                            // field; the operator types one in the
-                            // Save form. Pass an empty string here so
-                            // the form starts blank.
-                            name: "",
-                            description: undefined,
-                            server_endpoint:
-                                serverEndpoint.trim() || undefined,
-                            target_os: targetOS || undefined,
-                            target_arch: targetArch || undefined,
-                            ttl_seconds: ttlSeconds,
-                            max_uses: installMaxUses,
-                            pat_max_uses: patMaxUses,
-                            auto_approve: autoApprove,
-                            skip_tls_verification: skipTLSVerification,
-                            plugin_specs:
-                                pluginSpecs.length > 0
-                                    ? pluginSpecs
-                                    : undefined,
-                            pat_description:
-                                description.trim() || undefined,
-                        }}
-                        onSaved={(id) => {
-                            setEditingPresetID(id);
-                            // Refresh the cached list so the next time
-                            // the operator hits Back on the picker
-                            // they see the just-saved row.
-                            listEnrollmentPresets(project.id)
-                                .then((rows) =>
-                                    setPresets({
-                                        status: "ready",
-                                        presets: rows,
-                                    }),
-                                )
-                                .catch(() => {
-                                    /* leave stale; list refreshes on next open */
-                                });
-                        }}
-                    />
-                )}
-                {step === "run" && issued && (
-                    <RunStep
-                        result={issued}
-                        initialSkipTLS={skipTLSVerification}
-                    />
-                )}
+                <WizardStepView
+                    step={step}
+                    projectID={project.id}
+                    presets={presets}
+                    platforms={platforms}
+                    osList={osList}
+                    archList={archList}
+                    targetOS={targetOS}
+                    targetArch={targetArch}
+                    serverEndpoint={serverEndpoint}
+                    skipTLSVerification={skipTLSVerification}
+                    ttlSeconds={ttlSeconds}
+                    installMaxUses={installMaxUses}
+                    patMaxUses={patMaxUses}
+                    autoApprove={autoApprove}
+                    pluginSpecs={pluginSpecs}
+                    description={description}
+                    liveServerEndpoint={liveServerEndpoint}
+                    issued={issued}
+                    editingPresetID={editingPresetID}
+                    reviewSummary={reviewSummary}
+                    setStep={setStep}
+                    setTargetOS={setTargetOS}
+                    setTargetArch={setTargetArch}
+                    setServerEndpoint={setServerEndpoint}
+                    setSkipTLSVerification={setSkipTLSVerification}
+                    setTtlSeconds={setTtlSeconds}
+                    setInstallMaxUses={setInstallMaxUses}
+                    setPatMaxUses={setPatMaxUses}
+                    setAutoApprove={setAutoApprove}
+                    setPluginSpecs={setPluginSpecs}
+                    setDescription={setDescription}
+                    setPresets={setPresets}
+                    setEditingPresetID={setEditingPresetID}
+                    onPickPreset={applyPreset}
+                    onEditPreset={editPreset}
+                />
 
                 <WizardFooter
                     step={step}

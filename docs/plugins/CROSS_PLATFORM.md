@@ -49,6 +49,8 @@ plugin reads from.
 | **Package list** (`list_installed`) | `sys-pkg-linux` (apt/dnf/yum/zypper/pacman auto-detect) | `sys-pkg-darwin` `brew list --versions` | `sys-pkg-windows` Get-Package |
 | **Package upgrade list** (`list_upgradable`) | `sys-pkg-linux` (per-backend) | `sys-pkg-darwin` `brew outdated --json=v2` | `sys-pkg-windows` `winget upgrade` (winget-only; missing → error="winget_not_installed") |
 | **Logs** (`query`) | `sys-journald-linux` `journalctl -o json` | (deferred — `log show --predicate` is verbose; v2) | (deferred — Get-WinEvent; v2) |
+| **Environment** (`collect_env` / `collect_env_files`) | `sys-env-linux` /proc, /etc/passwd, env/shell rc files | (not yet) | (not yet) |
+| **Command history** (`collect_history`) | `sys-command-history-linux` shell/REPL history files under /root, /home | (not yet) | (not yet) |
 | **TCP forwarding** (`pull` stream) | `sys-tunnel-tcp` (multi-platform via host_net_dial / host_net_relay) | same | same |
 
 ## Bulk RPC interaction

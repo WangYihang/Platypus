@@ -239,6 +239,66 @@ func (r *InstallDownloadTokenRepo) ListByProject(ctx context.Context, projectID 
 // just minted — it's passed in here so the two rows are linked inside
 // the same transaction, ensuring the mint and the consume either both
 // happen or neither does.
+func installTokenRejection(
+	t *InstallDownloadToken, secret []byte, now time.Time,
+) InstallTokenOutcome {
+	switch {
+	case subtle.ConstantTimeCompare(sha256Sum(secret), t.SecretHash) != 1:
+		return InstallOutcomeInvalidSecret
+	case t.Revoked:
+		return InstallOutcomeRevoked
+	case t.exhausted():
+		return InstallOutcomeAlreadyConsumed
+	case !t.ExpiresAt.After(now):
+		return InstallOutcomeExpired
+	}
+	return InstallOutcomeSuccess
+}
+
+// consumeInstallDownloadTx performs the guarded increment + optional PAT
+// link inside the caller's transaction. It reports whether the token
+// was still live and got consumed.
+func consumeInstallDownloadTx(
+	ctx context.Context, tx *sql.Tx, downloadID, clientIP, clientUA, patID string, now time.Time,
+) (bool, error) {
+	// Atomic commit. The WHERE clause re-asserts liveness so two racing
+	// transactions can't both win beyond max_uses — each caller gets
+	// its own increment while uses < max_uses.
+	res, err := tx.ExecContext(ctx, `
+		UPDATE install_download_tokens
+		   SET uses = uses + 1,
+		       consumed_at = ?, consumed_ip = ?, consumed_ua = ?, consumed_pat_id = ?
+		 WHERE download_id = ?
+		   AND revoked = 0
+		   AND uses < max_uses
+		   AND (max_uses > 1 OR consumed_at IS NULL)
+		   AND expires_at > ?`,
+		now.UTC(),
+		nullableString(clientIP),
+		nullableString(clientUA),
+		nullableString(patID),
+		downloadID, now.UTC())
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+	if n == 0 {
+		return false, nil
+	}
+	if patID != "" {
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO install_download_pats (pat_token_id, download_id, used_at)
+			VALUES (?, ?, ?)`,
+			patID, downloadID, now.UTC()); err != nil {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
 func (r *InstallDownloadTokenRepo) TryConsume(
 	ctx context.Context,
 	downloadID string,
@@ -265,54 +325,16 @@ func (r *InstallDownloadTokenRepo) TryConsume(
 	if err != nil {
 		return nil, "", err
 	}
-
-	if subtle.ConstantTimeCompare(sha256Sum(secret), t.SecretHash) != 1 {
-		return t, InstallOutcomeInvalidSecret, nil
+	if outcome := installTokenRejection(t, secret, now); outcome != InstallOutcomeSuccess {
+		return t, outcome, nil
 	}
-	if t.Revoked {
-		return t, InstallOutcomeRevoked, nil
-	}
-	if t.exhausted() {
-		return t, InstallOutcomeAlreadyConsumed, nil
-	}
-	if !t.ExpiresAt.After(now) {
-		return t, InstallOutcomeExpired, nil
-	}
-
-	// Atomic commit. The WHERE clause re-asserts liveness so two racing
-	// transactions can't both win beyond max_uses — each caller gets
-	// its own increment while uses < max_uses.
-	res, err := tx.ExecContext(ctx, `
-		UPDATE install_download_tokens
-		   SET uses = uses + 1,
-		       consumed_at = ?, consumed_ip = ?, consumed_ua = ?, consumed_pat_id = ?
-		 WHERE download_id = ?
-		   AND revoked = 0
-		   AND uses < max_uses
-		   AND (max_uses > 1 OR consumed_at IS NULL)
-		   AND expires_at > ?`,
-		now.UTC(),
-		nullableString(clientIP),
-		nullableString(clientUA),
-		nullableString(patID),
-		downloadID, now.UTC())
+	consumed, err := consumeInstallDownloadTx(
+		ctx, tx, downloadID, clientIP, clientUA, patID, now)
 	if err != nil {
 		return nil, "", err
 	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return nil, "", err
-	}
-	if n == 0 {
+	if !consumed {
 		return t, InstallOutcomeAlreadyConsumed, nil
-	}
-	if patID != "" {
-		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO install_download_pats (pat_token_id, download_id, used_at)
-			VALUES (?, ?, ?)`,
-			patID, downloadID, now.UTC()); err != nil {
-			return nil, "", err
-		}
 	}
 
 	nowPtr := now.UTC()

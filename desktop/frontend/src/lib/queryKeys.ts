@@ -23,6 +23,13 @@ export const qk = {
         ["hostSessions", projectId, hostId] as const,
     hostProcesses: (projectId: string, hostId: string) =>
         ["hostProcesses", projectId, hostId] as const,
+    hostEnvironment: (projectId: string, hostId: string) =>
+        ["hostEnvironment", projectId, hostId] as const,
+    hostCommandHistory: (
+        projectId: string,
+        hostId: string,
+        opts: { user?: string; shell?: string; q?: string; limit?: number; offset?: number },
+    ) => ["hostCommandHistory", projectId, hostId, opts] as const,
     hostSecurityScan: (projectId: string, hostId: string, scanId?: string) =>
         ["hostSecurityScan", projectId, hostId, scanId ?? null] as const,
     hostSecurityScans: (projectId: string, hostId: string, limit: number) =>

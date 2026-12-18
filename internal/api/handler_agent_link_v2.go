@@ -419,6 +419,10 @@ func (h *AgentLinkHandler) startHostBookkeeping(c *gin.Context, sess *link.Sessi
 		h.refreshHostFromSysInfo(agentID, projectID)
 		if h.systemBundle != nil {
 			h.reconcilePlugins(agentID, sess)
+			// Collect the environment inventory and command history now
+			// that the mandatory collectors have been reconciled onto the
+			// agent. Best-effort; failures never affect the link.
+			h.collectHostInventory(agentID, projectID)
 		}
 	}()
 	// Long-lived heartbeat: bump hosts.last_seen_at on a tick so the
@@ -805,11 +809,16 @@ func (h *AgentLinkHandler) refreshHostFromSysInfo(agentID, projectID string) {
 	}
 
 	ident := &storage.HostIdentity{
-		ProjectID:       projectID,
-		MachineID:       machineID,
-		Fingerprint:     fingerprint,
-		Hostname:        s.Hostname,
-		OS:              coalesce(s.Platform, s.Os),
+		ProjectID:   projectID,
+		MachineID:   machineID,
+		Fingerprint: fingerprint,
+		Hostname:    s.Hostname,
+		// s.Os is the runtime OS ("linux" / "darwin" / "windows") while
+		// s.Platform is the distribution ("ubuntu", "debian", …).
+		// host.OS drives OS-targeted system-plugin matching and per-OS UI
+		// tabs, so prefer the runtime OS and fall back to platform only
+		// when an older plugin doesn't report it.
+		OS:              coalesce(s.Os, s.Platform),
 		SeenAt:          time.Now().UTC(),
 		AgentID:         agentID,
 		Arch:            s.Arch,

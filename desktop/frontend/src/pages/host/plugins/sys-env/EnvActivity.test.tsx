@@ -1,0 +1,93 @@
+import { describe, expect, it, vi, beforeEach } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { ReactNode } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
+vi.mock("sonner", () => ({
+    toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
+}));
+vi.mock("../../HostContext", () => ({
+    useHostContext: () => ({ hostID: "hid-1" }),
+}));
+vi.mock("../../../../lib/api", () => ({
+    getHostEnvironment: vi.fn(),
+    refreshHostEnvironment: vi.fn(),
+}));
+
+import { getHostEnvironment } from "../../../../lib/api";
+import EnvActivity from "./EnvActivity";
+
+function renderActivity() {
+    const client = new QueryClient({
+        defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    function Wrapper({ children }: { children: ReactNode }) {
+        return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    }
+    return render(
+        <EnvActivity projectID="p1" agentID="a1" hostOS="linux" active />,
+        { wrapper: Wrapper },
+    );
+}
+
+describe("<EnvActivity>", () => {
+    beforeEach(() => {
+        vi.mocked(getHostEnvironment).mockReset();
+    });
+
+    it("renders processes, variables and environment files", async () => {
+        vi.mocked(getHostEnvironment).mockResolvedValue({
+            host_id: "hid-1",
+            project_id: "p1",
+            collected_at_unix: 1700000000,
+            snapshot: {
+                collected_at_unix: 1700000000,
+                process_count: 1,
+                file_count: 1,
+                variable_count: 2,
+                processes: [
+                    {
+                        pid: 42,
+                        ppid: 1,
+                        uid: 0,
+                        gid: 0,
+                        user: "root",
+                        name: "worker",
+                        cmdline: ["/usr/bin/worker", "--flag"],
+                        environment: { TOKEN: "raw-secret-value" },
+                    },
+                ],
+                files: [
+                    {
+                        path: "/etc/environment",
+                        kind: "environment",
+                        variables: { PATH: "/usr/bin" },
+                    },
+                ],
+            },
+        });
+
+        renderActivity();
+        expect((await screen.findAllByText("worker")).length).toBeGreaterThan(0);
+        expect(screen.getByText("TOKEN")).toBeInTheDocument();
+        expect(screen.getByText("raw-secret-value")).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole("button", { name: /Files \(1\)/ }));
+        const files = await screen.findAllByText("/etc/environment");
+        fireEvent.click(files[0]);
+        expect((await screen.findAllByText("PATH")).length).toBeGreaterThan(0);
+        expect((await screen.findAllByText("/usr/bin")).length).toBeGreaterThan(0);
+    });
+
+    it("shows an empty state before the first collection", async () => {
+        vi.mocked(getHostEnvironment).mockResolvedValue({
+            host_id: "hid-1",
+            project_id: "p1",
+            snapshot: null,
+        });
+        renderActivity();
+        expect(
+            await screen.findByText(/No environment snapshot yet/i),
+        ).toBeInTheDocument();
+    });
+});

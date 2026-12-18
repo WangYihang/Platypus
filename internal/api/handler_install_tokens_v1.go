@@ -72,7 +72,7 @@ type issueInstallRequest struct {
 	// passes this through unchanged so the agent's reconciler can
 	// install each plugin with the operator's full deployment
 	// intent on first boot. Empty = the agent boots with only its
-	// mandatory core plugin set (sys-info), the secure-by-default
+	// mandatory core plugin set (sys-info + inventory collectors), the secure-by-default
 	// the enroll wizard ships.
 	PluginSpecs []storage.PluginSpec `json:"plugin_specs,omitempty"`
 	// AutoApprove pre-authorizes the host that redeems this install

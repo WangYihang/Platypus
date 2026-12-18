@@ -143,70 +143,97 @@ func (n *HostListNotifier) tick(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	byProject := map[string][]storage.HostSeen{}
+	byProject := groupHostSeenByProject(revs, seen)
+	now := n.now()
+	cur, curOnline := hostListState(revs, byProject, now)
+	if n.last != nil {
+		n.broadcastChanges(ctx, cur, curOnline, now)
+	}
+	n.last = cur
+	n.online = curOnline
+	return nil
+}
+
+func groupHostSeenByProject(
+	revs map[string]int64, seen []storage.HostSeen,
+) map[string][]storage.HostSeen {
+	byProject := make(map[string][]storage.HostSeen, len(revs))
+	for pid := range revs {
+		byProject[pid] = nil
+	}
 	for _, s := range seen {
 		byProject[s.ProjectID] = append(byProject[s.ProjectID], s)
 	}
-	for pid := range revs {
-		if _, ok := byProject[pid]; !ok {
-			byProject[pid] = nil
-		}
-	}
-	now := n.now()
+	return byProject
+}
+
+func hostListState(
+	revs map[string]int64, byProject map[string][]storage.HostSeen, now time.Time,
+) (map[string]string, map[string]map[string]bool) {
 	cur := make(map[string]string, len(byProject))
 	curOnline := make(map[string]map[string]bool, len(byProject))
-	for pid, s := range byProject {
-		cur[pid] = hostListETag(revs[pid], s, now)
+	for pid, seen := range byProject {
+		cur[pid] = hostListETag(revs[pid], seen, now)
 		online := make(map[string]bool)
-		for _, h := range s {
+		for _, h := range seen {
 			if hostOnline(h.LastSeenAt, now) {
 				online[h.ID] = true
 			}
 		}
 		curOnline[pid] = online
 	}
-	if n.last != nil {
-		for pid, tag := range cur {
-			if n.last[pid] != tag {
-				n.publish(pid)
-			}
-		}
-		if n.publishOnline != nil {
-			// Sort project and host ids so event order is deterministic
-			// (and tests don't flake).
-			pids := make([]string, 0, len(curOnline))
-			for pid := range curOnline {
-				pids = append(pids, pid)
-			}
-			sort.Strings(pids)
-			for _, pid := range pids {
-				prev := n.online[pid]
-				newIDs := make([]string, 0)
-				for id := range curOnline[pid] {
-					if !prev[id] {
-						newIDs = append(newIDs, id)
-					}
-				}
-				sort.Strings(newIDs)
-				for _, id := range newIDs {
-					host, err := n.db.Hosts().GetByID(ctx, id)
-					if err != nil {
-						log.L.Debug("hosts notifier: load online host failed", "host", id, "error", err.Error())
-						continue
-					}
-					// Pending/rejected hosts are not actually usable
-					// yet (the link handler refuses them) and can show
-					// a recent last_seen_at from enrollment; only
-					// notify for approved, live hosts.
-					if host.ApprovalStatus != storage.HostApprovalApproved || host.ArchivedAt != nil {
-						continue
-					}
-					n.publishOnline(pid, host, now)
-				}
-			}
+	return cur, curOnline
+}
+
+func (n *HostListNotifier) broadcastChanges(
+	ctx context.Context,
+	cur map[string]string,
+	curOnline map[string]map[string]bool,
+	now time.Time,
+) {
+	for pid, tag := range cur {
+		if n.last[pid] != tag {
+			n.publish(pid)
 		}
 	}
-	n.last = cur
-	n.online = curOnline
-	return nil
+	if n.publishOnline == nil {
+		return
+	}
+	pids := make([]string, 0, len(curOnline))
+	for pid := range curOnline {
+		pids = append(pids, pid)
+	}
+	// Sort project and host ids so event order is deterministic
+	// (and tests don't flake).
+	sort.Strings(pids)
+	for _, pid := range pids {
+		n.announceOnline(ctx, pid, curOnline[pid], now)
+	}
+}
+
+func (n *HostListNotifier) announceOnline(
+	ctx context.Context, pid string, online map[string]bool, now time.Time,
+) {
+	prev := n.online[pid]
+	newIDs := make([]string, 0)
+	for id := range online {
+		if !prev[id] {
+			newIDs = append(newIDs, id)
+		}
+	}
+	sort.Strings(newIDs)
+	for _, id := range newIDs {
+		host, err := n.db.Hosts().GetByID(ctx, id)
+		if err != nil {
+			log.L.Debug("hosts notifier: load online host failed", "host", id, "error", err.Error())
+			continue
+		}
+		// Pending/rejected hosts are not actually usable yet (the link
+		// handler refuses them) and can show a recent last_seen_at from
+		// enrollment; only notify for approved, live hosts.
+		if host.ApprovalStatus != storage.HostApprovalApproved || host.ArchivedAt != nil {
+			continue
+		}
+		n.publishOnline(pid, host, now)
+	}
 }

@@ -58,6 +58,8 @@ import { Mounts as MountsTab } from "./sys-mounts/Mounts";
 import { CronJobs } from "./sys-cron-linux/CronJobs";
 import { Tasks as TasksTab } from "./sys-tasks-windows/Tasks";
 import { FileCaps } from "./sys-file-caps-linux/FileCaps";
+import EnvActivity from "./sys-env/EnvActivity";
+import HistoryActivity from "./sys-command-history/HistoryActivity";
 
 /**
  * Props every plugin tab component receives. Plumbed by HostView's
@@ -277,6 +279,29 @@ export const PLUGIN_UI_REGISTRY: ReadonlyArray<PluginUIEntry> = [
         title: "Config",
         icon: KeyRound,
         component: ConfigActivity,
+    },
+    // ---- Host inventory (linux only): environment snapshot and
+    // recorded user command history, collected automatically on connect
+    // by the mandatory sys-env-linux / sys-command-history-linux plugins.
+    {
+        pluginID: "com.platypus.sys-env-linux",
+        activityKey: "environment",
+        requiredPluginIDs: ["com.platypus.sys-env-linux"],
+        alwaysVisible: true,
+        osTargets: ["linux"],
+        title: "Environment",
+        icon: KeyRound,
+        component: EnvActivity,
+    },
+    {
+        pluginID: "com.platypus.sys-command-history-linux",
+        activityKey: "history",
+        requiredPluginIDs: ["com.platypus.sys-command-history-linux"],
+        alwaysVisible: true,
+        osTargets: ["linux"],
+        title: "History",
+        icon: ScrollText,
+        component: HistoryActivity,
     },
 
     // ---- Services (per-OS init system) ----

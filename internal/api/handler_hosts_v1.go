@@ -1198,6 +1198,8 @@ func RegisterV1HostsRoutes(engine *gin.Engine, h *HostsHandler, rbac *RBAC) {
 		viewer.GET("/:hid", h.Get)
 		viewer.GET("/:hid/sysinfo", h.GetSysInfo)
 		viewer.GET("/:hid/processes", h.GetProcesses)
+		viewer.GET("/:hid/env", h.GetHostEnvironment)
+		viewer.GET("/:hid/command-history", h.ListHostCommandHistory)
 		viewer.GET("/:hid/security-scan", h.GetSecurityScan)
 		viewer.GET("/:hid/security-scans", h.ListSecurityScans)
 		viewer.GET("/:hid/security-checks", h.ListAvailableSecurityChecks)
@@ -1209,6 +1211,8 @@ func RegisterV1HostsRoutes(engine *gin.Engine, h *HostsHandler, rbac *RBAC) {
 	operator.Use(rbac.RequireAuth(), rbac.RequireProjectRole("pid", user.RoleOperator))
 	{
 		operator.POST("/:hid/security-scan", h.RescanHost)
+		operator.POST("/:hid/env/refresh", h.RefreshHostEnvironment)
+		operator.POST("/:hid/command-history/refresh", h.RefreshHostCommandHistory)
 	}
 
 	admin := engine.Group("/api/v1/projects/:pid/hosts")

@@ -319,6 +319,8 @@ describe("registry helpers", () => {
                 expect.arrayContaining([
                     "com.platypus.sys-files-read",
                     "com.platypus.sys-info",
+                    "com.platypus.sys-env-linux",
+                    "com.platypus.sys-command-history-linux",
                 ]),
             );
             expect(got.map((e) => e.pluginID)).not.toContain(

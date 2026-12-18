@@ -1,0 +1,81 @@
+import { describe, expect, it, vi, beforeEach } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { ReactNode } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
+vi.mock("sonner", () => ({
+    toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
+}));
+vi.mock("../../HostContext", () => ({
+    useHostContext: () => ({ hostID: "hid-1" }),
+}));
+vi.mock("../../../../lib/api", () => ({
+    listHostCommandHistory: vi.fn(),
+    refreshHostCommandHistory: vi.fn(),
+}));
+
+import { listHostCommandHistory } from "../../../../lib/api";
+import HistoryActivity from "./HistoryActivity";
+
+function renderActivity() {
+    const client = new QueryClient({
+        defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    function Wrapper({ children }: { children: ReactNode }) {
+        return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    }
+    return render(
+        <HistoryActivity projectID="p1" agentID="a1" hostOS="linux" active />,
+        { wrapper: Wrapper },
+    );
+}
+
+describe("<HistoryActivity>", () => {
+    beforeEach(() => {
+        vi.mocked(listHostCommandHistory).mockReset();
+    });
+
+    it("renders recorded command history entries unredacted", async () => {
+        vi.mocked(listHostCommandHistory).mockResolvedValue({
+            entries: [
+                {
+                    id: "e1",
+                    host_id: "hid-1",
+                    project_id: "p1",
+                    username: "alice",
+                    shell: "zsh",
+                    source_path: "/home/alice/.zsh_history",
+                    entry_index: 7,
+                    line_no: 7,
+                    occurred_at_unix: 1700000000,
+                    command: "export TOKEN=raw-secret",
+                    first_seen_at_unix: 1700000100,
+                    last_seen_at_unix: 1700000100,
+                },
+            ],
+            total: 1,
+            limit: 1000,
+            offset: 0,
+        });
+
+        renderActivity();
+        expect(await screen.findByText("alice")).toBeInTheDocument();
+        expect(screen.getByText("zsh")).toBeInTheDocument();
+        expect(screen.getByText("export TOKEN=raw-secret")).toBeInTheDocument();
+        expect(screen.getByText("/home/alice/.zsh_history")).toBeInTheDocument();
+        expect(screen.getByText(/1 recorded/)).toBeInTheDocument();
+    });
+
+    it("shows an empty state when nothing has been recorded", async () => {
+        vi.mocked(listHostCommandHistory).mockResolvedValue({
+            entries: [],
+            total: 0,
+            limit: 1000,
+            offset: 0,
+        });
+        renderActivity();
+        expect(
+            await screen.findByText(/No command history recorded yet/i),
+        ).toBeInTheDocument();
+    });
+});

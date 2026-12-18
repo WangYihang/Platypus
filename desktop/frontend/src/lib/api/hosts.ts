@@ -313,6 +313,135 @@ export async function getHostSysInfo(pid: string, hid: string): Promise<HostSysI
     return authJSON<HostSysInfo>(`/api/v1/projects/${pid}/hosts/${hid}/sysinfo`);
 }
 
+// --- Environment inventory + command history ---------------------
+//
+// Collected automatically by the host's sys-env-linux and
+// sys-command-history-linux system plugins after each agent connect;
+// stored server-side so the host page works while the agent is offline.
+
+export interface HostEnvProcess {
+    pid: number;
+    ppid?: number;
+    uid?: number;
+    gid?: number;
+    user?: string;
+    name?: string;
+    cmdline?: string[];
+    executable?: string;
+    cwd?: string;
+    started_at_unix?: number;
+    environment?: Record<string, string>;
+    environment_error?: string;
+    environment_truncated?: boolean;
+    omitted_variables?: number;
+}
+
+export interface HostEnvFile {
+    path: string;
+    kind?: string;
+    user?: string;
+    variables?: Record<string, string>;
+    truncated?: boolean;
+    omitted_variables?: number;
+}
+
+export interface HostEnvSnapshot {
+    collected_at_unix: number;
+    hostname?: string;
+    agent_pid?: number;
+    processes?: HostEnvProcess[];
+    files?: HostEnvFile[];
+    truncated?: boolean;
+    process_count?: number;
+    file_count?: number;
+    variable_count?: number;
+    errors?: string[];
+}
+
+export interface HostEnvResponse {
+    host_id: string;
+    project_id: string;
+    collected_at_unix?: number;
+    updated_at_unix?: number;
+    snapshot: HostEnvSnapshot | null;
+}
+
+export interface HostCommandHistoryEntry {
+    id: string;
+    host_id: string;
+    project_id: string;
+    username?: string;
+    shell?: string;
+    source_path: string;
+    entry_index: number;
+    line_no?: number;
+    occurred_at_unix?: number;
+    command: string;
+    first_seen_at_unix: number;
+    last_seen_at_unix: number;
+}
+
+export interface HostCommandHistoryPage {
+    entries: HostCommandHistoryEntry[];
+    total: number;
+    limit: number;
+    offset: number;
+}
+
+export async function getHostEnvironment(
+    pid: string,
+    hid: string,
+): Promise<HostEnvResponse> {
+    return authJSON<HostEnvResponse>(
+        `/api/v1/projects/${pid}/hosts/${hid}/env`,
+    );
+}
+
+export async function refreshHostEnvironment(
+    pid: string,
+    hid: string,
+): Promise<HostEnvResponse> {
+    return authJSON<HostEnvResponse>(
+        `/api/v1/projects/${pid}/hosts/${hid}/env/refresh`,
+        { method: "POST" },
+    );
+}
+
+export interface ListHostCommandHistoryOpts {
+    user?: string;
+    shell?: string;
+    q?: string;
+    limit?: number;
+    offset?: number;
+}
+
+export async function listHostCommandHistory(
+    pid: string,
+    hid: string,
+    opts: ListHostCommandHistoryOpts = {},
+): Promise<HostCommandHistoryPage> {
+    const params = new URLSearchParams();
+    if (opts.user) params.set("user", opts.user);
+    if (opts.shell) params.set("shell", opts.shell);
+    if (opts.q) params.set("q", opts.q);
+    if (opts.limit != null) params.set("limit", String(opts.limit));
+    if (opts.offset != null) params.set("offset", String(opts.offset));
+    const qs = params.toString();
+    return authJSON<HostCommandHistoryPage>(
+        `/api/v1/projects/${pid}/hosts/${hid}/command-history${qs ? `?${qs}` : ""}`,
+    );
+}
+
+export async function refreshHostCommandHistory(
+    pid: string,
+    hid: string,
+): Promise<{ recorded: number }> {
+    return authJSON<{ recorded: number }>(
+        `/api/v1/projects/${pid}/hosts/${hid}/command-history/refresh`,
+        { method: "POST" },
+    );
+}
+
 export interface ListHostProcessesOpts {
     top?: number;
     sort?: "cpu" | "mem" | "rss" | "pid";

@@ -21,7 +21,7 @@
       "metric": "cognitive",
       "file": "cmd/platypus-server/main.go",
       "func": "buildRESTEngine",
-      "score": 17
+      "score": 16
     },
     {
       "lang": "go",
@@ -105,7 +105,7 @@
       "metric": "cognitive",
       "file": "internal/agent/plugin/manifest_validate.go",
       "func": "(*Manifest).Validate",
-      "score": 32
+      "score": 29
     },
     {
       "lang": "go",
@@ -686,7 +686,7 @@
       "metric": "cyclomatic",
       "file": "desktop/frontend/src/pages/SecurityPage.tsx",
       "func": "SecurityPage",
-      "score": 22
+      "score": 19
     },
     {
       "lang": "ts",
@@ -722,13 +722,6 @@
       "file": "desktop/frontend/src/pages/fleet/cards/HostCard.tsx",
       "func": "HostCard",
       "score": 18
-    },
-    {
-      "lang": "ts",
-      "metric": "cyclomatic",
-      "file": "desktop/frontend/src/pages/fleet/enroll/EnrollAgentWizard.tsx",
-      "func": "EnrollAgentWizard",
-      "score": 39
     },
     {
       "lang": "ts",

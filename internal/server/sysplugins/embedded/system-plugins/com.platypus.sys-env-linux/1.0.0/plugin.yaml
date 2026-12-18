@@ -1,0 +1,49 @@
+api_version: 1
+id: com.platypus.sys-env-linux
+name: Environment variables (linux)
+version: 1.0.0
+author:
+  name: Platypus
+  email: dev@example.com
+license: Apache-2.0
+description: |
+  Linux environment-variable inventory. Collects the full, unredacted
+  environment of every readable process from /proc/<pid>/environ together
+  with process metadata (pid, ppid, uid/gid, user, name, cmdline, exe,
+  cwd, start time), and parses environment / shell startup files
+  (/etc/environment, /etc/environment.d, /etc/profile, /etc/profile.d,
+  per-user shell rc files and environment.d) into KEY=VALUE variables.
+
+  Responses are paginated under the RPC frame limit: collect_env pages
+  processes by after_pid and collect_env_files pages the file list by
+  offset. Each page carries multiple items until its byte budget is
+  spent; a single oversized environment is truncated with the omitted
+  variable count. No variable names or values are redacted.
+
+runtime:
+  type: wasm
+  entry: sys_env_linux.wasm
+  abi: extism/1
+  lang: rust
+  os_targets: [linux]
+
+rpc:
+  - name: collect_env
+  - name: collect_env_files
+
+capabilities:
+  fs.read:
+    paths:
+      - /proc
+      - /etc
+      - /home
+      - /root
+
+resources:
+  max_memory_mb: 64
+  max_invocation_ms: 30000
+
+signature:
+  algo: minisign-ed25519
+  key_id: FB20EE67361CC4F6
+  sig_file: sys_env_linux.wasm.minisig

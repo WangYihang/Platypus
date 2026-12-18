@@ -395,7 +395,7 @@ async function startBaselineAgent(
     // (12-host-files, 11-host-terminal, 22-recording-playback,
     // 40-files-chrome-contract, _demo/04-terminal-persistence) have
     // the plugin prereqs in place. PAT enrollment by itself only
-    // installs `mandatorySystemPlugins` (sys-info), so without this
+    // installs `mandatorySystemPlugins` (including sys-info), so without this
     // step every Files / Terminal request 502s with
     // plugin_not_installed.
     await installSystemPlugin(projectID, agentID, adminToken, {

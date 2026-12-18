@@ -394,14 +394,16 @@ func TestReconcileSystemPlugins_MissingFromBundleIsLoggedNotFatal(t *testing.T) 
 // usable: a fresh server install (no <data-dir>/system-plugins/
 // override) goes through this exact path on every agent connect.
 //
-// Asserts the mandatory sys-info gets installed and no install
-// errors propagate. We don't care about the other 7 plugins for
-// this test — they ride along when an operator's baseline asks for
-// them and are exercised by their own integration tests.
+// Asserts the mandatory Linux system plugins (sys-info, sys-env-linux,
+// sys-command-history-linux) get installed and no install errors
+// propagate. We don't care about the other plugins for this test —
+// they ride along when an operator's baseline asks for them and are
+// exercised by their own integration tests.
 //
 // The agent advertises this build's host support. The embedded sys-info
-// needs host_fs_listdir_page, so a legacy agent (no advertisement) must
-// get nothing: that is #406 holding it back, checked last.
+// (and the two Linux collectors) need host_fs_listdir_page, so a legacy
+// agent (no advertisement) must get nothing: that is #406 holding it
+// back, checked last.
 func TestReconcileSystemPlugins_PrebuiltEmbed(t *testing.T) {
 	bundle := sysplugins.PrebuiltFS()
 	gate := func(adv *plugincompat.Advertisement) *pluginGate {
@@ -411,12 +413,20 @@ func TestReconcileSystemPlugins_PrebuiltEmbed(t *testing.T) {
 	if err := reconcileSystemPlugins(context.Background(), sess, "agent-1", nil, "linux", "amd64", bundle, gate(currentAdvertisement())); err != nil {
 		t.Fatalf("reconcile against PrebuiltFS: %v", err)
 	}
-	// 1 list + 1 install (sys-info, the mandatory entry).
-	if len(sess.calls) != 2 {
-		t.Fatalf("calls = %d (%+v); want list + install of sys-info", len(sess.calls), sess.calls)
+	// 1 list + 3 installs (the mandatory Linux entries).
+	if len(sess.calls) != 4 {
+		t.Fatalf("calls = %d (%+v); want list + 3 mandatory installs", len(sess.calls), sess.calls)
 	}
-	if sess.calls[1].op != "install" || sess.calls[1].pluginID != "com.platypus.sys-info" {
-		t.Errorf("install call = %+v; want sys-info", sess.calls[1])
+	wantIDs := []string{
+		"com.platypus.sys-info",
+		"com.platypus.sys-env-linux",
+		"com.platypus.sys-command-history-linux",
+	}
+	for i, want := range wantIDs {
+		call := sess.calls[i+1]
+		if call.op != "install" || call.pluginID != want {
+			t.Errorf("install call %d = %+v; want install of %s", i, call, want)
+		}
 	}
 
 	legacy := &fakeSession{installedVersions: nil}

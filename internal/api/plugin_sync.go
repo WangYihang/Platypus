@@ -42,6 +42,10 @@ func chooseCaps(specGrants []agentplugin.CapabilityID, manifestDeclared []agentp
 // treat this as a const.
 var mandatorySystemPlugins = []string{
 	"com.platypus.sys-info",
+	// Collected automatically on every connect so the host page can show
+	// the environment inventory and recorded command history.
+	SysEnvPluginID,
+	SysCommandHistoryPluginID,
 }
 
 // pluginSyncTimeout caps how long the reconciliation goroutine runs.
