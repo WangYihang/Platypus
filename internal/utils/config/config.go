@@ -113,6 +113,12 @@ type Options struct {
 
 	MeshProjectID string `name:"mesh-project" env:"PLATYPUS_MESH_PROJECT" default:"default" placeholder:"NAME" help:"Project ID under whose CA the mesh leaf is issued. Most deployments leave this at default."`
 
+	// --- AI agents (MCP) ----------------------------------------------
+
+	MCPEnabled bool `name:"mcp-enabled" env:"PLATYPUS_MCP_ENABLED" default:"true" negatable:"" help:"Serve the Model Context Protocol endpoint /api/v1/mcp, through which AI agents (Claude Code, Cursor, any MCP client) list projects and hosts, list processes and read files with a personal access token, under its owner's roles. --mcp-enabled=false (or --no-mcp-enabled) turns it off. See docs/mcp.md."`
+
+	MCPAllowExec bool `name:"mcp-allow-exec" env:"PLATYPUS_MCP_ALLOW_EXEC" help:"Also offer the exec tool on /api/v1/mcp: an AI agent may then run commands on hosts where the token's owner holds hosts:exec. Off by default. See docs/mcp.md."`
+
 	// --- Background work ----------------------------------------------
 
 	ResumablePause time.Duration `name:"resumable-pause" env:"PLATYPUS_RESUMABLE_PAUSE" default:"5s" placeholder:"DURATION" help:"Default pause between two segments of a resumable plugin job (jobs and schedules may override it per request)."`

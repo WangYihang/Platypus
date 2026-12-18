@@ -41,6 +41,7 @@ connect to the same server simultaneously.
 - File read / write / upload / download with chunked transfer
 - Network tunnels: local-port-forward, remote-port-forward, dynamic SOCKS5
 - Bearer-token-authenticated [REST API](./docs/RESTful.md)
+- [MCP server](./docs/mcp.md) so AI agents (Claude Code and others) can inspect hosts
 - [Python SDK](https://github.com/WangYihang/Platypus-Python)
 - Auto-start listeners from `config.yml`
 - Graceful shutdown (drains connections on SIGINT/SIGTERM within 30s)
@@ -293,6 +294,7 @@ agent that's dialled in), Terminal, Files, Tunnels, Listeners.
 ## Advanced usages
 
 * [REST API](./docs/RESTful.md)
+* [MCP server for AI agents](./docs/mcp.md)
 * [Metrics, health probes, tracing and profiling](./docs/observability.md)
 * [External notifications](./docs/notifications.md): Feishu host online/offline alerts, templates and host links
 * [Upgrading the server](./docs/upgrading.md): restarts, and rolling upgrades with no downtime on several replicas

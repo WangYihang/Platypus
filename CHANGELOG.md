@@ -175,6 +175,30 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- **#440** MCP server for AI agents at `/api/v1/mcp`
+  ([docs/mcp.md](docs/mcp.md)). Streamable HTTP, stateless (any
+  replica), authenticated with a personal access token; the token
+  owner's project roles and the token's scopes apply (a token's scopes
+  are capped by its owner's global role, so a global viewer's token
+  cannot `exec` even where the owner is a project operator). Tools:
+  `list_projects`, `list_hosts`, `get_host`, `list_processes`,
+  `fs_list`, `fs_read` and, only with `--mcp-allow-exec`
+  (`PLATYPUS_MCP_ALLOW_EXEC`), `exec`. Outputs are bounded (paginated
+  lists, 64 KiB per file read and per exec stream, exec timeout at most
+  5 minutes). Every call is in the activity log with origin `mcp` and
+  the client's name and version. `--mcp-enabled=false` turns it off.
+  - New operation layer (`internal/operations`) with its own
+    authorization layer (`internal/authz`): the REST handlers for
+    these seven operations and the MCP tools call the same code. See
+    [docs/contributing/operations.md](docs/contributing/operations.md).
+  - Behaviour changes on the REST routes moved to it (list projects,
+    list/get hosts, host processes, `list_dir` and `exec` RPCs):
+    calls made with a PAT are audited as the token (with its owner)
+    instead of anonymously;
+    `list_dir`/`exec` audit rows carry the actual error message, and
+    a malformed request (400) is no longer audited; `?sort=` empty on
+    processes now means `cpu`.
+
 - **#438** Zero-downtime rolling upgrades
   ([docs/upgrading.md](docs/upgrading.md)).
   - On SIGTERM the server drains, in every mode: `/readyz` answers 503

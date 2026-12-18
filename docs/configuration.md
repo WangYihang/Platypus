@@ -90,6 +90,8 @@ need it.
 | `--pyroscope-password-file` | `PLATYPUS_PYROSCOPE_PASSWORD_FILE` |  | Read --pyroscope-password from this file (trailing newline trimmed). Mutually exclusive with --pyroscope-password. |
 | `--pyroscope-tenant` | `PLATYPUS_PYROSCOPE_TENANT` |  | Tenant id (X-Scope-OrgID) for a multi-tenant Pyroscope. |
 | `--mesh-project` | `PLATYPUS_MESH_PROJECT` | `default` | Project ID under whose CA the mesh leaf is issued. Most deployments leave this at default. |
+| `--mcp-enabled` | `PLATYPUS_MCP_ENABLED` | `true` | Serve the Model Context Protocol endpoint /api/v1/mcp, through which AI agents (Claude Code, Cursor, any MCP client) list projects and hosts, list processes and read files with a personal access token, under its owner's roles. --mcp-enabled=false (or --no-mcp-enabled) turns it off. See docs/mcp.md. |
+| `--mcp-allow-exec` | `PLATYPUS_MCP_ALLOW_EXEC` |  | Also offer the exec tool on /api/v1/mcp: an AI agent may then run commands on hosts where the token's owner holds hosts:exec. Off by default. See docs/mcp.md. |
 | `--resumable-pause` | `PLATYPUS_RESUMABLE_PAUSE` | `5s` | Default pause between two segments of a resumable plugin job (jobs and schedules may override it per request). |
 | `--log-level` | `PLATYPUS_LOG_LEVEL` | `info` | Minimum log level: debug, info, warn or error (case-insensitive). Lines forwarded by agents follow each project's forwarding level instead. |
 | `--log-file` | `PLATYPUS_LOG_FILE` |  | Also write the JSON log to this file (mode 0600), rotated by size. Empty (the default) logs JSON to stdout only, which is what log collectors (Promtail, Alloy, Fluent Bit, Vector) read. See docs/observability.md. |

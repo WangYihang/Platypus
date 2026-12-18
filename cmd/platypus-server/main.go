@@ -45,6 +45,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/llm"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/logingest"
+	"github.com/WangYihang/Platypus/internal/mcpserver"
 	"github.com/WangYihang/Platypus/internal/mesh"
 	"github.com/WangYihang/Platypus/internal/metrics"
 	"github.com/WangYihang/Platypus/internal/notify"
@@ -788,6 +789,9 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		hostLogs: hostLogsH, agentLink: agentLinkH, fleet: fleetH,
 	})
 	api.RegisterV2AgentRPCRoutes(rest, agentLinkSvc, rbac)
+	if cfg.MCPEnabled {
+		api.RegisterMCPRoutes(rest, agentLinkSvc, rbac, mcpserver.Options{AllowExec: cfg.MCPAllowExec, Version: version.Version})
+	}
 	api.RegisterV2BulkRPCRoutes(rest, agentLinkSvc, rbac)
 	api.RegisterV1ActivitiesRoutes(rest, activitiesH, rbac)
 	api.RegisterV1CARoutes(rest, caH, rbac)
