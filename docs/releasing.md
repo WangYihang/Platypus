@@ -127,6 +127,138 @@ images built for this machine's platform into the local Docker as
 Offline, placeholder geo files stand in for the ip2region download.
 `scripts/task clean` removes `dist/` and `build/`.
 
+## Manual release without GitHub Actions
+
+`scripts/release.sh` runs entirely on the maintainer's machine: it does
+not need GitHub Actions enabled. Use this path when Actions are disabled,
+unavailable, or you simply prefer to publish by hand.
+
+Prerequisites are the same as for `task release` (Go, Node + pnpm,
+`goreleaser`, Docker with buildx, `gh` logged in, `helm`), plus logins
+that can write to GHCR and the chart registry:
+
+```bash
+go install github.com/goreleaser/goreleaser/v2@latest
+docker login ghcr.io -u WangYihang          # token with write:packages
+helm registry login ghcr.io -u WangYihang   # for the OCI chart
+gh auth status                              # repo scope, to create the GitHub Release
+```
+
+If this is the very first release, mint and commit the release signing
+key first (see [the release signing key](#the-release-signing-key)):
+
+```bash
+scripts/task release:keygen
+git add scripts/release-signing.pub
+git commit -m "build(release): add the release signing public key"
+```
+
+### Prepare and tag the release commit
+
+```bash
+git switch main && git pull
+
+# Move CHANGELOG.md "Unreleased" under the new version and commit it.
+# If this changes the chart version, also update version/appVersion in
+# deploy/helm/platypus/Chart.yaml and run:
+scripts/task gen -- helm
+
+git tag -s v2.0.0-rc.1 -m v2.0.0-rc.1   # annotated `-a` is fine without GPG
+git push origin main v2.0.0-rc.1
+```
+
+Pushing the tag does not need to trigger anything; the next command is
+the release.
+
+### Dry-run first (publishes nothing)
+
+```bash
+scripts/task release:snapshot VERSION=v2.0.0-rc.1
+# SKIP_IMAGES=1 skips the local image builds
+scripts/task clean   # removes dist/ and build/
+```
+
+`release:snapshot` uses a throwaway signing key, builds all binaries,
+verifies the signed assets, builds local-platform images and packages
+the chart under `dist/`.
+
+### Publish from the local machine
+
+```bash
+export GITHUB_TOKEN="$(gh auth token)"
+scripts/task release VERSION=v2.0.0-rc.1
+```
+
+That runs `scripts/release.sh`: creates the GitHub Release, pushes the
+multi-arch `platypus-server` / `platypus-agent` images, and pushes the
+Helm chart to `oci://ghcr.io/wangyihang/charts`.
+
+### If one step fails: run it by hand
+
+After the GitHub Release is created, re-running `task release` fails on
+the existing release. Re-run only the failed step.
+
+Push the images:
+
+```bash
+VERSION=v2.0.0-rc.1
+COMMIT=$(git rev-parse HEAD)
+DATE=$(git show -s --format=%cI HEAD)
+PUB=$(tr -d '\n' < scripts/release-signing.pub)
+
+for target in server agent; do
+  docker buildx build \
+    --platform linux/amd64,linux/arm64 \
+    --push \
+    --target "$target" \
+    --build-arg VERSION="$VERSION" \
+    --build-arg COMMIT="$COMMIT" \
+    --build-arg DATE="$DATE" \
+    --build-arg RELEASE_PUBKEY_B64="$PUB" \
+    --label "org.opencontainers.image.source=https://github.com/WangYihang/Platypus" \
+    --label "org.opencontainers.image.version=$VERSION" \
+    --label "org.opencontainers.image.revision=$COMMIT" \
+    -t "ghcr.io/wangyihang/platypus-$target:$VERSION" .
+done
+# For a final (non-rc) release also add -t ghcr.io/wangyihang/platypus-$target:latest
+```
+
+Package and push the chart:
+
+```bash
+VERSION=v2.0.0-rc.1
+
+deploy/helm/sync-grafana.sh --check || scripts/task gen -- helm
+deploy/helm/deps.sh
+mkdir -p dist/helm
+helm package deploy/helm/platypus \
+  --version "${VERSION#v}" \
+  --app-version "$VERSION" \
+  -d dist/helm
+helm push "dist/helm/platypus-${VERSION#v}.tgz" oci://ghcr.io/wangyihang/charts
+```
+
+If the GitHub Release step failed, run goreleaser locally (it needs the
+same `GITHUB_TOKEN` and the tag checked out):
+
+```bash
+export GITHUB_TOKEN="$(gh auth token)"
+export GORELEASER_CURRENT_TAG=v2.0.0-rc.1
+export PLATYPUS_VERSION=v2.0.0-rc.1
+goreleaser release --clean
+```
+
+### After publishing
+
+Make the GHCR packages public once (see
+[After the first release](#after-the-first-release-make-the-packages-public)),
+then check that anonymous pulls work:
+
+```bash
+docker pull ghcr.io/wangyihang/platypus-server:v2.0.0-rc.1
+helm show chart oci://ghcr.io/wangyihang/charts/platypus --version 2.0.0-rc.1
+```
+
 ## After the first release: make the packages public
 
 GHCR creates new packages as **private**. Once, after the first
