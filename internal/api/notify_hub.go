@@ -46,6 +46,7 @@ func (s NotifyScope) valid() bool { return (s.projectID != "") != s.noProjectDat
 // then covered by TestNotify_EveryEventTypeIsScoped).
 var notifyEvents = map[string]bool{ // type -> project-scoped
 	HostListNotifyEvent:          true,
+	HostOnlineNotifyEvent:        true,
 	EventTypeFileTransferUpdated: true,
 }
 

@@ -10,10 +10,12 @@
 import {
     authFetch,
     getSession,
+    listLiveSessionIds,
     onActiveChange,
     onSessionChange,
 } from "./auth";
 import { getActiveServerId, getServer, onServersChange } from "./servers";
+import type { RemoteIpInfo } from "./api";
 
 type Listener = (data: unknown) => void;
 type AnyListener = (ev: { serverId: string; data: unknown }) => void;
@@ -348,22 +350,13 @@ async function connectIfPossible(serverId: string): Promise<void> {
 }
 
 function poolableServerIds(): string[] {
-    // Only servers that have a live session can be connected.
-    // Everything else will just sit in "closed"/"errored" until the
-    // user logs into them.
-    const ids: string[] = [];
-    for (const id of pool.keys()) ids.push(id);
-    // Also include any server that currently has a session even if
-    // not yet in the pool.
-    // (We can't enumerate sessions.keys() cheaply without exposing
-    // them; rely on getSession per-id when we spin connections up
-    // for new servers.)
-    return ids.length > 0 ? ids : activeServerIdIfAny();
-}
-
-function activeServerIdIfAny(): string[] {
-    const id = getActiveServerId();
-    return id ? [id] : [];
+    // Connect every server that has a live session (plus the active
+    // one if it has been hydrated) and any already-pooled socket.
+    const ids = new Set<string>(pool.keys());
+    for (const id of listLiveSessionIds()) ids.add(id);
+    const active = getActiveServerId();
+    if (active) ids.add(active);
+    return Array.from(ids);
 }
 
 // Re-bind active listeners when the pointer flips.
@@ -382,11 +375,15 @@ onActiveChange(() => {
 });
 
 // If a server loses its session (forgetServer / refresh failure),
-// close its socket so the tile goes gray.
+// close its socket so the tile goes gray. Newly signed-in sessions
+// also get a socket when an any-server listener is active.
 onSessionChange(() => {
     for (const id of pool.keys()) {
         const s = getSession(id);
         if (!s) disconnect(id);
+    }
+    if (anyListeners.size > 0) {
+        for (const id of poolableServerIds()) void connectIfPossible(id);
     }
 });
 
@@ -423,10 +420,39 @@ export const NotifyEvent = {
     // A project's host list changed (a host row, its latest scan, or
     // who is online); data is HostsChangedPayload.
     HostsChanged: "hosts.changed",
+    // An approved host transitioned offline -> online; data is
+    // HostOnlinePayload with enough detail to render a browser
+    // notification without refetching the fleet list.
+    HostOnline: "host.online",
 } as const;
 
 export interface HostsChangedPayload {
     project_id: string;
+}
+
+export interface HostOnlinePayload {
+    project_id: string;
+    host_id: string;
+    hostname?: string;
+    primary_alias?: string;
+    os?: string;
+    arch?: string;
+    platform?: string;
+    platform_version?: string;
+    kernel_version?: string;
+    current_user?: string;
+    timezone?: string;
+    primary_ip?: string;
+    primary_ip_info?: RemoteIpInfo;
+    egress_ip?: string;
+    egress_ip_info?: RemoteIpInfo;
+    public_ip?: string;
+    public_ip_info?: RemoteIpInfo;
+    public_ipv4?: string;
+    public_ipv4_info?: RemoteIpInfo;
+    public_ipv6?: string;
+    public_ipv6_info?: RemoteIpInfo;
+    online_at?: string;
 }
 
 export interface HostSeenPayload {

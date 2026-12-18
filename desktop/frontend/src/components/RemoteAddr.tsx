@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { lookupIpInfo, RemoteIpInfo } from "../lib/api";
+import { formatIpLocation } from "../lib/ipinfo";
 import { qk } from "../lib/queryKeys";
 import Mono from "./Mono";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
@@ -49,18 +50,6 @@ const FLAG_BY_COUNTRY: Record<string, string> = {
     "以色列": "🇮🇱",
 };
 
-// Pretty-print location parts skipping empties and dropping the
-// repeated city when province == city (common for CN municipalities
-// like "北京市 / 北京市"; ip2region collapses those by convention but
-// the data isn't always consistent).
-function formatLocation(info: IpInfo): string {
-    const parts: string[] = [];
-    if (info.country) parts.push(info.country);
-    if (info.province && info.province !== info.country) parts.push(info.province);
-    if (info.city && info.city !== info.province) parts.push(info.city);
-    return parts.join(" · ");
-}
-
 interface Props {
     addr: string;
     info?: IpInfo | null;
@@ -98,7 +87,7 @@ export default function RemoteAddr({ addr, info, monoSize = 12, fetchInfo }: Pro
 
     const resolved = info ?? lookup.data ?? undefined;
     const flag = resolved?.country ? FLAG_BY_COUNTRY[resolved.country] : undefined;
-    const location = resolved ? formatLocation(resolved) : "";
+    const location = resolved ? formatIpLocation(resolved) : "";
 
     let badge: string | null = null;
     if (resolved?.is_loopback) badge = "loopback";
@@ -175,7 +164,7 @@ function RemoteAddrTooltipBody({
     info?: IpInfo;
     flag?: string;
 }) {
-    const location = info ? formatLocation(info) : "";
+    const location = info ? formatIpLocation(info) : "";
     const classLabel = info?.is_loopback
         ? "Loopback (本机)"
         : info?.is_private

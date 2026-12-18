@@ -9,8 +9,8 @@ import Preferences from "./Preferences";
 // pins:
 //   1. The page surfaces a "this browser only" scope hint, so users
 //      stop looking for these as project- or account-level settings.
-//   2. It exposes the three tabs that previously lived (incorrectly)
-//      under /projects/:slug/settings — Display, Terminal, Behaviour.
+//   2. It exposes the client-local tabs — Display, Terminal, Behaviour,
+//      and Notifications (host-online browser alerts).
 // If a future refactor moves a tab elsewhere, this test fails loudly.
 
 function renderInRouter(ui: React.ReactElement) {
@@ -25,10 +25,11 @@ describe("<Preferences>", () => {
         ).toBeInTheDocument();
     });
 
-    it("exposes Display, Terminal, and Behaviour tabs", () => {
+    it("exposes Display, Terminal, Behaviour, and Notifications tabs", () => {
         renderInRouter(<Preferences />);
         expect(screen.getByRole("tab", { name: /display/i })).toBeInTheDocument();
         expect(screen.getByRole("tab", { name: /^terminal$/i })).toBeInTheDocument();
         expect(screen.getByRole("tab", { name: /behaviour/i })).toBeInTheDocument();
+        expect(screen.getByRole("tab", { name: /notifications/i })).toBeInTheDocument();
     });
 });

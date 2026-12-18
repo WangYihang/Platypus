@@ -30,6 +30,7 @@ describe("preferences", () => {
         expect(readPreference("terminal.fontSize")).toBe(
             preferenceDefaults["terminal.fontSize"],
         );
+        expect(readPreference("notifications.hostOnline")).toBe(false);
     });
 
     it("round-trips a string preference through localStorage", () => {

@@ -1,6 +1,12 @@
 {
     "title": "Preferences",
     "subtitle": "Personal UI preferences. Stored in this browser only.",
+    "tabs": {
+        "display": "Display",
+        "terminal": "Terminal",
+        "behaviour": "Behaviour",
+        "notifications": "Notifications"
+    },
     "language": {
         "label": "Language",
         "hint": "Switches the UI language for this browser. Server-side data and event payloads are not translated."
@@ -20,6 +26,27 @@
             "table": "Table",
             "topology": "Topology",
             "sessions": "Sessions"
+        }
+    },
+    "notifications": {
+        "hostOnline": {
+            "label": "Host online browser notifications",
+            "description": "Show a desktop notification with host details when an approved host comes online. Notifications arrive while a Platypus tab is open in this browser.",
+            "permission": "Browser permission: {{status}}",
+            "status": {
+                "granted": "allowed",
+                "denied": "blocked",
+                "default": "not requested",
+                "unsupported": "unsupported"
+            },
+            "denied": "Notifications are blocked by the browser. Allow them in the site settings and try again.",
+            "notGranted": "Notification permission was not granted.",
+            "unsupported": "This browser does not support desktop notifications."
+        },
+        "test": {
+            "label": "Test notification",
+            "description": "Send a sample notification to verify that your browser shows it.",
+            "button": "Send test"
         }
     }
 }

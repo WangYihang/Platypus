@@ -25,6 +25,7 @@ import { TransfersDrawer, TransfersDrawerProvider } from "../components/Transfer
 import { Project, createProject, listProjects } from "../lib/api";
 import { humanizeError } from "../lib/humanizeError";
 import { getSessionUser, getSession } from "../lib/auth";
+import { startHostOnlineNotifications } from "../lib/hostNotifications";
 import { listServers, setActiveServerId } from "../lib/servers";
 import {
     GlobalTerminalProvider,
@@ -122,6 +123,10 @@ export default function ProjectShell({ requireProject = false }: Props) {
     const refresh = useCallback(async () => {
         await projectsQuery.refetch();
     }, [projectsQuery]);
+
+    // Browser desktop notifications for host.online events while the
+    // app is open (phase 1; background Web Push is tracked in #442).
+    useEffect(() => startHostOnlineNotifications(), []);
 
     if (!user) return null;
 

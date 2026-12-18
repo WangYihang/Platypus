@@ -59,6 +59,13 @@ export interface PreferenceDefs {
 
     // --- Behaviour
     "ui.confirmDelete": boolean;
+
+    // --- Notifications
+    // Show a browser desktop notification when an approved host comes
+    // online. Only takes effect while a Platypus tab is open and the
+    // browser has granted Notification permission (phase 1; background
+    // Web Push is tracked separately).
+    "notifications.hostOnline": boolean;
 }
 
 const DEFAULTS: PreferenceDefs = {
@@ -80,6 +87,7 @@ const DEFAULTS: PreferenceDefs = {
     "terminal.cursorBlink": true,
     "terminal.scrollback": 5000,
     "ui.confirmDelete": true,
+    "notifications.hostOnline": false,
 };
 
 function storageKey<K extends keyof PreferenceDefs>(k: K): string {

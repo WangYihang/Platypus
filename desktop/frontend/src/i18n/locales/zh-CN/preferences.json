@@ -1,6 +1,12 @@
 {
     "title": "偏好设置",
     "subtitle": "界面相关的个人偏好。仅保存在当前浏览器。",
+    "tabs": {
+        "display": "显示",
+        "terminal": "终端",
+        "behaviour": "行为",
+        "notifications": "通知"
+    },
     "language": {
         "label": "语言",
         "hint": "切换当前浏览器的界面语言。服务器返回的数据和事件载荷不会被翻译。"
@@ -20,6 +26,27 @@
             "table": "表格",
             "topology": "拓扑",
             "sessions": "会话"
+        }
+    },
+    "notifications": {
+        "hostOnline": {
+            "label": "主机上线浏览器通知",
+            "description": "已批准的主机上线时，在桌面弹出包含主机基本信息的通知。仅在当前浏览器中保持 Platypus 页面打开时有效。",
+            "permission": "浏览器权限：{{status}}",
+            "status": {
+                "granted": "已允许",
+                "denied": "已阻止",
+                "default": "未请求",
+                "unsupported": "不支持"
+            },
+            "denied": "浏览器已阻止通知。请在网站设置中允许通知后重试。",
+            "notGranted": "未获得通知权限。",
+            "unsupported": "当前浏览器不支持桌面通知。"
+        },
+        "test": {
+            "label": "测试通知",
+            "description": "发送一条示例通知，确认浏览器能够正常显示。",
+            "button": "发送测试"
         }
     }
 }

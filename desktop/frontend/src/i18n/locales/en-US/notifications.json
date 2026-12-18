@@ -1,0 +1,14 @@
+{
+    "hostOnline": {
+        "title": "Host online: {{host}}",
+        "os": "OS",
+        "user": "User",
+        "ip": "IP",
+        "publicIp": "Public",
+        "location": "Location",
+        "ipPrivate": "private",
+        "ipLoopback": "loopback",
+        "testTitle": "Platypus notifications are working",
+        "testBody": "You will be notified here when a host comes online."
+    }
+}

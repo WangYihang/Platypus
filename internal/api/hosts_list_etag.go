@@ -68,10 +68,12 @@ const HostListNotifyEvent = "hosts.changed"
 
 // HostListNotifier pushes HostListNotifyEvent over the /notify socket
 // whenever a project's host-list ETag changes: a host row or latest
-// scan changed, or a host came online or went offline. It recomputes
-// every project's ETag each interval with two queries, and only while
-// a browser is connected. An event for a project goes only to
-// connections whose user may read that project's host list.
+// scan changed, or a host came online or went offline. It also pushes
+// HostOnlineNotifyEvent (with the host's details) when an approved host
+// transitions offline -> online. It recomputes every project's state
+// each interval with two queries, and only while a browser is
+// connected. An event for a project goes only to connections whose
+// user may read that project's host list.
 type HostListNotifier struct {
 	db       *storage.DB
 	interval time.Duration
@@ -80,7 +82,14 @@ type HostListNotifier struct {
 	// event. Both are the /notify socket's unless a test swaps them.
 	listeners func() int
 	publish   func(projectID string)
-	last      map[string]string
+	// publishOnline sends HostOnlineNotifyEvent for a host that just
+	// transitioned offline -> online. Nil disables transition
+	// notifications (handy in tests that only exercise ETag changes).
+	publishOnline func(projectID string, host *storage.Host, at time.Time)
+	last          map[string]string
+	// online is the previous tick's online host ids per project. A
+	// host in this tick's set but not the previous set came online.
+	online map[string]map[string]bool
 }
 
 // ProjectReadCheck decides whether a principal may read a project;
@@ -99,6 +108,9 @@ func NewHostListNotifier(db *storage.DB, hub *NotifyHub) *HostListNotifier {
 			// database, so its events stay on this replica (#425).
 			hub.PublishLocal(ProjectScope(pid), HostListNotifyEvent, map[string]string{"project_id": pid})
 		},
+		publishOnline: func(pid string, host *storage.Host, at time.Time) {
+			publishHostOnline(hub, pid, host, at)
+		},
 	}
 }
 
@@ -114,6 +126,7 @@ func (n *HostListNotifier) Run(ctx context.Context) {
 			if n.listeners() == 0 {
 				// Nobody listening; start afresh when someone connects.
 				n.last = nil
+				n.online = nil
 				continue
 			}
 			if err := n.tick(ctx); err != nil {
@@ -141,8 +154,16 @@ func (n *HostListNotifier) tick(ctx context.Context) error {
 	}
 	now := n.now()
 	cur := make(map[string]string, len(byProject))
+	curOnline := make(map[string]map[string]bool, len(byProject))
 	for pid, s := range byProject {
 		cur[pid] = hostListETag(revs[pid], s, now)
+		online := make(map[string]bool)
+		for _, h := range s {
+			if hostOnline(h.LastSeenAt, now) {
+				online[h.ID] = true
+			}
+		}
+		curOnline[pid] = online
 	}
 	if n.last != nil {
 		for pid, tag := range cur {
@@ -150,7 +171,42 @@ func (n *HostListNotifier) tick(ctx context.Context) error {
 				n.publish(pid)
 			}
 		}
+		if n.publishOnline != nil {
+			// Sort project and host ids so event order is deterministic
+			// (and tests don't flake).
+			pids := make([]string, 0, len(curOnline))
+			for pid := range curOnline {
+				pids = append(pids, pid)
+			}
+			sort.Strings(pids)
+			for _, pid := range pids {
+				prev := n.online[pid]
+				newIDs := make([]string, 0)
+				for id := range curOnline[pid] {
+					if !prev[id] {
+						newIDs = append(newIDs, id)
+					}
+				}
+				sort.Strings(newIDs)
+				for _, id := range newIDs {
+					host, err := n.db.Hosts().GetByID(ctx, id)
+					if err != nil {
+						log.L.Debug("hosts notifier: load online host failed", "host", id, "error", err.Error())
+						continue
+					}
+					// Pending/rejected hosts are not actually usable
+					// yet (the link handler refuses them) and can show
+					// a recent last_seen_at from enrollment; only
+					// notify for approved, live hosts.
+					if host.ApprovalStatus != storage.HostApprovalApproved || host.ArchivedAt != nil {
+						continue
+					}
+					n.publishOnline(pid, host, now)
+				}
+			}
+		}
 	}
 	n.last = cur
+	n.online = curOnline
 	return nil
 }

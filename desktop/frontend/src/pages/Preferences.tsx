@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -18,6 +19,12 @@ import {
     resetPreference,
     usePreference,
 } from "../lib/preferences";
+import {
+    notificationAvailability,
+    requestNotificationPermission,
+    showTestNotification,
+    type NotificationAvailability,
+} from "../lib/hostNotifications";
 
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -37,10 +44,11 @@ import {
 // rather than under /projects/:slug/settings — switching projects
 // must not reset these, and they don't sync across browsers / devices.
 //
-// Three tabs:
-//   · Display    — UI density, default Fleet view, Activities default range
-//   · Terminal   — xterm font size, cursor blink, scrollback
-//   · Behaviour  — confirmation prompts and other ad-hoc client flags
+// Four tabs:
+//   · Display       — UI density, default Fleet view, Activities default range
+//   · Terminal      — xterm font size, cursor blink, scrollback
+//   · Behaviour     — confirmation prompts and other ad-hoc client flags
+//   · Notifications — browser permission + host-online desktop alerts
 //
 // Every value flows through usePreference / writePreference; no server
 // round-trip. To add a preference: declare it in PreferenceDefs +
@@ -59,9 +67,12 @@ export default function Preferences() {
                         data-testid="preferences-tabs"
                         className="mb-4"
                     >
-                        <TabsTrigger value="display">Display</TabsTrigger>
-                        <TabsTrigger value="terminal">Terminal</TabsTrigger>
-                        <TabsTrigger value="behaviour">Behaviour</TabsTrigger>
+                        <TabsTrigger value="display">{t("tabs.display")}</TabsTrigger>
+                        <TabsTrigger value="terminal">{t("tabs.terminal")}</TabsTrigger>
+                        <TabsTrigger value="behaviour">{t("tabs.behaviour")}</TabsTrigger>
+                        <TabsTrigger value="notifications">
+                            {t("tabs.notifications")}
+                        </TabsTrigger>
                     </TabsList>
                     <TabsContent value="display" className="space-y-4">
                         <DisplayTab />
@@ -71,6 +82,9 @@ export default function Preferences() {
                     </TabsContent>
                     <TabsContent value="behaviour" className="space-y-4">
                         <BehaviourTab />
+                    </TabsContent>
+                    <TabsContent value="notifications" className="space-y-4">
+                        <NotificationsTab />
                     </TabsContent>
                 </Tabs>
             </div>
@@ -243,6 +257,96 @@ function BehaviourTab() {
             </SettingRow>
 
             <ResetRow keys={["ui.confirmDelete"]} />
+        </Card>
+    );
+}
+
+function NotificationsTab() {
+    const { t } = useTranslation("preferences");
+    const [hostOnline, setHostOnline] = usePreference("notifications.hostOnline");
+    const [permission, setPermission] = useState<NotificationAvailability>(() =>
+        notificationAvailability(),
+    );
+
+    // Browser permission lives outside React; re-read it when the user
+    // comes back from the browser's site-settings UI.
+    useEffect(() => {
+        const refresh = () => setPermission(notificationAvailability());
+        window.addEventListener("focus", refresh);
+        document.addEventListener("visibilitychange", refresh);
+        return () => {
+            window.removeEventListener("focus", refresh);
+            document.removeEventListener("visibilitychange", refresh);
+        };
+    }, []);
+
+    const granted = permission === "granted";
+
+    const onToggle = async (next: boolean) => {
+        if (!next) {
+            setHostOnline(false);
+            return;
+        }
+        const result = await requestNotificationPermission();
+        setPermission(result);
+        if (result === "granted") {
+            setHostOnline(true);
+            return;
+        }
+        if (result === "denied") {
+            toast.error(t("notifications.hostOnline.denied"));
+        } else if (result === "unsupported") {
+            toast.error(t("notifications.hostOnline.unsupported"));
+        } else {
+            toast.error(t("notifications.hostOnline.notGranted"));
+        }
+    };
+
+    return (
+        <Card header="Notifications" padding={5}>
+            <SettingRow
+                label={t("notifications.hostOnline.label")}
+                description={
+                    <>
+                        {t("notifications.hostOnline.description")}
+                        <br />
+                        {t("notifications.hostOnline.permission", {
+                            status: t(
+                                `notifications.hostOnline.status.${permission}`,
+                            ),
+                        })}
+                    </>
+                }
+            >
+                <Switch
+                    checked={hostOnline && granted}
+                    disabled={permission === "unsupported"}
+                    onCheckedChange={(v) => {
+                        void onToggle(v);
+                    }}
+                />
+            </SettingRow>
+
+            <SettingRow
+                label={t("notifications.test.label")}
+                description={t("notifications.test.description")}
+            >
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={!hostOnline || !granted}
+                    onClick={() => {
+                        if (!showTestNotification()) {
+                            toast.error(t("notifications.hostOnline.notGranted"));
+                        }
+                    }}
+                >
+                    {t("notifications.test.button")}
+                </Button>
+            </SettingRow>
+
+            <ResetRow keys={["notifications.hostOnline"]} />
         </Card>
     );
 }

@@ -1,0 +1,14 @@
+{
+    "hostOnline": {
+        "title": "主机上线：{{host}}",
+        "os": "操作系统",
+        "user": "用户",
+        "ip": "IP",
+        "publicIp": "公网",
+        "location": "归属地",
+        "ipPrivate": "内网",
+        "ipLoopback": "本机",
+        "testTitle": "Platypus 通知工作正常",
+        "testBody": "有主机上线时，你会在这里收到通知。"
+    }
+}

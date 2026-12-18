@@ -220,8 +220,126 @@ func TestHostListNotifier_PublishesChangedProjects(t *testing.T) {
 	time.Sleep(20 * time.Millisecond)
 	cancel()
 	<-done
-	if n.last != nil || len(published) != 1 {
-		t.Fatalf("idle Run: last=%v published=%v", n.last, published)
+	if n.last != nil || n.online != nil || len(published) != 1 {
+		t.Fatalf("idle Run: last=%v online=%v published=%v", n.last, n.online, published)
+	}
+}
+
+// The notifier emits host.online with the host's details exactly when
+// an approved host moves offline -> online: not on the baseline tick,
+// not for heartbeats while online, not for pending hosts, and once per
+// transition.
+func TestHostListNotifier_PublishesHostOnlineTransition(t *testing.T) {
+	_, db := hostsTestSetup(t)
+	ctx := context.Background()
+	admin := seedUserForAPITest(t, db, "admin", user.RoleAdmin)
+	proj := seedProjectForAPITest(t, db, "prod", admin)
+
+	now := time.Now().UTC()
+	approved, err := db.Hosts().Upsert(ctx, &storage.HostIdentity{
+		ProjectID: proj.ID, MachineID: "m1", Fingerprint: "fp1",
+		Hostname: "alpha", AgentID: "ag-approved",
+		Platform: "ubuntu", PlatformVersion: "24.04", Arch: "amd64",
+		CurrentUser: "root", PrimaryIP: "192.168.1.10",
+		SeenAt:          now,
+		InitialApproval: storage.HostApprovalApproved,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Hosts().Upsert(ctx, &storage.HostIdentity{
+		ProjectID: proj.ID, MachineID: "m2", Fingerprint: "fp2",
+		Hostname: "pending", AgentID: "ag-pending",
+		SeenAt:          now.Add(-2 * hostOnlineWindow),
+		InitialApproval: storage.HostApprovalPending,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	type onlineEvent struct {
+		pid  string
+		host *storage.Host
+		at   time.Time
+	}
+	var events []onlineEvent
+	n := &HostListNotifier{
+		db: db, now: func() time.Time { return now }, listeners: func() int { return 1 },
+		publish: func(string) {},
+		publishOnline: func(pid string, h *storage.Host, at time.Time) {
+			events = append(events, onlineEvent{pid: pid, host: h, at: at})
+		},
+	}
+	tick := func() []onlineEvent {
+		t.Helper()
+		events = nil
+		if err := n.tick(ctx); err != nil {
+			t.Fatal(err)
+		}
+		return events
+	}
+
+	// Baseline: both hosts start online but no transition happened.
+	if got := tick(); len(got) != 0 {
+		t.Fatalf("baseline tick published %+v", got)
+	}
+	// A heartbeat keeps the host online and must not re-notify.
+	if err := db.Hosts().TouchLastSeen(ctx, "ag-approved", now); err != nil {
+		t.Fatal(err)
+	}
+	if got := tick(); len(got) != 0 {
+		t.Fatalf("heartbeat tick published %+v", got)
+	}
+	// Go offline: no online event.
+	offlineAt := now.Add(-2 * hostOnlineWindow)
+	if err := db.Hosts().TouchLastSeen(ctx, "ag-approved", offlineAt); err != nil {
+		t.Fatal(err)
+	}
+	if got := tick(); len(got) != 0 {
+		t.Fatalf("offline tick published %+v", got)
+	}
+	// Pending host "comes online" (e.g. enroll writes last_seen_at):
+	// must not notify.
+	if err := db.Hosts().TouchLastSeen(ctx, "ag-pending", now); err != nil {
+		t.Fatal(err)
+	}
+	if got := tick(); len(got) != 0 {
+		t.Fatalf("pending host tick published %+v", got)
+	}
+	// Approved host reconnects: exactly one event for it.
+	if err := db.Hosts().TouchLastSeen(ctx, "ag-approved", now); err != nil {
+		t.Fatal(err)
+	}
+	got := tick()
+	if len(got) != 1 || got[0].pid != proj.ID || got[0].host.ID != approved.ID || !got[0].at.Equal(now) {
+		t.Fatalf("online transition published %+v; want one event for %s", got, approved.ID)
+	}
+	if got := tick(); len(got) != 0 {
+		t.Fatalf("next tick re-published %+v", got)
+	}
+}
+
+func TestHostOnlinePayload_HasDetailsAndGeoClass(t *testing.T) {
+	host := &storage.Host{
+		ID: "h1", ProjectID: "p1", Hostname: "alpha",
+		ApprovalStatus: storage.HostApprovalApproved,
+		Platform:       "ubuntu", PlatformVersion: "24.04", Arch: "amd64",
+		CurrentUser: "root", PrimaryIP: "192.168.1.10",
+		EgressIP: "203.0.113.7", PublicIPv4: "203.0.113.8",
+	}
+	at := time.Unix(1700000000, 0).UTC()
+	p := hostOnlinePayload(host, at)
+	if p.ProjectID != "p1" || p.HostID != "h1" || p.Hostname != "alpha" ||
+		p.Platform != "ubuntu" || p.PlatformVersion != "24.04" || p.Arch != "amd64" ||
+		p.CurrentUser != "root" || p.PrimaryIP != "192.168.1.10" ||
+		p.EgressIP != "203.0.113.7" || p.PublicIPv4 != "203.0.113.8" ||
+		!p.OnlineAt.Equal(at) {
+		t.Fatalf("payload = %+v", p)
+	}
+	if p.PrimaryIPInfo == nil || !p.PrimaryIPInfo.IsPrivate || p.PrimaryIPInfo.IP != "192.168.1.10" {
+		t.Fatalf("primary ip info = %+v; want private classification", p.PrimaryIPInfo)
+	}
+	if p.PublicIPv4Info == nil || p.PublicIPv4Info.IP != "203.0.113.8" {
+		t.Fatalf("public v4 info = %+v", p.PublicIPv4Info)
 	}
 }
 

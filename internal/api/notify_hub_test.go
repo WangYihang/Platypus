@@ -236,6 +236,14 @@ func tokenID(t *testing.T, raw string) string {
 func notifyProducers(db *storage.DB, hub *NotifyHub) map[string]func(pid string) {
 	return map[string]func(pid string){
 		HostListNotifyEvent: NewHostListNotifier(db, hub).publish,
+		HostOnlineNotifyEvent: func(pid string) {
+			publishHostOnline(hub, pid, &storage.Host{
+				ID:             "h-" + pid,
+				ProjectID:      pid,
+				Hostname:       "host-" + pid,
+				ApprovalStatus: storage.HostApprovalApproved,
+			}, time.Now())
+		},
 		EventTypeFileTransferUpdated: func(pid string) {
 			broadcastTransfer(FileArchiveDeps{Broadcaster: hub}, &storage.FileTransfer{
 				ID: "ft-" + pid, ProjectID: pid, HostID: "h-" + pid, UserID: "someone",
