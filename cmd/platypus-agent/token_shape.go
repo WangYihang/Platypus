@@ -76,6 +76,10 @@ func logInstallTokenShape(logger *slog.Logger, raw string) {
 			slog.Int("length", len(raw)),
 			slog.String("prefix_class", tokenPrefixClass(raw)),
 			slog.Bool("has_dot", strings.Contains(raw, ".")),
+			slog.Int("dot_count", strings.Count(raw, ".")),
+			slog.Int("first_dot_index", strings.Index(raw, ".")),
+			slog.Int("equals_count", strings.Count(raw, "=")),
+			slog.Bool("starts_agent_token_assignment", strings.HasPrefix(raw, "AGENT_TOKEN=")),
 			slog.Bool("has_whitespace", strings.ContainsAny(raw, " \t\r\n")),
 			slog.Bool("has_non_ascii", hasNonASCII(raw)),
 		)
