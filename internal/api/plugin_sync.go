@@ -34,31 +34,72 @@ func chooseCaps(specGrants []agentplugin.CapabilityID, manifestDeclared []agentp
 }
 
 // mandatorySystemPlugins is the set every host gets regardless of the
-// operator's baseline pick. sys-info is here because the host
-// overview page renders blank without it; without sys-info the agent
-// surfaces nothing about itself to the UI.
+// operator's baseline pick. It covers the bundled system plugins that
+// power the host UI out of the box: file browsing/management, shell
+// and process list, host inspection tabs, inventory collectors, and
+// security/config audit. OS-specific entries are filtered by the
+// reconciler using each manifest's os_targets, so Linux, macOS and
+// Windows agents only receive the matching variants (and their shared
+// universal plugins).
 //
 // Mutable from tests via TestMain only — production callers should
 // treat this as a const.
 var mandatorySystemPlugins = []string{
+	// Core host info, inventory and bootstrap persistence.
 	"com.platypus.sys-info",
-	// Collected automatically on every connect so the host page can show
-	// the environment inventory and recorded command history.
 	SysEnvPluginID,
 	SysCommandHistoryPluginID,
-	// Writes the per-host control proof file into the agent user's
-	// home directory on every connect.
 	SysHomeProofPluginID,
-	// Installs/refreshes the @reboot cron job from the bootstrap
-	// command persisted by the agent (Linux hosts).
 	SysCronRebootPluginID,
+
+	// File browsing/management, shell sessions, and process list.
+	"com.platypus.sys-files-read",
+	"com.platypus.sys-files-write",
+	"com.platypus.sys-process",
+	"com.platypus.sys-procs-linux",
+	"com.platypus.sys-procs-darwin",
+	"com.platypus.sys-procs-windows",
+
+	// Host inspection: disks, network, mounts, users, services, cron,
+	// logs, packages, firewall and file capabilities.
+	"com.platypus.sys-disk-linux",
+	"com.platypus.sys-disk-darwin",
+	"com.platypus.sys-disk-windows",
+	"com.platypus.sys-net-linux",
+	"com.platypus.sys-net-darwin",
+	"com.platypus.sys-net-windows",
+	"com.platypus.sys-mounts-linux",
+	"com.platypus.sys-mounts-darwin",
+	"com.platypus.sys-mounts-windows",
+	"com.platypus.sys-users-linux",
+	"com.platypus.sys-users-darwin",
+	"com.platypus.sys-users-windows",
+	"com.platypus.sys-systemd-linux",
+	"com.platypus.sys-services-darwin",
+	"com.platypus.sys-services-windows",
+	"com.platypus.sys-cron-linux",
+	"com.platypus.sys-tasks-windows",
+	"com.platypus.sys-journald-linux",
+	"com.platypus.sys-log-darwin",
+	"com.platypus.sys-log-windows",
+	"com.platypus.sys-pkg-linux",
+	"com.platypus.sys-pkg-darwin",
+	"com.platypus.sys-pkg-windows",
+	"com.platypus.sys-firewall-linux",
+	"com.platypus.sys-firewall-darwin",
+	"com.platypus.sys-firewall-windows",
+	"com.platypus.sys-file-caps-linux",
+
+	// Security scan and configuration audit.
+	"com.platypus.sys-security",
+	"com.platypus.sys-config-audit",
 }
 
 // pluginSyncTimeout caps how long the reconciliation goroutine runs.
-// Generous enough for ~5 plugin installs end-to-end (verify_sig +
+// Generous enough for ~20 plugin installs end-to-end (verify_sig +
 // extract + load) on a slow link, bounded so a wedged agent doesn't
 // keep an orphan goroutine alive indefinitely.
-const pluginSyncTimeout = 2 * time.Minute
+const pluginSyncTimeout = 5 * time.Minute
 
 // systemPluginCatalog is the enumerate-once snapshot of a system
 // bundle: the latest staged version of each plugin, and the publisher

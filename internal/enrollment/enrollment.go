@@ -318,8 +318,8 @@ type RedeemResult struct {
 	// v2 enroll handler stamps the spec onto the host record so
 	// the agent-link reconciler has version + caps + config to
 	// push at connect time. nil when the PAT was minted directly
-	// (no install flow), in which case the host gets only the
-	// mandatory core plugins after reconciliation.
+	// (no install flow), in which case the host gets the default
+	// bundled system plugins after reconciliation.
 	PluginSpecs []storage.PluginSpec
 }
 
@@ -372,8 +372,8 @@ func (s *Service) RedeemEnrollmentToken(ctx context.Context, raw string, rctx Re
 	// Recover the operator's system-plugin allowlist via the install
 	// token that minted this PAT. Best-effort: PATs minted outside the
 	// install flow (admin REST direct mint) won't have a parent row,
-	// in which case the host gets only the mandatory core after
-	// reconciliation.
+	// in which case the host gets the default bundled system plugins
+	// after reconciliation.
 	var pluginSpecs []storage.PluginSpec
 	if installTok, lookupErr := s.db.InstallDownloadTokens().GetByConsumedPATID(ctx, parsed.ID); lookupErr == nil {
 		pluginSpecs = installTok.PluginSpecs

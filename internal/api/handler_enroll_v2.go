@@ -284,8 +284,8 @@ func upsertHostFromEnroll(ctx context.Context, db *storage.DB, redeemed *enrollm
 	// Stamp the operator's system-plugin allowlist onto the row so
 	// the link-handler reconciler can diff against it on every
 	// connect. Skip when no specs were carried (PAT minted
-	// directly, no install flow): the host gets mandatory-core-only
-	// after reconcile.
+	// directly, no install flow): the host gets the default bundled
+	// system plugins after reconcile.
 	if len(redeemed.PluginSpecs) > 0 {
 		if err := db.Hosts().SetPluginSpecs(ctx, host.ID, redeemed.PluginSpecs); err != nil {
 			return fmt.Errorf("set plugin specs: %w", err)

@@ -394,11 +394,8 @@ func TestReconcileSystemPlugins_MissingFromBundleIsLoggedNotFatal(t *testing.T) 
 // usable: a fresh server install (no <data-dir>/system-plugins/
 // override) goes through this exact path on every agent connect.
 //
-// Asserts the mandatory system plugins (sys-info, sys-env-linux,
-// sys-command-history-linux, sys-home-proof, sys-cron-reboot-linux) get installed and no
-// install errors propagate. We don't care about the other plugins for
-// this test — they ride along when an operator's baseline asks for them
-// and are exercised by their own integration tests.
+// Asserts every mandatory system plugin matching the agent's OS gets
+// installed and no install errors propagate.
 //
 // The agent advertises this build's host support. The embedded sys-info
 // (and the Linux collectors / home proof) need host functions such as
@@ -414,16 +411,32 @@ func TestReconcileSystemPlugins_PrebuiltEmbed(t *testing.T) {
 	if err := reconcileSystemPlugins(context.Background(), sess, "agent-1", nil, "linux", "amd64", bundle, gate(currentAdvertisement())); err != nil {
 		t.Fatalf("reconcile against PrebuiltFS: %v", err)
 	}
-	// 1 list + 5 installs (the mandatory entries).
-	if len(sess.calls) != 6 {
-		t.Fatalf("calls = %d (%+v); want list + 5 mandatory installs", len(sess.calls), sess.calls)
-	}
+	// 1 list + 21 installs (universal + linux-targeted mandatory entries).
 	wantIDs := []string{
 		"com.platypus.sys-info",
 		"com.platypus.sys-env-linux",
 		"com.platypus.sys-command-history-linux",
 		"com.platypus.sys-home-proof",
 		"com.platypus.sys-cron-reboot-linux",
+		"com.platypus.sys-files-read",
+		"com.platypus.sys-files-write",
+		"com.platypus.sys-process",
+		"com.platypus.sys-procs-linux",
+		"com.platypus.sys-disk-linux",
+		"com.platypus.sys-net-linux",
+		"com.platypus.sys-mounts-linux",
+		"com.platypus.sys-users-linux",
+		"com.platypus.sys-systemd-linux",
+		"com.platypus.sys-cron-linux",
+		"com.platypus.sys-journald-linux",
+		"com.platypus.sys-pkg-linux",
+		"com.platypus.sys-firewall-linux",
+		"com.platypus.sys-file-caps-linux",
+		"com.platypus.sys-security",
+		"com.platypus.sys-config-audit",
+	}
+	if len(sess.calls) != 1+len(wantIDs) {
+		t.Fatalf("calls = %d (%+v); want list + %d mandatory installs", len(sess.calls), sess.calls, len(wantIDs))
 	}
 	for i, want := range wantIDs {
 		call := sess.calls[i+1]
@@ -436,8 +449,28 @@ func TestReconcileSystemPlugins_PrebuiltEmbed(t *testing.T) {
 	if err := reconcileSystemPlugins(context.Background(), legacy, "agent-1", nil, "linux", "amd64", bundle, gate(nil)); err != nil {
 		t.Fatalf("reconcile (legacy agent): %v", err)
 	}
-	if len(legacy.calls) != 1 || legacy.calls[0].op != "list" {
-		t.Fatalf("legacy agent calls = %+v; want list only (sys-info held back)", legacy.calls)
+	if len(legacy.calls) == 0 || legacy.calls[0].op != "list" {
+		t.Fatalf("legacy agent calls = %+v; want list first", legacy.calls)
+	}
+	for _, call := range legacy.calls[1:] {
+		// Legacy agents lack the host functions these plugins import.
+		if call.pluginID == "com.platypus.sys-info" || call.pluginID == "com.platypus.sys-files-read" {
+			t.Errorf("legacy agent should not receive %s", call.pluginID)
+		}
+	}
+}
+
+// TestMandatorySystemPlugins_Bundled guards against a typo or a
+// missing staged bundle silently degrading the default install set.
+func TestMandatorySystemPlugins_Bundled(t *testing.T) {
+	cat, err := loadSystemPluginCatalog(sysplugins.PrebuiltFS())
+	if err != nil {
+		t.Fatalf("loadSystemPluginCatalog: %v", err)
+	}
+	for _, id := range mandatorySystemPlugins {
+		if _, ok := cat.latestByID[id]; !ok {
+			t.Errorf("mandatory plugin %s missing from embedded system bundle", id)
+		}
 	}
 }
 

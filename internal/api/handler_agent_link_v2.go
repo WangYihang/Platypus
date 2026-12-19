@@ -410,7 +410,7 @@ func (h *AgentLinkHandler) startHostBookkeeping(c *gin.Context, sess *link.Sessi
 	// Fire-and-forget: fetch a fresh SysInfo snapshot and upsert the
 	// host row so the Web UI reflects this reconnect within a few
 	// seconds, then reconcile the agent's installed system plugins
-	// against the host's baseline_plugin_ids ∪ mandatory core. The
+	// against the host's baseline_plugin_ids ∪ mandatory plugins. The
 	// refresh runs first, in the same goroutine: it stores the
 	// agent's plugin-runtime advertisement (#406), and the reconciler
 	// must judge the agent that just connected — e.g. one that was

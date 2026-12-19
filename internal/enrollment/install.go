@@ -162,8 +162,8 @@ type ConsumeResult struct {
 	ProjectID      string
 	// PluginSpecs surfaces the operator's chosen baseline back to
 	// the consume path so the host writer can stamp version +
-	// caps + config onto the host record. Empty means "agent runs
-	// with mandatory core only" (sys-info + inventory collectors).
+	// caps + config onto the host record. Empty means the agent
+	// falls back to the default bundled system plugin set.
 	PluginSpecs []storage.PluginSpec
 }
 

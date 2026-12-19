@@ -56,10 +56,9 @@ interface Props {
 // flow, never the install bundle.
 //
 // Contract:
-//   - Defaults to nothing selected. The requirements thread asked
-//     for "minimal default + operator opts in", so we never
-//     pre-select anything (the agent's mandatory-core merge in
-//     cmd/platypus-agent picks up sys-info regardless).
+//   - Defaults to nothing selected. The server's mandatory system
+//     plugins are installed on every host regardless of this picker;
+//     selections here only add extra baseline intent.
 //   - Selection is just a list of plugin IDs; the install bundle
 //     carries them forward and the agent's allowlist filter applies
 //     at first boot.
@@ -227,7 +226,7 @@ export default function BaselinePluginsStep({ value, onChange }: Props) {
             </ScrollArea>
             <p style={{ fontSize: 11, color: palette.textMuted, margin: 0 }}>
                 {selected.length === 0
-                    ? "No baseline plugins selected — agent will boot empty."
+                    ? "No extra baseline plugins selected — mandatory system plugins are still installed."
                     : `${selected.length} plugin${selected.length === 1 ? "" : "s"} selected.`}
             </p>
         </div>

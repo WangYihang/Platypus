@@ -1044,8 +1044,8 @@ func nullIfUint32(n uint32) any {
 // SetPluginSpecs persists the operator-chosen baseline as
 // PluginSpec rows. Preserves version + granted_capabilities +
 // config_overrides + schema_version per entry. Empty slice clears
-// the column to "" (the reconciler then installs only the
-// mandatory core).
+// the column to "" (the reconciler then installs the default
+// bundled system plugins).
 func (r *HostRepo) SetPluginSpecs(ctx context.Context, hostID string, specs []PluginSpec) error {
 	encoded, err := EncodePluginSpecs(specs)
 	if err != nil {

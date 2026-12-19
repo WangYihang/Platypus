@@ -71,9 +71,8 @@ type issueInstallRequest struct {
 	// config_overrides + schema_version; the install bundle
 	// passes this through unchanged so the agent's reconciler can
 	// install each plugin with the operator's full deployment
-	// intent on first boot. Empty = the agent boots with only its
-	// mandatory core plugin set (sys-info + inventory collectors), the secure-by-default
-	// the enroll wizard ships.
+	// intent on first boot. Empty = the agent boots with the default
+	// bundled system plugins (platform-filtered).
 	PluginSpecs []storage.PluginSpec `json:"plugin_specs,omitempty"`
 	// AutoApprove pre-authorizes the host that redeems this install
 	// link — the host enrolls straight to `approved` without a
