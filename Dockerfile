@@ -96,6 +96,7 @@ RUN mkdir -p /out/data
 
 # Stage 2: Server runtime
 FROM gcr.io/distroless/static-debian13:nonroot AS server
+LABEL org.opencontainers.image.source="https://github.com/WangYihang/Platypus"
 WORKDIR /app
 COPY --from=builder /out/platypus-server /usr/local/bin/platypus-server
 # ip2region xdb at <exec dir>/data/ — first hit in the runtime
@@ -113,6 +114,7 @@ ENTRYPOINT ["/usr/local/bin/platypus-server"]
 
 # Stage 3: Agent runtime
 FROM gcr.io/distroless/static-debian13:nonroot AS agent
+LABEL org.opencontainers.image.source="https://github.com/WangYihang/Platypus"
 WORKDIR /app
 COPY --from=builder /out/platypus-agent /usr/local/bin/platypus-agent
 USER nonroot:nonroot
