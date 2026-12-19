@@ -55,6 +55,7 @@ ARG VERSION=
 ARG COMMIT=
 ARG DATE=
 ARG RELEASE_PUBKEY_B64=
+ARG RELEASE_SIGNED=0
 # Agent binaries embedded in every server image so an amd64 server can
 # bootstrap arm64 hosts and vice versa, plus macOS/Windows targets over
 # the tunnel. Override with a space-separated os/arch list to include
@@ -115,6 +116,24 @@ RUN set -eu; \
     printf '{"version":"%s","channel":"stable","released_at":"%s","artifacts":[%s]}' \
       "$relver" "$released_at" "$artifacts" \
       > /out/data/releases/manifest/stable.json
+
+# Sign the embedded release manifest with the release key supplied as
+# a BuildKit secret (scripts/release.sh passes it; it is never copied
+# into a layer). Agents verify this signature before self-upgrading, so
+# an unsigned tree would make the embedded agents unusable. A plain
+# build without the secret drops the tree instead, letting the server
+# fall back to the GitHub Release manifest.
+RUN --mount=type=secret,id=release_signing_key \
+    set -eu; \
+    if [ "$RELEASE_SIGNED" = 1 ]; then \
+      [ -s /run/secrets/release_signing_key ] || { echo "RELEASE_SIGNED=1 but release_signing_key secret is missing" >&2; exit 1; }; \
+      [ -n "$RELEASE_PUBKEY_B64" ] || { echo "RELEASE_SIGNED=1 but RELEASE_PUBKEY_B64 is empty" >&2; exit 1; }; \
+      go run ./scripts/release_tool sign-manifest \
+        -secret /run/secrets/release_signing_key \
+        -manifest /out/data/releases/manifest/stable.json; \
+    else \
+      rm -rf /out/data/releases; \
+    fi
 
 # Empty dir baked into the server image so a fresh `platypus_data`
 # named volume mounted at /app/data inherits 65532:65532 from the

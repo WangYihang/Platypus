@@ -57,6 +57,36 @@ func TestCheckPairMismatch(t *testing.T) {
 	}
 }
 
+func TestSignManifest(t *testing.T) {
+	dir := t.TempDir()
+	secret, pub := filepath.Join(dir, "s"), filepath.Join(dir, "p")
+	if err := keygen(secret, pub, &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	manifestPath := filepath.Join(dir, "stable.json")
+	data := []byte(`{"version":"v2.0.0-rc.1","artifacts":[]}`)
+	if err := os.WriteFile(manifestPath, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := run([]string{"sign-manifest", "-secret", secret, "-manifest", manifestPath}); err != nil {
+		t.Fatalf("sign-manifest: %v", err)
+	}
+	gotSig, err := os.ReadFile(manifestPath + releases.SignatureSuffix)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := loadPub(pub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := releases.Verify(key, data, gotSig); err != nil {
+		t.Fatalf("manifest signature: %v", err)
+	}
+	if err := run([]string{"sign-manifest", "-secret", secret}); err == nil {
+		t.Fatal("missing -manifest accepted")
+	}
+}
+
 func TestParseAgentAsset(t *testing.T) {
 	cases := map[string][2]string{
 		"platypus-agent_linux_amd64":       {"linux", "amd64"},

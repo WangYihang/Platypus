@@ -142,6 +142,8 @@ build_images() {
       --build-arg "COMMIT=$commit"
       --build-arg "DATE=$date"
       --build-arg "RELEASE_PUBKEY_B64=$RELEASE_PUBKEY_B64"
+      --build-arg "RELEASE_SIGNED=1"
+      --secret "id=release_signing_key,src=$RELEASE_SIGNING_KEY"
       --label "org.opencontainers.image.source=https://github.com/WangYihang/Platypus"
       --label "org.opencontainers.image.version=$VERSION"
       --label "org.opencontainers.image.revision=$commit"

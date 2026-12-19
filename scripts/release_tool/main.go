@@ -4,6 +4,7 @@
 //	go run ./scripts/release_tool keygen   [-secret PATH] [-pub PATH]
 //	go run ./scripts/release_tool check    [-secret PATH] [-pub PATH]
 //	go run ./scripts/release_tool sign-release -secret PATH -checksums dist/checksums.txt -version vX.Y.Z
+//	go run ./scripts/release_tool sign-manifest -secret PATH -manifest PATH
 //	go run ./scripts/release_tool verify   [-pub PATH] -dir dist [-extra internal/ipinfo/data]
 //
 // keygen mints the dedicated Ed25519 release key: the secret (PKCS#8
@@ -15,6 +16,12 @@
 // manifest the server's Distributor serves, listing every
 // platypus-agent_<os>_<arch> binary in checksums.txt) and signs it as
 // agent-manifest.json.sig. Signatures are 64 raw bytes.
+//
+// sign-manifest signs an existing manifest (e.g. the server image's
+// embedded release manifest) and writes <manifest>.sig. The Dockerfile
+// runs it with the release key mounted as a BuildKit secret, so the
+// self-contained agent tree in the image is signed by the same key as
+// the GitHub Release.
 //
 // verify checks both signatures and that a file with each sha256 listed
 // in checksums.txt exists (goreleaser keeps binaries in per-build
@@ -42,12 +49,13 @@ func main() {
 
 func run(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: release_tool keygen|check|sign-release|verify [flags]")
+		return errors.New("usage: release_tool keygen|check|sign-release|sign-manifest|verify [flags]")
 	}
 	fs := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	secret := fs.String("secret", defaultSecret, "release signing secret (PKCS#8 PEM)")
 	pub := fs.String("pub", defaultPub, "release public key (base64)")
 	checksums := fs.String("checksums", "", "goreleaser checksums.txt to sign")
+	manifestPath := fs.String("manifest", "", "human-readable server manifest to sign (sign-manifest)")
 	version := fs.String("version", "", "release version (vX.Y.Z[-pre])")
 	channel := fs.String("channel", "stable", "channel named in the agent manifest")
 	dir := fs.String("dir", "dist", "directory holding the release assets")
@@ -62,6 +70,8 @@ func run(args []string) error {
 		return checkPair(*secret, *pub)
 	case "sign-release":
 		return signRelease(*secret, *checksums, *version, *channel)
+	case "sign-manifest":
+		return signManifest(*secret, *manifestPath)
 	case "verify":
 		return verifyRelease(*pub, *dir, os.Stdout, *extra)
 	}

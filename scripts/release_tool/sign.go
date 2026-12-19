@@ -71,6 +71,25 @@ func writeSig(priv ed25519.PrivateKey, path string, data []byte) error {
 	return os.WriteFile(path+releases.SignatureSuffix, ed25519.Sign(priv, data), 0o644) //nolint:gosec // G306: a release asset
 }
 
+// signManifest signs an already-written manifest in place, producing
+// <manifest>.sig. Used by the server image build for its embedded
+// release tree; the secret arrives as a BuildKit mount and never lands
+// in a layer.
+func signManifest(secretPath, manifestPath string) error {
+	if manifestPath == "" {
+		return errors.New("sign-manifest needs -manifest")
+	}
+	priv, err := loadSecret(secretPath)
+	if err != nil {
+		return err
+	}
+	data, err := os.ReadFile(manifestPath) //nolint:gosec // G304: build-time manifest path
+	if err != nil {
+		return err
+	}
+	return writeSig(priv, manifestPath, data)
+}
+
 // agentManifest lists the platypus-agent_<os>_<arch>[.exe] binaries of
 // sums. goreleaser keeps each binary in its build directory under dir
 // and only names it at upload, so files are found by content.
