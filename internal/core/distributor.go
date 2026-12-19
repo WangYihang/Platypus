@@ -471,8 +471,14 @@ func renderInstallScriptForPlatforms(r *enrollment.ConsumeResult, pins installPi
 		"chmod 700 \"$BIN\"",
 		// exec replaces the shell, so the EXIT trap would not run.
 		"if [ -n \"$CA_FILE\" ]; then rm -f \"$CA_FILE\"; fi",
-		// Single --server flag carries host:port, token stays positional.
-		"exec \"$BIN\" --server \"$AGENT_HOST:$AGENT_PORT\" --server-key \"$AGENT_SERVER_KEY\" \"$AGENT_TOKEN\"",
+		// Pass bootstrap values through the agent's supported env vars
+		// instead of positional argv. This avoids CLI arg-parsing quirks
+		// on constrained shells and keeps the PAT out of `ps` output;
+		// the agent clears the token env var right after parsing.
+		"export PLATYPUS_SERVER=\"$AGENT_HOST:$AGENT_PORT\"",
+		"export PLATYPUS_SERVER_KEY=\"$AGENT_SERVER_KEY\"",
+		"export PLATYPUS_INSTALL_TOKEN=\"$AGENT_TOKEN\"",
+		"exec \"$BIN\"",
 	)
 	return strings.Join(lines, "\n") + "\n"
 }

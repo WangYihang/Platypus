@@ -34,6 +34,11 @@ func main() {
 		printUsage(err)
 		os.Exit(1)
 	}
+	// The bootstrap script passes the install token via env; clear it
+	// as soon as options are parsed so child processes spawned through
+	// plugins cannot inherit it. The parsed opts.Token remains usable
+	// for enrollment/retry.
+	_ = os.Unsetenv(options.EnvInstallToken)
 	hostname, _ := os.Hostname()
 	logger, logShipper := setupLogging(opts.LogFormat, hostname)
 

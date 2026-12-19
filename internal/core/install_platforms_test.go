@@ -247,6 +247,10 @@ done
   printf 'echo "DOWNLOAD_URL=%s"\n' "$url"
   printf 'echo "DOWNLOAD_OUT=%s"\n' "$out"
   printf 'printf "AGENT_ARGS=%%s\\n" "$*"\n'
+  printf 'printf "AGENT_ARG_COUNT=%%s\\n" "$#"\n'
+  printf 'printf "AGENT_SERVER=%%s\\n" "$PLATYPUS_SERVER"\n'
+  printf 'printf "AGENT_SERVER_KEY=%%s\\n" "$PLATYPUS_SERVER_KEY"\n'
+  printf 'printf "AGENT_TOKEN=%%s\\n" "$PLATYPUS_INSTALL_TOKEN"\n'
 } > "$out"
 `)
 	return binDir

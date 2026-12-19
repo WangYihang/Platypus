@@ -28,11 +28,42 @@ func TestRenderInstallScript_PinsServerKey(t *testing.T) {
 	if !strings.Contains(got, "AGENT_SERVER_KEY='"+testServerKey+"'") {
 		t.Errorf("script does not embed the server key\n%s", got)
 	}
-	if !strings.Contains(got, `--server-key "$AGENT_SERVER_KEY"`) {
-		t.Errorf("script does not pass --server-key to the agent\n%s", got)
+	for _, want := range []string{
+		`export PLATYPUS_SERVER="$AGENT_HOST:$AGENT_PORT"`,
+		`export PLATYPUS_SERVER_KEY="$AGENT_SERVER_KEY"`,
+		`export PLATYPUS_INSTALL_TOKEN="$AGENT_TOKEN"`,
+		"exec \"$BIN\"",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("script missing %q\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, `exec "$BIN" `) {
+		t.Errorf("script passes bootstrap values on the agent argv\n%s", got)
 	}
 	if strings.Contains(got, "PLATYPUS_PROJECT_CA") {
 		t.Errorf("script still references the retired PLATYPUS_PROJECT_CA\n%s", got)
+	}
+}
+
+func TestRenderInstallScript_BootstrapViaEnv(t *testing.T) {
+	binDir := prepareFakeScriptEnv(t)
+	script := renderInstallScript(testConsume(), installPins{ServerKey: testServerKey}, "distributor.example.com", false)
+	out, err := runGeneratedScript(t, script, binDir, map[string]string{
+		"FAKE_UNAME_S": "Linux", "FAKE_UNAME_M": "x86_64",
+	})
+	if err != nil {
+		t.Fatalf("script failed: %v\n%s", err, out)
+	}
+	for _, want := range []string{
+		"AGENT_ARG_COUNT=0",
+		"AGENT_SERVER=agent.example.com:13337",
+		"AGENT_SERVER_KEY=" + testServerKey,
+		"AGENT_TOKEN=plt_id.secret",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("stub output missing %q\n%s", want, out)
+		}
 	}
 }
 
