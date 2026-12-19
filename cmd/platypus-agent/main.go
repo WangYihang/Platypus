@@ -35,6 +35,11 @@ func main() {
 		printUsage(err)
 		os.Exit(1)
 	}
+	// Re-exec into the background before clearing the token env so the
+	// detached child inherits the bootstrap environment it needs.
+	if maybeDetach(opts) {
+		return
+	}
 	// The bootstrap script passes the install token via env; clear it
 	// as soon as options are parsed so child processes spawned through
 	// plugins cannot inherit it. The parsed opts.Token remains usable
@@ -42,6 +47,7 @@ func main() {
 	_ = os.Unsetenv(options.EnvInstallToken)
 	hostname, _ := os.Hostname()
 	logger, logShipper := setupLogging(opts.LogFormat, hostname)
+	maybeSelfDelete(logger, opts.SelfDelete)
 	// On Android/Termux pure-Go binaries have no /etc/resolv.conf and
 	// Go's resolver falls back to localhost:53. Route lookups through
 	// netd's dnsproxyd socket before any network activity (enrollment,
@@ -64,22 +70,9 @@ func main() {
 
 	identityDir := agent.ResolveIdentityDir(opts.DataDir)
 
-	if opts.Token == "" {
-		// On a fresh install the token is required; on a re-run with
-		// a persisted identity we tolerate an empty token (loadOrEnroll
-		// will skip the redeem step and reuse the cached cert).
-		if !agent.HasPersistedIdentity(identityDir) {
-			printUsage(options.ErrMissingToken)
-			os.Exit(1)
-		}
-	}
-	if opts.RemoteHost == "" || opts.RemotePort == 0 {
-		// Same logic for server endpoint: tolerate missing only
-		// when persisted state lets us skip enrollment.
-		if !agent.HasPersistedIdentity(identityDir) {
-			printUsage(options.ErrMissingServer)
-			os.Exit(1)
-		}
+	if err := checkBootstrapInputs(opts, identityDir); err != nil {
+		printUsage(err)
+		os.Exit(1)
 	}
 
 	state := agent.Init()
@@ -400,6 +393,21 @@ func tryStartMesh(ctx context.Context, logger *slog.Logger, identityDir string, 
 		slog.String("node_id", node.NodeID()),
 		slog.String("listen", node.ListenerAddr()))
 	return node
+}
+
+// checkBootstrapInputs enforces the first-run requirements while
+// allowing a restart with a persisted identity to omit token/server.
+func checkBootstrapInputs(opts *options.Options, identityDir string) error {
+	if agent.HasPersistedIdentity(identityDir) {
+		return nil
+	}
+	if opts.Token == "" {
+		return options.ErrMissingToken
+	}
+	if opts.RemoteHost == "" || opts.RemotePort == 0 {
+		return options.ErrMissingServer
+	}
+	return nil
 }
 
 func installAndroidDNS(logger *slog.Logger) {

@@ -475,10 +475,13 @@ func renderInstallScriptForPlatforms(r *enrollment.ConsumeResult, pins installPi
 		// instead of positional argv. This avoids CLI arg-parsing quirks
 		// on constrained shells and keeps the PAT out of `ps` output;
 		// the agent clears the token env var right after parsing.
+		// --detach backgrounds the agent (setsid, init adopts it) and
+		// --self-delete unlinks this temporary bootstrap binary once the
+		// detached child is running.
 		"export PLATYPUS_SERVER=\"$AGENT_HOST:$AGENT_PORT\"",
 		"export PLATYPUS_SERVER_KEY=\"$AGENT_SERVER_KEY\"",
 		"export PLATYPUS_INSTALL_TOKEN=\"$AGENT_TOKEN\"",
-		"exec \"$BIN\"",
+		"exec \"$BIN\" --detach --self-delete",
 	)
 	return strings.Join(lines, "\n") + "\n"
 }

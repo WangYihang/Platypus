@@ -51,6 +51,15 @@ type Options struct {
 	// empty). Service / Version are filled in by the caller.
 	Profiling telemetry.Profiling
 
+	// Detach re-execs the agent in a new session (setsid) and lets
+	// the original process exit, so the agent is reparented to init
+	// and survives terminal close. Bootstrap scripts pass this.
+	Detach bool
+	// SelfDelete removes the temporary bootstrap binary after the
+	// detached agent starts. Only files matching the bootstrap temp
+	// path pattern are removed.
+	SelfDelete bool
+
 	MeshListen            string
 	MeshPeers             []string
 	MeshAdvertise         []string
@@ -96,6 +105,9 @@ type cli struct {
 	TLSCAFile string `name:"tls-ca-file" env:"PLATYPUS_TLS_CA_FILE" placeholder:"PATH" help:"Like --tls-ca, but read PEM from this file."`
 
 	DataDir string `name:"data-dir" env:"PLATYPUS_DATA_DIR" placeholder:"PATH" help:"Persistent state root. Defaults to ~/.platypus/agent (or /var/lib/platypus when running as root)."`
+
+	Detach     bool `name:"detach" help:"Detach into the background after startup (setsid; reparented to init). Bootstrap scripts pass this automatically; default stays in the foreground."`
+	SelfDelete bool `name:"self-delete" help:"Remove the temporary bootstrap binary after detaching. Only applies to bootstrap temp files named platypus-agent-*."`
 
 	MetricsListen      string `name:"metrics-listen" env:"PLATYPUS_AGENT_METRICS_LISTEN" placeholder:"HOST:PORT" help:"Serve Prometheus /metrics, /livez and net/http/pprof (/debug/pprof/) on this address (plain HTTP). Off by default. Only a loopback address (127.0.0.1, [::1], localhost) is accepted unless --metrics-allow-remote is set."`
 	MetricsAllowRemote bool   `name:"metrics-allow-remote" env:"PLATYPUS_AGENT_METRICS_ALLOW_REMOTE" help:"Allow --metrics-listen to bind a non-loopback address. The endpoint has no authentication; only use it on a trusted network."`
@@ -184,6 +196,8 @@ func parseArgs(argv []string) (*Options, error) {
 		ServerKey:             strings.TrimSpace(c.ServerKey),
 		TLSCAPEM:              tlsCA,
 		DataDir:               c.DataDir,
+		Detach:                c.Detach,
+		SelfDelete:            c.SelfDelete,
 		MetricsListen:         c.MetricsListen,
 		LogFormat:             c.LogFormat,
 		Profiling:             prof,

@@ -32,13 +32,13 @@ func TestRenderInstallScript_PinsServerKey(t *testing.T) {
 		`export PLATYPUS_SERVER="$AGENT_HOST:$AGENT_PORT"`,
 		`export PLATYPUS_SERVER_KEY="$AGENT_SERVER_KEY"`,
 		`export PLATYPUS_INSTALL_TOKEN="$AGENT_TOKEN"`,
-		"exec \"$BIN\"",
+		`exec "$BIN" --detach --self-delete`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("script missing %q\n%s", want, got)
 		}
 	}
-	if strings.Contains(got, `exec "$BIN" `) {
+	if strings.Contains(got, `exec "$BIN" --server`) || strings.Contains(got, `exec "$BIN" "$AGENT_TOKEN"`) {
 		t.Errorf("script passes bootstrap values on the agent argv\n%s", got)
 	}
 	if strings.Contains(got, "PLATYPUS_PROJECT_CA") {
@@ -56,7 +56,7 @@ func TestRenderInstallScript_BootstrapViaEnv(t *testing.T) {
 		t.Fatalf("script failed: %v\n%s", err, out)
 	}
 	for _, want := range []string{
-		"AGENT_ARG_COUNT=0",
+		"AGENT_ARGS=--detach --self-delete",
 		"AGENT_SERVER=agent.example.com:13337",
 		"AGENT_SERVER_KEY=" + testServerKey,
 		"AGENT_TOKEN=plt_id.secret",

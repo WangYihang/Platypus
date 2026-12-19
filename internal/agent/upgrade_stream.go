@@ -481,6 +481,9 @@ func ResolveBinaryPath() (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// Linux appends " (deleted)" to /proc/self/exe after a self-delete;
+	// strip it so a later upgrade targets the original path.
+	exe = strings.TrimSuffix(exe, " (deleted)")
 	resolved, err := filepath.EvalSymlinks(exe)
 	if err != nil {
 		// EvalSymlinks fails when the target doesn't exist; that
