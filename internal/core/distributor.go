@@ -435,6 +435,7 @@ func renderInstallScriptForPlatforms(r *enrollment.ConsumeResult, pins installPi
 		"# This script is for one-shot enrollment; the download token is",
 		"# burnt on first successful hit.",
 		"set -eu",
+		"umask 077",
 		"AGENT_HOST=" + shellQuote(host),
 		"AGENT_PORT=" + shellQuote(port),
 		"AGENT_TOKEN=" + shellQuote(r.PATPlaintext),
@@ -467,7 +468,7 @@ func renderInstallScriptForPlatforms(r *enrollment.ConsumeResult, pins installPi
 		// server serves its own certificate or sits behind a proxy
 		// with a public one. Both are verified connections.
 		"download_with_fallback "+url+" \"$BIN\" || { [ \"$TLS_MODE\" = ca ] && echo 'platypus: retrying the download with the system trust store' >&2 && TLS_MODE=system && download_with_fallback "+url+" \"$BIN\"; }",
-		"chmod +x \"$BIN\"",
+		"chmod 700 \"$BIN\"",
 		// exec replaces the shell, so the EXIT trap would not run.
 		"if [ -n \"$CA_FILE\" ]; then rm -f \"$CA_FILE\"; fi",
 		// Single --server flag carries host:port, token stays positional.
@@ -478,23 +479,28 @@ func renderInstallScriptForPlatforms(r *enrollment.ConsumeResult, pins installPi
 
 // posixTempDirSetup picks a usable directory for the downloaded
 // binary and any temporary CA bundle. Android/Termux has no usable
-// /tmp: $TMPDIR (when set) and $PREFIX/tmp are tried first, while
-// desktop/BSD hosts fall back to /tmp, /var/tmp, $HOME and cwd. Each
-// candidate must pass a real mktemp probe, since a directory can be
-// writable yet still reject file creation (mount policy, SELinux, ...).
+// /tmp: $TMPDIR (when set) is tried first, then /tmp and /var/tmp,
+// then Termux's $PREFIX/tmp and finally $HOME. Never falls back to
+// cwd because it may be a shared directory without sticky bit. Each
+// candidate must pass a real mktemp + noexec probe: a directory can
+// be writable yet still reject file creation or execution (mount
+// policy, SELinux, ...).
 var posixTempDirSetup = []string{
 	"platypus_pick_tmp_dir() {",
-	"  for _d in \"${TMPDIR:-}\" \"${PREFIX:+$PREFIX/tmp}\" /tmp /var/tmp \"${HOME:-}\" .; do",
+	"  for _d in \"${TMPDIR:-}\" /tmp /var/tmp \"${PREFIX:+$PREFIX/tmp}\" \"${HOME:-}\"; do",
 	"    [ -n \"$_d\" ] && [ -d \"$_d\" ] && [ -w \"$_d\" ] && [ -x \"$_d\" ] || continue",
 	"    _probe=$(mktemp \"$_d/platypus-probe-XXXXXX\" 2>/dev/null) || continue",
+	"    if printf '#!/bin/sh\\nexit 0\\n' >\"$_probe\" 2>/dev/null && chmod 700 \"$_probe\" 2>/dev/null && \"$_probe\" 2>/dev/null; then",
+	"      rm -f \"$_probe\"",
+	"      TMP_DIR=\"$_d\"",
+	"      return 0",
+	"    fi",
 	"    rm -f \"$_probe\"",
-	"    TMP_DIR=\"$_d\"",
-	"    return 0",
 	"  done",
 	"  return 1",
 	"}",
 	"if ! platypus_pick_tmp_dir; then",
-	"  echo 'platypus: no writable temporary directory; set TMPDIR' >&2",
+	"  echo 'platypus: no usable temporary directory; set TMPDIR' >&2",
 	"  exit 1",
 	"fi",
 }

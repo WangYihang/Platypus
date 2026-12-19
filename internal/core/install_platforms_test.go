@@ -192,6 +192,27 @@ func writeExecutable(t *testing.T, dir, name, body string) {
 // network or executing a real agent binary. The fake curl writes a
 // tiny agent stub that prints the URL it downloaded from and the args
 // it was exec'd with.
+// installFakeMktemp wraps the real mktemp so tests can make chosen
+// candidate directories reject temp-file creation, simulating systems
+// where permission bits look writable but mktemp/noexec still fails.
+func installFakeMktemp(t *testing.T, binDir string, denyPrefixes ...string) {
+	t.Helper()
+	realMktemp, err := exec.LookPath("mktemp")
+	if err != nil {
+		t.Skip("mktemp not available")
+	}
+	var b strings.Builder
+	b.WriteString("#!/bin/sh\n")
+	b.WriteString("case \"$1\" in\n")
+	for _, prefix := range denyPrefixes {
+		prefix = strings.TrimSuffix(prefix, "/") + "/platypus-"
+		b.WriteString("  " + shellQuote(prefix) + "*) exit 1 ;;\n")
+	}
+	b.WriteString("esac\n")
+	b.WriteString("exec " + shellQuote(realMktemp) + " \"$@\"\n")
+	writeExecutable(t, binDir, "mktemp", b.String())
+}
+
 func prepareFakeScriptEnv(t *testing.T) string {
 	t.Helper()
 	binDir := t.TempDir()
@@ -246,6 +267,8 @@ func runGeneratedScript(t *testing.T, script, binDir string, env map[string]stri
 	drop := map[string]bool{
 		"PATH":                 true,
 		"PREFIX":               true,
+		"TMPDIR":               true,
+		"HOME":                 true,
 		"TERMUX_VERSION":       true,
 		"ANDROID_ROOT":         true,
 		"ANDROID_DATA":         true,
@@ -337,6 +360,7 @@ func TestRenderInstallScript_PlatformMatrix(t *testing.T) {
 			env := map[string]string{
 				"FAKE_UNAME_M": archUname[target.Arch],
 			}
+			runBinDir := binDir
 			prefix := ""
 			if target.OS == "android" {
 				env["FAKE_UNAME_S"] = "Linux"
@@ -347,10 +371,12 @@ func TestRenderInstallScript_PlatformMatrix(t *testing.T) {
 				env["PREFIX"] = prefix
 				env["TERMUX_VERSION"] = "0.118.1"
 				env["TMPDIR"] = filepath.Join(t.TempDir(), "missing")
+				runBinDir = prepareFakeScriptEnv(t)
+				installFakeMktemp(t, runBinDir, "/tmp", "/var/tmp")
 			} else {
 				env["FAKE_UNAME_S"] = unameOS[target.OS]
 			}
-			out, err := runGeneratedScript(t, script, binDir, env)
+			out, err := runGeneratedScript(t, script, runBinDir, env)
 			if err != nil {
 				t.Fatalf("script failed: %v\n%s", err, out)
 			}
@@ -376,8 +402,19 @@ func TestRenderInstallScript_PlatformMatrix(t *testing.T) {
 // when the directory permission bits look writable.
 func TestRenderInstallScript_TempDirFallbacks(t *testing.T) {
 	script := renderInstallScript(testConsume(), testPinsWithCA, "distributor.example.com", false)
-	if !strings.Contains(script, "platypus_pick_tmp_dir()") || !strings.Contains(script, "/var/tmp") {
-		t.Fatalf("script missing probed temp-dir setup:\n%s", script)
+	for _, want := range []string{
+		"umask 077",
+		`chmod 700 "$BIN"`,
+		"platypus_pick_tmp_dir()",
+		`for _d in "${TMPDIR:-}" /tmp /var/tmp "${PREFIX:+$PREFIX/tmp}" "${HOME:-}"; do`,
+		`"$_probe" 2>/dev/null`,
+	} {
+		if !strings.Contains(script, want) {
+			t.Fatalf("script missing %q:\n%s", want, script)
+		}
+	}
+	if strings.Contains(script, `"${HOME:-}" .;`) {
+		t.Fatalf("script must not fall back to current directory:\n%s", script)
 	}
 	prefix := filepath.Join(t.TempDir(), "usr")
 	prefixTmp := filepath.Join(prefix, "tmp")
@@ -403,6 +440,7 @@ func TestRenderInstallScript_TempDirFallbacks(t *testing.T) {
 
 	t.Run("PREFIX tmp fallback", func(t *testing.T) {
 		binDir := prepareFakeScriptEnv(t)
+		installFakeMktemp(t, binDir, "/tmp", "/var/tmp")
 		out, err := runGeneratedScript(t, script, binDir, map[string]string{
 			"FAKE_UNAME_S": "Linux", "FAKE_UNAME_M": "x86_64",
 			"TMPDIR": filepath.Join(t.TempDir(), "missing"), "PREFIX": prefix, "HOME": home,
@@ -416,17 +454,9 @@ func TestRenderInstallScript_TempDirFallbacks(t *testing.T) {
 	})
 
 	t.Run("mktemp probe failure falls through", func(t *testing.T) {
-		realMktemp, err := exec.LookPath("mktemp")
-		if err != nil {
-			t.Skip("mktemp not available")
-		}
 		binDir := prepareFakeScriptEnv(t)
 		badTmp := t.TempDir()
-		writeExecutable(t, binDir, "mktemp", "#!/bin/sh\n"+
-			"case \"$1\" in\n"+
-			"  "+badTmp+"/*) echo 'mktemp: denied' >&2; exit 1 ;;\n"+
-			"esac\n"+
-			"exec "+realMktemp+" \"$@\"\n")
+		installFakeMktemp(t, binDir, badTmp, "/tmp", "/var/tmp")
 		out, err := runGeneratedScript(t, script, binDir, map[string]string{
 			"FAKE_UNAME_S": "Linux", "FAKE_UNAME_M": "x86_64",
 			"TMPDIR": badTmp, "PREFIX": prefix, "HOME": home,
