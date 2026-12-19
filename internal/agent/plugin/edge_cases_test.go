@@ -78,6 +78,43 @@ func TestEdge_VersionMismatchTriggersReinstall(t *testing.T) {
 	}
 }
 
+// ---- publisher persistence across restart -------------------------
+
+func TestEdge_InstallPersistsPublisherKeyAcrossRestart(t *testing.T) {
+	root := t.TempDir()
+	paths := NewPaths(root)
+	sk, pk, _ := GenerateKeyPair()
+	const id = "com.example.restart"
+	manifest := installManifestFor(id, "1.0.0", HumanKeyID(pk))
+	sig, _ := Sign(sk, edgeNoopWasm, DefaultTrustedComment("noop.wasm"))
+
+	reg, err := New(Options{Paths: paths})
+	if err != nil {
+		t.Fatalf("registry: %v", err)
+	}
+	if err := reg.InstallFromBytes(context.Background(), InstallParams{
+		PluginID:        id,
+		Version:         "1.0.0",
+		PublisherPubkey: []byte(EncodePublicKey(pk, "")),
+		Manifest:        []byte(manifest),
+		Wasm:            edgeNoopWasm,
+		Signature:       []byte(EncodeSignature(sig)),
+	}, nil); err != nil {
+		t.Fatalf("install: %v", err)
+	}
+	reg.Close(context.Background())
+
+	restarted, err := New(Options{Paths: paths})
+	if err != nil {
+		t.Fatalf("restart registry: %v", err)
+	}
+	defer restarted.Close(context.Background())
+	restarted.Load(context.Background())
+	if v, ok := restarted.LoadedVersion(id); !ok || v != "1.0.0" {
+		t.Fatalf("plugin not loaded after restart: version=%q ok=%v", v, ok)
+	}
+}
+
 // ---- capability gating without manifest spec ----------------------
 
 func TestEdge_CapabilityWithoutManifestSpec(t *testing.T) {

@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -52,6 +53,31 @@ func (r *Registry) persistInstallBytes(pluginID, version string, m *Manifest, ma
 	if err := os.Rename(tmp, dir); err != nil {
 		_ = os.RemoveAll(tmp)
 		return fmt.Errorf("rename: %w", err)
+	}
+	return nil
+}
+
+// persistPublisherKey records the verified publisher public key under
+// publishers/<key_id>.pub so plugins installed during a link session
+// still resolve their trust anchor after the agent restarts.
+func (r *Registry) persistPublisherKey(keyID string, pubkeyBytes []byte) error {
+	if keyID == "" || len(pubkeyBytes) == 0 {
+		return errors.New("empty publisher key")
+	}
+	if err := os.MkdirAll(r.paths.PublishersDir(), 0o700); err != nil {
+		return fmt.Errorf("mkdir publishers: %w", err)
+	}
+	dest := r.paths.PublisherKeyFile(keyID)
+	if cur, err := os.ReadFile(dest); err == nil && bytes.Equal(cur, pubkeyBytes) {
+		return nil
+	}
+	tmp := dest + ".tmp"
+	if err := os.WriteFile(tmp, pubkeyBytes, 0o600); err != nil {
+		return fmt.Errorf("write publisher key: %w", err)
+	}
+	if err := os.Rename(tmp, dest); err != nil {
+		_ = os.Remove(tmp)
+		return fmt.Errorf("rename publisher key: %w", err)
 	}
 	return nil
 }

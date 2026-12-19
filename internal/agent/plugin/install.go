@@ -177,6 +177,11 @@ func (r *Registry) InstallFromBytes(ctx context.Context, params InstallParams, p
 		_ = os.RemoveAll(r.paths.VersionDir(entry.ID, entry.Version))
 		return failBytes("load_failed", err)
 	}
+	if err := r.persistPublisherKey(keyID, params.PublisherPubkey); err != nil {
+		loaded.close(ctx)
+		_ = os.RemoveAll(r.paths.VersionDir(entry.ID, entry.Version))
+		return failBytes("publisher_key_persist_failed", err)
+	}
 
 	if err := r.catalog.Upsert(entry); err != nil {
 		loaded.close(ctx)
