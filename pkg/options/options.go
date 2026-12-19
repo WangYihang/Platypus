@@ -75,7 +75,15 @@ var (
 )
 
 type cli struct {
-	Token string `arg:"" optional:"" name:"install-token" env:"PLATYPUS_INSTALL_TOKEN" help:"Install token (PAT) to redeem on first run; ignored after enrollment. May embed server as 'host:port@<token>', or be a 'pinst_' install bundle." secret:"true"`
+	Token string `name:"install-token" env:"PLATYPUS_INSTALL_TOKEN" placeholder:"TOKEN" help:"Install token (PAT) to redeem on first run; ignored after enrollment. May embed server as 'host:port@<token>', or be a 'pinst_' install bundle. Takes precedence over the positional alias." secret:"true"`
+
+	// LegacyToken keeps the original positional form
+	// (`platypus-agent <token>`) working for existing scripts and docs.
+	// It deliberately carries no env tag: env resolution belongs to the
+	// real flag above, so a stray positional argument (for example the
+	// duplicate argv[0] injected by Termux's termux-exec shim) cannot
+	// shadow PLATYPUS_INSTALL_TOKEN through Kong's flag/env precedence.
+	LegacyToken string `arg:"" optional:"" name:"token" help:"Deprecated positional alias for --install-token; prefer --install-token or PLATYPUS_INSTALL_TOKEN." secret:"true"`
 
 	TokenFile string `name:"install-token-file" env:"PLATYPUS_INSTALL_TOKEN_FILE" placeholder:"PATH" help:"Read the install token from this file (trailing newline trimmed), e.g. a Docker or Kubernetes secret. Mutually exclusive with the positional token / PLATYPUS_INSTALL_TOKEN."`
 
@@ -152,7 +160,7 @@ func parseArgs(argv []string) (*Options, error) {
 		return nil, err
 	}
 
-	token, err := secretfile.Resolve("--install-token", c.Token, c.TokenFile)
+	token, err := secretfile.Resolve("--install-token", tokenInput(&c), c.TokenFile)
 	if err != nil {
 		return nil, err
 	}
@@ -204,6 +212,18 @@ func parseArgs(argv []string) (*Options, error) {
 		}
 	}
 	return opts, nil
+}
+
+// tokenInput picks the install-token value passed to secretfile.Resolve.
+// An explicit --install-token wins; otherwise an explicit positional
+// token wins over PLATYPUS_INSTALL_TOKEN (which kong may have copied
+// into c.Token via the flag's env tag).
+func tokenInput(c *cli) string {
+	token := c.Token
+	if c.LegacyToken != "" && (token == "" || token == os.Getenv(EnvInstallToken)) {
+		return c.LegacyToken
+	}
+	return token
 }
 
 // profiling resolves and validates the Pyroscope push settings.

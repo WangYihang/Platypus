@@ -125,7 +125,8 @@ directory, so the install token is needed on first run only.
 
 | Flag | Environment variable | Default | Description |
 | --- | --- | --- | --- |
-| `<install-token>` (positional) | `PLATYPUS_INSTALL_TOKEN` |  | **secret** Install token (PAT) to redeem on first run; ignored after enrollment. May embed server as 'host:port@&lt;token&gt;', or be a 'pinst_' install bundle. |
+| `--install-token` | `PLATYPUS_INSTALL_TOKEN` |  | **secret** Install token (PAT) to redeem on first run; ignored after enrollment. May embed server as 'host:port@&lt;token&gt;', or be a 'pinst_' install bundle. Takes precedence over the positional alias. |
+| `<token>` (positional) |  |  | **secret** Deprecated positional alias for --install-token; prefer --install-token or PLATYPUS_INSTALL_TOKEN. |
 | `--install-token-file` | `PLATYPUS_INSTALL_TOKEN_FILE` |  | Read the install token from this file (trailing newline trimmed), e.g. a Docker or Kubernetes secret. Mutually exclusive with the positional token / PLATYPUS_INSTALL_TOKEN. |
 | `--server` | `PLATYPUS_SERVER` |  | Server endpoint. Falls back to the embedded prefix in --install-token (when present) or persisted state. |
 | `--server-key` | `PLATYPUS_SERVER_KEY` |  | The server's link public key (base64url), as printed in the install command. Pinned at first enrollment: the agent only enrolls with, and links to, a server holding this key, whatever TLS proxy sits in between. Not needed after enrollment. |
