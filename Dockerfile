@@ -55,6 +55,11 @@ ARG VERSION=
 ARG COMMIT=
 ARG DATE=
 ARG RELEASE_PUBKEY_B64=
+# Agent binaries embedded in every server image so an amd64 server can
+# bootstrap arm64 hosts and vice versa, plus macOS/Windows targets over
+# the tunnel. Override with a space-separated os/arch list to include
+# more of the goreleaser matrix (or trim the image).
+ARG AGENT_TARGETS="linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64"
 RUN set -eu; \
     ld="-s -w"; \
     if [ -n "$VERSION" ]; then \
@@ -67,23 +72,48 @@ RUN set -eu; \
     fi; \
     export CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH"; \
     go build -trimpath -ldflags="$srv" -o /out/platypus-server ./cmd/platypus-server; \
-    go build -trimpath -ldflags="$agt" -o /out/platypus-agent ./cmd/platypus-agent
+    go build -trimpath -ldflags="$agt" -o /out/platypus-agent ./cmd/platypus-agent; \
+    for target in $AGENT_TARGETS; do \
+      os="${target%%/*}"; arch="${target##*/}"; \
+      if [ -z "$os" ] || [ -z "$arch" ] || [ "$os" = "$arch" ]; then \
+        echo "invalid AGENT_TARGETS entry: $target" >&2; exit 1; \
+      fi; \
+      ext=""; if [ "$os" = "windows" ]; then ext=".exe"; fi; \
+      mkdir -p "/out/agents/$os/$arch"; \
+      GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags="$agt" \
+        -o "/out/agents/$os/$arch/platypus-agent$ext" ./cmd/platypus-agent; \
+    done
 
-# Stage the server's own agent binary as a minimal local release tree.
+# Stage every embedded agent binary as a minimal local release tree.
 # This keeps a fresh server image self-contained: the distributor
 # serves /v1/artifacts/<os>/<arch>/latest without needing a GitHub
-# release download or an operator-populated data volume.
+# release download or an operator-populated data volume, and each
+# server image can bootstrap agents of every embedded architecture.
 RUN set -eu; \
     relver="${VERSION:-0.0.0-dev}"; \
     released_at="${DATE:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"; \
-    artdir="/out/data/releases/artifacts/${relver}/${TARGETOS}/${TARGETARCH}"; \
-    mkdir -p "$artdir" /out/data/releases/manifest; \
-    cp /out/platypus-agent "$artdir/platypus-agent"; \
-    chmod 0755 "$artdir/platypus-agent"; \
-    size=$(stat -c %s "$artdir/platypus-agent"); \
-    sha=$(sha256sum "$artdir/platypus-agent" | cut -d' ' -f1); \
-    printf '{"version":"%s","channel":"stable","released_at":"%s","artifacts":[{"os":"%s","arch":"%s","key":"artifacts/%s/%s/%s/platypus-agent","size":%s,"sha256":"%s"}]}' \
-      "$relver" "$released_at" "$TARGETOS" "$TARGETARCH" "$relver" "$TARGETOS" "$TARGETARCH" "$size" "$sha" \
+    rm -rf /out/data; \
+    mkdir -p /out/data/releases/manifest; \
+    artifacts=""; \
+    for target in $AGENT_TARGETS; do \
+      os="${target%%/*}"; arch="${target##*/}"; \
+      ext=""; if [ "$os" = "windows" ]; then ext=".exe"; fi; \
+      src="/out/agents/$os/$arch/platypus-agent$ext"; \
+      if [ ! -f "$src" ]; then echo "missing agent artifact: $src" >&2; exit 1; fi; \
+      artdir="/out/data/releases/artifacts/${relver}/${os}/${arch}"; \
+      mkdir -p "$artdir"; \
+      cp "$src" "$artdir/platypus-agent$ext"; \
+      chmod 0755 "$artdir/platypus-agent$ext"; \
+      size=$(stat -c %s "$artdir/platypus-agent$ext"); \
+      sha=$(sha256sum "$artdir/platypus-agent$ext" | cut -d' ' -f1); \
+      key="artifacts/${relver}/${os}/${arch}/platypus-agent${ext}"; \
+      entry=$(printf '{"os":"%s","arch":"%s","key":"%s","size":%s,"sha256":"%s"}' \
+        "$os" "$arch" "$key" "$size" "$sha"); \
+      if [ -n "$artifacts" ]; then artifacts="${artifacts},"; fi; \
+      artifacts="${artifacts}${entry}"; \
+    done; \
+    printf '{"version":"%s","channel":"stable","released_at":"%s","artifacts":[%s]}' \
+      "$relver" "$released_at" "$artifacts" \
       > /out/data/releases/manifest/stable.json
 
 # Empty dir baked into the server image so a fresh `platypus_data`
