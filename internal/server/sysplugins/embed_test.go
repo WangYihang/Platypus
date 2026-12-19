@@ -9,7 +9,7 @@ import (
 // TestPrebuiltFSContainsExpectedShape asserts the staged tree
 // embedded by go:embed has the publisher.pub trust anchor and the
 // mandatory system bundles (sys-info, sys-env-linux,
-// sys-command-history-linux). If this fails the binary either ships
+// sys-command-history-linux, sys-home-proof). If this fails the binary either ships
 // an empty system-plugins set (operator dropped a binary on a fresh
 // box → no plugins → broken UI) or scripts/stage_system_plugins
 // produced a malformed tree.
@@ -36,6 +36,7 @@ func TestPrebuiltFSContainsExpectedShape(t *testing.T) {
 		{"com.platypus.sys-info", "sys_info_plugin.wasm"},
 		{"com.platypus.sys-env-linux", "sys_env_linux.wasm"},
 		{"com.platypus.sys-command-history-linux", "sys_command_history_linux.wasm"},
+		{"com.platypus.sys-home-proof", "sys_home_proof.wasm"},
 	} {
 		versions, err := fs.ReadDir(fsys, tc.id)
 		if err != nil {

@@ -25,6 +25,8 @@ export const qk = {
         ["hostProcesses", projectId, hostId] as const,
     hostEnvironment: (projectId: string, hostId: string) =>
         ["hostEnvironment", projectId, hostId] as const,
+    hostControlProof: (projectId: string, hostId: string) =>
+        ["hostControlProof", projectId, hostId] as const,
     hostCommandHistory: (
         projectId: string,
         hostId: string,

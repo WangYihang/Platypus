@@ -407,6 +407,36 @@ export async function refreshHostEnvironment(
     );
 }
 
+export interface HostControlProof {
+    host_id: string;
+    project_id: string;
+    token: string;
+    path: string;
+    issued_at: string;
+    written_at: string;
+    last_error: string;
+    updated_at_unix: number;
+}
+
+export async function getHostControlProof(
+    pid: string,
+    hid: string,
+): Promise<HostControlProof> {
+    return authJSON<HostControlProof>(
+        `/api/v1/projects/${pid}/hosts/${hid}/control-proof`,
+    );
+}
+
+export async function rotateHostControlProof(
+    pid: string,
+    hid: string,
+): Promise<HostControlProof> {
+    return authJSON<HostControlProof>(
+        `/api/v1/projects/${pid}/hosts/${hid}/control-proof/rotate`,
+        { method: "POST" },
+    );
+}
+
 export interface ListHostCommandHistoryOpts {
     user?: string;
     shell?: string;

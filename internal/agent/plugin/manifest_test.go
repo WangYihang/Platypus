@@ -129,6 +129,44 @@ func strReplace(old, new string) func(string) string {
 	return func(in string) string { return strings.Replace(in, old, new, 1) }
 }
 
+func TestManifestFSWriteHomePaths(t *testing.T) {
+	base := strings.Replace(validManifest, "capabilities:\n", "capabilities:\n  fs.write:\n    paths: [\""+`~/.platypus`+"\"]\n", 1)
+	if _, err := ParseManifest([]byte(base)); err != nil {
+		t.Fatalf("home-relative fs.write path rejected: %v", err)
+	}
+	bad := []string{"~", "~/", "~root/.x", "~/.platypus/../etc", "./relative"}
+	for _, p := range bad {
+		in := strings.Replace(validManifest, "capabilities:\n",
+			"capabilities:\n  fs.write:\n    paths: [\""+p+"\"]\n", 1)
+		if _, err := ParseManifest([]byte(in)); err == nil {
+			t.Errorf("fs.write path %q was accepted", p)
+		}
+	}
+}
+
+func TestIsHomeRelativePath(t *testing.T) {
+	cases := []struct {
+		p    string
+		want bool
+	}{
+		{"~/.platypus", true},
+		{`~\.platypus`, true},
+		{"~/a/b", true},
+		{"~", false},
+		{"~/", false},
+		{"~user/x", false},
+		{"~/../etc", false},
+		{"~/a/../../b", false},
+		{"relative/path", false},
+		{"/abs/path", false},
+	}
+	for _, tc := range cases {
+		if got := isHomeRelativePath(tc.p); got != tc.want {
+			t.Errorf("isHomeRelativePath(%q) = %v, want %v", tc.p, got, tc.want)
+		}
+	}
+}
+
 // TestIsAbsCrossPlatform covers the manifest validator's
 // platform-agnostic absolute-path check. Linux servers must accept
 // `C:\\Windows\\...` paths in cross-platform plugin manifests

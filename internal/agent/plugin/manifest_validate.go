@@ -174,6 +174,50 @@ func isAbsCrossPlatform(p string) bool {
 	return false
 }
 
+// validateFSWrite checks the fs.write capability's path allowlist.
+// Entries may be absolute (POSIX or Windows form) or home-relative
+// ("~/...").
+func (c ManifestCapabilities) validateFSWrite() error {
+	if c.FSWrite == nil {
+		return nil
+	}
+	var errs []error
+	if len(c.FSWrite.Paths) == 0 {
+		errs = append(errs, errors.New("capabilities.fs.write set without any paths"))
+	}
+	for i, p := range c.FSWrite.Paths {
+		if !isAbsCrossPlatform(p) && !isHomeRelativePath(p) {
+			errs = append(errs, fmt.Errorf(
+				"capabilities.fs.write.paths[%d]=%q must be an absolute path or start with ~/", i, p))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// isHomeRelativePath accepts a manifest allowlist path rooted at the
+// agent user's home directory, written "~/..." (or "~\\..." for a
+// Windows-flavoured manifest). The suffix must be non-empty and must
+// not contain a ".." component: expanding `~/../etc` against home
+// would climb out of the directory the manifest promised. The path is
+// expanded at runtime by checkFSWritePath.
+func isHomeRelativePath(p string) bool {
+	if !strings.HasPrefix(p, "~/") && !strings.HasPrefix(p, `~\`) {
+		return false
+	}
+	rest := p[2:]
+	if rest == "" || strings.ContainsRune(rest, 0) {
+		return false
+	}
+	for _, part := range strings.FieldsFunc(rest, func(r rune) bool {
+		return r == '/' || r == '\\'
+	}) {
+		if part == ".." {
+			return false
+		}
+	}
+	return true
+}
+
 // validate checks the resources block: memory and invocation limits
 // are required, and max_instances (optional) is capped so a manifest
 // cannot ask for an unbounded instance pool.
@@ -227,16 +271,8 @@ func (c ManifestCapabilities) validate() error {
 			}
 		}
 	}
-	if c.FSWrite != nil {
-		if len(c.FSWrite.Paths) == 0 {
-			errs = append(errs, errors.New("capabilities.fs.write set without any paths"))
-		}
-		for i, p := range c.FSWrite.Paths {
-			if !isAbsCrossPlatform(p) {
-				errs = append(errs, fmt.Errorf(
-					"capabilities.fs.write.paths[%d]=%q must be an absolute path", i, p))
-			}
-		}
+	if err := c.validateFSWrite(); err != nil {
+		errs = append(errs, err)
 	}
 	if c.NetHTTP != nil {
 		if len(c.NetHTTP.Hosts) == 0 {

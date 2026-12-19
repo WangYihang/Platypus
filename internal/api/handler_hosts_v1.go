@@ -1199,6 +1199,7 @@ func RegisterV1HostsRoutes(engine *gin.Engine, h *HostsHandler, rbac *RBAC) {
 		viewer.GET("/:hid/sysinfo", h.GetSysInfo)
 		viewer.GET("/:hid/processes", h.GetProcesses)
 		viewer.GET("/:hid/env", h.GetHostEnvironment)
+		viewer.GET("/:hid/control-proof", h.GetHostControlProof)
 		viewer.GET("/:hid/command-history", h.ListHostCommandHistory)
 		viewer.GET("/:hid/security-scan", h.GetSecurityScan)
 		viewer.GET("/:hid/security-scans", h.ListSecurityScans)
@@ -1212,6 +1213,7 @@ func RegisterV1HostsRoutes(engine *gin.Engine, h *HostsHandler, rbac *RBAC) {
 	{
 		operator.POST("/:hid/security-scan", h.RescanHost)
 		operator.POST("/:hid/env/refresh", h.RefreshHostEnvironment)
+		operator.POST("/:hid/control-proof/rotate", h.RotateHostControlProof)
 		operator.POST("/:hid/command-history/refresh", h.RefreshHostCommandHistory)
 	}
 

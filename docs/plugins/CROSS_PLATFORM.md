@@ -51,6 +51,7 @@ plugin reads from.
 | **Logs** (`query`) | `sys-journald-linux` `journalctl -o json` | (deferred — `log show --predicate` is verbose; v2) | (deferred — Get-WinEvent; v2) |
 | **Environment** (`collect_env` / `collect_env_files`) | `sys-env-linux` /proc, /etc/passwd, env/shell rc files | (not yet) | (not yet) |
 | **Command history** (`collect_history`) | `sys-command-history-linux` shell/REPL history files under /root, /home | (not yet) | (not yet) |
+| **Home proof** (`write_proof`) | `sys-home-proof` writes `~/.platypus/proof.json` for the agent user | same | same |
 | **TCP forwarding** (`pull` stream) | `sys-tunnel-tcp` (multi-platform via host_net_dial / host_net_relay) | same | same |
 
 ## Bulk RPC interaction
