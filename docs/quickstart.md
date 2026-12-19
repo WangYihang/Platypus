@@ -64,6 +64,18 @@ release signing key baked into the server, and caches them under
 `./data/release-cache/<version>/`. Agents verify the manifest again
 with the same key before every self-upgrade.
 
+The generated bootstrap script detects the host platform and selects
+the matching release artifact. Supported targets mirror the agent
+release matrix: linux (amd64, arm64, arm, 386, riscv64, ppc64le, s390x,
+loong64, mips, mipsle, mips64, mips64le), darwin (amd64, arm64),
+windows (amd64, arm64, 386), freebsd (amd64, arm64, 386), openbsd
+(amd64, arm64), netbsd (amd64, arm64), and android (arm64). Android is
+detected in Termux or stock Android and selects `android/arm64`
+directly (it does not fall back to `linux/arm64`; an Android host with
+a different ABI is reported as unsupported). The script also pins its
+allowlist to the active channel's manifest, so a platform absent from
+the published release fails with an explicit list of available targets.
+
 If the server cannot reach github.com, install links answer with an
 explicit error (HTTP 503 naming the cause). Then either set
 `--release-url` to a mirror with GitHub's layout, use a "full" build

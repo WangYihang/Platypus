@@ -92,7 +92,7 @@ func RegisterDistributorRoutes(engine *gin.Engine, cfg DistributorArgs) *Distrib
 	// first valid hit, and subsequent curls receive 404. Public (no
 	// JWT) — the bootstrap script must be reachable before the agent
 	// has any credential to authenticate with.
-	engine.GET("/api/v1/install/:token", serveInstallScript)
+	engine.GET("/api/v1/install/:token", d.serveInstallScript)
 
 	return d
 }
@@ -269,7 +269,27 @@ func (m *Manifest) findArtifact(os, arch string) *ManifestArtifact {
 // Either format consumes the install token exactly once. Choosing
 // the format at curl time means the admin doesn't have to mint two
 // separate install tokens for the two flows.
+func (d *Distributor) serveInstallScript(c *gin.Context) {
+	serveInstallScriptWith(c, d)
+}
+
+// serveInstallScript is kept as a package-level handler for tests and
+// callers that only have the route; it resolves the distributor from
+// Ctx (when present) so the generated script can still be pinned to
+// the live manifest.
 func serveInstallScript(c *gin.Context) {
+	serveInstallScriptWith(c, distributorFromContext())
+}
+
+func distributorFromContext() *Distributor {
+	if Ctx == nil {
+		return nil
+	}
+	d, _ := Ctx.Distributor.(*Distributor)
+	return d
+}
+
+func serveInstallScriptWith(c *gin.Context, d *Distributor) {
 	if enrollSvc == nil {
 		c.String(http.StatusServiceUnavailable, "server misconfigured: enrollment not enabled")
 		return
@@ -302,7 +322,25 @@ func serveInstallScript(c *gin.Context) {
 		c.String(status, "%s", msg)
 		return
 	}
-	writeInstallResponse(c, res, pins)
+	var platforms []ManifestArtifact
+	if c.Query("format") != "bundle" {
+		platforms = d.installPlatforms(c.Request.Context())
+	}
+	writeInstallResponse(c, res, pins, platforms)
+}
+
+// installPlatforms returns the active channel manifest's artifacts for
+// pinning generated bootstrap scripts. A nil distributor/store or an
+// unreachable manifest yields nil, which the renderer treats as "not
+// pinned" (fall back to the canonical release matrix).
+func (d *Distributor) installPlatforms(ctx context.Context) []ManifestArtifact {
+	if d == nil || d.Store == nil {
+		return nil
+	}
+	timeoutCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	_, _, artifacts := d.LivePlatforms(timeoutCtx)
+	return artifacts
 }
 
 // consumeOutcomeStatus maps a consume outcome to an HTTP status and
@@ -325,7 +363,7 @@ func consumeOutcomeStatus(outcome string) (int, string) {
 }
 
 // writeInstallResponse renders the bundle, PowerShell or POSIX form.
-func writeInstallResponse(c *gin.Context, res *enrollment.ConsumeResult, pins installPins) {
+func writeInstallResponse(c *gin.Context, res *enrollment.ConsumeResult, pins installPins, platforms []ManifestArtifact) {
 	if c.Query("format") == "bundle" {
 		bundle, err := installbundle.Encode(installbundle.Bundle{
 			Server:    res.ServerEndpoint,
@@ -346,7 +384,7 @@ func writeInstallResponse(c *gin.Context, res *enrollment.ConsumeResult, pins in
 
 	forceInsecureDownload := strings.EqualFold(c.Query("download_tls"), "insecure")
 	if c.Query("os") == "windows" {
-		script := renderInstallScriptPS1(res, pins, c.Request.Host, forceInsecureDownload)
+		script := renderInstallScriptPS1ForPlatforms(res, pins, c.Request.Host, forceInsecureDownload, platforms)
 		// text/plain so the response stays inside `iwr | iex` happily;
 		// PowerShell doesn't need a special MIME and treats anything
 		// printable as script text.
@@ -355,24 +393,37 @@ func writeInstallResponse(c *gin.Context, res *enrollment.ConsumeResult, pins in
 		return
 	}
 
-	script := renderInstallScript(res, pins, c.Request.Host, forceInsecureDownload)
+	script := renderInstallScriptForPlatforms(res, pins, c.Request.Host, forceInsecureDownload, platforms)
 	c.Header("Content-Type", "text/x-shellscript; charset=utf-8")
 	c.String(http.StatusOK, script)
 }
 
-// renderInstallScript builds the POSIX shell script that downloads the
-// agent binary from the current channel's manifest and runs it with the
-// freshly-minted PAT and the pinned server key.
+// renderInstallScript builds the POSIX shell script with the full
+// canonical platform matrix (see renderInstallScriptForPlatforms).
+func renderInstallScript(r *enrollment.ConsumeResult, pins installPins, distributorHost string, forceInsecureDownload bool) string {
+	return renderInstallScriptForPlatforms(r, pins, distributorHost, forceInsecureDownload, nil)
+}
+
+// renderInstallScriptForPlatforms builds the POSIX shell script that
+// downloads the agent binary from the current channel's manifest and
+// runs it with the freshly-minted PAT and the pinned server key.
 //
 // The script detects GOOS/GOARCH via `uname` at run time and pulls from
 // /v1/artifacts/{os}/{arch}/latest — the distributor resolves "latest"
 // against the current signed manifest and 302-redirects to a short-
-// lived presigned URL from the object store.
+// lived presigned URL from the object store. When platforms is
+// non-empty (the live manifest was available at render time), the
+// script's allowlist is intersected with it so it never tries a
+// combination the channel does not publish. An empty/nil platforms
+// falls back to the canonical release matrix.
+//
+// The detection case statements are generated from the canonical Go
+// tables in install_platforms.go so the shell and Go stay in sync.
 //
 // Kept deliberately tiny — admins and security reviewers should be able
 // to read the whole thing in one screen and verify it doesn't do
 // anything surprising.
-func renderInstallScript(r *enrollment.ConsumeResult, pins installPins, distributorHost string, forceInsecureDownload bool) string {
+func renderInstallScriptForPlatforms(r *enrollment.ConsumeResult, pins installPins, distributorHost string, forceInsecureDownload bool, platforms []ManifestArtifact) string {
 	host, port := splitHostPort(r.ServerEndpoint)
 	// The distributor base URL (scheme://host[:port]) the agent
 	// binary is fetched from. Always HTTPS: either the server's own
@@ -400,13 +451,8 @@ func renderInstallScript(r *enrollment.ConsumeResult, pins installPins, distribu
 			"export PLATYPUS_TLS_CA",
 		)
 	}
+	lines = append(lines, posixPlatformDetectionLines(resolveSupportedTargets(platforms))...)
 	lines = append(lines,
-		"OS=$(uname -s | tr '[:upper:]' '[:lower:]')",
-		"case \"$(uname -m)\" in",
-		"  x86_64|amd64) ARCH=amd64 ;;",
-		"  aarch64|arm64) ARCH=arm64 ;;",
-		"  *) echo \"unsupported arch: $(uname -m)\" >&2; exit 1 ;;",
-		"esac",
 		"CA_FILE=\"\"",
 		"trap 'if [ -n \"$CA_FILE\" ] && [ -f \"$CA_FILE\" ]; then rm -f \"$CA_FILE\"; fi' EXIT",
 	)
@@ -497,11 +543,19 @@ var posixDownloadFunc = []string{
 	"}",
 }
 
-// renderInstallScriptPS1 builds the PowerShell counterpart to
-// renderInstallScript for Windows targets. Same shape as the POSIX
+// renderInstallScriptPS1 builds the PowerShell script with the full
+// canonical platform matrix (see renderInstallScriptPS1ForPlatforms).
+func renderInstallScriptPS1(r *enrollment.ConsumeResult, pins installPins, distributorHost string, forceInsecureDownload bool) string {
+	return renderInstallScriptPS1ForPlatforms(r, pins, distributorHost, forceInsecureDownload, nil)
+}
+
+// renderInstallScriptPS1ForPlatforms builds the PowerShell counterpart
+// to renderInstallScript for Windows targets. Same shape as the POSIX
 // script: download the agent for the detected arch from the current
 // channel's manifest, then exec it with the freshly-minted PAT and
-// the pinned server key.
+// the pinned server key. When platforms is non-empty the script's
+// target allowlist is intersected with the live manifest, just like
+// the POSIX script.
 //
 // Reachable only via `?os=windows` on the install endpoint — the
 // admin-facing one-liner forces that query string when the wizard's
@@ -511,7 +565,7 @@ var posixDownloadFunc = []string{
 // Kept short for the same reason the unix script is: an operator (or
 // SOC reviewer) should be able to read the whole thing in one screen
 // and verify it does nothing surprising.
-func renderInstallScriptPS1(r *enrollment.ConsumeResult, pins installPins, distributorHost string, forceInsecureDownload bool) string {
+func renderInstallScriptPS1ForPlatforms(r *enrollment.ConsumeResult, pins installPins, distributorHost string, forceInsecureDownload bool, platforms []ManifestArtifact) string {
 	host, port := splitHostPort(r.ServerEndpoint)
 	base := "https://" + distributorHost
 	lines := []string{
@@ -539,13 +593,8 @@ func renderInstallScriptPS1(r *enrollment.ConsumeResult, pins installPins, distr
 		)
 	}
 	lines = append(lines, ps1TLSValidation(pins, forceInsecureDownload)...)
+	lines = append(lines, ps1PlatformDetectionLines(resolveSupportedTargets(platforms))...)
 	lines = append(lines,
-		"switch ($env:PROCESSOR_ARCHITECTURE) {",
-		"  'AMD64' { $Arch = 'amd64' }",
-		"  'ARM64' { $Arch = 'arm64' }",
-		"  'x86'   { $Arch = '386' }",
-		"  default { Write-Error \"unsupported arch: $($env:PROCESSOR_ARCHITECTURE)\"; exit 1 }",
-		"}",
 		"$Bin = Join-Path $env:TEMP (\"platypus-agent-\" + [Guid]::NewGuid().ToString('N') + \".exe\")",
 		"$Url = \"$DistBase/v1/artifacts/windows/$Arch/latest\"",
 		// Try Invoke-WebRequest first (works on every supported PS
