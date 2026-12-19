@@ -51,6 +51,33 @@ func TestParseArgs_TokenFromEnv(t *testing.T) {
 	}
 }
 
+func TestCleanArgv_DropsDuplicateExePath(t *testing.T) {
+	got := cleanArgv([]string{"/tmp/platypus-agent-abc", "/tmp/platypus-agent-abc"})
+	if len(got) != 0 {
+		t.Fatalf("duplicate argv not dropped: %q", got)
+	}
+	got = cleanArgv([]string{"/tmp/platypus-agent-abc", "/tmp/platypus-agent-abc", "--server", "h:1"})
+	if len(got) != 2 || got[0] != "--server" || got[1] != "h:1" {
+		t.Fatalf("unexpected argv after cleanup: %q", got)
+	}
+	got = cleanArgv([]string{"/tmp/platypus-agent-abc", "--server", "h:1"})
+	if len(got) != 2 || got[0] != "--server" {
+		t.Fatalf("normal argv altered: %q", got)
+	}
+}
+
+func TestParseArgs_DuplicateExeArgvStillReadsEnvToken(t *testing.T) {
+	clearAgentEnv(t)
+	t.Setenv(EnvInstallToken, "plt_from_env.deadbeef")
+	opts, err := parseArgs(cleanArgv([]string{"/tmp/platypus-agent-abc", "/tmp/platypus-agent-abc"}))
+	if err != nil {
+		t.Fatalf("parseArgs: %v", err)
+	}
+	if opts.Token != "plt_from_env.deadbeef" {
+		t.Fatalf("Token = %q", opts.Token)
+	}
+}
+
 func TestParseArgs_ServerFromEnv(t *testing.T) {
 	clearAgentEnv(t)
 	t.Setenv(EnvServerAddr, "10.0.0.1:13337")

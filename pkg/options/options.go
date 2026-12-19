@@ -118,7 +118,23 @@ func CLIModel() any { return &cli{} }
 // returned through here are the missing-token / missing-server cases
 // main handles with a contextual message.
 func InitOptions() (*Options, error) {
-	return parseArgs(os.Args[1:])
+	return parseArgs(cleanArgv(os.Args))
+}
+
+// cleanArgv strips the duplicate executable path that Termux's
+// termux-exec exec shim (and Android's linker path on some builds)
+// injects as argv[1]. Without this, the positional install-token
+// argument consumes the binary path and shadows the real token from
+// PLATYPUS_INSTALL_TOKEN.
+func cleanArgv(args []string) []string {
+	if len(args) == 0 {
+		return nil
+	}
+	argv := args[1:]
+	if len(argv) > 0 && args[0] != "" && argv[0] == args[0] {
+		argv = argv[1:]
+	}
+	return argv
 }
 
 func parseArgs(argv []string) (*Options, error) {
