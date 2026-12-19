@@ -371,10 +371,14 @@ func TestRenderInstallScript_PlatformMatrix(t *testing.T) {
 // TestRenderInstallScript_TempDirFallbacks covers hosts where /tmp is
 // missing or not writable (notably Android/Termux, where $PREFIX/tmp
 // is the writable location). TMPDIR wins when usable; otherwise the
-// script falls back to $PREFIX/tmp before /tmp/$HOME/cwd.
+// script falls back to $PREFIX/tmp before /tmp/$HOME/cwd. It also
+// verifies a candidate whose actual mktemp call fails is skipped even
+// when the directory permission bits look writable.
 func TestRenderInstallScript_TempDirFallbacks(t *testing.T) {
-	binDir := prepareFakeScriptEnv(t)
 	script := renderInstallScript(testConsume(), testPinsWithCA, "distributor.example.com", false)
+	if !strings.Contains(script, "platypus_pick_tmp_dir()") || !strings.Contains(script, "/var/tmp") {
+		t.Fatalf("script missing probed temp-dir setup:\n%s", script)
+	}
 	prefix := filepath.Join(t.TempDir(), "usr")
 	prefixTmp := filepath.Join(prefix, "tmp")
 	if err := os.MkdirAll(prefixTmp, 0o755); err != nil {
@@ -383,6 +387,7 @@ func TestRenderInstallScript_TempDirFallbacks(t *testing.T) {
 	home := t.TempDir()
 
 	t.Run("TMPDIR preferred", func(t *testing.T) {
+		binDir := prepareFakeScriptEnv(t)
 		tmpDir := t.TempDir()
 		out, err := runGeneratedScript(t, script, binDir, map[string]string{
 			"FAKE_UNAME_S": "Linux", "FAKE_UNAME_M": "x86_64",
@@ -397,6 +402,7 @@ func TestRenderInstallScript_TempDirFallbacks(t *testing.T) {
 	})
 
 	t.Run("PREFIX tmp fallback", func(t *testing.T) {
+		binDir := prepareFakeScriptEnv(t)
 		out, err := runGeneratedScript(t, script, binDir, map[string]string{
 			"FAKE_UNAME_S": "Linux", "FAKE_UNAME_M": "x86_64",
 			"TMPDIR": filepath.Join(t.TempDir(), "missing"), "PREFIX": prefix, "HOME": home,
@@ -406,6 +412,30 @@ func TestRenderInstallScript_TempDirFallbacks(t *testing.T) {
 		}
 		if got := downloadedPath(t, out); !strings.HasPrefix(got, prefixTmp+string(filepath.Separator)) {
 			t.Fatalf("binary path = %q, want under PREFIX/tmp %s", got, prefixTmp)
+		}
+	})
+
+	t.Run("mktemp probe failure falls through", func(t *testing.T) {
+		realMktemp, err := exec.LookPath("mktemp")
+		if err != nil {
+			t.Skip("mktemp not available")
+		}
+		binDir := prepareFakeScriptEnv(t)
+		badTmp := t.TempDir()
+		writeExecutable(t, binDir, "mktemp", "#!/bin/sh\n"+
+			"case \"$1\" in\n"+
+			"  "+badTmp+"/*) echo 'mktemp: denied' >&2; exit 1 ;;\n"+
+			"esac\n"+
+			"exec "+realMktemp+" \"$@\"\n")
+		out, err := runGeneratedScript(t, script, binDir, map[string]string{
+			"FAKE_UNAME_S": "Linux", "FAKE_UNAME_M": "x86_64",
+			"TMPDIR": badTmp, "PREFIX": prefix, "HOME": home,
+		})
+		if err != nil {
+			t.Fatalf("script failed: %v\n%s", err, out)
+		}
+		if got := downloadedPath(t, out); !strings.HasPrefix(got, prefixTmp+string(filepath.Separator)) {
+			t.Fatalf("binary path = %q, want under PREFIX/tmp %s after denied mktemp", got, prefixTmp)
 		}
 	})
 }

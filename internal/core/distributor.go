@@ -476,16 +476,24 @@ func renderInstallScriptForPlatforms(r *enrollment.ConsumeResult, pins installPi
 	return strings.Join(lines, "\n") + "\n"
 }
 
-// posixTempDirSetup picks a writable directory for the downloaded
+// posixTempDirSetup picks a usable directory for the downloaded
 // binary and any temporary CA bundle. Android/Termux has no usable
-// /tmp: $TMPDIR (when set) and $PREFIX/tmp are the right locations,
-// while desktop/BSD hosts fall back to /tmp and then $HOME / cwd.
+// /tmp: $TMPDIR (when set) and $PREFIX/tmp are tried first, while
+// desktop/BSD hosts fall back to /tmp, /var/tmp, $HOME and cwd. Each
+// candidate must pass a real mktemp probe, since a directory can be
+// writable yet still reject file creation (mount policy, SELinux, ...).
 var posixTempDirSetup = []string{
-	"TMP_DIR=\"\"",
-	"for _cand in \"${TMPDIR:-}\" \"${PREFIX:+$PREFIX/tmp}\" /tmp \"${HOME:-}\" .; do",
-	"  if [ -n \"$_cand\" ] && [ -d \"$_cand\" ] && [ -w \"$_cand\" ]; then TMP_DIR=\"$_cand\"; break; fi",
-	"done",
-	"if [ -z \"$TMP_DIR\" ]; then",
+	"platypus_pick_tmp_dir() {",
+	"  for _d in \"${TMPDIR:-}\" \"${PREFIX:+$PREFIX/tmp}\" /tmp /var/tmp \"${HOME:-}\" .; do",
+	"    [ -n \"$_d\" ] && [ -d \"$_d\" ] && [ -w \"$_d\" ] && [ -x \"$_d\" ] || continue",
+	"    _probe=$(mktemp \"$_d/platypus-probe-XXXXXX\" 2>/dev/null) || continue",
+	"    rm -f \"$_probe\"",
+	"    TMP_DIR=\"$_d\"",
+	"    return 0",
+	"  done",
+	"  return 1",
+	"}",
+	"if ! platypus_pick_tmp_dir; then",
 	"  echo 'platypus: no writable temporary directory; set TMPDIR' >&2",
 	"  exit 1",
 	"fi",
@@ -504,7 +512,7 @@ func posixTLSMode(pins installPins, forceInsecureDownload bool) []string {
 		}
 	case pins.TLSCAPEM != "":
 		return []string{
-			"CA_FILE=$(mktemp \"$TMP_DIR/platypus-ca-XXXXXX.pem\")",
+			"CA_FILE=$(mktemp \"$TMP_DIR/platypus-ca-XXXXXX\")",
 			"printf '%s' \"$PLATYPUS_TLS_CA\" | base64 -d > \"$CA_FILE\"",
 			"TLS_MODE=ca",
 		}
