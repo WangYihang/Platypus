@@ -58,6 +58,18 @@ func TestHostPresenceMonitor_OnlineOfflineTransitions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := db.Hosts().SetMetricsSnapshot(ctx, &storage.HostMetricsSnapshot{
+		HostID:         host.ID,
+		ProjectID:      storage.DefaultProjectID,
+		CPUPercent:     12.5,
+		MemUsedBytes:   4 << 30,
+		MemTotalBytes:  8 << 30,
+		DiskUsedBytes:  100 << 30,
+		DiskTotalBytes: 200 << 30,
+		SampledAtUnix:  now.Unix(),
+	}); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := db.Hosts().Upsert(ctx, &storage.HostIdentity{
 		ProjectID:       storage.DefaultProjectID,
 		MachineID:       "m2",
@@ -99,7 +111,10 @@ func TestHostPresenceMonitor_OnlineOfflineTransitions(t *testing.T) {
 	}
 	for _, want := range []string{
 		"**主机**: web-01", "**项目**: Default", "**系统**: 🐧 ubuntu 24.04 · x86_64",
-		"**CPU**: 4 vCPU", "**内存**: 8.0 GiB",
+		"**CPU**: 4 vCPU · <font color='green'>█</font><font color='grey'>░░░░░░░░░</font> <font color='green'>12.5%</font>",
+		"**内存**: <font color='green'>█████</font><font color='grey'>░░░░░</font> <font color='green'>50.0%</font> (4.0 GiB / 8.0 GiB)",
+		"**磁盘**: <font color='green'>█████</font><font color='grey'>░░░░░</font> <font color='green'>50.0%</font> (100.0 GiB / 200.0 GiB)",
+		"**资源快照**: 2023-11-14 22:13:20 UTC",
 		"**Agent**: v2.0.0-rc.10 (4c6859bf)",
 		"**用户**: root", "**IP**: 192.168.1.10", "**公网 IP**: 203.0.113.8",
 	} {
@@ -190,5 +205,28 @@ func TestIPAttributionFormatting(t *testing.T) {
 	}
 	if got := withIPAttribution("192.168.1.10", ipinfo.Info{}); got != "192.168.1.10" {
 		t.Errorf("no-geo attribution = %q", got)
+	}
+}
+
+func TestUsageBar(t *testing.T) {
+	cases := []struct {
+		pct  float64
+		want string
+	}{
+		{0, "<font color='green'></font><font color='grey'>░░░░░░░░░░</font>"},
+		{12.5, "<font color='green'>█</font><font color='grey'>░░░░░░░░░</font>"},
+		{69.9, "<font color='green'>███████</font><font color='grey'>░░░</font>"},
+		{70, "<font color='red'>███████</font><font color='grey'>░░░</font>"},
+		{100, "<font color='red'>██████████</font><font color='grey'></font>"},
+		{150, "<font color='red'>██████████</font><font color='grey'></font>"},
+		{-5, "<font color='green'></font><font color='grey'>░░░░░░░░░░</font>"},
+	}
+	for _, tc := range cases {
+		if got := usageBar(tc.pct); got != tc.want {
+			t.Errorf("usageBar(%v) = %q, want %q", tc.pct, got, tc.want)
+		}
+	}
+	if got := usagePercentText(72.34); got != "<font color='red'>72.3%</font>" {
+		t.Errorf("usagePercentText = %q", got)
 	}
 }

@@ -462,8 +462,56 @@ func SysInfoWithPublicIPs(next func(context.Context, *v2pb.SysInfoRequest) *v2pb
 				resp.PublicIp = resp.PublicIpv6
 			}
 		}
+		fillUsageSnapshot(ctx, resp)
 		return resp
 	}
+}
+
+// fillUsageSnapshot adds a lightweight CPU/memory/disk usage sample
+// when the wasm sys-info plugin leaves those fields empty. The values
+// are snapshots for the notification/UI card, not a live metrics
+// pipeline.
+func fillUsageSnapshot(ctx context.Context, resp *v2pb.SysInfoResponse) {
+	fillMemoryUsage(ctx, resp)
+	if resp.CpuPercent <= 0 {
+		resp.CpuPercent = sampleCPUPercent(ctx)
+	}
+	if resp.DiskTotal == 0 && len(resp.Disks) == 0 {
+		collectDisks(ctx, resp)
+	}
+	if resp.SampledAtUnix == 0 {
+		resp.SampledAtUnix = time.Now().Unix()
+	}
+}
+
+func fillMemoryUsage(ctx context.Context, resp *v2pb.SysInfoResponse) {
+	if resp.MemTotal != 0 && resp.MemUsed != 0 {
+		return
+	}
+	vm, err := meminfo.VirtualMemoryWithContext(ctx)
+	if err != nil || vm == nil {
+		return
+	}
+	if resp.MemTotal == 0 {
+		resp.MemTotal = vm.Total
+	}
+	if resp.MemUsed == 0 {
+		resp.MemUsed = vm.Used
+	}
+	if resp.MemAvailable == 0 {
+		resp.MemAvailable = vm.Available
+	}
+	if resp.MemFree == 0 {
+		resp.MemFree = vm.Free
+	}
+}
+
+func sampleCPUPercent(ctx context.Context) float64 {
+	percents, err := cpuinfo.PercentWithContext(ctx, 200*time.Millisecond, false)
+	if err != nil || len(percents) == 0 {
+		return 0
+	}
+	return percents[0]
 }
 
 // fetchPublicIP issues a single GET against url and returns the body

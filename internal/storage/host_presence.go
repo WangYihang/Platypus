@@ -35,6 +35,12 @@ type HostPresence struct {
 	PublicIPv4      string
 	PublicIPv6      string
 	LastSeenAt      time.Time
+
+	CPUPercent           float64
+	MemUsedBytes         int64
+	DiskUsedBytes        int64
+	DiskTotalBytes       int64
+	MetricsSampledAtUnix int64
 }
 
 // ListApprovedPresence returns every unarchived, approved host with the
@@ -50,9 +56,13 @@ func (r *HostRepo) ListApprovedPresence(ctx context.Context) ([]HostPresence, er
 		       COALESCE(h.boot_time_unix, 0), COALESCE(h.build_version, ''), COALESCE(h.build_commit, ''),
 		       COALESCE(h.build_date, ''), COALESCE(h.current_user, ''),
 		       COALESCE(h.primary_ip, ''), COALESCE(h.egress_ip, ''), COALESCE(h.public_ip, ''),
-		       COALESCE(h.public_ipv4, ''), COALESCE(h.public_ipv6, ''), h.last_seen_at
+		       COALESCE(h.public_ipv4, ''), COALESCE(h.public_ipv6, ''), h.last_seen_at,
+		       COALESCE(m.cpu_percent, 0), COALESCE(m.mem_used_bytes, 0),
+		       COALESCE(m.disk_used_bytes, 0), COALESCE(m.disk_total_bytes, 0),
+		       COALESCE(m.sampled_at_unix, 0)
 		  FROM hosts h
 		  JOIN projects p ON p.id = h.project_id
+		  LEFT JOIN host_metrics_snapshots m ON m.host_id = h.id
 		 WHERE h.archived_at IS NULL
 		   AND h.approval_status = ?
 		 ORDER BY p.slug ASC, h.id ASC`, string(HostApprovalApproved))
@@ -72,6 +82,9 @@ func (r *HostRepo) ListApprovedPresence(ctx context.Context) ([]HostPresence, er
 			&h.BuildVersion, &h.BuildCommit, &h.BuildDate,
 			&h.CurrentUser, &h.PrimaryIP, &h.EgressIP, &h.PublicIP,
 			&h.PublicIPv4, &h.PublicIPv6, &h.LastSeenAt,
+			&h.CPUPercent, &h.MemUsedBytes,
+			&h.DiskUsedBytes, &h.DiskTotalBytes,
+			&h.MetricsSampledAtUnix,
 		); err != nil {
 			return nil, err
 		}

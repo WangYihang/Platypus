@@ -33,13 +33,18 @@ Each notification is sent as an interactive card:
   online, red for offline);
 - body: rendered from `--notify-body-template` as Feishu `lark_md`
   markdown (the default uses bold labels for host, project, system,
-  CPU, memory, user, IPs, geo/ISP, uptime and time);
+  CPU, memory, disk, resource snapshot time, agent, user, IPs, geo/ISP,
+  uptime and time, plus colored 10-block usage bars that turn red at
+  70% or above);
 - divider and action button: **查看主机**, opening the host page at
   `<web-url>/projects/<project-slug>/hosts/<host-id>/files`.
 
-Disk usage is not part of the host summary row, so it is not included
-in presence notifications; CPU/memory totals and uptime come from the
-host's last SysInfo snapshot.
+CPU/memory/disk usage is a snapshot from the host's latest SysInfo
+refresh, not a live metrics stream. Online events normally show the
+freshly refreshed snapshot; offline events show the last snapshot the
+server received (or omit the usage lines if none was collected).
+Disk numbers aggregate the agent's real filesystems and are omitted on
+hosts where the agent cannot run `df`/statfs.
 
 `PLATYPUS_WEB_URL` can be any `http://` or `https://` base URL; a
 trailing slash is ignored. If it is empty, the link defaults to
@@ -67,6 +72,10 @@ falls back to the bare IP address.
 | `.Platform`, `.PlatformVersion`, `.KernelVersion` | Raw system fields |
 | `.CPUModel`, `.NumCPU`, `.CPUText` | CPU model, core count, and formatted CPU summary |
 | `.MemTotalBytes`, `.MemoryText`, `.BootTimeUnix`, `.UptimeText` | Total memory and host uptime (available while online) |
+| `.CPUPercent`, `.MemUsedBytes`, `.DiskUsedBytes`, `.DiskTotalBytes`, `.MetricsSampledAtUnix` | Latest resource snapshot stored from the agent's SysInfo refresh |
+| `.CPUUsageText`, `.MemoryUsageText`, `.DiskUsageText`, `.MetricsTimeText` | Formatted snapshot percentages/amounts and sample time |
+| `.CPUUsageBar`, `.MemoryUsageBar`, `.DiskUsageBar` | Feishu rich-text progress bars (`lark_md` colored `█`/`░` blocks) |
+| `.CPUSummary`, `.MemorySummary`, `.DiskSummary` | Default combined CPU, memory and disk lines with colored progress bars |
 | `.BuildVersion`, `.BuildCommit`, `.BuildDate`, `.AgentText` | Agent build identity; `.AgentText` is the formatted version (plus short commit) |
 | `.CurrentUser` | Last reported login user |
 | `.PrimaryIP`, `.EgressIP` | Raw primary and egress IPs |

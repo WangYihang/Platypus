@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"io/fs"
 	"path/filepath"
-	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -21,7 +20,8 @@ func TestMigration049UpgradeWithReferences(t *testing.T) {
 		if err != nil || d.IsDir() {
 			return err
 		}
-		if strings.Contains(p, "000049_") {
+		base := filepath.Base(p)
+		if len(base) >= 6 && base[:6] >= "000049" {
 			return nil
 		}
 		b, err := fs.ReadFile(migrationsFS, p)

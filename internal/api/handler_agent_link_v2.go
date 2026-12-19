@@ -862,6 +862,24 @@ func (h *AgentLinkHandler) refreshHostFromSysInfo(agentID, projectID string) {
 		return
 	}
 	h.relabelLogs(projectID, agentID, host)
+	if s.GetCpuPercent() > 0 || s.GetMemTotal() > 0 || s.GetDiskTotal() > 0 {
+		sampledAt := s.GetSampledAtUnix()
+		if sampledAt == 0 {
+			sampledAt = time.Now().Unix()
+		}
+		if err := h.db.Hosts().SetMetricsSnapshot(ctx, &storage.HostMetricsSnapshot{
+			HostID:         host.ID,
+			ProjectID:      projectID,
+			CPUPercent:     s.GetCpuPercent(),
+			MemUsedBytes:   int64(s.GetMemUsed()),
+			MemTotalBytes:  int64(s.GetMemTotal()),
+			DiskUsedBytes:  int64(s.GetDiskUsed()),
+			DiskTotalBytes: int64(s.GetDiskTotal()),
+			SampledAtUnix:  sampledAt,
+		}); err != nil {
+			log.Warn("agent link: store metrics snapshot failed: agent=%s err=%v", agentID, err)
+		}
+	}
 	// The agent's own advertisement (#406); absent on agents built
 	// before it, which stores NULL = legacy. Sent even when the
 	// sys-info plugin failed, so this does not depend on s.Error.

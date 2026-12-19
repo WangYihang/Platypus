@@ -3,6 +3,7 @@ package notify
 import (
 	"bytes"
 	"fmt"
+	"math"
 	"net/url"
 	"strings"
 	"text/template"
@@ -17,9 +18,11 @@ const (
 
 	defaultPresenceBodyTemplate = `**主机**: {{.Host}}{{if .Project}}
 **项目**: {{.Project}}{{end}}{{if .SystemText}}
-**系统**: {{.SystemText}}{{if .KernelVersion}} · {{.KernelVersion}}{{end}}{{end}}{{if .CPUText}}
-**CPU**: {{.CPUText}}{{end}}{{if .MemoryText}}
-**内存**: {{.MemoryText}}{{end}}{{if .AgentText}}
+**系统**: {{.SystemText}}{{if .KernelVersion}} · {{.KernelVersion}}{{end}}{{end}}{{if .CPUSummary}}
+**CPU**: {{.CPUSummary}}{{end}}{{if .MemorySummary}}
+**内存**: {{.MemorySummary}}{{end}}{{if .DiskSummary}}
+**磁盘**: {{.DiskSummary}}{{end}}{{if .MetricsTimeText}}
+**资源快照**: {{.MetricsTimeText}}{{end}}{{if .AgentText}}
 **Agent**: {{.AgentText}}{{end}}{{if .CurrentUser}}
 **用户**: {{.CurrentUser}}{{end}}{{if .PrimaryIP}}
 **IP**: {{.PrimaryIPText}}{{end}}{{if and .PublicAddress (ne .PublicAddress .PrimaryIP)}}
@@ -56,28 +59,43 @@ type HostPresenceTemplateData struct {
 	ProjectName string
 	ProjectSlug string
 
-	System          string
-	SystemText      string
-	OS              string
-	OSEmoji         string
-	OSText          string
-	Arch            string
-	ArchText        string
-	Platform        string
-	PlatformVersion string
-	KernelVersion   string
-	CPUModel        string
-	NumCPU          int
-	MemTotalBytes   int64
-	BootTimeUnix    int64
-	BuildVersion    string
-	BuildCommit     string
-	BuildDate       string
-	CPUText         string
-	MemoryText      string
-	UptimeText      string
-	AgentText       string
-	CurrentUser     string
+	System               string
+	SystemText           string
+	OS                   string
+	OSEmoji              string
+	OSText               string
+	Arch                 string
+	ArchText             string
+	Platform             string
+	PlatformVersion      string
+	KernelVersion        string
+	CPUModel             string
+	NumCPU               int
+	MemTotalBytes        int64
+	BootTimeUnix         int64
+	BuildVersion         string
+	BuildCommit          string
+	BuildDate            string
+	CPUText              string
+	MemoryText           string
+	CPUPercent           float64
+	MemUsedBytes         int64
+	DiskUsedBytes        int64
+	DiskTotalBytes       int64
+	MetricsSampledAtUnix int64
+	CPUUsageText         string
+	MemoryUsageText      string
+	DiskUsageText        string
+	CPUUsageBar          string
+	MemoryUsageBar       string
+	DiskUsageBar         string
+	CPUSummary           string
+	MemorySummary        string
+	DiskSummary          string
+	MetricsTimeText      string
+	UptimeText           string
+	AgentText            string
+	CurrentUser          string
 
 	PrimaryIP     string
 	EgressIP      string
@@ -231,6 +249,21 @@ func buildHostPresenceTemplateData(h storage.HostPresence, online bool, now time
 		BuildDate:             h.BuildDate,
 		CPUText:               formatCPU(h.CPUModel, h.NumCPU),
 		MemoryText:            formatBytes(h.MemTotalBytes),
+		CPUPercent:            h.CPUPercent,
+		MemUsedBytes:          h.MemUsedBytes,
+		DiskUsedBytes:         h.DiskUsedBytes,
+		DiskTotalBytes:        h.DiskTotalBytes,
+		MetricsSampledAtUnix:  h.MetricsSampledAtUnix,
+		CPUUsageText:          snapshotCPUUsage(h),
+		MemoryUsageText:       snapshotMemoryUsage(h),
+		DiskUsageText:         snapshotDiskUsage(h),
+		CPUUsageBar:           snapshotCPUUsageBar(h),
+		MemoryUsageBar:        snapshotMemoryUsageBar(h),
+		DiskUsageBar:          snapshotDiskUsageBar(h),
+		CPUSummary:            snapshotCPUSummary(h),
+		MemorySummary:         snapshotMemorySummary(h),
+		DiskSummary:           snapshotDiskSummary(h),
+		MetricsTimeText:       snapshotTimeText(h.MetricsSampledAtUnix),
 		UptimeText:            formatUptime(h.BootTimeUnix, now),
 		AgentText:             formatAgent(h.BuildVersion, h.BuildCommit),
 		CurrentUser:           h.CurrentUser,
@@ -291,6 +324,21 @@ func samplePresenceData(online bool) HostPresenceTemplateData {
 		BuildDate:             "2026-12-19T09:00:00Z",
 		CPUText:               "Intel Xeon · 8 vCPU",
 		MemoryText:            "16.0 GiB",
+		CPUPercent:            12.5,
+		MemUsedBytes:          4 << 30,
+		DiskUsedBytes:         100 << 30,
+		DiskTotalBytes:        200 << 30,
+		MetricsSampledAtUnix:  at.Unix(),
+		CPUUsageText:          "12.5%",
+		MemoryUsageText:       "4.0 GiB / 16.0 GiB (25.0%)",
+		DiskUsageText:         "100.0 GiB / 200.0 GiB (50.0%)",
+		CPUUsageBar:           usageBar(12.5),
+		MemoryUsageBar:        usageBar(25),
+		DiskUsageBar:          usageBar(50),
+		CPUSummary:            joinNonEmpty(" · ", "Intel Xeon · 8 vCPU", usageVisual(12.5, "")),
+		MemorySummary:         usageVisual(25, "(4.0 GiB / 16.0 GiB)"),
+		DiskSummary:           usageVisual(50, "(100.0 GiB / 200.0 GiB)"),
+		MetricsTimeText:       formatNotifyTime(at),
 		UptimeText:            "1d 2h",
 		AgentText:             "v2.0.0-rc.10 (4c6859bf)",
 		CurrentUser:           "root",
@@ -566,4 +614,164 @@ func formatUptime(bootTimeUnix int64, now time.Time) string {
 	default:
 		return fmt.Sprintf("%dm", minutes)
 	}
+}
+
+func snapshotCPUUsage(h storage.HostPresence) string {
+	if h.MetricsSampledAtUnix <= 0 {
+		return ""
+	}
+	return fmt.Sprintf("%.1f%%", clampPercent(h.CPUPercent))
+}
+
+func snapshotMemoryUsage(h storage.HostPresence) string {
+	if h.MetricsSampledAtUnix <= 0 {
+		return ""
+	}
+	return formatUsage(h.MemUsedBytes, h.MemTotalBytes)
+}
+
+func snapshotDiskUsage(h storage.HostPresence) string {
+	if h.MetricsSampledAtUnix <= 0 {
+		return ""
+	}
+	return formatUsage(h.DiskUsedBytes, h.DiskTotalBytes)
+}
+
+func snapshotCPUUsageBar(h storage.HostPresence) string {
+	if h.MetricsSampledAtUnix <= 0 {
+		return ""
+	}
+	return usageBar(h.CPUPercent)
+}
+
+func snapshotMemoryUsageBar(h storage.HostPresence) string {
+	pct, ok := snapshotPercent(h.MetricsSampledAtUnix, h.MemUsedBytes, h.MemTotalBytes)
+	if !ok {
+		return ""
+	}
+	return usageBar(pct)
+}
+
+func snapshotDiskUsageBar(h storage.HostPresence) string {
+	pct, ok := snapshotPercent(h.MetricsSampledAtUnix, h.DiskUsedBytes, h.DiskTotalBytes)
+	if !ok {
+		return ""
+	}
+	return usageBar(pct)
+}
+
+func snapshotCPUSummary(h storage.HostPresence) string {
+	visual := ""
+	if h.MetricsSampledAtUnix > 0 {
+		visual = usageVisual(h.CPUPercent, "")
+	}
+	return joinNonEmpty(" · ", formatCPU(h.CPUModel, h.NumCPU), visual)
+}
+
+func snapshotMemorySummary(h storage.HostPresence) string {
+	pct, ok := snapshotPercent(h.MetricsSampledAtUnix, h.MemUsedBytes, h.MemTotalBytes)
+	if !ok {
+		if h.MetricsSampledAtUnix > 0 && h.MemUsedBytes > 0 {
+			return snapshotMemoryUsage(h)
+		}
+		return formatBytes(h.MemTotalBytes)
+	}
+	detail := fmt.Sprintf("(%s / %s)", formatBytesZero(h.MemUsedBytes), formatBytesZero(h.MemTotalBytes))
+	return usageVisual(pct, detail)
+}
+
+func snapshotDiskSummary(h storage.HostPresence) string {
+	pct, ok := snapshotPercent(h.MetricsSampledAtUnix, h.DiskUsedBytes, h.DiskTotalBytes)
+	if !ok {
+		return snapshotDiskUsage(h)
+	}
+	detail := fmt.Sprintf("(%s / %s)", formatBytesZero(h.DiskUsedBytes), formatBytesZero(h.DiskTotalBytes))
+	return usageVisual(pct, detail)
+}
+
+func snapshotPercent(sampledAtUnix, used, total int64) (float64, bool) {
+	if sampledAtUnix <= 0 || total <= 0 {
+		return 0, false
+	}
+	if used < 0 {
+		used = 0
+	}
+	return clampPercent(float64(used) * 100 / float64(total)), true
+}
+
+func clampPercent(pct float64) float64 {
+	if math.IsNaN(pct) || pct < 0 {
+		return 0
+	}
+	if pct > 100 {
+		return 100
+	}
+	return pct
+}
+
+func usageVisual(pct float64, suffix string) string {
+	return joinNonEmpty(" ", usageBar(pct), usagePercentText(pct), suffix)
+}
+
+func usagePercentText(pct float64) string {
+	pct = clampPercent(pct)
+	return fmt.Sprintf("<font color='%s'>%.1f%%</font>", usageColor(pct), pct)
+}
+
+func usageColor(pct float64) string {
+	if pct >= 70 {
+		return "red"
+	}
+	return "green"
+}
+
+func usageBar(pct float64) string {
+	pct = clampPercent(pct)
+	filled := int(math.Round(pct / 10))
+	if filled < 0 {
+		filled = 0
+	}
+	if filled > 10 {
+		filled = 10
+	}
+	return fmt.Sprintf("<font color='%s'>%s</font><font color='grey'>%s</font>",
+		usageColor(pct), strings.Repeat("█", filled), strings.Repeat("░", 10-filled))
+}
+
+func snapshotTimeText(unix int64) string {
+	if unix <= 0 {
+		return ""
+	}
+	return formatNotifyTime(time.Unix(unix, 0))
+}
+
+func formatUsage(used, total int64) string {
+	if total <= 0 {
+		if used <= 0 {
+			return ""
+		}
+		return formatBytesZero(used)
+	}
+	if used < 0 {
+		used = 0
+	}
+	pct := float64(used) * 100 / float64(total)
+	return fmt.Sprintf("%s / %s (%.1f%%)", formatBytesZero(used), formatBytes(total), pct)
+}
+
+func formatBytesZero(n int64) string {
+	if n <= 0 {
+		return "0 B"
+	}
+	return formatBytes(n)
+}
+
+func joinNonEmpty(sep string, values ...string) string {
+	parts := make([]string, 0, len(values))
+	for _, v := range values {
+		if v = strings.TrimSpace(v); v != "" {
+			parts = append(parts, v)
+		}
+	}
+	return strings.Join(parts, sep)
 }
