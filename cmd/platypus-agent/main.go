@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/agent"
+	"github.com/WangYihang/Platypus/internal/agent/androiddns"
 	pluginrt "github.com/WangYihang/Platypus/internal/agent/plugin"
 	pluginbridge "github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
 	"github.com/WangYihang/Platypus/internal/link"
@@ -41,6 +42,11 @@ func main() {
 	_ = os.Unsetenv(options.EnvInstallToken)
 	hostname, _ := os.Hostname()
 	logger, logShipper := setupLogging(opts.LogFormat, hostname)
+	// On Android/Termux pure-Go binaries have no /etc/resolv.conf and
+	// Go's resolver falls back to localhost:53. Route lookups through
+	// netd's dnsproxyd socket before any network activity (enrollment,
+	// link dial, sysinfo probes).
+	installAndroidDNS(logger)
 
 	// Self-contained install bundle: when the user pasted a
 	// `pinst_<base64>` token, expand it into the equivalent token,
@@ -393,6 +399,12 @@ func tryStartMesh(ctx context.Context, logger *slog.Logger, identityDir string, 
 		slog.String("node_id", node.NodeID()),
 		slog.String("listen", node.ListenerAddr()))
 	return node
+}
+
+func installAndroidDNS(logger *slog.Logger) {
+	if androiddns.Install() {
+		logger.Info("android DNS resolver installed via dnsproxyd")
+	}
 }
 
 func contextWithTimeout(d time.Duration) (context.Context, context.CancelFunc) {
