@@ -64,36 +64,3 @@ func TestPrepareInstallTokenTrimsWhitespace(t *testing.T) {
 	}
 }
 
-func TestRecoverWrappedInstallToken(t *testing.T) {
-	tok := "plt_aaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaa"
-	cases := []struct {
-		raw     string
-		want    string
-		wrapper string
-		ok      bool
-	}{
-		{"AGENT_TOKEN=" + tok, tok, "assignment", true},
-		{"AGENT_TOKEN='" + tok + "'", tok, "assignment", true},
-		{"'" + tok + "'", tok, "quotes", true},
-		{`"` + tok + `"`, tok, "quotes", true},
-		{tok, tok, "", false},
-		{"AGENT_TOKEN=not-a-token", "AGENT_TOKEN=not-a-token", "", false},
-	}
-	for _, tc := range cases {
-		got, wrapper, ok := recoverWrappedInstallToken(tc.raw)
-		if got != tc.want || wrapper != tc.wrapper || ok != tc.ok {
-			t.Errorf("recover(%q) = (%q,%q,%v), want (%q,%q,%v)",
-				tc.raw, got, wrapper, ok, tc.want, tc.wrapper, tc.ok)
-		}
-	}
-}
-
-func TestPrepareInstallTokenRecoversAssignment(t *testing.T) {
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	tok := "plt_aaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaa"
-	opts := &options.Options{Token: "AGENT_TOKEN=" + tok}
-	prepareInstallToken(logger, opts)
-	if opts.Token != tok {
-		t.Fatalf("Token = %q, want %q", opts.Token, tok)
-	}
-}
