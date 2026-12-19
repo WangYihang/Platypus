@@ -77,14 +77,14 @@ func TestParseArgs_TokenFlag(t *testing.T) {
 	}
 }
 
-func TestParseArgs_PositionalOverridesEnvToken(t *testing.T) {
+func TestParseArgs_EnvTokenWinsOverPositionalAlias(t *testing.T) {
 	clearAgentEnv(t)
 	t.Setenv(EnvInstallToken, "plt_from_env.deadbeef")
 	opts, err := parseArgs([]string{"plt_from_arg.cafe"})
 	if err != nil {
 		t.Fatalf("parseArgs: %v", err)
 	}
-	if opts.Token != "plt_from_arg.cafe" {
+	if opts.Token != "plt_from_env.deadbeef" {
 		t.Fatalf("Token = %q", opts.Token)
 	}
 }

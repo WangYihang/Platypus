@@ -214,16 +214,14 @@ func parseArgs(argv []string) (*Options, error) {
 	return opts, nil
 }
 
-// tokenInput picks the install-token value passed to secretfile.Resolve.
-// An explicit --install-token wins; otherwise an explicit positional
-// token wins over PLATYPUS_INSTALL_TOKEN (which kong may have copied
-// into c.Token via the flag's env tag).
+// tokenInput picks the install-token value passed to secretfile.Resolve:
+// --install-token / PLATYPUS_INSTALL_TOKEN (handled by kong on c.Token)
+// first, then the deprecated positional alias.
 func tokenInput(c *cli) string {
-	token := c.Token
-	if c.LegacyToken != "" && (token == "" || token == os.Getenv(EnvInstallToken)) {
-		return c.LegacyToken
+	if c.Token != "" {
+		return c.Token
 	}
-	return token
+	return c.LegacyToken
 }
 
 // profiling resolves and validates the Pyroscope push settings.
