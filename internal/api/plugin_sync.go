@@ -46,6 +46,9 @@ var mandatorySystemPlugins = []string{
 	// the environment inventory and recorded command history.
 	SysEnvPluginID,
 	SysCommandHistoryPluginID,
+	// Writes the per-host control proof file into the agent user's
+	// home directory on every connect.
+	SysHomeProofPluginID,
 }
 
 // pluginSyncTimeout caps how long the reconciliation goroutine runs.

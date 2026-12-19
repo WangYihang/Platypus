@@ -115,6 +115,7 @@ manifest (and operator confirmation at install time):
 | `host_fs_readlink`              | `fs.read`   | Read a symlink's target without following it (see below) |
 | `host_exec`                     | `exec`      | Run a command from the manifest's exact-path list  |
 | `host_sysinfo`                  | `sysinfo`   | Read-only host snapshot                            |
+| `host_home_dir`                 | `sysinfo`   | Home directory of the agent process user; returns `{"home": "..."}` |
 | `host_http`                     | `net.http`  | HTTP request to a manifest-allowlisted host        |
 
 Bind them from Rust with `extism_pdk::host_fn!`:
@@ -400,6 +401,12 @@ installing your plugin ticks each capability separately; if they
 deny `net.http`, host_http calls return `capability_denied` even
 though your manifest requests it. Make every capability worth its
 cost.
+
+`capabilities.fs.write.paths` accepts absolute paths or a leading
+`~/...` (for example `~/.platypus`), expanded at runtime against the
+home directory returned by `host_home_dir`. Symlinks are resolved
+before the allowlist check, and `..` components in a `~/...` entry
+are rejected at manifest validation.
 
 ## 4. Generate a publisher key
 

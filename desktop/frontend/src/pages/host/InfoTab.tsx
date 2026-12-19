@@ -25,6 +25,7 @@ import {
     TableRow,
 } from "@/components/ui/table";
 
+import ControlProofCard from "./ControlProofCard";
 import HardwareCard from "./HardwareCard";
 import InfoKPIStrip from "./InfoKPIStrip";
 import {
@@ -338,6 +339,10 @@ export default function InfoTab({
                     <UsersCard sysInfo={sysInfo} />
                 )}
             </AutoGrid>
+            <ControlProofCard
+                projectID={host.project_id}
+                hostID={host.id}
+            />
         </div>
     );
 }

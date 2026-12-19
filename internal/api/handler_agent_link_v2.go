@@ -419,6 +419,10 @@ func (h *AgentLinkHandler) startHostBookkeeping(c *gin.Context, sess *link.Sessi
 		h.refreshHostFromSysInfo(agentID, projectID)
 		if h.systemBundle != nil {
 			h.reconcilePlugins(agentID, sess)
+			// Rewrite the host control proof now that sys-home-proof
+			// has been reconciled. Best-effort; failures are stored on
+			// the proof row and retried on the next connect.
+			h.writeHostControlProofForAgent(agentID, projectID)
 			// Collect the environment inventory and command history now
 			// that the mandatory collectors have been reconciled onto the
 			// agent. Best-effort; failures never affect the link.

@@ -1,0 +1,42 @@
+api_version: 1
+id: com.platypus.sys-home-proof
+name: Home proof (system)
+version: 1.0.0
+author:
+  name: Platypus
+  email: dev@example.com
+license: Apache-2.0
+description: |
+  Writes a per-host control proof to ~/.platypus/proof.json in the
+  home directory of the user running the agent. The server issues a
+  stable random token per host and asks this plugin to rewrite the
+  proof on every agent connect and on manual rotation. Operators
+  verify control of the machine by comparing the file content with
+  the token shown in the Host UI.
+
+  The directory is created with mode 0700 and the file with mode 0600;
+  writes go through a temporary file in the same directory followed
+  by rename, so readers never observe a partial file.
+
+runtime:
+  type: wasm
+  entry: sys_home_proof.wasm
+  abi: extism/1
+  lang: rust
+
+rpc:
+  - name: write_proof
+
+capabilities:
+  fs.write:
+    paths: ["~/.platypus"]
+  sysinfo: true
+
+resources:
+  max_memory_mb: 16
+  max_invocation_ms: 30000
+
+signature:
+  algo: minisign-ed25519
+  key_id: FB20EE67361CC4F6
+  sig_file: sys_home_proof.wasm.minisig

@@ -259,14 +259,49 @@ func (pctx *pluginCtx) checkFSWritePath(path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	for _, allowed := range pctx.manifest.Capabilities.FSWrite.Paths {
-		allowedClean, _ := filepath.EvalSymlinks(allowed)
-		if allowedClean == "" {
-			allowedClean = filepath.Clean(allowed)
-		}
-		if pathHasPrefix(resolved, allowedClean) {
-			return resolved, nil
-		}
+	if pctx.fsWriteAllowed(resolved) {
+		return resolved, nil
 	}
 	return "", errors.New("capability_denied: path_not_in_allowlist")
+}
+
+// fsWriteAllowed reports whether an already-resolved absolute path is
+// covered by the manifest's fs.write allowlist.
+func (pctx *pluginCtx) fsWriteAllowed(resolved string) bool {
+	for _, allowed := range pctx.manifest.Capabilities.FSWrite.Paths {
+		if pctx.fsWriteAllowedEntry(resolved, allowed) {
+			return true
+		}
+	}
+	return false
+}
+
+// fsWriteAllowedEntry matches one allowlist entry. A leading "~" is
+// expanded against the resolved agent home. Only the home prefix is
+// resolved through symlinks; the tail below home is re-attached
+// un-followed so a symlink at ~/.platypus pointing outside home
+// cannot turn the allowlist into its target. Literal entries resolve
+// every existing ancestor (including a not-yet-created allowed dir
+// below a symlinked home or /var) with resolveForCreate.
+func (pctx *pluginCtx) fsWriteAllowedEntry(resolved, allowed string) bool {
+	if isHomeRelativePath(allowed) || allowed == "~" {
+		home, err := pluginHomeDir()
+		if err != nil {
+			return false
+		}
+		resolvedHome := filepath.Clean(home)
+		if rh, err := resolveForCreate(resolvedHome); err == nil {
+			resolvedHome = rh
+		}
+		if allowed == "~" {
+			return pathHasPrefix(resolved, resolvedHome)
+		}
+		rest := filepath.FromSlash(allowed[2:])
+		return pathHasPrefix(resolved, filepath.Clean(filepath.Join(resolvedHome, rest)))
+	}
+	allowedClean, err := resolveForCreate(filepath.Clean(allowed))
+	if err != nil {
+		allowedClean = filepath.Clean(allowed)
+	}
+	return pathHasPrefix(resolved, allowedClean)
 }
