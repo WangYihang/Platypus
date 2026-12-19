@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"github.com/WangYihang/Platypus/internal/cryptobox"
+	"github.com/WangYihang/Platypus/internal/enrollment"
+	"github.com/WangYihang/Platypus/internal/notify"
 )
 
 // ErrInvalid wraps every validation failure so callers can tell
@@ -42,6 +44,7 @@ func (o *Options) Check() error {
 		o.validateObjects,
 		o.validateCluster,
 		o.validateBootstrap,
+		o.validateNotifications,
 	}
 	var errs []error
 	for _, check := range checks {
@@ -290,14 +293,47 @@ func (o *Options) validateBootstrapProject() error {
 
 func (o *Options) validateBootstrapToken() error {
 	var errs []error
+	raw := strings.TrimSpace(o.BootstrapEnrollmentToken)
+	if raw != "" {
+		if err := validateBootstrapEnrollmentToken(raw); err != nil {
+			errs = append(errs, fmt.Errorf("--bootstrap-enrollment-token (PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN): %w", err))
+		}
+	}
 	if o.BootstrapEnrollmentTokenTTL < 0 {
 		errs = append(errs, fmt.Errorf("--bootstrap-enrollment-token-ttl (PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_TTL) %s: must not be negative (0 means no expiry)", o.BootstrapEnrollmentTokenTTL))
 	}
 	if o.BootstrapEnrollmentTokenMaxUses < 0 {
 		errs = append(errs, fmt.Errorf("--bootstrap-enrollment-token-max-uses (PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_MAX_USES) %d: must not be negative (0 means unlimited)", o.BootstrapEnrollmentTokenMaxUses))
 	}
-	if !o.BootstrapEnrollmentToken && (o.BootstrapEnrollmentTokenTTL != 0 || o.BootstrapEnrollmentTokenMaxUses != 0 || o.BootstrapEnrollmentTokenAutoApprove) {
-		errs = append(errs, errors.New("--bootstrap-enrollment-token-ttl/max-uses/auto-approve require --bootstrap-enrollment-token (PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN=1)"))
+	if raw == "" && (o.BootstrapEnrollmentTokenTTL != 0 || o.BootstrapEnrollmentTokenMaxUses != 0 || o.BootstrapEnrollmentTokenAutoApprove) {
+		errs = append(errs, errors.New("--bootstrap-enrollment-token-ttl/max-uses/auto-approve require --bootstrap-enrollment-token (PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN=plt_...)"))
 	}
 	return errors.Join(errs...)
+}
+
+func validateBootstrapEnrollmentToken(raw string) error {
+	if _, err := enrollment.Parse(raw); err != nil {
+		return errors.New("must be a valid plt_<id>.<secret> token (use a token generated for Platypus)")
+	}
+	return nil
+}
+
+func (o *Options) validateNotifications() error {
+	if err := checkURL(strings.TrimSpace(o.WebURL), "http", "https"); err != nil {
+		return fmt.Errorf("--web-url (PLATYPUS_WEB_URL): %w", err)
+	}
+	if err := notify.ValidatePresenceTemplates(o.NotifyTitleTemplate, o.NotifyBodyTemplate); err != nil {
+		return fmt.Errorf("--notify-title-template (PLATYPUS_NOTIFY_TITLE_TEMPLATE) / --notify-body-template (PLATYPUS_NOTIFY_BODY_TEMPLATE): %w", err)
+	}
+	webhook := strings.TrimSpace(o.FeishuWebhook)
+	if webhook == "" {
+		if strings.TrimSpace(o.FeishuWebhookSecret) != "" {
+			return errors.New("--feishu-webhook-secret (PLATYPUS_FEISHU_WEBHOOK_SECRET) requires --feishu-webhook (PLATYPUS_FEISHU_WEBHOOK)")
+		}
+		return nil
+	}
+	if err := checkURL(webhook, "http", "https"); err != nil {
+		return fmt.Errorf("--feishu-webhook (PLATYPUS_FEISHU_WEBHOOK): %w", err)
+	}
+	return nil
 }

@@ -69,6 +69,23 @@ RUN set -eu; \
     go build -trimpath -ldflags="$srv" -o /out/platypus-server ./cmd/platypus-server; \
     go build -trimpath -ldflags="$agt" -o /out/platypus-agent ./cmd/platypus-agent
 
+# Stage the server's own agent binary as a minimal local release tree.
+# This keeps a fresh server image self-contained: the distributor
+# serves /v1/artifacts/<os>/<arch>/latest without needing a GitHub
+# release download or an operator-populated data volume.
+RUN set -eu; \
+    relver="${VERSION:-0.0.0-dev}"; \
+    released_at="${DATE:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"; \
+    artdir="/out/data/releases/artifacts/${relver}/${TARGETOS}/${TARGETARCH}"; \
+    mkdir -p "$artdir" /out/data/releases/manifest; \
+    cp /out/platypus-agent "$artdir/platypus-agent"; \
+    chmod 0755 "$artdir/platypus-agent"; \
+    size=$(stat -c %s "$artdir/platypus-agent"); \
+    sha=$(sha256sum "$artdir/platypus-agent" | cut -d' ' -f1); \
+    printf '{"version":"%s","channel":"stable","released_at":"%s","artifacts":[{"os":"%s","arch":"%s","key":"artifacts/%s/%s/%s/platypus-agent","size":%s,"sha256":"%s"}]}' \
+      "$relver" "$released_at" "$TARGETOS" "$TARGETARCH" "$relver" "$TARGETOS" "$TARGETARCH" "$size" "$sha" \
+      > /out/data/releases/manifest/stable.json
+
 # Empty dir baked into the server image so a fresh `platypus_data`
 # named volume mounted at /app/data inherits 65532:65532 from the
 # image — Docker copies a mount target's image content & ownership

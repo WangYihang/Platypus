@@ -385,16 +385,58 @@ func TestPyroscopeSettings(t *testing.T) {
 	}
 }
 
+func TestFeishuNotificationConfig(t *testing.T) {
+	secretFile := writeTemp(t, "feishu.secret", "s3cret\n")
+	opts, err := parseFromEnv(t, map[string]string{
+		"PLATYPUS_FEISHU_WEBHOOK":             "https://open.feishu.cn/open-apis/bot/v2/hook/test",
+		"PLATYPUS_FEISHU_WEBHOOK_SECRET_FILE": secretFile,
+		"PLATYPUS_WEB_URL":                    "https://ui.example.com/",
+		"PLATYPUS_NOTIFY_TITLE_TEMPLATE":      "{{if .Online}}UP{{else}}DOWN{{end}} {{.Host}}",
+		"PLATYPUS_NOTIFY_BODY_TEMPLATE":       "{{.Event}} {{.URL}}",
+	})
+	if err != nil {
+		t.Fatalf("parse feishu env: %v", err)
+	}
+	if opts.FeishuWebhook != "https://open.feishu.cn/open-apis/bot/v2/hook/test" ||
+		opts.FeishuWebhookSecret != "s3cret" ||
+		opts.WebURL != "https://ui.example.com" ||
+		opts.NotifyTitleTemplate != "{{if .Online}}UP{{else}}DOWN{{end}} {{.Host}}" ||
+		opts.NotifyBodyTemplate != "{{.Event}} {{.URL}}" {
+		t.Errorf("feishu options = %+v", opts)
+	}
+	defaults, err := parseFromEnv(t, map[string]string{"PLATYPUS_EXTERNAL_ADDR": "a:1"})
+	if err != nil {
+		t.Fatalf("parse default web url: %v", err)
+	}
+	if defaults.WebURL != "https://a:1" {
+		t.Errorf("default WebURL = %q; want https://a:1", defaults.WebURL)
+	}
+	for name, env := range map[string]map[string]string{
+		"secret without webhook": {"PLATYPUS_FEISHU_WEBHOOK_SECRET": "s"},
+		"invalid webhook URL":    {"PLATYPUS_FEISHU_WEBHOOK": "not-a-url"},
+		"invalid web URL":        {"PLATYPUS_WEB_URL": "not-a-url"},
+		"bad title template":     {"PLATYPUS_NOTIFY_TITLE_TEMPLATE": "{{.Bogus}}"},
+		"broken body template":   {"PLATYPUS_NOTIFY_BODY_TEMPLATE": "{{if .Online}}"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := parseFromEnv(t, env); err == nil {
+				t.Fatalf("expected validation error for %s", name)
+			}
+		})
+	}
+}
+
 // Startup bootstrap settings: password secret file support, pair
 // validation, project slug rules, and 0 meaning "no limit" (allowed).
 func TestBootstrapConfig(t *testing.T) {
+	const token = "plt_aaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaa"
 	pwFile := writeTemp(t, "admin.pw", "s3cret\n")
 	opts, err := parseFromEnv(t, map[string]string{
 		"PLATYPUS_BOOTSTRAP_ADMIN_USERNAME":                "admin",
 		"PLATYPUS_BOOTSTRAP_ADMIN_PASSWORD_FILE":           pwFile,
 		"PLATYPUS_BOOTSTRAP_PROJECT":                       "acme",
 		"PLATYPUS_BOOTSTRAP_PROJECT_NAME":                  "Acme",
-		"PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN":              "1",
+		"PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN":              token,
 		"PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_TTL":          "0s",
 		"PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_MAX_USES":     "0",
 		"PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_AUTO_APPROVE": "1",
@@ -406,12 +448,9 @@ func TestBootstrapConfig(t *testing.T) {
 		t.Errorf("BootstrapAdminPassword = %q; want file content", opts.BootstrapAdminPassword)
 	}
 	if opts.BootstrapProject != "acme" || opts.BootstrapProjectName != "Acme" ||
-		!opts.BootstrapEnrollmentToken || opts.BootstrapEnrollmentTokenTTL != 0 ||
+		opts.BootstrapEnrollmentToken != token || opts.BootstrapEnrollmentTokenTTL != 0 ||
 		opts.BootstrapEnrollmentTokenMaxUses != 0 || !opts.BootstrapEnrollmentTokenAutoApprove {
 		t.Errorf("bootstrap options not parsed: %+v", opts)
-	}
-	if got := opts.BootstrapEnrollmentTokenPath(); !strings.HasSuffix(got, "/bootstrap-enrollment.token") {
-		t.Errorf("token path = %q", got)
 	}
 
 	bad := map[string]map[string]string{
@@ -420,8 +459,10 @@ func TestBootstrapConfig(t *testing.T) {
 		"reserved username":         {"PLATYPUS_BOOTSTRAP_ADMIN_USERNAME": "system", "PLATYPUS_BOOTSTRAP_ADMIN_PASSWORD": "x"},
 		"bad project slug":          {"PLATYPUS_BOOTSTRAP_PROJECT": "Bad Slug"},
 		"name without project":      {"PLATYPUS_BOOTSTRAP_PROJECT_NAME": "Acme"},
-		"negative ttl":              {"PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN": "1", "PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_TTL": "-1s"},
-		"negative max uses":         {"PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN": "1", "PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_MAX_USES": "-1"},
+		"legacy bool token":         {"PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN": "true"},
+		"malformed token":           {"PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN": "plt_onlyid"},
+		"negative ttl":              {"PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN": token, "PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_TTL": "-1s"},
+		"negative max uses":         {"PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN": token, "PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_MAX_USES": "-1"},
 		"ttl without token flag":    {"PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_TTL": "1h"},
 	}
 	for name, env := range bad {

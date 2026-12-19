@@ -2,9 +2,10 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"crypto/subtle"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 	"time"
 
@@ -23,13 +24,13 @@ import (
 //
 //   - the first admin is created only when no human user exists yet;
 //   - the configured project is reused if its slug already exists;
-//   - the enrollment token file is reused while the token it names is
-//     still valid for the project.
+//   - the configured enrollment token is registered if it does not
+//     exist yet, and reused when its DB row matches.
 //
-// The plaintext enrollment token is written to
-// <data-dir>/bootstrap-enrollment.token (0600) and never logged.
+// The plaintext enrollment token comes from the operator's configuration
+// and is never logged.
 func provisionBootstrap(ctx context.Context, cfg *config.Options, db *storage.DB, systemUserID string) error {
-	if cfg.BootstrapAdminUsername == "" && cfg.BootstrapProject == "" && !cfg.BootstrapEnrollmentToken {
+	if cfg.BootstrapAdminUsername == "" && cfg.BootstrapProject == "" && strings.TrimSpace(cfg.BootstrapEnrollmentToken) == "" {
 		return nil
 	}
 
@@ -43,7 +44,7 @@ func provisionBootstrap(ctx context.Context, cfg *config.Options, db *storage.DB
 		return err
 	}
 
-	if !cfg.BootstrapEnrollmentToken {
+	if strings.TrimSpace(cfg.BootstrapEnrollmentToken) == "" {
 		return nil
 	}
 	return ensureBootstrapEnrollmentToken(ctx, cfg, db, projectID, adminID, systemUserID)
@@ -134,33 +135,26 @@ func ensureBootstrapProject(ctx context.Context, cfg *config.Options, db *storag
 }
 
 func ensureBootstrapEnrollmentToken(ctx context.Context, cfg *config.Options, db *storage.DB, projectID, adminID, systemUserID string) error {
+	raw := strings.TrimSpace(cfg.BootstrapEnrollmentToken)
+	parsed, err := enrollment.Parse(raw)
+	if err != nil {
+		return fmt.Errorf("parse bootstrap enrollment token: %w", err)
+	}
 	issuerID := adminID
 	if issuerID == "" {
 		issuerID = systemUserID
 	}
-	path := cfg.BootstrapEnrollmentTokenPath()
-	handled, err := reuseBootstrapEnrollmentToken(ctx, db, path, projectID, issuerID)
+	handled, err := reuseBootstrapEnrollmentToken(ctx, db, parsed, projectID)
 	if err != nil || handled {
 		return err
 	}
-	return mintBootstrapEnrollmentToken(ctx, cfg, db, path, projectID, issuerID)
+	return registerBootstrapEnrollmentToken(ctx, cfg, db, raw, projectID, issuerID)
 }
 
-// reuseBootstrapEnrollmentToken keeps the existing token file when it
-// names a still-valid token for projectID. A still-pending token from
-// a different project is revoked before being replaced.
-func reuseBootstrapEnrollmentToken(ctx context.Context, db *storage.DB, path, projectID, issuerID string) (bool, error) {
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return false, nil
-		}
-		return false, fmt.Errorf("read bootstrap enrollment token: %w", err)
-	}
-	parsed, err := enrollment.Parse(strings.TrimSpace(string(raw)))
-	if err != nil {
-		return false, nil
-	}
+// reuseBootstrapEnrollmentToken reports whether the configured token
+// already has a matching row for projectID. A same-id row with a
+// different secret or project is a configuration conflict.
+func reuseBootstrapEnrollmentToken(ctx context.Context, db *storage.DB, parsed *enrollment.ParsedCredential, projectID string) (bool, error) {
 	tok, err := db.EnrollmentTokens().Get(ctx, parsed.ID)
 	if err != nil {
 		if errors.Is(err, storage.ErrNotFound) {
@@ -168,45 +162,44 @@ func reuseBootstrapEnrollmentToken(ctx context.Context, db *storage.DB, path, pr
 		}
 		return false, fmt.Errorf("lookup bootstrap enrollment token: %w", err)
 	}
-	now := time.Now().UTC()
-	if tok.Status(now) != storage.EnrollmentStatusPending {
-		return false, nil
+	secretHash := sha256.Sum256(parsed.Secret)
+	if subtle.ConstantTimeCompare(tok.SecretHash, secretHash[:]) != 1 {
+		return false, fmt.Errorf("bootstrap enrollment token %s already exists with a different secret", parsed.ID)
 	}
 	if tok.ProjectID != projectID {
-		_ = db.EnrollmentTokens().Revoke(ctx, tok.TokenID, issuerID,
-			"superseded by startup bootstrap", now)
-		return false, nil
+		return false, fmt.Errorf("bootstrap enrollment token %s belongs to project %q, want %q", parsed.ID, tok.ProjectID, projectID)
 	}
-	if err := os.Chmod(path, 0o600); err != nil {
-		log.L.Warn("bootstrap_enrollment_token_chmod_failed", "path", path, "error", err.Error())
+	status := tok.Status(time.Now().UTC())
+	if status == storage.EnrollmentStatusPending {
+		log.L.Info("bootstrap_enrollment_token_reused",
+			"project_id", projectID,
+			"token_id", tok.TokenID,
+		)
+	} else {
+		log.L.Warn("bootstrap_enrollment_token_not_pending",
+			"project_id", projectID,
+			"token_id", tok.TokenID,
+			"status", string(status),
+		)
 	}
-	log.L.Info("bootstrap_enrollment_token_reused",
-		"path", path,
-		"project_id", projectID,
-		"token_id", tok.TokenID,
-	)
 	return true, nil
 }
 
-func mintBootstrapEnrollmentToken(ctx context.Context, cfg *config.Options, db *storage.DB, path, projectID, issuerID string) error {
+func registerBootstrapEnrollmentToken(ctx context.Context, cfg *config.Options, db *storage.DB, raw, projectID, issuerID string) error {
 	input := enrollment.MintEnrollmentTokenInput{
-		ProjectID:     projectID,
-		IssuedByUser:  issuerID,
-		Description:   "startup bootstrap enrollment token",
-		TTL:           cfg.BootstrapEnrollmentTokenTTL,
-		MaxUses:       cfg.BootstrapEnrollmentTokenMaxUses,
-		NoExpiry:      cfg.BootstrapEnrollmentTokenTTL == 0,
-		UnlimitedUses: cfg.BootstrapEnrollmentTokenMaxUses == 0,
-		AutoApprove:   cfg.BootstrapEnrollmentTokenAutoApprove,
+		ProjectID:      projectID,
+		IssuedByUser:   issuerID,
+		Description:    "startup bootstrap enrollment token",
+		TTL:            cfg.BootstrapEnrollmentTokenTTL,
+		MaxUses:        cfg.BootstrapEnrollmentTokenMaxUses,
+		NoExpiry:       cfg.BootstrapEnrollmentTokenTTL == 0,
+		UnlimitedUses:  cfg.BootstrapEnrollmentTokenMaxUses == 0,
+		PlaintextToken: raw,
+		AutoApprove:    cfg.BootstrapEnrollmentTokenAutoApprove,
 	}
 	res, err := enrollment.New(db).MintEnrollmentToken(ctx, input)
 	if err != nil {
-		return fmt.Errorf("mint bootstrap enrollment token: %w", err)
-	}
-	if err := writeBootstrapTokenFile(path, []byte(res.PlaintextToken+"\n")); err != nil {
-		_ = db.EnrollmentTokens().Revoke(ctx, res.TokenID, issuerID,
-			"failed to persist startup bootstrap token", time.Now().UTC())
-		return fmt.Errorf("write bootstrap enrollment token: %w", err)
+		return fmt.Errorf("register bootstrap enrollment token: %w", err)
 	}
 	expiresAt := "never"
 	if res.ExpiresAt != nil {
@@ -216,44 +209,12 @@ func mintBootstrapEnrollmentToken(ctx context.Context, cfg *config.Options, db *
 	if res.Token.MaxUses != nil {
 		maxUses = fmt.Sprintf("%d", *res.Token.MaxUses)
 	}
-	log.L.Info("bootstrap_enrollment_token_written",
-		"path", path,
+	log.L.Info("bootstrap_enrollment_token_registered",
 		"project_id", projectID,
 		"token_id", res.TokenID,
 		"expires_at", expiresAt,
 		"max_uses", maxUses,
 		"auto_approve", cfg.BootstrapEnrollmentTokenAutoApprove,
 	)
-	return nil
-}
-
-func writeBootstrapTokenFile(path string, data []byte) error {
-	tmp := path + ".tmp"
-	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
-	if err != nil {
-		return err
-	}
-	if _, err := f.Write(data); err != nil {
-		_ = f.Close()
-		_ = os.Remove(tmp)
-		return err
-	}
-	if err := f.Sync(); err != nil {
-		_ = f.Close()
-		_ = os.Remove(tmp)
-		return err
-	}
-	if err := f.Close(); err != nil {
-		_ = os.Remove(tmp)
-		return err
-	}
-	if err := os.Chmod(tmp, 0o600); err != nil {
-		_ = os.Remove(tmp)
-		return err
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		_ = os.Remove(tmp)
-		return err
-	}
 	return nil
 }

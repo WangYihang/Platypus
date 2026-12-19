@@ -47,6 +47,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/logingest"
 	"github.com/WangYihang/Platypus/internal/mesh"
 	"github.com/WangYihang/Platypus/internal/metrics"
+	"github.com/WangYihang/Platypus/internal/notify"
 	"github.com/WangYihang/Platypus/internal/objstore"
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/pki"
@@ -165,6 +166,7 @@ func main() {
 		log.Error("bootstrap provisioning: %v", err)
 		os.Exit(1)
 	}
+	core.SetBootstrapInstall(cfg.BootstrapEnrollmentToken, cfg.ExternalAddr)
 
 	// Audit-tail close: stamp disconnected_at on any sessions row a
 	// previous instance left open. This is NOT a presence-state
@@ -477,6 +479,29 @@ func fileExistsDir(path string) bool {
 	return info.IsDir()
 }
 
+// startHostPresenceNotifications wires the Feishu host online/offline
+// notifier. It runs only on the elected leader so a multi-replica
+// deployment sends one message per transition.
+func startHostPresenceNotifications(cfg *config.Options, db *storage.DB, cl *clusterRuntime) {
+	if cfg.FeishuWebhook == "" {
+		return
+	}
+	feishu := notify.NewFeishuWebhook(cfg.FeishuWebhook, cfg.FeishuWebhookSecret, nil)
+	monitor, err := notify.NewHostPresenceMonitor(db, feishu, notify.HostPresenceConfig{
+		WebURL:        cfg.WebURL,
+		TitleTemplate: cfg.NotifyTitleTemplate,
+		BodyTemplate:  cfg.NotifyBodyTemplate,
+	})
+	if err != nil {
+		log.L.Error("feishu_host_notifications_disabled", "error", err.Error())
+		return
+	}
+	cl.elector.Add("feishu-host-presence", monitor.Run)
+	log.L.Info("feishu_host_notifications_enabled",
+		"events", []string{notify.EventHostOnline, notify.EventHostOffline},
+		"web_url", cfg.WebURL)
+}
+
 func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc *pki.Service, settingsReg *settings.Registry, meshNode *mesh.Node, linkKeys *linkkey.Store, objects objstore.Store, cl *clusterRuntime) (*gin.Engine, *core.AgentLinkService, *recording.Manager) {
 	rest := api.CreateRESTfulAPIServer()
 
@@ -602,6 +627,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	// Wake an agent's waiting jobs the moment its link reconnects (#432).
 	agentLinkH.WithAgentConnectHook(resumableRunner.WakeAgent)
 	cl.elector.Add("resumable-runner", resumableRunner.Run)
+	startHostPresenceNotifications(cfg, db, cl)
 	api.RegisterV1ResumableJobRoutes(rest, api.NewResumableJobsHandler(db, resumableRunner), rbac)
 	api.RegisterV1SecurityFindingsRoutes(rest, api.NewSecurityFindingsHandler(db), rbac)
 	api.RegisterV1ProjectSessionsRoutes(rest, sessionsH, rbac)

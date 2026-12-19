@@ -290,10 +290,6 @@ func distributorFromContext() *Distributor {
 }
 
 func serveInstallScriptWith(c *gin.Context, d *Distributor) {
-	if enrollSvc == nil {
-		c.String(http.StatusServiceUnavailable, "server misconfigured: enrollment not enabled")
-		return
-	}
 	token := c.Param("token")
 	if token == "" {
 		c.String(http.StatusBadRequest, "missing install token")
@@ -305,6 +301,19 @@ func serveInstallScriptWith(c *gin.Context, d *Distributor) {
 	if err != nil {
 		log.Error("distributor: resolve server link key: %s", err)
 		c.String(http.StatusServiceUnavailable, "server link key unavailable")
+		return
+	}
+
+	if bootstrapRes, ok := resolveBootstrapInstall(token); ok {
+		var platforms []ManifestArtifact
+		if c.Query("format") != "bundle" {
+			platforms = d.installPlatforms(c.Request.Context())
+		}
+		writeInstallResponse(c, bootstrapRes, pins, platforms)
+		return
+	}
+	if enrollSvc == nil {
+		c.String(http.StatusServiceUnavailable, "server misconfigured: enrollment not enabled")
 		return
 	}
 

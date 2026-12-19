@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"net"
 	"os"
+	"strings"
 
 	"github.com/WangYihang/Platypus/internal/utils/secretfile"
 )
@@ -26,6 +27,7 @@ func (o *Options) PostParse() error {
 // files and must run exactly once per parse.
 func (o *Options) Resolve() error {
 	o.resolveExternalAddr()
+	o.resolveWebURL()
 	o.resolveKEKDefault()
 	if err := o.resolveListen(); err != nil {
 		return err
@@ -38,6 +40,16 @@ func (o *Options) Resolve() error {
 		return err
 	}
 	o.LLMAPIKey = key
+	feishuWebhook, err := secretfile.Resolve("--feishu-webhook", o.FeishuWebhook, o.FeishuWebhookFile)
+	if err != nil {
+		return err
+	}
+	o.FeishuWebhook = feishuWebhook
+	feishuSecret, err := secretfile.Resolve("--feishu-webhook-secret", o.FeishuWebhookSecret, o.FeishuWebhookSecretFile)
+	if err != nil {
+		return err
+	}
+	o.FeishuWebhookSecret = feishuSecret
 	pw, err := secretfile.Resolve("--pyroscope-password", o.PyroscopePassword, o.PyroscopePasswordFile)
 	if err != nil {
 		return err
@@ -48,6 +60,11 @@ func (o *Options) Resolve() error {
 		return err
 	}
 	o.BootstrapAdminPassword = adminPW
+	bootstrapToken, err := secretfile.Resolve("--bootstrap-enrollment-token", o.BootstrapEnrollmentToken, o.BootstrapEnrollmentTokenFile)
+	if err != nil {
+		return err
+	}
+	o.BootstrapEnrollmentToken = bootstrapToken
 	if err := o.resolveDatabaseURL(); err != nil {
 		return err
 	}
@@ -93,6 +110,15 @@ func (o *Options) ExternalAddrDefaulted() bool { return o.externalAddrDefaulted 
 // KEKDefaulted reports whether Resolve fell back to generating the KEK
 // at <data-dir>/ca.kek because no KEK source was configured.
 func (o *Options) KEKDefaulted() bool { return o.kekDefaulted }
+
+// resolveWebURL trims the Web UI base URL and defaults it to the
+// server's public HTTPS address when unset.
+func (o *Options) resolveWebURL() {
+	o.WebURL = strings.TrimRight(strings.TrimSpace(o.WebURL), "/")
+	if o.WebURL == "" {
+		o.WebURL = "https://" + o.ExternalAddr
+	}
+}
 
 // resolveExternalAddr derives --external-addr when it is empty: the
 // address of the interface that routes to the internet, else

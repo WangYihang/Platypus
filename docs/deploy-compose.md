@@ -82,28 +82,30 @@ cd Platypus/deploy/compose
    PLATYPUS_BOOTSTRAP_ADMIN_USERNAME=admin
    PLATYPUS_BOOTSTRAP_ADMIN_PASSWORD=change-me
    PLATYPUS_BOOTSTRAP_PROJECT=default
-   PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN=true
+   PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN=plt_<id>.<secret>
    PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_TTL=0s      # 0 = no expiry
    PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_MAX_USES=0  # 0 = unlimited
    PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_AUTO_APPROVE=true
    ```
 
+   Generate a valid token value with:
+
+   ```bash
+   python3 -c 'import base64, secrets; f=lambda: base64.b32encode(secrets.token_bytes(13)).decode().rstrip("=").lower()[:20]; print(f"plt_{f()}.{f()}")'
+   ```
+
    On startup the server creates the first admin (only when no human
    user exists yet), creates the project named by
    `PLATYPUS_BOOTSTRAP_PROJECT` if it is missing (`default` is built
-   in), and mints an enrollment token for that project. The token is
-   written, never logged, to `/app/data/bootstrap-enrollment.token`
-   (mode 0600):
-
-   ```bash
-   docker compose cp platypus-server:/app/data/bootstrap-enrollment.token - | tar -xO
-   ```
-
-   Restarts are idempotent: an existing admin is not modified, an
-   existing project is reused, and the token file is kept while the
-   token is valid. To rotate the token, revoke it and remove the file.
-   The admin password can also come from a Compose secret via
-   `PLATYPUS_BOOTSTRAP_ADMIN_PASSWORD_FILE`. `--bootstrap-*` flags and
+   in), and registers the enrollment token given literally in
+   `PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN` for that project. The value is
+   never logged. Restarts are idempotent: an existing admin is not
+   modified, an existing project is reused, and an existing token row
+   with the same id/secret/project is reused; a conflicting token id
+   fails startup. To rotate the token, change the value (and revoke the
+   old token). The admin password and token can also come from Compose
+   secrets via `PLATYPUS_BOOTSTRAP_ADMIN_PASSWORD_FILE` and
+   `PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_FILE`. `--bootstrap-*` flags and
    the rest of the mapping are documented in the
    [configuration reference](configuration.md).
 

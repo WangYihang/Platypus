@@ -2,7 +2,9 @@ package core
 
 import (
 	"context"
+	"crypto/subtle"
 	"errors"
+	"strings"
 
 	"github.com/WangYihang/Platypus/internal/app"
 	"github.com/WangYihang/Platypus/internal/enrollment"
@@ -57,6 +59,33 @@ var installTrust InstallTrust
 // SetInstallTrust wires the install-time trust material. Called once
 // by main before the HTTP server starts.
 func SetInstallTrust(t InstallTrust) { installTrust = t }
+
+var bootstrapInstallToken, bootstrapInstallEndpoint string
+
+// SetBootstrapInstall configures the operator-provisioned enrollment
+// token (--bootstrap-enrollment-token) as a directly usable install
+// script token. The existing /api/v1/install/<token> endpoint renders
+// a script for it without consuming a download token or minting a new
+// PAT.
+func SetBootstrapInstall(token, serverEndpoint string) {
+	bootstrapInstallToken = strings.TrimSpace(token)
+	bootstrapInstallEndpoint = strings.TrimSpace(serverEndpoint)
+}
+
+func resolveBootstrapInstall(raw string) (*enrollment.ConsumeResult, bool) {
+	token := strings.TrimSpace(raw)
+	if bootstrapInstallToken == "" || bootstrapInstallEndpoint == "" {
+		return nil, false
+	}
+	if subtle.ConstantTimeCompare([]byte(token), []byte(bootstrapInstallToken)) != 1 {
+		return nil, false
+	}
+	return &enrollment.ConsumeResult{
+		Outcome:        "success",
+		ServerEndpoint: bootstrapInstallEndpoint,
+		PATPlaintext:   token,
+	}, true
+}
 
 // InstallServerKey returns the primary server link key in
 // install-command form, for UIs that print install commands.

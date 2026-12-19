@@ -1,0 +1,166 @@
+package notify
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/WangYihang/Platypus/internal/storage"
+)
+
+type recordingNotifier struct {
+	notes []Notification
+}
+
+func (r *recordingNotifier) Notify(_ context.Context, n Notification) error {
+	r.notes = append(r.notes, n)
+	return nil
+}
+
+func TestHostPresenceMonitor_OnlineOfflineTransitions(t *testing.T) {
+	db, err := storage.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	ctx := context.Background()
+	sysID, err := storage.EnsureSystemUser(ctx, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := storage.EnsureDefaultProject(ctx, db, sysID); err != nil {
+		t.Fatal(err)
+	}
+
+	now := time.Unix(1700000000, 0).UTC()
+	window := defaultHostOnlineWindow
+	host, err := db.Hosts().Upsert(ctx, &storage.HostIdentity{
+		ProjectID:       storage.DefaultProjectID,
+		MachineID:       "m1",
+		Fingerprint:     "fp1",
+		Hostname:        "web-01",
+		Platform:        "ubuntu",
+		PlatformVersion: "24.04",
+		Arch:            "amd64",
+		CurrentUser:     "root",
+		PrimaryIP:       "192.168.1.10",
+		PublicIPv4:      "203.0.113.8",
+		AgentID:         "agent-1",
+		SeenAt:          now.Add(-2 * window),
+		InitialApproval: storage.HostApprovalApproved,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Hosts().Upsert(ctx, &storage.HostIdentity{
+		ProjectID:       storage.DefaultProjectID,
+		MachineID:       "m2",
+		Fingerprint:     "fp2",
+		Hostname:        "pending",
+		AgentID:         "agent-pending",
+		SeenAt:          now,
+		InitialApproval: storage.HostApprovalPending,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	notifier := &recordingNotifier{}
+	m, err := NewHostPresenceMonitor(db, notifier, HostPresenceConfig{WebURL: "https://platypus.example.com/"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.now = func() time.Time { return now }
+	m.window = window
+	poll := func() []Notification {
+		t.Helper()
+		notifier.notes = nil
+		if err := m.poll(ctx); err != nil {
+			t.Fatalf("poll: %v", err)
+		}
+		return append([]Notification(nil), notifier.notes...)
+	}
+
+	if got := poll(); len(got) != 0 {
+		t.Fatalf("baseline emitted %+v", got)
+	}
+
+	if err := db.Hosts().TouchLastSeen(ctx, "agent-1", now); err != nil {
+		t.Fatal(err)
+	}
+	got := poll()
+	if len(got) != 1 || got[0].Event != EventHostOnline || !strings.Contains(got[0].Title, "主机上线") {
+		t.Fatalf("online transition = %+v", got)
+	}
+	for _, want := range []string{
+		"web-01", "default", "ubuntu 24.04 / amd64",
+		"root", "192.168.1.10", "203.0.113.8",
+	} {
+		if !strings.Contains(got[0].Body, want) {
+			t.Errorf("online body missing %q: %s", want, got[0].Body)
+		}
+	}
+	wantURL := "https://platypus.example.com/projects/default/hosts/" + host.ID + "/files"
+	if got[0].URL != wantURL {
+		t.Errorf("online URL = %q; want %q", got[0].URL, wantURL)
+	}
+	if got := poll(); len(got) != 0 {
+		t.Fatalf("steady state repeated %+v", got)
+	}
+
+	if err := db.Hosts().TouchLastSeen(ctx, "agent-1", now.Add(-2*window)); err != nil {
+		t.Fatal(err)
+	}
+	got = poll()
+	if len(got) != 1 || got[0].Event != EventHostOffline || !strings.Contains(got[0].Title, "主机下线") {
+		t.Fatalf("offline transition = %+v", got)
+	}
+	if !strings.Contains(got[0].Body, "最后在线: ") {
+		t.Errorf("offline body missing last-seen line: %s", got[0].Body)
+	}
+	if got := poll(); len(got) != 0 {
+		t.Fatalf("offline repeated %+v", got)
+	}
+
+	// Pending hosts never produce presence notifications.
+	if err := db.Hosts().TouchLastSeen(ctx, "agent-pending", now); err != nil {
+		t.Fatal(err)
+	}
+	if got := poll(); len(got) != 0 {
+		t.Fatalf("pending host emitted %+v", got)
+	}
+	if host.ID == "" {
+		t.Fatal("approved host missing id")
+	}
+}
+
+func TestHostPresenceTemplates(t *testing.T) {
+	tmpls, err := parsePresenceTemplates(
+		"{{if .Online}}UP {{.Host}}{{else}}DOWN {{.Host}}{{end}}",
+		"{{.Event}} {{.Project}} {{.URL}}",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := time.Unix(1700000000, 0).UTC()
+	n, err := tmpls.render(storage.HostPresence{
+		ID:          "h1",
+		ProjectName: "Default",
+		ProjectSlug: "default",
+		Hostname:    "web-01",
+	}, true, at, "https://ui.example.com/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n.Title != "UP web-01" || n.Body != "host.online Default (default) https://ui.example.com/projects/default/hosts/h1/files" {
+		t.Errorf("rendered notification = %+v", n)
+	}
+	if n.URL != "https://ui.example.com/projects/default/hosts/h1/files" {
+		t.Errorf("URL = %q", n.URL)
+	}
+	for _, src := range []string{`{{.Bogus}}`, `{{if .Online}}`} {
+		if err := ValidatePresenceTemplates(src, ""); err == nil {
+			t.Errorf("ValidatePresenceTemplates(%q) = nil; want error", src)
+		}
+	}
+}

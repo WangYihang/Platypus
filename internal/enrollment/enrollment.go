@@ -200,6 +200,9 @@ type MintEnrollmentTokenInput struct {
 	UnlimitedUses    bool
 	BindingMachineID string
 	BindingHostAlias string
+	// PlaintextToken registers an operator-supplied token instead of
+	// generating a random one. It must parse with Parse (`plt_<id>.<secret>`).
+	PlaintextToken string
 	// AutoApprove pre-authorizes the host that redeems this token —
 	// the resulting hosts row enrolls straight to `approved` instead
 	// of the default `pending`. Used for automation flows (Ansible,
@@ -212,25 +215,9 @@ func (s *Service) MintEnrollmentToken(ctx context.Context, in MintEnrollmentToke
 	if in.ProjectID == "" || in.IssuedByUser == "" {
 		return nil, errors.New("enrollment: project_id and issued_by_user required")
 	}
-	ttl := in.TTL
-	if !in.NoExpiry && ttl <= 0 {
-		ttl = DefaultEnrollmentTokenTTL
-	}
-	var expiresAt *time.Time
-	if !in.NoExpiry {
-		t := time.Now().UTC().Add(ttl)
-		expiresAt = &t
-	}
-	var maxUses *int
-	if !in.UnlimitedUses {
-		u := in.MaxUses
-		if u <= 0 {
-			u = 1
-		}
-		maxUses = &u
-	}
-
-	id, _, hash, full, err := generate(EnrollmentTokenPrefix)
+	expiresAt := enrollmentTokenExpiry(in.NoExpiry, in.TTL)
+	maxUses := enrollmentTokenMaxUses(in.UnlimitedUses, in.MaxUses)
+	id, hash, full, err := enrollmentTokenMaterial(in.PlaintextToken)
 	if err != nil {
 		return nil, err
 	}
@@ -257,6 +244,41 @@ func (s *Service) MintEnrollmentToken(ctx context.Context, in MintEnrollmentToke
 		ExpiresAt:      tok.ExpiresAt,
 		Token:          tok,
 	}, nil
+}
+
+func enrollmentTokenExpiry(noExpiry bool, ttl time.Duration) *time.Time {
+	if noExpiry {
+		return nil
+	}
+	if ttl <= 0 {
+		ttl = DefaultEnrollmentTokenTTL
+	}
+	t := time.Now().UTC().Add(ttl)
+	return &t
+}
+
+func enrollmentTokenMaxUses(unlimited bool, maxUses int) *int {
+	if unlimited {
+		return nil
+	}
+	if maxUses <= 0 {
+		maxUses = 1
+	}
+	return &maxUses
+}
+
+func enrollmentTokenMaterial(plaintext string) (string, []byte, string, error) {
+	if plaintext == "" {
+		id, _, hash, full, err := generate(EnrollmentTokenPrefix)
+		return id, hash, full, err
+	}
+	raw := strings.TrimSpace(plaintext)
+	parsed, err := Parse(raw)
+	if err != nil || parsed.Kind != KindEnrollmentToken {
+		return "", nil, "", ErrMalformed
+	}
+	sum := sha256.Sum256(parsed.Secret)
+	return parsed.ID, sum[:], raw, nil
 }
 
 // RevokeEnrollmentToken marks a PAT revoked and records the action in

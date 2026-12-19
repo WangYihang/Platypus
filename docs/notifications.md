@@ -1,0 +1,94 @@
+# External notifications
+
+Platypus can post a message to a Feishu/Lark group when an approved,
+unarchived host goes online or offline. The first poll after startup
+records the current state as a baseline, so restarts do not replay
+alerts for hosts that were already online. In a multi-replica
+deployment the monitor runs only on the elected leader.
+
+## Configuration
+
+| Setting | Environment variable | Description |
+|---|---|---|
+| `--feishu-webhook` | `PLATYPUS_FEISHU_WEBHOOK` | Feishu custom bot webhook URL. Empty disables notifications. |
+| `--feishu-webhook-file` | `PLATYPUS_FEISHU_WEBHOOK_FILE` | Read the webhook URL from a file (Docker/K8s secret). |
+| `--feishu-webhook-secret` | `PLATYPUS_FEISHU_WEBHOOK_SECRET` | Optional signing secret when the bot has 签名校验 enabled. |
+| `--feishu-webhook-secret-file` | `PLATYPUS_FEISHU_WEBHOOK_SECRET_FILE` | Read the signing secret from a file. |
+| `--web-url` | `PLATYPUS_WEB_URL` | Public Web UI base URL used for host links. Empty derives `https://<external-addr>`. Set it explicitly behind a reverse proxy or when the browser URL differs from `--external-addr`. |
+| `--notify-title-template` | `PLATYPUS_NOTIFY_TITLE_TEMPLATE` | Go `text/template` for the notification title. Empty uses the built-in Chinese title. |
+| `--notify-body-template` | `PLATYPUS_NOTIFY_BODY_TEMPLATE` | Go `text/template` for the notification body. Empty uses the built-in Chinese body. |
+
+The webhook URL and signing secret are secrets; prefer their `_FILE`
+variants in production. The message templates are plain Go templates
+(no custom functions), so `if`, `else`, `and`, `ne`, `not` and field
+access all work. A template that fails to parse, references an unknown
+field, or fails to render for either an online or an offline host is
+rejected at startup.
+
+## Feishu message layout
+
+Each notification is sent as an interactive card:
+
+- header title: rendered from `--notify-title-template` (green for
+  online, red for offline);
+- body: rendered from `--notify-body-template`;
+- action button: **查看主机**, opening the host page at
+  `<web-url>/projects/<project-slug>/hosts/<host-id>/files`.
+
+`PLATYPUS_WEB_URL` can be any `http://` or `https://` base URL; a
+trailing slash is ignored. If it is empty, the link defaults to
+`https://<external-addr>`, which matches the address printed in the
+startup banner and the install links.
+
+## Template fields
+
+| Field | Meaning |
+|---|---|
+| `.Event` | `host.online` or `host.offline` |
+| `.Online` | `true` for online, `false` for offline |
+| `.Host` | Display name: alias (hostname), hostname, alias or host ID |
+| `.HostID`, `.Hostname`, `.PrimaryAlias` | Raw host identity |
+| `.Project` | Display name: name (slug), slug, name or project ID |
+| `.ProjectID`, `.ProjectName`, `.ProjectSlug` | Raw project identity |
+| `.System` | Platform/OS, version and arch combined |
+| `.OS`, `.Arch`, `.Platform`, `.PlatformVersion` | Raw system fields |
+| `.CurrentUser` | Last reported login user |
+| `.PrimaryIP`, `.EgressIP` | Raw primary and egress IPs |
+| `.PublicIP`, `.PublicIPv4`, `.PublicIPv6` | Raw public IP fields |
+| `.PublicAddress` | Best available public address (IPv4, IPv6, then egress) |
+| `.At`, `.AtText` | Time the transition was observed; text is `YYYY-MM-DD HH:MM:SS UTC` |
+| `.LastSeenAt`, `.LastSeenText` | Host's last reported heartbeat; text is empty when never seen |
+| `.URL` | One-click host page URL, or empty when `--web-url` is disabled |
+
+Raw string fields are empty when the server has not recorded them.
+
+## Examples
+
+Default Chinese title and body:
+
+```yaml
+external-addr: platypus.example.com:9443
+web-url: https://platypus.example.com
+feishu-webhook-file: /run/secrets/feishu_webhook
+```
+
+Compact English templates:
+
+```bash
+PLATYPUS_NOTIFY_TITLE_TEMPLATE='{{if .Online}}[Platypus] Host online{{else}}[Platypus] Host offline{{end}}'
+PLATYPUS_NOTIFY_BODY_TEMPLATE='{{.Host}} ({{.Project}})
+{{if .PrimaryIP}}IP: {{.PrimaryIP}}{{end}}
+{{if .PublicAddress}}Public: {{.PublicAddress}}{{end}}
+{{if not .Online}}Last seen: {{.LastSeenText}}{{end}}'
+```
+
+Include the link in the body as well (in addition to the card button):
+
+```bash
+PLATYPUS_NOTIFY_BODY_TEMPLATE='{{.Host}} is {{if .Online}}online{{else}}offline{{end}} ({{.Project}})
+{{.URL}}'
+```
+
+Multiline templates are easiest to keep in the YAML config file under
+`notify-title-template` / `notify-body-template`, or in a Compose
+environment value with quoted newlines.

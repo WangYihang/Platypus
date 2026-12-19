@@ -18,7 +18,6 @@
 //	recordings/                — terminal session captures (auto)
 //	releases/<channel>/...     — agent release artifacts (operator drops in)
 //	cert.pem + key.pem         — custom TLS leaf (optional; otherwise self-signed)
-//	bootstrap-enrollment.token — startup-provisioned enrollment token (optional)
 //	release-cache/<version>/   — agent binaries fetched from the release (auto)
 //	plugin-artifacts/          — marketplace plugin artefacts (auto)
 //
@@ -79,6 +78,22 @@ type Options struct {
 	ShutdownGrace time.Duration `name:"shutdown-grace" env:"PLATYPUS_SHUTDOWN_GRACE" default:"20s" placeholder:"DURATION" help:"On SIGTERM the server drains: /readyz answers 503 at once, new agent links are refused, agent links are handed over (to the other replicas with --cluster), and in-flight requests, terminals and transfers get this long to finish before they are closed with a \"connection moved\" reason. Keep it below the orchestrator's kill timeout (Kubernetes terminationGracePeriodSeconds, Docker stop timeout) minus about 15 s. See docs/upgrading.md."`
 
 	AgentHostnames []string `name:"agent-hostname" env:"PLATYPUS_AGENT_HOSTNAMES" placeholder:"HOST" help:"Extra hostnames agents may use to reach this server, besides the host of --external-addr and the loopback names. Agents bind the hostname they dial into the link handshake, and the server refuses hostnames it does not answer for. Repeatable; comma-separated in the environment."`
+
+	// --- External notifications ---------------------------------------
+
+	FeishuWebhook string `name:"feishu-webhook" env:"PLATYPUS_FEISHU_WEBHOOK" secret:"true" placeholder:"URL" help:"Feishu/Lark custom bot webhook URL. When set, approved hosts going online or offline are posted to the group chat. Empty disables external notifications."`
+
+	FeishuWebhookFile string `name:"feishu-webhook-file" env:"PLATYPUS_FEISHU_WEBHOOK_FILE" placeholder:"PATH" help:"Read --feishu-webhook from this file (trailing newline trimmed), e.g. a Docker or Kubernetes secret. Mutually exclusive with --feishu-webhook."`
+
+	FeishuWebhookSecret string `name:"feishu-webhook-secret" env:"PLATYPUS_FEISHU_WEBHOOK_SECRET" secret:"true" placeholder:"SECRET" help:"Optional Feishu custom bot signing secret (the secret shown under 签名校验). Required when the bot has signature verification enabled."`
+
+	FeishuWebhookSecretFile string `name:"feishu-webhook-secret-file" env:"PLATYPUS_FEISHU_WEBHOOK_SECRET_FILE" placeholder:"PATH" help:"Read --feishu-webhook-secret from this file (trailing newline trimmed). Mutually exclusive with --feishu-webhook-secret."`
+
+	WebURL string `name:"web-url" env:"PLATYPUS_WEB_URL" placeholder:"URL" help:"Public base URL of the Web UI, used for one-click host links in external notifications, e.g. https://platypus.example.com. Empty: https://<external-addr>. Set it explicitly behind a TLS-terminating proxy or when the browser URL differs from --external-addr."`
+
+	NotifyTitleTemplate string `name:"notify-title-template" env:"PLATYPUS_NOTIFY_TITLE_TEMPLATE" placeholder:"TEMPLATE" help:"Go text/template for external host online/offline notification titles. Empty uses the built-in Chinese title. Available fields and examples: docs/notifications.md."`
+
+	NotifyBodyTemplate string `name:"notify-body-template" env:"PLATYPUS_NOTIFY_BODY_TEMPLATE" placeholder:"TEMPLATE" help:"Go text/template for external host online/offline notification bodies. Empty uses the built-in Chinese body with host, project, system, user, IP and time lines. Available fields and examples: docs/notifications.md."`
 
 	// --- Observability ------------------------------------------------
 
@@ -192,13 +207,15 @@ type Options struct {
 
 	BootstrapProjectName string `name:"bootstrap-project-name" env:"PLATYPUS_BOOTSTRAP_PROJECT_NAME" placeholder:"NAME" help:"Display name for a project created by --bootstrap-project. Defaults to the slug. Ignored when the project already exists."`
 
-	BootstrapEnrollmentToken bool `name:"bootstrap-enrollment-token" env:"PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN" help:"Provision a reusable enrollment token at startup and write its plaintext to <data-dir>/bootstrap-enrollment.token (mode 0600, not logged). Reuses the file while the token is still valid."`
+	BootstrapEnrollmentToken string `name:"bootstrap-enrollment-token" env:"PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN" secret:"true" placeholder:"TOKEN" help:"Reusable enrollment token registered at startup, in the form plt_<id>.<secret>. The value is the token itself (never logged); an existing row for the same token is reused."`
 
-	BootstrapEnrollmentTokenTTL time.Duration `name:"bootstrap-enrollment-token-ttl" env:"PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_TTL" default:"0s" placeholder:"DURATION" help:"Lifetime of the startup-provisioned enrollment token. 0 means no expiry. Ignored when --bootstrap-enrollment-token is not set."`
+	BootstrapEnrollmentTokenFile string `name:"bootstrap-enrollment-token-file" env:"PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_FILE" placeholder:"PATH" help:"Read --bootstrap-enrollment-token from this file (trailing newline trimmed), e.g. a Docker or Kubernetes secret. Mutually exclusive with --bootstrap-enrollment-token."`
 
-	BootstrapEnrollmentTokenMaxUses int `name:"bootstrap-enrollment-token-max-uses" env:"PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_MAX_USES" default:"0" placeholder:"N" help:"Maximum redemptions of the startup-provisioned enrollment token. 0 means unlimited. Ignored when --bootstrap-enrollment-token is not set."`
+	BootstrapEnrollmentTokenTTL time.Duration `name:"bootstrap-enrollment-token-ttl" env:"PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_TTL" default:"0s" placeholder:"DURATION" help:"Lifetime of the startup-registered enrollment token. 0 means no expiry. Ignored when --bootstrap-enrollment-token is empty."`
 
-	BootstrapEnrollmentTokenAutoApprove bool `name:"bootstrap-enrollment-token-auto-approve" env:"PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_AUTO_APPROVE" help:"Have hosts that enroll with the startup-provisioned enrollment token land approved automatically, skipping manual admin approval. Ignored when --bootstrap-enrollment-token is not set."`
+	BootstrapEnrollmentTokenMaxUses int `name:"bootstrap-enrollment-token-max-uses" env:"PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_MAX_USES" default:"0" placeholder:"N" help:"Maximum redemptions of the startup-registered enrollment token. 0 means unlimited. Ignored when --bootstrap-enrollment-token is empty."`
+
+	BootstrapEnrollmentTokenAutoApprove bool `name:"bootstrap-enrollment-token-auto-approve" env:"PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_AUTO_APPROVE" help:"Have hosts that enroll with the startup-registered enrollment token land approved automatically, skipping manual admin approval. Ignored when --bootstrap-enrollment-token is empty."`
 
 	// Set by Resolve; not settings.
 	externalAddrDefaulted bool
@@ -258,13 +275,6 @@ func (o *Options) RecordingDir() string { return joinPath(o.DataDir, "recordings
 // it self-issues a leaf from the project CA.
 func (o *Options) CertPath() string { return joinPath(o.DataDir, "cert.pem") }
 func (o *Options) KeyPath() string  { return joinPath(o.DataDir, "key.pem") }
-
-// BootstrapEnrollmentTokenPath is where startup provisioning writes
-// the plaintext of its enrollment token (mode 0600). It is reused
-// across restarts while the token remains valid.
-func (o *Options) BootstrapEnrollmentTokenPath() string {
-	return joinPath(o.DataDir, "bootstrap-enrollment.token")
-}
 
 // CAKEKPath is the --dev on-disk fallback for the KEK. When --dev is
 // set and no --ca-kek / --ca-kek-file is given, the server reads (or

@@ -2,6 +2,7 @@ package enrollment_test
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -51,6 +52,48 @@ func TestParse_RejectsMalformed(t *testing.T) {
 		if _, err := enrollment.Parse(c); err != enrollment.ErrMalformed {
 			t.Errorf("Parse(%q) err = %v; want ErrMalformed", c, err)
 		}
+	}
+}
+
+func TestMintEnrollmentToken_PredefinedToken(t *testing.T) {
+	svc := newSvc(t)
+	admin, proj := bootstrap(t, svc.DB())
+	ctx := context.Background()
+	const raw = "plt_aaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaa"
+
+	res, err := svc.Svc.MintEnrollmentToken(ctx, enrollment.MintEnrollmentTokenInput{
+		ProjectID:      proj.ID,
+		IssuedByUser:   admin.ID,
+		PlaintextToken: raw,
+		NoExpiry:       true,
+		UnlimitedUses:  true,
+	})
+	if err != nil {
+		t.Fatalf("MintEnrollmentToken with predefined token: %v", err)
+	}
+	if res.PlaintextToken != raw {
+		t.Errorf("PlaintextToken = %q; want configured token", res.PlaintextToken)
+	}
+	parsed, err := enrollment.Parse(raw)
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	if res.TokenID != parsed.ID {
+		t.Errorf("TokenID = %q; want %q", res.TokenID, parsed.ID)
+	}
+	redeemed, err := svc.Svc.RedeemEnrollmentToken(ctx, raw, enrollment.RedeemContext{MachineID: "m1"})
+	if err != nil {
+		t.Fatalf("RedeemEnrollmentToken: %v", err)
+	}
+	if redeemed.Outcome != "success" {
+		t.Errorf("Outcome = %q; want success", redeemed.Outcome)
+	}
+	if _, err := svc.Svc.MintEnrollmentToken(ctx, enrollment.MintEnrollmentTokenInput{
+		ProjectID:      proj.ID,
+		IssuedByUser:   admin.ID,
+		PlaintextToken: "not-a-token",
+	}); !errors.Is(err, enrollment.ErrMalformed) {
+		t.Errorf("malformed predefined token error = %v; want ErrMalformed", err)
 	}
 }
 

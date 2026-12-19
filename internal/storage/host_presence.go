@@ -1,0 +1,68 @@
+package storage
+
+import (
+	"context"
+	"time"
+)
+
+// HostPresence is the lightweight host projection used by outbound
+// presence notifications. It carries only the fields an operator
+// needs to identify a host and its project, without loading the full
+// Host row or doing IP enrichment.
+type HostPresence struct {
+	ID              string
+	ProjectID       string
+	ProjectName     string
+	ProjectSlug     string
+	Hostname        string
+	PrimaryAlias    string
+	OS              string
+	Arch            string
+	Platform        string
+	PlatformVersion string
+	CurrentUser     string
+	PrimaryIP       string
+	EgressIP        string
+	PublicIP        string
+	PublicIPv4      string
+	PublicIPv6      string
+	LastSeenAt      time.Time
+}
+
+// ListApprovedPresence returns every unarchived, approved host with the
+// fields needed by presence notifications. Pending/rejected hosts are
+// excluded so a newly enrolled host doesn't trigger online/offline
+// alerts until an admin approves it (or its PAT auto-approves it).
+func (r *HostRepo) ListApprovedPresence(ctx context.Context) ([]HostPresence, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT h.id, h.project_id, COALESCE(p.name, ''), COALESCE(p.slug, ''),
+		       COALESCE(h.hostname, ''), COALESCE(h.primary_alias, ''), COALESCE(h.os, ''), COALESCE(h.arch, ''),
+		       COALESCE(h.platform, ''), COALESCE(h.platform_version, ''), COALESCE(h.current_user, ''),
+		       COALESCE(h.primary_ip, ''), COALESCE(h.egress_ip, ''), COALESCE(h.public_ip, ''),
+		       COALESCE(h.public_ipv4, ''), COALESCE(h.public_ipv6, ''), h.last_seen_at
+		  FROM hosts h
+		  JOIN projects p ON p.id = h.project_id
+		 WHERE h.archived_at IS NULL
+		   AND h.approval_status = ?
+		 ORDER BY p.slug ASC, h.id ASC`, string(HostApprovalApproved))
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	var out []HostPresence
+	for rows.Next() {
+		var h HostPresence
+		if err := rows.Scan(
+			&h.ID, &h.ProjectID, &h.ProjectName, &h.ProjectSlug,
+			&h.Hostname, &h.PrimaryAlias, &h.OS, &h.Arch,
+			&h.Platform, &h.PlatformVersion, &h.CurrentUser,
+			&h.PrimaryIP, &h.EgressIP, &h.PublicIP,
+			&h.PublicIPv4, &h.PublicIPv6, &h.LastSeenAt,
+		); err != nil {
+			return nil, err
+		}
+		out = append(out, h)
+	}
+	return out, rows.Err()
+}

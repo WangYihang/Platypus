@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +14,8 @@ import (
 	"github.com/WangYihang/Platypus/internal/user"
 	"github.com/WangYihang/Platypus/internal/utils/config"
 )
+
+const testBootstrapToken = "plt_aaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaa"
 
 func newBootstrapTestDB(t *testing.T) (*storage.DB, string) {
 	t.Helper()
@@ -43,7 +44,7 @@ func TestProvisionBootstrap_FullAndIdempotent(t *testing.T) {
 		BootstrapAdminPassword:              "hunter2",
 		BootstrapProject:                    "acme",
 		BootstrapProjectName:                "Acme Corp",
-		BootstrapEnrollmentToken:            true,
+		BootstrapEnrollmentToken:            testBootstrapToken,
 		BootstrapEnrollmentTokenAutoApprove: true,
 	}
 	if err := provisionBootstrap(ctx, cfg, db, sysID); err != nil {
@@ -65,22 +66,9 @@ func TestProvisionBootstrap_FullAndIdempotent(t *testing.T) {
 		t.Errorf("project = %+v; want Acme Corp created by admin", p)
 	}
 
-	tokenPath := cfg.BootstrapEnrollmentTokenPath()
-	info, err := os.Stat(tokenPath)
+	parsed, err := enrollment.Parse(testBootstrapToken)
 	if err != nil {
-		t.Fatalf("stat token file: %v", err)
-	}
-	if info.Mode().Perm() != 0o600 {
-		t.Errorf("token file mode = %o; want 600", info.Mode().Perm())
-	}
-	raw, err := os.ReadFile(tokenPath)
-	if err != nil {
-		t.Fatalf("read token file: %v", err)
-	}
-	token := strings.TrimSpace(string(raw))
-	parsed, err := enrollment.Parse(token)
-	if err != nil {
-		t.Fatalf("token file content is not a valid enrollment token: %v", err)
+		t.Fatalf("parse configured token: %v", err)
 	}
 	tok, err := db.EnrollmentTokens().Get(ctx, parsed.ID)
 	if err != nil {
@@ -97,16 +85,9 @@ func TestProvisionBootstrap_FullAndIdempotent(t *testing.T) {
 	}
 
 	// Second startup with the same config changes nothing and keeps
-	// the same plaintext token file.
+	// the same token registration.
 	if err := provisionBootstrap(ctx, cfg, db, sysID); err != nil {
 		t.Fatalf("second provisionBootstrap: %v", err)
-	}
-	raw2, err := os.ReadFile(tokenPath)
-	if err != nil {
-		t.Fatalf("read token file after restart: %v", err)
-	}
-	if string(raw2) != string(raw) {
-		t.Errorf("token file changed across restart")
 	}
 	users, err := db.Users().List(ctx)
 	if err != nil {
@@ -137,18 +118,14 @@ func TestProvisionBootstrap_DefaultProjectAndFiniteToken(t *testing.T) {
 	ctx := context.Background()
 	cfg := &config.Options{
 		DataDir:                         t.TempDir(),
-		BootstrapEnrollmentToken:        true,
+		BootstrapEnrollmentToken:        testBootstrapToken,
 		BootstrapEnrollmentTokenTTL:     2 * time.Hour,
 		BootstrapEnrollmentTokenMaxUses: 3,
 	}
 	if err := provisionBootstrap(ctx, cfg, db, sysID); err != nil {
 		t.Fatalf("provisionBootstrap: %v", err)
 	}
-	raw, err := os.ReadFile(cfg.BootstrapEnrollmentTokenPath())
-	if err != nil {
-		t.Fatalf("read token file: %v", err)
-	}
-	parsed, err := enrollment.Parse(strings.TrimSpace(string(raw)))
+	parsed, err := enrollment.Parse(testBootstrapToken)
 	if err != nil {
 		t.Fatalf("parse token: %v", err)
 	}
@@ -174,6 +151,25 @@ func TestProvisionBootstrap_DefaultProjectAndFiniteToken(t *testing.T) {
 	}
 }
 
+func TestProvisionBootstrap_TokenConflict(t *testing.T) {
+	db, sysID := newBootstrapTestDB(t)
+	ctx := context.Background()
+	if err := provisionBootstrap(ctx, &config.Options{
+		DataDir:                  t.TempDir(),
+		BootstrapEnrollmentToken: testBootstrapToken,
+	}, db, sysID); err != nil {
+		t.Fatalf("first provisionBootstrap: %v", err)
+	}
+	other := "plt_" + strings.Repeat("a", 20) + "." + "b" + strings.Repeat("a", 19)
+	err := provisionBootstrap(ctx, &config.Options{
+		DataDir:                  t.TempDir(),
+		BootstrapEnrollmentToken: other,
+	}, db, sysID)
+	if err == nil || !strings.Contains(err.Error(), "different secret") {
+		t.Fatalf("provisionBootstrap conflicting token error = %v; want different-secret conflict", err)
+	}
+}
+
 func TestProvisionBootstrap_ExistingAdminNotModified(t *testing.T) {
 	user.SetPasswordHashCostForTest(t, bcrypt.MinCost)
 	db, sysID := newBootstrapTestDB(t)
@@ -193,7 +189,7 @@ func TestProvisionBootstrap_ExistingAdminNotModified(t *testing.T) {
 		DataDir:                  t.TempDir(),
 		BootstrapAdminUsername:   "admin",
 		BootstrapAdminPassword:   "new-pw",
-		BootstrapEnrollmentToken: true,
+		BootstrapEnrollmentToken: testBootstrapToken,
 	}
 	if err := provisionBootstrap(ctx, cfg, db, sysID); err != nil {
 		t.Fatalf("provisionBootstrap: %v", err)
