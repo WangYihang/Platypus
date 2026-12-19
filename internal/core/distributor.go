@@ -452,6 +452,7 @@ func renderInstallScriptForPlatforms(r *enrollment.ConsumeResult, pins installPi
 		)
 	}
 	lines = append(lines, posixPlatformDetectionLines(resolveSupportedTargets(platforms))...)
+	lines = append(lines, posixTempDirSetup...)
 	lines = append(lines,
 		"CA_FILE=\"\"",
 		"trap 'if [ -n \"$CA_FILE\" ] && [ -f \"$CA_FILE\" ]; then rm -f \"$CA_FILE\"; fi' EXIT",
@@ -460,7 +461,7 @@ func renderInstallScriptForPlatforms(r *enrollment.ConsumeResult, pins installPi
 	lines = append(lines, posixDownloadFunc...)
 	url := base + "/v1/artifacts/\"$OS\"/\"$ARCH\"/latest"
 	lines = append(lines,
-		"BIN=$(mktemp /tmp/platypus-agent-XXXXXX)",
+		"BIN=$(mktemp \"$TMP_DIR/platypus-agent-XXXXXX\")",
 		// TLS_MODE=ca tries the server's CA first and falls back to
 		// the system roots, so the same script works whether the
 		// server serves its own certificate or sits behind a proxy
@@ -473,6 +474,21 @@ func renderInstallScriptForPlatforms(r *enrollment.ConsumeResult, pins installPi
 		"exec \"$BIN\" --server \"$AGENT_HOST:$AGENT_PORT\" --server-key \"$AGENT_SERVER_KEY\" \"$AGENT_TOKEN\"",
 	)
 	return strings.Join(lines, "\n") + "\n"
+}
+
+// posixTempDirSetup picks a writable directory for the downloaded
+// binary and any temporary CA bundle. Android/Termux has no usable
+// /tmp: $TMPDIR (when set) and $PREFIX/tmp are the right locations,
+// while desktop/BSD hosts fall back to /tmp and then $HOME / cwd.
+var posixTempDirSetup = []string{
+	"TMP_DIR=\"\"",
+	"for _cand in \"${TMPDIR:-}\" \"${PREFIX:+$PREFIX/tmp}\" /tmp \"${HOME:-}\" .; do",
+	"  if [ -n \"$_cand\" ] && [ -d \"$_cand\" ] && [ -w \"$_cand\" ]; then TMP_DIR=\"$_cand\"; break; fi",
+	"done",
+	"if [ -z \"$TMP_DIR\" ]; then",
+	"  echo 'platypus: no writable temporary directory; set TMPDIR' >&2",
+	"  exit 1",
+	"fi",
 }
 
 // posixTLSMode sets TLS_MODE for the binary download: "insecure"
@@ -488,7 +504,7 @@ func posixTLSMode(pins installPins, forceInsecureDownload bool) []string {
 		}
 	case pins.TLSCAPEM != "":
 		return []string{
-			"CA_FILE=$(mktemp /tmp/platypus-ca-XXXXXX.pem)",
+			"CA_FILE=$(mktemp \"$TMP_DIR/platypus-ca-XXXXXX.pem\")",
 			"printf '%s' \"$PLATYPUS_TLS_CA\" | base64 -d > \"$CA_FILE\"",
 			"TLS_MODE=ca",
 		}

@@ -224,6 +224,7 @@ done
 {
   printf '#!/bin/sh\n'
   printf 'echo "DOWNLOAD_URL=%s"\n' "$url"
+  printf 'echo "DOWNLOAD_OUT=%s"\n' "$out"
   printf 'printf "AGENT_ARGS=%%s\\n" "$*"\n'
 } > "$out"
 `)
@@ -286,6 +287,18 @@ func downloadedURL(t *testing.T, out string) string {
 	return ""
 }
 
+func downloadedPath(t *testing.T, out string) string {
+	t.Helper()
+	for _, line := range strings.Split(out, "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "DOWNLOAD_OUT=") {
+			return strings.TrimPrefix(line, "DOWNLOAD_OUT=")
+		}
+	}
+	t.Fatalf("script output has no DOWNLOAD_OUT:\n%s", out)
+	return ""
+}
+
 // TestRenderInstallScript_PlatformMatrix executes the generated shell
 // script with fake uname outputs for every non-Windows target in the
 // release matrix and verifies it resolves to the expected artifact URL.
@@ -324,9 +337,16 @@ func TestRenderInstallScript_PlatformMatrix(t *testing.T) {
 			env := map[string]string{
 				"FAKE_UNAME_M": archUname[target.Arch],
 			}
+			prefix := ""
 			if target.OS == "android" {
 				env["FAKE_UNAME_S"] = "Linux"
-				env["PREFIX"] = "/data/data/com.termux/files/usr"
+				prefix = filepath.Join(t.TempDir(), "com.termux", "files", "usr")
+				if err := os.MkdirAll(filepath.Join(prefix, "tmp"), 0o755); err != nil {
+					t.Fatalf("mkdir termux prefix: %v", err)
+				}
+				env["PREFIX"] = prefix
+				env["TERMUX_VERSION"] = "0.118.1"
+				env["TMPDIR"] = filepath.Join(t.TempDir(), "missing")
 			} else {
 				env["FAKE_UNAME_S"] = unameOS[target.OS]
 			}
@@ -339,8 +359,55 @@ func TestRenderInstallScript_PlatformMatrix(t *testing.T) {
 			if got != want {
 				t.Fatalf("DOWNLOAD_URL = %q, want %q\n%s", got, want, out)
 			}
+			if prefix != "" {
+				if gotPath := downloadedPath(t, out); !strings.HasPrefix(gotPath, filepath.Join(prefix, "tmp")+string(filepath.Separator)) {
+					t.Fatalf("Android bootstrap wrote binary to %q, want under %s/tmp", gotPath, prefix)
+				}
+			}
 		})
 	}
+}
+
+// TestRenderInstallScript_TempDirFallbacks covers hosts where /tmp is
+// missing or not writable (notably Android/Termux, where $PREFIX/tmp
+// is the writable location). TMPDIR wins when usable; otherwise the
+// script falls back to $PREFIX/tmp before /tmp/$HOME/cwd.
+func TestRenderInstallScript_TempDirFallbacks(t *testing.T) {
+	binDir := prepareFakeScriptEnv(t)
+	script := renderInstallScript(testConsume(), testPinsWithCA, "distributor.example.com", false)
+	prefix := filepath.Join(t.TempDir(), "usr")
+	prefixTmp := filepath.Join(prefix, "tmp")
+	if err := os.MkdirAll(prefixTmp, 0o755); err != nil {
+		t.Fatalf("mkdir prefix tmp: %v", err)
+	}
+	home := t.TempDir()
+
+	t.Run("TMPDIR preferred", func(t *testing.T) {
+		tmpDir := t.TempDir()
+		out, err := runGeneratedScript(t, script, binDir, map[string]string{
+			"FAKE_UNAME_S": "Linux", "FAKE_UNAME_M": "x86_64",
+			"TMPDIR": tmpDir, "PREFIX": prefix, "HOME": home,
+		})
+		if err != nil {
+			t.Fatalf("script failed: %v\n%s", err, out)
+		}
+		if got := downloadedPath(t, out); !strings.HasPrefix(got, tmpDir+string(filepath.Separator)) {
+			t.Fatalf("binary path = %q, want under TMPDIR %s", got, tmpDir)
+		}
+	})
+
+	t.Run("PREFIX tmp fallback", func(t *testing.T) {
+		out, err := runGeneratedScript(t, script, binDir, map[string]string{
+			"FAKE_UNAME_S": "Linux", "FAKE_UNAME_M": "x86_64",
+			"TMPDIR": filepath.Join(t.TempDir(), "missing"), "PREFIX": prefix, "HOME": home,
+		})
+		if err != nil {
+			t.Fatalf("script failed: %v\n%s", err, out)
+		}
+		if got := downloadedPath(t, out); !strings.HasPrefix(got, prefixTmp+string(filepath.Separator)) {
+			t.Fatalf("binary path = %q, want under PREFIX/tmp %s", got, prefixTmp)
+		}
+	})
 }
 
 // TestRenderInstallScript_UnameArchAliases verifies every canonical
