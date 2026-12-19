@@ -198,11 +198,12 @@ func collectDisks(ctx context.Context, resp *v2pb.SysInfoResponse) {
 }
 
 // skipFsType hides pseudo / virtual filesystems that would otherwise
-// pollute the disk report. The list tracks the common ones across
-// Linux / macOS / Windows.
+// pollute the disk report. Overlayfs is intentionally kept: inside a
+// container it is the root filesystem, so hiding it would report no
+// disk usage at all for containerized agents.
 func skipFsType(fs string) bool {
 	switch strings.ToLower(fs) {
-	case "tmpfs", "devtmpfs", "overlay", "overlayfs", "proc", "sysfs",
+	case "tmpfs", "devtmpfs", "proc", "sysfs",
 		"cgroup", "cgroup2", "pstore", "bpf", "debugfs", "tracefs",
 		"fusectl", "securityfs", "autofs", "binfmt_misc", "configfs",
 		"devpts", "mqueue", "hugetlbfs", "rpc_pipefs", "ramfs",
