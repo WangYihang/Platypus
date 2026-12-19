@@ -694,25 +694,50 @@ func (pctx *pluginCtx) procPath(clean string) string {
 // that the manifest has an fs.read spec.
 func (pctx *pluginCtx) fsReadAllowed(resolved string) bool {
 	for _, allowed := range pctx.manifest.Capabilities.FSRead.Paths {
-		// Glob pattern (`*`, `**`, `?`): match the resolved path
-		// directly. EvalSymlinks doesn't apply (the pattern isn't a
-		// real path). pathSep='/' stops single `*` from crossing
-		// directory boundaries; `**` is the explicit "recurse" form.
-		if hasGlobMeta(allowed) {
-			if matchGlob(allowed, resolved, '/') {
-				return true
-			}
-			continue
-		}
-		allowedClean, _ := filepath.EvalSymlinks(allowed)
-		if allowedClean == "" {
-			allowedClean = filepath.Clean(allowed)
-		}
-		if pathHasPrefix(resolved, allowedClean) {
+		if pctx.fsReadAllowedEntry(resolved, allowed) {
 			return true
 		}
 	}
 	return false
+}
+
+// fsReadAllowedEntry matches one fs.read allowlist entry. A leading
+// "~/" is expanded against the agent user's home directory, mirroring
+// fs.write. Only the home prefix is resolved through symlinks; the tail
+// below home is re-attached un-followed so a symlink inside the allowed
+// directory cannot widen the allowlist.
+func (pctx *pluginCtx) fsReadAllowedEntry(resolved, allowed string) bool {
+	if isHomeRelativePath(allowed) || allowed == "~" {
+		home, err := pluginHomeDir()
+		if err != nil {
+			return false
+		}
+		resolvedHome := filepath.Clean(home)
+		if rh, err := filepath.EvalSymlinks(resolvedHome); err == nil {
+			resolvedHome = rh
+		}
+		expanded := resolvedHome
+		if allowed != "~" {
+			rest := filepath.FromSlash(allowed[2:])
+			expanded = filepath.Clean(filepath.Join(resolvedHome, rest))
+		}
+		if hasGlobMeta(expanded) {
+			return matchGlob(expanded, resolved, '/')
+		}
+		return pathHasPrefix(resolved, expanded)
+	}
+	// Glob pattern (`*`, `**`, `?`): match the resolved path
+	// directly. EvalSymlinks doesn't apply (the pattern isn't a
+	// real path). pathSep='/' stops single `*` from crossing
+	// directory boundaries; `**` is the explicit "recurse" form.
+	if hasGlobMeta(allowed) {
+		return matchGlob(allowed, resolved, '/')
+	}
+	allowedClean, _ := filepath.EvalSymlinks(allowed)
+	if allowedClean == "" {
+		allowedClean = filepath.Clean(allowed)
+	}
+	return pathHasPrefix(resolved, allowedClean)
 }
 
 // pathHasPrefix reports whether `p` is `prefix` or descends from it.

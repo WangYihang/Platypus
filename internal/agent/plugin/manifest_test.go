@@ -144,6 +144,20 @@ func TestManifestFSWriteHomePaths(t *testing.T) {
 	}
 }
 
+func TestManifestFSReadHomePaths(t *testing.T) {
+	base := strings.Replace(validManifest, "paths: [/etc/nginx]", "paths: [\"~/.platypus\"]", 1)
+	if _, err := ParseManifest([]byte(base)); err != nil {
+		t.Fatalf("home-relative fs.read path rejected: %v", err)
+	}
+	bad := []string{"~", "~/", "~root/.x", "~/.platypus/../etc", "./relative"}
+	for _, p := range bad {
+		in := strings.Replace(validManifest, "paths: [/etc/nginx]", "paths: [\""+p+"\"]", 1)
+		if _, err := ParseManifest([]byte(in)); err == nil {
+			t.Errorf("fs.read path %q was accepted", p)
+		}
+	}
+}
+
 func TestIsHomeRelativePath(t *testing.T) {
 	cases := []struct {
 		p    string

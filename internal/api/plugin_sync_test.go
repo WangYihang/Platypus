@@ -395,7 +395,7 @@ func TestReconcileSystemPlugins_MissingFromBundleIsLoggedNotFatal(t *testing.T) 
 // override) goes through this exact path on every agent connect.
 //
 // Asserts the mandatory system plugins (sys-info, sys-env-linux,
-// sys-command-history-linux, sys-home-proof) get installed and no
+// sys-command-history-linux, sys-home-proof, sys-cron-reboot-linux) get installed and no
 // install errors propagate. We don't care about the other plugins for
 // this test — they ride along when an operator's baseline asks for them
 // and are exercised by their own integration tests.
@@ -414,15 +414,16 @@ func TestReconcileSystemPlugins_PrebuiltEmbed(t *testing.T) {
 	if err := reconcileSystemPlugins(context.Background(), sess, "agent-1", nil, "linux", "amd64", bundle, gate(currentAdvertisement())); err != nil {
 		t.Fatalf("reconcile against PrebuiltFS: %v", err)
 	}
-	// 1 list + 4 installs (the mandatory entries).
-	if len(sess.calls) != 5 {
-		t.Fatalf("calls = %d (%+v); want list + 4 mandatory installs", len(sess.calls), sess.calls)
+	// 1 list + 5 installs (the mandatory entries).
+	if len(sess.calls) != 6 {
+		t.Fatalf("calls = %d (%+v); want list + 5 mandatory installs", len(sess.calls), sess.calls)
 	}
 	wantIDs := []string{
 		"com.platypus.sys-info",
 		"com.platypus.sys-env-linux",
 		"com.platypus.sys-command-history-linux",
 		"com.platypus.sys-home-proof",
+		"com.platypus.sys-cron-reboot-linux",
 	}
 	for i, want := range wantIDs {
 		call := sess.calls[i+1]

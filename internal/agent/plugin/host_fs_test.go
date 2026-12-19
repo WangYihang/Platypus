@@ -92,6 +92,33 @@ func TestCheckFSReadPath(t *testing.T) {
 	}
 }
 
+func TestCheckFSReadPath_HomeRelative(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	allowedDir := filepath.Join(home, ".platypus")
+	if err := os.MkdirAll(allowedDir, 0o700); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	inside := filepath.Join(allowedDir, "reboot-command")
+	if err := os.WriteFile(inside, []byte("echo hi"), 0o600); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	outside := filepath.Join(home, "secret.txt")
+	if err := os.WriteFile(outside, []byte("no"), 0o600); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	pctx := &pluginCtx{manifest: &Manifest{
+		Capabilities: ManifestCapabilities{FSRead: &CapFSReadSpec{Paths: []string{"~/.platypus"}}},
+	}}
+	if got, err := pctx.checkFSReadPath(inside); err != nil || got != inside {
+		t.Errorf("inside = (%q, %v), want (%q, nil)", got, err, inside)
+	}
+	if _, err := pctx.checkFSReadPath(outside); err == nil ||
+		!strings.Contains(err.Error(), "path_not_in_allowlist") {
+		t.Errorf("outside err = %v, want path_not_in_allowlist", err)
+	}
+}
+
 // TestCheckFSReadPath_Glob covers the new path-glob support added in
 // D3. Mixed allowlists (some literal, some glob) work together.
 func TestCheckFSReadPath_Glob(t *testing.T) {

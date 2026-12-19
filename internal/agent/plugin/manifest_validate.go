@@ -265,9 +265,9 @@ func (c ManifestCapabilities) validate() error {
 			errs = append(errs, errors.New("capabilities.fs.read set without any paths"))
 		}
 		for i, p := range c.FSRead.Paths {
-			if !isAbsCrossPlatform(p) {
+			if !isAbsCrossPlatform(p) && !isHomeRelativePath(p) {
 				errs = append(errs, fmt.Errorf(
-					"capabilities.fs.read.paths[%d]=%q must be an absolute path", i, p))
+					"capabilities.fs.read.paths[%d]=%q must be an absolute path or start with ~/", i, p))
 			}
 		}
 	}
