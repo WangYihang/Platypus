@@ -170,15 +170,27 @@ func CollectSysInfo(ctx context.Context) *v2pb.SysInfoResponse {
 // returns every mount, including docker overlays and tmpfs; those
 // inflate totals and clutter the UI so we filter by fstype.
 func collectDisks(ctx context.Context, resp *v2pb.SysInfoResponse) {
-	parts, err := diskinfo.PartitionsWithContext(ctx, false)
+	// all=true is required for containerized agents: gopsutil's
+	// filtered mode hides the container's overlay root mount.
+	parts, err := diskinfo.PartitionsWithContext(ctx, true)
 	if err != nil {
 		return
 	}
+	overlayRoot := hasOverlayRoot(parts)
+	seen := map[string]bool{}
 	var totalAll, usedAll uint64
 	for _, p := range parts {
-		if skipFsType(p.Fstype) {
+		if !includePartition(p, overlayRoot) {
 			continue
 		}
+		key := p.Device
+		if key == "" {
+			key = p.Mountpoint
+		}
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
 		usage, err := diskinfo.UsageWithContext(ctx, p.Mountpoint)
 		if err != nil || usage == nil {
 			continue
@@ -195,6 +207,25 @@ func collectDisks(ctx context.Context, resp *v2pb.SysInfoResponse) {
 	}
 	resp.DiskTotal = totalAll
 	resp.DiskUsed = usedAll
+}
+
+func hasOverlayRoot(parts []diskinfo.PartitionStat) bool {
+	for _, p := range parts {
+		if p.Mountpoint == "/" && strings.EqualFold(p.Fstype, "overlay") {
+			return true
+		}
+	}
+	return false
+}
+
+func includePartition(p diskinfo.PartitionStat, overlayRoot bool) bool {
+	if skipFsType(p.Fstype) {
+		return false
+	}
+	if strings.EqualFold(p.Fstype, "overlay") {
+		return p.Mountpoint == "/"
+	}
+	return !overlayRoot
 }
 
 // skipFsType hides pseudo / virtual filesystems that would otherwise
