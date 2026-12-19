@@ -57,6 +57,7 @@ func main() {
 		printUsage(err)
 		os.Exit(1)
 	}
+	prepareInstallToken(logger, opts)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
