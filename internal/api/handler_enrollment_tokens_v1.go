@@ -42,12 +42,12 @@ type issueEnrollmentTokenRequest struct {
 // plaintext token. Clients must persist it immediately — no other
 // endpoint will return it.
 type issueEnrollmentTokenResponse struct {
-	TokenID     string    `json:"token_id"`
-	Token       string    `json:"token"` // plt_<id>.<secret>
-	ExpiresAt   time.Time `json:"expires_at"`
-	IssuedAt    time.Time `json:"issued_at"`
-	MaxUses     int       `json:"max_uses"`
-	Description string    `json:"description,omitempty"`
+	TokenID     string     `json:"token_id"`
+	Token       string     `json:"token"` // plt_<id>.<secret>
+	ExpiresAt   *time.Time `json:"expires_at"`
+	IssuedAt    time.Time  `json:"issued_at"`
+	MaxUses     *int       `json:"max_uses"`
+	Description string     `json:"description,omitempty"`
 }
 
 // enrollmentTokenListItem is the redacted view surfaced to anyone
@@ -57,8 +57,8 @@ type enrollmentTokenListItem struct {
 	Description      string     `json:"description,omitempty"`
 	IssuedByUser     string     `json:"issued_by_user"`
 	IssuedAt         time.Time  `json:"issued_at"`
-	ExpiresAt        time.Time  `json:"expires_at"`
-	MaxUses          int        `json:"max_uses"`
+	ExpiresAt        *time.Time `json:"expires_at"`
+	MaxUses          *int       `json:"max_uses"`
 	Uses             int        `json:"uses"`
 	BindingMachineID string     `json:"binding_machine_id,omitempty"`
 	BindingHostAlias string     `json:"binding_host_alias,omitempty"`

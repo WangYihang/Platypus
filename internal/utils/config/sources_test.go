@@ -384,3 +384,52 @@ func TestPyroscopeSettings(t *testing.T) {
 		}
 	}
 }
+
+// Startup bootstrap settings: password secret file support, pair
+// validation, project slug rules, and 0 meaning "no limit" (allowed).
+func TestBootstrapConfig(t *testing.T) {
+	pwFile := writeTemp(t, "admin.pw", "s3cret\n")
+	opts, err := parseFromEnv(t, map[string]string{
+		"PLATYPUS_BOOTSTRAP_ADMIN_USERNAME":                "admin",
+		"PLATYPUS_BOOTSTRAP_ADMIN_PASSWORD_FILE":           pwFile,
+		"PLATYPUS_BOOTSTRAP_PROJECT":                       "acme",
+		"PLATYPUS_BOOTSTRAP_PROJECT_NAME":                  "Acme",
+		"PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN":              "1",
+		"PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_TTL":          "0s",
+		"PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_MAX_USES":     "0",
+		"PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_AUTO_APPROVE": "1",
+	})
+	if err != nil {
+		t.Fatalf("parse bootstrap env: %v", err)
+	}
+	if opts.BootstrapAdminPassword != "s3cret" {
+		t.Errorf("BootstrapAdminPassword = %q; want file content", opts.BootstrapAdminPassword)
+	}
+	if opts.BootstrapProject != "acme" || opts.BootstrapProjectName != "Acme" ||
+		!opts.BootstrapEnrollmentToken || opts.BootstrapEnrollmentTokenTTL != 0 ||
+		opts.BootstrapEnrollmentTokenMaxUses != 0 || !opts.BootstrapEnrollmentTokenAutoApprove {
+		t.Errorf("bootstrap options not parsed: %+v", opts)
+	}
+	if got := opts.BootstrapEnrollmentTokenPath(); !strings.HasSuffix(got, "/bootstrap-enrollment.token") {
+		t.Errorf("token path = %q", got)
+	}
+
+	bad := map[string]map[string]string{
+		"password without username": {"PLATYPUS_BOOTSTRAP_ADMIN_PASSWORD": "x"},
+		"username without password": {"PLATYPUS_BOOTSTRAP_ADMIN_USERNAME": "admin"},
+		"reserved username":         {"PLATYPUS_BOOTSTRAP_ADMIN_USERNAME": "system", "PLATYPUS_BOOTSTRAP_ADMIN_PASSWORD": "x"},
+		"bad project slug":          {"PLATYPUS_BOOTSTRAP_PROJECT": "Bad Slug"},
+		"name without project":      {"PLATYPUS_BOOTSTRAP_PROJECT_NAME": "Acme"},
+		"negative ttl":              {"PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN": "1", "PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_TTL": "-1s"},
+		"negative max uses":         {"PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN": "1", "PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_MAX_USES": "-1"},
+		"ttl without token flag":    {"PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_TTL": "1h"},
+	}
+	for name, env := range bad {
+		t.Run(name, func(t *testing.T) {
+			_, err := parseFromEnv(t, withEnv(env, "PLATYPUS_EXTERNAL_ADDR", "a:1"))
+			if err == nil {
+				t.Fatalf("expected validation error for %s", name)
+			}
+		})
+	}
+}

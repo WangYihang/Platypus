@@ -158,7 +158,7 @@ type ConsumeResult struct {
 	TargetArch     string
 	PATTokenID     string
 	PATPlaintext   string
-	PATExpiresAt   time.Time
+	PATExpiresAt   *time.Time
 	ProjectID      string
 	// PluginSpecs surfaces the operator's chosen baseline back to
 	// the consume path so the host writer can stamp version +

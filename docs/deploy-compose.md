@@ -74,6 +74,39 @@ cd Platypus/deploy/compose
    work; `docker compose cp` does. The file is removed once an admin
    exists.
 
+   **Unattended first start.** To skip the Web UI onboarding entirely,
+   set the `PLATYPUS_BOOTSTRAP_*` variables in `.env` before the first
+   `docker compose up -d`:
+
+   ```dotenv
+   PLATYPUS_BOOTSTRAP_ADMIN_USERNAME=admin
+   PLATYPUS_BOOTSTRAP_ADMIN_PASSWORD=change-me
+   PLATYPUS_BOOTSTRAP_PROJECT=default
+   PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN=true
+   PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_TTL=0s      # 0 = no expiry
+   PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_MAX_USES=0  # 0 = unlimited
+   PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_AUTO_APPROVE=true
+   ```
+
+   On startup the server creates the first admin (only when no human
+   user exists yet), creates the project named by
+   `PLATYPUS_BOOTSTRAP_PROJECT` if it is missing (`default` is built
+   in), and mints an enrollment token for that project. The token is
+   written, never logged, to `/app/data/bootstrap-enrollment.token`
+   (mode 0600):
+
+   ```bash
+   docker compose cp platypus-server:/app/data/bootstrap-enrollment.token - | tar -xO
+   ```
+
+   Restarts are idempotent: an existing admin is not modified, an
+   existing project is reused, and the token file is kept while the
+   token is valid. To rotate the token, revoke it and remove the file.
+   The admin password can also come from a Compose secret via
+   `PLATYPUS_BOOTSTRAP_ADMIN_PASSWORD_FILE`. `--bootstrap-*` flags and
+   the rest of the mapping are documented in the
+   [configuration reference](configuration.md).
+
 `docker compose ps` shows the health status: the healthcheck runs
 `platypus-server healthcheck`, which asks `/readyz` on the ops listener
 (database, migrations, data directory; see

@@ -232,9 +232,11 @@ function PATTable({
                             <StatusBadge status={r.status} />
                         </TableCell>
                         <TableCell>
-                            {r.uses}/{r.max_uses}
+                            {r.uses}/{r.max_uses ?? "Unlimited"}
                         </TableCell>
-                        <TableCell>{fromNow(r.expires_at)}</TableCell>
+                        <TableCell>
+                            {r.expires_at ? fromNow(r.expires_at) : "Never"}
+                        </TableCell>
                         <TableCell>
                             {!r.revoked && r.status === "pending" && (
                                 <Button

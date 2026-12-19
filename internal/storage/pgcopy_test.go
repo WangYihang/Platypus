@@ -117,7 +117,7 @@ func assertCopiedRows(t *testing.T, src, dst *storage.DB, hostID string, lastAct
 		t.Fatalf("copied host = %+v; want %+v", got, want)
 	}
 	tok, err := dst.EnrollmentTokens().Get(ctx, "plt_copy")
-	if err != nil || len(tok.SecretHash) != 32 || tok.MaxUses != 3 {
+	if err != nil || len(tok.SecretHash) != 32 || tok.MaxUses == nil || *tok.MaxUses != 3 {
 		t.Fatalf("copied token = %+v, %v", tok, err)
 	}
 	rows, _, err := dst.Activities().List(ctx, storage.ActivityFilter{Search: "cafe"})

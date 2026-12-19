@@ -18,13 +18,15 @@ import (
 // these tokens are one-shot agent-enrollment credentials, not
 // long-lived user PATs. The struct name matches the lifecycle.
 type EnrollmentToken struct {
-	TokenID          string
-	SecretHash       []byte
-	ProjectID        string
-	IssuedByUser     string
-	IssuedAt         time.Time
-	ExpiresAt        time.Time
-	MaxUses          int
+	TokenID      string
+	SecretHash   []byte
+	ProjectID    string
+	IssuedByUser string
+	IssuedAt     time.Time
+	// ExpiresAt is nil when the token never expires.
+	ExpiresAt *time.Time
+	// MaxUses is nil when the token has no redemption cap.
+	MaxUses          *int
 	Uses             int
 	BindingMachineID string
 	BindingHostAlias string
@@ -74,14 +76,26 @@ const (
 	EnrollmentStatusRevoked  EnrollmentStatus = "revoked"
 )
 
+// Expired reports whether a finite expiry has passed. A nil ExpiresAt
+// means the token never expires.
+func (p *EnrollmentToken) Expired(now time.Time) bool {
+	return p.ExpiresAt != nil && !p.ExpiresAt.After(now)
+}
+
+// UsesExhausted reports whether a finite max_uses cap has been reached.
+// A nil MaxUses means unlimited uses.
+func (p *EnrollmentToken) UsesExhausted() bool {
+	return p.MaxUses != nil && p.Uses >= *p.MaxUses
+}
+
 // Status returns the derived status of the token as of `now`.
 func (p *EnrollmentToken) Status(now time.Time) EnrollmentStatus {
 	switch {
 	case p.Revoked:
 		return EnrollmentStatusRevoked
-	case p.Uses >= p.MaxUses:
+	case p.UsesExhausted():
 		return EnrollmentStatusConsumed
-	case !p.ExpiresAt.After(now):
+	case p.Expired(now):
 		return EnrollmentStatusExpired
 	default:
 		return EnrollmentStatusPending
@@ -108,6 +122,15 @@ func (r *EnrollmentTokenRepo) Create(ctx context.Context, p *EnrollmentToken) er
 	if p.AutoApprove {
 		autoApprove = 1
 	}
+	var expiresAt any
+	if p.ExpiresAt != nil {
+		t := p.ExpiresAt.UTC()
+		expiresAt = t
+	}
+	var maxUses any
+	if p.MaxUses != nil {
+		maxUses = *p.MaxUses
+	}
 	_, err := r.db.ExecContext(ctx, `
 		INSERT INTO enrollment_tokens (
 			token_id, secret_hash, project_id, issued_by_user,
@@ -117,7 +140,7 @@ func (r *EnrollmentTokenRepo) Create(ctx context.Context, p *EnrollmentToken) er
 			revoked, revoked_at, revoked_by_user, revoked_reason
 		) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, 0, NULL, NULL, NULL)`,
 		p.TokenID, p.SecretHash, p.ProjectID, p.IssuedByUser,
-		p.IssuedAt.UTC(), p.ExpiresAt.UTC(), p.MaxUses,
+		p.IssuedAt.UTC(), expiresAt, maxUses,
 		nullableString(p.BindingMachineID),
 		nullableString(p.BindingHostAlias),
 		nullableString(p.Description),
@@ -237,10 +260,10 @@ func (r *EnrollmentTokenRepo) TryConsume(ctx context.Context, tokenID string, se
 	if p.Revoked {
 		return p, EnrollmentOutcomeRevoked, nil
 	}
-	if !p.ExpiresAt.After(now) {
+	if p.Expired(now) {
 		return p, EnrollmentOutcomeExpired, nil
 	}
-	if p.Uses >= p.MaxUses {
+	if p.UsesExhausted() {
 		return p, EnrollmentOutcomeMaxUsesReached, nil
 	}
 	if p.BindingMachineID != "" && p.BindingMachineID != machineID {
@@ -255,8 +278,8 @@ func (r *EnrollmentTokenRepo) TryConsume(ctx context.Context, tokenID string, se
 		   SET uses = uses + 1
 		 WHERE token_id = ?
 		   AND revoked = 0
-		   AND expires_at > ?
-		   AND uses < max_uses`,
+		   AND (expires_at IS NULL OR expires_at > ?)
+		   AND (max_uses IS NULL OR uses < max_uses)`,
 		tokenID, now.UTC())
 	if err != nil {
 		return nil, "", err
@@ -322,6 +345,8 @@ func scanEnrollmentToken(row rowScanner) (*EnrollmentToken, error) {
 		bindAlia    sql.NullString
 		desc        sql.NullString
 		autoApprove int
+		expiresAt   sql.NullTime
+		maxUses     sql.NullInt64
 		revokAt     sql.NullTime
 		revokBy     sql.NullString
 		revokRes    sql.NullString
@@ -329,12 +354,20 @@ func scanEnrollmentToken(row rowScanner) (*EnrollmentToken, error) {
 	)
 	err := row.Scan(
 		&p.TokenID, &p.SecretHash, &p.ProjectID, &p.IssuedByUser,
-		&p.IssuedAt, &p.ExpiresAt, &p.MaxUses, &p.Uses,
+		&p.IssuedAt, &expiresAt, &maxUses, &p.Uses,
 		&bindMid, &bindAlia, &desc, &autoApprove,
 		&revoked, &revokAt, &revokBy, &revokRes,
 	)
 	if err != nil {
 		return nil, err
+	}
+	if expiresAt.Valid {
+		t := expiresAt.Time
+		p.ExpiresAt = &t
+	}
+	if maxUses.Valid {
+		v := int(maxUses.Int64)
+		p.MaxUses = &v
 	}
 	p.BindingMachineID = bindMid.String
 	p.BindingHostAlias = bindAlia.String

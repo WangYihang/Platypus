@@ -18,6 +18,7 @@
 //	recordings/                — terminal session captures (auto)
 //	releases/<channel>/...     — agent release artifacts (operator drops in)
 //	cert.pem + key.pem         — custom TLS leaf (optional; otherwise self-signed)
+//	bootstrap-enrollment.token — startup-provisioned enrollment token (optional)
 //	release-cache/<version>/   — agent binaries fetched from the release (auto)
 //	plugin-artifacts/          — marketplace plugin artefacts (auto)
 //
@@ -179,6 +180,26 @@ type Options struct {
 
 	Dev bool `name:"dev" env:"PLATYPUS_DEV" help:"Development mode: accepts cross-origin WebSocket upgrades (Vite dev server), falls back to <data-dir>/ca.kek for the CA key and auto-detects <data-dir>/plugin-marketplace/index.json. Never enable in production."`
 
+	// --- Unattended first-start provisioning --------------------------
+
+	BootstrapAdminUsername string `name:"bootstrap-admin-username" env:"PLATYPUS_BOOTSTRAP_ADMIN_USERNAME" placeholder:"USERNAME" help:"Username of the first admin created at startup when no human user exists yet. Set together with --bootstrap-admin-password (-file). This skips the Web UI first-admin bootstrap; an existing admin is never modified."`
+
+	BootstrapAdminPassword string `name:"bootstrap-admin-password" env:"PLATYPUS_BOOTSTRAP_ADMIN_PASSWORD" secret:"true" placeholder:"PASSWORD" help:"Password for the startup-created first admin. Used only when the users table has no human account; later restarts do not reset an existing user's password."`
+
+	BootstrapAdminPasswordFile string `name:"bootstrap-admin-password-file" env:"PLATYPUS_BOOTSTRAP_ADMIN_PASSWORD_FILE" placeholder:"PATH" help:"Read --bootstrap-admin-password from this file (trailing newline trimmed), e.g. a Docker or Kubernetes secret. Mutually exclusive with --bootstrap-admin-password."`
+
+	BootstrapProject string `name:"bootstrap-project" env:"PLATYPUS_BOOTSTRAP_PROJECT" placeholder:"SLUG" help:"Slug of a project created at startup if it does not exist yet; an existing project with the same slug is reused. Empty uses the built-in default project (id \"default\") for the bootstrap enrollment token."`
+
+	BootstrapProjectName string `name:"bootstrap-project-name" env:"PLATYPUS_BOOTSTRAP_PROJECT_NAME" placeholder:"NAME" help:"Display name for a project created by --bootstrap-project. Defaults to the slug. Ignored when the project already exists."`
+
+	BootstrapEnrollmentToken bool `name:"bootstrap-enrollment-token" env:"PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN" help:"Provision a reusable enrollment token at startup and write its plaintext to <data-dir>/bootstrap-enrollment.token (mode 0600, not logged). Reuses the file while the token is still valid."`
+
+	BootstrapEnrollmentTokenTTL time.Duration `name:"bootstrap-enrollment-token-ttl" env:"PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_TTL" default:"0s" placeholder:"DURATION" help:"Lifetime of the startup-provisioned enrollment token. 0 means no expiry. Ignored when --bootstrap-enrollment-token is not set."`
+
+	BootstrapEnrollmentTokenMaxUses int `name:"bootstrap-enrollment-token-max-uses" env:"PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_MAX_USES" default:"0" placeholder:"N" help:"Maximum redemptions of the startup-provisioned enrollment token. 0 means unlimited. Ignored when --bootstrap-enrollment-token is not set."`
+
+	BootstrapEnrollmentTokenAutoApprove bool `name:"bootstrap-enrollment-token-auto-approve" env:"PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_AUTO_APPROVE" help:"Have hosts that enroll with the startup-provisioned enrollment token land approved automatically, skipping manual admin approval. Ignored when --bootstrap-enrollment-token is not set."`
+
 	// Set by Resolve; not settings.
 	externalAddrDefaulted bool
 	kekDefaulted          bool
@@ -237,6 +258,13 @@ func (o *Options) RecordingDir() string { return joinPath(o.DataDir, "recordings
 // it self-issues a leaf from the project CA.
 func (o *Options) CertPath() string { return joinPath(o.DataDir, "cert.pem") }
 func (o *Options) KeyPath() string  { return joinPath(o.DataDir, "key.pem") }
+
+// BootstrapEnrollmentTokenPath is where startup provisioning writes
+// the plaintext of its enrollment token (mode 0600). It is reused
+// across restarts while the token remains valid.
+func (o *Options) BootstrapEnrollmentTokenPath() string {
+	return joinPath(o.DataDir, "bootstrap-enrollment.token")
+}
 
 // CAKEKPath is the --dev on-disk fallback for the KEK. When --dev is
 // set and no --ca-kek / --ca-kek-file is given, the server reads (or

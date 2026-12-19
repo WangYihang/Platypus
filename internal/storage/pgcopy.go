@@ -110,7 +110,7 @@ func sameSchemaVersion(ctx context.Context, src, dst *DB) error {
 func copyOrder(ctx context.Context, tx *sql.Tx) ([]string, error) {
 	tables, err := txStrings(ctx, tx, `SELECT table_name FROM information_schema.tables
 		WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'
-		  AND table_name != 'schema_migrations' ORDER BY table_name`)
+		  AND table_name NOT IN ('schema_migrations', 'schema_contracts') ORDER BY table_name`)
 	if err != nil {
 		return nil, err
 	}

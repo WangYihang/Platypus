@@ -15,14 +15,15 @@ func seedEnrollmentToken(t *testing.T, db *storage.DB, tokenID string, projectID
 	secret []byte, expiresIn time.Duration, maxUses int) *storage.EnrollmentToken {
 	t.Helper()
 	hash := sha256.Sum256(secret)
+	expiresAt := time.Now().Add(expiresIn).UTC()
 	p := &storage.EnrollmentToken{
 		TokenID:      tokenID,
 		SecretHash:   hash[:],
 		ProjectID:    projectID,
 		IssuedByUser: userID,
 		IssuedAt:     time.Now().UTC(),
-		ExpiresAt:    time.Now().Add(expiresIn).UTC(),
-		MaxUses:      maxUses,
+		ExpiresAt:    &expiresAt,
+		MaxUses:      &maxUses,
 	}
 	if err := db.EnrollmentTokens().Create(context.Background(), p); err != nil {
 		t.Fatalf("seedEnrollmentToken: %v", err)
@@ -41,8 +42,8 @@ func TestEnrollmentTokens_CreateAndGet(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
-	if got.Uses != 0 || got.MaxUses != 1 {
-		t.Fatalf("Uses/MaxUses = %d/%d; want 0/1", got.Uses, got.MaxUses)
+	if got.Uses != 0 || got.MaxUses == nil || *got.MaxUses != 1 {
+		t.Fatalf("Uses/MaxUses = %d/%v; want 0/1", got.Uses, got.MaxUses)
 	}
 	if got.Status(time.Now()) != storage.EnrollmentStatusPending {
 		t.Fatalf("Status = %v; want pending", got.Status(time.Now()))
@@ -139,14 +140,16 @@ func TestEnrollmentTokens_TryConsume_Classifications(t *testing.T) {
 	})
 
 	t.Run("binding_machine_mismatch", func(t *testing.T) {
+		expiresAt := time.Now().Add(time.Hour).UTC()
+		maxUses := 1
 		p := &storage.EnrollmentToken{
 			TokenID:          "plt_bound",
 			SecretHash:       hashBytes([]byte("x")),
 			ProjectID:        proj.ID,
 			IssuedByUser:     admin.ID,
 			IssuedAt:         time.Now().UTC(),
-			ExpiresAt:        time.Now().Add(time.Hour).UTC(),
-			MaxUses:          1,
+			ExpiresAt:        &expiresAt,
+			MaxUses:          &maxUses,
 			BindingMachineID: "host-abc",
 		}
 		if err := db.EnrollmentTokens().Create(ctx, p); err != nil {
@@ -228,4 +231,55 @@ func TestEnrollmentTokens_Revoke_NotFound(t *testing.T) {
 func hashBytes(b []byte) []byte {
 	h := sha256.Sum256(b)
 	return h[:]
+}
+
+// A token with NULL expires_at and max_uses never expires and never
+// runs out of uses.
+func TestEnrollmentTokens_Unlimited(t *testing.T) {
+	db := newTestDB(t)
+	admin := seedUser(t, db, "admin", user.RoleAdmin)
+	proj := seedProject(t, db, "p1", "Project 1", admin)
+	ctx := context.Background()
+	secret := []byte("forever-secret")
+	hash := sha256.Sum256(secret)
+	tok := &storage.EnrollmentToken{
+		TokenID:      "plt_unlimited",
+		SecretHash:   hash[:],
+		ProjectID:    proj.ID,
+		IssuedByUser: admin.ID,
+		IssuedAt:     time.Now().UTC(),
+	}
+	if err := db.EnrollmentTokens().Create(ctx, tok); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	got, err := db.EnrollmentTokens().Get(ctx, tok.TokenID)
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if got.ExpiresAt != nil || got.MaxUses != nil {
+		t.Fatalf("ExpiresAt/MaxUses = %v/%v; want nil/nil", got.ExpiresAt, got.MaxUses)
+	}
+	if st := got.Status(time.Now().Add(100 * 365 * 24 * time.Hour)); st != storage.EnrollmentStatusPending {
+		t.Fatalf("Status far future = %q; want pending", st)
+	}
+	for i := 0; i < 3; i++ {
+		consumed, outcome, err := db.EnrollmentTokens().TryConsume(
+			ctx, tok.TokenID, secret, "", time.Now().Add(time.Duration(i)*time.Hour))
+		if err != nil {
+			t.Fatalf("TryConsume %d: %v", i, err)
+		}
+		if outcome != storage.EnrollmentOutcomeSuccess {
+			t.Fatalf("TryConsume %d outcome = %q; want success", i, outcome)
+		}
+		if consumed.Uses != i+1 {
+			t.Fatalf("TryConsume %d Uses = %d; want %d", i, consumed.Uses, i+1)
+		}
+	}
+	got, err = db.EnrollmentTokens().Get(ctx, tok.TokenID)
+	if err != nil {
+		t.Fatalf("Get after consume: %v", err)
+	}
+	if st := got.Status(time.Now()); st != storage.EnrollmentStatusPending {
+		t.Fatalf("Status after consume = %q; want pending", st)
+	}
 }

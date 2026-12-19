@@ -208,3 +208,68 @@ func bootstrap(t *testing.T, db *storage.DB) (*user.User, *storage.Project) {
 	}
 	return u, p
 }
+
+// Unlimited bootstrap tokens use explicit opt-in flags: NoExpiry
+// stores a far-future timestamp, UnlimitedUses a high ceiling, and
+// redemption still works normally.
+func TestMintEnrollmentToken_Unlimited(t *testing.T) {
+	svc := newSvc(t)
+	admin, proj := bootstrap(t, svc.DB())
+	ctx := context.Background()
+	res, err := svc.Svc.MintEnrollmentToken(ctx, enrollment.MintEnrollmentTokenInput{
+		ProjectID:     proj.ID,
+		IssuedByUser:  admin.ID,
+		AutoApprove:   true,
+		NoExpiry:      true,
+		UnlimitedUses: true,
+	})
+	if err != nil {
+		t.Fatalf("MintEnrollmentToken: %v", err)
+	}
+	tok, err := svc.DB().EnrollmentTokens().Get(ctx, res.TokenID)
+	if err != nil {
+		t.Fatalf("Get minted token: %v", err)
+	}
+	if tok.ExpiresAt != nil {
+		t.Errorf("ExpiresAt = %v; want nil (never expires)", tok.ExpiresAt)
+	}
+	if tok.MaxUses != nil {
+		t.Errorf("MaxUses = %v; want nil (unlimited)", tok.MaxUses)
+	}
+	if !tok.AutoApprove {
+		t.Error("AutoApprove = false; want true")
+	}
+	if got := tok.Status(time.Now().UTC()); got != storage.EnrollmentStatusPending {
+		t.Errorf("Status = %q; want pending", got)
+	}
+	redeemed, err := svc.Svc.RedeemEnrollmentToken(ctx, res.PlaintextToken, enrollment.RedeemContext{
+		ClientIP: "10.0.0.1", MachineID: "machine-1", Hostname: "webhost",
+	})
+	if err != nil {
+		t.Fatalf("RedeemEnrollmentToken: %v", err)
+	}
+	if redeemed.Outcome != "success" || !redeemed.AutoApprove {
+		t.Errorf("redeemed = %+v; want success with AutoApprove", redeemed)
+	}
+}
+
+// Zero TTL/MaxUses without the unlimited opt-ins keeps the legacy
+// API defaults (1 hour, single use).
+func TestMintEnrollmentToken_ZeroStillDefaults(t *testing.T) {
+	svc := newSvc(t)
+	admin, proj := bootstrap(t, svc.DB())
+	ctx := context.Background()
+	before := time.Now().UTC()
+	res, err := svc.Svc.MintEnrollmentToken(ctx, enrollment.MintEnrollmentTokenInput{
+		ProjectID: proj.ID, IssuedByUser: admin.ID,
+	})
+	if err != nil {
+		t.Fatalf("MintEnrollmentToken: %v", err)
+	}
+	if res.Token.MaxUses == nil || *res.Token.MaxUses != 1 {
+		t.Errorf("MaxUses = %v; want 1", res.Token.MaxUses)
+	}
+	if res.ExpiresAt == nil || res.ExpiresAt.Before(before.Add(59*time.Minute)) || res.ExpiresAt.After(time.Now().Add(61*time.Minute)) {
+		t.Errorf("ExpiresAt = %v; want about 1h from now", res.ExpiresAt)
+	}
+}

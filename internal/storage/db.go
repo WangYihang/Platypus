@@ -7,6 +7,7 @@
 package storage
 
 import (
+	"context"
 	"database/sql"
 	"embed"
 	"errors"
@@ -226,6 +227,13 @@ func runMigrations(db *sql.DB, dialect Dialect) error {
 // schema_contracts with the oldest schema a server must know to run on
 // it; a server older than that refuses to start (ErrSchemaTooNew).
 func runMigrationsFrom(db *sql.DB, dialect Dialect, files fs.FS) error {
+	if dialect.Name() == dialectSQLite {
+		return runSQLiteMigrations(db, dialect, files)
+	}
+	return runPostgresMigrations(db, dialect, files)
+}
+
+func runPostgresMigrations(db *sql.DB, dialect Dialect, files fs.FS) error {
 	// The bookkeeping tables are created and the version read inside the
 	// write transaction: on SQLite BEGIN IMMEDIATE, on Postgres the
 	// advisory write lock (pgdriver.go), so two processes starting at
@@ -236,37 +244,115 @@ func runMigrationsFrom(db *sql.DB, dialect Dialect, files fs.FS) error {
 		return fmt.Errorf("begin migration tx: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	if err := createBookkeeping(tx); err != nil {
+	applied, err := applyPendingMigrations(tx, dialect, files)
+	if err != nil || !applied {
 		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit migrations: %w", err)
+	}
+	return nil
+}
+
+// runSQLiteMigrations runs pending migrations on one pinned connection
+// with foreign_keys temporarily OFF. Table-rebuild migrations (SQLite
+// cannot drop CHECK/NOT NULL constraints in place) need to DROP the old
+// parent table while child tables still reference it; the standard
+// SQLite procedure is to disable foreign_keys outside the transaction
+// and verify integrity with PRAGMA foreign_key_check before re-enabling.
+func runSQLiteMigrations(db *sql.DB, dialect Dialect, files fs.FS) error {
+	ctx := context.Background()
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		return fmt.Errorf("acquire migration connection: %w", err)
+	}
+	defer func() { _ = conn.Close() }()
+	if _, err := conn.ExecContext(ctx, "PRAGMA foreign_keys=OFF"); err != nil {
+		return fmt.Errorf("disable sqlite foreign_keys for migration: %w", err)
+	}
+	defer func() { _, _ = conn.ExecContext(ctx, "PRAGMA foreign_keys=ON") }()
+
+	tx, err := conn.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin migration tx: %w", err)
+	}
+	rollback := true
+	defer func() {
+		if rollback {
+			_ = tx.Rollback()
+		}
+	}()
+	applied, err := applyPendingMigrations(tx, dialect, files)
+	if err != nil || !applied {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit migrations: %w", err)
+	}
+	rollback = false
+	if err := checkSQLiteForeignKeys(ctx, conn); err != nil {
+		return err
+	}
+	return nil
+}
+
+// applyPendingMigrations creates the bookkeeping tables, reads the
+// current schema version, and applies every pending migration inside
+// tx. It reports whether anything was applied (false leaves the caller
+// to roll back or commit as before).
+func applyPendingMigrations(tx *sql.Tx, dialect Dialect, files fs.FS) (bool, error) {
+	if err := createBookkeeping(tx); err != nil {
+		return false, err
 	}
 
 	var current int64
 	if err := tx.QueryRow(
 		`SELECT COALESCE(MAX(version), 0) FROM schema_migrations`,
 	).Scan(&current); err != nil {
-		return fmt.Errorf("read current schema version: %w", err)
+		return false, fmt.Errorf("read current schema version: %w", err)
 	}
 	if err := checkContracts(tx, files); err != nil {
-		return err
+		return false, err
 	}
 
 	pending, err := pendingMigrations(files, current, dialect.Name())
 	if err != nil {
-		return err
+		return false, err
 	}
 	if len(pending) == 0 {
-		return nil
+		return false, nil
 	}
 
 	for _, mig := range pending {
 		if err := applyMigration(tx, dialect, mig); err != nil {
-			return err
+			return false, err
 		}
 	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit migrations: %w", err)
+	return true, nil
+}
+
+// checkSQLiteForeignKeys runs PRAGMA foreign_key_check after a SQLite
+// migration batch and reports the first dangling reference.
+func checkSQLiteForeignKeys(ctx context.Context, conn *sql.Conn) error {
+	rows, err := conn.QueryContext(ctx, "PRAGMA foreign_key_check")
+	if err != nil {
+		return fmt.Errorf("sqlite foreign_key_check: %w", err)
 	}
-	return nil
+	defer func() { _ = rows.Close() }()
+	if rows.Next() {
+		var (
+			table  string
+			rowid  sql.NullInt64
+			parent string
+			fkid   sql.NullInt64
+		)
+		if err := rows.Scan(&table, &rowid, &parent, &fkid); err != nil {
+			return fmt.Errorf("scan sqlite foreign_key_check: %w", err)
+		}
+		return fmt.Errorf("sqlite foreign_key_check: table %s row %v references missing %s (fk %d)",
+			table, rowid, parent, fkid.Int64)
+	}
+	return rows.Err()
 }
 
 // applyMigration runs one migration and records it (and, for a

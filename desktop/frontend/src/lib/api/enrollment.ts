@@ -14,8 +14,8 @@ export interface EnrollmentTokenListItem {
     description?: string;
     issued_by_user: string;
     issued_at: string;
-    expires_at: string;
-    max_uses: number;
+    expires_at: string | null;
+    max_uses: number | null;
     uses: number;
     binding_machine_id?: string;
     binding_host_alias?: string;
@@ -28,9 +28,9 @@ export interface EnrollmentTokenListItem {
 export interface IssueEnrollmentTokenResponse {
     token_id: string;
     token: string; // plt_<id>.<secret> — only time plaintext is exposed
-    expires_at: string;
+    expires_at: string | null;
     issued_at: string;
-    max_uses: number;
+    max_uses: number | null;
     description?: string;
 }
 

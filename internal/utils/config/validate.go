@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -40,6 +41,7 @@ func (o *Options) Check() error {
 		o.validateProfiling,
 		o.validateObjects,
 		o.validateCluster,
+		o.validateBootstrap,
 	}
 	var errs []error
 	for _, check := range checks {
@@ -242,4 +244,60 @@ func (o *Options) validateAgentHostnames() error {
 // service name and version do not matter here).
 func (o *Options) validateProfiling() error {
 	return o.Profiling("", "").Validate()
+}
+
+// bootstrapProjectSlugPattern mirrors the projects API's slug rule so
+// an invalid --bootstrap-project fails at startup rather than silently
+// producing an unusable project.
+var bootstrapProjectSlugPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,62}$`)
+
+func (o *Options) validateBootstrap() error {
+	errs := []error{
+		o.validateBootstrapAdmin(),
+		o.validateBootstrapProject(),
+		o.validateBootstrapToken(),
+	}
+	return errors.Join(errs...)
+}
+
+func (o *Options) validateBootstrapAdmin() error {
+	username := strings.TrimSpace(o.BootstrapAdminUsername)
+	if username == "" && o.BootstrapAdminPassword == "" {
+		return nil
+	}
+	if username == "" {
+		return errors.New("--bootstrap-admin-username (PLATYPUS_BOOTSTRAP_ADMIN_USERNAME) is required when --bootstrap-admin-password is set")
+	}
+	if username == "system" {
+		return errors.New("--bootstrap-admin-username (PLATYPUS_BOOTSTRAP_ADMIN_USERNAME) must not be the reserved name \"system\"")
+	}
+	if o.BootstrapAdminPassword == "" {
+		return errors.New("--bootstrap-admin-password (PLATYPUS_BOOTSTRAP_ADMIN_PASSWORD or _FILE) is required when --bootstrap-admin-username is set")
+	}
+	return nil
+}
+
+func (o *Options) validateBootstrapProject() error {
+	var errs []error
+	if o.BootstrapProject != "" && !bootstrapProjectSlugPattern.MatchString(o.BootstrapProject) {
+		errs = append(errs, fmt.Errorf("--bootstrap-project (PLATYPUS_BOOTSTRAP_PROJECT) %q: slug must match %s", o.BootstrapProject, bootstrapProjectSlugPattern.String()))
+	}
+	if o.BootstrapProjectName != "" && o.BootstrapProject == "" {
+		errs = append(errs, errors.New("--bootstrap-project-name (PLATYPUS_BOOTSTRAP_PROJECT_NAME) requires --bootstrap-project (PLATYPUS_BOOTSTRAP_PROJECT)"))
+	}
+	return errors.Join(errs...)
+}
+
+func (o *Options) validateBootstrapToken() error {
+	var errs []error
+	if o.BootstrapEnrollmentTokenTTL < 0 {
+		errs = append(errs, fmt.Errorf("--bootstrap-enrollment-token-ttl (PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_TTL) %s: must not be negative (0 means no expiry)", o.BootstrapEnrollmentTokenTTL))
+	}
+	if o.BootstrapEnrollmentTokenMaxUses < 0 {
+		errs = append(errs, fmt.Errorf("--bootstrap-enrollment-token-max-uses (PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_MAX_USES) %d: must not be negative (0 means unlimited)", o.BootstrapEnrollmentTokenMaxUses))
+	}
+	if !o.BootstrapEnrollmentToken && (o.BootstrapEnrollmentTokenTTL != 0 || o.BootstrapEnrollmentTokenMaxUses != 0 || o.BootstrapEnrollmentTokenAutoApprove) {
+		errs = append(errs, errors.New("--bootstrap-enrollment-token-ttl/max-uses/auto-approve require --bootstrap-enrollment-token (PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN=1)"))
+	}
+	return errors.Join(errs...)
 }

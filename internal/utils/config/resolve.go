@@ -43,6 +43,11 @@ func (o *Options) Resolve() error {
 		return err
 	}
 	o.PyroscopePassword = pw
+	adminPW, err := secretfile.Resolve("--bootstrap-admin-password", o.BootstrapAdminPassword, o.BootstrapAdminPasswordFile)
+	if err != nil {
+		return err
+	}
+	o.BootstrapAdminPassword = adminPW
 	if err := o.resolveDatabaseURL(); err != nil {
 		return err
 	}

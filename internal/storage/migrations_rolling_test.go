@@ -105,8 +105,12 @@ INSERT INTO rolling_probe (id, note) VALUES (1, 'applied');
 	if err := db.QueryRowContext(ctx, db.Dialect.Rebind(`SELECT COUNT(*) FROM schema_migrations WHERE version = ?`), n+1).Scan(&recorded); err != nil || recorded != 1 {
 		t.Fatalf("schema_migrations rows for %d = %d (%v); want 1", n+1, recorded, err)
 	}
-	if req, err := db.SchemaRequires(ctx); err != nil || req != 0 {
-		t.Fatalf("SchemaRequires = %d (%v); want 0 with no contract", req, err)
+	baseRequires, err := db.SchemaRequires(ctx)
+	if err != nil {
+		t.Fatalf("SchemaRequires: %v", err)
+	}
+	if baseRequires > n {
+		t.Fatalf("SchemaRequires = %d; must not exceed the current release %d without a newer contract", baseRequires, n)
 	}
 
 	// N+2 contracts what N+1 stopped using; requires=N+1 keeps N+1

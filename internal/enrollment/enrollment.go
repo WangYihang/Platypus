@@ -180,18 +180,24 @@ func (s *Service) WithSettings(sp SettingsProvider) *Service {
 type IssueEnrollmentTokenResult struct {
 	TokenID        string
 	PlaintextToken string
-	ExpiresAt      time.Time
-	Token          *storage.EnrollmentToken
+	// ExpiresAt is nil when the token never expires.
+	ExpiresAt *time.Time
+	Token     *storage.EnrollmentToken
 }
 
 // MintEnrollmentTokenInput captures all operator-supplied fields for a new PAT.
 // Zero values get sensible defaults; MaxUses=0 is coerced to 1.
+// NoExpiry / UnlimitedUses are explicit opt-ins stored as NULL in the
+// database (never expires / unlimited uses); they bypass the defaults
+// without changing the historical API behaviour.
 type MintEnrollmentTokenInput struct {
 	ProjectID        string
 	IssuedByUser     string
 	Description      string
 	TTL              time.Duration
 	MaxUses          int
+	NoExpiry         bool
+	UnlimitedUses    bool
 	BindingMachineID string
 	BindingHostAlias string
 	// AutoApprove pre-authorizes the host that redeems this token —
@@ -207,12 +213,21 @@ func (s *Service) MintEnrollmentToken(ctx context.Context, in MintEnrollmentToke
 		return nil, errors.New("enrollment: project_id and issued_by_user required")
 	}
 	ttl := in.TTL
-	if ttl <= 0 {
+	if !in.NoExpiry && ttl <= 0 {
 		ttl = DefaultEnrollmentTokenTTL
 	}
-	maxUses := in.MaxUses
-	if maxUses <= 0 {
-		maxUses = 1
+	var expiresAt *time.Time
+	if !in.NoExpiry {
+		t := time.Now().UTC().Add(ttl)
+		expiresAt = &t
+	}
+	var maxUses *int
+	if !in.UnlimitedUses {
+		u := in.MaxUses
+		if u <= 0 {
+			u = 1
+		}
+		maxUses = &u
 	}
 
 	id, _, hash, full, err := generate(EnrollmentTokenPrefix)
@@ -226,7 +241,7 @@ func (s *Service) MintEnrollmentToken(ctx context.Context, in MintEnrollmentToke
 		ProjectID:        in.ProjectID,
 		IssuedByUser:     in.IssuedByUser,
 		IssuedAt:         now,
-		ExpiresAt:        now.Add(ttl),
+		ExpiresAt:        expiresAt,
 		MaxUses:          maxUses,
 		BindingMachineID: in.BindingMachineID,
 		BindingHostAlias: in.BindingHostAlias,

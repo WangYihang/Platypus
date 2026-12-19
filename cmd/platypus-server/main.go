@@ -161,6 +161,10 @@ func main() {
 		log.Error("seed default project: %v", err)
 		os.Exit(1)
 	}
+	if err := provisionBootstrap(ctx, cfg, db, systemUserID); err != nil {
+		log.Error("bootstrap provisioning: %v", err)
+		os.Exit(1)
+	}
 
 	// Audit-tail close: stamp disconnected_at on any sessions row a
 	// previous instance left open. This is NOT a presence-state
