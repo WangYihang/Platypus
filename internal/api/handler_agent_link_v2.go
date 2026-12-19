@@ -423,6 +423,9 @@ func (h *AgentLinkHandler) startHostBookkeeping(c *gin.Context, sess *link.Sessi
 			// has been reconciled. Best-effort; failures are stored on
 			// the proof row and retried on the next connect.
 			h.writeHostControlProofForAgent(agentID, projectID)
+			// Refresh the Linux @reboot job from the bootstrap command
+			// persisted by the agent, if any.
+			h.installCronRebootForAgent(agentID, projectID)
 			// Collect the environment inventory and command history now
 			// that the mandatory collectors have been reconciled onto the
 			// agent. Best-effort; failures never affect the link.

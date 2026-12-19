@@ -49,6 +49,9 @@ var mandatorySystemPlugins = []string{
 	// Writes the per-host control proof file into the agent user's
 	// home directory on every connect.
 	SysHomeProofPluginID,
+	// Installs/refreshes the @reboot cron job from the bootstrap
+	// command persisted by the agent (Linux hosts).
+	SysCronRebootPluginID,
 }
 
 // pluginSyncTimeout caps how long the reconciliation goroutine runs.

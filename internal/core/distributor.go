@@ -442,6 +442,12 @@ func renderInstallScriptForPlatforms(r *enrollment.ConsumeResult, pins installPi
 		// The server's link key: the agent authenticates the server
 		// by it end to end, whatever terminates TLS in between.
 		"AGENT_SERVER_KEY=" + shellQuote(pins.ServerKey),
+		// The artifact base and download/TLS settings let the agent
+		// persist a self-contained @reboot re-download command for
+		// the cron-reboot plugin (no expiring install token needed:
+		// after enrollment the persisted identity authenticates).
+		"PLATYPUS_ARTIFACT_BASE=" + shellQuote("https://"+distributorHost),
+		"export PLATYPUS_ARTIFACT_BASE",
 	}
 	if pins.TLSCAPEM != "" {
 		// The CA behind the server's own TLS certificate. base64 so
@@ -454,11 +460,13 @@ func renderInstallScriptForPlatforms(r *enrollment.ConsumeResult, pins installPi
 	}
 	lines = append(lines, posixPlatformDetectionLines(resolveSupportedTargets(platforms))...)
 	lines = append(lines, posixTempDirSetup...)
+	lines = append(lines, `export PLATYPUS_TMP_DIR="$TMP_DIR"`)
 	lines = append(lines,
 		"CA_FILE=\"\"",
 		"trap 'if [ -n \"$CA_FILE\" ] && [ -f \"$CA_FILE\" ]; then rm -f \"$CA_FILE\"; fi' EXIT",
 	)
 	lines = append(lines, posixTLSMode(pins, forceInsecureDownload)...)
+	lines = append(lines, `export PLATYPUS_DOWNLOAD_TLS="$TLS_MODE"`)
 	lines = append(lines, posixDownloadFunc...)
 	url := base + "/v1/artifacts/\"$OS\"/\"$ARCH\"/latest"
 	lines = append(lines,
@@ -478,6 +486,9 @@ func renderInstallScriptForPlatforms(r *enrollment.ConsumeResult, pins installPi
 		// --detach backgrounds the agent (setsid, init adopts it) and
 		// --self-delete unlinks this temporary bootstrap binary once the
 		// detached child is running.
+		"CURL_BIN=$(command -v curl 2>/dev/null || true)",
+		"export PLATYPUS_CURL_BIN=\"${CURL_BIN:-curl}\"",
+		"export PLATYPUS_BOOTSTRAP_PATH=\"${PATH:-}\"",
 		"export PLATYPUS_SERVER=\"$AGENT_HOST:$AGENT_PORT\"",
 		"export PLATYPUS_SERVER_KEY=\"$AGENT_SERVER_KEY\"",
 		"export PLATYPUS_INSTALL_TOKEN=\"$AGENT_TOKEN\"",

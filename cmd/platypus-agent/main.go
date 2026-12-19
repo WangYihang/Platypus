@@ -48,6 +48,7 @@ func main() {
 	hostname, _ := os.Hostname()
 	logger, logShipper := setupLogging(opts.LogFormat, hostname)
 	maybeSelfDelete(logger, opts.SelfDelete)
+	persistRebootCommand(logger, opts)
 	// On Android/Termux pure-Go binaries have no /etc/resolv.conf and
 	// Go's resolver falls back to localhost:53. Route lookups through
 	// netd's dnsproxyd socket before any network activity (enrollment,

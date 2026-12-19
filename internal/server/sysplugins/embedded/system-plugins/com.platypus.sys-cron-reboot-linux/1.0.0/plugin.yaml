@@ -1,0 +1,42 @@
+api_version: 1
+id: com.platypus.sys-cron-reboot-linux
+name: Cron reboot persistence (linux)
+version: 1.0.0
+author:
+  name: Platypus
+  email: dev@example.com
+license: Apache-2.0
+description: |
+  Installs or refreshes an @reboot job in /etc/cron.d/platypus-agent
+  using the self-contained curl re-download command persisted by the
+  agent at ~/.platypus/agent/reboot-command (written by the bootstrap
+  script). The job re-downloads the agent artifact and starts it with
+  --detach --self-delete, so no persistent agent binary is left behind.
+  A missing reboot-command file is a no-op. Requires the agent to run as
+  root (to write /etc/cron.d and have cron act on it).
+
+runtime:
+  type: wasm
+  entry: sys_cron_reboot_linux.wasm
+  abi: extism/1
+  lang: rust
+  os_targets: [linux]
+
+rpc:
+  - name: install_reboot
+
+capabilities:
+  fs.read:
+    paths: ["~/.platypus"]
+  fs.write:
+    paths: ["/etc/cron.d"]
+  sysinfo: true
+
+resources:
+  max_memory_mb: 16
+  max_invocation_ms: 10000
+
+signature:
+  algo: minisign-ed25519
+  key_id: FB20EE67361CC4F6
+  sig_file: sys_cron_reboot_linux.wasm.minisig
