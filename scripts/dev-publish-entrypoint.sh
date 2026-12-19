@@ -48,19 +48,9 @@ export AGENT_SIGNING_PUBKEY_B64="$(cat "$PUBKEY_B64")"
 # from when serving /v1/manifest/<channel>.
 export RELEASES_DIR="${RELEASES_DIR:-/output/releases}"
 
-# Default matrix mirrors the platforms we've smoke-tested with
-# CGO_ENABLED=0 (cmd/platypus-agent has only one platform-split file —
-# sysinfo_machine_*.go — with an _other.go fallback). Override via the
-# PLATFORMS env var if you want a leaner / different set.
-export PLATFORMS="${PLATFORMS:-\
-linux/amd64 linux/arm64 linux/arm linux/386 linux/riscv64 \
-linux/ppc64le linux/s390x linux/loong64 \
-linux/mips linux/mipsle linux/mips64 linux/mips64le \
-darwin/amd64 darwin/arm64 \
-windows/amd64 windows/arm64 windows/386 \
-freebsd/amd64 freebsd/arm64 freebsd/386 \
-openbsd/amd64 openbsd/arm64 \
-netbsd/amd64 netbsd/arm64}"
+# PLATFORMS defaults to release-publish.sh's full 25-target matrix
+# (including android/arm64). Override via the PLATFORMS env var if you
+# want a leaner / different set.
 
 mkdir -p "$RELEASES_DIR"
 

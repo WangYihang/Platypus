@@ -19,25 +19,36 @@ import (
 
 // TestCanonicalAgentTargetsMatchGoreleaser keeps the Go matrix that
 // drives bootstrap script detection in lockstep with the actual
-// platypus-agent build matrix in .goreleaser.yaml.
+// platypus-agent build matrices in both goreleaser configs.
 func TestCanonicalAgentTargetsMatchGoreleaser(t *testing.T) {
-	data, err := os.ReadFile("../../.goreleaser.yaml")
+	for _, path := range []string{"../../.goreleaser.yaml", "../../.goreleaser.dev.yaml"} {
+		t.Run(filepath.Base(path), func(t *testing.T) {
+			checkCanonicalTargetsMatchGoreleaser(t, path)
+		})
+	}
+}
+
+type goreleaserAgentConfig struct {
+	Builds []struct {
+		ID     string   `yaml:"id"`
+		GOOS   []string `yaml:"goos"`
+		GOARCH []string `yaml:"goarch"`
+		Ignore []struct {
+			GOOS   string `yaml:"goos"`
+			GOARCH string `yaml:"goarch"`
+		} `yaml:"ignore"`
+	} `yaml:"builds"`
+}
+
+func checkCanonicalTargetsMatchGoreleaser(t *testing.T, path string) {
+	t.Helper()
+	data, err := os.ReadFile(path)
 	if err != nil {
-		t.Fatalf("read .goreleaser.yaml: %v", err)
+		t.Fatalf("read %s: %v", path, err)
 	}
-	var cfg struct {
-		Builds []struct {
-			ID     string   `yaml:"id"`
-			GOOS   []string `yaml:"goos"`
-			GOARCH []string `yaml:"goarch"`
-			Ignore []struct {
-				GOOS   string `yaml:"goos"`
-				GOARCH string `yaml:"goarch"`
-			} `yaml:"ignore"`
-		} `yaml:"builds"`
-	}
+	var cfg goreleaserAgentConfig
 	if err := yaml.Unmarshal(data, &cfg); err != nil {
-		t.Fatalf("parse .goreleaser.yaml: %v", err)
+		t.Fatalf("parse %s: %v", path, err)
 	}
 	var build *struct {
 		ID     string   `yaml:"id"`
@@ -55,7 +66,7 @@ func TestCanonicalAgentTargetsMatchGoreleaser(t *testing.T) {
 		}
 	}
 	if build == nil {
-		t.Fatal(".goreleaser.yaml has no platypus-agent build")
+		t.Fatalf("%s has no platypus-agent build", path)
 	}
 	ignored := make(map[agentTarget]bool)
 	for _, ig := range build.Ignore {
@@ -79,12 +90,58 @@ func TestCanonicalAgentTargetsMatchGoreleaser(t *testing.T) {
 	}
 	for tgt := range want {
 		if !got[tgt] {
-			t.Errorf("canonicalAgentTargets is missing %s/%s from .goreleaser.yaml", tgt.OS, tgt.Arch)
+			t.Errorf("canonicalAgentTargets is missing %s/%s from %s", tgt.OS, tgt.Arch, path)
 		}
 	}
 	for tgt := range got {
 		if !want[tgt] {
-			t.Errorf("canonicalAgentTargets has extra %s/%s not in .goreleaser.yaml", tgt.OS, tgt.Arch)
+			t.Errorf("canonicalAgentTargets has extra %s/%s not in %s", tgt.OS, tgt.Arch, path)
+		}
+	}
+}
+
+// TestReleasePublishPlatformsMatchCanonicalTargets keeps the shell
+// publisher's default matrix in sync with the bootstrap allowlist, so
+// every platform an install script can pick is actually published.
+func TestReleasePublishPlatformsMatchCanonicalTargets(t *testing.T) {
+	raw, err := os.ReadFile("../../scripts/release-publish.sh")
+	if err != nil {
+		t.Fatalf("read scripts/release-publish.sh: %v", err)
+	}
+	script := string(raw)
+	const marker = `PLATFORMS="${PLATFORMS:-`
+	start := strings.Index(script, marker)
+	if start < 0 {
+		t.Fatal("scripts/release-publish.sh has no default PLATFORMS assignment")
+	}
+	rest := script[start+len(marker):]
+	end := strings.Index(rest, `}"`)
+	if end < 0 {
+		t.Fatal("scripts/release-publish.sh default PLATFORMS assignment is unterminated")
+	}
+	block := strings.ReplaceAll(rest[:end], "\\\n", " ")
+	got := make(map[agentTarget]bool)
+	for _, pair := range strings.Fields(block) {
+		osName, arch, ok := strings.Cut(pair, "/")
+		if !ok || osName == "" || arch == "" {
+			t.Fatalf("invalid PLATFORMS entry %q", pair)
+		}
+		tgt := agentTarget{OS: osName, Arch: arch}
+		if got[tgt] {
+			t.Errorf("duplicate PLATFORMS entry %s", pair)
+		}
+		got[tgt] = true
+	}
+	want := make(map[agentTarget]bool, len(canonicalAgentTargets))
+	for _, tgt := range canonicalAgentTargets {
+		want[tgt] = true
+		if !got[tgt] {
+			t.Errorf("scripts/release-publish.sh default PLATFORMS is missing %s/%s", tgt.OS, tgt.Arch)
+		}
+	}
+	for tgt := range got {
+		if !want[tgt] {
+			t.Errorf("scripts/release-publish.sh default PLATFORMS has extra %s/%s", tgt.OS, tgt.Arch)
 		}
 	}
 }

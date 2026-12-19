@@ -24,7 +24,9 @@
 # Optional:
 #
 #   PLATFORMS                  space-separated list of GOOS/GOARCH pairs
-#                              (defaults to: linux/amd64 linux/arm64 windows/amd64 windows/arm64)
+#                              (defaults to the full 25-target agent matrix
+#                              matching internal/core/install_platforms.go
+#                              and .goreleaser.yaml, including android/arm64)
 
 set -euo pipefail
 
@@ -34,7 +36,16 @@ set -euo pipefail
 : "${AGENT_SIGNING_PUBKEY_B64:?AGENT_SIGNING_PUBKEY_B64 is required}"
 : "${AGENT_SIGNING_PRIVKEY_PEM:?AGENT_SIGNING_PRIVKEY_PEM is required}"
 
-PLATFORMS="${PLATFORMS:-linux/amd64 linux/arm64 windows/amd64 windows/arm64}"
+PLATFORMS="${PLATFORMS:-\
+linux/amd64 linux/arm64 linux/arm linux/386 linux/riscv64 \
+linux/ppc64le linux/s390x linux/loong64 \
+linux/mips linux/mipsle linux/mips64 linux/mips64le \
+darwin/amd64 darwin/arm64 \
+windows/amd64 windows/arm64 windows/386 \
+freebsd/amd64 freebsd/arm64 freebsd/386 \
+openbsd/amd64 openbsd/arm64 \
+netbsd/amd64 netbsd/arm64 \
+android/arm64}"
 
 WORKDIR="$(mktemp -d)"
 trap 'rm -rf "$WORKDIR"' EXIT
@@ -48,13 +59,21 @@ for pair in $PLATFORMS; do
   mkdir -p "$(dirname "$out")"
 
   echo "→ building $GOOS/$GOARCH"
+  # Match .goreleaser.yaml's MIPS softfloat variants: one universal
+  # binary per MIPS target covers both hardfloat and FPU-less CPUs.
+  build_env=(GOOS="$GOOS" GOARCH="$GOARCH" CGO_ENABLED=0)
+  case "$GOARCH" in
+    mips|mipsle) build_env+=(GOMIPS=softfloat) ;;
+    mips64|mips64le) build_env+=(GOMIPS64=softfloat) ;;
+  esac
+
   # -buildvcs=false: the dev compose sidecar bind-mounts the source
   # tree as root inside the container, but the host .git is owned by
   # uid 1000, which makes git's safe.directory check refuse and Go
   # then surfaces it as "error obtaining VCS status: exit status 128".
   # The release artifact's identity already comes from VERSION + the
   # signed manifest; embedded git metadata is redundant.
-  GOOS="$GOOS" GOARCH="$GOARCH" CGO_ENABLED=0 \
+  env "${build_env[@]}" \
     go build -trimpath -buildvcs=false \
     -ldflags="-s -w -X github.com/WangYihang/Platypus/internal/agent.SigningPublicKey=${AGENT_SIGNING_PUBKEY_B64}" \
     -o "$out" ./cmd/platypus-agent

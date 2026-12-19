@@ -7,8 +7,9 @@
 # what `task release:snapshot` / `task release` use; this one targets
 # local dev / `task release:dev` only.
 #
-# Active matrix mirrors scripts/dev-publish-entrypoint.sh:55-63 — the
-# 24 GOOS/GOARCH pairs the docker compose sidecar smoke-tests daily.
+# Active matrix mirrors scripts/release-publish.sh's default — the 25
+# GOOS/GOARCH pairs the docker compose sidecar smoke-tests daily,
+# including android/arm64.
 
 version: 2
 project_name: platypus
