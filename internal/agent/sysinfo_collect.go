@@ -10,6 +10,7 @@ import (
 	"os/user"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	cpuinfo "github.com/shirou/gopsutil/v4/cpu"
@@ -134,7 +135,7 @@ func CollectSysInfo(ctx context.Context) *v2pb.SysInfoResponse {
 	}
 
 	resp.DefaultGateway = detectDefaultGateway()
-	resp.PublicIpv4, resp.PublicIpv6 = detectPublicIPs(ctx)
+	resp.PublicIpv4, resp.PublicIpv6 = PublicIPs(ctx)
 	// Backfill the legacy single-family field so a server running an
 	// older build still gets something. Prefer v4 (current schema's
 	// previous behaviour); fall through to v6.
@@ -393,6 +394,76 @@ func detectPublicIPs(ctx context.Context) (v4, v6 string) {
 		}
 	}
 	return v4, v6
+}
+
+// PublicIPs returns the agent's apparent public IPv4 / IPv6 addresses
+// (the NAT-translated egress addresses when the host sits behind NAT),
+// cached briefly so periodic SysInfo refreshes don't probe the HTTP
+// echo endpoints on every call.
+func PublicIPs(ctx context.Context) (string, string) {
+	publicIPCache.mu.Lock()
+	if !publicIPCache.fetchedAt.IsZero() && time.Since(publicIPCache.fetchedAt) < publicIPCache.ttl {
+		v4, v6 := publicIPCache.v4, publicIPCache.v6
+		publicIPCache.mu.Unlock()
+		return v4, v6
+	}
+	publicIPCache.mu.Unlock()
+
+	v4, v6 := detectPublicIPs(ctx)
+	publicIPCache.mu.Lock()
+	if v4 != "" {
+		publicIPCache.v4 = v4
+	}
+	if v6 != "" {
+		publicIPCache.v6 = v6
+	}
+	publicIPCache.ttl = 5 * time.Minute
+	if v4 == "" && v6 == "" {
+		// Retry sooner when a probe failed (offline / blocked network)
+		// but keep the cache populated so a burst of refreshes doesn't
+		// stall on repeated 1.5s probe timeouts.
+		publicIPCache.ttl = 30 * time.Second
+	}
+	publicIPCache.fetchedAt = time.Now()
+	v4, v6 = publicIPCache.v4, publicIPCache.v6
+	publicIPCache.mu.Unlock()
+	return v4, v6
+}
+
+var publicIPCache struct {
+	mu        sync.Mutex
+	v4, v6    string
+	fetchedAt time.Time
+	ttl       time.Duration
+}
+
+// SysInfoWithPublicIPs decorates a SysInfo RPC handler with the
+// agent's cached public egress addresses. The wasm sys-info plugin
+// runs sandboxed and has no network capability, so the Go agent fills
+// these fields after the plugin responds. The server persists them on
+// the host row and uses them for geo attribution.
+func SysInfoWithPublicIPs(next func(context.Context, *v2pb.SysInfoRequest) *v2pb.SysInfoResponse) func(context.Context, *v2pb.SysInfoRequest) *v2pb.SysInfoResponse {
+	return func(ctx context.Context, req *v2pb.SysInfoRequest) *v2pb.SysInfoResponse {
+		resp := next(ctx, req)
+		if resp == nil {
+			return nil
+		}
+		v4, v6 := PublicIPs(ctx)
+		if resp.PublicIpv4 == "" {
+			resp.PublicIpv4 = v4
+		}
+		if resp.PublicIpv6 == "" {
+			resp.PublicIpv6 = v6
+		}
+		if resp.PublicIp == "" {
+			if resp.PublicIpv4 != "" {
+				resp.PublicIp = resp.PublicIpv4
+			} else {
+				resp.PublicIp = resp.PublicIpv6
+			}
+		}
+		return resp
+	}
 }
 
 // fetchPublicIP issues a single GET against url and returns the body

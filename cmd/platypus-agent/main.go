@@ -272,7 +272,7 @@ func main() {
 				Rename:             pluginbridge.Rename(pluginRegistry),
 				Mkdir:              pluginbridge.Mkdir(pluginRegistry),
 				Chmod:              pluginbridge.Chmod(pluginRegistry),
-				SysInfo:            pluginbridge.SysInfo(pluginRegistry),
+				SysInfo:            agent.SysInfoWithPublicIPs(pluginbridge.SysInfo(pluginRegistry)),
 				ProcessList:        pluginbridge.ProcessList(pluginRegistry),
 				SecurityScan:       pluginbridge.SecurityScan(pluginRegistry),
 				ListSecurityChecks: pluginbridge.ListSecurityChecks(pluginRegistry),

@@ -72,6 +72,10 @@ type feishuAction struct {
 	Actions []feishuButton `json:"actions"`
 }
 
+type feishuHR struct {
+	Tag string `json:"tag"`
+}
+
 type feishuCard struct {
 	Config   feishuCardConfig `json:"config"`
 	Header   feishuHeader     `json:"header"`
@@ -149,12 +153,15 @@ func buildFeishuCard(n Notification) feishuCard {
 	if body == "" && n.URL == "" {
 		body = title
 	}
-	elements := make([]any, 0, 2)
+	elements := make([]any, 0, 3)
 	if body != "" {
 		elements = append(elements, feishuDiv{
 			Tag:  "div",
-			Text: feishuText{Tag: "plain_text", Content: body},
+			Text: feishuText{Tag: "lark_md", Content: body},
 		})
+	}
+	if body != "" && n.URL != "" {
+		elements = append(elements, feishuHR{Tag: "hr"})
 	}
 	if n.URL != "" {
 		elements = append(elements, feishuAction{

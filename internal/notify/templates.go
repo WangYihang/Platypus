@@ -8,20 +8,25 @@ import (
 	"text/template"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/ipinfo"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
 const (
 	defaultPresenceTitleTemplate = `{{if .Online}}[Platypus] 主机上线{{else}}[Platypus] 主机下线{{end}}`
 
-	defaultPresenceBodyTemplate = `主机: {{.Host}}{{if .Project}}
-项目: {{.Project}}{{end}}{{if .System}}
-系统: {{.System}}{{end}}{{if .CurrentUser}}
-用户: {{.CurrentUser}}{{end}}{{if .PrimaryIP}}
-IP: {{.PrimaryIP}}{{end}}{{if and .PublicAddress (ne .PublicAddress .PrimaryIP)}}
-公网 IP: {{.PublicAddress}}{{end}}{{if and (not .Online) .LastSeenText}}
-最后在线: {{.LastSeenText}}{{end}}
-时间: {{.AtText}}`
+	defaultPresenceBodyTemplate = `**主机**: {{.Host}}{{if .Project}}
+**项目**: {{.Project}}{{end}}{{if .SystemText}}
+**系统**: {{.SystemText}}{{if .KernelVersion}} · {{.KernelVersion}}{{end}}{{end}}{{if .CPUText}}
+**CPU**: {{.CPUText}}{{end}}{{if .MemoryText}}
+**内存**: {{.MemoryText}}{{end}}{{if .AgentText}}
+**Agent**: {{.AgentText}}{{end}}{{if .CurrentUser}}
+**用户**: {{.CurrentUser}}{{end}}{{if .PrimaryIP}}
+**IP**: {{.PrimaryIPText}}{{end}}{{if and .PublicAddress (ne .PublicAddress .PrimaryIP)}}
+**公网 IP**: {{.PublicAddressText}}{{end}}{{if and .Online .UptimeText}}
+**已运行**: {{.UptimeText}}{{end}}{{if and (not .Online) .LastSeenText}}
+**最后在线**: {{.LastSeenText}}{{end}}
+**时间**: {{.AtText}}`
 )
 
 // HostPresenceConfig customizes host online/offline notifications.
@@ -52,10 +57,26 @@ type HostPresenceTemplateData struct {
 	ProjectSlug string
 
 	System          string
+	SystemText      string
 	OS              string
+	OSEmoji         string
+	OSText          string
 	Arch            string
+	ArchText        string
 	Platform        string
 	PlatformVersion string
+	KernelVersion   string
+	CPUModel        string
+	NumCPU          int
+	MemTotalBytes   int64
+	BootTimeUnix    int64
+	BuildVersion    string
+	BuildCommit     string
+	BuildDate       string
+	CPUText         string
+	MemoryText      string
+	UptimeText      string
+	AgentText       string
 	CurrentUser     string
 
 	PrimaryIP     string
@@ -64,6 +85,15 @@ type HostPresenceTemplateData struct {
 	PublicIPv4    string
 	PublicIPv6    string
 	PublicAddress string
+
+	PrimaryIPLocation     string
+	PrimaryIPISP          string
+	PublicAddressLocation string
+	PublicAddressISP      string
+	Location              string
+	ISP                   string
+	PrimaryIPText         string
+	PublicAddressText     string
 
 	At           time.Time
 	AtText       string
@@ -164,33 +194,64 @@ func buildHostPresenceTemplateData(h storage.HostPresence, online bool, now time
 	if !h.LastSeenAt.IsZero() {
 		lastSeenText = formatNotifyTime(h.LastSeenAt)
 	}
+	publicAddress := hostPresencePublicIP(h)
+	primaryInfo := lookupIPInfo(h.PrimaryIP)
+	publicInfo := lookupIPInfo(publicAddress)
+	location, isp := ipInfoLocation(publicInfo), publicInfo.ISP
+	if location == "" && isp == "" {
+		location, isp = ipInfoLocation(primaryInfo), primaryInfo.ISP
+	}
 	return HostPresenceTemplateData{
-		Event:           event,
-		Online:          online,
-		Host:            hostPresenceName(h),
-		HostID:          h.ID,
-		Hostname:        h.Hostname,
-		PrimaryAlias:    h.PrimaryAlias,
-		Project:         hostPresenceProject(h),
-		ProjectID:       h.ProjectID,
-		ProjectName:     h.ProjectName,
-		ProjectSlug:     h.ProjectSlug,
-		System:          hostPresenceSystem(h),
-		OS:              h.OS,
-		Arch:            h.Arch,
-		Platform:        h.Platform,
-		PlatformVersion: h.PlatformVersion,
-		CurrentUser:     h.CurrentUser,
-		PrimaryIP:       h.PrimaryIP,
-		EgressIP:        h.EgressIP,
-		PublicIP:        h.PublicIP,
-		PublicIPv4:      h.PublicIPv4,
-		PublicIPv6:      h.PublicIPv6,
-		PublicAddress:   hostPresencePublicIP(h),
-		At:              now.UTC(),
-		AtText:          formatNotifyTime(now),
-		LastSeenAt:      h.LastSeenAt,
-		LastSeenText:    lastSeenText,
+		Event:                 event,
+		Online:                online,
+		Host:                  hostPresenceName(h),
+		HostID:                h.ID,
+		Hostname:              h.Hostname,
+		PrimaryAlias:          h.PrimaryAlias,
+		Project:               hostPresenceProject(h),
+		ProjectID:             h.ProjectID,
+		ProjectName:           h.ProjectName,
+		ProjectSlug:           h.ProjectSlug,
+		System:                hostPresenceSystem(h),
+		SystemText:            formatSystemText(h),
+		OS:                    h.OS,
+		OSEmoji:               osEmoji(h.OS, h.Platform),
+		OSText:                formatOSText(h),
+		Arch:                  h.Arch,
+		ArchText:              formatArch(h.Arch),
+		Platform:              h.Platform,
+		PlatformVersion:       h.PlatformVersion,
+		KernelVersion:         h.KernelVersion,
+		CPUModel:              h.CPUModel,
+		NumCPU:                h.NumCPU,
+		MemTotalBytes:         h.MemTotalBytes,
+		BootTimeUnix:          h.BootTimeUnix,
+		BuildVersion:          h.BuildVersion,
+		BuildCommit:           h.BuildCommit,
+		BuildDate:             h.BuildDate,
+		CPUText:               formatCPU(h.CPUModel, h.NumCPU),
+		MemoryText:            formatBytes(h.MemTotalBytes),
+		UptimeText:            formatUptime(h.BootTimeUnix, now),
+		AgentText:             formatAgent(h.BuildVersion, h.BuildCommit),
+		CurrentUser:           h.CurrentUser,
+		PrimaryIP:             h.PrimaryIP,
+		EgressIP:              h.EgressIP,
+		PublicIP:              h.PublicIP,
+		PublicIPv4:            h.PublicIPv4,
+		PublicIPv6:            h.PublicIPv6,
+		PublicAddress:         publicAddress,
+		PrimaryIPLocation:     ipInfoLocation(primaryInfo),
+		PrimaryIPISP:          primaryInfo.ISP,
+		PublicAddressLocation: ipInfoLocation(publicInfo),
+		PublicAddressISP:      publicInfo.ISP,
+		Location:              location,
+		ISP:                   isp,
+		PrimaryIPText:         withIPAttribution(h.PrimaryIP, primaryInfo),
+		PublicAddressText:     withIPAttribution(publicAddress, publicInfo),
+		At:                    now.UTC(),
+		AtText:                formatNotifyTime(now),
+		LastSeenAt:            h.LastSeenAt,
+		LastSeenText:          lastSeenText,
 	}
 }
 
@@ -201,33 +262,57 @@ func samplePresenceData(online bool) HostPresenceTemplateData {
 		event = EventHostOnline
 	}
 	return HostPresenceTemplateData{
-		Event:           event,
-		Online:          online,
-		Host:            "prod-web (web-01)",
-		HostID:          "host-1",
-		Hostname:        "web-01",
-		PrimaryAlias:    "prod-web",
-		Project:         "Default (default)",
-		ProjectID:       "default",
-		ProjectName:     "Default",
-		ProjectSlug:     "default",
-		System:          "ubuntu 24.04 / amd64",
-		OS:              "linux",
-		Arch:            "amd64",
-		Platform:        "ubuntu",
-		PlatformVersion: "24.04",
-		CurrentUser:     "root",
-		PrimaryIP:       "192.168.1.10",
-		EgressIP:        "198.51.100.4",
-		PublicIP:        "203.0.113.8",
-		PublicIPv4:      "203.0.113.8",
-		PublicIPv6:      "2001:db8::8",
-		PublicAddress:   "203.0.113.8",
-		At:              at,
-		AtText:          formatNotifyTime(at),
-		LastSeenAt:      at,
-		LastSeenText:    formatNotifyTime(at),
-		URL:             "https://platypus.example.com/projects/default/hosts/host-1/files",
+		Event:                 event,
+		Online:                online,
+		Host:                  "prod-web (web-01)",
+		HostID:                "host-1",
+		Hostname:              "web-01",
+		PrimaryAlias:          "prod-web",
+		Project:               "Default (default)",
+		ProjectID:             "default",
+		ProjectName:           "Default",
+		ProjectSlug:           "default",
+		System:                "ubuntu 24.04 / amd64",
+		SystemText:            "🐧 ubuntu 24.04 · x86_64",
+		OS:                    "linux",
+		OSEmoji:               "🐧",
+		OSText:                "🐧 ubuntu 24.04",
+		Arch:                  "amd64",
+		ArchText:              "x86_64",
+		Platform:              "ubuntu",
+		PlatformVersion:       "24.04",
+		KernelVersion:         "6.8.0-45-generic",
+		CPUModel:              "Intel Xeon",
+		NumCPU:                8,
+		MemTotalBytes:         16 << 30,
+		BootTimeUnix:          at.Add(-26 * time.Hour).Unix(),
+		BuildVersion:          "v2.0.0-rc.10",
+		BuildCommit:           "4c6859bf1991",
+		BuildDate:             "2026-12-19T09:00:00Z",
+		CPUText:               "Intel Xeon · 8 vCPU",
+		MemoryText:            "16.0 GiB",
+		UptimeText:            "1d 2h",
+		AgentText:             "v2.0.0-rc.10 (4c6859bf)",
+		CurrentUser:           "root",
+		PrimaryIP:             "192.168.1.10",
+		EgressIP:              "198.51.100.4",
+		PublicIP:              "203.0.113.8",
+		PublicIPv4:            "203.0.113.8",
+		PublicIPv6:            "2001:db8::8",
+		PublicAddress:         "203.0.113.8",
+		PrimaryIPLocation:     "",
+		PrimaryIPISP:          "",
+		PublicAddressLocation: "中国 · 广东 · 深圳",
+		PublicAddressISP:      "电信",
+		Location:              "中国 · 广东 · 深圳",
+		ISP:                   "电信",
+		PrimaryIPText:         "192.168.1.10",
+		PublicAddressText:     "203.0.113.8 (中国 · 广东 · 深圳 · 电信)",
+		At:                    at,
+		AtText:                formatNotifyTime(at),
+		LastSeenAt:            at,
+		LastSeenText:          formatNotifyTime(at),
+		URL:                   "https://platypus.example.com/projects/default/hosts/host-1/files",
 	}
 }
 
@@ -298,4 +383,187 @@ func hostPresencePublicIP(h storage.HostPresence) string {
 
 func formatNotifyTime(t time.Time) string {
 	return t.UTC().Format("2006-01-02 15:04:05") + " UTC"
+}
+
+func lookupIPInfo(raw string) ipinfo.Info {
+	if strings.TrimSpace(raw) == "" {
+		return ipinfo.Info{}
+	}
+	return ipinfo.Lookup(raw)
+}
+
+// ipInfoLocation formats the geo parts the same way the Web UI does,
+// dropping empty parts and repeated province/city names.
+func ipInfoLocation(i ipinfo.Info) string {
+	parts := make([]string, 0, 3)
+	if i.Country != "" {
+		parts = append(parts, i.Country)
+	}
+	if i.Province != "" && i.Province != i.Country {
+		parts = append(parts, i.Province)
+	}
+	if i.City != "" && i.City != i.Province {
+		parts = append(parts, i.City)
+	}
+	return strings.Join(parts, " · ")
+}
+
+func ipAttribution(info ipinfo.Info) string {
+	location := ipInfoLocation(info)
+	switch {
+	case location != "" && info.ISP != "":
+		return location + " · " + info.ISP
+	case location != "":
+		return location
+	default:
+		return info.ISP
+	}
+}
+
+func withIPAttribution(raw string, info ipinfo.Info) string {
+	attr := ipAttribution(info)
+	if raw == "" || attr == "" {
+		return raw
+	}
+	return raw + " (" + attr + ")"
+}
+
+func osEmoji(osName, platform string) string {
+	value := strings.ToLower(strings.TrimSpace(osName + " " + platform))
+	switch {
+	case strings.Contains(value, "windows"):
+		return "🪟"
+	case strings.Contains(value, "darwin"), strings.Contains(value, "macos"), strings.Contains(value, "mac os"), strings.Contains(value, "mac"):
+		return "🍎"
+	case strings.Contains(value, "android"):
+		return "🤖"
+	case strings.Contains(value, "ios"), strings.Contains(value, "iphone"), strings.Contains(value, "ipad"):
+		return "📱"
+	case strings.Contains(value, "freebsd"), strings.Contains(value, "openbsd"), strings.Contains(value, "netbsd"):
+		return "😈"
+	case strings.Contains(value, "linux"), strings.Contains(value, "ubuntu"), strings.Contains(value, "debian"),
+		strings.Contains(value, "centos"), strings.Contains(value, "fedora"), strings.Contains(value, "arch"),
+		strings.Contains(value, "alpine"), strings.Contains(value, "rocky"), strings.Contains(value, "alma"):
+		return "🐧"
+	default:
+		return "💻"
+	}
+}
+
+func formatOSText(h storage.HostPresence) string {
+	name := nonEmpty(h.Platform, h.OS)
+	if name == "" {
+		return ""
+	}
+	if h.PlatformVersion != "" {
+		name += " " + h.PlatformVersion
+	}
+	return strings.TrimSpace(osEmoji(h.OS, h.Platform) + " " + name)
+}
+
+func formatArch(arch string) string {
+	switch strings.ToLower(strings.TrimSpace(arch)) {
+	case "amd64", "x86_64":
+		return "x86_64"
+	case "arm64", "aarch64":
+		return "arm64"
+	case "386", "x86":
+		return "x86"
+	case "arm":
+		return "arm"
+	default:
+		return strings.TrimSpace(arch)
+	}
+}
+
+func formatSystemText(h storage.HostPresence) string {
+	parts := make([]string, 0, 2)
+	if osText := formatOSText(h); osText != "" {
+		parts = append(parts, osText)
+	}
+	if arch := formatArch(h.Arch); arch != "" {
+		parts = append(parts, arch)
+	}
+	return strings.Join(parts, " · ")
+}
+
+func nonEmpty(values ...string) string {
+	for _, v := range values {
+		if strings.TrimSpace(v) != "" {
+			return strings.TrimSpace(v)
+		}
+	}
+	return ""
+}
+
+func formatCPU(model string, cores int) string {
+	parts := make([]string, 0, 2)
+	if model = strings.TrimSpace(model); model != "" {
+		parts = append(parts, model)
+	}
+	if cores > 0 {
+		parts = append(parts, fmt.Sprintf("%d vCPU", cores))
+	}
+	return strings.Join(parts, " · ")
+}
+
+func formatBytes(n int64) string {
+	if n <= 0 {
+		return ""
+	}
+	const unit = 1024
+	value := float64(n)
+	suffixes := []string{"B", "KiB", "MiB", "GiB", "TiB"}
+	i := 0
+	for value >= unit && i < len(suffixes)-1 {
+		value /= unit
+		i++
+	}
+	if i == 0 {
+		return fmt.Sprintf("%d B", n)
+	}
+	return fmt.Sprintf("%.1f %s", value, suffixes[i])
+}
+
+func formatAgent(version, commit string) string {
+	version = strings.TrimSpace(version)
+	commit = strings.TrimSpace(commit)
+	if version == "" && commit == "" {
+		return ""
+	}
+	short := commit
+	if len(short) > 8 {
+		short = short[:8]
+	}
+	switch {
+	case version == "":
+		return short
+	case commit == "" || strings.Contains(version, short):
+		return version
+	default:
+		return version + " (" + short + ")"
+	}
+}
+
+func formatUptime(bootTimeUnix int64, now time.Time) string {
+	if bootTimeUnix <= 0 {
+		return ""
+	}
+	d := now.Sub(time.Unix(bootTimeUnix, 0))
+	if d < time.Minute {
+		return ""
+	}
+	days := int(d / (24 * time.Hour))
+	d -= time.Duration(days) * 24 * time.Hour
+	hours := int(d / time.Hour)
+	d -= time.Duration(hours) * time.Hour
+	minutes := int(d / time.Minute)
+	switch {
+	case days > 0:
+		return fmt.Sprintf("%dd %dh", days, hours)
+	case hours > 0:
+		return fmt.Sprintf("%dh %dm", hours, minutes)
+	default:
+		return fmt.Sprintf("%dm", minutes)
+	}
 }

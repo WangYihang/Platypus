@@ -35,7 +35,7 @@ func TestFeishuWebhook_NotifyWithSignature(t *testing.T) {
 	if err := f.Notify(context.Background(), Notification{
 		Event: EventHostOnline,
 		Title: "[Platypus] 主机上线",
-		Body:  "主机: web-01",
+		Body:  "**主机**: web-01",
 		URL:   hostURL,
 		At:    fixed,
 	}); err != nil {
@@ -58,15 +58,19 @@ func TestFeishuWebhook_NotifyWithSignature(t *testing.T) {
 		t.Errorf("header.title.content = %q", title["content"])
 	}
 	elements, _ := card["elements"].([]any)
-	if len(elements) != 2 {
-		t.Fatalf("card elements = %#v; want body + action", elements)
+	if len(elements) != 3 {
+		t.Fatalf("card elements = %#v; want body + hr + action", elements)
 	}
 	div, _ := elements[0].(map[string]any)
 	divText, _ := div["text"].(map[string]any)
-	if divText["content"] != "主机: web-01" {
-		t.Errorf("body content = %q", divText["content"])
+	if divText["tag"] != "lark_md" || divText["content"] != "**主机**: web-01" {
+		t.Errorf("body text = %#v", divText)
 	}
-	action, _ := elements[1].(map[string]any)
+	div, _ = elements[1].(map[string]any)
+	if div["tag"] != "hr" {
+		t.Errorf("divider = %#v", div)
+	}
+	action, _ := elements[2].(map[string]any)
 	actions, _ := action["actions"].([]any)
 	button, _ := actions[0].(map[string]any)
 	if button["url"] != hostURL || button["type"] != "primary" {

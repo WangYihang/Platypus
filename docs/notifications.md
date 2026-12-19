@@ -31,14 +31,26 @@ Each notification is sent as an interactive card:
 
 - header title: rendered from `--notify-title-template` (green for
   online, red for offline);
-- body: rendered from `--notify-body-template`;
-- action button: **查看主机**, opening the host page at
+- body: rendered from `--notify-body-template` as Feishu `lark_md`
+  markdown (the default uses bold labels for host, project, system,
+  CPU, memory, user, IPs, geo/ISP, uptime and time);
+- divider and action button: **查看主机**, opening the host page at
   `<web-url>/projects/<project-slug>/hosts/<host-id>/files`.
+
+Disk usage is not part of the host summary row, so it is not included
+in presence notifications; CPU/memory totals and uptime come from the
+host's last SysInfo snapshot.
 
 `PLATYPUS_WEB_URL` can be any `http://` or `https://` base URL; a
 trailing slash is ignored. If it is empty, the link defaults to
 `https://<external-addr>`, which matches the address printed in the
 startup banner and the install links.
+
+IP geo/ISP enrichment uses the same ip2region v4/v6 datasets as the Web
+UI (shipped next to the server binary or downloaded into
+`<data-dir>/geo`). Private, loopback, link-local and CGNAT addresses
+have no geo attribution; if the xdb files are missing, the notification
+falls back to the bare IP address.
 
 ## Template fields
 
@@ -50,12 +62,20 @@ startup banner and the install links.
 | `.HostID`, `.Hostname`, `.PrimaryAlias` | Raw host identity |
 | `.Project` | Display name: name (slug), slug, name or project ID |
 | `.ProjectID`, `.ProjectName`, `.ProjectSlug` | Raw project identity |
-| `.System` | Platform/OS, version and arch combined |
-| `.OS`, `.Arch`, `.Platform`, `.PlatformVersion` | Raw system fields |
+| `.System`, `.SystemText` | Raw combined system string, and formatted emoji/OS/arch summary |
+| `.OS`, `.OSEmoji`, `.OSText`, `.Arch`, `.ArchText` | OS name, emoji icon, formatted OS label, raw and friendly architecture |
+| `.Platform`, `.PlatformVersion`, `.KernelVersion` | Raw system fields |
+| `.CPUModel`, `.NumCPU`, `.CPUText` | CPU model, core count, and formatted CPU summary |
+| `.MemTotalBytes`, `.MemoryText`, `.BootTimeUnix`, `.UptimeText` | Total memory and host uptime (available while online) |
+| `.BuildVersion`, `.BuildCommit`, `.BuildDate`, `.AgentText` | Agent build identity; `.AgentText` is the formatted version (plus short commit) |
 | `.CurrentUser` | Last reported login user |
 | `.PrimaryIP`, `.EgressIP` | Raw primary and egress IPs |
 | `.PublicIP`, `.PublicIPv4`, `.PublicIPv6` | Raw public IP fields |
 | `.PublicAddress` | Best available public address (IPv4, IPv6, then egress) |
+| `.PrimaryIPLocation`, `.PrimaryIPISP` | Geo location (`国家 · 省份 · 城市`) and ISP of `.PrimaryIP` when it is a public address |
+| `.PublicAddressLocation`, `.PublicAddressISP` | Geo location and ISP of `.PublicAddress` |
+| `.Location`, `.ISP` | Location and ISP of the public address, falling back to the primary IP |
+| `.PrimaryIPText`, `.PublicAddressText` | IP plus formatted `(location · ISP)` when geo data is available |
 | `.At`, `.AtText` | Time the transition was observed; text is `YYYY-MM-DD HH:MM:SS UTC` |
 | `.LastSeenAt`, `.LastSeenText` | Host's last reported heartbeat; text is empty when never seen |
 | `.URL` | One-click host page URL, or empty when `--web-url` is disabled |
@@ -77,8 +97,9 @@ Compact English templates:
 ```bash
 PLATYPUS_NOTIFY_TITLE_TEMPLATE='{{if .Online}}[Platypus] Host online{{else}}[Platypus] Host offline{{end}}'
 PLATYPUS_NOTIFY_BODY_TEMPLATE='{{.Host}} ({{.Project}})
-{{if .PrimaryIP}}IP: {{.PrimaryIP}}{{end}}
-{{if .PublicAddress}}Public: {{.PublicAddress}}{{end}}
+{{if .PrimaryIP}}IP: {{.PrimaryIPText}}{{end}}
+{{if .PublicAddress}}Public: {{.PublicAddressText}}{{end}}
+{{if .Location}}Location: {{.Location}}{{if .ISP}} ({{.ISP}}){{end}}{{end}}
 {{if not .Online}}Last seen: {{.LastSeenText}}{{end}}'
 ```
 

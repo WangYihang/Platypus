@@ -20,6 +20,14 @@ type HostPresence struct {
 	Arch            string
 	Platform        string
 	PlatformVersion string
+	KernelVersion   string
+	CPUModel        string
+	NumCPU          int
+	MemTotalBytes   int64
+	BootTimeUnix    int64
+	BuildVersion    string
+	BuildCommit     string
+	BuildDate       string
 	CurrentUser     string
 	PrimaryIP       string
 	EgressIP        string
@@ -37,7 +45,10 @@ func (r *HostRepo) ListApprovedPresence(ctx context.Context) ([]HostPresence, er
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT h.id, h.project_id, COALESCE(p.name, ''), COALESCE(p.slug, ''),
 		       COALESCE(h.hostname, ''), COALESCE(h.primary_alias, ''), COALESCE(h.os, ''), COALESCE(h.arch, ''),
-		       COALESCE(h.platform, ''), COALESCE(h.platform_version, ''), COALESCE(h.current_user, ''),
+		       COALESCE(h.platform, ''), COALESCE(h.platform_version, ''), COALESCE(h.kernel_version, ''),
+		       COALESCE(h.cpu_model, ''), COALESCE(h.num_cpu, 0), COALESCE(h.mem_total_bytes, 0),
+		       COALESCE(h.boot_time_unix, 0), COALESCE(h.build_version, ''), COALESCE(h.build_commit, ''),
+		       COALESCE(h.build_date, ''), COALESCE(h.current_user, ''),
 		       COALESCE(h.primary_ip, ''), COALESCE(h.egress_ip, ''), COALESCE(h.public_ip, ''),
 		       COALESCE(h.public_ipv4, ''), COALESCE(h.public_ipv6, ''), h.last_seen_at
 		  FROM hosts h
@@ -56,8 +67,10 @@ func (r *HostRepo) ListApprovedPresence(ctx context.Context) ([]HostPresence, er
 		if err := rows.Scan(
 			&h.ID, &h.ProjectID, &h.ProjectName, &h.ProjectSlug,
 			&h.Hostname, &h.PrimaryAlias, &h.OS, &h.Arch,
-			&h.Platform, &h.PlatformVersion, &h.CurrentUser,
-			&h.PrimaryIP, &h.EgressIP, &h.PublicIP,
+			&h.Platform, &h.PlatformVersion, &h.KernelVersion,
+			&h.CPUModel, &h.NumCPU, &h.MemTotalBytes, &h.BootTimeUnix,
+			&h.BuildVersion, &h.BuildCommit, &h.BuildDate,
+			&h.CurrentUser, &h.PrimaryIP, &h.EgressIP, &h.PublicIP,
 			&h.PublicIPv4, &h.PublicIPv6, &h.LastSeenAt,
 		); err != nil {
 			return nil, err

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/ipinfo"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -43,6 +44,10 @@ func TestHostPresenceMonitor_OnlineOfflineTransitions(t *testing.T) {
 		Platform:        "ubuntu",
 		PlatformVersion: "24.04",
 		Arch:            "amd64",
+		NumCPU:          4,
+		MemTotalBytes:   8 << 30,
+		BuildVersion:    "v2.0.0-rc.10",
+		BuildCommit:     "4c6859bf1991",
 		CurrentUser:     "root",
 		PrimaryIP:       "192.168.1.10",
 		PublicIPv4:      "203.0.113.8",
@@ -93,8 +98,10 @@ func TestHostPresenceMonitor_OnlineOfflineTransitions(t *testing.T) {
 		t.Fatalf("online transition = %+v", got)
 	}
 	for _, want := range []string{
-		"web-01", "default", "ubuntu 24.04 / amd64",
-		"root", "192.168.1.10", "203.0.113.8",
+		"**主机**: web-01", "**项目**: Default", "**系统**: 🐧 ubuntu 24.04 · x86_64",
+		"**CPU**: 4 vCPU", "**内存**: 8.0 GiB",
+		"**Agent**: v2.0.0-rc.10 (4c6859bf)",
+		"**用户**: root", "**IP**: 192.168.1.10", "**公网 IP**: 203.0.113.8",
 	} {
 		if !strings.Contains(got[0].Body, want) {
 			t.Errorf("online body missing %q: %s", want, got[0].Body)
@@ -115,7 +122,7 @@ func TestHostPresenceMonitor_OnlineOfflineTransitions(t *testing.T) {
 	if len(got) != 1 || got[0].Event != EventHostOffline || !strings.Contains(got[0].Title, "主机下线") {
 		t.Fatalf("offline transition = %+v", got)
 	}
-	if !strings.Contains(got[0].Body, "最后在线: ") {
+	if !strings.Contains(got[0].Body, "**最后在线**: ") {
 		t.Errorf("offline body missing last-seen line: %s", got[0].Body)
 	}
 	if got := poll(); len(got) != 0 {
@@ -162,5 +169,26 @@ func TestHostPresenceTemplates(t *testing.T) {
 		if err := ValidatePresenceTemplates(src, ""); err == nil {
 			t.Errorf("ValidatePresenceTemplates(%q) = nil; want error", src)
 		}
+	}
+}
+
+func TestIPAttributionFormatting(t *testing.T) {
+	info := ipinfo.Info{
+		Country:  "中国",
+		Province: "广东",
+		City:     "深圳",
+		ISP:      "电信",
+	}
+	if got := ipInfoLocation(info); got != "中国 · 广东 · 深圳" {
+		t.Errorf("location = %q", got)
+	}
+	if got := withIPAttribution("203.0.113.8", info); got != "203.0.113.8 (中国 · 广东 · 深圳 · 电信)" {
+		t.Errorf("with attribution = %q", got)
+	}
+	if got := ipInfoLocation(ipinfo.Info{Country: "中国", Province: "北京市", City: "北京市"}); got != "中国 · 北京市" {
+		t.Errorf("repeated province/city = %q", got)
+	}
+	if got := withIPAttribution("192.168.1.10", ipinfo.Info{}); got != "192.168.1.10" {
+		t.Errorf("no-geo attribution = %q", got)
 	}
 }
