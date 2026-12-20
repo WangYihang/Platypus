@@ -307,22 +307,57 @@ func TestRateLimitedOperationsDrawFromBudget(t *testing.T) {
 	if err := f.call("exec", op, f.dbA); KindOf(err) == KindRateLimited {
 		t.Fatalf("first exec rate limited")
 	}
-	if err := f.call("exec", op, f.dbA); KindOf(err) != KindRateLimited {
-		t.Fatalf("second exec: %v, want rate limited", err)
+	err := f.call("exec", op, f.dbA)
+	if KindOf(err) != KindRateLimited || !Refused(err) {
+		t.Fatalf("second exec: %v, want a rate-limit refusal", err)
 	}
 	if err := f.call("get_host", op, f.dbA); err != nil {
 		t.Fatalf("get_host is not rate limited: %v", err)
 	}
-	rest := *op
+}
+
+// REST routes carry no limiter of their own any more: the operation
+// charges a REST call too, exactly once, and only once authorized.
+func TestRESTCallsChargedOnceAfterAuthorization(t *testing.T) {
+	f := newFixture(t)
+	lim := &countingLimiter{budget: 10}
+	f.svc = New(Deps{DB: f.db, Limiter: lim})
+	rest := *f.callers["operator"]
 	rest.Origin = OriginREST
 	if err := f.call("exec", &rest, f.dbA); KindOf(err) == KindRateLimited {
-		t.Fatalf("REST exec charged twice")
+		t.Fatalf("REST exec rate limited")
+	}
+	if lim.calls != 1 {
+		t.Fatalf("REST exec drew %d tokens, want 1", lim.calls)
+	}
+	viewer := *f.callers["viewer"]
+	viewer.Origin = OriginREST
+	denied := func(err error) bool { return Refused(err) && KindOf(err) != KindRateLimited }
+	for range 5 {
+		if err := f.call("exec", &viewer, f.dbA); !denied(err) {
+			t.Fatalf("viewer exec: %v, want a denial", err)
+		}
+	}
+	if err := f.call("exec", &rest, f.dbB); !denied(err) {
+		t.Fatalf("operator exec on a host of B: %v, want a denial", err)
+	}
+	if lim.calls != 1 {
+		t.Fatalf("refused calls drew tokens: %d draws, want 1", lim.calls)
+	}
+	// Out of budget, a refused call is still refused for its reason.
+	lim.budget = 0
+	if err := f.call("exec", &viewer, f.dbA); !denied(err) {
+		t.Fatalf("viewer exec, no budget: %v, want a denial", err)
+	}
+	if err := f.call("exec", &rest, f.dbA); KindOf(err) != KindRateLimited {
+		t.Fatalf("operator exec, no budget: %v, want rate limited", err)
 	}
 }
 
-type countingLimiter struct{ budget int }
+type countingLimiter struct{ budget, calls int }
 
 func (l *countingLimiter) Allow(string) bool {
+	l.calls++
 	l.budget--
 	return l.budget >= 0
 }

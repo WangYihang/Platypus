@@ -26,6 +26,12 @@ type Deps struct {
 	// Cancels tears down in-flight file transfers. Nil disables
 	// cancel_transfer.
 	Cancels TransferCanceler
+	// HostJobs cancels an archived host's background jobs. Nil skips
+	// that step of archive_host.
+	HostJobs HostJobCanceller
+	// Upgrades runs agent upgrades and keeps the batches. Nil builds
+	// one (without shared batches) for this Service.
+	Upgrades *AgentUpgrades
 }
 
 // Service holds every registered operation. Construct it with New;
@@ -36,6 +42,8 @@ type Service struct {
 	authz   *authz.Authorizer
 	limiter Limiter
 	cancels TransferCanceler
+	jobs    HostJobCanceller
+	upg     *AgentUpgrades
 	chain   []Interceptor
 	specs   []Spec
 
@@ -63,11 +71,43 @@ type Service struct {
 	ListTransfers    *Op[ListTransfersRequest, ListTransfersResult]
 	ListAllTransfers *Op[ListAllTransfersRequest, ListTransfersResult]
 	CancelTransfer   *Op[CancelTransferRequest, Done]
+
+	AgentSysInfo   *Op[SysInfoRequest, SysInfoResult]
+	HostSysInfo    *Op[SysInfoRequest, SysInfoResult]
+	BulkExec       *Op[BulkExecRequest, BulkResult]
+	BulkSysInfo    *Op[BulkSysInfoRequest, BulkResult]
+	BulkPluginCall *Op[BulkPluginCallRequest, BulkResult]
+
+	ListPendingHosts  *Op[ProjectRequest, HostRows]
+	CountPendingHosts *Op[ProjectRequest, Count]
+	ListArchivedHosts *Op[ProjectRequest, HostRows]
+	ApproveHost       *Op[HostDecisionRequest, Done]
+	RejectHost        *Op[HostDecisionRequest, Done]
+	ArchiveHost       *Op[HostDecisionRequest, Done]
+	RestoreHost       *Op[HostDecisionRequest, Done]
+
+	GetControlProof    *Op[GetHostRequest, ControlProofResult]
+	RotateControlProof *Op[GetHostRequest, ControlProofResult]
+
+	Topology       *Op[ProjectRequest, TopologyResult]
+	LinkHistory    *Op[LinkHistoryRequest, LinkHistoryResult]
+	MachineHistory *Op[MachineHistoryRequest, MachineHistoryResult]
+
+	UpgradeAgent      *Op[UpgradeAgentRequest, UpgradeOutcome]
+	UpgradeSummary    *Op[ProjectRequest, UpgradeSummary]
+	StartUpgradeBatch *Op[StartUpgradeBatchRequest, UpgradeBatch]
+	GetUpgradeBatch   *Op[GetUpgradeBatchRequest, UpgradeBatch]
 }
 
 // New registers every operation.
 func New(d Deps) *Service {
-	s := &Service{db: d.DB, links: d.Links, authz: authz.New(d.DB), limiter: d.Limiter, cancels: d.Cancels}
+	s := &Service{
+		db: d.DB, links: d.Links, authz: authz.New(d.DB), limiter: d.Limiter,
+		cancels: d.Cancels, jobs: d.HostJobs, upg: d.Upgrades,
+	}
+	if s.upg == nil {
+		s.upg = NewAgentUpgrades(d.DB, d.Links)
+	}
 	s.chain = s.defaultChain()
 	s.registerProjects()
 	s.registerHosts()
@@ -76,6 +116,11 @@ func New(d Deps) *Service {
 	s.registerFileStreams()
 	s.registerTransfers()
 	s.registerExec()
+	s.registerAgentRPCs()
+	s.registerHostLifecycle()
+	s.registerControlProof()
+	s.registerTopology()
+	s.registerUpgrades()
 	return s
 }
 

@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -96,6 +97,10 @@ func (s *Service) authorize(ctx context.Context, c *Call) error {
 		if err := s.scopeHost(ctx, c, sc); err != nil {
 			return err
 		}
+	case sc.Bulk:
+		if err := s.scopeAgents(ctx, c, sc); err != nil {
+			return err
+		}
 	case sc.Transfer != "":
 		if err := s.scopeTransfer(ctx, c, sc); err != nil {
 			return err
@@ -148,6 +153,40 @@ func (s *Service) scopeHost(ctx context.Context, c *Call, sc Scope) error {
 	return nil
 }
 
+// scopeAgents resolves a bulk request's agents into c.Hosts and
+// c.Resource. The project is authorized first, so a caller without
+// access learns nothing about its hosts. Agents are taken in order,
+// the way the bulk routes always checked them: an empty id is invalid,
+// and the first agent that is unknown or in another project stops the
+// walk, so authz refuses it by name. An unknown agent is resolved to a
+// host of no project, which authz refuses like a host elsewhere.
+func (s *Service) scopeAgents(ctx context.Context, c *Call, sc Scope) error {
+	res := authz.Resource{ProjectID: sc.Project, NameHosts: true}
+	if err := s.authz.Authorize(ctx, &c.Caller.Principal, c.Spec.Action, res); err != nil {
+		return fromAuthz(err)
+	}
+	for _, id := range sc.Agents {
+		if id == "" {
+			return Errorf(KindInvalidArgument, "agent_ids contains empty entry")
+		}
+		h, err := s.db.Hosts().GetByAgentID(ctx, id)
+		switch {
+		case errors.Is(err, storage.ErrNotFound):
+			res.Hosts = append(res.Hosts, authz.Host{AgentID: id})
+		case err != nil:
+			return &Error{Kind: KindInternal, Msg: "agent lookup", Err: err}
+		default:
+			c.Hosts = append(c.Hosts, h)
+			res.Hosts = append(res.Hosts, authz.Host{ID: h.ID, ProjectID: h.ProjectID, AgentID: h.AgentID})
+		}
+		if last := res.Hosts[len(res.Hosts)-1]; last.ProjectID != sc.Project {
+			break
+		}
+	}
+	c.Resource = res
+	return nil
+}
+
 // scopeTransfer resolves a transfer-scoped request into c.Transfer and
 // c.Resource. The project is authorized before the lookup, so a
 // caller without access learns nothing about its transfers; authz
@@ -167,16 +206,16 @@ func (s *Service) scopeTransfer(ctx context.Context, c *Call, sc Scope) error {
 	return nil
 }
 
-// rateLimitInterceptor draws from the caller's RPC budget for
-// operations that declare RateLimited. REST calls are skipped: their
-// routes still carry RBAC.RequireRPCRateLimit, which charges the same
-// bucket, until the HTTP middleware is retired (#441).
+// rateLimitInterceptor draws one token from the caller's RPC budget
+// for operations that declare RateLimited, whatever the transport. It
+// runs after authorize, so a refused call is answered 403 and costs
+// nothing, and once per call, so a REST request is charged exactly
+// once (its route carries no limiter of its own). Running out is a
+// refusal: the operation did not run.
 func (s *Service) rateLimitInterceptor(next Handler) Handler {
 	return func(ctx context.Context, c *Call) (any, error) {
-		if c.Spec.RateLimited && s.limiter != nil && c.Caller.Origin != OriginREST {
-			if !s.limiter.Allow(c.Caller.rateKey()) {
-				return nil, Errorf(KindRateLimited, "rpc rate limit exceeded — slow down")
-			}
+		if c.Spec.RateLimited && s.limiter != nil && !s.limiter.Allow(c.Caller.rateKey()) {
+			return nil, refuse(Errorf(KindRateLimited, "rpc rate limit exceeded — slow down"))
 		}
 		return next(ctx, c)
 	}
@@ -202,23 +241,13 @@ func auditRow(c *Call, err error) activity.Input {
 		Action:     c.Spec.Audit.Action,
 		DurationMs: &dur,
 		At:         c.Start.UTC(),
-		ActorIP:    c.Caller.IP,
-		ActorUA:    c.Caller.UserAgent,
-		RequestID:  c.Caller.RequestID,
-		ActorUser:  c.Caller.UserID,
-		ActorType:  storage.ActorTypeUser,
 		Outcome:    storage.OutcomeSuccess,
 	}
-	if c.Caller.Token {
-		in.ActorType = storage.ActorTypeAPIToken
-		in.ActorTokenID = c.Caller.TokenID
-	}
-	if pid := c.Resource.ProjectID; pid != "" {
+	setActor(&in, c.Caller)
+	if pid := auditProject(c); pid != "" {
 		in.ProjectID = &pid
 	}
-	if c.Host != nil {
-		in.TargetType, in.TargetID = "agent", c.Host.AgentID
-	}
+	setAuditTarget(&in, c)
 	if err != nil {
 		in.Outcome = storage.OutcomeError
 		in.Error = err.Error()
@@ -233,4 +262,47 @@ func auditRow(c *Call, err error) activity.Input {
 		in.Meta = c.Meta
 	}
 	return in
+}
+
+// auditProject is the project a row belongs to: the authorized one,
+// or for a refused call the one the request named, so the project's
+// log shows attempts on it that were turned away.
+func auditProject(c *Call) string {
+	if c.Resource.ProjectID != "" || c.Request == nil {
+		return c.Resource.ProjectID
+	}
+	sc := c.Request.scope()
+	if sc.Host != nil && sc.Host.Project != "" {
+		return sc.Host.Project
+	}
+	return sc.Project
+}
+
+// setActor fills the row's actor and request fields from caller.
+func setActor(in *activity.Input, caller *Caller) {
+	in.ActorIP, in.ActorUA, in.RequestID = caller.IP, caller.UserAgent, caller.RequestID
+	in.ActorUser, in.ActorType = caller.UserID, storage.ActorTypeUser
+	if caller.Token {
+		in.ActorType = storage.ActorTypeAPIToken
+		in.ActorTokenID = caller.TokenID
+	}
+}
+
+// setAuditTarget fills the row's target as the operation's AuditSpec
+// asks.
+func setAuditTarget(in *activity.Input, c *Call) {
+	switch c.Spec.Audit.Target {
+	case TargetHost:
+		if c.Host != nil {
+			in.TargetType, in.TargetID, in.TargetLabel = "host", c.Host.ID, c.Host.ID
+		}
+	case TargetProject:
+		if pid := c.Resource.ProjectID; pid != "" {
+			in.TargetType, in.TargetID = "project", pid
+		}
+	default:
+		if c.Host != nil {
+			in.TargetType, in.TargetID = "agent", c.Host.AgentID
+		}
+	}
 }

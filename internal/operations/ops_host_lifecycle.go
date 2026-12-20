@@ -1,0 +1,156 @@
+package operations
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/resumable"
+	"github.com/WangYihang/Platypus/internal/storage"
+)
+
+// Host lifecycle: the approval queue, approve and reject, archive and
+// restore. Whether the caller may decide is authz's (hosts:manage);
+// the state rules (archiving an archived host is a no-op) are the
+// operations'.
+
+// HostJobCanceller cancels a host's background jobs. The resumable
+// runner implements it; archive_host calls it so a paused job does not
+// wait forever for an agent that will not return under that host.
+type HostJobCanceller interface {
+	CancelForHost(ctx context.Context, hostID, reason string) (int, error)
+}
+
+// ProjectRequest names a project.
+type ProjectRequest struct {
+	Project string `json:"project"`
+}
+
+func (r *ProjectRequest) scope() Scope { return Scope{Project: r.Project} }
+
+// HostRows is a list of host rows.
+type HostRows struct {
+	Hosts []*storage.Host `json:"hosts"`
+}
+
+// Count is a number.
+type Count struct {
+	N int `json:"count"`
+}
+
+// HostDecisionRequest names one host of a project and an optional
+// free-form reason recorded with the decision.
+type HostDecisionRequest struct {
+	HostTarget
+	Reason string `json:"reason,omitempty"`
+}
+
+func (r *HostDecisionRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
+
+func hostAudit(action string) *AuditSpec {
+	return &AuditSpec{Category: storage.CategoryAdmin, Action: action, Target: TargetHost}
+}
+
+func (s *Service) registerHostLifecycle() {
+	s.ListPendingHosts = define(s, Spec{Name: "list_pending_hosts", Action: authz.HostsRead}, s.listPendingHosts)
+	s.CountPendingHosts = define(s, Spec{Name: "count_pending_hosts", Action: authz.HostsRead}, s.countPendingHosts)
+	s.ListArchivedHosts = define(s, Spec{Name: "list_archived_hosts", Action: authz.HostsRead}, s.listArchivedHosts)
+	s.ApproveHost = define(s, Spec{
+		Name: "approve_host", Action: authz.HostsManage, SideEffect: Additive, Audit: hostAudit("host.approve"),
+	}, s.approveHost)
+	s.RejectHost = define(s, Spec{
+		Name: "reject_host", Action: authz.HostsManage, SideEffect: Destructive, Audit: hostAudit("host.reject"),
+	}, s.rejectHost)
+	s.ArchiveHost = define(s, Spec{
+		Name: "archive_host", Action: authz.HostsManage, SideEffect: Destructive, Audit: hostAudit("host.archive"),
+	}, s.archiveHost)
+	s.RestoreHost = define(s, Spec{
+		Name: "restore_host", Action: authz.HostsManage, SideEffect: Additive, Audit: hostAudit("host.restore"),
+	}, s.restoreHost)
+}
+
+func (s *Service) listPendingHosts(ctx context.Context, _ *Call, req *ProjectRequest) (*HostRows, error) {
+	hosts, err := s.db.Hosts().ListPendingByProject(ctx, req.Project)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "list pending approvals", Err: err}
+	}
+	return &HostRows{Hosts: hosts}, nil
+}
+
+func (s *Service) countPendingHosts(ctx context.Context, _ *Call, req *ProjectRequest) (*Count, error) {
+	n, err := s.db.Hosts().CountPendingByProject(ctx, req.Project)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "count pending approvals", Err: err}
+	}
+	return &Count{N: n}, nil
+}
+
+func (s *Service) listArchivedHosts(ctx context.Context, _ *Call, req *ProjectRequest) (*HostRows, error) {
+	hosts, err := s.db.Hosts().ListArchivedByProject(ctx, req.Project)
+	if err != nil {
+		log.Warn("hosts: list archived %s: %v", req.Project, err)
+		return nil, &Error{Kind: KindInternal, Msg: "list archived hosts", Err: err}
+	}
+	return &HostRows{Hosts: hosts}, nil
+}
+
+// decide applies one approval decision with the caller as decider.
+func (s *Service) decide(ctx context.Context, c *Call, req *HostDecisionRequest, verb string,
+	apply func(ctx context.Context, id, by, reason string, at time.Time) error,
+) error {
+	c.setMeta("reason", req.Reason)
+	err := apply(ctx, c.Host.ID, c.Caller.UserID, req.Reason, time.Now().UTC())
+	if errors.Is(err, storage.ErrNotFound) {
+		return Errorf(KindNotFound, "host not found")
+	}
+	if err != nil {
+		log.Warn("hosts: %s %s: %v", verb, c.Host.ID, err)
+		return &Error{Kind: KindInternal, Msg: verb + " host", Err: err}
+	}
+	return nil
+}
+
+func (s *Service) approveHost(ctx context.Context, c *Call, req *HostDecisionRequest) (*Done, error) {
+	return &Done{}, s.decide(ctx, c, req, "approve", s.db.Hosts().Approve)
+}
+
+func (s *Service) rejectHost(ctx context.Context, c *Call, req *HostDecisionRequest) (*Done, error) {
+	return &Done{}, s.decide(ctx, c, req, "reject", s.db.Hosts().Reject)
+}
+
+// archiveHost soft-deletes the host: it leaves the fleet list and the
+// approval queue, everything that references it stays. Archiving an
+// archived host is a no-op, so a double click is not an error.
+func (s *Service) archiveHost(ctx context.Context, c *Call, req *HostDecisionRequest) (*Done, error) {
+	if c.Host.ArchivedAt != nil {
+		c.setMeta("reason", req.Reason)
+		return &Done{}, nil
+	}
+	if err := s.decide(ctx, c, req, "archive", s.db.Hosts().Archive); err != nil {
+		return nil, err
+	}
+	if s.jobs != nil {
+		if _, err := s.jobs.CancelForHost(ctx, c.Host.ID, resumable.ReasonHostArchived); err != nil {
+			log.Warn("hosts: archive %s: cancel jobs: %v", c.Host.ID, err)
+		}
+	}
+	return &Done{}, nil
+}
+
+// restoreHost undoes an archive; restoring a live host is a no-op.
+func (s *Service) restoreHost(ctx context.Context, c *Call, _ *HostDecisionRequest) (*Done, error) {
+	if c.Host.ArchivedAt == nil {
+		return &Done{}, nil
+	}
+	err := s.db.Hosts().Restore(ctx, c.Host.ID)
+	if errors.Is(err, storage.ErrNotFound) {
+		return &Done{}, nil
+	}
+	if err != nil {
+		log.Warn("hosts: restore %s: %v", c.Host.ID, err)
+		return nil, &Error{Kind: KindInternal, Msg: "restore host", Err: err}
+	}
+	return &Done{}, nil
+}

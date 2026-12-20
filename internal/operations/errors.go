@@ -107,7 +107,8 @@ func HTTPStatus(err error) int {
 }
 
 // Refused reports whether err refused the call before the operation
-// ran: no caller, a denial, or a resource that could not be resolved.
+// ran: no caller, a denial, a resource that could not be resolved, or
+// an exhausted rate limit.
 // HTTP adapters answer these the way the route middleware they
 // replace did (a JSON {"error": ...} body), whatever body the route
 // uses for its other errors.

@@ -58,6 +58,7 @@ func TestMigration_RBAC_BuiltinRoles(t *testing.T) {
 			"enrollment:issue", "enrollment:revoke",
 			"rpc:invoke",
 			"admin:users", "admin:roles", "admin:settings",
+			"hosts:manage", "hosts:upgrade",
 		},
 	}
 
@@ -172,6 +173,7 @@ func TestMigration_RBAC_PermissionsCatalog(t *testing.T) {
 		"enrollment:issue", "enrollment:revoke",
 		"rpc:invoke",
 		"admin:users", "admin:roles", "admin:settings",
+		"hosts:manage", "hosts:upgrade",
 	}
 	for _, slug := range want {
 		if _, ok := got[slug]; !ok {

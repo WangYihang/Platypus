@@ -45,6 +45,18 @@ const (
 	FilesDelete   Action = "files:delete"
 )
 
+// Host lifecycle and agent RPC actions (#441 batch 2). HostsManage and
+// HostsUpgrade are seeded by migration 000051.
+const (
+	// RPCInvoke covers the programmatic fan-out RPCs (bulk sysinfo,
+	// bulk plugin calls).
+	RPCInvoke Action = "rpc:invoke"
+	// HostsManage approves, rejects, archives and restores hosts.
+	HostsManage Action = "hosts:manage"
+	// HostsUpgrade upgrades agents, one or a batch at a time.
+	HostsUpgrade Action = "hosts:upgrade"
+)
+
 // Principal is an authenticated subject as authz sees it.
 type Principal struct {
 	UserID   string
@@ -123,6 +135,10 @@ type Resource struct {
 	// Path is the file path the action reads, checked against a
 	// grant bound to one path.
 	Path string
+	// NameHosts makes a host-ownership denial name the agent and the
+	// project ("agent X not in project P"), as the bulk routes always
+	// have, instead of the bare "agent not in project".
+	NameHosts bool
 }
 
 // Errors returned by Authorize. Callers map them with errors.Is.
@@ -186,14 +202,20 @@ func (a *Authorizer) Authorize(ctx context.Context, p *Principal, action Action,
 }
 
 // owns applies the ownership rule: every host and object the resource
-// names belongs to its project. A host elsewhere is forbidden (the
+// names belongs to its project. A host the caller named but that does
+// not exist comes with an empty ProjectID and is refused like one in
+// another project, so agent ids do not leak. A host elsewhere is forbidden (the
 // REST routes name hosts by agent id, and have always answered "agent
 // not in project"); an object elsewhere is not found.
 func owns(res Resource) error {
 	for _, h := range res.Hosts {
-		if h.ProjectID != res.ProjectID {
-			return deny(ErrForbidden, "agent not in project")
+		if h.ProjectID == res.ProjectID {
+			continue
 		}
+		if res.NameHosts {
+			return deny(ErrForbidden, "agent %s not in project %s", h.AgentID, res.ProjectID)
+		}
+		return deny(ErrForbidden, "agent not in project")
 	}
 	for _, o := range res.Owned {
 		if o.ProjectID != res.ProjectID {

@@ -34,7 +34,21 @@ type AuditSpec struct {
 	// operations that open a file transfer, whose outcome the
 	// transfer's own activity row records when it finishes.
 	FailuresOnly bool
+	// Target names the row's target: TargetAgent (the default: the
+	// resolved host's agent, if any), TargetHost (the host itself) or
+	// TargetProject (the project the call acted on).
+	Target AuditTarget
 }
+
+// AuditTarget is what an activity row names as its target.
+type AuditTarget int
+
+// Audit targets.
+const (
+	TargetAgent AuditTarget = iota
+	TargetHost
+	TargetProject
+)
 
 // Spec declares an operation. Every field but RateLimited and Audit is
 // required; define panics otherwise.
@@ -72,6 +86,14 @@ type Scope struct {
 	// Path is the file path a host-scoped read names, for grants bound
 	// to one path.
 	Path string
+	// Agents are the agent ids of a bulk operation in Project; the
+	// interceptor resolves them into Call.Hosts, in order, and authz
+	// checks every one belongs to Project.
+	Agents []string
+	// Bulk marks a request whose Agents must be resolved and
+	// authorized (even when the list is empty: the operation then
+	// rejects it, after the project check).
+	Bulk bool
 }
 
 // Scoped is implemented by every request type: it names the resource
@@ -88,6 +110,7 @@ type Call struct {
 	// Set by the authorize interceptor.
 	Resource authz.Resource
 	Host     *storage.Host
+	Hosts    []*storage.Host
 	Transfer *storage.FileTransfer
 	Projects []string
 	// Meta is the activity row's meta; Run adds to it.
