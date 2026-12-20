@@ -61,6 +61,80 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   built-in system key unless `--system-plugins-custom-key`
   (`PLATYPUS_SYSTEM_PLUGINS_CUSTOM_KEY`) is set. See
   docs/plugins/SECURITY.md and docs/agent-link.md.
+- (security) The REST server trusts no proxy by default:
+  `c.ClientIP()` is the TCP peer, and `X-Forwarded-For` / `X-Real-IP`
+  are honoured only from proxies named by `--trusted-proxy`
+  (`PLATYPUS_TRUSTED_PROXIES`); a range that trusts every address is
+  refused at startup. That client address feeds the login throttle,
+  audit rows, enrollment-redeem context and agent-link logs, so a
+  deployment behind a proxy needs this set for correct IPs. The Helm
+  chart sets `server.trustedProxies: auto` (the private ranges when an
+  Ingress/HTTPRoute is enabled, nothing otherwise); Compose passes
+  `PLATYPUS_TRUSTED_PROXIES` through. Login also gets a per-username
+  backoff independent of the client address: after 10 consecutive
+  failures the username locks for 30s, doubling per further failure to
+  15 minutes; a success clears it and a streak is forgotten a day
+  after its last failure.
+- (security) The legacy secret exchange `POST /api/v1/auth/token`
+  answers 410 Gone once any user exists, and the tokens it issued stop
+  working at that point. While still available (first run only) its
+  tokens now expire after an hour instead of living until restart, and
+  the secret is compared in constant time. The server deletes
+  `<data-dir>/bootstrap.secret` as soon as the first admin is created
+  rather than on the next start. Clients still on this endpoint must
+  move to `/api/v1/auth/login` or a personal access token.
+- (security) An admin password reset now revokes the user's personal
+  access tokens as well as their sessions. A self-service password
+  change keeps tokens by default and takes `revoke_tokens` to revoke
+  them too (a checkbox on the account page). Audit rows for both carry
+  `sessions_revoked` and `tokens_revoked` counts.
+- (security) The first admin is created atomically: bootstrap inserts
+  it with a single `INSERT ... WHERE NOT EXISTS` in a write
+  transaction (`Users().CreateFirst`), which holds the write lock on
+  SQLite and PostgreSQL, so concurrent bootstraps can no longer each
+  create an admin — a loser answers 409 like a late one.
+- (security) Changing a project's members now also requires the caller
+  to hold every permission of the target member's current role (a new
+  `GrantRef.MemberRole`, resolved in the call's project), so a member
+  manager cannot demote or remove someone who holds more than it does.
+  Removing or demoting a project's last admin (a member whose role
+  holds `projects:settings`) is refused with 409; the check and the
+  write share one write transaction, so concurrent changes cannot
+  strip every admin. Builtin project admins hold every permission and
+  keep managing any member while another admin remains.
+- (security) Revoking an issued certificate, or rejecting or archiving
+  a host, now closes the matching live agent links instead of leaving
+  them up until the agent next reconnects. The link handler records
+  each live link's credential (agent, project, certificate serial);
+  `revoke_issued_cert`, `reject_host` and `archive_host` close the
+  affected links locally and tell other replicas over a new
+  `agent.revoked` cluster-bus event (beside `agent.registered`). As a
+  backstop every replica re-checks its live links every 2 minutes and
+  drops any whose certificate is revoked or no longer on record, or
+  whose host is rejected or archived. Natural certificate expiry is
+  still left to the next connect.
+- (security) Every response carries a `Content-Security-Policy` that
+  allows only the server's own scripts and forbids framing, plus
+  `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and
+  `Referrer-Policy: same-origin` (the swagger UI keeps the one inline
+  script it needs). Host file reads (`fs/read`, ranged or not) and
+  recording downloads are always sent with
+  `Content-Disposition: attachment`, so they no longer render inline
+  in the browser.
+- (security) Mesh peers are chained to the mesh project's CA only (not
+  every project's CA) and run the agent link's issued/not-revoked
+  check (`authn.AgentVerifier`, shared through `VerifyMeshPeer`) on
+  every peer, inbound and outbound, via a new `mesh.Config.VerifyPeer`
+  hook. A mesh handler without a trusted CA now refuses every peer
+  instead of falling back to the system roots.
+- (security) A replica node refuses a cluster secret shorter than 32
+  bytes (`cluster.MinSecret`), matching the `--cluster` config check,
+  so the replica channel cannot be started with a weak secret. The
+  Helm chart binds the channel to the pod IP (off the main Service,
+  with a NetworkPolicy that admits only the other replicas); the
+  configuration reference and the multi-replica, Kubernetes and
+  Compose guides say to bind `--replica-listen` to a private
+  interface.
 
 ### Fixed
 
