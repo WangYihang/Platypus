@@ -90,4 +90,33 @@ describe("<EnvActivity>", () => {
             await screen.findByText(/No environment snapshot yet/i),
         ).toBeInTheDocument();
     });
+
+    it("explains masked values and a disabled policy", async () => {
+        vi.mocked(getHostEnvironment).mockResolvedValue({
+            host_id: "hid-1",
+            project_id: "p1",
+            collected_at_unix: 1700000000,
+            redaction: "all",
+            masked_values: 1,
+            policy_mode: "disabled",
+            snapshot: {
+                collected_at_unix: 1700000000,
+                processes: [{ pid: 42, name: "worker", environment: { TOKEN: "[redacted]" } }],
+                files: [],
+            },
+        });
+        renderActivity();
+        expect(await screen.findByText(/lacks inventory:secrets/)).toBeInTheDocument();
+        expect(screen.getByText(/Collection is disabled/)).toBeInTheDocument();
+        expect(screen.getByText("[redacted]")).toBeInTheDocument();
+    });
+
+    it("names the missing permission when the server refuses", async () => {
+        vi.mocked(getHostEnvironment).mockRejectedValue(
+            new Error('403: {"error":"insufficient project role","permission":"inventory:read"}'),
+        );
+        renderActivity();
+        expect(await screen.findByText(/cannot view this host's environment/)).toBeInTheDocument();
+        expect(screen.getByText("inventory:read")).toBeInTheDocument();
+    });
 });

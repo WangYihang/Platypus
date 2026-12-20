@@ -358,12 +358,24 @@ export interface HostEnvSnapshot {
     errors?: string[];
 }
 
+// How the server redacted an inventory result for the caller (#460):
+// "none" values as stored, "policy" secrets masked by the host's
+// inventory policy, "all" every value masked because the caller lacks
+// the inventory:secrets permission. Older servers omit it.
+export type InventoryRedaction = "none" | "policy" | "all";
+
+// The placeholder the server puts in place of a masked value.
+export const INVENTORY_MASK = "[redacted]";
+
 export interface HostEnvResponse {
     host_id: string;
     project_id: string;
     collected_at_unix?: number;
     updated_at_unix?: number;
     snapshot: HostEnvSnapshot | null;
+    redaction?: InventoryRedaction;
+    masked_values?: number;
+    policy_mode?: InventoryPolicyMode;
 }
 
 export interface HostCommandHistoryEntry {
@@ -386,6 +398,53 @@ export interface HostCommandHistoryPage {
     total: number;
     limit: number;
     offset: number;
+    redaction?: InventoryRedaction;
+    masked_values?: number;
+}
+
+// --- Inventory policy (#460) ---------------------------------------
+
+export type InventoryPolicyMode = "full" | "masked" | "disabled";
+
+export interface InventoryPolicy {
+    project_id: string;
+    host_id?: string;
+    mode: InventoryPolicyMode;
+    redact_patterns: string[];
+    /** No policy of its own at this level: the project's or the default applies. */
+    inherited: boolean;
+    updated_at_unix?: number;
+    updated_by?: string;
+    default_redact_patterns: string[];
+}
+
+export interface InventoryPolicyUpdate {
+    mode?: InventoryPolicyMode;
+    redact_patterns?: string[];
+    /** Drop this level's policy (a host falls back to its project's). */
+    inherit?: boolean;
+}
+
+function inventoryPolicyPath(pid: string, hid?: string): string {
+    return hid
+        ? `/api/v1/projects/${pid}/hosts/${hid}/inventory/policy`
+        : `/api/v1/projects/${pid}/inventory/policy`;
+}
+
+export async function getInventoryPolicy(pid: string, hid?: string): Promise<InventoryPolicy> {
+    return authJSON<InventoryPolicy>(inventoryPolicyPath(pid, hid));
+}
+
+export async function setInventoryPolicy(
+    pid: string,
+    update: InventoryPolicyUpdate,
+    hid?: string,
+): Promise<InventoryPolicy> {
+    return authJSON<InventoryPolicy>(inventoryPolicyPath(pid, hid), {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(update),
+    });
 }
 
 export async function getHostEnvironment(

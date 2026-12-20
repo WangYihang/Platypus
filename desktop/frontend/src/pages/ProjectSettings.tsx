@@ -11,6 +11,7 @@ import { useCurrentProject, useShell } from "../layout/ProjectShell";
 import { palette, space } from "../layout/theme";
 import { deleteProject } from "../lib/api";
 import { humanizeError } from "../lib/humanizeError";
+import InventoryPolicyCard from "./settings/InventoryPolicyCard";
 import LogForwardingCard from "./settings/LogForwardingCard";
 
 import { Button } from "@/components/ui/button";
@@ -82,6 +83,8 @@ export default function ProjectSettings() {
                         level={project.log_forward_level ?? "warn"}
                         onChanged={refresh}
                     />
+
+                    <InventoryPolicyCard projectID={project.id} />
 
                     <Card
                         header={

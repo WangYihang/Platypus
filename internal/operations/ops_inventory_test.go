@@ -1,0 +1,257 @@
+package operations
+
+import (
+	"context"
+	"encoding/json"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/WangYihang/Platypus/internal/activity"
+	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/inventory"
+	"github.com/WangYihang/Platypus/internal/storage"
+)
+
+var inventoryOps = []string{
+	"get_host_environment", "list_command_history", "refresh_host_environment",
+	"refresh_command_history", "get_inventory_policy", "set_inventory_policy",
+}
+
+func (f *fixture) callInventory(name string, c *Caller, h *storage.Host) error {
+	ctx := context.Background()
+	target := HostTarget{Host: h.ID}
+	var err error
+	switch name {
+	case "get_host_environment":
+		_, err = f.svc.GetHostEnvironment.Do(ctx, c, &HostEnvironmentRequest{HostTarget: target})
+	case "list_command_history":
+		_, err = f.svc.ListCommandHistory.Do(ctx, c, &CommandHistoryRequest{HostTarget: target})
+	case "refresh_host_environment":
+		_, err = f.svc.RefreshHostEnvironment.Do(ctx, c, &RefreshRequest{HostTarget: target})
+	case "refresh_command_history":
+		_, err = f.svc.RefreshCommandHistory.Do(ctx, c, &RefreshRequest{HostTarget: target})
+	case "get_inventory_policy":
+		_, err = f.svc.GetInventoryPolicy.Do(ctx, c, &InventoryPolicyRequest{Project: h.ProjectID})
+	case "set_inventory_policy":
+		_, err = f.svc.SetInventoryPolicy.Do(ctx, c, &SetInventoryPolicyRequest{
+			InventoryPolicyRequest: InventoryPolicyRequest{Project: h.ProjectID, HostID: h.ID},
+			Mode:                   storage.InventoryModeFull,
+		})
+	default:
+		panic(name)
+	}
+	return err
+}
+
+func TestInventoryAuthorizationMatrix(t *testing.T) {
+	f := newFixture(t)
+	want := map[string][]string{
+		"viewer":       {"get_host_environment", "get_inventory_policy"},
+		"operator":     {"get_host_environment", "get_inventory_policy", "list_command_history", "refresh_host_environment", "refresh_command_history"},
+		"admin":        inventoryOps,
+		"global-admin": inventoryOps,
+		"non-member":   nil,
+	}
+	for role, allowedOps := range want {
+		for _, op := range inventoryOps {
+			err := f.callInventory(op, f.callers[role], f.dbA)
+			if got, exp := allowed(err), slices.Contains(allowedOps, op); got != exp {
+				t.Errorf("%s %s: allowed=%v want %v (err %v)", role, op, got, exp, err)
+			}
+			if !allowed(err) && KindOf(err) != KindForbidden && KindOf(err) != KindNotFound {
+				t.Errorf("%s %s: denial kind %s (%v)", role, op, KindOf(err), err)
+			}
+		}
+	}
+	// A host of another project stays out of reach even for its
+	// project's policy.
+	if err := f.callInventory("get_host_environment", f.callers["admin"], f.dbB); allowed(err) {
+		t.Error("project A admin read the environment of a host in B")
+	}
+}
+
+func seedInventory(t *testing.T, f *fixture, h *storage.Host) {
+	t.Helper()
+	ctx := context.Background()
+	payload := `{"collected_at_unix":5,"processes":[{"pid":7,"cmdline":["app","--token=abc"],"environment":{"API_TOKEN":"raw-secret","LANG":"C"}}],"files":[]}`
+	if err := f.db.EnvSnapshots().Save(ctx, &storage.EnvSnapshot{
+		HostID: h.ID, ProjectID: h.ProjectID, CollectedAtUnix: 5, UpdatedAtUnix: 6, Payload: []byte(payload),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.db.CommandHistory().UpsertEntries(ctx, h.ID, h.ProjectID, []*storage.CommandHistoryEntry{
+		{SourcePath: "/root/.bash_history", EntryIndex: 0, Command: "export API_TOKEN=raw-secret"},
+	}, 10); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func envVars(t *testing.T, res *HostEnvironmentResult) map[string]string {
+	t.Helper()
+	var snap inventory.Snapshot
+	if err := json.Unmarshal(res.Snapshot, &snap); err != nil {
+		t.Fatalf("decode snapshot %s: %v", res.Snapshot, err)
+	}
+	return snap.Processes[0].Environment
+}
+
+func TestInventoryRedactionByRoleAndPolicy(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	seedInventory(t, f, f.dbA)
+	get := func(role string) *HostEnvironmentResult {
+		res, err := f.svc.GetHostEnvironment.Do(ctx, f.callers[role], &HostEnvironmentRequest{HostTarget: HostTarget{Host: f.dbA.ID}})
+		if err != nil {
+			t.Fatalf("%s: %v", role, err)
+		}
+		return res
+	}
+
+	// Default policy: the operator sees the stored payload verbatim,
+	// the viewer sees names only.
+	op := get("operator")
+	if op.Redaction != inventory.RedactNone || op.PolicyMode != storage.InventoryModeFull || !strings.Contains(string(op.Snapshot), `"API_TOKEN":"raw-secret"`) {
+		t.Fatalf("operator: %+v %s", op, op.Snapshot)
+	}
+	v := get("viewer")
+	if vars := envVars(t, v); v.Redaction != inventory.RedactAll || vars["API_TOKEN"] != inventory.Mask || vars["LANG"] != inventory.Mask || v.MaskedValues != 2 {
+		t.Fatalf("viewer: %+v %v", v, vars)
+	}
+	if strings.Contains(string(v.Snapshot), "raw-secret") {
+		t.Fatal("viewer snapshot leaks a value")
+	}
+
+	// Masked policy on the project: secrets are masked for everyone,
+	// other values stay readable to those allowed to see them.
+	if _, err := f.svc.SetInventoryPolicy.Do(ctx, f.callers["admin"], &SetInventoryPolicyRequest{
+		InventoryPolicyRequest: InventoryPolicyRequest{Project: "A"}, Mode: storage.InventoryModeMasked,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	op = get("operator")
+	vars := envVars(t, op)
+	if op.Redaction != inventory.RedactPolicy || vars["API_TOKEN"] != inventory.Mask || vars["LANG"] != "C" {
+		t.Fatalf("operator under masked policy: %+v %v", op, vars)
+	}
+	if strings.Contains(string(op.Snapshot), "raw-secret") || strings.Contains(string(op.Snapshot), "--token=abc") {
+		t.Fatalf("masked snapshot leaks: %s", op.Snapshot)
+	}
+	hist, err := f.svc.ListCommandHistory.Do(ctx, f.callers["operator"], &CommandHistoryRequest{HostTarget: HostTarget{Host: f.dbA.ID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hist.Redaction != inventory.RedactPolicy || hist.Entries[0].Command != "export API_TOKEN="+inventory.Mask {
+		t.Fatalf("history under masked policy: %+v", hist)
+	}
+
+	// A host override back to full wins over the project's policy.
+	if _, err := f.svc.SetInventoryPolicy.Do(ctx, f.callers["admin"], &SetInventoryPolicyRequest{
+		InventoryPolicyRequest: InventoryPolicyRequest{Project: "A", HostID: f.dbA.ID}, Mode: storage.InventoryModeFull,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if op = get("operator"); op.Redaction != inventory.RedactNone {
+		t.Fatalf("host override ignored: %+v", op)
+	}
+	pv, err := f.svc.GetInventoryPolicy.Do(ctx, f.callers["viewer"], &InventoryPolicyRequest{Project: "A", HostID: f.dbA.ID})
+	if err != nil || pv.Inherited || pv.Mode != storage.InventoryModeFull {
+		t.Fatalf("host policy view = %+v, %v", pv, err)
+	}
+	// Inherit drops the override.
+	if pv, err = f.svc.SetInventoryPolicy.Do(ctx, f.callers["admin"], &SetInventoryPolicyRequest{
+		InventoryPolicyRequest: InventoryPolicyRequest{Project: "A", HostID: f.dbA.ID}, Inherit: true,
+	}); err != nil || !pv.Inherited || pv.Mode != storage.InventoryModeMasked {
+		t.Fatalf("inherit = %+v, %v", pv, err)
+	}
+}
+
+func TestInventoryPolicyValidation(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	for _, req := range []*SetInventoryPolicyRequest{
+		{InventoryPolicyRequest: InventoryPolicyRequest{Project: "A"}, Mode: "open"},
+		{InventoryPolicyRequest: InventoryPolicyRequest{Project: "A"}, Mode: storage.InventoryModeMasked, RedactPatterns: []string{"[bad"}},
+	} {
+		if _, err := f.svc.SetInventoryPolicy.Do(ctx, f.callers["admin"], req); KindOf(err) != KindInvalidArgument {
+			t.Errorf("%+v: %v, want invalid argument", req, err)
+		}
+	}
+}
+
+func TestInventoryRefreshRespectsPolicyAndAgent(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	svc := New(Deps{DB: f.db, Links: core.NewAgentLinkService()})
+	op := f.callers["operator"]
+	target := &RefreshRequest{HostTarget: HostTarget{Host: f.dbA.ID}}
+	// No agent connected.
+	if _, err := svc.RefreshHostEnvironment.Do(ctx, op, target); KindOf(err) != KindOffline {
+		t.Fatalf("offline refresh: %v", err)
+	}
+	if err := f.db.InventoryPolicies().Put(ctx, &storage.InventoryPolicy{ProjectID: "A", Mode: storage.InventoryModeDisabled, UpdatedAtUnix: 1}); err != nil {
+		t.Fatal(err)
+	}
+	for name, do := range map[string]func() error{
+		"env":     func() error { _, err := svc.RefreshHostEnvironment.Do(ctx, op, target); return err },
+		"history": func() error { _, err := svc.RefreshCommandHistory.Do(ctx, op, target); return err },
+	} {
+		if err := do(); KindOf(err) != KindConflict || !strings.Contains(err.Error(), "disabled by policy") {
+			t.Errorf("%s refresh under disabled policy: %v", name, err)
+		}
+	}
+}
+
+func TestInventoryAuditRows(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	seedInventory(t, f, f.dbA)
+	prev := activity.GetRecorder()
+	rec := activity.New(f.db)
+	activity.SetRecorder(rec)
+	t.Cleanup(func() { activity.SetRecorder(prev) })
+
+	rest := func(role string) *Caller {
+		c := *f.callers[role]
+		c.Origin = OriginREST
+		return &c
+	}
+	// As the REST routes address hosts: project and host id.
+	target := HostTarget{Project: "A", HostID: f.dbA.ID}
+	_, _ = f.svc.GetHostEnvironment.Do(ctx, rest("operator"), &HostEnvironmentRequest{HostTarget: target})
+	_, _ = f.svc.ListCommandHistory.Do(ctx, rest("viewer"), &CommandHistoryRequest{HostTarget: target})
+	_, _ = f.svc.RefreshHostEnvironment.Do(ctx, rest("viewer"), &RefreshRequest{HostTarget: target})
+	_, _ = f.svc.SetInventoryPolicy.Do(ctx, rest("admin"), &SetInventoryPolicyRequest{
+		InventoryPolicyRequest: InventoryPolicyRequest{Project: "A"}, Mode: storage.InventoryModeMasked,
+	})
+	rec.Close()
+	// A REST denial names the missing permission.
+	_, err := f.svc.ListCommandHistory.Do(ctx, rest("viewer"), &CommandHistoryRequest{HostTarget: target})
+	if KindOf(err) != KindForbidden || authz.PermissionOf(err) != authz.InventoryHistory {
+		t.Fatalf("viewer history denial: %v (permission %q)", err, authz.PermissionOf(err))
+	}
+
+	rows, err := f.db.QueryContext(ctx, `SELECT action, outcome, actor_user, COALESCE(project_id, '') FROM activities ORDER BY action`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var got []string
+	for rows.Next() {
+		var action, outcome, actor, project string
+		if err := rows.Scan(&action, &outcome, &actor, &project); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, strings.Join([]string{action, outcome, actor, project}, " "))
+	}
+	want := []string{
+		"inventory.env.refresh denied u-a-viewer A",
+		"inventory.env.view success u-a-operator A",
+		"inventory.history.view denied u-a-viewer A",
+		"inventory.policy.update success u-a-admin A",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("audit rows:\n got  %v\n want %v", got, want)
+	}
+}

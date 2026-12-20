@@ -1,10 +1,12 @@
 // Environment tab — shows the snapshot collected by sys-env-linux:
-// every readable process's environment (unredacted) plus the variables
-// parsed from system / per-user environment and shell startup files.
+// every readable process's environment plus the variables parsed from
+// system / per-user environment and shell startup files.
 //
 // Data comes from the server-side persisted snapshot, so it renders even
 // while the agent is offline. "Collect now" triggers a fresh collection
-// over the live agent link (operator role required).
+// over the live agent link (inventory:refresh permission). The server
+// masks values the caller may not see (inventory:secrets) or that the
+// host's inventory policy redacts; RedactionNotice explains which.
 
 import { useDeferredValue, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -35,12 +37,14 @@ import {
     getHostEnvironment,
     refreshHostEnvironment,
 } from "../../../../lib/api";
+import { deniedPermission } from "../../../../lib/deniedPermission";
 import { humanizeError } from "../../../../lib/humanizeError";
 import { qk } from "../../../../lib/queryKeys";
 import { fromNow } from "../../../../lib/time";
 
 import type { PluginUIProps } from "../registry";
 import { useHostContext } from "../../HostContext";
+import { InventoryAccessDenied, RedactionNotice } from "../shared/InventoryNotice";
 
 function formatUnix(unix?: number): string {
     if (!unix) return "—";
@@ -538,6 +542,9 @@ function useEnvSnapshot(projectID: string, hostID: string, active: boolean, quer
     );
     return {
         snapshot,
+        redaction: envQuery.data?.redaction,
+        maskedValues: envQuery.data?.masked_values,
+        policyMode: envQuery.data?.policy_mode,
         isLoading: envQuery.isLoading,
         error: envQuery.error,
         isFetching: envQuery.isFetching,
@@ -577,6 +584,10 @@ export default function EnvActivity({ projectID, active }: PluginUIProps) {
             </div>
         );
     }
+    const denied = deniedPermission(data.error);
+    if (denied) {
+        return <InventoryAccessDenied what="environment" permission={denied} />;
+    }
     if (data.error) {
         return (
             <div style={{ color: palette.danger, fontSize: 13 }}>
@@ -608,6 +619,11 @@ export default function EnvActivity({ projectID, active }: PluginUIProps) {
                 snapshot={snapshot}
                 onRefresh={() => data.refresh.mutate()}
                 refreshing={data.refresh.isPending || data.isFetching}
+            />
+            <RedactionNotice
+                redaction={data.redaction}
+                policyMode={data.policyMode}
+                masked={data.maskedValues}
             />
             <div
                 style={{

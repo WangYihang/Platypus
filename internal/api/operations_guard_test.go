@@ -48,7 +48,6 @@ var handlersNotYetOnOperations = []string{
 	"handler_sessions_v2.go",
 	"handler_terminal_v2.go",
 	"handler_users_v1.go",
-	"host_inventory.go",
 	"notify_authz.go",
 	"plugin_compat.go",
 	"rbac.go",

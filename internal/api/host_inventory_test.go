@@ -13,7 +13,9 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -94,7 +96,7 @@ func TestHostInventory_EnvAndHistoryGetEndpoints(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("env status=%d body=%s", w.Code, w.Body.String())
 	}
-	var empty hostEnvResponse
+	var empty operations.HostEnvironmentResult
 	if err := json.NewDecoder(w.Body).Decode(&empty); err != nil {
 		t.Fatalf("decode env: %v", err)
 	}
@@ -113,15 +115,15 @@ func TestHostInventory_EnvAndHistoryGetEndpoints(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("env status=%d body=%s", w.Code, w.Body.String())
 	}
-	var got hostEnvResponse
+	var got operations.HostEnvironmentResult
 	if err := json.NewDecoder(w.Body).Decode(&got); err != nil {
 		t.Fatalf("decode env: %v", err)
 	}
 	if got.CollectedAtUnix != 1000 || got.UpdatedAtUnix != 1001 {
 		t.Fatalf("timestamps = %d/%d", got.CollectedAtUnix, got.UpdatedAtUnix)
 	}
-	if !strings.Contains(string(got.Snapshot), `"TOKEN":"raw-secret"`) {
-		t.Fatalf("snapshot did not round-trip raw env: %s", got.Snapshot)
+	if !strings.Contains(string(got.Snapshot), `"TOKEN":"raw-secret"`) || got.Redaction != inventory.RedactNone {
+		t.Fatalf("snapshot did not round-trip raw env: %s (%s)", got.Snapshot, got.Redaction)
 	}
 
 	// Cross-project isolation for both endpoints.
@@ -188,132 +190,76 @@ func TestHostInventory_RefreshRequiresLiveAgent(t *testing.T) {
 	_ = r
 }
 
-func TestCollectHostEnvironment_PaginatesAndPersistsUnredacted(t *testing.T) {
-	_, db := hostsTestSetup(t)
+// TestHostInventory_RoleBoundaries: viewers read the environment with
+// values masked and are refused history and refresh with the missing
+// permission named; operators read both; only admins set the policy;
+// non-members get nothing.
+func TestHostInventory_RoleBoundaries(t *testing.T) {
+	r, db := hostsTestSetup(t)
+	ctx := context.Background()
 	admin := seedUserForAPITest(t, db, "admin", user.RoleAdmin)
 	proj := seedProjectForAPITest(t, db, "prod", admin)
 	host := seedHostForSecurityTest(t, db, proj, "alpha")
-	host.AgentID = "agent-env"
-	const agentID = "agent-env"
-
-	svc := fakePluginAgent(t, agentID, func(pc *v2pb.PluginCallRequest) *v2pb.PluginCallResponse {
-		if pc.GetPluginId() != SysEnvPluginID {
-			return &v2pb.PluginCallResponse{Error: "unexpected plugin"}
+	tokens := map[string]string{}
+	for _, role := range []user.Role{user.RoleViewer, user.RoleOperator, user.RoleAdmin} {
+		u := seedUserForAPITest(t, db, "p-"+string(role), user.RoleViewer)
+		if err := db.Projects().AddMember(ctx, proj.ID, u.ID, role); err != nil {
+			t.Fatal(err)
 		}
-		var req map[string]any
-		_ = json.Unmarshal(pc.GetPayload(), &req)
-		switch pc.GetMethod() {
-		case sysEnvCollectMethod:
-			after := int(req["after_pid"].(float64))
-			if after == 0 {
-				return pluginResp(map[string]any{
-					"processes": []map[string]any{{
-						"pid": 1, "ppid": 0, "uid": 0, "gid": 0, "user": "root",
-						"name": "init", "environment": map[string]string{"FOO": "bar"},
-					}},
-					"next_after_pid": 1, "done": false, "agent_pid": 99,
-				})
-			}
-			return pluginResp(map[string]any{
-				"processes": []map[string]any{{
-					"pid": 2, "ppid": 0, "uid": 1000, "gid": 1000, "user": "alice",
-					"name": "worker", "environment": map[string]string{"TOKEN": "raw-value"},
-				}},
-				"next_after_pid": 2, "done": true, "agent_pid": 99,
-			})
-		case sysEnvFilesMethod:
-			return pluginResp(map[string]any{
-				"files": []map[string]any{{
-					"path": "/etc/environment", "kind": "environment", "user": "",
-					"variables": map[string]string{"PATH": "/usr/bin"},
-				}},
-				"next_offset": 1, "total": 1, "done": true,
-			})
-		default:
-			return &v2pb.PluginCallResponse{Error: "unexpected method"}
-		}
-	})
-
-	snap, err := collectHostEnvironment(context.Background(), svc, db, host)
-	if err != nil {
-		t.Fatalf("collectHostEnvironment: %v", err)
+		tokens[string(role)] = mintBearerForUserID(t, db, u.ID, user.RoleViewer)
 	}
-	if snap.ProcessCount != 2 || snap.FileCount != 1 || snap.VariableCount != 3 {
-		t.Fatalf("snapshot counts = %d/%d/%d; want 2/1/3",
-			snap.ProcessCount, snap.FileCount, snap.VariableCount)
-	}
-	if snap.AgentPID != 99 {
-		t.Fatalf("agent_pid = %d; want 99", snap.AgentPID)
-	}
-	stored, err := db.EnvSnapshots().Get(context.Background(), host.ID)
-	if err != nil {
-		t.Fatalf("stored snapshot: %v", err)
-	}
-	if !strings.Contains(string(stored.Payload), `"TOKEN":"raw-value"`) {
-		t.Fatalf("stored payload lost raw env value: %s", stored.Payload)
-	}
-}
-
-func TestCollectHostCommandHistory_PaginatesAndDedupes(t *testing.T) {
-	_, db := hostsTestSetup(t)
-	admin := seedUserForAPITest(t, db, "admin", user.RoleAdmin)
-	proj := seedProjectForAPITest(t, db, "prod", admin)
-	host := seedHostForSecurityTest(t, db, proj, "alpha")
-	host.AgentID = "agent-hist"
-	const agentID = "agent-hist"
-
-	svc := fakePluginAgent(t, agentID, func(pc *v2pb.PluginCallRequest) *v2pb.PluginCallResponse {
-		if pc.GetPluginId() != SysCommandHistoryPluginID {
-			return &v2pb.PluginCallResponse{Error: "unexpected plugin"}
-		}
-		var req map[string]any
-		_ = json.Unmarshal(pc.GetPayload(), &req)
-		if req["cursor"] == "" {
-			return pluginResp(map[string]any{
-				"entries": []map[string]any{
-					{"user": "alice", "shell": "zsh", "source_path": "/home/alice/.zsh_history",
-						"entry_index": 0, "line_no": 1, "timestamp_unix": 1700000000, "command": "ls -la"},
-					{"user": "alice", "shell": "zsh", "source_path": "/home/alice/.zsh_history",
-						"entry_index": 1, "line_no": 2, "command": "export TOKEN=raw"},
-				},
-				"next_cursor": "0:2", "done": false,
-			})
-		}
-		return pluginResp(map[string]any{
-			"entries": []map[string]any{
-				{"user": "alice", "shell": "zsh", "source_path": "/home/alice/.zsh_history",
-					"entry_index": 2, "line_no": 3, "command": "pwd"},
-			},
-			"done": true,
-		})
-	})
-
-	n, err := collectHostCommandHistory(context.Background(), svc, db, host)
-	if err != nil || n != 3 {
-		t.Fatalf("collect#1: n=%d err=%v", n, err)
-	}
-	// Second collection re-reads the same three entries; the unique key
-	// keeps the row count at three.
-	if _, err := collectHostCommandHistory(context.Background(), svc, db, host); err != nil {
-		t.Fatalf("collect#2: %v", err)
-	}
-	page, err := db.CommandHistory().List(context.Background(), host.ID, storage.CommandHistoryFilter{Limit: 50})
-	if err != nil {
+	outsider := seedUserForAPITest(t, db, "outsider", user.RoleViewer)
+	tokens["non-member"] = mintBearerForUserID(t, db, outsider.ID, user.RoleViewer)
+	if err := db.EnvSnapshots().Save(ctx, &storage.EnvSnapshot{
+		HostID: host.ID, ProjectID: proj.ID, CollectedAtUnix: 1, UpdatedAtUnix: 1,
+		Payload: []byte(`{"processes":[{"pid":7,"environment":{"TOKEN":"raw-secret"}}],"files":[]}`),
+	}); err != nil {
 		t.Fatal(err)
 	}
-	if page.Total != 3 {
-		t.Fatalf("total = %d; want 3 after dedupe", page.Total)
+	base := "/api/v1/projects/" + proj.ID
+	hostBase := base + "/hosts/" + host.ID
+	policy := gin.H{"mode": "masked", "redact_patterns": []string{"*TOKEN*"}}
+	cases := []struct {
+		method, path string
+		body         any
+		want         map[string]int
+	}{
+		{"GET", hostBase + "/env", nil, map[string]int{"viewer": 200, "operator": 200, "admin": 200, "non-member": 403}},
+		{"GET", hostBase + "/command-history", nil, map[string]int{"viewer": 403, "operator": 200, "admin": 200, "non-member": 403}},
+		{"POST", hostBase + "/env/refresh", nil, map[string]int{"viewer": 403, "operator": 501, "admin": 501, "non-member": 403}},
+		{"POST", hostBase + "/command-history/refresh", nil, map[string]int{"viewer": 403, "operator": 501, "admin": 501, "non-member": 403}},
+		{"GET", base + "/inventory/policy", nil, map[string]int{"viewer": 200, "operator": 200, "admin": 200, "non-member": 403}},
+		{"PUT", base + "/inventory/policy", policy, map[string]int{"viewer": 403, "operator": 403, "admin": 200, "non-member": 403}},
+		{"PUT", hostBase + "/inventory/policy", gin.H{"inherit": true}, map[string]int{"viewer": 403, "operator": 403, "admin": 200, "non-member": 403}},
 	}
-	commands := map[string]int64{}
-	for _, e := range page.Entries {
-		commands[e.Command] = e.OccurredAtUnix
+	for _, tc := range cases {
+		for role, want := range tc.want {
+			w := probeReqWithPath(r, tc.method, tc.path, tokens[role], tc.body)
+			if w.Code != want {
+				t.Errorf("%s %s %s: status %d, want %d (%s)", role, tc.method, tc.path, w.Code, want, w.Body.String())
+			}
+		}
 	}
-	if commands["pwd"] != 0 || commands["export TOKEN=raw"] != 0 || commands["ls -la"] != 1700000000 {
-		t.Fatalf("entries did not round-trip: %+v", commands)
+
+	// The viewer's environment hides values; the denial names the
+	// permission it lacks.
+	w := probeReqWithPath(r, "GET", hostBase+"/env", tokens["viewer"], nil)
+	if strings.Contains(w.Body.String(), "raw-secret") || !strings.Contains(w.Body.String(), `"redaction":"all"`) {
+		t.Fatalf("viewer env body: %s", w.Body.String())
 	}
-	// Timestamped entries sort before timestamp-only-unknown ones.
-	if page.Entries[0].Command != "ls -la" {
-		t.Fatalf("first entry = %q; want timestamped ls -la", page.Entries[0].Command)
+	w = probeReqWithPath(r, "GET", hostBase+"/command-history", tokens["viewer"], nil)
+	var denied struct{ Error, Permission string }
+	if err := json.Unmarshal(w.Body.Bytes(), &denied); err != nil || denied.Permission != "inventory:history" {
+		t.Fatalf("viewer history denial body: %s", w.Body.String())
+	}
+	// The admin's masked policy masks for the operator too.
+	w = probeReqWithPath(r, "GET", hostBase+"/env", tokens["operator"], nil)
+	if strings.Contains(w.Body.String(), "raw-secret") || !strings.Contains(w.Body.String(), `"redaction":"policy"`) {
+		t.Fatalf("operator env under masked policy: %s", w.Body.String())
+	}
+	w = probeReqWithPath(r, "PUT", base+"/inventory/policy", tokens["admin"], gin.H{"mode": "wide-open"})
+	if w.Code != 400 {
+		t.Fatalf("invalid mode: status %d", w.Code)
 	}
 }
 

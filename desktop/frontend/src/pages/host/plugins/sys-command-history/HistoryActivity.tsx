@@ -31,11 +31,13 @@ import {
     listHostCommandHistory,
     refreshHostCommandHistory,
 } from "../../../../lib/api";
+import { deniedPermission } from "../../../../lib/deniedPermission";
 import { humanizeError } from "../../../../lib/humanizeError";
 import { qk } from "../../../../lib/queryKeys";
 
 import type { PluginUIProps } from "../registry";
 import { useHostContext } from "../../HostContext";
+import { InventoryAccessDenied, RedactionNotice } from "../shared/InventoryNotice";
 
 const HISTORY_PAGE_LIMIT = 1000;
 const MAX_DISPLAYED_COMMAND = 4000;
@@ -143,6 +145,10 @@ export default function HistoryActivity({ projectID, active }: PluginUIProps) {
             </div>
         );
     }
+    const denied = deniedPermission(historyQuery.error);
+    if (denied) {
+        return <InventoryAccessDenied what="command history" permission={denied} />;
+    }
     if (historyQuery.error) {
         return (
             <div style={{ color: palette.danger, fontSize: 13 }}>
@@ -201,6 +207,8 @@ export default function HistoryActivity({ projectID, active }: PluginUIProps) {
                     label="Collect now"
                 />
             </div>
+
+            <RedactionNotice redaction={page?.redaction} masked={page?.masked_values} />
 
             {entries.length === 0 ? (
                 <EmptyState

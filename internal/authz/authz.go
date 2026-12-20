@@ -43,6 +43,16 @@ const (
 	FilesRead     Action = "files:read"
 	FilesWrite    Action = "files:write"
 	FilesDelete   Action = "files:delete"
+
+	// Host inventory (#460), seeded by migration 000052. Reading the
+	// inventory at all shows variable names and masked values; the
+	// unredacted values and the command history are separate
+	// permissions because they routinely hold credentials.
+	InventoryRead    Action = "inventory:read"
+	InventorySecrets Action = "inventory:secrets"
+	InventoryHistory Action = "inventory:history"
+	InventoryRefresh Action = "inventory:refresh"
+	InventoryPolicy  Action = "inventory:policy"
 )
 
 // Host lifecycle and agent RPC actions (#441 batch 2). HostsManage and
@@ -153,6 +163,10 @@ var (
 type Denied struct {
 	Kind error
 	Msg  string
+	// Permission is the action the principal lacked, when the denial
+	// is a missing permission (not an unknown resource), so adapters
+	// can tell the client what it would need.
+	Permission Action
 }
 
 func (d *Denied) Error() string { return d.Msg }
@@ -277,9 +291,34 @@ func CheckScope(p *Principal, action Action) error {
 		return nil
 	}
 	if action != Authenticated && p.EnforceScopes && !slices.Contains(p.Scopes, string(action)) {
-		return deny(ErrForbidden, "token lacks scope %s", action)
+		return &Denied{Kind: ErrForbidden, Msg: fmt.Sprintf("token lacks scope %s", action), Permission: action}
 	}
 	return nil
+}
+
+// Can is Authorize as a yes/no answer for decisions that shape a
+// result rather than refuse it (e.g. whether inventory values are
+// shown unredacted). A denial is (false, nil); only a failed lookup
+// is an error.
+func (a *Authorizer) Can(ctx context.Context, p *Principal, action Action, res Resource) (bool, error) {
+	err := a.Authorize(ctx, p, action, res)
+	if err == nil {
+		return true, nil
+	}
+	var d *Denied
+	if errors.As(err, &d) {
+		return false, nil
+	}
+	return false, err
+}
+
+// PermissionOf returns the permission a denial names, or "".
+func PermissionOf(err error) Action {
+	var d *Denied
+	if errors.As(err, &d) {
+		return d.Permission
+	}
+	return ""
 }
 
 // projectAllows applies the membership rule: a global admin passes on
@@ -308,7 +347,7 @@ func (a *Authorizer) projectAllows(ctx context.Context, p *Principal, action Act
 		return fmt.Errorf("role lookup: %w", err)
 	}
 	if !ok {
-		return deny(ErrForbidden, "insufficient project role")
+		return &Denied{Kind: ErrForbidden, Msg: "insufficient project role", Permission: action}
 	}
 	return nil
 }

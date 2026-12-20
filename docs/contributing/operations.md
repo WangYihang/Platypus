@@ -20,8 +20,10 @@ RPCs (`agent_sysinfo`, `host_sysinfo`, `bulk_exec`, `bulk_sysinfo`,
 `bulk_plugin_call`), the host control proof (`get_control_proof`,
 `rotate_control_proof`), topology (`topology`, `link_history`,
 `machine_history`) and agent upgrades (`upgrade_agent`,
-`upgrade_summary`, `start_upgrade_batch`, `get_upgrade_batch`). Other
-handlers move over in batches (#441).
+`upgrade_summary`, `start_upgrade_batch`, `get_upgrade_batch`) and the
+host inventory operations (`get_host_environment`,
+`list_command_history`, their refreshes and the inventory policy, see
+docs/host-inventory.md). Other handlers move over in batches (#441).
 
 ## The three steps
 

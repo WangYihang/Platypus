@@ -78,4 +78,26 @@ describe("<HistoryActivity>", () => {
             await screen.findByText(/No command history recorded yet/i),
         ).toBeInTheDocument();
     });
+
+    it("shows access denied with the missing permission", async () => {
+        vi.mocked(listHostCommandHistory).mockRejectedValue(
+            new Error('403: {"error":"insufficient project role","permission":"inventory:history"}'),
+        );
+        renderActivity();
+        expect(await screen.findByText(/cannot view this host's command history/)).toBeInTheDocument();
+        expect(screen.getByText("inventory:history")).toBeInTheDocument();
+    });
+
+    it("says when the policy masked secrets", async () => {
+        vi.mocked(listHostCommandHistory).mockResolvedValue({
+            entries: [],
+            total: 0,
+            limit: 1000,
+            offset: 0,
+            redaction: "policy",
+            masked_values: 3,
+        });
+        renderActivity();
+        expect(await screen.findByText(/policy masks secrets \(3 masked\)/)).toBeInTheDocument();
+    });
 });

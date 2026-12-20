@@ -132,7 +132,9 @@ func (s *Service) scopeHost(ctx context.Context, c *Call, sc Scope) error {
 		project = sc.Project
 	}
 	if project != "" {
-		err := s.authz.Authorize(ctx, &c.Caller.Principal, c.Spec.Action, authz.Resource{ProjectID: project, Path: sc.Path})
+		// Set before the check so a denial's audit row names the project.
+		c.Resource = authz.Resource{ProjectID: project, Path: sc.Path}
+		err := s.authz.Authorize(ctx, &c.Caller.Principal, c.Spec.Action, c.Resource)
 		if err != nil {
 			return fromAuthz(err)
 		}
@@ -250,6 +252,9 @@ func auditRow(c *Call, err error) activity.Input {
 	setAuditTarget(&in, c)
 	if err != nil {
 		in.Outcome = storage.OutcomeError
+		if k := KindOf(err); k == KindForbidden || k == KindUnauthenticated {
+			in.Outcome = storage.OutcomeDenied
+		}
 		in.Error = err.Error()
 	}
 	if c.Caller.Origin != OriginREST {

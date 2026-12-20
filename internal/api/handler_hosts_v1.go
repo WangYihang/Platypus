@@ -13,7 +13,6 @@ import (
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
-	"github.com/WangYihang/Platypus/internal/user"
 )
 
 // HostsHandler serves the per-project host routes. Its routes are thin
@@ -532,18 +531,6 @@ func RegisterV1HostsRoutes(engine *gin.Engine, h *HostsHandler, rbac *RBAC) {
 		hosts.POST("/:hid/restore", h.Restore)
 	}
 
-	viewer := engine.Group("/api/v1/projects/:pid/hosts")
-	viewer.Use(rbac.RequireAuth(), rbac.RequireProjectRole("pid", user.RoleViewer))
-	{
-		viewer.GET("/:hid/env", h.GetHostEnvironment)
-		viewer.GET("/:hid/command-history", h.ListHostCommandHistory)
-	}
-	operator := engine.Group("/api/v1/projects/:pid/hosts")
-	operator.Use(rbac.RequireAuth(), rbac.RequireProjectRole("pid", user.RoleOperator))
-	{
-		operator.POST("/:hid/env/refresh", h.RefreshHostEnvironment)
-		operator.POST("/:hid/command-history/refresh", h.RefreshHostCommandHistory)
-	}
-
 	registerHostSecurityScanRoutes(engine, h, rbac)
+	registerInventoryRoutes(engine, h, rbac)
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 // ProjectSettings used to host four tabs — Identity (project-scoped) and
 // three browser-local tabs (Display / Terminal / Behaviour). The
@@ -15,6 +16,12 @@ const refresh = vi.fn();
 vi.mock("../lib/api/projects", async (orig) => ({
     ...(await orig<typeof import("../lib/api/projects")>()),
     setProjectLogForwardLevel: vi.fn(),
+}));
+
+vi.mock("../lib/api/hosts", async (orig) => ({
+    ...(await orig<typeof import("../lib/api/hosts")>()),
+    getInventoryPolicy: vi.fn(),
+    setInventoryPolicy: vi.fn(),
 }));
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -37,10 +44,28 @@ vi.mock("../layout/ProjectShell", () => {
 });
 
 import { setProjectLogForwardLevel } from "../lib/api/projects";
+import { getInventoryPolicy, setInventoryPolicy } from "../lib/api/hosts";
+import { toast } from "sonner";
 import ProjectSettings from "./ProjectSettings";
 
+const basePolicy = {
+    project_id: "p1",
+    mode: "full" as const,
+    redact_patterns: [],
+    inherited: true,
+    default_redact_patterns: ["*TOKEN*"],
+};
+
 function renderInRouter(ui: React.ReactElement) {
-    return render(<MemoryRouter>{ui}</MemoryRouter>);
+    vi.mocked(getInventoryPolicy).mockResolvedValue(basePolicy);
+    const client = new QueryClient({
+        defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    return render(
+        <QueryClientProvider client={client}>
+            <MemoryRouter>{ui}</MemoryRouter>
+        </QueryClientProvider>,
+    );
 }
 
 describe("<ProjectSettings>", () => {
@@ -76,7 +101,7 @@ describe("<ProjectSettings>", () => {
         renderInRouter(<ProjectSettings />);
         expect(screen.getByText("Log forwarding")).toBeInTheDocument();
         expect(screen.getByText(/encrypted agent link/)).toBeInTheDocument();
-        const select = screen.getByRole("combobox");
+        const select = screen.getByRole("combobox", { name: /forward agent/i });
         expect(select).toHaveValue("warn");
         fireEvent.change(select, { target: { value: "info" } });
         await waitFor(() =>
@@ -84,5 +109,41 @@ describe("<ProjectSettings>", () => {
         );
         await waitFor(() => expect(refresh).toHaveBeenCalled());
         expect(select).toHaveValue("info");
+    });
+
+    it("saves a masked inventory policy with custom patterns", async () => {
+        vi.mocked(setInventoryPolicy).mockResolvedValue({
+            ...basePolicy,
+            mode: "masked",
+            redact_patterns: ["DB_*"],
+            inherited: false,
+        });
+        renderInRouter(<ProjectSettings />);
+        const modeSelect = () => screen.getByRole("combobox", { name: /inventory policy mode/i });
+        await waitFor(() => expect(modeSelect()).not.toBeDisabled());
+        fireEvent.change(modeSelect(), { target: { value: "masked" } });
+        const patterns = screen.getByRole("textbox", { name: /redact patterns/i });
+        fireEvent.change(patterns, { target: { value: "DB_*\n\n" } });
+        fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
+        await waitFor(() =>
+            expect(setInventoryPolicy).toHaveBeenCalledWith("p1", {
+                mode: "masked",
+                redact_patterns: ["DB_*"],
+            }),
+        );
+        expect(toast.success).toHaveBeenCalledWith("Inventory policy saved");
+    });
+
+    it("names the missing permission when saving is refused", async () => {
+        vi.mocked(setInventoryPolicy).mockRejectedValue(
+            new Error('403: {"error":"insufficient project role","permission":"inventory:policy"}'),
+        );
+        renderInRouter(<ProjectSettings />);
+        const save = () => screen.getByRole("button", { name: /^save$/i });
+        await waitFor(() => expect(save()).not.toBeDisabled());
+        fireEvent.click(save());
+        await waitFor(() =>
+            expect(toast.error).toHaveBeenCalledWith("Your project role lacks inventory:policy"),
+        );
     });
 });

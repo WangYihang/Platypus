@@ -331,7 +331,7 @@ func TestHostDecisionsAudited(t *testing.T) {
 	if !slices.ContainsFunc(archived, func(a *storage.Activity) bool { return strings.Contains(a.Meta, `"reason":"gone"`) }) {
 		t.Errorf("no archive row carries the reason: %+v", archived)
 	}
-	denied := byOutcome["host.restore/"+storage.OutcomeError]
+	denied := byOutcome["host.restore/"+storage.OutcomeDenied]
 	if len(denied) != 1 || denied[0].ProjectID == nil || *denied[0].ProjectID != "A" {
 		t.Errorf("denied restore rows = %+v", denied)
 	}

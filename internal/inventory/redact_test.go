@@ -1,0 +1,157 @@
+package inventory
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/WangYihang/Platypus/internal/storage"
+)
+
+func masked(patterns ...string) *storage.InventoryPolicy {
+	return &storage.InventoryPolicy{Mode: storage.InventoryModeMasked, RedactPatterns: patterns}
+}
+
+func TestRedactor_Levels(t *testing.T) {
+	cases := []struct {
+		name   string
+		pol    *storage.InventoryPolicy
+		canSee bool
+		want   Redaction
+	}{
+		{"default policy, may see", nil, true, RedactNone},
+		{"full policy, may see", &storage.InventoryPolicy{Mode: storage.InventoryModeFull}, true, RedactNone},
+		{"masked policy, may see", masked(), true, RedactPolicy},
+		{"default policy, may not see", nil, false, RedactAll},
+		{"masked policy, may not see", masked(), false, RedactAll},
+	}
+	for _, tc := range cases {
+		if got := NewRedactor(tc.pol, tc.canSee).Level(); got != tc.want {
+			t.Errorf("%s: level %s, want %s", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestRedactor_ValueAll(t *testing.T) {
+	r := NewRedactor(nil, false)
+	if got := r.Value("PATH", "/usr/bin"); got != Mask {
+		t.Fatalf("PATH = %q, want masked", got)
+	}
+	if got := r.Value("EMPTY", ""); got != "" {
+		t.Fatalf("empty value = %q, want empty", got)
+	}
+	if r.Masked() != 1 {
+		t.Fatalf("masked = %d, want 1", r.Masked())
+	}
+}
+
+func TestRedactor_ValuePolicy(t *testing.T) {
+	r := NewRedactor(masked(), true) // default patterns
+	cases := map[[2]string]string{
+		{"GITHUB_TOKEN", "abc"}:                          Mask,
+		{"db_password", "hunter2"}:                       Mask,
+		{"AWS_SECRET_ACCESS_KEY", "x"}:                   Mask,
+		{"PATH", "/usr/bin:/bin"}:                        "/usr/bin:/bin",
+		{"HOME", "/root"}:                                "/root",
+		{"NOTE", "id AKIAABCDEFGHIJKLMNOP here"}:         "id " + Mask + " here",
+		{"UPSTREAM", "https://bob:s3cr3t@example.com/x"}: "https://bob:" + Mask + "@example.com/x",
+		{"CERT", "-----BEGIN RSA PRIVATE KEY-----\nAAA\n-----END RSA PRIVATE KEY-----"}: Mask,
+	}
+	for in, want := range cases {
+		if got := r.Value(in[0], in[1]); got != want {
+			t.Errorf("Value(%s) = %q, want %q", in[0], got, want)
+		}
+	}
+	// Custom patterns replace the defaults and match case-insensitively.
+	r = NewRedactor(masked("internal_*"), true)
+	if got := r.Value("INTERNAL_URL", "http://x"); got != Mask {
+		t.Errorf("custom pattern not applied: %q", got)
+	}
+	if got := r.Value("GITHUB_TOKEN", "abc"); got != "abc" {
+		t.Errorf("default patterns still applied with custom ones: %q", got)
+	}
+}
+
+func TestRedactor_PolicyDoesNotMutateInputs(t *testing.T) {
+	pol := masked("lower_*")
+	NewRedactor(pol, true)
+	NewRedactor(masked(), true)
+	if pol.RedactPatterns[0] != "lower_*" || DefaultRedactPatterns[0] != "*TOKEN*" {
+		t.Fatal("NewRedactor modified its pattern slices")
+	}
+}
+
+func TestRedactor_Command(t *testing.T) {
+	r := NewRedactor(masked(), true)
+	cases := map[string]string{
+		"export API_TOKEN=abc123 && run":       "export API_TOKEN=" + Mask + " && run",
+		"mysql --password=hunter2 -u root":     "mysql --password=" + Mask + " -u root",
+		"login --auth-token xyz":               "login --auth-token " + Mask,
+		"curl -H 'x' https://u:p4ss@host/path": "curl -H 'x' https://u:" + Mask + "@host/path",
+		"ls -la":                               "ls -la",
+		"FOO=bar make":                         "FOO=bar make",
+	}
+	for in, want := range cases {
+		if got := r.Command(in); got != want {
+			t.Errorf("Command(%q) = %q, want %q", in, got, want)
+		}
+	}
+	// Outside masked mode commands are shown as recorded.
+	for _, r := range []*Redactor{NewRedactor(nil, true), NewRedactor(nil, false)} {
+		if got := r.Command("export API_TOKEN=abc"); got != "export API_TOKEN=abc" {
+			t.Errorf("level %s changed command: %q", r.Level(), got)
+		}
+	}
+}
+
+func TestRedactor_Snapshot(t *testing.T) {
+	snap := &Snapshot{
+		Processes: []EnvProcess{{PID: 1, Cmdline: []string{"app", "--token=abc"}, Environment: map[string]string{"TOKEN": "t", "LANG": "C"}}},
+		Files:     []EnvFile{{Path: "/etc/environment", Variables: map[string]string{"DB_PASSWORD": "p", "TZ": "UTC"}}},
+	}
+	out := NewRedactor(masked(), true).Snapshot(snap)
+	if out.Processes[0].Environment["TOKEN"] != Mask || out.Processes[0].Environment["LANG"] != "C" ||
+		out.Files[0].Variables["DB_PASSWORD"] != Mask || out.Files[0].Variables["TZ"] != "UTC" ||
+		out.Processes[0].Cmdline[1] != "--token="+Mask {
+		t.Fatalf("masked snapshot = %+v", out)
+	}
+	if snap.Processes[0].Environment["TOKEN"] != "t" || snap.Processes[0].Cmdline[1] != "--token=abc" {
+		t.Fatal("Snapshot modified its input")
+	}
+	if NewRedactor(nil, true).Snapshot(snap) != snap {
+		t.Fatal("unredacted snapshot was copied")
+	}
+}
+
+func TestValidatePatterns(t *testing.T) {
+	if err := ValidatePatterns([]string{"*TOKEN*", "DB_?"}); err != nil {
+		t.Fatal(err)
+	}
+	long := strings.Repeat("A", MaxRedactPatternLen+1)
+	for _, bad := range [][]string{{""}, {" "}, {"a\nb"}, {"a/b"}, {"[x"}, {long}, make([]string, MaxRedactPatterns+1)} {
+		if err := ValidatePatterns(bad); err == nil {
+			t.Errorf("ValidatePatterns(%q) accepted", bad)
+		}
+	}
+}
+
+func TestCollectOnConnect_DisabledPolicySkips(t *testing.T) {
+	db, host := newInventoryTestDB(t)
+	ctx := context.Background()
+	host.AgentID = "agent-off"
+	if _, err := db.ExecContext(ctx, `UPDATE hosts SET agent_id = ? WHERE id = ?`, host.AgentID, host.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := connectTarget(db, host.AgentID, host.ProjectID); got == nil {
+		t.Fatal("no policy: host not collected")
+	}
+	if got := connectTarget(db, host.AgentID, "other"); got != nil {
+		t.Fatal("host collected for another project")
+	}
+	if err := db.InventoryPolicies().Put(ctx, &storage.InventoryPolicy{ProjectID: host.ProjectID, Mode: storage.InventoryModeDisabled, UpdatedAtUnix: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if got := connectTarget(db, host.AgentID, host.ProjectID); got != nil {
+		t.Fatal("disabled policy: host still collected")
+	}
+}

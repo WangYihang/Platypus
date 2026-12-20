@@ -97,6 +97,13 @@ type Service struct {
 	UpgradeSummary    *Op[ProjectRequest, UpgradeSummary]
 	StartUpgradeBatch *Op[StartUpgradeBatchRequest, UpgradeBatch]
 	GetUpgradeBatch   *Op[GetUpgradeBatchRequest, UpgradeBatch]
+
+	GetHostEnvironment     *Op[HostEnvironmentRequest, HostEnvironmentResult]
+	RefreshHostEnvironment *Op[RefreshRequest, HostEnvironmentResult]
+	ListCommandHistory     *Op[CommandHistoryRequest, CommandHistoryResult]
+	RefreshCommandHistory  *Op[RefreshRequest, RefreshHistoryResult]
+	GetInventoryPolicy     *Op[InventoryPolicyRequest, InventoryPolicyView]
+	SetInventoryPolicy     *Op[SetInventoryPolicyRequest, InventoryPolicyView]
 }
 
 // New registers every operation.
@@ -121,6 +128,8 @@ func New(d Deps) *Service {
 	s.registerControlProof()
 	s.registerTopology()
 	s.registerUpgrades()
+
+	s.registerInventory()
 	return s
 }
 
