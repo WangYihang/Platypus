@@ -1,0 +1,98 @@
+package storage
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+
+	"github.com/WangYihang/Platypus/internal/user"
+)
+
+// ErrLastProjectAdmin refuses a member change that would leave a
+// project without an admin.
+var ErrLastProjectAdmin = errors.New("storage: the project's last admin")
+
+// A project's admins are its members whose role holds the admin
+// permission the caller names (projects:settings). SetMemberRoleKeepAdmin
+// and RemoveMemberKeepAdmin check and write in one write transaction,
+// which holds the database's write lock on both backends, so two
+// concurrent changes cannot each remove "the other" admin.
+
+// SetMemberRoleKeepAdmin adds userID to projectID with role, or changes
+// their role, unless that demotes the project's last admin
+// (ErrLastProjectAdmin).
+func (r *ProjectRepo) SetMemberRoleKeepAdmin(ctx context.Context, projectID, userID string, role user.Role, adminPerm string) error {
+	return r.keepAdmin(ctx, projectID, userID, adminPerm, &role, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `
+			INSERT INTO project_members (project_id, user_id, role)
+			VALUES (?, ?, ?)
+			ON CONFLICT (project_id, user_id) DO UPDATE SET role = excluded.role`,
+			projectID, userID, string(role))
+		return err
+	})
+}
+
+// RemoveMemberKeepAdmin removes userID from projectID unless they are
+// its last admin (ErrLastProjectAdmin). ErrNotFound when they are not
+// a member.
+func (r *ProjectRepo) RemoveMemberKeepAdmin(ctx context.Context, projectID, userID, adminPerm string) error {
+	return r.keepAdmin(ctx, projectID, userID, adminPerm, nil, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx,
+			`DELETE FROM project_members WHERE project_id = ? AND user_id = ?`, projectID, userID)
+		if err != nil {
+			return err
+		}
+		return expectOneRow(res)
+	})
+}
+
+// keepAdmin runs write in a write transaction unless it would take
+// the admin role from projectID's last admin: userID is an admin, no
+// other member is, and newRole (nil: removal) is not an admin role.
+func (r *ProjectRepo) keepAdmin(ctx context.Context, projectID, userID, adminPerm string, newRole *user.Role, write func(*sql.Tx) error) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	last, err := lastAdmin(ctx, tx, projectID, userID, adminPerm)
+	if err != nil {
+		return err
+	}
+	if last {
+		staysAdmin := 0
+		if newRole != nil {
+			staysAdmin, err = txCount(ctx, tx,
+				`SELECT COUNT(*) FROM role_permissions WHERE role_slug = ? AND perm_slug = ?`, string(*newRole), adminPerm)
+			if err != nil {
+				return err
+			}
+		}
+		if staysAdmin == 0 {
+			return ErrLastProjectAdmin
+		}
+	}
+	if err := write(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// lastAdmin reports whether userID is projectID's only admin.
+func lastAdmin(ctx context.Context, tx *sql.Tx, projectID, userID, adminPerm string) (bool, error) {
+	const admins = `SELECT COUNT(*) FROM project_members m
+		JOIN role_permissions rp ON rp.role_slug = m.role
+		WHERE m.project_id = ? AND rp.perm_slug = ? AND m.user_id `
+	self, err := txCount(ctx, tx, admins+`= ?`, projectID, adminPerm, userID)
+	if err != nil || self == 0 {
+		return false, err
+	}
+	others, err := txCount(ctx, tx, admins+`!= ?`, projectID, adminPerm, userID)
+	return others == 0, err
+}
+
+func txCount(ctx context.Context, tx *sql.Tx, q string, args ...any) (int, error) {
+	var n int
+	err := tx.QueryRowContext(ctx, q, args...).Scan(&n)
+	return n, err
+}

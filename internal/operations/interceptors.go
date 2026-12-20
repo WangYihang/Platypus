@@ -145,7 +145,7 @@ func (s *Service) resolveScope(ctx context.Context, c *Call, sc Scope) error {
 // request hands out (if any) added to it.
 func (s *Service) authorizeResource(ctx context.Context, c *Call, ref *GrantRef) error {
 	if ref != nil {
-		grants, err := s.resolveGrants(ctx, ref)
+		grants, err := s.resolveGrants(ctx, c.Resource.ProjectID, ref)
 		if err != nil {
 			return err
 		}

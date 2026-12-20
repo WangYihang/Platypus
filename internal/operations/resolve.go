@@ -266,39 +266,50 @@ func ObjectMissing(err error, kind string) bool {
 }
 
 // resolveGrants turns g into the permissions the caller must hold.
-func (s *Service) resolveGrants(ctx context.Context, g *GrantRef) ([]string, error) {
+// projectID is the project the call is authorized in, for
+// GrantRef.MemberRole.
+func (s *Service) resolveGrants(ctx context.Context, projectID string, g *GrantRef) ([]string, error) {
 	out := slices.Clone(g.Permissions)
-	add := func(role string) error {
-		if role == "" {
-			return nil
-		}
+	roles, err := s.grantRoles(ctx, projectID, g)
+	if err != nil {
+		return nil, err
+	}
+	for _, role := range roles {
 		r, err := s.db.Roles().Get(ctx, role)
 		if errors.Is(err, storage.ErrNotFound) {
-			return nil
+			continue
 		}
 		if err != nil {
-			return &Error{Kind: KindInternal, Msg: "role lookup", Err: err}
+			return nil, &Error{Kind: KindInternal, Msg: "role lookup", Err: err}
 		}
 		out = append(out, r.Permissions...)
-		return nil
 	}
-	if err := add(strings.ToLower(strings.TrimSpace(g.Role))); err != nil {
-		return nil, err
-	}
-	if err := add(g.EditedRole); err != nil {
-		return nil, err
-	}
+	slices.Sort(out)
+	return slices.Compact(out), nil
+}
+
+// grantRoles lists the role slugs g names: the role handed out, the
+// role edited, a user's global role and a member's role in projectID.
+// A user or member that does not exist names none.
+func (s *Service) grantRoles(ctx context.Context, projectID string, g *GrantRef) ([]string, error) {
+	roles := []string{strings.ToLower(strings.TrimSpace(g.Role)), g.EditedRole}
 	if g.UserRole != "" {
 		u, err := s.db.Users().GetByID(ctx, g.UserRole)
 		switch {
 		case err == nil:
-			if err := add(string(u.Role)); err != nil {
-				return nil, err
-			}
+			roles = append(roles, string(u.Role))
 		case !errors.Is(err, storage.ErrNotFound):
 			return nil, &Error{Kind: KindInternal, Msg: "user lookup", Err: err}
 		}
 	}
-	slices.Sort(out)
-	return slices.Compact(out), nil
+	if g.MemberRole != "" && projectID != "" {
+		r, err := s.db.Projects().MemberRole(ctx, projectID, g.MemberRole)
+		switch {
+		case err == nil:
+			roles = append(roles, string(r))
+		case !errors.Is(err, storage.ErrNotFound):
+			return nil, &Error{Kind: KindInternal, Msg: "member lookup", Err: err}
+		}
+	}
+	return slices.DeleteFunc(roles, func(r string) bool { return r == "" }), nil
 }

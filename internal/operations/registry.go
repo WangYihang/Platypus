@@ -116,13 +116,15 @@ type Scope struct {
 }
 
 // GrantRef names what an operation grants or acts over: a role given
-// to someone (by slug), the role of a user it changes, the role it
-// edits, explicit permissions. The authorize interceptor resolves it
-// into permissions; an unknown role or user adds none (the operation
-// then rejects the request).
+// to someone (by slug), the role of a user it changes, the role of a
+// project member it changes or removes, the role it edits, explicit
+// permissions. The authorize interceptor resolves it into permissions;
+// an unknown role, user or member adds none (the operation then
+// rejects the request, or has nothing to protect).
 type GrantRef struct {
 	Role        string
 	UserRole    string // a user id: that user's global role
+	MemberRole  string // a user id: that user's role in the call's project
 	EditedRole  string // a role slug: that role's current permissions
 	Permissions []string
 }

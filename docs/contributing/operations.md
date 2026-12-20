@@ -238,9 +238,13 @@ trace → audit → authorize → rate limit → run
   (`Scope.Server`: creating and deleting projects, users, roles) needs
   a global role holding that one permission. A request that hands out
   permissions (`Scope.Grants`: a member's or user's role, a role's
-  permissions, or the role of the user or role being changed) also
-  needs the caller to hold each of them, so nobody grants or edits
-  more than they have; the global admin holds everything. A signed preview URL is
+  permissions, or the role of the user, project member or role being
+  changed or removed) also needs the caller to hold each of them, so
+  nobody grants or edits more than they have, or demotes or removes a
+  member who holds more; the global admin holds everything. A
+  project always keeps one admin (a member whose role holds
+  `projects:settings`): removing or demoting the last one is a
+  conflict. A signed preview URL is
   an `authz.Grant`: it allows `files:read` on one project, agent and
   path, nothing else. A bulk call (`Scope.Bulk`) is authorized on its
   project, then agent by agent in request order: the first one that is

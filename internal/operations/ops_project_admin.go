@@ -75,8 +75,11 @@ type AddMemberRequest struct {
 	Role    string `json:"role"`
 }
 
+// The caller must hold every permission of the role it hands out and
+// of the member's current role, so it cannot demote or replace a
+// member who holds more than it does.
 func (r *AddMemberRequest) scope() Scope {
-	return Scope{Project: r.Project, Grants: &GrantRef{Role: r.Role}}
+	return Scope{Project: r.Project, Grants: &GrantRef{Role: r.Role, MemberRole: r.UserID}}
 }
 
 // RemoveMemberRequest removes a member.
@@ -85,7 +88,10 @@ type RemoveMemberRequest struct {
 	UserID  string `json:"user_id"`
 }
 
-func (r *RemoveMemberRequest) scope() Scope { return Scope{Project: r.Project} }
+// The caller must hold every permission of the member's role.
+func (r *RemoveMemberRequest) scope() Scope {
+	return Scope{Project: r.Project, Grants: &GrantRef{MemberRole: r.UserID}}
+}
 
 func projectAudit(action string) *AuditSpec {
 	return &AuditSpec{Category: storage.CategoryProject, Action: action, Target: TargetProject}
@@ -224,8 +230,9 @@ func (s *Service) addMember(ctx context.Context, c *Call, req *AddMemberRequest)
 		return nil, Errorf(KindInvalidArgument, "%s", err.Error())
 	}
 	c.setTarget("user", req.UserID, req.UserID)
-	if err := s.db.Projects().AddMember(ctx, c.Resource.ProjectID, req.UserID, role); err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "add member", Err: err}
+	err = s.db.Projects().SetMemberRoleKeepAdmin(ctx, c.Resource.ProjectID, req.UserID, role, string(authz.ProjectsSettings))
+	if err != nil {
+		return nil, memberChanged(err, "add member")
 	}
 	c.setMeta("role", string(role))
 	return &Done{}, nil
@@ -233,12 +240,22 @@ func (s *Service) addMember(ctx context.Context, c *Call, req *AddMemberRequest)
 
 func (s *Service) removeMember(ctx context.Context, c *Call, req *RemoveMemberRequest) (*Done, error) {
 	c.setTarget("user", req.UserID, req.UserID)
-	err := s.db.Projects().RemoveMember(ctx, c.Resource.ProjectID, req.UserID)
-	if errors.Is(err, storage.ErrNotFound) {
-		return nil, Errorf(KindNotFound, "member not found")
-	}
+	err := s.db.Projects().RemoveMemberKeepAdmin(ctx, c.Resource.ProjectID, req.UserID, string(authz.ProjectsSettings))
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "remove member", Err: err}
+		return nil, memberChanged(err, "remove member")
 	}
 	return &Done{}, nil
+}
+
+// memberChanged maps a refused member change to its answer: a project
+// keeps at least one admin (a member whose role holds
+// projects:settings).
+func memberChanged(err error, msg string) error {
+	switch {
+	case errors.Is(err, storage.ErrNotFound):
+		return Errorf(KindNotFound, "member not found")
+	case errors.Is(err, storage.ErrLastProjectAdmin):
+		return Errorf(KindConflict, "a project must keep at least one admin")
+	}
+	return &Error{Kind: KindInternal, Msg: msg, Err: err}
 }
