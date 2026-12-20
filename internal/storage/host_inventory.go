@@ -1,12 +1,16 @@
 package storage
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"database/sql"
+	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 
 	"github.com/google/uuid"
@@ -14,14 +18,30 @@ import (
 
 // EnvSnapshot is the latest environment inventory collected for a host.
 // Payload is the opaque JSON snapshot produced by the server from the
-// sys-env-linux plugin's paginated pages.
+// sys-env-linux plugin's paginated pages; the repo stores it
+// compressed and hands it back as plain JSON.
 type EnvSnapshot struct {
 	HostID          string
 	ProjectID       string
 	CollectedAtUnix int64
 	UpdatedAtUnix   int64
 	Payload         []byte
+	// ContentHash identifies the snapshot's content without its
+	// collection time. When Save finds the stored row has the same
+	// hash it only refreshes the timestamps. Empty disables that.
+	ContentHash string
+	// Unchanged is set by Save when the content matched the stored
+	// row and the payload was not rewritten.
+	Unchanged bool
 }
+
+// Payload encodings of host_env_snapshots.payload.
+const (
+	envEncodingPlain = ""
+	envEncodingGzip  = "gzip+base64"
+	// envCompressMin: smaller payloads are stored as they are.
+	envCompressMin = 512
+)
 
 func (db *DB) EnvSnapshots() *EnvSnapshotRepo {
 	return &EnvSnapshotRepo{db: db.DB}
@@ -31,8 +51,48 @@ type EnvSnapshotRepo struct {
 	db *sql.DB
 }
 
+func encodeEnvPayload(raw []byte) (string, string, error) {
+	if len(raw) < envCompressMin {
+		return string(raw), envEncodingPlain, nil
+	}
+	var buf bytes.Buffer
+	zw := gzip.NewWriter(&buf)
+	if _, err := zw.Write(raw); err != nil {
+		return "", "", err
+	}
+	if err := zw.Close(); err != nil {
+		return "", "", err
+	}
+	return base64.StdEncoding.EncodeToString(buf.Bytes()), envEncodingGzip, nil
+}
+
+// decodeEnvPayload reverses encodeEnvPayload. A row whose payload does
+// not decode as its encoding says is returned as stored: an older
+// server may have rewritten the payload in plain JSON without knowing
+// the encoding column.
+func decodeEnvPayload(stored, encoding string) []byte {
+	if encoding != envEncodingGzip {
+		return []byte(stored)
+	}
+	gz, err := base64.StdEncoding.DecodeString(stored)
+	if err != nil {
+		return []byte(stored)
+	}
+	zr, err := gzip.NewReader(bytes.NewReader(gz))
+	if err != nil {
+		return []byte(stored)
+	}
+	defer func() { _ = zr.Close() }()
+	raw, err := io.ReadAll(zr)
+	if err != nil {
+		return []byte(stored)
+	}
+	return raw
+}
+
 // Save replaces the host's environment snapshot. One row per host keeps
-// the table bounded across reconnects.
+// the table bounded across reconnects. A snapshot whose ContentHash
+// matches the stored row only refreshes the row's timestamps.
 func (r *EnvSnapshotRepo) Save(ctx context.Context, snapshot *EnvSnapshot) error {
 	if snapshot == nil {
 		return errors.New("host_env_snapshots: Save with nil snapshot")
@@ -40,17 +100,41 @@ func (r *EnvSnapshotRepo) Save(ctx context.Context, snapshot *EnvSnapshot) error
 	if snapshot.HostID == "" || snapshot.ProjectID == "" {
 		return errors.New("host_env_snapshots: host_id + project_id required")
 	}
-	_, err := r.db.ExecContext(ctx, `
+	snapshot.Unchanged = false
+	if snapshot.ContentHash != "" {
+		res, err := r.db.ExecContext(ctx, `
+			UPDATE host_env_snapshots
+			   SET collected_at_unix = ?, updated_at_unix = ?
+			 WHERE host_id = ? AND project_id = ? AND content_hash = ?`,
+			snapshot.CollectedAtUnix, snapshot.UpdatedAtUnix,
+			snapshot.HostID, snapshot.ProjectID, snapshot.ContentHash)
+		if err != nil {
+			return fmt.Errorf("host_env_snapshots: touch: %w", err)
+		}
+		if n, _ := res.RowsAffected(); n == 1 {
+			snapshot.Unchanged = true
+			return nil
+		}
+	}
+	payload, encoding, err := encodeEnvPayload(snapshot.Payload)
+	if err != nil {
+		return fmt.Errorf("host_env_snapshots: compress: %w", err)
+	}
+	_, err = r.db.ExecContext(ctx, `
 		INSERT INTO host_env_snapshots (
-			host_id, project_id, collected_at_unix, updated_at_unix, payload
-		) VALUES (?, ?, ?, ?, ?)
+			host_id, project_id, collected_at_unix, updated_at_unix, payload,
+			payload_encoding, content_hash, raw_bytes
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(host_id) DO UPDATE SET
 			project_id        = excluded.project_id,
 			collected_at_unix = excluded.collected_at_unix,
 			updated_at_unix   = excluded.updated_at_unix,
-			payload           = excluded.payload`,
+			payload           = excluded.payload,
+			payload_encoding  = excluded.payload_encoding,
+			content_hash      = excluded.content_hash,
+			raw_bytes         = excluded.raw_bytes`,
 		snapshot.HostID, snapshot.ProjectID, snapshot.CollectedAtUnix,
-		snapshot.UpdatedAtUnix, string(snapshot.Payload),
+		snapshot.UpdatedAtUnix, payload, encoding, snapshot.ContentHash, len(snapshot.Payload),
 	)
 	if err != nil {
 		return fmt.Errorf("host_env_snapshots: save: %w", err)
@@ -62,22 +146,53 @@ func (r *EnvSnapshotRepo) Save(ctx context.Context, snapshot *EnvSnapshot) error
 // when the host has never been collected.
 func (r *EnvSnapshotRepo) Get(ctx context.Context, hostID string) (*EnvSnapshot, error) {
 	var (
-		s       EnvSnapshot
-		payload string
+		s                 EnvSnapshot
+		payload, encoding string
 	)
 	err := r.db.QueryRowContext(ctx, `
-		SELECT host_id, project_id, collected_at_unix, updated_at_unix, payload
+		SELECT host_id, project_id, collected_at_unix, updated_at_unix, payload,
+		       payload_encoding, content_hash
 		  FROM host_env_snapshots
 		 WHERE host_id = ?`, hostID).
-		Scan(&s.HostID, &s.ProjectID, &s.CollectedAtUnix, &s.UpdatedAtUnix, &payload)
+		Scan(&s.HostID, &s.ProjectID, &s.CollectedAtUnix, &s.UpdatedAtUnix, &payload,
+			&encoding, &s.ContentHash)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	if err != nil {
 		return nil, fmt.Errorf("host_env_snapshots: get: %w", err)
 	}
-	s.Payload = []byte(payload)
+	s.Payload = decodeEnvPayload(payload, encoding)
 	return &s, nil
+}
+
+// InventoryUsage is what the inventory tables hold, for metrics.
+type InventoryUsage struct {
+	EnvSnapshots       int64
+	EnvStoredBytes     int64 // payload bytes as stored (compressed)
+	EnvRawBytes        int64 // payload bytes uncompressed
+	HistoryEntries     int64
+	HistoryStoredBytes int64 // command text bytes
+}
+
+// InventoryUsage sums the inventory tables. It scans them, so callers
+// run it from a background loop, not per request.
+func (db *DB) InventoryUsage(ctx context.Context) (*InventoryUsage, error) {
+	var u InventoryUsage
+	err := db.QueryRowContext(ctx, `
+		SELECT COUNT(*), COALESCE(SUM(LENGTH(payload)), 0),
+		       COALESCE(SUM(CASE WHEN raw_bytes > 0 THEN raw_bytes ELSE LENGTH(payload) END), 0)
+		  FROM host_env_snapshots`).Scan(&u.EnvSnapshots, &u.EnvStoredBytes, &u.EnvRawBytes)
+	if err != nil {
+		return nil, fmt.Errorf("inventory usage: env: %w", err)
+	}
+	err = db.QueryRowContext(ctx, `
+		SELECT COUNT(*), COALESCE(SUM(LENGTH(command)), 0) FROM host_command_history`).
+		Scan(&u.HistoryEntries, &u.HistoryStoredBytes)
+	if err != nil {
+		return nil, fmt.Errorf("inventory usage: history: %w", err)
+	}
+	return &u, nil
 }
 
 // CommandHistoryEntry is one recorded command-history entry for a host.
@@ -301,4 +416,82 @@ func (r *CommandHistoryRepo) List(
 		Limit:   limit,
 		Offset:  offset,
 	}, nil
+}
+
+// DeleteNotSeenSince deletes history entries last seen by a
+// collection before cutoffUnix, in batches so a large purge never
+// holds the write lock for long. Returns the rows deleted. Safe to
+// run from several replicas at once: each batch deletes what is still
+// there.
+func (r *CommandHistoryRepo) DeleteNotSeenSince(ctx context.Context, cutoffUnix int64, batch int) (int64, error) {
+	if batch <= 0 {
+		batch = 5000
+	}
+	var total int64
+	for {
+		res, err := r.db.ExecContext(ctx, `
+			DELETE FROM host_command_history WHERE id IN (
+				SELECT id FROM host_command_history
+				 WHERE last_seen_at_unix < ?
+				 LIMIT ?)`, cutoffUnix, batch)
+		if err != nil {
+			return total, fmt.Errorf("host_command_history: delete not seen since: %w", err)
+		}
+		n, _ := res.RowsAffected()
+		total += n
+		if n < int64(batch) {
+			return total, nil
+		}
+	}
+}
+
+// TrimPerHost keeps at most maxPerHost entries per host, deleting the
+// ones last seen longest ago first. Returns the rows deleted.
+func (r *CommandHistoryRepo) TrimPerHost(ctx context.Context, maxPerHost int) (int64, error) {
+	if maxPerHost <= 0 {
+		return 0, nil
+	}
+	over, err := r.hostsOver(ctx, maxPerHost)
+	if err != nil {
+		return 0, err
+	}
+	var total int64
+	for host, n := range over {
+		res, err := r.db.ExecContext(ctx, `
+			DELETE FROM host_command_history WHERE id IN (
+				SELECT id FROM host_command_history
+				 WHERE host_id = ?
+				 ORDER BY last_seen_at_unix ASC, occurred_at_unix ASC, first_seen_at_unix ASC, id ASC
+				 LIMIT ?)`, host, n-maxPerHost)
+		if err != nil {
+			return total, fmt.Errorf("host_command_history: trim %s: %w", host, err)
+		}
+		d, _ := res.RowsAffected()
+		total += d
+	}
+	return total, nil
+}
+
+// hostsOver returns the hosts holding more than limit entries, with
+// their counts.
+func (r *CommandHistoryRepo) hostsOver(ctx context.Context, limit int) (map[string]int, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT host_id, COUNT(*) FROM host_command_history
+		 GROUP BY host_id HAVING COUNT(*) > ?`, limit)
+	if err != nil {
+		return nil, fmt.Errorf("host_command_history: count per host: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string]int{}
+	for rows.Next() {
+		var (
+			host string
+			n    int
+		)
+		if err := rows.Scan(&host, &n); err != nil {
+			return nil, fmt.Errorf("host_command_history: scan count: %w", err)
+		}
+		out[host] = n
+	}
+	return out, rows.Err()
 }

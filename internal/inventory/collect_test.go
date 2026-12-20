@@ -153,6 +153,9 @@ func TestCollectHostEnvironment_PaginatesAndPersistsUnredacted(t *testing.T) {
 	if !strings.Contains(string(stored.Payload), `"TOKEN":"raw-value"`) {
 		t.Fatalf("stored payload lost raw env value: %s", stored.Payload)
 	}
+	if stored.ContentHash != ContentHash(snap) {
+		t.Fatalf("content hash = %q; want %q", stored.ContentHash, ContentHash(snap))
+	}
 }
 
 func TestCollectHostCommandHistory_PaginatesAndDedupes(t *testing.T) {

@@ -71,6 +71,45 @@ Every environment view (`inventory.env.view`), history view
 caller, host and outcome; refused calls are recorded as `denied`.
 Repeated identical views within five minutes share one row with a count.
 
+## Storage lifecycle
+
+The server keeps one environment snapshot per host, the latest. A
+snapshot of 512 bytes or more is stored gzip-compressed (column
+`payload_encoding`), with its uncompressed size in `raw_bytes`; rows
+written before this existed are plain JSON and stay readable. Each
+snapshot also stores a hash of its content without the collection
+time: when a reconnect collects the same environment again, only the
+row's timestamps change and the payload is not rewritten.
+
+Command history is one row per entry. A background GC, run hourly on
+the leader replica, deletes:
+
+| Setting (Admin → Settings → inventory) | Default | Deletes |
+|---|---|---|
+| `inventory.history_retention_days` | 180 | entries not seen in a collection for this many days |
+| `inventory.history_max_entries_per_host` | 100000 | the least recently seen entries of a host over this count |
+
+`0` turns a limit off. Edits apply on the next sweep. An entry still in
+a host's history file is collected again on the next refresh, so keep
+the per-host cap above the size of the hosts' history files. The GC is
+safe to run on several replicas at once.
+
+Environment and command history responses of 4 KiB or more are
+gzip-compressed when the client sends `Accept-Encoding: gzip`, as
+browsers do. Command history is paged (`limit`, at most 1000;
+`offset`).
+
+The GC publishes `platypus_inventory_stored_rows`,
+`platypus_inventory_stored_bytes`,
+`platypus_inventory_gc_duration_seconds` and
+`platypus_inventory_gc_deleted_total`
+([metrics](observability.md#server-metrics)).
+
+Upgrading: during a rolling upgrade, a server older than this release
+cannot read a compressed snapshot and shows that host's environment as
+unavailable until it is upgraded or the host is collected again by the
+old server.
+
 ## Limitations
 
 - In `masked` mode the history search (`q`) still matches the stored,

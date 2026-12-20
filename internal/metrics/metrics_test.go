@@ -70,6 +70,7 @@ func TestRegisterExposesFamilies(t *testing.T) {
 		"platypus_resumable_segments_total", "platypus_resumable_jobs_failed_total",
 		"platypus_db_query_duration_seconds", "go_sql_open_connections",
 		"go_goroutines", "process_cpu_seconds_total",
+		"platypus_inventory_gc_deleted_total", "platypus_inventory_gc_duration_seconds",
 	} {
 		if fams[name] == nil {
 			t.Errorf("family %s missing", name)

@@ -116,6 +116,20 @@ var allDescriptors = []descriptorMeta{
 		Description: "Delete closed (disconnected) sessions older than this many days. 0 = keep forever.",
 	},
 	{
+		Key:         KeyInventoryHistoryRetentionDays,
+		Type:        typeInt,
+		Section:     "inventory",
+		Label:       "Command history retention (days)",
+		Description: "Delete collected command history entries not seen on their host for this many days. 0 = keep forever.",
+	},
+	{
+		Key:         KeyInventoryHistoryMaxEntriesPerHost,
+		Type:        typeInt,
+		Section:     "inventory",
+		Label:       "Command history cap per host",
+		Description: "Keep at most this many command history entries per host; the least recently seen are deleted first. 0 = no cap.",
+	},
+	{
 		Key:         KeyEnrollmentRequireApproval,
 		Type:        typeBool,
 		Section:     "enrollment",
@@ -165,7 +179,27 @@ func (r *Registry) DescribeAll(ctx context.Context) ([]SettingDescriptor, error)
 	return out, nil
 }
 
+// intDefaults holds the hardcoded default of every plain-integer
+// setting. describeDefault / describeEffective handle these keys
+// generically so adding one does not grow their switches.
+var intDefaults = map[string]int{
+	KeyAuditRetentionDays:                DefaultAuditRetentionDays,
+	KeyResumableJobRetentionDays:         DefaultResumableJobRetentionDays,
+	KeyClosedSessionRetentionDays:        DefaultClosedSessionRetentionDays,
+	KeyInventoryHistoryRetentionDays:     DefaultInventoryHistoryRetentionDays,
+	KeyInventoryHistoryMaxEntriesPerHost: DefaultInventoryHistoryMaxEntriesPerHost,
+}
+
+// intSetting resolves a plain-integer setting with its registered
+// hardcoded default as the fallback.
+func (r *Registry) intSetting(key string) int {
+	return r.getInt(key, func() int { return intDefaults[key] })
+}
+
 func (r *Registry) describeDefault(m descriptorMeta) any {
+	if n, ok := intDefaults[m.Key]; ok {
+		return int64(n)
+	}
 	switch m.Key {
 	case KeyAuthAccessTokenTTL:
 		return int64(DefaultAccessTokenTTL.Seconds())
@@ -181,12 +215,6 @@ func (r *Registry) describeDefault(m descriptorMeta) any {
 		return DefaultMeshDiscoveryLAN
 	case KeyMeshDiscoveryIntervalSec:
 		return int64(DefaultMeshDiscoveryIntSecs)
-	case KeyAuditRetentionDays:
-		return int64(DefaultAuditRetentionDays)
-	case KeyResumableJobRetentionDays:
-		return int64(DefaultResumableJobRetentionDays)
-	case KeyClosedSessionRetentionDays:
-		return int64(DefaultClosedSessionRetentionDays)
 	case KeyMeshPeers:
 		return []string{}
 	case KeyEnrollmentRequireApproval:
@@ -250,6 +278,9 @@ func (r *Registry) describeDB(ctx context.Context, m descriptorMeta) any {
 }
 
 func (r *Registry) describeEffective(m descriptorMeta) any {
+	if _, ok := intDefaults[m.Key]; ok {
+		return int64(r.intSetting(m.Key))
+	}
 	switch m.Key {
 	case KeyAuthAccessTokenTTL:
 		return int64(r.AccessTokenTTL().Seconds())
@@ -265,12 +296,6 @@ func (r *Registry) describeEffective(m descriptorMeta) any {
 		return r.MeshDiscoveryLAN()
 	case KeyMeshDiscoveryIntervalSec:
 		return int64(r.MeshDiscoveryInterval().Seconds())
-	case KeyAuditRetentionDays:
-		return int64(r.AuditRetentionDays())
-	case KeyResumableJobRetentionDays:
-		return int64(r.ResumableJobRetentionDays())
-	case KeyClosedSessionRetentionDays:
-		return int64(r.ClosedSessionRetentionDays())
 	case KeyMeshPeers:
 		return r.MeshPeers()
 	case KeyEnrollmentRequireApproval:

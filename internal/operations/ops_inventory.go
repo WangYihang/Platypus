@@ -149,7 +149,7 @@ func (s *Service) environmentResult(ctx context.Context, c *Call) (*HostEnvironm
 		return nil, &Error{Kind: KindInternal, Msg: "load environment snapshot", Err: err}
 	}
 	out.CollectedAtUnix, out.UpdatedAtUnix = snap.CollectedAtUnix, snap.UpdatedAtUnix
-	out.Snapshot = redactPayload(red, snap.Payload)
+	out.Snapshot = redactPayload(red, inventory.PayloadAt(snap.Payload, snap.CollectedAtUnix))
 	out.MaskedValues = red.Masked()
 	return out, nil
 }

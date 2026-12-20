@@ -162,6 +162,19 @@ func (r *Registry) ClosedSessionRetentionDays() int {
 	})
 }
 
+// InventoryHistoryRetentionDays bounds how long a command history
+// entry is kept after it was last seen on its host (#465). 0 = keep
+// forever.
+func (r *Registry) InventoryHistoryRetentionDays() int {
+	return r.intSetting(KeyInventoryHistoryRetentionDays)
+}
+
+// InventoryHistoryMaxEntriesPerHost caps stored command history
+// entries per host (#465). 0 = no cap.
+func (r *Registry) InventoryHistoryMaxEntriesPerHost() int {
+	return r.intSetting(KeyInventoryHistoryMaxEntriesPerHost)
+}
+
 // EnrollmentRequireApproval controls whether fresh agent enrollments
 // land in `pending` (true) or auto-promote to `approved` (false). The
 // per-PAT auto_approve flag overrides this — a PAT minted with

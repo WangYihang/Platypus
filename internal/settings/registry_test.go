@@ -166,8 +166,8 @@ func TestRegistry_DescribeAll(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DescribeAll: %v", err)
 	}
-	if len(descs) != 12 {
-		t.Fatalf("len = %d, want 12", len(descs))
+	if len(descs) != 14 {
+		t.Fatalf("len = %d, want 14", len(descs))
 	}
 
 	byKey := map[string]settings.SettingDescriptor{}
@@ -196,5 +196,39 @@ func TestRegistry_DescribeAll(t *testing.T) {
 	refresh := byKey[settings.KeyAuthRefreshTokenTTL]
 	if refresh.Source != "default" {
 		t.Errorf("refresh source = %q, want default", refresh.Source)
+	}
+}
+
+func TestRegistry_InventoryLifecycleSettings(t *testing.T) {
+	db := newTestDB(t)
+	seedAdminUser(t, db, "admin")
+	reg := settings.New(db, nil)
+	if got := reg.InventoryHistoryRetentionDays(); got != settings.DefaultInventoryHistoryRetentionDays {
+		t.Fatalf("retention default = %d", got)
+	}
+	if got := reg.InventoryHistoryMaxEntriesPerHost(); got != settings.DefaultInventoryHistoryMaxEntriesPerHost {
+		t.Fatalf("cap default = %d", got)
+	}
+	ctx := context.Background()
+	if err := reg.Set(ctx, settings.KeyInventoryHistoryRetentionDays, "7", "admin"); err != nil {
+		t.Fatal(err)
+	}
+	if err := reg.Set(ctx, settings.KeyInventoryHistoryMaxEntriesPerHost, "0", "admin"); err != nil {
+		t.Fatal(err)
+	}
+	if got := reg.InventoryHistoryRetentionDays(); got != 7 {
+		t.Fatalf("retention = %d, want 7", got)
+	}
+	if got := reg.InventoryHistoryMaxEntriesPerHost(); got != 0 {
+		t.Fatalf("cap = %d, want 0", got)
+	}
+	descs, err := reg.DescribeAll(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range descs {
+		if d.Key == settings.KeyInventoryHistoryRetentionDays && (d.Effective != int64(7) || d.DefaultValue != int64(180)) {
+			t.Fatalf("descriptor = %+v", d)
+		}
 	}
 }

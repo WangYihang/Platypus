@@ -46,7 +46,7 @@ func (h *HostsHandler) GetHostEnvironment(c *gin.Context) {
 		writeInventoryError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, res)
+	writeInventoryJSON(c, res)
 }
 
 // RefreshHostEnvironment handles POST /projects/:pid/hosts/:hid/env/refresh.
@@ -57,7 +57,7 @@ func (h *HostsHandler) RefreshHostEnvironment(c *gin.Context) {
 		writeInventoryError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, res)
+	writeInventoryJSON(c, res)
 }
 
 // ListHostCommandHistory handles GET /projects/:pid/hosts/:hid/command-history.
@@ -74,7 +74,7 @@ func (h *HostsHandler) ListHostCommandHistory(c *gin.Context) {
 		writeInventoryError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, res)
+	writeInventoryJSON(c, res)
 }
 
 func parsePositiveInt(raw string, fallback int) int {

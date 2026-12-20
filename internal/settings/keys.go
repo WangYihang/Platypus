@@ -40,6 +40,9 @@ const (
 	KeyEnrollmentRequireApproval  = "enrollment.require_approval"
 	KeyResumableJobRetentionDays  = "resumable.retention_days"
 	KeyClosedSessionRetentionDays = "sessions.retention_days"
+	// Host inventory storage lifecycle (#465).
+	KeyInventoryHistoryRetentionDays     = "inventory.history_retention_days"
+	KeyInventoryHistoryMaxEntriesPerHost = "inventory.history_max_entries_per_host"
 )
 
 // Hardcoded defaults — the last line of the resolution chain. Must
@@ -67,6 +70,12 @@ const (
 	// the session history table itself can be bounded. 0 = keep
 	// forever.
 	DefaultClosedSessionRetentionDays = 90
+	// Command history entries not seen on their host for this many
+	// days are pruned by the inventory GC (#465). 0 = keep forever.
+	DefaultInventoryHistoryRetentionDays = 180
+	// Per-host cap on stored command history entries (#465); the
+	// least recently seen go first. 0 = no cap.
+	DefaultInventoryHistoryMaxEntriesPerHost = 100000
 	// Strict by default — every fresh agent enrollment lands in
 	// `pending` until an admin clicks Approve. Operators can flip
 	// this off for low-trust environments where every host is known

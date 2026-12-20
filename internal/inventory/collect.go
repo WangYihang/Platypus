@@ -9,9 +9,12 @@ package inventory
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -382,10 +385,50 @@ func CollectEnvironment(
 		CollectedAtUnix: st.snapshot.CollectedAtUnix,
 		UpdatedAtUnix:   now,
 		Payload:         payload,
+		ContentHash:     ContentHash(st.snapshot),
 	}); err != nil {
 		return nil, err
 	}
 	return st.snapshot, nil
+}
+
+// ContentHash identifies a snapshot's content regardless of when it
+// was collected, so an unchanged environment is not rewritten on
+// every reconnect (#465). JSON encoding is deterministic here: map
+// keys are sorted and the plugin pages processes in pid order.
+func ContentHash(snap *Snapshot) string {
+	c := *snap
+	c.CollectedAtUnix = 0
+	data, err := json.Marshal(&c)
+	if err != nil {
+		return ""
+	}
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
+}
+
+// PayloadAt returns a stored snapshot payload with its
+// collected_at_unix set to collectedAt. A payload kept because the
+// content was unchanged still carries the time of the collection that
+// wrote it; the row's time is the latest. Invalid JSON reads as null.
+func PayloadAt(payload []byte, collectedAt int64) json.RawMessage {
+	var top map[string]json.RawMessage
+	if err := json.Unmarshal(payload, &top); err != nil || top == nil {
+		if json.Valid(payload) {
+			return payload
+		}
+		return json.RawMessage("null")
+	}
+	want := strconv.FormatInt(collectedAt, 10)
+	if collectedAt == 0 || string(top["collected_at_unix"]) == want {
+		return payload
+	}
+	top["collected_at_unix"] = json.RawMessage(want)
+	out, err := json.Marshal(top)
+	if err != nil {
+		return payload
+	}
+	return out
 }
 
 // ---------- command history collection ----------

@@ -41,6 +41,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/cryptobox"
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/ingress"
+	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/linkkey"
 	"github.com/WangYihang/Platypus/internal/llm"
 	"github.com/WangYihang/Platypus/internal/log"
@@ -243,6 +244,7 @@ func main() {
 	// Singleton work runs on the elected replica only (#425); on a
 	// single server the elector always leads.
 	cl.elector.Add("activity-reaper", activity.NewReaper(db, settingsReg, log.L).Run)
+	cl.elector.Add("inventory-gc", inventory.NewGC(db, settingsReg, log.L).Run)
 	cl.start(ctx, rest)
 
 	httpSrv := &http.Server{
