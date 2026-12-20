@@ -45,6 +45,7 @@ func TestMigration_RBAC_BuiltinRoles(t *testing.T) {
 		"viewer": {
 			"hosts:read", "files:read", "projects:read", "activity:read",
 			"inventory:read", "activity:export",
+			"recordings:read",
 		},
 		"operator": {
 			"hosts:read", "files:read", "projects:read", "activity:read",
@@ -52,6 +53,7 @@ func TestMigration_RBAC_BuiltinRoles(t *testing.T) {
 			"rpc:invoke", "enrollment:issue", "enrollment:revoke",
 			"inventory:read", "inventory:secrets", "inventory:history", "inventory:refresh",
 			"hosts:scan", "activity:export",
+			"recordings:read", "recordings:manage",
 		},
 		"admin": {
 			"hosts:read", "hosts:exec",
@@ -66,6 +68,7 @@ func TestMigration_RBAC_BuiltinRoles(t *testing.T) {
 			"inventory:policy",
 			"plugins:read", "plugins:manage", "hosts:scan",
 			"hosts:logs", "projects:secrets",
+			"recordings:read", "recordings:manage",
 		},
 	}
 
@@ -185,6 +188,7 @@ func TestMigration_RBAC_PermissionsCatalog(t *testing.T) {
 		"inventory:policy",
 		"plugins:read", "plugins:manage", "hosts:scan",
 		"hosts:logs", "projects:secrets",
+		"recordings:read", "recordings:manage",
 	}
 	for _, slug := range want {
 		if _, ok := got[slug]; !ok {

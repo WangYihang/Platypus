@@ -111,6 +111,17 @@ const (
 	AdminRoles Action = "admin:roles"
 )
 
+// Terminal recording actions (#441 batch 6), seeded by migration
+// 000060. Opening a terminal and dispatching a command to a project's
+// sessions are HostsExec; listing sessions is HostsRead.
+const (
+	// RecordingsRead lists a project's terminal recordings, reads
+	// their metadata and downloads their casts.
+	RecordingsRead Action = "recordings:read"
+	// RecordingsManage renames and deletes recordings.
+	RecordingsManage Action = "recordings:manage"
+)
+
 // Principal is an authenticated subject as authz sees it.
 type Principal struct {
 	UserID   string

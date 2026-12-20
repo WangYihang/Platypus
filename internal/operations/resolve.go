@@ -155,9 +155,10 @@ func ambiguous(ref string, matches []*storage.Host) error {
 // Object kinds Scope.Object can name. They are also the words of the
 // "<kind> not found" answers.
 const (
-	ObjectJob      = "job"
-	ObjectSchedule = "schedule"
-	ObjectSecret   = "secret"
+	ObjectJob       = "job"
+	ObjectSchedule  = "schedule"
+	ObjectSecret    = "secret"
+	ObjectRecording = "recording"
 )
 
 // objectByID looks up the object ref names and returns the project it
@@ -183,6 +184,12 @@ func (s *Service) objectByID(ctx context.Context, ref *ObjectRef) (string, any, 
 			return "", nil, lookupError(err, ref.Kind, "get secret")
 		}
 		return sec.ProjectID, sec, nil
+	case ObjectRecording:
+		rec, err := s.db.TerminalRecordings().Get(ctx, ref.ID)
+		if err != nil {
+			return "", nil, lookupError(err, ref.Kind, "lookup recording")
+		}
+		return rec.ProjectID, rec, nil
 	}
 	return "", nil, Errorf(KindInternal, "unknown object kind %q", ref.Kind)
 }

@@ -6,11 +6,13 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/logfwd"
+	"github.com/WangYihang/Platypus/internal/recording"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -45,6 +47,13 @@ type Deps struct {
 	// Hooks are told about changes other parts of the server must
 	// follow at once.
 	Hooks Hooks
+	// Recordings keeps terminal recordings' casts. Nil disables
+	// reading and presigning casts (deleting a recording then removes
+	// its row only).
+	Recordings *recording.Manager
+	// PresignTTL > 0 enables presigned cast downloads when the
+	// recording store can sign URLs.
+	PresignTTL time.Duration
 }
 
 // Hooks are callbacks an operation runs after its change is stored and
@@ -78,8 +87,11 @@ type Service struct {
 	resumable ResumableRunner
 	logs      HostLogSource
 	hooks     Hooks
-	chain     []Interceptor
-	specs     []Spec
+	// recordings and presignTTL: see Deps.
+	recordings *recording.Manager
+	presignTTL time.Duration
+	chain      []Interceptor
+	specs      []Spec
 
 	ListProjects  *Op[ListProjectsRequest, ListProjectsResult]
 	ListHosts     *Op[ListHostsRequest, ListHostsResult]
@@ -202,12 +214,23 @@ type Service struct {
 	UpdateUser *Op[UpdateUserRequest, UserRow]
 	DeleteUser *Op[DeleteUserRequest, Done]
 
-	ListPermissions *Op[ListPermissionsRequest, Permissions]
-	ListRoles       *Op[ListRolesRequest, Roles]
-	GetRole         *Op[RoleRequest, RoleRow]
-	CreateRole      *Op[CreateRoleRequest, RoleRow]
-	UpdateRole      *Op[UpdateRoleRequest, RoleRow]
-	DeleteRole      *Op[DeleteRoleRequest, Done]
+	ListPermissions  *Op[ListPermissionsRequest, Permissions]
+	ListRoles        *Op[ListRolesRequest, Roles]
+	GetRole          *Op[RoleRequest, RoleRow]
+	CreateRole       *Op[CreateRoleRequest, RoleRow]
+	UpdateRole       *Op[UpdateRoleRequest, RoleRow]
+	DeleteRole       *Op[DeleteRoleRequest, Done]
+	ListSessions     *Op[ListSessionsRequest, Sessions]
+	ListHostSessions *Op[ListHostSessionsRequest, Sessions]
+	Dispatch         *Op[DispatchRequest, DispatchResult]
+	OpenTerminal     *Op[TerminalRequest, Terminal]
+
+	ListRecordings       *Op[ListRecordingsRequest, RecordingPage]
+	GetRecording         *Op[RecordingRequest, RecordingView]
+	OpenRecordingCast    *Op[RecordingRequest, RecordingCast]
+	RecordingDownloadURL *Op[RecordingRequest, RecordingURL]
+	UpdateRecording      *Op[UpdateRecordingRequest, RecordingView]
+	DeleteRecording      *Op[RecordingRequest, Done]
 }
 
 // New registers every operation.
@@ -216,6 +239,7 @@ func New(d Deps) *Service {
 		db: d.DB, links: d.Links, authz: authz.New(d.DB), limiter: d.Limiter,
 		cancels: d.Cancels, jobs: d.HostJobs, upg: d.Upgrades, market: d.Marketplace,
 		resumable: d.Resumable, logs: d.Logs, hooks: d.Hooks,
+		recordings: d.Recordings, presignTTL: d.PresignTTL,
 	}
 	if s.upg == nil {
 		s.upg = NewAgentUpgrades(d.DB, d.Links)
@@ -249,6 +273,9 @@ func New(d Deps) *Service {
 	s.registerProjectSecrets()
 	s.registerUsers()
 	s.registerRoles()
+	s.registerSessions()
+	s.registerTerminal()
+	s.registerRecordings()
 	return s
 }
 

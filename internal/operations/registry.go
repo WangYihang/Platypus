@@ -144,7 +144,7 @@ type Call struct {
 	Transfer *storage.FileTransfer
 	Projects []string
 	// Object is the resolved Scope.Object (*storage.ResumableJob,
-	// *storage.ResumableJobSchedule).
+	// *storage.ResumableJobSchedule, *storage.TerminalRecording).
 	Object any
 	// Meta is the activity row's meta; Run adds to it.
 	Meta map[string]any
@@ -158,6 +158,9 @@ type Call struct {
 	// target, when Run sets it, is the activity row's target in place
 	// of the one AuditSpec.Target derives.
 	target *auditTargetRow
+	// failed, when Run sets it, records a call that returned a result
+	// as failed (e.g. a fan-out whose every reply is an error).
+	failed bool
 }
 
 // auditTargetRow is an activity row's target.
@@ -175,6 +178,10 @@ func (c *Call) setAction(a string) { c.action = a }
 
 // setProject names the activity row's project.
 func (c *Call) setProject(pid string) { c.project = pid }
+
+// setFailed records the call as failed in its activity row although it
+// returns a result.
+func (c *Call) setFailed() { c.failed = true }
 
 // setTarget names the activity row's target.
 func (c *Call) setTarget(typ, id, label string) {

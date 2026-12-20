@@ -290,6 +290,9 @@ func auditRow(c *Call, err error) activity.Input {
 		in.ProjectID = &pid
 	}
 	setAuditTarget(&in, c)
+	if c.failed {
+		in.Outcome = storage.OutcomeError
+	}
 	if err != nil {
 		in.Outcome = storage.OutcomeError
 		if k := KindOf(err); k == KindForbidden || k == KindUnauthenticated {
