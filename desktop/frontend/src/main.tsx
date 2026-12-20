@@ -1,3 +1,5 @@
+// First: configures zod before any schema runs.
+import "./lib/zodConfig";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider } from "react-router-dom";

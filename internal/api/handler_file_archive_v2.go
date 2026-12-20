@@ -702,6 +702,7 @@ func v2FileDownloadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 		}
 
 		c.Writer.Header().Set("Content-Type", "application/octet-stream")
+		c.Writer.Header().Set("Content-Disposition", fileAttachment(path))
 		// Advertise Range support so well-behaved clients (pdf.js,
 		// video.js) opt into Range on the second request even though
 		// this first response was 200.

@@ -182,6 +182,7 @@ func serveFsReadRange(
 	contentLen := end - offset + 1
 
 	c.Header("Content-Type", "application/octet-stream")
+	c.Header("Content-Disposition", fileAttachment(path))
 	c.Header("Accept-Ranges", "bytes")
 	c.Header("Content-Range", fmt.Sprintf("bytes %d-%d/%d", offset, end, size))
 	c.Header("Content-Length", fmt.Sprintf("%d", contentLen))

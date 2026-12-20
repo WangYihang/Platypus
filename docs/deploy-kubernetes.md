@@ -206,6 +206,16 @@ server:
 `[]` trusts no proxy: every request then appears to come from the
 controller.
 
+### Browser headers
+
+The server sets its own `Content-Security-Policy` (scripts from the
+server only, no framing), `X-Frame-Options: DENY`,
+`X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin`
+on every response, and serves files read from hosts as downloads
+(`Content-Disposition: attachment`). Let the proxy pass them through;
+a second, stricter policy added by the proxy applies on top and can
+break the web UI.
+
 ### ingress-nginx
 
 ```yaml

@@ -107,11 +107,10 @@ func (h *RecordingsHandler) Download(c *gin.Context) {
 		return
 	}
 	filename := cast.Filename()
-	if c.Query("download") == "1" {
-		c.Header("Content-Disposition", `attachment; filename="`+filename+`"`)
-	} else {
-		c.Header("Content-Disposition", `inline; filename="`+filename+`"`)
-	}
+	// Always an attachment: the player fetches the cast, which the
+	// header does not affect, and a browser opening the URL saves the
+	// file instead of rendering it. download=1 is still accepted.
+	c.Header("Content-Disposition", fileAttachment(filename))
 	// asciinema v2 is JSON Lines; advertise it as text. Players that
 	// fetch via Range still work because http.ServeContent honours it,
 	// and a range is one ranged read of the store.

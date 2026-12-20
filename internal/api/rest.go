@@ -30,6 +30,7 @@ func CreateRESTfulAPIServer() *gin.Engine {
 	// NoRoute fallback) is counted under its route template.
 	engine.Use(metrics.GinMiddleware())
 	engine.Use(TracingMiddleware())
+	engine.Use(SecurityHeaders())
 
 	engine.Use(cors.New(cors.Config{
 		AllowOrigins:  []string{"*"},
