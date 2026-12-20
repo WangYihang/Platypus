@@ -55,6 +55,9 @@ type DB struct {
 	// close (open terminal recordings, agent sessions) are stamped with
 	// it. Empty on a single server. Set once at startup.
 	ReplicaID string
+	// formatGate decides when a new on-disk format may be written
+	// (#484); nil on a single server. See formats.go.
+	formatGate FormatGate
 }
 
 // memDBCounter gives each ":memory:" Open() call a process-unique name so

@@ -48,6 +48,10 @@ type Config struct {
 	Secret []byte
 	// Version is this build's version, published in the heartbeat.
 	Version string
+	// Formats are the on-disk formats this replica reads, published in
+	// the heartbeat (#484); nil means storage.ReadableFormats(). Tests
+	// set an empty list to play an older version.
+	Formats []string
 	// Heartbeat is how often the heartbeat row is refreshed.
 	Heartbeat time.Duration
 	// Liveness is how old a heartbeat may be before its replica counts
@@ -82,6 +86,9 @@ func (c Config) withDefaults() Config {
 	}
 	if c.Logger == nil {
 		c.Logger = slog.Default()
+	}
+	if c.Formats == nil {
+		c.Formats = storage.ReadableFormats()
 	}
 	return c
 }
@@ -119,6 +126,11 @@ type Node struct {
 	moving map[string]moveEntry
 
 	transport *http.Transport
+
+	// formats caches the live replicas' rows for FormatReady.
+	formatsMu   sync.Mutex
+	formatsLive []storage.Replica
+	formatsAt   time.Time
 }
 
 // remoteTTL bounds how stale the presence snapshot may be; a bus
@@ -151,6 +163,7 @@ func New(db *storage.DB, links *core.AgentLinkService, bus Bus, cfg Config) (*No
 	}
 	n.pool = newPool(n)
 	n.elector = NewElector(db, LeaderLease, n.Holder(), cfg.LeaseTTL, cfg.Logger)
+	db.SetFormatGate(n.FormatReady)
 	return n, nil
 }
 
@@ -244,6 +257,7 @@ func (n *Node) heartbeat(ctx context.Context) error {
 	return n.db.Replicas().Heartbeat(ctx, storage.Replica{
 		ID: n.cfg.ReplicaID, BootID: n.bootID, Addr: n.cfg.Advertise, Version: n.cfg.Version,
 		ProtoVersion: ProtoVersion, Draining: n.draining.Load(), StartedAt: n.started, HeartbeatAt: now,
+		Formats: n.cfg.Formats,
 	})
 }
 

@@ -89,6 +89,19 @@ rule**: release N adds the new shape (expand), a later release removes the
 old one (contract), and an upgrade across a contract migration needs every
 older server stopped first. See [upgrading](upgrading.md#the-two-release-rule).
 
+The same holds for what goes **into** the columns: a new on-disk format
+(a compressed payload, a new encoding) is written only after every
+replica can read it. A replica advertises the formats it reads in its
+`server_replicas` row (`formats`, trusted only from the boot that wrote
+it, `formats_boot_id`). A writer asks `DB.FormatReady(ctx, format)` and
+keeps the old format until every live replica lists the new one; a
+single server (no `--cluster`) has no gate and switches at once. Readers
+accept both formats for good. To add one: name it in
+`internal/storage/formats.go`, list it in `ReadableFormats` in the
+release that learns to read it, and gate the writer on `FormatReady`.
+The first user is the compressed environment snapshot (#465, #484).
+See [upgrading](upgrading.md#new-on-disk-formats).
+
 Migrations run once: the whole run, including reading the current version,
 happens in one transaction holding the write lock (a PostgreSQL advisory
 lock, `BEGIN IMMEDIATE` on SQLite). Replicas that start together wait for

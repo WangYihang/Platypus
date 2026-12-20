@@ -179,6 +179,25 @@ migration 52 may run on the schema once it is applied. Without
 `requires=` it is the contract migration's own version. Contributor
 rules are in [database](database.md#migrations-and-the-expandcontract-rule).
 
+## New on-disk formats
+
+A new on-disk format (a compressed column, a new payload encoding) is
+written only after every replica can read it. Each replica advertises
+the formats it reads in its heartbeat row; a writer keeps the format
+every replica knows until all live replicas list the new one. With
+several replicas that is once the last replica of the previous release
+has stopped, a few seconds after the rollout finishes; nothing needs to
+be done by hand. A single server switches at once. Readers keep
+accepting both formats, so rows written before the switch stay
+readable.
+
+So a canary partition can be rolled back like any expand-only release:
+while an old replica runs, nothing it cannot read is written. Once the
+rollout has finished, rows in the new format exist; going back to the
+older release after that means restoring the backup. Formats switched
+this way so far: compressed environment snapshots
+([host inventory](host-inventory.md#storage-lifecycle)).
+
 ## Version skew
 
 During a rollout, and while a canary partition holds, replicas of two

@@ -410,6 +410,39 @@ func openRUTerminal(t *testing.T, b *ruBackend, path, token, agentID string) <-c
 	return closed
 }
 
+// ruEnvSnapshot stores a large environment snapshot through writer, as
+// an inventory collection does, and reads it back through reader the
+// way the previous release does: the payload column as plain JSON, the
+// encoding column unknown. With wantEncoding "" that read must work;
+// it reports whether the row was written with wantEncoding.
+func ruEnvSnapshot(t *testing.T, writer, reader *ruBackend, hostID, projectID, wantEncoding string) bool {
+	t.Helper()
+	ctx := context.Background()
+	now := time.Now().UTC()
+	payload, _ := json.Marshal(map[string]any{
+		"collected_at_unix": now.UnixNano(),
+		"processes":         []map[string]string{{"PATH": strings.Repeat("/usr/local/bin:", 64)}},
+	})
+	if err := writer.db.EnvSnapshots().Save(ctx, &storage.EnvSnapshot{
+		HostID: hostID, ProjectID: projectID, CollectedAtUnix: now.Unix(), UpdatedAtUnix: now.Unix(), Payload: payload,
+	}); err != nil {
+		t.Fatalf("%s: save env snapshot: %v", writer.id, err)
+	}
+	var stored, encoding string
+	if err := reader.db.QueryRowContext(ctx, `SELECT payload, payload_encoding FROM host_env_snapshots WHERE host_id = ?`,
+		hostID).Scan(&stored, &encoding); err != nil {
+		t.Fatalf("%s: read env snapshot: %v", reader.id, err)
+	}
+	if wantEncoding == "" && (!json.Valid([]byte(stored)) || stored != string(payload)) {
+		t.Fatalf("%s cannot read the snapshot %s wrote mid-rollout (encoding %q)", reader.id, writer.id, encoding)
+	}
+	got, err := reader.db.EnvSnapshots().Get(ctx, hostID)
+	if err != nil || string(got.Payload) != string(payload) {
+		t.Fatalf("%s: snapshot did not round-trip: %v", reader.id, err)
+	}
+	return encoding == wantEncoding
+}
+
 // applyExpandMigration is what the new version's migration runner does
 // on its first start: one additive migration past what this build
 // knows. The old replicas must stay ready on it.
@@ -449,6 +482,7 @@ func TestRollingUpgrade(t *testing.T) {
 	}
 	lb := &ruLB{backends: map[string]*ruBackend{}}
 	ids := make([]string, ruReplicas)
+	c.startOld = true // the release being replaced
 	for i := range ids {
 		ids[i] = "platypus-" + strconv.Itoa(i)
 		b := &ruBackend{itReplica: c.start(ids[i])}
@@ -554,6 +588,7 @@ func TestRollingUpgrade(t *testing.T) {
 	// Highest ordinal first, as a StatefulSet rolls; each successor must
 	// be ready before the next replica goes (OrderedReady). The first
 	// successor is the new version and migrates first.
+	c.startOld = false
 	started := time.Now()
 	for i := len(ids) - 1; i >= 0; i-- {
 		var before func()
@@ -568,7 +603,19 @@ func TestRollingUpgrade(t *testing.T) {
 			}
 		}
 		itEventually(t, 10*time.Second, "every agent back online", allOnline)
+		if i == len(ids)-1 {
+			// Mid-rollout: a snapshot the new replica writes is one the
+			// old replicas read (#484).
+			if !ruEnvSnapshot(t, lb.get(ids[i]), lb.get(ids[0]), hostIDs[agents[0].id], proj.ID, "") {
+				t.Fatal("the new replica wrote a compressed snapshot while old replicas run")
+			}
+		}
 	}
+	// Every replica reads compressed snapshots now: the writers switch
+	// once their view of the live replicas catches up.
+	itEventually(t, 5*time.Second, "compressed snapshots after the rollout", func() bool {
+		return ruEnvSnapshot(t, lb.get(ids[0]), lb.get(ids[1]), hostIDs[agents[1].id], proj.ID, "gzip+base64")
+	})
 	select {
 	case ce := <-termClosed:
 		if ce.Code != drain.CloseCode || ce.Reason != drain.CloseReason {

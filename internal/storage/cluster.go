@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 	"time"
 )
 
@@ -25,6 +26,10 @@ type Replica struct {
 	Draining     bool
 	StartedAt    time.Time
 	HeartbeatAt  time.Time
+	// Formats lists the on-disk formats the replica reads (#484). Read
+	// back only when the replica's current boot wrote it: a row last
+	// refreshed by an older server reads as none.
+	Formats []string
 }
 
 // ReplicasRepo reads and writes server_replicas.
@@ -37,15 +42,17 @@ func (db *DB) Replicas() *ReplicasRepo { return &ReplicasRepo{db: db.DB} }
 func (r *ReplicasRepo) Heartbeat(ctx context.Context, rep Replica) error {
 	_, err := r.db.ExecContext(ctx, `
 		INSERT INTO server_replicas
-		  (id, boot_id, addr, version, proto_version, draining, started_at, heartbeat_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+		  (id, boot_id, addr, version, proto_version, draining, started_at, heartbeat_at,
+		   formats, formats_boot_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET
 		  boot_id = excluded.boot_id, addr = excluded.addr,
 		  version = excluded.version, proto_version = excluded.proto_version,
 		  draining = excluded.draining, started_at = excluded.started_at,
-		  heartbeat_at = excluded.heartbeat_at`,
+		  heartbeat_at = excluded.heartbeat_at,
+		  formats = excluded.formats, formats_boot_id = excluded.formats_boot_id`,
 		rep.ID, rep.BootID, rep.Addr, rep.Version, rep.ProtoVersion, rep.Draining,
-		rep.StartedAt.UTC(), rep.HeartbeatAt.UTC())
+		rep.StartedAt.UTC(), rep.HeartbeatAt.UTC(), strings.Join(rep.Formats, ","), rep.BootID)
 	return err
 }
 
@@ -85,7 +92,7 @@ func (r *ReplicasRepo) DeleteDead(ctx context.Context, before time.Time) ([]stri
 
 func (r *ReplicasRepo) list(ctx context.Context, where string, args ...any) ([]Replica, error) {
 	// where is a literal clause from this file; values are bound via args.
-	q := `SELECT id, boot_id, addr, version, proto_version, draining, started_at, heartbeat_at FROM server_replicas ` + where //nolint:gosec // G202: literal clause
+	q := `SELECT id, boot_id, addr, version, proto_version, draining, started_at, heartbeat_at, formats, formats_boot_id FROM server_replicas ` + where //nolint:gosec // G202: literal clause
 	rows, err := r.db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err
@@ -93,10 +100,16 @@ func (r *ReplicasRepo) list(ctx context.Context, where string, args ...any) ([]R
 	defer func() { _ = rows.Close() }()
 	var out []Replica
 	for rows.Next() {
-		var rep Replica
+		var (
+			rep                    Replica
+			formats, formatsBootID string
+		)
 		if err := rows.Scan(&rep.ID, &rep.BootID, &rep.Addr, &rep.Version, &rep.ProtoVersion,
-			&rep.Draining, &rep.StartedAt, &rep.HeartbeatAt); err != nil {
+			&rep.Draining, &rep.StartedAt, &rep.HeartbeatAt, &formats, &formatsBootID); err != nil {
 			return nil, err
+		}
+		if formats != "" && formatsBootID == rep.BootID {
+			rep.Formats = strings.Split(formats, ",")
 		}
 		out = append(out, rep)
 	}

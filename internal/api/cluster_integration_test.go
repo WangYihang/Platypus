@@ -65,6 +65,9 @@ type itCluster struct {
 	leaders sync.Map // replica id -> bool (leading now)
 	// runner, when set, runs resumable jobs on the elected replica.
 	runner *resumable.Config
+	// startOld, when set, starts replicas as the previous release: they
+	// advertise none of the gated on-disk formats (#484).
+	startOld bool
 }
 
 func (c *itCluster) start(id string) *itReplica {
@@ -94,9 +97,13 @@ func (c *itCluster) start(id string) *itReplica {
 	case <-time.After(10 * time.Second):
 		t.Fatalf("%s: bus not ready", id)
 	}
+	var formats []string // this build's
+	if c.startOld {
+		formats = []string{}
+	}
 	r.node, err = cluster.New(db, r.links, bus, cluster.Config{
 		ReplicaID: id, Listen: addr, Advertise: addr, Secret: c.secret,
-		Heartbeat: itHeartbeat, LeaseTTL: itLeaseTTL, BootID: boot, Logger: logger,
+		Heartbeat: itHeartbeat, LeaseTTL: itLeaseTTL, BootID: boot, Logger: logger, Formats: formats,
 	})
 	if err != nil {
 		t.Fatal(err)

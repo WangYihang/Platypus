@@ -44,15 +44,19 @@ const (
 )
 
 func (db *DB) EnvSnapshots() *EnvSnapshotRepo {
-	return &EnvSnapshotRepo{db: db.DB}
+	return &EnvSnapshotRepo{db: db.DB, formatReady: db.FormatReady}
 }
 
 type EnvSnapshotRepo struct {
-	db *sql.DB
+	db          *sql.DB
+	formatReady FormatGate
 }
 
-func encodeEnvPayload(raw []byte) (string, string, error) {
-	if len(raw) < envCompressMin {
+// encodeEnvPayload stores raw compressed when it is large enough and
+// compress is set: every server sharing the database reads the
+// compressed format (#484). Otherwise it is stored as plain JSON.
+func encodeEnvPayload(raw []byte, compress bool) (string, string, error) {
+	if !compress || len(raw) < envCompressMin {
 		return string(raw), envEncodingPlain, nil
 	}
 	var buf bytes.Buffer
@@ -116,7 +120,8 @@ func (r *EnvSnapshotRepo) Save(ctx context.Context, snapshot *EnvSnapshot) error
 			return nil
 		}
 	}
-	payload, encoding, err := encodeEnvPayload(snapshot.Payload)
+	compress := len(snapshot.Payload) >= envCompressMin && r.formatReady(ctx, FormatEnvGzip)
+	payload, encoding, err := encodeEnvPayload(snapshot.Payload, compress)
 	if err != nil {
 		return fmt.Errorf("host_env_snapshots: compress: %w", err)
 	}

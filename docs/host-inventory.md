@@ -180,10 +180,13 @@ The GC publishes `platypus_inventory_stored_rows`,
 `platypus_inventory_gc_deleted_total`
 ([metrics](observability.md#server-metrics)).
 
-Upgrading: during a rolling upgrade, a server older than this release
-cannot read a compressed snapshot and shows that host's environment as
-unavailable until it is upgraded or the host is collected again by the
-old server.
+Upgrading: a server older than this release cannot read a compressed
+snapshot, so during a rolling upgrade the new replicas keep writing
+plain JSON until every live replica runs this release or later; then
+they switch to compressed snapshots on their own (see
+[upgrading](upgrading.md#new-on-disk-formats)). A single server
+switches at once. Rows written plain stay plain until their content
+changes.
 
 ## Limitations
 

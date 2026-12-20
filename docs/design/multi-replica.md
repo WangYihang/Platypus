@@ -51,7 +51,7 @@ and `sessions`.
 
 | Table | Rows |
 |---|---|
-| `server_replicas` | One per replica: id, boot id (random per process), advertise address, version, protocol version, draining flag and `heartbeat_at`. The heartbeat runs every 2 s. A replica counts as live while its heartbeat is less than 10 s old (5 heartbeats). |
+| `server_replicas` | One per replica: id, boot id (random per process), advertise address, version, protocol version, draining flag, the on-disk formats it reads (`formats`, see [upgrading](../upgrading.md#new-on-disk-formats)) and `heartbeat_at`. The heartbeat runs every 2 s. A replica counts as live while its heartbeat is less than 10 s old (5 heartbeats). |
 | `agent_link_presence` | One per connected agent: the replica holding the link, the link session id and `connected_at`. Written when an agent registers and removed when it disconnects. |
 | `cluster_leases` | Named leases: holder (`replica-id/boot-id`), epoch and expiry. |
 | `ws_tickets` | WebSocket tickets (SHA-256 of the ticket), so a ticket minted on one replica opens a socket on another. |
