@@ -73,8 +73,10 @@ func (s *Service) replaceHost(ctx context.Context, c *Call, req *ReplaceHostRequ
 	c.setTarget("host", res.Host.ID, res.Host.Hostname)
 	c.setMeta("old_agent_id", res.OldAgentID)
 	c.setMeta("revoked_certs", res.RevokedCerts)
+	// The old agent's certificates are revoked: end its live link on
+	// whichever replica holds it (the agent.revoked bus event).
 	if res.OldAgentID != "" && s.links != nil {
-		s.links.CloseIfConnectedBefore(res.OldAgentID, time.Now().Add(time.Second))
+		s.links.RevokeAgent(res.OldAgentID)
 	}
 	return &HostReplaced{Host: res.Host, RemovedHostID: res.RemovedHostID, RevokedCerts: res.RevokedCerts}, nil
 }

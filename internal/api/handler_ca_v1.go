@@ -8,6 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/pki"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -18,11 +19,21 @@ import (
 // over the PKI operations (projects:pki). PKI is optional; without
 // `PLATYPUS_CA_KEK` the signing endpoints answer 503.
 type CAHandler struct {
-	ops *operations.Service
+	ops  *operations.Service
+	deps operations.Deps
 }
 
 func NewCAHandler(db *storage.DB, svc *pki.Service) *CAHandler {
-	return &CAHandler{ops: operations.New(operations.Deps{DB: db, PKI: svc})}
+	deps := operations.Deps{DB: db, PKI: svc}
+	return &CAHandler{deps: deps, ops: operations.New(deps)}
+}
+
+// WithAgentLinks lets revoking a certificate end the live links that
+// proved it, on every replica.
+func (h *CAHandler) WithAgentLinks(links *core.AgentLinkService) *CAHandler {
+	h.deps.Links = links
+	h.ops = operations.New(h.deps)
+	return h
 }
 
 // --- Response shapes ------------------------------------------------

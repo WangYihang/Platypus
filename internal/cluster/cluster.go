@@ -229,6 +229,7 @@ func (n *Node) Start(ctx context.Context) error {
 		go func() { _ = n.httpSrv.Serve(n.httpLn) }()
 	}
 	n.bus.Subscribe(TopicAgentRegistered, n.onAgentRegistered)
+	n.bus.Subscribe(TopicAgentRevoked, n.onAgentRevoked)
 	n.bus.Subscribe(TopicAgentsMoving, n.onAgentsMoving)
 	n.bus.Subscribe(TopicAgentsMovingQuery, n.onMovingQuery)
 	n.bus.OnResync(n.invalidateRemote)
@@ -328,6 +329,44 @@ func (n *Node) onAgentRegistered(raw json.RawMessage) {
 	n.landed(ev.AgentID)
 	if ev.ReplicaID != n.cfg.ReplicaID && !ev.ConnectedAt.IsZero() {
 		n.links.CloseIfConnectedBefore(ev.AgentID, ev.ConnectedAt)
+	}
+}
+
+// agentRevoked is a revocation another replica relays: an agent whose
+// links must end (Serial 0), or one certificate.
+type agentRevoked struct {
+	AgentID   string `json:"agent_id,omitempty"`
+	ProjectID string `json:"project_id,omitempty"`
+	Serial    int64  `json:"serial,omitempty"`
+}
+
+// AgentRevoked implements core.RevocationRelay.
+func (n *Node) AgentRevoked(agentID string) {
+	n.bus.Publish(TopicAgentRevoked, agentRevoked{AgentID: agentID})
+}
+
+// CertRevoked implements core.RevocationRelay.
+func (n *Node) CertRevoked(projectID string, serial int64, agentID string) {
+	n.bus.Publish(TopicAgentRevoked, agentRevoked{AgentID: agentID, ProjectID: projectID, Serial: serial})
+}
+
+// onAgentRevoked closes this replica's links a revocation on another
+// replica ended.
+func (n *Node) onAgentRevoked(raw json.RawMessage) {
+	var ev agentRevoked
+	if json.Unmarshal(raw, &ev) != nil {
+		return
+	}
+	var closed int
+	switch {
+	case ev.Serial != 0 && ev.ProjectID != "":
+		closed = n.links.CloseCertLocal(ev.ProjectID, ev.Serial, ev.AgentID)
+	case ev.AgentID != "":
+		closed = n.links.CloseAgentLocal(ev.AgentID)
+	}
+	if closed > 0 {
+		n.logger.Info("cluster: closed revoked agent links", "agent_id", ev.AgentID,
+			"project_id", ev.ProjectID, "serial", ev.Serial, "links", closed)
 	}
 }
 

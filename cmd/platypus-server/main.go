@@ -242,6 +242,10 @@ func main() {
 		os.Exit(1)
 	}
 
+	// Every replica re-checks the agent links it holds, the backstop
+	// behind the revocations relayed at once.
+	go operations.RunLinkRecheck(ctx, db, agentLinkSvc, operations.LinkRecheckInterval)
+
 	// Singleton work runs on the elected replica only (#425); on a
 	// single server the elector always leads.
 	cl.elector.Add("activity-reaper", activity.NewReaper(db, settingsReg, log.L).Run)
@@ -590,7 +594,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		WithSystemBundle(systemBundle).
 		WithLogHub(logHub)
 	activitiesH := api.NewActivitiesHandler(db)
-	caH := api.NewCAHandler(db, pkiSvc)
+	caH := api.NewCAHandler(db, pkiSvc).WithAgentLinks(agentLinkSvc)
 	topologyH := api.NewTopologyHandler(db).WithAgentLinks(agentLinkSvc)
 	rbac := api.NewRBAC(db, tokenVerifier)
 

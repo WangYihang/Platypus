@@ -204,6 +204,10 @@ func (h *AgentLinkHandler) Handle(c *gin.Context) {
 	if err != nil || conn == nil || accepted == nil || welcome.Status != link.WelcomeOK {
 		return
 	}
+	// Remember what the link was let in with, so revoking the
+	// certificate or rejecting the host ends it (and the periodic
+	// re-check finds it).
+	defer accepted.Track(conn, peer.Hello.Cert)()
 	accepted.Serve(c.Request.Context(), conn, operations.AgentLinkPeer{
 		RemoteAddr:  c.Request.RemoteAddr,
 		ClientIP:    c.ClientIP(),

@@ -80,6 +80,15 @@ Link handshake payloads:
   `denied` stop the agent for good. `server_keys` lists the keys the
   agent should pin from now on (primary first).
 
+These checks are not only made at connect. Revoking the certificate a
+link proved, rejecting its host or archiving it closes the live link at
+once, on whichever replica holds it (the `agent.revoked` bus event),
+and every replica re-checks the links it holds every 2 minutes
+(`operations.RunLinkRecheck`): a link whose certificate is revoked or
+no longer on record, or whose host is rejected or archived, is closed.
+A certificate that merely expires keeps its link until the agent
+reconnects.
+
 ## Host records and approval
 
 Each enrolled agent gets its own certificate, with a fresh agent id, and
@@ -111,9 +120,8 @@ matches host X"). The admin decides, with `hosts:manage`:
   that reinstalled its agent: the new agent takes over X's row, so X's
   id, name, tags, history and recordings stay with it; X is approved
   (and un-archived); the pending row is removed; every certificate of
-  X's old agent is revoked and its link on the serving replica closed
-  (a link it holds on another replica stays up until it drops, but no
-  request reaches it any more, and it cannot reconnect). The decision is
+  X's old agent is revoked and its live link closed, on whichever
+  replica holds it (it cannot reconnect). The decision is
   audited as `host.replace`.
 * **Reject** as for any pending host.
 

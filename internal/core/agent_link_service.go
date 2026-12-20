@@ -34,6 +34,11 @@ type AgentLinkService struct {
 	// whose link another replica holds.
 	presence LinkPresence
 	remote   RemoteLinks
+
+	// tracked are the credentials live links were let in with
+	// (agent_link_revoke.go), by a per-link id.
+	tracked   map[uint64]*trackedLink
+	trackedID uint64
 }
 
 // LinkPresence hears this replica's link registrations (#425).

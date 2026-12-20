@@ -38,6 +38,7 @@ const (
 	TopicResumableWake      = "resumable.wake"
 	TopicResumableCancel    = "resumable.cancel"
 	TopicAgentRegistered    = "agent.registered"
+	TopicAgentRevoked       = "agent.revoked"
 	TopicAgentsMoving       = "agents.moving"
 	TopicAgentsMovingQuery  = "agents.moving.query"
 	TopicLogForwardLevel    = "logfwd.level"

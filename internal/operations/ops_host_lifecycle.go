@@ -116,8 +116,22 @@ func (s *Service) approveHost(ctx context.Context, c *Call, req *HostDecisionReq
 	return &Done{}, s.decide(ctx, c, req, "approve", s.db.Hosts().Approve)
 }
 
+// rejectHost refuses the host and ends its live link, on whichever
+// replica holds it: a rejected agent is refused at its next connect,
+// and must not keep the one it has.
 func (s *Service) rejectHost(ctx context.Context, c *Call, req *HostDecisionRequest) (*Done, error) {
-	return &Done{}, s.decide(ctx, c, req, "reject", s.db.Hosts().Reject)
+	if err := s.decide(ctx, c, req, "reject", s.db.Hosts().Reject); err != nil {
+		return nil, err
+	}
+	s.endHostLinks(c.Host)
+	return &Done{}, nil
+}
+
+// endHostLinks closes the live links of h's agent on every replica.
+func (s *Service) endHostLinks(h *storage.Host) {
+	if s.links != nil && h != nil && h.AgentID != "" {
+		s.links.RevokeAgent(h.AgentID)
+	}
 }
 
 // archiveHost soft-deletes the host: it leaves the fleet list and the
@@ -136,6 +150,7 @@ func (s *Service) archiveHost(ctx context.Context, c *Call, req *HostDecisionReq
 			log.Warn("hosts: archive %s: cancel jobs: %v", c.Host.ID, err)
 		}
 	}
+	s.endHostLinks(c.Host)
 	return &Done{}, nil
 }
 

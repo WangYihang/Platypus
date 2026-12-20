@@ -128,7 +128,22 @@ func (s *Service) revokeCert(ctx context.Context, c *Call, req *RevokeCertReques
 	if err != nil {
 		return nil, &Error{Kind: KindInternal, Msg: "revoke cert", Err: err}
 	}
+	s.endCertLinks(ctx, req.Project, req.Serial)
 	return &Done{}, nil
+}
+
+// endCertLinks closes the live links that proved the revoked
+// certificate, on every replica: the revocation must not wait for the
+// agent to reconnect.
+func (s *Service) endCertLinks(ctx context.Context, project string, serial int64) {
+	if s.links == nil {
+		return
+	}
+	var agentID string
+	if row, err := s.db.IssuedCerts().Get(ctx, project, serial); err == nil {
+		agentID = row.AgentID
+	}
+	s.links.RevokeCert(project, serial, agentID)
 }
 
 func (s *Service) buildCRL(ctx context.Context, _ *Call, req *ProjectRequest) (*CRL, error) {

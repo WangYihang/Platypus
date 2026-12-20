@@ -158,6 +158,7 @@ was down. On a single server the bus is `LocalBus` and does nothing.
 | `resumable.wake`, `resumable.cancel` | the job runner (new or woken jobs, cancels) | `Runner.Nudge`, `Runner.AbortLocal` on the leader |
 | `logfwd.level` | a project's log-forwarding level change | pushed to the agents this replica holds |
 | `agent.registered` | an agent link registering | presence snapshot refresh and closing a superseded link |
+| `agent.revoked` | revoking a certificate, rejecting or archiving a host (`AgentLinkService.RevokeCert` / `RevokeAgent`) | `CloseCertLocal` / `CloseAgentLocal`: the links this replica holds for that certificate or agent are closed |
 
 On resync, every cached token and setting is dropped. They are read
 again from the database on next use, so a missed revocation is never
