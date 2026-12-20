@@ -63,4 +63,3 @@ func TestPrepareInstallTokenTrimsWhitespace(t *testing.T) {
 		t.Fatalf("Token = %q, want %q", opts.Token, tok)
 	}
 }
-

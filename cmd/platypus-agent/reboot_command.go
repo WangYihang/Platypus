@@ -91,7 +91,7 @@ func rebootTLSFlags(logger *slog.Logger, opts *options.Options, identityDir stri
 
 func writeFileAtomic0600(path string, data []byte) error {
 	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+	if err := os.WriteFile(tmp, data, 0o600); err != nil { //nolint:gosec // G703: path is the agent's own identity dir, not user input
 		return err
 	}
 	if err := os.Rename(tmp, path); err != nil {
