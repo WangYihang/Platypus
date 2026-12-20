@@ -40,6 +40,7 @@ func (o *Options) Check() error {
 		o.validateReleaseURL,
 		o.validateDurations,
 		o.validateAgentHostnames,
+		o.validateTrustedProxies,
 		o.validateProfiling,
 		o.validateObjects,
 		o.validateCluster,
@@ -227,6 +228,27 @@ func (o *Options) validateDurations() error {
 		return fmt.Errorf("--resumable-pause (PLATYPUS_RESUMABLE_PAUSE) %s: must not be negative", o.ResumablePause)
 	}
 	return nil
+}
+
+// validateTrustedProxies accepts IP addresses and CIDR ranges, and
+// refuses a range that trusts every address.
+func (o *Options) validateTrustedProxies() error {
+	var errs []error
+	for _, p := range o.TrustedProxies {
+		p = strings.TrimSpace(p)
+		if ip := net.ParseIP(p); ip != nil {
+			continue
+		}
+		_, n, err := net.ParseCIDR(p)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("--trusted-proxy (PLATYPUS_TRUSTED_PROXIES) %q: not an IP address or CIDR range; example: 10.0.0.0/8", p))
+			continue
+		}
+		if ones, _ := n.Mask.Size(); ones == 0 {
+			errs = append(errs, fmt.Errorf("--trusted-proxy (PLATYPUS_TRUSTED_PROXIES) %q trusts every address, so any client could set its own address; name the proxies' range instead", p))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // validateAgentHostnames accepts bare hostnames or IP literals: no

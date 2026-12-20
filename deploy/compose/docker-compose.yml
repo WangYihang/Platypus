@@ -55,6 +55,10 @@ services:
       PLATYPUS_EXTERNAL_ADDR: ${PLATYPUS_EXTERNAL_ADDR:-localhost:9443}
       PLATYPUS_AGENT_HOSTNAMES: ${PLATYPUS_AGENT_HOSTNAMES:-}
       PLATYPUS_LISTEN: 0.0.0.0:9443
+      # Proxies whose X-Forwarded-For names the client (comma-separated
+      # IPs or CIDRs). Empty trusts none. With the proxy profile, set it
+      # to Caddy's address on the compose network (docs/deploy-compose.md).
+      PLATYPUS_TRUSTED_PROXIES: ${PLATYPUS_TRUSTED_PROXIES:-}
       PLATYPUS_METRICS_LISTEN: 0.0.0.0:9464
       PLATYPUS_DATA_DIR: /app/data
       # Server database. Empty keeps the single-file SQLite store on the

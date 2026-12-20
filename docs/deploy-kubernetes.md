@@ -108,6 +108,7 @@ unknown keys and wrong types. The main values:
 | `agentHostnames` | `[]` | Other names agents may dial (`--agent-hostname`). |
 | `image.repository`, `image.tag`, `image.digest` | `ghcr.io/wangyihang/platypus-server`, the chart's `appVersion` | |
 | `server.listenPlain` | `auto` | Plain HTTP behind an Ingress or HTTPRoute, the server's own TLS otherwise. See [TLS termination](#tls-termination). |
+| `server.trustedProxies` | `auto` | Proxies whose `X-Forwarded-For` names the client (`--trusted-proxy`). See [Client addresses](#client-addresses). |
 | `config` | `{log-level: info}` | The server's [config file](configuration.md), e.g. `plugin-index`, `release-url`, `llm-base-url`. |
 | `kek.existingSecret`, `kek.secretKey` | `""`, `ca.kek` | The KEK Secret. |
 | `secrets.existingSecret`, `secrets.llmApiKey`, `secrets.pyroscopePassword` | | Other secret settings. |
@@ -182,6 +183,28 @@ backend speaks HTTPS and that it should not verify the certificate
   the chart names it. It also needs a ServersTransport with
   `insecureSkipVerify`, or the CA.
 * Gateway API: a BackendTLSPolicy.
+
+### Client addresses
+
+The server records the client's address in the audit log and keys its
+login throttle on it. It reads `X-Forwarded-For` only from the proxies
+`--trusted-proxy` names, and ignores it from anyone else. With
+`server.trustedProxies: auto` the chart trusts the private address
+ranges (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`,
+`100.64.0.0/10`, `fc00::/7`) when the Ingress or HTTPRoute is enabled,
+because the controller connects from a pod or node address, and no
+proxy otherwise. Any pod in a trusted range can claim any client
+address, so narrow the list to your controller's pod range where you
+know it, and keep `networkPolicy.ingressFrom` to the controller's
+namespace:
+
+```yaml
+server:
+  trustedProxies: [10.42.0.0/16]
+```
+
+`[]` trusts no proxy: every request then appears to come from the
+controller.
 
 ### ingress-nginx
 

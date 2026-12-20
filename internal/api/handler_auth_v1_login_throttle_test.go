@@ -1,7 +1,9 @@
 package api
 
 import (
+	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -116,5 +118,31 @@ func TestLogin_UnknownUser_TimingFlat(t *testing.T) {
 				"timing oracle (the dummy bcrypt isn't running)",
 			elapsed,
 		)
+	}
+}
+
+// Rotating the client address does not escape the throttle: the
+// per-username backoff refuses further guesses for the account however
+// many addresses they come from.
+func TestLogin_RotatingAddressesStillThrottled(t *testing.T) {
+	r, _ := authTestSetup(t)
+	jsonReq(t, r, "POST", "/api/v1/auth/bootstrap", map[string]string{
+		"secret": bootstrapSecret, "username": "alice", "password": "hunter2",
+	})
+	codes := map[int]int{}
+	for i := 0; i < 50; i++ {
+		body := strings.NewReader(`{"username":"alice","password":"wrong"}`)
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", body)
+		req.Header.Set("Content-Type", "application/json")
+		req.RemoteAddr = fmt.Sprintf("198.51.%d.%d:4000", i/250, i%250)
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		codes[w.Code]++
+	}
+	if codes[http.StatusUnauthorized] > userFreeFailures+1 {
+		t.Errorf("%d guesses were checked from rotating addresses, want at most %d", codes[http.StatusUnauthorized], userFreeFailures+1)
+	}
+	if codes[http.StatusTooManyRequests] == 0 {
+		t.Errorf("throttle never engaged: %v", codes)
 	}
 }

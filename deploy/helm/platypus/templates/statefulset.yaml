@@ -80,6 +80,10 @@ spec:
             - name: PLATYPUS_LISTEN_PLAIN
               value: "1"
             {{- end }}
+            {{- with include "platypus.trustedProxies" . }}
+            - name: PLATYPUS_TRUSTED_PROXIES
+              value: {{ . | quote }}
+            {{- end }}
             - name: PLATYPUS_METRICS_LISTEN
               value: "0.0.0.0:{{ .Values.server.opsPort }}"
             - name: PLATYPUS_DATA_DIR

@@ -15,10 +15,16 @@ import (
 // metrics and CORS middleware.
 // Routes are registered separately via RegisterWebSocketRoutes and
 // RegisterV1Routes — both wired up by the caller.
+//
+// The engine trusts no proxy: c.ClientIP() is the TCP peer, whatever
+// X-Forwarded-For says, until SetTrustedProxies names the proxies in
+// front of the server.
 func CreateRESTfulAPIServer() *gin.Engine {
 	gin.SetMode(gin.ReleaseMode)
 	gin.DefaultWriter = io.Discard
 	engine := gin.Default()
+	// nil cannot fail: it only clears gin's trust-everyone default.
+	_ = engine.SetTrustedProxies(nil)
 
 	// First, so every request (including CORS preflights and the
 	// NoRoute fallback) is counted under its route template.
@@ -46,4 +52,15 @@ func RegisterProbeRoutes(engine *gin.Engine, probes *ops.Probes) {
 	engine.GET(ops.PathLivez, live)
 	engine.GET(ops.PathHealthz, live)
 	engine.GET(ops.PathReadyz, gin.WrapH(probes))
+}
+
+// SetTrustedProxies makes c.ClientIP() read the client address from
+// X-Forwarded-For / X-Real-IP, but only on requests whose TCP peer is
+// one of proxies (IP addresses or CIDR ranges, --trusted-proxy).
+// Empty trusts no proxy.
+func SetTrustedProxies(engine *gin.Engine, proxies []string) error {
+	if len(proxies) == 0 {
+		return engine.SetTrustedProxies(nil)
+	}
+	return engine.SetTrustedProxies(proxies)
 }

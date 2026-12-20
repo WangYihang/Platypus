@@ -77,6 +77,8 @@ type Options struct {
 
 	ShutdownGrace time.Duration `name:"shutdown-grace" env:"PLATYPUS_SHUTDOWN_GRACE" default:"20s" placeholder:"DURATION" help:"On SIGTERM the server drains: /readyz answers 503 at once, new agent links are refused, agent links are handed over (to the other replicas with --cluster), and in-flight requests, terminals and transfers get this long to finish before they are closed with a \"connection moved\" reason. Keep it below the orchestrator's kill timeout (Kubernetes terminationGracePeriodSeconds, Docker stop timeout) minus about 15 s. See docs/upgrading.md."`
 
+	TrustedProxies []string `name:"trusted-proxy" env:"PLATYPUS_TRUSTED_PROXIES" placeholder:"CIDR" help:"Reverse proxies (IP or CIDR, e.g. 10.0.0.0/8) whose X-Forwarded-For / X-Real-IP headers name the client. The client address drives the login throttle, audit rows and enrollment records. Empty (the default) trusts no proxy: the address of the TCP peer is the client, and forwarded headers are ignored. Set it to the address range of your Ingress controller or load balancer, never to 0.0.0.0/0. Repeatable; comma-separated in the environment."`
+
 	AgentHostnames []string `name:"agent-hostname" env:"PLATYPUS_AGENT_HOSTNAMES" placeholder:"HOST" help:"Extra hostnames agents may use to reach this server, besides the host of --external-addr and the loopback names. Agents bind the hostname they dial into the link handshake, and the server refuses hostnames it does not answer for. Repeatable; comma-separated in the environment."`
 
 	// --- External notifications ---------------------------------------

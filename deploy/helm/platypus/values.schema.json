@@ -98,6 +98,21 @@
             "false"
           ]
         },
+        "trustedProxies": {
+          "description": "Proxies whose X-Forwarded-For names the client (--trusted-proxy): auto, or a list of IP addresses and CIDR ranges.",
+          "oneOf": [
+            {
+              "const": "auto"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          ]
+        },
         "port": {
           "type": "integer",
           "minimum": 1,

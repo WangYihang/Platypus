@@ -60,6 +60,18 @@ app.kubernetes.io/part-of: platypus
 {{- end -}}
 {{- end -}}
 
+{{/* --trusted-proxy, comma-separated; empty trusts no proxy. */}}
+{{- define "platypus.trustedProxies" -}}
+{{- $v := .Values.server.trustedProxies -}}
+{{- if kindIs "string" $v -}}
+{{- if and (eq $v "auto") (or .Values.ingress.enabled .Values.httpRoute.enabled) -}}
+10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,fc00::/7
+{{- end -}}
+{{- else -}}
+{{- join "," $v -}}
+{{- end -}}
+{{- end -}}
+
 {{/* host:port agents dial. */}}
 {{- define "platypus.externalAddr" -}}
 {{- if .Values.externalAddr -}}

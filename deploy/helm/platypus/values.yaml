@@ -64,6 +64,16 @@ server:
   # Agent links stay end-to-end encrypted (Noise) either way; in plain
   # mode agent-to-agent mesh links to the server are unavailable.
   listenPlain: auto
+  # Proxies whose X-Forwarded-For names the client (--trusted-proxy):
+  # the address the login throttle, audit rows and enrollment records
+  # see. auto: the private address ranges (10.0.0.0/8, 172.16.0.0/12,
+  # 192.168.0.0/16, 100.64.0.0/10, fc00::/7) when ingress or httpRoute
+  # is enabled, as the Ingress controller or Gateway connects from a pod
+  # or node address; none otherwise (a LoadBalancer Service: the server
+  # sees the client itself). Narrow it to your controller's address
+  # range where you can, e.g. [10.42.0.0/16]: any pod in a trusted
+  # range can name its own client address. [] trusts no proxy.
+  trustedProxies: auto
   # Main listener: Web UI, API, agent links, install scripts.
   port: 9443
   # Ops listener: /metrics, /debug/pprof/, /livez, /readyz. Cluster

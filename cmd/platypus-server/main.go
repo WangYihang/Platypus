@@ -505,6 +505,10 @@ func registerMCP(rest *gin.Engine, cfg *config.Options, links *core.AgentLinkSer
 
 func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc *pki.Service, settingsReg *settings.Registry, meshNode *mesh.Node, linkKeys *linkkey.Store, objects objstore.Store, cl *clusterRuntime) (*gin.Engine, *core.AgentLinkService, *recording.Manager) {
 	rest := api.CreateRESTfulAPIServer()
+	if err := api.SetTrustedProxies(rest, cfg.TrustedProxies); err != nil {
+		log.Error("--trusted-proxy: %v", err)
+		os.Exit(1)
+	}
 
 	auth := api.NewAuth()
 

@@ -171,6 +171,8 @@ spec:
               value: "0.0.0.0:9443"
             - name: PLATYPUS_LISTEN_PLAIN
               value: "1"
+            - name: PLATYPUS_TRUSTED_PROXIES
+              value: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,fc00::/7"
             - name: PLATYPUS_METRICS_LISTEN
               value: "0.0.0.0:9464"
             - name: PLATYPUS_DATA_DIR

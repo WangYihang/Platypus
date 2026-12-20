@@ -1,6 +1,7 @@
 package api
 
 import (
+	"fmt"
 	"testing"
 	"time"
 )
@@ -80,5 +81,99 @@ func TestLoginThrottle_WindowSlides(t *testing.T) {
 	now = t0.Add(loginRateWindow + time.Second)
 	if !lt.Allow("1.2.3.4", "alice") {
 		t.Error("Allow still false after window slid past all recorded failures")
+	}
+}
+
+// Failures for one username add up whatever address they come from:
+// past the free failures the username backs off, so rotating client
+// addresses does not buy unlimited guesses.
+func TestLoginThrottle_UsernameBackoffIgnoresIP(t *testing.T) {
+	t0 := time.Date(2026, 4, 27, 0, 0, 0, 0, time.UTC)
+	now := t0
+	lt := newLoginThrottle()
+	lt.now = func() time.Time { return now }
+	for i := 0; i < userFreeFailures; i++ {
+		ip := fmt.Sprintf("10.0.0.%d", i)
+		if !lt.Allow(ip, "alice") {
+			t.Fatalf("attempt %d refused before the free failures were used", i)
+		}
+		lt.Record(ip, "alice", false)
+	}
+	if !lt.Allow("10.9.9.9", "alice") {
+		t.Fatal("the last free failure already locked the username")
+	}
+	lt.Record("10.9.9.9", "alice", false)
+	if lt.Allow("10.9.9.10", "alice") {
+		t.Fatal("a fresh address got through the username's backoff")
+	}
+	if !lt.Allow("10.9.9.10", "bob") {
+		t.Error("alice's backoff locked out bob")
+	}
+	now = now.Add(userBaseLock + time.Second)
+	if !lt.Allow("10.9.9.10", "alice") {
+		t.Error("still locked after the first backoff elapsed")
+	}
+}
+
+// The backoff doubles per failure but never exceeds userMaxLock, and
+// attempts refused while locked do not extend it: an attacker cannot
+// lock a user out for longer than userMaxLock at a time.
+func TestLoginThrottle_UsernameBackoffCapped(t *testing.T) {
+	if got := userLockFor(1); got != userBaseLock {
+		t.Errorf("first lock = %v, want %v", got, userBaseLock)
+	}
+	if got := userLockFor(2); got != 2*userBaseLock {
+		t.Errorf("second lock = %v, want %v", got, 2*userBaseLock)
+	}
+	if got := userLockFor(1000); got != userMaxLock {
+		t.Errorf("lock after many failures = %v, want the cap %v", got, userMaxLock)
+	}
+
+	t0 := time.Date(2026, 4, 27, 0, 0, 0, 0, time.UTC)
+	now := t0
+	lt := newLoginThrottle()
+	lt.now = func() time.Time { return now }
+	for i := 0; i < userFreeFailures+40; i++ {
+		ip := fmt.Sprintf("10.1.%d.%d", i/250, i%250)
+		if lt.Allow(ip, "alice") {
+			lt.Record(ip, "alice", false)
+		}
+		now = now.Add(userMaxLock + time.Second) // wait out every lock
+	}
+	// Refused attempts during a lock change nothing.
+	for i := 0; i < 100; i++ {
+		_ = lt.Allow("10.2.0.1", "alice")
+	}
+	now = now.Add(userMaxLock + time.Second)
+	if !lt.Allow("10.2.0.2", "alice") {
+		t.Fatal("locked longer than userMaxLock")
+	}
+	// A successful sign-in ends the streak.
+	lt.Record("10.2.0.2", "alice", true)
+	lt.Record("10.2.0.3", "alice", false)
+	if !lt.Allow("10.2.0.4", "alice") {
+		t.Error("a success did not reset the username's streak")
+	}
+}
+
+// A streak is forgotten a day after its last failure.
+func TestLoginThrottle_UsernameStreakForgotten(t *testing.T) {
+	t0 := time.Date(2026, 4, 27, 0, 0, 0, 0, time.UTC)
+	now := t0
+	lt := newLoginThrottle()
+	lt.now = func() time.Time { return now }
+	for i := 0; i <= userFreeFailures; i++ {
+		lt.Record(fmt.Sprintf("10.0.0.%d", i), "alice", false)
+	}
+	if lt.Allow("10.3.0.1", "alice") {
+		t.Fatal("expected a lock")
+	}
+	now = now.Add(userForgetAfter + time.Minute)
+	if !lt.Allow("10.3.0.1", "alice") {
+		t.Fatal("still locked after the streak should be forgotten")
+	}
+	lt.Record("10.3.0.1", "alice", false)
+	if !lt.Allow("10.3.0.2", "alice") {
+		t.Error("an old streak carried over into a new one")
 	}
 }

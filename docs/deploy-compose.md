@@ -132,6 +132,7 @@ and `PLATYPUS_CA_KEK_FILE=/run/secrets/platypus_ca_kek`.
 | `PLATYPUS_EXTERNAL_ADDR` | `localhost:9443` | `host:port` agents dial. |
 | `PLATYPUS_AGENT_HOSTNAMES` | | Other names agents may dial, comma-separated. |
 | `PLATYPUS_BIND`, `PLATYPUS_PORT` | `0.0.0.0`, `9443` | Where the server's port is published on the host. |
+| `PLATYPUS_TRUSTED_PROXIES` | | Proxies whose `X-Forwarded-For` names the client, comma-separated ([reverse proxy profile](#reverse-proxy-profile)). |
 | `PLATYPUS_CA_KEK_SECRET` | `./secrets/ca.kek` | Host file with the KEK. |
 | `PLATYPUS_LOG_LEVEL` | `info` | |
 | `PLATYPUS_PLUGIN_INDEX` | | Marketplace index URL. |
@@ -303,6 +304,33 @@ PLATYPUS_BIND=127.0.0.1        # the server's own port stays private
 
 Install commands generated after the change use the new address;
 reinstall agents enrolled against the old one.
+
+The server trusts no proxy's `X-Forwarded-For` header by default, so
+behind Caddy every request comes from Caddy's address: the login
+throttle and the audit log then cannot tell clients apart. To record
+the real client address, give Caddy a fixed address on the Compose
+network in an override file and name it in `PLATYPUS_TRUSTED_PROXIES`:
+
+```yaml
+# docker-compose.override.yml
+networks:
+  default:
+    ipam:
+      config: [{subnet: 172.30.0.0/24}]
+services:
+  caddy:
+    networks:
+      default: {ipv4_address: 172.30.0.10}
+```
+
+```bash
+PLATYPUS_TRUSTED_PROXIES=172.30.0.10
+PLATYPUS_BIND=127.0.0.1
+```
+
+Name Caddy's address only, not the whole subnet: connections to the
+published port can arrive from the network's gateway address, and a
+trusted address may name any client it likes.
 
 Caddy reaches the server over the Compose network with the server's
 own (self-signed) TLS and does not verify that hop
