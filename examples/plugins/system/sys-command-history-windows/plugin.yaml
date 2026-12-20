@@ -1,0 +1,60 @@
+api_version: 1
+id: com.platypus.sys-command-history-windows
+name: Command history (windows)
+version: 1.0.0
+author:
+  name: Platypus
+  email: dev@example.com
+license: Apache-2.0
+description: |
+  Windows user command-history collector. RPC-equivalent to
+  sys-command-history-linux (identical JSON wire shapes). Discovers
+  user profiles under C:\Users (skipping Public/Default/All Users) and
+  reads two kinds of command source per user:
+
+    * PSReadLine's ConsoleHost_history.txt, the PowerShell console
+      history, under
+      AppData\Roaming\Microsoft\Windows\PowerShell\PSReadLine\
+    * per-user and system PowerShell profile scripts (profile.ps1 and
+      Microsoft.PowerShell_profile.ps1 under Documents\WindowsPowerShell
+      and Documents\PowerShell, plus the system v1.0 profiles)
+
+  Each non-blank line is one command (shell "powershell"), returned
+  unredacted with user, source path, stable entry index and line
+  number. Responses are paginated by opaque cursor so each page stays
+  under the agent link frame limit and the server records new entries
+  incrementally.
+
+  Known limitation: PSReadLine stores a multiline command as
+  consecutive physical lines with no escaping, so such a command is
+  recorded as several single-line entries (the convention the
+  PSReadLine history viewer uses).
+
+  Unavailable without native/registry access: cmd.exe AutoRun commands
+  (HKCU/HKLM ...\Command Processor\AutoRun) and the live in-memory
+  PSReadLine buffer not yet flushed to disk are not collected.
+
+runtime:
+  type: wasm
+  entry: sys_command_history_windows.wasm
+  abi: extism/1
+  lang: rust
+  os_targets: [windows]
+
+rpc:
+  - name: collect_history
+
+capabilities:
+  fs.read:
+    paths:
+      - "C:\\Users"
+      - "C:\\Windows"
+
+resources:
+  max_memory_mb: 64
+  max_invocation_ms: 30000
+
+signature:
+  algo: minisign-ed25519
+  key_id: 5C9C41AD529D87AC
+  sig_file: sys_command_history_windows.wasm.minisig

@@ -19,15 +19,51 @@ import (
 )
 
 // System plugins that collect host environment variables and user
-// command history. Reconciled onto every Linux host (mandatory list)
-// and invoked automatically after each agent connect.
+// command history. The Linux ids below are the historical default and
+// the mandatory-list entries; the darwin/windows variants are selected
+// per host by sysEnvPluginIDForOS / sysCommandHistoryPluginIDForOS.
+// Reconciled onto matching hosts and invoked automatically after each
+// agent connect.
 const (
 	SysEnvPluginID            = "com.platypus.sys-env-linux"
 	sysEnvCollectMethod       = "collect_env"
 	sysEnvFilesMethod         = "collect_env_files"
 	SysCommandHistoryPluginID = "com.platypus.sys-command-history-linux"
 	sysCommandHistoryMethod   = "collect_history"
+
+	sysEnvPluginDarwinID             = "com.platypus.sys-env-darwin"
+	sysEnvPluginWindowsID            = "com.platypus.sys-env-windows"
+	sysCommandHistoryPluginDarwinID  = "com.platypus.sys-command-history-darwin"
+	sysCommandHistoryPluginWindowsID = "com.platypus.sys-command-history-windows"
 )
+
+// sysEnvPluginIDForOS and sysCommandHistoryPluginIDForOS pick the
+// OS-targeted inventory collector for a host. The per-OS plugins expose
+// the same RPC method names and identical JSON wire shapes as the Linux
+// originals, so the collection and persistence paths below stay
+// OS-agnostic once the right plugin id is chosen. An unknown or empty
+// OS falls back to the Linux id (the historical default).
+func sysEnvPluginIDForOS(os string) string {
+	switch os {
+	case "darwin":
+		return sysEnvPluginDarwinID
+	case "windows":
+		return sysEnvPluginWindowsID
+	default:
+		return SysEnvPluginID
+	}
+}
+
+func sysCommandHistoryPluginIDForOS(os string) string {
+	switch os {
+	case "darwin":
+		return sysCommandHistoryPluginDarwinID
+	case "windows":
+		return sysCommandHistoryPluginWindowsID
+	default:
+		return SysCommandHistoryPluginID
+	}
+}
 
 const (
 	pluginCallTimeoutMS = 30_000
@@ -214,7 +250,7 @@ func (s *envCollectState) addFilePage(pg *pluginEnvFilePage) {
 }
 
 func collectEnvProcesses(
-	ctx context.Context, svc *core.AgentLinkService, agentID string, st *envCollectState,
+	ctx context.Context, svc *core.AgentLinkService, agentID, pluginID string, st *envCollectState,
 ) (bool, error) {
 	afterPID := 0
 	for page := 0; page < envMaxPages; page++ {
@@ -224,7 +260,7 @@ func collectEnvProcesses(
 			"max_items": envPageMaxItems,
 			"max_bytes": envPageMaxBytes,
 		}
-		if err := callPluginJSON(ctx, svc, agentID, SysEnvPluginID, sysEnvCollectMethod, req, &pg); err != nil {
+		if err := callPluginJSON(ctx, svc, agentID, pluginID, sysEnvCollectMethod, req, &pg); err != nil {
 			return false, err
 		}
 		data, _ := json.Marshal(&pg)
@@ -248,7 +284,7 @@ func collectEnvProcesses(
 }
 
 func collectEnvFiles(
-	ctx context.Context, svc *core.AgentLinkService, agentID string, st *envCollectState,
+	ctx context.Context, svc *core.AgentLinkService, agentID, pluginID string, st *envCollectState,
 ) (bool, error) {
 	offset := 0
 	for page := 0; page < envMaxPages; page++ {
@@ -258,7 +294,7 @@ func collectEnvFiles(
 			"max_items": envPageMaxItems,
 			"max_bytes": envPageMaxBytes,
 		}
-		if err := callPluginJSON(ctx, svc, agentID, SysEnvPluginID, sysEnvFilesMethod, req, &pg); err != nil {
+		if err := callPluginJSON(ctx, svc, agentID, pluginID, sysEnvFilesMethod, req, &pg); err != nil {
 			return false, err
 		}
 		data, _ := json.Marshal(&pg)
@@ -308,12 +344,13 @@ func collectHostEnvironment(
 		Processes:       make([]pluginEnvProcess, 0),
 		Files:           make([]pluginEnvFile, 0),
 	}}
-	if done, err := collectEnvProcesses(ctx, svc, host.AgentID, st); err != nil {
+	pluginID := sysEnvPluginIDForOS(host.OS)
+	if done, err := collectEnvProcesses(ctx, svc, host.AgentID, pluginID, st); err != nil {
 		return nil, err
 	} else if !done {
 		st.snapshot.Truncated = true
 	}
-	if done, err := collectEnvFiles(ctx, svc, host.AgentID, st); err != nil {
+	if done, err := collectEnvFiles(ctx, svc, host.AgentID, pluginID, st); err != nil {
 		return nil, err
 	} else if !done {
 		st.snapshot.Truncated = true
@@ -366,6 +403,7 @@ func collectHostCommandHistory(
 		return 0, errors.New("host has no registered agent")
 	}
 	nowUnix := time.Now().UTC().Unix()
+	pluginID := sysCommandHistoryPluginIDForOS(host.OS)
 	cursor := ""
 	total := 0
 	for page := 0; page < historyMaxPages; page++ {
@@ -375,7 +413,7 @@ func collectHostCommandHistory(
 			"max_entries": historyPageMaxEntries,
 			"max_bytes":   historyPageMaxBytes,
 		}
-		if err := callPluginJSON(ctx, svc, host.AgentID, SysCommandHistoryPluginID,
+		if err := callPluginJSON(ctx, svc, host.AgentID, pluginID,
 			sysCommandHistoryMethod, req, &pg); err != nil {
 			return total, err
 		}
@@ -423,10 +461,11 @@ func (h *AgentLinkHandler) collectHostInventory(agentID, projectID string) {
 	if host.ProjectID != projectID {
 		return
 	}
-	// No host.OS gate here: on non-Linux agents the Linux-only collector
-	// plugins aren't installed and the call returns plugin_not_installed,
-	// which runCollector ignores. Avoids skipping collection when the
-	// cached OS column is stale or distro-flavoured.
+	// The collectors pick the OS-targeted plugin from host.OS (env /
+	// command-history variants for linux, darwin and windows). There is
+	// no hard OS gate: if the chosen plugin isn't installed (e.g. a stale
+	// OS column, or a host whose variant hasn't been reconciled yet) the
+	// call returns plugin_not_installed, which runCollector ignores.
 	runCollector := func(name string, fn func(context.Context) (int, error)) {
 		ctx, stop := context.WithTimeout(context.Background(), hostInventoryTimeout)
 		defer stop()

@@ -1,0 +1,62 @@
+api_version: 1
+id: com.platypus.sys-env-windows
+name: Environment variables (windows)
+version: 1.0.0
+author:
+  name: Platypus
+  email: dev@example.com
+license: Apache-2.0
+description: |
+  Windows environment-variable inventory. RPC-equivalent to
+  sys-env-linux (identical JSON wire shapes so the server/UI reuse the
+  existing tabs): collect_env returns the agent's inherited process
+  environment as one process entry and collect_env_files pages the
+  Machine and User scopes plus parsed PowerShell profile scripts.
+
+  The Machine and User environment scopes (the HKLM
+  ...\Session Manager\Environment and HKCU\Environment registry keys)
+  are read through PowerShell's
+  [Environment]::GetEnvironmentVariables('Machine'/'User'/'Process'),
+  emitted as compact JSON by a -NoProfile probe. Each scope becomes an
+  env "file" with a synthetic registry: path so the UI groups them like
+  the Linux /etc files. PowerShell profile scripts (per-user
+  Documents\{WindowsPowerShell,PowerShell}\*profile.ps1 and the system
+  v1.0 profiles) are parsed for literal `$env:NAME = '...'` and
+  [Environment]::SetEnvironmentVariable('NAME','...') assignments.
+  Nothing is redacted.
+
+  Unavailable without elevated / native access: the environment block
+  of an *arbitrary* process (Windows exposes it only via
+  NtQueryInformationProcess + ReadProcessMemory per target, not through
+  the plugin host surface) — only the agent's own inherited
+  environment is reported. Volatile (HKCU\Volatile Environment) and
+  non-literal profile assignments are not captured.
+
+runtime:
+  type: wasm
+  entry: sys_env_windows.wasm
+  abi: extism/1
+  lang: rust
+  os_targets: [windows]
+
+rpc:
+  - name: collect_env
+  - name: collect_env_files
+
+capabilities:
+  exec:
+    commands:
+      - "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+  fs.read:
+    paths:
+      - "C:\\Users"
+      - "C:\\Windows"
+
+resources:
+  max_memory_mb: 64
+  max_invocation_ms: 30000
+
+signature:
+  algo: minisign-ed25519
+  key_id: 5C9C41AD529D87AC
+  sig_file: sys_env_windows.wasm.minisig
