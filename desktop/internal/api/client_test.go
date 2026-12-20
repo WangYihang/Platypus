@@ -213,26 +213,48 @@ func TestClient_ContextCancellation(t *testing.T) {
 	}
 }
 
-func TestClient_FetchToken(t *testing.T) {
-	h := &recordingHandler{respBody: []byte(`{"token":"NEW-TOKEN-XYZ"}`), respCT: "application/json"}
+func TestClient_VerifyToken(t *testing.T) {
+	h := &recordingHandler{respBody: []byte(`{"permissions":[]}`), respCT: "application/json"}
 	srv := newTestServer(t, h)
 	defer srv.Close()
 
-	c := NewClient(srv.URL, "")
-	if err := c.FetchToken(context.Background(), "the-secret"); err != nil {
-		t.Fatalf("FetchToken: %v", err)
+	c := NewClient(srv.URL, "pat_the-token")
+	if err := c.VerifyToken(context.Background()); err != nil {
+		t.Fatalf("VerifyToken: %v", err)
 	}
-	if h.gotPath != "/api/v1/auth/token" {
+	if h.gotPath != "/api/v1/account/permissions" {
 		t.Errorf("path = %q", h.gotPath)
 	}
-	if h.gotMethod != "POST" {
+	if h.gotMethod != "GET" {
 		t.Errorf("method = %q", h.gotMethod)
 	}
-	if c.Token != "NEW-TOKEN-XYZ" {
-		t.Errorf("Token = %q, want NEW-TOKEN-XYZ", c.Token)
+	// The stored token is sent directly as the bearer — no exchange.
+	if h.gotAuth != "Bearer pat_the-token" {
+		t.Errorf("Authorization = %q, want Bearer pat_the-token", h.gotAuth)
 	}
-	// Authorization should NOT be required for the token endpoint.
-	// (We allow it being empty when c.Token == "" at call time.)
+}
+
+func TestClient_VerifyToken_EmptyToken(t *testing.T) {
+	c := NewClient("http://127.0.0.1:1", "")
+	if err := c.VerifyToken(context.Background()); err == nil {
+		t.Fatal("expected error for empty token")
+	}
+}
+
+func TestClient_VerifyToken_Rejected(t *testing.T) {
+	h := &recordingHandler{respStatus: http.StatusUnauthorized, respBody: []byte(`{"error":"unauthorized"}`)}
+	srv := newTestServer(t, h)
+	defer srv.Close()
+
+	c := NewClient(srv.URL, "pat_stale")
+	err := c.VerifyToken(context.Background())
+	if err == nil {
+		t.Fatal("expected error for a rejected token")
+	}
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusUnauthorized {
+		t.Errorf("err = %v, want *APIError with 401", err)
+	}
 }
 
 func TestClient_BaseURL_TrailingSlashIsNormalised(t *testing.T) {

@@ -82,14 +82,15 @@ func (a *App) ListProfiles() ([]profile.Profile, error) {
 	return a.registry.List(), nil
 }
 
-// AddProfile saves a new server connection. Secret goes to the OS keychain;
-// (name, url) lives in the profile registry on disk.
-func (a *App) AddProfile(name, url, secret string) error {
+// AddProfile saves a new server connection. The access token (a user
+// session token pst_ or a personal access token pat_) goes to the OS
+// keychain; (name, url) lives in the profile registry on disk.
+func (a *App) AddProfile(name, url, token string) error {
 	p := profile.Profile{Name: name, URL: url}
 	if err := a.registry.Add(p); err != nil {
 		return err
 	}
-	if err := a.keychain.Save(name, secret); err != nil {
+	if err := a.keychain.Save(name, token); err != nil {
 		// Roll back the registry add so we don't leave dangling metadata.
 		_ = a.registry.Remove(name)
 		return fmt.Errorf("save secret: %w", err)
@@ -114,25 +115,25 @@ func (a *App) RemoveProfile(name string) error {
 	return a.registry.Save()
 }
 
-// Connect resolves the named profile, exchanges the secret for a token,
-// and parks the resulting api.Client for subsequent calls. On success it
-// also subscribes to /notify so the frontend sees real-time events;
-// /notify failures are non-fatal (logged, not surfaced) since the REST
-// API still works without it.
+// Connect resolves the named profile, loads its saved access token, and
+// verifies the server accepts it before parking the resulting api.Client
+// for subsequent calls. On success it also subscribes to /notify so the
+// frontend sees real-time events; /notify failures are non-fatal (logged,
+// not surfaced) since the REST API still works without it.
 func (a *App) Connect(name string) error {
 	p, ok := a.registry.Get(name)
 	if !ok {
 		return profile.ErrNotFound
 	}
-	secret, err := a.keychain.Load(name)
+	token, err := a.keychain.Load(name)
 	if err != nil {
-		return fmt.Errorf("load secret: %w", err)
+		return fmt.Errorf("load access token: %w", err)
 	}
 
-	client := api.NewClient(p.URL, "")
+	client := api.NewClient(p.URL, token)
 	ctx, cancel := context.WithTimeout(connectCtx(a), 15*time.Second)
 	defer cancel()
-	if err := client.FetchToken(ctx, secret); err != nil {
+	if err := client.VerifyToken(ctx); err != nil {
 		return err
 	}
 

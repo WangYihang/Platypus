@@ -1,8 +1,12 @@
 // Package api is the desktop app's HTTP client for the platypus-server REST API.
 //
-// All requests inject a Bearer token (set via NewClient or FetchToken).
-// The package returns raw response bytes for callers to decode; it does not
-// dictate any particular JSON schema beyond the auth-token bootstrap.
+// All requests inject a Bearer token (set via NewClient). The token is a
+// user session token (pst_) or a personal access token (pat_) the operator
+// obtained from the server; the desktop stores it per profile and uses it
+// directly, so there is no secret-exchange step. VerifyToken confirms it is
+// accepted before a profile is marked connected. The package returns raw
+// response bytes for callers to decode; it does not dictate any particular
+// JSON schema.
 package api
 
 import (
@@ -30,7 +34,7 @@ func (e *APIError) Error() string {
 }
 
 // Client is the HTTP client. Token is exported so the caller (Wails App)
-// can persist it after FetchToken, but injection is handled here.
+// can set it from a saved profile, but header injection is handled here.
 type Client struct {
 	BaseURL    string
 	Token      string
@@ -38,7 +42,7 @@ type Client struct {
 }
 
 // NewClient constructs a Client. If token is empty, requests still go out
-// (with no Authorization header) — useful for the FetchToken bootstrap.
+// (with no Authorization header) — useful for unauthenticated probes.
 func NewClient(baseURL, token string) *Client {
 	return &Client{
 		BaseURL:    strings.TrimRight(baseURL, "/"),
@@ -101,24 +105,21 @@ func (c *Client) FetchWSTicket(ctx context.Context) (string, error) {
 	return parsed.Ticket, nil
 }
 
-// FetchToken exchanges a server secret for a bearer token via
-// POST /api/v1/auth/token. On success, c.Token is updated.
-func (c *Client) FetchToken(ctx context.Context, secret string) error {
-	body := map[string]string{"secret": secret}
-	resp, err := c.Post(ctx, "/api/v1/auth/token", body)
-	if err != nil {
+// VerifyToken confirms the client's bearer token is one the server still
+// accepts, by calling GET /api/v1/account/permissions — a read behind
+// RequireAuth that every live session token and personal access token may
+// call. A rejected or expired token comes back as *APIError with status
+// 401/403, which the caller can tell apart from an unreachable server.
+//
+// This replaces the legacy POST /api/v1/auth/token secret exchange, which
+// the server now refuses with 410 Gone once it has been bootstrapped.
+func (c *Client) VerifyToken(ctx context.Context) error {
+	if c.Token == "" {
+		return errors.New("no access token")
+	}
+	if _, err := c.Get(ctx, "/api/v1/account/permissions", nil); err != nil {
 		return err
 	}
-	var parsed struct {
-		Token string `json:"token"`
-	}
-	if err := json.Unmarshal(resp, &parsed); err != nil {
-		return fmt.Errorf("decode token: %w", err)
-	}
-	if parsed.Token == "" {
-		return errors.New("server returned empty token")
-	}
-	c.Token = parsed.Token
 	return nil
 }
 

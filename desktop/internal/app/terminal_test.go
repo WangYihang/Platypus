@@ -13,13 +13,13 @@ import (
 	keyring "github.com/zalando/go-keyring"
 )
 
-// startConnectableServer returns an httptest.Server with /api/v1/auth/token
+// startConnectableServer returns an httptest.Server with /api/v1/account/permissions
 // + /notify (404 no-op) + /ws/<hash> that echoes the given behaviour.
 func startConnectableServer(t *testing.T, wsBehaviour func(ctx context.Context, c *websocket.Conn)) *httptest.Server {
 	t.Helper()
 	mux := http.NewServeMux()
-	mux.HandleFunc("/api/v1/auth/token", func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte(`{"token":"tok"}`))
+	mux.HandleFunc("/api/v1/account/permissions", func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"permissions":[]}`))
 	})
 	mux.HandleFunc("/api/v1/ws/ticket", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(`{"ticket":"test-ticket"}`))

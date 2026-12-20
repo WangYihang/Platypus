@@ -2,7 +2,6 @@ package app
 
 import (
 	"errors"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -101,25 +100,26 @@ func TestApp_RemoveProfile_Missing(t *testing.T) {
 	}
 }
 
-func TestApp_Connect_FetchesTokenAndMarksConnected(t *testing.T) {
+func TestApp_Connect_VerifiesTokenAndMarksConnected(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/notify" {
 			w.WriteHeader(404) // connect spawns a notifier dial; irrelevant here
 			return
 		}
-		if r.URL.Path != "/api/v1/auth/token" {
+		if r.URL.Path != "/api/v1/account/permissions" {
 			t.Errorf("path = %q", r.URL.Path)
 		}
-		body, _ := io.ReadAll(r.Body)
-		if string(body) != `{"secret":"the-secret"}` {
-			t.Errorf("body = %q", body)
+		// The saved token is sent straight through as the bearer — no
+		// secret-exchange round trip any more.
+		if got := r.Header.Get("Authorization"); got != "Bearer pat_the-token" {
+			t.Errorf("Authorization = %q, want Bearer pat_the-token", got)
 		}
-		w.Write([]byte(`{"token":"abc-123"}`))
+		w.Write([]byte(`{"permissions":[]}`))
 	}))
 	defer srv.Close()
 
 	a := newTestApp(t)
-	a.AddProfile("local", srv.URL, "the-secret")
+	a.AddProfile("local", srv.URL, "pat_the-token")
 
 	if err := a.Connect("local"); err != nil {
 		t.Fatalf("Connect: %v", err)
@@ -133,19 +133,19 @@ func TestApp_Connect_FetchesTokenAndMarksConnected(t *testing.T) {
 	}
 }
 
-func TestApp_Connect_BadSecret(t *testing.T) {
+func TestApp_Connect_BadToken(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(401)
-		w.Write([]byte(`{"error":"invalid secret"}`))
+		w.Write([]byte(`{"error":"unauthorized"}`))
 	}))
 	defer srv.Close()
 
 	a := newTestApp(t)
-	a.AddProfile("p", srv.URL, "wrong")
+	a.AddProfile("p", srv.URL, "pat_stale")
 
 	err := a.Connect("p")
 	if err == nil {
-		t.Fatal("expected error on bad secret")
+		t.Fatal("expected error on a rejected token")
 	}
 	if a.ConnectionStatus().Connected {
 		t.Error("Connected should be false on failed Connect")

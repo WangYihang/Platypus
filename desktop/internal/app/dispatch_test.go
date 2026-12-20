@@ -16,8 +16,8 @@ func newDispatchTestServer(t *testing.T, dispatchHandler http.HandlerFunc, patch
 	t.Helper()
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
-		case r.URL.Path == "/api/v1/auth/token":
-			w.Write([]byte(`{"token":"tok"}`))
+		case r.URL.Path == "/api/v1/account/permissions":
+			w.Write([]byte(`{"permissions":[]}`))
 		case r.URL.Path == "/notify":
 			w.WriteHeader(404)
 		case r.URL.Path == "/api/v1/sessions/dispatch" && r.Method == http.MethodPost:

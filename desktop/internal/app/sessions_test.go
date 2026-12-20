@@ -21,10 +21,10 @@ func TestApp_ListSessions_ParsesAndReturnsSlice(t *testing.T) {
 	keyring.MockInit()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/api/v1/auth/token":
-			w.Write([]byte(`{"token":"tok"}`))
+		case "/api/v1/account/permissions":
+			w.Write([]byte(`{"permissions":[]}`))
 		case "/api/v1/sessions":
-			if r.Header.Get("Authorization") != "Bearer tok" {
+			if r.Header.Get("Authorization") != "Bearer pat_tok" {
 				t.Errorf("missing auth: %q", r.Header.Get("Authorization"))
 			}
 			w.Write([]byte(clientListResponse))
@@ -39,7 +39,7 @@ func TestApp_ListSessions_ParsesAndReturnsSlice(t *testing.T) {
 	defer srv.Close()
 
 	a, _ := New(filepath.Join(t.TempDir(), "p.json"), "test-list-sessions-"+t.Name())
-	a.AddProfile("p", srv.URL, "secret")
+	a.AddProfile("p", srv.URL, "pat_tok")
 	if err := a.Connect("p"); err != nil {
 		t.Fatalf("Connect: %v", err)
 	}
@@ -80,8 +80,8 @@ func TestApp_ListSessions_EmptyServerResponse(t *testing.T) {
 	keyring.MockInit()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/api/v1/auth/token":
-			w.Write([]byte(`{"token":"tok"}`))
+		case "/api/v1/account/permissions":
+			w.Write([]byte(`{"permissions":[]}`))
 		case "/api/v1/sessions":
 			w.Write([]byte(`{"sessions":[]}`))
 		}
@@ -104,8 +104,8 @@ func TestApp_ListSessions_ServerError(t *testing.T) {
 	keyring.MockInit()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/api/v1/auth/token":
-			w.Write([]byte(`{"token":"tok"}`))
+		case "/api/v1/account/permissions":
+			w.Write([]byte(`{"permissions":[]}`))
 		case "/api/v1/sessions":
 			w.WriteHeader(500)
 			w.Write([]byte(`{"error":"boom"}`))

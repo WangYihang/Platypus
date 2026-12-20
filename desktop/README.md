@@ -111,15 +111,19 @@ documented at https://wails.io/docs/reference/cli.
 
 ## Connect to a server
 
-1. Run the server and note the secret printed at startup
-   (`./build/platypus-server` → "API secret: …").
+1. Create a user account on the server (first run bootstraps the first
+   admin), then mint an access token to connect with: either a personal
+   access token (**Account → Personal access tokens** in the Web UI,
+   prefix `pat_`) or reuse a session token. The legacy single-secret
+   `/api/v1/auth/token` exchange is refused once the server is set up.
 2. Pick a client:
    - **Desktop**: launch the native app, click **Add Profile**, paste
-     URL + secret, **Connect**. Secrets live in the OS keychain (Keychain
-     on macOS, Credential Vault on Windows, Secret Service on Linux).
+     URL + access token, **Connect**. The token lives in the OS keychain
+     (Keychain on macOS, Credential Vault on Windows, Secret Service on
+     Linux) and is sent as the `Authorization: Bearer` header directly.
    - **Web UI**: open `http://localhost:7777` (from `task web-ui:serve`),
-     paste URL + secret, **Connect**. URL + bearer token cache to
-     `localStorage`; Disconnect clears both.
+     sign in with username + password; the session token caches to
+     `localStorage`; Disconnect clears it.
 3. Install and run the agent on a managed host:
    `curl -fsSL http://<server>:13339/agent/<server>:13337 | sh`
 4. The session appears in the Sessions tab; click **Open Terminal** to

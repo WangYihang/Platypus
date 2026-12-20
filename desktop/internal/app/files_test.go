@@ -27,8 +27,8 @@ func newFakeFiles() *fakeFiles { return &fakeFiles{mu: map[string][]byte{}} }
 
 func (f *fakeFiles) handler(t *testing.T) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("/api/v1/auth/token", func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte(`{"token":"tok"}`))
+	mux.HandleFunc("/api/v1/account/permissions", func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"permissions":[]}`))
 	})
 	mux.HandleFunc("/notify", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(404) })
 	mux.HandleFunc("/api/v1/sessions/", func(w http.ResponseWriter, r *http.Request) {

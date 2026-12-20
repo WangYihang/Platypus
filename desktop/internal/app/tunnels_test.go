@@ -11,8 +11,8 @@ import (
 
 func TestApp_ListTunnels_ParsesResponse(t *testing.T) {
 	mux := http.NewServeMux()
-	mux.HandleFunc("/api/v1/auth/token", func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte(`{"token":"tok"}`))
+	mux.HandleFunc("/api/v1/account/permissions", func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"permissions":[]}`))
 	})
 	mux.HandleFunc("/notify", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(404) })
 	mux.HandleFunc("/api/v1/sessions/sid/tunnels", func(w http.ResponseWriter, r *http.Request) {
@@ -43,8 +43,8 @@ func TestApp_ListTunnels_ParsesResponse(t *testing.T) {
 func TestApp_CreateTunnel_PostsJSON(t *testing.T) {
 	var got map[string]any
 	mux := http.NewServeMux()
-	mux.HandleFunc("/api/v1/auth/token", func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte(`{"token":"tok"}`))
+	mux.HandleFunc("/api/v1/account/permissions", func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"permissions":[]}`))
 	})
 	mux.HandleFunc("/notify", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(404) })
 	mux.HandleFunc("/api/v1/sessions/sid/tunnels", func(w http.ResponseWriter, r *http.Request) {
@@ -72,8 +72,8 @@ func TestApp_CreateTunnel_PostsJSON(t *testing.T) {
 
 func TestApp_CreateTunnel_ServerError(t *testing.T) {
 	mux := http.NewServeMux()
-	mux.HandleFunc("/api/v1/auth/token", func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte(`{"token":"tok"}`))
+	mux.HandleFunc("/api/v1/account/permissions", func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"permissions":[]}`))
 	})
 	mux.HandleFunc("/notify", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(404) })
 	mux.HandleFunc("/api/v1/sessions/sid/tunnels", func(w http.ResponseWriter, r *http.Request) {

@@ -13,14 +13,14 @@ import (
 )
 
 // startTestServerWithNotify returns an httptest server that serves the
-// /api/v1/auth/token endpoint (returning the given token) and a /notify
+// /api/v1/account/permissions endpoint (returning the given token) and a /notify
 // WebSocket that sends `frames` once a client connects.
 func startTestServerWithNotify(t *testing.T, token string, frames []string) *httptest.Server {
 	t.Helper()
 	mux := http.NewServeMux()
-	mux.HandleFunc("/api/v1/auth/token", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/api/v1/account/permissions", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"token":"` + token + `"}`))
+		w.Write([]byte(`{"permissions":[]}`))
 	})
 	mux.HandleFunc("/notify", func(w http.ResponseWriter, r *http.Request) {
 		c, err := websocket.Accept(w, r, nil)
@@ -123,8 +123,8 @@ func TestApp_Connect_NotifierFailureDoesNotBlockConnect(t *testing.T) {
 	keyring.MockInit()
 	// Token endpoint succeeds; /notify endpoint refuses upgrades.
 	mux := http.NewServeMux()
-	mux.HandleFunc("/api/v1/auth/token", func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte(`{"token":"tok"}`))
+	mux.HandleFunc("/api/v1/account/permissions", func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"permissions":[]}`))
 	})
 	mux.HandleFunc("/notify", func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no upgrade", 400)

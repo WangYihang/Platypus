@@ -62,6 +62,17 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   (`PLATYPUS_SYSTEM_PLUGINS_CUSTOM_KEY`) is set. See
   docs/plugins/SECURITY.md and docs/agent-link.md.
 
+### Fixed
+
+- (desktop) The native desktop Connect flow no longer uses the legacy
+  `/api/v1/auth/token` secret exchange, which the server refuses with
+  410 Gone once it has been bootstrapped — so Connect failed against
+  any set-up server. A profile now stores an access token (a `pat_`
+  personal access token or a `pst_` session token) in the OS keychain
+  and sends it as the `Authorization: Bearer` header directly; Connect
+  validates it with `GET /api/v1/account/permissions` before marking
+  the profile connected.
+
 ## v2.0.0-rc.1 (2026-12-19)
 
 ### Breaking changes
