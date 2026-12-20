@@ -65,7 +65,7 @@ func TestMigration_RBAC_BuiltinRoles(t *testing.T) {
 			"inventory:read", "inventory:secrets", "inventory:history", "inventory:refresh",
 			"inventory:policy",
 			"plugins:read", "plugins:manage", "hosts:scan",
-			"hosts:logs",
+			"hosts:logs", "projects:secrets",
 		},
 	}
 
@@ -184,7 +184,7 @@ func TestMigration_RBAC_PermissionsCatalog(t *testing.T) {
 		"inventory:read", "inventory:secrets", "inventory:history", "inventory:refresh",
 		"inventory:policy",
 		"plugins:read", "plugins:manage", "hosts:scan",
-		"hosts:logs",
+		"hosts:logs", "projects:secrets",
 	}
 	for _, slug := range want {
 		if _, ok := got[slug]; !ok {

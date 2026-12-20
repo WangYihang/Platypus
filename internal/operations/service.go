@@ -10,6 +10,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/logfwd"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -41,6 +42,25 @@ type Deps struct {
 	// Logs is the window of log lines agents forward. Nil disables
 	// host_logs.
 	Logs HostLogSource
+	// Hooks are told about changes other parts of the server must
+	// follow at once.
+	Hooks Hooks
+}
+
+// Hooks are callbacks an operation runs after its change is stored and
+// before it returns. Nil hooks are skipped.
+type Hooks struct {
+	// UserChanged runs after a user's role or password changes or the
+	// user is deleted (TokenVerifier.InvalidateUser in production, so
+	// cached tokens do not outlive the change, #439).
+	UserChanged func(userID string)
+	// RoleChanged runs after a role is edited
+	// (TokenVerifier.InvalidateRole in production).
+	RoleChanged func(slug string)
+	// LogForwardLevel runs after a project's log forwarding level
+	// changes, so connected agents get it (relayed to every replica in
+	// production).
+	LogForwardLevel func(projectID string, level logfwd.Level)
 }
 
 // Service holds every registered operation. Construct it with New;
@@ -57,6 +77,7 @@ type Service struct {
 	// resumable and logs: see Deps.
 	resumable ResumableRunner
 	logs      HostLogSource
+	hooks     Hooks
 	chain     []Interceptor
 	specs     []Spec
 
@@ -161,6 +182,32 @@ type Service struct {
 	ExportAllActivities *Op[ExportAllActivitiesRequest, ActivityExport]
 
 	HostLogs *Op[HostLogsRequest, HostLogs]
+
+	CreateProject      *Op[CreateProjectRequest, ProjectRow]
+	GetProject         *Op[ProjectRequest, ProjectRow]
+	DeleteProject      *Op[DeleteProjectRequest, Done]
+	SetAISummaries     *Op[SetAISummariesRequest, ProjectRow]
+	SetLogForwardLevel *Op[SetLogForwardLevelRequest, ProjectRow]
+	ListMembers        *Op[ProjectRequest, ProjectMembers]
+	AddMember          *Op[AddMemberRequest, Done]
+	RemoveMember       *Op[RemoveMemberRequest, Done]
+
+	ListSecrets  *Op[ProjectRequest, ProjectSecrets]
+	CreateSecret *Op[CreateSecretRequest, ProjectSecret]
+	RevokeSecret *Op[RevokeSecretRequest, Done]
+
+	ListUsers  *Op[ListUsersRequest, Users]
+	GetUser    *Op[UserRequest, UserRow]
+	CreateUser *Op[CreateUserRequest, UserRow]
+	UpdateUser *Op[UpdateUserRequest, UserRow]
+	DeleteUser *Op[DeleteUserRequest, Done]
+
+	ListPermissions *Op[ListPermissionsRequest, Permissions]
+	ListRoles       *Op[ListRolesRequest, Roles]
+	GetRole         *Op[RoleRequest, RoleRow]
+	CreateRole      *Op[CreateRoleRequest, RoleRow]
+	UpdateRole      *Op[UpdateRoleRequest, RoleRow]
+	DeleteRole      *Op[DeleteRoleRequest, Done]
 }
 
 // New registers every operation.
@@ -168,7 +215,7 @@ func New(d Deps) *Service {
 	s := &Service{
 		db: d.DB, links: d.Links, authz: authz.New(d.DB), limiter: d.Limiter,
 		cancels: d.Cancels, jobs: d.HostJobs, upg: d.Upgrades, market: d.Marketplace,
-		resumable: d.Resumable, logs: d.Logs,
+		resumable: d.Resumable, logs: d.Logs, hooks: d.Hooks,
 	}
 	if s.upg == nil {
 		s.upg = NewAgentUpgrades(d.DB, d.Links)
@@ -197,6 +244,11 @@ func New(d Deps) *Service {
 	s.registerResumable()
 	s.registerActivities()
 	s.registerHostLogs()
+
+	s.registerProjectAdmin()
+	s.registerProjectSecrets()
+	s.registerUsers()
+	s.registerRoles()
 	return s
 }
 

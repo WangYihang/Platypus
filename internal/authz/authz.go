@@ -93,6 +93,24 @@ const (
 	HostsLogs Action = "hosts:logs"
 )
 
+// Project, user and role administration actions (#441 batch 5).
+// ProjectsSecrets is seeded by migration 000059, the others by 000019.
+const (
+	// ProjectsCreate creates projects: a server permission (the
+	// principal's global role must hold it).
+	ProjectsCreate Action = "projects:create"
+	// ProjectsDelete deletes projects: a server permission.
+	ProjectsDelete Action = "projects:delete"
+	// ProjectsSettings edits a project's settings and its members.
+	ProjectsSettings Action = "projects:settings"
+	// ProjectsSecrets lists, creates and revokes a project's secrets.
+	ProjectsSecrets Action = "projects:secrets"
+	// AdminUsers manages user accounts: a server permission.
+	AdminUsers Action = "admin:users"
+	// AdminRoles manages roles: a server permission.
+	AdminRoles Action = "admin:roles"
+)
+
 // Principal is an authenticated subject as authz sees it.
 type Principal struct {
 	UserID   string
@@ -168,6 +186,18 @@ type Resource struct {
 	// (e.g. the admin transfer list): it needs a global role holding
 	// every permission of the builtin admin role.
 	Global bool
+	// Server marks a server permission (user and role management,
+	// creating and deleting projects): the principal's global role
+	// must hold the action itself. ProjectID, when set, only names the
+	// project the call is about (a deletion), it is not checked.
+	Server bool
+	// Grants are permissions the action hands to someone or acts over
+	// (the role a member or user is given, the role a user holds, the
+	// permissions of a role being edited). The principal must hold
+	// each of them itself, in its global role for a Server resource,
+	// in its project role otherwise, so nobody grants or takes over
+	// more than they have. A global admin holds everything.
+	Grants []string
 	// Path is the file path the action reads, checked against a
 	// grant bound to one path.
 	Path string
@@ -235,13 +265,77 @@ func (a *Authorizer) Authorize(ctx context.Context, p *Principal, action Action,
 	if res.Global {
 		return a.globalAllows(ctx, p)
 	}
+	if res.Server {
+		if err := a.serverAllows(ctx, p, action); err != nil {
+			return err
+		}
+		return a.holdsGrants(ctx, p, "", res.Grants)
+	}
 	if res.ProjectID == "" {
 		return deny(ErrForbidden, "%s needs a project", action)
 	}
 	if err := a.projectAllows(ctx, p, action, res.ProjectID); err != nil {
 		return err
 	}
-	return owns(res)
+	if err := owns(res); err != nil {
+		return err
+	}
+	return a.holdsGrants(ctx, p, res.ProjectID, res.Grants)
+}
+
+// serverAllows applies the rule for server permissions: a global
+// admin passes, anyone else needs a global role holding the action.
+// The denial reads like RequireGlobalRole's.
+func (a *Authorizer) serverAllows(ctx context.Context, p *Principal, action Action) error {
+	if p.IsGlobalAdmin() {
+		return nil
+	}
+	ok, err := a.roleHolds(ctx, string(p.Role), action)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return &Denied{Kind: ErrForbidden, Msg: "insufficient role", Permission: action}
+	}
+	return nil
+}
+
+func (a *Authorizer) roleHolds(ctx context.Context, role string, action Action) (bool, error) {
+	if role == "" {
+		return false, nil
+	}
+	ok, err := a.db.Roles().HasPermission(ctx, role, string(action))
+	if err != nil {
+		return false, fmt.Errorf("role lookup: %w", err)
+	}
+	return ok, nil
+}
+
+// holdsGrants checks that p holds every permission in grants: in its
+// global role when projectID is empty, else in its role in the
+// project. A global admin holds everything.
+func (a *Authorizer) holdsGrants(ctx context.Context, p *Principal, projectID string, grants []string) error {
+	if len(grants) == 0 || p.IsGlobalAdmin() {
+		return nil
+	}
+	role := string(p.Role)
+	if projectID != "" {
+		r, err := a.db.Projects().MemberRole(ctx, projectID, p.UserID)
+		if err != nil && !errors.Is(err, storage.ErrNotFound) {
+			return fmt.Errorf("project member lookup: %w", err)
+		}
+		role = string(r)
+	}
+	for _, perm := range grants {
+		ok, err := a.roleHolds(ctx, role, Action(perm))
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return &Denied{Kind: ErrForbidden, Msg: "cannot grant permission " + perm + " you do not hold", Permission: Action(perm)}
+		}
+	}
+	return nil
 }
 
 // owns applies the ownership rule: every host and object the resource
@@ -294,7 +388,7 @@ func (a *Authorizer) globalAllows(ctx context.Context, p *Principal) error {
 // only on the granted project, host and path, never on anything
 // global.
 func grantAllows(g *Grant, action Action, res Resource) error {
-	if action != g.Action || res.Global || res.ProjectID != g.ProjectID {
+	if action != g.Action || res.Global || res.Server || res.ProjectID != g.ProjectID {
 		return deny(ErrForbidden, "grant does not cover this request")
 	}
 	if g.Path != "" && res.Path != g.Path {

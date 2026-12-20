@@ -109,6 +109,8 @@ func (s *Service) authorize(ctx context.Context, c *Call) error {
 		if err := s.scopeObject(ctx, c, sc); err != nil {
 			return err
 		}
+	case sc.Server:
+		c.Resource = authz.Resource{Server: true, ProjectID: sc.Project}
 	case sc.Project != "":
 		c.Resource = authz.Resource{ProjectID: sc.Project}
 	case sc.Global:
@@ -121,7 +123,20 @@ func (s *Service) authorize(ctx context.Context, c *Call) error {
 		c.Projects = ids
 		return nil
 	}
-	if err := s.authz.Authorize(ctx, p, action, c.Resource); err != nil {
+	return s.authorizeResource(ctx, c, sc.Grants)
+}
+
+// authorizeResource checks c.Resource, with the permissions the
+// request hands out (if any) added to it.
+func (s *Service) authorizeResource(ctx context.Context, c *Call, ref *GrantRef) error {
+	if ref != nil {
+		grants, err := s.resolveGrants(ctx, ref)
+		if err != nil {
+			return err
+		}
+		c.Resource.Grants = grants
+	}
+	if err := s.authz.Authorize(ctx, &c.Caller.Principal, c.Spec.Action, c.Resource); err != nil {
 		return fromAuthz(err)
 	}
 	return nil
@@ -267,6 +282,9 @@ func auditRow(c *Call, err error) activity.Input {
 		At:         c.Start.UTC(),
 		Outcome:    storage.OutcomeSuccess,
 	}
+	if c.action != "" {
+		in.Action = c.action
+	}
 	setActor(&in, c.Caller)
 	if pid := auditProject(c); pid != "" {
 		in.ProjectID = &pid
@@ -295,6 +313,9 @@ func auditRow(c *Call, err error) activity.Input {
 // or for a refused call the one the request named, so the project's
 // log shows attempts on it that were turned away.
 func auditProject(c *Call) string {
+	if c.project != "" {
+		return c.project
+	}
 	if c.Resource.ProjectID != "" || c.Request == nil {
 		return c.Resource.ProjectID
 	}

@@ -124,7 +124,27 @@ type Runner struct {
 	// on. Nil on a single server.
 	onWake   func()
 	onCancel func(ids []string)
+
+	// scheduled starts a schedule's jobs; nil starts them directly.
+	scheduled ScheduledStart
 }
+
+// ScheduledStart starts one job of a firing schedule. The server routes
+// it through the start operation as the schedule's creator, so a
+// creator who may no longer start jobs there (no longer a member, the
+// role lost the permission, the user is gone) does not keep them
+// firing. It returns an error wrapping ErrFiringDenied when that
+// authorization fails.
+type ScheduledStart func(ctx context.Context, sc *storage.ResumableJobSchedule, req StartRequest) (*storage.ResumableJob, error)
+
+// ErrFiringDenied marks a schedule firing its creator is no longer
+// allowed to start: the runner skips it and disables the schedule,
+// keeping the error as the schedule's DisabledReason.
+var ErrFiringDenied = errors.New("schedule creator not allowed")
+
+// SetScheduledStart makes schedules start their jobs through fn. Call
+// it at startup, before Run.
+func (r *Runner) SetScheduledStart(fn ScheduledStart) { r.scheduled = fn }
 
 // Option customises a Runner.
 type Option func(*Runner)
@@ -644,16 +664,36 @@ func (r *Runner) fireSchedules(ctx context.Context) {
 		return
 	}
 	for _, sc := range due {
-		r.fireSchedule(ctx, sc)
+		denied := r.fireSchedule(ctx, sc)
 		next, again := NextRun(sc.Every, time.UnixMilli(sc.NextRunAt), now)
 		nextMs := sc.NextRunAt
 		if again {
 			nextMs = next.UnixMilli()
 		}
-		if err := repo.MarkScheduleFired(ctx, sc.ID, now, nextMs, again); err != nil {
+		if err := repo.MarkScheduleFired(ctx, sc.ID, now, nextMs, again && denied == nil); err != nil {
 			r.logger.Warn("mark schedule fired", "schedule_id", sc.ID, "error", err.Error())
 		}
+		if denied != nil {
+			r.disableSchedule(ctx, sc, denied)
+		}
 	}
+}
+
+// disableSchedule stops a schedule whose creator may no longer start
+// its jobs, recording why.
+func (r *Runner) disableSchedule(ctx context.Context, sc *storage.ResumableJobSchedule, reason error) {
+	r.logger.Warn("schedule.denied", "schedule_id", sc.ID, "created_by", sc.CreatedBy, "reason", reason.Error())
+	if err := r.db.ResumableJobs().DisableSchedule(ctx, sc.ID, reason.Error()); err != nil {
+		r.logger.Warn("disable schedule", "schedule_id", sc.ID, "error", err.Error())
+	}
+}
+
+// startScheduled starts one job of sc.
+func (r *Runner) startScheduled(ctx context.Context, sc *storage.ResumableJobSchedule, req StartRequest) (*storage.ResumableJob, error) {
+	if r.scheduled != nil {
+		return r.scheduled(ctx, sc, req)
+	}
+	return r.Start(ctx, req)
 }
 
 type target struct{ hostID, agentID string }
@@ -686,19 +726,23 @@ func (r *Runner) scheduleTargets(ctx context.Context, sc *storage.ResumableJobSc
 	return out, nil
 }
 
-func (r *Runner) fireSchedule(ctx context.Context, sc *storage.ResumableJobSchedule) {
+// fireSchedule starts sc's jobs. It stops at, and returns, the first
+// firing its creator is not allowed (ErrFiringDenied).
+func (r *Runner) fireSchedule(ctx context.Context, sc *storage.ResumableJobSchedule) error {
 	targets, err := r.scheduleTargets(ctx, sc)
 	if err != nil {
 		r.logger.Warn("schedule targets", "schedule_id", sc.ID, "error", err.Error())
-		return
+		return nil
 	}
 	for _, t := range targets {
-		_, err := r.Start(ctx, StartRequest{
+		_, err := r.startScheduled(ctx, sc, StartRequest{
 			ProjectID: sc.ProjectID, HostID: t.hostID, AgentID: t.agentID,
 			PluginID: sc.PluginID, Method: sc.Method, Request: []byte(sc.RequestJSON),
 			Pause: time.Duration(sc.PauseMs) * time.Millisecond, ScheduleID: sc.ID, CreatedBy: sc.CreatedBy,
 		})
 		switch {
+		case errors.Is(err, ErrFiringDenied):
+			return err
 		case errors.Is(err, storage.ErrActiveJobExists):
 			r.logger.Info("schedule.skip_active", "schedule_id", sc.ID, "agent_id", t.agentID)
 		case errors.Is(err, ErrNeedsAgentUpgrade):
@@ -707,6 +751,7 @@ func (r *Runner) fireSchedule(ctx context.Context, sc *storage.ResumableJobSched
 			r.logger.Warn("schedule.start", "schedule_id", sc.ID, "agent_id", t.agentID, "error", err.Error())
 		}
 	}
+	return nil
 }
 
 // recordRefusedFiring stores a schedule firing the agent cannot run as

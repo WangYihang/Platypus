@@ -77,6 +77,9 @@ type StartResumableJobRequest struct {
 	Method   string          `json:"method"`
 	Request  json.RawMessage `json:"request,omitempty"`
 	PauseMs  int64           `json:"pause_ms,omitempty"`
+	// ScheduleID is the schedule a firing starts the job for
+	// (ScheduledStart).
+	ScheduleID string `json:"-"`
 }
 
 func (r *StartResumableJobRequest) scope() Scope { return Scope{Project: r.Project} }
@@ -208,7 +211,7 @@ func (s *Service) startResumableJob(ctx context.Context, c *Call, req *StartResu
 	job, err := runner.Start(ctx, resumable.StartRequest{
 		ProjectID: c.Resource.ProjectID, HostID: host.ID, AgentID: req.AgentID,
 		PluginID: req.PluginID, Method: req.Method, Request: req.Request,
-		Pause: time.Duration(req.PauseMs) * time.Millisecond, CreatedBy: c.Caller.UserID,
+		Pause: time.Duration(req.PauseMs) * time.Millisecond, CreatedBy: c.Caller.UserID, ScheduleID: req.ScheduleID,
 	})
 	switch {
 	case errors.Is(err, storage.ErrActiveJobExists):
@@ -223,6 +226,9 @@ func (s *Service) startResumableJob(ctx context.Context, c *Call, req *StartResu
 	c.setMeta("job_id", job.ID)
 	c.setMeta("plugin_id", req.PluginID)
 	c.setMeta("method", req.Method)
+	if req.ScheduleID != "" {
+		c.setMeta("schedule_id", req.ScheduleID)
+	}
 	return &ResumableJob{Job: job}, nil
 }
 

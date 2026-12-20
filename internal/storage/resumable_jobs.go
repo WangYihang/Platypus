@@ -106,6 +106,9 @@ type ResumableJobSchedule struct {
 	LastRunAt   int64 // 0 = never fired
 	CreatedBy   string
 	CreatedAt   int64
+	// DisabledReason says why the runner disabled the schedule (its
+	// creator may no longer start its jobs); "" otherwise.
+	DisabledReason string
 }
 
 // ResumableJobs returns the repo accessor.
@@ -426,7 +429,7 @@ func (r *ResumableJobsRepo) CancelActiveForHost(ctx context.Context, hostID, rea
 // --- schedules ---
 
 const scheduleCols = "id, project_id, agent_id, plugin_id, method, request_json, pause_ms, every, enabled, " +
-	"next_run_at, last_run_at, created_by, created_at"
+	"next_run_at, last_run_at, created_by, created_at, disabled_reason"
 
 func scanSchedule(s interface{ Scan(...any) error }) (*ResumableJobSchedule, error) {
 	var (
@@ -435,7 +438,7 @@ func scanSchedule(s interface{ Scan(...any) error }) (*ResumableJobSchedule, err
 		last    sql.NullInt64
 	)
 	if err := s.Scan(&sc.ID, &sc.ProjectID, &sc.AgentID, &sc.PluginID, &sc.Method, &sc.RequestJSON,
-		&sc.PauseMs, &sc.Every, &enabled, &sc.NextRunAt, &last, &sc.CreatedBy, &sc.CreatedAt); err != nil {
+		&sc.PauseMs, &sc.Every, &enabled, &sc.NextRunAt, &last, &sc.CreatedBy, &sc.CreatedAt, &sc.DisabledReason); err != nil {
 		return nil, err
 	}
 	sc.Enabled = enabled != 0
@@ -448,9 +451,9 @@ func scanSchedule(s interface{ Scan(...any) error }) (*ResumableJobSchedule, err
 // CreateSchedule inserts sc.
 func (r *ResumableJobsRepo) CreateSchedule(ctx context.Context, sc *ResumableJobSchedule) error {
 	_, err := r.db.ExecContext(ctx, `INSERT INTO resumable_job_schedules (`+scheduleCols+`)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		sc.ID, sc.ProjectID, sc.AgentID, sc.PluginID, sc.Method, sc.RequestJSON, sc.PauseMs, sc.Every,
-		boolToInt(sc.Enabled), sc.NextRunAt, nullableMs(sc.LastRunAt), sc.CreatedBy, sc.CreatedAt)
+		boolToInt(sc.Enabled), sc.NextRunAt, nullableMs(sc.LastRunAt), sc.CreatedBy, sc.CreatedAt, sc.DisabledReason)
 	if err != nil {
 		return fmt.Errorf("resumable_job_schedules: insert: %w", err)
 	}
@@ -513,6 +516,16 @@ func (r *ResumableJobsRepo) MarkScheduleFired(ctx context.Context, id string, fi
 		firedAt.UnixMilli(), next, boolToInt(enabled), id)
 	if err != nil {
 		return fmt.Errorf("resumable_job_schedules: mark fired: %w", err)
+	}
+	return nil
+}
+
+// DisableSchedule stops a schedule from firing and records why.
+func (r *ResumableJobsRepo) DisableSchedule(ctx context.Context, id, reason string) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE resumable_job_schedules
+		SET enabled = 0, disabled_reason = ? WHERE id = ?`, reason, id)
+	if err != nil {
+		return fmt.Errorf("resumable_job_schedules: disable: %w", err)
 	}
 	return nil
 }

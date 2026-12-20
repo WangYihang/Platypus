@@ -1,0 +1,244 @@
+package operations
+
+import (
+	"context"
+	"errors"
+	"regexp"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/logfwd"
+	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/user"
+)
+
+// Project administration (#441 batch 5): creating and deleting
+// projects (server permissions: projects:create, projects:delete),
+// reading one (projects:read), its settings and members
+// (projects:settings). Giving a member a role needs every permission
+// of that role (authz grants), so a member cannot hand out more than
+// they hold.
+
+// SlugPattern matches "prod", "staging-eu", "red_team_2026": no
+// slashes, colons or whitespace, so a slug is safe in routes and logs.
+var SlugPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,62}$`)
+
+// CreateProjectRequest creates a project.
+type CreateProjectRequest struct {
+	Name string `json:"name"`
+	Slug string `json:"slug"`
+}
+
+func (*CreateProjectRequest) scope() Scope { return Scope{Server: true} }
+
+// ProjectRow is one project.
+type ProjectRow struct {
+	Project *storage.Project
+}
+
+// DeleteProjectRequest deletes a project.
+type DeleteProjectRequest struct {
+	Project string `json:"project"`
+}
+
+func (r *DeleteProjectRequest) scope() Scope { return Scope{Server: true, Project: r.Project} }
+
+// SetAISummariesRequest turns a project's AI recording summaries on
+// or off.
+type SetAISummariesRequest struct {
+	Project string `json:"project"`
+	Enabled bool   `json:"enabled"`
+}
+
+func (r *SetAISummariesRequest) scope() Scope { return Scope{Project: r.Project} }
+
+// SetLogForwardLevelRequest sets the minimum level of the agent and
+// plugin log lines a project's agents forward.
+type SetLogForwardLevelRequest struct {
+	Project string `json:"project"`
+	Level   string `json:"level"`
+}
+
+func (r *SetLogForwardLevelRequest) scope() Scope { return Scope{Project: r.Project} }
+
+// ProjectMembers are a project's members.
+type ProjectMembers struct {
+	Members []*storage.ProjectMember
+}
+
+// AddMemberRequest adds a member, or changes a member's role.
+type AddMemberRequest struct {
+	Project string `json:"project"`
+	UserID  string `json:"user_id"`
+	Role    string `json:"role"`
+}
+
+func (r *AddMemberRequest) scope() Scope {
+	return Scope{Project: r.Project, Grants: &GrantRef{Role: r.Role}}
+}
+
+// RemoveMemberRequest removes a member.
+type RemoveMemberRequest struct {
+	Project string `json:"project"`
+	UserID  string `json:"user_id"`
+}
+
+func (r *RemoveMemberRequest) scope() Scope { return Scope{Project: r.Project} }
+
+func projectAudit(action string) *AuditSpec {
+	return &AuditSpec{Category: storage.CategoryProject, Action: action, Target: TargetProject}
+}
+
+func (s *Service) registerProjectAdmin() {
+	s.CreateProject = define(s, Spec{
+		Name: "create_project", Action: authz.ProjectsCreate, SideEffect: Additive,
+		Audit: projectAudit("project.create"),
+	}, s.createProject)
+	s.GetProject = define(s, Spec{Name: "get_project", Action: authz.ProjectsRead}, s.getProject)
+	s.DeleteProject = define(s, Spec{
+		Name: "delete_project", Action: authz.ProjectsDelete, SideEffect: Destructive,
+		Audit: projectAudit("project.delete"),
+	}, s.deleteProject)
+	s.SetAISummaries = define(s, Spec{
+		Name: "set_project_ai_summaries", Action: authz.ProjectsSettings, SideEffect: Destructive,
+		Audit: projectAudit("project.ai_summaries.set"),
+	}, s.setAISummaries)
+	s.SetLogForwardLevel = define(s, Spec{
+		Name: "set_project_log_forward_level", Action: authz.ProjectsSettings, SideEffect: Destructive,
+		Audit: projectAudit("project.log_forward_level.set"),
+	}, s.setLogForwardLevel)
+	s.ListMembers = define(s, Spec{Name: "list_project_members", Action: authz.ProjectsRead}, s.listMembers)
+	s.AddMember = define(s, Spec{
+		Name: "add_project_member", Action: authz.ProjectsSettings, SideEffect: Destructive,
+		Audit: projectAudit("project.member_add"),
+	}, s.addMember)
+	s.RemoveMember = define(s, Spec{
+		Name: "remove_project_member", Action: authz.ProjectsSettings, SideEffect: Destructive,
+		Audit: projectAudit("project.member_remove"),
+	}, s.removeMember)
+}
+
+func (s *Service) createProject(ctx context.Context, c *Call, req *CreateProjectRequest) (*ProjectRow, error) {
+	if !SlugPattern.MatchString(req.Slug) {
+		return nil, Errorf(KindInvalidArgument, "slug must match %s", SlugPattern.String())
+	}
+	p := &storage.Project{
+		ID: uuid.NewString(), Name: req.Name, Slug: req.Slug,
+		CreatedAt: time.Now().UTC(), CreatedBy: c.Caller.UserID,
+	}
+	if err := s.db.Projects().Create(ctx, p); err != nil {
+		if storage.IsUniqueViolation(err) {
+			return nil, Errorf(KindConflict, "slug already in use")
+		}
+		return nil, &Error{Kind: KindInternal, Msg: "create project", Err: err}
+	}
+	c.setProject(p.ID)
+	c.setTarget("project", p.ID, p.Slug)
+	c.setMeta("name", p.Name)
+	c.setMeta("slug", p.Slug)
+	return &ProjectRow{Project: p}, nil
+}
+
+// loadProject reads the project the call is authorized on.
+func (s *Service) loadProject(ctx context.Context, c *Call, msg string) (*ProjectRow, error) {
+	p, err := s.db.Projects().GetByID(ctx, c.Resource.ProjectID)
+	if errors.Is(err, storage.ErrNotFound) {
+		return nil, Errorf(KindNotFound, "project not found")
+	}
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: msg, Err: err}
+	}
+	return &ProjectRow{Project: p}, nil
+}
+
+func (s *Service) getProject(ctx context.Context, c *Call, _ *ProjectRequest) (*ProjectRow, error) {
+	return s.loadProject(ctx, c, "lookup project")
+}
+
+func (s *Service) deleteProject(ctx context.Context, c *Call, req *DeleteProjectRequest) (*Done, error) {
+	c.setTarget("project", req.Project, req.Project)
+	err := s.db.Projects().Delete(ctx, req.Project)
+	if errors.Is(err, storage.ErrNotFound) {
+		return nil, Errorf(KindNotFound, "project not found")
+	}
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "delete project", Err: err}
+	}
+	return &Done{}, nil
+}
+
+// projectUpdated maps the error of a project update.
+func projectUpdated(err error) error {
+	if errors.Is(err, storage.ErrNotFound) {
+		return Errorf(KindNotFound, "project not found")
+	}
+	if err != nil {
+		return &Error{Kind: KindInternal, Msg: "update project", Err: err}
+	}
+	return nil
+}
+
+func (s *Service) setAISummaries(ctx context.Context, c *Call, req *SetAISummariesRequest) (*ProjectRow, error) {
+	pid := c.Resource.ProjectID
+	c.setTarget("project", pid, pid)
+	c.setAction("project.ai_summaries.disable")
+	if req.Enabled {
+		c.setAction("project.ai_summaries.enable")
+	}
+	if err := projectUpdated(s.db.Projects().SetAISummariesEnabled(ctx, pid, req.Enabled)); err != nil {
+		return nil, err
+	}
+	return s.loadProject(ctx, c, "reload project")
+}
+
+func (s *Service) setLogForwardLevel(ctx context.Context, c *Call, req *SetLogForwardLevelRequest) (*ProjectRow, error) {
+	level, err := logfwd.ParseLevel(req.Level)
+	if err != nil {
+		return nil, Errorf(KindInvalidArgument, "%s", err.Error())
+	}
+	pid := c.Resource.ProjectID
+	c.setTarget("project", pid, pid)
+	if err := projectUpdated(s.db.Projects().SetLogForwardLevel(ctx, pid, string(level))); err != nil {
+		return nil, err
+	}
+	c.setMeta("level", string(level))
+	if s.hooks.LogForwardLevel != nil {
+		s.hooks.LogForwardLevel(pid, level)
+	}
+	return s.loadProject(ctx, c, "reload project")
+}
+
+func (s *Service) listMembers(ctx context.Context, c *Call, _ *ProjectRequest) (*ProjectMembers, error) {
+	members, err := s.db.Projects().ListMembers(ctx, c.Resource.ProjectID)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "list members", Err: err}
+	}
+	return &ProjectMembers{Members: members}, nil
+}
+
+func (s *Service) addMember(ctx context.Context, c *Call, req *AddMemberRequest) (*Done, error) {
+	role, err := user.ParseRole(req.Role)
+	if err != nil {
+		return nil, Errorf(KindInvalidArgument, "%s", err.Error())
+	}
+	c.setTarget("user", req.UserID, req.UserID)
+	if err := s.db.Projects().AddMember(ctx, c.Resource.ProjectID, req.UserID, role); err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "add member", Err: err}
+	}
+	c.setMeta("role", string(role))
+	return &Done{}, nil
+}
+
+func (s *Service) removeMember(ctx context.Context, c *Call, req *RemoveMemberRequest) (*Done, error) {
+	c.setTarget("user", req.UserID, req.UserID)
+	err := s.db.Projects().RemoveMember(ctx, c.Resource.ProjectID, req.UserID)
+	if errors.Is(err, storage.ErrNotFound) {
+		return nil, Errorf(KindNotFound, "member not found")
+	}
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "remove member", Err: err}
+	}
+	return &Done{}, nil
+}

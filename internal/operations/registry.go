@@ -95,9 +95,28 @@ type Scope struct {
 	// rejects it, after the project check).
 	Bulk bool
 	// Object is another project-owned object in Project (a resumable
-	// job or schedule); the interceptor resolves it into Call.Object
-	// and authz checks it belongs to Project.
+	// job or schedule, a secret); the interceptor resolves it into
+	// Call.Object and authz checks it belongs to Project.
 	Object *ObjectRef
+	// Server: the operation needs a server permission, held by the
+	// caller's global role (authz.Resource.Server). Project, when set
+	// too, only names the project the call is about.
+	Server bool
+	// Grants name what the call hands out or acts over; the caller
+	// must hold all of it (authz.Resource.Grants).
+	Grants *GrantRef
+}
+
+// GrantRef names what an operation grants or acts over: a role given
+// to someone (by slug), the role of a user it changes, the role it
+// edits, explicit permissions. The authorize interceptor resolves it
+// into permissions; an unknown role or user adds none (the operation
+// then rejects the request).
+type GrantRef struct {
+	Role        string
+	UserRole    string // a user id: that user's global role
+	EditedRole  string // a role slug: that role's current permissions
+	Permissions []string
 }
 
 // ObjectRef names a project-owned object by kind and id. Kinds are the
@@ -128,8 +147,14 @@ type Call struct {
 	// *storage.ResumableJobSchedule).
 	Object any
 	// Meta is the activity row's meta; Run adds to it.
-	Meta  map[string]any
-	Start time.Time
+	Meta map[string]any
+	// project, when Run sets it, is the activity row's project in
+	// place of the authorized one (a project it just created).
+	project string
+	// action, when Run sets it, is the activity row's action in place
+	// of AuditSpec.Action (an update whose action names the change).
+	action string
+	Start  time.Time
 	// target, when Run sets it, is the activity row's target in place
 	// of the one AuditSpec.Target derives.
 	target *auditTargetRow
@@ -144,6 +169,12 @@ func (c *Call) setMeta(k string, v any) {
 	}
 	c.Meta[k] = v
 }
+
+// setAction names the activity row's action.
+func (c *Call) setAction(a string) { c.action = a }
+
+// setProject names the activity row's project.
+func (c *Call) setProject(pid string) { c.project = pid }
 
 // setTarget names the activity row's target.
 func (c *Call) setTarget(typ, id, label string) {
@@ -184,8 +215,9 @@ func buildChain(interceptors []Interceptor, final Handler) Handler {
 
 // Op is a registered operation with typed request and result.
 type Op[Req any, Res any] struct {
-	spec Spec
-	run  Handler
+	spec  Spec
+	run   Handler
+	check func(ctx context.Context, c *Call) error
 }
 
 // Spec returns the operation's declaration.
@@ -203,6 +235,26 @@ func (o *Op[Req, Res]) Do(ctx context.Context, caller *Caller, req *Req) (*Res, 
 	out, err := o.run(ctx, &Call{Spec: &o.spec, Caller: caller, Request: scoped, Start: time.Now()})
 	res, _ := out.(*Res)
 	return res, err
+}
+
+// Check runs only the operation's authorization for caller and req,
+// without auditing: nil when Do would get past it, else the refusal
+// Do would return. An adapter uses it to answer a request it cannot
+// parse the way Do would: a caller without access is refused rather
+// than told what is wrong with the body, as the route middleware
+// did.
+func (o *Op[Req, Res]) Check(ctx context.Context, caller *Caller, req *Req) error {
+	if caller == nil {
+		return refuse(Errorf(KindUnauthenticated, "unauthenticated"))
+	}
+	if req == nil {
+		req = new(Req)
+	}
+	scoped, _ := any(req).(Scoped)
+	if err := o.check(ctx, &Call{Spec: &o.spec, Caller: caller, Request: scoped, Start: time.Now()}); err != nil {
+		return refuse(err)
+	}
+	return nil
 }
 
 // RunFunc is an operation's business logic.
@@ -238,5 +290,5 @@ func define[Req any, Res any](s *Service, spec Spec, run RunFunc[Req, Res]) *Op[
 		return res, nil
 	}
 	s.specs = append(s.specs, spec)
-	return &Op[Req, Res]{spec: spec, run: buildChain(s.chain, final)}
+	return &Op[Req, Res]{spec: spec, run: buildChain(s.chain, final), check: s.authorize}
 }

@@ -157,6 +157,7 @@ func ambiguous(ref string, matches []*storage.Host) error {
 const (
 	ObjectJob      = "job"
 	ObjectSchedule = "schedule"
+	ObjectSecret   = "secret"
 )
 
 // objectByID looks up the object ref names and returns the project it
@@ -176,6 +177,12 @@ func (s *Service) objectByID(ctx context.Context, ref *ObjectRef) (string, any, 
 			return "", nil, lookupError(err, ref.Kind, "load schedule")
 		}
 		return sc.ProjectID, sc, nil
+	case ObjectSecret:
+		sec, err := s.db.ProjectSecrets().Get(ctx, ref.ID)
+		if err != nil {
+			return "", nil, lookupError(err, ref.Kind, "get secret")
+		}
+		return sec.ProjectID, sec, nil
 	}
 	return "", nil, Errorf(KindInternal, "unknown object kind %q", ref.Kind)
 }
@@ -187,4 +194,49 @@ func lookupError(err error, kind, msg string) error {
 		return Errorf(KindNotFound, "%s not found", kind)
 	}
 	return &Error{Kind: KindInternal, Msg: msg, Err: err}
+}
+
+// ObjectMissing reports whether err says the object of kind the
+// request named does not exist (or is in another project), as opposed
+// to, say, the project.
+func ObjectMissing(err error, kind string) bool {
+	return KindOf(err) == KindNotFound && err.Error() == kind+" not found"
+}
+
+// resolveGrants turns g into the permissions the caller must hold.
+func (s *Service) resolveGrants(ctx context.Context, g *GrantRef) ([]string, error) {
+	out := slices.Clone(g.Permissions)
+	add := func(role string) error {
+		if role == "" {
+			return nil
+		}
+		r, err := s.db.Roles().Get(ctx, role)
+		if errors.Is(err, storage.ErrNotFound) {
+			return nil
+		}
+		if err != nil {
+			return &Error{Kind: KindInternal, Msg: "role lookup", Err: err}
+		}
+		out = append(out, r.Permissions...)
+		return nil
+	}
+	if err := add(strings.ToLower(strings.TrimSpace(g.Role))); err != nil {
+		return nil, err
+	}
+	if err := add(g.EditedRole); err != nil {
+		return nil, err
+	}
+	if g.UserRole != "" {
+		u, err := s.db.Users().GetByID(ctx, g.UserRole)
+		switch {
+		case err == nil:
+			if err := add(string(u.Role)); err != nil {
+				return nil, err
+			}
+		case !errors.Is(err, storage.ErrNotFound):
+			return nil, &Error{Kind: KindInternal, Msg: "user lookup", Err: err}
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out), nil
 }

@@ -1,0 +1,285 @@
+package operations
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"time"
+
+	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/storage"
+)
+
+// Roles and the permission catalogue (#441 batch 5). Managing them is
+// the server permission admin:roles. A caller may only put permissions
+// it holds into a role, and only edit or delete a role whose
+// permissions it holds (authz grants). Editing a role runs
+// Hooks.RoleChanged before the operation returns, so cached tokens of
+// its holders pick up the new permission set (#439).
+
+// Permissions is the permission catalogue, by (resource, slug).
+type Permissions struct {
+	Permissions []*storage.Permission
+}
+
+// ListPermissionsRequest lists the permission catalogue.
+type ListPermissionsRequest struct{}
+
+func (*ListPermissionsRequest) scope() Scope { return Scope{Server: true} }
+
+// ListRolesRequest lists roles, optionally by slot affinity.
+type ListRolesRequest struct {
+	Filter storage.RoleFilter `json:"-"`
+}
+
+func (*ListRolesRequest) scope() Scope { return Scope{Server: true} }
+
+// Roles are role rows (without their permissions).
+type Roles struct {
+	Roles []*storage.Role
+}
+
+// RoleRequest names a role.
+type RoleRequest struct {
+	Slug string `json:"slug"`
+}
+
+func (*RoleRequest) scope() Scope { return Scope{Server: true} }
+
+// RoleRow is one role with its permissions.
+type RoleRow struct {
+	Role *storage.Role
+}
+
+// CreateRoleRequest creates a custom role.
+type CreateRoleRequest struct {
+	Slug        string   `json:"slug"`
+	Name        string   `json:"name"`
+	Description string   `json:"description,omitempty"`
+	IsGlobal    bool     `json:"is_global"`
+	IsProject   bool     `json:"is_project"`
+	Permissions []string `json:"permissions"`
+}
+
+func (r *CreateRoleRequest) scope() Scope {
+	return Scope{Server: true, Grants: &GrantRef{Permissions: r.Permissions}}
+}
+
+// UpdateRoleRequest edits a role. Nil fields stay unchanged; a
+// builtin role's name and slot affinity cannot change.
+type UpdateRoleRequest struct {
+	Slug        string    `json:"slug"`
+	Name        *string   `json:"name,omitempty"`
+	Description *string   `json:"description,omitempty"`
+	IsGlobal    *bool     `json:"is_global,omitempty"`
+	IsProject   *bool     `json:"is_project,omitempty"`
+	Permissions *[]string `json:"permissions,omitempty"`
+}
+
+func (r *UpdateRoleRequest) scope() Scope {
+	g := &GrantRef{EditedRole: r.Slug}
+	if r.Permissions != nil {
+		g.Permissions = *r.Permissions
+	}
+	return Scope{Server: true, Grants: g}
+}
+
+// DeleteRoleRequest deletes a custom role no one holds.
+type DeleteRoleRequest struct {
+	Slug string `json:"slug"`
+}
+
+func (r *DeleteRoleRequest) scope() Scope {
+	return Scope{Server: true, Grants: &GrantRef{EditedRole: r.Slug}}
+}
+
+func roleAudit(action string) *AuditSpec {
+	return &AuditSpec{Category: storage.CategoryAdmin, Action: action}
+}
+
+func (s *Service) registerRoles() {
+	s.ListPermissions = define(s, Spec{Name: "list_permissions", Action: authz.AdminRoles}, s.listPermissions)
+	s.ListRoles = define(s, Spec{Name: "list_roles", Action: authz.AdminRoles}, s.listRoles)
+	s.GetRole = define(s, Spec{Name: "get_role", Action: authz.AdminRoles}, s.getRole)
+	s.CreateRole = define(s, Spec{
+		Name: "create_role", Action: authz.AdminRoles, SideEffect: Additive, Audit: roleAudit("role.create"),
+	}, s.createRole)
+	s.UpdateRole = define(s, Spec{
+		Name: "update_role", Action: authz.AdminRoles, SideEffect: Destructive, Audit: roleAudit("role.update"),
+	}, s.updateRole)
+	s.DeleteRole = define(s, Spec{
+		Name: "delete_role", Action: authz.AdminRoles, SideEffect: Destructive, Audit: roleAudit("role.delete"),
+	}, s.deleteRole)
+}
+
+func (s *Service) listPermissions(ctx context.Context, _ *Call, _ *ListPermissionsRequest) (*Permissions, error) {
+	perms, err := s.db.Permissions().List(ctx)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "list permissions", Err: err}
+	}
+	return &Permissions{Permissions: perms}, nil
+}
+
+func (s *Service) listRoles(ctx context.Context, _ *Call, req *ListRolesRequest) (*Roles, error) {
+	roles, err := s.db.Roles().List(ctx, req.Filter)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "list roles", Err: err}
+	}
+	return &Roles{Roles: roles}, nil
+}
+
+func (s *Service) loadRole(ctx context.Context, slug string) (*storage.Role, error) {
+	role, err := s.db.Roles().Get(ctx, slug)
+	if errors.Is(err, storage.ErrNotFound) {
+		return nil, Errorf(KindNotFound, "role not found")
+	}
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "get role", Err: err}
+	}
+	return role, nil
+}
+
+func (s *Service) getRole(ctx context.Context, _ *Call, req *RoleRequest) (*RoleRow, error) {
+	role, err := s.loadRole(ctx, req.Slug)
+	if err != nil {
+		return nil, err
+	}
+	return &RoleRow{Role: role}, nil
+}
+
+// validatePermissions checks every permission is in the catalogue, so
+// a typo gets a precise message rather than a constraint error.
+func (s *Service) validatePermissions(ctx context.Context, perms []string) error {
+	if len(perms) == 0 {
+		return nil
+	}
+	all, err := s.db.Permissions().List(ctx)
+	if err != nil {
+		return &Error{Kind: KindInternal, Msg: "permission catalogue lookup", Err: err}
+	}
+	known := map[string]bool{}
+	for _, p := range all {
+		known[p.Slug] = true
+	}
+	for _, p := range perms {
+		if !known[p] {
+			return Errorf(KindInvalidArgument, "unknown permission: %s", p)
+		}
+	}
+	return nil
+}
+
+func validateNewRole(req *CreateRoleRequest) error {
+	req.Slug = strings.TrimSpace(req.Slug)
+	req.Name = strings.TrimSpace(req.Name)
+	switch {
+	case req.Slug == "":
+		return Errorf(KindInvalidArgument, "slug required")
+	case req.Name == "":
+		return Errorf(KindInvalidArgument, "name required")
+	case !req.IsGlobal && !req.IsProject:
+		return Errorf(KindInvalidArgument, "role must be global or project (or both)")
+	}
+	return nil
+}
+
+func (s *Service) createRole(ctx context.Context, c *Call, req *CreateRoleRequest) (*RoleRow, error) {
+	if err := validateNewRole(req); err != nil {
+		return nil, err
+	}
+	if err := s.validatePermissions(ctx, req.Permissions); err != nil {
+		return nil, err
+	}
+	now := time.Now().UTC()
+	role := &storage.Role{
+		Slug: req.Slug, Name: req.Name, Description: req.Description,
+		IsGlobal: req.IsGlobal, IsProject: req.IsProject, CreatedAt: now, UpdatedAt: now,
+	}
+	c.setTarget("role", role.Slug, role.Slug)
+	if err := s.db.Roles().Create(ctx, role, req.Permissions); err != nil {
+		if storage.IsUniqueViolation(err) {
+			return nil, Errorf(KindConflict, "role with this slug already exists")
+		}
+		return nil, &Error{Kind: KindInternal, Msg: err.Error(), Err: err}
+	}
+	c.setMeta("name", role.Name)
+	c.setMeta("is_global", role.IsGlobal)
+	c.setMeta("is_project", role.IsProject)
+	c.setMeta("permissions", req.Permissions)
+	role.Permissions = req.Permissions
+	return &RoleRow{Role: role}, nil
+}
+
+// applyRoleEdits applies the non-permission edits of req to role. A
+// builtin role keeps its name and slot affinity.
+func applyRoleEdits(role *storage.Role, req *UpdateRoleRequest) error {
+	if req.Name != nil {
+		if role.IsBuiltin {
+			return Errorf(KindInvalidArgument, "builtin role name cannot be changed")
+		}
+		role.Name = strings.TrimSpace(*req.Name)
+	}
+	if req.Description != nil {
+		role.Description = *req.Description
+	}
+	if (req.IsGlobal != nil || req.IsProject != nil) && role.IsBuiltin {
+		return Errorf(KindInvalidArgument, "builtin role slot affinity cannot be changed")
+	}
+	if req.IsGlobal != nil {
+		role.IsGlobal = *req.IsGlobal
+	}
+	if req.IsProject != nil {
+		role.IsProject = *req.IsProject
+	}
+	if !role.IsGlobal && !role.IsProject {
+		return Errorf(KindInvalidArgument, "role must remain global or project")
+	}
+	return nil
+}
+
+func (s *Service) updateRole(ctx context.Context, c *Call, req *UpdateRoleRequest) (*RoleRow, error) {
+	c.setTarget("role", req.Slug, req.Slug)
+	role, err := s.loadRole(ctx, req.Slug)
+	if err != nil {
+		return nil, err
+	}
+	if err := applyRoleEdits(role, req); err != nil {
+		return nil, err
+	}
+	perms := role.Permissions
+	if req.Permissions != nil {
+		perms = *req.Permissions
+		if err := s.validatePermissions(ctx, perms); err != nil {
+			return nil, err
+		}
+	}
+	if err := s.db.Roles().Update(ctx, role, perms); err != nil {
+		// The admin-protect trigger surfaces as a generic SQL error.
+		if strings.Contains(err.Error(), "admin role cannot lose admin:*") {
+			return nil, Errorf(KindInvalidArgument, "admin role cannot have its admin:* permissions removed")
+		}
+		return nil, &Error{Kind: KindInternal, Msg: err.Error(), Err: err}
+	}
+	if s.hooks.RoleChanged != nil {
+		s.hooks.RoleChanged(req.Slug)
+	}
+	c.setMeta("permissions", perms)
+	role.Permissions = perms
+	return &RoleRow{Role: role}, nil
+}
+
+func (s *Service) deleteRole(ctx context.Context, c *Call, req *DeleteRoleRequest) (*Done, error) {
+	c.setTarget("role", req.Slug, req.Slug)
+	err := s.db.Roles().Delete(ctx, req.Slug)
+	switch {
+	case errors.Is(err, storage.ErrNotFound):
+		return nil, Errorf(KindNotFound, "role not found")
+	case errors.Is(err, storage.ErrRoleBuiltin):
+		return nil, Errorf(KindConflict, "builtin role cannot be deleted")
+	case errors.Is(err, storage.ErrRoleInUse):
+		return nil, Errorf(KindConflict, "role still assigned to users or project members")
+	case err != nil:
+		return nil, &Error{Kind: KindInternal, Msg: "delete role", Err: err}
+	}
+	return &Done{}, nil
+}

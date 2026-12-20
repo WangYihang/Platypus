@@ -9,6 +9,9 @@ type Origin string
 const (
 	OriginREST Origin = "rest"
 	OriginMCP  Origin = "mcp"
+	// OriginSchedule: the server acting for the creator of a schedule
+	// when it fires.
+	OriginSchedule Origin = "schedule"
 )
 
 // bounded reports whether results for this origin must be bounded in
