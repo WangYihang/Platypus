@@ -1,4 +1,4 @@
-package api
+package authn
 
 import (
 	"context"
@@ -171,6 +171,17 @@ func (p *CAPool) All(ctx context.Context) *x509.CertPool {
 	p.mu.Unlock()
 	return pool
 }
+
+// CertPoolFunc returns the live project-CA pool. Passing a function
+// rather than a *x509.CertPool lets the server swap pools at runtime
+// when operators rotate a project CA without restarting the process.
+// The mesh link handler still uses it; the agent link verifies
+// against the agent's own project CA (ProjectCAFunc).
+type CertPoolFunc func() *x509.CertPool
+
+// ProjectCAFunc returns the trust pool holding exactly one project's
+// CA, or storage.ErrNotFound when the project has none.
+type ProjectCAFunc func(ctx context.Context, projectID string) (*x509.CertPool, error)
 
 // CertPoolFn adapts All to the mesh link handler's CertPoolFunc.
 func (p *CAPool) CertPoolFn() CertPoolFunc {

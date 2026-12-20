@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/api"
+	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -228,10 +229,10 @@ func TestTokenVerifier_CacheHitWrongSecret(t *testing.T) {
 }
 
 // TestTokenVerifier_PAT_RoleDowngradeShrinksScopes pins the security
-// guarantee that a PAT issued at admin time loses write scopes the
+// guarantee that a PAT issued at admin time loses write access the
 // moment the holder is demoted, even though the on-row scope set
-// still claims them. The verifier intersects the stored scope set
-// against the user's live role-derived ceiling at every Verify.
+// still claims it: the verifier refreshes the live role at every
+// Verify, and authz intersects the scopes with it (#441).
 func TestTokenVerifier_PAT_RoleDowngradeShrinksScopes(t *testing.T) {
 	t.Parallel()
 
@@ -262,6 +263,8 @@ func TestTokenVerifier_PAT_RoleDowngradeShrinksScopes(t *testing.T) {
 		Scopes:     optoken.ScopesFromRole(user.RoleAdmin),
 		CreatedAt:  now,
 		ExpiresAt:  now.Add(24 * time.Hour),
+		// Issued since scopes bind on REST too (#441).
+		ScopesEnforced: true,
 	}
 	if err := db.AuthTokens().CreatePAT(context.Background(), pat); err != nil {
 		t.Fatalf("CreatePAT: %v", err)
@@ -290,11 +293,20 @@ func TestTokenVerifier_PAT_RoleDowngradeShrinksScopes(t *testing.T) {
 	if err != nil || reason != "success" || p == nil {
 		t.Fatalf("post-demote Verify: reason=%q err=%v p=%v", reason, err, p)
 	}
-	if optoken.HasScope(p.Scopes, optoken.ScopeHostsExec) {
-		t.Errorf("demoted-user PAT still carries hosts:exec: %v", p.Scopes)
+	if !optoken.HasScope(p.Scopes, optoken.ScopeHostsExec) {
+		t.Errorf("stored scopes not carried: %v", p.Scopes)
 	}
-	if !optoken.HasScope(p.Scopes, optoken.ScopeHostsRead) {
-		t.Errorf("demoted-user PAT lost hosts:read (should still survive — viewer holds it): %v", p.Scopes)
+	if !p.ScopesEnforced {
+		t.Errorf("new PAT not marked ScopesEnforced")
+	}
+	ap := authz.Principal{UserID: p.UserID, Role: p.Role, Token: true, Scopes: p.Scopes}
+	ap.BindScopes(true)
+	az := authz.New(db)
+	if err := az.Authorize(context.Background(), &ap, authz.HostsExec, authz.Resource{Server: true}); err == nil {
+		t.Errorf("demoted-user PAT still allowed hosts:exec")
+	}
+	if err := az.Authorize(context.Background(), &ap, authz.HostsRead, authz.Resource{Server: true}); err != nil {
+		t.Errorf("demoted-user PAT lost hosts:read (viewer holds it): %v", err)
 	}
 	if p.Role != user.RoleViewer {
 		t.Errorf("Role on principal = %q, want viewer (live role refresh)", p.Role)
@@ -352,8 +364,8 @@ func TestTokenVerifier_PAT_RoleEditPropagatesToLiveTokens(t *testing.T) {
 	v := api.NewTokenVerifier(db, cache)
 
 	// Admin shrinks the operator role: drop rpc:invoke. The PAT's
-	// stored scope set still claims it, but the verifier's
-	// IntersectScopes against the LIVE role permissions strips it.
+	// stored scope set still claims it, but authz intersects it with
+	// the LIVE role permissions.
 	shrunk := []string{}
 	for _, p := range opRole.Permissions {
 		if p != optoken.ScopeRPCInvoke {
@@ -369,11 +381,14 @@ func TestTokenVerifier_PAT_RoleEditPropagatesToLiveTokens(t *testing.T) {
 	if err != nil || reason != "success" || p == nil {
 		t.Fatalf("Verify after role edit: reason=%q err=%v p=%v", reason, err, p)
 	}
-	if optoken.HasScope(p.Scopes, optoken.ScopeRPCInvoke) {
-		t.Errorf("PAT still carries rpc:invoke after role lost it: %v", p.Scopes)
+	ap := authz.Principal{UserID: p.UserID, Role: p.Role, Token: true, Scopes: p.Scopes}
+	ap.BindScopes(false)
+	az := authz.New(db)
+	if err := az.Authorize(context.Background(), &ap, authz.RPCInvoke, authz.Resource{Server: true}); err == nil {
+		t.Errorf("PAT still allowed rpc:invoke after role lost it")
 	}
-	if !optoken.HasScope(p.Scopes, optoken.ScopeHostsRead) {
-		t.Errorf("PAT lost hosts:read which operator still has: %v", p.Scopes)
+	if err := az.Authorize(context.Background(), &ap, authz.HostsRead, authz.Resource{Server: true}); err != nil {
+		t.Errorf("PAT lost hosts:read which operator still has: %v", err)
 	}
 }
 

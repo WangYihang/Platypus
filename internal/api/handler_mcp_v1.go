@@ -27,7 +27,6 @@ func RegisterMCPRoutes(engine *gin.Engine, links *core.AgentLinkService, rbac *R
 			return
 		}
 		caller.Origin = operations.OriginMCP
-		caller.EnforceScopes = caller.Token
 		c.Request = c.Request.WithContext(mcpserver.WithCaller(c.Request.Context(), caller))
 		h.ServeHTTP(c.Writer, c.Request)
 	}

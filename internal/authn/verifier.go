@@ -1,4 +1,4 @@
-package api
+package authn
 
 import (
 	"context"
@@ -10,8 +10,8 @@ import (
 
 // TokenVerifier turns a raw opaque token off the wire into an
 // authenticated *Principal. It owns the cache + DB lookup decision and
-// the prefix-to-kind dispatch — RBAC's RequireAuth delegates here once
-// it has stripped the Bearer scheme. JWT verification stays in
+// the prefix-to-kind dispatch — the HTTP adapter's RequireAuth
+// delegates here once it has stripped the Bearer scheme. JWT verification stays in
 // TokenIssuer; this verifier is exclusively for opaque kinds.
 type TokenVerifier struct {
 	db    *storage.DB
@@ -95,19 +95,18 @@ func (v *TokenVerifier) Verify(ctx context.Context, raw string) (*Principal, str
 		return nil, reason, nil
 	}
 
-	// Sessions inherit role/username from the live users row; the
-	// admin user and role handlers clear the cache on every change
+	// Sessions and PATs inherit role/username from the live users row;
+	// the admin user and role handlers clear the cache on every change
 	// (InvalidateUser / InvalidateRole), so a demote applies on the
-	// next request, and the cache TTL bounds a missed one. PATs do the
-	// same role refresh AND intersect their stored scope set against
-	// the user's current role-permission ceiling — so a token issued
-	// when its issuer was admin loses write scopes the moment the
-	// holder is demoted to viewer, AND a PAT loses scopes the moment
-	// an admin removes the corresponding permission from the role.
-	// A users row deleted out from under a token, or a missing role
-	// row, yields auth failure (treated as revoked).
+	// next request, and the cache TTL bounds a missed one. A PAT keeps
+	// its stored scopes as they are: authz intersects them, on every
+	// call, with the owner's live role in the project the call acts on
+	// (the global role for server permissions), so a demotion or a
+	// permission removed from a role applies there. A users row
+	// deleted out from under a token, or a missing role row, yields
+	// auth failure (treated as revoked).
 	switch kind {
-	case optoken.KindUserSession:
+	case optoken.KindUserSession, optoken.KindPAT:
 		u, err := v.db.Users().GetByID(ctx, verified.UserID)
 		if err != nil {
 			return nil, "revoked", nil
@@ -118,19 +117,9 @@ func (v *TokenVerifier) Verify(ctx context.Context, raw string) (*Principal, str
 		}
 		verified.Role = u.Role
 		verified.Username = u.Username
-		verified.Scopes = ceiling
-	case optoken.KindPAT:
-		u, err := v.db.Users().GetByID(ctx, verified.UserID)
-		if err != nil {
-			return nil, "revoked", nil
+		if kind == optoken.KindUserSession {
+			verified.Scopes = ceiling
 		}
-		ceiling, err := v.rolePermissions(ctx, string(u.Role))
-		if err != nil {
-			return nil, "revoked", nil
-		}
-		verified.Role = u.Role
-		verified.Username = u.Username
-		verified.Scopes = optoken.IntersectScopes(verified.Scopes, ceiling)
 	}
 
 	v.cache.Put(id, verified)
@@ -271,7 +260,7 @@ func (v *TokenVerifier) Refresh(ctx context.Context, p *Principal) (*Principal, 
 	if p == nil || p.TokenID == "" {
 		return nil, false
 	}
-	userID, scopes, ok := v.liveToken(ctx, p)
+	userID, scopes, enforced, ok := v.liveToken(ctx, p)
 	if !ok || userID != p.UserID {
 		return nil, false
 	}
@@ -288,27 +277,27 @@ func (v *TokenVerifier) Refresh(ctx context.Context, p *Principal) (*Principal, 
 	if p.Kind == PrincipalUser {
 		cur.Scopes = ceiling
 	} else {
-		cur.Scopes = optoken.IntersectScopes(scopes, ceiling)
+		cur.Scopes, cur.ScopesEnforced = scopes, enforced
 	}
 	return &cur, true
 }
 
 // liveToken loads p's token row and reports whether it is still
-// usable, with its owner and (PATs) stored scopes.
-func (v *TokenVerifier) liveToken(ctx context.Context, p *Principal) (userID string, scopes []string, ok bool) {
+// usable, with its owner and (PATs) stored scopes and where they bind.
+func (v *TokenVerifier) liveToken(ctx context.Context, p *Principal) (userID string, scopes []string, enforced, ok bool) {
 	now := v.clock()
 	if p.Kind == PrincipalUser {
 		s, err := v.db.AuthTokens().GetSession(ctx, p.TokenID)
 		if err != nil || s.Revoked || !s.ExpiresAt.After(now) || !s.IdleExpiresAt.After(now) {
-			return "", nil, false
+			return "", nil, false, false
 		}
-		return s.UserID, nil, true
+		return s.UserID, nil, false, true
 	}
 	t, err := v.db.AuthTokens().GetPAT(ctx, p.TokenID)
 	if err != nil || t.Revoked || !t.ExpiresAt.After(now) {
-		return "", nil, false
+		return "", nil, false, false
 	}
-	return t.UserID, t.Scopes, true
+	return t.UserID, t.Scopes, t.ScopesEnforced, true
 }
 
 // rolePermissions returns the live permission set for a role slug.

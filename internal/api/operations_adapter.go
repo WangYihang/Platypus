@@ -15,13 +15,31 @@ import (
 // authzPrincipal is the authz view of an authenticated principal.
 func authzPrincipal(p *Principal) authz.Principal {
 	return authz.Principal{
-		UserID:   p.UserID,
-		Username: p.Username,
-		Role:     p.Role,
-		TokenID:  p.TokenID,
-		Token:    p.Kind == PrincipalPATKind,
-		Scopes:   append([]string(nil), p.Scopes...),
+		UserID:    p.UserID,
+		Username:  p.Username,
+		Role:      p.Role,
+		TokenID:   p.TokenID,
+		Token:     p.Kind == PrincipalPATKind,
+		Scopes:    append([]string(nil), p.Scopes...),
+		ScopeMode: scopeMode(p),
 	}
+}
+
+// scopeMode says where a personal access token's scopes bind (#441).
+// Tokens issued since scopes bind on REST too carry ScopesEnforced;
+// older ones keep the behaviour they were issued with: scopes on MCP
+// only, the owner's access on REST. A token with no scopes recorded
+// keeps its owner's access everywhere.
+func scopeMode(p *Principal) authz.ScopeMode {
+	switch {
+	case p.Kind != PrincipalPATKind:
+		return authz.ScopesEverywhere
+	case len(p.Scopes) == 0:
+		return authz.ScopesNone
+	case !p.ScopesEnforced:
+		return authz.ScopesMCPOnly
+	}
+	return authz.ScopesEverywhere
 }
 
 // restCaller is the operation caller of an authenticated HTTP request,

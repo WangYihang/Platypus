@@ -17,21 +17,25 @@ import (
 // NULL on the row — PATs bind to the user, not a project, and inherit
 // the user's current role rather than freezing one.
 type PAT struct {
-	TokenID       string
-	SecretHash    []byte
-	UserID        string
-	Name          string
-	Description   string
-	Scopes        []string
-	CreatedAt     time.Time
-	ExpiresAt     time.Time
-	LastUsedAt    *time.Time
-	LastUsedIP    string
-	UserAgent     string
-	Revoked       bool
-	RevokedAt     *time.Time
-	RevokedByUser string
-	RevokedReason string
+	TokenID     string
+	SecretHash  []byte
+	UserID      string
+	Name        string
+	Description string
+	Scopes      []string
+	// ScopesEnforced marks a token whose scopes bind on every surface
+	// (issued since #441); false is a token issued before, whose
+	// scopes bind over MCP only (auth_tokens.scopes_enforced).
+	ScopesEnforced bool
+	CreatedAt      time.Time
+	ExpiresAt      time.Time
+	LastUsedAt     *time.Time
+	LastUsedIP     string
+	UserAgent      string
+	Revoked        bool
+	RevokedAt      *time.Time
+	RevokedByUser  string
+	RevokedReason  string
 }
 
 // UserSession is the typed view of an auth_tokens row with kind=
@@ -76,8 +80,8 @@ func (r *AuthTokenRepo) CreatePAT(ctx context.Context, p *PAT) error {
 			token_id, kind, secret_hash, user_id,
 			name, description,
 			created_at, expires_at,
-			scopes
-		) VALUES (?, 'pat', ?, ?, ?, ?, ?, ?, ?)`,
+			scopes, scopes_enforced
+		) VALUES (?, 'pat', ?, ?, ?, ?, ?, ?, ?, ?)`,
 		p.TokenID,
 		p.SecretHash,
 		p.UserID,
@@ -86,6 +90,7 @@ func (r *AuthTokenRepo) CreatePAT(ctx context.Context, p *PAT) error {
 		p.CreatedAt.UTC(),
 		p.ExpiresAt.UTC(),
 		optoken.FormatList(p.Scopes),
+		boolToInt(p.ScopesEnforced),
 	)
 	return err
 }
@@ -369,7 +374,7 @@ const baseSelect = `
 	       last_used_at, last_used_ip, user_agent,
 	       revoked_at, revoked_by_user, revoked_reason,
 	       project_id, role, scopes,
-	       idle_expires_at
+	       idle_expires_at, scopes_enforced
 	  FROM auth_tokens`
 
 // authTokenRow is the unified internal row. Typed views (UserSession
@@ -392,6 +397,7 @@ type authTokenRow struct {
 	revokedReason                 sql.NullString
 	projectID, roleStr, scopesStr sql.NullString
 	idleExpiresAt                 sql.NullTime
+	scopesEnforced                int64
 }
 
 func scanAuthTokenRow(s rowScanner) (*authTokenRow, error) {
@@ -403,7 +409,7 @@ func scanAuthTokenRow(s rowScanner) (*authTokenRow, error) {
 		&r.lastUsedAt, &r.lastUsedIP, &r.userAgent,
 		&r.revokedAt, &r.revokedByUser, &r.revokedReason,
 		&r.projectID, &r.roleStr, &r.scopesStr,
-		&r.idleExpiresAt,
+		&r.idleExpiresAt, &r.scopesEnforced,
 	)
 	if err != nil {
 		return nil, err
@@ -413,19 +419,20 @@ func scanAuthTokenRow(s rowScanner) (*authTokenRow, error) {
 
 func rowToPAT(r *authTokenRow) *PAT {
 	p := &PAT{
-		TokenID:       r.tokenID,
-		SecretHash:    r.secretHash,
-		UserID:        r.userID,
-		Name:          r.name.String,
-		Description:   r.description.String,
-		Scopes:        optoken.ParseList(r.scopesStr.String),
-		CreatedAt:     r.createdAt,
-		ExpiresAt:     r.expiresAt,
-		LastUsedIP:    r.lastUsedIP.String,
-		UserAgent:     r.userAgent.String,
-		Revoked:       r.revokedAt.Valid,
-		RevokedByUser: r.revokedByUser.String,
-		RevokedReason: r.revokedReason.String,
+		TokenID:        r.tokenID,
+		SecretHash:     r.secretHash,
+		UserID:         r.userID,
+		Name:           r.name.String,
+		Description:    r.description.String,
+		Scopes:         optoken.ParseList(r.scopesStr.String),
+		ScopesEnforced: r.scopesEnforced != 0,
+		CreatedAt:      r.createdAt,
+		ExpiresAt:      r.expiresAt,
+		LastUsedIP:     r.lastUsedIP.String,
+		UserAgent:      r.userAgent.String,
+		Revoked:        r.revokedAt.Valid,
+		RevokedByUser:  r.revokedByUser.String,
+		RevokedReason:  r.revokedReason.String,
 	}
 	if r.lastUsedAt.Valid {
 		t := r.lastUsedAt.Time
@@ -470,14 +477,15 @@ func rowToSession(r *authTokenRow) *UserSession {
 // a Principal source and as a cache value.
 func rowToVerified(r *authTokenRow) *optoken.Verified {
 	v := &optoken.Verified{
-		TokenID:   r.tokenID,
-		Kind:      optoken.Kind(r.kind),
-		Hash:      r.secretHash,
-		UserID:    r.userID,
-		Role:      user.Role(r.roleStr.String),
-		Scopes:    optoken.ParseList(r.scopesStr.String),
-		ProjectID: r.projectID.String,
-		ExpiresAt: r.expiresAt,
+		TokenID:        r.tokenID,
+		Kind:           optoken.Kind(r.kind),
+		Hash:           r.secretHash,
+		UserID:         r.userID,
+		Role:           user.Role(r.roleStr.String),
+		Scopes:         optoken.ParseList(r.scopesStr.String),
+		ProjectID:      r.projectID.String,
+		ExpiresAt:      r.expiresAt,
+		ScopesEnforced: r.scopesEnforced != 0,
 	}
 	if r.idleExpiresAt.Valid {
 		v.IdleExpiresAt = r.idleExpiresAt.Time

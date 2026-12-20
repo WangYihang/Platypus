@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"github.com/WangYihang/Platypus/internal/authn"
 	"net/http"
 	"strings"
 	"sync"
@@ -19,7 +20,7 @@ type Auth struct {
 	mu        sync.RWMutex
 	tokens    map[string]bool // valid tokens (legacy single-secret path)
 	secret    string          // server secret for obtaining tokens
-	wsTickets wsTicketBackend // short-lived one-shot tickets for WS auth
+	wsTickets authn.Tickets   // short-lived one-shot tickets for WS auth
 	// opaqueVerifier, if set, lets Middleware also accept opaque
 	// session tokens alongside the legacy single-secret path.
 	// Wired by main.go after the verifier is constructed so that
@@ -35,7 +36,7 @@ func NewAuth() *Auth {
 	a := &Auth{
 		tokens:    make(map[string]bool),
 		secret:    secret,
-		wsTickets: newWSTicketStore(),
+		wsTickets: authn.NewMemoryTickets(),
 	}
 	return a
 }
@@ -93,7 +94,7 @@ func (a *Auth) GetSecret() string {
 // ticket minted on one replica opens a socket on another (#425). Call
 // at startup, before SetOpaqueVerifier.
 func (a *Auth) UseSharedWSTickets(db *storage.DB) {
-	a.wsTickets = newDBTicketStore(db)
+	a.wsTickets = authn.NewDBTickets(db)
 }
 
 // SetOpaqueVerifier enables opaque-token (session) acceptance in

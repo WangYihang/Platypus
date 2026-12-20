@@ -228,12 +228,35 @@ func TestTransferRoutes_DenialsMatchMiddleware(t *testing.T) {
 	}
 }
 
-// The authz principal of a REST caller does not enforce token scopes:
-// they stay MCP-only in this batch.
-func TestRESTPrincipalDoesNotEnforceScopes(t *testing.T) {
-	p := authzPrincipal(&Principal{UserID: "u", Kind: PrincipalPATKind, Scopes: []string{"hosts:read"}})
-	if p.EnforceScopes || authz.CheckScope(&p, authz.FilesWrite) != nil {
-		t.Fatalf("REST principal enforces scopes: %+v", p)
+// Where a REST caller's token scopes bind (#441): tokens issued since
+// scopes bind on REST are limited there; older tokens keep their
+// owner's access over REST (scopes on MCP only), and a token with no
+// scopes recorded keeps it everywhere.
+func TestRESTPrincipalScopeModes(t *testing.T) {
+	cases := []struct {
+		name        string
+		p           Principal
+		restLimited bool
+		mcpLimited  bool
+	}{
+		{"session", Principal{UserID: "u", Kind: PrincipalUser, Scopes: []string{"hosts:read"}}, false, false},
+		{"new token", Principal{UserID: "u", Kind: PrincipalPATKind, Scopes: []string{"hosts:read"}, ScopesEnforced: true}, true, true},
+		{"pre-#441 token", Principal{UserID: "u", Kind: PrincipalPATKind, Scopes: []string{"hosts:read"}}, false, true},
+		{"token without scopes", Principal{UserID: "u", Kind: PrincipalPATKind, ScopesEnforced: true}, false, false},
+	}
+	for _, tc := range cases {
+		for _, viaREST := range []bool{true, false} {
+			p := authzPrincipal(&tc.p)
+			p.BindScopes(viaREST)
+			limited := authz.CheckScope(&p, authz.FilesWrite) != nil
+			want := tc.mcpLimited
+			if viaREST {
+				want = tc.restLimited
+			}
+			if limited != want {
+				t.Errorf("%s (rest=%v): limited=%v, want %v", tc.name, viaREST, limited, want)
+			}
+		}
 	}
 }
 

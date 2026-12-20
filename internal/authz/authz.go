@@ -122,6 +122,60 @@ const (
 	RecordingsManage Action = "recordings:manage"
 )
 
+// Account, enrollment and agent actions (#441 batch 5b). HostsEnroll
+// and ProjectsPKI are seeded by migration 000061.
+const (
+	// Public needs no principal at all: the request carries its own
+	// credential (a password, the bootstrap secret, an enrollment
+	// token) or asks for nothing secret. It is still an explicit
+	// action, declared by the operation, never a default.
+	Public Action = "public"
+	// IssueToken mints a personal access token for oneself. Only a
+	// signed-in user may (a browser session): a token cannot mint
+	// further tokens.
+	IssueToken Action = "account:issue_token"
+	// HostsEnroll issues, lists and revokes a project's enrollment
+	// tokens and install links, and manages its enrollment presets.
+	HostsEnroll Action = "hosts:enroll"
+	// ProjectsPKI reads and initialises a project's CA, lists and
+	// revokes the certificates it issued and publishes its CRL.
+	ProjectsPKI Action = "projects:pki"
+	// AgentEnroll is an agent redeeming its enrollment token for a
+	// certificate, AgentLink an agent opening its link. Only agent
+	// principals perform them, and only for their own project and
+	// host; no user ever does.
+	AgentEnroll Action = "agent:enroll"
+	AgentLink   Action = "agent:link"
+)
+
+// agentAction reports whether action is one only agents perform.
+func agentAction(action Action) bool { return action == AgentEnroll || action == AgentLink }
+
+// Agent is an agent the server authenticated: by the certificate it
+// proved in the link handshake, or by the enrollment token it just
+// redeemed (which assigned AgentID).
+type Agent struct {
+	AgentID   string
+	ProjectID string
+}
+
+// ScopeMode says where a personal access token's scopes bind.
+type ScopeMode int
+
+// Scope modes.
+const (
+	// ScopesEverywhere: the scopes bind on every surface (tokens
+	// issued since scopes are enforced on REST, #441).
+	ScopesEverywhere ScopeMode = iota
+	// ScopesMCPOnly: a token issued before that. Its scopes bind over
+	// MCP, as they always did; over REST it keeps its owner's access,
+	// as it always had.
+	ScopesMCPOnly
+	// ScopesNone: a token with no scopes recorded keeps its owner's
+	// access everywhere.
+	ScopesNone
+)
+
 // Principal is an authenticated subject as authz sees it.
 type Principal struct {
 	UserID   string
@@ -133,15 +187,37 @@ type Principal struct {
 	// Token marks a personal access token (as opposed to a browser
 	// session).
 	Token bool
-	// EnforceScopes limits the principal to Scopes. Adapters set it
-	// for tokens on surfaces that enforce token scopes (MCP); the REST
-	// routes do not enforce them yet, and keep that behaviour.
+	// Scopes are a token's scopes and ScopeMode where they bind. A
+	// token's effective permissions in a project are its scopes
+	// intersected with its owner's role there (for a server
+	// permission, the owner's global role).
+	Scopes    []string
+	ScopeMode ScopeMode
+	// EnforceScopes limits the principal to Scopes for this call. Set
+	// with BindScopes from the token's ScopeMode and the surface the
+	// call came through; never set it by hand.
 	EnforceScopes bool
-	Scopes        []string
 	// Grant, when set, stands in for a user: the principal is a
 	// verified capability for one resource (a signed preview URL) and
 	// may do exactly what the grant names, nothing else.
 	Grant *Grant
+	// Agent, when set, is an agent, not a user: it may perform the
+	// agent actions on its own project and host, nothing else.
+	Agent *Agent
+}
+
+// BindScopes sets EnforceScopes for a call through REST (viaREST) or
+// another surface (MCP): a token's scopes bind unless its ScopeMode
+// exempts the surface. Not a token: nothing to bind.
+func (p *Principal) BindScopes(viaREST bool) {
+	switch {
+	case !p.Token, p.ScopeMode == ScopesNone:
+		p.EnforceScopes = false
+	case p.ScopeMode == ScopesMCPOnly:
+		p.EnforceScopes = !viaREST
+	default:
+		p.EnforceScopes = true
+	}
 }
 
 // Grant is a capability the adapter verified (e.g. the signature of a
@@ -157,7 +233,7 @@ type Grant struct {
 // authenticated reports whether p is a verified subject: a user or a
 // grant.
 func (p *Principal) authenticated() bool {
-	return p != nil && (p.UserID != "" || p.Grant != nil)
+	return p != nil && (p.UserID != "" || p.Grant != nil || p.Agent != nil)
 }
 
 // IsGlobalAdmin reports whether the principal bypasses project
@@ -219,6 +295,18 @@ type Resource struct {
 	// NameAgent makes it name the agent only ("agent X not in
 	// project"), as the resumable-job routes always have.
 	NameAgent bool
+	// Personal objects (a browser session, a personal access token)
+	// must belong to the principal; one that does not is "not found",
+	// so other users' ids do not leak.
+	Personal []Personal
+}
+
+// Personal is an object one user owns: its kind, for the denial
+// message, its id and its owner.
+type Personal struct {
+	Kind   string
+	ID     string
+	UserID string
 }
 
 // Errors returned by Authorize. Callers map them with errors.Is.
@@ -258,6 +346,9 @@ func New(db *storage.DB) *Authorizer { return &Authorizer{db: db} }
 // Authorize decides whether p may perform action on res. A nil error
 // is the only "yes"; everything else denies.
 func (a *Authorizer) Authorize(ctx context.Context, p *Principal, action Action, res Resource) error {
+	if action == Public {
+		return nil
+	}
 	if !p.authenticated() {
 		return deny(ErrUnauthenticated, "unauthenticated")
 	}
@@ -267,11 +358,17 @@ func (a *Authorizer) Authorize(ctx context.Context, p *Principal, action Action,
 	if p.Grant != nil {
 		return grantAllows(p.Grant, action, res)
 	}
-	if action == Authenticated {
-		return nil
+	if p.Agent != nil {
+		return agentAllows(p.Agent, action, res)
 	}
 	if err := CheckScope(p, action); err != nil {
 		return err
+	}
+	if err := ownsPersonal(p, res); err != nil {
+		return err
+	}
+	if action == Authenticated || action == IssueToken {
+		return nil
 	}
 	if res.Global {
 		return a.globalAllows(ctx, p)
@@ -324,9 +421,18 @@ func (a *Authorizer) roleHolds(ctx context.Context, role string, action Action) 
 
 // holdsGrants checks that p holds every permission in grants: in its
 // global role when projectID is empty, else in its role in the
-// project. A global admin holds everything.
+// project, and for a token in its scopes too. A global admin holds
+// every permission its token's scopes allow.
 func (a *Authorizer) holdsGrants(ctx context.Context, p *Principal, projectID string, grants []string) error {
-	if len(grants) == 0 || p.IsGlobalAdmin() {
+	if len(grants) == 0 {
+		return nil
+	}
+	for _, perm := range grants {
+		if p.EnforceScopes && !slices.Contains(p.Scopes, perm) {
+			return &Denied{Kind: ErrForbidden, Msg: "cannot grant permission " + perm + " you do not hold", Permission: Action(perm)}
+		}
+	}
+	if p.IsGlobalAdmin() {
 		return nil
 	}
 	role := string(p.Role)
@@ -395,6 +501,40 @@ func (a *Authorizer) globalAllows(ctx context.Context, p *Principal) error {
 	return nil
 }
 
+// ownsPersonal applies the ownership rule of personal objects: each
+// belongs to the principal. A missing one was refused by the lookup
+// already; one of another user is not found as well.
+func ownsPersonal(p *Principal, res Resource) error {
+	for _, o := range res.Personal {
+		if o.UserID != p.UserID {
+			return deny(ErrNotFound, "%s not found", o.Kind)
+		}
+	}
+	return nil
+}
+
+// agentAllows decides for an agent principal: only the agent actions,
+// only on its own project, and only on its own host. A host of the
+// agent's id in another project means the certificate names the wrong
+// project.
+func agentAllows(ag *Agent, action Action, res Resource) error {
+	if !agentAction(action) {
+		return deny(ErrForbidden, "agents may not %s", action)
+	}
+	if res.Global || res.Server || res.ProjectID != ag.ProjectID {
+		return deny(ErrForbidden, "agent of project %s may not act on project %s", ag.ProjectID, res.ProjectID)
+	}
+	for _, h := range res.Hosts {
+		if h.AgentID != ag.AgentID {
+			return deny(ErrForbidden, "agent %s may not act on agent %s", ag.AgentID, h.AgentID)
+		}
+		if h.ProjectID != ag.ProjectID {
+			return deny(ErrForbidden, "certificate project does not match the host's project")
+		}
+	}
+	return nil
+}
+
 // grantAllows decides for a grant principal: only the granted action,
 // only on the granted project, host and path, never on anything
 // global.
@@ -418,8 +558,23 @@ func grantAllows(g *Grant, action Action, res Resource) error {
 // any resource lookup so a token without the scope learns nothing
 // about resources.
 func CheckScope(p *Principal, action Action) error {
+	if action == Public {
+		return nil
+	}
 	if !p.authenticated() {
 		return deny(ErrUnauthenticated, "unauthenticated")
+	}
+	if p.Agent != nil {
+		if !agentAction(action) {
+			return deny(ErrForbidden, "agents may not %s", action)
+		}
+		return nil
+	}
+	if agentAction(action) {
+		return deny(ErrForbidden, "only agents may %s", action)
+	}
+	if action == IssueToken && (p.Token || p.Grant != nil) {
+		return deny(ErrForbidden, "PAT issuance requires a human session")
 	}
 	if p.Grant != nil {
 		if action != p.Grant.Action {
@@ -427,10 +582,16 @@ func CheckScope(p *Principal, action Action) error {
 		}
 		return nil
 	}
-	if action != Authenticated && p.EnforceScopes && !slices.Contains(p.Scopes, string(action)) {
+	if scoped(action) && p.EnforceScopes && !slices.Contains(p.Scopes, string(action)) {
 		return &Denied{Kind: ErrForbidden, Msg: fmt.Sprintf("token lacks scope %s", action), Permission: action}
 	}
 	return nil
+}
+
+// scoped reports whether action is a permission a token's scopes
+// limit: every one but the pseudo-actions that need no permission.
+func scoped(action Action) bool {
+	return action != Authenticated && action != Public && action != IssueToken
 }
 
 // Can is Authorize as a yes/no answer for decisions that shape a
@@ -510,7 +671,10 @@ func (a *Authorizer) VisibleProjects(ctx context.Context, p *Principal, action A
 		}
 		return []string{p.Grant.ProjectID}, nil
 	}
-	if p.EnforceScopes && action != Authenticated && !slices.Contains(p.Scopes, string(action)) {
+	if p.Agent != nil {
+		return nil, nil
+	}
+	if p.EnforceScopes && scoped(action) && !slices.Contains(p.Scopes, string(action)) {
 		return nil, nil
 	}
 	projects, err := a.db.Projects().ListForUser(ctx, p.UserID, p.Role)
@@ -530,6 +694,63 @@ func (a *Authorizer) VisibleProjects(ctx context.Context, p *Principal, action A
 		case errors.Is(err, ErrForbidden), errors.Is(err, ErrNotFound):
 		default:
 			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// CanSeeProject is the visibility answer for one project: whether p
+// may perform action there (a read, for the events /notify pushes
+// about that project). A denial or a failed lookup is false.
+func (a *Authorizer) CanSeeProject(ctx context.Context, p *Principal, action Action, projectID string) bool {
+	ok, err := a.Can(ctx, p, action, Resource{ProjectID: projectID})
+	return err == nil && ok
+}
+
+// HeldPermissions returns every permission p's user holds somewhere:
+// those of its global role and of its role in each project it is a
+// member of (a global admin: the builtin admin role's). It caps what
+// a personal access token may be issued with; Authorize still judges
+// each use against the role in the project used.
+func (a *Authorizer) HeldPermissions(ctx context.Context, p *Principal) ([]string, error) {
+	if p == nil || p.UserID == "" {
+		return nil, nil
+	}
+	roles := []string{string(p.Role)}
+	if p.IsGlobalAdmin() {
+		roles = []string{globalAdminRole}
+	} else {
+		projects, err := a.db.Projects().ListForUser(ctx, p.UserID, p.Role)
+		if err != nil {
+			return nil, fmt.Errorf("list projects: %w", err)
+		}
+		for _, pr := range projects {
+			r, err := a.db.Projects().MemberRole(ctx, pr.ID, p.UserID)
+			if err == nil {
+				roles = append(roles, string(r))
+			} else if !errors.Is(err, storage.ErrNotFound) {
+				return nil, fmt.Errorf("project member lookup: %w", err)
+			}
+		}
+	}
+	var out []string
+	seen := map[string]bool{}
+	for _, slug := range roles {
+		if seen[slug] || slug == "" {
+			continue
+		}
+		seen[slug] = true
+		r, err := a.db.Roles().Get(ctx, slug)
+		if errors.Is(err, storage.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, fmt.Errorf("role lookup: %w", err)
+		}
+		for _, perm := range r.Permissions {
+			if !slices.Contains(out, perm) {
+				out = append(out, perm)
+			}
 		}
 	}
 	return out, nil

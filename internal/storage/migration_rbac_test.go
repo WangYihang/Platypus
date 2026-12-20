@@ -69,6 +69,7 @@ func TestMigration_RBAC_BuiltinRoles(t *testing.T) {
 			"plugins:read", "plugins:manage", "hosts:scan",
 			"hosts:logs", "projects:secrets",
 			"recordings:read", "recordings:manage",
+			"hosts:enroll", "projects:pki",
 		},
 	}
 

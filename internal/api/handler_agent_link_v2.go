@@ -7,6 +7,7 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
+	"github.com/WangYihang/Platypus/internal/authn"
 	"io"
 	"io/fs"
 	"net"
@@ -30,16 +31,12 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// CertPoolFunc returns the live project-CA pool. Passing a function
-// rather than a *x509.CertPool lets the server swap pools at runtime
-// when operators rotate a project CA without restarting the process.
-// The mesh link handler still uses it; the agent link verifies
-// against the agent's own project CA (ProjectCAFunc).
-type CertPoolFunc func() *x509.CertPool
-
-// ProjectCAFunc returns the trust pool holding exactly one project's
-// CA, or storage.ErrNotFound when the project has none.
-type ProjectCAFunc func(ctx context.Context, projectID string) (*x509.CertPool, error)
+// CertPoolFunc and ProjectCAFunc live in internal/authn with the CA
+// pool; the aliases keep the handler wiring's names.
+type (
+	CertPoolFunc  = authn.CertPoolFunc
+	ProjectCAFunc = authn.ProjectCAFunc
+)
 
 // AgentLinkHandler serves the v2 agent link endpoint. Agents dial
 // here over WebSocket — through any number of TLS-terminating

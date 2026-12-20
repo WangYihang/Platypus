@@ -89,6 +89,9 @@ func (s *Service) authorize(ctx context.Context, c *Call) error {
 	sc := c.Request.scope()
 	action := c.Spec.Action
 	p := &c.Caller.Principal
+	// A token's scopes bind on every surface; tokens issued before
+	// #441 keep theirs on MCP only (authz.ScopeMode).
+	p.BindScopes(c.Caller.Origin == OriginREST)
 	if err := authz.CheckScope(p, action); err != nil {
 		return fromAuthz(err)
 	}
