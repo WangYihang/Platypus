@@ -1,7 +1,9 @@
 package main
 
 import (
+	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -12,81 +14,189 @@ import (
 	"github.com/WangYihang/Platypus/pkg/options"
 )
 
-// persistRebootCommand writes the shell command the cron-reboot plugin
-// installs as an @reboot job. The bootstrap script exports the artifact
-// base URL, temp directory and TLS download mode; we turn those into a
-// self-contained command that re-downloads the agent artifact with curl,
-// starts it detached and removes the temp binary again. No install token
-// is embedded: after enrollment the persisted identity authenticates the
-// agent.
-func persistRebootCommand(logger *slog.Logger, opts *options.Options) {
-	base := strings.TrimSpace(os.Getenv("PLATYPUS_ARTIFACT_BASE"))
-	if base == "" {
-		// Not launched by the bootstrap script; leave any existing
-		// file untouched.
-		return
-	}
-	if !strings.HasPrefix(base, "https://") || strings.ContainsAny(base, "\r\n\t ") {
-		logger.Warn("reboot command: ignoring invalid artifact base", slog.String("value", base))
-		return
-	}
+const (
+	// rebootCommandFile is read by the sys-cron-reboot-linux plugin,
+	// which copies it into /etc/cron.d as an @reboot job.
+	rebootCommandFile = "reboot-command"
+	// legacyRebootCAFile was the --cacert of the old re-download form;
+	// removed when the command is rewritten.
+	legacyRebootCAFile = "reboot-ca.crt"
+	// installedBinDir holds the agent's own copy of its binary when it
+	// was started from a bootstrap temp file.
+	installedBinDir = "bin"
+)
+
+// persistRebootCommand keeps <identity>/reboot-command pointing at a
+// local agent binary and returns that binary's path ("" when reboot
+// persistence is not in use).
+//
+// The command re-executes the binary that is already on this host:
+// nothing is downloaded at boot, so nothing unverified is ever run.
+// An agent started from a bootstrap temp file (which --self-delete
+// removes) first copies itself to <identity>/bin/platypus-agent;
+// that binary is the one the install script verified, and later the
+// one self-upgrade replaces after checking the signed manifest.
+//
+// Persistence is in use when the bootstrap script started the agent
+// (PLATYPUS_ARTIFACT_BASE is set) or a reboot-command file already
+// exists. The latter rewrites the curl re-download form older agents
+// wrote, on the first start of an agent with this code.
+func persistRebootCommand(logger *slog.Logger, opts *options.Options) string {
 	identityDir := agent.ResolveIdentityDir(opts.DataDir)
-	if err := os.MkdirAll(identityDir, 0o700); err != nil {
-		logger.Warn("reboot command: create state dir failed", slog.String("error", err.Error()))
-		return
-	}
-
-	tmpDir := envOrDefault("PLATYPUS_TMP_DIR", os.TempDir())
-	curlBin := envOrDefault("PLATYPUS_CURL_BIN", "curl")
-	tlsFlags := rebootTLSFlags(logger, opts, identityDir)
-	pathPrefix := ""
-	if p := os.Getenv("PLATYPUS_BOOTSTRAP_PATH"); p != "" && !strings.ContainsAny(p, "\r\n") {
-		pathPrefix = "export PATH=" + shellQuoteArg(p) + "; "
-	}
-
-	url := strings.TrimRight(base, "/") + "/v1/artifacts/" + runtime.GOOS + "/" + runtime.GOARCH + "/latest"
-	endpoint := fmt.Sprintf("%s:%d", opts.RemoteHost, opts.RemotePort)
-	cmd := fmt.Sprintf(
-		`%sd=%s; b=$(mktemp "$d/platypus-agent-XXXXXX") || exit 1; %s -fsSL --tlsv1.2%s %s -o "$b" || { rm -f "$b"; exit 1; }; chmod 700 "$b" || { rm -f "$b"; exit 1; }; export PLATYPUS_SERVER=%s; exec "$b" --detach --self-delete`,
-		pathPrefix, shellQuoteArg(tmpDir), shellQuoteArg(curlBin), tlsFlags, shellQuoteArg(url), shellQuoteArg(endpoint),
-	)
-	if strings.ContainsAny(cmd, "\r\n") {
-		logger.Warn("reboot command: refusing command containing newline")
-		return
-	}
-	path := filepath.Join(identityDir, "reboot-command")
-	if err := writeFileAtomic0600(path, []byte(cmd)); err != nil {
-		logger.Warn("reboot command: persist failed", slog.String("error", err.Error()))
-		return
-	}
-	logger.Info("persisted reboot command", slog.String("path", path))
-}
-
-func envOrDefault(key, fallback string) string {
-	v := strings.TrimSpace(os.Getenv(key))
-	if v == "" || strings.ContainsAny(v, "\r\n") {
-		return fallback
-	}
-	return v
-}
-
-func rebootTLSFlags(logger *slog.Logger, opts *options.Options, identityDir string) string {
-	switch os.Getenv("PLATYPUS_DOWNLOAD_TLS") {
-	case "insecure":
-		return " -k"
-	case "ca":
-		if len(opts.TLSCAPEM) == 0 {
-			return ""
-		}
-		caPath := filepath.Join(identityDir, "reboot-ca.crt")
-		if err := writeFileAtomic0600(caPath, opts.TLSCAPEM); err != nil {
-			logger.Warn("reboot command: write CA failed", slog.String("error", err.Error()))
-			return ""
-		}
-		return " --cacert " + shellQuoteArg(caPath)
-	default:
+	cmdPath := filepath.Join(identityDir, rebootCommandFile)
+	if !rebootPersistenceWanted(cmdPath) {
 		return ""
 	}
+	exe, err := agent.ResolveBinaryPath()
+	if err != nil || exe == "" {
+		logger.Warn("reboot command: cannot resolve own binary", slog.String("error", fmt.Sprint(err)))
+		return ""
+	}
+	return persistRebootCommandFor(logger, opts, identityDir, exe)
+}
+
+// persistRebootCommandFor is persistRebootCommand for the running
+// executable exe.
+func persistRebootCommandFor(logger *slog.Logger, opts *options.Options, identityDir, exe string) string {
+	cmdPath := filepath.Join(identityDir, rebootCommandFile)
+	bin, err := installAgentBinary(identityDir, exe)
+	if err != nil {
+		logger.Warn("reboot command: install local agent binary failed", slog.String("error", err.Error()))
+		return ""
+	}
+	if err := writeRebootCommand(identityDir, bin, opts); err != nil {
+		logger.Warn("reboot command: persist failed", slog.String("error", err.Error()))
+		return bin
+	}
+	logger.Info("persisted reboot command", slog.String("path", cmdPath), slog.String("binary", bin))
+	return bin
+}
+
+// rebootPersistenceWanted reports whether the agent should maintain
+// the reboot command.
+func rebootPersistenceWanted(cmdPath string) bool {
+	if strings.TrimSpace(os.Getenv("PLATYPUS_ARTIFACT_BASE")) != "" {
+		return true
+	}
+	_, err := os.Stat(cmdPath)
+	return err == nil
+}
+
+// writeRebootCommand writes the reboot command for bin and removes the
+// CA file the legacy curl form used.
+func writeRebootCommand(identityDir, bin string, opts *options.Options) error {
+	cmd, err := rebootCommand(bin, opts)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(identityDir, 0o700); err != nil {
+		return err
+	}
+	if err := writeFileAtomic0600(filepath.Join(identityDir, rebootCommandFile), []byte(cmd)); err != nil {
+		return err
+	}
+	if err := os.Remove(filepath.Join(identityDir, legacyRebootCAFile)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+// rebootCommand is the one-line shell command run at boot: start the
+// local binary detached. With a persisted identity the agent needs
+// neither an install token nor the server key.
+func rebootCommand(bin string, opts *options.Options) (string, error) {
+	var b strings.Builder
+	if opts.RemoteHost != "" && opts.RemotePort != 0 {
+		b.WriteString("export PLATYPUS_SERVER=")
+		b.WriteString(shellQuoteArg(fmt.Sprintf("%s:%d", opts.RemoteHost, opts.RemotePort)))
+		b.WriteString("; ")
+	}
+	b.WriteString("exec ")
+	b.WriteString(shellQuoteArg(bin))
+	b.WriteString(" --detach")
+	if opts.DataDir != "" {
+		b.WriteString(" --data-dir ")
+		b.WriteString(shellQuoteArg(opts.DataDir))
+	}
+	cmd := b.String()
+	// cron treats % specially and a line break would end the job.
+	if strings.ContainsAny(cmd, "\r\n\x00%") {
+		return "", fmt.Errorf("refusing reboot command with a newline, NUL or %%: %q", cmd)
+	}
+	return cmd, nil
+}
+
+// agentBinaryName is the file name of the installed agent binary.
+func agentBinaryName() string {
+	if runtime.GOOS == "windows" {
+		return "platypus-agent.exe"
+	}
+	return "platypus-agent"
+}
+
+// installAgentBinary returns the path of a persistent agent binary.
+// A binary that is not a bootstrap temp file is already installed
+// (systemd unit, package, manual copy) and is used where it is.
+// A bootstrap temp file is copied to <identity>/bin/ (mode 0700,
+// atomically) before --self-delete removes it.
+func installAgentBinary(identityDir, exe string) (string, error) {
+	if !isBootstrapTempPath(exe) {
+		return exe, nil
+	}
+	src, err := openRunningBinary(exe)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = src.Close() }()
+	dir := filepath.Join(identityDir, installedBinDir)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	dst := filepath.Join(dir, agentBinaryName())
+	tmp := dst + ".tmp"
+	if err := copyExecutable(src, tmp); err != nil {
+		_ = os.Remove(tmp)
+		return "", err
+	}
+	if err := os.Rename(tmp, dst); err != nil {
+		_ = os.Remove(tmp)
+		return "", err
+	}
+	return dst, nil
+}
+
+// openRunningBinary opens the running executable, through
+// /proc/self/exe when the file was already unlinked.
+func openRunningBinary(exe string) (*os.File, error) {
+	f, err := os.Open(exe) //nolint:gosec // G304: our own executable
+	if err == nil {
+		return f, nil
+	}
+	if runtime.GOOS == "linux" || runtime.GOOS == "android" {
+		if pf, perr := os.Open("/proc/self/exe"); perr == nil {
+			return pf, nil
+		}
+	}
+	return nil, err
+}
+
+func copyExecutable(src io.Reader, path string) error {
+	out, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o700) //nolint:gosec // G302: an executable, owner-only
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, src); err != nil {
+		_ = out.Close()
+		return err
+	}
+	if err := out.Sync(); err != nil {
+		_ = out.Close()
+		return err
+	}
+	if err := out.Close(); err != nil {
+		return err
+	}
+	return os.Chmod(path, 0o700) //nolint:gosec // G302: an executable, owner-only
 }
 
 func writeFileAtomic0600(path string, data []byte) error {

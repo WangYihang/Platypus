@@ -165,6 +165,51 @@ The install trust endpoint and install scripts report the CA to trust
 only when system roots would not verify the server's certificate for the
 `--external-addr` host.
 
+### Binary integrity
+
+The install script carries the sha256 of every agent binary the live
+release manifest lists. It checks the downloaded binary against the one
+for the host's platform (with `sha256sum`, `shasum`, `sha256` or
+`openssl`; `Get-FileHash` on Windows) and deletes it without running it
+on a mismatch, or when the server listed none. The digest arrives in the
+script, over the same connection as the script itself. The release
+signature over the manifest is not checked by the script (there is no
+portable Ed25519 verifier in POSIX sh or Windows PowerShell 5.1); a
+server that fetches agent binaries from the official release checks the
+signed checksums before serving them.
+
+The "skip TLS verification" install commands (`download_tls=insecure`)
+turn off certificate checks for the script and the one bootstrap
+download only. Anyone on the network path can then serve a script, and
+with it a binary and a matching digest, of their choosing: use them only
+on a network you trust, to get past a certificate the host cannot
+verify. Nothing about the insecure mode is persisted.
+
+### Reboot persistence and self-upgrade
+
+An agent started by the install script copies its (verified) binary to
+`~/.platypus/agent/bin/platypus-agent` (mode 0700) before removing the
+temporary download, and writes `~/.platypus/agent/reboot-command`,
+which the Linux cron-reboot system plugin installs as an `@reboot` job:
+
+```sh
+export PLATYPUS_SERVER='host:port'; exec '/root/.platypus/agent/bin/platypus-agent' --detach
+```
+
+Nothing is downloaded at boot. Self-upgrade replaces that installed
+binary only after verifying the signed release manifest and the
+binary's sha256, and only with a strictly newer version (no
+downgrades); a detached agent then re-executes the new binary in place.
+An agent installed some other way (a systemd unit, a package) runs
+from where it is installed, and an existing `reboot-command` is pointed
+at that binary.
+
+Agents installed by older releases persisted a command that
+re-downloaded the latest binary with curl at every boot, with `-k` when
+the install skipped TLS verification. The first start of an agent with
+this release rewrites it to the local form above and removes the old
+`reboot-ca.crt`; the next agent connect refreshes `/etc/cron.d`.
+
 ## Running behind a TLS-terminating proxy
 
 1. Point the proxy at the server and let it terminate TLS with a

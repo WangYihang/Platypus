@@ -47,8 +47,10 @@ func main() {
 	_ = os.Unsetenv(options.EnvInstallToken)
 	hostname, _ := os.Hostname()
 	logger, logShipper := setupLogging(opts.LogFormat, hostname)
+	// Persist (and, for a bootstrap temp binary, install a local copy
+	// of) the agent before --self-delete unlinks the temp file.
+	installedBin := persistRebootCommand(logger, opts)
 	maybeSelfDelete(logger, opts.SelfDelete)
-	persistRebootCommand(logger, opts)
 	// On Android/Termux pure-Go binaries have no /etc/resolv.conf and
 	// Go's resolver falls back to localhost:53. Route lookups through
 	// netd's dnsproxyd socket before any network activity (enrollment,
@@ -280,7 +282,7 @@ func main() {
 				ListConfigAuditors: pluginbridge.ListConfigAuditors(pluginRegistry),
 				PluginCall:         pluginRegistry.Invoke,
 			},
-			Upgrade:      buildUpgradeHandler(logger, fmt.Sprintf("https://%s", endpoint), tlsCAPEM),
+			Upgrade:      buildUpgradeHandler(logger, opts, fmt.Sprintf("https://%s", endpoint), tlsCAPEM, installedBin),
 			PluginMgmt:   pluginRegistry.HandleMgmt,
 			PluginStream: pluginRegistry.DispatchStream,
 			OnDrain: func(within time.Duration, reason string) {
@@ -455,23 +457,31 @@ func certPoolFromPEM(caPEM []byte) (*x509.CertPool, error) {
 // pubkey (release pipeline didn't sign), or os.Executable failed.
 // Both cases are logged once at startup so operators see the
 // degraded mode without trawling the wire.
-func buildUpgradeHandler(logger *slog.Logger, distributorBaseURL string, tlsCAPEM []byte) agent.UpgradeHandler {
+func buildUpgradeHandler(logger *slog.Logger, opts *options.Options, distributorBaseURL string, tlsCAPEM []byte, installedBin string) agent.UpgradeHandler {
 	if agent.SigningPublicKey == "" {
 		logger.Warn("self-upgrade disabled: AGENT_SIGNING_PUBKEY not baked into this build (build with -ldflags '-X github.com/WangYihang/Platypus/internal/agent.SigningPublicKey=<base64-pubkey>')")
 		return nil
 	}
-	binPath, err := agent.ResolveBinaryPath()
-	if err != nil || binPath == "" {
-		logger.Warn("self-upgrade disabled: cannot resolve own binary path",
-			slog.String("error", fmt.Sprintf("%v", err)))
-		return nil
+	// A bootstrap-started agent runs from a temp file it deleted;
+	// upgrades replace its installed copy, the one the reboot command
+	// runs.
+	binPath := installedBin
+	if binPath == "" {
+		var err error
+		binPath, err = agent.ResolveBinaryPath()
+		if err != nil || binPath == "" {
+			logger.Warn("self-upgrade disabled: cannot resolve own binary path",
+				slog.String("error", fmt.Sprintf("%v", err)))
+			return nil
+		}
 	}
 	runner := &agent.UpgradeRunner{
 		DistributorBaseURL:  distributorBaseURL,
 		HTTPClient:          newDistributorHTTPClient(logger, tlsCAPEM),
 		SigningPublicKeyB64: agent.SigningPublicKey,
 		BinaryPath:          binPath,
-		ExitFn:              os.Exit,
+		ExitFn:              upgradeExitFn(logger, opts, binPath),
+		CurrentVersion:      version.Version,
 	}
 	return runner.Handle
 }

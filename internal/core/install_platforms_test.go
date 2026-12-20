@@ -231,6 +231,12 @@ if [ -n "${FAKE_GETPROP_RELEASE:-}" ]; then
 fi
 exit 1
 `)
+	// The fake agent the fake curl writes embeds its own temp path,
+	// so its digest is not fixed; the fake sha256sum reports the one
+	// the test manifest lists (testArtifactSHA) unless told otherwise.
+	writeExecutable(t, binDir, "sha256sum", `#!/bin/sh
+printf '%s  %s\n' "${FAKE_SHA256:-`+testArtifactSHA+`}" "$1"
+`)
 	writeExecutable(t, binDir, "curl", `#!/bin/sh
 out=""
 url=""
@@ -662,8 +668,8 @@ func TestRenderInstallScript_ManifestPinsTargets(t *testing.T) {
 	binDir := prepareFakeScriptEnv(t)
 	script := renderInstallScriptForPlatforms(testConsume(), installPins{ServerKey: testServerKey}, "distributor.example.com", false,
 		[]ManifestArtifact{
-			{OS: "linux", Arch: "amd64"},
-			{OS: "linux", Arch: "arm64"},
+			{OS: "linux", Arch: "amd64", SHA256: testArtifactSHA},
+			{OS: "linux", Arch: "arm64", SHA256: testArtifactSHA},
 		})
 	if strings.Contains(script, "android/arm64") {
 		t.Fatalf("manifest-pinned script still advertises android/arm64:\n%s", script)

@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -407,12 +408,6 @@ func writeInstallResponse(c *gin.Context, res *enrollment.ConsumeResult, pins in
 	c.String(http.StatusOK, script)
 }
 
-// renderInstallScript builds the POSIX shell script with the full
-// canonical platform matrix (see renderInstallScriptForPlatforms).
-func renderInstallScript(r *enrollment.ConsumeResult, pins installPins, distributorHost string, forceInsecureDownload bool) string {
-	return renderInstallScriptForPlatforms(r, pins, distributorHost, forceInsecureDownload, nil)
-}
-
 // renderInstallScriptForPlatforms builds the POSIX shell script that
 // downloads the agent binary from the current channel's manifest and
 // runs it with the freshly-minted PAT and the pinned server key.
@@ -428,6 +423,11 @@ func renderInstallScript(r *enrollment.ConsumeResult, pins installPins, distribu
 //
 // The detection case statements are generated from the canonical Go
 // tables in install_platforms.go so the shell and Go stay in sync.
+//
+// The script checks the downloaded binary against the sha256 the live
+// manifest lists for the platform, embedded in the script itself (so
+// it reaches the host over the same channel as the script), and
+// refuses to run it on a mismatch or when the server listed none.
 //
 // Kept deliberately tiny — admins and security reviewers should be able
 // to read the whole thing in one screen and verify it doesn't do
@@ -451,10 +451,11 @@ func renderInstallScriptForPlatforms(r *enrollment.ConsumeResult, pins installPi
 		// The server's link key: the agent authenticates the server
 		// by it end to end, whatever terminates TLS in between.
 		"AGENT_SERVER_KEY=" + shellQuote(pins.ServerKey),
-		// The artifact base and download/TLS settings let the agent
-		// persist a self-contained @reboot re-download command for
-		// the cron-reboot plugin (no expiring install token needed:
-		// after enrollment the persisted identity authenticates).
+		// Marks a bootstrap start: the agent keeps a copy of this
+		// (verified) binary and persists an @reboot command for the
+		// cron-reboot plugin that runs that local copy. Nothing is
+		// downloaded at boot, and no install token is needed: after
+		// enrollment the persisted identity authenticates.
 		"PLATYPUS_ARTIFACT_BASE=" + shellQuote("https://"+distributorHost),
 		"export PLATYPUS_ARTIFACT_BASE",
 	}
@@ -469,14 +470,13 @@ func renderInstallScriptForPlatforms(r *enrollment.ConsumeResult, pins installPi
 	}
 	lines = append(lines, posixPlatformDetectionLines(resolveSupportedTargets(platforms))...)
 	lines = append(lines, posixTempDirSetup...)
-	lines = append(lines, `export PLATYPUS_TMP_DIR="$TMP_DIR"`)
 	lines = append(lines,
 		"CA_FILE=\"\"",
 		"trap 'if [ -n \"$CA_FILE\" ] && [ -f \"$CA_FILE\" ]; then rm -f \"$CA_FILE\"; fi' EXIT",
 	)
 	lines = append(lines, posixTLSMode(pins, forceInsecureDownload)...)
-	lines = append(lines, `export PLATYPUS_DOWNLOAD_TLS="$TLS_MODE"`)
 	lines = append(lines, posixDownloadFunc...)
+	lines = append(lines, posixChecksumLines(platforms)...)
 	url := base + "/v1/artifacts/\"$OS\"/\"$ARCH\"/latest"
 	lines = append(lines,
 		"BIN=$(mktemp \"$TMP_DIR/platypus-agent-XXXXXX\")",
@@ -485,6 +485,7 @@ func renderInstallScriptForPlatforms(r *enrollment.ConsumeResult, pins installPi
 		// server serves its own certificate or sits behind a proxy
 		// with a public one. Both are verified connections.
 		"download_with_fallback "+url+" \"$BIN\" || { [ \"$TLS_MODE\" = ca ] && echo 'platypus: retrying the download with the system trust store' >&2 && TLS_MODE=system && download_with_fallback "+url+" \"$BIN\"; }",
+		"verify_agent_sha256 \"$BIN\"",
 		"chmod 700 \"$BIN\"",
 		// exec replaces the shell, so the EXIT trap would not run.
 		"if [ -n \"$CA_FILE\" ]; then rm -f \"$CA_FILE\"; fi",
@@ -495,9 +496,6 @@ func renderInstallScriptForPlatforms(r *enrollment.ConsumeResult, pins installPi
 		// --detach backgrounds the agent (setsid, init adopts it) and
 		// --self-delete unlinks this temporary bootstrap binary once the
 		// detached child is running.
-		"CURL_BIN=$(command -v curl 2>/dev/null || true)",
-		"export PLATYPUS_CURL_BIN=\"${CURL_BIN:-curl}\"",
-		"export PLATYPUS_BOOTSTRAP_PATH=\"${PATH:-}\"",
 		"export PLATYPUS_SERVER=\"$AGENT_HOST:$AGENT_PORT\"",
 		"export PLATYPUS_SERVER_KEY=\"$AGENT_SERVER_KEY\"",
 		"export PLATYPUS_INSTALL_TOKEN=\"$AGENT_TOKEN\"",
@@ -556,6 +554,62 @@ func posixTLSMode(pins installPins, forceInsecureDownload bool) []string {
 	}
 }
 
+// posixChecksumLines sets WANT_SHA256 to the sha256 the manifest lists
+// for the detected $OS/$ARCH and defines verify_agent_sha256, which
+// deletes the downloaded file and exits unless its sha256 matches.
+// Platforms the server listed no (valid) digest for get none, so the
+// script refuses rather than run an unverified binary.
+func posixChecksumLines(platforms []ManifestArtifact) []string {
+	lines := []string{"WANT_SHA256=''", "case \"$OS/$ARCH\" in"}
+	for _, a := range platforms {
+		sum, ok := artifactSHA256(a)
+		if !ok {
+			continue
+		}
+		lines = append(lines, "  "+shellQuote(a.OS+"/"+a.Arch)+") WANT_SHA256="+shellQuote(sum)+" ;;")
+	}
+	lines = append(lines, "esac")
+	return append(lines, posixVerifyFunc...)
+}
+
+// artifactSHA256 returns a's digest as lowercase hex when it is a
+// well-formed sha256.
+func artifactSHA256(a ManifestArtifact) (string, bool) {
+	sum := strings.ToLower(strings.TrimSpace(a.SHA256))
+	if len(sum) != 64 {
+		return "", false
+	}
+	if _, err := hex.DecodeString(sum); err != nil {
+		return "", false
+	}
+	return sum, true
+}
+
+// posixVerifyFunc hashes with whichever of sha256sum (GNU, busybox,
+// Termux), shasum (macOS), sha256 (BSD) or openssl is present.
+var posixVerifyFunc = []string{
+	"platypus_sha256() {",
+	"  if command -v sha256sum >/dev/null 2>&1; then _s=$(sha256sum \"$1\") || return 1",
+	"  elif command -v shasum >/dev/null 2>&1; then _s=$(shasum -a 256 \"$1\") || return 1",
+	"  elif command -v sha256 >/dev/null 2>&1; then _s=$(sha256 -q \"$1\") || return 1",
+	"  elif command -v openssl >/dev/null 2>&1; then _s=$(openssl dgst -sha256 -r \"$1\") || return 1",
+	"  else echo 'platypus: no sha256 tool found (sha256sum, shasum, sha256 or openssl)' >&2; return 1",
+	"  fi",
+	"  printf '%s\\n' \"${_s%% *}\" | tr 'A-F' 'a-f'",
+	"}",
+	"verify_agent_sha256() {",
+	"  if [ -z \"$WANT_SHA256\" ]; then",
+	"    echo \"platypus: the server lists no sha256 for $OS/$ARCH; refusing to run an unverified agent binary\" >&2",
+	"    rm -f \"$1\"; exit 1",
+	"  fi",
+	"  _got=$(platypus_sha256 \"$1\" || true)",
+	"  if [ \"$_got\" != \"$WANT_SHA256\" ]; then",
+	"    echo \"platypus: sha256 mismatch for the downloaded agent (got ${_got:-none}, want $WANT_SHA256); not running it\" >&2",
+	"    rm -f \"$1\"; exit 1",
+	"  fi",
+	"}",
+}
+
 // posixDownloadFunc fetches $1 → $2 by trying curl, then wget, then
 // python3, then fetch (BSD), in that order. Each branch honours
 // $TLS_MODE. Returns 0 on first success, 1 if every tool either is
@@ -602,12 +656,6 @@ var posixDownloadFunc = []string{
 	"}",
 }
 
-// renderInstallScriptPS1 builds the PowerShell script with the full
-// canonical platform matrix (see renderInstallScriptPS1ForPlatforms).
-func renderInstallScriptPS1(r *enrollment.ConsumeResult, pins installPins, distributorHost string, forceInsecureDownload bool) string {
-	return renderInstallScriptPS1ForPlatforms(r, pins, distributorHost, forceInsecureDownload, nil)
-}
-
 // renderInstallScriptPS1ForPlatforms builds the PowerShell counterpart
 // to renderInstallScript for Windows targets. Same shape as the POSIX
 // script: download the agent for the detected arch from the current
@@ -620,6 +668,9 @@ func renderInstallScriptPS1(r *enrollment.ConsumeResult, pins installPins, distr
 // admin-facing one-liner forces that query string when the wizard's
 // OS picker is `windows`. Stock Windows ships with PowerShell but not
 // curl, so the unix script wouldn't run there.
+//
+// Like the POSIX script, it checks the download against the sha256
+// the live manifest lists, embedded in the script.
 //
 // Kept short for the same reason the unix script is: an operator (or
 // SOC reviewer) should be able to read the whole thing in one screen
@@ -692,10 +743,32 @@ func renderInstallScriptPS1ForPlatforms(r *enrollment.ConsumeResult, pins instal
 	lines = append(lines,
 		"}",
 		"if (-not $DownloadOk) { Write-Error 'platypus: no working downloader on this Windows host'; exit 1 }",
+	)
+	lines = append(lines, ps1ChecksumLines(platforms)...)
+	lines = append(lines,
 		// Single --server flag carries host:port, token stays positional.
 		"& $Bin --server \"${AgentHost}:${AgentPort}\" --server-key $AgentServerKey $AgentToken",
 	)
 	return strings.Join(lines, "\r\n") + "\r\n"
+}
+
+// ps1ChecksumLines checks the downloaded $Bin against the sha256 the
+// manifest lists for windows/$Arch, embedded in the script, and
+// deletes it and stops on a mismatch or when none is listed.
+func ps1ChecksumLines(platforms []ManifestArtifact) []string {
+	lines := []string{"$WantSha256 = ''"}
+	for _, a := range platforms {
+		sum, ok := artifactSHA256(a)
+		if !ok || a.OS != "windows" {
+			continue
+		}
+		lines = append(lines, "if ($Arch -eq "+psQuote(a.Arch)+") { $WantSha256 = "+psQuote(sum)+" }")
+	}
+	return append(lines,
+		"if (-not $WantSha256) { Remove-Item -Force -LiteralPath $Bin; Write-Error \"platypus: the server lists no sha256 for windows/$Arch; refusing to run an unverified agent binary\"; exit 1 }",
+		"$GotSha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $Bin).Hash.ToLowerInvariant()",
+		"if ($GotSha256 -ne $WantSha256) { Remove-Item -Force -LiteralPath $Bin; Write-Error \"platypus: sha256 mismatch for the downloaded agent (got $GotSha256, want $WantSha256); not running it\"; exit 1 }",
+	)
 }
 
 // ps1TLSValidation installs the download's certificate check: accept
