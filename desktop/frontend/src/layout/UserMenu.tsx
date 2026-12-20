@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { ChevronDown, LogOut, MoreHorizontal, SlidersHorizontal, User } from "lucide-react";
+import { Bot, ChevronDown, LogOut, MoreHorizontal, SlidersHorizontal, User } from "lucide-react";
 import { useNavigate, NavLink } from "react-router-dom";
 
 import { SessionUser, logout } from "../lib/auth";
+import { MCP_DOCS_URL } from "../lib/docsLinks";
 import { palette, space } from "./theme";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -69,6 +70,16 @@ export default function UserMenu({ user, serverURL, variant = "stack" }: Props) 
                 <SlidersHorizontal className="size-3.5" />
                 <span>Preferences</span>
             </NavLink>
+            <a
+                href={MCP_DOCS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="pl-popover-btn"
+                onClick={() => setMenuOpen(false)}
+            >
+                <Bot className="size-3.5" />
+                <span>MCP / AI agents</span>
+            </a>
             <button type="button" className="pl-popover-btn" onClick={handleLogout}>
                 <LogOut className="size-3.5" />
                 <span>Log out</span>

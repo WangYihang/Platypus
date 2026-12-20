@@ -9,6 +9,7 @@ import Mono from "../../components/Mono";
 import RefreshButton from "../../components/RefreshButton";
 import Toolbar from "../../components/Toolbar";
 import { palette, space } from "../../layout/theme";
+import { MCP_DOCS_URL } from "../../lib/docsLinks";
 import { humanizeError } from "../../lib/humanizeError";
 import { qk } from "../../lib/queryKeys";
 import { fromNow } from "../../lib/time";
@@ -96,7 +97,13 @@ export default function AccountTokensTab() {
                 }}
             >
                 Personal access tokens authenticate API requests as your user.
-                Pass them as <Mono>Authorization: Bearer pat_…</Mono>.
+                Pass them as <Mono>Authorization: Bearer pat_…</Mono>. They
+                also connect AI agents such as Claude Code to this server over
+                MCP:{" "}
+                <a href={MCP_DOCS_URL} target="_blank" rel="noopener noreferrer">
+                    MCP setup guide
+                </a>
+                .
             </p>
             <Toolbar
                 left={
