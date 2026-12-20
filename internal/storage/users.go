@@ -32,6 +32,40 @@ func (r *UserRepo) Create(ctx context.Context, u *user.User) error {
 	return err
 }
 
+// ErrUsersExist is CreateFirst's answer when a human user already
+// exists.
+var ErrUsersExist = errors.New("storage: a user already exists")
+
+// CreateFirst creates u only if no human user exists yet, as one
+// atomic step, so two concurrent bootstraps cannot both create a first
+// admin: the insert and its NOT EXISTS check run in one write
+// transaction, which takes the database's write lock on both backends
+// (SQLite BEGIN IMMEDIATE, the PostgreSQL write advisory lock). Returns
+// ErrUsersExist when a user was already there.
+func (r *UserRepo) CreateFirst(ctx context.Context, u *user.User) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.ExecContext(ctx, `
+		INSERT INTO users (id, username, password_hash, role, created_at, last_login_at)
+		SELECT ?, ?, ?, ?, ?, NULL
+		WHERE NOT EXISTS (SELECT 1 FROM users WHERE id != ?)`,
+		u.ID, u.Username, u.PasswordHash, string(u.Role), u.CreatedAt.UTC(), SystemUserID)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrUsersExist
+	}
+	return tx.Commit()
+}
+
 func (r *UserRepo) GetByID(ctx context.Context, id string) (*user.User, error) {
 	return r.queryOne(ctx,
 		`SELECT id, username, password_hash, role, created_at, last_login_at

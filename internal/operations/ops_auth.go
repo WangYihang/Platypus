@@ -158,7 +158,13 @@ func (s *Service) bootstrap(ctx context.Context, c *Call, req *BootstrapRequest)
 		ID: uuid.NewString(), Username: req.Username, PasswordHash: hashed,
 		Role: user.RoleAdmin, CreatedAt: time.Now().UTC(),
 	}
-	if err := s.db.Users().Create(ctx, u); err != nil {
+	// CreateFirst re-checks "no user yet" atomically with the insert:
+	// the Count above is only the cheap early answer.
+	if err := s.db.Users().CreateFirst(ctx, u); err != nil {
+		if errors.Is(err, storage.ErrUsersExist) {
+			c.setOutcome(storage.OutcomeDenied, "already bootstrapped")
+			return nil, Errorf(KindConflict, "already bootstrapped")
+		}
 		return nil, &Error{Kind: KindInternal, Msg: "create user", Err: err}
 	}
 	c.setActorUser(u.ID)
