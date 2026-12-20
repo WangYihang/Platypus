@@ -161,6 +161,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   the full local and UTC timestamp on hover; a host's last-seen reads
   "just now" while it is online. One shared `RelativeTime` component
   over helpers in `lib/time.ts`. (#494)
+- (docs) The host inventory endpoints (environment snapshot and
+  refresh, command history and refresh, collection status, the project
+  and host inventory policy, and the fleet-wide search and export) now
+  carry OpenAPI annotations, so `docs/swagger.{json,yaml}` document
+  their parameters, response shapes and the permission each needs. A
+  `docs` test keeps the spec covering them. (#482)
 
 ## v2.0.0-rc.1 (2026-12-19)
 

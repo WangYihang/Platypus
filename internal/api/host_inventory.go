@@ -33,6 +33,21 @@ func writeInventoryError(c *gin.Context, err error) {
 }
 
 // GetHostEnvironment handles GET /projects/:pid/hosts/:hid/env.
+//
+// @Summary     Host environment snapshot
+// @Description The host's stored environment-variable snapshot, redacted for the
+// @Description caller. Values are masked unless the caller holds inventory:secrets
+// @Description and the host's policy is not "masked"; redaction reports which rule
+// @Description applied.
+// @Tags        inventory
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       hid path string true "Host ID"
+// @Success     200 {object} operations.HostEnvironmentResult
+// @Failure     403 {object} map[string]string "missing inventory:read"
+// @Failure     404 {object} map[string]string
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/{hid}/env [get]
 func (h *HostsHandler) GetHostEnvironment(c *gin.Context) {
 	res, err := h.ops.GetHostEnvironment.Do(c.Request.Context(), restCaller(c),
 		&operations.HostEnvironmentRequest{HostTarget: restHostTarget(c)})
@@ -44,6 +59,20 @@ func (h *HostsHandler) GetHostEnvironment(c *gin.Context) {
 }
 
 // RefreshHostEnvironment handles POST /projects/:pid/hosts/:hid/env/refresh.
+//
+// @Summary     Collect the host environment now
+// @Description Runs the environment collector on the host and returns the fresh
+// @Description snapshot, redacted for the caller. Rate limited.
+// @Tags        inventory
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       hid path string true "Host ID"
+// @Success     200 {object} operations.HostEnvironmentResult
+// @Failure     403 {object} map[string]string "missing inventory:refresh"
+// @Failure     404 {object} map[string]string
+// @Failure     429 {object} map[string]string "rate limited"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/{hid}/env/refresh [post]
 func (h *HostsHandler) RefreshHostEnvironment(c *gin.Context) {
 	res, err := h.ops.RefreshHostEnvironment.Do(c.Request.Context(), restCaller(c),
 		&operations.RefreshRequest{HostTarget: restHostTarget(c)})
@@ -55,6 +84,24 @@ func (h *HostsHandler) RefreshHostEnvironment(c *gin.Context) {
 }
 
 // ListHostCommandHistory handles GET /projects/:pid/hosts/:hid/command-history.
+//
+// @Summary     Host command history
+// @Description One page of the command history recorded on the host, newest first,
+// @Description redacted under the host's policy. Filter by user, shell or substring.
+// @Tags        inventory
+// @Produce     json
+// @Param       pid    path  string true  "Project ID"
+// @Param       hid    path  string true  "Host ID"
+// @Param       user   query string false "Only this user's history"
+// @Param       shell  query string false "Only this shell"
+// @Param       q      query string false "Match a command substring"
+// @Param       offset query int    false "Rows to skip (default 0)"
+// @Param       limit  query int    false "Max rows (default 200)"
+// @Success     200 {object} operations.CommandHistoryResult
+// @Failure     403 {object} map[string]string "missing inventory:history"
+// @Failure     404 {object} map[string]string
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/{hid}/command-history [get]
 func (h *HostsHandler) ListHostCommandHistory(c *gin.Context) {
 	res, err := h.ops.ListCommandHistory.Do(c.Request.Context(), restCaller(c), &operations.CommandHistoryRequest{
 		HostTarget: restHostTarget(c),
@@ -84,6 +131,20 @@ func parsePositiveInt(raw string, fallback int) int {
 
 // RefreshHostCommandHistory handles
 // POST /projects/:pid/hosts/:hid/command-history/refresh.
+//
+// @Summary     Collect the host command history now
+// @Description Runs the command-history collector on the host and reports how many
+// @Description entries were recorded. Rate limited.
+// @Tags        inventory
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       hid path string true "Host ID"
+// @Success     200 {object} operations.RefreshHistoryResult
+// @Failure     403 {object} map[string]string "missing inventory:refresh"
+// @Failure     404 {object} map[string]string
+// @Failure     429 {object} map[string]string "rate limited"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/{hid}/command-history/refresh [post]
 func (h *HostsHandler) RefreshHostCommandHistory(c *gin.Context) {
 	res, err := h.ops.RefreshCommandHistory.Do(c.Request.Context(), restCaller(c),
 		&operations.RefreshRequest{HostTarget: restHostTarget(c)})
@@ -102,6 +163,21 @@ func inventoryPolicyTarget(c *gin.Context) operations.InventoryPolicyRequest {
 }
 
 // GetInventoryPolicy handles GET .../inventory/policy.
+//
+// @Summary     Inventory policy in effect
+// @Description The inventory collection policy in effect, at the project level or,
+// @Description when the path names a host, that host's. Reports whether the value
+// @Description is inherited and the default redact patterns.
+// @Tags        inventory
+// @Produce     json
+// @Param       pid path string true  "Project ID"
+// @Param       hid path string true "Host ID (host-scoped route only)"
+// @Success     200 {object} operations.InventoryPolicyView
+// @Failure     403 {object} map[string]string "missing inventory:read"
+// @Failure     404 {object} map[string]string
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/inventory/policy [get]
+// @Router      /api/v1/projects/{pid}/hosts/{hid}/inventory/policy [get]
 func (h *HostsHandler) GetInventoryPolicy(c *gin.Context) {
 	req := inventoryPolicyTarget(c)
 	res, err := h.ops.GetInventoryPolicy.Do(c.Request.Context(), restCaller(c), &req)
@@ -115,6 +191,24 @@ func (h *HostsHandler) GetInventoryPolicy(c *gin.Context) {
 // PutInventoryPolicy handles PUT .../inventory/policy with
 // {"mode": "full"|"masked"|"disabled", "redact_patterns": [...]} or
 // {"inherit": true}.
+//
+// @Summary     Set the inventory policy
+// @Description Replaces the project's inventory policy, or a host's when the path
+// @Description names one. {"inherit": true} removes the row so it falls back to the
+// @Description project (or the default). Needs inventory:policy.
+// @Tags        inventory
+// @Accept      json
+// @Produce     json
+// @Param       pid  path string                              true  "Project ID"
+// @Param       hid  path string                              true  "Host ID (host-scoped route only)"
+// @Param       body body operations.SetInventoryPolicyRequest true "New policy"
+// @Success     200 {object} operations.InventoryPolicyView
+// @Failure     400 {object} map[string]string "invalid body"
+// @Failure     403 {object} map[string]string "missing inventory:policy"
+// @Failure     404 {object} map[string]string
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/inventory/policy [put]
+// @Router      /api/v1/projects/{pid}/hosts/{hid}/inventory/policy [put]
 func (h *HostsHandler) PutInventoryPolicy(c *gin.Context) {
 	var req operations.SetInventoryPolicyRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -131,6 +225,20 @@ func (h *HostsHandler) PutInventoryPolicy(c *gin.Context) {
 }
 
 // GetInventoryStatus handles GET /projects/:pid/hosts/:hid/inventory/status.
+//
+// @Summary     Host inventory collection status
+// @Description Per-kind collection status for the host: whether automatic collection
+// @Description is on, the last attempt and success, the next scheduled run, and any
+// @Description collector held back because the agent is too old.
+// @Tags        inventory
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       hid path string true "Host ID"
+// @Success     200 {object} operations.InventoryStatusResult
+// @Failure     403 {object} map[string]string "missing inventory:read"
+// @Failure     404 {object} map[string]string
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/{hid}/inventory/status [get]
 func (h *HostsHandler) GetInventoryStatus(c *gin.Context) {
 	res, err := h.ops.GetInventoryStatus.Do(c.Request.Context(), restCaller(c),
 		&operations.InventoryStatusRequest{HostTarget: restHostTarget(c)})

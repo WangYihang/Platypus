@@ -77,3 +77,59 @@ func TestSwagger_ActivityItemFields(t *testing.T) {
 		}
 	}
 }
+
+// Host inventory endpoints and their fleet-wide search/export are
+// documented, with the error responses clients branch on (#482). The
+// policy routes are mounted at both project and host scope.
+func TestSwagger_InventoryRoutes(t *testing.T) {
+	spec := loadSpec(t)
+	want := []struct {
+		path, method string
+		responses    []string
+	}{
+		{"/api/v1/projects/{pid}/hosts/{hid}/env", "get", []string{"200", "403", "404"}},
+		{"/api/v1/projects/{pid}/hosts/{hid}/env/refresh", "post", []string{"200", "403", "429"}},
+		{"/api/v1/projects/{pid}/hosts/{hid}/command-history", "get", []string{"200", "403", "404"}},
+		{"/api/v1/projects/{pid}/hosts/{hid}/command-history/refresh", "post", []string{"200", "403", "429"}},
+		{"/api/v1/projects/{pid}/hosts/{hid}/inventory/status", "get", []string{"200", "403", "404"}},
+		{"/api/v1/projects/{pid}/inventory/policy", "get", []string{"200", "403"}},
+		{"/api/v1/projects/{pid}/inventory/policy", "put", []string{"200", "400", "403"}},
+		{"/api/v1/projects/{pid}/hosts/{hid}/inventory/policy", "get", []string{"200", "403"}},
+		{"/api/v1/projects/{pid}/hosts/{hid}/inventory/policy", "put", []string{"200", "400", "403"}},
+		{"/api/v1/projects/{pid}/inventory/env/search", "get", []string{"200", "403"}},
+		{"/api/v1/projects/{pid}/inventory/env/export", "get", []string{"200", "400", "403", "429"}},
+		{"/api/v1/projects/{pid}/inventory/command-history/search", "get", []string{"200", "403"}},
+		{"/api/v1/projects/{pid}/inventory/command-history/export", "get", []string{"200", "400", "403", "429"}},
+	}
+	for _, w := range want {
+		op, ok := spec.Paths[w.path][w.method]
+		if !ok {
+			t.Errorf("%s %s missing from swagger.json", w.method, w.path)
+			continue
+		}
+		for _, code := range w.responses {
+			if _, ok := op.Responses[code]; !ok {
+				t.Errorf("%s %s: no %s response", w.method, w.path, code)
+			}
+		}
+	}
+}
+
+// The inventory result schemas carry the redaction fields that tell a
+// client how much a value was masked (#482).
+func TestSwagger_InventoryRedactionFields(t *testing.T) {
+	defs := loadSpec(t).Definitions
+	for _, c := range []struct {
+		def, field string
+	}{
+		{"github_com_WangYihang_Platypus_internal_operations.HostEnvironmentResult", "redaction"},
+		{"github_com_WangYihang_Platypus_internal_operations.CommandHistoryResult", "redaction"},
+		{"github_com_WangYihang_Platypus_internal_operations.EnvSearchResult", "redaction"},
+		{"github_com_WangYihang_Platypus_internal_operations.HistorySearchResult", "redaction"},
+		{"github_com_WangYihang_Platypus_internal_operations.InventoryPolicyView", "inherited"},
+	} {
+		if _, ok := defs[c.def].Properties[c.field]; !ok {
+			t.Errorf("%s lacks %s", c.def, c.field)
+		}
+	}
+}

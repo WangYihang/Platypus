@@ -43,6 +43,16 @@ definitions:
     - CapProcess
     - CapNetDial
     - CapNetListen
+  github_com_WangYihang_Platypus_internal_inventory.Redaction:
+    enum:
+    - none
+    - policy
+    - all
+    type: string
+    x-enum-varnames:
+    - RedactNone
+    - RedactPolicy
+    - RedactAll
   github_com_WangYihang_Platypus_internal_logingest.Entry:
     properties:
       attrs:
@@ -60,6 +70,63 @@ definitions:
       time:
         type: string
     type: object
+  github_com_WangYihang_Platypus_internal_operations.CommandHistoryResult:
+    properties:
+      entries:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.CommandHistoryEntry'
+        type: array
+      limit:
+        type: integer
+      masked_values:
+        type: integer
+      offset:
+        type: integer
+      redaction:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction'
+      total:
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.EnvMatch:
+    properties:
+      collected_at_unix:
+        type: integer
+      host_id:
+        type: string
+      hostname:
+        type: string
+      name:
+        type: string
+      path:
+        type: string
+      pid:
+        type: integer
+      process:
+        type: string
+      source:
+        type: string
+      user:
+        type: string
+      value:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.EnvSearchResult:
+    properties:
+      hosts_scanned:
+        type: integer
+      limit:
+        type: integer
+      matches:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.EnvMatch'
+        type: array
+      redaction:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction'
+        description: Redaction is the strongest redaction applied to any host scanned.
+      truncated:
+        type: boolean
+    type: object
   github_com_WangYihang_Platypus_internal_operations.HeldBackPlugin:
     properties:
       hosts:
@@ -70,6 +137,178 @@ definitions:
         items:
           type: string
         type: array
+      version:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.HistoryMatch:
+    properties:
+      command:
+        type: string
+      entry_index:
+        type: integer
+      first_seen_at_unix:
+        type: integer
+      host_id:
+        type: string
+      hostname:
+        type: string
+      id:
+        type: string
+      last_seen_at_unix:
+        type: integer
+      line_no:
+        type: integer
+      occurred_at_unix:
+        type: integer
+      project_id:
+        type: string
+      shell:
+        type: string
+      source_path:
+        type: string
+      username:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.HistorySearchResult:
+    properties:
+      entries:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HistoryMatch'
+        type: array
+      limit:
+        type: integer
+      offset:
+        type: integer
+      redaction:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction'
+      total:
+        type: integer
+      withheld:
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.HostEnvironmentResult:
+    properties:
+      collected_at_unix:
+        type: integer
+      host_id:
+        type: string
+      masked_values:
+        type: integer
+      policy_mode:
+        type: string
+      project_id:
+        type: string
+      redaction:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction'
+        description: |-
+          Redaction is "none", "policy" (the host's policy masks secrets)
+          or "all" (the caller may not see values).
+      snapshot:
+        items:
+          type: integer
+        type: array
+      updated_at_unix:
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.InventoryKindStatus:
+    properties:
+      auto_collect:
+        description: |-
+          AutoCollect: the policy allows connect-time and scheduled
+          collection of this kind.
+        type: boolean
+      consecutive_failures:
+        type: integer
+      held_back:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PluginHold'
+        description: |-
+          HeldBack is set when the server does not install the collector
+          on this agent because the agent is too old to run it (#463).
+      kind:
+        type: string
+      last_attempt_unix:
+        type: integer
+      last_error:
+        type: string
+      last_success_unix:
+        type: integer
+      last_trigger:
+        type: string
+      next_run_unix:
+        description: |-
+          NextRunUnix is when the scheduler next collects this kind while
+          the host stays online; 0 when it is not scheduled (scheduling
+          off, kind off by policy, collector held back).
+        type: integer
+      plugin_id:
+        description: PluginID is the system plugin that collects this kind.
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.InventoryPolicyView:
+    properties:
+      collect_env:
+        description: |-
+          CollectEnv / CollectHistory: whether the environment / command
+          history is collected automatically (#461).
+        type: boolean
+      collect_history:
+        type: boolean
+      default_redact_patterns:
+        items:
+          type: string
+        type: array
+      host_id:
+        type: string
+      inherited:
+        type: boolean
+      mode:
+        description: |-
+          Mode and RedactPatterns are the policy in effect at this level:
+          the row's own, or (Inherited) the project's or the default.
+        type: string
+      project_id:
+        type: string
+      redact_patterns:
+        items:
+          type: string
+        type: array
+      updated_at_unix:
+        type: integer
+      updated_by:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.InventoryStatusResult:
+    properties:
+      host_id:
+        type: string
+      kinds:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryKindStatus'
+        type: array
+      online:
+        type: boolean
+      policy_mode:
+        type: string
+      schedule_interval_seconds:
+        description: |-
+          ScheduleIntervalSeconds is the scheduled collection interval;
+          0 when scheduled collection is off.
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.PluginHold:
+    properties:
+      missing:
+        items:
+          type: string
+        type: array
+      needs_agent_upgrade:
+        description: 'NeedsAgentUpgrade: upgrading the agent resolves it.'
+        type: boolean
+      reason:
+        description: 'Reason, e.g. "needs agent upgrade: missing host_fs_listdir_page".'
+        type: string
       version:
         type: string
     type: object
@@ -91,6 +330,34 @@ definitions:
         type: integer
       version:
         type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.RefreshHistoryResult:
+    properties:
+      recorded:
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.SetInventoryPolicyRequest:
+    properties:
+      collect_env:
+        description: |-
+          CollectEnv / CollectHistory switch automatic (connect-time and
+          scheduled) collection of each kind; omitted means on (#461).
+        type: boolean
+      collect_history:
+        type: boolean
+      inherit:
+        description: |-
+          Inherit removes the row: a host falls back to its project's
+          policy, a project to the default.
+        type: boolean
+      mode:
+        type: string
+      project:
+        type: string
+      redact_patterns:
+        items:
+          type: string
+        type: array
     type: object
   github_com_WangYihang_Platypus_internal_operations.StartUpgradeBatchRequest:
     properties:
@@ -220,6 +487,33 @@ definitions:
       outdated:
         description: 'Outdated: build_version is older than LatestAgentVersion.'
         type: boolean
+    type: object
+  github_com_WangYihang_Platypus_internal_storage.CommandHistoryEntry:
+    properties:
+      command:
+        type: string
+      entry_index:
+        type: integer
+      first_seen_at_unix:
+        type: integer
+      host_id:
+        type: string
+      id:
+        type: string
+      last_seen_at_unix:
+        type: integer
+      line_no:
+        type: integer
+      occurred_at_unix:
+        type: integer
+      project_id:
+        type: string
+      shell:
+        type: string
+      source_path:
+        type: string
+      username:
+        type: string
     type: object
   internal_api.BulkExecRequest:
     properties:
@@ -1547,6 +1841,336 @@ paths:
       summary: Bulk sysinfo snapshot across N agents
       tags:
       - bulk-rpc
+  /api/v1/projects/{pid}/hosts/{hid}/command-history:
+    get:
+      description: |-
+        One page of the command history recorded on the host, newest first,
+        redacted under the host's policy. Filter by user, shell or substring.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: Only this user's history
+        in: query
+        name: user
+        type: string
+      - description: Only this shell
+        in: query
+        name: shell
+        type: string
+      - description: Match a command substring
+        in: query
+        name: q
+        type: string
+      - description: Rows to skip (default 0)
+        in: query
+        name: offset
+        type: integer
+      - description: Max rows (default 200)
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.CommandHistoryResult'
+        "403":
+          description: missing inventory:history
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Host command history
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/command-history/refresh:
+    post:
+      description: |-
+        Runs the command-history collector on the host and reports how many
+        entries were recorded. Rate limited.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.RefreshHistoryResult'
+        "403":
+          description: missing inventory:refresh
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "429":
+          description: rate limited
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Collect the host command history now
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/env:
+    get:
+      description: |-
+        The host's stored environment-variable snapshot, redacted for the
+        caller. Values are masked unless the caller holds inventory:secrets
+        and the host's policy is not "masked"; redaction reports which rule
+        applied.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostEnvironmentResult'
+        "403":
+          description: missing inventory:read
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Host environment snapshot
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/env/refresh:
+    post:
+      description: |-
+        Runs the environment collector on the host and returns the fresh
+        snapshot, redacted for the caller. Rate limited.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostEnvironmentResult'
+        "403":
+          description: missing inventory:refresh
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "429":
+          description: rate limited
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Collect the host environment now
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/inventory/policy:
+    get:
+      description: |-
+        The inventory collection policy in effect, at the project level or,
+        when the path names a host, that host's. Reports whether the value
+        is inherited and the default redact patterns.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID (host-scoped route only)
+        in: path
+        name: hid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryPolicyView'
+        "403":
+          description: missing inventory:read
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Inventory policy in effect
+      tags:
+      - inventory
+    put:
+      consumes:
+      - application/json
+      description: |-
+        Replaces the project's inventory policy, or a host's when the path
+        names one. {"inherit": true} removes the row so it falls back to the
+        project (or the default). Needs inventory:policy.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID (host-scoped route only)
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: New policy
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.SetInventoryPolicyRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryPolicyView'
+        "400":
+          description: invalid body
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: missing inventory:policy
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Set the inventory policy
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/inventory/status:
+    get:
+      description: |-
+        Per-kind collection status for the host: whether automatic collection
+        is on, the last attempt and success, the next scheduled run, and any
+        collector held back because the agent is too old.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryStatusResult'
+        "403":
+          description: missing inventory:read
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Host inventory collection status
+      tags:
+      - inventory
   /api/v1/projects/{pid}/hosts/{hid}/logs:
     get:
       description: |-
@@ -1594,6 +2218,372 @@ paths:
       summary: Recent log lines a host's agent forwarded
       tags:
       - hosts
+  /api/v1/projects/{pid}/inventory/command-history/export:
+    get:
+      description: |-
+        The command-history/search query with a larger bound, downloaded as
+        an attachment. format=csv (default) streams CSV; format=json returns
+        the same shape as the search. X-Inventory-Total reports the match
+        count. Rate limited.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: csv (default) | json
+        in: query
+        name: format
+        type: string
+      - collectionFormat: multi
+        description: Limit to these host IDs (repeatable)
+        in: query
+        items:
+          type: string
+        name: host
+        type: array
+      - description: Only this user's history
+        in: query
+        name: user
+        type: string
+      - description: Only this shell
+        in: query
+        name: shell
+        type: string
+      - description: Match a command substring
+        in: query
+        name: q
+        type: string
+      - description: Only entries at or after this Unix time
+        in: query
+        name: since
+        type: integer
+      - description: Only entries at or before this Unix time
+        in: query
+        name: until
+        type: integer
+      - description: Rows to skip (default 0)
+        in: query
+        name: offset
+        type: integer
+      - description: 'Max rows (default and cap: the search maximum)'
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      - text/csv
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HistorySearchResult'
+        "400":
+          description: format must be csv or json
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: missing inventory:history
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "429":
+          description: rate limited
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Export command-history matches
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/inventory/command-history/search:
+    get:
+      description: |-
+        Matches command history over the project's live hosts, newest first,
+        under inventory:history and each host's redaction. Entries matched
+        only inside a masked part are withheld and excluded from the total.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - collectionFormat: multi
+        description: Limit to these host IDs (repeatable)
+        in: query
+        items:
+          type: string
+        name: host
+        type: array
+      - description: Only this user's history
+        in: query
+        name: user
+        type: string
+      - description: Only this shell
+        in: query
+        name: shell
+        type: string
+      - description: Match a command substring
+        in: query
+        name: q
+        type: string
+      - description: Only entries at or after this Unix time
+        in: query
+        name: since
+        type: integer
+      - description: Only entries at or before this Unix time
+        in: query
+        name: until
+        type: integer
+      - description: Rows to skip (default 0)
+        in: query
+        name: offset
+        type: integer
+      - description: Max rows (default 200)
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HistorySearchResult'
+        "403":
+          description: missing inventory:history
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Search command history across a project
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/inventory/env/export:
+    get:
+      description: |-
+        The env/search query with a larger bound, downloaded as an
+        attachment. format=csv (default) streams CSV; format=json returns the
+        same shape as the search. X-Inventory-Truncated reports whether the
+        bound cut the scan short. Rate limited.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: csv (default) | json
+        in: query
+        name: format
+        type: string
+      - collectionFormat: multi
+        description: Limit to these host IDs (repeatable)
+        in: query
+        items:
+          type: string
+        name: host
+        type: array
+      - description: Match variable name (substring unless exact)
+        in: query
+        name: name
+        type: string
+      - description: Match value (substring unless exact)
+        in: query
+        name: value
+        type: string
+      - description: Require exact matches
+        in: query
+        name: exact
+        type: boolean
+      - description: process | file
+        in: query
+        name: source
+        type: string
+      - description: 'Max rows (default and cap: the search maximum)'
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      - text/csv
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.EnvSearchResult'
+        "400":
+          description: format must be csv or json
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: missing inventory:read
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "429":
+          description: rate limited
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Export environment-variable matches
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/inventory/env/search:
+    get:
+      description: |-
+        Matches environment variables over the project's live hosts, under
+        the same permissions and redaction as the per-host view. Matching
+        runs on the redacted text, so it never reveals more than the caller
+        could read on the host.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - collectionFormat: multi
+        description: Limit to these host IDs (repeatable)
+        in: query
+        items:
+          type: string
+        name: host
+        type: array
+      - description: Match variable name (substring unless exact)
+        in: query
+        name: name
+        type: string
+      - description: Match value (substring unless exact)
+        in: query
+        name: value
+        type: string
+      - description: Require exact matches
+        in: query
+        name: exact
+        type: boolean
+      - description: process | file
+        in: query
+        name: source
+        type: string
+      - description: Max rows (default 200)
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.EnvSearchResult'
+        "403":
+          description: missing inventory:read
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Search environment variables across a project
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/inventory/policy:
+    get:
+      description: |-
+        The inventory collection policy in effect, at the project level or,
+        when the path names a host, that host's. Reports whether the value
+        is inherited and the default redact patterns.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryPolicyView'
+        "403":
+          description: missing inventory:read
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Inventory policy in effect
+      tags:
+      - inventory
+    put:
+      consumes:
+      - application/json
+      description: |-
+        Replaces the project's inventory policy, or a host's when the path
+        names one. {"inherit": true} removes the row so it falls back to the
+        project (or the default). Needs inventory:policy.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: New policy
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.SetInventoryPolicyRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryPolicyView'
+        "400":
+          description: invalid body
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: missing inventory:policy
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Set the inventory policy
+      tags:
+      - inventory
   /api/v1/projects/{pid}/resumable-job-schedules:
     get:
       description: |-

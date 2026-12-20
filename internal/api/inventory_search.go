@@ -50,6 +50,25 @@ func historySearchRequest(c *gin.Context) *operations.HistorySearchRequest {
 }
 
 // SearchEnvironment handles GET /projects/:pid/inventory/env/search.
+//
+// @Summary     Search environment variables across a project
+// @Description Matches environment variables over the project's live hosts, under
+// @Description the same permissions and redaction as the per-host view. Matching
+// @Description runs on the redacted text, so it never reveals more than the caller
+// @Description could read on the host.
+// @Tags        inventory
+// @Produce     json
+// @Param       pid    path  string true  "Project ID"
+// @Param       host   query []string false "Limit to these host IDs (repeatable)" collectionFormat(multi)
+// @Param       name   query string false "Match variable name (substring unless exact)"
+// @Param       value  query string false "Match value (substring unless exact)"
+// @Param       exact  query bool   false "Require exact matches"
+// @Param       source query string false "process | file"
+// @Param       limit  query int    false "Max rows (default 200)"
+// @Success     200 {object} operations.EnvSearchResult
+// @Failure     403 {object} map[string]string "missing inventory:read"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/inventory/env/search [get]
 func (h *HostsHandler) SearchEnvironment(c *gin.Context) {
 	res, err := h.ops.SearchEnvironment.Do(c.Request.Context(), restCaller(c), envSearchRequest(c))
 	if err != nil {
@@ -60,6 +79,26 @@ func (h *HostsHandler) SearchEnvironment(c *gin.Context) {
 }
 
 // SearchCommandHistory handles GET /projects/:pid/inventory/command-history/search.
+//
+// @Summary     Search command history across a project
+// @Description Matches command history over the project's live hosts, newest first,
+// @Description under inventory:history and each host's redaction. Entries matched
+// @Description only inside a masked part are withheld and excluded from the total.
+// @Tags        inventory
+// @Produce     json
+// @Param       pid    path  string true  "Project ID"
+// @Param       host   query []string false "Limit to these host IDs (repeatable)" collectionFormat(multi)
+// @Param       user   query string false "Only this user's history"
+// @Param       shell  query string false "Only this shell"
+// @Param       q      query string false "Match a command substring"
+// @Param       since  query int    false "Only entries at or after this Unix time"
+// @Param       until  query int    false "Only entries at or before this Unix time"
+// @Param       offset query int    false "Rows to skip (default 0)"
+// @Param       limit  query int    false "Max rows (default 200)"
+// @Success     200 {object} operations.HistorySearchResult
+// @Failure     403 {object} map[string]string "missing inventory:history"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/inventory/command-history/search [get]
 func (h *HostsHandler) SearchCommandHistory(c *gin.Context) {
 	res, err := h.ops.SearchCommandHistory.Do(c.Request.Context(), restCaller(c), historySearchRequest(c))
 	if err != nil {
@@ -92,6 +131,29 @@ func safeFilenameRune(r rune) rune {
 }
 
 // ExportEnvironment handles GET /projects/:pid/inventory/env/export.
+//
+// @Summary     Export environment-variable matches
+// @Description The env/search query with a larger bound, downloaded as an
+// @Description attachment. format=csv (default) streams CSV; format=json returns the
+// @Description same shape as the search. X-Inventory-Truncated reports whether the
+// @Description bound cut the scan short. Rate limited.
+// @Tags        inventory
+// @Produce     json
+// @Produce     text/csv
+// @Param       pid    path  string true  "Project ID"
+// @Param       format query string false "csv (default) | json"
+// @Param       host   query []string false "Limit to these host IDs (repeatable)" collectionFormat(multi)
+// @Param       name   query string false "Match variable name (substring unless exact)"
+// @Param       value  query string false "Match value (substring unless exact)"
+// @Param       exact  query bool   false "Require exact matches"
+// @Param       source query string false "process | file"
+// @Param       limit  query int    false "Max rows (default and cap: the search maximum)"
+// @Success     200 {object} operations.EnvSearchResult
+// @Failure     400 {object} map[string]string "format must be csv or json"
+// @Failure     403 {object} map[string]string "missing inventory:read"
+// @Failure     429 {object} map[string]string "rate limited"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/inventory/env/export [get]
 func (h *HostsHandler) ExportEnvironment(c *gin.Context) {
 	format, ok := exportFormat(c)
 	if !ok {
@@ -119,6 +181,31 @@ func (h *HostsHandler) ExportEnvironment(c *gin.Context) {
 }
 
 // ExportCommandHistory handles GET /projects/:pid/inventory/command-history/export.
+//
+// @Summary     Export command-history matches
+// @Description The command-history/search query with a larger bound, downloaded as
+// @Description an attachment. format=csv (default) streams CSV; format=json returns
+// @Description the same shape as the search. X-Inventory-Total reports the match
+// @Description count. Rate limited.
+// @Tags        inventory
+// @Produce     json
+// @Produce     text/csv
+// @Param       pid    path  string true  "Project ID"
+// @Param       format query string false "csv (default) | json"
+// @Param       host   query []string false "Limit to these host IDs (repeatable)" collectionFormat(multi)
+// @Param       user   query string false "Only this user's history"
+// @Param       shell  query string false "Only this shell"
+// @Param       q      query string false "Match a command substring"
+// @Param       since  query int    false "Only entries at or after this Unix time"
+// @Param       until  query int    false "Only entries at or before this Unix time"
+// @Param       offset query int    false "Rows to skip (default 0)"
+// @Param       limit  query int    false "Max rows (default and cap: the search maximum)"
+// @Success     200 {object} operations.HistorySearchResult
+// @Failure     400 {object} map[string]string "format must be csv or json"
+// @Failure     403 {object} map[string]string "missing inventory:history"
+// @Failure     429 {object} map[string]string "rate limited"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/inventory/command-history/export [get]
 func (h *HostsHandler) ExportCommandHistory(c *gin.Context) {
 	format, ok := exportFormat(c)
 	if !ok {
