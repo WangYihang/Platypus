@@ -333,6 +333,7 @@ export function forgetAndRemoveServer(id: string): void {
 export async function changePassword(
     oldPassword: string,
     newPassword: string,
+    revokeTokens = false,
 ): Promise<void> {
     // Server preserves the caller's session through the cascade, so
     // we don't drop local state on success — only on a failure that
@@ -340,7 +341,13 @@ export async function changePassword(
     await authFetch("/api/v1/auth/password", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ old_password: oldPassword, new_password: newPassword }),
+        // revoke_tokens also revokes every personal access token of
+        // the caller; off by default so scripts keep working.
+        body: JSON.stringify({
+            old_password: oldPassword,
+            new_password: newPassword,
+            revoke_tokens: revokeTokens,
+        }),
     });
     // No local rotation needed — the caller's pst_ token is still
     // valid (the cascade kills only "other" sessions). Re-emit so

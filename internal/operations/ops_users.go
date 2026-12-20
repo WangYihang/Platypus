@@ -191,10 +191,12 @@ func (s *Service) setUserRole(ctx context.Context, id, raw string) error {
 	return nil
 }
 
-// resetPassword sets a new password and revokes every session of the
-// user; other token kinds keep their own lifecycle. The change hook
-// runs before the operation returns, so the revoked sessions are
-// refused at once (#439).
+// resetPassword sets a new password and revokes every session and
+// personal access token of the user: an admin resets a password when
+// the account may be in the wrong hands, and a token minted with the
+// old password would outlive the reset. The audit row says how many
+// were revoked. The change hook runs before the operation returns, so
+// the revoked tokens are refused at once (#439).
 func (s *Service) resetPassword(ctx context.Context, c *Call, id, password string) error {
 	hashed, err := user.HashPassword(password)
 	if err != nil {
@@ -203,7 +205,17 @@ func (s *Service) resetPassword(ctx context.Context, c *Call, id, password strin
 	if err := s.db.Users().UpdatePasswordHash(ctx, id, hashed); err != nil {
 		return userLookup(err, "update password")
 	}
-	_, _ = s.db.AuthTokens().RevokeAllSessionsForUser(ctx, id, c.Caller.UserID, "admin password reset", time.Now().UTC())
+	now := time.Now().UTC()
+	sessions, err := s.db.AuthTokens().RevokeAllSessionsForUser(ctx, id, c.Caller.UserID, "admin password reset", now)
+	if err != nil {
+		return &Error{Kind: KindInternal, Msg: "revoke sessions", Err: err}
+	}
+	pats, err := s.db.AuthTokens().RevokeAllPATsForUser(ctx, id, c.Caller.UserID, "admin password reset", now)
+	if err != nil {
+		return &Error{Kind: KindInternal, Msg: "revoke tokens", Err: err}
+	}
+	c.setMeta("sessions_revoked", sessions)
+	c.setMeta("tokens_revoked", len(pats))
 	s.userChanged(id)
 	return nil
 }

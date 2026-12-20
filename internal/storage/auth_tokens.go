@@ -264,6 +264,34 @@ func (r *AuthTokenRepo) RevokeAllSessionsForUser(ctx context.Context, userID, by
 	return int(n), nil
 }
 
+// RevokeAllPATsForUser revokes every live personal access token of a
+// user in one statement and returns their ids, for cache invalidation.
+// Called by an admin password reset, and by a password change that
+// asks for it.
+func (r *AuthTokenRepo) RevokeAllPATsForUser(ctx context.Context, userID, byUser, reason string, at time.Time) ([]string, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		UPDATE auth_tokens
+		   SET revoked_at = ?, revoked_by_user = ?, revoked_reason = ?
+		 WHERE kind = 'pat'
+		   AND user_id = ?
+		   AND revoked_at IS NULL
+		RETURNING token_id`,
+		at.UTC(), byUser, nullableString(reason), userID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	ids := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
 // Verify is the hot-path lookup the API verifier calls on every
 // authenticated request. The (token_id, kind) WHERE pair is what
 // guarantees a kind-mismatch in the verifier dispatch can never

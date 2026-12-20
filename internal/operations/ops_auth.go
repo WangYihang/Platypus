@@ -78,6 +78,10 @@ func (*AuthRequest) scope() Scope { return Scope{} }
 type ChangePasswordRequest struct {
 	OldPassword string
 	NewPassword string
+	// RevokeTokens also revokes every personal access token of the
+	// caller. Off by default: tokens are meant to outlive a routine
+	// password change.
+	RevokeTokens bool
 }
 
 func (*ChangePasswordRequest) scope() Scope { return Scope{} }
@@ -275,7 +279,9 @@ func (s *Service) tokenRevoked(tokenID string) {
 
 // changePassword rotates the caller's password and revokes every other
 // session of theirs, so a stolen one does not outlive the change. The
-// session the call came with stays signed in.
+// session the call came with stays signed in. With RevokeTokens the
+// caller's personal access tokens are revoked too. The audit row says
+// how many of each were revoked.
 func (s *Service) changePassword(ctx context.Context, c *Call, req *ChangePasswordRequest) (*Done, error) {
 	if req.NewPassword == "" {
 		return nil, Errorf(KindInvalidArgument, "new_password must not be empty")
@@ -294,13 +300,29 @@ func (s *Service) changePassword(ctx context.Context, c *Call, req *ChangePasswo
 	}
 	now := time.Now().UTC()
 	sessions, _ := s.db.AuthTokens().ListSessionsForUser(ctx, u.ID)
+	revoked := 0
 	for _, sess := range sessions {
 		if sess.TokenID == c.Caller.TokenID {
 			continue
 		}
-		_ = s.db.AuthTokens().Revoke(ctx, sess.TokenID, u.ID, "password change", now)
+		if s.db.AuthTokens().Revoke(ctx, sess.TokenID, u.ID, "password change", now) == nil {
+			revoked++
+		}
 		s.tokenRevoked(sess.TokenID)
 	}
+	c.setMeta("sessions_revoked", revoked)
+	if !req.RevokeTokens {
+		c.setMeta("tokens_revoked", 0)
+		return &Done{}, nil
+	}
+	pats, err := s.db.AuthTokens().RevokeAllPATsForUser(ctx, u.ID, u.ID, "password change", now)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "revoke tokens", Err: err}
+	}
+	for _, id := range pats {
+		s.tokenRevoked(id)
+	}
+	c.setMeta("tokens_revoked", len(pats))
 	return &Done{}, nil
 }
 

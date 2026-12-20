@@ -167,18 +167,20 @@ func (h *AuthHandler) Logout(c *gin.Context) {
 }
 
 // ChangePassword rotates the caller's password and revokes their other
-// sessions; the current one stays signed in.
+// sessions; the current one stays signed in. revoke_tokens: true also
+// revokes the caller's personal access tokens.
 func (h *AuthHandler) ChangePassword(c *gin.Context) {
 	var req struct {
-		OldPassword string `json:"old_password" binding:"required"`
-		NewPassword string `json:"new_password" binding:"required"`
+		OldPassword  string `json:"old_password" binding:"required"`
+		NewPassword  string `json:"new_password" binding:"required"`
+		RevokeTokens bool   `json:"revoke_tokens"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 	_, err := h.ops.ChangePassword.Do(c.Request.Context(), restCaller(c), &operations.ChangePasswordRequest{
-		OldPassword: req.OldPassword, NewPassword: req.NewPassword,
+		OldPassword: req.OldPassword, NewPassword: req.NewPassword, RevokeTokens: req.RevokeTokens,
 	})
 	if err != nil {
 		writeOpJSONError(c, err)

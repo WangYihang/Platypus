@@ -39,7 +39,8 @@ import Account from "./Account";
 
 // Account is the home of *user-level, server-side* settings. Tabs:
 //   1. Identity   — read-only username / role / id card.
-//   2. Password   — change-password form (sign-out-everywhere on submit).
+//   2. Password   — change-password form (ends other sessions; optionally
+//                   revokes the caller's PATs).
 //   3. Tokens     — manage user-self PATs (`pat_*`).
 //
 // The Tokens tab is a real GitHub-style PAT surface: distinct from the
@@ -82,6 +83,25 @@ describe("<Account>", () => {
         expect(
             screen.getByRole("button", { name: /update password/i }),
         ).toBeInTheDocument();
+    });
+
+    it("sends revoke_tokens only when the box is ticked", async () => {
+        const { changePassword } = await import("../lib/auth");
+        const mocked = vi.mocked(changePassword);
+        mocked.mockClear();
+        const user = userEvent.setup();
+        renderInRouter(<Account />);
+        await user.click(screen.getByRole("tab", { name: /password/i }));
+        await user.type(screen.getByLabelText(/current password/i), "old-password");
+        await user.type(screen.getByLabelText(/^new password$/i), "new-password-1");
+        await user.type(screen.getByLabelText(/confirm new password/i), "new-password-1");
+        await user.click(
+            screen.getByRole("checkbox", { name: /also revoke my personal access tokens/i }),
+        );
+        await user.click(screen.getByRole("button", { name: /update password/i }));
+        await waitFor(() => {
+            expect(mocked).toHaveBeenCalledWith("old-password", "new-password-1", true);
+        });
     });
 
     it("switching to Tokens tab loads the PAT list", async () => {
