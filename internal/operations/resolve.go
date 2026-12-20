@@ -60,9 +60,9 @@ func (s *Service) transferByID(ctx context.Context, id string) (*storage.FileTra
 	return ft, nil
 }
 
-// hostByAgentID mirrors RBAC.RequireAgentInProject: an unknown agent
-// is "not found" for a global admin and "not in project" for anyone
-// else, so agent ids do not leak. A host in another project is
+// hostByAgentID keeps the rule of the removed RequireAgentInProject:
+// an unknown agent is "not found" for a global admin and "not in
+// project" for anyone else, so agent ids do not leak. A host in another project is
 // refused by authz's host-in-project check.
 func (s *Service) hostByAgentID(ctx context.Context, c *Call, agentID string) (*storage.Host, error) {
 	h, err := s.db.Hosts().GetByAgentID(ctx, agentID)

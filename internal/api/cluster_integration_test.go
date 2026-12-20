@@ -111,7 +111,7 @@ func (c *itCluster) start(id string) *itReplica {
 
 	r.verifier = NewTokenVerifier(db, optoken.NewCache(64, 30*time.Second))
 	rbac := NewRBAC(db, r.verifier)
-	r.notify = NewNotifyHub(rbac.CanReadProject, r.verifier.Refresh)
+	r.notify = NewNotifyHub(NotifyVisibility(db), r.verifier.Refresh)
 	go r.notify.Run(ctx)
 	r.auth = NewAuth()
 	r.auth.UseSharedWSTickets(db)

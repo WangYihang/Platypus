@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"gopkg.in/olahol/melody.v1"
 
+	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/log"
 )
@@ -28,8 +29,9 @@ type NotifyScope struct {
 }
 
 // ProjectScope delivers an event about project pid to the users who
-// may read that project (RBAC.CanReadProject, the rule behind GET
-// /projects/:pid/hosts and /projects/:pid/transfers).
+// may see it there: who hold, in that project, the permission its
+// event type declares in notifyEvents (authz decides; see
+// NotifyVisibility).
 func ProjectScope(pid string) NotifyScope { return NotifyScope{projectID: pid} }
 
 // NoProjectDataScope delivers an event to every live /notify
@@ -40,14 +42,17 @@ func NoProjectDataScope() NotifyScope { return NotifyScope{noProjectData: true} 
 
 func (s NotifyScope) valid() bool { return (s.projectID != "") != s.noProjectData }
 
-// notifyEvents lists every /notify event type and whether it is
-// project-scoped. Publish drops an unlisted type, or one sent with the
-// other kind of scope, so a new event has to be declared here (and is
-// then covered by TestNotify_EveryEventTypeIsScoped).
-var notifyEvents = map[string]bool{ // type -> project-scoped
-	HostListNotifyEvent:          true,
-	HostOnlineNotifyEvent:        true,
-	EventTypeFileTransferUpdated: true,
+// notifyEvents lists every /notify event type and, for a
+// project-scoped one, the permission a user needs in the project to
+// receive it: the permission of the route the event refreshes (the
+// host list, the transfers list). "" marks an event without project
+// data. Publish drops an unlisted type, or one sent with the other
+// kind of scope, so a new event has to be declared here (and is then
+// covered by TestNotify_EveryEventTypeIsScoped).
+var notifyEvents = map[string]authz.Action{ // type -> permission
+	HostListNotifyEvent:          authz.HostsRead,
+	HostOnlineNotifyEvent:        authz.HostsRead,
+	EventTypeFileTransferUpdated: authz.FilesRead,
 }
 
 // NotifyPublisher sends /notify events; *NotifyHub in production.
@@ -128,7 +133,7 @@ type notifyCheck struct {
 }
 
 // NewNotifyHub builds the /notify hub. canRead decides project events
-// (RBAC.CanReadProject); refresh re-validates sessions
+// (NotifyVisibility); refresh re-validates sessions
 // (TokenVerifier.Refresh).
 func NewNotifyHub(canRead ProjectReadCheck, refresh PrincipalRefresher) *NotifyHub {
 	h := &NotifyHub{
@@ -221,9 +226,10 @@ func (h *NotifyHub) PublishLocal(scope NotifyScope, eventType string, data inter
 		return false
 	}
 	ctx := context.Background()
+	need := notifyEvents[eventType]
 	decided := map[*Principal]bool{} // one lookup per user per event
 	for _, s := range h.openSessions() {
-		if !h.allowed(ctx, s, scope, decided) {
+		if !h.allowed(ctx, s, scope, need, decided) {
 			continue
 		}
 		_ = s.Write(msg)
@@ -234,8 +240,8 @@ func (h *NotifyHub) PublishLocal(scope NotifyScope, eventType string, data inter
 // encode validates scope against the event registry and marshals the
 // frame.
 func (h *NotifyHub) encode(scope NotifyScope, eventType string, data interface{}) ([]byte, bool) {
-	projectScoped, known := notifyEvents[eventType]
-	if !known || !scope.valid() || projectScoped != (scope.projectID != "") {
+	need, known := notifyEvents[eventType]
+	if !known || !scope.valid() || (need != "") != (scope.projectID != "") {
 		log.L.Error("notify: dropped event with missing or wrong scope", "type", eventType)
 		return nil, false
 	}
@@ -266,9 +272,9 @@ func carriesProjectID(msg []byte) bool {
 
 // allowed decides one delivery. A legacy (user-less) connection gets
 // only NoProjectDataScope events; a user's connection must still hold
-// a live session (else it is closed) and, for a project event, read
-// access to the project.
-func (h *NotifyHub) allowed(ctx context.Context, s *melody.Session, scope NotifyScope, decided map[*Principal]bool) bool {
+// a live session (else it is closed) and, for a project event, the
+// event's permission need in the project.
+func (h *NotifyHub) allowed(ctx context.Context, s *melody.Session, scope NotifyScope, need authz.Action, decided map[*Principal]bool) bool {
 	p := notifySessionPrincipal(s)
 	if p == nil {
 		return scope.noProjectData
@@ -283,7 +289,7 @@ func (h *NotifyHub) allowed(ctx context.Context, s *melody.Session, scope Notify
 	}
 	can, seen := decided[cur]
 	if !seen {
-		can = h.canRead != nil && h.canRead(ctx, cur, scope.projectID)
+		can = h.canRead != nil && h.canRead(ctx, cur, scope.projectID, need)
 		decided[cur] = can
 	}
 	return can

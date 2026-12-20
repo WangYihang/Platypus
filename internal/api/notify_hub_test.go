@@ -123,7 +123,7 @@ func newNotifyEnv(t *testing.T) *notifyEnv {
 	rbac := NewRBAC(db, verifier)
 	e.auth = NewAuth()
 	e.auth.SetOpaqueVerifier(verifier)
-	e.hub = NewNotifyHub(rbac.CanReadProject, verifier.Refresh)
+	e.hub = NewNotifyHub(NotifyVisibility(db), verifier.Refresh)
 	e.hub.now = e.now
 	verifier.OnInvalidate(e.hub.ForgetToken)
 	users := NewUsersHandler(db).WithUserChangeHook(e.hub.ForgetUser)
@@ -267,8 +267,8 @@ func TestNotify_EveryEventTypeIsScoped(t *testing.T) {
 	legacy := e.dial("legacy secret", e.auth.CreateToken(), false)
 
 	producers := notifyProducers(e.db, e.hub)
-	for typ, projectScoped := range notifyEvents {
-		if !projectScoped {
+	for typ, need := range notifyEvents {
+		if need == "" {
 			continue
 		}
 		produce, ok := producers[typ]
@@ -293,7 +293,7 @@ func TestNotify_EveryEventTypeIsScoped(t *testing.T) {
 // their declared kind, and project data in an unscoped event.
 func TestNotifyHub_RefusesUnscopedProjectData(t *testing.T) {
 	h := NewNotifyHub(nil, nil)
-	notifyEvents["test.global"] = false
+	notifyEvents["test.global"] = ""
 	t.Cleanup(func() { delete(notifyEvents, "test.global") })
 	pid := map[string]string{"project_id": "p"}
 	for _, tc := range []struct {

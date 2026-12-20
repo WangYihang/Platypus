@@ -111,13 +111,9 @@ var readScopes = []string{
 }
 
 // ScopesFromRole returns the scope set a human user implicitly holds
-// based on their global role. Used so RequireScope on a route is a
-// no-op for humans (they're already gated by RequireGlobalRole /
-// RequireProjectRole) while still functioning for scoped opaque
-// tokens, which carry an explicit scope set on the row.
-//
-// Unknown / empty roles return nil, which makes RequireScope deny
-// every check — desirable for a misconfigured user record.
+// based on their builtin global role. Unknown / empty roles return
+// nil. Authorization does not use it: a session's scopes never bind,
+// and what anyone may do is internal/authz's decision.
 func ScopesFromRole(r user.Role) []string {
 	switch r {
 	case user.RoleAdmin, user.RoleOperator:

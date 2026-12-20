@@ -1,11 +1,8 @@
 package api
 
 import (
-	"net/http"
 	"sync"
 	"time"
-
-	"github.com/gin-gonic/gin"
 )
 
 // L3: a token-bucket rate limiter for the high-impact agent RPC
@@ -101,66 +98,12 @@ func (rt *rpcThrottle) Allow(key string) bool {
 	return true
 }
 
-// principalRateLimitKey returns a stable string identifier for the
-// authenticated subject of the current request. Human principals are
-// keyed by UserID; future scoped-token principals will key on TokenID
-// so a stolen token can't share budget with its issuer's session.
-func principalRateLimitKey(p *Principal) string {
-	if p == nil {
-		return ""
-	}
-	if p.UserID != "" {
-		return "user:" + p.UserID
-	}
-	return ""
-}
-
-// requireRPCRateLimit returns a gin middleware that token-buckets
-// per Principal. Mount AFTER RequireAuth so the middleware can read
-// the principal off the context. Handlers that fall outside the
-// budget receive 429 with a "slow down" body and an audit trail in
-// the activities log (caller's responsibility to record;
-// the gin context already carries enough state for the recorder).
-func (r *RBAC) requireRPCRateLimit(throttle *rpcThrottle) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		p, ok := PrincipalFromContext(c)
-		if !ok {
-			abortUnauthorized(c, "no principal on context — RequireAuth missing?")
-			return
-		}
-		key := principalRateLimitKey(p)
-		if key == "" {
-			// Defense-in-depth: a principal with neither TokenID nor
-			// UserID isn't a valid auth state, but we still gate
-			// rather than letting it pass.
-			abortUnauthorized(c, "principal missing identity for rate-limit keying")
-			return
-		}
-		if !throttle.Allow(key) {
-			c.AbortWithStatusJSON(http.StatusTooManyRequests, gin.H{
-				"error": "rpc rate limit exceeded — slow down",
-			})
-			return
-		}
-		c.Next()
-	}
-}
-
-// RPCThrottle is the shared throttle instance used by the routes
-// that mount this middleware. Lives on RBAC so handlers and tests
-// don't construct fresh ones per call (which would leak state /
-// be useless).
+// RPCThrottle is the shared throttle instance the operations draw on
+// (operations.Deps.Limiter: one budget per user across REST and MCP).
+// Lives on RBAC so every route group's operations share it.
 func (r *RBAC) RPCThrottle() *rpcThrottle {
 	if r.rpcThrottle == nil {
 		r.rpcThrottle = newRPCThrottle()
 	}
 	return r.rpcThrottle
-}
-
-// RequireRPCRateLimit is the public entrypoint: a single middleware
-// that token-buckets by principal key. Use it on the operator group
-// of agent RPC routes (exec / file mutations) so a future scoped token can't drive
-// unbounded churn against the host it's bound to.
-func (r *RBAC) RequireRPCRateLimit() gin.HandlerFunc {
-	return r.requireRPCRateLimit(r.RPCThrottle())
 }

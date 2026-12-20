@@ -10,7 +10,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -110,64 +109,6 @@ func TestActivities_ListProject_DeniesNonMember(t *testing.T) {
 	w := probeReqWithPath(r, "GET", "/api/v1/projects/"+pid+"/activities", token, nil)
 	if w.Code != http.StatusForbidden {
 		t.Fatalf("status=%d; want 403 body=%s", w.Code, w.Body.String())
-	}
-}
-
-// TestActivities_Recorder_FillsContext confirms that RecordActivity
-// auto-populates actor_ip / actor_ua / project id / actor_user from the
-// gin context when the caller omits them.
-func TestActivities_Recorder_FillsContext(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-
-	db, err := storage.Open(":memory:")
-	if err != nil {
-		t.Fatalf("storage.Open: %v", err)
-	}
-	t.Cleanup(func() { db.Close() })
-
-	activity.SetRecorder(activity.New(db))
-	t.Cleanup(func() { activity.SetRecorder(nil) })
-
-	r := gin.New()
-	r.POST("/api/v1/projects/:pid/thing", func(c *gin.Context) {
-		c.Set(claimsCtxKey, &AccessClaims{UserID: "user-1", Username: "alice", Role: user.RoleAdmin})
-		RecordActivity(c, ActivityInput{
-			Category: storage.CategoryCommand,
-			Action:   "command.exec",
-		})
-		c.Status(http.StatusNoContent)
-	})
-
-	w := probeReqWithPath(r, "POST", "/api/v1/projects/proj-xyz/thing", "", nil)
-	if w.Code != http.StatusNoContent {
-		t.Fatalf("status=%d", w.Code)
-	}
-
-	// Recorder writes async — poll briefly.
-	deadline := time.Now().Add(2 * time.Second)
-	var got []*storage.Activity
-	for {
-		got, _, err = db.Activities().List(context.Background(), storage.ActivityFilter{})
-		if err != nil {
-			t.Fatalf("Activities.List: %v", err)
-		}
-		if len(got) > 0 {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for activity row")
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	a := got[0]
-	if a.ProjectID == nil || *a.ProjectID != "proj-xyz" {
-		t.Fatalf("project_id = %v; want proj-xyz", a.ProjectID)
-	}
-	if a.ActorUser != "user-1" {
-		t.Fatalf("actor_user = %q; want user-1", a.ActorUser)
-	}
-	if a.ActorIP == "" {
-		t.Fatalf("actor_ip was not auto-filled")
 	}
 }
 

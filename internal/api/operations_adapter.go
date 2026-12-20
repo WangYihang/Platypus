@@ -91,8 +91,8 @@ func newRESTOperations(rbac *RBAC, links *core.AgentLinkService, cancels operati
 }
 
 // writeOpRefusal writes an operation refused before it ran the way
-// the route middleware it replaced did (RequireAuth,
-// RequireProjectRole, RequireAgentInProject, RequireGlobalRole): a
+// the route middleware it replaced did (RequireAuth and the removed
+// RequireProjectRole, RequireAgentInProject and RequireGlobalRole): a
 // JSON {"error": ...} body with the mapped status. It reports whether
 // err was such a refusal.
 func writeOpRefusal(c *gin.Context, err error) bool {

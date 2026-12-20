@@ -29,15 +29,7 @@ func usersTestSetup(t *testing.T) (*gin.Engine, *storage.DB) {
 	h := NewUsersHandler(db)
 
 	r := gin.New()
-	g := r.Group("/api/v1/users")
-	g.Use(rb.RequireAuth(), rb.RequireGlobalRole(user.RoleAdmin))
-	{
-		g.GET("", h.List)
-		g.POST("", h.Create)
-		g.GET("/:id", h.Get)
-		g.PATCH("/:id", h.Update)
-		g.DELETE("/:id", h.Delete)
-	}
+	RegisterV1UsersRoutes(r, h, rb)
 	return r, db
 }
 

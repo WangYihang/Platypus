@@ -103,38 +103,3 @@ func TestRequireAuth_ValidTokenPutsClaimsOnContext(t *testing.T) {
 		t.Fatalf("body=%q; want %q", w.Body.String(), user.RoleOperator)
 	}
 }
-
-func TestRequireGlobalRole_BlocksLowerRole(t *testing.T) {
-	rb, db := rbacTestSetup(t)
-	r := mountProtected(rb.RequireAuth(), rb.RequireGlobalRole(user.RoleAdmin))
-
-	tok := mintBearerForUserID(t, db, "u1", user.RoleViewer)
-	w := probeReq(r, tok)
-	if w.Code != http.StatusForbidden {
-		t.Fatalf("viewer hitting admin-only route status=%d; want 403", w.Code)
-	}
-}
-
-func TestRequireGlobalRole_AllowsMatch(t *testing.T) {
-	rb, db := rbacTestSetup(t)
-	r := mountProtected(rb.RequireAuth(), rb.RequireGlobalRole(user.RoleAdmin))
-
-	tok := mintBearerForUserID(t, db, "u1", user.RoleAdmin)
-	w := probeReq(r, tok)
-	if w.Code != http.StatusOK {
-		t.Fatalf("admin hitting admin-only route status=%d; want 200", w.Code)
-	}
-}
-
-// Role ordering: admin > operator > viewer. RequireGlobalRole should
-// allow any role at or above the threshold.
-func TestRequireGlobalRole_AllowsHigher(t *testing.T) {
-	rb, db := rbacTestSetup(t)
-	r := mountProtected(rb.RequireAuth(), rb.RequireGlobalRole(user.RoleOperator))
-
-	tok := mintBearerForUserID(t, db, "u1", user.RoleAdmin)
-	w := probeReq(r, tok)
-	if w.Code != http.StatusOK {
-		t.Fatalf("admin hitting operator-only route status=%d; want 200", w.Code)
-	}
-}

@@ -401,7 +401,7 @@ func (a *Authorizer) userAllows(ctx context.Context, p *Principal, action Action
 
 // serverAllows applies the rule for server permissions: a global
 // admin passes, anyone else needs a global role holding the action.
-// The denial reads like RequireGlobalRole's.
+// The denial reads like the removed RequireGlobalRole middleware's.
 func (a *Authorizer) serverAllows(ctx context.Context, p *Principal, action Action) error {
 	if p.IsGlobalAdmin() {
 		return nil
@@ -785,10 +785,9 @@ func (a *Authorizer) rolePermissions(ctx context.Context, slug string) ([]string
 }
 
 // RoleHasAllOf reports whether the role userRole holds every
-// permission of minRole: the "permission superset" rule the HTTP
-// middleware (RBAC.RequireProjectRole / RequireGlobalRole) uses to
-// compare a custom role with a builtin minimum. Unknown roles fail
-// closed.
+// permission of minRole: the "permission superset" rule that compares
+// a custom role with a builtin one (a server-wide resource needs every
+// permission of the builtin admin role). Unknown roles fail closed.
 func RoleHasAllOf(ctx context.Context, db *storage.DB, userRole, minRole string) (bool, error) {
 	if userRole == "" {
 		return false, nil

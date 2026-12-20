@@ -225,8 +225,8 @@ func toHostResponse(h *storage.Host) hostResponse {
 	}
 }
 
-// List handles GET /projects/:pid/hosts. Gated by RequireProjectRole(viewer),
-// so non-members already got a 403 before we got here.
+// List handles GET /projects/:pid/hosts. The list_hosts operation
+// refuses non-members (403) before anything is read.
 //
 // One extra query merges per-host security-scan summaries so the
 // fleet card grid can render the severity indicator without N+1

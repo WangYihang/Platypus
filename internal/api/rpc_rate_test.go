@@ -1,14 +1,8 @@
 package api
 
 import (
-	"net/http"
-	"net/http/httptest"
 	"testing"
 	"time"
-
-	"github.com/gin-gonic/gin"
-
-	"github.com/WangYihang/Platypus/internal/user"
 )
 
 // rpcThrottle's Allow contract is the authoritative behaviour for
@@ -54,58 +48,5 @@ func TestRPCThrottle_KeysIndependent(t *testing.T) {
 	}
 	if !rt.Allow("bob") {
 		t.Error("alice's exhausted budget locked bob out")
-	}
-}
-
-func TestPrincipalRateLimitKey_HumanByUserID(t *testing.T) {
-	p := &Principal{
-		Kind:   PrincipalUser,
-		UserID: "u-1",
-	}
-	got := principalRateLimitKey(p)
-	if got != "user:u-1" {
-		t.Errorf("principalRateLimitKey user = %q; want user:u-1", got)
-	}
-}
-
-// Integration: the gin middleware bucket-checks per Principal and
-// returns 429 once the budget is exhausted, but a different
-// principal still gets through.
-func TestRequireRPCRateLimit_GinMiddleware(t *testing.T) {
-	rb, db := rbacTestSetup(t)
-	throttle := newRPCThrottle()
-	throttle.cfg = rpcRateConfig{burst: 2, rate: time.Hour, maxKey: 4096} // never refills in test
-
-	gin.SetMode(gin.TestMode)
-	r := gin.New()
-	r.GET("/probe",
-		rb.RequireAuth(),
-		rb.requireRPCRateLimit(throttle),
-		func(c *gin.Context) { c.String(http.StatusOK, "ok") },
-	)
-
-	tokAlice := mintBearerForUserID(t, db, "u-alice", user.RoleOperator)
-	tokBob := mintBearerForUserID(t, db, "u-bob", user.RoleOperator)
-
-	hit := func(tok string) int {
-		req := httptest.NewRequest("GET", "/probe", nil)
-		req.Header.Set("Authorization", "Bearer "+tok)
-		w := httptest.NewRecorder()
-		r.ServeHTTP(w, req)
-		return w.Code
-	}
-
-	if got := hit(tokAlice); got != 200 {
-		t.Fatalf("alice 1st call: %d; want 200", got)
-	}
-	if got := hit(tokAlice); got != 200 {
-		t.Fatalf("alice 2nd call: %d; want 200", got)
-	}
-	if got := hit(tokAlice); got != http.StatusTooManyRequests {
-		t.Fatalf("alice 3rd call: %d; want 429", got)
-	}
-	// Bob's bucket is independent.
-	if got := hit(tokBob); got != 200 {
-		t.Errorf("bob 1st call: %d; want 200 (alice's burst shouldn't affect him)", got)
 	}
 }

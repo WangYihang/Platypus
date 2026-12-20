@@ -87,3 +87,35 @@ func mintBearerForUserID(t *testing.T, db *storage.DB, userID string, role user.
 	_ = db.Users().Create(context.Background(), u)
 	return mintSessionForTest(t, db, u)
 }
+
+// Local test helpers that avoid importing storage_test (cross-package).
+
+func seedUserForAPITest(t *testing.T, db *storage.DB, username string, role user.Role) *user.User {
+	t.Helper()
+	u := &user.User{
+		ID:           "u-" + username,
+		Username:     username,
+		PasswordHash: "x",
+		Role:         role,
+		CreatedAt:    time.Now().UTC(),
+	}
+	if err := db.Users().Create(context.Background(), u); err != nil {
+		t.Fatalf("seed user %q: %v", username, err)
+	}
+	return u
+}
+
+func seedProjectForAPITest(t *testing.T, db *storage.DB, slug string, creator *user.User) *storage.Project {
+	t.Helper()
+	p := &storage.Project{
+		ID:        "prj-" + slug,
+		Name:      slug,
+		Slug:      slug,
+		CreatedAt: time.Now().UTC(),
+		CreatedBy: creator.ID,
+	}
+	if err := db.Projects().Create(context.Background(), p); err != nil {
+		t.Fatalf("seed project %q: %v", slug, err)
+	}
+	return p
+}

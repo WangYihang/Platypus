@@ -12,27 +12,18 @@ import (
 	"golang.org/x/tools/go/packages"
 )
 
-// The operation-layer ratchet (#441). A handler in internal/api is a
-// thin adapter: it parses the request, calls an operation
-// (internal/operations) and maps its error. It does not reach storage
-// or the agent link itself; the operation does, behind its
-// authorization.
+// The operation-layer guard (#441). A handler in internal/api is a
+// thin adapter: it authenticates the caller, parses the request, calls
+// an operation (internal/operations) and maps its error. It does not
+// reach storage or the agent link itself, nor write the activity log:
+// the operation does, behind its authorization and audit.
 //
 // TestHandlersGoThroughOperations fails when a non-test file of this
-// package calls a method of storage.DB or of a storage repository,
-// a method of core.AgentLinkService or link.Session, or a function
-// that takes one of them (core.CallAgentRPC), or writes the activity
-// log itself (activity.Record and friends, an activity.Recorder, or
-// this package's RecordActivity / TimeActivity /
-// RecordSystemActivity), unless the file is on
-// handlersNotYetOnOperations. The list may only shrink: a listed file
-// that no longer reaches either is an error too, so it is taken off
-// as soon as it is migrated. It must be empty when #441 closes.
-var handlersNotYetOnOperations = []string{
-	"activity_recorder.go",
-	"notify_authz.go",
-	"rbac.go",
-}
+// package calls a method of storage.DB or of a storage repository, a
+// method of core.AgentLinkService or link.Session, or a function that
+// takes one of them (core.CallAgentRPC), or writes the activity log
+// itself (activity.Record and friends, an activity.Recorder). There is
+// no allowlist: every handler goes through an operation.
 
 const modulePath = "github.com/WangYihang/Platypus/internal/"
 
@@ -43,7 +34,6 @@ var backendPackages = []string{modulePath + "storage", modulePath + "core", modu
 // handlers that go through it.
 var activityWriters = map[string][]string{
 	modulePath + "activity": {"Record", "RecordWithContext", "Time"},
-	modulePath + "api":      {"RecordActivity", "TimeActivity", "RecordSystemActivity"},
 }
 
 // reachesBackend names what a called function reaches directly:
@@ -116,12 +106,12 @@ func linkMethod(t *testing.T, name string) *types.Func {
 	return fn
 }
 
-// backendCalls maps each non-test file of this package to the first
-// backend use found in it, "file:line: storage via X.Hosts".
-func backendCalls(t *testing.T) map[string]string {
+// backendCalls maps each non-test file of the package at pattern to
+// the first backend use found in it, "file:line: storage via X.Hosts".
+func backendCalls(t *testing.T, pattern string) map[string]string {
 	t.Helper()
 	cfg := &packages.Config{Mode: packages.NeedName | packages.NeedFiles | packages.NeedSyntax | packages.NeedTypes | packages.NeedTypesInfo}
-	pkgs, err := packages.Load(cfg, ".")
+	pkgs, err := packages.Load(cfg, pattern)
 	if err != nil {
 		t.Fatalf("load package: %v", err)
 	}
@@ -155,28 +145,23 @@ func TestHandlersGoThroughOperations(t *testing.T) {
 	if testing.Short() {
 		t.Skip("type-checks the package")
 	}
-	calls := backendCalls(t)
-	// Keep the guard honest: it must recognise the agent link's
-	// methods, and see the calls of a file known to make them.
+	// Keep the guard honest: it must see each kind of bypass in a file
+	// known to make them.
+	fixture := backendCalls(t, "./testdata/guardfixture")
+	for file, want := range map[string]string{"storage.go": "storage via", "link.go": "agent link via", "activity.go": "activity recorder via"} {
+		if !strings.Contains(fixture[file], want) {
+			t.Fatalf("guard misses %q in testdata/guardfixture/%s: %q", want, file, fixture[file])
+		}
+	}
 	if got := reachesBackend(linkMethod(t, "Get")); got != "agent link" {
 		t.Fatalf("guard misses core.AgentLinkService.Get: %q", got)
 	}
-	if !strings.Contains(calls["activity_recorder.go"], "activity recorder") {
-		t.Fatalf("guard misses the activity recorder in activity_recorder.go: %q", calls["activity_recorder.go"])
-	}
 	var offenders []string
-	for file, where := range calls {
-		if !slices.Contains(handlersNotYetOnOperations, file) {
-			offenders = append(offenders, where)
-		}
+	for _, where := range backendCalls(t, ".") {
+		offenders = append(offenders, where)
 	}
 	sort.Strings(offenders)
 	for _, o := range offenders {
 		t.Errorf("%s\n\tgo through an operation (internal/operations) instead; see docs/contributing/operations.md", o)
-	}
-	for _, file := range handlersNotYetOnOperations {
-		if calls[file] == "" {
-			t.Errorf("%s no longer reaches storage, the agent link or the activity recorder: remove it from handlersNotYetOnOperations", file)
-		}
 	}
 }

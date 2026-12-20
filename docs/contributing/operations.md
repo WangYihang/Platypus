@@ -171,10 +171,9 @@ A handler parses HTTP input, builds the caller with `restCaller(c)`,
 calls `ops.RestartService.Do(ctx, caller, req)` and maps errors with
 `operations.HTTPStatus(err)` (see `writeOpJSONError` and
 `writeOpTextError` in `internal/api/operations_adapter.go`). The route
-carries `RequireAuth` only: no `RequireProjectRole`,
-`RequireAgentInProject` or `RequireGlobalRole`, the operation decides.
-A denial is a *refusal* (`operations.Refused(err)`) and is written as
-the JSON `{"error": ...}` body those middlewares wrote, whatever body
+carries `RequireAuth` only: the operation decides. A denial is a
+*refusal* (`operations.Refused(err)`) and is written as the JSON
+`{"error": ...}` body the removed permission middlewares wrote, whatever body
 the route uses for its other errors, so moving a route keeps its
 responses byte for byte. When the body does not parse, call the
 operation's `Check` (authorization only) first, so a caller without
@@ -254,9 +253,9 @@ trace → audit → authorize → rate limit → run
 - **rate limit**: one token from the caller's RPC budget for
   `RateLimited` operations, from every transport. It runs after
   authorize, so a refused caller gets its 403 and is not charged, and
-  once per call, so REST routes carry no `RequireRPCRateLimit` of their
-  own (a request would be charged twice). Running out is a refusal
-  (429, the JSON body the middleware wrote).
+  once per call: REST routes carry no rate-limit middleware of their
+  own. Running out is a refusal (429, `{"error": "rpc rate limit
+  exceeded — slow down"}`).
 
 Classify every check you move: permissions, ownership ("this host or
 transfer belongs to this project") and visibility go into
@@ -271,16 +270,24 @@ fits, a migration granting it to the right roles.
 
 ## Tests
 
-`internal/api/operations_guard_test.go` is the ratchet: it fails when a
+`internal/api/operations_guard_test.go` is the guard: it fails when a
 non-test file of `internal/api` calls storage (`storage.DB` or a
 repository), the agent link (`core.AgentLinkService`,
 `link.Session`, `core.CallAgentRPC`) or the activity recorder
-(`activity.Record`, an `activity.Recorder`, `RecordActivity`,
-`TimeActivity`, `RecordSystemActivity`) directly, unless the file is on
-its allowlist. An operation's activity row is written by its audit
-interceptor; one written later, when a transfer finishes, goes through
-`operations.TransferAudit`. The allowlist only shrinks: take a file off when you
-migrate it (the test tells you when it no longer needs to be there).
+(`activity.Record`, an `activity.Recorder`) directly. There is no
+allowlist: every handler goes through an operation (#441), and the
+guard proves it still sees each kind of bypass on the files in
+`internal/api/testdata/guardfixture`. An operation's activity row is
+written by its audit interceptor; one written later, when a transfer
+finishes, goes through `operations.TransferAudit`, and the server's own
+start and stop through `operations.RecordServerEvent`.
+
+Routes carry only HTTP concerns: authentication (`RequireAuth`,
+`RequireAuthWS`, `RequireFsReadAuth`), CORS, compression, tracing and
+metrics. There is no permission middleware left to mount; /notify
+events reach only the connections whose user holds the event's
+permission in its project (`NotifyVisibility`, from
+`authz.CanSeeProject`).
 
 `internal/operations/operations_test.go` checks that every registered
 operation declares an action and runs the role × operation matrix; add

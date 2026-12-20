@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -93,9 +94,26 @@ type HostListNotifier struct {
 	online map[string]map[string]bool
 }
 
-// ProjectReadCheck decides whether a principal may read a project;
-// RBAC.CanReadProject in production.
-type ProjectReadCheck func(ctx context.Context, p *Principal, projectID string) bool
+// ProjectReadCheck decides whether a principal holds permission
+// action in a project, for the /notify events about it;
+// NotifyVisibility in production.
+type ProjectReadCheck func(ctx context.Context, p *Principal, projectID string, action authz.Action) bool
+
+// NotifyVisibility is the production ProjectReadCheck: authz's
+// visibility answer for one project (authz.CanSeeProject), with the
+// principal's token scopes bound as on any REST call. A nil principal,
+// or one bound to another project, sees nothing.
+func NotifyVisibility(db *storage.DB) ProjectReadCheck {
+	a := authz.New(db)
+	return func(ctx context.Context, p *Principal, projectID string, action authz.Action) bool {
+		if p == nil || (p.ProjectID != "" && p.ProjectID != projectID) {
+			return false
+		}
+		ap := authzPrincipal(p)
+		ap.BindScopes(true)
+		return a.CanSeeProject(ctx, &ap, action, projectID)
+	}
+}
 
 // NewHostListNotifier binds the notifier to the database and the
 // /notify hub, which delivers each event only to the users who may

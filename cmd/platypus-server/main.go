@@ -271,33 +271,21 @@ func main() {
 
 	log.L.Info("server_running")
 
-	api.RecordSystemActivity(context.Background(), api.ActivityInput{
-		Category:    "server",
-		Action:      "server.start",
-		TargetType:  "server",
-		TargetLabel: "platypus-server",
-		Meta: map[string]any{
-			"version":      version.Version,
-			"listen":       ingressAddr,
-			"external":     publicAddr,
-			"data_dir":     cfg.DataDir,
-			"mesh_enabled": meshNode != nil,
-		},
+	operations.RecordServerEvent(context.Background(), "server.start", map[string]any{
+		"version":      version.Version,
+		"listen":       ingressAddr,
+		"external":     publicAddr,
+		"data_dir":     cfg.DataDir,
+		"mesh_enabled": meshNode != nil,
 	})
 
 	<-sigCtx.Done()
 	log.L.Info("shutdown_draining", "grace", cfg.ShutdownGrace.String(),
 		"hint", "/readyz answers 503; in-flight requests and streams get the grace to finish")
 
-	api.RecordSystemActivity(context.Background(), api.ActivityInput{
-		Category:    "server",
-		Action:      "server.stop",
-		TargetType:  "server",
-		TargetLabel: "platypus-server",
-		Meta: map[string]any{
-			"version": version.Version,
-			"reason":  "signal",
-		},
+	operations.RecordServerEvent(context.Background(), "server.stop", map[string]any{
+		"version": version.Version,
+		"reason":  "signal",
 	})
 
 	// The drain (#438): not ready at once, no new agent links, agent
@@ -596,8 +584,8 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	topologyH := api.NewTopologyHandler(db).WithAgentLinks(agentLinkSvc)
 	rbac := api.NewRBAC(db, tokenVerifier)
 
-	activityRec := api.NewActivityRecorder(db)
-	api.SetActivityRecorder(activityRec)
+	activityRec := activity.New(db)
+	activity.SetRecorder(activityRec)
 	core.SetEnrollment(enrollSvc)
 
 	// Distributor (manifest + installer): agent binaries come from
@@ -610,7 +598,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	// /notify: every event is delivered only to connections allowed
 	// to see it, and a socket follows its session (closed on logout
 	// or revocation, current role on each event) (#437).
-	notifyHub := api.NewNotifyHub(rbac.CanReadProject, tokenVerifier.Refresh)
+	notifyHub := api.NewNotifyHub(api.NotifyVisibility(db), tokenVerifier.Refresh)
 	tokenVerifier.OnInvalidate(notifyHub.ForgetToken)
 	tokenVerifier.OnInvalidateUser(notifyHub.ForgetUser)
 	go notifyHub.Run(ctx)
