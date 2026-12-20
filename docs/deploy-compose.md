@@ -162,6 +162,16 @@ secrets:
     file: ./secrets/llm_api_key   # chown 65532 like ca.kek
 ```
 
+The Compose stack runs one server. Several replicas
+([multi-replica](design/multi-replica.md), `--cluster`) also open a
+replica-to-replica channel on `--replica-listen`, by default every
+interface on port 9444. If you run replicas with Compose on several
+hosts, bind it to the private address the other replicas reach
+(`PLATYPUS_REPLICA_LISTEN: 10.0.3.7:9444`), do not publish the port
+(`ports:`) on a public interface, and give every replica the same
+secret of at least 32 bytes (`openssl rand -hex 32`); the server
+refuses to start with a shorter one.
+
 ## Upgrading
 
 1. Read the [changelog](../CHANGELOG.md) between your version and the

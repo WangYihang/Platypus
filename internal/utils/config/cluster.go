@@ -56,7 +56,7 @@ func (o *Options) validateCluster() error {
 		errs = append(errs, errors.New("--cluster (PLATYPUS_CLUSTER) needs --objects-backend s3: local object storage is not shared between replicas"))
 	}
 	if len(o.ReplicaSecret) < minReplicaSecret {
-		errs = append(errs, fmt.Errorf("--cluster (PLATYPUS_CLUSTER) needs --replica-secret (PLATYPUS_REPLICA_SECRET or _FILE) of at least %d characters, the same on every replica; generate one with: openssl rand -hex 32", minReplicaSecret))
+		errs = append(errs, fmt.Errorf("--cluster (PLATYPUS_CLUSTER) needs --replica-secret (PLATYPUS_REPLICA_SECRET or _FILE) of at least %d bytes, the same on every replica; generate one with: openssl rand -hex 32", minReplicaSecret))
 	}
 	if strings.TrimSpace(o.ReplicaID) == "" {
 		errs = append(errs, errors.New("--replica-id (PLATYPUS_REPLICA_ID) is empty and the hostname is unknown"))

@@ -23,7 +23,7 @@ func formatReplica(t *testing.T, path, id string, formats []string) (*storage.DB
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	n, err := New(db, core.NewAgentLinkService(), LocalBus{}, Config{
-		ReplicaID: id, Advertise: "127.0.0.1:1", Secret: []byte("0123456789abcdef-secret"),
+		ReplicaID: id, Advertise: "127.0.0.1:1", Secret: []byte("0123456789abcdef0123456789abcdef-secret"),
 		Heartbeat: time.Second, Formats: formats,
 	})
 	if err != nil {

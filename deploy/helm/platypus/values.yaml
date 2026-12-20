@@ -27,12 +27,14 @@ cluster:
   # Run with --cluster even with one replica, e.g. to scale later
   # without switching modes. Needs PostgreSQL and s3 like replicaCount > 1.
   enabled: false
-  # Replica-to-replica channel (--replica-listen), reachable only by the
-  # other replicas (headless Service <fullname>-replicas and the
-  # NetworkPolicy). Encrypted and authenticated with the replica secret.
+  # Replica-to-replica channel (--replica-listen, bound to the pod IP),
+  # reachable only by the other replicas (headless Service
+  # <fullname>-replicas and the NetworkPolicy; never on the main
+  # Service). Encrypted and authenticated with the replica secret.
   port: 9444
   # A Secret you manage holding the shared replica secret (at least 32
-  # characters) under secretKey. Create it with:
+  # bytes; the server refuses to start with less) under secretKey.
+  # Create it with:
   #   kubectl create secret generic platypus-replica \
   #     --from-literal=replica-secret="$(openssl rand -hex 32)"
   # Without it the chart creates <fullname>-replica once, with a random

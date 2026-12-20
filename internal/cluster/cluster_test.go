@@ -62,7 +62,7 @@ func startReplica(t *testing.T, db *storage.DB, id string, handler http.Handler)
 	_ = ln.Close()
 	links := core.NewAgentLinkService()
 	n, err := New(db, links, LocalBus{}, Config{
-		ReplicaID: id, Listen: addr, Advertise: addr, Secret: []byte("0123456789abcdef-secret"),
+		ReplicaID: id, Listen: addr, Advertise: addr, Secret: []byte("0123456789abcdef0123456789abcdef-secret"),
 		Heartbeat: 200 * time.Millisecond, LeaseTTL: 900 * time.Millisecond,
 	})
 	if err != nil {
@@ -138,7 +138,7 @@ func TestWrongSecretRefused(t *testing.T) {
 	a := startReplica(t, db, "a", nil)
 	links := core.NewAgentLinkService()
 	bad, err := New(db, links, LocalBus{}, Config{
-		ReplicaID: "evil", Listen: "127.0.0.1:0", Advertise: "x:1", Secret: []byte("not-the-secret-at-all"),
+		ReplicaID: "evil", Listen: "127.0.0.1:0", Advertise: "x:1", Secret: []byte("not-the-secret-at-all-0123456789abcdef"),
 	})
 	if err != nil {
 		t.Fatal(err)

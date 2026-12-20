@@ -114,8 +114,10 @@ spec:
               value: "1"
             - name: PLATYPUS_REPLICA_ID
               value: $(POD_NAME)
+            # The pod IP, not every interface: only the other replicas
+            # should reach the channel (see also the NetworkPolicy).
             - name: PLATYPUS_REPLICA_LISTEN
-              value: "0.0.0.0:{{ .Values.cluster.port }}"
+              value: "$(POD_IP):{{ .Values.cluster.port }}"
             - name: PLATYPUS_REPLICA_ADVERTISE
               value: "$(POD_IP):{{ .Values.cluster.port }}"
             - name: PLATYPUS_REPLICA_SECRET_FILE

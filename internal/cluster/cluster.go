@@ -93,6 +93,11 @@ func (c Config) withDefaults() Config {
 	return c
 }
 
+// MinSecret is the shortest replica secret New accepts. The secret
+// authenticates and encrypts the replica channel, which listens on
+// every interface by default, so it must not be guessable.
+const MinSecret = 32
+
 // Node is this process as a replica.
 type Node struct {
 	cfg     Config
@@ -143,8 +148,8 @@ func New(db *storage.DB, links *core.AgentLinkService, bus Bus, cfg Config) (*No
 	if cfg.ReplicaID == "" {
 		return nil, errors.New("cluster: replica id is empty")
 	}
-	if len(cfg.Secret) < 16 {
-		return nil, errors.New("cluster: replica secret must be at least 16 bytes")
+	if len(cfg.Secret) < MinSecret {
+		return nil, fmt.Errorf("cluster: replica secret must be at least %d bytes", MinSecret)
 	}
 	if cfg.Advertise == "" {
 		return nil, errors.New("cluster: advertise address is empty")

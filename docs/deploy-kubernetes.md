@@ -381,9 +381,12 @@ cluster:
 The chart then:
 
 * sets `PLATYPUS_CLUSTER`, uses the pod name as the replica id, and
-  advertises the pod IP on `cluster.port` (9444);
+  listens on and advertises the pod IP on `cluster.port` (9444);
 * adds the headless Service `<release>-replicas`, plus a NetworkPolicy
-  rule that admits only the other replicas to that port;
+  rule that admits only the other replicas to that port. The port is
+  never on the main Service, so `service.type: LoadBalancer` does not
+  expose it. Keep `networkPolicy.enabled` on, or restrict the port
+  some other way: anyone who reaches it only needs the replica secret;
 * renders a PodDisruptionBudget with `maxUnavailable: 1`.
 
 `helm template` fails if `replicaCount > 1` (or `cluster.enabled`) is

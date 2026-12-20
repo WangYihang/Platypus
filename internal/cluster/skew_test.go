@@ -18,7 +18,7 @@ import (
 // and N-1 (or N+1) share the cluster. These tests stand in for the
 // other release with hand-written frames.
 
-const testSecret = "0123456789abcdef-secret"
+const testSecret = "0123456789abcdef0123456789abcdef-secret"
 
 // rawPeer dials n's channel the way another release would: hello is
 // sent verbatim, requests are raw JSON.

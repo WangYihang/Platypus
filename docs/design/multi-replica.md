@@ -32,9 +32,9 @@ start without:
 |---|---|
 | `--database-url postgres://…` ([database](../database.md)) | All shared state lives in one database: presence, leases, tickets and every existing table. SQLite is a single-process database. |
 | `--objects-backend s3` ([object storage](../object-storage.md)) | A recording written by one replica must be readable by another. The same goes for cached agent binaries and plugin artefacts. |
-| `--replica-secret` (at least 32 characters, the same on every replica) | It authenticates and encrypts the replica channel. It also derives the key that signs file-preview URLs, so a URL minted by one replica verifies on any other. |
+| `--replica-secret` (at least 32 bytes, the same on every replica; the server refuses to start with a shorter one) | It authenticates and encrypts the replica channel. It also derives the key that signs file-preview URLs, so a URL minted by one replica verifies on any other. |
 | A unique `--replica-id` per replica, stable across restarts | A restarted replica reclaims the rows its previous run left behind. In Kubernetes this is the StatefulSet pod name. |
-| `--replica-advertise host:port`, reachable by the other replicas | Where other replicas dial this one (in Kubernetes, the pod IP). `--replica-listen` (default `0.0.0.0:9444`) must stay off the public network. |
+| `--replica-advertise host:port`, reachable by the other replicas | Where other replicas dial this one (in Kubernetes, the pod IP). `--replica-listen` (default `0.0.0.0:9444`, every interface) must stay off the public network: bind it to a private interface, e.g. `--replica-listen 10.0.3.7:9444`, and firewall it to the other replicas. |
 | The same KEK (`--ca-kek`) on every replica | Project CA keys are sealed with it. |
 
 Without `--cluster`, nothing changes. A single server, on SQLite or on
@@ -113,7 +113,12 @@ These stay on the owning replica and need no forwarding:
 
 ## The replica channel
 
-The channel is plain TCP on `--replica-listen`, wrapped as follows:
+The channel is plain TCP on `--replica-listen`, wrapped as follows.
+Its only credential is the pre-shared secret, so a replica refuses to
+start with one shorter than 32 bytes, and the listener belongs on a
+private interface that only the other replicas reach (the Helm chart
+binds it to the pod IP, keeps it off every exposed Service and admits
+only the other replicas in its NetworkPolicy).
 
 1. Noise `NNpsk0` (`internal/link/replica.go`). The pre-shared key is
    `sha256("platypus-replica-psk/v1\0" + secret)`. A peer with a

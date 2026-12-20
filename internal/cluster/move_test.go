@@ -151,7 +151,7 @@ func (b *capturingBus) Publish(topic string, data any) {
 func TestMovingQueryAnswersKnownMoves(t *testing.T) {
 	bus := &capturingBus{}
 	n, err := New(openDB(t), core.NewAgentLinkService(), bus, Config{
-		ReplicaID: "b", Listen: "127.0.0.1:0", Advertise: "127.0.0.1:0", Secret: []byte("0123456789abcdef-secret"),
+		ReplicaID: "b", Listen: "127.0.0.1:0", Advertise: "127.0.0.1:0", Secret: []byte("0123456789abcdef0123456789abcdef-secret"),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -179,7 +179,7 @@ func TestMovingQueryAnswersKnownMoves(t *testing.T) {
 
 	// The newcomer takes the answer like any announcement.
 	fresh, _ := New(openDB(t), core.NewAgentLinkService(), LocalBus{}, Config{
-		ReplicaID: "e", Listen: "127.0.0.1:0", Advertise: "127.0.0.1:0", Secret: []byte("0123456789abcdef-secret"),
+		ReplicaID: "e", Listen: "127.0.0.1:0", Advertise: "127.0.0.1:0", Secret: []byte("0123456789abcdef0123456789abcdef-secret"),
 	})
 	raw, _ := json.Marshal(bus.got[0])
 	fresh.onAgentsMoving(raw)

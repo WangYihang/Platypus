@@ -185,11 +185,11 @@ type Options struct {
 
 	ReplicaID string `name:"replica-id" env:"PLATYPUS_REPLICA_ID" placeholder:"ID" help:"This replica's id, unique in the deployment and stable across its restarts (a StatefulSet pod name). Empty: the hostname."`
 
-	ReplicaListen string `name:"replica-listen" env:"PLATYPUS_REPLICA_LISTEN" default:"0.0.0.0:9444" placeholder:"HOST:PORT" help:"With --cluster, where the replica-to-replica channel listens. Other replicas connect here to reach the agents this replica holds; keep it on a cluster-internal network, never the public listener (the channel is authenticated and encrypted with --replica-secret)."`
+	ReplicaListen string `name:"replica-listen" env:"PLATYPUS_REPLICA_LISTEN" default:"0.0.0.0:9444" placeholder:"HOST:PORT" help:"With --cluster, where the replica-to-replica channel listens. Other replicas connect here to reach the agents this replica holds. The default is every interface: bind it to a private address (e.g. 10.0.3.7:9444) that only the other replicas reach, never the public network (the channel is authenticated and encrypted with --replica-secret alone)."`
 
 	ReplicaAdvertise string `name:"replica-advertise" env:"PLATYPUS_REPLICA_ADVERTISE" placeholder:"HOST:PORT" help:"With --cluster, the address other replicas dial to reach this one (e.g. the pod IP or its headless-service name and the --replica-listen port). Empty: <hostname>:<port of --replica-listen>."`
 
-	ReplicaSecret string `name:"replica-secret" env:"PLATYPUS_REPLICA_SECRET" secret:"true" placeholder:"SECRET" help:"With --cluster, the secret every replica of the deployment shares (at least 32 characters; generate with: openssl rand -hex 32). It authenticates and encrypts the replica channel and signs file-preview URLs so any replica accepts them."`
+	ReplicaSecret string `name:"replica-secret" env:"PLATYPUS_REPLICA_SECRET" secret:"true" placeholder:"SECRET" help:"With --cluster, the secret every replica of the deployment shares (at least 32 bytes; the server refuses to start with less; generate with: openssl rand -hex 32). It authenticates and encrypts the replica channel and signs file-preview URLs so any replica accepts them."`
 
 	ReplicaSecretFile string `name:"replica-secret-file" env:"PLATYPUS_REPLICA_SECRET_FILE" placeholder:"PATH" help:"Read --replica-secret from this file (trailing newline trimmed). Mutually exclusive with --replica-secret."`
 
