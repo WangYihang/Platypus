@@ -277,7 +277,7 @@ func runSQLiteMigrations(db *sql.DB, dialect Dialect, files fs.FS) error {
 	}
 	defer func() { _, _ = conn.ExecContext(ctx, "PRAGMA foreign_keys=ON") }()
 
-	tx, err := conn.BeginTx(ctx, nil)
+	tx, err := beginSQLiteMigrationTx(ctx, conn)
 	if err != nil {
 		return fmt.Errorf("begin migration tx: %w", err)
 	}
@@ -616,6 +616,24 @@ func pingSQLite(raw *sql.DB) error {
 		}
 		time.Sleep(wait)
 		wait = min(2*wait, 250*time.Millisecond)
+	}
+}
+
+// beginSQLiteMigrationTx takes the write lock for the migration
+// transaction, retrying while another process holds it. busy_timeout
+// (5s) covers one ordinary write, but several processes starting on a
+// new file each run the whole migration set in turn under that lock,
+// which on a loaded machine adds up to more than 5s for the last one.
+func beginSQLiteMigrationTx(ctx context.Context, conn *sql.Conn) (*sql.Tx, error) {
+	deadline := time.Now().Add(2 * time.Minute)
+	wait := 50 * time.Millisecond
+	for {
+		tx, err := conn.BeginTx(ctx, nil)
+		if err == nil || !isSQLiteBusy(err) || time.Now().After(deadline) {
+			return tx, err
+		}
+		time.Sleep(wait)
+		wait = min(2*wait, time.Second)
 	}
 }
 
