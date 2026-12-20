@@ -36,6 +36,12 @@ ask.
 The endpoint is on by default: it is useless without a token, and a
 token can do no more over MCP than over the REST API.
 
+Tokens issued before scopes bound on REST (Platypus releases before
+#441) keep the behaviour they were issued with: their scopes bind over
+MCP only, and over REST they have their owner's access. Re-issue such
+a token to have its scopes bind everywhere. A token stored without any
+scopes has its owner's access on every surface.
+
 | Setting | Default | |
 |---------|---------|---|
 | `--mcp-enabled` / `PLATYPUS_MCP_ENABLED` | `true` | `--mcp-enabled=false` removes `/api/v1/mcp`. |
@@ -57,10 +63,11 @@ Agents authenticate with a personal access token (`pat_…`):
 1. In the web UI, open **Account → Tokens** and issue a token.
 2. Give it only the scopes the agent needs: `projects:read`,
    `hosts:read` and `files:read` for the read-only tools, plus
-   `hosts:exec` for `exec`. A token never exceeds its owner's roles,
-   and its scopes are capped by the owner's *global* role: a global
-   viewer's token has no `hosts:exec`, even in a project where the
-   owner is an operator.
+   `hosts:exec` for `exec`. In each project, a token may do what its
+   scopes name *and* its owner's role in that project allows: a token
+   with `hosts:exec` whose owner is operator in one project and viewer
+   in another can `exec` in the first only. The same scopes bind the
+   token on the REST API.
 3. Copy the token; it is shown once.
 
 Or with the API, from a signed-in session:

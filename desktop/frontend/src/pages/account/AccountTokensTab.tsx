@@ -97,8 +97,9 @@ export default function AccountTokensTab() {
                 }}
             >
                 Personal access tokens authenticate API requests as your user.
-                Pass them as <Mono>Authorization: Bearer pat_…</Mono>. They
-                also connect AI agents such as Claude Code to this server over
+                Pass them as <Mono>Authorization: Bearer pat_…</Mono>. In each
+                project, a token may do what its scopes name and your role
+                there allows, over the API and MCP alike. Tokens also connect AI agents such as Claude Code to this server over
                 MCP:{" "}
                 <a href={MCP_DOCS_URL} target="_blank" rel="noopener noreferrer">
                     MCP setup guide

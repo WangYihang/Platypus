@@ -47,8 +47,45 @@ docs/host-inventory.md), project administration (`create_project`,
 `list_host_sessions`, `dispatch`), the interactive terminal
 (`open_terminal`) and terminal recordings (`list_recordings`,
 `get_recording`, `open_recording_cast`, `recording_download_url`,
-`update_recording`, `delete_recording`). Other handlers move over in
-batches (#441).
+`update_recording`, `delete_recording`), sign-in and the caller's own
+account (`auth_info`, `bootstrap`, `login`, `logout`,
+`change_password`, `list_auth_sessions`, `revoke_auth_session`,
+`issue_pat`, `list_pats`, `get_pat`, `revoke_pat`,
+`list_my_permissions`), enrollment (`issue_enrollment_token`,
+`list_enrollment_tokens`, `get_enrollment_token`,
+`revoke_enrollment_token`, the install artifacts and enrollment
+presets), the project PKI (`get_project_ca`, `init_project_ca`,
+`list_issued_certs`, `revoke_issued_cert`, `build_crl`), server
+settings (`list_settings`, `set_setting`, `reset_setting`) and what
+agents themselves do (`enroll_agent`, `accept_agent_link`).
+
+## Callers
+
+An adapter authenticates the caller before it calls an operation
+(`internal/authn`: session and token verification, WebSocket tickets,
+agent certificates and enrollment tokens) and names it in a `Caller`
+whose `authz.Principal` is one of:
+
+- a **user**, by session or personal access token;
+- a **grant**, a verified capability for one resource (a signed
+  preview URL);
+- an **agent**, authenticated by the enrollment token it redeemed or
+  the certificate it proved in the link handshake (#426). An agent is
+  not a user: it may perform the agent actions (`agent:enroll`,
+  `agent:link`) on its own project and host and nothing else, and no
+  user may perform them;
+- **nobody**, for the few operations whose action is `authz.Public`
+  (sign-in, bootstrap, the public auth info). `Public` is still an
+  action: `define` requires every operation to declare one, and an
+  operation with any other action refuses an unauthenticated caller.
+
+A personal access token's effective permissions in a project are its
+scopes intersected with its owner's role in that project (for a server
+permission, the owner's global role), on every surface. Two kinds of
+token are exempt, so nobody's existing use breaks: a token stored
+without scopes has its owner's access, and a token issued before scopes
+bound on REST has them bind over MCP only (`authz.ScopeMode`; the
+authorize interceptor binds them per call with `BindScopes`).
 
 A resumable job schedule fires through `start_resumable_job` too
 (`Service.ScheduledStart`, origin `schedule`), as the schedule's
@@ -186,7 +223,10 @@ trace → audit → authorize → rate limit → run
 - **authorize**: resolves the request's `Scope` (project, host by id or
   hostname, a transfer or another object of the project such as a
   resumable job, a schedule or a terminal recording, the agents of a bulk call, a
-  server-wide resource, or all visible projects) and calls
+  server-wide resource, an object of the caller's own such as a
+  session or token (`Scope.Personal`: another user's reads as not
+  found), the agent's own host (`Scope.OwnAgent`), or all visible
+  projects) and calls
   `authz.Authorizer.Authorize(ctx, principal, action, resource)`.
   Deny by default: an operation without an `Action` cannot be defined,
   and a chain without `authorize` cannot be built. Tokens are limited to

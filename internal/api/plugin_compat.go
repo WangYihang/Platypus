@@ -11,7 +11,6 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/storage"
-	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
 // pluginRequirements memoises what each plugin build imports (#406).
@@ -22,19 +21,6 @@ var pluginRequirements = plugincompat.NewCache()
 // requirementsSourceSystem namespaces system-bundle entries in
 // pluginRequirements.
 const requirementsSourceSystem = "system"
-
-// advertisementFromProto converts the wire advertisement. nil (an agent
-// built before #406 sends nothing) stays nil, which plugincompat treats
-// as legacy.
-func advertisementFromProto(p *v2pb.AgentSupport) *plugincompat.Advertisement {
-	if p == nil {
-		return nil
-	}
-	return &plugincompat.Advertisement{
-		HostFunctions: append([]string{}, p.GetHostFunctions()...),
-		Features:      append([]string{}, p.GetFeatures()...),
-	}
-}
 
 // pluginGate is what the sync reconciler needs to decide, per plugin,
 // whether the agent can run the staged build, and to remember the

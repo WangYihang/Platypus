@@ -19,12 +19,6 @@ const (
 	SysCommandHistoryPluginID = inventory.HistoryPluginID
 )
 
-// collectHostInventory runs both inventory collectors after a link
-// connect, unless the host's policy disables collection.
-func (h *AgentLinkHandler) collectHostInventory(agentID, projectID string) {
-	inventory.CollectOnConnect(h.db, h.svc, agentID, projectID)
-}
-
 // ---------- HTTP handlers: thin adapters over internal/operations ----------
 
 // writeInventoryError writes an inventory operation error as

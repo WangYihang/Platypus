@@ -23,6 +23,7 @@ import (
 	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/plugincompat/wasmtest"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -362,7 +363,7 @@ func TestUpsertHostFromEnroll_StoresAgentSupport(t *testing.T) {
 
 	red := &enrollment.RedeemResult{ProjectID: proj.ID, AgentID: "agent-new"}
 	req := &v2pb.EnrollRequest{Hostname: "h", MachineId: "m-new", AgentSupport: agentplugin.AdvertisementProto()}
-	if err := upsertHostFromEnroll(ctx, db, red, req, storage.HostApprovalApproved); err != nil {
+	if err := operations.UpsertEnrolledHost(ctx, db, red, req, storage.HostApprovalApproved); err != nil {
 		t.Fatal(err)
 	}
 	h, _ := db.Hosts().GetByAgentID(ctx, "agent-new")
@@ -371,7 +372,7 @@ func TestUpsertHostFromEnroll_StoresAgentSupport(t *testing.T) {
 	}
 
 	red = &enrollment.RedeemResult{ProjectID: proj.ID, AgentID: "agent-old"}
-	if err := upsertHostFromEnroll(ctx, db, red, &v2pb.EnrollRequest{Hostname: "o", MachineId: "m-old"}, storage.HostApprovalApproved); err != nil {
+	if err := operations.UpsertEnrolledHost(ctx, db, red, &v2pb.EnrollRequest{Hostname: "o", MachineId: "m-old"}, storage.HostApprovalApproved); err != nil {
 		t.Fatal(err)
 	}
 	h, _ = db.Hosts().GetByAgentID(ctx, "agent-old")

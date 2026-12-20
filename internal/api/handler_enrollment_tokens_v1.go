@@ -1,42 +1,30 @@
 package api
 
 import (
-	"errors"
 	"net/http"
 	"time"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/enrollment"
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
-	"github.com/WangYihang/Platypus/internal/user"
 )
 
-// EnrollmentTokensHandler owns the /projects/:pid/pat-tokens admin
-// surface. The on-the-wire URL still says "pat-tokens" so already
-// shipped operator scripts and the agent install bootstrap keep
-// working; the Go-side names reflect what the rows really are: one-shot
-// agent-enrollment credentials. Listing and revocation hit storage
-// directly; issuance delegates to the enrollment service so the
-// (id, secret) pair stays in one place.
+// EnrollmentTokensHandler owns the /projects/:pid/pat-tokens surface.
+// The on-the-wire URL still says "pat-tokens" so already shipped
+// operator scripts and the agent install bootstrap keep working; the
+// rows are one-shot agent-enrollment credentials. Thin adapters over
+// the enrollment operations (hosts:enroll).
 type EnrollmentTokensHandler struct {
-	db     *storage.DB
-	enroll *enrollment.Service
+	ops *operations.Service
 }
 
 func NewEnrollmentTokensHandler(db *storage.DB, enroll *enrollment.Service) *EnrollmentTokensHandler {
-	return &EnrollmentTokensHandler{db: db, enroll: enroll}
+	return &EnrollmentTokensHandler{ops: operations.New(operations.Deps{DB: db, Enrollment: enroll})}
 }
 
 // --- Request / Response shapes ---------------------------------------------
-
-type issueEnrollmentTokenRequest struct {
-	Description      string `json:"description"`
-	TTLSeconds       int    `json:"ttl_seconds"`
-	MaxUses          int    `json:"max_uses"`
-	BindingMachineID string `json:"binding_machine_id"`
-	BindingHostAlias string `json:"binding_host_alias"`
-}
 
 // issueEnrollmentTokenResponse is the ONLY response that carries the
 // plaintext token. Clients must persist it immediately — no other
@@ -89,35 +77,22 @@ func toEnrollmentListItem(p *storage.EnrollmentToken, now time.Time) enrollmentT
 // --- Handlers --------------------------------------------------------------
 
 // Issue handles POST /projects/:pid/pat-tokens. Returns the plaintext
-// enrollment token exactly once. Operators are expected to copy it into
-// whatever bootstrap channel they're using.
+// enrollment token exactly once. The body is optional: bad JSON falls
+// back to the defaults.
 func (h *EnrollmentTokensHandler) Issue(c *gin.Context) {
-	projectID := c.Param("pid")
-	claims, _ := ClaimsFromContext(c)
-
-	var req issueEnrollmentTokenRequest
+	var req operations.IssueEnrollmentTokenRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		// Body is optional — tolerate bad JSON by falling back to defaults.
-		req = issueEnrollmentTokenRequest{}
+		req = operations.IssueEnrollmentTokenRequest{}
 	}
-
-	ttl := time.Duration(req.TTLSeconds) * time.Second
-	res, err := h.enroll.MintEnrollmentToken(c.Request.Context(), enrollment.MintEnrollmentTokenInput{
-		ProjectID:        projectID,
-		IssuedByUser:     claims.UserID,
-		Description:      req.Description,
-		TTL:              ttl,
-		MaxUses:          req.MaxUses,
-		BindingMachineID: req.BindingMachineID,
-		BindingHostAlias: req.BindingHostAlias,
-	})
-	if err != nil {
-		h.audit(c, "pat.issue", "pat_token", "", projectID, req, "error", err.Error())
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "issue pat"})
+	req.Project = c.Param("pid")
+	res, err := h.ops.IssueEnrollmentToken.Do(c.Request.Context(), restCaller(c), &req)
+	if writeOpRefusal(c, err) {
 		return
 	}
-	h.audit(c, "pat.issue", "pat_token", res.TokenID, projectID, req, "success", "")
-
+	if err != nil {
+		writeOpJSONError(c, err)
+		return
+	}
 	c.JSON(http.StatusCreated, issueEnrollmentTokenResponse{
 		TokenID:     res.TokenID,
 		Token:       res.PlaintextToken,
@@ -131,105 +106,74 @@ func (h *EnrollmentTokensHandler) Issue(c *gin.Context) {
 // List handles GET /projects/:pid/pat-tokens.
 // Query: ?include_inactive=true to include revoked / consumed / expired.
 func (h *EnrollmentTokensHandler) List(c *gin.Context) {
-	projectID := c.Param("pid")
-	includeInactive := c.Query("include_inactive") == "true"
-
-	toks, err := h.db.EnrollmentTokens().ListByProject(c.Request.Context(), projectID, includeInactive)
+	res, err := h.ops.ListEnrollmentTokens.Do(c.Request.Context(), restCaller(c), &operations.ListIssuedRequest{
+		Project: c.Param("pid"), IncludeInactive: c.Query("include_inactive") == "true",
+	})
+	if writeOpRefusal(c, err) {
+		return
+	}
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "list pat tokens"})
+		writeOpJSONError(c, err)
 		return
 	}
 	now := time.Now().UTC()
-	out := make([]enrollmentTokenListItem, 0, len(toks))
-	for _, p := range toks {
+	out := make([]enrollmentTokenListItem, 0, len(res.Tokens))
+	for _, p := range res.Tokens {
 		out = append(out, toEnrollmentListItem(p, now))
 	}
 	c.JSON(http.StatusOK, gin.H{"tokens": out})
 }
 
-// Get handles GET /projects/:pid/pat-tokens/:tid. Includes the full
-// redemption event history so auditors can trace activity.
+// Get handles GET /projects/:pid/pat-tokens/:tid, with the token's
+// redemption history.
 func (h *EnrollmentTokensHandler) Get(c *gin.Context) {
-	tokenID := c.Param("tid")
-	ctx := c.Request.Context()
-	tok, err := h.db.EnrollmentTokens().Get(ctx, tokenID)
-	if errors.Is(err, storage.ErrNotFound) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "pat not found"})
-		return
-	}
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "get pat"})
-		return
-	}
-	// Redemption events now live in the unified activities log. Filter
-	// to this specific token id and the auth category so we surface both
-	// success and failure attempts alongside each other. Action / target
-	// strings are kept on the historical "pat.*" / "pat_token" names so
-	// pre-rename audit rows stay queryable.
-	events, _, err := h.db.Activities().List(ctx, storage.ActivityFilter{
-		Actions:    []string{"pat.redeem", "pat.redeem_failed"},
-		TargetType: "pat_token",
-		TargetID:   tokenID,
-		Limit:      200,
+	res, err := h.ops.GetEnrollmentToken.Do(c.Request.Context(), restCaller(c), &operations.EnrollmentTokenRequest{
+		Project: c.Param("pid"), TokenID: c.Param("tid"),
 	})
+	if writeOpRefusal(c, err) {
+		return
+	}
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "list redemption events"})
+		writeOpJSONError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{
-		"token":  toEnrollmentListItem(tok, time.Now().UTC()),
-		"events": events,
+		"token":  toEnrollmentListItem(res.Token, time.Now().UTC()),
+		"events": res.Events,
 	})
 }
 
-// Revoke handles DELETE /projects/:pid/pat-tokens/:tid. Idempotent for
-// convenience — revoking an already-revoked token is a 204.
+// Revoke handles DELETE /projects/:pid/pat-tokens/:tid. Idempotent:
+// revoking an already-revoked token is a 204; an unknown one (or
+// another project's) is a bare 404.
 func (h *EnrollmentTokensHandler) Revoke(c *gin.Context) {
-	projectID := c.Param("pid")
-	tokenID := c.Param("tid")
-	claims, _ := ClaimsFromContext(c)
-
-	reason := c.Query("reason")
-	err := h.enroll.RevokeEnrollmentToken(c.Request.Context(), tokenID, claims.UserID, reason)
-	if errors.Is(err, storage.ErrNotFound) {
-		h.audit(c, "pat.revoke", "pat_token", tokenID, projectID, map[string]string{"reason": reason}, "denied", "not found")
-		c.Status(http.StatusNotFound)
-		return
-	}
-	if err != nil {
-		h.audit(c, "pat.revoke", "pat_token", tokenID, projectID, map[string]string{"reason": reason}, "error", err.Error())
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "revoke pat"})
-		return
-	}
-	h.audit(c, "pat.revoke", "pat_token", tokenID, projectID, map[string]string{"reason": reason}, "success", "")
-	c.Status(http.StatusNoContent)
+	_, err := h.ops.RevokeEnrollmentToken.Do(c.Request.Context(), restCaller(c), &operations.EnrollmentTokenRequest{
+		Project: c.Param("pid"), TokenID: c.Param("tid"), Reason: c.Query("reason"),
+	})
+	writeRevoked(c, err, operations.ObjectEnrollmentToken)
 }
 
-// audit writes one row into the unified activities log. Errors during
-// audit do NOT fail the main flow; the recorder logs them itself.
-func (h *EnrollmentTokensHandler) audit(c *gin.Context, action, targetType, targetID, projectID string, details interface{}, outcome, errText string) {
-	pid := projectID
-	RecordActivity(c, ActivityInput{
-		ProjectID:   &pid,
-		Category:    storage.CategoryAdmin,
-		Action:      action,
-		TargetType:  targetType,
-		TargetID:    targetID,
-		TargetLabel: targetID,
-		Outcome:     outcome,
-		Error:       errText,
-		Meta:        details,
-	})
+// writeRevoked answers a revocation: 204, a bare 404 for an unknown
+// object of kind, or the error.
+func writeRevoked(c *gin.Context, err error, kind string) {
+	switch {
+	case operations.ObjectMissing(err, kind):
+		c.Status(http.StatusNotFound)
+	case writeOpRefusal(c, err):
+	case err != nil:
+		writeOpJSONError(c, err)
+	default:
+		c.Status(http.StatusNoContent)
+	}
 }
 
 // RegisterV1EnrollmentTokenRoutes mounts the enrollment-token admin
 // surface. Wire URL keeps the historical "pat-tokens" segment so
-// existing operator scripts and CI flows don't break. RequireProjectRole
-// (admin) — project admins (or global admins) can issue tokens; viewers
-// cannot.
+// existing operator scripts and CI flows don't break. The operations
+// require hosts:enroll in the project.
 func RegisterV1EnrollmentTokenRoutes(engine *gin.Engine, h *EnrollmentTokensHandler, rbac *RBAC) {
 	grp := engine.Group("/api/v1/projects/:pid/pat-tokens")
-	grp.Use(rbac.RequireAuth(), rbac.RequireProjectRole("pid", user.RoleAdmin))
+	grp.Use(rbac.RequireAuth())
 	{
 		grp.POST("", h.Issue)
 		grp.GET("", h.List)

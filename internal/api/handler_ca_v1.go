@@ -2,30 +2,27 @@ package api
 
 import (
 	"encoding/pem"
-	"errors"
 	"net/http"
 	"strconv"
 	"time"
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/pki"
 	"github.com/WangYihang/Platypus/internal/storage"
-	"github.com/WangYihang/Platypus/internal/user"
 )
 
-// CAHandler owns the Phase 4 PKI admin surface: initialise / fetch the
-// project CA, list and revoke issued certs, and publish a CRL that
-// mesh / mTLS consumers will read once Phase 5 wires them up. PKI is
-// an optional subsystem; when `PLATYPUS_CA_KEK` isn't configured the
-// endpoints respond with 503 rather than misleading 500s.
+// CAHandler serves a project's PKI: initialise / fetch the project
+// CA, list and revoke issued certs, and publish its CRL. Thin adapters
+// over the PKI operations (projects:pki). PKI is optional; without
+// `PLATYPUS_CA_KEK` the signing endpoints answer 503.
 type CAHandler struct {
-	db  *storage.DB
-	svc *pki.Service
+	ops *operations.Service
 }
 
 func NewCAHandler(db *storage.DB, svc *pki.Service) *CAHandler {
-	return &CAHandler{db: db, svc: svc}
+	return &CAHandler{ops: operations.New(operations.Deps{DB: db, PKI: svc})}
 }
 
 // --- Response shapes ------------------------------------------------
@@ -74,18 +71,9 @@ func toCertItem(c *storage.IssuedCert, now time.Time) issuedCertItem {
 
 // --- Handlers -------------------------------------------------------
 
-// GetCA handles GET /api/v1/projects/:pid/ca. Returns 404 if no CA
-// exists yet; unlike the agent-facing issuance flow we don't auto-mint
-// here — admins explicitly initialise via POST.
-func (h *CAHandler) GetCA(c *gin.Context) {
-	projectID := c.Param("pid")
-	ca, err := h.db.ProjectCA().Get(c.Request.Context(), projectID)
-	if errors.Is(err, storage.ErrNotFound) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "project CA not initialised"})
-		return
-	}
+func writeCA(c *gin.Context, ca *storage.ProjectCA, err error) {
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "get ca"})
+		writeOpJSONError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, caResponse{
@@ -97,133 +85,81 @@ func (h *CAHandler) GetCA(c *gin.Context) {
 	})
 }
 
-// InitCA handles POST /api/v1/projects/:pid/ca. Idempotent — calling
-// it again returns the existing CA rather than a 409. This matches
-// the EnsureCA semantics and lets operators re-fetch the CertPEM if
-// they lost the earlier response.
-func (h *CAHandler) InitCA(c *gin.Context) {
-	projectID := c.Param("pid")
-	claims, _ := ClaimsFromContext(c)
+// GetCA handles GET /api/v1/projects/:pid/ca. 404 until an admin
+// initialises the CA with POST.
+func (h *CAHandler) GetCA(c *gin.Context) {
+	ca, err := h.ops.GetCA.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: c.Param("pid")})
+	writeCA(c, ca, err)
+}
 
-	ca, err := h.svc.EnsureCA(c.Request.Context(), projectID, claims.UserID)
-	if err != nil {
-		if errors.Is(err, pki.ErrKEKMissing) || errors.Is(err, pki.ErrKEKMalformed) {
-			h.audit(c, "ca.init", "project_ca", projectID, projectID, nil, "error", err.Error())
-			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "PKI not configured: " + err.Error()})
-			return
-		}
-		h.audit(c, "ca.init", "project_ca", projectID, projectID, nil, "error", err.Error())
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "init ca"})
-		return
-	}
-	h.audit(c, "ca.init", "project_ca", projectID, projectID, nil, "success", "")
-	c.JSON(http.StatusOK, caResponse{
-		ProjectID:     ca.ProjectID,
-		CertPEM:       ca.CertPEM,
-		CreatedAt:     ca.CreatedAt,
-		CreatedByUser: ca.CreatedByUser,
-		SerialCounter: ca.SerialCounter,
-	})
+// InitCA handles POST /api/v1/projects/:pid/ca. Idempotent: again, it
+// returns the existing CA.
+func (h *CAHandler) InitCA(c *gin.Context) {
+	ca, err := h.ops.InitCA.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: c.Param("pid")})
+	writeCA(c, ca, err)
 }
 
 // ListCerts handles GET /api/v1/projects/:pid/certs.
 // ?active=true (default) hides revoked and expired rows.
 func (h *CAHandler) ListCerts(c *gin.Context) {
-	projectID := c.Param("pid")
-	activeOnly := c.DefaultQuery("active", "true") == "true"
-
-	now := time.Now().UTC()
-	certs, err := h.db.IssuedCerts().ListByProject(c.Request.Context(), projectID, activeOnly, now)
+	res, err := h.ops.ListCerts.Do(c.Request.Context(), restCaller(c), &operations.ListCertsRequest{
+		Project: c.Param("pid"), ActiveOnly: c.DefaultQuery("active", "true") == "true",
+	})
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "list certs"})
+		writeOpJSONError(c, err)
 		return
 	}
-	out := make([]issuedCertItem, 0, len(certs))
-	for _, cc := range certs {
-		out = append(out, toCertItem(cc, now))
+	out := make([]issuedCertItem, 0, len(res.Certs))
+	for _, cc := range res.Certs {
+		out = append(out, toCertItem(cc, res.At))
 	}
 	c.JSON(http.StatusOK, gin.H{"certs": out})
 }
 
 // RevokeCert handles DELETE /api/v1/projects/:pid/certs/:serial.
-// Idempotent; revoking already-revoked returns 204.
+// Idempotent; an unknown serial is a bare 404.
 func (h *CAHandler) RevokeCert(c *gin.Context) {
-	projectID := c.Param("pid")
-	serialStr := c.Param("serial")
-	serial, err := strconv.ParseInt(serialStr, 10, 64)
+	caller := restCaller(c)
+	req := &operations.RevokeCertRequest{Project: c.Param("pid"), Reason: c.Query("reason")}
+	serial, err := strconv.ParseInt(c.Param("serial"), 10, 64)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid serial"})
+		writeUnparsed(c, h.ops.RevokeCert.Check(c.Request.Context(), caller, req), http.StatusBadRequest, gin.H{"error": "invalid serial"})
 		return
 	}
-	claims, _ := ClaimsFromContext(c)
-	reason := c.Query("reason")
-
-	err = h.db.IssuedCerts().Revoke(c.Request.Context(), projectID, serial, claims.UserID, reason, time.Now().UTC())
-	target := projectID + "/" + serialStr
-	if errors.Is(err, storage.ErrNotFound) {
-		h.audit(c, "cert.revoke", "issued_cert", target, projectID, map[string]string{"reason": reason}, "denied", "not found")
+	req.Serial = serial
+	_, err = h.ops.RevokeCert.Do(c.Request.Context(), caller, req)
+	switch {
+	case operations.KindOf(err) == operations.KindNotFound && !operations.Refused(err):
 		c.Status(http.StatusNotFound)
-		return
+	case err != nil:
+		writeOpJSONError(c, err)
+	default:
+		c.Status(http.StatusNoContent)
 	}
-	if err != nil {
-		h.audit(c, "cert.revoke", "issued_cert", target, projectID, map[string]string{"reason": reason}, "error", err.Error())
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "revoke cert"})
-		return
-	}
-	h.audit(c, "cert.revoke", "issued_cert", target, projectID, map[string]string{"reason": reason}, "success", "")
-	c.Status(http.StatusNoContent)
 }
 
-// CRL handles GET /api/v1/projects/:pid/crl. Returns a DER-encoded
-// RFC5280 CRL signed by the project CA. Format is negotiated via
-// `?format=pem|der`; default DER matches what most TLS libraries want.
+// CRL handles GET /api/v1/projects/:pid/crl: the project's RFC 5280
+// CRL, DER by default, PEM with ?format=pem.
 func (h *CAHandler) CRL(c *gin.Context) {
-	projectID := c.Param("pid")
-	ctx := c.Request.Context()
-
-	derCRL, err := h.svc.BuildCRL(ctx, projectID)
+	res, err := h.ops.BuildCRL.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: c.Param("pid")})
 	if err != nil {
-		if errors.Is(err, pki.ErrKEKMissing) || errors.Is(err, pki.ErrKEKMalformed) {
-			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "PKI not configured: " + err.Error()})
-			return
-		}
-		if errors.Is(err, storage.ErrNotFound) {
-			c.JSON(http.StatusNotFound, gin.H{"error": "project CA not initialised"})
-			return
-		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "build crl"})
+		writeOpJSONError(c, err)
 		return
 	}
-
 	if c.Query("format") == "pem" {
 		c.Header("Content-Type", "application/x-pem-file")
-		_ = pem.Encode(c.Writer, &pem.Block{Type: "X509 CRL", Bytes: derCRL})
+		_ = pem.Encode(c.Writer, &pem.Block{Type: "X509 CRL", Bytes: res.DER})
 		return
 	}
 	c.Header("Content-Type", "application/pkix-crl")
-	_, _ = c.Writer.Write(derCRL)
+	_, _ = c.Writer.Write(res.DER)
 }
 
-// audit mirrors the helper used by PAT / install handlers.
-func (h *CAHandler) audit(c *gin.Context, action, targetType, targetID, projectID string, details interface{}, outcome, errText string) {
-	pid := projectID
-	RecordActivity(c, ActivityInput{
-		ProjectID:   &pid,
-		Category:    storage.CategoryAdmin,
-		Action:      action,
-		TargetType:  targetType,
-		TargetID:    targetID,
-		TargetLabel: targetID,
-		Outcome:     outcome,
-		Error:       errText,
-		Meta:        details,
-	})
-}
-
-// RegisterV1CARoutes wires the CA surface. Admin-only.
+// RegisterV1CARoutes wires the CA surface behind authentication; the
+// operations require projects:pki in the project.
 func RegisterV1CARoutes(engine *gin.Engine, h *CAHandler, rbac *RBAC) {
 	grp := engine.Group("/api/v1/projects/:pid")
-	grp.Use(rbac.RequireAuth(), rbac.RequireProjectRole("pid", user.RoleAdmin))
+	grp.Use(rbac.RequireAuth())
 	{
 		grp.GET("/ca", h.GetCA)
 		grp.POST("/ca", h.InitCA)

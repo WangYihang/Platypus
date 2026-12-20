@@ -20,6 +20,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/agent"
+	"github.com/WangYihang/Platypus/internal/authn"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/link"
@@ -182,7 +183,7 @@ func TestAgentLink_ThroughTLSTerminatingProxy(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse agent cert: %v", err)
 	}
-	agentID, _, err := parseAgentSANs(leaf)
+	agentID, _, err := authn.ParseAgentSANs(leaf)
 	if err != nil {
 		t.Fatalf("parseAgentSANs: %v", err)
 	}

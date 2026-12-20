@@ -30,14 +30,6 @@ import (
 // as soon as it is migrated. It must be empty when #441 closes.
 var handlersNotYetOnOperations = []string{
 	"activity_recorder.go",
-	"handler_account_pat_v1.go",
-	"handler_agent_link_v2.go",
-	"handler_auth_v1.go",
-	"handler_ca_v1.go",
-	"handler_enroll_v2.go",
-	"handler_enrollment_presets_v1.go",
-	"handler_enrollment_tokens_v1.go",
-	"handler_install_tokens_v1.go",
 	"notify_authz.go",
 	"rbac.go",
 }

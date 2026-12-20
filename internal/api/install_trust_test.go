@@ -11,6 +11,8 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/user"
 )
 
 func TestInstallTrust(t *testing.T) {
@@ -48,11 +50,21 @@ func TestInstallTrust(t *testing.T) {
 // Issue refuses a server_endpoint the agent link would not answer.
 func TestInstallIssue_RejectsUnservedHost(t *testing.T) {
 	gin.SetMode(gin.TestMode)
+	db, err := storage.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	admin := seedUserForAPITest(t, db, "admin", user.RoleAdmin)
+	proj := seedProjectForAPITest(t, db, "prod", admin)
 	r := gin.New()
-	h := (&InstallTokensHandler{}).WithAllowedHosts(func(h string) bool { return h == "platypus.example.com" })
-	r.POST("/issue", h.Issue)
+	r.Use(func(c *gin.Context) {
+		SetPrincipal(c, &Principal{UserID: admin.ID, Role: user.RoleAdmin})
+	})
+	h := (&InstallTokensHandler{db: db}).WithAllowedHosts(func(h string) bool { return h == "platypus.example.com" })
+	r.POST("/projects/:pid/issue", h.Issue)
 	w := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/issue",
+	req := httptest.NewRequest(http.MethodPost, "/projects/"+proj.ID+"/issue",
 		strings.NewReader(`{"server_endpoint":"other.example.com:443"}`))
 	req.Header.Set("Content-Type", "application/json")
 	r.ServeHTTP(w, req)

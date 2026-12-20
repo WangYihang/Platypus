@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"strings"
 	"time"
@@ -11,9 +10,8 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/enrollment"
-	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
-	"github.com/WangYihang/Platypus/internal/user"
 )
 
 // InstallTokensHandler serves the admin side of the "download link →
@@ -25,6 +23,7 @@ import (
 type InstallTokensHandler struct {
 	db     *storage.DB
 	enroll *enrollment.Service
+	ops    *operations.Service
 
 	// defaultDistributorBase is what we prepend to "/api/v1/install/<id>" when
 	// composing the curl command we hand back to admins. Exposed as a
@@ -39,11 +38,18 @@ type InstallTokensHandler struct {
 }
 
 func NewInstallTokensHandler(db *storage.DB, enroll *enrollment.Service, distributorBase string) *InstallTokensHandler {
-	return &InstallTokensHandler{
+	h := &InstallTokensHandler{
 		db:                     db,
 		enroll:                 enroll,
 		defaultDistributorBase: distributorBase,
 	}
+	h.ops = h.newOps()
+	return h
+}
+
+// newOps builds the operations with the handler's current settings.
+func (h *InstallTokensHandler) newOps() *operations.Service {
+	return operations.New(operations.Deps{DB: h.db, Enrollment: h.enroll, AgentHostAllowed: h.allowHost})
 }
 
 // WithAllowedHosts makes Issue refuse a server_endpoint whose host the
@@ -51,6 +57,7 @@ func NewInstallTokensHandler(db *storage.DB, enroll *enrollment.Service, distrib
 // command is made rather than on the host being installed.
 func (h *InstallTokensHandler) WithAllowedHosts(allow func(string) bool) *InstallTokensHandler {
 	h.allowHost = allow
+	h.ops = h.newOps()
 	return h
 }
 
@@ -189,41 +196,31 @@ func toInstallListItem(t *storage.InstallDownloadToken, now time.Time) installLi
 // plaintext download token + a pasteable curl command. Both exist only
 // in this response; a follow-up GET returns the redacted list item.
 func (h *InstallTokensHandler) Issue(c *gin.Context) {
-	projectID := c.Param("pid")
-	claims, _ := ClaimsFromContext(c)
-
+	caller := restCaller(c)
 	var req issueInstallRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		check := h.ops.IssueInstallArtifact.Check(c.Request.Context(), caller, &operations.IssueInstallArtifactRequest{Project: c.Param("pid")})
+		writeUnparsed(c, check, http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	if h.allowHost != nil && !h.allowHost(link.NormalizeHost(req.ServerEndpoint)) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "server_endpoint host " + link.NormalizeHost(req.ServerEndpoint) +
-			" is not a hostname this server answers agents on; use the host of --external-addr or add it with --agent-hostname"})
-		return
-	}
-
-	res, err := h.enroll.MintInstallArtifact(c.Request.Context(), enrollment.MintInstallArtifactInput{
-		ProjectID:           projectID,
-		IssuedByUser:        claims.UserID,
+	res, err := h.ops.IssueInstallArtifact.Do(c.Request.Context(), caller, &operations.IssueInstallArtifactRequest{
+		Project:             c.Param("pid"),
 		ServerEndpoint:      req.ServerEndpoint,
 		TargetOS:            req.TargetOS,
 		TargetArch:          req.TargetArch,
-		TTL:                 time.Duration(req.TTLSeconds) * time.Second,
+		TTLSeconds:          req.TTLSeconds,
 		MaxUses:             req.MaxUses,
-		PATTTL:              time.Duration(req.PATTTLSeconds) * time.Second,
+		PATTTLSeconds:       req.PATTTLSeconds,
 		PATMaxUses:          req.PATMaxUses,
 		PATBindingMachineID: req.PATBindingMachineID,
 		PATDescription:      req.PATDescription,
-		AutoApprove:         req.AutoApprove,
 		PluginSpecs:         req.PluginSpecs,
+		AutoApprove:         req.AutoApprove,
 	})
 	if err != nil {
-		h.audit(c, "install.issue", "install_download", "", projectID, req, "error", err.Error())
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "issue install artifact"})
+		writeOpJSONError(c, err)
 		return
 	}
-	h.audit(c, "install.issue", "install_download", res.DownloadID, projectID, req, "success", "")
 
 	scriptInsecure, scriptStrict, scriptDefault, _ := h.renderInstallCommands(c.Request, res.PlaintextDownloadToken, res.TargetOS)
 	bundleInsecure, bundleStrict, _, _ := h.renderBundleCommands(c.Request, res.PlaintextDownloadToken, res.TargetOS)
@@ -324,92 +321,51 @@ func (h *InstallTokensHandler) renderBundleCommands(
 // List handles GET /projects/:pid/install-artifacts.
 // ?include_inactive=true to also show revoked rows.
 func (h *InstallTokensHandler) List(c *gin.Context) {
-	projectID := c.Param("pid")
-	includeInactive := c.Query("include_inactive") == "true"
-
-	toks, err := h.db.InstallDownloadTokens().ListByProject(c.Request.Context(), projectID, includeInactive)
+	res, err := h.ops.ListInstallArtifacts.Do(c.Request.Context(), restCaller(c), &operations.ListIssuedRequest{
+		Project: c.Param("pid"), IncludeInactive: c.Query("include_inactive") == "true",
+	})
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "list install tokens"})
+		writeOpJSONError(c, err)
 		return
 	}
 	now := time.Now().UTC()
-	out := make([]installListItem, 0, len(toks))
-	for _, t := range toks {
+	out := make([]installListItem, 0, len(res.Artifacts))
+	for _, t := range res.Artifacts {
 		out = append(out, toInstallListItem(t, now))
 	}
 	c.JSON(http.StatusOK, gin.H{"install_artifacts": out})
 }
 
-// Get handles GET /projects/:pid/install-artifacts/:did. Includes the
-// download-event history so admins can see exactly who curled it.
+// Get handles GET /projects/:pid/install-artifacts/:did, with the
+// link's download history. Another project's link is "not found".
 func (h *InstallTokensHandler) Get(c *gin.Context) {
-	id := c.Param("did")
-	ctx := c.Request.Context()
-	tok, err := h.db.InstallDownloadTokens().Get(ctx, id)
-	if errors.Is(err, storage.ErrNotFound) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "install artifact not found"})
-		return
-	}
+	res, err := h.ops.GetInstallArtifact.Do(c.Request.Context(), restCaller(c), &operations.InstallArtifactRequest{
+		Project: c.Param("pid"), DownloadID: c.Param("did"),
+	})
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "get install artifact"})
-		return
-	}
-	events, err := h.db.InstallDownloadEvents().ListByDownload(ctx, id, 200)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "list events"})
+		writeOpJSONError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{
-		"install_artifact": toInstallListItem(tok, time.Now().UTC()),
-		"events":           events,
+		"install_artifact": toInstallListItem(res.Artifact, time.Now().UTC()),
+		"events":           res.Events,
 	})
 }
 
 // Revoke handles DELETE /projects/:pid/install-artifacts/:did. Idempotent.
 func (h *InstallTokensHandler) Revoke(c *gin.Context) {
-	projectID := c.Param("pid")
-	id := c.Param("did")
-	claims, _ := ClaimsFromContext(c)
-	reason := c.Query("reason")
-
-	err := h.enroll.RevokeInstallDownload(c.Request.Context(), id, claims.UserID, reason)
-	if errors.Is(err, storage.ErrNotFound) {
-		h.audit(c, "install.revoke", "install_download", id, projectID, map[string]string{"reason": reason}, "denied", "not found")
-		c.Status(http.StatusNotFound)
-		return
-	}
-	if err != nil {
-		h.audit(c, "install.revoke", "install_download", id, projectID, map[string]string{"reason": reason}, "error", err.Error())
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "revoke install artifact"})
-		return
-	}
-	h.audit(c, "install.revoke", "install_download", id, projectID, map[string]string{"reason": reason}, "success", "")
-	c.Status(http.StatusNoContent)
-}
-
-// audit funnels into the unified activities log. Swallows errors —
-// losing an audit line is bad but not bad enough to fail the primary
-// flow.
-func (h *InstallTokensHandler) audit(c *gin.Context, action, targetType, targetID, projectID string, details interface{}, outcome, errText string) {
-	pid := projectID
-	RecordActivity(c, ActivityInput{
-		ProjectID:   &pid,
-		Category:    storage.CategoryAdmin,
-		Action:      action,
-		TargetType:  targetType,
-		TargetID:    targetID,
-		TargetLabel: targetID,
-		Outcome:     outcome,
-		Error:       errText,
-		Meta:        details,
+	_, err := h.ops.RevokeInstallArtifact.Do(c.Request.Context(), restCaller(c), &operations.InstallArtifactRequest{
+		Project: c.Param("pid"), DownloadID: c.Param("did"), Reason: c.Query("reason"),
 	})
+	writeRevoked(c, err, operations.ObjectInstallArtifact)
 }
 
 // RegisterV1InstallTokenRoutes mounts the admin surface. All routes are
-// RequireProjectRole(admin) — handing out install links is privileged.
+// behind authentication; the operations require hosts:enroll in the
+// project.
 func RegisterV1InstallTokenRoutes(engine *gin.Engine, h *InstallTokensHandler, rbac *RBAC) {
 	grp := engine.Group("/api/v1/projects/:pid/install-artifacts")
-	grp.Use(rbac.RequireAuth(), rbac.RequireProjectRole("pid", user.RoleAdmin))
+	grp.Use(rbac.RequireAuth())
 	{
 		grp.POST("", h.Issue)
 		grp.GET("", h.List)

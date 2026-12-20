@@ -1,20 +1,19 @@
 package api
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
-	"strings"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/WangYihang/Platypus/internal/authn"
+	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/link"
-	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/pki"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -32,13 +31,11 @@ import (
 // pinned at install. Enrollment therefore works through any
 // TLS-terminating proxy without trusting it.
 //
-// On the happy path, exactly one leaf cert lands in the DB per call.
-// The PAT is consumed atomically inside enrollment.RedeemEnrollmentToken;
-// cert issuance happens afterwards and has its own ACID boundary —
-// a cert issuance failure after PAT consumption is visible in the
-// audit log but the PAT stays consumed. Re-try yields a new
-// agent_id, which is what we want (stale aborted enrollments should
-// not allow reuse of the originally-assigned id).
+// The handler opens the request and authenticates the agent by its
+// token (authn.RedeemEnrollmentToken, which spends it); issuing the
+// certificate and recording the host is operations' enroll_agent,
+// called as that agent (#441). A failure after the token is spent
+// needs a new token; the retry gets a new agent id.
 type EnrollV2Handler struct {
 	enroll *enrollment.Service
 	pki    *pki.Service
@@ -46,25 +43,23 @@ type EnrollV2Handler struct {
 	// restricts the hostname bound into the request (nil = any).
 	keys      link.KeyResolver
 	allowHost func(string) bool
-	// db is optional; when set, the handler upserts a hosts row on
-	// every successful enrollment so the Web UI has something to
-	// render even before the agent opens its first link. Keeping it
-	// optional preserves the no-DB test paths in enroll_v2_test.go.
+	// db is optional; when set, enrolling records a hosts row so the
+	// Web UI has something to render even before the agent opens its
+	// first link.
 	db *storage.DB
 	// approvalPolicy decides whether a freshly-enrolled host enrolls
 	// straight to `approved` or has to wait for an admin click. Nil
 	// means "always require approval unless the PAT carried
 	// auto_approve" — this is the safer default for tests.
 	approvalPolicy ApprovalPolicy
+	ops            *operations.Service
 }
 
 // ApprovalPolicy is the abstraction the v2 enroll handler consults to
 // decide whether the global "require admin approval" toggle is on.
 // Production wires this to settings.Registry.EnrollmentRequireApproval;
 // tests can substitute a constant.
-type ApprovalPolicy interface {
-	EnrollmentRequireApproval() bool
-}
+type ApprovalPolicy = operations.ApprovalPolicy
 
 // maxEnrollRequestBytes caps the request body: a preamble plus one
 // Noise message. Anything larger is either a buggy client or a
@@ -72,7 +67,17 @@ type ApprovalPolicy interface {
 const maxEnrollRequestBytes = 64*1024 + 512
 
 func NewEnrollV2Handler(enroll *enrollment.Service, pkiSvc *pki.Service, keys link.KeyResolver) *EnrollV2Handler {
-	return &EnrollV2Handler{enroll: enroll, pki: pkiSvc, keys: keys}
+	h := &EnrollV2Handler{enroll: enroll, pki: pkiSvc, keys: keys}
+	h.ops = h.newOps()
+	return h
+}
+
+// newOps builds the operations with the handler's current settings.
+func (h *EnrollV2Handler) newOps() *operations.Service {
+	return operations.New(operations.Deps{
+		DB: h.db, Enrollment: h.enroll, PKI: h.pki,
+		AgentLinks: operations.AgentLinkDeps{Approval: h.approvalPolicy},
+	})
 }
 
 // WithAllowedHosts restricts the server hostnames agents may bind into
@@ -82,11 +87,12 @@ func (h *EnrollV2Handler) WithAllowedHosts(allow func(string) bool) *EnrollV2Han
 	return h
 }
 
-// WithDB attaches a storage handle so the handler can upsert a hosts
-// row on successful enrollment. Idempotent; passing nil disables the
-// upsert (tests that don't care about hosts just skip calling it).
+// WithDB attaches a storage handle so enrolling records a hosts row.
+// Idempotent; passing nil disables it (tests that don't care about
+// hosts just skip calling it).
 func (h *EnrollV2Handler) WithDB(db *storage.DB) *EnrollV2Handler {
 	h.db = db
+	h.ops = h.newOps()
 	return h
 }
 
@@ -96,6 +102,7 @@ func (h *EnrollV2Handler) WithDB(db *storage.DB) *EnrollV2Handler {
 // auto-approved). Wired in main.go to settings.Registry.
 func (h *EnrollV2Handler) WithApprovalPolicy(p ApprovalPolicy) *EnrollV2Handler {
 	h.approvalPolicy = p
+	h.ops = h.newOps()
 	return h
 }
 
@@ -175,8 +182,7 @@ func (h *EnrollV2Handler) openRequest(c *gin.Context) (*v2pb.EnrollRequest, *lin
 	return &req, sealer, nil
 }
 
-// enrollRequest redeems the PAT, issues the certificate and records
-// the host.
+// enrollRequest authenticates the agent by its PAT and enrolls it.
 func (h *EnrollV2Handler) enrollRequest(c *gin.Context, req *v2pb.EnrollRequest) (*v2pb.EnrollResponse, *enrollError) {
 	if req.Pat == "" {
 		return nil, enrollFail(http.StatusUnauthorized, "enroll: PAT required")
@@ -184,75 +190,37 @@ func (h *EnrollV2Handler) enrollRequest(c *gin.Context, req *v2pb.EnrollRequest)
 	if len(req.CsrPem) == 0 {
 		return nil, enrollFail(http.StatusBadRequest, "enroll: csr_pem required")
 	}
-
-	rctx := enrollment.RedeemContext{
-		ClientIP:  c.ClientIP(),
-		MachineID: req.MachineId,
-		Hostname:  req.Hostname,
-		// AgentPubKey deliberately empty: legacy cert-issuance via
-		// RedeemEnrollmentToken is skipped. We'll issue the cert explicitly from
-		// the CSR below so the leaf carries the URI SAN bindings and
-		// so the CSR signature is actually verified.
-	}
-	redeemed, err := h.enroll.RedeemEnrollmentToken(c.Request.Context(), req.Pat, rctx)
-	if err != nil {
-		return nil, enrollFail(http.StatusInternalServerError, "enroll: redeem PAT: %s", err)
-	}
-	if redeemed.Outcome != "success" {
+	// AgentPubKey stays empty: the certificate is issued from the CSR
+	// (enroll_agent), so the leaf carries the URI SAN bindings and the
+	// CSR signature is verified.
+	rctx := enrollment.RedeemContext{ClientIP: c.ClientIP(), MachineID: req.MachineId, Hostname: req.Hostname}
+	agent, redeemed, err := authn.RedeemEnrollmentToken(c.Request.Context(), h.enroll, req.Pat, rctx)
+	switch {
+	case errors.Is(err, authn.ErrEnrollmentRejected):
 		// "malformed" / "unknown" / "revoked" / "exhausted" / "expired"
 		// / "machine_mismatch". All of them map to 401.
 		return nil, enrollFail(http.StatusUnauthorized, "enroll: PAT rejected: %s", redeemed.Outcome)
+	case err != nil:
+		return nil, enrollFail(http.StatusInternalServerError, "enroll: redeem PAT: %s", err)
 	}
-
-	issued, err := h.pki.IssueAgentLeafFromCSR(c.Request.Context(), pki.CSRInput{
-		ProjectID: redeemed.ProjectID,
-		AgentID:   redeemed.AgentID,
-		CSRPEM:    req.CsrPem,
-		Reason:    "enroll",
-	})
+	caller := &operations.Caller{
+		Principal: authz.Principal{Agent: &agent},
+		Origin:    operations.OriginREST,
+		IP:        c.ClientIP(),
+		UserAgent: c.Request.UserAgent(),
+		RequestID: c.GetString("request_id"),
+	}
+	out, err := h.ops.EnrollAgent.Do(c.Request.Context(), caller, &operations.EnrollAgentRequest{Redeemed: redeemed, Enroll: req})
 	if err != nil {
-		// PAT has been consumed at this point; the operator must
-		// mint a new install token for this host to retry. We
-		// surface the error detail so the agent's log can help
-		// diagnose (e.g. wrong key algorithm, malformed CSR PEM).
-		log.Error("enroll: IssueAgentLeafFromCSR: agent=%s project=%s err=%v",
-			redeemed.AgentID, redeemed.ProjectID, err)
-		return nil, enrollFail(http.StatusInternalServerError, "enroll: issue cert: %s", err)
+		return nil, enrollFail(operations.HTTPStatus(err), "%s", err.Error())
 	}
-
-	// Persist a host row keyed on (project, agent_id) so the Web UI
-	// immediately sees the fresh machine's hardware / OS details.
-	// We swallow DB errors — a transient SQLite hiccup should not
-	// break enrollment; the next agent reconnect will retry the
-	// upsert via the link handler.
-	if h.db != nil {
-		if err := upsertHostFromEnroll(c.Request.Context(), h.db, redeemed, req, h.initialApproval(redeemed)); err != nil {
-			log.Warn("enroll: host upsert failed: agent=%s err=%v", redeemed.AgentID, err)
-		}
-	}
-
 	return &v2pb.EnrollResponse{
-		CertPem:         []byte(issued.CertPEM),
-		CaPem:           []byte(issued.CAPem),
+		CertPem:         []byte(out.Cert.CertPEM),
+		CaPem:           []byte(out.Cert.CAPem),
 		AgentId:         redeemed.AgentID,
 		ProjectId:       redeemed.ProjectID,
-		CertExpiresUnix: issued.NotAfter.Unix(),
+		CertExpiresUnix: out.Cert.NotAfter.Unix(),
 	}, nil
-}
-
-// initialApproval applies the approval policy:
-//   - PAT.auto_approve=true → host lands in `approved` regardless of policy.
-//   - global require_approval=false → host lands in `approved`.
-//   - otherwise (the safe default) → host lands in `pending`, and the
-//     link handler refuses the link until an admin clicks Approve.
-func (h *EnrollV2Handler) initialApproval(redeemed *enrollment.RedeemResult) storage.HostApprovalStatus {
-	if redeemed.AutoApprove {
-		return storage.HostApprovalApproved
-	}
-	if h.approvalPolicy != nil && !h.approvalPolicy.EnrollmentRequireApproval() {
-		return storage.HostApprovalApproved
-	}
-	return storage.HostApprovalPending
 }
 
 // RegisterV2AgentEnrollRoute wires the enroll endpoint. No auth
@@ -260,92 +228,4 @@ func (h *EnrollV2Handler) initialApproval(redeemed *enrollment.RedeemResult) sto
 // credential.
 func RegisterV2AgentEnrollRoute(engine *gin.Engine, h *EnrollV2Handler) {
 	engine.POST("/api/v1/agents/enroll", h.Enroll)
-}
-
-// upsertHostFromEnroll turns the agent's EnrollRequest into a
-// HostIdentity and pushes it through HostRepo.Upsert. The agent may
-// report a platform machine_id (/etc/machine-id on Linux, IOPlatform
-// UUID on macOS, MachineGuid on Windows) or a fallback "fp-…" hash;
-// we distinguish by the "fp-" prefix so the UI can still show a
-// "fingerprint fallback" badge on opaque hosts.
-func upsertHostFromEnroll(ctx context.Context, db *storage.DB, redeemed *enrollment.RedeemResult, req *v2pb.EnrollRequest, initialApproval storage.HostApprovalStatus) error {
-	host, err := upsertHostIdentity(ctx, db, redeemed, req, initialApproval)
-	if err != nil {
-		return err
-	}
-	// What the agent can run (#406). Absent on agents built before
-	// it, which stores NULL = legacy. Every SysInfo refresh rewrites
-	// it, so this only matters until the first reconnect.
-	if host.AgentID != "" {
-		if err := db.Hosts().SetAgentSupport(ctx, host.AgentID, advertisementFromProto(req.GetAgentSupport())); err != nil {
-			return fmt.Errorf("set agent support: %w", err)
-		}
-	}
-	// Stamp the operator's system-plugin allowlist onto the row so
-	// the link-handler reconciler can diff against it on every
-	// connect. Skip when no specs were carried (PAT minted
-	// directly, no install flow): the host gets the default bundled
-	// system plugins after reconcile.
-	if len(redeemed.PluginSpecs) > 0 {
-		if err := db.Hosts().SetPluginSpecs(ctx, host.ID, redeemed.PluginSpecs); err != nil {
-			return fmt.Errorf("set plugin specs: %w", err)
-		}
-	}
-	return nil
-}
-
-func upsertHostIdentity(ctx context.Context, db *storage.DB, redeemed *enrollment.RedeemResult, req *v2pb.EnrollRequest, initialApproval storage.HostApprovalStatus) (*storage.Host, error) {
-	reported := req.GetMachineId()
-	machineID := reported
-	fingerprint := reported
-	if strings.HasPrefix(reported, "fp-") {
-		machineID = "" // fallback: no stable platform id
-	}
-	if fingerprint == "" {
-		// Defend against an agent that sent neither — use the cert's
-		// agent id so we still get a unique row per enrollment.
-		fingerprint = "fp-agent-" + redeemed.AgentID
-	}
-
-	os := req.GetOs()
-	if os == "" {
-		// Older agents only send hostname; keep the column populated
-		// with the platform family so the UI doesn't show "—".
-		os = req.GetPlatform()
-	}
-
-	ident := &storage.HostIdentity{
-		ProjectID:       redeemed.ProjectID,
-		MachineID:       machineID,
-		Fingerprint:     fingerprint,
-		Hostname:        req.GetHostname(),
-		OS:              os,
-		SeenAt:          time.Now().UTC(),
-		AgentID:         redeemed.AgentID,
-		Arch:            req.GetArch(),
-		Platform:        req.GetPlatform(),
-		PlatformFamily:  req.GetPlatformFamily(),
-		PlatformVersion: req.GetPlatformVersion(),
-		KernelVersion:   req.GetKernelVersion(),
-		CPUModel:        req.GetCpuModel(),
-		NumCPU:          int(req.GetNumCpu()),
-		MemTotalBytes:   int64(req.GetMemTotal()),
-		CurrentUser:     req.GetCurrentUser(),
-		Timezone:        req.GetTimezone(),
-		PrimaryIP:       req.GetPrimaryIp(),
-		PrimaryMAC:      req.GetPrimaryMac(),
-		BootTimeUnix:    int64(req.GetBootTimeUnix()),
-		BuildVersion:    req.GetBuildVersion(),
-		BuildCommit:     req.GetBuildCommit(),
-		BuildDate:       req.GetBuildDate(),
-		ProtocolVersion: req.GetProtocolVersion(),
-		MachineType:     req.GetMachineType(),
-		ChassisType:     req.GetChassisType(),
-		ProductVendor:   req.GetProductVendor(),
-		ProductName:     req.GetProductName(),
-		BIOSVendor:      req.GetBiosVendor(),
-		BIOSVersion:     req.GetBiosVersion(),
-		InitialApproval: initialApproval,
-	}
-	return db.Hosts().Upsert(ctx, ident)
 }
