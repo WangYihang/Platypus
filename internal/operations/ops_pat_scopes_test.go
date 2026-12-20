@@ -9,8 +9,8 @@ import (
 // patCaller is base calling with a personal access token.
 func patCaller(base *Caller, mode authz.ScopeMode, origin Origin, scopes ...string) *Caller {
 	c := *base
-	c.Principal.Token, c.Principal.TokenID = true, "tok-1"
-	c.Principal.Scopes, c.Principal.ScopeMode = scopes, mode
+	c.Token, c.TokenID = true, "tok-1"
+	c.Scopes, c.ScopeMode = scopes, mode
 	c.Origin = origin
 	return &c
 }

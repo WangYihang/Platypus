@@ -96,12 +96,6 @@ var mandatorySystemPlugins = []string{
 	"com.platypus.sys-config-audit",
 }
 
-// pluginSyncTimeout caps how long the reconciliation goroutine runs.
-// Generous enough for ~20 plugin installs end-to-end (verify_sig +
-// extract + load) on a slow link, bounded so a wedged agent doesn't
-// keep an orphan goroutine alive indefinitely.
-const pluginSyncTimeout = 5 * time.Minute
-
 // systemPluginCatalog is the enumerate-once snapshot of a system
 // bundle: the latest staged version of each plugin, and the publisher
 // public key. It depends only on the bundle, which is fixed at boot,
