@@ -79,6 +79,13 @@ export interface Host {
     archived_by?: string;
     archived_reason?: string;
     approval_reason?: string;
+    // Identity conflict (migration 000062): set on a pending host
+    // whose agent reported the machine id or fingerprint
+    // (conflict_field) of another host (conflict_host_id) bound to a
+    // different agent. The admin approves it as a new host
+    // (approveHost) or lets it take that host over (replaceHost).
+    conflict_host_id?: string;
+    conflict_field?: "machine_id" | "fingerprint";
 
     // Latest security-scan summary, ridden onto the hosts list
     // response by a single batched query server-side. `null`
@@ -268,6 +275,23 @@ export async function approveHost(pid: string, hid: string, reason: string): Pro
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reason }),
+    });
+}
+
+// replaceHost decides an identity conflict for the pending host hid:
+// its agent takes over replaceHostID (the host it conflicts with),
+// which keeps its id, name and history; the pending row goes, and the
+// old agent's certificates are revoked.
+export async function replaceHost(
+    pid: string,
+    hid: string,
+    replaceHostID: string,
+    reason: string,
+): Promise<void> {
+    await authFetch(`/api/v1/projects/${pid}/hosts/${hid}/replace`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ replace_host_id: replaceHostID, reason }),
     });
 }
 

@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ApproveButton, PendingConflict } from "./fleet/cards/HostConflict";
 import {
     Table,
     TableBody,
@@ -182,6 +183,7 @@ function ApprovalRow({
         <TableRow>
             <TableCell style={{ fontWeight: 500 }}>
                 {host.hostname || <span style={{ color: palette.textMuted }}>—</span>}
+                <PendingConflict host={host} style={{ marginTop: 4, fontWeight: 400 }} />
             </TableCell>
             <TableCell>
                 {host.os || <span style={{ color: palette.textMuted }}>—</span>}
@@ -241,21 +243,13 @@ function ApprovalRow({
                         onChange={(e) => setReason(e.target.value)}
                         style={{ maxWidth: 220 }}
                     />
-                    <Button
-                        type="button"
-                        variant="default"
-                        size="sm"
+                    <ApproveButton
+                        host={host}
                         disabled={approving || rejecting}
-                        onClick={() => onApprove(reason.trim())}
-                        title="Allow this host to open a link and run RPCs"
-                    >
-                        {approving ? (
-                            <Loader2 className="size-3.5 animate-spin" />
-                        ) : (
-                            <CheckCircle2 className="size-3.5" />
-                        )}
-                        Approve
-                    </Button>
+                        approving={approving}
+                        onApprove={() => onApprove(reason.trim())}
+                        reason={reason.trim()}
+                    />
                     <Button
                         type="button"
                         variant="destructive"

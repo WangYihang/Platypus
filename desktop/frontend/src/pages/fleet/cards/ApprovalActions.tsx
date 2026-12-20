@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CheckCircle2, Loader2, ShieldX, XCircle } from "lucide-react";
+import { Loader2, ShieldX, XCircle } from "lucide-react";
 
 import Mono from "../../../components/Mono";
 import { palette, space } from "../../../layout/theme";
@@ -16,6 +16,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 
+import { ApproveButton } from "./HostConflict";
+
 interface Props {
     host: Host;
     approving: boolean;
@@ -30,7 +32,9 @@ interface Props {
 // Reject is wrapped in an AlertDialog because it forces a re-enroll
 // — same destructive-action pattern as the dedicated ApprovalsPage,
 // just inlined into the card for a one-click flow that doesn't
-// require a page change.
+// require a page change. A host whose agent claims another host's
+// identity (conflict_host_id) asks first: approve as a new host, or
+// replace the other host (ApproveButton).
 export default function ApprovalActions({
     host,
     approving,
@@ -57,22 +61,14 @@ export default function ApprovalActions({
                 borderTop: `1px dashed ${palette.warning}`,
             }}
         >
-            <Button
-                type="button"
-                size="sm"
+            <ApproveButton
+                host={host}
                 disabled={approving || rejecting}
-                onClick={onApprove}
-                title="Allow this host to open a link and run RPCs"
+                approving={approving}
+                onApprove={onApprove}
                 data-testid="host-card-approve"
                 style={{ flex: 1 }}
-            >
-                {approving ? (
-                    <Loader2 className="size-3.5 animate-spin" />
-                ) : (
-                    <CheckCircle2 className="size-3.5" />
-                )}
-                Approve
-            </Button>
+            />
             <Button
                 type="button"
                 variant="destructive"

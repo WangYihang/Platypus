@@ -10,6 +10,7 @@ import AgentUpgradeBadge from "../AgentUpgradeBadge";
 import { hostLastSeen, hostOnline } from "../../../lib/time";
 
 import ApprovalActions from "./ApprovalActions";
+import { PendingConflict } from "./HostConflict";
 import Dim from "./Dim";
 import SecurityBadge from "./SecurityBadge";
 import { MachineTypeIcon } from "./machineIcons";
@@ -199,6 +200,8 @@ export default function HostCard({
                 </span>
                 <span>{hostLastSeen(host)}</span>
             </div>
+
+            <PendingConflict host={host} style={{ marginTop: space[2] }} />
 
             {pending && (
                 <ApprovalActions
