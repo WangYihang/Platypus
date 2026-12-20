@@ -780,7 +780,6 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		Recorder:      transferRecorder,
 		Broadcaster:   notifyHub,
 		Cancels:       transferCancels,
-		Hosts:         db.Hosts(),
 		PreviewSigner: previewSigner,
 		Drain:         cl.dr,
 	})

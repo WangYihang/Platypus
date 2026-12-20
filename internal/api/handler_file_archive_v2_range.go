@@ -10,6 +10,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/operations"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -99,8 +100,7 @@ func parseSingleByteRange(h string) (byteRangeSpec, bool) {
 // dozens of rows for a single seek-heavy media preview.
 func serveFsReadRange(
 	c *gin.Context,
-	deps FileArchiveDeps,
-	sess *link.Session,
+	files *operations.HostFiles,
 	agentID, path string,
 	spec byteRangeSpec,
 ) {
@@ -109,7 +109,7 @@ func serveFsReadRange(
 	// is the FileReadResponse header. The agent ships the header as
 	// the first frame regardless of the data payload.
 	if spec.kind == rangeKindSuffix {
-		size, err := peekFsReadSize(sess, agentID, path)
+		size, err := peekFsReadSize(files, agentID, path)
 		if err != nil {
 			c.String(http.StatusBadGateway, "peek size: %s", err)
 			return
@@ -142,7 +142,7 @@ func serveFsReadRange(
 	meta, _ := proto.Marshal(&v2pb.FileReadRequest{
 		Path: path, Offset: offset, Length: length,
 	})
-	stream, err := sess.Open(v2pb.StreamType_STREAM_TYPE_FILE_READ, meta, "fs-read-range-"+agentID)
+	stream, err := files.Open(v2pb.StreamType_STREAM_TYPE_FILE_READ, meta, "fs-read-range-"+agentID)
 	if err != nil {
 		c.String(http.StatusBadGateway, "open stream: %s", err)
 		return
@@ -220,9 +220,9 @@ func serveFsReadRange(
 // translate to an absolute offset. We pass length=1 instead of 0 so
 // the agent doesn't stream the whole file when the caller will close
 // after the header.
-func peekFsReadSize(sess *link.Session, agentID, path string) (int64, error) {
+func peekFsReadSize(files *operations.HostFiles, agentID, path string) (int64, error) {
 	meta, _ := proto.Marshal(&v2pb.FileReadRequest{Path: path, Length: 1})
-	stream, err := sess.Open(v2pb.StreamType_STREAM_TYPE_FILE_READ, meta, "fs-read-peek-"+agentID)
+	stream, err := files.Open(v2pb.StreamType_STREAM_TYPE_FILE_READ, meta, "fs-read-peek-"+agentID)
 	if err != nil {
 		return 0, fmt.Errorf("open: %w", err)
 	}

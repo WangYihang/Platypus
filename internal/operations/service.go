@@ -23,6 +23,9 @@ type Deps struct {
 	// Limiter is the per-user RPC budget for RateLimited operations.
 	// Nil disables rate limiting.
 	Limiter Limiter
+	// Cancels tears down in-flight file transfers. Nil disables
+	// cancel_transfer.
+	Cancels TransferCanceler
 }
 
 // Service holds every registered operation. Construct it with New;
@@ -32,6 +35,7 @@ type Service struct {
 	links   *core.AgentLinkService
 	authz   *authz.Authorizer
 	limiter Limiter
+	cancels TransferCanceler
 	chain   []Interceptor
 	specs   []Spec
 
@@ -43,15 +47,34 @@ type Service struct {
 	FsList        *Op[FsListRequest, FsListResult]
 	FsRead        *Op[FsReadRequest, FsReadResult]
 	Exec          *Op[ExecRequest, ExecResult]
+
+	FsStat   *Op[FsStatRequest, FsStatResult]
+	FsRemove *Op[FsRemoveRequest, Done]
+	FsRename *Op[FsRenameRequest, Done]
+	FsMkdir  *Op[FsMkdirRequest, Done]
+	FsChmod  *Op[FsChmodRequest, Done]
+
+	FsDownload     *Op[HostFilesRequest, HostFiles]
+	FsArchive      *Op[HostFilesRequest, HostFiles]
+	FsScan         *Op[HostFilesRequest, HostFiles]
+	FsUpload       *Op[HostFilesRequest, HostFiles]
+	FsPreviewToken *Op[HostFilesRequest, HostGrant]
+
+	ListTransfers    *Op[ListTransfersRequest, ListTransfersResult]
+	ListAllTransfers *Op[ListAllTransfersRequest, ListTransfersResult]
+	CancelTransfer   *Op[CancelTransferRequest, Done]
 }
 
 // New registers every operation.
 func New(d Deps) *Service {
-	s := &Service{db: d.DB, links: d.Links, authz: authz.New(d.DB), limiter: d.Limiter}
+	s := &Service{db: d.DB, links: d.Links, authz: authz.New(d.DB), limiter: d.Limiter, cancels: d.Cancels}
 	s.chain = s.defaultChain()
 	s.registerProjects()
 	s.registerHosts()
 	s.registerFiles()
+	s.registerFileRPCs()
+	s.registerFileStreams()
+	s.registerTransfers()
 	s.registerExec()
 	return s
 }

@@ -35,7 +35,7 @@ import (
 // final row still records the actual bytes received.
 func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		sess, ok := lookupAgent(c, deps.Service)
+		files, ok := openHostFiles(c, deps.ops.FsUpload, restCaller(c), "")
 		if !ok {
 			return
 		}
@@ -54,7 +54,6 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 		}
 
 		projectID := c.Param("pid")
-		agentID := c.Param("agent_id")
 		userIDStr := ""
 		if claims, ok := ClaimsFromContext(c); ok && claims != nil {
 			userIDStr = claims.UserID
@@ -65,7 +64,7 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 		ft := &storage.FileTransfer{
 			ID:         transferID,
 			ProjectID:  projectID,
-			HostID:     resolveHostID(c.Request.Context(), deps, agentID),
+			HostID:     files.Host.ID,
 			UserID:     userIDStr,
 			Direction:  storage.TransferDirectionUpload,
 			Kind:       storage.TransferKindFile,
@@ -95,7 +94,7 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 			Append: appendMode,
 			Mkdirs: mkdirs,
 		})
-		stream, err := sess.Open(v2pb.StreamType_STREAM_TYPE_FILE_WRITE, meta,
+		stream, err := files.Open(v2pb.StreamType_STREAM_TYPE_FILE_WRITE, meta,
 			"fs-upload-"+transferID)
 		if err != nil {
 			finalizeUpload(deps, ft, storage.TransferStatusFailed, 0, err.Error(), dstPath)

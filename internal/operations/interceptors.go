@@ -75,10 +75,10 @@ func traceInterceptor(next Handler) Handler {
 func (s *Service) authorizeInterceptor(next Handler) Handler {
 	return func(ctx context.Context, c *Call) (any, error) {
 		if c.Request == nil {
-			return nil, Errorf(KindInvalidArgument, "missing request")
+			return nil, refuse(Errorf(KindInvalidArgument, "missing request"))
 		}
 		if err := s.authorize(ctx, c); err != nil {
-			return nil, err
+			return nil, refuse(err)
 		}
 		return next(ctx, c)
 	}
@@ -96,8 +96,14 @@ func (s *Service) authorize(ctx context.Context, c *Call) error {
 		if err := s.scopeHost(ctx, c, sc); err != nil {
 			return err
 		}
+	case sc.Transfer != "":
+		if err := s.scopeTransfer(ctx, c, sc); err != nil {
+			return err
+		}
 	case sc.Project != "":
 		c.Resource = authz.Resource{ProjectID: sc.Project}
+	case sc.Global:
+		c.Resource = authz.Resource{Global: true}
 	case sc.AllProjects:
 		ids, err := s.authz.VisibleProjects(ctx, p, action)
 		if err != nil {
@@ -121,7 +127,7 @@ func (s *Service) scopeHost(ctx context.Context, c *Call, sc Scope) error {
 		project = sc.Project
 	}
 	if project != "" {
-		err := s.authz.Authorize(ctx, &c.Caller.Principal, c.Spec.Action, authz.Resource{ProjectID: project})
+		err := s.authz.Authorize(ctx, &c.Caller.Principal, c.Spec.Action, authz.Resource{ProjectID: project, Path: sc.Path})
 		if err != nil {
 			return fromAuthz(err)
 		}
@@ -134,7 +140,30 @@ func (s *Service) scopeHost(ctx context.Context, c *Call, sc Scope) error {
 		project = host.ProjectID
 	}
 	c.Host = host
-	c.Resource = authz.Resource{ProjectID: project, Hosts: []authz.Host{{ID: host.ID, ProjectID: host.ProjectID}}}
+	c.Resource = authz.Resource{
+		ProjectID: project,
+		Hosts:     []authz.Host{{ID: host.ID, ProjectID: host.ProjectID, AgentID: host.AgentID}},
+		Path:      sc.Path,
+	}
+	return nil
+}
+
+// scopeTransfer resolves a transfer-scoped request into c.Transfer and
+// c.Resource. The project is authorized before the lookup, so a
+// caller without access learns nothing about its transfers; authz
+// then checks the transfer belongs to the project.
+func (s *Service) scopeTransfer(ctx context.Context, c *Call, sc Scope) error {
+	project := authz.Resource{ProjectID: sc.Project}
+	if err := s.authz.Authorize(ctx, &c.Caller.Principal, c.Spec.Action, project); err != nil {
+		return fromAuthz(err)
+	}
+	ft, err := s.transferByID(ctx, sc.Transfer)
+	if err != nil {
+		return err
+	}
+	c.Transfer = ft
+	project.Owned = []authz.Owned{{Kind: "transfer", ID: ft.ID, ProjectID: ft.ProjectID}}
+	c.Resource = project
 	return nil
 }
 
@@ -158,7 +187,7 @@ func auditInterceptor(next Handler) Handler {
 	return func(ctx context.Context, c *Call) (any, error) {
 		out, err := next(ctx, c)
 		a := c.Spec.Audit
-		if a == nil || (a.Reads && !c.Caller.Origin.auditsReads()) {
+		if a == nil || (a.Reads && !c.Caller.Origin.auditsReads()) || (a.FailuresOnly && err == nil) {
 			return out, err
 		}
 		activity.Record(auditRow(c, err))

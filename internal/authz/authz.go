@@ -41,6 +41,8 @@ const (
 	HostsRead     Action = "hosts:read"
 	HostsExec     Action = "hosts:exec"
 	FilesRead     Action = "files:read"
+	FilesWrite    Action = "files:write"
+	FilesDelete   Action = "files:delete"
 )
 
 // Principal is an authenticated subject as authz sees it.
@@ -59,6 +61,26 @@ type Principal struct {
 	// routes do not enforce them yet, and keep that behaviour.
 	EnforceScopes bool
 	Scopes        []string
+	// Grant, when set, stands in for a user: the principal is a
+	// verified capability for one resource (a signed preview URL) and
+	// may do exactly what the grant names, nothing else.
+	Grant *Grant
+}
+
+// Grant is a capability the adapter verified (e.g. the signature of a
+// preview URL). It allows Action on the host with agent AgentID in
+// ProjectID and, when Path is set, only on that path.
+type Grant struct {
+	Action    Action
+	ProjectID string
+	AgentID   string
+	Path      string
+}
+
+// authenticated reports whether p is a verified subject: a user or a
+// grant.
+func (p *Principal) authenticated() bool {
+	return p != nil && (p.UserID != "" || p.Grant != nil)
 }
 
 // IsGlobalAdmin reports whether the principal bypasses project
@@ -72,14 +94,35 @@ func (p *Principal) IsGlobalAdmin() bool {
 type Host struct {
 	ID        string
 	ProjectID string
+	AgentID   string
+}
+
+// Owned is a project-owned object named by a resource (a transfer, a
+// recording, a job): its kind, for the denial message, its id and the
+// project it belongs to.
+type Owned struct {
+	Kind      string
+	ID        string
+	ProjectID string
 }
 
 // Resource is what an action applies to. An empty ProjectID means a
-// global resource (only Authenticated is allowed on it today).
+// global resource: only Authenticated is allowed on it, unless Global
+// is set.
 type Resource struct {
 	ProjectID string
 	// Hosts must all belong to ProjectID.
 	Hosts []Host
+	// Owned objects must all belong to ProjectID; one that does not
+	// is "not found", so ids in other projects do not leak.
+	Owned []Owned
+	// Global marks a server-wide resource spanning every project
+	// (e.g. the admin transfer list): it needs a global role holding
+	// every permission of the builtin admin role.
+	Global bool
+	// Path is the file path the action reads, checked against a
+	// grant bound to one path.
+	Path string
 }
 
 // Errors returned by Authorize. Callers map them with errors.Is.
@@ -115,11 +158,14 @@ func New(db *storage.DB) *Authorizer { return &Authorizer{db: db} }
 // Authorize decides whether p may perform action on res. A nil error
 // is the only "yes"; everything else denies.
 func (a *Authorizer) Authorize(ctx context.Context, p *Principal, action Action, res Resource) error {
-	if p == nil || p.UserID == "" {
+	if !p.authenticated() {
 		return deny(ErrUnauthenticated, "unauthenticated")
 	}
 	if action == "" {
 		return deny(ErrForbidden, "no action declared")
+	}
+	if p.Grant != nil {
+		return grantAllows(p.Grant, action, res)
 	}
 	if action == Authenticated {
 		return nil
@@ -127,18 +173,71 @@ func (a *Authorizer) Authorize(ctx context.Context, p *Principal, action Action,
 	if err := CheckScope(p, action); err != nil {
 		return err
 	}
+	if res.Global {
+		return a.globalAllows(ctx, p)
+	}
 	if res.ProjectID == "" {
 		return deny(ErrForbidden, "%s needs a project", action)
 	}
 	if err := a.projectAllows(ctx, p, action, res.ProjectID); err != nil {
 		return err
 	}
+	return owns(res)
+}
+
+// owns applies the ownership rule: every host and object the resource
+// names belongs to its project. A host elsewhere is forbidden (the
+// REST routes name hosts by agent id, and have always answered "agent
+// not in project"); an object elsewhere is not found.
+func owns(res Resource) error {
 	for _, h := range res.Hosts {
 		if h.ProjectID != res.ProjectID {
-			return deny(ErrForbidden, "host not in project")
+			return deny(ErrForbidden, "agent not in project")
+		}
+	}
+	for _, o := range res.Owned {
+		if o.ProjectID != res.ProjectID {
+			return deny(ErrNotFound, "%s not found", o.Kind)
 		}
 	}
 	return nil
+}
+
+// globalAdminRole is the builtin role whose permissions a global
+// resource requires.
+const globalAdminRole = "admin"
+
+// globalAllows applies the rule for server-wide resources: the
+// principal's global role holds every permission of the builtin admin
+// role (the "permission superset" rule of RoleHasAllOf, so a custom
+// role with admin's full set passes too).
+func (a *Authorizer) globalAllows(ctx context.Context, p *Principal) error {
+	ok, err := RoleHasAllOf(ctx, a.db, string(p.Role), globalAdminRole)
+	if err != nil {
+		return fmt.Errorf("role lookup: %w", err)
+	}
+	if !ok {
+		return deny(ErrForbidden, "insufficient role")
+	}
+	return nil
+}
+
+// grantAllows decides for a grant principal: only the granted action,
+// only on the granted project, host and path, never on anything
+// global.
+func grantAllows(g *Grant, action Action, res Resource) error {
+	if action != g.Action || res.Global || res.ProjectID != g.ProjectID {
+		return deny(ErrForbidden, "grant does not cover this request")
+	}
+	if g.Path != "" && res.Path != g.Path {
+		return deny(ErrForbidden, "grant does not cover this request")
+	}
+	for _, h := range res.Hosts {
+		if h.AgentID != g.AgentID {
+			return deny(ErrForbidden, "grant does not cover this request")
+		}
+	}
+	return owns(res)
 }
 
 // CheckScope is the principal-only part of Authorize: a personal
@@ -146,8 +245,14 @@ func (a *Authorizer) Authorize(ctx context.Context, p *Principal, action Action,
 // any resource lookup so a token without the scope learns nothing
 // about resources.
 func CheckScope(p *Principal, action Action) error {
-	if p == nil || p.UserID == "" {
+	if !p.authenticated() {
 		return deny(ErrUnauthenticated, "unauthenticated")
+	}
+	if p.Grant != nil {
+		if action != p.Grant.Action {
+			return deny(ErrForbidden, "grant does not cover this request")
+		}
+		return nil
 	}
 	if action != Authenticated && p.EnforceScopes && !slices.Contains(p.Scopes, string(action)) {
 		return deny(ErrForbidden, "token lacks scope %s", action)
@@ -190,8 +295,14 @@ func (a *Authorizer) projectAllows(ctx context.Context, p *Principal, action Act
 // perform action, for operations that span projects (a list, a host
 // looked up by name). Same rules as Authorize.
 func (a *Authorizer) VisibleProjects(ctx context.Context, p *Principal, action Action) ([]string, error) {
-	if p == nil || p.UserID == "" {
+	if !p.authenticated() {
 		return nil, deny(ErrUnauthenticated, "unauthenticated")
+	}
+	if p.Grant != nil {
+		if action != p.Grant.Action {
+			return nil, nil
+		}
+		return []string{p.Grant.ProjectID}, nil
 	}
 	if p.EnforceScopes && action != Authenticated && !slices.Contains(p.Scopes, string(action)) {
 		return nil, nil

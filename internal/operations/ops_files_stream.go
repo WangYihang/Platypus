@@ -1,0 +1,123 @@
+package operations
+
+import (
+	"context"
+	"io"
+
+	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/storage"
+	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
+)
+
+// The streaming file routes (download, archive, scan, upload) keep
+// their streaming in the HTTP handler: a byte stream with progress
+// rows, cancel and Range support is transport work. What they need
+// from here is the decision and the resolution: may this caller do
+// this on this host, which host is it, is its agent connected. The
+// operations below answer exactly that and hand back a HostFiles
+// handle, which opens agent streams of the kinds the operation's
+// action allows and no other.
+
+// HostFilesRequest names the host a streaming file route acts on.
+type HostFilesRequest struct {
+	HostTarget
+	// Path is the file the request reads, when it names one: a
+	// grant bound to one path (a preview URL) covers only that path.
+	Path string `json:"-"`
+}
+
+func (r *HostFilesRequest) scope() Scope { return Scope{Host: &r.HostTarget, Path: r.Path} }
+
+// HostFiles is an authorized handle on one host's file streams.
+type HostFiles struct {
+	// Host is the resolved host; its ProjectID is the project the
+	// call was authorized on.
+	Host    *storage.Host
+	allowed map[v2pb.StreamType]bool
+	sess    *link.Session
+}
+
+// streamTypes are the agent streams each file action may open.
+var streamTypes = map[authz.Action][]v2pb.StreamType{
+	authz.FilesRead: {
+		v2pb.StreamType_STREAM_TYPE_FILE_READ,
+		v2pb.StreamType_STREAM_TYPE_FILE_SCAN,
+		v2pb.StreamType_STREAM_TYPE_FILE_ARCHIVE,
+	},
+	authz.FilesWrite: {v2pb.StreamType_STREAM_TYPE_FILE_WRITE},
+}
+
+// Open opens an agent stream of type typ on the handle's host. A type
+// the authorized action does not cover is refused.
+func (h *HostFiles) Open(typ v2pb.StreamType, meta []byte, tag string) (io.ReadWriteCloser, error) {
+	if !h.allowed[typ] {
+		return nil, Errorf(KindForbidden, "stream %s not covered by this operation", typ)
+	}
+	return h.sess.Open(typ, meta, tag)
+}
+
+// OpenContext is Open bound to ctx.
+func (h *HostFiles) OpenContext(ctx context.Context, typ v2pb.StreamType, meta []byte, tag string) (io.ReadWriteCloser, error) {
+	if !h.allowed[typ] {
+		return nil, Errorf(KindForbidden, "stream %s not covered by this operation", typ)
+	}
+	return h.sess.OpenContext(ctx, typ, meta, tag)
+}
+
+// HostGrant is the result of an operation that only authorizes and
+// resolves a host, for routes that act on it outside the agent link
+// (signing a preview URL).
+type HostGrant struct {
+	Host *storage.Host
+}
+
+// transferAudit records the refused and failed openings of a
+// streaming route; the transfer's own row records its outcome.
+func transferAudit(action string) *AuditSpec {
+	return &AuditSpec{Category: storage.CategoryFile, Action: action, FailuresOnly: true}
+}
+
+func (s *Service) registerFileStreams() {
+	s.FsDownload = define(s, Spec{
+		Name: "fs_download", Action: authz.FilesRead, Audit: transferAudit("download.file"),
+	}, s.hostFiles)
+	s.FsArchive = define(s, Spec{
+		Name: "fs_archive", Action: authz.FilesRead, Audit: transferAudit("download.archive"),
+	}, s.hostFiles)
+	s.FsScan = define(s, Spec{
+		Name: "fs_scan", Action: authz.FilesRead, Audit: transferAudit("file.scan"),
+	}, s.hostFiles)
+	s.FsUpload = define(s, Spec{
+		Name: "fs_upload", Action: authz.FilesWrite, SideEffect: Destructive,
+		Audit: transferAudit("upload.file"),
+	}, s.hostFiles)
+	s.FsPreviewToken = define(s, Spec{
+		Name: "fs_preview_token", Action: authz.FilesRead,
+	}, s.hostGrant)
+}
+
+// hostFiles returns the handle for the call's host, whose agent must
+// be connected.
+func (s *Service) hostFiles(_ context.Context, c *Call, _ *HostFilesRequest) (*HostFiles, error) {
+	agentID, err := needAgent(c)
+	if err != nil {
+		return nil, err
+	}
+	if s.links == nil {
+		return nil, Errorf(KindUnsupported, "agent links not configured")
+	}
+	sess, ok := s.links.Get(agentID)
+	if !ok {
+		return nil, Errorf(KindOffline, "agent %s not connected", agentID)
+	}
+	allowed := map[v2pb.StreamType]bool{}
+	for _, t := range streamTypes[c.Spec.Action] {
+		allowed[t] = true
+	}
+	return &HostFiles{Host: c.Host, allowed: allowed, sess: sess}, nil
+}
+
+func (s *Service) hostGrant(_ context.Context, c *Call, _ *HostFilesRequest) (*HostGrant, error) {
+	return &HostGrant{Host: c.Host}, nil
+}

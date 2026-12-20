@@ -22,8 +22,8 @@ import (
 	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
-	"github.com/WangYihang/Platypus/internal/user"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -54,14 +54,6 @@ type TransferRecorder interface {
 	Finish(ctx context.Context, id, status string, bytes, wireBytes int64, errMsg string, at time.Time) error
 }
 
-// HostLookup is the slim subset of *storage.HostRepo that the file
-// transfer handlers need: just the agent_id → host translation. We
-// take an interface (instead of the full repo) so tests can stub
-// with a 5-line fake; production wires `db.Hosts()`.
-type HostLookup interface {
-	GetByAgentID(ctx context.Context, agentID string) (*storage.Host, error)
-}
-
 // FileArchiveDeps is the set of collaborators
 // RegisterV2FileArchiveRoutes needs. Bundling them keeps the call
 // site readable as we add more (cancellation registry, ID
@@ -76,12 +68,6 @@ type FileArchiveDeps struct {
 	Activity    *activity.Recorder // optional; nil to skip audit logging
 	Cancels     *TransferCancelRegistry
 	IDGenerator func() string // optional; defaults to uuid.NewString
-	// Hosts resolves an agent_id to its host UUID so file_transfers
-	// rows hold the real host_id (matching the column's name) instead
-	// of the agent id. Optional: when nil, transfers fall back to
-	// storing the agent_id (legacy behaviour) so tests that don't
-	// care about host scoping aren't forced to seed a host repo.
-	Hosts HostLookup
 	// PreviewSigner mints + verifies the short-lived URL tokens that
 	// browser <video>/<audio>/pdf.js elements use to authenticate
 	// /fs/read without an Authorization header. Optional in tests
@@ -92,6 +78,10 @@ type FileArchiveDeps struct {
 	// grace ended is recorded as failed with drain.MovedMessage. Nil
 	// in tests.
 	Drain *drain.State
+
+	// ops authorizes each request and resolves its host (and so the
+	// file_transfers row's host_id); set by RegisterV2FileArchiveRoutes.
+	ops *operations.Service
 }
 
 // movedOutcome turns the outcome of a transfer cut by the end of the
@@ -153,6 +143,12 @@ type previewTokenResponse struct {
 // carries no user identity, only the resource).
 func v2FilePreviewTokenMint(deps FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		if _, err := deps.ops.FsPreviewToken.Do(c.Request.Context(), restCaller(c), &operations.HostFilesRequest{
+			HostTarget: restAgentTarget(c),
+		}); err != nil {
+			writeOpTextError(c, err)
+			return
+		}
 		if deps.PreviewSigner == nil {
 			c.AbortWithStatusJSON(http.StatusServiceUnavailable,
 				gin.H{"error": "preview signer not configured"})
@@ -219,53 +215,59 @@ func RegisterV2FileArchiveRoutes(engine *gin.Engine, deps FileArchiveDeps) {
 	if deps.Cancels == nil {
 		deps.Cancels = NewTransferCancelRegistry()
 	}
+	deps.ops = newRESTOperations(deps.RBAC, deps.Service, nil)
 	base := engine.Group("/api/v1/projects/:pid/agents/:agent_id")
 
 	// /fs/read is split off because of its dual auth path: the
 	// browser's <video src> / <audio src> / pdf.js URL fetch can't
 	// set an Authorization header, so the route must additionally
 	// accept a short-lived signed-URL token. RequireFsReadAuth
-	// branches on the presence of ?preview_token= and runs either
-	// the bearer chain (Bearer + project role + agent-in-project)
-	// or the token-verification chain inline. The other routes
-	// can't be reached from a browser-native element so they stay
-	// on the standard chain.
+	// branches on the presence of ?preview_token= and authenticates
+	// either the bearer or the token. The other routes can't be
+	// reached from a browser-native element so they stay on plain
+	// RequireAuth. Every route here is authorized by its operation
+	// (fs_download, fs_scan, fs_archive, fs_preview_token, fs_upload):
+	// viewer-tier reads, operator-tier upload.
 	fsRead := base.Group("")
 	fsRead.Use(deps.RBAC.RequireFsReadAuth(deps.PreviewSigner))
 	fsRead.GET("/fs/read", v2FileDownloadTracked(deps))
 
 	authed := base.Group("")
 	authed.Use(deps.RBAC.RequireAuth())
-
-	viewer := authed.Group("")
-	viewer.Use(
-		deps.RBAC.RequireProjectRole("pid", user.RoleViewer),
-		deps.RBAC.RequireAgentInProject("pid", "agent_id"),
-	)
-	viewer.POST("/fs/scan", v2FileScan(deps))
-	viewer.POST("/fs/archive", v2FileArchive(deps))
+	authed.POST("/fs/scan", v2FileScan(deps))
+	authed.POST("/fs/archive", v2FileArchive(deps))
 	// /fs/preview-token mints the signed URL the frontend then drops
 	// into <video src=...>. Bearer-only — anonymous mints would defeat
 	// the point of the token in the first place.
-	viewer.POST("/fs/preview-token", v2FilePreviewTokenMint(deps))
+	authed.POST("/fs/preview-token", v2FilePreviewTokenMint(deps))
+	// /fs/upload MUTATES the agent's filesystem. Same wire shape as
+	// /fs/write but threads a file_transfers row, progress ticks,
+	// audit log, and cancel-registry entry through the same plumbing
+	// the /fs/archive download path uses.
+	authed.PUT("/fs/upload", v2FileUploadTracked(deps))
+}
 
-	// /fs/upload is operator-tier — it MUTATES the agent's filesystem.
-	// Same wire shape as /fs/write but threads a file_transfers row,
-	// progress ticks, audit log, and cancel-registry entry through the
-	// same plumbing the /fs/archive download path uses.
-	operator := authed.Group("")
-	operator.Use(
-		deps.RBAC.RequireProjectRole("pid", user.RoleOperator),
-		deps.RBAC.RequireAgentInProject("pid", "agent_id"),
-	)
-	operator.PUT("/fs/upload", v2FileUploadTracked(deps))
+// openHostFiles runs op, one of the streaming file operations, for
+// the route's host. On failure it has written the response: a refusal
+// as the JSON body of the middleware it replaced, anything else (the
+// agent not connected) as text.
+func openHostFiles(c *gin.Context, op *operations.Op[operations.HostFilesRequest, operations.HostFiles], caller *operations.Caller, path string) (*operations.HostFiles, bool) {
+	files, err := op.Do(c.Request.Context(), caller, &operations.HostFilesRequest{
+		HostTarget: restAgentTarget(c),
+		Path:       path,
+	})
+	if err != nil {
+		writeOpTextError(c, err)
+		return nil, false
+	}
+	return files, true
 }
 
 // v2FileScan opens a STREAM_TYPE_FILE_SCAN stream and returns the
 // FileScanResponse as JSON.
 func v2FileScan(deps FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		sess, ok := lookupAgent(c, deps.Service)
+		files, ok := openHostFiles(c, deps.ops.FsScan, restCaller(c), "")
 		if !ok {
 			return
 		}
@@ -278,7 +280,7 @@ func v2FileScan(deps FileArchiveDeps) gin.HandlerFunc {
 			c.String(http.StatusBadRequest, "paths required")
 			return
 		}
-		resp, err := runScan(c.Request.Context(), sess, body)
+		resp, err := runScan(c.Request.Context(), files, body)
 		if err != nil {
 			c.String(http.StatusBadGateway, "scan: %s", err)
 			return
@@ -300,12 +302,12 @@ func v2FileScan(deps FileArchiveDeps) gin.HandlerFunc {
 	}
 }
 
-func runScan(ctx context.Context, sess *link.Session, body scanRequestBody) (*v2pb.FileScanResponse, error) {
+func runScan(ctx context.Context, files *operations.HostFiles, body scanRequestBody) (*v2pb.FileScanResponse, error) {
 	meta, _ := proto.Marshal(&v2pb.FileScanRequest{
 		Paths:          body.Paths,
 		FollowSymlinks: body.FollowSymlinks,
 	})
-	stream, err := sess.OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_FILE_SCAN, meta, "fs-scan")
+	stream, err := files.OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_FILE_SCAN, meta, "fs-scan")
 	if err != nil {
 		return nil, fmt.Errorf("open stream: %w", err)
 	}
@@ -330,7 +332,7 @@ func runScan(ctx context.Context, sess *link.Session, body scanRequestBody) (*v2
 //     broadcast a final WS event.
 func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		sess, ok := lookupAgent(c, deps.Service)
+		files, ok := openHostFiles(c, deps.ops.FsArchive, restCaller(c), "")
 		if !ok {
 			return
 		}
@@ -350,7 +352,6 @@ func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 		}
 
 		projectID := c.Param("pid")
-		agentID := c.Param("agent_id")
 		userIDStr := ""
 		if claims, ok := ClaimsFromContext(c); ok && claims != nil {
 			userIDStr = claims.UserID
@@ -364,7 +365,7 @@ func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 		// failure is non-fatal — the transfer just degrades to
 		// indeterminate progress until the chunks start arriving.
 		var totalBytes int64
-		if scanResp, err := runScan(c.Request.Context(), sess, scanRequestBody{
+		if scanResp, err := runScan(c.Request.Context(), files, scanRequestBody{
 			Paths: body.Paths, FollowSymlinks: body.FollowSymlinks,
 		}); err == nil && scanResp != nil && scanResp.Error == "" {
 			totalBytes = scanResp.TotalBytes
@@ -376,7 +377,7 @@ func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 		ft := &storage.FileTransfer{
 			ID:         transferID,
 			ProjectID:  projectID,
-			HostID:     resolveHostID(c.Request.Context(), deps, agentID),
+			HostID:     files.Host.ID,
 			UserID:     userIDStr,
 			Direction:  storage.TransferDirectionDownload,
 			Kind:       storage.TransferKindArchive,
@@ -404,7 +405,7 @@ func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 			FollowSymlinks:   body.FollowSymlinks,
 			CompressionLevel: body.CompressionLevel,
 		})
-		stream, err := sess.Open(v2pb.StreamType_STREAM_TYPE_FILE_ARCHIVE, meta, "fs-arch-"+transferID)
+		stream, err := files.Open(v2pb.StreamType_STREAM_TYPE_FILE_ARCHIVE, meta, "fs-arch-"+transferID)
 		if err != nil {
 			finalizeTransfer(deps, ft, storage.TransferStatusFailed, 0, 0, err.Error(), body.Paths)
 			c.String(http.StatusBadGateway, "open stream: %s", err)
@@ -616,11 +617,11 @@ func broadcastTransfer(deps FileArchiveDeps, ft *storage.FileTransfer, paths []s
 // contract still holds.
 func v2FileDownloadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		sess, ok := lookupAgent(c, deps.Service)
+		path := c.Query("path")
+		files, ok := openHostFiles(c, deps.ops.FsDownload, restGrantCaller(c), path)
 		if !ok {
 			return
 		}
-		path := c.Query("path")
 		if path == "" {
 			c.String(http.StatusBadRequest, "path query param required")
 			return
@@ -635,7 +636,7 @@ func v2FileDownloadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 		// still get bytes (the response just isn't ranged).
 		if rngHdr := c.GetHeader("Range"); rngHdr != "" {
 			if spec, ok := parseSingleByteRange(rngHdr); ok {
-				serveFsReadRange(c, deps, sess, c.Param("agent_id"), path, spec)
+				serveFsReadRange(c, files, c.Param("agent_id"), path, spec)
 				return
 			}
 		}
@@ -653,7 +654,7 @@ func v2FileDownloadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 		meta, _ := proto.Marshal(&v2pb.FileReadRequest{
 			Path: path, Offset: offset, Length: length,
 		})
-		stream, err := sess.Open(v2pb.StreamType_STREAM_TYPE_FILE_READ, meta,
+		stream, err := files.Open(v2pb.StreamType_STREAM_TYPE_FILE_READ, meta,
 			"fs-read-"+agentID)
 		if err != nil {
 			c.String(http.StatusBadGateway, "open stream: %s", err)
@@ -690,7 +691,7 @@ func v2FileDownloadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 			ft = &storage.FileTransfer{
 				ID:         transferID,
 				ProjectID:  projectID,
-				HostID:     resolveHostID(c.Request.Context(), deps, agentID),
+				HostID:     files.Host.ID,
 				UserID:     userIDStr,
 				Direction:  storage.TransferDirectionDownload,
 				Kind:       storage.TransferKindFile,
@@ -863,30 +864,6 @@ func resolveArchiveFormat(s string) (v2pb.ArchiveFormat, string, string, bool) {
 
 func extWithoutDot(s string) string {
 	return strings.TrimPrefix(s, ".")
-}
-
-// resolveHostID maps an agentID to its host UUID via the optional
-// HostLookup. file_transfers.host_id used to (incorrectly) hold the
-// agent_id, which broke the per-host filter on the API. With the
-// lookup wired in production this returns the real host UUID; when
-// the lookup isn't available (legacy callers, tests that don't care
-// about host scoping) we keep storing the agent_id so the column
-// stays non-empty.
-//
-// On lookup error we log and fall back to the agent_id rather than
-// 500'ing the download — a missing host row is recoverable later
-// and the operator's transfer shouldn't be aborted by a metadata
-// inconsistency.
-func resolveHostID(ctx context.Context, deps FileArchiveDeps, agentID string) string {
-	if deps.Hosts == nil {
-		return agentID
-	}
-	host, err := deps.Hosts.GetByAgentID(ctx, agentID)
-	if err != nil || host == nil {
-		log.Warn("file_transfer host_id resolve: agent_id=%s err=%v", agentID, err)
-		return agentID
-	}
-	return host.ID
 }
 
 func strPtr(s string) *string {

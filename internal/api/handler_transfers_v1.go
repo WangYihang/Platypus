@@ -7,14 +7,14 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
-	"github.com/WangYihang/Platypus/internal/user"
 )
 
 // TransferRoutesDeps bundles the collaborators the transfers REST
-// API needs. DB is read-only here (writes happen via the recorder
-// in the archive handler); Cancels lets us tear down in-flight
-// transfers.
+// API needs: DB backs the transfer operations (the archive handler
+// writes the rows through its recorder); Cancels lets us tear down
+// in-flight transfers.
 type TransferRoutesDeps struct {
 	DB      *storage.DB
 	RBAC    *RBAC
@@ -29,29 +29,24 @@ type TransferRoutesDeps struct {
 //	GET  /api/v1/transfers              (admin only — global)
 //
 // All read endpoints are viewer-tier; cancel is operator-tier
-// (mutating effect on an in-flight resource).
+// (mutating effect on an in-flight resource). The routes carry
+// authentication only: the transfer operations decide (#441).
 func RegisterV1TransferRoutes(engine *gin.Engine, deps TransferRoutesDeps) {
 	if deps.Cancels == nil {
 		deps.Cancels = NewTransferCancelRegistry()
 	}
+	db := deps.DB
+	if db == nil {
+		db = deps.RBAC.storage
+	}
+	ops := operations.New(operations.Deps{DB: db, Cancels: deps.Cancels})
 	auth := engine.Group("")
 	auth.Use(deps.RBAC.RequireAuth())
 
-	// Per-project + per-host listing.
-	proj := auth.Group("/api/v1/projects/:pid")
-	proj.Use(deps.RBAC.RequireProjectRole("pid", user.RoleViewer))
-	proj.GET("/transfers", listTransfers(deps, false))
-	proj.GET("/hosts/:hid/transfers", listTransfers(deps, true))
-
-	// Cancellation requires operator-tier on the project.
-	cancel := auth.Group("/api/v1/projects/:pid")
-	cancel.Use(deps.RBAC.RequireProjectRole("pid", user.RoleOperator))
-	cancel.POST("/transfers/:id/cancel", cancelTransfer(deps))
-
-	// Global (admin-only) listing.
-	admin := auth.Group("/api/v1")
-	admin.Use(deps.RBAC.RequireGlobalRole(user.RoleAdmin))
-	admin.GET("/transfers", listTransfers(deps, false))
+	auth.GET("/api/v1/projects/:pid/transfers", listTransfers(ops, false))
+	auth.GET("/api/v1/projects/:pid/hosts/:hid/transfers", listTransfers(ops, true))
+	auth.POST("/api/v1/projects/:pid/transfers/:id/cancel", cancelTransfer(ops))
+	auth.GET("/api/v1/transfers", listAllTransfers(ops))
 }
 
 // transferItem is the JSON shape surfaced via the REST API. The
@@ -98,59 +93,62 @@ func toTransferItem(ft *storage.FileTransfer) transferItem {
 	return out
 }
 
-func listTransfers(deps TransferRoutesDeps, perHost bool) gin.HandlerFunc {
+// transferFilter parses the list query: ?host_id= (or the :hid of a
+// per-host route), ?status=, ?limit= (ignored unless a positive
+// integer).
+func transferFilter(c *gin.Context, perHost bool) operations.TransferFilter {
+	f := operations.TransferFilter{HostID: c.Query("host_id"), Status: c.Query("status")}
+	if perHost {
+		f.HostID = c.Param("hid")
+	}
+	if n, err := strconv.Atoi(c.Query("limit")); err == nil && n > 0 {
+		f.Limit = n
+	}
+	return f
+}
+
+func listTransfers(ops *operations.Service, perHost bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		filter := storage.FileTransferFilter{
-			ProjectID: c.Param("pid"),
-		}
-		if perHost {
-			filter.HostID = c.Param("hid")
-		} else if hid := c.Query("host_id"); hid != "" {
-			filter.HostID = hid
-		}
-		if status := c.Query("status"); status != "" {
-			filter.Status = status
-		}
-		if limitStr := c.Query("limit"); limitStr != "" {
-			if n, err := strconv.Atoi(limitStr); err == nil && n > 0 {
-				filter.Limit = n
-			}
-		}
-		rows, err := deps.DB.FileTransfers().List(c.Request.Context(), filter)
-		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-			return
-		}
-		out := make([]transferItem, 0, len(rows))
-		for _, ft := range rows {
-			out = append(out, toTransferItem(ft))
-		}
-		c.JSON(http.StatusOK, gin.H{"items": out})
+		res, err := ops.ListTransfers.Do(c.Request.Context(), restCaller(c), &operations.ListTransfersRequest{
+			Project:        c.Param("pid"),
+			TransferFilter: transferFilter(c, perHost),
+		})
+		writeTransfers(c, res, err)
 	}
 }
 
-func cancelTransfer(deps TransferRoutesDeps) gin.HandlerFunc {
+func listAllTransfers(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		id := c.Param("id")
-		if id == "" {
-			c.String(http.StatusBadRequest, "id required")
-			return
-		}
-		// Sanity check: the transfer must exist for THIS project so
-		// callers can't cancel a transfer from another project they
-		// happen to know the ID of. (Cancellation alone is harmless,
-		// but we don't want to leak the existence of the row.)
-		ft, err := deps.DB.FileTransfers().Get(c.Request.Context(), id)
-		if err != nil || ft.ProjectID != c.Param("pid") {
-			c.JSON(http.StatusNotFound, gin.H{"error": "transfer not found"})
-			return
-		}
-		inFlight := ft.Status == storage.TransferStatusPending || ft.Status == storage.TransferStatusRunning
-		if !deps.Cancels.CancelAnywhere(id, inFlight) {
-			// Row exists but the in-flight goroutine is gone — most
-			// commonly the transfer already finished. Treat that as
-			// 404 too: nothing to cancel.
-			c.JSON(http.StatusNotFound, gin.H{"error": "no in-flight transfer to cancel"})
+		res, err := ops.ListAllTransfers.Do(c.Request.Context(), restCaller(c), &operations.ListAllTransfersRequest{
+			TransferFilter: transferFilter(c, false),
+		})
+		writeTransfers(c, res, err)
+	}
+}
+
+func writeTransfers(c *gin.Context, res *operations.ListTransfersResult, err error) {
+	if err != nil {
+		writeOpJSONError(c, err)
+		return
+	}
+	out := make([]transferItem, 0, len(res.Transfers))
+	for _, ft := range res.Transfers {
+		out = append(out, toTransferItem(ft))
+	}
+	c.JSON(http.StatusOK, gin.H{"items": out})
+}
+
+// cancelTransfer adapts POST .../transfers/:id/cancel to the
+// cancel_transfer operation: 202 when the cancel was delivered, 404
+// for a transfer of another project or one no longer in flight.
+func cancelTransfer(ops *operations.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		_, err := ops.CancelTransfer.Do(c.Request.Context(), restCaller(c), &operations.CancelTransferRequest{
+			Project:  c.Param("pid"),
+			Transfer: c.Param("id"),
+		})
+		if err != nil {
+			writeOpJSONError(c, err)
 			return
 		}
 		c.Status(http.StatusAccepted)

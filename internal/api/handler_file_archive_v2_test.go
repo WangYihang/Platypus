@@ -34,7 +34,6 @@ type archiveTestAgent struct {
 	fixture  *agentRouteFixture
 	cancels  *TransferCancelRegistry
 	recorder *FakeTransferRecorder
-	hosts    *fakeHostLookup // nil unless a test seeds host rows
 }
 
 // FakeTransferRecorder swaps in for the production recorder during
@@ -203,30 +202,7 @@ func (a *archiveTestAgent) registerArchiveRoutes(r *gin.Engine) {
 		Cancels:     a.cancels,
 		IDGenerator: func() string { return "ft-test-1" },
 	}
-	// Assigning a typed-nil *fakeHostLookup directly to the
-	// HostLookup interface yields a non-nil interface value, so
-	// resolveHostID's `deps.Hosts == nil` check would miss and we'd
-	// dereference the nil pointer. Only attach the lookup when the
-	// test seeded one.
-	if a.hosts != nil {
-		deps.Hosts = a.hosts
-	}
 	RegisterV2FileArchiveRoutes(r, deps)
-}
-
-// fakeHostLookup is the in-memory stub of HostLookup. Tests that
-// care about the agent_id → host_id translation seed it via
-// archiveTestAgent.hosts; tests that don't leave it nil so the
-// handler falls back to the legacy "store agent_id" branch.
-type fakeHostLookup struct {
-	byAgentID map[string]*storage.Host
-}
-
-func (f *fakeHostLookup) GetByAgentID(_ context.Context, agentID string) (*storage.Host, error) {
-	if h, ok := f.byAgentID[agentID]; ok {
-		return h, nil
-	}
-	return nil, nil
 }
 
 func (a *archiveTestAgent) authedPost(t *testing.T, srvURL, suffix string, body any) *http.Response {
@@ -587,11 +563,7 @@ func TestFileV2_ArchiveStoresRealHostID(t *testing.T) {
 			_ = link.WriteFrame(stream, &v2pb.FileChunk{Data: []byte("hello"), Eof: true})
 		},
 	)
-	a.hosts = &fakeHostLookup{
-		byAgentID: map[string]*storage.Host{
-			"agent-arch-host-id": {ID: "host-uuid-archive"},
-		},
-	}
+	hostID := a.fixture.HostID(t)
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	a.registerArchiveRoutes(r)
@@ -611,8 +583,8 @@ func TestFileV2_ArchiveStoresRealHostID(t *testing.T) {
 	if len(created) != 1 {
 		t.Fatalf("created = %d; want 1", len(created))
 	}
-	if created[0].HostID != "host-uuid-archive" {
-		t.Errorf("host_id = %q; want %q", created[0].HostID, "host-uuid-archive")
+	if created[0].HostID != hostID {
+		t.Errorf("host_id = %q; want %q", created[0].HostID, hostID)
 	}
 }
 
@@ -623,11 +595,7 @@ func TestFileV2_ArchiveStoresRealHostID(t *testing.T) {
 func TestFileV2_DownloadStoresRealHostID(t *testing.T) {
 	want := []byte("contents")
 	a := setupArchiveAgentWithRead(t, "agent-host-id", want)
-	a.hosts = &fakeHostLookup{
-		byAgentID: map[string]*storage.Host{
-			"agent-host-id": {ID: "host-uuid-9001"},
-		},
-	}
+	hostID := a.fixture.HostID(t)
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	a.registerArchiveRoutes(r)
@@ -650,9 +618,9 @@ func TestFileV2_DownloadStoresRealHostID(t *testing.T) {
 	if len(created) != 1 {
 		t.Fatalf("created = %d; want 1", len(created))
 	}
-	if created[0].HostID != "host-uuid-9001" {
+	if created[0].HostID != hostID || hostID == a.fixture.AgentID {
 		t.Errorf("host_id = %q; want %q (the host UUID, not the agent id)",
-			created[0].HostID, "host-uuid-9001")
+			created[0].HostID, hostID)
 	}
 }
 

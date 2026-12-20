@@ -47,6 +47,19 @@ func (s *Service) hostByID(ctx context.Context, id, project string) (*storage.Ho
 	return h, nil
 }
 
+// transferByID looks up a file transfer. Whether it belongs to the
+// caller's project is authz's decision, not this lookup's.
+func (s *Service) transferByID(ctx context.Context, id string) (*storage.FileTransfer, error) {
+	ft, err := s.db.FileTransfers().Get(ctx, id)
+	if errors.Is(err, storage.ErrNotFound) {
+		return nil, Errorf(KindNotFound, "transfer not found")
+	}
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "transfer lookup", Err: err}
+	}
+	return ft, nil
+}
+
 // hostByAgentID mirrors RBAC.RequireAgentInProject: an unknown agent
 // is "not found" for a global admin and "not in project" for anyone
 // else, so agent ids do not leak. A host in another project is

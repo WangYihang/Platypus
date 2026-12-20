@@ -30,6 +30,10 @@ type AuditSpec struct {
 	// Reads marks a metadata read: recorded only for origins that
 	// audit reads (see Origin.auditsReads).
 	Reads bool
+	// FailuresOnly records refused and failed calls only. For the
+	// operations that open a file transfer, whose outcome the
+	// transfer's own activity row records when it finishes.
+	FailuresOnly bool
 }
 
 // Spec declares an operation. Every field but RateLimited and Audit is
@@ -58,6 +62,16 @@ type Scope struct {
 	// AllProjects: the operation spans every project the caller may
 	// act on; the interceptor fills Call.Projects with them.
 	AllProjects bool
+	// Global: the operation acts on a server-wide resource that spans
+	// every project, unfiltered (authz.Resource.Global).
+	Global bool
+	// Transfer is a file transfer id in Project; the interceptor
+	// resolves it into Call.Transfer and authz checks it belongs to
+	// Project.
+	Transfer string
+	// Path is the file path a host-scoped read names, for grants bound
+	// to one path.
+	Path string
 }
 
 // Scoped is implemented by every request type: it names the resource
@@ -74,6 +88,7 @@ type Call struct {
 	// Set by the authorize interceptor.
 	Resource authz.Resource
 	Host     *storage.Host
+	Transfer *storage.FileTransfer
 	Projects []string
 	// Meta is the activity row's meta; Run adds to it.
 	Meta  map[string]any
@@ -131,7 +146,7 @@ func (o *Op[Req, Res]) Spec() Spec { return o.spec }
 // Do runs the operation for caller through the full chain.
 func (o *Op[Req, Res]) Do(ctx context.Context, caller *Caller, req *Req) (*Res, error) {
 	if caller == nil {
-		return nil, Errorf(KindUnauthenticated, "unauthenticated")
+		return nil, refuse(Errorf(KindUnauthenticated, "unauthenticated"))
 	}
 	if req == nil {
 		req = new(Req)

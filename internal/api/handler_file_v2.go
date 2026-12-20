@@ -8,7 +8,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/link"
-	"github.com/WangYihang/Platypus/internal/user"
+	"github.com/WangYihang/Platypus/internal/operations"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -23,27 +23,23 @@ const fileUploadChunkSize = 256 * 1024
 // so single-file downloads share the same file_transfers tracking
 // (row + WS progress + cancel) the archive download path uses.
 //
-// fs/write is operator-tier (a mutation). RequireAgentInProject
-// prevents cross-project pivots via a forged agent_id under a
-// project the caller is a member of.
+// fs/write is operator-tier (a mutation): the fs_upload operation
+// decides, including that the agent belongs to the project, so a
+// forged agent_id under a project the caller is a member of cannot
+// pivot into another project.
 func RegisterV2FileRoutes(engine *gin.Engine, svc *core.AgentLinkService, rbac *RBAC) {
+	ops := newRESTOperations(rbac, svc, nil)
 	base := engine.Group("/api/v1/projects/:pid/agents/:agent_id")
 	base.Use(rbac.RequireAuth())
-
-	operator := base.Group("")
-	operator.Use(
-		rbac.RequireProjectRole("pid", user.RoleOperator),
-		rbac.RequireAgentInProject("pid", "agent_id"),
-	)
-	operator.PUT("/fs/write", v2FileUpload(svc))
+	base.PUT("/fs/write", v2FileUpload(ops))
 }
 
 // v2FileUpload streams the request body to the agent as FileChunk
 // frames. Request body can be any size — reads happen in
 // fileUploadChunkSize-sized blocks.
-func v2FileUpload(svc *core.AgentLinkService) gin.HandlerFunc {
+func v2FileUpload(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		sess, ok := lookupAgent(c, svc)
+		files, ok := openHostFiles(c, ops.FsUpload, restCaller(c), "")
 		if !ok {
 			return
 		}
@@ -58,7 +54,7 @@ func v2FileUpload(svc *core.AgentLinkService) gin.HandlerFunc {
 			Append: c.Query("append") == "true",
 			Mkdirs: c.Query("mkdirs") == "true",
 		})
-		stream, err := sess.Open(v2pb.StreamType_STREAM_TYPE_FILE_WRITE, meta,
+		stream, err := files.Open(v2pb.StreamType_STREAM_TYPE_FILE_WRITE, meta,
 			"fs-write-"+c.Param("agent_id"))
 		if err != nil {
 			c.String(http.StatusBadGateway, "open stream: %s", err)
@@ -108,25 +104,4 @@ func v2FileUpload(svc *core.AgentLinkService) gin.HandlerFunc {
 		}
 		c.JSON(http.StatusOK, gin.H{"bytes_written": res.BytesWritten})
 	}
-}
-
-// lookupAgent pulls agent_id from the gin context, fetches its
-// session, and writes the appropriate HTTP error on miss. Returns
-// (session, true) on success; caller proceeds. On false it's
-// already written the response — caller returns immediately.
-//
-// Cross-project access is prevented upstream by RequireAgentInProject;
-// this function only checks live presence in AgentLinkService.
-func lookupAgent(c *gin.Context, svc *core.AgentLinkService) (*link.Session, bool) {
-	agentID := c.Param("agent_id")
-	if agentID == "" {
-		c.String(http.StatusBadRequest, "agent_id required")
-		return nil, false
-	}
-	sess, ok := svc.Get(agentID)
-	if !ok {
-		c.String(http.StatusNotFound, "agent %s not connected", agentID)
-		return nil, false
-	}
-	return sess, true
 }

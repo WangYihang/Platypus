@@ -54,6 +54,9 @@ type Error struct {
 	Kind Kind
 	Msg  string
 	Err  error
+	// refused marks an error from before the operation ran:
+	// authentication, authorization or the resolution of the resource.
+	refused bool
 }
 
 func (e *Error) Error() string { return e.Msg }
@@ -101,6 +104,27 @@ func HTTPStatus(err error) int {
 	default:
 		return http.StatusInternalServerError
 	}
+}
+
+// Refused reports whether err refused the call before the operation
+// ran: no caller, a denial, or a resource that could not be resolved.
+// HTTP adapters answer these the way the route middleware they
+// replace did (a JSON {"error": ...} body), whatever body the route
+// uses for its other errors.
+func Refused(err error) bool {
+	var e *Error
+	return errors.As(err, &e) && e.refused
+}
+
+// refuse marks err as a refusal (see Refused).
+func refuse(err error) error {
+	var e *Error
+	if !errors.As(err, &e) {
+		e = &Error{Kind: KindInternal, Msg: err.Error(), Err: err}
+	}
+	cp := *e
+	cp.refused = true
+	return &cp
 }
 
 // fromAuthz turns an authz denial into an *Error.

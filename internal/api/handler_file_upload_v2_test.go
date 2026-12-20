@@ -41,7 +41,6 @@ type uploadTestAgent struct {
 	fixture  *agentRouteFixture
 	cancels  *TransferCancelRegistry
 	recorder *FakeTransferRecorder
-	hosts    *fakeHostLookup // nil unless a test seeds host rows
 }
 
 func setupUploadAgent(
@@ -105,9 +104,6 @@ func (a *uploadTestAgent) registerRoutes(r *gin.Engine) {
 		Broadcaster: nil,
 		Cancels:     a.cancels,
 		IDGenerator: func() string { return "ft-up-1" },
-	}
-	if a.hosts != nil {
-		deps.Hosts = a.hosts
 	}
 	RegisterV2FileArchiveRoutes(r, deps)
 }
@@ -327,11 +323,7 @@ func TestFileV2_UploadStoresRealHostID(t *testing.T) {
 			_ = link.WriteFrame(stream, &v2pb.FileWriteResult{BytesWritten: 4})
 		},
 	)
-	a.hosts = &fakeHostLookup{
-		byAgentID: map[string]*storage.Host{
-			"agent-up-host-id": {ID: "host-uuid-upload"},
-		},
-	}
+	hostID := a.fixture.HostID(t)
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	a.registerRoutes(r)
@@ -348,8 +340,8 @@ func TestFileV2_UploadStoresRealHostID(t *testing.T) {
 	if len(created) != 1 {
 		t.Fatalf("created = %d; want 1", len(created))
 	}
-	if created[0].HostID != "host-uuid-upload" {
-		t.Errorf("host_id = %q; want %q", created[0].HostID, "host-uuid-upload")
+	if created[0].HostID != hostID || hostID == a.fixture.AgentID {
+		t.Errorf("host_id = %q; want %q", created[0].HostID, hostID)
 	}
 }
 

@@ -3,10 +3,8 @@ package api
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -39,21 +37,16 @@ type rpcAuditMeta struct {
 // logRPCHandler to the audit category/action recorded for that
 // endpoint. Keeping this in one place means a new RPC method only
 // has to (a) add a route, (b) add an entry here. Methods served by
-// the operation layer (list_dir, exec) are absent: the operation
-// records their row itself, for every transport.
+// the operation layer (the file methods, exec) are absent: the
+// operation records their row itself, for every transport.
 var rpcAuditTable = map[string]rpcAuditMeta{
-	"stat":     {storage.CategoryFile, "file.stat"},
-	"delete":   {storage.CategoryFile, "file.delete"},
-	"rename":   {storage.CategoryFile, "file.rename"},
-	"mkdir":    {storage.CategoryFile, "file.mkdir"},
-	"chmod":    {storage.CategoryFile, "file.chmod"},
 	"sys_info": {storage.CategoryAgent, "agent.sysinfo"},
 }
 
 // RegisterV2AgentRPCRoutes wires the one-shot RPC endpoints into
 // the Gin engine. Each route is a thin adapter: parse query/body
-// into the matching RpcRequest oneof, call core.CallAgentRPC,
-// serialise the RpcResponse back as JSON.
+// into the matching RpcRequest oneof, call the agent, serialise the
+// RpcResponse back as JSON.
 //
 // Semantics are uniform across the set:
 //   - Missing agent id   → 404
@@ -61,26 +54,27 @@ var rpcAuditTable = map[string]rpcAuditMeta{
 //   - RPC not implemented by this agent build → 501 with "unsupported"
 //
 // URL shapes are project-scoped: every endpoint is mounted under
-// /api/v1/projects/:pid/agents/:agent_id/... so the existing
-// project-RBAC middleware (RequireProjectRole) enforces who may even
-// reach the agent. RequireAgentInProject closes the cross-project
-// pivot vector by verifying the agent actually belongs to :pid.
+// /api/v1/projects/:pid/agents/:agent_id/... . The file routes are
+// authorized by their operations (registerV2FileRPCRoutes); /sys and
+// /exec still carry the project-RBAC middleware (RequireProjectRole),
+// and RequireAgentInProject closes the cross-project pivot vector by
+// verifying the agent actually belongs to :pid.
 //
 // The viewer/operator split mirrors the action's blast radius: read
 // ops (list, stat, sys) require viewer; mutations (delete, rename,
 // mkdir, chmod, exec) require operator.
 func RegisterV2AgentRPCRoutes(engine *gin.Engine, svc *core.AgentLinkService, rbac *RBAC) {
-	ops := operations.New(operations.Deps{DB: rbac.storage, Links: svc, Limiter: rbac.RPCThrottle()})
+	ops := newRESTOperations(rbac, svc, nil)
 	base := engine.Group("/api/v1/projects/:pid/agents/:agent_id")
 	base.Use(rbac.RequireAuth())
+
+	registerV2FileRPCRoutes(base.Group(""), ops, rbac)
 
 	viewer := base.Group("")
 	viewer.Use(
 		rbac.RequireProjectRole("pid", user.RoleViewer),
 		rbac.RequireAgentInProject("pid", "agent_id"),
 	)
-	viewer.GET("/fs/list", logRPCHandler("list_dir", v2RPCListDir(ops)))
-	viewer.GET("/fs/stat", logRPCHandler("stat", v2RPCStat(svc)))
 	viewer.GET("/sys", logRPCHandler("sys_info", v2RPCSysInfo(svc)))
 
 	operator := base.Group("")
@@ -94,10 +88,6 @@ func RegisterV2AgentRPCRoutes(engine *gin.Engine, svc *core.AgentLinkService, rb
 		// normal interactive use through.
 		rbac.RequireRPCRateLimit(),
 	)
-	operator.DELETE("/fs/remove", logRPCHandler("delete", v2RPCDelete(svc)))
-	operator.POST("/fs/rename", logRPCHandler("rename", v2RPCRename(svc)))
-	operator.POST("/fs/mkdir", logRPCHandler("mkdir", v2RPCMkdir(svc)))
-	operator.PATCH("/fs/mode", logRPCHandler("chmod", v2RPCChmod(svc)))
 	operator.POST("/exec", logRPCHandler("exec", v2RPCExec(ops)))
 }
 
@@ -210,297 +200,11 @@ func callOrAbort(c *gin.Context, svc *core.AgentLinkService, req *v2pb.RpcReques
 	return resp
 }
 
-// The list_dir limits and error prefixes live with the fs_list
-// operation; these aliases keep the handler's names.
-const (
-	listDirAgentPageMax       = operations.ListDirAgentPageMax
-	listDirCannotBrowsePrefix = operations.ListDirCannotBrowsePrefix
-	listDirCannotPagePrefix   = operations.ListDirCannotPagePrefix
-)
-
-// listDirSorts are the accepted ?sort= values.
-var listDirSorts = map[string]bool{"": true, "name": true, "size": true, "mtime": true, "mode": true, "type": true}
-
-// listDirResponseJSON is the /fs/list body.
-//
-//   - entries: this page, in the agent's order (name order for agents
-//     that page; the requested sort for browse pages).
-//   - next_cursor: pass back as ?cursor= for the next page; absent on
-//     the last page and from agents that cannot page.
-//   - paged: the agent honoured cursor/limit. False for older agents,
-//     which return one page and ignore ?cursor=.
-//   - complete: the listing provably reached the end of the directory.
-//     False when there is a next_cursor, and when a non-paging agent
-//     returned exactly listDirAgentPageMax entries (it may have cut the
-//     directory there). On browse pages: no page follows this one.
-//
-// Browse snapshots (#414), on requests with ?browse=1 or any of
-// ?snapshot= ?offset= ?sort= ?q=:
-//
-//   - browse: the agent served the page from a browse snapshot, so
-//     sort, q, hide_hidden and offset were applied over the whole
-//     directory. False from agents without snapshots; the page is
-//     then a plain first page and the browse fields below are absent.
-//   - snapshot: pass back as ?snapshot= for further pages of the same
-//     point-in-time view.
-//   - total / dir_total: entries matching q (and hide_hidden) / in
-//     the directory; absent when too_large.
-//   - offset, has_more: where this page starts, whether more follow.
-//   - taken_at: when the snapshot was read (RFC 3339).
-//   - too_large: the directory is over the agent's snapshot caps; the
-//     page is in filesystem order, unsorted and unfiltered. Continue
-//     with ?fs_order=1&offset=.
-type listDirResponseJSON struct {
-	Entries    []*RestFileEntry `json:"entries"`
-	NextCursor string           `json:"next_cursor,omitempty"`
-	Paged      bool             `json:"paged"`
-	Complete   bool             `json:"complete"`
-
-	Browse   bool    `json:"browse"`
-	Snapshot string  `json:"snapshot,omitempty"`
-	Total    *uint64 `json:"total,omitempty"`
-	DirTotal *uint64 `json:"dir_total,omitempty"`
-	Offset   uint64  `json:"offset,omitempty"`
-	HasMore  bool    `json:"has_more,omitempty"`
-	TakenAt  string  `json:"taken_at,omitempty"`
-	TooLarge bool    `json:"too_large,omitempty"`
-}
-
-// listDirQuery is a parsed /fs/list query.
-type listDirQuery struct {
-	req *v2pb.ListDirRequest
-	// needsSnapshot: only an agent that serves browse snapshots can
-	// answer this request correctly (a later page, or fs-order paging).
-	needsSnapshot bool
-}
-
-func queryUint(c *gin.Context, key string, bits int) (uint64, error) {
-	s := c.Query(key)
-	if s == "" {
-		return 0, nil
-	}
-	n, err := strconv.ParseUint(s, 10, bits)
-	if err != nil {
-		return 0, fmt.Errorf("invalid %s %q", key, s)
-	}
-	return n, nil
-}
-
-// isBrowseQuery reports whether the request asks for a browse page.
-func isBrowseQuery(c *gin.Context) bool {
-	if queryBool(c, "browse") {
-		return true
-	}
-	for _, k := range []string{"snapshot", "offset", "sort", "q"} {
-		if _, ok := c.GetQuery(k); ok {
-			return true
-		}
-	}
-	return false
-}
-
-func parseListDirQuery(c *gin.Context) (listDirQuery, error) {
-	limit, err := queryUint(c, "limit", 32)
-	if err != nil {
-		return listDirQuery{}, err
-	}
-	req := &v2pb.ListDirRequest{Path: c.Query("path"), Cursor: c.Query("cursor"), Limit: uint32(limit)}
-	if !isBrowseQuery(c) {
-		return listDirQuery{req: req}, nil
-	}
-	offset, err := queryUint(c, "offset", 64)
-	if err != nil {
-		return listDirQuery{}, err
-	}
-	if !listDirSorts[c.Query("sort")] {
-		return listDirQuery{}, fmt.Errorf("invalid sort %q", c.Query("sort"))
-	}
-	req.Cursor = ""
-	req.Browse = true
-	req.Snapshot = c.Query("snapshot")
-	req.Offset = offset
-	req.Sort = c.Query("sort")
-	req.Desc = queryBool(c, "desc")
-	req.DirsFirst = queryBool(c, "dirs_first")
-	req.HideHidden = queryBool(c, "hide_hidden")
-	req.Filter = c.Query("q")
-	req.FsOrder = queryBool(c, "fs_order")
-	return listDirQuery{req: req, needsSnapshot: req.Snapshot != "" || offset > 0 || req.FsOrder}, nil
-}
-
-// v2RPCListDir adapts GET /fs/list to the fs_list operation.
-func v2RPCListDir(ops *operations.Service) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		q, err := parseListDirQuery(c)
-		if err != nil {
-			c.String(http.StatusBadRequest, "%s", err)
-			return
-		}
-		res, err := ops.FsList.Do(c.Request.Context(), restCaller(c), &operations.FsListRequest{
-			HostTarget:    restAgentTarget(c),
-			Dir:           q.req,
-			NeedsSnapshot: q.needsSnapshot,
-		})
-		if err != nil {
-			writeRPCOpError(c, err)
-			return
-		}
-		c.JSON(http.StatusOK, listDirReplyBody(res.Reply))
-	}
-}
-
 // writeRPCOpError writes an operation error the way the agent RPC
-// routes always have: the status from operations.HTTPStatus and the
-// message as text/plain.
-func writeRPCOpError(c *gin.Context, err error) {
-	c.String(operations.HTTPStatus(err), "%s", err.Error())
-}
-
-// listDirReplyBody builds the /fs/list body from an agent reply.
-func listDirReplyBody(ld *v2pb.ListDirResponse) listDirResponseJSON {
-	out := listDirResponseJSON{
-		Entries: EnrichFileEntries(ld.Entries),
-		Paged:   ld.Paged,
-	}
-	switch {
-	case ld.Browse:
-		out.Browse = true
-		out.Snapshot = ld.Snapshot
-		out.Offset = ld.Offset
-		out.HasMore = ld.HasMore
-		out.TooLarge = ld.TooLarge
-		out.Complete = !ld.HasMore
-		if !ld.TooLarge {
-			total, dirTotal := ld.Total, ld.DirTotal
-			out.Total, out.DirTotal = &total, &dirTotal
-		}
-		if ld.TakenAtUnixNano != 0 {
-			out.TakenAt = time.Unix(0, ld.TakenAtUnixNano).UTC().Format(time.RFC3339Nano)
-		}
-	case ld.Paged:
-		out.NextCursor = ld.NextCursor
-		out.Complete = ld.NextCursor == ""
-	default:
-		out.Complete = len(ld.Entries) != listDirAgentPageMax
-	}
-	return out
-}
-
-func v2RPCStat(svc *core.AgentLinkService) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		path := c.Query("path")
-		c.Set(activityMetaKey, map[string]any{"path": path})
-		resp := callOrAbort(c, svc, &v2pb.RpcRequest{
-			Payload: &v2pb.RpcRequest_Stat{Stat: &v2pb.StatRequest{Path: path}},
-		})
-		if resp == nil {
-			return
-		}
-		s := resp.GetStat()
-		if s.Error != "" {
-			c.String(http.StatusBadGateway, "%s", s.Error)
-			return
-		}
-		c.JSON(http.StatusOK, gin.H{"entry": EnrichFileEntry(s.Entry)})
-	}
-}
-
-func v2RPCDelete(svc *core.AgentLinkService) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		path := c.Query("path")
-		recursive := c.Query("recursive") == "true"
-		c.Set(activityMetaKey, map[string]any{"path": path, "recursive": recursive})
-		resp := callOrAbort(c, svc, &v2pb.RpcRequest{
-			Payload: &v2pb.RpcRequest_Delete{Delete: &v2pb.DeleteRequest{
-				Path:      path,
-				Recursive: recursive,
-			}},
-		})
-		if resp == nil {
-			return
-		}
-		d := resp.GetDelete()
-		if d.Error != "" {
-			c.String(http.StatusBadGateway, "%s", d.Error)
-			return
-		}
-		c.Status(http.StatusOK)
-	}
-}
-
-func v2RPCRename(svc *core.AgentLinkService) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		from := c.Query("from")
-		to := c.Query("to")
-		c.Set(activityMetaKey, map[string]any{"from": from, "to": to})
-		resp := callOrAbort(c, svc, &v2pb.RpcRequest{
-			Payload: &v2pb.RpcRequest_Rename{Rename: &v2pb.RenameRequest{
-				From: from, To: to,
-			}},
-		})
-		if resp == nil {
-			return
-		}
-		if r := resp.GetRename(); r.Error != "" {
-			c.String(http.StatusBadGateway, "%s", r.Error)
-			return
-		}
-		c.Status(http.StatusOK)
-	}
-}
-
-func v2RPCMkdir(svc *core.AgentLinkService) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		modeU64, _ := strconv.ParseUint(c.Query("mode"), 10, 32)
-		path := c.Query("path")
-		mkdirs := c.Query("mkdirs") == "true"
-		c.Set(activityMetaKey, map[string]any{
-			"path":   path,
-			"mode":   uint32(modeU64),
-			"mkdirs": mkdirs,
-		})
-		resp := callOrAbort(c, svc, &v2pb.RpcRequest{
-			Payload: &v2pb.RpcRequest_Mkdir{Mkdir: &v2pb.MkdirRequest{
-				Path:   path,
-				Mode:   uint32(modeU64),
-				Mkdirs: mkdirs,
-			}},
-		})
-		if resp == nil {
-			return
-		}
-		if m := resp.GetMkdir(); m.Error != "" {
-			c.String(http.StatusBadGateway, "%s", m.Error)
-			return
-		}
-		c.Status(http.StatusOK)
-	}
-}
-
-func v2RPCChmod(svc *core.AgentLinkService) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		modeU64, err := strconv.ParseUint(c.Query("mode"), 10, 32)
-		if err != nil {
-			c.String(http.StatusBadRequest, "mode must be numeric")
-			return
-		}
-		path := c.Query("path")
-		c.Set(activityMetaKey, map[string]any{"path": path, "mode": uint32(modeU64)})
-		resp := callOrAbort(c, svc, &v2pb.RpcRequest{
-			Payload: &v2pb.RpcRequest_Chmod{Chmod: &v2pb.ChmodRequest{
-				Path: path, Mode: uint32(modeU64),
-			}},
-		})
-		if resp == nil {
-			return
-		}
-		if ch := resp.GetChmod(); ch.Error != "" {
-			c.String(http.StatusBadGateway, "%s", ch.Error)
-			return
-		}
-		c.Status(http.StatusOK)
-	}
-}
+// routes always have: refusals as the JSON body of the middleware
+// they replaced, anything else as text with the status from
+// operations.HTTPStatus.
+func writeRPCOpError(c *gin.Context, err error) { writeOpTextError(c, err) }
 
 func v2RPCSysInfo(svc *core.AgentLinkService) gin.HandlerFunc {
 	return func(c *gin.Context) {

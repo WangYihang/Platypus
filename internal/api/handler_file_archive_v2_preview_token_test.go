@@ -41,9 +41,6 @@ func (a *archiveTestAgent) registerArchiveRoutesWithSigner(r *gin.Engine, signer
 		IDGenerator:   func() string { return "ft-test-1" },
 		PreviewSigner: signer,
 	}
-	if a.hosts != nil {
-		deps.Hosts = a.hosts
-	}
 	RegisterV2FileArchiveRoutes(r, deps)
 }
 

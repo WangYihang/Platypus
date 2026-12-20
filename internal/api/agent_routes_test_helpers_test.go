@@ -70,6 +70,16 @@ func newAgentRouteFixture(t *testing.T, agentID string) *agentRouteFixture {
 	}
 }
 
+// HostID is the id of the host row seeded for the fixture's agent.
+func (f *agentRouteFixture) HostID(t *testing.T) string {
+	t.Helper()
+	h, err := f.DB.Hosts().GetByAgentID(context.Background(), f.AgentID)
+	if err != nil {
+		t.Fatalf("host of %s: %v", f.AgentID, err)
+	}
+	return h.ID
+}
+
 // URL composes a path under the fixture's project-scoped agent prefix.
 // suffix should start with a "/", e.g. "/fs/list?path=/tmp".
 func (f *agentRouteFixture) URL(suffix string) string {

@@ -360,17 +360,20 @@ func (r *RBAC) RequireAgentInProject(projectParam, agentParam string) gin.Handle
 	}
 }
 
-// RequireFsReadAuth gates GET /fs/read with a dual-path auth scheme:
+// RequireFsReadAuth authenticates GET /fs/read with a dual-path
+// scheme:
 //
 //  1. Standard Authorization: Bearer ... (everything else uses this).
-//     Falls through the same RequireAuth + RequireProjectRole(viewer)
-//     + RequireAgentInProject chain the rest of the agent routes use,
-//     just inlined so they compose with branch (2) inside one MW.
 //  2. Short-lived signed-URL preview token (?preview_token=, ?exp=).
 //     Used by browser-native <video>/<audio>/pdf.js elements that
 //     can't add a custom Authorization header. The signer is
 //     process-local and rotates on every restart, so leaked URLs
-//     can't outlive their 5-minute TTL or a server bounce.
+//     can't outlive their 5-minute TTL or a server bounce. A valid
+//     token becomes an authz.Grant for exactly (project, agent, path)
+//     on the context (restGrantCaller).
+//
+// It only authenticates: whether the bearer or the grant may read the
+// file is the fs_download operation's decision (#441).
 //
 // signer may be nil — that disables branch (2) entirely, which keeps
 // the route bearer-only for tests / deployments that don't want to
@@ -390,24 +393,13 @@ func (r *RBAC) RequireFsReadAuth(signer *PreviewSigner) gin.HandlerFunc {
 				abortUnauthorized(c, "invalid preview token")
 				return
 			}
-			// Token already encodes (pid, aid, path) and is bound to a
-			// caller who passed RequireAuth + project/agent gates at
-			// mint time — re-running them here would just produce the
-			// same answer without a useful diagnostic, so skip and let
-			// the handler run.
+			c.Set(previewGrantKey, &authz.Grant{Action: authz.FilesRead, ProjectID: pid, AgentID: aid, Path: path})
 			c.Next()
 			return
 		}
-		if !r.bearerCheck(c) {
-			return
+		if r.bearerCheck(c) {
+			c.Next()
 		}
-		if !r.projectRoleCheck(c, "pid", user.RoleViewer) {
-			return
-		}
-		if !r.agentInProjectCheck(c, "pid", "agent_id") {
-			return
-		}
-		c.Next()
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
@@ -38,6 +39,59 @@ func restCaller(c *gin.Context) *operations.Caller {
 		UserAgent: c.Request.UserAgent(),
 		RequestID: c.GetString("request_id"),
 	}
+}
+
+// previewGrantKey is the gin context slot for the grant of a verified
+// preview URL (RequireFsReadAuth).
+const previewGrantKey = "platypus.auth.preview_grant"
+
+// restGrantCaller is restCaller for routes that also accept a signed
+// preview URL: the authenticated principal when there is one, else
+// the URL's grant.
+func restGrantCaller(c *gin.Context) *operations.Caller {
+	if caller := restCaller(c); caller != nil {
+		return caller
+	}
+	g, ok := c.Get(previewGrantKey)
+	grant, _ := g.(*authz.Grant)
+	if !ok || grant == nil {
+		return nil
+	}
+	return &operations.Caller{
+		Principal: authz.Principal{Grant: grant},
+		Origin:    operations.OriginREST,
+		IP:        c.ClientIP(),
+		UserAgent: c.Request.UserAgent(),
+		RequestID: c.GetString("request_id"),
+	}
+}
+
+// newRESTOperations builds the operation layer for a group of REST
+// routes.
+func newRESTOperations(rbac *RBAC, links *core.AgentLinkService, cancels operations.TransferCanceler) *operations.Service {
+	return operations.New(operations.Deps{DB: rbac.storage, Links: links, Limiter: rbac.RPCThrottle(), Cancels: cancels})
+}
+
+// writeOpRefusal writes an operation refused before it ran the way
+// the route middleware it replaced did (RequireAuth,
+// RequireProjectRole, RequireAgentInProject, RequireGlobalRole): a
+// JSON {"error": ...} body with the mapped status. It reports whether
+// err was such a refusal.
+func writeOpRefusal(c *gin.Context, err error) bool {
+	if !operations.Refused(err) {
+		return false
+	}
+	c.AbortWithStatusJSON(operations.HTTPStatus(err), gin.H{"error": err.Error()})
+	return true
+}
+
+// writeOpTextError writes an operation error as text/plain, the body
+// the agent RPC and file routes use, after writeOpRefusal.
+func writeOpTextError(c *gin.Context, err error) {
+	if writeOpRefusal(c, err) {
+		return
+	}
+	c.String(operations.HTTPStatus(err), "%s", err.Error())
 }
 
 // restAgentTarget names the host of a /projects/:pid/agents/:agent_id
