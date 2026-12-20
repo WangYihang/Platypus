@@ -3,6 +3,32 @@
 Notable, breaking, or operator-facing changes.  Grouped by sprint
 phase tag (e.g. M0, I3a) so commits are easy to locate.
 
+## Unreleased
+
+### Breaking changes
+
+- (security) A host is never moved to another agent because that agent
+  reports its machine id or fingerprint. An agent enrolling with the
+  identifiers of a host bound to another agent (approved, pending,
+  rejected or archived) gets a new host of its own, always pending,
+  even with an auto-approving token, marked as conflicting with that
+  host (`conflict_host_id`, `conflict_field` on host responses; logged
+  as `hosts.identity_conflict`). It used to take the existing host's
+  row over, approval included. A machine that reinstalls its agent
+  therefore no longer slips back into its old host: an admin approves
+  the newcomer as a new host, or replaces the old host
+  (`POST /api/v1/projects/:pid/hosts/:hid/replace` with
+  `{"replace_host_id"}`, operation `replace_host`, `hosts:manage`,
+  audited as `host.replace`), which moves the new agent onto the old
+  host's row (id, name, tags and history stay), removes the pending
+  row, revokes the old agent's certificates and closes its link. The
+  web UI shows the conflict on the pending host and asks which when
+  Approve is clicked. An archived host is no longer un-archived by
+  another agent; its own agent still un-archives it. A link let in
+  before its agent had a host row closes when its first refresh
+  records the agent on an unapproved row. Migration 000062 adds the two
+  columns. See docs/agent-link.md, "Host records and approval".
+
 ## v2.0.0-rc.1 (2026-12-19)
 
 ### Breaking changes

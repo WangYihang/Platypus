@@ -14,7 +14,8 @@ Today the package holds `list_projects`, `list_hosts`, `get_host`,
 for the streaming routes), the transfer operations (`list_transfers`,
 `list_all_transfers`, `cancel_transfer`), the host lifecycle
 (`list_pending_hosts`, `count_pending_hosts`, `list_archived_hosts`,
-`approve_host`, `reject_host`, `archive_host`, `restore_host`), the live
+`approve_host`, `reject_host`, `archive_host`, `restore_host`,
+`replace_host`), the live
 and bulk agent RPCs (`agent_sysinfo`, `host_sysinfo`, `bulk_exec`,
 `bulk_sysinfo`, `bulk_plugin_call`), the host control proof
 (`get_control_proof`, `rotate_control_proof`), topology (`topology`,
