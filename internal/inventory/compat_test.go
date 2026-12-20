@@ -94,3 +94,24 @@ func TestHeldBackAndScheduler(t *testing.T) {
 		t.Fatalf("scheduler ran %v; want history only (env is held back)", ran)
 	}
 }
+
+// Collectors are per OS (#462): a block on the darwin build is held
+// back for darwin hosts and does not affect Linux hosts.
+func TestHeldBackPerOS(t *testing.T) {
+	db, _ := newInventoryTestDB(t)
+	ctx := context.Background()
+	if _, err := db.PluginInstallBlocks().Record(ctx, storage.PluginInstallBlock{
+		AgentID: "agent-mac", PluginID: EnvPluginDarwinID, Version: "1.0.0",
+		Reason: "needs agent upgrade: missing host_fs_listdir_page", Source: storage.BlockSourceReconcile,
+	}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	held, err := HeldBack(ctx, db, "agent-mac")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if held[PluginFor(storage.InventoryKindEnv, "darwin")] == nil || held[PluginFor(storage.InventoryKindEnv, "linux")] != nil ||
+		held[PluginFor(storage.InventoryKindHistory, "darwin")] != nil {
+		t.Fatalf("held = %v", held)
+	}
+}

@@ -218,7 +218,7 @@ func (s *Service) collectFailure(ctx context.Context, c *Call, kind string, err 
 		return collectErr(err)
 	}
 	held, herr := inventory.HeldBack(ctx, s.db, c.Host.AgentID)
-	if b := held[inventory.PluginFor(kind)]; herr == nil && b != nil {
+	if b := held[inventory.PluginFor(kind, c.Host.OS)]; herr == nil && b != nil {
 		return &Error{Kind: KindConflict, Msg: inventory.HeldBackError(b).Error(), Err: err}
 	}
 	return collectErr(err)

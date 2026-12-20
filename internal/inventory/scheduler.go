@@ -140,7 +140,7 @@ func (s *Scheduler) dueKinds(ctx context.Context, host *storage.Host, nowUnix in
 	}
 	var due []string
 	for _, kind := range Kinds {
-		if pol.AutoCollects(kind) && held[PluginFor(kind)] == nil &&
+		if pol.AutoCollects(kind) && held[PluginFor(kind, host.OS)] == nil &&
 			NextRun(statuses[kind], host.ID, kind, interval) <= nowUnix {
 			due = append(due, kind)
 		}

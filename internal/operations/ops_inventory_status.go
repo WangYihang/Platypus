@@ -91,7 +91,7 @@ func (s *Service) getInventoryStatus(ctx context.Context, c *Call, _ *InventoryS
 		Kinds: make([]InventoryKindStatus, 0, len(inventory.Kinds)),
 	}
 	for _, kind := range inventory.Kinds {
-		ks := kindStatus(c.Host.ID, kind, pol, statuses[kind], interval, now.Unix())
+		ks := kindStatus(c.Host, kind, pol, statuses[kind], interval, now.Unix())
 		if b := held[ks.PluginID]; b != nil {
 			ks.HeldBack = pluginHold(b)
 			ks.NextRunUnix = 0
@@ -102,15 +102,15 @@ func (s *Service) getInventoryStatus(ctx context.Context, c *Call, _ *InventoryS
 }
 
 func kindStatus(
-	hostID, kind string, pol *storage.InventoryPolicy, st *storage.InventoryStatus, interval time.Duration, nowUnix int64,
+	host *storage.Host, kind string, pol *storage.InventoryPolicy, st *storage.InventoryStatus, interval time.Duration, nowUnix int64,
 ) InventoryKindStatus {
-	ks := InventoryKindStatus{Kind: kind, AutoCollect: pol.AutoCollects(kind), PluginID: inventory.PluginFor(kind)}
+	ks := InventoryKindStatus{Kind: kind, AutoCollect: pol.AutoCollects(kind), PluginID: inventory.PluginFor(kind, host.OS)}
 	if st != nil {
 		ks.LastAttemptUnix, ks.LastSuccessUnix = st.LastAttemptUnix, st.LastSuccessUnix
 		ks.LastError, ks.LastTrigger, ks.ConsecutiveFailures = st.LastError, st.LastTrigger, st.ConsecutiveFailures
 	}
 	if ks.AutoCollect && interval > 0 {
-		ks.NextRunUnix = max(inventory.NextRun(st, hostID, kind, interval), nowUnix)
+		ks.NextRunUnix = max(inventory.NextRun(st, host.ID, kind, interval), nowUnix)
 	}
 	return ks
 }

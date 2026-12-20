@@ -7,12 +7,19 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// PluginFor is the system plugin that collects kind.
-func PluginFor(kind string) string {
+// PluginFor is the system plugin that collects kind on a host running
+// os (#462).
+func PluginFor(kind, os string) string {
 	if kind == storage.InventoryKindEnv {
-		return EnvPluginID
+		return EnvPluginFor(os)
 	}
-	return HistoryPluginID
+	return HistoryPluginFor(os)
+}
+
+// collectorPlugins are every inventory collector, all OSes.
+var collectorPlugins = map[string]bool{
+	EnvPluginID: true, EnvPluginDarwinID: true, EnvPluginWindowsID: true,
+	HistoryPluginID: true, HistoryPluginDarwinID: true, HistoryPluginWindowsID: true,
 }
 
 // HeldBack returns, by plugin id, the inventory collector builds the
@@ -28,7 +35,7 @@ func HeldBack(ctx context.Context, db *storage.DB, agentID string) (map[string]*
 		return nil, err
 	}
 	for i := range blocks {
-		if b := &blocks[i]; b.PluginID == EnvPluginID || b.PluginID == HistoryPluginID {
+		if b := &blocks[i]; collectorPlugins[b.PluginID] {
 			out[b.PluginID] = b
 		}
 	}
