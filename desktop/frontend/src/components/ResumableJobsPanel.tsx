@@ -135,7 +135,9 @@ export default function ResumableJobsPanel({
 
     const [expanded, setExpanded] = useState<string | null>(null);
     const mutationError = start.error ?? cancel.error ?? schedule.error ?? unschedule.error;
-    const schedules = (schedulesQuery.data ?? []).filter((s) => s.enabled);
+    // A schedule the server stopped (its creator lost access) stays
+    // listed with the reason until someone deletes it.
+    const schedules = (schedulesQuery.data ?? []).filter((s) => s.enabled || s.disabled_reason);
 
     return (
         <section
@@ -208,10 +210,16 @@ export default function ResumableJobsPanel({
                     style={{ display: "flex", alignItems: "center", gap: space[2], fontSize: 12, color: palette.textSecondary }}
                 >
                     <CalendarClock className="size-3" />
-                    <span>
-                        Runs {s.every}
-                        {s.agent_id === "" ? " on every host" : ""} · next {fromNow(new Date(s.next_run_at_ms))}
-                    </span>
+                    {s.enabled ? (
+                        <span>
+                            Runs {s.every}
+                            {s.agent_id === "" ? " on every host" : ""} · next {fromNow(new Date(s.next_run_at_ms))}
+                        </span>
+                    ) : (
+                        <span style={{ color: palette.danger }}>
+                            {s.every} schedule stopped: {s.disabled_reason}
+                        </span>
+                    )}
                     <Button
                         type="button"
                         size="icon-xs"

@@ -53,6 +53,8 @@ export interface ResumableSchedule {
     pause_ms: number;
     every: ScheduleEvery;
     enabled: boolean;
+    /** Why the server disabled the schedule (its creator may no longer start its jobs). */
+    disabled_reason?: string;
     next_run_at_ms: number;
     last_run_at_ms?: number;
     created_by?: string;

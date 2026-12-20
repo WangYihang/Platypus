@@ -2264,6 +2264,10 @@ const docTemplate = `{
                 "created_by": {
                     "type": "string"
                 },
+                "disabled_reason": {
+                    "description": "DisabledReason says why the server disabled the schedule (its\ncreator may no longer start its jobs).",
+                    "type": "string"
+                },
                 "enabled": {
                     "type": "boolean"
                 },

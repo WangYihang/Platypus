@@ -94,19 +94,22 @@ type CreateResumableScheduleRequest struct {
 
 // ResumableScheduleResponse is one schedule.
 type ResumableScheduleResponse struct {
-	ID          string          `json:"id"`
-	ProjectID   string          `json:"project_id"`
-	AgentID     string          `json:"agent_id"`
-	PluginID    string          `json:"plugin_id"`
-	Method      string          `json:"method"`
-	Request     json.RawMessage `json:"request" swaggertype:"object"`
-	PauseMs     int64           `json:"pause_ms"`
-	Every       string          `json:"every"`
-	Enabled     bool            `json:"enabled"`
-	NextRunAtMs int64           `json:"next_run_at_ms"`
-	LastRunAtMs int64           `json:"last_run_at_ms,omitempty"`
-	CreatedBy   string          `json:"created_by,omitempty"`
-	CreatedAtMs int64           `json:"created_at_ms"`
+	ID        string          `json:"id"`
+	ProjectID string          `json:"project_id"`
+	AgentID   string          `json:"agent_id"`
+	PluginID  string          `json:"plugin_id"`
+	Method    string          `json:"method"`
+	Request   json.RawMessage `json:"request" swaggertype:"object"`
+	PauseMs   int64           `json:"pause_ms"`
+	Every     string          `json:"every"`
+	Enabled   bool            `json:"enabled"`
+	// DisabledReason says why the server disabled the schedule (its
+	// creator may no longer start its jobs).
+	DisabledReason string `json:"disabled_reason,omitempty"`
+	NextRunAtMs    int64  `json:"next_run_at_ms"`
+	LastRunAtMs    int64  `json:"last_run_at_ms,omitempty"`
+	CreatedBy      string `json:"created_by,omitempty"`
+	CreatedAtMs    int64  `json:"created_at_ms"`
 }
 
 func rawJSONOrString(b []byte) json.RawMessage {
@@ -140,7 +143,7 @@ func toResumableScheduleResponse(s *storage.ResumableJobSchedule) ResumableSched
 	return ResumableScheduleResponse{
 		ID: s.ID, ProjectID: s.ProjectID, AgentID: s.AgentID, PluginID: s.PluginID, Method: s.Method,
 		Request: rawJSONOrString([]byte(s.RequestJSON)), PauseMs: s.PauseMs, Every: s.Every,
-		Enabled: s.Enabled, NextRunAtMs: s.NextRunAt, LastRunAtMs: s.LastRunAt,
+		Enabled: s.Enabled, DisabledReason: s.DisabledReason, NextRunAtMs: s.NextRunAt, LastRunAtMs: s.LastRunAt,
 		CreatedBy: s.CreatedBy, CreatedAtMs: s.CreatedAt,
 	}
 }

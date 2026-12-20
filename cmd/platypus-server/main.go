@@ -596,7 +596,8 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	topologyH := api.NewTopologyHandler(db).WithAgentLinks(agentLinkSvc)
 	rbac := api.NewRBAC(db, tokenVerifier)
 
-	api.SetActivityRecorder(api.NewActivityRecorder(db))
+	activityRec := api.NewActivityRecorder(db)
+	api.SetActivityRecorder(activityRec)
 	core.SetEnrollment(enrollSvc)
 
 	// Distributor (manifest + installer): agent binaries come from
@@ -639,6 +640,10 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	hostsH.WithHostJobs(resumableRunner)
 	// Wake an agent's waiting jobs the moment its link reconnects (#432).
 	agentLinkH.WithAgentConnectHook(resumableRunner.WakeAgent)
+	// Each firing of a schedule starts its jobs through the start
+	// operation as the schedule's creator, so it is authorized again
+	// (#441): a creator who lost access gets the schedule disabled.
+	resumableRunner.SetScheduledStart(operations.New(operations.Deps{DB: db, Resumable: resumableRunner}).ScheduledStart)
 	cl.elector.Add("resumable-runner", resumableRunner.Run)
 	startHostPresenceNotifications(cfg, db, cl)
 	api.RegisterV1ResumableJobRoutes(rest, api.NewResumableJobsHandler(db, resumableRunner), rbac)
@@ -777,7 +782,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		// server in that state, so fail loud.
 		panic(fmt.Errorf("init preview signer: %w", err))
 	}
-	api.RegisterV2FileArchiveRoutes(rest, api.FileArchiveDeps{
+	api.RegisterV2FileArchiveRoutes(rest, withTransferAudit(api.FileArchiveDeps{
 		Service:       agentLinkSvc,
 		RBAC:          rbac,
 		Recorder:      transferRecorder,
@@ -785,7 +790,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		Cancels:       transferCancels,
 		PreviewSigner: previewSigner,
 		Drain:         cl.dr,
-	})
+	}, activityRec))
 	api.RegisterV1TransferRoutes(rest, api.TransferRoutesDeps{
 		DB:      db,
 		RBAC:    rbac,
@@ -867,6 +872,16 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	// recMgr escapes so the shutdown path can drain in-flight
 	// summarisers before the process exits.
 	return rest, agentLinkSvc, recMgr
+}
+
+// withTransferAudit completes the file transfer routes' wiring: every
+// finished download, upload and archive writes one activity row
+// through rec (operations.TransferAudit). The operation that opens a
+// transfer records only refusals and failures (AuditSpec.FailuresOnly),
+// leaving the outcome to this row.
+func withTransferAudit(d api.FileArchiveDeps, rec *activity.Recorder) api.FileArchiveDeps {
+	d.Activity = operations.NewTransferAudit(rec)
+	return d
 }
 
 // tryStartServerMesh self-issues a cert-bound mesh identity for the

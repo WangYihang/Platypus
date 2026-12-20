@@ -105,3 +105,19 @@ func restAgentTarget(c *gin.Context) operations.HostTarget {
 func writeOpJSONError(c *gin.Context, err error) {
 	c.JSON(operations.HTTPStatus(err), gin.H{"error": err.Error()})
 }
+
+// writeUnparsed answers a request whose body could not be parsed:
+// check is the operation's Check for the request's path parameters.
+// A caller the operation would refuse gets that refusal, as from the
+// route middleware the operation replaced; anyone else gets status
+// and body.
+func writeUnparsed(c *gin.Context, check error, status int, body gin.H) {
+	if writeOpRefusal(c, check) {
+		return
+	}
+	if check != nil {
+		writeOpJSONError(c, check)
+		return
+	}
+	c.JSON(status, body)
+}

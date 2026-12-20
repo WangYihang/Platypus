@@ -1,15 +1,13 @@
 package api
 
 import (
-	"errors"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
-	"github.com/WangYihang/Platypus/internal/user"
 )
 
 // ProjectSecretsHandler is the project-scoped CRUD surface for the
@@ -23,12 +21,15 @@ import (
 // surface it again — the resolver path uses storage.Reveal directly,
 // inside the install pipeline, so there's no "fetch this secret's
 // value" REST endpoint by design.
+//
+// The routes carry authentication only; the operations decide
+// (projects:secrets, the secret in the project; #441).
 type ProjectSecretsHandler struct {
-	db *storage.DB
+	ops *operations.Service
 }
 
 func NewProjectSecretsHandler(db *storage.DB) *ProjectSecretsHandler {
-	return &ProjectSecretsHandler{db: db}
+	return &ProjectSecretsHandler{ops: operations.New(operations.Deps{DB: db})}
 }
 
 // --- Request / Response shapes -------------------------------------------
@@ -74,128 +75,70 @@ func toProjectSecretItem(s storage.ProjectSecretRedacted) projectSecretItem {
 // --- Handlers ------------------------------------------------------------
 
 // Create handles POST /projects/:pid/secrets. Body carries plaintext;
-// response carries the redacted shape only. Plaintext is wiped from
-// the request locals on the way out.
+// response carries the redacted shape only.
 func (h *ProjectSecretsHandler) Create(c *gin.Context) {
-	projectID := c.Param("pid")
-	claims, _ := ClaimsFromContext(c)
-
 	var req createProjectSecretRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "bad request: " + err.Error()})
+		writeUnparsed(c, h.ops.CreateSecret.Check(c.Request.Context(), restCaller(c), &operations.CreateSecretRequest{Project: c.Param("pid")}),
+			http.StatusBadRequest, gin.H{"error": "bad request: " + err.Error()})
 		return
 	}
-	if strings.TrimSpace(req.Name) == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "name is required"})
-		return
+	opReq := &operations.CreateSecretRequest{
+		Project: c.Param("pid"), Name: req.Name, Description: req.Description, Value: req.Value,
 	}
-	if req.Value == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "value is required"})
-		return
-	}
-	plaintext := []byte(req.Value)
-	// Defense-in-depth: clear req.Value so subsequent Gin error
-	// handlers / panic recovery dumps don't see it. Go strings are
-	// immutable so we can only drop the reference; the bytes
-	// themselves go away with GC.
+	// Defense-in-depth: drop the plaintext from the request locals so
+	// later error handlers or panic dumps do not see it.
 	req.Value = ""
-
-	row, err := h.db.ProjectSecrets().Create(
-		c.Request.Context(),
-		projectID, req.Name, req.Description, claims.UserID, plaintext,
-	)
+	res, err := h.ops.CreateSecret.Do(c.Request.Context(), restCaller(c), opReq)
 	if err != nil {
-		if storage.IsUniqueViolation(err) {
-			h.audit(c, "project_secret.create", "", projectID, req.Name, "denied", "duplicate name")
-			c.JSON(http.StatusConflict, gin.H{
-				"error": "a secret with that name is already active in this project (revoke the old one first)",
-			})
-			return
-		}
-		h.audit(c, "project_secret.create", "", projectID, req.Name, "error", err.Error())
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "create secret"})
+		writeOpJSONError(c, err)
 		return
 	}
-	h.audit(c, "project_secret.create", row.SecretID, projectID, req.Name, "success", "")
-	c.JSON(http.StatusCreated, toProjectSecretItem(row.Redacted()))
+	c.JSON(http.StatusCreated, toProjectSecretItem(res.Secret))
 }
 
 // List handles GET /projects/:pid/secrets. Returns redacted rows
 // newest-first, including revoked ones so the UI can render a
 // rotation history.
 func (h *ProjectSecretsHandler) List(c *gin.Context) {
-	projectID := c.Param("pid")
-	rows, err := h.db.ProjectSecrets().ListByProject(c.Request.Context(), projectID)
+	res, err := h.ops.ListSecrets.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: c.Param("pid")})
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "list secrets"})
+		writeOpJSONError(c, err)
 		return
 	}
-	out := make([]projectSecretItem, 0, len(rows))
-	for _, r := range rows {
+	out := make([]projectSecretItem, 0, len(res.Secrets))
+	for _, r := range res.Secrets {
 		out = append(out, toProjectSecretItem(r))
 	}
 	c.JSON(http.StatusOK, gin.H{"secrets": out})
 }
 
 // Delete handles DELETE /projects/:pid/secrets/:sid. Idempotent:
-// revoking an already-revoked secret returns 204 so operator
-// scripts that retry don't blow up. Cross-project lookups are 404,
-// matching the rest of the v1 admin surface's information-hiding
-// posture.
+// revoking an already-revoked secret returns 204 so operator scripts
+// that retry don't blow up. A secret that does not exist or is in
+// another project is a bare 404.
 func (h *ProjectSecretsHandler) Delete(c *gin.Context) {
-	projectID := c.Param("pid")
-	secretID := c.Param("sid")
-	claims, _ := ClaimsFromContext(c)
-
-	existing, err := h.db.ProjectSecrets().Get(c.Request.Context(), secretID)
-	if errors.Is(err, storage.ErrNotFound) || (err == nil && existing.ProjectID != projectID) {
-		h.audit(c, "project_secret.revoke", secretID, projectID, "", "denied", "not found")
-		c.Status(http.StatusNotFound)
-		return
-	}
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "get secret"})
-		return
-	}
-	reason := c.Query("reason")
-	if err := h.db.ProjectSecrets().Revoke(
-		c.Request.Context(), secretID, claims.UserID, reason,
-	); err != nil {
-		if errors.Is(err, storage.ErrNotFound) {
-			c.Status(http.StatusNotFound)
-			return
-		}
-		h.audit(c, "project_secret.revoke", secretID, projectID, "", "error", err.Error())
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "revoke secret"})
-		return
-	}
-	h.audit(c, "project_secret.revoke", secretID, projectID, "", "success", "")
-	c.Status(http.StatusNoContent)
-}
-
-func (h *ProjectSecretsHandler) audit(c *gin.Context, action, secretID, projectID, label, outcome, errText string) {
-	pid := projectID
-	RecordActivity(c, ActivityInput{
-		ProjectID:   &pid,
-		Category:    storage.CategoryAdmin,
-		Action:      action,
-		TargetType:  "project_secret",
-		TargetID:    secretID,
-		TargetLabel: label,
-		Outcome:     outcome,
-		Error:       errText,
+	_, err := h.ops.RevokeSecret.Do(c.Request.Context(), restCaller(c), &operations.RevokeSecretRequest{
+		Project: c.Param("pid"), SecretID: c.Param("sid"), Reason: c.Query("reason"),
 	})
+	switch {
+	case err == nil:
+		c.Status(http.StatusNoContent)
+	case operations.ObjectMissing(err, operations.ObjectSecret):
+		c.Status(http.StatusNotFound)
+	default:
+		writeOpJSONError(c, err)
+	}
 }
 
-// RegisterV1ProjectSecretRoutes mounts the secret CRUD at the same
-// admin gate the rest of the v1 admin surface uses. Project admins
-// (and global admins) can manage secrets; viewers cannot. The
-// install / preset paths consume secrets via the resolver, never
+// RegisterV1ProjectSecretRoutes mounts the secret CRUD. The routes
+// carry authentication only; managing secrets needs projects:secrets.
+// The install / preset paths consume secrets via the resolver, never
 // via this REST surface — there is deliberately no "reveal" endpoint
 // because surfacing plaintext over HTTP defeats the at-rest sealing.
 func RegisterV1ProjectSecretRoutes(engine *gin.Engine, h *ProjectSecretsHandler, rbac *RBAC) {
 	grp := engine.Group("/api/v1/projects/:pid/secrets")
-	grp.Use(rbac.RequireAuth(), rbac.RequireProjectRole("pid", user.RoleAdmin))
+	grp.Use(rbac.RequireAuth())
 	{
 		grp.POST("", h.Create)
 		grp.GET("", h.List)

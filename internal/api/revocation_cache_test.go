@@ -9,6 +9,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
+	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -238,12 +240,13 @@ func TestRevocation_RolePermissionEdit(t *testing.T) {
 	if len(role.Permissions) < 2 {
 		t.Fatalf("viewer has too few permissions to drop one: %v", role.Permissions)
 	}
-	if err := e.db.Roles().Update(testCtx(), role, role.Permissions[1:]); err != nil {
+	// The edit goes through the role operation, which runs the hook.
+	rolesH := NewAdminRolesHandler(e.db).WithRoleChangeHook(e.verifier.InvalidateRole)
+	admin := &operations.Caller{Principal: authz.Principal{UserID: "global-admin", Role: user.RoleAdmin}, Origin: operations.OriginREST}
+	perms := role.Permissions[1:]
+	if _, err := rolesH.ops.UpdateRole.Do(testCtx(), admin, &operations.UpdateRoleRequest{Slug: "viewer", Permissions: &perms}); err != nil {
 		t.Fatal(err)
 	}
-
-	rolesH := NewAdminRolesHandler(e.db).WithRoleChangeHook(e.verifier.InvalidateRole)
-	rolesH.roleChanged("viewer")
 
 	after, _, err := e.verifier.Verify(testCtx(), tok)
 	if err != nil {

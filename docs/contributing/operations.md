@@ -32,10 +32,30 @@ marketplace (`search_marketplace`, `marketplace_versions`,
 `cancel_resumable_job`, `list_resumable_schedules`,
 `create_resumable_schedule`, `delete_resumable_schedule`), the activity
 log (`list_activities`, `list_all_activities`, `export_activities`,
-`export_all_activities`), a host's forwarded logs (`host_logs`) and the host inventory operations (`get_host_environment`,
+`export_all_activities`), a host's forwarded logs (`host_logs`), the host inventory operations (`get_host_environment`,
 `list_command_history`, their refreshes, the inventory policy,
 collection status and the fleet search and export, see
-docs/host-inventory.md). Other handlers move over in batches (#441).
+docs/host-inventory.md), project administration (`create_project`,
+`get_project`, `delete_project`, `set_project_ai_summaries`,
+`set_project_log_forward_level`, `list_project_members`,
+`add_project_member`, `remove_project_member`), project secrets
+(`list_project_secrets`, `create_project_secret`,
+`revoke_project_secret`), users (`list_users`, `get_user`,
+`create_user`, `update_user`, `delete_user`) and roles
+(`list_permissions`, `list_roles`, `get_role`, `create_role`,
+`update_role`, `delete_role`). Other handlers move over in batches
+(#441).
+
+A resumable job schedule fires through `start_resumable_job` too
+(`Service.ScheduledStart`, origin `schedule`), as the schedule's
+creator: a creator who may no longer start the job (left the project,
+lost `rpc:invoke`, was deleted) gets a denied audit row instead of a
+job, and the schedule is disabled with its `disabled_reason`.
+
+Changes other parts of the server must follow at once go through
+`Deps.Hooks`, called after the change is stored: `UserChanged` and
+`RoleChanged` invalidate cached tokens (#439), `LogForwardLevel`
+relays a project's log level to the agents.
 
 An install resolves its plugin build (inline upload, marketplace
 download, staged system bundle) through the request's `Resolve`
@@ -115,7 +135,9 @@ carries `RequireAuth` only: no `RequireProjectRole`,
 A denial is a *refusal* (`operations.Refused(err)`) and is written as
 the JSON `{"error": ...}` body those middlewares wrote, whatever body
 the route uses for its other errors, so moving a route keeps its
-responses byte for byte. Add swagger annotations and run
+responses byte for byte. When the body does not parse, call the
+operation's `Check` (authorization only) first, so a caller without
+access still gets the refusal and not a 400 (`writeUnparsed`). Add swagger annotations and run
 `scripts/task gen -- swagger`.
 
 Streaming routes (downloads, uploads, archives) keep their streaming
@@ -151,7 +173,13 @@ trace → audit → authorize → rate limit → run
   or a transfer must belong to the project it is reached through
   (ownership is authz's decision; the lookup only resolves). A
   server-wide resource (`Scope.Global`) needs a global role holding
-  every permission of the builtin admin role. A signed preview URL is
+  every permission of the builtin admin role. A server permission
+  (`Scope.Server`: creating and deleting projects, users, roles) needs
+  a global role holding that one permission. A request that hands out
+  permissions (`Scope.Grants`: a member's or user's role, a role's
+  permissions, or the role of the user or role being changed) also
+  needs the caller to hold each of them, so nobody grants or edits
+  more than they have; the global admin holds everything. A signed preview URL is
   an `authz.Grant`: it allows `files:read` on one project, agent and
   path, nothing else. A bulk call (`Scope.Bulk`) is authorized on its
   project, then agent by agent in request order: the first one that is

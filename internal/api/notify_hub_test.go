@@ -133,8 +133,10 @@ func newNotifyEnv(t *testing.T) *notifyEnv {
 	RegisterV1Routes(e.r, e.auth)
 	RegisterWebSocketRoutes(e.r, e.auth, e.hub)
 	e.r.POST("/logout", rbac.RequireAuth(), authH.Logout)
-	e.r.PATCH("/users/:id", users.Update)
-	e.r.DELETE("/users/:id", users.Delete)
+	// The user routes authorize in their operations (#441): the
+	// caller is a global admin.
+	e.r.PATCH("/users/:id", rbac.RequireAuth(), users.Update)
+	e.r.DELETE("/users/:id", rbac.RequireAuth(), users.Delete)
 	srv := httptest.NewServer(e.r)
 	t.Cleanup(srv.Close)
 	e.wsURL = "ws" + strings.TrimPrefix(srv.URL, "http") + "/notify"
@@ -370,7 +372,7 @@ func TestNotify_RevokedSessionSocketIsClosed(t *testing.T) {
 	alice.wantClosed()
 
 	// Deleting a user closes their sockets.
-	if w := e.do("DELETE", "/users/"+e.bob.ID, "", ""); w.Code != http.StatusNoContent {
+	if w := e.do("DELETE", "/users/"+e.bob.ID, e.session(e.admin), ""); w.Code != http.StatusNoContent {
 		t.Fatalf("delete user: %d %s", w.Code, w.Body.String())
 	}
 	bob.wantClosed()
@@ -412,7 +414,7 @@ func TestNotify_RoleChangeAppliesToOpenSocket(t *testing.T) {
 	publish(e.projB.ID)
 	erinC.want(EventTypeFileTransferUpdated, e.projB.ID) // admin: sees B
 
-	if w := e.do("PATCH", "/users/"+erin.ID, "", `{"role":"viewer"}`); w.Code != http.StatusOK {
+	if w := e.do("PATCH", "/users/"+erin.ID, e.session(e.admin), `{"role":"viewer"}`); w.Code != http.StatusOK {
 		t.Fatalf("demote: %d %s", w.Code, w.Body.String())
 	}
 	publish(e.projB.ID)

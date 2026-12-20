@@ -1,13 +1,10 @@
 package api
 
 import (
-	"errors"
 	"net/http"
-	"regexp"
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/google/uuid"
 
 	"github.com/WangYihang/Platypus/internal/logfwd"
 	"github.com/WangYihang/Platypus/internal/operations"
@@ -16,32 +13,25 @@ import (
 )
 
 // ProjectsHandler serves /projects and /projects/:pid/members routes.
-// Handlers assume the routing layer has already applied the right auth
-// gate via RBAC middleware (RequireAuth + either RequireGlobalRole or
-// RequireProjectRole depending on the route).
+// The routes carry authentication only; the operations decide
+// (internal/operations, #441).
 type ProjectsHandler struct {
-	db  *storage.DB
-	ops *operations.Service
-	// onLogForwardLevel, when set, is told about every change of a
-	// project's log forwarding level so connected agents get it.
-	onLogForwardLevel func(projectID string, level logfwd.Level)
+	deps operations.Deps
+	ops  *operations.Service
 }
 
 // WithLogForwardNotifier makes level changes reach connected agents
 // (logingest.Hub.SetProjectLevel in production).
 func (h *ProjectsHandler) WithLogForwardNotifier(fn func(projectID string, level logfwd.Level)) *ProjectsHandler {
-	h.onLogForwardLevel = fn
+	h.deps.Hooks.LogForwardLevel = fn
+	h.ops = operations.New(h.deps)
 	return h
 }
 
 func NewProjectsHandler(db *storage.DB) *ProjectsHandler {
-	return &ProjectsHandler{db: db, ops: operations.New(operations.Deps{DB: db})}
+	deps := operations.Deps{DB: db}
+	return &ProjectsHandler{deps: deps, ops: operations.New(deps)}
 }
-
-// slugPattern matches "prod", "staging-eu", "red_team_2026". Rejects slashes,
-// colons, and whitespace so the value is safe to splice into routes and
-// logs directly.
-var slugPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,62}$`)
 
 type createProjectRequest struct {
 	Name string `json:"name" binding:"required"`
@@ -88,44 +78,22 @@ func toProjectResponse(p *storage.Project) projectResponse {
 	}
 }
 
-// Create handles POST /projects. Requires RoleAdmin globally.
+// Create handles POST /projects: the server permission
+// projects:create.
 func (h *ProjectsHandler) Create(c *gin.Context) {
 	var req createProjectRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		writeUnparsed(c, h.ops.CreateProject.Check(c.Request.Context(), restCaller(c), nil),
+			http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	if !slugPattern.MatchString(req.Slug) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "slug must match " + slugPattern.String()})
+	res, err := h.ops.CreateProject.Do(c.Request.Context(), restCaller(c),
+		&operations.CreateProjectRequest{Name: req.Name, Slug: req.Slug})
+	if err != nil {
+		writeOpJSONError(c, err)
 		return
 	}
-
-	claims, _ := ClaimsFromContext(c)
-	p := &storage.Project{
-		ID:        uuid.NewString(),
-		Name:      req.Name,
-		Slug:      req.Slug,
-		CreatedAt: time.Now().UTC(),
-		CreatedBy: claims.UserID,
-	}
-	if err := h.db.Projects().Create(c.Request.Context(), p); err != nil {
-		if isUniqueViolation(err) {
-			c.JSON(http.StatusConflict, gin.H{"error": "slug already in use"})
-			return
-		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "create project"})
-		return
-	}
-	RecordActivity(c, ActivityInput{
-		ProjectID:   &p.ID,
-		Category:    storage.CategoryProject,
-		Action:      "project.create",
-		TargetType:  "project",
-		TargetID:    p.ID,
-		TargetLabel: p.Slug,
-		Meta:        map[string]any{"name": p.Name, "slug": p.Slug},
-	})
-	c.JSON(http.StatusCreated, toProjectResponse(p))
+	c.JSON(http.StatusCreated, toProjectResponse(res.Project))
 }
 
 // List handles GET /projects and returns projects visible to the caller:
@@ -149,41 +117,24 @@ func (h *ProjectsHandler) List(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"projects": out})
 }
 
-// Get handles GET /projects/:pid. Gated by RequireProjectRole(viewer) so
-// the reply is only sent to members (or global admins).
+// Get handles GET /projects/:pid: projects:read.
 func (h *ProjectsHandler) Get(c *gin.Context) {
-	p, err := h.db.Projects().GetByID(c.Request.Context(), c.Param("pid"))
-	if errors.Is(err, storage.ErrNotFound) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "project not found"})
-		return
-	}
+	res, err := h.ops.GetProject.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: c.Param("pid")})
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "lookup project"})
+		writeOpJSONError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, toProjectResponse(p))
+	c.JSON(http.StatusOK, toProjectResponse(res.Project))
 }
 
-// Delete handles DELETE /projects/:pid. Global-admin only.
+// Delete handles DELETE /projects/:pid: the server permission
+// projects:delete.
 func (h *ProjectsHandler) Delete(c *gin.Context) {
-	pid := c.Param("pid")
-	err := h.db.Projects().Delete(c.Request.Context(), pid)
-	if errors.Is(err, storage.ErrNotFound) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "project not found"})
-		return
-	}
+	_, err := h.ops.DeleteProject.Do(c.Request.Context(), restCaller(c), &operations.DeleteProjectRequest{Project: c.Param("pid")})
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "delete project"})
+		writeOpJSONError(c, err)
 		return
 	}
-	RecordActivity(c, ActivityInput{
-		ProjectID:   &pid,
-		Category:    storage.CategoryProject,
-		Action:      "project.delete",
-		TargetType:  "project",
-		TargetID:    pid,
-		TargetLabel: pid,
-	})
 	c.Status(http.StatusNoContent)
 }
 
@@ -196,211 +147,107 @@ type updateProjectRequest struct {
 }
 
 // Update handles PATCH /projects/:pid: the AI-summary opt-in and the
-// agent log forwarding level. Gated at the project-admin level rather
-// than viewer: enabling summaries sends terminal output to a third
-// party, and the forwarding level decides what host logs leave the
-// hosts, which are not read-only decisions.
+// agent log forwarding level, each projects:settings. Enabling
+// summaries sends terminal output to a third party, and the
+// forwarding level decides what host logs leave the hosts.
 func (h *ProjectsHandler) Update(c *gin.Context) {
 	var req updateProjectRequest
+	check := func() error {
+		return h.ops.SetAISummaries.Check(c.Request.Context(), restCaller(c), &operations.SetAISummariesRequest{Project: c.Param("pid")})
+	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid body"})
+		writeUnparsed(c, check(), http.StatusBadRequest, gin.H{"error": "invalid body"})
 		return
 	}
 	if req.AISummariesEnabled == nil && req.LogForwardLevel == nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "no updatable fields in body"})
+		writeUnparsed(c, check(), http.StatusBadRequest, gin.H{"error": "no updatable fields in body"})
 		return
 	}
-	var level logfwd.Level
+	ctx, caller, pid := c.Request.Context(), restCaller(c), c.Param("pid")
+	var (
+		res *operations.ProjectRow
+		err error
+	)
+	// The level first: it is the field that can be malformed, and a
+	// malformed one must change nothing.
 	if req.LogForwardLevel != nil {
-		var err error
-		if level, err = logfwd.ParseLevel(*req.LogForwardLevel); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		res, err = h.ops.SetLogForwardLevel.Do(ctx, caller, &operations.SetLogForwardLevelRequest{Project: pid, Level: *req.LogForwardLevel})
+		if err != nil {
+			writeOpJSONError(c, err)
 			return
 		}
 	}
-
-	pid := c.Param("pid")
-	if req.AISummariesEnabled != nil && !h.setAISummaries(c, pid, *req.AISummariesEnabled) {
-		return
+	if req.AISummariesEnabled != nil {
+		res, err = h.ops.SetAISummaries.Do(ctx, caller, &operations.SetAISummariesRequest{Project: pid, Enabled: *req.AISummariesEnabled})
+		if err != nil {
+			writeOpJSONError(c, err)
+			return
+		}
 	}
-	if req.LogForwardLevel != nil && !h.setLogForwardLevel(c, pid, level) {
-		return
-	}
-
-	p, err := h.db.Projects().GetByID(c.Request.Context(), pid)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "reload project"})
-		return
-	}
-	c.JSON(http.StatusOK, toProjectResponse(p))
+	c.JSON(http.StatusOK, toProjectResponse(res.Project))
 }
 
-// projectUpdated reports whether a project update succeeded (err is
-// nil); otherwise it answers the request with the error.
-func projectUpdated(c *gin.Context, err error) bool {
-	if errors.Is(err, storage.ErrNotFound) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "project not found"})
-		return false
-	}
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "update project"})
-		return false
-	}
-	return true
-}
-
-func (h *ProjectsHandler) setAISummaries(c *gin.Context, pid string, enabled bool) bool {
-	err := h.db.Projects().SetAISummariesEnabled(c.Request.Context(), pid, enabled)
-	if !projectUpdated(c, err) {
-		return false
-	}
-	action := "project.ai_summaries.disable"
-	if enabled {
-		action = "project.ai_summaries.enable"
-	}
-	recordProjectChange(c, pid, action, nil)
-	return true
-}
-
-func (h *ProjectsHandler) setLogForwardLevel(c *gin.Context, pid string, level logfwd.Level) bool {
-	err := h.db.Projects().SetLogForwardLevel(c.Request.Context(), pid, string(level))
-	if !projectUpdated(c, err) {
-		return false
-	}
-	recordProjectChange(c, pid, "project.log_forward_level.set", map[string]any{"level": string(level)})
-	if h.onLogForwardLevel != nil {
-		h.onLogForwardLevel(pid, level)
-	}
-	return true
-}
-
-func recordProjectChange(c *gin.Context, pid, action string, meta map[string]any) {
-	RecordActivity(c, ActivityInput{
-		ProjectID:   &pid,
-		Category:    storage.CategoryProject,
-		Action:      action,
-		TargetType:  "project",
-		TargetID:    pid,
-		TargetLabel: pid,
-		Meta:        meta,
-	})
-}
-
-// AddMember handles POST /projects/:pid/members. Gated by
-// RequireProjectRole(admin) — project-admins can add/update members
-// without being global admins.
+// AddMember handles POST /projects/:pid/members: projects:settings,
+// and every permission of the role given.
 func (h *ProjectsHandler) AddMember(c *gin.Context) {
 	var req addMemberRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		writeUnparsed(c, h.ops.AddMember.Check(c.Request.Context(), restCaller(c), &operations.AddMemberRequest{Project: c.Param("pid")}),
+			http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	role, err := user.ParseRole(req.Role)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
-	}
-	pid := c.Param("pid")
-	if err := h.db.Projects().AddMember(c.Request.Context(), pid, req.UserID, role); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "add member"})
-		return
-	}
-	RecordActivity(c, ActivityInput{
-		ProjectID:   &pid,
-		Category:    storage.CategoryProject,
-		Action:      "project.member_add",
-		TargetType:  "user",
-		TargetID:    req.UserID,
-		TargetLabel: req.UserID,
-		Meta:        map[string]any{"role": string(role)},
+	_, err := h.ops.AddMember.Do(c.Request.Context(), restCaller(c), &operations.AddMemberRequest{
+		Project: c.Param("pid"), UserID: req.UserID, Role: req.Role,
 	})
+	if err != nil {
+		writeOpJSONError(c, err)
+		return
+	}
 	c.Status(http.StatusNoContent)
 }
 
+// RemoveMember handles DELETE /projects/:pid/members/:uid:
+// projects:settings. An unknown member is a bare 404.
 func (h *ProjectsHandler) RemoveMember(c *gin.Context) {
-	pid := c.Param("pid")
-	uid := c.Param("uid")
-	err := h.db.Projects().RemoveMember(c.Request.Context(), pid, uid)
-	if errors.Is(err, storage.ErrNotFound) {
-		c.Status(http.StatusNotFound)
-		return
-	}
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "remove member"})
-		return
-	}
-	RecordActivity(c, ActivityInput{
-		ProjectID:   &pid,
-		Category:    storage.CategoryProject,
-		Action:      "project.member_remove",
-		TargetType:  "user",
-		TargetID:    uid,
-		TargetLabel: uid,
+	_, err := h.ops.RemoveMember.Do(c.Request.Context(), restCaller(c), &operations.RemoveMemberRequest{
+		Project: c.Param("pid"), UserID: c.Param("uid"),
 	})
-	c.Status(http.StatusNoContent)
+	switch {
+	case err == nil:
+		c.Status(http.StatusNoContent)
+	case writeOpRefusal(c, err):
+	case operations.KindOf(err) == operations.KindNotFound:
+		c.Status(http.StatusNotFound)
+	default:
+		writeOpJSONError(c, err)
+	}
 }
 
+// ListMembers handles GET /projects/:pid/members: projects:read.
 func (h *ProjectsHandler) ListMembers(c *gin.Context) {
-	members, err := h.db.Projects().ListMembers(c.Request.Context(), c.Param("pid"))
+	res, err := h.ops.ListMembers.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: c.Param("pid")})
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "list members"})
+		writeOpJSONError(c, err)
 		return
 	}
-	out := make([]memberResponse, 0, len(members))
-	for _, m := range members {
-		out = append(out, memberResponse{
-			UserID:   m.UserID,
-			Username: m.Username,
-			Role:     m.Role,
-		})
+	out := make([]memberResponse, 0, len(res.Members))
+	for _, m := range res.Members {
+		out = append(out, memberResponse{UserID: m.UserID, Username: m.Username, Role: m.Role})
 	}
 	c.JSON(http.StatusOK, gin.H{"members": out})
 }
 
-// RegisterV1ProjectsRoutes mounts the /projects surface. The auth model
-// varies per route, so the middleware chain is expressed here rather than
-// on a single shared group.
+// RegisterV1ProjectsRoutes mounts the /projects surface. The routes
+// carry authentication only; each operation declares the permission
+// it needs.
 func RegisterV1ProjectsRoutes(engine *gin.Engine, h *ProjectsHandler, rbac *RBAC) {
-	// Authenticated routes: list + create.
-	engine.GET("/api/v1/projects",
-		rbac.RequireAuth(),
-		h.List,
-	)
-	engine.POST("/api/v1/projects",
-		rbac.RequireAuth(),
-		rbac.RequireGlobalRole(user.RoleAdmin),
-		h.Create,
-	)
-
-	// Per-project routes: viewer for reads, admin for member management.
-	engine.GET("/api/v1/projects/:pid",
-		rbac.RequireAuth(),
-		rbac.RequireProjectRole("pid", user.RoleViewer),
-		h.Get,
-	)
-	engine.DELETE("/api/v1/projects/:pid",
-		rbac.RequireAuth(),
-		rbac.RequireGlobalRole(user.RoleAdmin),
-		h.Delete,
-	)
-	engine.PATCH("/api/v1/projects/:pid",
-		rbac.RequireAuth(),
-		rbac.RequireProjectRole("pid", user.RoleAdmin),
-		h.Update,
-	)
-	engine.GET("/api/v1/projects/:pid/members",
-		rbac.RequireAuth(),
-		rbac.RequireProjectRole("pid", user.RoleViewer),
-		h.ListMembers,
-	)
-	engine.POST("/api/v1/projects/:pid/members",
-		rbac.RequireAuth(),
-		rbac.RequireProjectRole("pid", user.RoleAdmin),
-		h.AddMember,
-	)
-	engine.DELETE("/api/v1/projects/:pid/members/:uid",
-		rbac.RequireAuth(),
-		rbac.RequireProjectRole("pid", user.RoleAdmin),
-		h.RemoveMember,
-	)
+	auth := rbac.RequireAuth()
+	engine.GET("/api/v1/projects", auth, h.List)
+	engine.POST("/api/v1/projects", auth, h.Create)
+	engine.GET("/api/v1/projects/:pid", auth, h.Get)
+	engine.DELETE("/api/v1/projects/:pid", auth, h.Delete)
+	engine.PATCH("/api/v1/projects/:pid", auth, h.Update)
+	engine.GET("/api/v1/projects/:pid/members", auth, h.ListMembers)
+	engine.POST("/api/v1/projects/:pid/members", auth, h.AddMember)
+	engine.DELETE("/api/v1/projects/:pid/members/:uid", auth, h.RemoveMember)
 }

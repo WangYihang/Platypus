@@ -210,4 +210,29 @@ describe("ResumableJobsPanel", () => {
         await userEvent.click(screen.getByRole("button", { name: "Delete weekly schedule" }));
         await waitFor(() => expect(mocked.deleteSchedule).toHaveBeenCalledWith("p1", "s1"));
     });
+    it("shows why the server stopped a schedule", async () => {
+        mocked.list.mockResolvedValue([]);
+        mocked.listSchedules.mockResolvedValue([
+            {
+                id: "s3",
+                project_id: "p1",
+                agent_id: "a1",
+                plugin_id: "com.platypus.sys-config-audit",
+                method: "config_audit",
+                request: {},
+                pause_ms: 5000,
+                every: "daily",
+                enabled: false,
+                disabled_reason: "schedule creator not allowed: insufficient project role",
+                next_run_at_ms: Date.now(),
+                created_at_ms: Date.now(),
+            },
+        ]);
+        mocked.deleteSchedule.mockResolvedValue();
+        renderPanel();
+        expect(await screen.findByText(/daily schedule stopped: schedule creator not allowed/)).toBeTruthy();
+        expect(screen.queryByText(/Runs daily/)).toBeNull();
+        await userEvent.click(screen.getByRole("button", { name: "Delete daily schedule" }));
+        await waitFor(() => expect(mocked.deleteSchedule).toHaveBeenCalledWith("p1", "s3"));
+    });
 });

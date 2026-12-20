@@ -2,8 +2,6 @@ package api
 
 import (
 	"github.com/gin-gonic/gin"
-
-	"github.com/WangYihang/Platypus/internal/user"
 )
 
 // RegisterV1AuthRoutes mounts the auth + user-management endpoints
@@ -26,13 +24,5 @@ func RegisterV1AuthRoutes(engine *gin.Engine, auth *AuthHandler, users *UsersHan
 	authed.GET("/sessions", auth.ListSessions)
 	authed.DELETE("/sessions/:sid", auth.RevokeSession)
 
-	adminOnly := engine.Group("/api/v1/users")
-	adminOnly.Use(rbac.RequireAuth(), rbac.RequireGlobalRole(user.RoleAdmin))
-	{
-		adminOnly.GET("", users.List)
-		adminOnly.POST("", users.Create)
-		adminOnly.GET("/:id", users.Get)
-		adminOnly.PATCH("/:id", users.Update)
-		adminOnly.DELETE("/:id", users.Delete)
-	}
+	RegisterV1UsersRoutes(engine, users, rbac)
 }
