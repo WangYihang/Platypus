@@ -29,6 +29,39 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   records the agent on an unapproved row. Migration 000062 adds the two
   columns. See docs/agent-link.md, "Host records and approval".
 
+- (security) Agents only self-upgrade to a strictly newer version
+  (semver, pre-release aware: `v2.0.0-rc.2` > `rc.1`, `v2.0.0` >
+  `rc.N`); an older or equal manifest fails with `version_not_newer`,
+  an unparseable version with `version_invalid`. Dev builds
+  (`-dev`) may reinstall the same version. There is no downgrade
+  path: reinstall the agent to go back.
+- (security) The `@reboot` command an install-script agent persists
+  (`~/.platypus/agent/reboot-command`, installed into
+  `/etc/cron.d/platypus-agent` by the cron-reboot plugin) now runs a
+  local binary instead of downloading the latest one with curl (with
+  `-k` after an insecure install). The agent copies its binary to
+  `~/.platypus/agent/bin/platypus-agent` (0700) before removing the
+  temporary download; self-upgrade replaces that copy and a detached
+  agent re-executes it in place. The first start of an agent with this
+  release rewrites an old reboot command and removes
+  `reboot-ca.crt`; the next connect refreshes the cron file. The
+  local copy cannot run at boot where the home directory is mounted
+  `noexec`.
+- (security) Install scripts (POSIX and PowerShell) check the
+  downloaded agent against the sha256 the live manifest lists and
+  refuse to run it on a mismatch or when none is listed (the POSIX
+  script needs `sha256sum`, `shasum`, `sha256` or `openssl`). The
+  insecure-download option still only affects the bootstrap download
+  and is no longer passed to the agent.
+- (security) Agents pin plugin publisher keys: the system publisher
+  key is compiled in, other key ids are trusted on first use, and an
+  install presenting a different key for a known key id fails with
+  `publisher_key_conflict`. The server refuses to start with a
+  `<data-dir>/system-plugins` override signed by a key other than the
+  built-in system key unless `--system-plugins-custom-key`
+  (`PLATYPUS_SYSTEM_PLUGINS_CUSTOM_KEY`) is set. See
+  docs/plugins/SECURITY.md and docs/agent-link.md.
+
 ## v2.0.0-rc.1 (2026-12-19)
 
 ### Breaking changes
