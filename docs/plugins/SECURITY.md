@@ -160,29 +160,65 @@ version + cap shape). This split lets a publisher correct a
 typo in the manifest's `description:` field without re-signing the
 .wasm — they republish only the .yaml.
 
+## Publisher key pinning
+
+An install request carries the publisher's public key next to the
+signed wasm, so a signature on its own only proves the plugin is what
+the server vouches for. The agent pins keys by key id:
+
+- **System publisher key.** Compiled into the agent
+  (`SystemPublisherKey` in `internal/agent/plugin/publisher_pin.go`,
+  the same key as the server's
+  `internal/server/sysplugins/embedded/system-plugins/publisher.pub`;
+  a test keeps them equal). An install presenting another key under
+  its key id is refused, and at load time that key id always resolves
+  to the compiled-in key, whatever `publishers/` holds.
+- **Every other key id: trust on first use.** The first key that
+  installs a plugin under a key id is stored in
+  `publishers/<key_id>.pub`. A later install presenting a different
+  key for the same id is refused with `publisher_key_conflict` (logged
+  on the agent, reported to the server as the install's failure) and
+  the stored key is never overwritten, so installed plugins keep
+  resolving the key they were verified with.
+
+Pinning does not stop a server from introducing a key id the agent has
+never seen. The marketplace index (`plugin-marketplace/index.json`),
+which carries publisher keys, is not signed yet; signing it is
+deferred.
+
 ## System plugin trust
 
-System plugins (the bundled ones in
-`internal/agent/plugin/system/embedded/`) are signed by a single
-**system signing key** that ships inside the agent binary at build
-time (`embedded/publisher.pub`). The matching secret lives outside
-the repo with the release pipeline; only Platypus maintainers can
-produce new system-plugin bundles.
+System plugins (the bundles under
+`internal/server/sysplugins/embedded/system-plugins/`) are signed by a
+single **system signing key**. Its public half ships in the server
+binary (`publisher.pub`, sent with every system plugin install) and in
+the agent binary (see pinning above). The matching secret lives outside
+the repo; only Platypus maintainers can produce new system-plugin
+bundles.
 
 System plugins:
 
-- Are auto-installed on every agent boot (`EnsureInstalled`). 
+- Are pushed by the server on every agent connect (reconcile).
 - Are granted **every capability they declare** (no operator
   prompt — the operator implicitly trusts them by trusting the
   agent build).
-- Refuse to uninstall via REST (`ErrPluginIsSystem`); the bundled
-  bootstrap would reinstall them on next boot anyway.
+- Refuse to uninstall via REST (`ErrPluginIsSystem`); the reconcile
+  would reinstall them on the next connect anyway.
+
+An operator can override the bundles with a tree under
+`<data-dir>/system-plugins/` (its `publisher.pub` selects it). An
+override signed with the built-in key is used as is. One with any other
+publisher key makes the server refuse to start unless it runs with
+`--system-plugins-custom-key` (`PLATYPUS_SYSTEM_PLUGINS_CUSTOM_KEY`), so
+a key dropped onto the data volume cannot silently become the trust
+anchor. A custom key must use its own key id; agents refuse it under
+the built-in key's id.
 
 Rotation: bumping the system signing key is a coordinated event —
-the new key replaces `embedded/publisher.pub` in the agent source
-tree, every system plugin is re-signed with the new key, and the
-agent is rebuilt + redeployed. Agents on the old build keep working
-with the old key until they upgrade.
+the new key replaces `publisher.pub` and `SystemPublisherKey`, every
+system plugin is re-signed with the new key, and server and agents are
+rebuilt + redeployed. Agents on the old build trust the new key on
+first use under its new key id.
 
 ## Resource accounting
 

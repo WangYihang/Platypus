@@ -21,6 +21,10 @@ services:
       - PLATYPUS_CA_KEK_GENERATE=${PLATYPUS_CA_KEK_GENERATE:-1}
       # Marketplace index written by the agent-publisher sidecar below.
       - PLATYPUS_PLUGIN_INDEX=${PLATYPUS_PLUGIN_INDEX:-file:///app/data/plugin-marketplace/index.json}
+      # The sidecar also stages the system plugins under
+      # /app/data/system-plugins, signed with its dev key rather than
+      # the built-in system publisher key; accept that override.
+      - PLATYPUS_SYSTEM_PLUGINS_CUSTOM_KEY=1
       # Logs (with the lines agents forward) as JSON on stdout, read
       # with `docker compose logs` or a collector (docs/observability.md).
       # Set a path to also write a rotating file on the data volume.

@@ -1,6 +1,7 @@
 package sysplugins
 
 import (
+	"errors"
 	"io/fs"
 	"strings"
 	"testing"
@@ -71,35 +72,63 @@ func TestPrebuiltFSContainsExpectedShape(t *testing.T) {
 	}
 }
 
-// TestResolvePrefersDiskWhenPopulated asserts the resolver picks the
-// operator's disk override when publisher.pub is present at the
-// expected path. We don't stage a full bundle — Resolve only probes
-// for the trust-anchor file.
-func TestResolvePrefersDiskWhenPopulated(t *testing.T) {
-	dir := t.TempDir()
-	// Empty mkdir doesn't count — Resolve falls back to embed.
-	if got := Resolve(dir); got == nil {
-		t.Fatal("Resolve returned nil")
-	}
-	// Now seed publisher.pub. Resolve should switch to the disk fs.
-	{
-		// Need to avoid filepath here for windows? The resolver
-		// uses filepath.Join internally, this test is unix-shaped
-		// but t.TempDir produces os-native paths and filepath
-		// handles them.
-		if err := writeFile(dir+"/system-plugins/publisher.pub", "stub"); err != nil {
-			t.Fatalf("seed publisher.pub: %v", err)
-		}
-	}
-	got := Resolve(dir)
-	if got == nil {
-		t.Fatal("Resolve returned nil with populated dir")
+// resolvedPub returns publisher.pub as Resolve(dir, allow) serves it.
+func resolvedPub(t *testing.T, dir string, allow bool) (string, error) {
+	t.Helper()
+	got, err := Resolve(dir, allow)
+	if err != nil {
+		return "", err
 	}
 	pub, err := fs.ReadFile(got, "publisher.pub")
 	if err != nil {
-		t.Fatalf("ReadFile from disk override: %v", err)
+		t.Fatalf("ReadFile publisher.pub: %v", err)
 	}
-	if string(pub) != "stub" {
-		t.Errorf("disk override not honoured; got %q", pub)
+	return string(pub), nil
+}
+
+// TestResolvePrefersDiskWhenPopulated asserts the resolver picks the
+// operator's disk override when publisher.pub is present and holds
+// the built-in key. We don't stage a full bundle — Resolve only probes
+// the trust-anchor file.
+func TestResolvePrefersDiskWhenPopulated(t *testing.T) {
+	dir := t.TempDir()
+	embedded, err := fs.ReadFile(PrebuiltFS(), "publisher.pub")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Empty mkdir doesn't count — Resolve falls back to embed.
+	if pub, err := resolvedPub(t, dir, false); err != nil || pub != string(embedded) {
+		t.Fatalf("empty override: pub=%q err=%v, want embedded", pub, err)
+	}
+	// Same key, different comment: the override is used.
+	lines := strings.SplitN(string(embedded), "\n", 2)
+	override := "untrusted comment: vendored copy\n" + lines[1]
+	if err := writeFile(dir+"/system-plugins/publisher.pub", override); err != nil {
+		t.Fatalf("seed publisher.pub: %v", err)
+	}
+	if pub, err := resolvedPub(t, dir, false); err != nil || pub != override {
+		t.Errorf("same-key override not honoured; pub=%q err=%v", pub, err)
+	}
+}
+
+// An override with a different (or unreadable) publisher key must not
+// silently replace the built-in trust anchor: refused unless the
+// operator opted in.
+func TestResolveRefusesCustomKeyWithoutFlag(t *testing.T) {
+	const otherKey = "untrusted comment: someone else\nRWQf6LRCGA9i59SLOFxz6NxvASXDJeRtuZykwQepbDEGt87ig1BNpWaE\n"
+	for name, content := range map[string]string{"other key": otherKey, "unreadable": "stub"} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := writeFile(dir+"/system-plugins/publisher.pub", content); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := resolvedPub(t, dir, false); !errors.Is(err, ErrCustomPublisherKey) {
+				t.Fatalf("Resolve without flag: err=%v, want ErrCustomPublisherKey", err)
+			}
+			pub, err := resolvedPub(t, dir, true)
+			if err != nil || pub != content {
+				t.Fatalf("Resolve with flag: pub=%q err=%v, want the override", pub, err)
+			}
+		})
 	}
 }

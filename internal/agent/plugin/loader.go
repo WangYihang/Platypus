@@ -214,9 +214,14 @@ type PublisherResolver func(keyID string) (minisign.PublicKey, error)
 
 // FilesystemPublisherResolver loads pubkeys from <paths>/publishers/.
 // Returns os.ErrNotExist when the key file is absent so callers can
-// distinguish "no such trusted publisher" from "I/O failure".
+// distinguish "no such trusted publisher" from "I/O failure". The
+// system publisher's key id always resolves to the compiled-in key,
+// whatever is on disk.
 func FilesystemPublisherResolver(paths Paths) PublisherResolver {
 	return func(keyID string) (minisign.PublicKey, error) {
+		if sys, sysID := systemPublisher(); keyID == sysID {
+			return sys, nil
+		}
 		pk, _, err := LoadPublicKey(paths.PublisherKeyFile(keyID))
 		if errors.Is(err, os.ErrNotExist) {
 			return minisign.PublicKey{}, os.ErrNotExist

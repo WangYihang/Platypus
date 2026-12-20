@@ -561,7 +561,13 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	// embedded prebuilt tree. Both reconcile + install_system + the
 	// wizard picker share the same fs.FS so they all see the same
 	// catalog.
-	systemBundle := sysplugins.Resolve(cfg.DataDir)
+	// An override signed with another publisher key is refused unless
+	// --system-plugins-custom-key is set.
+	systemBundle, err := sysplugins.Resolve(cfg.DataDir, cfg.SystemPluginsCustomKey)
+	if err != nil {
+		log.Error("%v", err)
+		os.Exit(1)
+	}
 
 	// Shared CA-pool cache: the agent link (one project CA per connect)
 	// and the mesh link (all project CAs) both resolve trust through it,

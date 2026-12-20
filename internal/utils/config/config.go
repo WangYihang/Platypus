@@ -201,6 +201,8 @@ type Options struct {
 
 	Dev bool `name:"dev" env:"PLATYPUS_DEV" help:"Development mode: accepts cross-origin WebSocket upgrades (Vite dev server), falls back to <data-dir>/ca.kek for the CA key and auto-detects <data-dir>/plugin-marketplace/index.json. Never enable in production."`
 
+	SystemPluginsCustomKey bool `name:"system-plugins-custom-key" env:"PLATYPUS_SYSTEM_PLUGINS_CUSTOM_KEY" help:"Accept a system-plugin override under <data-dir>/system-plugins/ whose publisher.pub differs from the system publisher key built into the server and the agents. Without it the server refuses to start with such an override, so a key dropped onto the data volume cannot silently become the trust anchor every agent installs system plugins from. Agents built from this tree pin the built-in key's id, so a custom key needs its own key id. An override signed with the built-in key needs no flag."`
+
 	// --- Unattended first-start provisioning --------------------------
 
 	BootstrapAdminUsername string `name:"bootstrap-admin-username" env:"PLATYPUS_BOOTSTRAP_ADMIN_USERNAME" placeholder:"USERNAME" help:"Username of the first admin created at startup when no human user exists yet. Set together with --bootstrap-admin-password (-file). This skips the Web UI first-admin bootstrap; an existing admin is never modified."`

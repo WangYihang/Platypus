@@ -1,7 +1,6 @@
 package plugin
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -59,17 +58,32 @@ func (r *Registry) persistInstallBytes(pluginID, version string, m *Manifest, ma
 
 // persistPublisherKey records the verified publisher public key under
 // publishers/<key_id>.pub so plugins installed during a link session
-// still resolve their trust anchor after the agent restarts.
+// still resolve their trust anchor after the agent restarts. A key id
+// that already has a stored key keeps it: the same key is a no-op, a
+// different one is refused (ErrPublisherKeyConflict), never written
+// over (see publisher_pin.go).
 func (r *Registry) persistPublisherKey(keyID string, pubkeyBytes []byte) error {
 	if keyID == "" || len(pubkeyBytes) == 0 {
 		return errors.New("empty publisher key")
+	}
+	pk, gotID, err := LoadPublicKeyFromBytes(pubkeyBytes)
+	if err != nil {
+		return err
+	}
+	if gotID != keyID {
+		return fmt.Errorf("publisher key id %s does not match %s", gotID, keyID)
 	}
 	if err := os.MkdirAll(r.paths.PublishersDir(), 0o700); err != nil {
 		return fmt.Errorf("mkdir publishers: %w", err)
 	}
 	dest := r.paths.PublisherKeyFile(keyID)
-	if cur, err := os.ReadFile(dest); err == nil && bytes.Equal(cur, pubkeyBytes) {
-		return nil
+	if stored, _, err := LoadPublicKey(dest); err == nil {
+		if sameMinisignKey(stored, pk) {
+			return nil
+		}
+		return fmt.Errorf("%w: key id %s", ErrPublisherKeyConflict, keyID)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("%w: key id %s: stored key unreadable: %v", ErrPublisherKeyConflict, keyID, err)
 	}
 	tmp := dest + ".tmp"
 	if err := os.WriteFile(tmp, pubkeyBytes, 0o600); err != nil {

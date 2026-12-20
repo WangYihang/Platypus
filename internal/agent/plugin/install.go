@@ -122,6 +122,9 @@ func (r *Registry) InstallFromBytes(ctx context.Context, params InstallParams, p
 	if err != nil {
 		return failBytes("publisher_key_invalid", err)
 	}
+	if err := r.checkPublisherPin(keyID, pk); err != nil {
+		return failBytes("publisher_key_conflict", err)
+	}
 
 	progress(&v2pb.PluginInstallProgress{
 		Phase:      v2pb.PluginInstallProgress_PHASE_VERIFY_SHA,
