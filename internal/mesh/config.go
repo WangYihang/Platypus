@@ -1,6 +1,7 @@
 package mesh
 
 import (
+	"context"
 	"crypto/x509"
 	"time"
 )
@@ -16,6 +17,9 @@ type SettingsProvider interface {
 	MeshDiscoveryInterval() time.Duration
 	MeshPeers() []string
 }
+
+// PeerVerifier checks a mesh peer's chain-verified certificate.
+type PeerVerifier func(ctx context.Context, leaf *x509.Certificate) error
 
 // Config collects the runtime knobs for a mesh Node. Identity and
 // TrustedCAs are required; everything else accepts zero values.
@@ -69,6 +73,12 @@ type Config struct {
 	// back to the legacy DeriveNodeID(pubkey) self-cert check —
 	// useful for pure-mesh tests that don't have a PKI.
 	TrustedCAs *x509.CertPool
+
+	// VerifyPeer, when set, is a further check on the certificate of
+	// every mesh peer, inbound and outbound, after its chain verified:
+	// the server uses it to refuse certificates it did not issue or
+	// has revoked. An error refuses the peer.
+	VerifyPeer PeerVerifier
 
 	// Settings is the live source of truth for runtime-tunable mesh
 	// knobs (DiscoveryLAN, DiscoveryInterval). When non-nil the

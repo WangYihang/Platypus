@@ -60,23 +60,50 @@ func (v *AgentVerifier) Verify(ctx context.Context, cert, static []byte) (authz.
 		return authz.Agent{}, denyf("%v", err)
 	}
 	ag := authz.Agent{AgentID: agentID, ProjectID: projectID}
-	pool, err := v.projectCA(ctx, projectID)
-	if errors.Is(err, storage.ErrNotFound) {
-		return ag, denyf("unknown project %q", projectID)
-	}
-	if err != nil {
-		return ag, fmt.Errorf("load project CA: %w", err)
-	}
-	if _, err := leaf.Verify(x509.VerifyOptions{
-		Roots:     pool,
-		KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
-	}); err != nil {
-		return ag, denyf("certificate verification failed: %v", err)
+	if err := v.verifyChain(ctx, projectID, leaf, x509.ExtKeyUsageClientAuth); err != nil {
+		return ag, err
 	}
 	if err := matchHandshakeKey(leaf, static); err != nil {
 		return ag, err
 	}
 	return ag, v.checkIssued(ctx, projectID, leaf)
+}
+
+// VerifyMeshPeer authenticates the certificate of a mesh peer of
+// project projectID: it must name that project, chain to that
+// project's CA (not any project's), and be issued here and not
+// revoked. The mesh transport has already checked the key usage for
+// its direction and that the peer holds the key.
+func (v *AgentVerifier) VerifyMeshPeer(ctx context.Context, projectID string, leaf *x509.Certificate) error {
+	_, certProject, err := ParseAgentSANs(leaf)
+	if err != nil {
+		return denyf("%v", err)
+	}
+	if certProject != projectID {
+		return denyf("certificate is for project %q, not %q", certProject, projectID)
+	}
+	if err := v.verifyChain(ctx, projectID, leaf, x509.ExtKeyUsageAny); err != nil {
+		return err
+	}
+	return v.checkIssued(ctx, projectID, leaf)
+}
+
+// verifyChain requires leaf to chain to projectID's CA for usage.
+func (v *AgentVerifier) verifyChain(ctx context.Context, projectID string, leaf *x509.Certificate, usage x509.ExtKeyUsage) error {
+	pool, err := v.projectCA(ctx, projectID)
+	if errors.Is(err, storage.ErrNotFound) {
+		return denyf("unknown project %q", projectID)
+	}
+	if err != nil {
+		return fmt.Errorf("load project CA: %w", err)
+	}
+	if _, err := leaf.Verify(x509.VerifyOptions{
+		Roots:     pool,
+		KeyUsages: []x509.ExtKeyUsage{usage},
+	}); err != nil {
+		return denyf("certificate verification failed: %v", err)
+	}
+	return nil
 }
 
 // matchHandshakeKey requires the certificate's Ed25519 key to be the

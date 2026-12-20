@@ -41,10 +41,7 @@ func (h *LinkHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	leaf := r.TLS.PeerCertificates[0]
-	if _, err := leaf.Verify(x509.VerifyOptions{
-		Roots:     h.caPoolFn(),
-		KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
-	}); err != nil {
+	if err := h.verify(r.Context(), leaf); err != nil {
 		http.Error(w, "mesh link: client cert verification failed: "+err.Error(), http.StatusUnauthorized)
 		return
 	}
@@ -76,6 +73,26 @@ func (h *LinkHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	nc := NetConnFromWebSocket(ctx, wsConn)
 	leafPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: leaf.Raw})
 	h.node.AdoptStream(ctx, nc, peerNodeID, peerPubkey, leafPEM)
+}
+
+// verify chains leaf to the handler's CA pool for client auth, then
+// runs the node's VerifyPeer. A nil pool refuses every peer: x509
+// would otherwise fall back to the system roots.
+func (h *LinkHandler) verify(ctx context.Context, leaf *x509.Certificate) error {
+	pool := h.caPoolFn()
+	if pool == nil {
+		return errors.New("no trusted CA")
+	}
+	if _, err := leaf.Verify(x509.VerifyOptions{
+		Roots:     pool,
+		KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
+	}); err != nil {
+		return err
+	}
+	if vp := h.node.cfg.VerifyPeer; vp != nil {
+		return vp(ctx, leaf)
+	}
+	return nil
 }
 
 // MeshNodeIDFromCert returns "<id>" for platypus://agent/<id> URI SANs

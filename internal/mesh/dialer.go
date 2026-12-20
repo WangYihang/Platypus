@@ -166,6 +166,12 @@ func (d *Dialer) dialOnce(ctx context.Context, t *dialTask) error {
 		_ = wsConn.CloseNow()
 		return errors.New("mesh dial: tls verify did not capture peer cert")
 	}
+	if vp := d.node.cfg.VerifyPeer; vp != nil {
+		if err := vp(dialCtx, leaf); err != nil {
+			_ = wsConn.CloseNow()
+			return fmt.Errorf("mesh dial: peer refused: %w", err)
+		}
+	}
 	peerNodeID, err := meshNodeIDFromVerifiedCert(leaf)
 	if err != nil {
 		_ = wsConn.CloseNow()

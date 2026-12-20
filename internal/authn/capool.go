@@ -175,8 +175,8 @@ func (p *CAPool) All(ctx context.Context) *x509.CertPool {
 // CertPoolFunc returns the live project-CA pool. Passing a function
 // rather than a *x509.CertPool lets the server swap pools at runtime
 // when operators rotate a project CA without restarting the process.
-// The mesh link handler still uses it; the agent link verifies
-// against the agent's own project CA (ProjectCAFunc).
+// The mesh link handler takes one (ProjectPoolFn); the agent link
+// verifies against the agent's own project CA (ProjectCAFunc).
 type CertPoolFunc func() *x509.CertPool
 
 // ProjectCAFunc returns the trust pool holding exactly one project's
@@ -186,6 +186,20 @@ type ProjectCAFunc func(ctx context.Context, projectID string) (*x509.CertPool, 
 // CertPoolFn adapts All to the mesh link handler's CertPoolFunc.
 func (p *CAPool) CertPoolFn() CertPoolFunc {
 	return func() *x509.CertPool { return p.All(context.Background()) }
+}
+
+// ProjectPoolFn adapts Project for one project to the mesh link
+// handler's CertPoolFunc, so mesh peers chain to that project's CA
+// only. It yields nil, which the handler refuses, when the CA cannot
+// be loaded.
+func (p *CAPool) ProjectPoolFn(projectID string) CertPoolFunc {
+	return func() *x509.CertPool {
+		pool, err := p.Project(context.Background(), projectID)
+		if err != nil {
+			return nil
+		}
+		return pool
+	}
 }
 
 // ProjectCAFn adapts Project to the agent link handler's ProjectCAFunc.

@@ -36,6 +36,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/api"
 	"github.com/WangYihang/Platypus/internal/app"
+	"github.com/WangYihang/Platypus/internal/authn"
 	"github.com/WangYihang/Platypus/internal/core"
 	corepluginpkg "github.com/WangYihang/Platypus/internal/core/plugin"
 	"github.com/WangYihang/Platypus/internal/cryptobox"
@@ -217,7 +218,7 @@ func main() {
 	// is the admission gate. On any wiring failure mesh is skipped
 	// with an error log; server startup never aborts over mesh.
 	var meshNode *mesh.Node
-	if node := tryStartServerMesh(ctx, pkiSvc, cfg, publicAddr, settingsReg); node != nil {
+	if node := tryStartServerMesh(ctx, db, pkiSvc, cfg, publicAddr, settingsReg); node != nil {
 		core.Ctx.Mesh = node
 		meshNode = node
 	}
@@ -724,7 +725,9 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	api.RegisterV1AgentPluginRoutes(rest, pluginsHandler, rbac)
 	api.RegisterV1MarketplaceRoutes(rest, api.NewMarketplaceHandler(pluginCatalog), rbac)
 	if meshNode != nil {
-		meshLinkH := mesh.NewLinkHandler(meshNode, mesh.CertPoolFn(caPool.CertPoolFn()))
+		// Inbound peers chain to the mesh project's CA only; the node's
+		// VerifyPeer then refuses certificates not issued here or revoked.
+		meshLinkH := mesh.NewLinkHandler(meshNode, mesh.CertPoolFn(caPool.ProjectPoolFn(meshNode.ProjectID())))
 		rest.GET(mesh.LinkPath, gin.WrapH(meshLinkH))
 	}
 
@@ -1033,10 +1036,20 @@ func logIngressCertFingerprint(tlsCfg *tls.Config) {
 	log.L.Info("ingress_tls_cert_fingerprint", fields...)
 }
 
+// meshPeerVerifier refuses mesh peers whose certificate this server
+// did not issue for projectID, or has revoked: the same check the
+// agent link applies.
+func meshPeerVerifier(db *storage.DB, projectID string) mesh.PeerVerifier {
+	v := authn.NewAgentVerifier(authn.ProjectCA(db), db)
+	return func(ctx context.Context, leaf *x509.Certificate) error {
+		return v.VerifyMeshPeer(ctx, projectID, leaf)
+	}
+}
+
 // Project scoping: cfg.MeshProjectID picks which project's CA to
 // chain the server's leaf to. Agents in the same project will
 // trust the resulting identity via the same CA.
-func tryStartServerMesh(ctx context.Context, pkiSvc *pki.Service, cfg *config.Options, publicAddr string, settingsReg *settings.Registry) *mesh.Node {
+func tryStartServerMesh(ctx context.Context, db *storage.DB, pkiSvc *pki.Service, cfg *config.Options, publicAddr string, settingsReg *settings.Registry) *mesh.Node {
 	projectID := cfg.MeshProjectID
 	if projectID == "" {
 		log.Error("mesh: --mesh-project is required for the server to self-issue a leaf cert; skipping")
@@ -1102,6 +1115,7 @@ func tryStartServerMesh(ctx context.Context, pkiSvc *pki.Service, cfg *config.Op
 		Role:             "server",
 		DiscoveryLAN:     true,
 		ProjectID:        projectID,
+		VerifyPeer:       meshPeerVerifier(db, projectID),
 		BootstrapEnabled: bootstrapTarget != "",
 		BootstrapTarget:  bootstrapTarget,
 		Settings:         settingsReg,
