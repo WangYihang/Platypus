@@ -144,6 +144,18 @@ func runUpgrade(t *testing.T, fd *fakeDistributor, pubB64 string, req *v2pb.Agen
 	err error,
 ) {
 	t.Helper()
+	return runUpgradeAs(t, fd, pubB64, req, "")
+}
+
+// runUpgradeAs is runUpgrade with the running agent's version set
+// ("" keeps version.Version).
+func runUpgradeAs(t *testing.T, fd *fakeDistributor, pubB64 string, req *v2pb.AgentUpgradeRequest, running string) (
+	progress []*v2pb.UpgradeProgress,
+	binaryPath string,
+	exitCode *int,
+	err error,
+) {
+	t.Helper()
 
 	srv := httptest.NewTLSServer(fd.handler())
 	t.Cleanup(srv.Close)
@@ -175,7 +187,8 @@ func runUpgrade(t *testing.T, fd *fakeDistributor, pubB64 string, req *v2pb.Agen
 			c := code
 			captured = &c
 		},
-		Now: time.Now,
+		Now:            time.Now,
+		CurrentVersion: running,
 	}
 
 	stream := &readWriteCloser{Writer: pipeWrite, Reader: &bytes.Buffer{} /* runner only writes */}

@@ -21,6 +21,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
+	"github.com/WangYihang/Platypus/pkg/version"
 )
 
 // UpgradeRunner executes one STREAM_TYPE_AGENT_UPGRADE flow per call.
@@ -67,6 +68,18 @@ type UpgradeRunner struct {
 	// Now is injected so tests can assert progress timing without
 	// flake. Defaults to time.Now.
 	Now func() time.Time
+
+	// CurrentVersion is the version of the running build; a manifest
+	// must be strictly newer to be installed (anti-rollback). Empty
+	// means version.Version.
+	CurrentVersion string
+}
+
+func (u *UpgradeRunner) runningVersion() string {
+	if u.CurrentVersion != "" {
+		return u.CurrentVersion
+	}
+	return version.Version
 }
 
 // distributorManifest is the agent-side copy of the JSON shape
@@ -164,19 +177,8 @@ func (u *UpgradeRunner) Handle(ctx context.Context, stream io.ReadWriteCloser, r
 	if err != nil {
 		return u.fail(stream, upgradeErrf("signature_fetch_failed", "%v", err))
 	}
-	pubBytes, err := base64.StdEncoding.DecodeString(strings.TrimSpace(u.SigningPublicKeyB64))
-	if err != nil || len(pubBytes) != ed25519.PublicKeySize {
-		return u.fail(stream, upgradeErrf("signing_key_invalid",
-			"baked-in public key is not a valid base64-encoded ed25519 pubkey"))
-	}
-	// Signature bytes from the distributor may be raw (64 bytes) or
-	// base64-wrapped depending on how the release pipeline uploaded
-	// them. Try base64 first (the common case the pipeline uses)
-	// and fall back to raw.
-	sig := decodeSignature(sigBytes)
-	if !ed25519.Verify(pubBytes, manifestBytes, sig) {
-		return u.fail(stream, upgradeErrf("signature_mismatch",
-			"manifest signature did not verify against baked-in public key"))
+	if verr := u.verifyManifest(manifestBytes, sigBytes, m.Version); verr != nil {
+		return u.fail(stream, verr)
 	}
 
 	// 3) Pick our (os, arch) artifact.
@@ -287,6 +289,27 @@ func (u *UpgradeRunner) Handle(ctx context.Context, stream io.ReadWriteCloser, r
 		m.Version, art.Key)
 	u.ExitFn(75)
 	return nil
+}
+
+// verifyManifest checks the manifest signature against the baked-in
+// key, then that its version is strictly newer than the running build
+// (anti-rollback: a replayed older, still validly signed manifest must
+// not downgrade the agent).
+func (u *UpgradeRunner) verifyManifest(manifestBytes, sigBytes []byte, manifestVersion string) *upgradeError {
+	pubBytes, err := base64.StdEncoding.DecodeString(strings.TrimSpace(u.SigningPublicKeyB64))
+	if err != nil || len(pubBytes) != ed25519.PublicKeySize {
+		return upgradeErrf("signing_key_invalid",
+			"baked-in public key is not a valid base64-encoded ed25519 pubkey")
+	}
+	// Signature bytes from the distributor may be raw (64 bytes) or
+	// base64-wrapped depending on how the release pipeline uploaded
+	// them. Try base64 first (the common case the pipeline uses)
+	// and fall back to raw.
+	if !ed25519.Verify(pubBytes, manifestBytes, decodeSignature(sigBytes)) {
+		return upgradeErrf("signature_mismatch",
+			"manifest signature did not verify against baked-in public key")
+	}
+	return checkUpgradeVersion(u.runningVersion(), manifestVersion)
 }
 
 // fail emits a PHASE_FAILED frame, closes the stream, and returns
