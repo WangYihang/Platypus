@@ -5,21 +5,18 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"net/http"
 	"sync"
 	"time"
 
 	"github.com/coder/websocket"
 	"github.com/gin-gonic/gin"
-	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/recording"
-	"github.com/WangYihang/Platypus/internal/storage"
-	"github.com/WangYihang/Platypus/internal/user"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -46,24 +43,25 @@ type termResize struct {
 const defaultShell = "/bin/bash"
 
 // NewV2TerminalHandler returns the Gin handler for the v2 browser
-// terminal endpoint. It bridges the xterm.js WS protocol to a
-// STREAM_TYPE_PROCESS_OPEN stream on the named agent's live v2
-// session. When recMgr is non-nil and enabled, the handler also
-// streams every stdout/stderr/resize event into an asciinema v2 cast
-// file via the recording.Manager so operators can replay the session
-// later.
-func NewV2TerminalHandler(svc *core.AgentLinkService, recMgr *recording.Manager) gin.HandlerFunc {
+// terminal endpoint. The open_terminal operation authorizes the caller
+// (hosts:exec on :pid), checks the agent belongs to :pid and resolves
+// its live link, here or on the replica holding it (#425); the handler
+// bridges the xterm.js WS protocol to the STREAM_TYPE_PROCESS_OPEN
+// stream the returned handle opens. When recMgr is non-nil and
+// enabled, the handler also streams every stdout/stderr/resize event
+// into an asciinema v2 cast file via the recording.Manager so
+// operators can replay the session later.
+func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		agentID := c.Param("agent_id")
-		if agentID == "" {
-			c.String(http.StatusBadRequest, "missing agent_id")
+		caller := restCaller(c)
+		term, err := ops.OpenTerminal.Do(c.Request.Context(), caller, &operations.TerminalRequest{
+			HostTarget: restAgentTarget(c),
+		})
+		if err != nil {
+			writeOpTextError(c, err)
 			return
 		}
-		sess, ok := svc.Get(agentID)
-		if !ok {
-			c.String(http.StatusNotFound, "agent %s not connected", agentID)
-			return
-		}
+		agentID := term.Host.AgentID
 
 		// Origin policy lives in wsAcceptOptions: strict same-origin in
 		// production, InsecureSkipVerify only when PLATYPUS_DEV=1
@@ -72,6 +70,7 @@ func NewV2TerminalHandler(svc *core.AgentLinkService, recMgr *recording.Manager)
 		ws, err := websocket.Accept(c.Writer, c.Request, wsAcceptOptions("tty"))
 		if err != nil {
 			log.Warn("v2 terminal: ws upgrade for %s: %v", agentID, err)
+			term.Closed(err)
 			return
 		}
 		defer func() { _ = ws.CloseNow() }()
@@ -85,44 +84,22 @@ func NewV2TerminalHandler(svc *core.AgentLinkService, recMgr *recording.Manager)
 		defer dr.Track()()
 		go closeOnDrainExpiry(ctx, ws, dr)
 
-		// Audit "shell open" up-front so an attempt that drops mid-way
-		// (browser closed before the first frame, agent rejected the
-		// PTY open, …) still leaves a forensic trail. The matching
-		// "shell close" row below carries the wallclock duration so
-		// per-session lifetime queries on the activities table work
-		// without joining transfer-style records.
-		start := time.Now().UTC()
-		RecordActivity(c, ActivityInput{
-			Category:   storage.CategorySession,
-			Action:     "shell.open",
-			TargetType: "agent",
-			TargetID:   agentID,
-			At:         start,
-		})
-
-		runErr := runV2Terminal(ctx, ws, sess, agentID, recMgr, recordingMetaFromContext(c, agentID, start))
+		// The operation wrote the "shell.open" row; Closed writes the
+		// matching "shell.close" row with the session's lifetime.
+		recMeta := recording.BeginInput{
+			AgentID:   agentID,
+			HostID:    term.Host.ID,
+			ProjectID: term.Host.ProjectID,
+			UserID:    caller.UserID,
+			Shell:     defaultShell,
+			StartedAt: time.Now().UTC(),
+		}
+		runErr := runV2Terminal(ctx, ws, term, recMgr, recMeta)
 		if runErr != nil && !errors.Is(runErr, context.Canceled) {
 			log.Debug("v2 terminal %s: %v", agentID, runErr)
 		}
-		closeIfMoved(ws, dr, svc, agentID)
-
-		closeOutcome := storage.OutcomeSuccess
-		var closeErr string
-		if runErr != nil && !errors.Is(runErr, context.Canceled) && !errors.Is(runErr, io.EOF) {
-			closeOutcome = storage.OutcomeError
-			closeErr = runErr.Error()
-		}
-		dur := time.Since(start).Milliseconds()
-		RecordActivity(c, ActivityInput{
-			Category:   storage.CategorySession,
-			Action:     "shell.close",
-			TargetType: "agent",
-			TargetID:   agentID,
-			Outcome:    closeOutcome,
-			Error:      closeErr,
-			DurationMs: &dur,
-			At:         time.Now().UTC(),
-		})
+		closeIfMoved(ws, dr, term)
+		term.Closed(runErr)
 	}
 }
 
@@ -142,28 +119,10 @@ func closeOnDrainExpiry(ctx context.Context, ws *websocket.Conn, dr *drain.State
 // closeIfMoved closes a terminal cut by a drain, here (the grace
 // ended) or on the replica holding the agent's link (it is moving),
 // with the reason the Web UI shows as "connection moved, reopen".
-func closeIfMoved(ws *websocket.Conn, dr *drain.State, svc *core.AgentLinkService, agentID string) {
-	if dr.IsExpired() || svc.Moving(agentID) {
+func closeIfMoved(ws *websocket.Conn, dr *drain.State, term *operations.Terminal) {
+	if dr.IsExpired() || term.Moving() {
 		_ = ws.Close(websocket.StatusCode(drain.CloseCode), drain.CloseReason)
 	}
-}
-
-// recordingMetaFromContext bundles the project / host / user
-// attribution we know up-front so runV2Terminal can call
-// recording.Manager.Begin without re-reading the gin context (which
-// the WS goroutine has lost access to by the time the recorder needs
-// it).
-func recordingMetaFromContext(c *gin.Context, agentID string, start time.Time) recording.BeginInput {
-	in := recording.BeginInput{
-		AgentID:   agentID,
-		ProjectID: c.Param("pid"),
-		Shell:     defaultShell,
-		StartedAt: start,
-	}
-	if p, ok := PrincipalFromContext(c); ok {
-		in.UserID = p.UserID
-	}
-	return in
 }
 
 // runV2Terminal drives one browser WS session. Flow:
@@ -176,7 +135,8 @@ func recordingMetaFromContext(c *gin.Context, agentID string, start time.Time) r
 //  3. Read ProcessOpenResponse; abort on Error.
 //  4. Open a recording session (no-op when recMgr is disabled).
 //  5. Run two pumps: WS → stream, stream → WS.
-func runV2Terminal(ctx context.Context, ws *websocket.Conn, sess *link.Session, agentID string, recMgr *recording.Manager, recMeta recording.BeginInput) error {
+func runV2Terminal(ctx context.Context, ws *websocket.Conn, term *operations.Terminal, recMgr *recording.Manager, recMeta recording.BeginInput) error {
+	agentID := term.Host.AgentID
 	// Child context so closeDone (below) can cancel the WS-read pump
 	// when the stream-side pump is the one that exits first. The
 	// parent ctx still propagates cancellation in the other direction.
@@ -195,29 +155,15 @@ func runV2Terminal(ctx context.Context, ws *websocket.Conn, sess *link.Session, 
 		return err
 	}
 
-	// Resolve host_id for this agent so the recording row is filterable
-	// per-host on the UI list page. Best-effort: a missing host is
-	// surprising (the RBAC chain already enforced project membership)
-	// but we still record the session under the agent_id.
-	if recMgr != nil && recMgr.Enabled() && recMeta.HostID == "" {
-		if hid, ok := lookupHostIDForAgent(ctx, agentID); ok {
-			recMeta.HostID = hid
-		}
-	}
 	recMeta.Cols = cols
 	recMeta.Rows = rows
 
-	req := &v2pb.ProcessOpenRequest{
+	stream, err := term.OpenShell(&v2pb.ProcessOpenRequest{
 		Command: defaultShell,
 		Cols:    cols,
 		Rows:    rows,
 		Pty:     true,
-	}
-	meta, err := proto.Marshal(req)
-	if err != nil {
-		return err
-	}
-	stream, err := sess.Open(v2pb.StreamType_STREAM_TYPE_PROCESS_OPEN, meta, "terminal-"+agentID)
+	})
 	if err != nil {
 		return err
 	}
@@ -389,41 +335,18 @@ func parseResizeFrame(data []byte) (cols, rows uint32, err error) {
 
 // RegisterV2TerminalRoute mounts the project-scoped terminal WS
 // endpoint at GET /api/v1/projects/:pid/agents/:agent_id/terminal/ws.
-// Operator-tier — opening a shell on an agent is a privileged action
-// even for members of the project. RequireAgentInProject blocks
-// cross-project pivots through a forged agent_id.
+// The route carries authentication only; the open_terminal operation
+// requires hosts:exec on :pid and refuses an agent of another project
+// (a cross-project pivot through a forged agent_id), #441.
 //
 // Auth uses RequireAuthWS (not RequireAuth) because browsers can't set
 // Authorization headers on WebSocket upgrade requests. The browser
-// passes the JWT as a "Bearer.<jwt>" Sec-WebSocket-Protocol entry; the
-// middleware extracts it and stamps AccessClaims for the downstream
-// RBAC checks.
+// passes the token as a "Bearer.<token>" Sec-WebSocket-Protocol entry;
+// the middleware extracts it and sets the principal the operation
+// authorizes.
 func RegisterV2TerminalRoute(engine *gin.Engine, svc *core.AgentLinkService, rbac *RBAC, recMgr *recording.Manager) {
+	ops := newRESTOperations(rbac, svc, nil)
 	grp := engine.Group("/api/v1/projects/:pid/agents/:agent_id")
-	grp.Use(
-		rbac.RequireAuthWS(),
-		rbac.RequireProjectRole("pid", user.RoleOperator),
-		rbac.RequireAgentInProject("pid", "agent_id"),
-	)
-	grp.GET("/terminal/ws", NewV2TerminalHandler(svc, recMgr))
-}
-
-// hostLookupForAgent is the package-level shim runV2Terminal uses to
-// resolve the host_id behind an agent without taking a hard dep on
-// *storage.DB. main.go installs a callback that closes over the live
-// DB handle. Stays nil in tests that don't exercise recording.
-var hostLookupForAgent func(ctx context.Context, agentID string) (string, bool)
-
-// SetHostLookup installs the lookup callback. main.go calls this once
-// after constructing storage.DB so the v2 terminal handler can stamp
-// host_id on recording rows.
-func SetHostLookup(fn func(ctx context.Context, agentID string) (string, bool)) {
-	hostLookupForAgent = fn
-}
-
-func lookupHostIDForAgent(ctx context.Context, agentID string) (string, bool) {
-	if hostLookupForAgent == nil {
-		return "", false
-	}
-	return hostLookupForAgent(ctx, agentID)
+	grp.Use(rbac.RequireAuthWS())
+	grp.GET("/terminal/ws", NewV2TerminalHandler(ops, recMgr))
 }

@@ -43,8 +43,12 @@ docs/host-inventory.md), project administration (`create_project`,
 `revoke_project_secret`), users (`list_users`, `get_user`,
 `create_user`, `update_user`, `delete_user`) and roles
 (`list_permissions`, `list_roles`, `get_role`, `create_role`,
-`update_role`, `delete_role`). Other handlers move over in batches
-(#441).
+`update_role`, `delete_role`), agent sessions (`list_sessions`,
+`list_host_sessions`, `dispatch`), the interactive terminal
+(`open_terminal`) and terminal recordings (`list_recordings`,
+`get_recording`, `open_recording_cast`, `recording_download_url`,
+`update_recording`, `delete_recording`). Other handlers move over in
+batches (#441).
 
 A resumable job schedule fires through `start_resumable_job` too
 (`Service.ScheduledStart`, origin `schedule`), as the schedule's
@@ -147,6 +151,23 @@ streams of the kinds the operation's action allows (`files:read`:
 read, scan, archive; `files:write`: write) and no others. The handler
 never touches the agent link or storage itself.
 
+The terminal WebSocket works the same way: `open_terminal`
+(`hosts:exec`) authorizes the caller, checks the agent belongs to the
+project and resolves its live link (on this replica or, with several
+replicas, relayed to the one holding it), and returns a `Terminal`. Its
+only stream is the agent's PTY (`OpenShell`); `Moving` tells the
+handler whether a cut stream was a drain moving the link, and `Closed`
+writes the `shell.close` activity row (the operation writes
+`shell.open`, refused attempts included). The WebSocket bridge, the
+recording and the drain handling stay in the handler. A recording's
+cast is read the same way: `open_recording_cast` returns a handle that
+reads that one object of the store.
+
+Query parameters that need validating after authorization (a session
+page's `limit`, a recording cursor) are passed to the operation as
+strings, so a caller without access is refused rather than told what
+is wrong with them.
+
 ## What the layer does for you
 
 `define` wraps the operation's run function in a fixed interceptor
@@ -164,13 +185,13 @@ trace → audit → authorize → rate limit → run
   request named.
 - **authorize**: resolves the request's `Scope` (project, host by id or
   hostname, a transfer or another object of the project such as a
-  resumable job or schedule, the agents of a bulk call, a
+  resumable job, a schedule or a terminal recording, the agents of a bulk call, a
   server-wide resource, or all visible projects) and calls
   `authz.Authorizer.Authorize(ctx, principal, action, resource)`.
   Deny by default: an operation without an `Action` cannot be defined,
   and a chain without `authorize` cannot be built. Tokens are limited to
-  their scopes, members to their project role's permissions, and a host
-  or a transfer must belong to the project it is reached through
+  their scopes, members to their project role's permissions, and a host,
+  a transfer or a recording must belong to the project it is reached through
   (ownership is authz's decision; the lookup only resolves). A
   server-wide resource (`Scope.Global`) needs a global role holding
   every permission of the builtin admin role. A server permission

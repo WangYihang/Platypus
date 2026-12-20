@@ -19,13 +19,6 @@
     {
       "lang": "go",
       "metric": "cognitive",
-      "file": "cmd/platypus-server/main.go",
-      "func": "buildRESTEngine",
-      "score": 16
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
       "file": "internal/agent/config_audit/audit_database_linux.go",
       "func": "(databaseAuditor).checkPgHba",
       "score": 16
@@ -257,13 +250,6 @@
     {
       "lang": "go",
       "metric": "cognitive",
-      "file": "internal/api/handler_sessions_v2.go",
-      "func": "(*SessionsV2Handler).ListForProject",
-      "score": 18
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
       "file": "internal/api/handler_system_plugins_v1.go",
       "func": "enumerateSystemPlugins",
       "score": 29
@@ -273,7 +259,7 @@
       "metric": "cognitive",
       "file": "internal/api/handler_terminal_v2.go",
       "func": "runV2Terminal",
-      "score": 51
+      "score": 46
     },
     {
       "lang": "go",

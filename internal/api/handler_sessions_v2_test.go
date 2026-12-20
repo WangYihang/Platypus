@@ -29,7 +29,7 @@ func sessionsV2TestSetup(t *testing.T) (*gin.Engine, *storage.DB, *core.AgentLin
 	verifier := NewTokenVerifier(db, cache)
 	rbac := NewRBAC(db, verifier)
 	links := core.NewAgentLinkService()
-	h := NewSessionsV2Handler(db, links)
+	h := NewSessionsV2Handler(links)
 
 	r := gin.New()
 	RegisterV1ProjectSessionsRoutes(r, h, rbac)

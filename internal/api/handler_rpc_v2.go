@@ -136,6 +136,3 @@ func v2RPCExec(ops *operations.Service) gin.HandlerFunc {
 		})
 	}
 }
-
-// truncateForAudit clips a string for an activity row.
-func truncateForAudit(s string, n int) string { return operations.TruncateForAudit(s, n) }

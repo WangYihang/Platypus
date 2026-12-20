@@ -39,9 +39,6 @@ var handlersNotYetOnOperations = []string{
 	"handler_enrollment_presets_v1.go",
 	"handler_enrollment_tokens_v1.go",
 	"handler_install_tokens_v1.go",
-	"handler_recordings.go",
-	"handler_sessions_v2.go",
-	"handler_terminal_v2.go",
 	"notify_authz.go",
 	"rbac.go",
 	"token_verifier.go",
@@ -111,6 +108,25 @@ func backendOf(t types.Type, receiver bool) string {
 	return ""
 }
 
+// linkMethod is the named method of core.AgentLinkService.
+func linkMethod(t *testing.T, name string) *types.Func {
+	t.Helper()
+	pkgs, err := packages.Load(&packages.Config{Mode: packages.NeedName | packages.NeedTypes}, modulePath+"core")
+	if err != nil || len(pkgs) != 1 || pkgs[0].Types == nil {
+		t.Fatalf("load core: %v", err)
+	}
+	obj := pkgs[0].Types.Scope().Lookup("AgentLinkService")
+	if obj == nil {
+		t.Fatal("core.AgentLinkService not found")
+	}
+	m, _, _ := types.LookupFieldOrMethod(types.NewPointer(obj.Type()), true, obj.Pkg(), name)
+	fn, ok := m.(*types.Func)
+	if !ok {
+		t.Fatalf("core.AgentLinkService.%s not found", name)
+	}
+	return fn
+}
+
 // backendCalls maps each non-test file of this package to the first
 // backend use found in it, "file:line: storage via X.Hosts".
 func backendCalls(t *testing.T) map[string]string {
@@ -151,10 +167,10 @@ func TestHandlersGoThroughOperations(t *testing.T) {
 		t.Skip("type-checks the package")
 	}
 	calls := backendCalls(t)
-	// Keep the guard honest: it must see the calls of a file known to
-	// make them.
-	if !strings.Contains(calls["handler_terminal_v2.go"], "agent link") {
-		t.Fatalf("guard misses the link service in handler_terminal_v2.go: %q", calls["handler_terminal_v2.go"])
+	// Keep the guard honest: it must recognise the agent link's
+	// methods, and see the calls of a file known to make them.
+	if got := reachesBackend(linkMethod(t, "Get")); got != "agent link" {
+		t.Fatalf("guard misses core.AgentLinkService.Get: %q", got)
 	}
 	if !strings.Contains(calls["activity_recorder.go"], "activity recorder") {
 		t.Fatalf("guard misses the activity recorder in activity_recorder.go: %q", calls["activity_recorder.go"])

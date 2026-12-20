@@ -546,7 +546,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	// dispatch, terminal, file REST, RPC REST) looks it up here.
 	agentLinkSvc := cl.links
 	hostsH := api.NewHostsHandler(db).WithAgentLinks(agentLinkSvc)
-	sessionsH := api.NewSessionsV2Handler(db, agentLinkSvc)
+	sessionsH := api.NewSessionsV2Handler(agentLinkSvc)
 
 	enrollSvc := enrollment.New(db).WithPKI(pkiSvc).WithSettings(settingsReg)
 	enrollTokensH := api.NewEnrollmentTokensHandler(db, enrollSvc)
@@ -749,19 +749,8 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		log.L.Info("recording_spool_recovered", "uploaded", n)
 	}
 
-	// Host-id lookup callback consumed by the v2 terminal handler so
-	// recording rows carry host_id without the recording package
-	// importing storage in a way that would cycle.
-	api.SetHostLookup(func(ctx context.Context, agentID string) (string, bool) {
-		host, err := db.Hosts().GetByAgentID(ctx, agentID)
-		if err != nil || host == nil {
-			return "", false
-		}
-		return host.ID, true
-	})
-
 	api.RegisterV2TerminalRoute(rest, agentLinkSvc, rbac, recMgr)
-	api.RegisterV1RecordingRoutes(rest, api.NewRecordingsHandler(db, recMgr).WithPresignedDownloads(cfg.ObjectsPresignTTL), rbac)
+	api.RegisterV1RecordingRoutes(rest, api.NewRecordingsHandler(recMgr).WithPresignedDownloads(cfg.ObjectsPresignTTL), rbac)
 	api.RegisterV2FileRoutes(rest, agentLinkSvc, rbac)
 	// File-transfer archive + scan + transfers REST API. The cancel
 	// registry is shared between the streaming handler (which

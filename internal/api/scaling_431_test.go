@@ -88,7 +88,7 @@ func TestSessionsV2_Dispatch_FanOutParallel(t *testing.T) {
 	cache := optoken.NewCache(64, 30*time.Second)
 	rbac := NewRBAC(db, NewTokenVerifier(db, cache))
 	svc := core.NewAgentLinkService()
-	h := NewSessionsV2Handler(db, svc)
+	h := NewSessionsV2Handler(svc)
 	r := gin.New()
 	RegisterV1ProjectSessionsRoutes(r, h, rbac)
 
@@ -154,7 +154,7 @@ func TestSessionsV2_Dispatch_MixedEligibility(t *testing.T) {
 	cache := optoken.NewCache(64, 30*time.Second)
 	rbac := NewRBAC(db, NewTokenVerifier(db, cache))
 	svc := core.NewAgentLinkService()
-	h := NewSessionsV2Handler(db, svc)
+	h := NewSessionsV2Handler(svc)
 	r := gin.New()
 	RegisterV1ProjectSessionsRoutes(r, h, rbac)
 

@@ -15,6 +15,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/objstore"
 	"github.com/WangYihang/Platypus/internal/objstore/objstoretest"
+	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/recording"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/storage/pgtest"
@@ -32,9 +33,10 @@ func TestMain(m *testing.M) {
 
 const testCast = "{\"version\":2,\"width\":80,\"height\":24}\n[0.1, \"o\", \"hello\"]\n"
 
-// recordingsServer serves the recording routes (without RBAC) over a
-// recording stored in store.
-func recordingsServer(t *testing.T, store objstore.Store, presign time.Duration) *httptest.Server {
+// recordingsServer serves the recording routes over a recording
+// stored in store, and returns the server and an admin's session
+// token.
+func recordingsServer(t *testing.T, store objstore.Store, presign time.Duration) (*httptest.Server, string) {
 	t.Helper()
 	db, err := storage.Open(":memory:")
 	if err != nil {
@@ -42,31 +44,40 @@ func recordingsServer(t *testing.T, store objstore.Store, presign time.Duration)
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	ctx := context.Background()
-	if err := db.Users().Create(ctx, &user.User{ID: "u1", Username: "admin", PasswordHash: "h", Role: user.RoleAdmin}); err != nil {
+	admin := &user.User{ID: "u1", Username: "admin", PasswordHash: "h", Role: user.RoleAdmin}
+	if err := db.Users().Create(ctx, admin); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Projects().Create(ctx, &storage.Project{ID: "p1", Name: "P", Slug: "p", CreatedBy: "u1"}); err != nil {
-		t.Fatal(err)
+	for _, pid := range []string{"p1", "other"} {
+		if err := db.Projects().Create(ctx, &storage.Project{ID: pid, Name: pid, Slug: pid, CreatedBy: "u1"}); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if err := db.TerminalRecordings().Create(ctx, &storage.TerminalRecording{
-		ID: "r1", ProjectID: "p1", HostID: "h1", Cols: 80, Rows: 24, FilePath: "r1.cast",
-		Status: storage.RecordingStatusCompleted, StartedAt: time.Now().UTC(),
-	}); err != nil {
-		t.Fatal(err)
+	// r1 has its cast in the store, gone's was removed.
+	for _, id := range []string{"r1", "gone"} {
+		if err := db.TerminalRecordings().Create(ctx, &storage.TerminalRecording{
+			ID: id, ProjectID: "p1", HostID: "h1", Cols: 80, Rows: 24, FilePath: id + ".cast",
+			Status: storage.RecordingStatusCompleted, StartedAt: time.Now().UTC(),
+		}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := objstore.PutBytes(ctx, store, "recordings/r1.cast", []byte(testCast), objstore.PutOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	mgr := recording.NewWithStore(db, store, "recordings/", t.TempDir(), true)
-	h := NewRecordingsHandler(db, mgr).WithPresignedDownloads(presign)
+	h := NewRecordingsHandler(mgr).WithPresignedDownloads(presign)
 	gin.SetMode(gin.TestMode)
 	e := gin.New()
-	e.GET("/p/:pid/r/:id/cast", h.Download)
-	e.GET("/p/:pid/r/:id/download_url", h.DownloadURL)
-	e.DELETE("/p/:pid/r/:id", h.Delete)
+	RegisterV1RecordingRoutes(e, h, NewRBAC(db, NewTokenVerifier(db, optoken.NewCache(64, 30*time.Second))))
 	srv := httptest.NewServer(e)
 	t.Cleanup(srv.Close)
-	return srv
+	return srv, mintSessionForTest(t, db, admin)
+}
+
+// recordingURL is the route of project pid's recording id, plus sfx.
+func recordingURL(srv *httptest.Server, pid, id, sfx string) string {
+	return srv.URL + "/api/v1/projects/" + pid + "/recordings/" + id + sfx
 }
 
 func fetch(t *testing.T, method, url string, hdr map[string]string) (*http.Response, string) {
@@ -85,23 +96,37 @@ func fetch(t *testing.T, method, url string, hdr map[string]string) (*http.Respo
 }
 
 func testRecordingDownloads(t *testing.T, store objstore.Store) {
-	srv := recordingsServer(t, store, 0)
-	resp, body := fetch(t, http.MethodGet, srv.URL+"/p/p1/r/r1/cast", nil)
+	srv, tok := recordingsServer(t, store, 0)
+	auth := map[string]string{"Authorization": "Bearer " + tok}
+	resp, body := fetch(t, http.MethodGet, recordingURL(srv, "p1", "r1", "/cast"), auth)
 	if resp.StatusCode != http.StatusOK || body != testCast {
 		t.Fatalf("cast = %d %q", resp.StatusCode, body)
 	}
-	resp, body = fetch(t, http.MethodGet, srv.URL+"/p/p1/r/r1/cast?download=1", map[string]string{"Range": "bytes=5-11"})
+	resp, body = fetch(t, http.MethodGet, recordingURL(srv, "p1", "r1", "/cast?download=1"),
+		map[string]string{"Authorization": "Bearer " + tok, "Range": "bytes=5-11"})
 	if resp.StatusCode != http.StatusPartialContent || body != testCast[5:12] ||
 		!strings.HasPrefix(resp.Header.Get("Content-Disposition"), "attachment") {
 		t.Fatalf("ranged download = %d %q %q", resp.StatusCode, body, resp.Header.Get("Content-Disposition"))
 	}
-	if resp, _ := fetch(t, http.MethodGet, srv.URL+"/p/p1/r/r1/download_url", nil); resp.StatusCode != http.StatusNotFound {
+	if resp, _ := fetch(t, http.MethodGet, recordingURL(srv, "p1", "r1", "/download_url"), auth); resp.StatusCode != http.StatusNotFound {
 		t.Errorf("download_url with presigning off = %d, want 404", resp.StatusCode)
 	}
-	if resp, _ := fetch(t, http.MethodGet, srv.URL+"/p/other/r/r1/cast", nil); resp.StatusCode != http.StatusNotFound {
-		t.Errorf("cross-project cast = %d", resp.StatusCode)
+	if resp, body := fetch(t, http.MethodGet, recordingURL(srv, "p1", "gone", "/cast"), auth); resp.StatusCode != http.StatusGone ||
+		body != `{"error":"recording file removed"}` {
+		t.Errorf("removed cast = %d %s", resp.StatusCode, body)
 	}
-	if resp, _ := fetch(t, http.MethodDelete, srv.URL+"/p/p1/r/r1", nil); resp.StatusCode != http.StatusNoContent {
+	// A recording is reached only through its own project.
+	if resp, body := fetch(t, http.MethodGet, recordingURL(srv, "other", "r1", "/cast"), auth); resp.StatusCode != http.StatusNotFound ||
+		body != `{"error":"recording not found"}` {
+		t.Errorf("cross-project cast = %d %s", resp.StatusCode, body)
+	}
+	if resp, _ := fetch(t, http.MethodDelete, recordingURL(srv, "other", "r1", ""), auth); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("cross-project delete = %d", resp.StatusCode)
+	}
+	if _, err := store.Stat(context.Background(), "recordings/r1.cast"); err != nil {
+		t.Fatalf("cross-project delete removed the cast: %v", err)
+	}
+	if resp, _ := fetch(t, http.MethodDelete, recordingURL(srv, "p1", "r1", ""), auth); resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("delete = %d", resp.StatusCode)
 	}
 	if _, err := store.Stat(context.Background(), "recordings/r1.cast"); err == nil {
@@ -122,8 +147,8 @@ func TestRecordingDownloadsS3(t *testing.T) {
 }
 
 func TestRecordingPresignedDownloadURL(t *testing.T) {
-	srv := recordingsServer(t, objstore.Instrument(objstoretest.S3(t)), 5*time.Minute)
-	resp, body := fetch(t, http.MethodGet, srv.URL+"/p/p1/r/r1/download_url", nil)
+	srv, tok := recordingsServer(t, objstore.Instrument(objstoretest.S3(t)), 5*time.Minute)
+	resp, body := fetch(t, http.MethodGet, recordingURL(srv, "p1", "r1", "/download_url"), map[string]string{"Authorization": "Bearer " + tok})
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("download_url = %d %s", resp.StatusCode, body)
 	}
