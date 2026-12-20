@@ -25,7 +25,7 @@ var hostOps = []string{
 	"agent_sysinfo", "host_sysinfo", "list_pending_hosts", "count_pending_hosts", "list_archived_hosts",
 	"get_control_proof", "topology", "link_history", "machine_history", "upgrade_summary",
 	"rotate_control_proof", "bulk_exec", "bulk_sysinfo", "bulk_plugin_call",
-	"approve_host", "reject_host", "archive_host", "restore_host",
+	"approve_host", "reject_host", "archive_host", "restore_host", "replace_host",
 	"upgrade_agent", "start_upgrade_batch", "get_upgrade_batch",
 }
 
@@ -74,6 +74,9 @@ func (f *fixture) callHostOp(name string, c *Caller, h *storage.Host) error {
 		_, err = f.svc.ArchiveHost.Do(ctx, c, decision)
 	case "restore_host":
 		_, err = f.svc.RestoreHost.Do(ctx, c, decision)
+	case "replace_host":
+		// Not conflicting: authorized callers get a conflict error.
+		_, err = f.svc.ReplaceHost.Do(ctx, c, &ReplaceHostRequest{HostTarget: byID, ReplaceHostID: f.hostA.ID})
 	case "upgrade_agent":
 		_, err = f.svc.UpgradeAgent.Do(ctx, c, &UpgradeAgentRequest{HostTarget: byAgent})
 	case "start_upgrade_batch":
@@ -172,6 +175,9 @@ func TestHostOperationsCrossProject(t *testing.T) {
 		if _, err := op.Do(ctx, admin, &HostDecisionRequest{HostTarget: foreign}); KindOf(err) != KindNotFound || err.Error() != "host not found" {
 			t.Errorf("%s host of B under A: %v, want host not found", name, err)
 		}
+	}
+	if _, err := f.svc.ReplaceHost.Do(ctx, admin, &ReplaceHostRequest{HostTarget: foreign, ReplaceHostID: f.hostA.ID}); KindOf(err) != KindNotFound {
+		t.Errorf("replace with a host of B under A: %v, want not found", err)
 	}
 	if h, _ := f.db.Hosts().GetByID(ctx, f.dbB.ID); h.ArchivedAt != nil {
 		t.Fatal("host of B archived through project A")

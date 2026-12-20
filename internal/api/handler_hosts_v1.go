@@ -95,6 +95,12 @@ type hostResponse struct {
 	ArchivedBy     string     `json:"archived_by,omitempty"`
 	ArchivedReason string     `json:"archived_reason,omitempty"`
 	ApprovalReason string     `json:"approval_reason,omitempty"`
+	// Identity conflict: set on a pending host whose agent reported the
+	// machine id or fingerprint (conflict_field) of another host
+	// (conflict_host_id) bound to a different agent. Approve makes it a
+	// new host; POST .../replace lets it take that host over.
+	ConflictHostID string `json:"conflict_host_id,omitempty"`
+	ConflictField  string `json:"conflict_field,omitempty"`
 
 	AgentID         string       `json:"agent_id,omitempty"`
 	Arch            string       `json:"arch,omitempty"`
@@ -221,6 +227,8 @@ func toHostResponse(h *storage.Host) hostResponse {
 		ArchivedAt:          h.ArchivedAt,
 		ArchivedBy:          h.ArchivedBy,
 		ArchivedReason:      h.ArchivedReason,
+		ConflictHostID:      h.ConflictHostID,
+		ConflictField:       h.ConflictField,
 		ApprovalReason:      h.ApprovalReason,
 	}
 }
@@ -473,6 +481,36 @@ func (h *HostsHandler) Approve(c *gin.Context) {
 	hostDecision(c, h.ops.ApproveHost, "approved")
 }
 
+// replaceHostRequest is the JSON body of Replace: the host the pending
+// host conflicts with, named again so a stale page cannot replace a
+// host the admin did not see, and an optional reason.
+type replaceHostRequest struct {
+	ReplaceHostID string `json:"replace_host_id"`
+	Reason        string `json:"reason"`
+}
+
+// Replace handles POST /projects/:pid/hosts/:hid/replace. :hid is a
+// pending host marked as conflicting with replace_host_id; its agent
+// takes that host's row over (id, name, tags and history stay), the
+// pending row is removed, and the old agent's certificates are revoked
+// and its link closed. The alternative decision is Approve, which keeps
+// both hosts.
+func (h *HostsHandler) Replace(c *gin.Context) {
+	var body replaceHostRequest
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid body: " + err.Error()})
+		return
+	}
+	res, err := h.ops.ReplaceHost.Do(c.Request.Context(), restCaller(c), &operations.ReplaceHostRequest{
+		HostTarget: restHostTarget(c), ReplaceHostID: body.ReplaceHostID, Reason: body.Reason,
+	})
+	if err != nil {
+		writeOpJSONError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "replaced", "host": toHostResponse(res.Host), "removed_host_id": res.RemovedHostID})
+}
+
 // Reject handles POST /projects/:pid/hosts/:hid/reject. Flips the host
 // to `rejected`. The agent's open WS link (if any) stays up — operators
 // who want a hard kick should also revoke the cert via the existing
@@ -508,7 +546,7 @@ func (h *HostsHandler) Restore(c *gin.Context) {
 // /api/v1/projects/:pid/hosts. The routes served by operations carry
 // authentication only: the operation authorizes (hosts:read for the
 // reads, hosts:exec to rotate the control proof, hosts:manage for
-// approve / reject / archive / restore). The inventory and security
+// approve / reject / archive / restore / replace). The inventory and security
 // scan routes keep their project-role middleware until they move too.
 func RegisterV1HostsRoutes(engine *gin.Engine, h *HostsHandler, rbac *RBAC) {
 	hosts := engine.Group("/api/v1/projects/:pid/hosts")
@@ -527,6 +565,7 @@ func RegisterV1HostsRoutes(engine *gin.Engine, h *HostsHandler, rbac *RBAC) {
 		hosts.POST("/:hid/control-proof/rotate", h.RotateHostControlProof)
 		hosts.POST("/:hid/approve", h.Approve)
 		hosts.POST("/:hid/reject", h.Reject)
+		hosts.POST("/:hid/replace", h.Replace)
 		hosts.DELETE("/:hid", h.Archive)
 		hosts.POST("/:hid/restore", h.Restore)
 	}

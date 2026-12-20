@@ -26,8 +26,13 @@ type EnrollmentToken struct {
 	// ExpiresAt is nil when the token never expires.
 	ExpiresAt *time.Time
 	// MaxUses is nil when the token has no redemption cap.
-	MaxUses          *int
-	Uses             int
+	MaxUses *int
+	Uses    int
+	// BindingMachineID, when set, limits redemption to an agent that
+	// reports this machine id. The agent reports it itself, so this
+	// is no security boundary: it keeps a token meant for one machine
+	// from being used on another by mistake, nothing more. Whoever
+	// holds the token can report any machine id.
 	BindingMachineID string
 	BindingHostAlias string
 	Description      string

@@ -116,6 +116,9 @@ func (l *AgentLink) startHostBookkeeping(ctx context.Context, sess *link.Session
 	// plugin reconciler must judge, not last connect's.
 	go func() {
 		host := l.refreshHost()
+		if !l.admitted(sess, host) {
+			return
+		}
 		if fn := l.s.agentLinks.SystemPlugins; fn != nil {
 			l.reconcile(sess, host, fn)
 			hooks := NewHostHooks(l.s.db, l.s.links)
@@ -341,6 +344,7 @@ func (l *AgentLink) refreshHost() *storage.Host {
 		log.Warn("agent link: host upsert failed: agent=%s err=%v", agentID, err)
 		return nil
 	}
+	logConflict("agent link", projectID, host)
 	l.relabelLogs(host)
 	l.storeMetrics(ctx, host, s)
 	// The agent's own advertisement (#406), sent even when the
@@ -349,6 +353,21 @@ func (l *AgentLink) refreshHost() *storage.Host {
 		log.Warn("agent link: store agent support failed: agent=%s err=%v", agentID, err)
 	}
 	return host
+}
+
+// admitted applies the approval gate to the host row the refresh
+// wrote. A link is accepted without one when the agent's enrollment
+// recorded none; if the refresh then records the agent on a row that
+// is not approved (a new row, or one conflicting with another agent's
+// host), the link closes, as accept_agent_link would have refused it.
+func (l *AgentLink) admitted(sess *link.Session, host *storage.Host) bool {
+	if host == nil || host.ApprovalStatus == storage.HostApprovalApproved {
+		return true
+	}
+	log.L.Warn("link.closed_unapproved", "agent_id", l.agent.AgentID, "project_id", l.agent.ProjectID,
+		"host_id", host.ID, "approval", string(host.ApprovalStatus), "conflict_host_id", host.ConflictHostID)
+	_ = sess.Close()
+	return false
 }
 
 // storeMetrics keeps the snapshot's resource usage on the host.
@@ -371,6 +390,9 @@ func (l *AgentLink) storeMetrics(ctx context.Context, host *storage.Host, s *v2p
 }
 
 // sysInfoIdentity is the host identity a sys-info snapshot reports.
+// The agent reports it, so it is no proof of anything: Upsert matches
+// it against rows of other agents only to mark a conflict, never to
+// re-bind one (see storage.HostRepo.Upsert).
 func sysInfoIdentity(agentID, projectID string, s *v2pb.SysInfoResponse) *storage.HostIdentity {
 	machineID, fingerprint := s.MachineId, s.MachineId
 	if fingerprint == "" {

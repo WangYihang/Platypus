@@ -106,12 +106,23 @@ func AgentSupportFromProto(p *v2pb.AgentSupport) *plugincompat.Advertisement {
 
 // UpsertEnrolledHost records the host of an agent that just enrolled.
 // The agent reports a platform machine id or a "fp-…" fallback
-// fingerprint; the prefix tells them apart.
+// fingerprint (internal/agent/machine_id.go); the prefix tells them
+// apart. Either is only the agent's claim: a host already bound to
+// another agent is never re-bound by it. The agent gets a pending row
+// of its own marked as conflicting with that host instead, whatever
+// approval its token carries, and an admin decides (approve as a new
+// host, or replace_host).
+//
+// The token's binding machine id (enrollment.Service.Redeem) is
+// checked against the same claim, so it is no security boundary
+// either: it keeps an honest agent from redeeming a token meant for
+// another machine.
 func UpsertEnrolledHost(ctx context.Context, db *storage.DB, red *enrollment.RedeemResult, req *v2pb.EnrollRequest, approval storage.HostApprovalStatus) error {
 	host, err := db.Hosts().Upsert(ctx, enrolledHostIdentity(red, req, approval))
 	if err != nil {
 		return err
 	}
+	logConflict("enroll", red.ProjectID, host)
 	// Absent on agents built before #406: stored NULL = legacy, until
 	// the first link's refresh.
 	if host.AgentID != "" {
@@ -154,6 +165,16 @@ func enrolledHostIdentity(red *enrollment.RedeemResult, req *v2pb.EnrollRequest,
 		BIOSVendor: req.GetBiosVendor(), BIOSVersion: req.GetBiosVersion(),
 		InitialApproval: approval,
 	}
+}
+
+// logConflict notes an agent recorded on a row conflicting with
+// another agent's host.
+func logConflict(where, projectID string, host *storage.Host) {
+	if host.ConflictHostID == "" {
+		return
+	}
+	log.L.Warn("hosts.identity_conflict", "where", where, "project_id", projectID, "agent_id", host.AgentID,
+		"host_id", host.ID, "conflict_host_id", host.ConflictHostID, "conflict_field", host.ConflictField)
 }
 
 func coalesce(a, b string) string {

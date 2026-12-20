@@ -172,11 +172,14 @@ func seedSecurityFixture(t *testing.T, db *DB, save scanSaver) securityFixture {
 		if h >= 12 {
 			pid = fx.other
 		}
-		host, err := db.Hosts().Upsert(ctx, &HostIdentity{
-			ProjectID: pid, MachineID: fmt.Sprintf("m%d", h), Fingerprint: fmt.Sprintf("fp%d", h),
-			Hostname: fmt.Sprintf("h%d", h), OS: "linux", SeenAt: time.Now().UTC(),
-		})
-		if err != nil {
+		// A plain INSERT rather than Hosts().Upsert: the backfill test
+		// seeds at schema 42, older than the columns Upsert reads.
+		host := struct{ ID string }{ID: fmt.Sprintf("host-%d", h)}
+		now := time.Now().UTC()
+		if _, err := db.ExecContext(ctx, `INSERT INTO hosts
+			(id, project_id, machine_id, fingerprint, fingerprint_fallback, hostname, os, first_seen_at, last_seen_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			host.ID, pid, fmt.Sprintf("m%d", h), fmt.Sprintf("fp%d", h), false, fmt.Sprintf("h%d", h), "linux", now, now); err != nil {
 			t.Fatalf("host: %v", err)
 		}
 		if pid == fx.project {

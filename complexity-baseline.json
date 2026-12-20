@@ -349,13 +349,6 @@
       "lang": "go",
       "metric": "cognitive",
       "file": "internal/storage/hosts.go",
-      "func": "(*HostRepo).Upsert",
-      "score": 28
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/storage/hosts.go",
       "func": "mergeHost",
       "score": 33
     },

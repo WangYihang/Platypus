@@ -124,7 +124,24 @@ type Host struct {
 	// before #406); plugincompat.Resolve(nil) gives the legacy set.
 	// Written only by SetAgentSupport, never by Upsert.
 	AgentSupport *plugincompat.Advertisement
+
+	// --- Identity conflict (migration 000062). Set on a pending row
+	// created for an agent that reported the machine id or fingerprint
+	// of a host already bound to another agent: ConflictHostID is that
+	// host, ConflictField the identifier that matched ("machine_id" or
+	// "fingerprint"). The existing host is never re-bound by what an
+	// agent reports; an admin approves this row as a new host (which
+	// clears the mark) or lets it replace the existing one
+	// (ReplaceWithConflicting). ---
+	ConflictHostID string
+	ConflictField  string
 }
+
+// Identifiers a conflicting enrollment can match on.
+const (
+	ConflictFieldMachineID   = "machine_id"
+	ConflictFieldFingerprint = "fingerprint"
+)
 
 // HostApprovalStatus is the host-level approval state. See migration
 // 000022 for the lifecycle semantics.
@@ -216,16 +233,29 @@ const hostAllCols = `id, project_id, machine_id, fingerprint, fingerprint_fallba
        approval_status, approval_decided_at, approval_decided_by, approval_reason,
        plugin_specs,
        archived_at, archived_by_user, archived_reason,
-       agent_support`
+       agent_support,
+       conflict_host_id, conflict_field`
 
 // Upsert merges the given identity into the hosts table. Matching order:
 //
 //  1. If ident carries an AgentID and a row with that agent_id exists, update it.
-//  2. Else if (project_id, machine_id) exists and machine_id != "", update it.
-//  3. Else if (project_id, fingerprint) exists, update it — and if the new
-//     identity has a non-empty machine_id, backfill it and clear
-//     fingerprint_fallback.
+//  2. Else if (project_id, machine_id) exists and machine_id != "", that row matches.
+//  3. Else if (project_id, fingerprint) exists, that row matches.
 //  4. Else insert a new row.
+//
+// A row found by 2 or 3 is updated only when it is bound to the same
+// agent (in practice: neither carries one). Machine id and fingerprint
+// are reported by the agent, and any holder of an enrollment token for
+// the project can enroll one, so they never re-bind a host to another
+// agent, approved, pending or archived: the newcomer gets a new pending
+// row marked as conflicting with the matched host instead (ConflictHostID,
+// ConflictField), whatever approval its token would have given it. An
+// admin then approves it as a new host or lets it replace the existing
+// one (ReplaceWithConflicting).
+//
+// Updating its own row, an agent refreshes its identity fields, unless
+// the machine id or fingerprint it now reports belongs to another row:
+// those two then keep their stored values.
 //
 // Returns the resulting Host, always with FirstSeenAt preserved across
 // updates and LastSeenAt set to SeenAt.
@@ -241,119 +271,174 @@ func (r *HostRepo) Upsert(ctx context.Context, ident *HostIdentity) (*Host, erro
 		}
 	}()
 
-	var existing *Host
+	existing, field, err := findHostForIdentity(ctx, tx, ident)
+	if err != nil {
+		return nil, err
+	}
+	var h *Host
+	switch {
+	case existing == nil:
+		h, err = insertHost(ctx, tx, newHostFromIdentity(ident))
+	case existing.AgentID != ident.AgentID:
+		h, err = insertHost(ctx, tx, newConflictingHost(ident, existing, field))
+	default:
+		h, err = updateOwnHost(ctx, tx, existing, ident)
+	}
+	if err != nil {
+		return nil, err
+	}
+	rollback = false
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return h, nil
+}
 
-	// 1) Lookup by agent_id (preferred for v2 link reconnects where
-	// the server already knows the issuing cert's agent id).
-	if ident.AgentID != "" {
-		existing, err = scanHostSingle(tx.QueryRowContext(ctx,
-			`SELECT `+hostAllCols+` FROM hosts WHERE agent_id = ?`,
-			ident.AgentID))
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+// findHostForIdentity returns the row ident matches (nil for none) and
+// the identifier it matched on.
+func findHostForIdentity(ctx context.Context, tx *sql.Tx, ident *HostIdentity) (*Host, string, error) {
+	type lookup struct {
+		field, query string
+		args         []any
+		skip         bool
+	}
+	for _, l := range []lookup{
+		// Preferred for link reconnects, where the server knows the
+		// agent id from the certificate it issued.
+		{"agent_id", `agent_id = ?`, []any{ident.AgentID}, ident.AgentID == ""},
+		{ConflictFieldMachineID, `project_id = ? AND machine_id = ?`, []any{ident.ProjectID, ident.MachineID}, ident.MachineID == ""},
+		{ConflictFieldFingerprint, `project_id = ? AND fingerprint = ?`, []any{ident.ProjectID, ident.Fingerprint}, false},
+	} {
+		if l.skip {
+			continue
+		}
+		h, err := scanHostSingle(tx.QueryRowContext(ctx, `SELECT `+hostAllCols+` FROM hosts WHERE `+l.query, l.args...))
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return nil, "", err
+		}
+		return h, l.field, nil
+	}
+	return nil, "", nil
+}
+
+// identityTaken reports whether a row other than id holds the project's
+// value of column (machine_id or fingerprint).
+func identityTaken(ctx context.Context, tx *sql.Tx, column, projectID, value, id string) (bool, error) {
+	var n int
+	err := tx.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM hosts WHERE project_id = ? AND `+column+` = ? AND id <> ?`,
+		projectID, value, id).Scan(&n)
+	return n > 0, err
+}
+
+// updateOwnHost merges ident into existing, the row of the same agent.
+func updateOwnHost(ctx context.Context, tx *sql.Tx, existing *Host, ident *HostIdentity) (*Host, error) {
+	// For optional rich fields we take the new value when non-zero but
+	// otherwise keep the existing one — a reconnecting agent that
+	// can't re-collect (e.g. gopsutil denied /proc) shouldn't wipe
+	// historical info.
+	merged := mergeHost(existing, ident)
+	merged.Hostname = coalesceString(ident.Hostname, existing.Hostname)
+	merged.OS = coalesceString(ident.OS, existing.OS)
+	merged.LastSeenAt = ident.SeenAt.UTC()
+	if ident.MachineID != "" && ident.MachineID != existing.MachineID {
+		taken, err := identityTaken(ctx, tx, "machine_id", existing.ProjectID, ident.MachineID, existing.ID)
+		if err != nil {
 			return nil, err
+		}
+		if !taken {
+			merged.MachineID, merged.FingerprintFallback = ident.MachineID, false
 		}
 	}
-	// 2) Lookup by machine_id.
-	if existing == nil && ident.MachineID != "" {
-		existing, err = scanHostSingle(tx.QueryRowContext(ctx,
-			`SELECT `+hostAllCols+` FROM hosts WHERE project_id = ? AND machine_id = ?`,
-			ident.ProjectID, ident.MachineID))
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+	if ident.Fingerprint != existing.Fingerprint {
+		taken, err := identityTaken(ctx, tx, "fingerprint", existing.ProjectID, ident.Fingerprint, existing.ID)
+		if err != nil {
 			return nil, err
+		}
+		if !taken {
+			merged.Fingerprint = ident.Fingerprint
 		}
 	}
-	// 3) Lookup by fingerprint as fallback / upgrade path.
-	if existing == nil {
-		existing, err = scanHostSingle(tx.QueryRowContext(ctx,
-			`SELECT `+hostAllCols+` FROM hosts WHERE project_id = ? AND fingerprint = ?`,
-			ident.ProjectID, ident.Fingerprint))
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return nil, err
-		}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE hosts
+		   SET machine_id = ?, fingerprint = ?, fingerprint_fallback = ?,
+		       hostname = ?, os = ?, last_seen_at = ?,
+		       agent_id = ?, arch = ?, platform = ?, platform_family = ?,
+		       platform_version = ?, kernel_version = ?, cpu_model = ?,
+		       num_cpu = ?, mem_total_bytes = ?, "current_user" = ?,
+		       timezone = ?, primary_ip = ?, primary_mac = ?,
+		       boot_time_unix = ?,
+		       egress_ip = ?, public_ip = ?, public_ipv4 = ?, public_ipv6 = ?,
+		       build_version = ?, build_commit = ?, build_date = ?,
+		       protocol_version = ?,
+		       machine_type = ?, chassis_type = ?, product_vendor = ?,
+		       product_name = ?, bios_vendor = ?, bios_version = ?,
+		       gpu_summary = ?,
+		       -- An agent that comes back un-archives its own
+		       -- row. The alternative is a machine that is
+		       -- demonstrably live staying invisible in the
+		       -- fleet list because someone archived it once,
+		       -- with no hint as to why it never reappeared.
+		       -- The row keeps its id and its history either
+		       -- way, so nothing is duplicated by this. Only the
+		       -- same agent gets here: another agent reporting
+		       -- this machine gets a conflicting row of its own.
+		       archived_at = NULL,
+		       archived_by_user = NULL,
+		       archived_reason = NULL
+		 WHERE id = ?`,
+		nullIfEmpty(merged.MachineID), merged.Fingerprint, merged.FingerprintFallback,
+		merged.Hostname, merged.OS, merged.LastSeenAt,
+		nullIfEmpty(merged.AgentID), nullIfEmpty(merged.Arch), nullIfEmpty(merged.Platform),
+		nullIfEmpty(merged.PlatformFamily), nullIfEmpty(merged.PlatformVersion),
+		nullIfEmpty(merged.KernelVersion), nullIfEmpty(merged.CPUModel),
+		nullIfInt(merged.NumCPU), nullIfInt64(merged.MemTotalBytes),
+		nullIfEmpty(merged.CurrentUser), nullIfEmpty(merged.Timezone),
+		nullIfEmpty(merged.PrimaryIP), nullIfEmpty(merged.PrimaryMAC),
+		nullIfInt64(merged.BootTimeUnix),
+		nullIfEmpty(merged.EgressIP), nullIfEmpty(merged.PublicIP),
+		nullIfEmpty(merged.PublicIPv4), nullIfEmpty(merged.PublicIPv6),
+		nullIfEmpty(merged.BuildVersion), nullIfEmpty(merged.BuildCommit),
+		nullIfEmpty(merged.BuildDate), nullIfUint32(merged.ProtocolVersion),
+		nullIfEmpty(merged.MachineType), nullIfEmpty(merged.ChassisType),
+		nullIfEmpty(merged.ProductVendor), nullIfEmpty(merged.ProductName),
+		nullIfEmpty(merged.BIOSVendor), nullIfEmpty(merged.BIOSVersion),
+		nullIfEmpty(merged.GPUSummary),
+		existing.ID,
+	); err != nil {
+		return nil, err
 	}
+	// merged was built from the pre-update row, so it still carries
+	// the archive fields the UPDATE just cleared. Callers read the
+	// returned Host rather than re-fetching, so mirror the write here
+	// or they see a live agent as archived.
+	merged.ArchivedAt = nil
+	merged.ArchivedBy = ""
+	merged.ArchivedReason = ""
+	return merged, nil
+}
 
-	if existing != nil {
-		// Update the row in place. For optional rich fields we take
-		// the new value when non-zero but otherwise keep the existing
-		// one — a reconnecting agent that can't re-collect (e.g.
-		// gopsutil denied /proc) shouldn't wipe historical info.
-		newMachineID := existing.MachineID
-		newFallback := existing.FingerprintFallback
-		if ident.MachineID != "" {
-			newMachineID = ident.MachineID
-			newFallback = false
-		}
-		merged := mergeHost(existing, ident)
-		merged.MachineID = newMachineID
-		merged.FingerprintFallback = newFallback
-		merged.Hostname = coalesceString(ident.Hostname, existing.Hostname)
-		merged.OS = coalesceString(ident.OS, existing.OS)
-		merged.Fingerprint = ident.Fingerprint
-		merged.LastSeenAt = ident.SeenAt.UTC()
+// newConflictingHost is the pending row of an agent that reported the
+// identity of existing, a host bound to another agent. It holds none
+// of the matched identifiers (both are unique per project): machine id
+// empty, a fingerprint of its own.
+func newConflictingHost(ident *HostIdentity, existing *Host, field string) *Host {
+	own := *ident
+	own.MachineID = ""
+	own.Fingerprint = "fp-conflict-" + uuid.NewString()
+	own.InitialApproval = HostApprovalPending
+	h := newHostFromIdentity(&own)
+	h.ConflictHostID, h.ConflictField = existing.ID, field
+	return h
+}
 
-		if _, err := tx.ExecContext(ctx, `
-			UPDATE hosts
-			   SET machine_id = ?, fingerprint = ?, fingerprint_fallback = ?,
-			       hostname = ?, os = ?, last_seen_at = ?,
-			       agent_id = ?, arch = ?, platform = ?, platform_family = ?,
-			       platform_version = ?, kernel_version = ?, cpu_model = ?,
-			       num_cpu = ?, mem_total_bytes = ?, "current_user" = ?,
-			       timezone = ?, primary_ip = ?, primary_mac = ?,
-			       boot_time_unix = ?,
-			       egress_ip = ?, public_ip = ?, public_ipv4 = ?, public_ipv6 = ?,
-			       build_version = ?, build_commit = ?, build_date = ?,
-			       protocol_version = ?,
-			       machine_type = ?, chassis_type = ?, product_vendor = ?,
-			       product_name = ?, bios_vendor = ?, bios_version = ?,
-			       gpu_summary = ?,
-			       -- An agent that comes back un-archives its own
-			       -- row. The alternative is a machine that is
-			       -- demonstrably live staying invisible in the
-			       -- fleet list because someone archived it once,
-			       -- with no hint as to why it never reappeared.
-			       -- The row keeps its id and its history either
-			       -- way, so nothing is duplicated by this.
-			       archived_at = NULL,
-			       archived_by_user = NULL,
-			       archived_reason = NULL
-			 WHERE id = ?`,
-			nullIfEmpty(merged.MachineID), merged.Fingerprint, merged.FingerprintFallback,
-			merged.Hostname, merged.OS, merged.LastSeenAt,
-			nullIfEmpty(merged.AgentID), nullIfEmpty(merged.Arch), nullIfEmpty(merged.Platform),
-			nullIfEmpty(merged.PlatformFamily), nullIfEmpty(merged.PlatformVersion),
-			nullIfEmpty(merged.KernelVersion), nullIfEmpty(merged.CPUModel),
-			nullIfInt(merged.NumCPU), nullIfInt64(merged.MemTotalBytes),
-			nullIfEmpty(merged.CurrentUser), nullIfEmpty(merged.Timezone),
-			nullIfEmpty(merged.PrimaryIP), nullIfEmpty(merged.PrimaryMAC),
-			nullIfInt64(merged.BootTimeUnix),
-			nullIfEmpty(merged.EgressIP), nullIfEmpty(merged.PublicIP),
-			nullIfEmpty(merged.PublicIPv4), nullIfEmpty(merged.PublicIPv6),
-			nullIfEmpty(merged.BuildVersion), nullIfEmpty(merged.BuildCommit),
-			nullIfEmpty(merged.BuildDate), nullIfUint32(merged.ProtocolVersion),
-			nullIfEmpty(merged.MachineType), nullIfEmpty(merged.ChassisType),
-			nullIfEmpty(merged.ProductVendor), nullIfEmpty(merged.ProductName),
-			nullIfEmpty(merged.BIOSVendor), nullIfEmpty(merged.BIOSVersion),
-			nullIfEmpty(merged.GPUSummary),
-			existing.ID,
-		); err != nil {
-			return nil, err
-		}
-		rollback = false
-		if err := tx.Commit(); err != nil {
-			return nil, err
-		}
-		// merged was built from the pre-update row, so it still
-		// carries the archive fields the UPDATE just cleared. Callers
-		// read the returned Host rather than re-fetching, so mirror
-		// the write here or they see a live agent as archived.
-		merged.ArchivedAt = nil
-		merged.ArchivedBy = ""
-		merged.ArchivedReason = ""
-		return merged, nil
-	}
-
-	// 4) Insert fresh. Approval defaults to pending unless caller
-	// said otherwise (e.g. PAT with auto_approve=true).
+// newHostFromIdentity is the fresh row for ident. Approval defaults to
+// pending unless the caller said otherwise (e.g. a token with
+// auto_approve=true).
+func newHostFromIdentity(ident *HostIdentity) *Host {
 	approval := ident.InitialApproval
 	if approval == "" {
 		approval = HostApprovalPending
@@ -406,6 +491,11 @@ func (r *HostRepo) Upsert(ctx context.Context, ident *HostIdentity) (*Host, erro
 		h.ApprovalDecidedAt = &decidedAt
 		h.ApprovalDecidedBy = "system:auto-approve"
 	}
+	return h
+}
+
+// insertHost writes the fresh row h.
+func insertHost(ctx context.Context, tx *sql.Tx, h *Host) (*Host, error) {
 	var decidedAt any
 	if h.ApprovalDecidedAt != nil {
 		decidedAt = *h.ApprovalDecidedAt
@@ -422,14 +512,16 @@ func (r *HostRepo) Upsert(ctx context.Context, ident *HostIdentity) (*Host, erro
 		   build_version, build_commit, build_date, protocol_version,
 		   machine_type, chassis_type, product_vendor, product_name,
 		   bios_vendor, bios_version, gpu_summary,
-		   approval_status, approval_decided_at, approval_decided_by, approval_reason)
+		   approval_status, approval_decided_at, approval_decided_by, approval_reason,
+		   conflict_host_id, conflict_field)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
 		        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
 		        ?,
 		        ?, ?, ?, ?,
 		        ?, ?, ?, ?,
 		        ?, ?, ?, ?, ?, ?, ?,
-		        ?, ?, ?, ?)`,
+		        ?, ?, ?, ?,
+		        ?, ?)`,
 		h.ID, h.ProjectID, nullIfEmpty(h.MachineID), h.Fingerprint,
 		h.FingerprintFallback, h.Hostname, h.PrimaryAlias, h.OS,
 		h.FirstSeenAt, h.LastSeenAt,
@@ -450,11 +542,8 @@ func (r *HostRepo) Upsert(ctx context.Context, ident *HostIdentity) (*Host, erro
 		nullIfEmpty(h.GPUSummary),
 		string(h.ApprovalStatus), decidedAt,
 		nullIfEmpty(h.ApprovalDecidedBy), nullIfEmpty(h.ApprovalReason),
+		nullIfEmpty(h.ConflictHostID), nullIfEmpty(h.ConflictField),
 	); err != nil {
-		return nil, err
-	}
-	rollback = false
-	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
 	return h, nil
@@ -715,6 +804,8 @@ func scanHostRow(s rowScanner) (*Host, error) {
 		archivedBy      sql.NullString
 		archivedReason  sql.NullString
 		agentSupport    sql.NullString
+		conflictHostID  sql.NullString
+		conflictField   sql.NullString
 	)
 	err := s.Scan(
 		&h.ID, &h.ProjectID, &machineID, &h.Fingerprint, &h.FingerprintFallback,
@@ -731,10 +822,12 @@ func scanHostRow(s rowScanner) (*Host, error) {
 		&baselineCSV,
 		&archivedAt, &archivedBy, &archivedReason,
 		&agentSupport,
+		&conflictHostID, &conflictField,
 	)
 	if err != nil {
 		return nil, err
 	}
+	h.ConflictHostID, h.ConflictField = conflictHostID.String, conflictField.String
 	if agentSupport.Valid && agentSupport.String != "" {
 		var adv plugincompat.Advertisement
 		if err := json.Unmarshal([]byte(agentSupport.String), &adv); err != nil {
@@ -923,14 +1016,20 @@ func nullIfEmpty(s string) any {
 // Approve transitions a host from `pending` (or even `rejected`) to
 // `approved` and stamps the decision metadata. Idempotent on rows
 // already approved by the same user — re-approval is a no-op write.
-// Returns ErrNotFound when the id doesn't match any row.
+// A row marked as conflicting with another host is approved as a new
+// host and loses the mark. Returns ErrNotFound when the id doesn't
+// match any row.
 func (r *HostRepo) Approve(ctx context.Context, id, byUser, reason string, at time.Time) error {
 	res, err := r.db.ExecContext(ctx, `
 		UPDATE hosts
 		   SET approval_status = 'approved',
 		       approval_decided_at = ?,
 		       approval_decided_by = ?,
-		       approval_reason = ?
+		       approval_reason = ?,
+		       -- Approving a conflicting row makes it a host of
+		       -- its own: the conflict is decided.
+		       conflict_host_id = NULL,
+		       conflict_field = NULL
 		 WHERE id = ?`,
 		at.UTC(), byUser, nullIfEmpty(reason), id)
 	if err != nil {

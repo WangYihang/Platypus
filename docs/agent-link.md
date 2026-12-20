@@ -80,6 +80,51 @@ Link handshake payloads:
   `denied` stop the agent for good. `server_keys` lists the keys the
   agent should pin from now on (primary first).
 
+## Host records and approval
+
+Each enrolled agent gets its own certificate, with a fresh agent id, and
+is recorded on a host row. The link gate (`pending` above) is the row's
+approval: a host waits in the approval queue (Fleet, Approvals) until an
+admin approves it, unless the enrollment token auto-approves or approval
+is not required.
+
+The machine id and fingerprint an agent sends are its own claim, and any
+holder of an enrollment token for the project can enroll an agent, so
+they never move a host from one agent to another:
+
+* The same agent (same agent id) reconnecting refreshes its own row,
+  identity fields included, and un-archives it.
+* A different agent reporting the machine id or fingerprint of a host
+  bound to another agent (approved, pending, rejected or archived) gets
+  a new row of its own, always `pending` (even with an auto-approving
+  token), marked as conflicting with that host. The existing host, its
+  agent and its approval are untouched; the conflict is logged as
+  `hosts.identity_conflict`.
+
+The approval queue and the host card show the conflict ("machine id
+matches host X"). The admin decides, with `hosts:manage`:
+
+* **Approve as a new host** (`POST /api/v1/projects/:pid/hosts/:hid/approve`):
+  both hosts stay, each with its own agent; the conflict mark is cleared.
+* **Replace host X** (`POST /api/v1/projects/:pid/hosts/:hid/replace`,
+  body `{"replace_host_id": "<X>", "reason": "..."}`), for a machine
+  that reinstalled its agent: the new agent takes over X's row, so X's
+  id, name, tags, history and recordings stay with it; X is approved
+  (and un-archived); the pending row is removed; every certificate of
+  X's old agent is revoked and its link on the serving replica closed
+  (a link it holds on another replica stays up until it drops, but no
+  request reaches it any more, and it cannot reconnect). The decision is
+  audited as `host.replace`.
+* **Reject** as for any pending host.
+
+An agent whose link was let in before it had a host row is closed as
+soon as the link's first refresh records it on a row that is not
+approved.
+
+An enrollment token's binding machine id is checked against the machine
+id the agent reports, so it is no security boundary either: it keeps a
+token meant for one machine from being used on another by mistake.
+
 ## Keys
 
 The server's static key is an X25519 key generated on first start and
