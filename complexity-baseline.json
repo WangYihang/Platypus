@@ -187,13 +187,6 @@
     {
       "lang": "go",
       "metric": "cognitive",
-      "file": "internal/api/activity_recorder.go",
-      "func": "fillFromContext",
-      "score": 23
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
       "file": "internal/api/auth.go",
       "func": "(*Auth).Middleware",
       "score": 17
