@@ -12,7 +12,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"google.golang.org/protobuf/proto"
 
-	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -263,30 +262,7 @@ func finalizeUpload(deps FileArchiveDeps, ft *storage.FileTransfer, status strin
 		log.Warn("file_transfer finish (upload): %v", err)
 	}
 	broadcastTransfer(deps, ft, []string{dst})
-	if deps.Activity != nil {
-		outcome := storage.OutcomeSuccess
-		if status == storage.TransferStatusFailed {
-			outcome = storage.OutcomeError
-		}
-		deps.Activity.Record(activity.Input{
-			ProjectID:   strPtr(ft.ProjectID),
-			ActorType:   storage.ActorTypeUser,
-			ActorUser:   ft.UserID,
-			Category:    storage.CategoryFile,
-			Action:      "upload.file",
-			TargetType:  "agent",
-			TargetID:    ft.HostID,
-			TargetLabel: dst,
-			Outcome:     outcome,
-			Error:       errMsg,
-			Meta: map[string]any{
-				"transfer_id":       ft.ID,
-				"bytes_transferred": bytes,
-				"status":            status,
-			},
-			At: at,
-		})
-	}
+	deps.Activity.Finished(ft, "upload.file", dst, nil)
 }
 
 // pathsJSONOne marshals a single-element ["<p>"] JSON array without

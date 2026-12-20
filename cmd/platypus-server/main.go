@@ -51,6 +51,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/metrics"
 	"github.com/WangYihang/Platypus/internal/notify"
 	"github.com/WangYihang/Platypus/internal/objstore"
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/pki"
 	"github.com/WangYihang/Platypus/internal/recording"
@@ -634,7 +635,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		api.ResumableRelay(cl.bus),
 		resumable.WithConfig(resumable.Config{DefaultPause: cfg.ResumablePause}))
 	resumableRunner.RegisterCompletionHook(resumable.ConfigAuditPluginID, resumable.ConfigAuditMethod,
-		api.ConfigAuditCompletionHook(db))
+		operations.ConfigAuditCompletionHook(db))
 	hostsH.WithHostJobs(resumableRunner)
 	// Wake an agent's waiting jobs the moment its link reconnects (#432).
 	agentLinkH.WithAgentConnectHook(resumableRunner.WakeAgent)

@@ -397,7 +397,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "boolean",
-                        "description": "Merge global (project-less) rows",
+                        "description": "Merge global (project-less) rows: all of them for a global admin, the caller's own otherwise",
                         "name": "include_global",
                         "in": "query"
                     }

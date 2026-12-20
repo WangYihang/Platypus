@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/WangYihang/Platypus/internal/operations"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -24,7 +25,7 @@ func TestBuildConfigAuditRows_PersistsCoverage(t *testing.T) {
 			{Id: "dotfiles.shell", Category: "dotfiles", Status: "ok"},
 		},
 	}
-	audit, _ := buildConfigAuditRows("p", "h", resp)
+	audit, _ := operations.BuildConfigAuditRows("p", "h", resp)
 
 	var rows []map[string]any
 	if err := json.Unmarshal([]byte(audit.AuditorsJSON), &rows); err != nil {

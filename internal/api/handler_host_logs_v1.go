@@ -1,24 +1,20 @@
 package api
 
 import (
-	"errors"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/WangYihang/Platypus/internal/logfwd"
 	"github.com/WangYihang/Platypus/internal/logingest"
-	"github.com/WangYihang/Platypus/internal/plugincompat"
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
-	"github.com/WangYihang/Platypus/internal/user"
 )
 
 // HostLogsHandler serves the recent log lines a host's agent
 // forwarded (#418) out of the server's in-memory window: the Web UI's
 // logs view reads here instead of asking the agent.
 type HostLogsHandler struct {
-	db  *storage.DB
-	hub *logingest.Hub
+	ops *operations.Service
 	// fwd sends the request to the replica holding the agent's link,
 	// whose window has its lines (#425). Nil on a single server.
 	fwd AgentRequestForwarder
@@ -33,7 +29,7 @@ func (h *HostLogsHandler) WithForwarder(f AgentRequestForwarder) *HostLogsHandle
 
 // NewHostLogsHandler builds the handler.
 func NewHostLogsHandler(db *storage.DB, hub *logingest.Hub) *HostLogsHandler {
-	return &HostLogsHandler{db: db, hub: hub}
+	return &HostLogsHandler{ops: operations.New(operations.Deps{DB: db, Logs: hub})}
 }
 
 // defaultHostLogsLimit is the number of lines returned without ?limit.
@@ -75,43 +71,38 @@ type hostLogsResponse struct {
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/logs [get]
 func (h *HostLogsHandler) List(c *gin.Context) {
-	pid := c.Param("pid")
-	host, err := h.db.Hosts().GetByID(c.Request.Context(), c.Param("hid"))
-	if errors.Is(err, storage.ErrNotFound) || (err == nil && host.ProjectID != pid) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "host not found"})
-		return
-	}
+	res, err := h.ops.HostLogs.Do(c.Request.Context(), restCaller(c), &operations.HostLogsRequest{
+		HostTarget: restHostTarget(c),
+		Limit:      int(parseUintQuery(c, "limit", defaultHostLogsLimit)),
+		Plugin:     c.Query("plugin"),
+		Source:     c.Query("source"),
+		Relay:      func(agentID string) bool { return forwardToAgentReplica(c, h.fwd, agentID) },
+	})
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "lookup host"})
+		if !writeOpRefusal(c, err) {
+			writeOpJSONError(c, err)
+		}
 		return
 	}
-	if forwardToAgentReplica(c, h.fwd, host.AgentID) {
+	if res.Relayed {
 		return
 	}
-	resp := hostLogsResponse{
-		Entries: []logingest.Entry{},
+	c.JSON(http.StatusOK, hostLogsResponse{
+		Entries: res.Entries,
 		Forwarding: hostLogForwarding{
-			Supported: plugincompat.Resolve(host.AgentSupport).HasFeature(plugincompat.FeatureLogForward),
-			Level:     string(projectLogLevel(c.Request.Context(), h.db, pid)),
+			Supported: res.Supported,
+			Streaming: res.Streaming,
+			Level:     string(res.Level),
 		},
-	}
-	if host.AgentID != "" {
-		resp.Entries = h.hub.Recent(host.AgentID, logingest.Query{
-			Limit:  int(parseUintQuery(c, "limit", defaultHostLogsLimit)),
-			Plugin: logfwd.NormalizeLabel(c.Query("plugin"), true),
-			Source: c.Query("source"),
-		})
-		resp.Forwarding.Streaming = h.hub.Status(host.AgentID).Streaming
-	}
-	c.JSON(http.StatusOK, resp)
+	})
 }
 
 // RegisterV1HostLogsRoutes mounts GET /api/v1/projects/:pid/hosts/:hid/logs.
-// Project admins only, like the per-plugin log ring it replaces in the
-// UI: host and plugin logs can carry operational detail viewers do not
-// otherwise see.
+// Authentication only: the operation needs hosts:logs, which the
+// builtin admin role holds (host and plugin logs can carry operational
+// detail viewers do not otherwise see).
 func RegisterV1HostLogsRoutes(engine *gin.Engine, h *HostLogsHandler, rbac *RBAC) {
-	admin := engine.Group("/api/v1/projects/:pid/hosts")
-	admin.Use(rbac.RequireAuth(), rbac.RequireProjectRole("pid", user.RoleAdmin))
-	admin.GET("/:hid/logs", h.List)
+	g := engine.Group("/api/v1/projects/:pid/hosts")
+	g.Use(rbac.RequireAuth())
+	g.GET("/:hid/logs", h.List)
 }

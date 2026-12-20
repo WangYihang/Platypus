@@ -688,15 +688,7 @@ func (h *AgentLinkHandler) relabelLogs(projectID, agentID string, host *storage.
 // projectLogLevel is the project's forwarding level, or the default
 // when it cannot be read.
 func projectLogLevel(ctx context.Context, db *storage.DB, projectID string) logfwd.Level {
-	p, err := db.Projects().GetByID(ctx, projectID)
-	if err != nil {
-		return logfwd.DefaultLevel
-	}
-	level, err := logfwd.ParseLevel(p.LogForwardLevel)
-	if err != nil {
-		return logfwd.DefaultLevel
-	}
-	return level
+	return operations.ProjectLogLevel(ctx, db, projectID)
 }
 
 // parseAgentSANs walks the cert's URIs and returns (agent_id, project_id).

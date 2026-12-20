@@ -1,21 +1,16 @@
 package api
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
-	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/google/uuid"
-	"google.golang.org/protobuf/encoding/protojson"
 
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/resumable"
 	"github.com/WangYihang/Platypus/internal/storage"
-	"github.com/WangYihang/Platypus/internal/user"
-	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
 // --- Resumable plugin jobs (#404) ---
@@ -23,17 +18,15 @@ import (
 // A resumable job runs plugin work that cannot finish in one
 // invocation as server-driven segments (see internal/resumable for
 // the protocol and the runner). These endpoints start / list / get /
-// cancel jobs and manage their optional schedules. Reads need the
-// viewer role; anything that makes agents do work needs operator,
-// same as the bulk plugin_call endpoint.
-
-// maxResumablePause caps the operator-chosen pause between segments.
-const maxResumablePause = time.Hour
+// cancel jobs and manage their optional schedules through the
+// resumable-job operations (internal/operations), which authorize.
 
 // ResumableJobsHandler serves the resumable-job routes.
 type ResumableJobsHandler struct {
 	db     *storage.DB
 	runner *resumable.Runner
+	// ops is built by RegisterV1ResumableJobRoutes.
+	ops *operations.Service
 }
 
 // NewResumableJobsHandler builds the handler.
@@ -152,30 +145,24 @@ func toResumableScheduleResponse(s *storage.ResumableJobSchedule) ResumableSched
 	}
 }
 
-func validPause(ms int64) bool {
-	return ms >= 0 && time.Duration(ms)*time.Millisecond <= maxResumablePause
-}
-
-func principalUserID(c *gin.Context) string {
-	if p, ok := PrincipalFromContext(c); ok {
-		return p.UserID
+// writeResumableError writes an operation error of the resumable-job
+// routes: {"error": ...}, plus the active job's id or the
+// needs_agent_upgrade code on a start's conflicts.
+func writeResumableError(c *gin.Context, err error) {
+	if writeOpRefusal(c, err) {
+		return
 	}
-	return ""
-}
-
-// hostForAgentInProject resolves agentID to its host in :pid, writing
-// a 403 (as the bulk agent operations do) when it is not there.
-func (h *ResumableJobsHandler) hostForAgentInProject(c *gin.Context, agentID string) (*storage.Host, bool) {
-	host, err := h.db.Hosts().GetByAgentID(c.Request.Context(), agentID)
-	if errors.Is(err, storage.ErrNotFound) || (err == nil && host.ProjectID != c.Param("pid")) {
-		c.JSON(http.StatusForbidden, gin.H{"error": "agent " + agentID + " not in project"})
-		return nil, false
+	resp := gin.H{"error": err.Error()}
+	var active *operations.ActiveJobError
+	switch {
+	case errors.As(err, &active):
+		if active.JobID != "" {
+			resp["active_job_id"] = active.JobID
+		}
+	case errors.Is(err, resumable.ErrNeedsAgentUpgrade):
+		resp["code"] = "needs_agent_upgrade"
 	}
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "agent lookup"})
-		return nil, false
-	}
-	return host, true
+	c.JSON(operations.HTTPStatus(err), resp)
 }
 
 // StartJob handles POST /projects/:pid/resumable-jobs.
@@ -202,62 +189,15 @@ func (h *ResumableJobsHandler) StartJob(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid body: " + err.Error()})
 		return
 	}
-	if req.AgentID == "" || req.PluginID == "" || req.Method == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "agent_id, plugin_id and method are required"})
-		return
-	}
-	if !validPause(req.PauseMs) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "pause_ms must be between 0 and 3600000"})
-		return
-	}
-	host, ok := h.hostForAgentInProject(c, req.AgentID)
-	if !ok {
-		return
-	}
-	job, err := h.runner.Start(c.Request.Context(), resumable.StartRequest{
-		ProjectID: c.Param("pid"), HostID: host.ID, AgentID: req.AgentID,
-		PluginID: req.PluginID, Method: req.Method, Request: req.Request,
-		Pause: time.Duration(req.PauseMs) * time.Millisecond, CreatedBy: principalUserID(c),
-	})
-	if errors.Is(err, storage.ErrActiveJobExists) {
-		resp := gin.H{"error": err.Error()}
-		if active := h.activeJobID(c.Request.Context(), req.AgentID, req.PluginID, req.Method); active != "" {
-			resp["active_job_id"] = active
-		}
-		c.JSON(http.StatusConflict, resp)
-		return
-	}
-	if errors.Is(err, resumable.ErrNeedsAgentUpgrade) {
-		// #406: the agent predates the continuation protocol; a job
-		// would fail on its first typed segment.
-		c.JSON(http.StatusConflict, gin.H{"error": err.Error(), "code": "needs_agent_upgrade"})
-		return
-	}
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
-	}
-	RecordActivity(c, ActivityInput{
-		Category: storage.CategoryAgent, Action: "resumable_job.start",
-		TargetType: "agent", TargetID: req.AgentID, TargetLabel: host.Hostname, Outcome: "success",
-		Meta: map[string]any{"job_id": job.ID, "plugin_id": req.PluginID, "method": req.Method},
-	})
-	c.JSON(http.StatusCreated, toResumableJobResponse(job, false))
-}
-
-func (h *ResumableJobsHandler) activeJobID(ctx context.Context, agentID, pluginID, method string) string {
-	jobs, err := h.db.ResumableJobs().List(ctx, storage.ResumableJobFilter{
-		AgentID: agentID, PluginID: pluginID, Method: method, Limit: 20,
+	res, err := h.ops.StartResumableJob.Do(c.Request.Context(), restCaller(c), &operations.StartResumableJobRequest{
+		Project: c.Param("pid"), AgentID: req.AgentID, PluginID: req.PluginID, Method: req.Method,
+		Request: req.Request, PauseMs: req.PauseMs,
 	})
 	if err != nil {
-		return ""
+		writeResumableError(c, err)
+		return
 	}
-	for _, j := range jobs {
-		if storage.IsActiveResumableState(j.State) {
-			return j.ID
-		}
-	}
-	return ""
+	c.JSON(http.StatusCreated, toResumableJobResponse(res.Job, false))
 }
 
 // ListJobs handles GET /projects/:pid/resumable-jobs.
@@ -279,32 +219,23 @@ func (h *ResumableJobsHandler) activeJobID(ctx context.Context, agentID, pluginI
 // @Router      /api/v1/projects/{pid}/resumable-jobs [get]
 func (h *ResumableJobsHandler) ListJobs(c *gin.Context) {
 	limit, _ := strconv.Atoi(c.Query("limit"))
-	jobs, err := h.db.ResumableJobs().List(c.Request.Context(), storage.ResumableJobFilter{
-		ProjectID: c.Param("pid"), AgentID: c.Query("agent_id"), HostID: c.Query("host_id"),
+	res, err := h.ops.ListResumableJobs.Do(c.Request.Context(), restCaller(c), &operations.ListResumableJobsRequest{
+		Project: c.Param("pid"), AgentID: c.Query("agent_id"), HostID: c.Query("host_id"),
 		PluginID: c.Query("plugin_id"), Method: c.Query("method"), State: c.Query("state"), Limit: limit,
 	})
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "list jobs"})
+		writeResumableError(c, err)
 		return
 	}
-	out := make([]ResumableJobResponse, 0, len(jobs))
-	for _, j := range jobs {
+	out := make([]ResumableJobResponse, 0, len(res.Jobs))
+	for _, j := range res.Jobs {
 		out = append(out, toResumableJobResponse(j, false))
 	}
 	c.JSON(http.StatusOK, gin.H{"jobs": out})
 }
 
-func (h *ResumableJobsHandler) loadJob(c *gin.Context) (*storage.ResumableJob, bool) {
-	job, err := h.db.ResumableJobs().Get(c.Request.Context(), c.Param("jid"))
-	if errors.Is(err, storage.ErrNotFound) || (err == nil && job.ProjectID != c.Param("pid")) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "job not found"})
-		return nil, false
-	}
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "load job"})
-		return nil, false
-	}
-	return job, true
+func restJobRequest(c *gin.Context) *operations.ResumableJobRequest {
+	return &operations.ResumableJobRequest{Project: c.Param("pid"), JobID: c.Param("jid")}
 }
 
 // GetJob handles GET /projects/:pid/resumable-jobs/:jid.
@@ -319,11 +250,12 @@ func (h *ResumableJobsHandler) loadJob(c *gin.Context) (*storage.ResumableJob, b
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/resumable-jobs/{jid} [get]
 func (h *ResumableJobsHandler) GetJob(c *gin.Context) {
-	job, ok := h.loadJob(c)
-	if !ok {
+	res, err := h.ops.GetResumableJob.Do(c.Request.Context(), restCaller(c), restJobRequest(c))
+	if err != nil {
+		writeResumableError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, toResumableJobResponse(job, true))
+	c.JSON(http.StatusOK, toResumableJobResponse(res.Job, true))
 }
 
 // CancelJob handles POST /projects/:pid/resumable-jobs/:jid/cancel.
@@ -341,28 +273,12 @@ func (h *ResumableJobsHandler) GetJob(c *gin.Context) {
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/resumable-jobs/{jid}/cancel [post]
 func (h *ResumableJobsHandler) CancelJob(c *gin.Context) {
-	job, ok := h.loadJob(c)
-	if !ok {
-		return
-	}
-	cancelled, err := h.runner.Cancel(c.Request.Context(), job.ID)
+	res, err := h.ops.CancelResumableJob.Do(c.Request.Context(), restCaller(c), restJobRequest(c))
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "cancel job"})
+		writeResumableError(c, err)
 		return
 	}
-	if !cancelled {
-		c.JSON(http.StatusConflict, gin.H{"error": "job already " + job.State})
-		return
-	}
-	RecordActivity(c, ActivityInput{
-		Category: storage.CategoryAgent, Action: "resumable_job.cancel",
-		TargetType: "agent", TargetID: job.AgentID, TargetLabel: job.AgentID, Outcome: "success",
-		Meta: map[string]any{"job_id": job.ID, "plugin_id": job.PluginID, "method": job.Method},
-	})
-	if fresh, err := h.db.ResumableJobs().Get(c.Request.Context(), job.ID); err == nil {
-		job = fresh
-	}
-	c.JSON(http.StatusOK, toResumableJobResponse(job, false))
+	c.JSON(http.StatusOK, toResumableJobResponse(res.Job, false))
 }
 
 // CreateSchedule handles POST /projects/:pid/resumable-job-schedules.
@@ -388,53 +304,15 @@ func (h *ResumableJobsHandler) CreateSchedule(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid body: " + err.Error()})
 		return
 	}
-	if req.PluginID == "" || req.Method == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "plugin_id and method are required"})
-		return
-	}
-	if !resumable.ValidEvery(req.Every) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "every must be once, hourly, daily or weekly"})
-		return
-	}
-	if !validPause(req.PauseMs) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "pause_ms must be between 0 and 3600000"})
-		return
-	}
-	if req.AgentID != "" {
-		if _, ok := h.hostForAgentInProject(c, req.AgentID); !ok {
-			return
-		}
-	}
-	norm, err := h.runner.ValidateRequest(req.PluginID, req.Method, req.Request)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
-	}
-	now := time.Now().UnixMilli()
-	first := req.FirstRunAtMs
-	if first <= 0 {
-		first = now
-	}
-	pause := req.PauseMs
-	if pause == 0 {
-		pause = h.runner.Config().DefaultPause.Milliseconds()
-	}
-	sc := &storage.ResumableJobSchedule{
-		ID: uuid.NewString(), ProjectID: c.Param("pid"), AgentID: req.AgentID,
-		PluginID: req.PluginID, Method: req.Method, RequestJSON: string(norm), PauseMs: pause,
-		Every: req.Every, Enabled: true, NextRunAt: first, CreatedBy: principalUserID(c), CreatedAt: now,
-	}
-	if err := h.db.ResumableJobs().CreateSchedule(c.Request.Context(), sc); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "create schedule"})
-		return
-	}
-	RecordActivity(c, ActivityInput{
-		Category: storage.CategoryAgent, Action: "resumable_schedule.create",
-		TargetType: "resumable_schedule", TargetID: sc.ID, TargetLabel: sc.PluginID + "/" + sc.Method,
-		Outcome: "success",
-		Meta:    map[string]any{"agent_id": sc.AgentID, "every": sc.Every},
+	res, err := h.ops.CreateResumableSchedule.Do(c.Request.Context(), restCaller(c), &operations.CreateResumableScheduleRequest{
+		Project: c.Param("pid"), AgentID: req.AgentID, PluginID: req.PluginID, Method: req.Method,
+		Request: req.Request, PauseMs: req.PauseMs, Every: req.Every, FirstRunAtMs: req.FirstRunAtMs,
 	})
-	c.JSON(http.StatusCreated, toResumableScheduleResponse(sc))
+	if err != nil {
+		writeResumableError(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, toResumableScheduleResponse(res.Schedule))
 }
 
 // ListSchedules handles GET /projects/:pid/resumable-job-schedules.
@@ -450,13 +328,15 @@ func (h *ResumableJobsHandler) CreateSchedule(c *gin.Context) {
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/resumable-job-schedules [get]
 func (h *ResumableJobsHandler) ListSchedules(c *gin.Context) {
-	list, err := h.db.ResumableJobs().ListSchedules(c.Request.Context(), c.Param("pid"), c.Query("agent_id"))
+	res, err := h.ops.ListResumableSchedules.Do(c.Request.Context(), restCaller(c), &operations.ListResumableSchedulesRequest{
+		Project: c.Param("pid"), AgentID: c.Query("agent_id"),
+	})
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "list schedules"})
+		writeResumableError(c, err)
 		return
 	}
-	out := make([]ResumableScheduleResponse, 0, len(list))
-	for _, s := range list {
+	out := make([]ResumableScheduleResponse, 0, len(res.Schedules))
+	for _, s := range res.Schedules {
 		out = append(out, toResumableScheduleResponse(s))
 	}
 	c.JSON(http.StatusOK, gin.H{"schedules": out})
@@ -474,70 +354,29 @@ func (h *ResumableJobsHandler) ListSchedules(c *gin.Context) {
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/resumable-job-schedules/{sid} [delete]
 func (h *ResumableJobsHandler) DeleteSchedule(c *gin.Context) {
-	err := h.db.ResumableJobs().DeleteSchedule(c.Request.Context(), c.Param("pid"), c.Param("sid"))
-	if errors.Is(err, storage.ErrNotFound) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "schedule not found"})
-		return
-	}
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "delete schedule"})
-		return
-	}
-	RecordActivity(c, ActivityInput{
-		Category: storage.CategoryAgent, Action: "resumable_schedule.delete",
-		TargetType: "resumable_schedule", TargetID: c.Param("sid"), TargetLabel: c.Param("sid"),
-		Outcome: "success",
+	_, err := h.ops.DeleteResumableSchedule.Do(c.Request.Context(), restCaller(c), &operations.ResumableScheduleRequest{
+		Project: c.Param("pid"), ScheduleID: c.Param("sid"),
 	})
+	if err != nil {
+		writeResumableError(c, err)
+		return
+	}
 	c.Status(http.StatusNoContent)
 }
 
 // RegisterV1ResumableJobRoutes mounts the resumable-job routes.
+// Authentication only: the operations authorize (hosts:read to read
+// jobs and schedules, rpc:invoke to start, cancel and schedule them)
+// and draw a start from the caller's RPC budget.
 func RegisterV1ResumableJobRoutes(engine *gin.Engine, h *ResumableJobsHandler, rbac *RBAC) {
-	viewer := engine.Group("/api/v1/projects/:pid")
-	viewer.Use(rbac.RequireAuth(), rbac.RequireProjectRole("pid", user.RoleViewer))
-	{
-		viewer.GET("/resumable-jobs", h.ListJobs)
-		viewer.GET("/resumable-jobs/:jid", h.GetJob)
-		viewer.GET("/resumable-job-schedules", h.ListSchedules)
-	}
-	operator := engine.Group("/api/v1/projects/:pid")
-	operator.Use(rbac.RequireAuth(), rbac.RequireProjectRole("pid", user.RoleOperator))
-	{
-		operator.POST("/resumable-jobs", rbac.RequireRPCRateLimit(), h.StartJob)
-		operator.POST("/resumable-jobs/:jid/cancel", h.CancelJob)
-		operator.POST("/resumable-job-schedules", h.CreateSchedule)
-		operator.DELETE("/resumable-job-schedules/:sid", h.DeleteSchedule)
-	}
-}
-
-// ConfigAuditCompletionHook persists a finished resumable config_audit
-// job into host_config_audits, exactly like a one-shot POST
-// .../config-audit does (including the partial-audit merge), so the
-// existing Config tab shows segmented audits without changes.
-func ConfigAuditCompletionHook(db *storage.DB) resumable.CompletionHook {
-	return func(ctx context.Context, job *storage.ResumableJob) error {
-		var resp v2pb.ConfigAuditResponse
-		if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(job.Result, &resp); err != nil {
-			return err
-		}
-		var req v2pb.ConfigAuditRequest
-		_ = (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal([]byte(job.RequestJSON), &req)
-
-		// The audit spans the whole job, not just its last segment.
-		resp.StartedAtUnix = job.CreatedAt / 1000
-		if job.FinishedAt > job.CreatedAt {
-			resp.ElapsedMs = uint64(job.FinishedAt - job.CreatedAt)
-		}
-		audit, leaks := buildConfigAuditRows(job.ProjectID, job.HostID, &resp)
-		if len(req.GetAuditorIds()) > 0 || len(req.GetCategories()) > 0 {
-			prev, prevLeaks, err := db.ConfigAudits().LatestForHost(ctx, job.HostID)
-			switch {
-			case err == nil:
-				audit, leaks = mergePartialAudit(audit, leaks, prev, prevLeaks, &resp)
-			case !errors.Is(err, storage.ErrNotFound):
-				return err
-			}
-		}
-		return db.ConfigAudits().Save(ctx, audit, leaks)
-	}
+	h.ops = operations.New(operations.Deps{DB: h.db, Limiter: rbac.RPCThrottle(), Resumable: h.runner})
+	g := engine.Group("/api/v1/projects/:pid")
+	g.Use(rbac.RequireAuth())
+	g.GET("/resumable-jobs", h.ListJobs)
+	g.GET("/resumable-jobs/:jid", h.GetJob)
+	g.GET("/resumable-job-schedules", h.ListSchedules)
+	g.POST("/resumable-jobs", h.StartJob)
+	g.POST("/resumable-jobs/:jid/cancel", h.CancelJob)
+	g.POST("/resumable-job-schedules", h.CreateSchedule)
+	g.DELETE("/resumable-job-schedules/:sid", h.DeleteSchedule)
 }

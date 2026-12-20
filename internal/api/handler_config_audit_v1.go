@@ -10,7 +10,6 @@ import (
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
-	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
 // --- Config audit (sensitive-info leak detection) ---
@@ -233,23 +232,6 @@ func (h *HostsHandler) ListAvailableAuditors(c *gin.Context) {
 		})
 	}
 	c.JSON(http.StatusOK, gin.H{"auditors": out})
-}
-
-// buildConfigAuditRows and mergePartialAudit are the config_audit
-// operation's, shared with the resumable config-audit job's
-// completion hook.
-func buildConfigAuditRows(projectID, hostID string, src *v2pb.ConfigAuditResponse) (*storage.ConfigAudit, []*storage.ConfigLeak) {
-	return operations.BuildConfigAuditRows(projectID, hostID, src)
-}
-
-func mergePartialAudit(
-	freshAudit *storage.ConfigAudit,
-	freshLeaks []*storage.ConfigLeak,
-	priorAudit *storage.ConfigAudit,
-	priorLeaks []*storage.ConfigLeak,
-	respProto *v2pb.ConfigAuditResponse,
-) (*storage.ConfigAudit, []*storage.ConfigLeak) {
-	return operations.MergePartialAudit(freshAudit, freshLeaks, priorAudit, priorLeaks, respProto)
 }
 
 // RegisterV1ConfigAuditRoutes mounts the per-host config-audit routes.

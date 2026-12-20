@@ -11,19 +11,21 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
-	"github.com/WangYihang/Platypus/internal/user"
 )
 
-// ActivitiesHandler serves read/export over the unified activity log.
-// Writes always go via ActivityRecorder, never this handler.
+// ActivitiesHandler serves read/export over the unified activity log
+// through the activity operations (internal/operations), which
+// authorize and decide what each caller sees. Writes always go via
+// the activity recorder, never this handler.
 type ActivitiesHandler struct {
-	db *storage.DB
+	ops *operations.Service
 }
 
 // NewActivitiesHandler builds a handler bound to the given storage.
 func NewActivitiesHandler(db *storage.DB) *ActivitiesHandler {
-	return &ActivitiesHandler{db: db}
+	return &ActivitiesHandler{ops: operations.New(operations.Deps{DB: db})}
 }
 
 // activityItem is the JSON shape surfaced to API clients. Differs from
@@ -92,7 +94,9 @@ type listActivitiesResponse struct {
 //	                action / target_label / meta
 //	limit           default 50, max 200
 //	cursor          opaque keyset cursor
-//	include_global  when true, merge project_id IS NULL rows (global)
+//	include_global  when true, merge the project_id IS NULL (global)
+//	                rows the caller may see: every one for a global
+//	                admin, the caller's own for anyone else
 //	include_total   when true, include Total count (extra query, opt-in).
 //	                Counting stops at 10,000; total_capped marks a
 //	                capped (lower-bound) total.
@@ -118,25 +122,25 @@ type listActivitiesResponse struct {
 // @Param       limit          query int    false "Default 50, max 200"
 // @Param       cursor         query string false "Opaque keyset cursor"
 // @Param       include_total  query bool   false "Include a total count (capped at 10,000)"
-// @Param       include_global query bool   false "Merge global (project-less) rows"
+// @Param       include_global query bool   false "Merge global (project-less) rows: all of them for a global admin, the caller's own otherwise"
 // @Success     200 {object} listActivitiesResponse
 // @Failure     400 {object} map[string]string
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/activities [get]
 func (h *ActivitiesHandler) ListProject(c *gin.Context) {
-	projectID := c.Param("pid")
 	filter, err := parseActivityListQuery(c)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	filter.ProjectID = &projectID
-	filter.IncludeGlobal = queryBool(c, "include_global")
-	h.serveList(c, filter)
+	page, err := h.ops.ListActivities.Do(c.Request.Context(), restCaller(c), &operations.ListActivitiesRequest{
+		Project: c.Param("pid"), Filter: filter,
+		IncludeGlobal: queryBool(c, "include_global"), IncludeTotal: queryBool(c, "include_total"),
+	})
+	serveActivityPage(c, page, err)
 }
 
-// ListGlobal handles GET /api/v1/activities. Surface-level auth is
-// enforced at the router (global admin only).
+// ListGlobal handles GET /api/v1/activities (global admins only).
 //
 // @Summary     List activity across all projects (global admin)
 // @Description Same filters as the project listing, plus scope.
@@ -180,28 +184,25 @@ func (h *ActivitiesHandler) ListGlobal(c *gin.Context) {
 			filter.ProjectID = &pid
 		}
 	}
-	h.serveList(c, filter)
+	page, err := h.ops.ListAllActivities.Do(c.Request.Context(), restCaller(c), &operations.ListAllActivitiesRequest{
+		Filter: filter, IncludeTotal: queryBool(c, "include_total"),
+	})
+	serveActivityPage(c, page, err)
 }
 
-func (h *ActivitiesHandler) serveList(c *gin.Context, filter storage.ActivityFilter) {
-	items, cursor, err := h.db.Activities().List(c.Request.Context(), filter)
+func serveActivityPage(c *gin.Context, page *operations.ActivityPage, err error) {
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		if !writeOpRefusal(c, err) {
+			writeOpJSONError(c, err)
+		}
 		return
 	}
-
-	resp := listActivitiesResponse{
-		Items:      toActivityItems(items),
-		NextCursor: cursor,
-	}
-	if queryBool(c, "include_total") {
-		total, capped, err := h.db.Activities().Count(c.Request.Context(), filter)
-		if err == nil {
-			resp.Total = &total
-			resp.TotalCapped = capped
-		}
-	}
-	c.JSON(http.StatusOK, resp)
+	c.JSON(http.StatusOK, listActivitiesResponse{
+		Items:       toActivityItems(page.Items),
+		NextCursor:  page.NextCursor,
+		Total:       page.Total,
+		TotalCapped: page.TotalCapped,
+	})
 }
 
 // ExportProject streams every matching activity as JSONL or CSV. No
@@ -209,15 +210,16 @@ func (h *ActivitiesHandler) serveList(c *gin.Context, filter storage.ActivityFil
 // download-to-disk operation. The export itself is recorded as an
 // activity (meta-audit).
 func (h *ActivitiesHandler) ExportProject(c *gin.Context) {
-	projectID := c.Param("pid")
 	filter, err := parseActivityListQuery(c)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	filter.ProjectID = &projectID
-	filter.IncludeGlobal = queryBool(c, "include_global")
-	h.stream(c, filter, projectID)
+	projectID := c.Param("pid")
+	exp, err := h.ops.ExportActivities.Do(c.Request.Context(), restCaller(c), &operations.ExportActivitiesRequest{
+		Project: projectID, Filter: filter, IncludeGlobal: queryBool(c, "include_global"), Format: activityExportFormat(c),
+	})
+	streamActivityExport(c, exp, err, projectID)
 }
 
 // ExportGlobal is the cross-project export; restricted to global admin.
@@ -227,27 +229,30 @@ func (h *ActivitiesHandler) ExportGlobal(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	h.stream(c, filter, "")
+	exp, err := h.ops.ExportAllActivities.Do(c.Request.Context(), restCaller(c), &operations.ExportAllActivitiesRequest{
+		Filter: filter, Format: activityExportFormat(c),
+	})
+	streamActivityExport(c, exp, err, "")
 }
 
-func (h *ActivitiesHandler) stream(c *gin.Context, filter storage.ActivityFilter, projectID string) {
-	format := strings.ToLower(c.DefaultQuery("format", "jsonl"))
-	if format != "jsonl" && format != "csv" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "format must be jsonl or csv"})
+func activityExportFormat(c *gin.Context) string {
+	return strings.ToLower(c.DefaultQuery("format", "jsonl"))
+}
+
+// streamActivityExport writes an authorized export page by page, so
+// the whole result set is never held in memory. The operation recorded
+// the export itself.
+func streamActivityExport(c *gin.Context, exp *operations.ActivityExport, err error, projectID string) {
+	if err != nil {
+		if !writeOpRefusal(c, err) {
+			writeOpJSONError(c, err)
+		}
 		return
 	}
-	// Record the export itself first (best-effort, fire-and-forget).
-	recordExportAudit(c, projectID, filter, format)
-
-	// Paginate through storage to avoid holding the whole result set in
-	// memory. Page size is the max-list limit (200); cursors are opaque
-	// and self-contained so we can just loop until exhausted.
-	filter.Limit = storage.MaxActivityListLimit
-
-	switch format {
+	switch exp.Format {
 	case "jsonl":
 		c.Header("Content-Type", "application/x-ndjson; charset=utf-8")
-		h.streamJSONL(c, filter)
+		streamJSONL(c, exp)
 	case "csv":
 		fname := "platypus-activities"
 		if projectID != "" {
@@ -255,17 +260,20 @@ func (h *ActivitiesHandler) stream(c *gin.Context, filter storage.ActivityFilter
 		}
 		c.Header("Content-Type", "text/csv; charset=utf-8")
 		c.Header("Content-Disposition", `attachment; filename="`+fname+`.csv"`)
-		h.streamCSV(c, filter)
+		streamCSV(c, exp)
 	}
 }
 
-func (h *ActivitiesHandler) streamJSONL(c *gin.Context, filter storage.ActivityFilter) {
+func streamJSONL(c *gin.Context, exp *operations.ActivityExport) {
 	enc := json.NewEncoder(c.Writer)
 	for {
-		page, cursor, err := h.db.Activities().List(c.Request.Context(), filter)
+		page, err := exp.Next(c.Request.Context())
 		if err != nil {
 			_, _ = fmt.Fprintf(c.Writer,
 				"\n{\"error\":%q}\n", err.Error())
+			return
+		}
+		if page == nil {
 			return
 		}
 		for _, a := range page {
@@ -273,14 +281,10 @@ func (h *ActivitiesHandler) streamJSONL(c *gin.Context, filter storage.ActivityF
 				return
 			}
 		}
-		if cursor == "" {
-			return
-		}
-		filter.Cursor = cursor
 	}
 }
 
-func (h *ActivitiesHandler) streamCSV(c *gin.Context, filter storage.ActivityFilter) {
+func streamCSV(c *gin.Context, exp *operations.ActivityExport) {
 	w := csv.NewWriter(c.Writer)
 	defer w.Flush()
 
@@ -294,40 +298,44 @@ func (h *ActivitiesHandler) streamCSV(c *gin.Context, filter storage.ActivityFil
 		return
 	}
 	for {
-		page, cursor, err := h.db.Activities().List(c.Request.Context(), filter)
+		page, err := exp.Next(c.Request.Context())
 		if err != nil {
 			_, _ = fmt.Fprintf(c.Writer,
 				"\n# error: %s\n", err.Error())
 			return
 		}
+		if page == nil {
+			return
+		}
 		for _, a := range page {
-			projectID := ""
-			if a.ProjectID != nil {
-				projectID = *a.ProjectID
-			}
-			duration := ""
-			if a.DurationMs != nil {
-				duration = strconv.FormatInt(*a.DurationMs, 10)
-			}
-			if err := w.Write([]string{
-				strconv.FormatInt(a.ID, 10),
-				a.At.UTC().Format(time.RFC3339Nano),
-				projectID, a.ActorType, a.ActorUser, a.ActorIP, a.ActorUA,
-				a.ActorTokenID, a.Category, a.Action, a.TargetType,
-				a.TargetID, a.TargetLabel, a.Outcome, a.Error,
-				duration, a.RequestID, a.SessionID, a.Meta,
-				strconv.FormatInt(activityCount(a), 10),
-				a.At.UTC().Format(time.RFC3339Nano),
-				activityLastAt(a).UTC().Format(time.RFC3339Nano),
-			}); err != nil {
+			if err := w.Write(activityCSVRow(a)); err != nil {
 				return
 			}
 		}
 		w.Flush()
-		if cursor == "" {
-			return
-		}
-		filter.Cursor = cursor
+	}
+}
+
+// activityCSVRow is a's export row, in streamCSV's column order.
+func activityCSVRow(a *storage.Activity) []string {
+	projectID := ""
+	if a.ProjectID != nil {
+		projectID = *a.ProjectID
+	}
+	duration := ""
+	if a.DurationMs != nil {
+		duration = strconv.FormatInt(*a.DurationMs, 10)
+	}
+	return []string{
+		strconv.FormatInt(a.ID, 10),
+		a.At.UTC().Format(time.RFC3339Nano),
+		projectID, a.ActorType, a.ActorUser, a.ActorIP, a.ActorUA,
+		a.ActorTokenID, a.Category, a.Action, a.TargetType,
+		a.TargetID, a.TargetLabel, a.Outcome, a.Error,
+		duration, a.RequestID, a.SessionID, a.Meta,
+		strconv.FormatInt(activityCount(a), 10),
+		a.At.UTC().Format(time.RFC3339Nano),
+		activityLastAt(a).UTC().Format(time.RFC3339Nano),
 	}
 }
 
@@ -522,60 +530,19 @@ func activityLastAt(a *storage.Activity) time.Time {
 	return a.LastAt
 }
 
-// recordExportAudit writes a meta-activity describing the export. Best
-// effort — the export serves regardless of audit success.
-func recordExportAudit(c *gin.Context, projectID string, f storage.ActivityFilter, format string) {
-	meta := map[string]any{
-		"format":      format,
-		"from":        nullableTime(f.From),
-		"to":          nullableTime(f.To),
-		"categories":  f.Categories,
-		"actions":     f.Actions,
-		"actor_types": f.ActorTypes,
-		"actor":       f.ActorUser,
-		"outcome":     f.Outcome,
-		"session_id":  f.SessionID,
-		"search":      f.Search,
-	}
-	targetID := projectID
-	if projectID == "" {
-		targetID = "all"
-	}
-	in := ActivityInput{
-		Category:    storage.CategoryAdmin,
-		Action:      "activities.export",
-		TargetType:  "activities",
-		TargetID:    targetID,
-		TargetLabel: targetID,
-		Meta:        meta,
-	}
-	if projectID == "" {
-		// Global export → force ProjectID to nil (global event).
-		empty := ""
-		in.ProjectID = &empty
-	}
-	RecordActivity(c, in)
-}
-
-func nullableTime(t time.Time) any {
-	if t.IsZero() {
-		return nil
-	}
-	return t.UTC().Format(time.RFC3339Nano)
-}
-
-// RegisterV1ActivitiesRoutes mounts the read/export surface. Project
-// routes accept any Viewer (you can see what happened in your project);
-// global routes require a global Admin.
+// RegisterV1ActivitiesRoutes mounts the read/export surface.
+// Authentication only: the operations authorize (activity:read to
+// list a project's log, activity:export to download it; the global
+// log is for global admins).
 func RegisterV1ActivitiesRoutes(engine *gin.Engine, h *ActivitiesHandler, rbac *RBAC) {
 	proj := engine.Group("/api/v1/projects/:pid/activities")
-	proj.Use(rbac.RequireAuth(), rbac.RequireProjectRole("pid", user.RoleViewer))
+	proj.Use(rbac.RequireAuth())
 	{
 		proj.GET("", h.ListProject)
 		proj.GET("/export", h.ExportProject)
 	}
 	global := engine.Group("/api/v1/activities")
-	global.Use(rbac.RequireAuth(), rbac.RequireGlobalRole(user.RoleAdmin))
+	global.Use(rbac.RequireAuth())
 	{
 		global.GET("", h.ListGlobal)
 		global.GET("/export", h.ExportGlobal)

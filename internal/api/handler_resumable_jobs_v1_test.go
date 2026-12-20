@@ -12,6 +12,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/resumable"
@@ -251,7 +252,7 @@ func TestConfigAuditCompletionHook_PersistsAudit(t *testing.T) {
 			"auditors":[{"id":"webapp","category":"webapp","status":"ok","leak_count":1}],
 			"started_at_unix":"1700000085","elapsed_ms":"5000"}`),
 	}
-	if err := ConfigAuditCompletionHook(db)(ctx, job); err != nil {
+	if err := operations.ConfigAuditCompletionHook(db)(ctx, job); err != nil {
 		t.Fatalf("hook: %v", err)
 	}
 	audit, leaks, err := db.ConfigAudits().LatestForHost(ctx, host.ID)

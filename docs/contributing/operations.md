@@ -27,7 +27,12 @@ marketplace (`search_marketplace`, `marketplace_versions`,
 (`security_scan`, `get_security_scan`, `list_security_scans`,
 `list_security_checks`, `list_security_findings`), config audits
 (`config_audit`, `get_config_audit`, `list_config_audits`,
-`list_config_auditors`) and the host inventory operations (`get_host_environment`,
+`list_config_auditors`), resumable plugin jobs and their schedules
+(`list_resumable_jobs`, `get_resumable_job`, `start_resumable_job`,
+`cancel_resumable_job`, `list_resumable_schedules`,
+`create_resumable_schedule`, `delete_resumable_schedule`), the activity
+log (`list_activities`, `list_all_activities`, `export_activities`,
+`export_all_activities`), a host's forwarded logs (`host_logs`) and the host inventory operations (`get_host_environment`,
 `list_command_history`, their refreshes, the inventory policy,
 collection status and the fleet search and export, see
 docs/host-inventory.md). Other handlers move over in batches (#441).
@@ -136,7 +141,8 @@ trace → audit → authorize → rate limit → run
   the log. Refused calls are recorded too, under the project the
   request named.
 - **authorize**: resolves the request's `Scope` (project, host by id or
-  hostname, a transfer of the project, the agents of a bulk call, a
+  hostname, a transfer or another object of the project such as a
+  resumable job or schedule, the agents of a bulk call, a
   server-wide resource, or all visible projects) and calls
   `authz.Authorizer.Authorize(ctx, principal, action, resource)`.
   Deny by default: an operation without an `Action` cannot be defined,
@@ -151,6 +157,11 @@ trace → audit → authorize → rate limit → run
   project, then agent by agent in request order: the first one that is
   unknown or in another project refuses the whole call by name
   (`agent X not in project P`), before any agent is called.
+  Lists filter with authz's visibility answers instead of deriving
+  their own: `VisibleProjects` for projects and hosts,
+  `SeesAllGlobalActivity` for the project-less activity rows a
+  project's log may merge in (all of them for a global admin, the
+  caller's own otherwise).
 - **rate limit**: one token from the caller's RPC budget for
   `RateLimited` operations, from every transport. It runs after
   authorize, so a refused caller gets its 403 and is not charged, and
@@ -173,9 +184,13 @@ fits, a migration granting it to the right roles.
 
 `internal/api/operations_guard_test.go` is the ratchet: it fails when a
 non-test file of `internal/api` calls storage (`storage.DB` or a
-repository) or the agent link (`core.AgentLinkService`,
-`link.Session`, `core.CallAgentRPC`) directly, unless the file is on
-its allowlist. The allowlist only shrinks: take a file off when you
+repository), the agent link (`core.AgentLinkService`,
+`link.Session`, `core.CallAgentRPC`) or the activity recorder
+(`activity.Record`, an `activity.Recorder`, `RecordActivity`,
+`TimeActivity`, `RecordSystemActivity`) directly, unless the file is on
+its allowlist. An operation's activity row is written by its audit
+interceptor; one written later, when a transfer finishes, goes through
+`operations.TransferAudit`. The allowlist only shrinks: take a file off when you
 migrate it (the test tells you when it no longer needs to be there).
 
 `internal/operations/operations_test.go` checks that every registered

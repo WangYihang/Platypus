@@ -17,7 +17,6 @@ import (
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/proto"
 
-	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/link"
@@ -65,7 +64,9 @@ type FileArchiveDeps struct {
 	// Broadcaster sends file_transfer_updated over /notify, scoped to
 	// the transfer's project; optional, nil to skip WS events.
 	Broadcaster NotifyPublisher
-	Activity    *activity.Recorder // optional; nil to skip audit logging
+	// Activity writes the activity row of a finished transfer; nil
+	// to skip audit logging.
+	Activity    *operations.TransferAudit
 	Cancels     *TransferCancelRegistry
 	IDGenerator func() string // optional; defaults to uuid.NewString
 	// PreviewSigner mints + verifies the short-lived URL tokens that
@@ -541,32 +542,10 @@ func finalizeTransfer(deps FileArchiveDeps, ft *storage.FileTransfer, status str
 		log.Warn("file_transfer finish: %v", err)
 	}
 	broadcastTransfer(deps, ft, paths)
-	if deps.Activity != nil {
-		outcome := storage.OutcomeSuccess
-		if status == storage.TransferStatusFailed {
-			outcome = storage.OutcomeError
-		}
-		deps.Activity.Record(activity.Input{
-			ProjectID:   strPtr(ft.ProjectID),
-			ActorType:   storage.ActorTypeUser,
-			ActorUser:   ft.UserID,
-			Category:    storage.CategoryFile,
-			Action:      "download.archive",
-			TargetType:  "agent",
-			TargetID:    ft.HostID,
-			TargetLabel: strings.Join(paths, ", "),
-			Outcome:     outcome,
-			Error:       errMsg,
-			Meta: map[string]any{
-				"transfer_id":       ft.ID,
-				"format":            ft.Format,
-				"bytes_transferred": bytes,
-				"wire_bytes":        wireBytes,
-				"status":            status,
-			},
-			At: at,
-		})
-	}
+	deps.Activity.Finished(ft, "download.archive", strings.Join(paths, ", "), map[string]any{
+		"format":     ft.Format,
+		"wire_bytes": wireBytes,
+	})
 }
 
 func broadcastTransfer(deps FileArchiveDeps, ft *storage.FileTransfer, paths []string) {
@@ -804,30 +783,7 @@ func finalizeFileDownload(deps FileArchiveDeps, ft *storage.FileTransfer, status
 		log.Warn("file_transfer finish (download): %v", err)
 	}
 	broadcastTransfer(deps, ft, []string{path})
-	if deps.Activity != nil {
-		outcome := storage.OutcomeSuccess
-		if status == storage.TransferStatusFailed {
-			outcome = storage.OutcomeError
-		}
-		deps.Activity.Record(activity.Input{
-			ProjectID:   strPtr(ft.ProjectID),
-			ActorType:   storage.ActorTypeUser,
-			ActorUser:   ft.UserID,
-			Category:    storage.CategoryFile,
-			Action:      "download.file",
-			TargetType:  "agent",
-			TargetID:    ft.HostID,
-			TargetLabel: path,
-			Outcome:     outcome,
-			Error:       errMsg,
-			Meta: map[string]any{
-				"transfer_id":       ft.ID,
-				"bytes_transferred": bytes,
-				"status":            status,
-			},
-			At: at,
-		})
-	}
+	deps.Activity.Finished(ft, "download.file", path, nil)
 }
 
 // parseInt64Query reads an integer query param; missing / unparsable
@@ -864,11 +820,4 @@ func resolveArchiveFormat(s string) (v2pb.ArchiveFormat, string, string, bool) {
 
 func extWithoutDot(s string) string {
 	return strings.TrimPrefix(s, ".")
-}
-
-func strPtr(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
 }

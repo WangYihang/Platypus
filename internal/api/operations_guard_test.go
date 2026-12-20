@@ -21,14 +21,17 @@ import (
 // TestHandlersGoThroughOperations fails when a non-test file of this
 // package calls a method of storage.DB or of a storage repository,
 // a method of core.AgentLinkService or link.Session, or a function
-// that takes one of them (core.CallAgentRPC), unless the file is on
+// that takes one of them (core.CallAgentRPC), or writes the activity
+// log itself (activity.Record and friends, an activity.Recorder, or
+// this package's RecordActivity / TimeActivity /
+// RecordSystemActivity), unless the file is on
 // handlersNotYetOnOperations. The list may only shrink: a listed file
 // that no longer reaches either is an error too, so it is taken off
 // as soon as it is migrated. It must be empty when #441 closes.
 var handlersNotYetOnOperations = []string{
+	"activity_recorder.go",
 	"agent_link_capool.go",
 	"handler_account_pat_v1.go",
-	"handler_activities_v1.go",
 	"handler_admin_roles_v1.go",
 	"handler_agent_link_v2.go",
 	"handler_auth_v1.go",
@@ -36,12 +39,10 @@ var handlersNotYetOnOperations = []string{
 	"handler_enroll_v2.go",
 	"handler_enrollment_presets_v1.go",
 	"handler_enrollment_tokens_v1.go",
-	"handler_host_logs_v1.go",
 	"handler_install_tokens_v1.go",
 	"handler_project_secrets_v1.go",
 	"handler_projects_v1.go",
 	"handler_recordings.go",
-	"handler_resumable_jobs_v1.go",
 	"handler_sessions_v2.go",
 	"handler_terminal_v2.go",
 	"handler_users_v1.go",
@@ -55,8 +56,16 @@ const modulePath = "github.com/WangYihang/Platypus/internal/"
 
 var backendPackages = []string{modulePath + "storage", modulePath + "core", modulePath + "link"}
 
+// activityWriters are the functions that write the activity log
+// directly, by package: an operation's audit interceptor does that for
+// handlers that go through it.
+var activityWriters = map[string][]string{
+	modulePath + "activity": {"Record", "RecordWithContext", "Time"},
+	modulePath + "api":      {"RecordActivity", "TimeActivity", "RecordSystemActivity"},
+}
+
 // reachesBackend names what a called function reaches directly:
-// "storage", "agent link" or "" for neither.
+// "storage", "agent link", "activity recorder" or "" for none.
 func reachesBackend(fn *types.Func) string {
 	sig, _ := fn.Type().(*types.Signature)
 	if sig == nil {
@@ -64,6 +73,9 @@ func reachesBackend(fn *types.Func) string {
 	}
 	if recv := sig.Recv(); recv != nil {
 		return backendOf(recv.Type(), true)
+	}
+	if fn.Pkg() != nil && slices.Contains(activityWriters[fn.Pkg().Path()], fn.Name()) {
+		return "activity recorder"
 	}
 	// Package functions of storage, core and link that take the DB,
 	// the link service or a session (core.CallAgentRPC). Passing one
@@ -81,7 +93,8 @@ func reachesBackend(fn *types.Func) string {
 
 // backendOf classifies a type: storage.DB and its repositories are
 // storage (repositories only as a receiver: functions take the DB),
-// core.AgentLinkService and link.Session are the agent link.
+// core.AgentLinkService and link.Session are the agent link, an
+// activity.Recorder (as a receiver) the activity recorder.
 func backendOf(t types.Type, receiver bool) string {
 	if p, ok := t.(*types.Pointer); ok {
 		t = p.Elem()
@@ -96,6 +109,8 @@ func backendOf(t types.Type, receiver bool) string {
 		return "storage"
 	case pkg == modulePath+"core" && name == "AgentLinkService", pkg == modulePath+"link" && name == "Session":
 		return "agent link"
+	case receiver && pkg == modulePath+"activity" && name == "Recorder":
+		return "activity recorder"
 	}
 	return ""
 }
@@ -145,6 +160,9 @@ func TestHandlersGoThroughOperations(t *testing.T) {
 	if !strings.Contains(calls["handler_terminal_v2.go"], "agent link") {
 		t.Fatalf("guard misses the link service in handler_terminal_v2.go: %q", calls["handler_terminal_v2.go"])
 	}
+	if !strings.Contains(calls["activity_recorder.go"], "activity recorder") {
+		t.Fatalf("guard misses the activity recorder in activity_recorder.go: %q", calls["activity_recorder.go"])
+	}
 	var offenders []string
 	for file, where := range calls {
 		if !slices.Contains(handlersNotYetOnOperations, file) {
@@ -157,7 +175,7 @@ func TestHandlersGoThroughOperations(t *testing.T) {
 	}
 	for _, file := range handlersNotYetOnOperations {
 		if calls[file] == "" {
-			t.Errorf("%s no longer reaches storage or the agent link: remove it from handlersNotYetOnOperations", file)
+			t.Errorf("%s no longer reaches storage, the agent link or the activity recorder: remove it from handlersNotYetOnOperations", file)
 		}
 	}
 }
