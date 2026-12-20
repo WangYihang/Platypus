@@ -277,7 +277,7 @@ func TestListHostsFiltersAndPages(t *testing.T) {
 	if err != nil || len(res.Hosts) != 1 || res.NextCursor != "" {
 		t.Fatalf("page 2: %+v %v", res, err)
 	}
-	res, err = f.svc.ListHosts.Do(ctx, f.callers["viewer"], &ListHostsRequest{Query: "db"})
+	res, err = f.svc.ListHosts.Do(ctx, f.callers["viewer"], &ListHostsRequest{Query: "ag-db"}) // "g" is not hex, so no random UUID matches
 	if err != nil || len(res.Hosts) != 1 || res.Hosts[0].ID != f.dbA.ID {
 		t.Fatalf("viewer query db: %+v %v", res, err)
 	}
