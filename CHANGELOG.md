@@ -102,6 +102,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   write share one write transaction, so concurrent changes cannot
   strip every admin. Builtin project admins hold every permission and
   keep managing any member while another admin remains.
+- (security) Deleting a user is refused with 409 when that user is a
+  project's last admin (holds `projects:settings` through their role
+  where no other member does). `project_members.user_id` is
+  `ON DELETE CASCADE`, so without this a user delete could strip a
+  project's last admin even though changing that member directly is
+  refused; the check and the delete now share one write transaction.
+  Reassign the project's admin (or delete the project) first.
 - (security) Revoking an issued certificate, or rejecting or archiving
   a host, now closes the matching live agent links instead of leaving
   them up until the agent next reconnects. The link handler records

@@ -222,7 +222,11 @@ func (s *Service) resetPassword(ctx context.Context, c *Call, id, password strin
 
 func (s *Service) deleteUser(ctx context.Context, c *Call, req *DeleteUserRequest) (*Done, error) {
 	c.setTarget("user", req.UserID, "")
-	if err := s.db.Users().Delete(ctx, req.UserID); err != nil {
+	err := s.db.Users().DeleteKeepProjectAdmins(ctx, req.UserID, string(authz.ProjectsSettings))
+	switch {
+	case errors.Is(err, storage.ErrLastProjectAdmin):
+		return nil, Errorf(KindConflict, "the user is a project's last admin: reassign that project's admin before deleting them")
+	case err != nil:
 		return nil, userLookup(err, "delete user")
 	}
 	s.userChanged(req.UserID)

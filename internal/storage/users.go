@@ -148,6 +148,54 @@ func (r *UserRepo) Delete(ctx context.Context, id string) error {
 	return expectOneRow(res)
 }
 
+// DeleteKeepProjectAdmins deletes the user unless that would leave some
+// project without an admin — a project where the user holds adminPerm
+// (through their role) and no other member does. It returns
+// ErrLastProjectAdmin in that case and changes nothing.
+//
+// project_members.user_id is ON DELETE CASCADE, so deleting a user also
+// removes their memberships; without this check a user delete could
+// silently strip a project's last admin, which the project member
+// guards (SetMemberRoleKeepAdmin / RemoveMemberKeepAdmin) otherwise
+// refuse. The check and the delete share one write transaction — which
+// holds the write lock on SQLite and PostgreSQL — so a concurrent change
+// cannot slip an admin away between them. ErrNotFound when no such user
+// exists.
+func (r *UserRepo) DeleteKeepProjectAdmins(ctx context.Context, id, adminPerm string) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	// Count the projects the user is the sole admin of: they hold
+	// adminPerm there and no other member does.
+	orphaned, err := txCount(ctx, tx, `
+		SELECT COUNT(*) FROM project_members m
+		JOIN role_permissions rp ON rp.role_slug = m.role
+		WHERE m.user_id = ? AND rp.perm_slug = ?
+		  AND NOT EXISTS (
+		    SELECT 1 FROM project_members m2
+		    JOIN role_permissions rp2 ON rp2.role_slug = m2.role
+		    WHERE m2.project_id = m.project_id AND rp2.perm_slug = ? AND m2.user_id <> ?
+		  )`, id, adminPerm, adminPerm, id)
+	if err != nil {
+		return err
+	}
+	if orphaned > 0 {
+		return ErrLastProjectAdmin
+	}
+
+	res, err := tx.ExecContext(ctx, `DELETE FROM users WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	if err := expectOneRow(res); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 // rowScanner is satisfied by both *sql.Row and *sql.Rows so scanUser can be
 // reused across singleton and list queries.
 type rowScanner interface {
