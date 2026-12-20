@@ -10,19 +10,19 @@ of its own.
 Today the package holds `list_projects`, `list_hosts`, `get_host`,
 `list_processes`, `exec`, the file operations (`fs_list`, `fs_read`,
 `fs_stat`, `fs_remove`, `fs_rename`, `fs_mkdir`, `fs_chmod`, and
-`fs_download`, `fs_archive`, `fs_scan`, `fs_upload`,
-`fs_preview_token` for the streaming routes), the transfer
-operations (`list_transfers`, `list_all_transfers`,
-`cancel_transfer`), the host lifecycle (`list_pending_hosts`,
-`count_pending_hosts`, `list_archived_hosts`, `approve_host`,
-`reject_host`, `archive_host`, `restore_host`), the live and bulk agent
-RPCs (`agent_sysinfo`, `host_sysinfo`, `bulk_exec`, `bulk_sysinfo`,
-`bulk_plugin_call`), the host control proof (`get_control_proof`,
-`rotate_control_proof`), topology (`topology`, `link_history`,
-`machine_history`) and agent upgrades (`upgrade_agent`,
+`fs_download`, `fs_archive`, `fs_scan`, `fs_upload`, `fs_preview_token`
+for the streaming routes), the transfer operations (`list_transfers`,
+`list_all_transfers`, `cancel_transfer`), the host lifecycle
+(`list_pending_hosts`, `count_pending_hosts`, `list_archived_hosts`,
+`approve_host`, `reject_host`, `archive_host`, `restore_host`), the live
+and bulk agent RPCs (`agent_sysinfo`, `host_sysinfo`, `bulk_exec`,
+`bulk_sysinfo`, `bulk_plugin_call`), the host control proof
+(`get_control_proof`, `rotate_control_proof`), topology (`topology`,
+`link_history`, `machine_history`) and agent upgrades (`upgrade_agent`,
 `upgrade_summary`, `start_upgrade_batch`, `get_upgrade_batch`) and the
 host inventory operations (`get_host_environment`,
-`list_command_history`, their refreshes, the inventory policy and collection status, see
+`list_command_history`, their refreshes, the inventory policy,
+collection status and the fleet search and export, see
 docs/host-inventory.md). Other handlers move over in batches (#441).
 
 ## The three steps

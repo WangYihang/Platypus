@@ -104,7 +104,12 @@ type Service struct {
 	RefreshCommandHistory  *Op[RefreshRequest, RefreshHistoryResult]
 	GetInventoryPolicy     *Op[InventoryPolicyRequest, InventoryPolicyView]
 	SetInventoryPolicy     *Op[SetInventoryPolicyRequest, InventoryPolicyView]
-	GetInventoryStatus     *Op[InventoryStatusRequest, InventoryStatusResult]
+
+	SearchEnvironment    *Op[EnvSearchRequest, EnvSearchResult]
+	ExportEnvironment    *Op[EnvSearchRequest, EnvSearchResult]
+	SearchCommandHistory *Op[HistorySearchRequest, HistorySearchResult]
+	ExportCommandHistory *Op[HistorySearchRequest, HistorySearchResult]
+	GetInventoryStatus   *Op[InventoryStatusRequest, InventoryStatusResult]
 }
 
 // New registers every operation.

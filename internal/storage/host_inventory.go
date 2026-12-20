@@ -369,17 +369,17 @@ func (r *CommandHistoryRepo) List(
 		args = append(args, pat, pat, pat)
 	}
 
+	return r.page(ctx, where, args, f.limit(), f.Offset)
+}
+
+// page runs one filtered, newest-first page query plus its count.
+func (r *CommandHistoryRepo) page(ctx context.Context, where string, args []any, limit, offset int) (*CommandHistoryPage, error) {
 	var total int
 	if err := r.db.QueryRowContext(ctx,
 		`SELECT COUNT(*) FROM host_command_history WHERE `+where, args...).Scan(&total); err != nil {
 		return nil, fmt.Errorf("host_command_history: count: %w", err)
 	}
-
-	limit := f.limit()
-	offset := f.Offset
-	if offset < 0 {
-		offset = 0
-	}
+	offset = max(offset, 0)
 	pageArgs := append(append([]any{}, args...), limit, offset)
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT id, host_id, project_id, username, shell, source_path,
@@ -416,6 +416,72 @@ func (r *CommandHistoryRepo) List(
 		Limit:   limit,
 		Offset:  offset,
 	}, nil
+}
+
+// CommandHistorySearch filters command history across a project's
+// hosts (#464). Empty fields do not filter. Since/Until bound the
+// entry's time: when the shell recorded it, else when it was first
+// collected. Limit defaults to 200 and is capped at MaxSearchLimit.
+type CommandHistorySearch struct {
+	ProjectID string
+	HostIDs   []string
+	User      string
+	Shell     string
+	// Query matches a substring of the command, case-insensitively.
+	Query     string
+	SinceUnix int64
+	UntilUnix int64
+	Limit     int
+	Offset    int
+}
+
+// MaxSearchLimit caps one fleet search or export page.
+const MaxSearchLimit = 10000
+
+const historyTimeExpr = "(CASE WHEN occurred_at_unix > 0 THEN occurred_at_unix ELSE first_seen_at_unix END)"
+
+func (f CommandHistorySearch) where() (string, []any) {
+	where := "project_id = ?"
+	args := []any{f.ProjectID}
+	if len(f.HostIDs) > 0 {
+		where += " AND host_id IN (?" + strings.Repeat(", ?", len(f.HostIDs)-1) + ")"
+		for _, h := range f.HostIDs {
+			args = append(args, h)
+		}
+	}
+	for _, eq := range [...]struct{ col, v string }{{"username", f.User}, {"shell", f.Shell}} {
+		if eq.v != "" {
+			where += " AND " + eq.col + " = ?"
+			args = append(args, eq.v)
+		}
+	}
+	if q := strings.TrimSpace(f.Query); q != "" {
+		where += ` AND LOWER(command) LIKE ? ESCAPE '!'`
+		args = append(args, "%"+escapeLike(strings.ToLower(q))+"%")
+	}
+	if f.SinceUnix > 0 {
+		where += " AND " + historyTimeExpr + " >= ?"
+		args = append(args, f.SinceUnix)
+	}
+	if f.UntilUnix > 0 {
+		where += " AND " + historyTimeExpr + " <= ?"
+		args = append(args, f.UntilUnix)
+	}
+	return where, args
+}
+
+// Search returns one page of the project's command history matching f,
+// newest first.
+func (r *CommandHistoryRepo) Search(ctx context.Context, f CommandHistorySearch) (*CommandHistoryPage, error) {
+	if f.ProjectID == "" {
+		return nil, errors.New("host_command_history: search needs a project")
+	}
+	limit := f.Limit
+	if limit <= 0 {
+		limit = 200
+	}
+	where, args := f.where()
+	return r.page(ctx, where, args, min(limit, MaxSearchLimit), f.Offset)
 }
 
 // DeleteNotSeenSince deletes history entries last seen by a
@@ -457,12 +523,15 @@ func (r *CommandHistoryRepo) TrimPerHost(ctx context.Context, maxPerHost int) (i
 	}
 	var total int64
 	for host, n := range over {
+		// Delete what ranks past the newest maxPerHost rows rather
+		// than n-maxPerHost oldest: a concurrent trim or delete then
+		// never takes the host below the cap.
 		res, err := r.db.ExecContext(ctx, `
 			DELETE FROM host_command_history WHERE id IN (
 				SELECT id FROM host_command_history
 				 WHERE host_id = ?
-				 ORDER BY last_seen_at_unix ASC, occurred_at_unix ASC, first_seen_at_unix ASC, id ASC
-				 LIMIT ?)`, host, n-maxPerHost)
+				 ORDER BY last_seen_at_unix DESC, occurred_at_unix DESC, first_seen_at_unix DESC, id DESC
+				 LIMIT ? OFFSET ?)`, host, n, maxPerHost)
 		if err != nil {
 			return total, fmt.Errorf("host_command_history: trim %s: %w", host, err)
 		}

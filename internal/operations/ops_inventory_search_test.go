@@ -1,0 +1,111 @@
+package operations
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/WangYihang/Platypus/internal/inventory"
+	"github.com/WangYihang/Platypus/internal/storage"
+)
+
+func TestSearchEnvironmentRedactsAndBounds(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	seedInventory(t, f, f.dbA)
+	seedInventory(t, f, f.dbB) // another project: never searched from A
+
+	search := func(role string, req EnvSearchRequest) *EnvSearchResult {
+		t.Helper()
+		req.Project = "A"
+		res, err := f.svc.SearchEnvironment.Do(ctx, f.callers[role], &req)
+		if err != nil {
+			t.Fatalf("%s %+v: %v", role, req, err)
+		}
+		return res
+	}
+	res := search("operator", EnvSearchRequest{Name: "token"})
+	if len(res.Matches) != 1 || res.Matches[0].Value != "raw-secret" || res.Matches[0].HostID != f.dbA.ID ||
+		res.Matches[0].Hostname != f.dbA.Hostname || res.Matches[0].PID != 7 || res.HostsScanned != 1 {
+		t.Fatalf("operator by name: %+v", res)
+	}
+	if res = search("operator", EnvSearchRequest{Value: "RAW-SECRET"}); len(res.Matches) != 1 {
+		t.Fatalf("operator by value: %+v", res)
+	}
+	if res = search("operator", EnvSearchRequest{Name: "TOKEN", Exact: true}); len(res.Matches) != 0 {
+		t.Fatalf("exact name matched a substring: %+v", res)
+	}
+	if res = search("operator", EnvSearchRequest{Source: "file"}); len(res.Matches) != 0 {
+		t.Fatalf("source file: %+v", res)
+	}
+	// A viewer matches against masked values only: the value search
+	// finds nothing, the name search shows the mask.
+	if res = search("viewer", EnvSearchRequest{Value: "raw"}); len(res.Matches) != 0 || res.Redaction != inventory.RedactAll {
+		t.Fatalf("viewer value probe: %+v", res)
+	}
+	if res = search("viewer", EnvSearchRequest{Name: "token"}); len(res.Matches) != 1 || res.Matches[0].Value != inventory.Mask {
+		t.Fatalf("viewer by name: %+v", res)
+	}
+	// A masked policy hides the secret from value searches too.
+	if err := f.db.InventoryPolicies().Put(ctx, &storage.InventoryPolicy{ProjectID: "A", Mode: storage.InventoryModeMasked, UpdatedAtUnix: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if res = search("operator", EnvSearchRequest{Value: "raw-secret"}); len(res.Matches) != 0 || res.Redaction != inventory.RedactPolicy {
+		t.Fatalf("masked value probe: %+v", res)
+	}
+	if res = search("operator", EnvSearchRequest{Limit: 1}); len(res.Matches) != 1 || !res.Truncated {
+		t.Fatalf("limit: %+v", res)
+	}
+	exp, err := f.svc.ExportEnvironment.Do(ctx, f.callers["operator"], &EnvSearchRequest{Project: "A"})
+	if err != nil || len(exp.Matches) != 2 || exp.Limit != storage.MaxSearchLimit || exp.Truncated {
+		t.Fatalf("export: %+v %v", exp, err)
+	}
+	for _, bad := range []EnvSearchRequest{{Project: "A", Source: "x"}, {Project: "A", Limit: storage.MaxSearchLimit + 1}} {
+		if _, err := f.svc.SearchEnvironment.Do(ctx, f.callers["operator"], &bad); KindOf(err) != KindInvalidArgument {
+			t.Errorf("%+v: %v", bad, err)
+		}
+	}
+}
+
+func TestSearchCommandHistoryWithholdsMaskedMatches(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	seedInventory(t, f, f.dbA)
+	seedInventory(t, f, f.dbB)
+	search := func(req HistorySearchRequest) *HistorySearchResult {
+		t.Helper()
+		req.Project = "A"
+		res, err := f.svc.SearchCommandHistory.Do(ctx, f.callers["operator"], &req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	res := search(HistorySearchRequest{Query: "raw-secret"})
+	if res.Total != 1 || len(res.Entries) != 1 || res.Entries[0].Hostname != f.dbA.Hostname || res.Redaction != inventory.RedactNone {
+		t.Fatalf("full policy: %+v", res)
+	}
+	if err := f.db.InventoryPolicies().Put(ctx, &storage.InventoryPolicy{ProjectID: "A", Mode: storage.InventoryModeMasked, UpdatedAtUnix: 1}); err != nil {
+		t.Fatal(err)
+	}
+	// The query only matches the masked value: withheld.
+	if res = search(HistorySearchRequest{Query: "raw-secret"}); res.Total != 0 || len(res.Entries) != 0 || res.Withheld != 1 {
+		t.Fatalf("masked probe: %+v", res)
+	}
+	res = search(HistorySearchRequest{Query: "export"})
+	if len(res.Entries) != 1 || strings.Contains(res.Entries[0].Command, "raw-secret") || res.Redaction != inventory.RedactPolicy {
+		t.Fatalf("masked: %+v", res)
+	}
+	if _, err := f.svc.SearchCommandHistory.Do(ctx, f.callers["operator"], &HistorySearchRequest{Project: "A", SinceUnix: 5, UntilUnix: 4}); KindOf(err) != KindInvalidArgument {
+		t.Fatalf("since after until: %v", err)
+	}
+}
+
+// A caller who may read the history but not environment values still
+// gets commands masked by a masked policy.
+func TestHistoryMaskedWithoutSecretsPermission(t *testing.T) {
+	pol := &storage.InventoryPolicy{Mode: storage.InventoryModeMasked}
+	if got := historyRedactor(pol).Command("export API_TOKEN=raw"); strings.Contains(got, "raw") {
+		t.Fatalf("history redactor left %q", got)
+	}
+}

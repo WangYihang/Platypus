@@ -69,6 +69,10 @@ Every environment view (`inventory.env.view`), history view
 `inventory.history.refresh`) and policy change
 (`inventory.policy.update`) is recorded in the activity log with the
 caller, host and outcome; refused calls are recorded as `denied`.
+Fleet searches (`inventory.env.search`, `inventory.history.search`) and
+exports (`inventory.env.export`, `inventory.history.export`) are
+recorded with their filters, except an environment value searched for,
+which is recorded only as `value_query`.
 Repeated identical views within five minutes share one row with a count.
 
 ## Scheduled collection
@@ -117,6 +121,31 @@ the refusal once per plugin version. For such a host:
   upgraded agent reconnects, gets the plugin and is collected on
   connect.
 
+## Fleet search and export
+
+*Inventory* in the project navigation searches every live host of the
+project at once. Each search runs when it is submitted, and is audited.
+
+| Route (`/api/v1/projects/{pid}/inventory/…`) | Permission | Filters |
+|---|---|---|
+| `env/search`, `env/export` | `inventory:read` | `name`, `value` (substring, case-insensitive; `exact=true` for equality), `source=process\|file`, `host` (repeatable), `limit` |
+| `command-history/search`, `command-history/export` | `inventory:history` | `q` (command substring), `user`, `shell`, `since`, `until` (unix seconds; the shell's timestamp, else the first collection), `host`, `offset`, `limit` |
+
+Results carry `host_id` and `hostname`; the UI groups them by host and
+links to the host's tab. Exports take `format=csv` (the default) or
+`json` and return an attachment. A search page holds 200 rows by
+default; a search or export returns at most 10 000. Environment
+searches scan the hosts' latest snapshots in host-name order and stop
+at the limit (`truncated: true`, and `X-Inventory-Truncated` on an
+export); command history is paged with `total`. CSV cells that a
+spreadsheet would read as a formula are prefixed with `'`.
+
+The same redaction applies as on the host tabs, per host and before
+matching: a caller without `inventory:secrets` matches environment
+values against the mask only, and a `masked` policy hides secrets from
+value searches. A history entry that the query matched only inside a
+masked part is left out of the page and counted in `withheld`.
+
 ## Storage lifecycle
 
 The server keeps one environment snapshot per host, the latest. A
@@ -158,6 +187,10 @@ old server.
 
 ## Limitations
 
-- In `masked` mode the history search (`q`) still matches the stored,
-  unmasked commands, so a search for a secret's exact text reveals that
-  a matching command exists (the command itself is shown masked).
+- In `masked` mode the per-host history search (`q`) still matches the
+  stored, unmasked commands, so a search for a secret's exact text
+  reveals that a matching command exists (the command itself is shown
+  masked). The fleet search leaves such entries out, but its `total`
+  still counts those of other pages.
+- The fleet search has no host-tag filter, no regular expressions, and
+  no background export: an export is one bounded response.

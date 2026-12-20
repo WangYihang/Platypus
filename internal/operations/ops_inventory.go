@@ -103,6 +103,7 @@ func (s *Service) registerInventory() {
 	}, s.refreshCommandHistory)
 	s.registerInventoryPolicy()
 	s.registerInventoryStatus()
+	s.registerInventorySearch()
 }
 
 // redactorFor builds the caller's redactor for the call's host: the
@@ -239,10 +240,11 @@ func (s *Service) refreshHostEnvironment(ctx context.Context, c *Call, _ *Refres
 }
 
 func (s *Service) listCommandHistory(ctx context.Context, c *Call, req *CommandHistoryRequest) (*CommandHistoryResult, error) {
-	red, _, err := s.redactorFor(ctx, c)
+	pol, err := s.db.InventoryPolicies().Effective(ctx, c.Host.ProjectID, c.Host.ID)
 	if err != nil {
-		return nil, err
+		return nil, &Error{Kind: KindInternal, Msg: "load inventory policy", Err: err}
 	}
+	red := historyRedactor(pol)
 	for k, v := range map[string]string{"user": req.User, "shell": req.Shell, "query": req.Query} {
 		if v != "" {
 			c.setMeta(k, v)
@@ -260,9 +262,15 @@ func (s *Service) listCommandHistory(ctx context.Context, c *Call, req *CommandH
 	return &CommandHistoryResult{CommandHistoryPage: *page, Redaction: historyRedaction(red), MaskedValues: red.Masked()}, nil
 }
 
-// historyRedaction is what a history page reports: commands are only
-// ever masked by policy (a caller who may read the history sees the
-// commands), so "all" reads as "none" here.
+// historyRedactor masks commands under the host's policy alone: a
+// caller allowed to read the history sees the commands whether or not
+// it may see environment values, but a masked policy applies to every
+// caller.
+func historyRedactor(pol *storage.InventoryPolicy) *inventory.Redactor {
+	return inventory.NewRedactor(pol, true)
+}
+
+// historyRedaction is what a history page reports: "policy" or "none".
 func historyRedaction(r *inventory.Redactor) inventory.Redaction {
 	if r.Level() == inventory.RedactPolicy {
 		return inventory.RedactPolicy

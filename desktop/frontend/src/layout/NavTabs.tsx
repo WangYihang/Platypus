@@ -70,6 +70,12 @@ export default function NavTabs({ user, currentSlug }: Props) {
                   matchPaths: [`${projectBase}/security`],
               },
               {
+                  to: `${projectBase}/inventory`,
+                  label: "Inventory",
+                  icon: <I.inventory className="size-3.5" />,
+                  matchPaths: [`${projectBase}/inventory`],
+              },
+              {
                   to: `${projectBase}/enrollment`,
                   label: "Enrollment",
                   icon: <I.enrollment className="size-3.5" />,

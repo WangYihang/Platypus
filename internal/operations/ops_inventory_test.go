@@ -19,7 +19,8 @@ import (
 var inventoryOps = []string{
 	"get_host_environment", "list_command_history", "refresh_host_environment",
 	"refresh_command_history", "get_inventory_policy", "set_inventory_policy",
-	"get_inventory_status",
+	"get_inventory_status", "search_environment", "export_environment",
+	"search_command_history", "export_command_history",
 }
 
 func (f *fixture) callInventory(name string, c *Caller, h *storage.Host) error {
@@ -44,6 +45,14 @@ func (f *fixture) callInventory(name string, c *Caller, h *storage.Host) error {
 		})
 	case "get_inventory_status":
 		_, err = f.svc.GetInventoryStatus.Do(ctx, c, &InventoryStatusRequest{HostTarget: target})
+	case "search_environment":
+		_, err = f.svc.SearchEnvironment.Do(ctx, c, &EnvSearchRequest{Project: h.ProjectID})
+	case "export_environment":
+		_, err = f.svc.ExportEnvironment.Do(ctx, c, &EnvSearchRequest{Project: h.ProjectID})
+	case "search_command_history":
+		_, err = f.svc.SearchCommandHistory.Do(ctx, c, &HistorySearchRequest{Project: h.ProjectID})
+	case "export_command_history":
+		_, err = f.svc.ExportCommandHistory.Do(ctx, c, &HistorySearchRequest{Project: h.ProjectID})
 	default:
 		panic(name)
 	}
@@ -53,8 +62,11 @@ func (f *fixture) callInventory(name string, c *Caller, h *storage.Host) error {
 func TestInventoryAuthorizationMatrix(t *testing.T) {
 	f := newFixture(t)
 	want := map[string][]string{
-		"viewer":       {"get_host_environment", "get_inventory_policy", "get_inventory_status"},
-		"operator":     {"get_host_environment", "get_inventory_policy", "get_inventory_status", "list_command_history", "refresh_host_environment", "refresh_command_history"},
+		"viewer": {"get_host_environment", "get_inventory_policy", "get_inventory_status", "search_environment", "export_environment"},
+		"operator": {
+			"get_host_environment", "get_inventory_policy", "get_inventory_status", "list_command_history", "refresh_host_environment",
+			"refresh_command_history", "search_environment", "export_environment", "search_command_history", "export_command_history",
+		},
 		"admin":        inventoryOps,
 		"global-admin": inventoryOps,
 		"non-member":   nil,

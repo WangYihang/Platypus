@@ -21,6 +21,7 @@ const ProjectsLanding = lazy(() => import("./pages/ProjectsLanding"));
 const ProjectOverviewRoute = lazy(() => import("./routes/ProjectOverviewRoute"));
 const HostsShell = lazy(() => import("./pages/HostsShell"));
 const SecurityPage = lazy(() => import("./pages/SecurityPage"));
+const InventorySearchPage = lazy(() => import("./pages/InventorySearchPage"));
 const HostsView = lazy(() => import("./pages/fleet/HostsView"));
 const TopologyPanel = lazy(() => import("./pages/fleet/TopologyPanel"));
 const ArchivedHostsPage = lazy(() => import("./pages/fleet/ArchivedHostsPage"));
@@ -240,6 +241,7 @@ export const routeTree: RouteObject[] = [
                         ],
                     },
                     { path: "security", element: withSuspense(<SecurityPage />) },
+                    { path: "inventory", element: withSuspense(<InventorySearchPage />) },
                     // Enrollment is the agent-onboarding hub: install
                     // commands, raw enrollment tokens, and the
                     // approval queue for fresh agents waiting to join.

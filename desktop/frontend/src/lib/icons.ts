@@ -37,6 +37,7 @@ import {
     Users,
     Wrench,
     Zap,
+    ScanSearch,
 } from "lucide-react";
 
 // Map domain nouns to their canonical icon. Keys are the user-facing
@@ -84,6 +85,7 @@ export const icons = {
     chart: LineChart,
     audit: ShieldCheck,
     health: Activity,
+    inventory: ScanSearch,
 
     // App controls
     palette: Command,
