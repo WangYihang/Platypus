@@ -320,3 +320,77 @@ func TestParseResizeFrame_ClampsTinyDims(t *testing.T) {
 		})
 	}
 }
+
+// fakeShellStream is a no-op io.ReadWriteCloser that records close.
+type fakeShellStream struct{ closed bool }
+
+func (f *fakeShellStream) Read([]byte) (int, error)    { return 0, io.EOF }
+func (f *fakeShellStream) Write(p []byte) (int, error) { return len(p), nil }
+func (f *fakeShellStream) Close() error                { f.closed = true; return nil }
+
+func TestOpenShellWithFallback(t *testing.T) {
+	// First candidate the agent rejects (no bash); second starts. The
+	// rejected stream is closed, the started one is returned open.
+	var opened []string
+	var first *fakeShellStream
+	stream, shell, err := openShellWithFallback([]string{"/bin/bash", "/bin/sh"}, func(sh string) (io.ReadWriteCloser, string, error) {
+		opened = append(opened, sh)
+		if sh == "/bin/bash" {
+			first = &fakeShellStream{}
+			return first, "spawn_pty: exec: \"/bin/bash\": not found", nil
+		}
+		return &fakeShellStream{}, "", nil
+	})
+	if err != nil {
+		t.Fatalf("fallback: %v", err)
+	}
+	if shell != "/bin/sh" {
+		t.Errorf("started shell = %q, want /bin/sh", shell)
+	}
+	if !first.closed {
+		t.Error("rejected shell's stream was not closed")
+	}
+	if got := strings.Join(opened, ","); got != "/bin/bash,/bin/sh" {
+		t.Errorf("tried %q, want /bin/bash,/bin/sh", got)
+	}
+	if fs, ok := stream.(*fakeShellStream); !ok || fs.closed {
+		t.Error("started stream should be returned open")
+	}
+}
+
+func TestOpenShellWithFallback_FirstWins(t *testing.T) {
+	calls := 0
+	_, shell, err := openShellWithFallback([]string{"/bin/bash", "/bin/sh"}, func(sh string) (io.ReadWriteCloser, string, error) {
+		calls++
+		return &fakeShellStream{}, "", nil
+	})
+	if err != nil || shell != "/bin/bash" {
+		t.Fatalf("got shell=%q err=%v, want /bin/bash nil", shell, err)
+	}
+	if calls != 1 {
+		t.Errorf("opened %d shells, want 1 (no needless fallback)", calls)
+	}
+}
+
+func TestOpenShellWithFallback_TransportErrorAborts(t *testing.T) {
+	calls := 0
+	_, _, err := openShellWithFallback([]string{"/bin/bash", "/bin/sh"}, func(sh string) (io.ReadWriteCloser, string, error) {
+		calls++
+		return nil, "", io.ErrUnexpectedEOF
+	})
+	if err != io.ErrUnexpectedEOF {
+		t.Errorf("err = %v, want ErrUnexpectedEOF", err)
+	}
+	if calls != 1 {
+		t.Errorf("opened %d shells, want 1 (transport error must not fall through)", calls)
+	}
+}
+
+func TestOpenShellWithFallback_AllRejected(t *testing.T) {
+	_, _, err := openShellWithFallback([]string{"/bin/bash", "/bin/sh"}, func(sh string) (io.ReadWriteCloser, string, error) {
+		return &fakeShellStream{}, "spawn_pty: not found", nil
+	})
+	if err == nil || !strings.Contains(err.Error(), "not found") {
+		t.Errorf("err = %v, want agent open error mentioning not found", err)
+	}
+}

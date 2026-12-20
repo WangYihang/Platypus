@@ -167,6 +167,16 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   carry OpenAPI annotations, so `docs/swagger.{json,yaml}` document
   their parameters, response shapes and the permission each needs. A
   `docs` test keeps the spec covering them. (#482)
+- (terminal) The browser terminal no longer hardcodes `/bin/bash`, so
+  a host without bash (Alpine/BusyBox, minimal containers, the BSDs)
+  can open a shell. The server picks a per-OS default and falls back
+  down a chain — bash then sh on Unix, zsh then bash then sh on macOS,
+  PowerShell then cmd.exe on Windows — opening the first the agent can
+  start. A caller may name a shell with `?shell=<path>` on the terminal
+  WebSocket (e.g. zsh or fish); the agent's process allowlist still
+  gates it. The shell that started is recorded in the `shell.open` and
+  `shell.close` audit rows and the session recording. A per-host/project
+  default shell and an in-UI picker are still to come. (#485)
 
 ## v2.0.0-rc.1 (2026-12-19)
 

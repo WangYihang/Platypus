@@ -37,11 +37,6 @@ type termResize struct {
 	Rows    uint32 `json:"rows"`
 }
 
-// defaultShell is the command we open when the caller didn't
-// specify one. Agents typically run as root with bash available;
-// sh is the fallback.
-const defaultShell = "/bin/bash"
-
 // NewV2TerminalHandler returns the Gin handler for the v2 browser
 // terminal endpoint. The open_terminal operation authorizes the caller
 // (hosts:exec on :pid), checks the agent belongs to :pid and resolves
@@ -56,6 +51,7 @@ func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager) gi
 		caller := restCaller(c)
 		term, err := ops.OpenTerminal.Do(c.Request.Context(), caller, &operations.TerminalRequest{
 			HostTarget: restAgentTarget(c),
+			Shell:      c.Query("shell"),
 		})
 		if err != nil {
 			writeOpTextError(c, err)
@@ -91,7 +87,8 @@ func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager) gi
 			HostID:    term.Host.ID,
 			ProjectID: term.Host.ProjectID,
 			UserID:    caller.UserID,
-			Shell:     defaultShell,
+			// Shell is filled in once runV2Terminal knows which shell
+			// of term.Shells the agent actually started.
 			StartedAt: time.Now().UTC(),
 		}
 		runErr := runV2Terminal(ctx, ws, term, recMgr, recMeta)
@@ -101,6 +98,30 @@ func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager) gi
 		closeIfMoved(ws, dr, term)
 		term.Closed(runErr)
 	}
+}
+
+// openShellWithFallback opens the first shell in chain that the agent
+// can start. open runs one candidate: it returns the live stream and
+// the agent's open-ack error ("" on success). A transport error (open's
+// third return) aborts at once — the link is gone, not the shell. An
+// agent open error (a missing binary on a bash-less host) closes that
+// stream and tries the next candidate; the last candidate's error is
+// returned when none start. chain is never empty (resolveShells
+// guarantees it).
+func openShellWithFallback(chain []string, open func(shell string) (io.ReadWriteCloser, string, error)) (io.ReadWriteCloser, string, error) {
+	var lastAgentErr string
+	for _, sh := range chain {
+		stream, ackErr, err := open(sh)
+		if err != nil {
+			return nil, "", err
+		}
+		if ackErr == "" {
+			return stream, sh, nil
+		}
+		_ = stream.Close()
+		lastAgentErr = ackErr
+	}
+	return nil, "", errors.New("agent open error: " + lastAgentErr)
 }
 
 // closeOnDrainExpiry closes a long-lived terminal with the moved
@@ -158,24 +179,32 @@ func runV2Terminal(ctx context.Context, ws *websocket.Conn, term *operations.Ter
 	recMeta.Cols = cols
 	recMeta.Rows = rows
 
-	stream, err := term.OpenShell(&v2pb.ProcessOpenRequest{
-		Command: defaultShell,
-		Cols:    cols,
-		Rows:    rows,
-		Pty:     true,
+	stream, shell, err := openShellWithFallback(term.Shells, func(sh string) (io.ReadWriteCloser, string, error) {
+		st, oerr := term.OpenShell(&v2pb.ProcessOpenRequest{
+			Command: sh,
+			Cols:    cols,
+			Rows:    rows,
+			Pty:     true,
+		})
+		if oerr != nil {
+			return nil, "", oerr
+		}
+		var ack v2pb.ProcessOpenResponse
+		if rerr := link.ReadFrame(st, &ack); rerr != nil {
+			_ = st.Close()
+			return nil, "", rerr
+		}
+		return st, ack.Error, nil
 	})
 	if err != nil {
 		return err
 	}
 	defer func() { _ = stream.Close() }()
 
-	var ack v2pb.ProcessOpenResponse
-	if err := link.ReadFrame(stream, &ack); err != nil {
-		return err
-	}
-	if ack.Error != "" {
-		return errors.New("agent open error: " + ack.Error)
-	}
+	// Record the shell that actually started, for the .cast metadata
+	// and the shell.close audit row.
+	recMeta.Shell = shell
+	term.Started(shell)
 
 	// Begin recording AFTER the agent acknowledges the PTY open — a
 	// rejected open should not leave an empty .cast on disk. When the
