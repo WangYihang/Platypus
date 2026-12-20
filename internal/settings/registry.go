@@ -175,6 +175,12 @@ func (r *Registry) InventoryHistoryMaxEntriesPerHost() int {
 	return r.intSetting(KeyInventoryHistoryMaxEntriesPerHost)
 }
 
+// InventoryScheduleInterval is how often connected hosts' inventory
+// is re-collected (#461). 0 disables scheduled collection.
+func (r *Registry) InventoryScheduleInterval() time.Duration {
+	return time.Duration(max(r.intSetting(KeyInventoryScheduleIntervalHours), 0)) * time.Hour
+}
+
 // EnrollmentRequireApproval controls whether fresh agent enrollments
 // land in `pending` (true) or auto-promote to `approved` (false). The
 // per-PAT auto_approve flag overrides this — a PAT minted with

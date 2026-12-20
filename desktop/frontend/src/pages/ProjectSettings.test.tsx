@@ -129,9 +129,30 @@ describe("<ProjectSettings>", () => {
             expect(setInventoryPolicy).toHaveBeenCalledWith("p1", {
                 mode: "masked",
                 redact_patterns: ["DB_*"],
+                collect_env: true,
+                collect_history: true,
             }),
         );
         expect(toast.success).toHaveBeenCalledWith("Inventory policy saved");
+    });
+
+    it("turns off automatic command history collection", async () => {
+        vi.mocked(setInventoryPolicy).mockResolvedValue({ ...basePolicy, collect_history: false });
+        renderInRouter(<ProjectSettings />);
+        const toggle = () =>
+            screen.getByRole("checkbox", { name: /collect command history automatically/i });
+        await waitFor(() => expect(toggle()).not.toBeDisabled());
+        expect(toggle()).toBeChecked();
+        fireEvent.click(toggle());
+        fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
+        await waitFor(() =>
+            expect(setInventoryPolicy).toHaveBeenCalledWith("p1", {
+                mode: "full",
+                redact_patterns: [],
+                collect_env: true,
+                collect_history: false,
+            }),
+        );
     });
 
     it("names the missing permission when saving is refused", async () => {

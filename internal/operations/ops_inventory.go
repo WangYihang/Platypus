@@ -102,6 +102,7 @@ func (s *Service) registerInventory() {
 		Audit:       &AuditSpec{Category: storage.CategoryAgent, Action: "inventory.history.refresh"},
 	}, s.refreshCommandHistory)
 	s.registerInventoryPolicy()
+	s.registerInventoryStatus()
 }
 
 // redactorFor builds the caller's redactor for the call's host: the
@@ -215,7 +216,7 @@ func (s *Service) refreshHostEnvironment(ctx context.Context, c *Call, _ *Refres
 	}
 	cctx, cancel := context.WithTimeout(ctx, inventory.Timeout)
 	defer cancel()
-	snap, err := inventory.CollectEnvironment(cctx, s.links, s.db, c.Host)
+	snap, err := inventory.RefreshEnvironment(cctx, s.links, s.db, c.Host, storage.InventoryTriggerManual)
 	if err != nil {
 		return nil, collectErr(err)
 	}
@@ -262,7 +263,7 @@ func (s *Service) refreshCommandHistory(ctx context.Context, c *Call, _ *Refresh
 	}
 	cctx, cancel := context.WithTimeout(ctx, inventory.Timeout)
 	defer cancel()
-	n, err := inventory.CollectCommandHistory(cctx, s.links, s.db, c.Host)
+	n, err := inventory.RefreshCommandHistory(cctx, s.links, s.db, c.Host, storage.InventoryTriggerManual)
 	if err != nil {
 		return nil, collectErr(err)
 	}
@@ -295,6 +296,10 @@ type SetInventoryPolicyRequest struct {
 	// Inherit removes the row: a host falls back to its project's
 	// policy, a project to the default.
 	Inherit bool `json:"inherit,omitempty"`
+	// CollectEnv / CollectHistory switch automatic (connect-time and
+	// scheduled) collection of each kind; omitted means on (#461).
+	CollectEnv     *bool `json:"collect_env,omitempty"`
+	CollectHistory *bool `json:"collect_history,omitempty"`
 }
 
 // InventoryPolicyView is a policy as the API shows it.
@@ -309,6 +314,10 @@ type InventoryPolicyView struct {
 	UpdatedAtUnix         int64    `json:"updated_at_unix,omitempty"`
 	UpdatedBy             string   `json:"updated_by,omitempty"`
 	DefaultRedactPatterns []string `json:"default_redact_patterns"`
+	// CollectEnv / CollectHistory: whether the environment / command
+	// history is collected automatically (#461).
+	CollectEnv     bool `json:"collect_env"`
+	CollectHistory bool `json:"collect_history"`
 }
 
 func (s *Service) registerInventoryPolicy() {
@@ -335,6 +344,7 @@ func (s *Service) policyView(ctx context.Context, projectID, hostID string) (*In
 	v := &InventoryPolicyView{
 		ProjectID: projectID, HostID: hostID, Mode: storage.InventoryModeFull,
 		RedactPatterns: []string{}, DefaultRedactPatterns: inventory.DefaultRedactPatterns,
+		CollectEnv: true, CollectHistory: true,
 	}
 	own, err := s.db.InventoryPolicies().Get(ctx, projectID, hostID)
 	if err != nil && !errors.Is(err, storage.ErrNotFound) {
@@ -351,6 +361,7 @@ func (s *Service) policyView(ctx context.Context, projectID, hostID string) (*In
 	}
 	if p != nil {
 		v.Mode, v.UpdatedAtUnix, v.UpdatedBy = p.Mode, p.UpdatedAtUnix, p.UpdatedBy
+		v.CollectEnv, v.CollectHistory = !p.SkipEnv, !p.SkipHistory
 		if p.RedactPatterns != nil {
 			v.RedactPatterns = p.RedactPatterns
 		}
@@ -386,9 +397,17 @@ func (s *Service) setInventoryPolicy(ctx context.Context, c *Call, req *SetInven
 	err := s.db.InventoryPolicies().Put(ctx, &storage.InventoryPolicy{
 		ProjectID: pid, HostID: hid, Mode: req.Mode, RedactPatterns: req.RedactPatterns,
 		UpdatedAtUnix: time.Now().UTC().Unix(), UpdatedBy: c.Caller.Username,
+		SkipEnv: !boolOr(req.CollectEnv, true), SkipHistory: !boolOr(req.CollectHistory, true),
 	})
 	if err != nil {
 		return nil, &Error{Kind: KindInternal, Msg: "save inventory policy", Err: err}
 	}
 	return s.policyView(ctx, pid, hid)
+}
+
+func boolOr(b *bool, fallback bool) bool {
+	if b == nil {
+		return fallback
+	}
+	return *b
 }

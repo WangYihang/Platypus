@@ -130,6 +130,13 @@ var allDescriptors = []descriptorMeta{
 		Description: "Keep at most this many command history entries per host; the least recently seen are deleted first. 0 = no cap.",
 	},
 	{
+		Key:         KeyInventoryScheduleIntervalHours,
+		Type:        typeInt,
+		Section:     "inventory",
+		Label:       "Scheduled collection interval (hours)",
+		Description: "Re-collect the environment and command history of connected hosts this often. 0 = only on connect and on demand.",
+	},
+	{
 		Key:         KeyEnrollmentRequireApproval,
 		Type:        typeBool,
 		Section:     "enrollment",
@@ -188,6 +195,7 @@ var intDefaults = map[string]int{
 	KeyClosedSessionRetentionDays:        DefaultClosedSessionRetentionDays,
 	KeyInventoryHistoryRetentionDays:     DefaultInventoryHistoryRetentionDays,
 	KeyInventoryHistoryMaxEntriesPerHost: DefaultInventoryHistoryMaxEntriesPerHost,
+	KeyInventoryScheduleIntervalHours:    DefaultInventoryScheduleIntervalHours,
 }
 
 // intSetting resolves a plain-integer setting with its registered

@@ -136,6 +136,17 @@ func (h *HostsHandler) PutInventoryPolicy(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
+// GetInventoryStatus handles GET /projects/:pid/hosts/:hid/inventory/status.
+func (h *HostsHandler) GetInventoryStatus(c *gin.Context) {
+	res, err := h.ops.GetInventoryStatus.Do(c.Request.Context(), restCaller(c),
+		&operations.InventoryStatusRequest{HostTarget: restHostTarget(c)})
+	if err != nil {
+		writeInventoryError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}
+
 // registerInventoryRoutes mounts the host inventory routes. They carry
 // authentication only: each is an operation that declares its
 // permission (inventory:*) and is authorized by internal/authz.
@@ -150,4 +161,5 @@ func registerInventoryRoutes(engine *gin.Engine, h *HostsHandler, rbac *RBAC) {
 	g.POST("/hosts/:hid/command-history/refresh", h.RefreshHostCommandHistory)
 	g.GET("/hosts/:hid/inventory/policy", h.GetInventoryPolicy)
 	g.PUT("/hosts/:hid/inventory/policy", h.PutInventoryPolicy)
+	g.GET("/hosts/:hid/inventory/status", h.GetInventoryStatus)
 }

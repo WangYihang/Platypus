@@ -40,6 +40,27 @@ type InventoryPolicy struct {
 	RedactPatterns []string
 	UpdatedAtUnix  int64
 	UpdatedBy      string
+	// SkipEnv / SkipHistory turn off automatic (connect-time and
+	// scheduled) collection of that kind (#461). The zero value
+	// collects; a manual refresh ignores them.
+	SkipEnv     bool
+	SkipHistory bool
+}
+
+// AutoCollects reports whether automatic collection of kind
+// (InventoryKindEnv or InventoryKindHistory) is allowed by p; a nil
+// policy is the default and allows it.
+func (p *InventoryPolicy) AutoCollects(kind string) bool {
+	if p == nil {
+		return true
+	}
+	if p.Mode == InventoryModeDisabled {
+		return false
+	}
+	if kind == InventoryKindEnv {
+		return !p.SkipEnv
+	}
+	return !p.SkipHistory
 }
 
 // InventoryPolicies returns the repo handle.
@@ -67,14 +88,16 @@ func splitPatterns(s string) []string {
 // project's own. ErrNotFound when none was set.
 func (r *InventoryPolicyRepo) Get(ctx context.Context, projectID, hostID string) (*InventoryPolicy, error) {
 	var (
-		p        InventoryPolicy
-		patterns string
+		p         InventoryPolicy
+		patterns  string
+		env, hist int
 	)
 	err := r.db.QueryRowContext(ctx, `
-		SELECT project_id, host_id, mode, redact_patterns, updated_at_unix, updated_by
+		SELECT project_id, host_id, mode, redact_patterns, updated_at_unix, updated_by,
+		       collect_env, collect_history
 		  FROM inventory_policies
 		 WHERE project_id = ? AND host_id = ?`, projectID, hostID).
-		Scan(&p.ProjectID, &p.HostID, &p.Mode, &patterns, &p.UpdatedAtUnix, &p.UpdatedBy)
+		Scan(&p.ProjectID, &p.HostID, &p.Mode, &patterns, &p.UpdatedAtUnix, &p.UpdatedBy, &env, &hist)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -82,6 +105,7 @@ func (r *InventoryPolicyRepo) Get(ctx context.Context, projectID, hostID string)
 		return nil, fmt.Errorf("inventory_policies: get: %w", err)
 	}
 	p.RedactPatterns = splitPatterns(patterns)
+	p.SkipEnv, p.SkipHistory = env == 0, hist == 0
 	return &p, nil
 }
 
@@ -111,14 +135,18 @@ func (r *InventoryPolicyRepo) Put(ctx context.Context, p *InventoryPolicy) error
 	}
 	_, err := r.db.ExecContext(ctx, `
 		INSERT INTO inventory_policies (
-			project_id, host_id, mode, redact_patterns, updated_at_unix, updated_by
-		) VALUES (?, ?, ?, ?, ?, ?)
+			project_id, host_id, mode, redact_patterns, updated_at_unix, updated_by,
+			collect_env, collect_history
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(project_id, host_id) DO UPDATE SET
 			mode            = excluded.mode,
 			redact_patterns = excluded.redact_patterns,
 			updated_at_unix = excluded.updated_at_unix,
-			updated_by      = excluded.updated_by`,
-		p.ProjectID, p.HostID, p.Mode, joinPatterns(p.RedactPatterns), p.UpdatedAtUnix, p.UpdatedBy)
+			updated_by      = excluded.updated_by,
+			collect_env     = excluded.collect_env,
+			collect_history = excluded.collect_history`,
+		p.ProjectID, p.HostID, p.Mode, joinPatterns(p.RedactPatterns), p.UpdatedAtUnix, p.UpdatedBy,
+		boolInt(!p.SkipEnv), boolInt(!p.SkipHistory))
 	if err != nil {
 		return fmt.Errorf("inventory_policies: put: %w", err)
 	}

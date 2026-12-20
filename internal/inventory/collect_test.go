@@ -156,6 +156,15 @@ func TestCollectHostEnvironment_PaginatesAndPersistsUnredacted(t *testing.T) {
 	if stored.ContentHash != ContentHash(snap) {
 		t.Fatalf("content hash = %q; want %q", stored.ContentHash, ContentHash(snap))
 	}
+	// A refresh records its outcome.
+	if _, err := RefreshEnvironment(context.Background(), svc, db, host, storage.InventoryTriggerManual); err != nil {
+		t.Fatalf("RefreshEnvironment: %v", err)
+	}
+	st, _ := db.InventoryStatuses().ListByHost(context.Background(), host.ID)
+	env := st[storage.InventoryKindEnv]
+	if env == nil || env.LastSuccessUnix == 0 || env.ConsecutiveFailures != 0 || env.LastTrigger != "manual" {
+		t.Fatalf("status = %+v", env)
+	}
 }
 
 func TestCollectHostCommandHistory_PaginatesAndDedupes(t *testing.T) {

@@ -37,6 +37,7 @@ import { qk } from "../../../../lib/queryKeys";
 
 import type { PluginUIProps } from "../registry";
 import { useHostContext } from "../../HostContext";
+import CollectionStatus from "../shared/CollectionStatus";
 import { InventoryAccessDenied, RedactionNotice } from "../shared/InventoryNotice";
 
 const HISTORY_PAGE_LIMIT = 1000;
@@ -136,6 +137,8 @@ export default function HistoryActivity({ projectID, active }: PluginUIProps) {
             toast.success(`Recorded ${res.recorded} history entries`);
         },
         onError: (e) => toast.error(humanizeError(e)),
+        onSettled: () =>
+            void queryClient.invalidateQueries({ queryKey: qk.inventoryStatus(projectID, hostID) }),
     });
 
     if (historyQuery.isLoading) {
@@ -208,6 +211,12 @@ export default function HistoryActivity({ projectID, active }: PluginUIProps) {
                 />
             </div>
 
+            <CollectionStatus
+                projectID={projectID}
+                hostID={hostID}
+                kind="command_history"
+                active={active}
+            />
             <RedactionNotice redaction={page?.redaction} masked={page?.masked_values} />
 
             {entries.length === 0 ? (

@@ -22,7 +22,7 @@ RPCs (`agent_sysinfo`, `host_sysinfo`, `bulk_exec`, `bulk_sysinfo`,
 `machine_history`) and agent upgrades (`upgrade_agent`,
 `upgrade_summary`, `start_upgrade_batch`, `get_upgrade_batch`) and the
 host inventory operations (`get_host_environment`,
-`list_command_history`, their refreshes and the inventory policy, see
+`list_command_history`, their refreshes, the inventory policy and collection status, see
 docs/host-inventory.md). Other handlers move over in batches (#441).
 
 ## The three steps

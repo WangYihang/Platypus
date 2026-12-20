@@ -245,6 +245,7 @@ func main() {
 	// single server the elector always leads.
 	cl.elector.Add("activity-reaper", activity.NewReaper(db, settingsReg, log.L).Run)
 	cl.elector.Add("inventory-gc", inventory.NewGC(db, settingsReg, log.L).Run)
+	cl.elector.Add("inventory-scheduler", inventory.NewScheduler(db, agentLinkSvc, settingsReg, log.L).Run)
 	cl.start(ctx, rest)
 
 	httpSrv := &http.Server{

@@ -10,11 +10,12 @@ vi.mock("../../HostContext", () => ({
     useHostContext: () => ({ hostID: "hid-1" }),
 }));
 vi.mock("../../../../lib/api", () => ({
+    getInventoryStatus: vi.fn(),
     getHostEnvironment: vi.fn(),
     refreshHostEnvironment: vi.fn(),
 }));
 
-import { getHostEnvironment } from "../../../../lib/api";
+import { getInventoryStatus, getHostEnvironment } from "../../../../lib/api";
 import EnvActivity from "./EnvActivity";
 
 function renderActivity() {
@@ -33,6 +34,8 @@ function renderActivity() {
 describe("<EnvActivity>", () => {
     beforeEach(() => {
         vi.mocked(getHostEnvironment).mockReset();
+        vi.mocked(getInventoryStatus).mockReset();
+        vi.mocked(getInventoryStatus).mockRejectedValue(new Error("404: not found"));
     });
 
     it("renders processes, variables and environment files", async () => {

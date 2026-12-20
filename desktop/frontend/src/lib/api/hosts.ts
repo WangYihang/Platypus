@@ -416,6 +416,9 @@ export interface InventoryPolicy {
     updated_at_unix?: number;
     updated_by?: string;
     default_redact_patterns: string[];
+    /** Automatic (connect-time and scheduled) collection (#461). Older servers omit them. */
+    collect_env?: boolean;
+    collect_history?: boolean;
 }
 
 export interface InventoryPolicyUpdate {
@@ -423,6 +426,8 @@ export interface InventoryPolicyUpdate {
     redact_patterns?: string[];
     /** Drop this level's policy (a host falls back to its project's). */
     inherit?: boolean;
+    collect_env?: boolean;
+    collect_history?: boolean;
 }
 
 function inventoryPolicyPath(pid: string, hid?: string): string {
@@ -445,6 +450,36 @@ export async function setInventoryPolicy(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(update),
     });
+}
+
+// --- Inventory collection status (#461) ---------------------------
+
+export type InventoryKind = "environment" | "command_history";
+
+export interface InventoryKindStatus {
+    kind: InventoryKind;
+    /** The policy allows connect-time and scheduled collection. */
+    auto_collect: boolean;
+    last_attempt_unix: number;
+    last_success_unix: number;
+    last_error?: string;
+    last_trigger?: "connect" | "manual" | "schedule";
+    consecutive_failures: number;
+    /** Next scheduled collection while the host is online; 0 when not scheduled. */
+    next_run_unix: number;
+}
+
+export interface InventoryStatus {
+    host_id: string;
+    online: boolean;
+    /** 0 when scheduled collection is off. */
+    schedule_interval_seconds: number;
+    policy_mode: InventoryPolicyMode;
+    kinds: InventoryKindStatus[];
+}
+
+export async function getInventoryStatus(pid: string, hid: string): Promise<InventoryStatus> {
+    return authJSON<InventoryStatus>(`/api/v1/projects/${pid}/hosts/${hid}/inventory/status`);
 }
 
 export async function getHostEnvironment(

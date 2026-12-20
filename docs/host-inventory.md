@@ -71,6 +71,31 @@ Every environment view (`inventory.env.view`), history view
 caller, host and outcome; refused calls are recorded as `denied`.
 Repeated identical views within five minutes share one row with a count.
 
+## Scheduled collection
+
+The environment and command history are collected when an agent
+connects, on demand (*Collect now*, `inventory:refresh`) and on a
+schedule: the leader replica re-collects every connected host every
+`inventory.schedule_interval_hours` hours (Admin → Settings →
+inventory; default 24, `0` turns the schedule off). It checks every
+five minutes, runs at most four collections at once, each with the
+usual two-minute timeout, and skips offline hosts. Each host is offset
+by up to a tenth of the interval so hosts that connected together do
+not stay in step. After a failure it retries after 5 minutes, doubling
+per consecutive failure up to the interval; an agent that went offline
+is not counted as a failure.
+
+A policy can turn automatic collection (on connect and scheduled) off
+per kind: `"collect_env": false` or `"collect_history": false` in the
+policy body (both default to `true`). *Collect now* still works; mode
+`disabled` still stops every collection.
+
+`GET /api/v1/projects/{pid}/hosts/{hid}/inventory/status`
+(`inventory:read`) returns, per kind, the last attempt and success,
+the last error and its trigger (`connect`, `manual`, `schedule`), the
+consecutive failures and the next scheduled run; the Environment and
+History tabs show it.
+
 ## Storage lifecycle
 
 The server keeps one environment snapshot per host, the latest. A

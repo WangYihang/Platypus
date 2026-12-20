@@ -44,6 +44,7 @@ import { fromNow } from "../../../../lib/time";
 
 import type { PluginUIProps } from "../registry";
 import { useHostContext } from "../../HostContext";
+import CollectionStatus from "../shared/CollectionStatus";
 import { InventoryAccessDenied, RedactionNotice } from "../shared/InventoryNotice";
 
 function formatUnix(unix?: number): string {
@@ -524,6 +525,8 @@ function useEnvSnapshot(projectID: string, hostID: string, active: boolean, quer
             toast.success("Environment refreshed");
         },
         onError: (e) => toast.error(humanizeError(e)),
+        onSettled: () =>
+            void queryClient.invalidateQueries({ queryKey: qk.inventoryStatus(projectID, hostID) }),
     });
     const snapshot = envQuery.data?.snapshot ?? null;
     const processes = useMemo(
@@ -597,10 +600,18 @@ export default function EnvActivity({ projectID, active }: PluginUIProps) {
     }
     if (!snapshot) {
         return (
-            <EnvActivityEmpty
-                onRefresh={() => data.refresh.mutate()}
-                pending={data.refresh.isPending}
-            />
+            <div style={{ display: "flex", flexDirection: "column", gap: space[3] }}>
+                <EnvActivityEmpty
+                    onRefresh={() => data.refresh.mutate()}
+                    pending={data.refresh.isPending}
+                />
+                <CollectionStatus
+                    projectID={projectID}
+                    hostID={hostID}
+                    kind="environment"
+                    active={active}
+                />
+            </div>
         );
     }
 
@@ -620,6 +631,7 @@ export default function EnvActivity({ projectID, active }: PluginUIProps) {
                 onRefresh={() => data.refresh.mutate()}
                 refreshing={data.refresh.isPending || data.isFetching}
             />
+            <CollectionStatus projectID={projectID} hostID={hostID} kind="environment" active={active} />
             <RedactionNotice
                 redaction={data.redaction}
                 policyMode={data.policyMode}

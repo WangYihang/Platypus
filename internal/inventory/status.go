@@ -1,0 +1,111 @@
+package inventory
+
+import (
+	"context"
+	"errors"
+	"hash/fnv"
+	"time"
+
+	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/storage"
+)
+
+// Kinds lists the inventory kinds in collection order.
+var Kinds = []string{storage.InventoryKindEnv, storage.InventoryKindHistory}
+
+// retryBase is the first retry delay after a failed collection; it
+// doubles per consecutive failure up to the schedule interval.
+const retryBase = 5 * time.Minute
+
+// RefreshEnvironment collects the host's environment and records the
+// attempt in host_inventory_status (#461).
+func RefreshEnvironment(
+	ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host, trigger string,
+) (*Snapshot, error) {
+	snap, err := CollectEnvironment(ctx, svc, db, host)
+	recordAttempt(db, host, storage.InventoryKindEnv, trigger, err)
+	return snap, err
+}
+
+// RefreshCommandHistory collects the host's command history and
+// records the attempt in host_inventory_status (#461).
+func RefreshCommandHistory(
+	ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host, trigger string,
+) (int, error) {
+	n, err := CollectCommandHistory(ctx, svc, db, host)
+	recordAttempt(db, host, storage.InventoryKindHistory, trigger, err)
+	return n, err
+}
+
+// Refresh collects one kind; see RefreshEnvironment and
+// RefreshCommandHistory.
+func Refresh(
+	ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host, kind, trigger string,
+) error {
+	if kind == storage.InventoryKindEnv {
+		_, err := RefreshEnvironment(ctx, svc, db, host, trigger)
+		return err
+	}
+	_, err := RefreshCommandHistory(ctx, svc, db, host, trigger)
+	return err
+}
+
+// Offline reports whether err means the agent was not reachable, which
+// is not recorded as a failed collection.
+func Offline(err error) bool {
+	var nc *core.ErrAgentNotConnected
+	return errors.As(err, &nc) || errors.Is(err, ErrNoAgent)
+}
+
+// recordAttempt stores the outcome. It uses its own context so a
+// collection cancelled by its deadline is still recorded as failed.
+func recordAttempt(db *storage.DB, host *storage.Host, kind, trigger string, err error) {
+	if host == nil || Offline(err) {
+		return
+	}
+	msg := ""
+	if err != nil {
+		msg = err.Error()
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if rerr := db.InventoryStatuses().Record(ctx, host.ID, host.ProjectID, kind, trigger,
+		time.Now().UTC().Unix(), msg); rerr != nil {
+		log.L.Warn("host inventory: record status failed", "host_id", host.ID, "kind", kind, "error", rerr.Error())
+	}
+}
+
+// NextRun is when the scheduler next collects kind on hostID given the
+// last attempt st (nil when never collected) and the schedule
+// interval: never collected is due now (0); after a failure, a
+// backoff from the last attempt; otherwise interval after the last
+// success, plus a per-host offset of up to a tenth of the interval so
+// hosts that connected together do not stay in step.
+func NextRun(st *storage.InventoryStatus, hostID, kind string, interval time.Duration) int64 {
+	if st == nil || st.LastAttemptUnix == 0 {
+		return 0
+	}
+	if st.ConsecutiveFailures > 0 {
+		return st.LastAttemptUnix + int64(backoff(st.ConsecutiveFailures, interval).Seconds())
+	}
+	return st.LastSuccessUnix + int64(interval.Seconds()) + jitter(hostID, kind, interval)
+}
+
+func backoff(failures int, interval time.Duration) time.Duration {
+	d := retryBase
+	for i := 1; i < failures && d < interval; i++ {
+		d *= 2
+	}
+	return min(d, interval)
+}
+
+func jitter(hostID, kind string, interval time.Duration) int64 {
+	span := int64(interval.Seconds()) / 10
+	if span <= 0 {
+		return 0
+	}
+	h := fnv.New64a()
+	_, _ = h.Write([]byte(hostID + "/" + kind))
+	return int64(h.Sum64() % uint64(span))
+}

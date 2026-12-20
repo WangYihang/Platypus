@@ -142,16 +142,16 @@ func TestCollectOnConnect_DisabledPolicySkips(t *testing.T) {
 	if _, err := db.ExecContext(ctx, `UPDATE hosts SET agent_id = ? WHERE id = ?`, host.AgentID, host.ID); err != nil {
 		t.Fatal(err)
 	}
-	if got := connectTarget(db, host.AgentID, host.ProjectID); got == nil {
+	if got, _ := connectTarget(db, host.AgentID, host.ProjectID); got == nil {
 		t.Fatal("no policy: host not collected")
 	}
-	if got := connectTarget(db, host.AgentID, "other"); got != nil {
+	if got, _ := connectTarget(db, host.AgentID, "other"); got != nil {
 		t.Fatal("host collected for another project")
 	}
 	if err := db.InventoryPolicies().Put(ctx, &storage.InventoryPolicy{ProjectID: host.ProjectID, Mode: storage.InventoryModeDisabled, UpdatedAtUnix: 1}); err != nil {
 		t.Fatal(err)
 	}
-	if got := connectTarget(db, host.AgentID, host.ProjectID); got != nil {
+	if got, _ := connectTarget(db, host.AgentID, host.ProjectID); got != nil {
 		t.Fatal("disabled policy: host still collected")
 	}
 }

@@ -1,0 +1,119 @@
+package storage
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"unicode/utf8"
+)
+
+// Inventory kinds, the rows of host_inventory_status (#461).
+const (
+	InventoryKindEnv     = "environment"
+	InventoryKindHistory = "command_history"
+)
+
+// Collection triggers recorded in host_inventory_status.last_trigger.
+const (
+	InventoryTriggerConnect  = "connect"
+	InventoryTriggerManual   = "manual"
+	InventoryTriggerSchedule = "schedule"
+)
+
+// inventoryErrorMax bounds the stored error text.
+const inventoryErrorMax = 512
+
+// InventoryStatus is the outcome of the last collection attempt of
+// one kind on one host.
+type InventoryStatus struct {
+	HostID              string
+	Kind                string
+	ProjectID           string
+	LastAttemptUnix     int64
+	LastSuccessUnix     int64
+	LastError           string
+	LastTrigger         string
+	ConsecutiveFailures int
+}
+
+// InventoryStatuses returns the repo handle.
+func (db *DB) InventoryStatuses() *InventoryStatusRepo {
+	return &InventoryStatusRepo{db: db.DB}
+}
+
+// InventoryStatusRepo stores host_inventory_status rows.
+type InventoryStatusRepo struct {
+	db *sql.DB
+}
+
+// Record stores one attempt: errMsg "" is a success (resets the
+// failure count), anything else a failure (increments it and keeps
+// the last success time).
+func (r *InventoryStatusRepo) Record(
+	ctx context.Context, hostID, projectID, kind, trigger string, atUnix int64, errMsg string,
+) error {
+	if hostID == "" || kind == "" {
+		return errors.New("host_inventory_status: host_id + kind required")
+	}
+	errMsg = truncateUTF8(errMsg, inventoryErrorMax)
+	success, failures := atUnix, 0
+	if errMsg != "" {
+		success, failures = 0, 1
+	}
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO host_inventory_status (
+			host_id, kind, project_id, last_attempt_unix, last_success_unix,
+			last_error, last_trigger, consecutive_failures
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT(host_id, kind) DO UPDATE SET
+			project_id           = excluded.project_id,
+			last_attempt_unix    = excluded.last_attempt_unix,
+			last_success_unix    = CASE WHEN excluded.last_error = ''
+			                            THEN excluded.last_attempt_unix
+			                            ELSE host_inventory_status.last_success_unix END,
+			last_error           = excluded.last_error,
+			last_trigger         = excluded.last_trigger,
+			consecutive_failures = CASE WHEN excluded.last_error = ''
+			                            THEN 0
+			                            ELSE host_inventory_status.consecutive_failures + 1 END`,
+		hostID, kind, projectID, atUnix, success, errMsg, trigger, failures)
+	if err != nil {
+		return fmt.Errorf("host_inventory_status: record: %w", err)
+	}
+	return nil
+}
+
+// ListByHost returns the host's status rows keyed by kind.
+func (r *InventoryStatusRepo) ListByHost(ctx context.Context, hostID string) (map[string]*InventoryStatus, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT host_id, kind, project_id, last_attempt_unix, last_success_unix,
+		       last_error, last_trigger, consecutive_failures
+		  FROM host_inventory_status
+		 WHERE host_id = ?`, hostID)
+	if err != nil {
+		return nil, fmt.Errorf("host_inventory_status: list: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string]*InventoryStatus{}
+	for rows.Next() {
+		var s InventoryStatus
+		if err := rows.Scan(&s.HostID, &s.Kind, &s.ProjectID, &s.LastAttemptUnix, &s.LastSuccessUnix,
+			&s.LastError, &s.LastTrigger, &s.ConsecutiveFailures); err != nil {
+			return nil, fmt.Errorf("host_inventory_status: scan: %w", err)
+		}
+		out[s.Kind] = &s
+	}
+	return out, rows.Err()
+}
+
+func truncateUTF8(s string, max int) string {
+	if len(s) <= max {
+		return s
+	}
+	s = s[:max]
+	for !utf8.ValidString(s) {
+		s = s[:len(s)-1]
+	}
+	return s
+}

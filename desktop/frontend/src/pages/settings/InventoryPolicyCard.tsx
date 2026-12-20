@@ -71,10 +71,28 @@ export default function InventoryPolicyCard({ projectID }: { projectID: string }
     );
 }
 
+// initialForm is the form state for a loaded (or still loading) policy.
+function initialForm(policy?: InventoryPolicy) {
+    return {
+        mode: policy?.mode ?? "full",
+        patterns: (policy?.redact_patterns ?? []).join("\n"),
+        collectEnv: policy?.collect_env ?? true,
+        collectHistory: policy?.collect_history ?? true,
+    };
+}
+
+function saveErrorMessage(e: unknown): string {
+    const perm = deniedPermission(e);
+    return perm ? `Your project role lacks ${perm}` : `Inventory policy: ${humanizeError(e)}`;
+}
+
 function PolicyForm({ projectID, policy }: { projectID: string; policy?: InventoryPolicy }) {
     const queryClient = useQueryClient();
-    const [mode, setMode] = useState<InventoryPolicyMode>(policy?.mode ?? "full");
-    const [patterns, setPatterns] = useState((policy?.redact_patterns ?? []).join("\n"));
+    const initial = initialForm(policy);
+    const [mode, setMode] = useState<InventoryPolicyMode>(initial.mode);
+    const [patterns, setPatterns] = useState(initial.patterns);
+    const [collectEnv, setCollectEnv] = useState(initial.collectEnv);
+    const [collectHistory, setCollectHistory] = useState(initial.collectHistory);
     const [saving, setSaving] = useState(false);
 
     const save = async () => {
@@ -83,22 +101,20 @@ function PolicyForm({ projectID, policy }: { projectID: string; policy?: Invento
             const next = await setInventoryPolicy(projectID, {
                 mode,
                 redact_patterns: parsePatterns(patterns),
+                collect_env: collectEnv,
+                collect_history: collectHistory,
             });
             queryClient.setQueryData(["inventoryPolicy", projectID], next);
             toast.success("Inventory policy saved");
         } catch (e) {
-            const perm = deniedPermission(e);
-            toast.error(
-                perm
-                    ? `Your project role lacks ${perm}`
-                    : `Inventory policy: ${humanizeError(e)}`,
-            );
+            toast.error(saveErrorMessage(e));
         } finally {
             setSaving(false);
         }
     };
 
     const current = MODES.find((m) => m.value === mode);
+    const locked = saving || !policy;
     return (
         <Card header="Host inventory" padding={5}>
             <div style={{ display: "flex", flexDirection: "column", gap: space[3] }}>
@@ -116,7 +132,7 @@ function PolicyForm({ projectID, policy }: { projectID: string; policy?: Invento
                     <select
                         aria-label="Inventory policy mode"
                         value={mode}
-                        disabled={saving || !policy}
+                        disabled={locked}
                         onChange={(e) => setMode(e.target.value as InventoryPolicyMode)}
                         style={{
                             padding: `${space[1]}px ${space[2]}px`,
@@ -162,8 +178,17 @@ function PolicyForm({ projectID, policy }: { projectID: string; policy?: Invento
                         />
                     </label>
                 )}
+                {mode !== "disabled" && (
+                    <CollectToggles
+                        env={collectEnv}
+                        history={collectHistory}
+                        disabled={locked}
+                        onEnv={setCollectEnv}
+                        onHistory={setCollectHistory}
+                    />
+                )}
                 <div style={{ display: "flex", justifyContent: "flex-end" }}>
-                    <Button type="button" size="sm" onClick={() => void save()} disabled={saving || !policy}>
+                    <Button type="button" size="sm" onClick={() => void save()} disabled={locked}>
                         {saving ? "Saving…" : "Save"}
                     </Button>
                 </div>
@@ -174,5 +199,55 @@ function PolicyForm({ projectID, policy }: { projectID: string; policy?: Invento
                 </div>
             </div>
         </Card>
+    );
+}
+
+function CollectToggle({
+    label,
+    checked,
+    disabled,
+    onChange,
+}: {
+    label: string;
+    checked: boolean;
+    disabled: boolean;
+    onChange: (v: boolean) => void;
+}) {
+    return (
+        <label style={{ display: "flex", alignItems: "center", gap: space[2], color: palette.textPrimary }}>
+            <input
+                type="checkbox"
+                aria-label={`Collect ${label.toLowerCase()} automatically`}
+                checked={checked}
+                disabled={disabled}
+                onChange={(e) => onChange(e.target.checked)}
+            />
+            {label}
+        </label>
+    );
+}
+
+function CollectToggles({
+    env,
+    history,
+    disabled,
+    onEnv,
+    onHistory,
+}: {
+    env: boolean;
+    history: boolean;
+    disabled: boolean;
+    onEnv: (v: boolean) => void;
+    onHistory: (v: boolean) => void;
+}) {
+    return (
+        <div style={{ display: "flex", flexDirection: "column", gap: space[1], fontSize: 12 }}>
+            <span style={{ color: palette.textSecondary }}>
+                Collect automatically, when an agent connects and on the server&apos;s schedule.
+                &ldquo;Collect now&rdquo; on a host works either way.
+            </span>
+            <CollectToggle label="Environment" checked={env} disabled={disabled} onChange={onEnv} />
+            <CollectToggle label="Command history" checked={history} disabled={disabled} onChange={onHistory} />
+        </div>
     );
 }

@@ -43,6 +43,7 @@ const (
 	// Host inventory storage lifecycle (#465).
 	KeyInventoryHistoryRetentionDays     = "inventory.history_retention_days"
 	KeyInventoryHistoryMaxEntriesPerHost = "inventory.history_max_entries_per_host"
+	KeyInventoryScheduleIntervalHours    = "inventory.schedule_interval_hours"
 )
 
 // Hardcoded defaults — the last line of the resolution chain. Must
@@ -76,6 +77,9 @@ const (
 	// Per-host cap on stored command history entries (#465); the
 	// least recently seen go first. 0 = no cap.
 	DefaultInventoryHistoryMaxEntriesPerHost = 100000
+	// Connected hosts are re-collected this often (#461). 0 turns
+	// scheduled collection off.
+	DefaultInventoryScheduleIntervalHours = 24
 	// Strict by default — every fresh agent enrollment lands in
 	// `pending` until an admin clicks Approve. Operators can flip
 	// this off for low-trust environments where every host is known

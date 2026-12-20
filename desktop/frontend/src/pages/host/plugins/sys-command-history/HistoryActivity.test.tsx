@@ -10,11 +10,12 @@ vi.mock("../../HostContext", () => ({
     useHostContext: () => ({ hostID: "hid-1" }),
 }));
 vi.mock("../../../../lib/api", () => ({
+    getInventoryStatus: vi.fn(),
     listHostCommandHistory: vi.fn(),
     refreshHostCommandHistory: vi.fn(),
 }));
 
-import { listHostCommandHistory } from "../../../../lib/api";
+import { getInventoryStatus, listHostCommandHistory } from "../../../../lib/api";
 import HistoryActivity from "./HistoryActivity";
 
 function renderActivity() {
@@ -33,6 +34,8 @@ function renderActivity() {
 describe("<HistoryActivity>", () => {
     beforeEach(() => {
         vi.mocked(listHostCommandHistory).mockReset();
+        vi.mocked(getInventoryStatus).mockReset();
+        vi.mocked(getInventoryStatus).mockRejectedValue(new Error("404: not found"));
     });
 
     it("renders recorded command history entries unredacted", async () => {
@@ -99,5 +102,39 @@ describe("<HistoryActivity>", () => {
         });
         renderActivity();
         expect(await screen.findByText(/policy masks secrets \(3 masked\)/)).toBeInTheDocument();
+    });
+
+    it("shows the collection status and the last error", async () => {
+        vi.mocked(listHostCommandHistory).mockResolvedValue({
+            entries: [],
+            total: 0,
+            limit: 1000,
+            offset: 0,
+        });
+        const now = Math.floor(Date.now() / 1000);
+        vi.mocked(getInventoryStatus).mockResolvedValue({
+            host_id: "hid-1",
+            online: true,
+            schedule_interval_seconds: 86400,
+            policy_mode: "full",
+            kinds: [
+                {
+                    kind: "command_history",
+                    auto_collect: true,
+                    last_attempt_unix: now - 60,
+                    last_success_unix: now - 3600,
+                    last_trigger: "schedule",
+                    last_error: "plugin_not_installed",
+                    consecutive_failures: 2,
+                    next_run_unix: now + 600,
+                },
+            ],
+        });
+        renderActivity();
+        expect(await screen.findByText(/Last collected an hour ago/)).toBeInTheDocument();
+        expect(screen.getByText(/next in 10 minutes/)).toBeInTheDocument();
+        expect(
+            screen.getByText(/failed \(2 times in a row\): plugin_not_installed/),
+        ).toBeInTheDocument();
     });
 });

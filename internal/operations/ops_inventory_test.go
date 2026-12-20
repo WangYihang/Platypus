@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/authz"
@@ -17,6 +18,7 @@ import (
 var inventoryOps = []string{
 	"get_host_environment", "list_command_history", "refresh_host_environment",
 	"refresh_command_history", "get_inventory_policy", "set_inventory_policy",
+	"get_inventory_status",
 }
 
 func (f *fixture) callInventory(name string, c *Caller, h *storage.Host) error {
@@ -39,6 +41,8 @@ func (f *fixture) callInventory(name string, c *Caller, h *storage.Host) error {
 			InventoryPolicyRequest: InventoryPolicyRequest{Project: h.ProjectID, HostID: h.ID},
 			Mode:                   storage.InventoryModeFull,
 		})
+	case "get_inventory_status":
+		_, err = f.svc.GetInventoryStatus.Do(ctx, c, &InventoryStatusRequest{HostTarget: target})
 	default:
 		panic(name)
 	}
@@ -48,8 +52,8 @@ func (f *fixture) callInventory(name string, c *Caller, h *storage.Host) error {
 func TestInventoryAuthorizationMatrix(t *testing.T) {
 	f := newFixture(t)
 	want := map[string][]string{
-		"viewer":       {"get_host_environment", "get_inventory_policy"},
-		"operator":     {"get_host_environment", "get_inventory_policy", "list_command_history", "refresh_host_environment", "refresh_command_history"},
+		"viewer":       {"get_host_environment", "get_inventory_policy", "get_inventory_status"},
+		"operator":     {"get_host_environment", "get_inventory_policy", "get_inventory_status", "list_command_history", "refresh_host_environment", "refresh_command_history"},
 		"admin":        inventoryOps,
 		"global-admin": inventoryOps,
 		"non-member":   nil,
@@ -253,5 +257,57 @@ func TestInventoryAuditRows(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("audit rows:\n got  %v\n want %v", got, want)
+	}
+}
+
+func TestInventoryStatusAndCollectSwitches(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	admin := f.callers["admin"]
+	target := HostTarget{Host: f.dbA.ID}
+
+	res, err := f.svc.GetInventoryStatus.Do(ctx, f.callers["viewer"], &InventoryStatusRequest{HostTarget: target})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.ScheduleIntervalSeconds != 86400 || len(res.Kinds) != 2 || res.PolicyMode != storage.InventoryModeFull {
+		t.Fatalf("status = %+v", res)
+	}
+	for _, k := range res.Kinds {
+		if !k.AutoCollect || k.LastAttemptUnix != 0 || k.NextRunUnix == 0 {
+			t.Fatalf("fresh kind = %+v", k)
+		}
+	}
+
+	if err := f.db.InventoryStatuses().Record(ctx, f.dbA.ID, "A", storage.InventoryKindEnv,
+		storage.InventoryTriggerSchedule, 1000, "plugin_not_installed"); err != nil {
+		t.Fatal(err)
+	}
+	off := false
+	pv, err := f.svc.SetInventoryPolicy.Do(ctx, admin, &SetInventoryPolicyRequest{
+		InventoryPolicyRequest: InventoryPolicyRequest{Project: "A"},
+		Mode:                   storage.InventoryModeFull, CollectHistory: &off,
+	})
+	if err != nil || !pv.CollectEnv || pv.CollectHistory {
+		t.Fatalf("set switches = %+v, %v", pv, err)
+	}
+	res, err = f.svc.GetInventoryStatus.Do(ctx, admin, &InventoryStatusRequest{HostTarget: target})
+	if err != nil {
+		t.Fatal(err)
+	}
+	env, hist := res.Kinds[0], res.Kinds[1]
+	if env.Kind != storage.InventoryKindEnv || env.LastError != "plugin_not_installed" || env.ConsecutiveFailures != 1 || env.NextRunUnix == 0 {
+		t.Fatalf("env = %+v", env)
+	}
+	if hist.AutoCollect || hist.NextRunUnix != 0 {
+		t.Fatalf("history switched off = %+v", hist)
+	}
+	// Scheduling off: nothing has a next run.
+	if err := f.db.AdminSettings().Upsert(ctx, "inventory.schedule_interval_hours", "0", "u-a-admin", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	res, _ = f.svc.GetInventoryStatus.Do(ctx, admin, &InventoryStatusRequest{HostTarget: target})
+	if res.ScheduleIntervalSeconds != 0 || res.Kinds[0].NextRunUnix != 0 {
+		t.Fatalf("scheduling off = %+v", res)
 	}
 }

@@ -231,6 +231,7 @@ func TestHostInventory_RoleBoundaries(t *testing.T) {
 		{"GET", base + "/inventory/policy", nil, map[string]int{"viewer": 200, "operator": 200, "admin": 200, "non-member": 403}},
 		{"PUT", base + "/inventory/policy", policy, map[string]int{"viewer": 403, "operator": 403, "admin": 200, "non-member": 403}},
 		{"PUT", hostBase + "/inventory/policy", gin.H{"inherit": true}, map[string]int{"viewer": 403, "operator": 403, "admin": 200, "non-member": 403}},
+		{"GET", hostBase + "/inventory/status", nil, map[string]int{"viewer": 200, "operator": 200, "admin": 200, "non-member": 403}},
 	}
 	for _, tc := range cases {
 		for role, want := range tc.want {
