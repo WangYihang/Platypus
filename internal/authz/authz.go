@@ -67,6 +67,20 @@ const (
 	HostsUpgrade Action = "hosts:upgrade"
 )
 
+// Plugin and host security actions (#441 batch 3), seeded by migration
+// 000056.
+const (
+	// PluginsRead lists the plugins installed on a host, reads their
+	// logs and the host's plugin compatibility report.
+	PluginsRead Action = "plugins:read"
+	// PluginsManage installs, upgrades, removes, enables and disables
+	// plugins on hosts, and refreshes the server's marketplace index.
+	PluginsManage Action = "plugins:manage"
+	// HostsScan runs security scans and config audits on hosts. Their
+	// stored results are read with HostsRead.
+	HostsScan Action = "hosts:scan"
+)
+
 // Principal is an authenticated subject as authz sees it.
 type Principal struct {
 	UserID   string

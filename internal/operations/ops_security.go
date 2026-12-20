@@ -1,0 +1,332 @@
+package operations
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+
+	"github.com/google/uuid"
+
+	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/storage"
+	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
+)
+
+// Host security scans: run one on a host (hosts:scan: it drives agent
+// work and writes a row every hosts view shows), read the stored ones
+// and the checks the agent offers (hosts:read), and the project's
+// cross-host findings list (hosts:read).
+
+// SecurityScanRequest runs a security scan. Empty CheckIDs and
+// Categories run every check; otherwise the scan is partial and is
+// merged with the host's previous one.
+type SecurityScanRequest struct {
+	HostTarget
+	CheckIDs          []string `json:"check_ids,omitempty"`
+	Categories        []string `json:"categories,omitempty"`
+	PerCheckTimeoutMs uint32   `json:"per_check_timeout_ms,omitempty"`
+}
+
+func (r *SecurityScanRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
+
+// SecurityScanResult is a stored scan and its findings.
+type SecurityScanResult struct {
+	Scan     *storage.SecurityScan
+	Findings []*storage.SecurityFinding
+}
+
+// GetSecurityScanRequest reads a host's latest scan, or the scan
+// ScanID of that host.
+type GetSecurityScanRequest struct {
+	HostTarget
+	ScanID string `json:"scan_id,omitempty"`
+}
+
+func (r *GetSecurityScanRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
+
+// HostHistoryRequest lists a host's stored runs, newest first, at most
+// Limit (the storage bounds it).
+type HostHistoryRequest struct {
+	HostTarget
+	Limit int `json:"limit,omitempty"`
+}
+
+func (r *HostHistoryRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
+
+// SecurityScans are scan rows without their findings.
+type SecurityScans struct {
+	Scans []*storage.SecurityScan
+}
+
+// SecurityChecks are the checks the host's agent offers.
+type SecurityChecks struct {
+	Checks []*v2pb.AvailableSecurityCheck
+}
+
+// ListFindingsRequest lists a project's current findings, the latest
+// scan of each host, one keyset page at a time.
+type ListFindingsRequest struct {
+	Project string                     `json:"project"`
+	Filter  storage.ListFindingsFilter `json:"-"`
+}
+
+func (r *ListFindingsRequest) scope() Scope { return Scope{Project: r.Project} }
+
+// FindingsPage is one page; Total (first page only) counts at most
+// storage.FindingsCountCap rows, Capped marks a lower bound.
+type FindingsPage struct {
+	Findings []*storage.SecurityFinding
+	Next     string
+	Total    *int
+	Capped   bool
+}
+
+func scanAudit(action string) *AuditSpec {
+	return &AuditSpec{Category: storage.CategoryAgent, Action: action, Target: TargetHost}
+}
+
+func (s *Service) registerSecurity() {
+	s.SecurityScan = define(s, Spec{
+		Name: "security_scan", Action: authz.HostsScan, SideEffect: Additive, Audit: scanAudit("security.scan"),
+	}, s.securityScan)
+	s.GetSecurityScan = define(s, Spec{Name: "get_security_scan", Action: authz.HostsRead}, s.getSecurityScan)
+	s.ListSecurityScans = define(s, Spec{Name: "list_security_scans", Action: authz.HostsRead}, s.listSecurityScans)
+	s.ListSecurityChecks = define(s, Spec{Name: "list_security_checks", Action: authz.HostsRead}, s.listSecurityChecks)
+	s.ListFindings = define(s, Spec{Name: "list_security_findings", Action: authz.HostsRead}, s.listFindings)
+}
+
+// liveAgent returns the call's host agent, for the operations that ask
+// it live; notConfigured is the message when the server has no links.
+func (s *Service) liveAgent(c *Call, notConfigured string) (string, error) {
+	if s.links == nil {
+		return "", Errorf(KindUnsupported, "%s", notConfigured)
+	}
+	return needAgent(c)
+}
+
+func (s *Service) securityScan(ctx context.Context, c *Call, req *SecurityScanRequest) (*SecurityScanResult, error) {
+	agentID, err := s.liveAgent(c, "live security scan not configured")
+	if err != nil {
+		return nil, err
+	}
+	resp, err := s.callAgent(ctx, agentID, &v2pb.RpcRequest{
+		Payload: &v2pb.RpcRequest_SecurityScan{SecurityScan: &v2pb.SecurityScanRequest{
+			CheckIds: req.CheckIDs, Categories: req.Categories, PerCheckTimeoutMs: req.PerCheckTimeoutMs,
+		}},
+	}, false)
+	if err != nil {
+		return nil, err
+	}
+	src := resp.GetSecurityScan()
+	if src == nil {
+		return nil, Errorf(KindUpstream, "agent returned empty scan response")
+	}
+	scan, findings := buildStorageRows(c.Resource.ProjectID, c.Host.ID, src)
+	// A partial scan keeps the other checks' state from the previous
+	// one, so re-running one check does not clear the rest.
+	if len(req.CheckIDs) > 0 || len(req.Categories) > 0 {
+		prev, prevFindings, err := s.db.SecurityScans().LatestForHost(ctx, c.Host.ID)
+		switch {
+		case err == nil:
+			scan, findings = mergePartialScan(scan, findings, prev, prevFindings, src)
+		case !errors.Is(err, storage.ErrNotFound):
+			log.L.Warn("security_scan: load prior scan for merge failed", "host_id", c.Host.ID, "error", err.Error())
+		}
+	}
+	c.setMeta("finding_count", len(findings))
+	if err := s.db.SecurityScans().Save(ctx, scan, findings); err != nil {
+		log.L.Warn("security_scan: persist failed", "host_id", c.Host.ID, "error", err.Error())
+		return nil, &Error{Kind: KindInternal, Msg: "persist scan", Err: err}
+	}
+	return &SecurityScanResult{Scan: scan, Findings: findings}, nil
+}
+
+func (s *Service) getSecurityScan(ctx context.Context, c *Call, req *GetSecurityScanRequest) (*SecurityScanResult, error) {
+	var (
+		scan     *storage.SecurityScan
+		findings []*storage.SecurityFinding
+		err      error
+	)
+	if req.ScanID != "" {
+		scan, findings, err = s.db.SecurityScans().GetScan(ctx, req.ScanID)
+		// The scan of this host only: an id of another host's or
+		// project's scan reads as missing.
+		if err == nil && (scan.HostID != c.Host.ID || scan.ProjectID != c.Resource.ProjectID) {
+			err = storage.ErrNotFound
+		}
+	} else {
+		scan, findings, err = s.db.SecurityScans().LatestForHost(ctx, c.Host.ID)
+	}
+	if errors.Is(err, storage.ErrNotFound) {
+		return nil, Errorf(KindNotFound, "host has never been scanned")
+	}
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "load scan", Err: err}
+	}
+	return &SecurityScanResult{Scan: scan, Findings: findings}, nil
+}
+
+func (s *Service) listSecurityScans(ctx context.Context, c *Call, req *HostHistoryRequest) (*SecurityScans, error) {
+	scans, err := s.db.SecurityScans().ListScansForHost(ctx, c.Host.ID, req.Limit)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "list scans", Err: err}
+	}
+	return &SecurityScans{Scans: scans}, nil
+}
+
+func (s *Service) listSecurityChecks(ctx context.Context, c *Call, _ *GetHostRequest) (*SecurityChecks, error) {
+	agentID, err := s.liveAgent(c, "live security scan not configured")
+	if err != nil {
+		return nil, err
+	}
+	resp, err := s.callAgent(ctx, agentID, &v2pb.RpcRequest{
+		Payload: &v2pb.RpcRequest_ListSecurityChecks{ListSecurityChecks: &v2pb.ListSecurityChecksRequest{}},
+	}, false)
+	if err != nil {
+		return nil, err
+	}
+	list := resp.GetListSecurityChecks()
+	if list == nil {
+		return nil, Errorf(KindUpstream, "agent returned empty checks response")
+	}
+	return &SecurityChecks{Checks: list.GetChecks()}, nil
+}
+
+func (s *Service) listFindings(ctx context.Context, _ *Call, req *ListFindingsRequest) (*FindingsPage, error) {
+	repo := s.db.SecurityScans()
+	findings, next, err := repo.ListFindings(ctx, req.Project, req.Filter)
+	if errors.Is(err, storage.ErrInvalidCursor) {
+		return nil, Errorf(KindInvalidArgument, "invalid cursor")
+	}
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "list findings", Err: err}
+	}
+	out := &FindingsPage{Findings: findings, Next: next}
+	if req.Filter.Cursor == "" {
+		n, capped, err := repo.CountFindings(ctx, req.Project, req.Filter)
+		if err != nil {
+			return nil, &Error{Kind: KindInternal, Msg: "count findings", Err: err}
+		}
+		out.Total, out.Capped = &n, capped
+	}
+	return out, nil
+}
+
+// scanCheckRow is one check's entry in SecurityScan.ChecksJSON: the
+// agent's CheckResult in snake_case.
+type scanCheckRow struct {
+	ID           string `json:"id"`
+	Category     string `json:"category"`
+	Status       string `json:"status"`
+	Error        string `json:"error,omitempty"`
+	ElapsedMs    uint64 `json:"elapsed_ms"`
+	FindingCount uint32 `json:"finding_count"`
+}
+
+// referencesJSON encodes a reference list for a findings row.
+func referencesJSON(refs []string) string {
+	if len(refs) > 0 {
+		if b, err := json.Marshal(refs); err == nil {
+			return string(b)
+		}
+	}
+	return "[]"
+}
+
+// buildStorageRows turns an agent SecurityScanResponse into the rows to
+// persist, with fresh ids so concurrent scans of one host cannot
+// collide. Severity counts are computed by the storage on save.
+func buildStorageRows(projectID, hostID string, src *v2pb.SecurityScanResponse) (*storage.SecurityScan, []*storage.SecurityFinding) {
+	scanID := uuid.NewString()
+	checksJSON := []byte("[]")
+	if checks := src.GetChecks(); len(checks) > 0 {
+		rows := make([]scanCheckRow, 0, len(checks))
+		for _, c := range checks {
+			rows = append(rows, scanCheckRow{
+				ID: c.GetId(), Category: c.GetCategory(), Status: c.GetStatus(), Error: c.GetError(),
+				ElapsedMs: c.GetElapsedMs(), FindingCount: c.GetFindingCount(),
+			})
+		}
+		if b, err := json.Marshal(rows); err == nil {
+			checksJSON = b
+		}
+	}
+	scan := &storage.SecurityScan{
+		ID: scanID, ProjectID: projectID, HostID: hostID,
+		StartedAtUnix: src.GetStartedAtUnix(), ElapsedMs: int64(src.GetElapsedMs()), Error: src.GetError(),
+		ChecksJSON: string(checksJSON),
+	}
+	findings := make([]*storage.SecurityFinding, 0, len(src.GetFindings()))
+	for _, f := range src.GetFindings() {
+		findings = append(findings, &storage.SecurityFinding{
+			ID: uuid.NewString(), ScanID: scanID, HostID: hostID, ProjectID: projectID,
+			FindingID: f.GetId(), CheckID: f.GetCheckId(), Category: f.GetCategory(), Severity: f.GetSeverity(),
+			Title: f.GetTitle(), Description: f.GetDescription(), Evidence: f.GetEvidence(),
+			Remediation: f.GetRemediation(), ReferencesJSON: referencesJSON(f.GetReferences()),
+		})
+	}
+	return scan, findings
+}
+
+// mergePartialScan folds a partial scan (only the targeted checks ran)
+// into the prior one, so the new row carries every check's latest
+// state: the checks the agent ran this time keep their fresh data; the
+// others' findings and check entries are copied from the prior scan,
+// re-stamped onto the new one. Without it, re-running ssh.config alone
+// would save a scan with no kernel or sysctl findings.
+func mergePartialScan(
+	freshScan *storage.SecurityScan,
+	freshFindings []*storage.SecurityFinding,
+	priorScan *storage.SecurityScan,
+	priorFindings []*storage.SecurityFinding,
+	respProto *v2pb.SecurityScanResponse,
+) (*storage.SecurityScan, []*storage.SecurityFinding) {
+	if priorScan == nil {
+		return freshScan, freshFindings
+	}
+	targeted := make(map[string]struct{}, len(respProto.GetChecks()))
+	for _, c := range respProto.GetChecks() {
+		targeted[c.GetId()] = struct{}{}
+	}
+	merged := make([]*storage.SecurityFinding, 0, len(freshFindings)+len(priorFindings))
+	merged = append(merged, freshFindings...)
+	for _, f := range priorFindings {
+		if _, hit := targeted[f.CheckID]; hit {
+			continue
+		}
+		clone := *f
+		clone.ID = uuid.NewString()
+		clone.ScanID = freshScan.ID
+		clone.ScannedAtUnix = freshScan.StartedAtUnix
+		merged = append(merged, &clone)
+	}
+	freshScan.ChecksJSON = mergeResultRows[scanCheckRow](freshScan.ChecksJSON, priorScan.ChecksJSON, targeted,
+		func(r scanCheckRow) string { return r.ID })
+	return freshScan, merged
+}
+
+// mergeResultRows merges two JSON arrays of per-check (per-auditor)
+// results: every fresh row, then the prior rows of checks not in
+// targeted. On a marshal failure fresh is kept.
+func mergeResultRows[T any](fresh, prior string, targeted map[string]struct{}, id func(T) string) string {
+	merged := []T{}
+	if fresh != "" {
+		_ = json.Unmarshal([]byte(fresh), &merged)
+	}
+	if prior != "" {
+		var rows []T
+		if err := json.Unmarshal([]byte(prior), &rows); err == nil {
+			for _, r := range rows {
+				if _, hit := targeted[id(r)]; !hit {
+					merged = append(merged, r)
+				}
+			}
+		}
+	}
+	b, err := json.Marshal(merged)
+	if err != nil {
+		return fresh
+	}
+	return string(b)
+}

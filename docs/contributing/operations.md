@@ -19,11 +19,24 @@ and bulk agent RPCs (`agent_sysinfo`, `host_sysinfo`, `bulk_exec`,
 `bulk_sysinfo`, `bulk_plugin_call`), the host control proof
 (`get_control_proof`, `rotate_control_proof`), topology (`topology`,
 `link_history`, `machine_history`) and agent upgrades (`upgrade_agent`,
-`upgrade_summary`, `start_upgrade_batch`, `get_upgrade_batch`) and the
-host inventory operations (`get_host_environment`,
+`upgrade_summary`, `start_upgrade_batch`, `get_upgrade_batch`), agent
+plugins (`list_plugins`, `plugin_logs`, `plugin_compat`,
+`install_plugin`, `uninstall_plugin`, `enable_plugin`), the plugin
+marketplace (`search_marketplace`, `marketplace_versions`,
+`marketplace_status`, `refresh_marketplace`), security scans
+(`security_scan`, `get_security_scan`, `list_security_scans`,
+`list_security_checks`, `list_security_findings`), config audits
+(`config_audit`, `get_config_audit`, `list_config_audits`,
+`list_config_auditors`) and the host inventory operations (`get_host_environment`,
 `list_command_history`, their refreshes, the inventory policy,
 collection status and the fleet search and export, see
 docs/host-inventory.md). Other handlers move over in batches (#441).
+
+An install resolves its plugin build (inline upload, marketplace
+download, staged system bundle) through the request's `Resolve`
+callback, which the operation calls only once the caller is
+authorized: a refused caller never makes the server download or read a
+bundle.
 
 ## The three steps
 

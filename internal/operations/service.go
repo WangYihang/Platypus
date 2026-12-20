@@ -32,6 +32,9 @@ type Deps struct {
 	// Upgrades runs agent upgrades and keeps the batches. Nil builds
 	// one (without shared batches) for this Service.
 	Upgrades *AgentUpgrades
+	// Marketplace is the plugin index cache. Nil disables the
+	// marketplace operations.
+	Marketplace MarketplaceIndex
 }
 
 // Service holds every registered operation. Construct it with New;
@@ -44,6 +47,7 @@ type Service struct {
 	cancels TransferCanceler
 	jobs    HostJobCanceller
 	upg     *AgentUpgrades
+	market  MarketplaceIndex
 	chain   []Interceptor
 	specs   []Spec
 
@@ -110,13 +114,36 @@ type Service struct {
 	SearchCommandHistory *Op[HistorySearchRequest, HistorySearchResult]
 	ExportCommandHistory *Op[HistorySearchRequest, HistorySearchResult]
 	GetInventoryStatus   *Op[InventoryStatusRequest, InventoryStatusResult]
+
+	ListPlugins     *Op[PluginsRequest, PluginList]
+	PluginLogs      *Op[PluginLogsRequest, PluginLogs]
+	PluginCompat    *Op[PluginsRequest, PluginCompat]
+	UninstallPlugin *Op[UninstallPluginRequest, Done]
+	EnablePlugin    *Op[EnablePluginRequest, Done]
+	InstallPlugin   *Op[InstallPluginRequest, PluginInstallOutcome]
+
+	SearchMarketplace   *Op[SearchMarketplaceRequest, MarketplaceRows]
+	MarketplaceVersions *Op[MarketplaceVersionsRequest, MarketplaceRows]
+	MarketplaceStatus   *Op[MarketplaceStatusRequest, MarketplaceStatus]
+	RefreshMarketplace  *Op[RefreshMarketplaceRequest, MarketplaceRefreshed]
+
+	SecurityScan       *Op[SecurityScanRequest, SecurityScanResult]
+	GetSecurityScan    *Op[GetSecurityScanRequest, SecurityScanResult]
+	ListSecurityScans  *Op[HostHistoryRequest, SecurityScans]
+	ListSecurityChecks *Op[GetHostRequest, SecurityChecks]
+	ListFindings       *Op[ListFindingsRequest, FindingsPage]
+
+	ConfigAudit        *Op[ConfigAuditRequest, ConfigAuditResult]
+	GetConfigAudit     *Op[GetConfigAuditRequest, ConfigAuditResult]
+	ListConfigAudits   *Op[HostHistoryRequest, ConfigAudits]
+	ListConfigAuditors *Op[GetHostRequest, ConfigAuditors]
 }
 
 // New registers every operation.
 func New(d Deps) *Service {
 	s := &Service{
 		db: d.DB, links: d.Links, authz: authz.New(d.DB), limiter: d.Limiter,
-		cancels: d.Cancels, jobs: d.HostJobs, upg: d.Upgrades,
+		cancels: d.Cancels, jobs: d.HostJobs, upg: d.Upgrades, market: d.Marketplace,
 	}
 	if s.upg == nil {
 		s.upg = NewAgentUpgrades(d.DB, d.Links)
@@ -136,6 +163,11 @@ func New(d Deps) *Service {
 	s.registerUpgrades()
 
 	s.registerInventory()
+
+	s.registerPlugins()
+	s.registerMarketplace()
+	s.registerSecurity()
+	s.registerConfigAudit()
 	return s
 }
 
