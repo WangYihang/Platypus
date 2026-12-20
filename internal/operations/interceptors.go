@@ -105,6 +105,10 @@ func (s *Service) authorize(ctx context.Context, c *Call) error {
 		if err := s.scopeTransfer(ctx, c, sc); err != nil {
 			return err
 		}
+	case sc.Object != nil:
+		if err := s.scopeObject(ctx, c, sc); err != nil {
+			return err
+		}
 	case sc.Project != "":
 		c.Resource = authz.Resource{ProjectID: sc.Project}
 	case sc.Global:
@@ -208,6 +212,24 @@ func (s *Service) scopeTransfer(ctx context.Context, c *Call, sc Scope) error {
 	return nil
 }
 
+// scopeObject resolves a request naming a project-owned object into
+// c.Object and c.Resource, the way scopeTransfer does for transfers:
+// project first, then the lookup, then authz's ownership check.
+func (s *Service) scopeObject(ctx context.Context, c *Call, sc Scope) error {
+	project := authz.Resource{ProjectID: sc.Project}
+	if err := s.authz.Authorize(ctx, &c.Caller.Principal, c.Spec.Action, project); err != nil {
+		return fromAuthz(err)
+	}
+	owner, obj, err := s.objectByID(ctx, sc.Object)
+	if err != nil {
+		return err
+	}
+	c.Object = obj
+	project.Owned = []authz.Owned{{Kind: sc.Object.Kind, ID: sc.Object.ID, ProjectID: owner}}
+	c.Resource = project
+	return nil
+}
+
 // rateLimitInterceptor draws one token from the caller's RPC budget
 // for operations that declare RateLimited, whatever the transport. It
 // runs after authorize, so a refused call is answered 403 and costs
@@ -296,6 +318,10 @@ func setActor(in *activity.Input, caller *Caller) {
 // setAuditTarget fills the row's target as the operation's AuditSpec
 // asks.
 func setAuditTarget(in *activity.Input, c *Call) {
+	if t := c.target; t != nil {
+		in.TargetType, in.TargetID, in.TargetLabel = t.typ, t.id, t.label
+		return
+	}
 	switch c.Spec.Audit.Target {
 	case TargetHost:
 		if c.Host != nil {

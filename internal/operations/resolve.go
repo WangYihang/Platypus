@@ -151,3 +151,40 @@ func ambiguous(ref string, matches []*storage.Host) error {
 	}
 	return Errorf(KindInvalidArgument, "%s", b.String())
 }
+
+// Object kinds Scope.Object can name. They are also the words of the
+// "<kind> not found" answers.
+const (
+	ObjectJob      = "job"
+	ObjectSchedule = "schedule"
+)
+
+// objectByID looks up the object ref names and returns the project it
+// belongs to. Whether that is the caller's project is authz's
+// decision, not this lookup's.
+func (s *Service) objectByID(ctx context.Context, ref *ObjectRef) (string, any, error) {
+	switch ref.Kind {
+	case ObjectJob:
+		j, err := s.db.ResumableJobs().Get(ctx, ref.ID)
+		if err != nil {
+			return "", nil, lookupError(err, ref.Kind, "load job")
+		}
+		return j.ProjectID, j, nil
+	case ObjectSchedule:
+		sc, err := s.db.ResumableJobs().GetSchedule(ctx, ref.ID)
+		if err != nil {
+			return "", nil, lookupError(err, ref.Kind, "load schedule")
+		}
+		return sc.ProjectID, sc, nil
+	}
+	return "", nil, Errorf(KindInternal, "unknown object kind %q", ref.Kind)
+}
+
+// lookupError is the error of a failed object lookup: "<kind> not
+// found" for a missing row, msg for anything else.
+func lookupError(err error, kind, msg string) error {
+	if errors.Is(err, storage.ErrNotFound) {
+		return Errorf(KindNotFound, "%s not found", kind)
+	}
+	return &Error{Kind: KindInternal, Msg: msg, Err: err}
+}

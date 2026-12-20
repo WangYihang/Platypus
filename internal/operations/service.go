@@ -35,6 +35,12 @@ type Deps struct {
 	// Marketplace is the plugin index cache. Nil disables the
 	// marketplace operations.
 	Marketplace MarketplaceIndex
+	// Resumable drives resumable plugin jobs. Nil disables starting,
+	// cancelling and scheduling them.
+	Resumable ResumableRunner
+	// Logs is the window of log lines agents forward. Nil disables
+	// host_logs.
+	Logs HostLogSource
 }
 
 // Service holds every registered operation. Construct it with New;
@@ -48,8 +54,11 @@ type Service struct {
 	jobs    HostJobCanceller
 	upg     *AgentUpgrades
 	market  MarketplaceIndex
-	chain   []Interceptor
-	specs   []Spec
+	// resumable and logs: see Deps.
+	resumable ResumableRunner
+	logs      HostLogSource
+	chain     []Interceptor
+	specs     []Spec
 
 	ListProjects  *Op[ListProjectsRequest, ListProjectsResult]
 	ListHosts     *Op[ListHostsRequest, ListHostsResult]
@@ -137,6 +146,21 @@ type Service struct {
 	GetConfigAudit     *Op[GetConfigAuditRequest, ConfigAuditResult]
 	ListConfigAudits   *Op[HostHistoryRequest, ConfigAudits]
 	ListConfigAuditors *Op[GetHostRequest, ConfigAuditors]
+
+	ListResumableJobs       *Op[ListResumableJobsRequest, ResumableJobs]
+	GetResumableJob         *Op[ResumableJobRequest, ResumableJob]
+	StartResumableJob       *Op[StartResumableJobRequest, ResumableJob]
+	CancelResumableJob      *Op[ResumableJobRequest, ResumableJob]
+	ListResumableSchedules  *Op[ListResumableSchedulesRequest, ResumableSchedules]
+	CreateResumableSchedule *Op[CreateResumableScheduleRequest, ResumableSchedule]
+	DeleteResumableSchedule *Op[ResumableScheduleRequest, Done]
+
+	ListActivities      *Op[ListActivitiesRequest, ActivityPage]
+	ListAllActivities   *Op[ListAllActivitiesRequest, ActivityPage]
+	ExportActivities    *Op[ExportActivitiesRequest, ActivityExport]
+	ExportAllActivities *Op[ExportAllActivitiesRequest, ActivityExport]
+
+	HostLogs *Op[HostLogsRequest, HostLogs]
 }
 
 // New registers every operation.
@@ -144,6 +168,7 @@ func New(d Deps) *Service {
 	s := &Service{
 		db: d.DB, links: d.Links, authz: authz.New(d.DB), limiter: d.Limiter,
 		cancels: d.Cancels, jobs: d.HostJobs, upg: d.Upgrades, market: d.Marketplace,
+		resumable: d.Resumable, logs: d.Logs,
 	}
 	if s.upg == nil {
 		s.upg = NewAgentUpgrades(d.DB, d.Links)
@@ -168,6 +193,10 @@ func New(d Deps) *Service {
 	s.registerMarketplace()
 	s.registerSecurity()
 	s.registerConfigAudit()
+
+	s.registerResumable()
+	s.registerActivities()
+	s.registerHostLogs()
 	return s
 }
 

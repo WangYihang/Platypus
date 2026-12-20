@@ -94,6 +94,17 @@ type Scope struct {
 	// authorized (even when the list is empty: the operation then
 	// rejects it, after the project check).
 	Bulk bool
+	// Object is another project-owned object in Project (a resumable
+	// job or schedule); the interceptor resolves it into Call.Object
+	// and authz checks it belongs to Project.
+	Object *ObjectRef
+}
+
+// ObjectRef names a project-owned object by kind and id. Kinds are the
+// ones objectByID resolves.
+type ObjectRef struct {
+	Kind string
+	ID   string
 }
 
 // Scoped is implemented by every request type: it names the resource
@@ -113,16 +124,30 @@ type Call struct {
 	Hosts    []*storage.Host
 	Transfer *storage.FileTransfer
 	Projects []string
+	// Object is the resolved Scope.Object (*storage.ResumableJob,
+	// *storage.ResumableJobSchedule).
+	Object any
 	// Meta is the activity row's meta; Run adds to it.
 	Meta  map[string]any
 	Start time.Time
+	// target, when Run sets it, is the activity row's target in place
+	// of the one AuditSpec.Target derives.
+	target *auditTargetRow
 }
+
+// auditTargetRow is an activity row's target.
+type auditTargetRow struct{ typ, id, label string }
 
 func (c *Call) setMeta(k string, v any) {
 	if c.Meta == nil {
 		c.Meta = map[string]any{}
 	}
 	c.Meta[k] = v
+}
+
+// setTarget names the activity row's target.
+func (c *Call) setTarget(typ, id, label string) {
+	c.target = &auditTargetRow{typ: typ, id: id, label: label}
 }
 
 // Handler runs a call.

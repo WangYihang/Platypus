@@ -204,8 +204,12 @@ func insertActivity(ctx context.Context, x queryRower, e *Activity, coalesceKey 
 type ActivityFilter struct {
 	ProjectID     *string
 	IncludeGlobal bool // when ProjectID is set, also include project_id IS NULL rows
-	Categories    []string
-	Actions       []string
+	// GlobalActor, when set with IncludeGlobal, limits the merged
+	// project_id IS NULL rows to those of this actor_user: the global
+	// rows a caller who may not read the whole global log sees.
+	GlobalActor string
+	Categories  []string
+	Actions     []string
 	// ActorTypes narrows by the originating principal class:
 	// "user"/"api_token" → human-driven, "agent" → link lifecycle
 	// emitted by an agent, "system" → server-side background work,

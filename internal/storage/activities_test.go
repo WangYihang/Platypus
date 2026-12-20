@@ -184,6 +184,17 @@ func TestActivities_Filter_Combinations(t *testing.T) {
 	if len(got) != 4 {
 		t.Fatalf("proj-1 alone (after adding a global): got %d; want 4", len(got))
 	}
+
+	// GlobalActor narrows the merged NULL rows to one actor's; the
+	// project's rows are all kept. Count agrees with List.
+	for actor, want := range map[string]int{"alice": 5, "bob": 4} {
+		f := storage.ActivityFilter{ProjectID: &pid, IncludeGlobal: true, GlobalActor: actor}
+		got, _, _ = db.Activities().List(ctx, f)
+		n, _, err := db.Activities().Count(ctx, f)
+		if err != nil || len(got) != want || n != int64(want) {
+			t.Fatalf("proj-1 + %s's global rows: got %d (count %d, %v); want %d", actor, len(got), n, err, want)
+		}
+	}
 }
 
 // TestActivities_Filter_ActorTypes covers the ActorTypes IN (...)

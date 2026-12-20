@@ -81,6 +81,18 @@ const (
 	HostsScan Action = "hosts:scan"
 )
 
+// Activity log and host log actions (#441 batch 4). ActivityRead and
+// ActivityExport are seeded by migration 000019, HostsLogs by 000058.
+const (
+	// ActivityRead lists and searches a project's activity log.
+	ActivityRead Action = "activity:read"
+	// ActivityExport downloads a project's activity log as JSONL or
+	// CSV.
+	ActivityExport Action = "activity:export"
+	// HostsLogs reads the agent and plugin log lines a host forwards.
+	HostsLogs Action = "hosts:logs"
+)
+
 // Principal is an authenticated subject as authz sees it.
 type Principal struct {
 	UserID   string
@@ -163,6 +175,9 @@ type Resource struct {
 	// project ("agent X not in project P"), as the bulk routes always
 	// have, instead of the bare "agent not in project".
 	NameHosts bool
+	// NameAgent makes it name the agent only ("agent X not in
+	// project"), as the resumable-job routes always have.
+	NameAgent bool
 }
 
 // Errors returned by Authorize. Callers map them with errors.Is.
@@ -240,8 +255,11 @@ func owns(res Resource) error {
 		if h.ProjectID == res.ProjectID {
 			continue
 		}
-		if res.NameHosts {
+		switch {
+		case res.NameHosts:
 			return deny(ErrForbidden, "agent %s not in project %s", h.AgentID, res.ProjectID)
+		case res.NameAgent:
+			return deny(ErrForbidden, "agent %s not in project", h.AgentID)
 		}
 		return deny(ErrForbidden, "agent not in project")
 	}
@@ -324,6 +342,14 @@ func (a *Authorizer) Can(ctx context.Context, p *Principal, action Action, res R
 		return false, nil
 	}
 	return false, err
+}
+
+// SeesAllGlobalActivity answers which project-less activity rows
+// (sign-ins, user, role and server administration) p may see merged
+// into a project's log: all of them when the global activity log is
+// open to p (a global admin), otherwise only p's own.
+func (a *Authorizer) SeesAllGlobalActivity(ctx context.Context, p *Principal) (bool, error) {
+	return a.Can(ctx, p, ActivityRead, Resource{Global: true})
 }
 
 // PermissionOf returns the permission a denial names, or "".

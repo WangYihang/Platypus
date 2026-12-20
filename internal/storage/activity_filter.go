@@ -10,7 +10,7 @@ import (
 // header total always matches the listing.
 func activityWhere(f ActivityFilter, dialect string) ([]string, []any) {
 	w := &whereBuilder{dialect: dialect}
-	w.project(f.ProjectID, f.IncludeGlobal)
+	w.project(f.ProjectID, f.IncludeGlobal, f.GlobalActor)
 	w.in("category", f.Categories)
 	w.in("action", f.Actions)
 	w.in("actor_type", f.ActorTypes)
@@ -61,12 +61,15 @@ func (w *whereBuilder) in(col string, vs []string) {
 }
 
 // project has three states: nil (no project filter), "" (only global
-// rows), or an id (that project, optionally plus global rows).
-func (w *whereBuilder) project(pid *string, includeGlobal bool) {
+// rows), or an id (that project, optionally plus global rows, all of
+// them or those of globalActor).
+func (w *whereBuilder) project(pid *string, includeGlobal bool, globalActor string) {
 	switch {
 	case pid == nil:
 	case *pid == "":
 		w.add(`project_id IS NULL`)
+	case includeGlobal && globalActor != "":
+		w.add(`(project_id = ? OR (project_id IS NULL AND actor_user = ?))`, *pid, globalActor)
 	case includeGlobal:
 		w.add(`(project_id = ? OR project_id IS NULL)`, *pid)
 	default:

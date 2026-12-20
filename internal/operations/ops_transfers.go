@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -127,4 +128,53 @@ func (r *TransferRecorder) UpdateProgress(ctx context.Context, id string, bytes,
 // Finish records the outcome.
 func (r *TransferRecorder) Finish(ctx context.Context, id, status string, bytes, wireBytes int64, errMsg string, at time.Time) error {
 	return r.db.FileTransfers().Finish(ctx, id, status, bytes, wireBytes, errMsg, at)
+}
+
+// TransferAudit writes the activity row of a finished transfer, the
+// outcome the opening operation leaves to it (AuditSpec.FailuresOnly).
+// A nil *TransferAudit records nothing.
+type TransferAudit struct {
+	rec *activity.Recorder
+}
+
+// NewTransferAudit returns a TransferAudit writing through rec.
+func NewTransferAudit(rec *activity.Recorder) *TransferAudit { return &TransferAudit{rec: rec} }
+
+// Finished records ft's outcome (its status, bytes, error and finish
+// time) as action (download.archive, download.file, upload.file) on
+// its host, labelled label; extra adds to the row's meta.
+func (a *TransferAudit) Finished(ft *storage.FileTransfer, action, label string, extra map[string]any) {
+	if a == nil || a.rec == nil {
+		return
+	}
+	outcome := storage.OutcomeSuccess
+	if ft.Status == storage.TransferStatusFailed {
+		outcome = storage.OutcomeError
+	}
+	meta := map[string]any{
+		"transfer_id":       ft.ID,
+		"bytes_transferred": ft.BytesTransferred,
+		"status":            ft.Status,
+	}
+	for k, v := range extra {
+		meta[k] = v
+	}
+	pid := ft.ProjectID
+	in := activity.Input{
+		ProjectID:   &pid,
+		ActorType:   storage.ActorTypeUser,
+		ActorUser:   ft.UserID,
+		Category:    storage.CategoryFile,
+		Action:      action,
+		TargetType:  "agent",
+		TargetID:    ft.HostID,
+		TargetLabel: label,
+		Outcome:     outcome,
+		Error:       ft.ErrorMessage,
+		Meta:        meta,
+	}
+	if ft.FinishedAt != nil {
+		in.At = *ft.FinishedAt
+	}
+	a.rec.Record(in)
 }
