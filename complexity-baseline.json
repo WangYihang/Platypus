@@ -201,13 +201,6 @@
     {
       "lang": "go",
       "metric": "cognitive",
-      "file": "internal/api/handler_account_pat_v1.go",
-      "func": "(*AccountPATHandler).Issue",
-      "score": 16
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
       "file": "internal/api/handler_activities_v1.go",
       "func": "parseActivityListQuery",
       "score": 39
@@ -281,13 +274,6 @@
       "file": "internal/api/rpc_rate.go",
       "func": "(*rpcThrottle).Allow",
       "score": 16
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/api/token_verifier.go",
-      "func": "(*TokenVerifier).Verify",
-      "score": 19
     },
     {
       "lang": "go",

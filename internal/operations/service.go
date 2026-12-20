@@ -11,8 +11,11 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/logfwd"
+	"github.com/WangYihang/Platypus/internal/pki"
 	"github.com/WangYihang/Platypus/internal/recording"
+	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -54,6 +57,26 @@ type Deps struct {
 	// PresignTTL > 0 enables presigned cast downloads when the
 	// recording store can sign URLs.
 	PresignTTL time.Duration
+
+	// BootstrapSecret is the secret bootstrap requires.
+	BootstrapSecret string
+	// LoginThrottle throttles failed logins. Nil disables it.
+	LoginThrottle LoginThrottle
+	// Enrollment mints and revokes enrollment tokens and install
+	// links. Nil disables those operations.
+	Enrollment *enrollment.Service
+	// PKI signs agent certificates and CRLs. Nil makes those
+	// operations unavailable.
+	PKI *pki.Service
+	// AgentHostAllowed vets the server hostname of an install link
+	// (the hostnames agents may bind into the link handshake). Nil
+	// accepts any.
+	AgentHostAllowed func(host string) bool
+	// Settings is the admin settings registry. Nil makes the settings
+	// operations unavailable.
+	Settings *settings.Registry
+	// AgentLinks configures serving agent links.
+	AgentLinks AgentLinkDeps
 }
 
 // Hooks are callbacks an operation runs after its change is stored and
@@ -70,6 +93,10 @@ type Hooks struct {
 	// changes, so connected agents get it (relayed to every replica in
 	// production).
 	LogForwardLevel func(projectID string, level logfwd.Level)
+	// TokenRevoked runs after a session or personal access token is
+	// revoked (TokenVerifier.Invalidate in production, so the cache
+	// drops it at once on every replica).
+	TokenRevoked func(tokenID string)
 }
 
 // Service holds every registered operation. Construct it with New;
@@ -90,8 +117,16 @@ type Service struct {
 	// recordings and presignTTL: see Deps.
 	recordings *recording.Manager
 	presignTTL time.Duration
-	chain      []Interceptor
-	specs      []Spec
+	// The rest of Deps (batch 5b).
+	bootstrapSecret  string
+	loginThrottle    LoginThrottle
+	enrollment       *enrollment.Service
+	pki              *pki.Service
+	agentHostAllowed func(string) bool
+	settings         *settings.Registry
+	agentLinks       AgentLinkDeps
+	chain            []Interceptor
+	specs            []Spec
 
 	ListProjects  *Op[ListProjectsRequest, ListProjectsResult]
 	ListHosts     *Op[ListHostsRequest, ListHostsResult]
@@ -231,6 +266,48 @@ type Service struct {
 	RecordingDownloadURL *Op[RecordingRequest, RecordingURL]
 	UpdateRecording      *Op[UpdateRecordingRequest, RecordingView]
 	DeleteRecording      *Op[RecordingRequest, Done]
+
+	AuthInfo          *Op[AuthInfoRequest, AuthInfo]
+	Bootstrap         *Op[BootstrapRequest, NewSession]
+	Login             *Op[LoginRequest, NewSession]
+	Logout            *Op[AuthRequest, Done]
+	ChangePassword    *Op[ChangePasswordRequest, Done]
+	ListAuthSessions  *Op[AuthRequest, AuthSessions]
+	RevokeAuthSession *Op[AuthSessionRequest, Done]
+
+	IssuePAT          *Op[IssuePATRequest, NewPAT]
+	ListPATs          *Op[ListPATsRequest, PATs]
+	GetPAT            *Op[PATRequest, storage.PAT]
+	RevokePAT         *Op[PATRequest, Done]
+	ListMyPermissions *Op[AuthRequest, HeldPermissions]
+
+	IssueEnrollmentToken  *Op[IssueEnrollmentTokenRequest, enrollment.IssueEnrollmentTokenResult]
+	ListEnrollmentTokens  *Op[ListIssuedRequest, EnrollmentTokens]
+	GetEnrollmentToken    *Op[EnrollmentTokenRequest, EnrollmentTokenDetail]
+	RevokeEnrollmentToken *Op[EnrollmentTokenRequest, Done]
+	IssueInstallArtifact  *Op[IssueInstallArtifactRequest, enrollment.InstallArtifact]
+	ListInstallArtifacts  *Op[ListIssuedRequest, InstallArtifacts]
+	GetInstallArtifact    *Op[InstallArtifactRequest, InstallArtifactDetail]
+	RevokeInstallArtifact *Op[InstallArtifactRequest, Done]
+	CreatePreset          *Op[CreatePresetRequest, storage.EnrollmentPreset]
+	ListPresets           *Op[ProjectRequest, Presets]
+	GetPreset             *Op[PresetRequest, storage.EnrollmentPreset]
+	UpdatePreset          *Op[UpdatePresetRequest, storage.EnrollmentPreset]
+	DeletePreset          *Op[PresetRequest, Done]
+	SeedPresets           *Op[SeedPresetsRequest, Presets]
+
+	GetCA      *Op[ProjectRequest, storage.ProjectCA]
+	InitCA     *Op[ProjectRequest, storage.ProjectCA]
+	ListCerts  *Op[ListCertsRequest, IssuedCerts]
+	RevokeCert *Op[RevokeCertRequest, Done]
+	BuildCRL   *Op[ProjectRequest, CRL]
+
+	ListSettings *Op[SettingsRequest, Settings]
+	SetSetting   *Op[SetSettingRequest, Done]
+	ResetSetting *Op[SetSettingRequest, Done]
+
+	EnrollAgent     *Op[EnrollAgentRequest, Enrolled]
+	AcceptAgentLink *Op[AcceptAgentLinkRequest, AgentLink]
 }
 
 // New registers every operation.
@@ -240,6 +317,9 @@ func New(d Deps) *Service {
 		cancels: d.Cancels, jobs: d.HostJobs, upg: d.Upgrades, market: d.Marketplace,
 		resumable: d.Resumable, logs: d.Logs, hooks: d.Hooks,
 		recordings: d.Recordings, presignTTL: d.PresignTTL,
+		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle,
+		enrollment: d.Enrollment, pki: d.PKI, agentHostAllowed: d.AgentHostAllowed,
+		settings: d.Settings, agentLinks: d.AgentLinks,
 	}
 	if s.upg == nil {
 		s.upg = NewAgentUpgrades(d.DB, d.Links)
@@ -276,6 +356,13 @@ func New(d Deps) *Service {
 	s.registerSessions()
 	s.registerTerminal()
 	s.registerRecordings()
+
+	s.registerAuth()
+	s.registerAccountTokens()
+	s.registerEnrollment()
+	s.registerPKI()
+	s.registerSettings()
+	s.registerAgents()
 	return s
 }
 

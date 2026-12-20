@@ -95,30 +95,7 @@ func (s *Service) authorize(ctx context.Context, c *Call) error {
 	if err := authz.CheckScope(p, action); err != nil {
 		return fromAuthz(err)
 	}
-	switch {
-	case sc.Host != nil:
-		if err := s.scopeHost(ctx, c, sc); err != nil {
-			return err
-		}
-	case sc.Bulk:
-		if err := s.scopeAgents(ctx, c, sc); err != nil {
-			return err
-		}
-	case sc.Transfer != "":
-		if err := s.scopeTransfer(ctx, c, sc); err != nil {
-			return err
-		}
-	case sc.Object != nil:
-		if err := s.scopeObject(ctx, c, sc); err != nil {
-			return err
-		}
-	case sc.Server:
-		c.Resource = authz.Resource{Server: true, ProjectID: sc.Project}
-	case sc.Project != "":
-		c.Resource = authz.Resource{ProjectID: sc.Project}
-	case sc.Global:
-		c.Resource = authz.Resource{Global: true}
-	case sc.AllProjects:
+	if sc.AllProjects && !sc.lookedUp() && !sc.Server && sc.Project == "" && !sc.Global {
 		ids, err := s.authz.VisibleProjects(ctx, p, action)
 		if err != nil {
 			return fromAuthz(err)
@@ -126,7 +103,42 @@ func (s *Service) authorize(ctx context.Context, c *Call) error {
 		c.Projects = ids
 		return nil
 	}
+	if err := s.resolveScope(ctx, c, sc); err != nil {
+		return err
+	}
 	return s.authorizeResource(ctx, c, sc.Grants)
+}
+
+// lookedUp reports whether the scope names something resolveScope
+// looks up (a host, agents, a transfer or another object).
+func (sc Scope) lookedUp() bool {
+	return sc.Host != nil || sc.Bulk || sc.Transfer != "" || sc.Object != nil || sc.Personal != nil || sc.OwnAgent != ""
+}
+
+// resolveScope turns the request's scope into c.Resource, looking up
+// what it names.
+func (s *Service) resolveScope(ctx context.Context, c *Call, sc Scope) error {
+	switch {
+	case sc.Host != nil:
+		return s.scopeHost(ctx, c, sc)
+	case sc.Bulk:
+		return s.scopeAgents(ctx, c, sc)
+	case sc.Transfer != "":
+		return s.scopeTransfer(ctx, c, sc)
+	case sc.Object != nil:
+		return s.scopeObject(ctx, c, sc)
+	case sc.Personal != nil:
+		return s.scopePersonal(ctx, c, sc)
+	case sc.OwnAgent != "":
+		return s.scopeOwnAgent(ctx, c, sc)
+	case sc.Server:
+		c.Resource = authz.Resource{Server: true, ProjectID: sc.Project}
+	case sc.Project != "":
+		c.Resource = authz.Resource{ProjectID: sc.Project}
+	case sc.Global:
+		c.Resource = authz.Resource{Global: true}
+	}
+	return nil
 }
 
 // authorizeResource checks c.Resource, with the permissions the
@@ -248,6 +260,37 @@ func (s *Service) scopeObject(ctx context.Context, c *Call, sc Scope) error {
 	return nil
 }
 
+// scopePersonal resolves a request naming a personal object into
+// c.Object and c.Resource; authz checks the caller owns it.
+func (s *Service) scopePersonal(ctx context.Context, c *Call, sc Scope) error {
+	owner, obj, err := s.personalByID(ctx, sc.Personal)
+	if err != nil {
+		return err
+	}
+	c.Object = obj
+	c.Resource = authz.Resource{Personal: []authz.Personal{{Kind: sc.Personal.Kind, ID: sc.Personal.ID, UserID: owner}}}
+	return nil
+}
+
+// scopeOwnAgent resolves an agent caller's own host: none yet (an
+// enrollment still settling) leaves the project alone in c.Resource.
+func (s *Service) scopeOwnAgent(ctx context.Context, c *Call, sc Scope) error {
+	c.Resource = authz.Resource{ProjectID: sc.Project}
+	if s.db == nil {
+		return nil
+	}
+	h, err := s.db.Hosts().GetByAgentID(ctx, sc.OwnAgent)
+	switch {
+	case errors.Is(err, storage.ErrNotFound):
+		return nil
+	case err != nil:
+		return &Error{Kind: KindInternal, Msg: "host lookup failed", Err: err}
+	}
+	c.Host = h
+	c.Resource.Hosts = []authz.Host{{ID: h.ID, ProjectID: h.ProjectID, AgentID: h.AgentID}}
+	return nil
+}
+
 // rateLimitInterceptor draws one token from the caller's RPC budget
 // for operations that declare RateLimited, whatever the transport. It
 // runs after authorize, so a refused call is answered 403 and costs
@@ -289,6 +332,9 @@ func auditRow(c *Call, err error) activity.Input {
 		in.Action = c.action
 	}
 	setActor(&in, c.Caller)
+	if c.actorUser != "" {
+		in.ActorUser, in.ActorType = c.actorUser, storage.ActorTypeUser
+	}
 	if pid := auditProject(c); pid != "" {
 		in.ProjectID = &pid
 	}
@@ -302,6 +348,9 @@ func auditRow(c *Call, err error) activity.Input {
 			in.Outcome = storage.OutcomeDenied
 		}
 		in.Error = err.Error()
+	}
+	if c.outcome != "" {
+		in.Outcome, in.Error = c.outcome, c.auditErr
 	}
 	if c.Caller.Origin != OriginREST {
 		c.setMeta("origin", string(c.Caller.Origin))
@@ -336,9 +385,14 @@ func auditProject(c *Call) string {
 func setActor(in *activity.Input, caller *Caller) {
 	in.ActorIP, in.ActorUA, in.RequestID = caller.IP, caller.UserAgent, caller.RequestID
 	in.ActorUser, in.ActorType = caller.UserID, storage.ActorTypeUser
-	if caller.Token {
+	switch {
+	case caller.Agent != nil:
+		in.ActorUser, in.ActorType = caller.Agent.AgentID, storage.ActorTypeAgent
+	case caller.Token:
 		in.ActorType = storage.ActorTypeAPIToken
 		in.ActorTokenID = caller.TokenID
+	case caller.UserID == "" && caller.Grant == nil:
+		in.ActorType = storage.ActorTypeAnonymous
 	}
 }
 

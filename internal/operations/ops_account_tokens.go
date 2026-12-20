@@ -1,0 +1,187 @@
+package operations
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"time"
+
+	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/optoken"
+	"github.com/WangYihang/Platypus/internal/storage"
+)
+
+// Personal access tokens (#441 batch 5b). A user issues, lists and
+// revokes their own; only a browser session may issue one (a token
+// cannot mint further tokens). A token may carry any permission its
+// owner holds somewhere (the global role or a project role); each use
+// is then judged against the owner's role where it acts, intersected
+// with the token's scopes (authz.ScopeMode), on REST and MCP alike.
+
+// PAT lifetime bounds. TTLs above MaxPATTTL clamp; below MinPATTTL
+// are refused so a client cannot mint near-expired tokens.
+const (
+	DefaultPATTTL = 90 * 24 * time.Hour
+	MinPATTTL     = 1 * time.Minute
+	MaxPATTTL     = 365 * 24 * time.Hour
+)
+
+// IssuePATRequest issues a token for the caller.
+type IssuePATRequest struct {
+	Name        string   `json:"name"`
+	Description string   `json:"description"`
+	Scopes      []string `json:"scopes"`
+	TTLSeconds  int      `json:"ttl_seconds"`
+}
+
+func (*IssuePATRequest) scope() Scope { return Scope{} }
+
+// NewPAT is a token just issued; Token, its plaintext, leaves the
+// server only here.
+type NewPAT struct {
+	Token string
+	PAT   *storage.PAT
+}
+
+// ListPATsRequest lists the caller's tokens.
+type ListPATsRequest struct {
+	IncludeRevoked bool
+}
+
+func (*ListPATsRequest) scope() Scope { return Scope{} }
+
+// PATs are tokens of the caller.
+type PATs struct {
+	Tokens []*storage.PAT
+}
+
+// PATRequest names one of the caller's tokens.
+type PATRequest struct {
+	TokenID string
+}
+
+func (r *PATRequest) scope() Scope {
+	return Scope{Personal: &ObjectRef{Kind: PersonalPAT, ID: r.TokenID}}
+}
+
+// HeldPermissions are the permissions the caller holds somewhere: what
+// a token it issues may carry.
+type HeldPermissions struct {
+	Permissions []string
+}
+
+func patAudit(action string) *AuditSpec {
+	return &AuditSpec{Category: storage.CategoryAdmin, Action: action}
+}
+
+func (s *Service) registerAccountTokens() {
+	s.IssuePAT = define(s, Spec{
+		Name: "issue_pat", Action: authz.IssueToken, SideEffect: Additive, Audit: patAudit("pat.issue"),
+	}, s.issuePAT)
+	s.ListPATs = define(s, Spec{Name: "list_pats", Action: authz.Authenticated}, s.listPATs)
+	s.GetPAT = define(s, Spec{Name: "get_pat", Action: authz.Authenticated}, s.getPAT)
+	s.RevokePAT = define(s, Spec{
+		Name: "revoke_pat", Action: authz.Authenticated, SideEffect: Destructive, Audit: patAudit("pat.revoke"),
+	}, s.revokePAT)
+	s.ListMyPermissions = define(s, Spec{Name: "list_my_permissions", Action: authz.Authenticated}, s.listMyPermissions)
+}
+
+// patScopes checks the requested scopes against what the caller
+// holds; none requested means all of it.
+func patScopes(requested, held []string) ([]string, error) {
+	if len(requested) == 0 {
+		requested = held
+	}
+	for _, sc := range requested {
+		if !slices.Contains(held, sc) {
+			return nil, Errorf(KindForbidden, "scope not held by caller: %s", sc)
+		}
+	}
+	if len(requested) == 0 {
+		return nil, Errorf(KindInvalidArgument, "no scopes available for caller")
+	}
+	return requested, nil
+}
+
+// patTTL applies the lifetime bounds; zero is the default.
+func patTTL(seconds int) (time.Duration, error) {
+	ttl := time.Duration(seconds) * time.Second
+	switch {
+	case seconds == 0:
+		return DefaultPATTTL, nil
+	case ttl < MinPATTTL:
+		return 0, Errorf(KindInvalidArgument, "ttl below minimum")
+	case ttl > MaxPATTTL:
+		return MaxPATTTL, nil
+	}
+	return ttl, nil
+}
+
+func (s *Service) issuePAT(ctx context.Context, c *Call, req *IssuePATRequest) (*NewPAT, error) {
+	if req.Name == "" {
+		return nil, Errorf(KindInvalidArgument, "name required")
+	}
+	held, err := s.authz.HeldPermissions(ctx, &c.Caller.Principal)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "lookup role", Err: err}
+	}
+	scopes, err := patScopes(req.Scopes, held)
+	if err != nil {
+		return nil, err
+	}
+	ttl, err := patTTL(req.TTLSeconds)
+	if err != nil {
+		return nil, err
+	}
+	id, _, hash, plaintext, err := optoken.Generate(optoken.PATPrefix)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "generate pat", Err: err}
+	}
+	now := time.Now().UTC()
+	pat := &storage.PAT{
+		TokenID: id, SecretHash: hash, UserID: c.Caller.UserID,
+		Name: req.Name, Description: req.Description, Scopes: scopes,
+		CreatedAt: now, ExpiresAt: now.Add(ttl),
+		// Its scopes bind on REST as well as MCP (#441).
+		ScopesEnforced: true,
+	}
+	c.setTarget("user_pat", id, id)
+	c.setMeta("name", req.Name)
+	c.setMeta("scopes", scopes)
+	if err := s.db.AuthTokens().CreatePAT(ctx, pat); err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "store pat", Err: err}
+	}
+	return &NewPAT{Token: plaintext, PAT: pat}, nil
+}
+
+func (s *Service) listPATs(ctx context.Context, c *Call, req *ListPATsRequest) (*PATs, error) {
+	pats, err := s.db.AuthTokens().ListPATsForUser(ctx, c.Caller.UserID, req.IncludeRevoked)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "list pats", Err: err}
+	}
+	return &PATs{Tokens: pats}, nil
+}
+
+func (s *Service) getPAT(_ context.Context, c *Call, _ *PATRequest) (*storage.PAT, error) {
+	pat, _ := c.Object.(*storage.PAT)
+	return pat, nil
+}
+
+// revokePAT revokes one of the caller's tokens. Idempotent.
+func (s *Service) revokePAT(ctx context.Context, c *Call, req *PATRequest) (*Done, error) {
+	c.setTarget("user_pat", req.TokenID, req.TokenID)
+	err := s.db.AuthTokens().Revoke(ctx, req.TokenID, c.Caller.UserID, "user-revoked", time.Now().UTC())
+	if err != nil && !errors.Is(err, storage.ErrNotFound) {
+		return nil, &Error{Kind: KindInternal, Msg: "revoke pat", Err: err}
+	}
+	s.tokenRevoked(req.TokenID)
+	return &Done{}, nil
+}
+
+func (s *Service) listMyPermissions(ctx context.Context, c *Call, _ *AuthRequest) (*HeldPermissions, error) {
+	held, err := s.authz.HeldPermissions(ctx, &c.Caller.Principal)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "lookup role", Err: err}
+	}
+	return &HeldPermissions{Permissions: held}, nil
+}

@@ -105,6 +105,14 @@ type Scope struct {
 	// Grants name what the call hands out or acts over; the caller
 	// must hold all of it (authz.Resource.Grants).
 	Grants *GrantRef
+	// Personal is an object of one user (a browser session, a personal
+	// access token); the interceptor resolves it into Call.Object and
+	// authz checks it is the caller's own.
+	Personal *ObjectRef
+	// OwnAgent is the agent id of an agent caller acting on its own
+	// host in Project; the interceptor resolves the host, if there is
+	// one yet, into Call.Host and authz checks it is the agent's.
+	OwnAgent string
 }
 
 // GrantRef names what an operation grants or acts over: a role given
@@ -161,6 +169,13 @@ type Call struct {
 	// failed, when Run sets it, records a call that returned a result
 	// as failed (e.g. a fan-out whose every reply is an error).
 	failed bool
+	// actorUser, when Run sets it, is the activity row's user in place
+	// of the caller's (a login: the user who just signed in).
+	actorUser string
+	// outcome and auditErr, when Run sets them, are the activity row's
+	// outcome and error in place of the ones derived from the result
+	// (a login refused for a bad password is denied, and says why).
+	outcome, auditErr string
 }
 
 // auditTargetRow is an activity row's target.
@@ -182,6 +197,12 @@ func (c *Call) setProject(pid string) { c.project = pid }
 // setFailed records the call as failed in its activity row although it
 // returns a result.
 func (c *Call) setFailed() { c.failed = true }
+
+// setActorUser names the user the activity row is by.
+func (c *Call) setActorUser(userID string) { c.actorUser = userID }
+
+// setOutcome sets the activity row's outcome and error.
+func (c *Call) setOutcome(outcome, msg string) { c.outcome, c.auditErr = outcome, msg }
 
 // setTarget names the activity row's target.
 func (c *Call) setTarget(typ, id, label string) {

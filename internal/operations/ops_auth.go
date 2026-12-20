@@ -1,0 +1,317 @@
+package operations
+
+import (
+	"context"
+	"crypto/subtle"
+	"errors"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/WangYihang/Platypus/internal/authn"
+	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/optoken"
+	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/user"
+)
+
+// Signing in and the caller's own browser sessions (#441 batch 5b).
+// auth_info, bootstrap and login are Public: the request carries its
+// own credential (a password, the bootstrap secret) or asks for
+// nothing secret. The others are Authenticated, and act on the
+// caller's own sessions only: another user's session is "not found".
+
+// SessionHardTTL is the absolute upper bound on a browser session's
+// lifetime; the sliding idle window (authn.SessionIdleWindow) signs
+// inactive users out far sooner.
+const SessionHardTTL = 30 * 24 * time.Hour
+
+// LoginThrottle is the per-(ip, username) failed-login throttle.
+type LoginThrottle interface {
+	Allow(ip, username string) bool
+	Record(ip, username string, success bool)
+}
+
+// AuthInfo is what the sign-in screen needs before anyone signs in.
+type AuthInfo struct {
+	Product           string `json:"product"`
+	AdminBootstrapped bool   `json:"admin_bootstrapped"`
+}
+
+// AuthInfoRequest asks for AuthInfo.
+type AuthInfoRequest struct{}
+
+func (*AuthInfoRequest) scope() Scope { return Scope{} }
+
+// BootstrapRequest creates the first admin.
+type BootstrapRequest struct {
+	Secret   string
+	Username string
+	Password string
+}
+
+func (*BootstrapRequest) scope() Scope { return Scope{} }
+
+// LoginRequest signs a user in with a password.
+type LoginRequest struct {
+	Username string
+	Password string
+}
+
+func (*LoginRequest) scope() Scope { return Scope{} }
+
+// NewSession is a browser session just issued. Token, its plaintext,
+// leaves the server only here.
+type NewSession struct {
+	Token   string
+	Session *storage.UserSession
+	User    *user.User
+}
+
+// AuthRequest is a request about the caller alone.
+type AuthRequest struct{}
+
+func (*AuthRequest) scope() Scope { return Scope{} }
+
+// ChangePasswordRequest changes the caller's password.
+type ChangePasswordRequest struct {
+	OldPassword string
+	NewPassword string
+}
+
+func (*ChangePasswordRequest) scope() Scope { return Scope{} }
+
+// AuthSessions are the caller's live browser sessions.
+type AuthSessions struct {
+	Sessions []*storage.UserSession
+	// Current is the session the call came with.
+	Current string
+}
+
+// AuthSessionRequest names one of the caller's sessions.
+type AuthSessionRequest struct {
+	SessionID string
+}
+
+func (r *AuthSessionRequest) scope() Scope {
+	return Scope{Personal: &ObjectRef{Kind: PersonalSession, ID: r.SessionID}}
+}
+
+func authAudit(action string) *AuditSpec {
+	return &AuditSpec{Category: storage.CategoryAuth, Action: action}
+}
+
+func (s *Service) registerAuth() {
+	s.AuthInfo = define(s, Spec{Name: "auth_info", Action: authz.Public}, s.authInfo)
+	s.Bootstrap = define(s, Spec{
+		Name: "bootstrap", Action: authz.Public, SideEffect: Additive, Audit: authAudit("user.bootstrap"),
+	}, s.bootstrap)
+	s.Login = define(s, Spec{
+		Name: "login", Action: authz.Public, SideEffect: Additive, Audit: authAudit("user.login"),
+	}, s.login)
+	s.Logout = define(s, Spec{
+		Name: "logout", Action: authz.Authenticated, SideEffect: Destructive, Audit: authAudit("user.logout"),
+	}, s.logout)
+	s.ChangePassword = define(s, Spec{
+		Name: "change_password", Action: authz.Authenticated, SideEffect: Destructive, Audit: authAudit("user.password_change"),
+	}, s.changePassword)
+	s.ListAuthSessions = define(s, Spec{Name: "list_auth_sessions", Action: authz.Authenticated}, s.listAuthSessions)
+	s.RevokeAuthSession = define(s, Spec{
+		Name: "revoke_auth_session", Action: authz.Authenticated, SideEffect: Destructive, Audit: authAudit("user.session_revoke"),
+	}, s.revokeAuthSession)
+}
+
+func (s *Service) authInfo(ctx context.Context, _ *Call, _ *AuthInfoRequest) (*AuthInfo, error) {
+	n, err := s.db.Users().Count(ctx)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "count users", Err: err}
+	}
+	return &AuthInfo{Product: "platypus", AdminBootstrapped: n > 0}, nil
+}
+
+// bootstrap creates the first admin, only while there is no user and
+// only for the server's bootstrap secret, and signs it in.
+func (s *Service) bootstrap(ctx context.Context, c *Call, req *BootstrapRequest) (*NewSession, error) {
+	c.setMeta("username", req.Username)
+	n, err := s.db.Users().Count(ctx)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "count users", Err: err}
+	}
+	if n > 0 {
+		c.setOutcome(storage.OutcomeDenied, "already bootstrapped")
+		return nil, Errorf(KindConflict, "already bootstrapped")
+	}
+	if subtle.ConstantTimeCompare([]byte(req.Secret), []byte(s.bootstrapSecret)) != 1 {
+		c.setOutcome(storage.OutcomeDenied, "invalid secret")
+		return nil, Errorf(KindUnauthenticated, "invalid secret")
+	}
+	hashed, err := user.HashPassword(req.Password)
+	if err != nil {
+		return nil, Errorf(KindInvalidArgument, "%s", err.Error())
+	}
+	u := &user.User{
+		ID: uuid.NewString(), Username: req.Username, PasswordHash: hashed,
+		Role: user.RoleAdmin, CreatedAt: time.Now().UTC(),
+	}
+	if err := s.db.Users().Create(ctx, u); err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "create user", Err: err}
+	}
+	c.setActorUser(u.ID)
+	c.setTarget("user", u.ID, u.Username)
+	c.setMeta("role", string(u.Role))
+	if _, err := s.db.Projects().GetBySlug(ctx, "default"); errors.Is(err, storage.ErrNotFound) {
+		_ = s.db.Projects().Create(ctx, &storage.Project{
+			ID: uuid.NewString(), Name: "Default", Slug: "default",
+			CreatedAt: time.Now().UTC(), CreatedBy: u.ID,
+		})
+	}
+	return s.issueSession(ctx, c, u)
+}
+
+// loginDummyHash is a bcrypt hash of an unguessable password, built
+// once: the unknown-user path compares against it so its CPU cost
+// matches a wrong password's. Empty if hashing failed (the OS RNG is
+// gone), which only costs the timing flatness.
+var loginDummyHash = sync.OnceValue(func() string {
+	h, _ := user.HashPassword("platypus-login-timing-flat-dummy-do-not-use")
+	return h
+})
+
+// errInvalidCredentials is every refused login's answer, whatever was
+// wrong, so the answer does not tell which.
+func errInvalidCredentials() error { return Errorf(KindUnauthenticated, "invalid credentials") }
+
+// login checks a password and signs the user in. Failed attempts are
+// throttled per (ip, username): once over budget, attempts are refused
+// before any lookup or bcrypt work.
+func (s *Service) login(ctx context.Context, c *Call, req *LoginRequest) (*NewSession, error) {
+	ip := c.Caller.IP
+	c.setMeta("username", req.Username)
+	if s.loginThrottle != nil && !s.loginThrottle.Allow(ip, req.Username) {
+		c.setAction("user.login_blocked")
+		c.setMeta("client_ip", ip)
+		c.setOutcome(storage.OutcomeDenied, "rate limit exceeded")
+		return nil, Errorf(KindRateLimited, "too many login attempts — wait a moment and try again")
+	}
+	u, err := s.db.Users().GetByUsername(ctx, req.Username)
+	if errors.Is(err, storage.ErrNotFound) {
+		// Same bcrypt work as a wrong password, so timing does not
+		// tell whether the user exists.
+		if dummy := loginDummyHash(); dummy != "" {
+			user.VerifyPassword(dummy, req.Password)
+		}
+		s.loginFailed(c, req.Username, "unknown_user", "unknown user")
+		return nil, errInvalidCredentials()
+	}
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "lookup user", Err: err}
+	}
+	if !user.VerifyPassword(u.PasswordHash, req.Password) {
+		c.setTarget("user", u.ID, u.Username)
+		s.loginFailed(c, req.Username, "bad_password", "invalid password")
+		return nil, errInvalidCredentials()
+	}
+	if s.loginThrottle != nil {
+		s.loginThrottle.Record(ip, req.Username, true)
+	}
+	_ = s.db.Users().TouchLastLogin(ctx, u.ID) // non-fatal
+	c.setActorUser(u.ID)
+	c.setTarget("user", u.ID, u.Username)
+	c.setMeta("username", u.Username)
+	c.setMeta("method", "password")
+	return s.issueSession(ctx, c, u)
+}
+
+// loginFailed records a refused password in the throttle and the
+// activity row.
+func (s *Service) loginFailed(c *Call, username, reason, msg string) {
+	if s.loginThrottle != nil {
+		s.loginThrottle.Record(c.Caller.IP, username, false)
+	}
+	c.setAction("user.login_failed")
+	c.setMeta("reason", reason)
+	c.setOutcome(storage.OutcomeDenied, msg)
+}
+
+// issueSession mints a browser session for u.
+func (s *Service) issueSession(ctx context.Context, c *Call, u *user.User) (*NewSession, error) {
+	id, _, hash, plaintext, err := optoken.Generate(optoken.UserSessionPrefix)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "generate session", Err: err}
+	}
+	now := time.Now().UTC()
+	sess := &storage.UserSession{
+		TokenID: id, SecretHash: hash, UserID: u.ID, UserAgent: c.Caller.UserAgent,
+		CreatedAt: now, ExpiresAt: now.Add(SessionHardTTL), IdleExpiresAt: now.Add(authn.SessionIdleWindow),
+	}
+	if err := s.db.AuthTokens().CreateSession(ctx, sess); err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "persist session", Err: err}
+	}
+	return &NewSession{Token: plaintext, Session: sess, User: u}, nil
+}
+
+// logout revokes the token the call came with. Idempotent.
+func (s *Service) logout(ctx context.Context, c *Call, _ *AuthRequest) (*Done, error) {
+	tokenID := c.Caller.TokenID
+	c.setTarget("user", c.Caller.UserID, "")
+	if tokenID == "" {
+		return &Done{}, nil
+	}
+	_ = s.db.AuthTokens().Revoke(ctx, tokenID, c.Caller.UserID, "logout", time.Now().UTC())
+	s.tokenRevoked(tokenID)
+	return &Done{}, nil
+}
+
+// tokenRevoked runs Hooks.TokenRevoked.
+func (s *Service) tokenRevoked(tokenID string) {
+	if s.hooks.TokenRevoked != nil {
+		s.hooks.TokenRevoked(tokenID)
+	}
+}
+
+// changePassword rotates the caller's password and revokes every other
+// session of theirs, so a stolen one does not outlive the change. The
+// session the call came with stays signed in.
+func (s *Service) changePassword(ctx context.Context, c *Call, req *ChangePasswordRequest) (*Done, error) {
+	if req.NewPassword == "" {
+		return nil, Errorf(KindInvalidArgument, "new_password must not be empty")
+	}
+	c.setTarget("user", c.Caller.UserID, c.Caller.Username)
+	u, err := s.db.Users().GetByID(ctx, c.Caller.UserID)
+	if err != nil || !user.VerifyPassword(u.PasswordHash, req.OldPassword) {
+		return nil, errInvalidCredentials()
+	}
+	hashed, err := user.HashPassword(req.NewPassword)
+	if err != nil {
+		return nil, Errorf(KindInvalidArgument, "%s", err.Error())
+	}
+	if err := s.db.Users().UpdatePasswordHash(ctx, u.ID, hashed); err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "update password", Err: err}
+	}
+	now := time.Now().UTC()
+	sessions, _ := s.db.AuthTokens().ListSessionsForUser(ctx, u.ID)
+	for _, sess := range sessions {
+		if sess.TokenID == c.Caller.TokenID {
+			continue
+		}
+		_ = s.db.AuthTokens().Revoke(ctx, sess.TokenID, u.ID, "password change", now)
+		s.tokenRevoked(sess.TokenID)
+	}
+	return &Done{}, nil
+}
+
+func (s *Service) listAuthSessions(ctx context.Context, c *Call, _ *AuthRequest) (*AuthSessions, error) {
+	sessions, err := s.db.AuthTokens().ListSessionsForUser(ctx, c.Caller.UserID)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "list sessions", Err: err}
+	}
+	return &AuthSessions{Sessions: sessions, Current: c.Caller.TokenID}, nil
+}
+
+func (s *Service) revokeAuthSession(ctx context.Context, c *Call, req *AuthSessionRequest) (*Done, error) {
+	c.setTarget("auth_session", req.SessionID, "")
+	_ = s.db.AuthTokens().Revoke(ctx, req.SessionID, c.Caller.UserID, "user revoked", time.Now().UTC())
+	s.tokenRevoked(req.SessionID)
+	return &Done{}, nil
+}

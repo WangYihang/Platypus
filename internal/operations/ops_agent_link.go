@@ -1,0 +1,446 @@
+package operations
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/WangYihang/Platypus/internal/activity"
+	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/inventory"
+	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/logfwd"
+	"github.com/WangYihang/Platypus/internal/logingest"
+	"github.com/WangYihang/Platypus/internal/metrics"
+	"github.com/WangYihang/Platypus/internal/storage"
+	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
+)
+
+// AgentLinkDeps are what serving agent links needs besides the DB and
+// the link service.
+type AgentLinkDeps struct {
+	// Approval decides whether enrolled hosts wait for approval. Nil:
+	// they do, unless their token auto-approves.
+	Approval ApprovalPolicy
+	// Logs serves the agents' log forwarding streams. Nil refuses
+	// them, and agents stop forwarding on that link.
+	Logs *logingest.Hub
+	// OnConnect runs with the agent id once its link is registered
+	// (the resumable runner's wake, #432).
+	OnConnect func(agentID string)
+	// SystemPlugins, when set, reconciles the agent's system plugins
+	// against its host's baseline after each connect; the control
+	// proof, the @reboot job and the inventory are refreshed after it.
+	// Nil skips all of that.
+	SystemPlugins func(ctx context.Context, sess *link.Session, host *storage.Host)
+}
+
+// AgentLink is an accepted agent link: Welcome is the answer the agent
+// gets; Serve runs the link when Welcome lets it in.
+type AgentLink struct {
+	Welcome link.Welcome
+	s       *Service
+	agent   authz.Agent
+}
+
+// AgentLinkPeer is the connection an agent link arrived on.
+type AgentLinkPeer struct {
+	RemoteAddr string
+	ClientIP   string
+	UserAgent  string
+	// IngressAddr is the address agents dial, recorded on the session.
+	IngressAddr string
+	// Start is when the link request arrived.
+	Start time.Time
+}
+
+// hostHeartbeatInterval is comfortably below the web UI's 60s online
+// window, so one missed tick does not grey the presence dot.
+const hostHeartbeatInterval = 20 * time.Second
+
+// Serve runs the link on conn (the encrypted connection the handshake
+// produced) until it ends: the yamux session, its registration in the
+// link service (displacing a stale one), the host's bookkeeping and the
+// streams the agent opens. ctx ends with the request.
+func (l *AgentLink) Serve(ctx context.Context, conn net.Conn, peer AgentLinkPeer) {
+	agentID, projectID := l.agent.AgentID, l.agent.ProjectID
+	sess, err := link.NewServerSession(conn)
+	if err != nil {
+		_ = conn.Close()
+		log.L.Warn("link.yamux_init_failed", "agent_id", agentID, "project_id", projectID,
+			"client_ip", peer.ClientIP, "error", err.Error())
+		return
+	}
+	defer func() { _ = sess.Close() }()
+
+	linkSessionID, prev := l.s.links.Register(agentID, sess)
+	sess.SetLinkSessionID(linkSessionID)
+	if prev != nil {
+		metrics.AgentDisplaced()
+		_ = prev.Close()
+		log.L.Warn("link.displaced", "agent_id", agentID, "project_id", projectID, "link_session_id", linkSessionID)
+	}
+	defer func() {
+		l.s.links.Unregister(agentID, sess)
+		log.L.Info("link.unregistered", "agent_id", agentID, "project_id", projectID,
+			"link_session_id", linkSessionID, "elapsed_ms", time.Since(peer.Start).Milliseconds())
+	}()
+	log.L.Info("link.connected", "agent_id", agentID, "project_id", projectID, "link_session_id", linkSessionID,
+		"remote_addr", peer.RemoteAddr, "client_ip", peer.ClientIP)
+
+	// The agent reads as online now: wake jobs waiting for it (#432).
+	if fn := l.s.agentLinks.OnConnect; fn != nil {
+		fn(agentID)
+	}
+	if l.s.db != nil {
+		stop := l.startHostBookkeeping(ctx, sess, peer)
+		defer stop()
+	}
+	l.acceptStreams(ctx, sess, linkSessionID, peer.Start)
+}
+
+// startHostBookkeeping launches the per-link background work and
+// returns the function that ends it.
+func (l *AgentLink) startHostBookkeeping(ctx context.Context, sess *link.Session, peer AgentLinkPeer) func() {
+	agentID, projectID := l.agent.AgentID, l.agent.ProjectID
+	// Refresh the host row from a fresh sys-info snapshot first: it
+	// stores the agent's runtime advertisement (#406), which the
+	// plugin reconciler must judge, not last connect's.
+	go func() {
+		host := l.refreshHost()
+		if fn := l.s.agentLinks.SystemPlugins; fn != nil {
+			l.reconcile(sess, host, fn)
+			hooks := NewHostHooks(l.s.db, l.s.links)
+			hooks.WriteControlProof(agentID, projectID)
+			hooks.InstallCronReboot(agentID, projectID)
+			inventory.CollectOnConnect(l.s.db, l.s.links, agentID, projectID)
+		}
+	}()
+	// Keep hosts.last_seen_at fresh for the whole of a quiet link.
+	heartbeatCtx, stopHeartbeat := context.WithCancel(ctx)
+	go l.heartbeat(heartbeatCtx)
+	sessionID := l.startLiveSession(ctx, peer)
+	return func() {
+		stopHeartbeat()
+		if sessionID != "" {
+			l.endLiveSession(sessionID)
+		}
+	}
+}
+
+// pluginSyncTimeout bounds one connect's plugin reconcile.
+const pluginSyncTimeout = 5 * time.Minute
+
+// reconcile runs the system plugin reconciler for the agent's host.
+func (l *AgentLink) reconcile(sess *link.Session, host *storage.Host, fn func(context.Context, *link.Session, *storage.Host)) {
+	ctx, cancel := context.WithTimeout(context.Background(), pluginSyncTimeout)
+	defer cancel()
+	if host == nil {
+		h, err := l.s.db.Hosts().GetByAgentID(ctx, l.agent.AgentID)
+		if err != nil {
+			if !errors.Is(err, storage.ErrNotFound) {
+				log.L.Warn("plugin sync: lookup host", "agent_id", l.agent.AgentID, "error", err.Error())
+			}
+			// Not found: the enrollment's upsert has not settled; the
+			// next connect catches up.
+			return
+		}
+		host = h
+	}
+	fn(ctx, sess, host)
+}
+
+// acceptStreams runs the stream accept loop until the link ends.
+func (l *AgentLink) acceptStreams(ctx context.Context, sess *link.Session, linkSessionID string, start time.Time) {
+	for {
+		hdr, stream, err := sess.Accept()
+		if err != nil {
+			l.logLinkEnd(ctx, linkSessionID, start, err)
+			return
+		}
+		log.L.Debug("link.stream_accept", "agent_id", l.agent.AgentID, "project_id", l.agent.ProjectID,
+			"link_session_id", linkSessionID, "stream_type", hdr.GetType().String(),
+			"correlation_id", hdr.GetCorrelationId())
+		go l.dispatchStream(ctx, hdr, stream)
+	}
+}
+
+func (l *AgentLink) logLinkEnd(ctx context.Context, linkSessionID string, start time.Time, err error) {
+	fields := []any{
+		"agent_id", l.agent.AgentID, "project_id", l.agent.ProjectID,
+		"link_session_id", linkSessionID, "elapsed_ms", time.Since(start).Milliseconds(),
+	}
+	switch {
+	case errors.Is(err, io.EOF):
+		metrics.AgentDisconnect("peer_closed")
+		log.L.Info("link.disconnected", append(fields, "reason", "peer_eof")...)
+	case ctx.Err() != nil:
+		// Shutdown via our own Close: a clean exit.
+		metrics.AgentDisconnect("server_closed")
+		log.L.Info("link.disconnected", append(fields, "reason", "ctx_cancelled")...)
+	default:
+		metrics.AgentDisconnect("error")
+		log.L.Warn("link.accept_failed", append(fields, "error", err.Error())...)
+	}
+}
+
+// recordAgentEvent writes an activity row of the agent's own: the
+// session it opened or closed.
+func (l *AgentLink) recordAgentEvent(ctx context.Context, in activity.Input) {
+	pid := l.agent.ProjectID
+	in.ProjectID = &pid
+	in.ActorType, in.ActorUser = storage.ActorTypeAgent, l.agent.AgentID
+	in.Category = storage.CategorySession
+	in.TargetType, in.TargetID = "agent", l.agent.AgentID
+	activity.RecordWithContext(ctx, in)
+}
+
+// startLiveSession records the link as a session of the agent's host,
+// so the host's terminal and files tabs and the sessions list show it,
+// and stamps the host's egress address. Returns the session id, or ""
+// when the host is not recorded yet or the insert failed: the session
+// row is for the UI only, the link works without it.
+func (l *AgentLink) startLiveSession(parent context.Context, peer AgentLinkPeer) string {
+	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
+	defer cancel()
+	host, err := l.s.db.Hosts().GetByAgentID(ctx, l.agent.AgentID)
+	if err != nil {
+		if !errors.Is(err, storage.ErrNotFound) {
+			log.Warn("agent link: lookup host for session insert (agent=%s): %v", l.agent.AgentID, err)
+		}
+		return ""
+	}
+	sess := &storage.Session{
+		ID: uuid.NewString(), ProjectID: l.agent.ProjectID, IngressAddr: peer.IngressAddr,
+		HostID: host.ID, RemoteAddr: peer.RemoteAddr, Version: "v2", ConnectedAt: time.Now().UTC(),
+	}
+	if err := l.s.db.Sessions().Insert(ctx, sess); err != nil {
+		log.Warn("agent link: insert session (agent=%s host=%s): %v", l.agent.AgentID, host.ID, err)
+		return ""
+	}
+	if egress := stripRemotePort(peer.RemoteAddr); egress != "" {
+		if err := l.s.db.Hosts().SetEgressIP(ctx, host.ID, egress); err != nil && !errors.Is(err, storage.ErrNotFound) {
+			log.Debug("agent link: set egress ip (host=%s): %v", host.ID, err)
+		}
+	}
+	l.recordAgentEvent(ctx, activity.Input{
+		ActorIP: peer.ClientIP, ActorUA: peer.UserAgent, Action: "session.start",
+		TargetLabel: host.ID, SessionID: sess.ID, At: sess.ConnectedAt,
+	})
+	return sess.ID
+}
+
+// endLiveSession stamps the session's disconnect, with a context of
+// its own so a quick shutdown still records it.
+func (l *AgentLink) endLiveSession(sessionID string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	closedAt := time.Now().UTC()
+	if err := l.s.db.Sessions().MarkDisconnected(ctx, sessionID); err != nil {
+		log.L.Warn("link.session_record.close_failed", "session_record_id", sessionID, "error", err.Error())
+		return
+	}
+	log.L.Info("link.session_record.closed", "session_record_id", sessionID)
+	l.recordAgentEvent(ctx, activity.Input{Action: "session.end", SessionID: sessionID, At: closedAt})
+}
+
+// heartbeat bumps hosts.last_seen_at every hostHeartbeatInterval until
+// ctx ends (the link drops).
+func (l *AgentLink) heartbeat(ctx context.Context) {
+	t := time.NewTicker(hostHeartbeatInterval)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case now := <-t.C:
+			err := l.s.db.Hosts().TouchLastSeen(ctx, l.agent.AgentID, now)
+			// Not found: a fresh enrollment's upsert may still be in
+			// flight; the next tick tries again.
+			if err != nil && !errors.Is(err, storage.ErrNotFound) {
+				log.Debug("agent link: heartbeat last_seen for %s: %v", l.agent.AgentID, err)
+			}
+		}
+	}
+}
+
+// dispatchStream serves a stream the agent opened. Log forwarding is
+// the only kind the server handles; anything else is rejected so the
+// agent knows this build does not understand it.
+func (l *AgentLink) dispatchStream(ctx context.Context, hdr *v2pb.StreamHeader, stream io.ReadWriteCloser) {
+	defer func() { _ = stream.Close() }()
+	if hdr.GetType() == v2pb.StreamType_STREAM_TYPE_LOG_FORWARD {
+		l.serveLogStream(ctx, stream)
+		return
+	}
+	rej := &v2pb.StreamReject{
+		Code:    "unsupported_type",
+		Message: fmt.Sprintf("agent link: no handler for %s yet", hdr.Type),
+	}
+	if err := link.WriteFrame(stream, rej); err != nil {
+		log.Warn("agent link: %s reject write for %s: %v", l.agent.AgentID, hdr.Type, err)
+	}
+}
+
+// serveLogStream runs the agent's log forwarding stream until it or the
+// link ends.
+func (l *AgentLink) serveLogStream(ctx context.Context, stream io.ReadWriter) {
+	hub := l.s.agentLinks.Logs
+	if hub == nil {
+		_ = logingest.Reject(stream, "unsupported_type", "log forwarding is not enabled on this server")
+		return
+	}
+	labels, level := l.logStreamContext(ctx)
+	if err := hub.Serve(ctx, stream, labels, level); err != nil && ctx.Err() == nil {
+		log.L.Debug("link.log_stream_ended", "agent_id", l.agent.AgentID, "project_id", l.agent.ProjectID, "error", err.Error())
+	}
+}
+
+// logStreamContext resolves the labels of the agent's forwarded lines
+// from the server's own records, and its project's forwarding level.
+func (l *AgentLink) logStreamContext(ctx context.Context) (logingest.Labels, logfwd.Level) {
+	labels := logingest.Labels{ProjectID: l.agent.ProjectID, AgentID: l.agent.AgentID}
+	if l.s.db == nil {
+		return labels, logfwd.DefaultLevel
+	}
+	if host, err := l.s.db.Hosts().GetByAgentID(ctx, l.agent.AgentID); err == nil {
+		labels.HostID, labels.Hostname, labels.AgentVersion = host.ID, host.Hostname, host.BuildVersion
+	}
+	return labels, ProjectLogLevel(ctx, l.s.db, l.agent.ProjectID)
+}
+
+// refreshHost asks the agent for a sys-info snapshot and merges it into
+// its host row, the row's metrics snapshot and its runtime
+// advertisement. Bounded, so a wedged agent leaks no goroutine.
+// Returns the host row, nil if it could not be written.
+func (l *AgentLink) refreshHost() *storage.Host {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	agentID, projectID := l.agent.AgentID, l.agent.ProjectID
+	resp, err := core.CallAgentRPC(ctx, l.s.links, agentID, &v2pb.RpcRequest{
+		Payload: &v2pb.RpcRequest_SysInfo{SysInfo: &v2pb.SysInfoRequest{}},
+	})
+	if err != nil {
+		log.Debug("agent link: sys info refresh failed for %s: %v", agentID, err)
+		return nil
+	}
+	s := resp.GetSysInfo()
+	if s == nil {
+		return nil
+	}
+	host, err := l.s.db.Hosts().Upsert(ctx, sysInfoIdentity(agentID, projectID, s))
+	if err != nil {
+		log.Warn("agent link: host upsert failed: agent=%s err=%v", agentID, err)
+		return nil
+	}
+	l.relabelLogs(host)
+	l.storeMetrics(ctx, host, s)
+	// The agent's own advertisement (#406), sent even when the
+	// sys-info plugin failed; absent on older agents (NULL = legacy).
+	if err := l.s.db.Hosts().SetAgentSupport(ctx, agentID, AgentSupportFromProto(s.GetAgentSupport())); err != nil {
+		log.Warn("agent link: store agent support failed: agent=%s err=%v", agentID, err)
+	}
+	return host
+}
+
+// storeMetrics keeps the snapshot's resource usage on the host.
+func (l *AgentLink) storeMetrics(ctx context.Context, host *storage.Host, s *v2pb.SysInfoResponse) {
+	if s.GetCpuPercent() <= 0 && s.GetMemTotal() == 0 && s.GetDiskTotal() == 0 {
+		return
+	}
+	sampledAt := s.GetSampledAtUnix()
+	if sampledAt == 0 {
+		sampledAt = time.Now().Unix()
+	}
+	if err := l.s.db.Hosts().SetMetricsSnapshot(ctx, &storage.HostMetricsSnapshot{
+		HostID: host.ID, ProjectID: l.agent.ProjectID, CPUPercent: s.GetCpuPercent(),
+		MemUsedBytes: int64(s.GetMemUsed()), MemTotalBytes: int64(s.GetMemTotal()),
+		DiskUsedBytes: int64(s.GetDiskUsed()), DiskTotalBytes: int64(s.GetDiskTotal()),
+		SampledAtUnix: sampledAt,
+	}); err != nil {
+		log.Warn("agent link: store metrics snapshot failed: agent=%s err=%v", l.agent.AgentID, err)
+	}
+}
+
+// sysInfoIdentity is the host identity a sys-info snapshot reports.
+func sysInfoIdentity(agentID, projectID string, s *v2pb.SysInfoResponse) *storage.HostIdentity {
+	machineID, fingerprint := s.MachineId, s.MachineId
+	if fingerprint == "" {
+		fingerprint, machineID = "fp-agent-"+agentID, ""
+	} else if strings.HasPrefix(fingerprint, "fp-") {
+		machineID = ""
+	}
+	return &storage.HostIdentity{
+		ProjectID: projectID, MachineID: machineID, Fingerprint: fingerprint, Hostname: s.Hostname,
+		// The runtime OS drives OS-targeted plugin matching; the
+		// distribution only stands in when an older plugin omits it.
+		OS:     coalesce(s.Os, s.Platform),
+		SeenAt: time.Now().UTC(), AgentID: agentID, Arch: s.Arch,
+		Platform: s.Platform, PlatformFamily: s.PlatformFamily, PlatformVersion: s.PlatformVersion,
+		KernelVersion: s.KernelVersion, CPUModel: s.CpuModel, NumCPU: int(s.NumCpu), MemTotalBytes: int64(s.MemTotal),
+		CurrentUser: s.CurrentUser, Timezone: s.Timezone, PrimaryIP: s.PrimaryIp, PrimaryMAC: s.PrimaryMac,
+		BootTimeUnix: int64(s.BootTimeUnix), PublicIP: s.PublicIp, PublicIPv4: s.PublicIpv4, PublicIPv6: s.PublicIpv6,
+		BuildVersion: s.BuildVersion, BuildCommit: s.BuildCommit, BuildDate: s.BuildDate,
+		ProtocolVersion: s.ProtocolVersion, MachineType: s.MachineType, ChassisType: s.ChassisType,
+		ProductVendor: s.ProductVendor, ProductName: s.ProductName, BIOSVendor: s.BiosVendor, BIOSVersion: s.BiosVersion,
+		GPUSummary: summarizeGPUs(s.Gpus),
+	}
+}
+
+// relabelLogs refreshes the labels of the agent's open log stream from
+// the host row just written: the stream can open before the refresh.
+func (l *AgentLink) relabelLogs(host *storage.Host) {
+	hub := l.s.agentLinks.Logs
+	if hub == nil || host == nil {
+		return
+	}
+	hub.Relabel(logingest.Labels{
+		ProjectID: l.agent.ProjectID, AgentID: l.agent.AgentID,
+		HostID: host.ID, Hostname: host.Hostname, AgentVersion: host.BuildVersion,
+	})
+}
+
+// stripRemotePort returns the host of a "host:port" remote address; a
+// bare IP stays, anything else is "".
+func stripRemotePort(remote string) string {
+	remote = strings.TrimSpace(remote)
+	if remote == "" {
+		return ""
+	}
+	if h, _, err := net.SplitHostPort(remote); err == nil {
+		return h
+	}
+	if ip := net.ParseIP(remote); ip != nil {
+		return remote
+	}
+	return ""
+}
+
+// summarizeGPUs is a short "vendor model; vendor model" blurb of the
+// first few GPUs, for the hosts list.
+func summarizeGPUs(gpus []*v2pb.GPUInfo) string {
+	const maxEntries = 3
+	parts := make([]string, 0, maxEntries)
+	for _, g := range gpus {
+		if g == nil {
+			continue
+		}
+		label := strings.TrimSpace(strings.TrimSpace(g.Vendor) + " " + strings.TrimSpace(g.Model))
+		if label == "" {
+			continue
+		}
+		parts = append(parts, label)
+		if len(parts) >= maxEntries {
+			break
+		}
+	}
+	return strings.Join(parts, "; ")
+}

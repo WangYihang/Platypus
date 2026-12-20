@@ -1,0 +1,103 @@
+package operations
+
+import (
+	"context"
+	"errors"
+
+	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/settings"
+	"github.com/WangYihang/Platypus/internal/storage"
+)
+
+// Server-wide admin settings (#441 batch 5b): the server permission
+// admin:settings. Changes are audited here; the registry stamps who
+// made them on the setting.
+
+// SettingsRequest lists every setting.
+type SettingsRequest struct{}
+
+func (*SettingsRequest) scope() Scope { return Scope{Server: true} }
+
+// Settings describe every registered setting.
+type Settings struct {
+	Settings []settings.SettingDescriptor
+}
+
+// SetSettingRequest overrides a setting; Value is JSON of its type.
+// Reset requests carry the key only.
+type SetSettingRequest struct {
+	Key   string
+	Value string
+}
+
+func (*SetSettingRequest) scope() Scope { return Scope{Server: true} }
+
+func (s *Service) registerSettings() {
+	s.ListSettings = define(s, Spec{Name: "list_settings", Action: authz.AdminSettings}, s.listSettings)
+	s.SetSetting = define(s, Spec{
+		Name: "set_setting", Action: authz.AdminSettings, SideEffect: Destructive, Audit: settingsAudit("settings.set"),
+	}, s.setSetting)
+	s.ResetSetting = define(s, Spec{
+		Name: "reset_setting", Action: authz.AdminSettings, SideEffect: Destructive, Audit: settingsAudit("settings.reset"),
+	}, s.resetSetting)
+}
+
+func settingsAudit(action string) *AuditSpec {
+	return &AuditSpec{Category: storage.CategoryAdmin, Action: action}
+}
+
+// needSettings returns the settings registry, or unavailable.
+func (s *Service) needSettings() (*settings.Registry, error) {
+	if s.settings == nil {
+		return nil, Errorf(KindUnavailable, "settings not configured")
+	}
+	return s.settings, nil
+}
+
+func (s *Service) listSettings(ctx context.Context, _ *Call, _ *SettingsRequest) (*Settings, error) {
+	reg, err := s.needSettings()
+	if err != nil {
+		return nil, err
+	}
+	descs, err := reg.DescribeAll(ctx)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "describe settings", Err: err}
+	}
+	return &Settings{Settings: descs}, nil
+}
+
+// settingError maps a registry failure.
+func settingError(err error, msg string) error {
+	switch {
+	case errors.Is(err, settings.ErrUnknownKey):
+		return Errorf(KindNotFound, "unknown setting key")
+	case errors.Is(err, settings.ErrBadValue):
+		return Errorf(KindInvalidArgument, "%s", err.Error())
+	}
+	return &Error{Kind: KindInternal, Msg: msg, Err: err}
+}
+
+func (s *Service) setSetting(ctx context.Context, c *Call, req *SetSettingRequest) (*Done, error) {
+	reg, err := s.needSettings()
+	if err != nil {
+		return nil, err
+	}
+	c.setTarget("setting", req.Key, req.Key)
+	c.setMeta("value", req.Value)
+	if err := reg.Set(ctx, req.Key, req.Value, c.Caller.UserID); err != nil {
+		return nil, settingError(err, "set")
+	}
+	return &Done{}, nil
+}
+
+func (s *Service) resetSetting(ctx context.Context, c *Call, req *SetSettingRequest) (*Done, error) {
+	reg, err := s.needSettings()
+	if err != nil {
+		return nil, err
+	}
+	c.setTarget("setting", req.Key, req.Key)
+	if err := reg.Reset(ctx, req.Key, c.Caller.UserID); err != nil {
+		return nil, settingError(err, "reset")
+	}
+	return &Done{}, nil
+}

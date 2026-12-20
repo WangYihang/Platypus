@@ -68,23 +68,9 @@ func (v *TokenVerifier) Verify(ctx context.Context, raw string) (*Principal, str
 	}
 	now := v.clock()
 
-	// Cache hit short-circuits the DB. We still verify the presented
-	// secret against the cached hash so a stolen token id (e.g. from
-	// logs) doesn't trivially impersonate the holder. We also check
-	// for hard expiry / idle expiry against the cached deadlines —
-	// the cache TTL is a separate bound that limits the "missed
-	// invalidate" damage window, not a substitute for the per-row
-	// expiries.
-	if cached, hit := v.cache.Get(id); hit {
-		if cached.Kind == kind &&
-			optoken.Equal(optoken.Hash(secret), cached.Hash) &&
-			cached.ExpiresAt.After(now) &&
-			(cached.IdleExpiresAt.IsZero() || cached.IdleExpiresAt.After(now)) {
-			return PrincipalFromVerified(cached), "success", nil
-		}
-		// Anything off → drop the entry and fall through to a fresh
-		// DB Verify so the reason is authoritative.
-		v.cache.Invalidate(id)
+	// A cache hit short-circuits the DB.
+	if p := v.cached(id, secret, kind, now); p != nil {
+		return p, "success", nil
 	}
 
 	verified, reason, err := v.db.AuthTokens().Verify(ctx, id, secret, kind, now)
@@ -95,30 +81,10 @@ func (v *TokenVerifier) Verify(ctx context.Context, raw string) (*Principal, str
 		return nil, reason, nil
 	}
 
-	// Sessions and PATs inherit role/username from the live users row;
-	// the admin user and role handlers clear the cache on every change
-	// (InvalidateUser / InvalidateRole), so a demote applies on the
-	// next request, and the cache TTL bounds a missed one. A PAT keeps
-	// its stored scopes as they are: authz intersects them, on every
-	// call, with the owner's live role in the project the call acts on
-	// (the global role for server permissions), so a demotion or a
-	// permission removed from a role applies there. A users row
-	// deleted out from under a token, or a missing role row, yields
-	// auth failure (treated as revoked).
-	switch kind {
-	case optoken.KindUserSession, optoken.KindPAT:
-		u, err := v.db.Users().GetByID(ctx, verified.UserID)
-		if err != nil {
+	// Sessions and PATs act with their owner's live role.
+	if kind == optoken.KindUserSession || kind == optoken.KindPAT {
+		if !v.refreshOwner(ctx, verified, kind) {
 			return nil, "revoked", nil
-		}
-		ceiling, err := v.rolePermissions(ctx, string(u.Role))
-		if err != nil {
-			return nil, "revoked", nil
-		}
-		verified.Role = u.Role
-		verified.Username = u.Username
-		if kind == optoken.KindUserSession {
-			verified.Scopes = ceiling
 		}
 	}
 
@@ -143,6 +109,49 @@ func (v *TokenVerifier) Verify(ctx context.Context, raw string) (*Principal, str
 	}(id, newIdle, now)
 
 	return PrincipalFromVerified(verified), "success", nil
+}
+
+// cached returns the principal of a cached token whose secret, kind and
+// deadlines still check out; anything off drops the entry, so a fresh
+// DB lookup gives the authoritative reason. The secret is checked
+// against the cached hash so a token id seen in a log does not
+// impersonate its holder; the cache TTL only bounds a missed
+// invalidation, it does not replace the per-row expiries.
+func (v *TokenVerifier) cached(id string, secret []byte, kind optoken.Kind, now time.Time) *Principal {
+	c, hit := v.cache.Get(id)
+	if !hit {
+		return nil
+	}
+	if c.Kind == kind && optoken.Equal(optoken.Hash(secret), c.Hash) &&
+		c.ExpiresAt.After(now) && (c.IdleExpiresAt.IsZero() || c.IdleExpiresAt.After(now)) {
+		return PrincipalFromVerified(c)
+	}
+	v.cache.Invalidate(id)
+	return nil
+}
+
+// refreshOwner gives a session or PAT its owner's live username and
+// role; a session also gets the role's permissions as its scopes. The
+// admin user and role handlers clear the cache on every change, so a
+// demotion applies on the next request (the cache TTL bounds a missed
+// one). A PAT keeps its stored scopes: authz intersects them on every
+// call with the owner's live role in the project the call acts on (the
+// global role for server permissions). A deleted owner or a missing
+// role row reports false (treated as revoked).
+func (v *TokenVerifier) refreshOwner(ctx context.Context, verified *optoken.Verified, kind optoken.Kind) bool {
+	u, err := v.db.Users().GetByID(ctx, verified.UserID)
+	if err != nil {
+		return false
+	}
+	ceiling, err := v.rolePermissions(ctx, string(u.Role))
+	if err != nil {
+		return false
+	}
+	verified.Role, verified.Username = u.Role, u.Username
+	if kind == optoken.KindUserSession {
+		verified.Scopes = ceiling
+	}
+	return true
 }
 
 // Revocation and the verification cache (#439)

@@ -8,7 +8,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/utils/config"
 )
@@ -347,9 +346,9 @@ var ErrUnknownKey = errors.New("settings: unknown key")
 var ErrBadValue = errors.New("settings: invalid value for key")
 
 // Set validates the raw JSON payload against the key's expected type,
-// writes it to the DB, invalidates the cache entry, and records an
-// audit row. byUserID is the user making the change (for the audit
-// log's updated_by column and activity.ActorUser field).
+// writes it to the DB and invalidates the cache entry. byUserID is the
+// user making the change (the setting's updated_by column); the
+// settings operations audit the change.
 func (r *Registry) Set(ctx context.Context, key, rawJSON, byUserID string) error {
 	if err := validate(key, rawJSON); err != nil {
 		return err
@@ -362,25 +361,11 @@ func (r *Registry) Set(ctx context.Context, key, rawJSON, byUserID string) error
 		return err
 	}
 	r.changed(key)
-	activity.RecordWithContext(ctx, activity.Input{
-		ActorType:   storage.ActorTypeUser,
-		ActorUser:   byUserID,
-		Category:    storage.CategoryAdmin,
-		Action:      "settings.set",
-		TargetType:  "setting",
-		TargetID:    key,
-		TargetLabel: key,
-		Outcome:     storage.OutcomeSuccess,
-		Meta:        map[string]string{"value": rawJSON},
-		At:          now,
-	})
 	return nil
 }
 
 // Reset deletes the DB override for key, so subsequent reads fall
-// back to YAML / hardcoded default. Cache is invalidated and an
-// audit row recorded. No-op (but still audited) if the key had no
-// override.
+// back to YAML / hardcoded default. Cache is invalidated. No-op if the key had no override.
 func (r *Registry) Reset(ctx context.Context, key, byUserID string) error {
 	if _, ok := descriptor(key); !ok {
 		return ErrUnknownKey
@@ -392,17 +377,6 @@ func (r *Registry) Reset(ctx context.Context, key, byUserID string) error {
 		return err
 	}
 	r.changed(key)
-	activity.RecordWithContext(ctx, activity.Input{
-		ActorType:   storage.ActorTypeUser,
-		ActorUser:   byUserID,
-		Category:    storage.CategoryAdmin,
-		Action:      "settings.reset",
-		TargetType:  "setting",
-		TargetID:    key,
-		TargetLabel: key,
-		Outcome:     storage.OutcomeSuccess,
-		At:          time.Now().UTC(),
-	})
 	return nil
 }
 

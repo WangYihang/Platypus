@@ -30,6 +30,9 @@ const (
 	// error.
 	KindUpstream
 	KindTimeout
+	// KindUnavailable: a server subsystem the operation needs is not
+	// configured (e.g. the PKI without its key).
+	KindUnavailable
 )
 
 var kindNames = map[Kind]string{
@@ -44,6 +47,7 @@ var kindNames = map[Kind]string{
 	KindUnsupported:     "unsupported",
 	KindUpstream:        "upstream",
 	KindTimeout:         "timeout",
+	KindUnavailable:     "unavailable",
 }
 
 func (k Kind) String() string { return kindNames[k] }
@@ -101,6 +105,8 @@ func HTTPStatus(err error) int {
 		return http.StatusBadGateway
 	case KindTimeout:
 		return http.StatusGatewayTimeout
+	case KindUnavailable:
+		return http.StatusServiceUnavailable
 	default:
 		return http.StatusInternalServerError
 	}

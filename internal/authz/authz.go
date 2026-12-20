@@ -109,6 +109,8 @@ const (
 	AdminUsers Action = "admin:users"
 	// AdminRoles manages roles: a server permission.
 	AdminRoles Action = "admin:roles"
+	// AdminSettings edits server-wide settings: a server permission.
+	AdminSettings Action = "admin:settings"
 )
 
 // Terminal recording actions (#441 batch 6), seeded by migration
@@ -370,6 +372,12 @@ func (a *Authorizer) Authorize(ctx context.Context, p *Principal, action Action,
 	if action == Authenticated || action == IssueToken {
 		return nil
 	}
+	return a.userAllows(ctx, p, action, res)
+}
+
+// userAllows decides for a user whose token scopes cover action: by
+// the resource's kind, server-wide or in a project.
+func (a *Authorizer) userAllows(ctx context.Context, p *Principal, action Action, res Resource) error {
 	if res.Global {
 		return a.globalAllows(ctx, p)
 	}
@@ -716,44 +724,64 @@ func (a *Authorizer) HeldPermissions(ctx context.Context, p *Principal) ([]strin
 	if p == nil || p.UserID == "" {
 		return nil, nil
 	}
-	roles := []string{string(p.Role)}
-	if p.IsGlobalAdmin() {
-		roles = []string{globalAdminRole}
-	} else {
-		projects, err := a.db.Projects().ListForUser(ctx, p.UserID, p.Role)
-		if err != nil {
-			return nil, fmt.Errorf("list projects: %w", err)
-		}
-		for _, pr := range projects {
-			r, err := a.db.Projects().MemberRole(ctx, pr.ID, p.UserID)
-			if err == nil {
-				roles = append(roles, string(r))
-			} else if !errors.Is(err, storage.ErrNotFound) {
-				return nil, fmt.Errorf("project member lookup: %w", err)
-			}
-		}
+	roles, err := a.heldRoles(ctx, p)
+	if err != nil {
+		return nil, err
 	}
 	var out []string
-	seen := map[string]bool{}
 	for _, slug := range roles {
-		if seen[slug] || slug == "" {
-			continue
-		}
-		seen[slug] = true
-		r, err := a.db.Roles().Get(ctx, slug)
-		if errors.Is(err, storage.ErrNotFound) {
-			continue
-		}
+		perms, err := a.rolePermissions(ctx, slug)
 		if err != nil {
-			return nil, fmt.Errorf("role lookup: %w", err)
+			return nil, err
 		}
-		for _, perm := range r.Permissions {
+		for _, perm := range perms {
 			if !slices.Contains(out, perm) {
 				out = append(out, perm)
 			}
 		}
 	}
 	return out, nil
+}
+
+// heldRoles lists the distinct roles p holds: the global admin role
+// alone for a global admin, else the global role and each project
+// role.
+func (a *Authorizer) heldRoles(ctx context.Context, p *Principal) ([]string, error) {
+	if p.IsGlobalAdmin() {
+		return []string{globalAdminRole}, nil
+	}
+	roles := []string{string(p.Role)}
+	projects, err := a.db.Projects().ListForUser(ctx, p.UserID, p.Role)
+	if err != nil {
+		return nil, fmt.Errorf("list projects: %w", err)
+	}
+	for _, pr := range projects {
+		r, err := a.db.Projects().MemberRole(ctx, pr.ID, p.UserID)
+		switch {
+		case errors.Is(err, storage.ErrNotFound):
+		case err != nil:
+			return nil, fmt.Errorf("project member lookup: %w", err)
+		case !slices.Contains(roles, string(r)):
+			roles = append(roles, string(r))
+		}
+	}
+	return roles, nil
+}
+
+// rolePermissions is the permissions of role slug; none for an empty
+// or unknown slug.
+func (a *Authorizer) rolePermissions(ctx context.Context, slug string) ([]string, error) {
+	if slug == "" {
+		return nil, nil
+	}
+	r, err := a.db.Roles().Get(ctx, slug)
+	if errors.Is(err, storage.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("role lookup: %w", err)
+	}
+	return r.Permissions, nil
 }
 
 // RoleHasAllOf reports whether the role userRole holds every

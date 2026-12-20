@@ -159,6 +159,17 @@ const (
 	ObjectSchedule  = "schedule"
 	ObjectSecret    = "secret"
 	ObjectRecording = "recording"
+	// ObjectEnrollmentToken is an enrollment token; the routes have
+	// always called them "pat" (the /pat-tokens URL).
+	ObjectEnrollmentToken = "pat"
+	ObjectInstallArtifact = "install artifact"
+	ObjectPreset          = "preset"
+)
+
+// Personal object kinds Scope.Personal can name: objects of one user.
+const (
+	PersonalSession = "session"
+	PersonalPAT     = "pat"
 )
 
 // objectByID looks up the object ref names and returns the project it
@@ -191,7 +202,51 @@ func (s *Service) objectByID(ctx context.Context, ref *ObjectRef) (string, any, 
 		}
 		return rec.ProjectID, rec, nil
 	}
+	return s.enrollmentObjectByID(ctx, ref)
+}
+
+// enrollmentObjectByID is objectByID for the enrollment objects.
+func (s *Service) enrollmentObjectByID(ctx context.Context, ref *ObjectRef) (string, any, error) {
+	switch ref.Kind {
+	case ObjectEnrollmentToken:
+		t, err := s.db.EnrollmentTokens().Get(ctx, ref.ID)
+		if err != nil {
+			return "", nil, lookupError(err, ref.Kind, "get pat")
+		}
+		return t.ProjectID, t, nil
+	case ObjectInstallArtifact:
+		t, err := s.db.InstallDownloadTokens().Get(ctx, ref.ID)
+		if err != nil {
+			return "", nil, lookupError(err, ref.Kind, "get install artifact")
+		}
+		return t.ProjectID, t, nil
+	case ObjectPreset:
+		p, err := s.db.EnrollmentPresets().Get(ctx, ref.ID)
+		if err != nil {
+			return "", nil, lookupError(err, ref.Kind, "get preset")
+		}
+		return p.ProjectID, p, nil
+	}
 	return "", nil, Errorf(KindInternal, "unknown object kind %q", ref.Kind)
+}
+
+// personalByID looks up a personal object and returns its owner.
+func (s *Service) personalByID(ctx context.Context, ref *ObjectRef) (string, any, error) {
+	switch ref.Kind {
+	case PersonalSession:
+		sess, err := s.db.AuthTokens().GetSession(ctx, ref.ID)
+		if err != nil {
+			return "", nil, lookupError(err, ref.Kind, "lookup")
+		}
+		return sess.UserID, sess, nil
+	case PersonalPAT:
+		t, err := s.db.AuthTokens().GetPAT(ctx, ref.ID)
+		if err != nil {
+			return "", nil, lookupError(err, ref.Kind, "get pat")
+		}
+		return t.UserID, t, nil
+	}
+	return "", nil, Errorf(KindInternal, "unknown personal object kind %q", ref.Kind)
 }
 
 // lookupError is the error of a failed object lookup: "<kind> not
