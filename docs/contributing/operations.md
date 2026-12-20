@@ -8,8 +8,12 @@ error. No adapter carries business logic, authorization or audit code
 of its own.
 
 Today the package holds `list_projects`, `list_hosts`, `get_host`,
-`list_processes`, `fs_list`, `fs_read` and `exec`. Other handlers move
-over as they are touched (#441).
+`list_processes`, `exec`, the file operations (`fs_list`, `fs_read`,
+`fs_stat`, `fs_remove`, `fs_rename`, `fs_mkdir`, `fs_chmod`, and
+`fs_download`, `fs_archive`, `fs_scan`, `fs_upload`,
+`fs_preview_token` for the streaming routes) and the transfer
+operations (`list_transfers`, `list_all_transfers`,
+`cancel_transfer`). Other handlers move over in batches (#441).
 
 ## The three steps
 
@@ -76,9 +80,22 @@ carries data read from a host (append `untrusted`).
 
 A handler parses HTTP input, builds the caller with `restCaller(c)`,
 calls `ops.RestartService.Do(ctx, caller, req)` and maps errors with
-`operations.HTTPStatus(err)` (see `writeOpJSONError` in
-`internal/api/operations_adapter.go`). Add swagger annotations and run
+`operations.HTTPStatus(err)` (see `writeOpJSONError` and
+`writeOpTextError` in `internal/api/operations_adapter.go`). The route
+carries `RequireAuth` only: no `RequireProjectRole`,
+`RequireAgentInProject` or `RequireGlobalRole`, the operation decides.
+A denial is a *refusal* (`operations.Refused(err)`) and is written as
+the JSON `{"error": ...}` body those middlewares wrote, whatever body
+the route uses for its other errors, so moving a route keeps its
+responses byte for byte. Add swagger annotations and run
 `scripts/task gen -- swagger`.
+
+Streaming routes (downloads, uploads, archives) keep their streaming
+in the handler. They call an operation that only authorizes and
+resolves the host, and returns a `HostFiles` handle: it opens agent
+streams of the kinds the operation's action allows (`files:read`:
+read, scan, archive; `files:write`: write) and no others. The handler
+never touches the agent link or storage itself.
 
 ## What the layer does for you
 
@@ -95,14 +112,26 @@ trace → audit → authorize → rate limit → run
   for MCP calls only (`AuditSpec.Reads`), so the web UI does not flood
   the log. Refused calls are recorded too.
 - **authorize**: resolves the request's `Scope` (project, host by id or
-  hostname, or all visible projects) and calls
+  hostname, a transfer of the project, a server-wide resource, or all
+  visible projects) and calls
   `authz.Authorizer.Authorize(ctx, principal, action, resource)`.
   Deny by default: an operation without an `Action` cannot be defined,
   and a chain without `authorize` cannot be built. Tokens are limited to
   their scopes, members to their project role's permissions, and a host
-  must belong to the project it is reached through.
+  or a transfer must belong to the project it is reached through
+  (ownership is authz's decision; the lookup only resolves). A
+  server-wide resource (`Scope.Global`) needs a global role holding
+  every permission of the builtin admin role. A signed preview URL is
+  an `authz.Grant`: it allows `files:read` on one project, agent and
+  path, nothing else.
 - **rate limit**: for `RateLimited` operations called from MCP (REST
-  routes keep their route middleware for now).
+  routes keep `RequireRPCRateLimit` for now).
+
+Classify every check you move: permissions, ownership ("this host or
+transfer belongs to this project") and visibility go into
+`internal/authz`; input validation and business rules stay in the
+operation; what the agent enforces itself (path limits, plugin
+capabilities) stays there as defence in depth.
 
 Actions are permission slugs from the `role_permissions` table
 (`hosts:read`, `files:read`, `hosts:exec`, ...). A new kind of action
@@ -110,6 +139,13 @@ needs a constant in `internal/authz` and, if no existing permission
 fits, a migration granting it to the right roles.
 
 ## Tests
+
+`internal/api/operations_guard_test.go` is the ratchet: it fails when a
+non-test file of `internal/api` calls storage (`storage.DB` or a
+repository) or the agent link (`core.AgentLinkService`,
+`link.Session`, `core.CallAgentRPC`) directly, unless the file is on
+its allowlist. The allowlist only shrinks: take a file off when you
+migrate it (the test tells you when it no longer needs to be there).
 
 `internal/operations/operations_test.go` checks that every registered
 operation declares an action and runs the role × operation matrix; add
