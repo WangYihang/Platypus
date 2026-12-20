@@ -3,12 +3,12 @@
 // @title           Platypus API
 // @version         1.0
 // @description     REST API for managing agent sessions, file transfer, and tunnels.
-// @description     Every endpoint except /api/v1/auth/token requires a Bearer token obtained via that endpoint.
+// @description     Authenticated endpoints take a Bearer token: a session from POST /api/v1/auth/login, or a personal access token.
 // @BasePath        /
 // @securityDefinitions.apikey BearerAuth
 // @in   header
 // @name Authorization
-// @description Value should be "Bearer <token>". Fetch a token via POST /api/v1/auth/token using the secret printed at server startup.
+// @description Value should be "Bearer <token>": a session token from POST /api/v1/auth/login, or a personal access token.
 package main
 
 import (
@@ -526,7 +526,9 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	cl.sharedTickets(auth, db)
 	auth.SetOpaqueVerifier(tokenVerifier)
 
-	authH := api.NewAuthHandler(db, tokenVerifier, auth.GetSecret())
+	auth.RefuseLegacyAfterBootstrap(db)
+	authH := api.NewAuthHandler(db, tokenVerifier, auth.GetSecret()).
+		OnBootstrapped(func() { removeBootstrapSecret(cfg) })
 	// Every user-level revocation (admin password reset, role change,
 	// user delete) clears that user's cached tokens before the
 	// response goes out (#439).

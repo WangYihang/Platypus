@@ -17,7 +17,7 @@
         "title": "Create the first admin",
         "subtitle": "Paste the first-admin secret from the server and pick admin credentials.",
         "secretLabel": "Server secret",
-        "secretHint": "Look for <code>bootstrap.secret</code> in the server's data directory (mode 0600, written on first boot). On Docker compose, the command below copies it out of the container; the button on the right copies the command. You can delete the file once the first admin is created.",
+        "secretHint": "Look for <code>bootstrap.secret</code> in the server's data directory (mode 0600, written on first boot). On Docker compose, the command below copies it out of the container; the button on the right copies the command. The server deletes the file once the first admin is created.",
         "adminUsername": "Admin username",
         "adminPassword": "Admin password",
         "submit": "Create admin"
@@ -26,6 +26,6 @@
     "welcomeToast": "Welcome to {{name}}",
     "adminCreated": {
         "title": "Admin created — welcome to Platypus",
-        "description": "Delete <mono>&lt;data-dir&gt;/bootstrap.secret</mono> on the server to keep the secret out of backups. The server also clears it on the next boot once a user exists."
+        "description": "The server has deleted <mono>&lt;data-dir&gt;/bootstrap.secret</mono>: the secret no longer opens anything. If you copied it elsewhere, delete that copy too."
     }
 }

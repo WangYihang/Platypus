@@ -97,6 +97,9 @@ type Hooks struct {
 	// revoked (TokenVerifier.Invalidate in production, so the cache
 	// drops it at once on every replica).
 	TokenRevoked func(tokenID string)
+	// Bootstrapped runs after bootstrap created the first admin (the
+	// server deletes <data-dir>/bootstrap.secret).
+	Bootstrapped func()
 }
 
 // Service holds every registered operation. Construct it with New;

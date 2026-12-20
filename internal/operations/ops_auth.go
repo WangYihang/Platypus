@@ -166,6 +166,9 @@ func (s *Service) bootstrap(ctx context.Context, c *Call, req *BootstrapRequest)
 			CreatedAt: time.Now().UTC(), CreatedBy: u.ID,
 		})
 	}
+	if s.hooks.Bootstrapped != nil {
+		s.hooks.Bootstrapped()
+	}
 	return s.issueSession(ctx, c, u)
 }
 

@@ -84,8 +84,9 @@ docker compose -f docker-compose.dev.yml up -d   # or: export COMPOSE_FILE=docke
     `/app/data/bootstrap.secret` inside the container on first boot
     (mode 0600). Read it with
     `docker compose -f docker-compose.dev.yml cp platypus-server:/app/data/bootstrap.secret - | tar -xO`,
-    use it once to create the first admin, then delete the file. After
-    bootstrap completes the secret is no longer accepted.
+    and use it once to create the first admin. The server deletes the
+    file once the first admin exists, and the secret is no longer
+    accepted.
 *   **Add Agents**: Click "Add Agent" in the UI to get a one-line
     `curl ... | sh` command, signed and pinned to the project CA, to
     deploy agents to your fleet.

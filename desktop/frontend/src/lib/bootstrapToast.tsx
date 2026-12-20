@@ -1,7 +1,6 @@
-// Shared post-bootstrap "Admin created" toast. The cleanup advice
-// (delete <data-dir>/bootstrap.secret on the server) is the security-
-// relevant part: leaving the file behind exposes the next bootstrap
-// route to anyone with read access to the data dir or its backups.
+// Shared post-bootstrap "Admin created" toast. The server deletes
+// <data-dir>/bootstrap.secret right after the first admin is created;
+// the toast says so and reminds the operator of copies made elsewhere.
 //
 // We render it sticky (no auto-dismiss) with an explicit "Got it"
 // dismiss action — the previous 8s auto-dismiss meant operators

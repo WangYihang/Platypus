@@ -21,16 +21,25 @@ const SessionHardTTL = operations.SessionHardTTL
 // verifier's cache before they answer, so other tabs lose access at
 // once.
 type AuthHandler struct {
-	ops *operations.Service
+	ops  *operations.Service
+	deps operations.Deps
 }
 
 // NewAuthHandler builds the handler. verifier is told about every
 // revoked token.
 func NewAuthHandler(db *storage.DB, verifier *TokenVerifier, bootstrapSecret string) *AuthHandler {
-	return &AuthHandler{ops: operations.New(operations.Deps{
+	deps := operations.Deps{
 		DB: db, BootstrapSecret: bootstrapSecret, LoginThrottle: newLoginThrottle(),
 		Hooks: operations.Hooks{TokenRevoked: tokenRevokedHook(verifier)},
-	})}
+	}
+	return &AuthHandler{deps: deps, ops: operations.New(deps)}
+}
+
+// OnBootstrapped runs fn once bootstrap has created the first admin.
+func (h *AuthHandler) OnBootstrapped(fn func()) *AuthHandler {
+	h.deps.Hooks.Bootstrapped = fn
+	h.ops = operations.New(h.deps)
+	return h
 }
 
 // tokenRevokedHook is the verifier's Invalidate, or nil without one.

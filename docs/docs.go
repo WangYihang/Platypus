@@ -155,7 +155,7 @@ const docTemplate = `{
         },
         "/api/v1/auth/token": {
             "post": {
-                "description": "Bootstraps a session. The returned token must be sent as ` + "`" + `Authorization: Bearer \u003ctoken\u003e` + "`" + ` on every other endpoint.",
+                "description": "First run only: exchanges the bootstrap secret for a token valid for one hour. Refused with 410 once any user exists; sign in with /api/v1/auth/login or use a personal access token instead.",
                 "consumes": [
                     "application/json"
                 ],
@@ -192,6 +192,12 @@ const docTemplate = `{
                     },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.tokenError"
+                        }
+                    },
+                    "410": {
+                        "description": "Gone",
                         "schema": {
                             "$ref": "#/definitions/internal_api.tokenError"
                         }
@@ -2798,7 +2804,7 @@ const docTemplate = `{
     },
     "securityDefinitions": {
         "BearerAuth": {
-            "description": "Value should be \"Bearer \u003ctoken\u003e\". Fetch a token via POST /api/v1/auth/token using the secret printed at server startup.",
+            "description": "Value should be \"Bearer \u003ctoken\u003e\": a session token from POST /api/v1/auth/login, or a personal access token.",
             "type": "apiKey",
             "name": "Authorization",
             "in": "header"
@@ -2813,7 +2819,7 @@ var SwaggerInfo = &swag.Spec{
 	BasePath:         "/",
 	Schemes:          []string{},
 	Title:            "Platypus API",
-	Description:      "REST API for managing agent sessions, file transfer, and tunnels.\nEvery endpoint except /api/v1/auth/token requires a Bearer token obtained via that endpoint.",
+	Description:      "REST API for managing agent sessions, file transfer, and tunnels.\nAuthenticated endpoints take a Bearer token: a session from POST /api/v1/auth/login, or a personal access token.",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 	LeftDelim:        "{{",

@@ -39,12 +39,10 @@ func logStartupDefaults(cfg *config.Options) {
 // printed there as a ready-to-open bootstrap URL. The URL carries the
 // secret in its fragment, which browsers never send to the server.
 func handleBootstrapSecret(ctx context.Context, cfg *config.Options, db *storage.DB, secret string) {
-	path := filepath.Join(cfg.DataDir, "bootstrap.secret")
+	path := bootstrapSecretPath(cfg)
 	if n, _ := db.Users().Count(ctx); n > 0 {
 		// Tidy up a leftover from an earlier first run.
-		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
-			log.L.Warn("bootstrap_secret_cleanup_failed", "path", path, "error", err.Error())
-		}
+		removeBootstrapSecret(cfg)
 		return
 	}
 	if err := os.WriteFile(path, []byte(secret+"\n"), 0o600); err != nil {
@@ -62,6 +60,22 @@ func handleBootstrapSecret(ctx context.Context, cfg *config.Options, db *storage
 	)
 	if isTerminal(os.Stderr) {
 		printBootstrapBanner(os.Stderr, cfg.ExternalAddr, secret, path)
+	}
+}
+
+// bootstrapSecretPath is where the first-run secret is written.
+func bootstrapSecretPath(cfg *config.Options) string {
+	return filepath.Join(cfg.DataDir, "bootstrap.secret")
+}
+
+// removeBootstrapSecret deletes the first-run secret file: once the
+// first admin exists it opens nothing, and it should not linger in
+// backups. Bootstrap calls it right after it succeeds; startup calls
+// it when a user already exists.
+func removeBootstrapSecret(cfg *config.Options) {
+	path := bootstrapSecretPath(cfg)
+	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+		log.L.Warn("bootstrap_secret_cleanup_failed", "path", path, "error", err.Error())
 	}
 }
 

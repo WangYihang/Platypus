@@ -3,24 +3,42 @@ package api
 import (
 	"context"
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/hex"
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/authn"
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
+// LegacyTokenTTL is how long a token from the legacy single-secret
+// exchange (/api/v1/auth/token) stays valid.
+const LegacyTokenTTL = time.Hour
+
 // Auth manages Bearer Token authentication for the API.
+//
+// The legacy single-secret path (/api/v1/auth/token) exchanges the
+// first-run bootstrap secret for a short-lived token. It only works
+// while no user exists: once the first admin is created, the exchange
+// is refused and the tokens it issued stop working.
 type Auth struct {
-	mu        sync.RWMutex
-	tokens    map[string]bool // valid tokens (legacy single-secret path)
-	secret    string          // server secret for obtaining tokens
-	wsTickets authn.Tickets   // short-lived one-shot tickets for WS auth
+	mu     sync.RWMutex
+	tokens map[string]time.Time // legacy single-secret tokens and their expiry
+	secret string               // server secret for obtaining tokens
+	// usersExist reports whether any user exists; nil reads as none.
+	// Once it answers true, bootstrapped caches that.
+	usersExist   func(ctx context.Context) bool
+	bootstrapped atomic.Bool
+	now          func() time.Time
+	wsTickets    authn.Tickets // short-lived one-shot tickets for WS auth
 	// opaqueVerifier, if set, lets Middleware also accept opaque
 	// session tokens alongside the legacy single-secret path.
 	// Wired by main.go after the verifier is constructed so that
@@ -34,11 +52,41 @@ type Auth struct {
 func NewAuth() *Auth {
 	secret := generateRandomHex(32)
 	a := &Auth{
-		tokens:    make(map[string]bool),
+		tokens:    make(map[string]time.Time),
 		secret:    secret,
 		wsTickets: authn.NewMemoryTickets(),
+		now:       time.Now,
 	}
 	return a
+}
+
+// RefuseLegacyAfterBootstrap ends the legacy single-secret path once
+// db holds a user: the exchange is refused and its tokens stop
+// working.
+func (a *Auth) RefuseLegacyAfterBootstrap(db *storage.DB) {
+	info := operations.New(operations.Deps{DB: db}).AuthInfo
+	a.usersExist = func(ctx context.Context) bool {
+		res, err := info.Do(ctx, &operations.Caller{Origin: operations.OriginREST}, &operations.AuthInfoRequest{})
+		// A failed lookup refuses: the legacy path is never needed
+		// badly enough to fail open.
+		return err != nil || res.AdminBootstrapped
+	}
+}
+
+// legacyClosed reports whether the legacy single-secret path has
+// ended (a user exists).
+func (a *Auth) legacyClosed(ctx context.Context) bool {
+	if a.bootstrapped.Load() {
+		return true
+	}
+	if a.usersExist == nil || !a.usersExist(ctx) {
+		return false
+	}
+	a.bootstrapped.Store(true)
+	a.mu.Lock()
+	clear(a.tokens)
+	a.mu.Unlock()
+	return true
 }
 
 // IssueWSTicket mints a short-lived, one-shot ticket for WebSocket auth.
@@ -69,7 +117,7 @@ func (a *Auth) ConsumeWSTicketPrincipal(t string) (*Principal, bool) {
 // ok reports a valid token; p is its principal, nil for the legacy
 // single-secret token.
 func (a *Auth) bearerPrincipal(ctx context.Context, token string) (p *Principal, ok bool) {
-	if a.ValidateToken(token) {
+	if a.validateLegacy(ctx, token) {
 		return nil, true
 	}
 	if a.opaqueVerifier == nil {
@@ -108,20 +156,35 @@ func (a *Auth) SetOpaqueVerifier(v *TokenVerifier) {
 	v.OnInvalidateUser(a.wsTickets.ForgetUser)
 }
 
-// CreateToken generates a new bearer token and registers it.
+// CreateToken generates a new bearer token, valid for LegacyTokenTTL,
+// and registers it.
 func (a *Auth) CreateToken() string {
 	token := generateRandomHex(32)
+	now := a.now()
 	a.mu.Lock()
-	a.tokens[token] = true
+	for t, exp := range a.tokens {
+		if !now.Before(exp) {
+			delete(a.tokens, t)
+		}
+	}
+	a.tokens[token] = now.Add(LegacyTokenTTL)
 	a.mu.Unlock()
 	return token
 }
 
-// ValidateToken checks if a token is valid.
+// ValidateToken checks if a token is a live legacy token. It does not
+// know whether a user exists yet; requests go through validateLegacy.
 func (a *Auth) ValidateToken(token string) bool {
 	a.mu.RLock()
-	defer a.mu.RUnlock()
-	return a.tokens[token]
+	exp, ok := a.tokens[token]
+	a.mu.RUnlock()
+	return ok && a.now().Before(exp)
+}
+
+// validateLegacy is ValidateToken that also refuses once a user
+// exists. The user count is only read for a token that is in the map.
+func (a *Auth) validateLegacy(ctx context.Context, token string) bool {
+	return a.ValidateToken(token) && !a.legacyClosed(ctx)
 }
 
 // tokenRequest is the POST body for /api/v1/auth/token.
@@ -140,10 +203,12 @@ type tokenError struct {
 	Error string `json:"error"`
 }
 
-// TokenEndpoint exchanges the server secret for a Bearer token.
+// TokenEndpoint exchanges the server secret for a Bearer token, valid
+// for an hour. It only answers while no user exists (first run); after
+// that it is refused with 410 Gone: sign in instead.
 //
 // @Summary     Exchange secret for token
-// @Description Bootstraps a session. The returned token must be sent as `Authorization: Bearer <token>` on every other endpoint.
+// @Description First run only: exchanges the bootstrap secret for a token valid for one hour. Refused with 410 once any user exists; sign in with /api/v1/auth/login or use a personal access token instead.
 // @Tags        auth
 // @Accept      json
 // @Produce     json
@@ -151,6 +216,7 @@ type tokenError struct {
 // @Success     200  {object}  tokenResponse
 // @Failure     400  {object}  tokenError
 // @Failure     401  {object}  tokenError
+// @Failure     410  {object}  tokenError
 // @Router      /api/v1/auth/token [post]
 func (a *Auth) TokenEndpoint() gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -161,7 +227,11 @@ func (a *Auth) TokenEndpoint() gin.HandlerFunc {
 			c.JSON(http.StatusBadRequest, tokenError{Error: "invalid request"})
 			return
 		}
-		if req.Secret != a.secret {
+		if a.legacyClosed(c.Request.Context()) {
+			c.JSON(http.StatusGone, tokenError{Error: "the bootstrap secret no longer signs in: sign in with a user account or a personal access token"})
+			return
+		}
+		if subtle.ConstantTimeCompare([]byte(req.Secret), []byte(a.secret)) != 1 {
 			c.JSON(http.StatusUnauthorized, tokenError{Error: "invalid secret"})
 			return
 		}
@@ -186,7 +256,7 @@ func (a *Auth) Middleware() gin.HandlerFunc {
 			return
 		}
 
-		if a.ValidateToken(parts[1]) {
+		if a.validateLegacy(c.Request.Context(), parts[1]) {
 			c.Next()
 			return
 		}
