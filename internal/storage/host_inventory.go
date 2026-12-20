@@ -381,15 +381,18 @@ func (r *CommandHistoryRepo) page(ctx context.Context, where string, args []any,
 	}
 	offset = max(offset, 0)
 	pageArgs := append(append([]any{}, args...), limit, offset)
-	rows, err := r.db.QueryContext(ctx, `
-		SELECT id, host_id, project_id, username, shell, source_path,
+	// where is built by List and CommandHistorySearch.where from literal
+	// fragments; every value is bound through args.
+	//nolint:gosec // G202: literal fragments, values bound via args
+	q := `SELECT id, host_id, project_id, username, shell, source_path,
 		       entry_index, line_no, occurred_at_unix, command,
 		       command_hash, first_seen_at_unix, last_seen_at_unix
 		  FROM host_command_history
-		 WHERE `+where+`
+		 WHERE ` + where + `
 		 ORDER BY occurred_at_unix DESC, first_seen_at_unix DESC,
 		          entry_index DESC, id DESC
-		 LIMIT ? OFFSET ?`, pageArgs...)
+		 LIMIT ? OFFSET ?`
+	rows, err := r.db.QueryContext(ctx, q, pageArgs...)
 	if err != nil {
 		return nil, fmt.Errorf("host_command_history: list: %w", err)
 	}
