@@ -3,6 +3,7 @@ package operations
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -309,5 +310,39 @@ func TestInventoryStatusAndCollectSwitches(t *testing.T) {
 	res, _ = f.svc.GetInventoryStatus.Do(ctx, admin, &InventoryStatusRequest{HostTarget: target})
 	if res.ScheduleIntervalSeconds != 0 || res.Kinds[0].NextRunUnix != 0 {
 		t.Fatalf("scheduling off = %+v", res)
+	}
+}
+
+func TestInventoryHeldBackCollector(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	if _, err := f.db.PluginInstallBlocks().Record(ctx, storage.PluginInstallBlock{
+		AgentID: f.dbA.AgentID, PluginID: inventory.HistoryPluginID, Version: "1.0.0",
+		Reason: "needs agent upgrade: missing host_fs_listdir_page", Missing: []string{"host_fs_listdir_page"},
+		Source: storage.BlockSourceReconcile,
+	}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	res, err := f.svc.GetInventoryStatus.Do(ctx, f.callers["viewer"], &InventoryStatusRequest{HostTarget: HostTarget{Host: f.dbA.ID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	env, hist := res.Kinds[0], res.Kinds[1]
+	if env.HeldBack != nil || env.PluginID != inventory.EnvPluginID {
+		t.Fatalf("env = %+v", env)
+	}
+	if hist.HeldBack == nil || !hist.HeldBack.NeedsAgentUpgrade || hist.HeldBack.Version != "1.0.0" ||
+		hist.NextRunUnix != 0 || hist.PluginID != inventory.HistoryPluginID {
+		t.Fatalf("history = %+v (held %+v)", hist, hist.HeldBack)
+	}
+	// A refresh that finds the collector missing says why.
+	c := &Call{Host: f.dbA}
+	err = f.svc.collectFailure(ctx, c, storage.InventoryKindHistory, errors.New("plugin_not_installed: "+inventory.HistoryPluginID))
+	if KindOf(err) != KindConflict || !strings.Contains(err.Error(), "needs agent upgrade") || !strings.Contains(err.Error(), "upgrade the agent") {
+		t.Fatalf("held back refresh error = %v", err)
+	}
+	err = f.svc.collectFailure(ctx, c, storage.InventoryKindEnv, errors.New("plugin_not_installed: "+inventory.EnvPluginID))
+	if KindOf(err) != KindConflict || strings.Contains(err.Error(), "upgrade") {
+		t.Fatalf("plain missing plugin error = %v", err)
 	}
 }

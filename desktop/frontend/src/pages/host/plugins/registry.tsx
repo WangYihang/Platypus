@@ -136,6 +136,16 @@ export function entryRequiredPluginIDs(
     return entry.requiredPluginIDs ?? [entry.pluginID];
 }
 
+/**
+ * Titles of the host views that need pluginID (#463): what stops
+ * working when the plugin is missing or held back.
+ */
+export function viewsNeedingPlugin(pluginID: string): string[] {
+    return PLUGIN_UI_REGISTRY.filter((e) => entryRequiredPluginIDs(e).includes(pluginID)).map(
+        (e) => e.title,
+    );
+}
+
 /** Resolves the URL activity slug for an entry. */
 export function entryActivityKey(entry: PluginUIEntry): string {
     return entry.activityKey ?? pluginActivityKey(entry.pluginID);

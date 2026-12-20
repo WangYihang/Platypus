@@ -2,10 +2,12 @@ package operations
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/inventory"
+	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -42,8 +44,23 @@ type InventoryKindStatus struct {
 	ConsecutiveFailures int    `json:"consecutive_failures"`
 	// NextRunUnix is when the scheduler next collects this kind while
 	// the host stays online; 0 when it is not scheduled (scheduling
-	// off, kind off by policy).
+	// off, kind off by policy, collector held back).
 	NextRunUnix int64 `json:"next_run_unix"`
+	// PluginID is the system plugin that collects this kind.
+	PluginID string `json:"plugin_id"`
+	// HeldBack is set when the server does not install the collector
+	// on this agent because the agent is too old to run it (#463).
+	HeldBack *PluginHold `json:"held_back,omitempty"`
+}
+
+// PluginHold is a plugin build the server holds back from an agent.
+type PluginHold struct {
+	Version string `json:"version"`
+	// Reason, e.g. "needs agent upgrade: missing host_fs_listdir_page".
+	Reason  string   `json:"reason"`
+	Missing []string `json:"missing"`
+	// NeedsAgentUpgrade: upgrading the agent resolves it.
+	NeedsAgentUpgrade bool `json:"needs_agent_upgrade"`
 }
 
 func (s *Service) registerInventoryStatus() {
@@ -62,6 +79,10 @@ func (s *Service) getInventoryStatus(ctx context.Context, c *Call, _ *InventoryS
 	if err != nil {
 		return nil, &Error{Kind: KindInternal, Msg: "load inventory status", Err: err}
 	}
+	held, err := inventory.HeldBack(ctx, s.db, c.Host.AgentID)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "load plugin install blocks", Err: err}
+	}
 	now := time.Now().UTC()
 	interval := settings.New(s.db, nil).InventoryScheduleInterval()
 	out := &InventoryStatusResult{
@@ -70,7 +91,12 @@ func (s *Service) getInventoryStatus(ctx context.Context, c *Call, _ *InventoryS
 		Kinds: make([]InventoryKindStatus, 0, len(inventory.Kinds)),
 	}
 	for _, kind := range inventory.Kinds {
-		out.Kinds = append(out.Kinds, kindStatus(c.Host.ID, kind, pol, statuses[kind], interval, now.Unix()))
+		ks := kindStatus(c.Host.ID, kind, pol, statuses[kind], interval, now.Unix())
+		if b := held[ks.PluginID]; b != nil {
+			ks.HeldBack = pluginHold(b)
+			ks.NextRunUnix = 0
+		}
+		out.Kinds = append(out.Kinds, ks)
 	}
 	return out, nil
 }
@@ -78,7 +104,7 @@ func (s *Service) getInventoryStatus(ctx context.Context, c *Call, _ *InventoryS
 func kindStatus(
 	hostID, kind string, pol *storage.InventoryPolicy, st *storage.InventoryStatus, interval time.Duration, nowUnix int64,
 ) InventoryKindStatus {
-	ks := InventoryKindStatus{Kind: kind, AutoCollect: pol.AutoCollects(kind)}
+	ks := InventoryKindStatus{Kind: kind, AutoCollect: pol.AutoCollects(kind), PluginID: inventory.PluginFor(kind)}
 	if st != nil {
 		ks.LastAttemptUnix, ks.LastSuccessUnix = st.LastAttemptUnix, st.LastSuccessUnix
 		ks.LastError, ks.LastTrigger, ks.ConsecutiveFailures = st.LastError, st.LastTrigger, st.ConsecutiveFailures
@@ -87,4 +113,15 @@ func kindStatus(
 		ks.NextRunUnix = max(inventory.NextRun(st, hostID, kind, interval), nowUnix)
 	}
 	return ks
+}
+
+func pluginHold(b *storage.PluginInstallBlock) *PluginHold {
+	missing := b.Missing
+	if missing == nil {
+		missing = []string{}
+	}
+	return &PluginHold{
+		Version: b.Version, Reason: b.Reason, Missing: missing,
+		NeedsAgentUpgrade: strings.HasPrefix(b.Reason, plugincompat.NeedsUpgradePrefix),
+	}
 }

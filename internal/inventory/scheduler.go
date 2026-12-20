@@ -132,9 +132,16 @@ func (s *Scheduler) dueKinds(ctx context.Context, host *storage.Host, nowUnix in
 	if err != nil {
 		return nil
 	}
+	// A collector held back from an old agent cannot run until the
+	// agent is upgraded; it reconnects then and collects on connect.
+	held, err := HeldBack(ctx, s.db, host.AgentID)
+	if err != nil {
+		return nil
+	}
 	var due []string
 	for _, kind := range Kinds {
-		if pol.AutoCollects(kind) && NextRun(statuses[kind], host.ID, kind, interval) <= nowUnix {
+		if pol.AutoCollects(kind) && held[PluginFor(kind)] == nil &&
+			NextRun(statuses[kind], host.ID, kind, interval) <= nowUnix {
 			due = append(due, kind)
 		}
 	}

@@ -96,6 +96,27 @@ the last error and its trigger (`connect`, `manual`, `schedule`), the
 consecutive failures and the next scheduled run; the Environment and
 History tabs show it.
 
+## Older agents
+
+The collectors (`com.platypus.sys-env-linux`,
+`com.platypus.sys-command-history-linux`) call `host_fs_listdir_page`,
+which agents built before it existed do not register. The server then
+holds the plugin back instead of installing it (see the agent's
+`GET /api/v1/projects/{pid}/agents/{agent_id}/plugin_compat`), logging
+the refusal once per plugin version. For such a host:
+
+- the inventory status (`held_back` on the kind: version, reason,
+  missing host functions, `needs_agent_upgrade`) and a refused
+  *Collect now* (`409`, "... is held back from this agent: needs
+  agent upgrade: missing host_fs_listdir_page; upgrade the agent")
+  say why;
+- the Environment and History tabs show the reason with an *Upgrade*
+  button (the agent self-upgrade from the server's distributor), and
+  the Plugins tab names the views a held-back plugin breaks;
+- the scheduler skips the kind until the agent is upgraded; the
+  upgraded agent reconnects, gets the plugin and is collected on
+  connect.
+
 ## Storage lifecycle
 
 The server keeps one environment snapshot per host, the latest. A

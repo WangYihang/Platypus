@@ -210,6 +210,19 @@ func collectErr(err error) error {
 	return &Error{Kind: KindUpstream, Msg: err.Error(), Err: err}
 }
 
+// collectFailure is collectErr, except that a missing collector the
+// server holds back from an old agent says so and what to do (#463).
+func (s *Service) collectFailure(ctx context.Context, c *Call, kind string, err error) error {
+	if !inventory.PluginUnavailable(err) {
+		return collectErr(err)
+	}
+	held, herr := inventory.HeldBack(ctx, s.db, c.Host.AgentID)
+	if b := held[inventory.PluginFor(kind)]; herr == nil && b != nil {
+		return &Error{Kind: KindConflict, Msg: inventory.HeldBackError(b).Error(), Err: err}
+	}
+	return collectErr(err)
+}
+
 func (s *Service) refreshHostEnvironment(ctx context.Context, c *Call, _ *RefreshRequest) (*HostEnvironmentResult, error) {
 	if err := s.collectTarget(ctx, c); err != nil {
 		return nil, err
@@ -218,7 +231,7 @@ func (s *Service) refreshHostEnvironment(ctx context.Context, c *Call, _ *Refres
 	defer cancel()
 	snap, err := inventory.RefreshEnvironment(cctx, s.links, s.db, c.Host, storage.InventoryTriggerManual)
 	if err != nil {
-		return nil, collectErr(err)
+		return nil, s.collectFailure(ctx, c, storage.InventoryKindEnv, err)
 	}
 	c.setMeta("processes", snap.ProcessCount)
 	c.setMeta("files", snap.FileCount)
@@ -265,7 +278,7 @@ func (s *Service) refreshCommandHistory(ctx context.Context, c *Call, _ *Refresh
 	defer cancel()
 	n, err := inventory.RefreshCommandHistory(cctx, s.links, s.db, c.Host, storage.InventoryTriggerManual)
 	if err != nil {
-		return nil, collectErr(err)
+		return nil, s.collectFailure(ctx, c, storage.InventoryKindHistory, err)
 	}
 	c.setMeta("recorded", n)
 	return &RefreshHistoryResult{Recorded: n}, nil

@@ -6,9 +6,22 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { palette, space } from "../../../../layout/theme";
-import { getInventoryStatus, type InventoryKind, type InventoryKindStatus } from "../../../../lib/api";
+import {
+    getInventoryStatus,
+    type InventoryKind,
+    type InventoryKindStatus,
+    type PluginHold,
+} from "../../../../lib/api";
 import { qk } from "../../../../lib/queryKeys";
 import { fromNow } from "../../../../lib/time";
+
+import { useHostContext } from "../../HostContext";
+import AgentUpgradeNotice from "./AgentUpgradeNotice";
+
+const FEATURES: Record<InventoryKind, string> = {
+    environment: "Environment",
+    command_history: "Command history",
+};
 
 const TRIGGERS: Record<string, string> = {
     connect: "on connect",
@@ -73,6 +86,17 @@ export default function CollectionStatus({
     const { data } = useInventoryStatus(projectID, hostID, active);
     const st = data?.kinds.find((k) => k.kind === kind);
     if (!data || !st) return null;
+    if (st.held_back) {
+        return (
+            <HeldBackCollector
+                feature={FEATURES[kind]}
+                pluginID={st.plugin_id ?? kind}
+                hold={st.held_back}
+                projectID={projectID}
+                hostID={hostID}
+            />
+        );
+    }
     const parts = statusParts(st, data.schedule_interval_seconds, data.online);
     return (
         <div
@@ -95,4 +119,16 @@ export default function CollectionStatus({
             )}
         </div>
     );
+}
+
+// HeldBackCollector is the upgrade notice for this host's agent.
+function HeldBackCollector(props: {
+    feature: string;
+    pluginID: string;
+    hold: PluginHold;
+    projectID: string;
+    hostID: string;
+}) {
+    const { host } = useHostContext();
+    return <AgentUpgradeNotice {...props} agentID={host?.agent_id} agentVersion={host?.build_version} />;
 }

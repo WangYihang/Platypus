@@ -601,15 +601,15 @@ export default function EnvActivity({ projectID, active }: PluginUIProps) {
     if (!snapshot) {
         return (
             <div style={{ display: "flex", flexDirection: "column", gap: space[3] }}>
-                <EnvActivityEmpty
-                    onRefresh={() => data.refresh.mutate()}
-                    pending={data.refresh.isPending}
-                />
                 <CollectionStatus
                     projectID={projectID}
                     hostID={hostID}
                     kind="environment"
                     active={active}
+                />
+                <EnvActivityEmpty
+                    onRefresh={() => data.refresh.mutate()}
+                    pending={data.refresh.isPending}
                 />
             </div>
         );

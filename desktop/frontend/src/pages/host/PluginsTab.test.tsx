@@ -159,6 +159,28 @@ describe("<PluginsTab>", () => {
         expect(mocked.getPluginCompat).toHaveBeenCalledWith("proj1", "agent-a1");
     });
 
+    it("names the views a held-back plugin breaks and how to fix it", async () => {
+        mocked.listPlugins.mockResolvedValueOnce([]);
+        mocked.getPluginCompat.mockResolvedValue({
+            agent_support: { legacy: true, host_functions: ["host_log"], features: [] },
+            blocks: [
+                {
+                    plugin_id: "com.platypus.sys-env-linux",
+                    version: "1.1.0",
+                    reason: "needs agent upgrade: missing host_fs_listdir_page",
+                    missing: ["host_fs_listdir_page"],
+                    source: "reconcile",
+                    created_at_ms: 1,
+                    updated_at_ms: 1,
+                },
+            ],
+        });
+        renderTab();
+        const row = await screen.findByTestId("held-back-com.platypus.sys-env-linux");
+        expect(row).toHaveTextContent("Affects: Environment.");
+        expect(row).toHaveTextContent("Upgrade the agent");
+    });
+
     it("shows no held-back notice when nothing is blocked", async () => {
         mocked.listPlugins.mockResolvedValueOnce([
             {

@@ -467,6 +467,20 @@ export interface InventoryKindStatus {
     consecutive_failures: number;
     /** Next scheduled collection while the host is online; 0 when not scheduled. */
     next_run_unix: number;
+    /** The system plugin that collects this kind. */
+    plugin_id?: string;
+    /** Set when the server holds the collector back from this agent (#463). */
+    held_back?: PluginHold;
+}
+
+/** A plugin build the server does not install on an agent too old to run it. */
+export interface PluginHold {
+    version: string;
+    /** e.g. "needs agent upgrade: missing host_fs_listdir_page". */
+    reason: string;
+    missing: string[];
+    /** Upgrading the agent resolves it. */
+    needs_agent_upgrade: boolean;
 }
 
 export interface InventoryStatus {

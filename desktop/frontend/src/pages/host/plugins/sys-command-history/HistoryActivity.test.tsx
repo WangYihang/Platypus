@@ -137,4 +137,39 @@ describe("<HistoryActivity>", () => {
             screen.getByText(/failed \(2 times in a row\): plugin_not_installed/),
         ).toBeInTheDocument();
     });
+
+    it("explains a collector held back from an old agent", async () => {
+        vi.mocked(listHostCommandHistory).mockResolvedValue({
+            entries: [],
+            total: 0,
+            limit: 1000,
+            offset: 0,
+        });
+        vi.mocked(getInventoryStatus).mockResolvedValue({
+            host_id: "hid-1",
+            online: true,
+            schedule_interval_seconds: 86400,
+            policy_mode: "full",
+            kinds: [
+                {
+                    kind: "command_history",
+                    auto_collect: true,
+                    last_attempt_unix: 0,
+                    last_success_unix: 0,
+                    consecutive_failures: 0,
+                    next_run_unix: 0,
+                    plugin_id: "com.platypus.sys-command-history-linux",
+                    held_back: {
+                        version: "1.0.0",
+                        reason: "needs agent upgrade: missing host_fs_listdir_page",
+                        missing: ["host_fs_listdir_page"],
+                        needs_agent_upgrade: true,
+                    },
+                },
+            ],
+        });
+        renderActivity();
+        expect(await screen.findByText("Command history needs a newer agent")).toBeInTheDocument();
+        expect(screen.getByRole("alert")).toHaveTextContent("missing host_fs_listdir_page");
+    });
 });

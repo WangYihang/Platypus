@@ -51,6 +51,7 @@ import {
 
 import PluginLogsDrawer from "./plugins/PluginLogsDrawer";
 import InstallFromMarketplaceDialog from "./plugins/InstallFromMarketplaceDialog";
+import { viewsNeedingPlugin } from "./plugins/registry";
 
 interface Props {
     projectID: string;
@@ -462,6 +463,16 @@ export default function PluginsTab({
  * version on this agent, e.g. "v2.0.3 held back: needs agent upgrade:
  * missing host_fs_listdir_page".
  */
+/** What a held-back plugin breaks and how to fix it (#463). */
+function heldBackHint(block: PluginInstallBlock): string {
+    const views = viewsNeedingPlugin(block.plugin_id);
+    const affects = views.length > 0 ? ` Affects: ${views.join(", ")}.` : "";
+    const fix = block.reason.startsWith("needs agent upgrade")
+        ? " Upgrade the agent (Info tab, build version) to install it."
+        : "";
+    return `.${affects}${fix}`;
+}
+
 function HeldBackNotice({ block }: { block: PluginInstallBlock }) {
     return (
         <div
@@ -480,6 +491,7 @@ function HeldBackNotice({ block }: { block: PluginInstallBlock }) {
             <AlertTriangle className="size-3.5 shrink-0" style={{ marginTop: 2 }} />
             <span>
                 v{block.version} held back: {block.reason}
+                {heldBackHint(block)}
             </span>
         </div>
     );
