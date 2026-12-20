@@ -69,8 +69,8 @@ func newFleetTestEnvWith(t *testing.T, db *storage.DB, svc *core.AgentLinkServic
 		viewerTok:   mintSessionForTest(t, db, viewer),
 	}
 	e.h = NewFleetUpgradesHandler(db, svc)
-	e.h.latestVersion = func(context.Context) string { return latest }
-	e.h.record = func(in activity.Input) {
+	e.h.upg.LatestVersion = func(context.Context) string { return latest }
+	e.h.upg.Record = func(in activity.Input) {
 		e.actMu.Lock()
 		defer e.actMu.Unlock()
 		e.activities = append(e.activities, in)
@@ -251,7 +251,7 @@ const needsUpgrade = plugincompat.NeedsUpgradePrefix + "missing host_fs_listdir_
 func TestFleetUpgradeSummary_CachesLatestVersion(t *testing.T) {
 	e := newFleetTestEnv(t, "")
 	reads := 0
-	e.h.latestVersion = func(context.Context) string { reads++; return "1.6.0" }
+	e.h.upg.LatestVersion = func(context.Context) string { reads++; return "1.6.0" }
 	for i := 0; i < 3; i++ {
 		if s := e.summary(t); s.LatestAgentVersion != "1.6.0" {
 			t.Fatalf("summary %d: latest = %q", i, s.LatestAgentVersion)
@@ -314,8 +314,8 @@ func TestFleetUpgradeSummary_Aggregates(t *testing.T) {
 
 	// Without a published build nothing is "outdated"; blocks still count.
 	// (A fresh cache: the summary keeps the version for latestVersionTTL.)
-	e.h.latestVersion = func(context.Context) string { return "" }
-	e.h.versionCache = newVersionCache(latestVersionTTL)
+	e.h.upg.LatestVersion = func(context.Context) string { return "" }
+	e.h.upg.ResetVersionCache()
 	if s := e.summary(t); s.AffectedHosts != 2 || s.OutdatedHosts != 0 {
 		t.Fatalf("no distributor: %+v", s)
 	}
@@ -357,7 +357,7 @@ func TestAgentVersionOlder(t *testing.T) {
 // its turn, and each one is audited like a single-host upgrade.
 func TestFleetBulkUpgrade_ConcurrencyLimit(t *testing.T) {
 	e := newFleetTestEnv(t, "1.6.0")
-	e.h.maxConcurrency = 2
+	e.h.upg.MaxConcurrency = 2
 	var (
 		active, peak, started atomic.Int32
 		release               = make(chan struct{})

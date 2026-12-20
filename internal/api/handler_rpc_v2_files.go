@@ -19,18 +19,16 @@ import (
 // routes carry authentication only (#441).
 
 // registerV2FileRPCRoutes mounts the file RPC routes on base, which
-// carries RequireAuth. The mutations keep the per-principal RPC rate
-// limit (RBAC.RequireRPCRateLimit).
-func registerV2FileRPCRoutes(base *gin.RouterGroup, ops *operations.Service, rbac *RBAC) {
+// carries RequireAuth. The mutations draw on the per-principal RPC
+// rate limit inside their operations, after authorization: a denied
+// caller gets 403 and is not charged.
+func registerV2FileRPCRoutes(base *gin.RouterGroup, ops *operations.Service) {
 	base.GET("/fs/list", logRPCHandler("list_dir", v2RPCListDir(ops)))
 	base.GET("/fs/stat", logRPCHandler("stat", v2RPCStat(ops)))
-
-	mutations := base.Group("")
-	mutations.Use(rbac.RequireRPCRateLimit())
-	mutations.DELETE("/fs/remove", logRPCHandler("delete", v2RPCDelete(ops)))
-	mutations.POST("/fs/rename", logRPCHandler("rename", v2RPCRename(ops)))
-	mutations.POST("/fs/mkdir", logRPCHandler("mkdir", v2RPCMkdir(ops)))
-	mutations.PATCH("/fs/mode", logRPCHandler("chmod", v2RPCChmod(ops)))
+	base.DELETE("/fs/remove", logRPCHandler("delete", v2RPCDelete(ops)))
+	base.POST("/fs/rename", logRPCHandler("rename", v2RPCRename(ops)))
+	base.POST("/fs/mkdir", logRPCHandler("mkdir", v2RPCMkdir(ops)))
+	base.PATCH("/fs/mode", logRPCHandler("chmod", v2RPCChmod(ops)))
 }
 
 // The list_dir limits and error prefixes live with the fs_list

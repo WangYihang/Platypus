@@ -446,7 +446,7 @@
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/internal_api.bulkUpgradeRequest"
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.StartUpgradeBatchRequest"
                         }
                     }
                 ],
@@ -454,7 +454,7 @@
                     "202": {
                         "description": "Accepted",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.upgradeBatchJSON"
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.UpgradeBatch"
                         }
                     },
                     "400": {
@@ -506,7 +506,7 @@
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.fleetUpgradeSummaryJSON"
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.UpgradeSummary"
                         }
                     }
                 }
@@ -546,7 +546,7 @@
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.upgradeBatchJSON"
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.UpgradeBatch"
                         }
                     },
                     "404": {
@@ -1699,6 +1699,234 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.HeldBackPlugin": {
+            "type": "object",
+            "properties": {
+                "hosts": {
+                    "type": "integer"
+                },
+                "plugin_id": {
+                    "type": "string"
+                },
+                "reasons": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.PluginInstallBlock": {
+            "type": "object",
+            "properties": {
+                "created_at_ms": {
+                    "type": "integer"
+                },
+                "missing": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "plugin_id": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "updated_at_ms": {
+                    "type": "integer"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.StartUpgradeBatchRequest": {
+            "type": "object",
+            "properties": {
+                "agent_ids": {
+                    "description": "AgentIDs to upgrade. Ignored when AllAffected is set.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "all_affected": {
+                    "description": "AllAffected upgrades every host the summary lists.",
+                    "type": "boolean"
+                },
+                "channel": {
+                    "type": "string"
+                },
+                "max_concurrency": {
+                    "description": "MaxConcurrency lowers the server's cap; 0 keeps it.",
+                    "type": "integer"
+                },
+                "target_version": {
+                    "description": "TargetVersion / Channel as for one agent.",
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.UpgradeBatch": {
+            "type": "object",
+            "properties": {
+                "channel": {
+                    "type": "string"
+                },
+                "created_at_ms": {
+                    "type": "integer"
+                },
+                "done": {
+                    "type": "boolean"
+                },
+                "finished_at_ms": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.UpgradeBatchItem"
+                    }
+                },
+                "max_concurrency": {
+                    "type": "integer"
+                },
+                "project_id": {
+                    "type": "string"
+                },
+                "target_version": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.UpgradeBatchItem": {
+            "type": "object",
+            "properties": {
+                "agent_id": {
+                    "type": "string"
+                },
+                "bytes_done": {
+                    "type": "integer"
+                },
+                "bytes_total": {
+                    "type": "integer"
+                },
+                "error_code": {
+                    "type": "string"
+                },
+                "error_message": {
+                    "type": "string"
+                },
+                "finished_at_ms": {
+                    "type": "integer"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "hostname": {
+                    "type": "string"
+                },
+                "phase": {
+                    "type": "string"
+                },
+                "resolved_version": {
+                    "type": "string"
+                },
+                "started_at_ms": {
+                    "type": "integer"
+                },
+                "state": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.UpgradeSummary": {
+            "type": "object",
+            "properties": {
+                "affected_hosts": {
+                    "description": "AffectedHosts = hosts listed below: held back or outdated.",
+                    "type": "integer"
+                },
+                "held_back_hosts": {
+                    "type": "integer"
+                },
+                "held_back_plugin_count": {
+                    "description": "HeldBackPluginCount is the number of distinct plugins held back\non at least one host for want of an agent upgrade.",
+                    "type": "integer"
+                },
+                "held_back_plugins": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HeldBackPlugin"
+                    }
+                },
+                "hosts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.UpgradeSummaryHost"
+                    }
+                },
+                "latest_agent_version": {
+                    "description": "LatestAgentVersion is the distributor's current agent build; \"\"\nwhen none is published (then no host counts as outdated).",
+                    "type": "string"
+                },
+                "online_affected_hosts": {
+                    "type": "integer"
+                },
+                "outdated_hosts": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.UpgradeSummaryHost": {
+            "type": "object",
+            "properties": {
+                "agent_id": {
+                    "type": "string"
+                },
+                "blocks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PluginInstallBlock"
+                    }
+                },
+                "build_version": {
+                    "type": "string"
+                },
+                "held_back": {
+                    "description": "HeldBack: at least one plugin version waits for an agent\nupgrade on this host.",
+                    "type": "boolean"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "hostname": {
+                    "type": "string"
+                },
+                "legacy_agent": {
+                    "description": "LegacyAgent: the agent never advertised what it can run (built\nbefore #406).",
+                    "type": "boolean"
+                },
+                "online": {
+                    "type": "boolean"
+                },
+                "outdated": {
+                    "description": "Outdated: build_version is older than LatestAgentVersion.",
+                    "type": "boolean"
+                }
+            }
+        },
         "internal_api.BulkExecRequest": {
             "type": "object",
             "properties": {
@@ -2163,129 +2391,6 @@
                 }
             }
         },
-        "internal_api.bulkUpgradeRequest": {
-            "type": "object",
-            "properties": {
-                "agent_ids": {
-                    "description": "AgentIDs to upgrade. Ignored when AllAffected is set.",
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "all_affected": {
-                    "description": "AllAffected upgrades every host the summary lists.",
-                    "type": "boolean"
-                },
-                "channel": {
-                    "type": "string"
-                },
-                "max_concurrency": {
-                    "description": "MaxConcurrency lowers the server's cap; 0 keeps it.",
-                    "type": "integer"
-                },
-                "target_version": {
-                    "description": "TargetVersion / Channel as in the single-host endpoint: \"\"\nmeans the channel head / \"stable\".",
-                    "type": "string"
-                }
-            }
-        },
-        "internal_api.fleetUpgradeHostJSON": {
-            "type": "object",
-            "properties": {
-                "agent_id": {
-                    "type": "string"
-                },
-                "blocks": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/internal_api.pluginInstallBlockJSON"
-                    }
-                },
-                "build_version": {
-                    "type": "string"
-                },
-                "held_back": {
-                    "description": "HeldBack: at least one plugin version waits for an agent\nupgrade on this host.",
-                    "type": "boolean"
-                },
-                "host_id": {
-                    "type": "string"
-                },
-                "hostname": {
-                    "type": "string"
-                },
-                "legacy_agent": {
-                    "description": "LegacyAgent: the agent never advertised what it can run (built\nbefore #406).",
-                    "type": "boolean"
-                },
-                "online": {
-                    "type": "boolean"
-                },
-                "outdated": {
-                    "description": "Outdated: build_version is older than LatestAgentVersion.",
-                    "type": "boolean"
-                }
-            }
-        },
-        "internal_api.fleetUpgradeSummaryJSON": {
-            "type": "object",
-            "properties": {
-                "affected_hosts": {
-                    "description": "AffectedHosts = hosts listed below: held back or outdated.",
-                    "type": "integer"
-                },
-                "held_back_hosts": {
-                    "type": "integer"
-                },
-                "held_back_plugin_count": {
-                    "description": "HeldBackPluginCount is the number of distinct plugins held back\non at least one host for want of an agent upgrade.",
-                    "type": "integer"
-                },
-                "held_back_plugins": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/internal_api.heldBackPluginJSON"
-                    }
-                },
-                "hosts": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/internal_api.fleetUpgradeHostJSON"
-                    }
-                },
-                "latest_agent_version": {
-                    "description": "LatestAgentVersion is the distributor's current agent build; \"\"\nwhen none is published (then no host counts as outdated).",
-                    "type": "string"
-                },
-                "online_affected_hosts": {
-                    "type": "integer"
-                },
-                "outdated_hosts": {
-                    "type": "integer"
-                }
-            }
-        },
-        "internal_api.heldBackPluginJSON": {
-            "type": "object",
-            "properties": {
-                "hosts": {
-                    "type": "integer"
-                },
-                "plugin_id": {
-                    "type": "string"
-                },
-                "reasons": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "version": {
-                    "type": "string"
-                }
-            }
-        },
         "internal_api.hostLogForwarding": {
             "type": "object",
             "properties": {
@@ -2644,82 +2749,6 @@
             "type": "object",
             "properties": {
                 "token": {
-                    "type": "string"
-                }
-            }
-        },
-        "internal_api.upgradeBatchItemJSON": {
-            "type": "object",
-            "properties": {
-                "agent_id": {
-                    "type": "string"
-                },
-                "bytes_done": {
-                    "type": "integer"
-                },
-                "bytes_total": {
-                    "type": "integer"
-                },
-                "error_code": {
-                    "type": "string"
-                },
-                "error_message": {
-                    "type": "string"
-                },
-                "finished_at_ms": {
-                    "type": "integer"
-                },
-                "host_id": {
-                    "type": "string"
-                },
-                "hostname": {
-                    "type": "string"
-                },
-                "phase": {
-                    "type": "string"
-                },
-                "resolved_version": {
-                    "type": "string"
-                },
-                "started_at_ms": {
-                    "type": "integer"
-                },
-                "state": {
-                    "type": "string"
-                }
-            }
-        },
-        "internal_api.upgradeBatchJSON": {
-            "type": "object",
-            "properties": {
-                "channel": {
-                    "type": "string"
-                },
-                "created_at_ms": {
-                    "type": "integer"
-                },
-                "done": {
-                    "type": "boolean"
-                },
-                "finished_at_ms": {
-                    "type": "integer"
-                },
-                "id": {
-                    "type": "string"
-                },
-                "items": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/internal_api.upgradeBatchItemJSON"
-                    }
-                },
-                "max_concurrency": {
-                    "type": "integer"
-                },
-                "project_id": {
-                    "type": "string"
-                },
-                "target_version": {
                     "type": "string"
                 }
             }

@@ -76,7 +76,7 @@ const HostListNotifyEvent = "hosts.changed"
 // connected. An event for a project goes only to connections whose
 // user may read that project's host list.
 type HostListNotifier struct {
-	db       *storage.DB
+	feed     *operations.HostListFeed
 	interval time.Duration
 	now      func() time.Time
 	// listeners counts connected /notify clients; publish sends one
@@ -102,7 +102,7 @@ type ProjectReadCheck func(ctx context.Context, p *Principal, projectID string) 
 // read its project.
 func NewHostListNotifier(db *storage.DB, hub *NotifyHub) *HostListNotifier {
 	return &HostListNotifier{
-		db: db, interval: 3 * time.Second, now: time.Now,
+		feed: operations.NewHostListFeed(db), interval: 3 * time.Second, now: time.Now,
 		listeners: hub.Len,
 		publish: func(pid string) {
 			// Every replica runs this notifier against the shared
@@ -140,7 +140,7 @@ func (n *HostListNotifier) Run(ctx context.Context) {
 // tick broadcasts one event per project whose ETag moved since the
 // previous tick. The first tick only records the baseline.
 func (n *HostListNotifier) tick(ctx context.Context) error {
-	revs, seen, err := n.db.Hosts().AllHostListRevisions(ctx)
+	revs, seen, err := n.feed.Revisions(ctx)
 	if err != nil {
 		return err
 	}
@@ -224,7 +224,7 @@ func (n *HostListNotifier) announceOnline(
 	}
 	sort.Strings(newIDs)
 	for _, id := range newIDs {
-		host, err := n.db.Hosts().GetByID(ctx, id)
+		host, err := n.feed.Host(ctx, id)
 		if err != nil {
 			log.L.Debug("hosts notifier: load online host failed", "host", id, "error", err.Error())
 			continue

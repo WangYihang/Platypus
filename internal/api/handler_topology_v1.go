@@ -9,25 +9,29 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/ipinfo"
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
-	"github.com/WangYihang/Platypus/internal/user"
 )
 
 // TopologyHandler serves the per-project mesh + machine topology
-// snapshot used by the Topology page. Live snapshots come from
-// joining the persistent hosts table with the in-memory live-link
-// registry (AgentLinkService); historical stats come from the
-// time-series tables populated by core.StartTopologyStream.
+// snapshot used by the Topology page, over the topology operations:
+// live snapshots join the persistent hosts table with the in-memory
+// live-link registry (AgentLinkService); historical stats come from
+// the time-series tables populated by core.StartTopologyStream.
 type TopologyHandler struct {
 	db    *storage.DB
 	links *core.AgentLinkService
+	// ops is nil without persistence.
+	ops *operations.Service
 }
 
 // NewTopologyHandler wires in the storage handle for history queries.
 // db may be nil when the server is started without persistence; the
-// history endpoints then degrade to empty responses.
+// endpoints then degrade to empty responses.
 func NewTopologyHandler(db *storage.DB) *TopologyHandler {
-	return &TopologyHandler{db: db}
+	h := &TopologyHandler{db: db}
+	h.buildOps()
+	return h
 }
 
 // WithAgentLinks attaches the live-link registry so Get can flag
@@ -35,7 +39,14 @@ func NewTopologyHandler(db *storage.DB) *TopologyHandler {
 // snapshots without it still render the persistent state.
 func (h *TopologyHandler) WithAgentLinks(svc *core.AgentLinkService) *TopologyHandler {
 	h.links = svc
+	h.buildOps()
 	return h
+}
+
+func (h *TopologyHandler) buildOps() {
+	if h.db != nil {
+		h.ops = operations.New(operations.Deps{DB: h.db, Links: h.links})
+	}
 }
 
 // topologySnapshot is the JSON payload the Fleet graph view consumes.
@@ -159,101 +170,84 @@ func (h *TopologyHandler) Get(c *gin.Context) {
 		ProjectID: pid,
 	})
 
-	if h.db == nil {
+	if h.ops == nil {
 		c.JSON(http.StatusOK, snap)
 		return
 	}
-
-	// 2. Hosts → compound parents. Skipping persistence-less servers.
-	hosts, err := h.db.Hosts().ListByProject(c.Request.Context(), pid)
+	res, err := h.ops.Topology.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: pid})
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "list hosts"})
+		writeOpJSONError(c, err)
 		return
 	}
 
-	// Bulk-fetch live sessions once instead of N times.
-	liveSessions, _ := h.db.Sessions().ListLiveForProject(c.Request.Context(), pid)
-	liveByHost := map[string][]*storage.Session{}
-	for _, s := range liveSessions {
-		liveByHost[s.HostID] = append(liveByHost[s.HostID], s)
-	}
-
-	for _, host := range hosts {
-		machine := topologyMachine{
-			HostID:      host.ID,
-			ProjectID:   host.ProjectID,
-			Hostname:    host.Hostname,
-			MachineID:   host.MachineID,
-			OS:          host.OS,
-			Fingerprint: host.Fingerprint,
-			FirstSeenAt: host.FirstSeenAt.Format(time.RFC3339Nano),
-			LastSeenAt:  host.LastSeenAt.Format(time.RFC3339Nano),
-			Sessions:    []topologySession{},
-		}
-		// Cache the cheap-to-derive sysinfo fields off the host row.
-		// Live CPU/mem land via /notify topology.machine_stats and
-		// the frontend's reducer stamps them onto the snapshot in
-		// place. We populate the slow-changing identity fields here
-		// so the panel has something to render before the first
-		// stats event lands.
-		if host.PlatformVersion != "" || host.Platform != "" || host.KernelVersion != "" {
-			machine.SysInfo = &topologySysInfo{
-				KernelVersion:   host.KernelVersion,
-				Platform:        host.Platform,
-				PlatformVersion: host.PlatformVersion,
-				MemTotalBytes:   host.MemTotalBytes,
-			}
-		}
-		for _, s := range liveByHost[host.ID] {
-			ts := topologySession{
-				ID:          s.ID,
-				User:        s.User,
-				RemoteAddr:  s.RemoteAddr,
-				Version:     s.Version,
-				ConnectedAt: s.ConnectedAt.UTC().Format(time.RFC3339Nano),
-				Active:      s.DisconnectedAt == nil,
-			}
-			if s.RemoteAddr != "" {
-				info := ipinfo.Lookup(s.RemoteAddr)
-				ts.RemoteInfo = &info
-			}
-			machine.Sessions = append(machine.Sessions, ts)
-		}
-		snap.Machines = append(snap.Machines, machine)
+	// 2. Hosts → compound parents.
+	for _, host := range res.Hosts {
+		snap.Machines = append(snap.Machines, topologyMachineOf(host, res.LiveSessions[host.ID]))
 	}
 
 	// 3. Live agent mesh nodes + reachability links. Only hosts that
 	//    are currently in AgentLinkService get a node + edge — that's
 	//    the thing the graph is uniquely positioned to surface vs. a
 	//    flat table.
-	if h.links != nil {
-		for _, host := range hosts {
-			if host.AgentID == "" {
-				continue
-			}
-			if _, ok := h.links.Get(host.AgentID); !ok {
-				continue
-			}
-			meshID := "agent:" + host.AgentID
-			snap.MeshNodes = append(snap.MeshNodes, topologyMeshNodeRef{
-				NodeID:    meshID,
-				Kind:      "agent",
-				HostID:    host.ID,
-				ProjectID: pid,
-			})
-			snap.Links = append(snap.Links, topologyLink{
-				A:        serverNodeID,
-				B:        meshID,
-				Up:       true,
-				BytesIn:  0,
-				BytesOut: 0,
-				MsgsIn:   0,
-				MsgsOut:  0,
-			})
+	for _, host := range res.Hosts {
+		if host.AgentID == "" || !res.Linked[host.AgentID] {
+			continue
 		}
+		meshID := "agent:" + host.AgentID
+		snap.MeshNodes = append(snap.MeshNodes, topologyMeshNodeRef{
+			NodeID:    meshID,
+			Kind:      "agent",
+			HostID:    host.ID,
+			ProjectID: pid,
+		})
+		snap.Links = append(snap.Links, topologyLink{A: serverNodeID, B: meshID, Up: true})
 	}
 
 	c.JSON(http.StatusOK, snap)
+}
+
+// topologyMachineOf is a host and its live sessions as a graph node.
+func topologyMachineOf(host *storage.Host, live []*storage.Session) topologyMachine {
+	machine := topologyMachine{
+		HostID:      host.ID,
+		ProjectID:   host.ProjectID,
+		Hostname:    host.Hostname,
+		MachineID:   host.MachineID,
+		OS:          host.OS,
+		Fingerprint: host.Fingerprint,
+		FirstSeenAt: host.FirstSeenAt.Format(time.RFC3339Nano),
+		LastSeenAt:  host.LastSeenAt.Format(time.RFC3339Nano),
+		Sessions:    []topologySession{},
+	}
+	// Cache the cheap-to-derive sysinfo fields off the host row.
+	// Live CPU/mem land via /notify topology.machine_stats and the
+	// frontend's reducer stamps them onto the snapshot in place. We
+	// populate the slow-changing identity fields here so the panel has
+	// something to render before the first stats event lands.
+	if host.PlatformVersion != "" || host.Platform != "" || host.KernelVersion != "" {
+		machine.SysInfo = &topologySysInfo{
+			KernelVersion:   host.KernelVersion,
+			Platform:        host.Platform,
+			PlatformVersion: host.PlatformVersion,
+			MemTotalBytes:   host.MemTotalBytes,
+		}
+	}
+	for _, s := range live {
+		ts := topologySession{
+			ID:          s.ID,
+			User:        s.User,
+			RemoteAddr:  s.RemoteAddr,
+			Version:     s.Version,
+			ConnectedAt: s.ConnectedAt.UTC().Format(time.RFC3339Nano),
+			Active:      s.DisconnectedAt == nil,
+		}
+		if s.RemoteAddr != "" {
+			info := ipinfo.Lookup(s.RemoteAddr)
+			ts.RemoteInfo = &info
+		}
+		machine.Sessions = append(machine.Sessions, ts)
+	}
+	return machine
 }
 
 // linkHistoryPoint is the JSON shape for a single row returned by
@@ -283,22 +277,19 @@ type machineHistoryPoint struct {
 // the repo thins the result to at most that many evenly-spaced
 // samples.
 func (h *TopologyHandler) GetLinkHistory(c *gin.Context) {
-	if h.db == nil {
+	if h.ops == nil {
 		c.JSON(http.StatusOK, gin.H{"points": []linkHistoryPoint{}})
 		return
 	}
-	opts := parseHistoryOpts(c)
-	rows, err := h.db.MeshStats().ListLinkHistory(
-		c.Request.Context(),
-		c.Param("pid"), c.Param("a"), c.Param("b"),
-		opts,
-	)
+	res, err := h.ops.LinkHistory.Do(c.Request.Context(), restCaller(c), &operations.LinkHistoryRequest{
+		Project: c.Param("pid"), A: c.Param("a"), B: c.Param("b"), Opts: parseHistoryOpts(c),
+	})
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "list link history"})
+		writeOpJSONError(c, err)
 		return
 	}
-	out := make([]linkHistoryPoint, 0, len(rows))
-	for _, r := range rows {
+	out := make([]linkHistoryPoint, 0, len(res.Points))
+	for _, r := range res.Points {
 		out = append(out, linkHistoryPoint{
 			At: r.At, BytesIn: r.BytesIn, BytesOut: r.BytesOut,
 			MsgsIn: r.MsgsIn, MsgsOut: r.MsgsOut, RTTNs: r.RTTNs,
@@ -309,21 +300,21 @@ func (h *TopologyHandler) GetLinkHistory(c *gin.Context) {
 
 // GetMachineHistory handles
 // GET /api/v1/projects/:pid/topology/machines/:hid/stats?since=&until=&max=
+// The host must be in :pid (404 otherwise).
 func (h *TopologyHandler) GetMachineHistory(c *gin.Context) {
-	if h.db == nil {
+	if h.ops == nil {
 		c.JSON(http.StatusOK, gin.H{"points": []machineHistoryPoint{}})
 		return
 	}
-	opts := parseHistoryOpts(c)
-	rows, err := h.db.MeshStats().ListMachineHistory(
-		c.Request.Context(), c.Param("hid"), opts,
-	)
+	res, err := h.ops.MachineHistory.Do(c.Request.Context(), restCaller(c), &operations.MachineHistoryRequest{
+		HostTarget: restHostTarget(c), Opts: parseHistoryOpts(c),
+	})
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "list machine history"})
+		writeOpJSONError(c, err)
 		return
 	}
-	out := make([]machineHistoryPoint, 0, len(rows))
-	for _, r := range rows {
+	out := make([]machineHistoryPoint, 0, len(res.Points))
+	for _, r := range res.Points {
 		out = append(out, machineHistoryPoint{
 			At: r.At, CPUPercent: r.CPUPercent, MemPercent: r.MemPercent,
 		})
@@ -355,10 +346,11 @@ func parseHistoryOpts(c *gin.Context) storage.LinkHistoryOpts {
 }
 
 // RegisterV1TopologyRoutes mounts the per-project topology routes.
-// Viewer role is enough for every endpoint — all are read-only.
+// They carry authentication only: the operations authorize (hosts:read;
+// every endpoint is read-only).
 func RegisterV1TopologyRoutes(engine *gin.Engine, h *TopologyHandler, rbac *RBAC) {
 	grp := engine.Group("/api/v1/projects/:pid/topology")
-	grp.Use(rbac.RequireAuth(), rbac.RequireProjectRole("pid", user.RoleViewer))
+	grp.Use(rbac.RequireAuth())
 	{
 		grp.GET("", h.Get)
 		grp.GET("/links/:a/:b/stats", h.GetLinkHistory)

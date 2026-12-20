@@ -4,9 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -34,130 +32,13 @@ func seedHostWithAgentForProof(
 	return host
 }
 
-func TestNewHomeProofToken(t *testing.T) {
-	a, err := newHomeProofToken()
-	if err != nil {
-		t.Fatalf("newHomeProofToken: %v", err)
-	}
-	b, err := newHomeProofToken()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(a) != 43 {
-		t.Fatalf("token length = %d; want 43 (32 bytes base64url without padding)", len(a))
-	}
-	if strings.ContainsAny(a, "=+/") {
-		t.Fatalf("token %q is not raw base64url", a)
-	}
-	if a == b {
-		t.Fatalf("two generated tokens matched: %q", a)
-	}
-}
-
-func TestWriteHostControlProof_StableTokenRetryAndAutoHook(t *testing.T) {
-	_, db := hostsTestSetup(t)
-	admin := seedUserForAPITest(t, db, "admin", user.RoleAdmin)
-	proj := seedProjectForAPITest(t, db, "prod", admin)
-	const agentID = "agent-proof"
-	host := seedHostWithAgentForProof(t, db, proj, "alpha", agentID)
-
-	var mu sync.Mutex
-	var requests []pluginWriteProofRequest
-	var fail atomic.Bool
-	svc := fakePluginAgent(t, agentID, func(pc *v2pb.PluginCallRequest) *v2pb.PluginCallResponse {
-		if pc.GetPluginId() != SysHomeProofPluginID || pc.GetMethod() != sysHomeProofMethod {
-			return &v2pb.PluginCallResponse{Error: "unexpected plugin call"}
-		}
-		var req pluginWriteProofRequest
-		if err := json.Unmarshal(pc.GetPayload(), &req); err != nil {
-			return &v2pb.PluginCallResponse{Error: "bad payload"}
-		}
-		mu.Lock()
-		requests = append(requests, req)
-		mu.Unlock()
-		if fail.Load() {
-			return &v2pb.PluginCallResponse{Error: "write_proof: boom"}
-		}
-		return pluginResp(map[string]any{
-			"path":          "/home/alice/.platypus/proof.json",
-			"bytes_written": 120,
-			"status":        "written",
-		})
-	})
-
-	ctx := context.Background()
-	first, err := writeHostControlProof(ctx, svc, db, host)
-	if err != nil {
-		t.Fatalf("write#1: %v", err)
-	}
-	if len(first.Token) != 43 || first.IssuedAt == "" || first.WrittenAt == "" ||
-		first.Path != "/home/alice/.platypus/proof.json" || first.LastError != "" {
-		t.Fatalf("first proof = %+v", first)
-	}
-	if _, err := time.Parse(time.RFC3339, first.IssuedAt); err != nil {
-		t.Fatalf("issued_at %q: %v", first.IssuedAt, err)
-	}
-	second, err := writeHostControlProof(ctx, svc, db, host)
-	if err != nil {
-		t.Fatalf("write#2: %v", err)
-	}
-	if second.Token != first.Token || second.IssuedAt != first.IssuedAt {
-		t.Fatalf("token/issued_at changed across writes: %+v -> %+v", first, second)
-	}
-
-	mu.Lock()
-	if len(requests) != 2 {
-		t.Fatalf("plugin calls = %d; want 2", len(requests))
-	}
-	for i, req := range requests {
-		if req.Token != first.Token || req.IssuedAt != first.IssuedAt ||
-			req.WrittenAt == "" || req.HostID != host.ID {
-			t.Fatalf("request[%d] = %+v", i, req)
-		}
-	}
-	mu.Unlock()
-
-	// Failure records last_error, keeps the token, and the next write
-	// clears it after retrying with the same token.
-	fail.Store(true)
-	failed, err := writeHostControlProof(ctx, svc, db, host)
-	if err == nil || !strings.Contains(err.Error(), "boom") {
-		t.Fatalf("write#3 err = %v; want boom", err)
-	}
-	if failed.Token != first.Token || !strings.Contains(failed.LastError, "boom") {
-		t.Fatalf("failed proof = %+v", failed)
-	}
-	stored, err := db.HostControlProofs().Get(ctx, host.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if stored.Token != first.Token || !strings.Contains(stored.LastError, "boom") {
-		t.Fatalf("stored failure = %+v", stored)
-	}
-
-	fail.Store(false)
-	h := &AgentLinkHandler{svc: svc, db: db}
-	h.writeHostControlProofForAgent(agentID, host.ProjectID)
-	recovered, err := db.HostControlProofs().Get(ctx, host.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if recovered.Token != first.Token || recovered.LastError != "" || recovered.WrittenAt == "" {
-		t.Fatalf("after auto-hook retry = %+v", recovered)
-	}
-	mu.Lock()
-	if len(requests) != 4 {
-		t.Fatalf("plugin calls after auto hook = %d; want 4", len(requests))
-	}
-	mu.Unlock()
-
-	// Wrong project id skips the write.
-	h.writeHostControlProofForAgent(agentID, "other-project")
-	mu.Lock()
-	if len(requests) != 4 {
-		t.Fatalf("wrong-project auto hook called plugin: %d calls", len(requests))
-	}
-	mu.Unlock()
+// proofPluginRequest is what the server sends sys-home-proof's
+// write_proof (the plugin's side of the contract).
+type proofPluginRequest struct {
+	Token     string `json:"token"`
+	IssuedAt  string `json:"issued_at"`
+	WrittenAt string `json:"written_at"`
+	HostID    string `json:"host_id"`
 }
 
 func TestHostControlProof_GetRotateAndCrossProject(t *testing.T) {
@@ -231,9 +112,9 @@ func TestRotateHostControlProof_WritesImmediatelyWhenConnected(t *testing.T) {
 	tok := mintBearerForUserID(t, db, admin.ID, user.RoleAdmin)
 
 	var mu sync.Mutex
-	var seen []pluginWriteProofRequest
+	var seen []proofPluginRequest
 	svc := fakePluginAgent(t, agentID, func(pc *v2pb.PluginCallRequest) *v2pb.PluginCallResponse {
-		var req pluginWriteProofRequest
+		var req proofPluginRequest
 		_ = json.Unmarshal(pc.GetPayload(), &req)
 		mu.Lock()
 		seen = append(seen, req)

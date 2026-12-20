@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 )
@@ -183,7 +184,7 @@ func TestHostListNotifier_PublishesChangedProjects(t *testing.T) {
 	}
 
 	var published []string
-	n := &HostListNotifier{db: db, now: time.Now, listeners: func() int { return 1 },
+	n := &HostListNotifier{feed: operations.NewHostListFeed(db), now: time.Now, listeners: func() int { return 1 },
 		publish: func(pid string) { published = append(published, pid) }}
 	tick := func() []string {
 		t.Helper()
@@ -263,7 +264,7 @@ func TestHostListNotifier_PublishesHostOnlineTransition(t *testing.T) {
 	}
 	var events []onlineEvent
 	n := &HostListNotifier{
-		db: db, now: func() time.Time { return now }, listeners: func() int { return 1 },
+		feed: operations.NewHostListFeed(db), now: func() time.Time { return now }, listeners: func() int { return 1 },
 		publish: func(string) {},
 		publishOnline: func(pid string, h *storage.Host, at time.Time) {
 			events = append(events, onlineEvent{pid: pid, host: h, at: at})
@@ -340,27 +341,5 @@ func TestHostOnlinePayload_HasDetailsAndGeoClass(t *testing.T) {
 	}
 	if p.PublicIPv4Info == nil || p.PublicIPv4Info.IP != "203.0.113.8" {
 		t.Fatalf("public v4 info = %+v", p.PublicIPv4Info)
-	}
-}
-
-func TestVersionCache_ReusesWithinTTL(t *testing.T) {
-	now := time.Unix(1000, 0)
-	c := newVersionCache(30 * time.Second)
-	c.now = func() time.Time { return now }
-	calls := 0
-	version := "v1"
-	fetch := func(context.Context) string { calls++; return version }
-
-	if got := c.get(context.Background(), fetch); got != "v1" || calls != 1 {
-		t.Fatalf("first get = %q after %d fetches", got, calls)
-	}
-	version = "v2"
-	now = now.Add(29 * time.Second)
-	if got := c.get(context.Background(), fetch); got != "v1" || calls != 1 {
-		t.Fatalf("within TTL: %q after %d fetches; want cached v1", got, calls)
-	}
-	now = now.Add(2 * time.Second)
-	if got := c.get(context.Background(), fetch); got != "v2" || calls != 2 {
-		t.Fatalf("after TTL: %q after %d fetches; want v2 from a second fetch", got, calls)
 	}
 }

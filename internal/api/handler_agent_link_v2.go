@@ -25,6 +25,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/logfwd"
 	"github.com/WangYihang/Platypus/internal/logingest"
 	"github.com/WangYihang/Platypus/internal/metrics"
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -422,10 +423,11 @@ func (h *AgentLinkHandler) startHostBookkeeping(c *gin.Context, sess *link.Sessi
 			// Rewrite the host control proof now that sys-home-proof
 			// has been reconciled. Best-effort; failures are stored on
 			// the proof row and retried on the next connect.
-			h.writeHostControlProofForAgent(agentID, projectID)
+			hooks := operations.NewHostHooks(h.db, h.svc)
+			hooks.WriteControlProof(agentID, projectID)
 			// Refresh the Linux @reboot job from the bootstrap command
 			// persisted by the agent, if any.
-			h.installCronRebootForAgent(agentID, projectID)
+			hooks.InstallCronReboot(agentID, projectID)
 			// Collect the environment inventory and command history now
 			// that the mandatory collectors have been reconciled onto the
 			// agent. Best-effort; failures never affect the link.

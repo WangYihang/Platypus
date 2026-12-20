@@ -236,27 +236,6 @@
     {
       "lang": "go",
       "metric": "cognitive",
-      "file": "internal/api/handler_bulk_exec_v2.go",
-      "func": "v2BulkExec",
-      "score": 27
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/api/handler_bulk_plugin_call_v2.go",
-      "func": "v2BulkPluginCall",
-      "score": 29
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/api/handler_bulk_sysinfo_v2.go",
-      "func": "v2BulkSysInfo",
-      "score": 25
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
       "file": "internal/api/handler_config_audit_v1.go",
       "func": "(*HostsHandler).ReauditHost",
       "score": 17
@@ -306,37 +285,23 @@
     {
       "lang": "go",
       "metric": "cognitive",
-      "file": "internal/api/handler_fleet_upgrades_v1.go",
-      "func": "(*FleetUpgradesHandler).BulkUpgrade",
-      "score": 44
+      "file": "internal/api/handler_plugins_install_marketplace.go",
+      "func": "(*AgentPluginsHandler).InstallFromMarketplace",
+      "score": 20
     },
     {
       "lang": "go",
       "metric": "cognitive",
-      "file": "internal/api/handler_fleet_upgrades_v1.go",
-      "func": "(*FleetUpgradesHandler).summary",
-      "score": 29
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/api/handler_hosts_v1.go",
+      "file": "internal/api/handler_security_findings_v1.go",
       "func": "(*HostsHandler).RescanHost",
       "score": 17
     },
     {
       "lang": "go",
       "metric": "cognitive",
-      "file": "internal/api/handler_hosts_v1.go",
+      "file": "internal/api/handler_security_findings_v1.go",
       "func": "mergePartialScan",
       "score": 17
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/api/handler_plugins_install_marketplace.go",
-      "func": "(*AgentPluginsHandler).InstallFromMarketplace",
-      "score": 20
     },
     {
       "lang": "go",
@@ -358,13 +323,6 @@
       "file": "internal/api/handler_terminal_v2.go",
       "func": "runV2Terminal",
       "score": 51
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/api/handler_topology_v1.go",
-      "func": "(*TopologyHandler).Get",
-      "score": 21
     },
     {
       "lang": "go",

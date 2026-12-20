@@ -1,15 +1,12 @@
 package api
 
 import (
-	"context"
-	"errors"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/log"
-	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
+	"github.com/WangYihang/Platypus/internal/operations"
 )
 
 // BulkExecRequest is the JSON body shape for the bulk exec endpoint.
@@ -45,8 +42,8 @@ type BulkExecResponse struct {
 	Results []BulkExecResult `json:"results"`
 }
 
-// v2BulkExec validates the request body, runs the project-pivot
-// guard, then fans the ExecRequest out across agent_ids.
+// v2BulkExec adapts POST /agents/bulk/exec to the bulk_exec
+// operation, which authorizes every agent and fans the command out.
 //
 // @Summary     Bulk command exec across N agents
 // @Description Runs the same shell command on every agent_id in parallel.
@@ -64,78 +61,29 @@ type BulkExecResponse struct {
 // @Failure     403 {object} map[string]string "agent not in project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/bulk/exec [post]
-func v2BulkExec(svc *core.AgentLinkService, rbac *RBAC) gin.HandlerFunc {
+func v2BulkExec(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var req BulkExecRequest
 		if err := c.ShouldBindJSON(&req); err != nil {
 			c.String(http.StatusBadRequest, "invalid body: %s", err)
 			return
 		}
-		if len(req.AgentIDs) == 0 {
-			c.String(http.StatusBadRequest, "agent_ids must be non-empty")
+		res, err := ops.BulkExec.Do(c.Request.Context(), restCaller(c), &operations.BulkExecRequest{
+			BulkRequest: bulkTargets(c, req.AgentIDs, req.MaxConcurrency),
+			Command:     req.Command,
+			Args:        req.Args,
+			Cwd:         req.CWD,
+			Env:         req.Env,
+			TimeoutMs:   req.TimeoutMS,
+		})
+		if err != nil {
+			writeOpTextError(c, err)
 			return
 		}
-		if req.Command == "" {
-			c.String(http.StatusBadRequest, "command is required")
-			return
+		out := BulkExecResponse{Results: make([]BulkExecResult, len(res.Replies))}
+		for i, r := range res.Replies {
+			out.Results[i] = bulkExecRow(r)
 		}
-		if !rbac.checkAgentsInProject(c, req.AgentIDs) {
-			return
-		}
-
-		dispatcher := func(dctx context.Context, agentID string, rpc *v2pb.RpcRequest) (*v2pb.RpcResponse, error) {
-			return core.CallAgentRPC(dctx, svc, agentID, rpc)
-		}
-
-		rpcReq := &v2pb.RpcRequest{
-			Payload: &v2pb.RpcRequest_Exec{Exec: &v2pb.ExecRequest{
-				Command:   req.Command,
-				Args:      req.Args,
-				Cwd:       req.CWD,
-				Env:       req.Env,
-				TimeoutMs: req.TimeoutMS,
-			}},
-		}
-		results := core.FanOutRPC(c.Request.Context(), req.AgentIDs, rpcReq,
-			core.FanOutOptions{MaxConcurrency: req.MaxConcurrency},
-			dispatcher,
-		)
-
-		out := BulkExecResponse{
-			Results: make([]BulkExecResult, len(results)),
-		}
-		for i, r := range results {
-			row := BulkExecResult{AgentID: r.AgentID}
-			switch {
-			case r.Err != nil:
-				var notConnected *core.ErrAgentNotConnected
-				if errors.As(r.Err, &notConnected) {
-					row.Error = "agent_offline: " + notConnected.AgentID
-				} else {
-					row.Error = r.Err.Error()
-				}
-			case r.Resp == nil:
-				row.Error = "no response"
-			case r.Resp.GetError() != "":
-				row.Error = r.Resp.GetError()
-			default:
-				ex := r.Resp.GetExec()
-				if ex == nil {
-					row.Error = "unexpected_response_type"
-					break
-				}
-				if ex.GetError() != "" {
-					row.Error = ex.GetError()
-				} else {
-					row.Ok = true
-					row.ExitCode = ex.GetExitCode()
-					row.Stdout = ex.GetStdout()
-					row.Stderr = ex.GetStderr()
-				}
-			}
-			out.Results[i] = row
-		}
-
 		log.L.Info("http.rpc.bulk.exec",
 			"project_id", c.Param("pid"),
 			"command", req.Command,
@@ -143,4 +91,25 @@ func v2BulkExec(svc *core.AgentLinkService, rbac *RBAC) gin.HandlerFunc {
 		)
 		c.JSON(http.StatusOK, out)
 	}
+}
+
+// bulkExecRow projects one agent's reply onto its result row.
+func bulkExecRow(r operations.BulkReply) BulkExecResult {
+	row := BulkExecResult{AgentID: r.AgentID, Error: r.Err}
+	if r.Err != "" {
+		return row
+	}
+	ex := r.Resp.GetExec()
+	switch {
+	case ex == nil:
+		row.Error = "unexpected_response_type"
+	case ex.GetError() != "":
+		row.Error = ex.GetError()
+	default:
+		row.Ok = true
+		row.ExitCode = ex.GetExitCode()
+		row.Stdout = ex.GetStdout()
+		row.Stderr = ex.GetStderr()
+	}
+	return row
 }

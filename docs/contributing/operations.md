@@ -11,9 +11,17 @@ Today the package holds `list_projects`, `list_hosts`, `get_host`,
 `list_processes`, `exec`, the file operations (`fs_list`, `fs_read`,
 `fs_stat`, `fs_remove`, `fs_rename`, `fs_mkdir`, `fs_chmod`, and
 `fs_download`, `fs_archive`, `fs_scan`, `fs_upload`,
-`fs_preview_token` for the streaming routes) and the transfer
+`fs_preview_token` for the streaming routes), the transfer
 operations (`list_transfers`, `list_all_transfers`,
-`cancel_transfer`). Other handlers move over in batches (#441).
+`cancel_transfer`), the host lifecycle (`list_pending_hosts`,
+`count_pending_hosts`, `list_archived_hosts`, `approve_host`,
+`reject_host`, `archive_host`, `restore_host`), the live and bulk agent
+RPCs (`agent_sysinfo`, `host_sysinfo`, `bulk_exec`, `bulk_sysinfo`,
+`bulk_plugin_call`), the host control proof (`get_control_proof`,
+`rotate_control_proof`), topology (`topology`, `link_history`,
+`machine_history`) and agent upgrades (`upgrade_agent`,
+`upgrade_summary`, `start_upgrade_batch`, `get_upgrade_batch`). Other
+handlers move over in batches (#441).
 
 ## The three steps
 
@@ -110,10 +118,11 @@ trace → audit → authorize → rate limit → run
 - **audit**: one activity-log row (actor, token, project, host, outcome,
   and for MCP the origin and client name/version). Reads are audited
   for MCP calls only (`AuditSpec.Reads`), so the web UI does not flood
-  the log. Refused calls are recorded too.
+  the log. Refused calls are recorded too, under the project the
+  request named.
 - **authorize**: resolves the request's `Scope` (project, host by id or
-  hostname, a transfer of the project, a server-wide resource, or all
-  visible projects) and calls
+  hostname, a transfer of the project, the agents of a bulk call, a
+  server-wide resource, or all visible projects) and calls
   `authz.Authorizer.Authorize(ctx, principal, action, resource)`.
   Deny by default: an operation without an `Action` cannot be defined,
   and a chain without `authorize` cannot be built. Tokens are limited to
@@ -123,9 +132,16 @@ trace → audit → authorize → rate limit → run
   server-wide resource (`Scope.Global`) needs a global role holding
   every permission of the builtin admin role. A signed preview URL is
   an `authz.Grant`: it allows `files:read` on one project, agent and
-  path, nothing else.
-- **rate limit**: for `RateLimited` operations called from MCP (REST
-  routes keep `RequireRPCRateLimit` for now).
+  path, nothing else. A bulk call (`Scope.Bulk`) is authorized on its
+  project, then agent by agent in request order: the first one that is
+  unknown or in another project refuses the whole call by name
+  (`agent X not in project P`), before any agent is called.
+- **rate limit**: one token from the caller's RPC budget for
+  `RateLimited` operations, from every transport. It runs after
+  authorize, so a refused caller gets its 403 and is not charged, and
+  once per call, so REST routes carry no `RequireRPCRateLimit` of their
+  own (a request would be charged twice). Running out is a refusal
+  (429, the JSON body the middleware wrote).
 
 Classify every check you move: permissions, ownership ("this host or
 transfer belongs to this project") and visibility go into

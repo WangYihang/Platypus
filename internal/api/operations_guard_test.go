@@ -31,35 +31,24 @@ var handlersNotYetOnOperations = []string{
 	"handler_activities_v1.go",
 	"handler_admin_roles_v1.go",
 	"handler_agent_link_v2.go",
-	"handler_agent_upgrade_v1.go",
 	"handler_auth_v1.go",
-	"handler_bulk_exec_v2.go",
-	"handler_bulk_plugin_call_v2.go",
-	"handler_bulk_sysinfo_v2.go",
 	"handler_ca_v1.go",
 	"handler_config_audit_v1.go",
 	"handler_enroll_v2.go",
 	"handler_enrollment_presets_v1.go",
 	"handler_enrollment_tokens_v1.go",
-	"handler_fleet_upgrades_v1.go",
 	"handler_host_logs_v1.go",
-	"handler_hosts_v1.go",
 	"handler_install_tokens_v1.go",
 	"handler_plugins_v1.go",
 	"handler_project_secrets_v1.go",
 	"handler_projects_v1.go",
 	"handler_recordings.go",
 	"handler_resumable_jobs_v1.go",
-	"handler_rpc_v2.go",
 	"handler_security_findings_v1.go",
 	"handler_sessions_v2.go",
 	"handler_terminal_v2.go",
-	"handler_topology_v1.go",
 	"handler_users_v1.go",
-	"host_control_proof.go",
-	"host_cron_reboot.go",
 	"host_inventory.go",
-	"hosts_list_etag.go",
 	"notify_authz.go",
 	"plugin_compat.go",
 	"rbac.go",
@@ -158,8 +147,8 @@ func TestHandlersGoThroughOperations(t *testing.T) {
 	calls := backendCalls(t)
 	// Keep the guard honest: it must see the calls of a file known to
 	// make them.
-	if !strings.Contains(calls["handler_rpc_v2.go"], "agent link") {
-		t.Fatalf("guard misses core.CallAgentRPC in handler_rpc_v2.go: %q", calls["handler_rpc_v2.go"])
+	if !strings.Contains(calls["handler_terminal_v2.go"], "agent link") {
+		t.Fatalf("guard misses the link service in handler_terminal_v2.go: %q", calls["handler_terminal_v2.go"])
 	}
 	var offenders []string
 	for file, where := range calls {

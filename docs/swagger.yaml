@@ -60,6 +60,167 @@ definitions:
       time:
         type: string
     type: object
+  github_com_WangYihang_Platypus_internal_operations.HeldBackPlugin:
+    properties:
+      hosts:
+        type: integer
+      plugin_id:
+        type: string
+      reasons:
+        items:
+          type: string
+        type: array
+      version:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.PluginInstallBlock:
+    properties:
+      created_at_ms:
+        type: integer
+      missing:
+        items:
+          type: string
+        type: array
+      plugin_id:
+        type: string
+      reason:
+        type: string
+      source:
+        type: string
+      updated_at_ms:
+        type: integer
+      version:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.StartUpgradeBatchRequest:
+    properties:
+      agent_ids:
+        description: AgentIDs to upgrade. Ignored when AllAffected is set.
+        items:
+          type: string
+        type: array
+      all_affected:
+        description: AllAffected upgrades every host the summary lists.
+        type: boolean
+      channel:
+        type: string
+      max_concurrency:
+        description: MaxConcurrency lowers the server's cap; 0 keeps it.
+        type: integer
+      target_version:
+        description: TargetVersion / Channel as for one agent.
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.UpgradeBatch:
+    properties:
+      channel:
+        type: string
+      created_at_ms:
+        type: integer
+      done:
+        type: boolean
+      finished_at_ms:
+        type: integer
+      id:
+        type: string
+      items:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.UpgradeBatchItem'
+        type: array
+      max_concurrency:
+        type: integer
+      project_id:
+        type: string
+      target_version:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.UpgradeBatchItem:
+    properties:
+      agent_id:
+        type: string
+      bytes_done:
+        type: integer
+      bytes_total:
+        type: integer
+      error_code:
+        type: string
+      error_message:
+        type: string
+      finished_at_ms:
+        type: integer
+      host_id:
+        type: string
+      hostname:
+        type: string
+      phase:
+        type: string
+      resolved_version:
+        type: string
+      started_at_ms:
+        type: integer
+      state:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.UpgradeSummary:
+    properties:
+      affected_hosts:
+        description: 'AffectedHosts = hosts listed below: held back or outdated.'
+        type: integer
+      held_back_hosts:
+        type: integer
+      held_back_plugin_count:
+        description: |-
+          HeldBackPluginCount is the number of distinct plugins held back
+          on at least one host for want of an agent upgrade.
+        type: integer
+      held_back_plugins:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HeldBackPlugin'
+        type: array
+      hosts:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.UpgradeSummaryHost'
+        type: array
+      latest_agent_version:
+        description: |-
+          LatestAgentVersion is the distributor's current agent build; ""
+          when none is published (then no host counts as outdated).
+        type: string
+      online_affected_hosts:
+        type: integer
+      outdated_hosts:
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.UpgradeSummaryHost:
+    properties:
+      agent_id:
+        type: string
+      blocks:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PluginInstallBlock'
+        type: array
+      build_version:
+        type: string
+      held_back:
+        description: |-
+          HeldBack: at least one plugin version waits for an agent
+          upgrade on this host.
+        type: boolean
+      host_id:
+        type: string
+      hostname:
+        type: string
+      legacy_agent:
+        description: |-
+          LegacyAgent: the agent never advertised what it can run (built
+          before #406).
+        type: boolean
+      online:
+        type: boolean
+      outdated:
+        description: 'Outdated: build_version is older than LatestAgentVersion.'
+        type: boolean
+    type: object
   internal_api.BulkExecRequest:
     properties:
       agent_ids:
@@ -371,100 +532,6 @@ definitions:
           lists are the assumed legacy defaults.
         type: boolean
     type: object
-  internal_api.bulkUpgradeRequest:
-    properties:
-      agent_ids:
-        description: AgentIDs to upgrade. Ignored when AllAffected is set.
-        items:
-          type: string
-        type: array
-      all_affected:
-        description: AllAffected upgrades every host the summary lists.
-        type: boolean
-      channel:
-        type: string
-      max_concurrency:
-        description: MaxConcurrency lowers the server's cap; 0 keeps it.
-        type: integer
-      target_version:
-        description: |-
-          TargetVersion / Channel as in the single-host endpoint: ""
-          means the channel head / "stable".
-        type: string
-    type: object
-  internal_api.fleetUpgradeHostJSON:
-    properties:
-      agent_id:
-        type: string
-      blocks:
-        items:
-          $ref: '#/definitions/internal_api.pluginInstallBlockJSON'
-        type: array
-      build_version:
-        type: string
-      held_back:
-        description: |-
-          HeldBack: at least one plugin version waits for an agent
-          upgrade on this host.
-        type: boolean
-      host_id:
-        type: string
-      hostname:
-        type: string
-      legacy_agent:
-        description: |-
-          LegacyAgent: the agent never advertised what it can run (built
-          before #406).
-        type: boolean
-      online:
-        type: boolean
-      outdated:
-        description: 'Outdated: build_version is older than LatestAgentVersion.'
-        type: boolean
-    type: object
-  internal_api.fleetUpgradeSummaryJSON:
-    properties:
-      affected_hosts:
-        description: 'AffectedHosts = hosts listed below: held back or outdated.'
-        type: integer
-      held_back_hosts:
-        type: integer
-      held_back_plugin_count:
-        description: |-
-          HeldBackPluginCount is the number of distinct plugins held back
-          on at least one host for want of an agent upgrade.
-        type: integer
-      held_back_plugins:
-        items:
-          $ref: '#/definitions/internal_api.heldBackPluginJSON'
-        type: array
-      hosts:
-        items:
-          $ref: '#/definitions/internal_api.fleetUpgradeHostJSON'
-        type: array
-      latest_agent_version:
-        description: |-
-          LatestAgentVersion is the distributor's current agent build; ""
-          when none is published (then no host counts as outdated).
-        type: string
-      online_affected_hosts:
-        type: integer
-      outdated_hosts:
-        type: integer
-    type: object
-  internal_api.heldBackPluginJSON:
-    properties:
-      hosts:
-        type: integer
-      plugin_id:
-        type: string
-      reasons:
-        items:
-          type: string
-        type: array
-      version:
-        type: string
-    type: object
   internal_api.hostLogForwarding:
     properties:
       level:
@@ -716,56 +783,6 @@ definitions:
   internal_api.tokenResponse:
     properties:
       token:
-        type: string
-    type: object
-  internal_api.upgradeBatchItemJSON:
-    properties:
-      agent_id:
-        type: string
-      bytes_done:
-        type: integer
-      bytes_total:
-        type: integer
-      error_code:
-        type: string
-      error_message:
-        type: string
-      finished_at_ms:
-        type: integer
-      host_id:
-        type: string
-      hostname:
-        type: string
-      phase:
-        type: string
-      resolved_version:
-        type: string
-      started_at_ms:
-        type: integer
-      state:
-        type: string
-    type: object
-  internal_api.upgradeBatchJSON:
-    properties:
-      channel:
-        type: string
-      created_at_ms:
-        type: integer
-      done:
-        type: boolean
-      finished_at_ms:
-        type: integer
-      id:
-        type: string
-      items:
-        items:
-          $ref: '#/definitions/internal_api.upgradeBatchItemJSON'
-        type: array
-      max_concurrency:
-        type: integer
-      project_id:
-        type: string
-      target_version:
         type: string
     type: object
   internal_api.versionResponse:
@@ -1077,14 +1094,14 @@ paths:
         name: body
         required: true
         schema:
-          $ref: '#/definitions/internal_api.bulkUpgradeRequest'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.StartUpgradeBatchRequest'
       produces:
       - application/json
       responses:
         "202":
           description: Accepted
           schema:
-            $ref: '#/definitions/internal_api.upgradeBatchJSON'
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.UpgradeBatch'
         "400":
           description: Bad Request
           schema:
@@ -1121,7 +1138,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/internal_api.upgradeBatchJSON'
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.UpgradeBatch'
         "404":
           description: Not Found
           schema:
@@ -1151,7 +1168,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/internal_api.fleetUpgradeSummaryJSON'
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.UpgradeSummary'
       security:
       - BearerAuth: []
       summary: Hosts that need an agent upgrade

@@ -164,7 +164,7 @@ func principalUserID(c *gin.Context) string {
 }
 
 // hostForAgentInProject resolves agentID to its host in :pid, writing
-// a 403 (as checkAgentsInProject does) when it is not there.
+// a 403 (as the bulk agent operations do) when it is not there.
 func (h *ResumableJobsHandler) hostForAgentInProject(c *gin.Context, agentID string) (*storage.Host, bool) {
 	host, err := h.db.Hosts().GetByAgentID(c.Request.Context(), agentID)
 	if errors.Is(err, storage.ErrNotFound) || (err == nil && host.ProjectID != c.Param("pid")) {
