@@ -18,6 +18,41 @@ export function fromNow(value: string | Date | null | undefined): string {
     return dayjs(value).fromNow();
 }
 
+// JUST_NOW_MS is the window under which fromNowPrecise collapses to
+// "just now": a value this fresh is effectively the current moment, and
+// an online host's heartbeat keeps its last_seen_at inside it.
+export const JUST_NOW_MS = 5_000;
+
+// fromNowPrecise renders a timestamp as a two-unit relative time —
+// "1d 23h ago", "24m 12s ago", "3h 5m ago", or "in 2h 10m" for a future
+// time — so a cell is more precise than dayjs's single-unit "a day ago"
+// (#494). Anything within JUST_NOW_MS reads "just now", and missing or
+// unparseable input reads "—". `now` is injectable for deterministic
+// tests.
+export function fromNowPrecise(
+    value: string | Date | null | undefined,
+    now: Date = new Date(),
+): string {
+    if (!value) return "—";
+    const t = new Date(value).getTime();
+    if (!Number.isFinite(t)) return "—";
+    const deltaMs = now.getTime() - t;
+    if (Math.abs(deltaMs) < JUST_NOW_MS) return "just now";
+    const magnitude = formatSeconds(Math.floor(Math.abs(deltaMs) / 1000));
+    return deltaMs >= 0 ? `${magnitude} ago` : `in ${magnitude}`;
+}
+
+// absoluteTimestamp renders the full local and UTC time for a hover
+// tooltip beside a relative time, e.g.
+// "12/20/2026, 3:29:59 PM (local) · 2026-12-20T15:29:59.572Z (UTC)".
+// Missing or unparseable input reads "—".
+export function absoluteTimestamp(value: string | Date | null | undefined): string {
+    if (!value) return "—";
+    const d = new Date(value);
+    if (!Number.isFinite(d.getTime())) return "—";
+    return `${d.toLocaleString()} (local) · ${d.toISOString()} (UTC)`;
+}
+
 // isOnline decides the green/grey presence dot. Accepts a loosely-typed
 // timestamp for ergonomic use directly with response bodies.
 export function isOnline(lastSeenAt: string | Date | null | undefined): boolean {
@@ -41,9 +76,9 @@ export function hostOnline(h: HostPresence): boolean {
 
 // hostLastSeen renders "last seen" for a host: just now while it is
 // online (its heartbeat keeps last_seen_at within seconds), else the
-// time of its last heartbeat.
+// two-unit time since its last heartbeat ("1d 23h ago").
 export function hostLastSeen(h: HostPresence): string {
-    return hostOnline(h) ? fromNow(new Date()) : fromNow(h.last_seen_at);
+    return hostOnline(h) ? "just now" : fromNowPrecise(h.last_seen_at);
 }
 
 // formatSeconds renders a non-negative integer second count as a human

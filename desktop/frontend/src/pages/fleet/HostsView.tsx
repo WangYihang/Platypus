@@ -2,13 +2,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { LayoutGrid, Rows3, Search } from "lucide-react";
 import { useNavigate, useParams, Outlet } from "react-router-dom";
 
-import StatusDot from "../../components/StatusDot";
-import { useCurrentProject } from "../../layout/ProjectShell";
-import { palette, space } from "../../layout/theme";
-import { Host } from "../../lib/api";
-import { useProjectHostList } from "../../lib/queries/hosts";
-import { hostLastSeen, hostOnline } from "../../lib/time";
-import { usePreference } from "../../lib/preferences";
+import StatusDot from "@/components/StatusDot";
+import RelativeTime from "@/components/RelativeTime";
+import { useCurrentProject } from "@/layout/ProjectShell";
+import { palette, space } from "@/layout/theme";
+import { Host } from "@/lib/api";
+import { useProjectHostList } from "@/lib/queries/hosts";
+import { hostOnline } from "@/lib/time";
+import { usePreference } from "@/lib/preferences";
 
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -276,7 +277,7 @@ function RailRow({
                         textOverflow: "ellipsis",
                     }}
                 >
-                    {hostLastSeen(host)}
+                    <RelativeTime value={host.last_seen_at} online={hostOnline(host)} />
                 </span>
             </span>
         </button>

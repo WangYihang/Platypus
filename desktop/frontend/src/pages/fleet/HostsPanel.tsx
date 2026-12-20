@@ -12,18 +12,19 @@ import { toast } from "sonner";
 import { humanizeError } from "../../lib/humanizeError";
 import { useNavigate } from "react-router-dom";
 
-import Card from "../../components/Card";
-import EmptyState from "../../components/EmptyState";
-import Mono from "../../components/Mono";
-import RemoteAddr from "../../components/RemoteAddr";
-import FilterToolbar from "../../components/FilterToolbar";
-import StatusDot from "../../components/StatusDot";
-import { useCurrentProject } from "../../layout/ProjectShell";
-import { palette, space } from "../../layout/theme";
-import { Host } from "../../lib/api";
-import { qk } from "../../lib/queryKeys";
-import { useProjectHosts } from "../../lib/queries/hosts";
-import { hostLastSeen, hostOnline } from "../../lib/time";
+import Card from "@/components/Card";
+import EmptyState from "@/components/EmptyState";
+import Mono from "@/components/Mono";
+import RelativeTime from "@/components/RelativeTime";
+import RemoteAddr from "@/components/RemoteAddr";
+import FilterToolbar from "@/components/FilterToolbar";
+import StatusDot from "@/components/StatusDot";
+import { useCurrentProject } from "@/layout/ProjectShell";
+import { palette, space } from "@/layout/theme";
+import { Host } from "@/lib/api";
+import { qk } from "@/lib/queryKeys";
+import { useProjectHosts } from "@/lib/queries/hosts";
+import { hostOnline } from "@/lib/time";
 
 import AgentUpgradeBadge from "./AgentUpgradeBadge";
 import { upgradeRowsByHostID, useAgentUpgradeSummary } from "./agentUpgrades";
@@ -235,7 +236,7 @@ export default function HostsPanel() {
                                                 )}
                                             </TableCell>
                                             <TableCell className="text-text-secondary">
-                                                {hostLastSeen(h)}
+                                                <RelativeTime value={h.last_seen_at} online={hostOnline(h)} />
                                             </TableCell>
                                         </TableRow>
                                     );

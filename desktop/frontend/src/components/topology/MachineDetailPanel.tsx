@@ -4,7 +4,7 @@
 import { useMemo } from "react";
 import { Line, LineChart, YAxis } from "recharts";
 
-import ChartContainer from "../charts/ChartContainer";
+import ChartContainer from "@/components/charts/ChartContainer";
 
 import { Badge } from "@/components/ui/badge";
 import {
@@ -15,9 +15,9 @@ import {
     SheetTitle,
 } from "@/components/ui/sheet";
 import { Separator } from "@/components/ui/separator";
-import { TopologyMachine, TopologySession } from "../../lib/api";
-import { fromNow } from "../../lib/time";
-import { palette } from "../../layout/theme";
+import { TopologyMachine, TopologySession } from "@/lib/api";
+import { fromNowPrecise } from "@/lib/time";
+import { palette } from "@/layout/theme";
 
 interface Props {
     machine: TopologyMachine | null;
@@ -97,7 +97,7 @@ export default function MachineDetailPanel({
                                     <Kv k="Platform" v={sys?.platform} />
                                     <Kv k="Kernel" v={sys?.kernel_version} />
                                     <Kv k="Platform Ver" v={sys?.platform_version} />
-                                    <Kv k="Last Seen" v={fromNow(machine.last_seen_at)} />
+                                    <Kv k="Last Seen" v={fromNowPrecise(machine.last_seen_at)} />
                                 </dl>
                             </section>
 

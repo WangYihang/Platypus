@@ -1,13 +1,14 @@
 import { Cpu } from "lucide-react";
 
-import Mono from "../../../components/Mono";
-import RemoteAddr from "../../../components/RemoteAddr";
-import StatusDot from "../../../components/StatusDot";
-import StatusPill from "../../../components/StatusPill";
-import { palette, radius, space } from "../../../layout/theme";
-import type { AgentUpgradeHost, Host } from "../../../lib/api";
-import AgentUpgradeBadge from "../AgentUpgradeBadge";
-import { hostLastSeen, hostOnline } from "../../../lib/time";
+import Mono from "@/components/Mono";
+import RelativeTime from "@/components/RelativeTime";
+import RemoteAddr from "@/components/RemoteAddr";
+import StatusDot from "@/components/StatusDot";
+import StatusPill from "@/components/StatusPill";
+import { palette, radius, space } from "@/layout/theme";
+import type { AgentUpgradeHost, Host } from "@/lib/api";
+import AgentUpgradeBadge from "@/pages/fleet/AgentUpgradeBadge";
+import { hostOnline } from "@/lib/time";
 
 import ApprovalActions from "./ApprovalActions";
 import { PendingConflict } from "./HostConflict";
@@ -198,7 +199,7 @@ export default function HostCard({
                         "fp pending"
                     )}
                 </span>
-                <span>{hostLastSeen(host)}</span>
+                <RelativeTime value={host.last_seen_at} online={online} />
             </div>
 
             <PendingConflict host={host} style={{ marginTop: space[2] }} />

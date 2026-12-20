@@ -154,6 +154,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   validates it with `GET /api/v1/account/permissions` before marking
   the profile connected.
 
+### Changes
+
+- (ui) Relative times in the web/desktop UI now show two units
+  ("1d 23h ago", "24m 12s ago") instead of a single coarse unit, with
+  the full local and UTC timestamp on hover; a host's last-seen reads
+  "just now" while it is online. One shared `RelativeTime` component
+  over helpers in `lib/time.ts`. (#494)
+
 ## v2.0.0-rc.1 (2026-12-19)
 
 ### Breaking changes
