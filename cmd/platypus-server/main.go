@@ -503,6 +503,14 @@ func startHostPresenceNotifications(cfg *config.Options, db *storage.DB, cl *clu
 		"web_url", cfg.WebURL)
 }
 
+// registerMCP mounts /api/v1/mcp unless --mcp-enabled=false (#440).
+func registerMCP(rest *gin.Engine, cfg *config.Options, links *core.AgentLinkService, rbac *api.RBAC) {
+	if !cfg.MCPEnabled {
+		return
+	}
+	api.RegisterMCPRoutes(rest, links, rbac, mcpserver.Options{AllowExec: cfg.MCPAllowExec, Version: version.Version})
+}
+
 func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc *pki.Service, settingsReg *settings.Registry, meshNode *mesh.Node, linkKeys *linkkey.Store, objects objstore.Store, cl *clusterRuntime) (*gin.Engine, *core.AgentLinkService, *recording.Manager) {
 	rest := api.CreateRESTfulAPIServer()
 
@@ -789,9 +797,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		hostLogs: hostLogsH, agentLink: agentLinkH, fleet: fleetH,
 	})
 	api.RegisterV2AgentRPCRoutes(rest, agentLinkSvc, rbac)
-	if cfg.MCPEnabled {
-		api.RegisterMCPRoutes(rest, agentLinkSvc, rbac, mcpserver.Options{AllowExec: cfg.MCPAllowExec, Version: version.Version})
-	}
+	registerMCP(rest, cfg, agentLinkSvc, rbac)
 	api.RegisterV2BulkRPCRoutes(rest, agentLinkSvc, rbac)
 	api.RegisterV1ActivitiesRoutes(rest, activitiesH, rbac)
 	api.RegisterV1CARoutes(rest, caH, rbac)
