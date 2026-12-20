@@ -6,20 +6,23 @@ import (
 	"github.com/gin-gonic/gin"
 
 	corepkg "github.com/WangYihang/Platypus/internal/core/plugin"
-	"github.com/WangYihang/Platypus/internal/user"
+	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// MarketplaceHandler exposes the server-side catalog cache over REST.
-// Authenticated read endpoints (no admin gate — every authenticated
-// user can browse the marketplace) plus an admin-only refresh
-// trigger so an operator doesn't have to wait for the periodic
-// refresh worker to see a freshly-published plugin.
+// MarketplaceHandler exposes the server-side catalog cache over REST:
+// read endpoints every authenticated user may call (browsing the
+// marketplace) plus a refresh trigger for global admins, so an
+// operator doesn't have to wait for the periodic refresh worker to see
+// a freshly-published plugin. Thin adapters over the marketplace
+// operations (internal/operations).
 //
 // All endpoints serve from the cache, never from the upstream index
 // directly: a slow or down index doesn't degrade the operator UI's
 // browsing latency.
 type MarketplaceHandler struct {
 	catalog *corepkg.Catalog
+	// ops serves the routes; built when they are registered.
+	ops *operations.Service
 }
 
 func NewMarketplaceHandler(catalog *corepkg.Catalog) *MarketplaceHandler {
@@ -30,76 +33,73 @@ func NewMarketplaceHandler(catalog *corepkg.Catalog) *MarketplaceHandler {
 // returns everything, sorted by name. Filter is a substring match
 // against the plugin's display name.
 func (h *MarketplaceHandler) Search(c *gin.Context) {
-	q := c.Query("q")
-	rows, err := h.catalog.Search(c.Request.Context(), q)
+	res, err := h.ops.SearchMarketplace.Do(c.Request.Context(), restCaller(c), &operations.SearchMarketplaceRequest{
+		Query: c.Query("q"),
+	})
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		writeOpJSONError(c, err)
 		return
 	}
-	if rows == nil {
-		rows = []corepkg.PluginRow{}
-	}
-	c.JSON(http.StatusOK, gin.H{"plugins": rows})
+	c.JSON(http.StatusOK, gin.H{"plugins": res.Rows})
 }
 
 // Versions handles GET /api/v1/marketplace/plugins/:id/versions.
 func (h *MarketplaceHandler) Versions(c *gin.Context) {
-	id := c.Param("id")
-	rows, err := h.catalog.Versions(c.Request.Context(), id)
+	res, err := h.ops.MarketplaceVersions.Do(c.Request.Context(), restCaller(c), &operations.MarketplaceVersionsRequest{
+		PluginID: c.Param("id"),
+	})
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		writeOpJSONError(c, err)
 		return
 	}
-	if rows == nil {
-		rows = []corepkg.PluginRow{}
-	}
-	c.JSON(http.StatusOK, gin.H{"versions": rows})
+	c.JSON(http.StatusOK, gin.H{"versions": res.Rows})
 }
 
 // Status handles GET /api/v1/marketplace/status. Returns the
 // last-sync row so the UI can render "Last refreshed at HH:MM
 // (status: ok / http_error / parse_error)".
 func (h *MarketplaceHandler) Status(c *gin.Context) {
-	rs, ok, err := h.catalog.LastRefresh(c.Request.Context())
+	res, err := h.ops.MarketplaceStatus.Do(c.Request.Context(), restCaller(c), &operations.MarketplaceStatusRequest{})
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		writeOpJSONError(c, err)
 		return
 	}
-	if !ok {
+	if !res.Synced {
 		c.JSON(http.StatusOK, gin.H{"status": "never_synced"})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"status": rs})
+	c.JSON(http.StatusOK, gin.H{"status": res.Status})
 }
 
-// Refresh handles POST /api/v1/marketplace/refresh. Synchronous +
-// admin-only — the operator sees the result of their click. The
-// background worker (started in main.go) handles periodic refreshes
-// independently.
+// Refresh handles POST /api/v1/marketplace/refresh. Synchronous, so
+// the operator sees the result of their click. The background worker
+// (started in main.go) handles periodic refreshes independently.
 func (h *MarketplaceHandler) Refresh(c *gin.Context) {
-	n, err := h.catalog.Refresh(c.Request.Context())
+	res, err := h.ops.RefreshMarketplace.Do(c.Request.Context(), restCaller(c), &operations.RefreshMarketplaceRequest{})
 	if err != nil {
-		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
+		writeOpJSONError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"plugin_count": n})
+	c.JSON(http.StatusOK, gin.H{"plugin_count": res.Count})
 }
 
-// RegisterV1MarketplaceRoutes mounts the four endpoints. Browse +
-// status are auth-only (any logged-in user can window-shop the
-// marketplace); refresh is admin-only (it hits the network +
-// rebuilds DB rows). Versions is auth-only — same posture as Search.
+// RegisterV1MarketplaceRoutes mounts the four endpoints, with
+// authentication only: the operations authorize. Browsing (search,
+// versions, status) needs nothing more; refresh hits the network and
+// rebuilds rows for the whole server, so it needs plugins:manage on
+// the server (a global role holding every permission of admin).
 func RegisterV1MarketplaceRoutes(engine *gin.Engine, h *MarketplaceHandler, rbac *RBAC) {
-	read := engine.Group("/api/v1/marketplace")
-	read.Use(rbac.RequireAuth())
-	{
-		read.GET("/plugins", h.Search)
-		read.GET("/plugins/:id/versions", h.Versions)
-		read.GET("/status", h.Status)
+	deps := operations.Deps{DB: rbac.storage}
+	if h.catalog != nil {
+		deps.Marketplace = h.catalog
 	}
-	admin := engine.Group("/api/v1/marketplace")
-	admin.Use(rbac.RequireAuth(), rbac.RequireGlobalRole(user.RoleAdmin))
+	h.ops = operations.New(deps)
+	g := engine.Group("/api/v1/marketplace")
+	g.Use(rbac.RequireAuth())
 	{
-		admin.POST("/refresh", h.Refresh)
+		g.GET("/plugins", h.Search)
+		g.GET("/plugins/:id/versions", h.Versions)
+		g.GET("/status", h.Status)
+		g.POST("/refresh", h.Refresh)
 	}
 }

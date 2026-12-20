@@ -5,37 +5,22 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
+	"github.com/WangYihang/Platypus/internal/operations"
 )
 
 // List handles GET .../plugins. Returns the agent's installed-plugin
 // inventory as a JSON array. Maps directly onto the agent's
 // PluginListResponse.
 func (h *AgentPluginsHandler) List(c *gin.Context) {
-	req := &v2pb.PluginMgmtRequest{
-		Op: &v2pb.PluginMgmtRequest_List{List: &v2pb.PluginListRequest{}},
-	}
-	stream, _, ok := h.openMgmtStream(c, req, "plugins-list")
-	if !ok {
-		return
-	}
-	defer func() { _ = stream.Close() }()
-
-	ctx, cancel := withDetachedTimeout(pluginMgmtTimeout)
-	defer cancel()
-
-	resp, err := readSingleResponse(ctx, stream)
+	res, err := h.ops.ListPlugins.Do(c.Request.Context(), restCaller(c), &operations.PluginsRequest{
+		HostTarget: restAgentTarget(c),
+	})
 	if err != nil {
-		c.JSON(http.StatusBadGateway, gin.H{"error": "read mgmt response: " + err.Error()})
+		writePluginError(c, err)
 		return
 	}
-	if resp.GetError() != "" {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": resp.GetError()})
-		return
-	}
-	list := resp.GetList().GetPlugins()
-	out := make([]pluginInfoJSON, 0, len(list))
-	for _, p := range list {
+	out := make([]pluginInfoJSON, 0, len(res.Plugins))
+	for _, p := range res.Plugins {
 		out = append(out, toPluginInfoJSON(p))
 	}
 	c.JSON(http.StatusOK, gin.H{"plugins": out})
@@ -55,40 +40,17 @@ type pluginLogEntryJSON struct {
 // tail=0 / unset returns everything currently buffered (capped
 // agent-side).
 func (h *AgentPluginsHandler) Logs(c *gin.Context) {
-	pluginID := c.Param("plugin_id")
-	tail := parseUintQuery(c, "tail", 0)
-
-	req := &v2pb.PluginMgmtRequest{
-		Op: &v2pb.PluginMgmtRequest_GetLogs{GetLogs: &v2pb.PluginGetLogsRequest{
-			PluginId:  pluginID,
-			TailLines: uint32(tail),
-		}},
-	}
-	stream, _, ok := h.openMgmtStream(c, req, "plugins-logs")
-	if !ok {
-		return
-	}
-	defer func() { _ = stream.Close() }()
-
-	ctx, cancel := withDetachedTimeout(pluginMgmtTimeout)
-	defer cancel()
-
-	resp, err := readSingleResponse(ctx, stream)
+	res, err := h.ops.PluginLogs.Do(c.Request.Context(), restCaller(c), &operations.PluginLogsRequest{
+		HostTarget: restAgentTarget(c),
+		PluginID:   c.Param("plugin_id"),
+		Tail:       uint32(parseUintQuery(c, "tail", 0)),
+	})
 	if err != nil {
-		c.JSON(http.StatusBadGateway, gin.H{"error": "read mgmt response: " + err.Error()})
+		writePluginError(c, err)
 		return
 	}
-	if resp.GetError() != "" {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": resp.GetError()})
-		return
-	}
-	logs := resp.GetGetLogs()
-	if logs.GetError() != "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": logs.GetError()})
-		return
-	}
-	out := make([]pluginLogEntryJSON, 0, len(logs.GetEntries()))
-	for _, e := range logs.GetEntries() {
+	out := make([]pluginLogEntryJSON, 0, len(res.Entries))
+	for _, e := range res.Entries {
 		out = append(out, pluginLogEntryJSON{
 			UnixNano:      e.GetUnixNano(),
 			Level:         e.GetLevel(),

@@ -2,20 +2,16 @@ package api
 
 import (
 	"encoding/json"
-	"errors"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/google/uuid"
 
-	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
-	"github.com/WangYihang/Platypus/internal/user"
-	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
 // SecurityFindingsHandler serves the project-level cross-host
@@ -23,11 +19,11 @@ import (
 // in the UI. The per-host history endpoints live next to the host
 // CRUD on HostsHandler.
 type SecurityFindingsHandler struct {
-	db *storage.DB
+	ops *operations.Service
 }
 
 func NewSecurityFindingsHandler(db *storage.DB) *SecurityFindingsHandler {
-	return &SecurityFindingsHandler{db: db}
+	return &SecurityFindingsHandler{ops: operations.New(operations.Deps{DB: db})}
 }
 
 // findingsPageResponse is the JSON shape for List: one keyset page.
@@ -55,32 +51,22 @@ type findingsPageResponse struct {
 // the project view always shows current posture (operators don't
 // have to filter out historical noise from older scans).
 func (h *SecurityFindingsHandler) List(c *gin.Context) {
-	pid := c.Param("pid")
-	filter := findingsFilterFromQuery(c)
-	ctx := c.Request.Context()
-
-	findings, next, err := h.db.SecurityScans().ListFindings(ctx, pid, filter)
-	if errors.Is(err, storage.ErrInvalidCursor) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid cursor"})
-		return
-	}
+	page, err := h.ops.ListFindings.Do(c.Request.Context(), restCaller(c), &operations.ListFindingsRequest{
+		Project: c.Param("pid"), Filter: findingsFilterFromQuery(c),
+	})
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "list findings"})
+		writeOpJSONError(c, err)
 		return
 	}
 	out := findingsPageResponse{
-		Findings:   make([]findingResponse, 0, len(findings)),
-		NextCursor: next,
+		Findings:   make([]findingResponse, 0, len(page.Findings)),
+		NextCursor: page.Next,
+		Total:      page.Total,
 	}
-	if filter.Cursor == "" {
-		n, capped, err := h.db.SecurityScans().CountFindings(ctx, pid, filter)
-		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "count findings"})
-			return
-		}
-		out.Total, out.TotalCapped = &n, capped
+	if page.Total != nil {
+		out.TotalCapped = page.Capped
 	}
-	for _, f := range findings {
+	for _, f := range page.Findings {
 		out.Findings = append(out.Findings, toFindingResponse(f, true))
 	}
 	c.JSON(http.StatusOK, out)
@@ -102,10 +88,11 @@ func findingsFilterFromQuery(c *gin.Context) storage.ListFindingsFilter {
 
 // RegisterV1SecurityFindingsRoutes mounts the project-scoped
 // findings routes. Read-only — the writes happen via the per-host
-// rescan endpoint on HostsHandler.
+// rescan endpoint on HostsHandler. Authentication only: the operation
+// authorizes (hosts:read on the project).
 func RegisterV1SecurityFindingsRoutes(engine *gin.Engine, h *SecurityFindingsHandler, rbac *RBAC) {
 	g := engine.Group("/api/v1/projects/:pid/security-findings")
-	g.Use(rbac.RequireAuth(), rbac.RequireProjectRole("pid", user.RoleViewer))
+	g.Use(rbac.RequireAuth())
 	g.GET("", h.List)
 }
 
@@ -226,11 +213,9 @@ type rescanRequest struct {
 
 // RescanHost handles POST /projects/:pid/hosts/:hid/security-scan.
 // Triggers a fresh SecurityScan RPC against the connected agent,
-// persists the result, and returns it.
-//
-// Operator role required: this both calls into the agent (which can
-// be expensive — file walks, /proc reads) and writes a DB row that
-// shows up on the audit-adjacent hosts list. Viewer is too low.
+// persists the result, and returns it. The security_scan operation
+// needs hosts:scan: the call drives agent work (file walks, /proc
+// reads) and writes a row the hosts list shows.
 func (h *HostsHandler) RescanHost(c *gin.Context) {
 	start := time.Now()
 	pid := c.Param("pid")
@@ -249,123 +234,35 @@ func (h *HostsHandler) RescanHost(c *gin.Context) {
 		)
 	}()
 
-	if h.svc == nil {
-		c.JSON(http.StatusNotImplemented, gin.H{"error": "live security scan not configured"})
-		return
-	}
-
-	host, err := h.db.Hosts().GetByID(c.Request.Context(), hid)
-	if errors.Is(err, storage.ErrNotFound) || (err == nil && host.ProjectID != pid) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "host not found"})
-		return
-	}
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "lookup host"})
-		return
-	}
-	if host.AgentID == "" {
-		c.JSON(http.StatusNotFound, gin.H{"error": "host has no registered agent"})
-		return
-	}
-
 	var body rescanRequest
 	_ = c.ShouldBindJSON(&body)
-
-	resp, err := core.CallAgentRPC(c.Request.Context(), h.svc, host.AgentID, &v2pb.RpcRequest{
-		Payload: &v2pb.RpcRequest_SecurityScan{SecurityScan: &v2pb.SecurityScanRequest{
-			CheckIds:          body.CheckIDs,
-			Categories:        body.Categories,
-			PerCheckTimeoutMs: body.PerCheckTimeoutMs,
-		}},
+	res, err := h.ops.SecurityScan.Do(c.Request.Context(), restCaller(c), &operations.SecurityScanRequest{
+		HostTarget: restHostTarget(c),
+		CheckIDs:   body.CheckIDs, Categories: body.Categories, PerCheckTimeoutMs: body.PerCheckTimeoutMs,
 	})
 	if err != nil {
-		var notConnected *core.ErrAgentNotConnected
-		if errors.As(err, &notConnected) {
-			c.JSON(http.StatusNotFound, gin.H{"error": "agent not connected"})
-			return
-		}
-		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
+		writeHostRPCError(c, err)
 		return
 	}
-	if resp.Error != "" {
-		c.JSON(http.StatusBadGateway, gin.H{"error": resp.Error})
-		return
-	}
-	scanProto := resp.GetSecurityScan()
-	if scanProto == nil {
-		c.JSON(http.StatusBadGateway, gin.H{"error": "agent returned empty scan response"})
-		return
-	}
-
-	scan, findings := buildStorageRows(pid, host.ID, scanProto)
-
-	// Partial scan: merge with the prior persisted scan so re-
-	// running one check (e.g. ssh.config) doesn't lose findings
-	// from the others (kernel, sysctl, …). When this is a full
-	// scan or there is no prior, the merge is a no-op.
-	partial := len(body.CheckIDs) > 0 || len(body.Categories) > 0
-	if partial {
-		if prev, prevFindings, prevErr := h.db.SecurityScans().LatestForHost(c.Request.Context(), host.ID); prevErr == nil {
-			scan, findings = mergePartialScan(scan, findings, prev, prevFindings, scanProto)
-		} else if !errors.Is(prevErr, storage.ErrNotFound) {
-			log.L.Warn("http_security_scan: load prior scan for merge failed",
-				"host_id", host.ID, "error", prevErr.Error())
-		}
-	}
-
-	findingCount = len(findings)
-	if err := h.db.SecurityScans().Save(c.Request.Context(), scan, findings); err != nil {
-		log.L.Warn("http_security_scan: persist failed",
-			"host_id", host.ID, "error", err.Error())
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "persist scan"})
-		return
-	}
-	persisted = true
-
-	c.JSON(http.StatusOK, toScanResponse(scan, findings))
+	findingCount, persisted = len(res.Findings), true
+	c.JSON(http.StatusOK, toScanResponse(res.Scan, res.Findings))
 }
 
 // GetSecurityScan handles GET /projects/:pid/hosts/:hid/security-scan
 // and returns the latest persisted scan + findings, or 404 when the
-// host has never been scanned. Read-only, viewer role.
+// host has never been scanned. Read-only (hosts:read).
 //
-// Optional ?scan_id=... selects a specific historical scan (used by
-// the per-host History dropdown).
+// Optional ?scan_id=... selects a specific historical scan of this
+// host (used by the per-host History dropdown).
 func (h *HostsHandler) GetSecurityScan(c *gin.Context) {
-	pid := c.Param("pid")
-	hid := c.Param("hid")
-	host, err := h.db.Hosts().GetByID(c.Request.Context(), hid)
-	if errors.Is(err, storage.ErrNotFound) || (err == nil && host.ProjectID != pid) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "host not found"})
-		return
-	}
+	res, err := h.ops.GetSecurityScan.Do(c.Request.Context(), restCaller(c), &operations.GetSecurityScanRequest{
+		HostTarget: restHostTarget(c), ScanID: c.Query("scan_id"),
+	})
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "lookup host"})
+		writeOpJSONError(c, err)
 		return
 	}
-
-	var scan *storage.SecurityScan
-	var findings []*storage.SecurityFinding
-	if scanID := c.Query("scan_id"); scanID != "" {
-		scan, findings, err = h.db.SecurityScans().GetScan(c.Request.Context(), scanID)
-		// Defensive: a scan id leaked from a different host or
-		// project must not surface here. ErrNotFound from the wrong
-		// project is more honest than 200 with a stranger's data.
-		if err == nil && (scan.HostID != host.ID || scan.ProjectID != pid) {
-			err = storage.ErrNotFound
-		}
-	} else {
-		scan, findings, err = h.db.SecurityScans().LatestForHost(c.Request.Context(), host.ID)
-	}
-	if errors.Is(err, storage.ErrNotFound) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "host has never been scanned"})
-		return
-	}
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "load scan"})
-		return
-	}
-	c.JSON(http.StatusOK, toScanResponse(scan, findings))
+	c.JSON(http.StatusOK, toScanResponse(res.Scan, res.Findings))
 }
 
 // availableCheckResponse mirrors v2pb.AvailableSecurityCheck on the
@@ -387,48 +284,15 @@ type availableCheckResponse struct {
 // 404 when the agent isn't connected — UI degrades to deriving the
 // list from the persisted scan's checks[] in that case.
 func (h *HostsHandler) ListAvailableSecurityChecks(c *gin.Context) {
-	pid := c.Param("pid")
-	hid := c.Param("hid")
-	if h.svc == nil {
-		c.JSON(http.StatusNotImplemented, gin.H{"error": "live security scan not configured"})
-		return
-	}
-	host, err := h.db.Hosts().GetByID(c.Request.Context(), hid)
-	if errors.Is(err, storage.ErrNotFound) || (err == nil && host.ProjectID != pid) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "host not found"})
-		return
-	}
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "lookup host"})
-		return
-	}
-	if host.AgentID == "" {
-		c.JSON(http.StatusNotFound, gin.H{"error": "host has no registered agent"})
-		return
-	}
-	resp, err := core.CallAgentRPC(c.Request.Context(), h.svc, host.AgentID, &v2pb.RpcRequest{
-		Payload: &v2pb.RpcRequest_ListSecurityChecks{ListSecurityChecks: &v2pb.ListSecurityChecksRequest{}},
+	res, err := h.ops.ListSecurityChecks.Do(c.Request.Context(), restCaller(c), &operations.GetHostRequest{
+		HostTarget: restHostTarget(c),
 	})
 	if err != nil {
-		var notConnected *core.ErrAgentNotConnected
-		if errors.As(err, &notConnected) {
-			c.JSON(http.StatusNotFound, gin.H{"error": "agent not connected"})
-			return
-		}
-		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
+		writeHostRPCError(c, err)
 		return
 	}
-	if resp.Error != "" {
-		c.JSON(http.StatusBadGateway, gin.H{"error": resp.Error})
-		return
-	}
-	listProto := resp.GetListSecurityChecks()
-	if listProto == nil {
-		c.JSON(http.StatusBadGateway, gin.H{"error": "agent returned empty checks response"})
-		return
-	}
-	out := make([]availableCheckResponse, 0, len(listProto.GetChecks()))
-	for _, ch := range listProto.GetChecks() {
+	out := make([]availableCheckResponse, 0, len(res.Checks))
+	for _, ch := range res.Checks {
 		out = append(out, availableCheckResponse{
 			ID:          ch.GetId(),
 			Category:    ch.GetCategory(),
@@ -445,30 +309,15 @@ func (h *HostsHandler) ListAvailableSecurityChecks(c *gin.Context) {
 // and returns lightweight summary rows (no findings) newest-first.
 // Optional ?limit=N (default 10, max 50).
 func (h *HostsHandler) ListSecurityScans(c *gin.Context) {
-	pid := c.Param("pid")
-	hid := c.Param("hid")
-	host, err := h.db.Hosts().GetByID(c.Request.Context(), hid)
-	if errors.Is(err, storage.ErrNotFound) || (err == nil && host.ProjectID != pid) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "host not found"})
-		return
-	}
+	res, err := h.ops.ListSecurityScans.Do(c.Request.Context(), restCaller(c), &operations.HostHistoryRequest{
+		HostTarget: restHostTarget(c), Limit: historyLimit(c),
+	})
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "lookup host"})
+		writeOpJSONError(c, err)
 		return
 	}
-	limit := 10
-	if s := c.Query("limit"); s != "" {
-		if n, err := strconv.Atoi(s); err == nil {
-			limit = n
-		}
-	}
-	scans, err := h.db.SecurityScans().ListScansForHost(c.Request.Context(), host.ID, limit)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "list scans"})
-		return
-	}
-	out := make([]scanSummaryResponse, 0, len(scans))
-	for _, s := range scans {
+	out := make([]scanSummaryResponse, 0, len(res.Scans))
+	for _, s := range res.Scans {
 		out = append(out, scanSummaryResponse{
 			ID:             s.ID,
 			StartedAtUnix:  s.StartedAtUnix,
@@ -480,170 +329,27 @@ func (h *HostsHandler) ListSecurityScans(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"scans": out})
 }
 
-// buildStorageRows turns an agent SecurityScanResponse into the
-// storage rows we'll persist. Generates fresh row UUIDs so two
-// concurrent scans on the same host can't collide. Severity counts
-// on the scan row are recomputed by storage.Save from the findings,
-// so we leave those zero here.
-func buildStorageRows(projectID, hostID string, src *v2pb.SecurityScanResponse) (*storage.SecurityScan, []*storage.SecurityFinding) {
-	scanID := uuid.NewString()
-	checksJSON := []byte("[]")
-	if checks := src.GetChecks(); len(checks) > 0 {
-		// Convert each proto CheckResult to a small JSON-friendly
-		// struct. The shape mirrors the proto; defining it inline
-		// keeps the wire shape close to the storage shape.
-		type checkRow struct {
-			ID           string `json:"id"`
-			Category     string `json:"category"`
-			Status       string `json:"status"`
-			Error        string `json:"error,omitempty"`
-			ElapsedMs    uint64 `json:"elapsed_ms"`
-			FindingCount uint32 `json:"finding_count"`
-		}
-		rows := make([]checkRow, 0, len(checks))
-		for _, c := range checks {
-			rows = append(rows, checkRow{
-				ID:           c.GetId(),
-				Category:     c.GetCategory(),
-				Status:       c.GetStatus(),
-				Error:        c.GetError(),
-				ElapsedMs:    c.GetElapsedMs(),
-				FindingCount: c.GetFindingCount(),
-			})
-		}
-		if b, err := json.Marshal(rows); err == nil {
-			checksJSON = b
+// historyLimit is the ?limit= of a per-host history list, 10 when
+// absent or not a number.
+func historyLimit(c *gin.Context) int {
+	limit := 10
+	if s := c.Query("limit"); s != "" {
+		if n, err := strconv.Atoi(s); err == nil {
+			limit = n
 		}
 	}
-	scan := &storage.SecurityScan{
-		ID:            scanID,
-		ProjectID:     projectID,
-		HostID:        hostID,
-		StartedAtUnix: src.GetStartedAtUnix(),
-		ElapsedMs:     int64(src.GetElapsedMs()),
-		Error:         src.GetError(),
-		ChecksJSON:    string(checksJSON),
-	}
-	findings := make([]*storage.SecurityFinding, 0, len(src.GetFindings()))
-	for _, f := range src.GetFindings() {
-		refsJSON := "[]"
-		if refs := f.GetReferences(); len(refs) > 0 {
-			if b, err := json.Marshal(refs); err == nil {
-				refsJSON = string(b)
-			}
-		}
-		findings = append(findings, &storage.SecurityFinding{
-			ID:             uuid.NewString(),
-			ScanID:         scanID,
-			HostID:         hostID,
-			ProjectID:      projectID,
-			FindingID:      f.GetId(),
-			CheckID:        f.GetCheckId(),
-			Category:       f.GetCategory(),
-			Severity:       f.GetSeverity(),
-			Title:          f.GetTitle(),
-			Description:    f.GetDescription(),
-			Evidence:       f.GetEvidence(),
-			Remediation:    f.GetRemediation(),
-			ReferencesJSON: refsJSON,
-		})
-	}
-	return scan, findings
-}
-
-// mergePartialScan folds a partial-scan result (only the targeted
-// checks ran) into the prior persisted scan so the new row carries
-// every check's most-recent state. Without this, re-running just
-// `ssh.config` would produce a saved scan with no kernel/sysctl
-// findings and the HostCard severity badge would suddenly turn green
-// — visually correct only for the latest single check, not the host.
-//
-// Algorithm:
-//   - "targeted" = the set of check ids the agent actually ran this
-//     time (i.e. every entry in the proto response's checks[]).
-//   - For checks NOT in `targeted`: copy their findings + their
-//     CheckResult entry from the prior scan, re-stamped with the
-//     fresh scan id so they live under the new row.
-//   - For checks IN `targeted`: keep the fresh data verbatim.
-//
-// Returns the same `fresh.scan` (mutated in place) and the merged
-// findings slice. Caller saves that pair as one transaction.
-func mergePartialScan(
-	freshScan *storage.SecurityScan,
-	freshFindings []*storage.SecurityFinding,
-	priorScan *storage.SecurityScan,
-	priorFindings []*storage.SecurityFinding,
-	respProto *v2pb.SecurityScanResponse,
-) (*storage.SecurityScan, []*storage.SecurityFinding) {
-	if priorScan == nil {
-		return freshScan, freshFindings
-	}
-	targeted := make(map[string]struct{}, len(respProto.GetChecks()))
-	for _, c := range respProto.GetChecks() {
-		targeted[c.GetId()] = struct{}{}
-	}
-
-	// Carry over non-targeted findings, re-stamped onto the new
-	// scan so they ride into the same row save.
-	merged := make([]*storage.SecurityFinding, 0, len(freshFindings)+len(priorFindings))
-	merged = append(merged, freshFindings...)
-	for _, f := range priorFindings {
-		if _, hit := targeted[f.CheckID]; hit {
-			continue
-		}
-		clone := *f
-		clone.ID = uuid.NewString()
-		clone.ScanID = freshScan.ID
-		clone.ScannedAtUnix = freshScan.StartedAtUnix
-		merged = append(merged, &clone)
-	}
-
-	// Merge the per-check status array. Targeted checks come from
-	// the fresh proto response; non-targeted ones are pulled from
-	// the prior row's checks_json.
-	type checkRow struct {
-		ID           string `json:"id"`
-		Category     string `json:"category"`
-		Status       string `json:"status"`
-		Error        string `json:"error,omitempty"`
-		ElapsedMs    uint64 `json:"elapsed_ms"`
-		FindingCount uint32 `json:"finding_count"`
-	}
-	mergedChecks := []checkRow{}
-	if len(freshScan.ChecksJSON) > 0 {
-		_ = json.Unmarshal([]byte(freshScan.ChecksJSON), &mergedChecks)
-	}
-	if priorScan.ChecksJSON != "" {
-		var prior []checkRow
-		if err := json.Unmarshal([]byte(priorScan.ChecksJSON), &prior); err == nil {
-			for _, p := range prior {
-				if _, hit := targeted[p.ID]; hit {
-					continue
-				}
-				mergedChecks = append(mergedChecks, p)
-			}
-		}
-	}
-	if b, err := json.Marshal(mergedChecks); err == nil {
-		freshScan.ChecksJSON = string(b)
-	}
-	return freshScan, merged
+	return limit
 }
 
 // registerHostSecurityScanRoutes mounts the per-host security scan
-// routes under /api/v1/projects/:pid/hosts. They still carry the
-// project-role middleware; they move behind the operation layer with
-// the other security routes (#441).
+// routes under /api/v1/projects/:pid/hosts. Authentication only: the
+// operations authorize (hosts:read for the reads, hosts:scan to run a
+// scan, which calls the agent and writes a new row).
 func registerHostSecurityScanRoutes(engine *gin.Engine, h *HostsHandler, rbac *RBAC) {
-	viewer := engine.Group("/api/v1/projects/:pid/hosts")
-	viewer.Use(rbac.RequireAuth(), rbac.RequireProjectRole("pid", user.RoleViewer))
-	viewer.GET("/:hid/security-scan", h.GetSecurityScan)
-	viewer.GET("/:hid/security-scans", h.ListSecurityScans)
-	viewer.GET("/:hid/security-checks", h.ListAvailableSecurityChecks)
-
-	// Re-scan triggers an agent RPC and writes a new DB row, so it
-	// sits one tier above the reads in the role gate.
-	operator := engine.Group("/api/v1/projects/:pid/hosts")
-	operator.Use(rbac.RequireAuth(), rbac.RequireProjectRole("pid", user.RoleOperator))
-	operator.POST("/:hid/security-scan", h.RescanHost)
+	g := engine.Group("/api/v1/projects/:pid/hosts")
+	g.Use(rbac.RequireAuth())
+	g.GET("/:hid/security-scan", h.GetSecurityScan)
+	g.GET("/:hid/security-scans", h.ListSecurityScans)
+	g.GET("/:hid/security-checks", h.ListAvailableSecurityChecks)
+	g.POST("/:hid/security-scan", h.RescanHost)
 }

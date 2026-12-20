@@ -5,7 +5,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
+	"github.com/WangYihang/Platypus/internal/operations"
 )
 
 // uninstallRequest is the optional POST body for DELETE .../plugins/:id.
@@ -22,42 +22,14 @@ type uninstallRequest struct {
 // state-relocation noted in registry_lifecycle.go).
 func (h *AgentPluginsHandler) Uninstall(c *gin.Context) {
 	pluginID := c.Param("plugin_id")
-	claims, _ := ClaimsFromContext(c)
-
 	var body uninstallRequest
 	_ = c.ShouldBindJSON(&body) // body is optional
 
-	req := &v2pb.PluginMgmtRequest{
-		Op: &v2pb.PluginMgmtRequest_Uninstall{Uninstall: &v2pb.PluginUninstallRequest{
-			PluginId:   pluginID,
-			PurgeState: body.PurgeState,
-			Actor:      "user:" + claims.UserID,
-		}},
-	}
-	stream, _, ok := h.openMgmtStream(c, req, "plugins-uninstall")
-	if !ok {
-		return
-	}
-	defer func() { _ = stream.Close() }()
-
-	ctx, cancel := withDetachedTimeout(pluginMgmtTimeout)
-	defer cancel()
-
-	resp, err := readSingleResponse(ctx, stream)
+	_, err := h.ops.UninstallPlugin.Do(c.Request.Context(), restCaller(c), &operations.UninstallPluginRequest{
+		HostTarget: restAgentTarget(c), PluginID: pluginID, PurgeState: body.PurgeState,
+	})
 	if err != nil {
-		c.JSON(http.StatusBadGateway, gin.H{"error": "read mgmt response: " + err.Error()})
-		return
-	}
-	if resp.GetError() != "" {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": resp.GetError()})
-		return
-	}
-	uninstall := resp.GetUninstall()
-	if uninstall.GetError() != "" {
-		// Agent rejected for a domain reason (unknown plugin id, etc.) —
-		// surface as 4xx so the UI shows the message; 5xx is reserved
-		// for transport failures.
-		c.JSON(http.StatusBadRequest, gin.H{"error": uninstall.GetError()})
+		writePluginError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"status": "ok", "plugin_id": pluginID})
@@ -73,42 +45,15 @@ type enableRequest struct {
 // "plugin disabled" without entering the wasm runtime.
 func (h *AgentPluginsHandler) Enable(c *gin.Context) {
 	pluginID := c.Param("plugin_id")
-	claims, _ := ClaimsFromContext(c)
-
+	req := &operations.EnablePluginRequest{HostTarget: restAgentTarget(c), PluginID: pluginID}
 	var body enableRequest
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "body must be {\"enabled\": bool}"})
-		return
+		req.BadInput = `body must be {"enabled": bool}`
 	}
+	req.Enabled = body.Enabled
 
-	req := &v2pb.PluginMgmtRequest{
-		Op: &v2pb.PluginMgmtRequest_Enable{Enable: &v2pb.PluginEnableRequest{
-			PluginId: pluginID,
-			Enabled:  body.Enabled,
-			Actor:    "user:" + claims.UserID,
-		}},
-	}
-	stream, _, ok := h.openMgmtStream(c, req, "plugins-enable")
-	if !ok {
-		return
-	}
-	defer func() { _ = stream.Close() }()
-
-	ctx, cancel := withDetachedTimeout(pluginMgmtTimeout)
-	defer cancel()
-
-	resp, err := readSingleResponse(ctx, stream)
-	if err != nil {
-		c.JSON(http.StatusBadGateway, gin.H{"error": "read mgmt response: " + err.Error()})
-		return
-	}
-	if resp.GetError() != "" {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": resp.GetError()})
-		return
-	}
-	enable := resp.GetEnable()
-	if enable.GetError() != "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": enable.GetError()})
+	if _, err := h.ops.EnablePlugin.Do(c.Request.Context(), restCaller(c), req); err != nil {
+		writePluginError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"status": "ok", "plugin_id": pluginID, "enabled": body.Enabled})

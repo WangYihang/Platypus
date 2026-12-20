@@ -4,27 +4,21 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"net/http"
-	"time"
 
 	"github.com/gin-gonic/gin"
-	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/core"
-	"github.com/WangYihang/Platypus/internal/link"
-	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/objstore"
-	"github.com/WangYihang/Platypus/internal/storage"
-	"github.com/WangYihang/Platypus/internal/user"
+	"github.com/WangYihang/Platypus/internal/operations"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
 // AgentPluginsHandler exposes per-agent plugin lifecycle operations
-// over REST. Each endpoint translates the HTTP request into a
-// PluginMgmtRequest, opens a STREAM_TYPE_PLUGIN_MGMT stream against
-// the live agent link, drains the response, and renders JSON.
+// over REST: thin adapters over the plugin operations
+// (internal/operations), which authorize the caller, reach the agent's
+// plugin manager and record the activity.
 //
 // Per-op flow lives in the sibling files:
 //
@@ -36,19 +30,11 @@ type AgentPluginsHandler struct {
 	catalog      MarketplaceCatalog // optional; when nil install_marketplace returns 503
 	fetcher      ArtefactFetcher    // optional; defaults to net/http when nil
 	systemBundle fs.FS              // optional; when nil install_system returns 503
-	// db (optional) supplies the agent's plugin-runtime advertisement
-	// (#406) for the install compatibility check and the recorded
-	// install blocks. Without it every agent is treated as legacy.
-	db *storage.DB
 	// artefacts (optional) caches verified marketplace artefacts; see
 	// WithArtefactCache.
 	artefacts objstore.Store
-}
-
-// WithDB attaches the database the compatibility check reads.
-func (h *AgentPluginsHandler) WithDB(db *storage.DB) *AgentPluginsHandler {
-	h.db = db
-	return h
+	// ops serves the routes; built when they are registered.
+	ops *operations.Service
 }
 
 // MarketplaceCatalog is the catalog interface install_marketplace
@@ -97,81 +83,6 @@ func (h *AgentPluginsHandler) WithMarketplace(catalog MarketplaceCatalog, fetche
 	return h
 }
 
-// pluginMgmtTimeout caps how long a non-install REST request blocks
-// waiting for the agent. Generous for slow links / cold-start of the
-// wasm runtime, but bounded so a wedged agent doesn't hang the API
-// server's connection pool. Install uses pluginInstallTimeout (longer)
-// because verify_sig + extract + load on big plugins can be slow.
-const pluginMgmtTimeout = 30 * time.Second
-
-// pluginInstallTimeout caps the install-stream lifetime. Big enough
-// that even multi-MB plugins cross-verifying on a slow disk finish
-// inside the window.
-const pluginInstallTimeout = 5 * time.Minute
-
-// openMgmtStream is the common preamble for every plugin REST handler:
-//  1. resolve the live link by agent_id
-//  2. marshal the PluginMgmtRequest into the StreamHeader.metadata
-//  3. open the stream
-//
-// Returns the stream + the resolved link session id (for audit lines)
-// + the agent id ready to record. On any of these failures it has
-// already written the HTTP response, so callers should just return.
-func (h *AgentPluginsHandler) openMgmtStream(
-	c *gin.Context, req *v2pb.PluginMgmtRequest, corrPrefix string,
-) (io.ReadWriteCloser, string, bool) {
-	agentID := c.Param("agent_id")
-	sess, sessionID, ok := h.svc.GetWithSessionID(agentID)
-	if !ok {
-		c.JSON(http.StatusNotFound, gin.H{"error": "agent not connected"})
-		return nil, "", false
-	}
-	meta, err := proto.Marshal(req)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "marshal mgmt request: " + err.Error()})
-		return nil, "", false
-	}
-	stream, err := sess.Open(v2pb.StreamType_STREAM_TYPE_PLUGIN_MGMT, meta,
-		corrPrefix+"-"+agentID+"-"+sessionID)
-	if err != nil {
-		log.Warn("agent.plugins.%s: open stream agent=%s err=%v", corrPrefix, agentID, err)
-		c.JSON(http.StatusBadGateway, gin.H{"error": "open mgmt stream: " + err.Error()})
-		return nil, "", false
-	}
-	return stream, sessionID, true
-}
-
-// readSingleResponse drains a one-shot PluginMgmtResponse off the
-// stream. Used by list / uninstall / enable / get_logs (everything
-// except install, which is multi-frame). Returns the parsed response
-// and any wire-level error.
-func readSingleResponse(ctx context.Context, stream io.ReadWriteCloser) (*v2pb.PluginMgmtResponse, error) {
-	type result struct {
-		resp *v2pb.PluginMgmtResponse
-		err  error
-	}
-	ch := make(chan result, 1)
-	go func() {
-		var resp v2pb.PluginMgmtResponse
-		err := link.ReadFrame(stream, &resp)
-		ch <- result{&resp, err}
-	}()
-	select {
-	case r := <-ch:
-		return r.resp, r.err
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	}
-}
-
-// withDetachedTimeout returns a context that lasts up to d, decoupled
-// from the request context so a closed browser tab doesn't yank a
-// mid-flight install. Same pattern as withRequestOrTimeout in the
-// upgrade handler.
-func withDetachedTimeout(d time.Duration) (context.Context, context.CancelFunc) {
-	return context.WithTimeout(context.Background(), d)
-}
-
 // pluginInfoJSON is the JSON shape a PluginInfo proto renders to.
 // Defined explicitly (rather than autogenerated from proto) so the
 // REST schema is owned in this package and protobuf field-tag changes
@@ -202,19 +113,54 @@ func toPluginInfoJSON(p *v2pb.PluginInfo) pluginInfoJSON {
 	}
 }
 
-var _ = errors.New  // reserved for richer error returns once batch callers land
-var _ = fmt.Sprintf // reserved for the install handler's progress strings; keep import stable.
+// pluginReply is an install source's own answer, status and
+// {"error": msg}, passed back through the install operation unchanged
+// so the routes answer as they always have.
+type pluginReply struct {
+	status int
+	msg    string
+}
+
+func (r *pluginReply) Error() string { return r.msg }
+
+func replyf(status int, format string, args ...any) error {
+	return &pluginReply{status: status, msg: fmt.Sprintf(format, args...)}
+}
+
+// writePluginError writes a plugin operation's error: a refusal as the
+// middleware did, an incompatible build as incompatibleJSON (409), an
+// install source's answer as is, anything else as {"error": msg}.
+func writePluginError(c *gin.Context, err error) {
+	if writeOpRefusal(c, err) {
+		return
+	}
+	var inc *operations.PluginIncompatible
+	if errors.As(err, &inc) {
+		c.JSON(http.StatusConflict, incompatibleJSON{
+			Error: inc.Error(), Code: inc.Code, PluginID: inc.PluginID, Version: inc.Version, Missing: inc.Missing,
+		})
+		return
+	}
+	var reply *pluginReply
+	if errors.As(err, &reply) {
+		c.JSON(reply.status, gin.H{"error": reply.msg})
+		return
+	}
+	writeOpJSONError(c, err)
+}
 
 // RegisterV1AgentPluginRoutes mounts the per-agent plugin endpoints.
-// Gated by RequireAuth + RequireProjectRole(admin) — only project
-// admins can manage what runs on a fleet host.
+// Authentication only: the operations authorize (plugins:read for the
+// list, logs and compatibility report, plugins:manage for the
+// changes), and the agent must belong to the project.
 //
 // The `:agent_id` path param has to match the existing fs / terminal /
 // upgrade routes under the same prefix so Gin's trie doesn't reject
 // the registration on startup.
 func RegisterV1AgentPluginRoutes(engine *gin.Engine, h *AgentPluginsHandler, rbac *RBAC) {
+	h.ops = newRESTOperations(rbac, h.svc, nil)
 	admin := engine.Group("/api/v1/projects/:pid/agents")
-	admin.Use(rbac.RequireAuth(), rbac.RequireProjectRole("pid", user.RoleAdmin))
+	admin.Use(rbac.RequireAuth())
 	{
 		admin.GET("/:agent_id/plugins", h.List)
 		admin.POST("/:agent_id/plugins", h.Install)

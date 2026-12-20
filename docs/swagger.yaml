@@ -1197,6 +1197,12 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/internal_api.pluginCompatJSON'
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
         "404":
           description: Not Found
           schema:

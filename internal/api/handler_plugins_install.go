@@ -3,13 +3,12 @@ package api
 import (
 	"context"
 	"encoding/base64"
-	"io"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
 
 	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
-	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/operations"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -75,148 +74,73 @@ type installResponse struct {
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/plugins [post]
 func (h *AgentPluginsHandler) Install(c *gin.Context) {
-	claims, _ := ClaimsFromContext(c)
+	h.install(c, "inline", func(context.Context) (*operations.PluginBuild, error) { return inlineBuild(c) })
+}
 
+// inlineBuild decodes the inline-source body.
+func inlineBuild(c *gin.Context) (*operations.PluginBuild, error) {
 	var body installRequest
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
+		return nil, replyf(http.StatusBadRequest, "%s", err.Error())
 	}
-
-	manifestBytes, err := base64.StdEncoding.DecodeString(body.ManifestB64)
+	manifest, err := base64.StdEncoding.DecodeString(body.ManifestB64)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "manifest_b64: " + err.Error()})
-		return
+		return nil, replyf(http.StatusBadRequest, "manifest_b64: %s", err.Error())
 	}
-	wasmBytes, err := base64.StdEncoding.DecodeString(body.WasmB64)
+	wasm, err := base64.StdEncoding.DecodeString(body.WasmB64)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "wasm_b64: " + err.Error()})
-		return
+		return nil, replyf(http.StatusBadRequest, "wasm_b64: %s", err.Error())
 	}
-	sigBytes, err := base64.StdEncoding.DecodeString(body.SignatureB64)
+	sig, err := base64.StdEncoding.DecodeString(body.SignatureB64)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "signature_b64: " + err.Error()})
+		return nil, replyf(http.StatusBadRequest, "signature_b64: %s", err.Error())
+	}
+	req, reqErr := pluginRequirements.ForBytes(body.PluginID, body.Version, wasm, manifest)
+	return &operations.PluginBuild{
+		PluginID: body.PluginID, Version: body.Version, PublisherPubkey: []byte(body.PublisherPubkey),
+		Manifest: manifest, Wasm: wasm, Signature: sig,
+		GrantedCapabilities: agentplugin.CapabilityIDsToStrings(body.GrantedCapabilities),
+		Requirements:        req, RequirementsErr: reqErr,
+	}, nil
+}
+
+// install runs the install_plugin operation with the build resolve
+// fetches once the caller is authorized, and renders the progression:
+// 200 when the agent reached a terminal phase, 202 when the stream
+// ended before one ("we don't know how this finished, poll the audit
+// log", as the upgrade route answers).
+func (h *AgentPluginsHandler) install(c *gin.Context, source string, resolve func(context.Context) (*operations.PluginBuild, error)) {
+	res, err := h.ops.InstallPlugin.Do(c.Request.Context(), restCaller(c), &operations.InstallPluginRequest{
+		HostTarget: restAgentTarget(c), Source: source, Resolve: resolve,
+	})
+	if err != nil {
+		writePluginError(c, err)
 		return
 	}
-	req, reqErr := pluginRequirements.ForBytes(body.PluginID, body.Version, wasmBytes, manifestBytes)
-	if refuseIncompatibleInstall(c, h.db, c.Param("agent_id"), body.PluginID, body.Version, req, reqErr) {
-		return
-	}
-
-	mgmtReq := &v2pb.PluginMgmtRequest{
-		Op: &v2pb.PluginMgmtRequest_Install{Install: &v2pb.PluginInstallRequest{
-			PluginId:        body.PluginID,
-			Version:         body.Version,
-			PublisherPubkey: []byte(body.PublisherPubkey),
-			Source: &v2pb.PluginInstallRequest_Inline{Inline: &v2pb.PluginInlineSource{
-				WasmSizeBytes: uint64(len(wasmBytes)),
-			}},
-			GrantedCapabilities: agentplugin.CapabilityIDsToStrings(body.GrantedCapabilities),
-			Actor:               "user:" + claims.UserID,
-		}},
-	}
-	stream, _, ok := h.openMgmtStream(c, mgmtReq, "plugins-install")
-	if !ok {
-		return
-	}
-	defer func() { _ = stream.Close() }()
-
-	// Push the three inline segments concurrently with the progress
-	// drain so neither side deadlocks on a synchronous transport.
-	go pushInstallChunks(stream, manifestBytes, wasmBytes, sigBytes)
-
-	ctx, cancel := withDetachedTimeout(pluginInstallTimeout)
-	defer cancel()
-
-	progress, drainErr := drainInstallProgress(ctx, stream)
 	resp := installResponse{
-		PluginID: body.PluginID,
-		Version:  body.Version,
-		Progress: progress,
+		Status:   res.Status,
+		PluginID: res.PluginID,
+		Version:  res.Version,
+		Progress: installProgressRows(res.Progress),
 	}
-	if len(progress) > 0 {
-		last := progress[len(progress)-1]
-		switch {
-		case last.Phase == v2pb.PluginInstallProgress_PHASE_INSTALLED.String():
-			resp.Status = "installed"
-		case last.Phase == v2pb.PluginInstallProgress_PHASE_FAILED.String():
-			resp.Status = "failed"
-		default:
-			resp.Status = "in_progress"
-		}
-	} else {
-		resp.Status = "in_progress"
-	}
-	if drainErr != nil && resp.Status == "in_progress" {
-		// Drain timed out / link dropped before a terminal phase.
-		// Same status-code policy as the upgrade handler: 202 to flag
-		// "we don't know how this finished, poll the audit log".
+	if res.Unknown {
 		c.JSON(http.StatusAccepted, resp)
 		return
 	}
 	c.JSON(http.StatusOK, resp)
 }
 
-// pushInstallChunks frames the three install segments in the canonical
-// order. Best-effort: drops write errors on the floor because if the
-// agent has gone away mid-install, the drain side will surface that
-// as an "in_progress" response.
-func pushInstallChunks(w io.Writer, manifest, wasm, sig []byte) {
-	for _, seg := range []struct {
-		kind v2pb.PluginInstallChunk_Kind
-		data []byte
-	}{
-		{v2pb.PluginInstallChunk_KIND_MANIFEST, manifest},
-		{v2pb.PluginInstallChunk_KIND_WASM, wasm},
-		{v2pb.PluginInstallChunk_KIND_SIGNATURE, sig},
-	} {
-		_ = link.WriteFrame(w, &v2pb.PluginInstallChunk{
-			Kind: seg.kind, Data: seg.data, Last: true,
+// installProgressRows renders install progress frames.
+func installProgressRows(frames []*v2pb.PluginInstallProgress) []installProgressJSON {
+	out := make([]installProgressJSON, 0, len(frames))
+	for _, p := range frames {
+		out = append(out, installProgressJSON{
+			Phase:        p.GetPhase().String(),
+			BytesDone:    p.GetBytesDone(),
+			BytesTotal:   p.GetBytesTotal(),
+			ErrorCode:    p.GetErrorCode(),
+			ErrorMessage: p.GetErrorMessage(),
 		})
 	}
-}
-
-// drainInstallProgress reads PluginInstallProgress frames until the
-// agent emits a terminal phase or the context expires. Returns the
-// full progression (last entry is the terminal one on the happy path)
-// plus any drain error (typically ctx.Err()).
-func drainInstallProgress(ctx context.Context, stream io.ReadWriteCloser) ([]installProgressJSON, error) {
-	// The frame travels by pointer: a generated protobuf message
-	// embeds protoimpl.MessageState, which carries a sync.Mutex and a
-	// self-referential pointer used for lazy init. Copying one by
-	// value (into the struct literal, then out of the channel) trips
-	// govet's copylocks and can corrupt that cached state.
-	type frameResult struct {
-		p   *v2pb.PluginInstallProgress
-		err error
-	}
-	out := make([]installProgressJSON, 0, 8)
-	for {
-		ch := make(chan frameResult, 1)
-		go func() {
-			p := &v2pb.PluginInstallProgress{}
-			err := link.ReadFrame(stream, p)
-			ch <- frameResult{p, err}
-		}()
-		select {
-		case fr := <-ch:
-			if fr.err != nil {
-				return out, fr.err
-			}
-			out = append(out, installProgressJSON{
-				Phase:        fr.p.GetPhase().String(),
-				BytesDone:    fr.p.GetBytesDone(),
-				BytesTotal:   fr.p.GetBytesTotal(),
-				ErrorCode:    fr.p.GetErrorCode(),
-				ErrorMessage: fr.p.GetErrorMessage(),
-			})
-			switch fr.p.GetPhase() {
-			case v2pb.PluginInstallProgress_PHASE_INSTALLED,
-				v2pb.PluginInstallProgress_PHASE_FAILED:
-				return out, nil
-			}
-		case <-ctx.Done():
-			return out, ctx.Err()
-		}
-	}
+	return out
 }

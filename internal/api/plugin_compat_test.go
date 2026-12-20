@@ -205,7 +205,7 @@ func setupCompatPluginsAgent(t *testing.T, agentID string, installs *atomic.Int3
 	})
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	RegisterV1AgentPluginRoutes(r, NewAgentPluginsHandler(a.svc).WithDB(a.fixture.DB), a.fixture.RBAC)
+	RegisterV1AgentPluginRoutes(r, NewAgentPluginsHandler(a.svc), a.fixture.RBAC)
 	srv := httptest.NewServer(r)
 	t.Cleanup(srv.Close)
 	return a, srv
@@ -265,7 +265,7 @@ func TestAgentPluginsV1_InstallSystemRefusesIncompatibleBuild(t *testing.T) {
 	}
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	h := NewAgentPluginsHandler(a.svc).WithDB(a.fixture.DB).WithSystemBundle(os.DirFS(root))
+	h := NewAgentPluginsHandler(a.svc).WithSystemBundle(os.DirFS(root))
 	RegisterV1AgentPluginRoutes(r, h, a.fixture.RBAC)
 	srv := httptest.NewServer(r)
 	defer srv.Close()
@@ -332,7 +332,7 @@ func TestInstallFromMarketplace_RefusesIncompatibleBuild(t *testing.T) {
 	})
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	h := NewAgentPluginsHandler(a.svc).WithDB(a.fixture.DB).WithMarketplace(
+	h := NewAgentPluginsHandler(a.svc).WithMarketplace(
 		CatalogFunc(func(context.Context, string, string) (MarketplaceRow, bool, error) { return row, true, nil }),
 		stubFetcher{row.ManifestURL: []byte("m"), row.WasmURL: wasm, row.SignatureURL: []byte("s")},
 	)

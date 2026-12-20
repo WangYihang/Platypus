@@ -15,7 +15,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
-	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
+	"github.com/WangYihang/Platypus/internal/operations"
 )
 
 // installMarketplaceRequest is the POST body for the
@@ -56,133 +56,76 @@ type installMarketplaceRequest struct {
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/plugins/install_marketplace [post]
 func (h *AgentPluginsHandler) InstallFromMarketplace(c *gin.Context) {
-	if h.catalog == nil || h.fetcher == nil {
-		c.JSON(http.StatusServiceUnavailable, gin.H{
-			"error": "marketplace catalog not configured on this server",
-		})
-		return
-	}
-	claims, _ := ClaimsFromContext(c)
+	h.install(c, "marketplace", func(ctx context.Context) (*operations.PluginBuild, error) {
+		return h.marketplaceBuild(ctx, c)
+	})
+}
 
+// marketplaceBuild looks the requested version up in the catalog,
+// fetches its artefacts and checks them against the catalog row.
+func (h *AgentPluginsHandler) marketplaceBuild(ctx context.Context, c *gin.Context) (*operations.PluginBuild, error) {
+	if h.catalog == nil || h.fetcher == nil {
+		return nil, replyf(http.StatusServiceUnavailable, "marketplace catalog not configured on this server")
+	}
 	var body installMarketplaceRequest
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
+		return nil, replyf(http.StatusBadRequest, "%s", err.Error())
 	}
-
-	// Catalog lookup with a tight timeout. The DB read is local SQLite
-	// — anything slower than ~1s here is an indexing pathology, surface
-	// loudly rather than waiting forever.
-	lookupCtx, lookupCancel := context.WithTimeout(c.Request.Context(), 2*time.Second)
-	defer lookupCancel()
-	row, ok, err := h.catalog.Get(lookupCtx, body.PluginID, body.Version)
+	row, err := h.catalogRow(ctx, body.PluginID, body.Version)
 	if err != nil {
-		c.JSON(http.StatusBadGateway, gin.H{"error": "catalog lookup: " + err.Error()})
-		return
+		return nil, err
 	}
-	if !ok {
-		c.JSON(http.StatusNotFound, gin.H{"error": fmt.Sprintf(
-			"no marketplace entry for %s@%s", body.PluginID, body.Version)})
-		return
-	}
-	if row.WasmURL == "" || row.SignatureURL == "" || row.ManifestURL == "" {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf(
-			"catalog row for %s@%s is missing artefact URLs", body.PluginID, body.Version)})
-		return
-	}
-
-	// Fetch the three artefacts concurrently. Total budget bounded by
-	// pluginInstallTimeout — the agent install path also caps the
-	// stream lifetime.
-	fetchCtx, fetchCancel := context.WithTimeout(c.Request.Context(), pluginInstallTimeout)
+	// Fetch the three artefacts concurrently, within the install
+	// budget (the agent install path caps the stream lifetime too).
+	fetchCtx, fetchCancel := context.WithTimeout(ctx, operations.PluginInstallTimeout)
 	defer fetchCancel()
-
-	manifestBytes, wasmBytes, sigBytes, fetchErr := h.loadArtefacts(fetchCtx, row)
-	if fetchErr != nil {
-		c.JSON(http.StatusBadGateway, gin.H{"error": fetchErr.Error()})
-		return
+	manifestBytes, wasmBytes, sigBytes, err := h.loadArtefacts(fetchCtx, row)
+	if err != nil {
+		return nil, replyf(http.StatusBadGateway, "%s", err.Error())
 	}
-
-	// Defence-in-depth: agent re-verifies sha256 + minisign, but
+	// Defence-in-depth: the agent re-verifies sha256 + minisign, but
 	// failing here gives the operator a clearer error than
 	// "verify_sig failed mid-stream".
 	if row.WasmSHA256Hex != "" {
 		got := sha256.Sum256(wasmBytes)
 		if hex.EncodeToString(got[:]) != row.WasmSHA256Hex {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "wasm sha256 mismatch — catalog out of sync, refresh the marketplace"})
-			return
+			return nil, replyf(http.StatusBadRequest, "wasm sha256 mismatch — catalog out of sync, refresh the marketplace")
 		}
 	}
-
 	if len(row.PublisherPubkey) == 0 {
-		// Catalog has the plugin row but no signing key. Without it
-		// the agent can't verify the wasm and would refuse the
-		// install anyway — short-circuit with a clear actionable
-		// error: the upstream index needs a publisher_pubkey_b64
-		// alongside this version.
-		c.JSON(http.StatusFailedDependency, gin.H{"error": fmt.Sprintf(
+		// Without a signing key the agent cannot verify the wasm and
+		// would refuse the install anyway: the upstream index needs a
+		// publisher_pubkey_b64 alongside this version.
+		return nil, replyf(http.StatusFailedDependency,
 			"catalog has no publisher key for %s@%s — re-sync against an index that publishes publisher_pubkey_b64",
-			body.PluginID, body.Version)})
-		return
+			body.PluginID, body.Version)
 	}
-	publisherPubkey := row.PublisherPubkey
+	req, reqErr := pluginRequirements.ForBytes(body.PluginID, body.Version, wasmBytes, manifestBytes)
+	return &operations.PluginBuild{
+		PluginID: body.PluginID, Version: body.Version, PublisherPubkey: row.PublisherPubkey,
+		Manifest: manifestBytes, Wasm: wasmBytes, Signature: sigBytes,
+		GrantedCapabilities: agentplugin.CapabilityIDsToStrings(body.GrantedCapabilities),
+		Requirements:        req, RequirementsErr: reqErr,
+	}, nil
+}
 
-	compatReq, compatErr := pluginRequirements.ForBytes(body.PluginID, body.Version, wasmBytes, manifestBytes)
-	if refuseIncompatibleInstall(c, h.db, c.Param("agent_id"), body.PluginID, body.Version, compatReq, compatErr) {
-		return
-	}
-	_ = fetchCtx // reserved if the publisher key ever needs a separate fetch
-
-	// Stream into the same agent endpoint the inline-source path
-	// uses. The agent doesn't know or care that the bytes came from
-	// the marketplace — same verify_sig + sha + load pipeline.
-	req := &v2pb.PluginMgmtRequest{
-		Op: &v2pb.PluginMgmtRequest_Install{Install: &v2pb.PluginInstallRequest{
-			PluginId:        body.PluginID,
-			Version:         body.Version,
-			PublisherPubkey: publisherPubkey,
-			Source: &v2pb.PluginInstallRequest_Inline{Inline: &v2pb.PluginInlineSource{
-				WasmSizeBytes: uint64(len(wasmBytes)),
-			}},
-			GrantedCapabilities: agentplugin.CapabilityIDsToStrings(body.GrantedCapabilities),
-			Actor:               "user:" + claims.UserID,
-		}},
-	}
-	stream, _, opened := h.openMgmtStream(c, req, "plugins-install-marketplace")
-	if !opened {
-		return
-	}
-	defer func() { _ = stream.Close() }()
-
-	go pushInstallChunks(stream, manifestBytes, wasmBytes, sigBytes)
-
-	ctx, cancel := withDetachedTimeout(pluginInstallTimeout)
+// catalogRow looks one version up in the catalog with a tight timeout:
+// the read is local, anything slower than ~1s is an indexing pathology
+// to surface rather than wait on.
+func (h *AgentPluginsHandler) catalogRow(ctx context.Context, pluginID, version string) (MarketplaceRow, error) {
+	lookupCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-
-	progress, drainErr := drainInstallProgress(ctx, stream)
-	resp := installResponse{
-		PluginID: body.PluginID,
-		Version:  body.Version,
-		Progress: progress,
+	row, ok, err := h.catalog.Get(lookupCtx, pluginID, version)
+	if err != nil {
+		return row, replyf(http.StatusBadGateway, "catalog lookup: %s", err.Error())
 	}
-	if len(progress) > 0 {
-		last := progress[len(progress)-1]
-		switch {
-		case last.Phase == v2pb.PluginInstallProgress_PHASE_INSTALLED.String():
-			resp.Status = "installed"
-		case last.Phase == v2pb.PluginInstallProgress_PHASE_FAILED.String():
-			resp.Status = "failed"
-		default:
-			resp.Status = "in_progress"
-		}
-	} else {
-		resp.Status = "in_progress"
+	if !ok {
+		return row, replyf(http.StatusNotFound, "no marketplace entry for %s@%s", pluginID, version)
 	}
-	if drainErr != nil && resp.Status == "in_progress" {
-		c.JSON(http.StatusAccepted, resp)
-		return
+	if row.WasmURL == "" || row.SignatureURL == "" || row.ManifestURL == "" {
+		return row, replyf(http.StatusInternalServerError, "catalog row for %s@%s is missing artefact URLs", pluginID, version)
 	}
-	c.JSON(http.StatusOK, resp)
+	return row, nil
 }
 
 // fetchArtefacts grabs the three URLs in parallel. Returns

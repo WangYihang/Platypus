@@ -789,6 +789,15 @@ const docTemplate = `{
                             "$ref": "#/definitions/internal_api.pluginCompatJSON"
                         }
                     },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
                     "404": {
                         "description": "Not Found",
                         "schema": {

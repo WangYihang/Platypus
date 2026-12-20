@@ -236,20 +236,6 @@
     {
       "lang": "go",
       "metric": "cognitive",
-      "file": "internal/api/handler_config_audit_v1.go",
-      "func": "(*HostsHandler).ReauditHost",
-      "score": 17
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/api/handler_config_audit_v1.go",
-      "func": "mergePartialAudit",
-      "score": 17
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
       "file": "internal/api/handler_file_archive_v2.go",
       "func": "v2FileArchive",
       "score": 59
@@ -281,27 +267,6 @@
       "file": "internal/api/handler_file_v2.go",
       "func": "v2FileUpload",
       "score": 28
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/api/handler_plugins_install_marketplace.go",
-      "func": "(*AgentPluginsHandler).InstallFromMarketplace",
-      "score": 20
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/api/handler_security_findings_v1.go",
-      "func": "(*HostsHandler).RescanHost",
-      "score": 17
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/api/handler_security_findings_v1.go",
-      "func": "mergePartialScan",
-      "score": 17
     },
     {
       "lang": "go",

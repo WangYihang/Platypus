@@ -2,13 +2,13 @@ package api
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"time"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -36,30 +36,13 @@ func advertisementFromProto(p *v2pb.AgentSupport) *plugincompat.Advertisement {
 	}
 }
 
-// supportForAgent resolves what the agent can run from its host row.
-// No database, or no host row for the agent, means nothing is known
-// about it: treat it as legacy, the conservative choice.
-func supportForAgent(ctx context.Context, db *storage.DB, agentID string) plugincompat.Support {
-	if db == nil {
-		return plugincompat.Resolve(nil)
-	}
-	s, err := db.Hosts().AgentSupportByAgentID(ctx, agentID)
-	if err != nil {
-		if !errors.Is(err, storage.ErrNotFound) {
-			log.Warn("plugin compat: load agent support for %s: %v", agentID, err)
-		}
-		return plugincompat.Resolve(nil)
-	}
-	return s
-}
-
 // pluginGate is what the sync reconciler needs to decide, per plugin,
 // whether the agent can run the staged build, and to remember the
 // refusals it made.
 type pluginGate struct {
 	support plugincompat.Support
 	// blocks persists refusals; nil keeps them in the log only.
-	blocks *storage.PluginInstallBlockRepo
+	blocks *operations.PluginBlocks
 	now    func() time.Time
 	// warnf logs a refusal; log.Warn unless a test swaps it.
 	warnf func(format string, args ...any)
@@ -88,16 +71,18 @@ type pluginGate struct {
 // agent's existing install-block rows once so per-plugin clear() calls
 // become in-memory set checks rather than per-plugin DELETEs.
 func newPluginGate(ctx context.Context, db *storage.DB, agentID string) *pluginGate {
-	g := &pluginGate{support: supportForAgent(ctx, db, agentID), now: time.Now, warnf: log.Warn, reqs: pluginRequirements}
-	if db != nil {
-		g.blocks = db.PluginInstallBlocks()
-		if blocks, err := g.blocks.ListByAgent(ctx, agentID); err != nil {
-			log.Warn("plugin compat: load install blocks for %s: %v", agentID, err)
-		} else if len(blocks) > 0 {
-			g.existing = make(map[string]bool, len(blocks))
-			for _, b := range blocks {
-				g.existing[b.PluginID] = true
-			}
+	blocks := operations.NewPluginBlocks(db)
+	g := &pluginGate{support: blocks.Support(ctx, agentID), now: time.Now, warnf: log.Warn, reqs: pluginRequirements}
+	if blocks == nil {
+		return g
+	}
+	g.blocks = blocks
+	if existing, err := blocks.ListByAgent(ctx, agentID); err != nil {
+		log.Warn("plugin compat: load install blocks for %s: %v", agentID, err)
+	} else if len(existing) > 0 {
+		g.existing = make(map[string]bool, len(existing))
+		for _, b := range existing {
+			g.existing[b.PluginID] = true
 		}
 	}
 	return g
@@ -185,36 +170,6 @@ type incompatibleJSON struct {
 	Missing  []string `json:"missing"`
 }
 
-// refuseIncompatibleInstall checks wasm against the agent's advertised
-// support before an operator-initiated install (manual, marketplace,
-// system). When the agent cannot run it, it writes a 409 and returns
-// true; the agent keeps whatever version it has. A module whose imports
-// cannot be parsed is let through: the agent's own load reports that
-// failure with more detail than we can.
-func refuseIncompatibleInstall(c *gin.Context, db *storage.DB, agentID, pluginID, version string, req plugincompat.Requirements, reqErr error) bool {
-	if reqErr != nil {
-		log.Warn("plugin install: cannot read imports of %s@%s: %v; leaving the check to the agent", pluginID, version, reqErr)
-		return false
-	}
-	v := plugincompat.Check(req, supportForAgent(c.Request.Context(), db, agentID))
-	if v.OK() {
-		return false
-	}
-	code := "needs_agent_upgrade"
-	if v.Unsupported {
-		code = "unsupported_plugin"
-	}
-	log.Info("plugin install: refused %s@%s on %s: %s", pluginID, version, agentID, v.Reason())
-	c.JSON(http.StatusConflict, incompatibleJSON{
-		Error:    pluginID + "@" + version + ": " + v.Reason(),
-		Code:     code,
-		PluginID: pluginID,
-		Version:  version,
-		Missing:  v.Missing,
-	})
-	return true
-}
-
 // pluginCompatJSON is the GET .../plugin_compat body: what the agent
 // advertised it can run, and the plugin versions the server is holding
 // back from it.
@@ -252,39 +207,27 @@ type pluginInstallBlockJSON struct {
 // @Param       pid      path string true "Project ID"
 // @Param       agent_id path string true "Agent ID"
 // @Success     200 {object} pluginCompatJSON
+// @Failure     403 {object} map[string]string
 // @Failure     404 {object} map[string]string
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/plugin_compat [get]
 func (h *AgentPluginsHandler) Compat(c *gin.Context) {
-	if h.db == nil {
-		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "database not configured"})
-		return
-	}
-	ctx := c.Request.Context()
-	agentID := c.Param("agent_id")
-	host, err := h.db.Hosts().GetByAgentID(ctx, agentID)
-	if errors.Is(err, storage.ErrNotFound) || (err == nil && host.ProjectID != c.Param("pid")) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "agent not found"})
-		return
-	}
+	res, err := h.ops.PluginCompat.Do(c.Request.Context(), restCaller(c), &operations.PluginsRequest{
+		HostTarget: restAgentTarget(c),
+	})
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "agent lookup"})
+		writePluginError(c, err)
 		return
 	}
-	blocks, err := h.db.PluginInstallBlocks().ListByAgent(ctx, agentID)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "list install blocks"})
-		return
-	}
-	adv := host.AgentSupport
-	out := pluginCompatJSON{Blocks: make([]pluginInstallBlockJSON, 0, len(blocks))}
+	adv := res.Support
+	out := pluginCompatJSON{Blocks: make([]pluginInstallBlockJSON, 0, len(res.Blocks))}
 	if adv == nil {
 		out.AgentSupport = agentSupportJSON{Legacy: true,
 			HostFunctions: append([]string{}, plugincompat.LegacyHostFunctions...), Features: []string{}}
 	} else {
 		out.AgentSupport = agentSupportJSON{HostFunctions: nonNil(adv.HostFunctions), Features: nonNil(adv.Features)}
 	}
-	for _, b := range blocks {
+	for _, b := range res.Blocks {
 		out.Blocks = append(out.Blocks, pluginInstallBlockJSON{
 			PluginID: b.PluginID, Version: b.Version, Reason: b.Reason, Missing: nonNil(b.Missing),
 			Source: b.Source, CreatedAtMs: b.CreatedAt, UpdatedAtMs: b.UpdatedAt,

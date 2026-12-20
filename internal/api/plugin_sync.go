@@ -13,6 +13,7 @@ import (
 	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -321,7 +322,7 @@ func listInstalledViaMgmt(ctx context.Context, sess pluginSyncSession, agentID s
 		return nil, fmt.Errorf("open list stream: %w", err)
 	}
 	defer func() { _ = stream.Close() }()
-	resp, err := readSingleResponse(ctx, stream)
+	resp, err := operations.ReadPluginMgmt(ctx, stream)
 	if err != nil {
 		return nil, fmt.Errorf("read list: %w", err)
 	}
@@ -375,9 +376,9 @@ func installOneViaMgmt(
 	}
 	defer func() { _ = stream.Close() }()
 
-	go pushInstallChunks(stream, manifestBytes, wasmBytes, sigBytes)
+	go operations.PushPluginInstall(stream, manifestBytes, wasmBytes, sigBytes)
 
-	progress, err := drainInstallProgress(ctx, stream)
+	progress, err := operations.DrainPluginInstall(ctx, stream)
 	if err != nil {
 		return fmt.Errorf("drain progress: %w", err)
 	}
@@ -385,8 +386,8 @@ func installOneViaMgmt(
 		return errors.New("no progress frames")
 	}
 	last := progress[len(progress)-1]
-	if last.Phase != v2pb.PluginInstallProgress_PHASE_INSTALLED.String() {
-		return fmt.Errorf("ended in phase %s: %s", last.Phase, last.ErrorMessage)
+	if last.GetPhase() != v2pb.PluginInstallProgress_PHASE_INSTALLED {
+		return fmt.Errorf("ended in phase %s: %s", last.GetPhase(), last.GetErrorMessage())
 	}
 	return nil
 }

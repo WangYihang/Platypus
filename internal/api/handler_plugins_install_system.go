@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"fmt"
 	"io/fs"
 	"net/http"
@@ -9,7 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
-	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
+	"github.com/WangYihang/Platypus/internal/operations"
 )
 
 // installSystemRequest is the POST body for the
@@ -76,96 +77,41 @@ func (h *AgentPluginsHandler) WithSystemBundle(bundle fs.FS) *AgentPluginsHandle
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/plugins/install_system [post]
 func (h *AgentPluginsHandler) InstallFromSystem(c *gin.Context) {
-	if h.systemBundle == nil {
-		c.JSON(http.StatusServiceUnavailable, gin.H{
-			"error": "system plugin bundle not configured on this server",
-		})
-		return
-	}
-	claims, _ := ClaimsFromContext(c)
+	h.install(c, "system", func(context.Context) (*operations.PluginBuild, error) { return h.systemBuild(c) })
+}
 
+// systemBuild reads the requested version off the system bundle.
+func (h *AgentPluginsHandler) systemBuild(c *gin.Context) (*operations.PluginBuild, error) {
+	if h.systemBundle == nil {
+		return nil, replyf(http.StatusServiceUnavailable, "system plugin bundle not configured on this server")
+	}
 	var body installSystemRequest
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
+		return nil, replyf(http.StatusBadRequest, "%s", err.Error())
 	}
-
 	pubkeyBytes, err := fs.ReadFile(h.systemBundle, "publisher.pub")
 	if err != nil {
 		// publisher.pub at the catalog root is the trust anchor for
 		// every bundle inside. Without it the agent would refuse
 		// every install with signature_mismatch — bail early with a
 		// clearer error.
-		c.JSON(http.StatusFailedDependency, gin.H{
-			"error": "system bundle missing publisher.pub — re-run the publisher",
-		})
-		return
+		return nil, replyf(http.StatusFailedDependency, "system bundle missing publisher.pub — re-run the publisher")
 	}
-
 	manifestBytes, wasmBytes, sigBytes, err := readSystemBundle(h.systemBundle, body.PluginID, body.Version)
 	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{
-			"error": fmt.Sprintf("system plugin %s@%s not staged on this server: %s",
-				body.PluginID, body.Version, err.Error()),
-		})
-		return
+		return nil, replyf(http.StatusNotFound, "system plugin %s@%s not staged on this server: %s",
+			body.PluginID, body.Version, err.Error())
 	}
-	compatReq, compatErr := pluginRequirements.ForVersion(requirementsSourceSystem, body.PluginID, body.Version,
+	req, reqErr := pluginRequirements.ForVersion(requirementsSourceSystem, body.PluginID, body.Version,
 		func() ([]byte, []byte, error) { return wasmBytes, manifestBytes, nil })
-	if refuseIncompatibleInstall(c, h.db, c.Param("agent_id"), body.PluginID, body.Version, compatReq, compatErr) {
-		return
-	}
-
-	// Stream into the same agent endpoint the marketplace path uses.
-	// Same verify_sig + sha + load pipeline; the agent has no idea
-	// the bytes came from local disk vs. an HTTP URL.
-	req := &v2pb.PluginMgmtRequest{
-		Op: &v2pb.PluginMgmtRequest_Install{Install: &v2pb.PluginInstallRequest{
-			PluginId:        body.PluginID,
-			Version:         body.Version,
-			PublisherPubkey: pubkeyBytes,
-			Source: &v2pb.PluginInstallRequest_Inline{Inline: &v2pb.PluginInlineSource{
-				WasmSizeBytes: uint64(len(wasmBytes)),
-			}},
-			GrantedCapabilities: plugin.CapabilityIDsToStrings(body.GrantedCapabilities),
-			Actor:               "user:" + claims.UserID,
-		}},
-	}
-	stream, _, opened := h.openMgmtStream(c, req, "plugins-install-system")
-	if !opened {
-		return
-	}
-	defer func() { _ = stream.Close() }()
-
-	go pushInstallChunks(stream, manifestBytes, wasmBytes, sigBytes)
-
-	ctx, cancel := withDetachedTimeout(pluginInstallTimeout)
-	defer cancel()
-
-	progress, drainErr := drainInstallProgress(ctx, stream)
-	resp := installResponse{
-		PluginID: body.PluginID,
-		Version:  body.Version,
-		Progress: progress,
-	}
-	if len(progress) > 0 {
-		last := progress[len(progress)-1]
-		switch {
-		case last.Phase == v2pb.PluginInstallProgress_PHASE_INSTALLED.String():
-			resp.Status = "installed"
-		case last.Phase == v2pb.PluginInstallProgress_PHASE_FAILED.String():
-			resp.Status = "failed"
-		default:
-			resp.Status = "in_progress"
-		}
-	} else {
-		resp.Status = "in_progress"
-	}
-	if drainErr != nil && resp.Status == "in_progress" {
-		c.JSON(http.StatusAccepted, resp)
-		return
-	}
-	c.JSON(http.StatusOK, resp)
+	// The agent verifies sha + signature and loads these the same way
+	// as any other source: it cannot tell the bytes came from disk.
+	return &operations.PluginBuild{
+		PluginID: body.PluginID, Version: body.Version, PublisherPubkey: pubkeyBytes,
+		Manifest: manifestBytes, Wasm: wasmBytes, Signature: sigBytes,
+		GrantedCapabilities: plugin.CapabilityIDsToStrings(body.GrantedCapabilities),
+		Requirements:        req, RequirementsErr: reqErr,
+	}, nil
 }
 
 // readSystemBundle pulls plugin.yaml + the wasm + the minisig off
