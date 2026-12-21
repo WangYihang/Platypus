@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ChevronRight, Copy } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 
 import StatusPill from "@/components/StatusPill";
@@ -29,6 +29,7 @@ import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
 
 import BulkTargetList from "./BulkTargetList";
+import CopyFailedHostsButton from "./CopyFailedHostsButton";
 import {
     classifyExecRow,
     commandFromLine,
@@ -278,15 +279,6 @@ function ExecResults({ results, names }: { results: BulkExecResult[]; names: Map
         .filter((r) => classifyExecRow(r) !== "succeeded")
         .map((r) => names.get(r.agent_id) ?? r.agent_id);
 
-    const copyFailed = async () => {
-        try {
-            await navigator.clipboard.writeText(failedNames.join("\n"));
-            toast.success(`Copied ${failedNames.length} host name${failedNames.length === 1 ? "" : "s"}`);
-        } catch (e) {
-            toast.error(`Copy: ${humanizeError(e)}`);
-        }
-    };
-
     return (
         <div className="flex flex-col gap-3" data-testid="bulk-exec-results">
             <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="bulk-exec-summary">
@@ -295,16 +287,7 @@ function ExecResults({ results, names }: { results: BulkExecResult[]; names: Map
                         {counts[k]} {outcomeLabel[k]}
                     </StatusPill>
                 ))}
-                <Button
-                    size="sm"
-                    variant="outline"
-                    className="ml-auto"
-                    disabled={failedNames.length === 0}
-                    onClick={() => void copyFailed()}
-                >
-                    <Copy className="size-3.5" />
-                    Copy failed hosts
-                </Button>
+                <CopyFailedHostsButton names={failedNames} />
             </div>
             <div className="max-h-[50vh] overflow-auto rounded-md border border-border">
                 <table className="w-full text-sm">

@@ -21,7 +21,7 @@ import (
 
 var pluginScanOps = []string{
 	"list_plugins", "plugin_logs", "plugin_compat", "uninstall_plugin", "enable_plugin", "install_plugin",
-	"security_scan", "get_security_scan", "list_security_scans", "list_security_checks", "list_security_findings",
+	"bulk_install_plugin", "security_scan", "get_security_scan", "list_security_scans", "list_security_checks", "list_security_findings",
 	"config_audit", "get_config_audit", "list_config_audits", "list_config_auditors",
 	"search_marketplace", "marketplace_versions", "marketplace_status", "refresh_marketplace",
 }
@@ -47,6 +47,11 @@ func (f *fixture) callPluginScanOp(name string, c *Caller, h *storage.Host) erro
 	case "install_plugin":
 		_, err = f.svc.InstallPlugin.Do(ctx, c, &InstallPluginRequest{
 			HostTarget: byAgent, Source: "inline",
+			Resolve: func(context.Context) (*PluginBuild, error) { return nil, errNoBuild },
+		})
+	case "bulk_install_plugin":
+		_, err = f.svc.BulkInstallPlugin.Do(ctx, c, &BulkInstallPluginRequest{
+			BulkRequest: BulkRequest{Project: "A", Agents: []string{h.AgentID}}, Source: "inline",
 			Resolve: func(context.Context) (*PluginBuild, error) { return nil, errNoBuild },
 		})
 	case "security_scan":

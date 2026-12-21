@@ -1,11 +1,9 @@
 import { useState } from "react";
 
 import { useResetOnOpen } from "@/lib/useOnValueChange";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
+import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 
-import { Input } from "@/components/ui/input";
 import {
     Dialog,
     DialogContent,
@@ -13,23 +11,16 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog";
-import { ScrollArea } from "@/components/ui/scroll-area";
 
-import EmptyState from "../../../components/EmptyState";
-import CapabilityConfirmDialog, {
-    DeclaredCapability,
-} from "../../../components/CapabilityConfirmDialog";
-import { palette, space } from "../../../layout/theme";
+import CapabilityConfirmDialog from "../../../components/CapabilityConfirmDialog";
 import { humanizeError } from "../../../lib/humanizeError";
 import {
     InstallResult,
     installFromMarketplace,
 } from "../../../lib/api/agents/plugins";
 import { InstallingView, InstallResultView } from "./InstallProgressView";
-import {
-    MarketplacePlugin,
-    searchPlugins,
-} from "../../../lib/api/marketplace";
+import type { MarketplacePlugin } from "../../../lib/api/marketplace";
+import { MarketplacePicker, pickedDeclared } from "./MarketplacePicker";
 
 interface Props {
     open: boolean;
@@ -61,23 +52,14 @@ export default function InstallFromMarketplaceDialog({
     onClose,
     onInstalled,
 }: Props) {
-    const [query, setQuery] = useState("");
     const [picked, setPicked] = useState<MarketplacePlugin | null>(null);
     const [installResult, setInstallResult] = useState<InstallResult | null>(null);
 
     // Reset the picker on every reopen — re-using state across opens
     // would surprise an operator who closed mid-flow then reopened.
     useResetOnOpen(open, () => {
-        setQuery("");
         setPicked(null);
         setInstallResult(null);
-    });
-
-    const plugins = useQuery({
-        queryKey: ["marketplace", "search", query],
-        queryFn: () => searchPlugins(query),
-        enabled: open,
-        refetchOnWindowFocus: false,
     });
 
     const install = useMutation({
@@ -131,14 +113,7 @@ export default function InstallFromMarketplaceDialog({
                     ) : install.isPending ? (
                         <InstallingView />
                     ) : (
-                        <PickerBody
-                            query={query}
-                            setQuery={setQuery}
-                            plugins={plugins.data ?? []}
-                            isLoading={plugins.isLoading}
-                            error={plugins.error}
-                            onPick={setPicked}
-                        />
+                        <MarketplacePicker open={open} onPick={setPicked} />
                     )}
                 </DialogContent>
             </Dialog>
@@ -165,137 +140,3 @@ export default function InstallFromMarketplaceDialog({
     );
 }
 
-function pickedDeclared(p: MarketplacePlugin | null): DeclaredCapability[] {
-    if (!p) return [];
-    // The catalog row only carries flat family names — the structured
-    // upper bound (paths/commands/hosts) lives in the manifest, which
-    // the catalog doesn't currently store. The dialog renders fine
-    // with just the family list; a future iteration can fetch the
-    // manifest at pick-time to populate scope info.
-    return p.capabilities.map((family) => ({ family }));
-}
-
-function PickerBody({
-    query,
-    setQuery,
-    plugins,
-    isLoading,
-    error,
-    onPick,
-}: {
-    query: string;
-    setQuery: (q: string) => void;
-    plugins: MarketplacePlugin[];
-    isLoading: boolean;
-    error: unknown;
-    onPick: (p: MarketplacePlugin) => void;
-}) {
-    return (
-        <div style={{ display: "flex", flexDirection: "column", gap: space[2] }}>
-            <Input
-                placeholder="Search by plugin name…"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                autoFocus
-            />
-            {isLoading ? (
-                <div style={{ display: "flex", justifyContent: "center", padding: space[5] }}>
-                    <Loader2 className="size-5 animate-spin" />
-                </div>
-            ) : error ? (
-                <EmptyState
-                    title="Couldn't load marketplace"
-                    description={humanizeError(error)}
-                />
-            ) : plugins.length === 0 ? (
-                <EmptyState
-                    title="No plugins"
-                    description={
-                        query
-                            ? `No plugin matches "${query}".`
-                            : "The marketplace catalog is empty. Sync it from /marketplace first."
-                    }
-                />
-            ) : (
-                <ScrollArea className="max-h-[50vh]">
-                    <ul
-                        style={{
-                            listStyle: "none",
-                            margin: 0,
-                            padding: 0,
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: space[1],
-                        }}
-                    >
-                        {plugins.map((p) => (
-                            <li key={`${p.plugin_id}@${p.version}`}>
-                                <button
-                                    type="button"
-                                    onClick={() => onPick(p)}
-                                    style={{
-                                        width: "100%",
-                                        textAlign: "left",
-                                        border: `1px solid ${palette.border}`,
-                                        borderRadius: 8,
-                                        padding: space[3],
-                                        background: palette.surface,
-                                        cursor: "pointer",
-                                        display: "flex",
-                                        flexDirection: "column",
-                                        gap: 2,
-                                    }}
-                                >
-                                    <div
-                                        style={{
-                                            display: "flex",
-                                            justifyContent: "space-between",
-                                            alignItems: "baseline",
-                                        }}
-                                    >
-                                        <span
-                                            style={{
-                                                fontSize: 13,
-                                                fontWeight: 600,
-                                                color: palette.textPrimary,
-                                            }}
-                                        >
-                                            {p.name}
-                                        </span>
-                                        <span
-                                            style={{
-                                                fontSize: 11,
-                                                color: palette.textMuted,
-                                            }}
-                                        >
-                                            v{p.version}
-                                        </span>
-                                    </div>
-                                    <div
-                                        style={{
-                                            fontSize: 11,
-                                            color: palette.textMuted,
-                                            fontFamily: "monospace",
-                                        }}
-                                    >
-                                        {p.plugin_id}
-                                    </div>
-                                    {p.description && (
-                                        <div
-                                            style={{
-                                                fontSize: 12,
-                                                color: palette.textSecondary,
-                                            }}
-                                        >
-                                            {p.description}
-                                        </div>
-                                    )}
-                                </button>
-                            </li>
-                        ))}
-                    </ul>
-                </ScrollArea>
-            )}
-        </div>
-    );
-}

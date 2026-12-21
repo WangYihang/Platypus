@@ -683,6 +683,106 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/projects/{pid}/agents/bulk/install_plugin": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Installs one build on every agent_id, four at a time, and returns each\nagent's outcome. The build is uploaded once (source inline: the fields\nof the single-agent install) or fetched once from the marketplace\n(source marketplace: plugin_id and version). Per-agent outcomes never\nfail the call: an agent that cannot run the build is \"incompatible\"\n(code needs_agent_upgrade or unsupported_plugin), one not connected is\n\"offline\". At most 500 agent_ids; every one must be in the project and\nthe caller needs plugins:manage there. selector is recorded in the\nactivity log only.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "plugins"
+                ],
+                "summary": "Install one plugin on many agents",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Agents and build",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.bulkInstallRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.bulkInstallResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body, agent_ids (none, or more than 500) or artefacts",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "no plugins:manage, or an agent not in the project",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "no such marketplace version",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "424": {
+                        "description": "Failed Dependency",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "502": {
+                        "description": "Bad Gateway",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/agents/bulk/plugin_call": {
             "post": {
                 "security": [
@@ -4475,6 +4575,108 @@ const docTemplate = `{
                 "legacy": {
                     "description": "Legacy: the agent advertised nothing (built before #406); the\nlists are the assumed legacy defaults.",
                     "type": "boolean"
+                }
+            }
+        },
+        "internal_api.bulkInstallRequest": {
+            "type": "object",
+            "required": [
+                "agent_ids",
+                "plugin_id",
+                "source",
+                "version"
+            ],
+            "properties": {
+                "agent_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "granted_capabilities": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID"
+                    }
+                },
+                "manifest_b64": {
+                    "type": "string"
+                },
+                "plugin_id": {
+                    "type": "string"
+                },
+                "publisher_pubkey": {
+                    "description": "Inline source only.",
+                    "type": "string"
+                },
+                "selector": {
+                    "description": "Selector is how the caller chose agent_ids, e.g. \"tag:env=prod\".\nRecorded in the activity log only: the install goes to agent_ids.",
+                    "type": "string"
+                },
+                "signature_b64": {
+                    "type": "string"
+                },
+                "source": {
+                    "description": "Source is inline or marketplace.",
+                    "type": "string",
+                    "enum": [
+                        "inline",
+                        "marketplace"
+                    ]
+                },
+                "version": {
+                    "type": "string"
+                },
+                "wasm_b64": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.bulkInstallResponse": {
+            "type": "object",
+            "properties": {
+                "plugin_id": {
+                    "type": "string"
+                },
+                "results": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.bulkInstallRow"
+                    }
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.bulkInstallRow": {
+            "type": "object",
+            "properties": {
+                "agent_id": {
+                    "type": "string"
+                },
+                "code": {
+                    "description": "Code is the agent's error code of a failed install, or\nneeds_agent_upgrade / unsupported_plugin for an incompatible one.",
+                    "type": "string"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "missing": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "progress": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.installProgressJSON"
+                    }
+                },
+                "status": {
+                    "description": "Status is installed, failed, in_progress (the progress stream\nended early: outcome unknown), incompatible or offline.",
+                    "type": "string"
                 }
             }
         },

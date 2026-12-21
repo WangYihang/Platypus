@@ -319,6 +319,72 @@ export async function installFromFiles(
     );
 }
 
+/** Where a bulk install's build comes from: the files an operator
+ *  built and signed, or a marketplace version. */
+export type BulkInstallSource =
+    | { kind: "files"; build: InstallFromFilesArgs }
+    | { kind: "marketplace"; pluginID: string; version: string; grantedCapabilities: string[] };
+
+/** One agent's outcome of a bulk install. Mirrors bulkInstallRow in
+ *  internal/api/handler_plugins_bulk_install.go. */
+export interface BulkInstallRow {
+    agent_id: string;
+    status: "installed" | "failed" | "in_progress" | "incompatible" | "offline";
+    /** The agent's error code of a failed install, or
+     *  needs_agent_upgrade / unsupported_plugin. */
+    code?: string;
+    error?: string;
+    missing?: string[];
+    progress?: InstallProgress[];
+}
+
+export interface BulkInstallResponse {
+    plugin_id: string;
+    version: string;
+    results: BulkInstallRow[];
+}
+
+/**
+ * Install one plugin on many agents of a project (#508). The build is
+ * sent once; the server installs it on each agent, four at a time,
+ * and answers when every agent is done. At most 500 agents, all in
+ * the project; selector is recorded in the activity log only.
+ */
+export async function bulkInstallPlugin(
+    pid: string,
+    agentIDs: string[],
+    selector: string,
+    source: BulkInstallSource,
+): Promise<BulkInstallResponse> {
+    const build =
+        source.kind === "files"
+            ? {
+                  source: "inline",
+                  plugin_id: source.build.pluginID,
+                  version: source.build.version,
+                  granted_capabilities: source.build.grantedCapabilities,
+                  publisher_pubkey: source.build.publisherPubkey,
+                  manifest_b64: base64Encode(source.build.manifest),
+                  wasm_b64: base64Encode(source.build.wasm),
+                  signature_b64: base64Encode(source.build.signature),
+              }
+            : {
+                  source: "marketplace",
+                  plugin_id: source.pluginID,
+                  version: source.version,
+                  granted_capabilities: source.grantedCapabilities,
+              };
+    const r = await authJSON<BulkInstallResponse>(
+        `/api/v1/projects/${encodeURIComponent(pid)}/agents/bulk/install_plugin`,
+        {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ agent_ids: agentIDs, selector: selector || undefined, ...build }),
+        },
+    );
+    return { ...r, results: r.results ?? [] };
+}
+
 // ---------------------------------------------------------------------------
 // invokePluginRPC — single-agent wrapper around POST .../bulk/plugin_call
 // ---------------------------------------------------------------------------

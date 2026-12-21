@@ -7,6 +7,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
+	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -82,10 +83,26 @@ func (s *Service) installPlugin(ctx context.Context, c *Call, req *InstallPlugin
 	}
 	c.setMeta("plugin_id", build.PluginID)
 	c.setMeta("version", build.Version)
-	if err := checkPluginCompat(c, build); err != nil {
+	if err := checkPluginCompat(c.Host, build); err != nil {
 		return nil, err
 	}
-	stream, err := s.openPluginMgmt(c, &v2pb.PluginMgmtRequest{
+	agentID, err := needAgent(c)
+	if err != nil {
+		return nil, err
+	}
+	out, err := s.pushPluginBuild(ctx, agentID, pluginActor(c), build, req.Source)
+	if err != nil {
+		return nil, err
+	}
+	c.setMeta("status", out.Status)
+	return out, nil
+}
+
+// pushPluginBuild streams build to agentID's plugin manager and drains
+// its progression. The drain is detached from ctx, so a closed browser
+// tab does not cut an install short half-way.
+func (s *Service) pushPluginBuild(ctx context.Context, agentID, actor string, build *PluginBuild, source string) (*PluginInstallOutcome, error) {
+	stream, err := s.openPluginMgmtTo(agentID, &v2pb.PluginMgmtRequest{
 		Op: &v2pb.PluginMgmtRequest_Install{Install: &v2pb.PluginInstallRequest{
 			PluginId:        build.PluginID,
 			Version:         build.Version,
@@ -94,9 +111,9 @@ func (s *Service) installPlugin(ctx context.Context, c *Call, req *InstallPlugin
 				WasmSizeBytes: uint64(len(build.Wasm)),
 			}},
 			GrantedCapabilities: build.GrantedCapabilities,
-			Actor:               pluginActor(c),
+			Actor:               actor,
 		}},
-	}, installTag(req.Source))
+	}, installTag(source))
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +126,6 @@ func (s *Service) installPlugin(ctx context.Context, c *Call, req *InstallPlugin
 	progress, drainErr := DrainPluginInstall(dctx, stream)
 	out := &PluginInstallOutcome{PluginID: build.PluginID, Version: build.Version, Progress: progress, Status: installStatus(progress)}
 	out.Unknown = drainErr != nil && out.Status == "in_progress"
-	c.setMeta("status", out.Status)
 	return out, nil
 }
 
@@ -127,12 +143,12 @@ func installTag(source string) string {
 // checkPluginCompat refuses a build the host's agent cannot run, by
 // what the agent advertised (an agent that advertised nothing is
 // legacy). A build whose imports could not be read is let through.
-func checkPluginCompat(c *Call, b *PluginBuild) error {
+func checkPluginCompat(host *storage.Host, b *PluginBuild) error {
 	if b.RequirementsErr != nil {
 		log.Warn("plugin install: cannot read imports of %s@%s: %v; leaving the check to the agent", b.PluginID, b.Version, b.RequirementsErr)
 		return nil
 	}
-	v := plugincompat.Check(b.Requirements, plugincompat.Resolve(c.Host.AgentSupport))
+	v := plugincompat.Check(b.Requirements, plugincompat.Resolve(host.AgentSupport))
 	if v.OK() {
 		return nil
 	}
@@ -140,7 +156,7 @@ func checkPluginCompat(c *Call, b *PluginBuild) error {
 	if v.Unsupported {
 		code = "unsupported_plugin"
 	}
-	log.Info("plugin install: refused %s@%s on %s: %s", b.PluginID, b.Version, c.Host.AgentID, v.Reason())
+	log.Info("plugin install: refused %s@%s on %s: %s", b.PluginID, b.Version, host.AgentID, v.Reason())
 	inc := &PluginIncompatible{PluginID: b.PluginID, Version: b.Version, Code: code, Reason: v.Reason(), Missing: v.Missing}
 	return &Error{Kind: KindConflict, Msg: inc.Error(), Err: inc}
 }

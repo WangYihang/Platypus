@@ -4,7 +4,7 @@
 // key that conflicts with the one the agent pinned for its key id).
 
 import { humanizeError } from "@/lib/humanizeError";
-import type { InstallResult } from "@/lib/api/agents/plugins";
+import type { BulkInstallRow, InstallResult } from "@/lib/api/agents/plugins";
 
 const AGENT_HINTS: Record<string, string> = {
     signature_mismatch:
@@ -50,13 +50,39 @@ function parseRefusal(err: unknown): Refusal | null {
  *  on. Falls back to humanizeError. */
 export function explainInstallError(err: unknown): string {
     const r = parseRefusal(err);
-    const missing = r?.missing?.join(", ") ?? "";
-    if (r?.status === 409 && r.code === "needs_agent_upgrade") {
-        return `This agent is too old for the plugin (missing ${missing}). Upgrade the agent, then install again.`;
-    }
-    if (r?.status === 409 && r.code === "unsupported_plugin") {
-        return `No agent can run this plugin: it imports ${missing}, which Platypus does not provide.`;
+    if (r?.status === 409 && r.code) {
+        const why = explainIncompatible(r.code, r.missing);
+        if (why) return why;
     }
     if (r?.status === 400 && r.error) return `The server rejected the files: ${r.error}`;
     return humanizeError(err);
+}
+
+/** Why an agent cannot run a build, by the server's reason code. */
+function explainIncompatible(code: string, missing: string[] = []): string | null {
+    const what = missing.join(", ");
+    if (code === "needs_agent_upgrade") {
+        return `This agent is too old for the plugin (missing ${what}). Upgrade the agent, then install again.`;
+    }
+    if (code === "unsupported_plugin") {
+        return `No agent can run this plugin: it imports ${what}, which Platypus does not provide.`;
+    }
+    return null;
+}
+
+/** Why one host of a bulk install (#508) did not end up with the
+ *  plugin, in plain words; empty when it did. */
+export function explainBulkInstallRow(row: BulkInstallRow): string {
+    switch (row.status) {
+        case "installed":
+            return "";
+        case "offline":
+            return "The agent is not connected. Install again once it is back.";
+        case "in_progress":
+            return "The agent stopped reporting before the install finished. Check the host's plugin list.";
+        case "incompatible":
+            return explainIncompatible(row.code ?? "", row.missing) ?? row.error ?? "The agent cannot run this plugin.";
+    }
+    const hint = row.code ? AGENT_HINTS[row.code] : undefined;
+    return hint ?? (row.error ? `Install failed: ${row.error}` : "Install failed.");
 }

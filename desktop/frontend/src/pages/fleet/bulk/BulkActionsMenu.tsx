@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowUpCircle, Layers, Terminal } from "lucide-react";
+import { ArrowUpCircle, Layers, Puzzle, Terminal } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -12,10 +12,11 @@ import {
 import type { Host } from "@/lib/api";
 
 import BulkExecDialog from "./BulkExecDialog";
+import BulkInstallPluginDialog from "./BulkInstallPluginDialog";
 import BulkUpgradeDialog from "./BulkUpgradeDialog";
 import { selectorLabel } from "./bulkTargets";
 
-type Open = { kind: "exec" | "upgrade"; hosts: Host[]; selector: string; key: number };
+type Open = { kind: "exec" | "upgrade" | "install"; hosts: Host[]; selector: string; key: number };
 
 // BulkActionsMenu acts on the hosts of a tag-filtered list (#502). It
 // shows only while a tag filter is active and some host matches. Each
@@ -65,6 +66,10 @@ export default function BulkActionsMenu({
                             <ArrowUpCircle className="size-3.5" />
                             Upgrade agents…
                         </DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => start("install")}>
+                            <Puzzle className="size-3.5" />
+                            Install plugin…
+                        </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
             )}
@@ -80,6 +85,16 @@ export default function BulkActionsMenu({
             )}
             {open?.kind === "upgrade" && (
                 <BulkUpgradeDialog
+                    key={open.key}
+                    projectID={projectID}
+                    hosts={open.hosts}
+                    selector={open.selector}
+                    open
+                    onOpenChange={close}
+                />
+            )}
+            {open?.kind === "install" && (
+                <BulkInstallPluginDialog
                     key={open.key}
                     projectID={projectID}
                     hosts={open.hosts}

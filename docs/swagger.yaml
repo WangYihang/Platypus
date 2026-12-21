@@ -946,6 +946,82 @@ definitions:
           lists are the assumed legacy defaults.
         type: boolean
     type: object
+  internal_api.bulkInstallRequest:
+    properties:
+      agent_ids:
+        items:
+          type: string
+        type: array
+      granted_capabilities:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID'
+        type: array
+      manifest_b64:
+        type: string
+      plugin_id:
+        type: string
+      publisher_pubkey:
+        description: Inline source only.
+        type: string
+      selector:
+        description: |-
+          Selector is how the caller chose agent_ids, e.g. "tag:env=prod".
+          Recorded in the activity log only: the install goes to agent_ids.
+        type: string
+      signature_b64:
+        type: string
+      source:
+        description: Source is inline or marketplace.
+        enum:
+        - inline
+        - marketplace
+        type: string
+      version:
+        type: string
+      wasm_b64:
+        type: string
+    required:
+    - agent_ids
+    - plugin_id
+    - source
+    - version
+    type: object
+  internal_api.bulkInstallResponse:
+    properties:
+      plugin_id:
+        type: string
+      results:
+        items:
+          $ref: '#/definitions/internal_api.bulkInstallRow'
+        type: array
+      version:
+        type: string
+    type: object
+  internal_api.bulkInstallRow:
+    properties:
+      agent_id:
+        type: string
+      code:
+        description: |-
+          Code is the agent's error code of a failed install, or
+          needs_agent_upgrade / unsupported_plugin for an incompatible one.
+        type: string
+      error:
+        type: string
+      missing:
+        items:
+          type: string
+        type: array
+      progress:
+        items:
+          $ref: '#/definitions/internal_api.installProgressJSON'
+        type: array
+      status:
+        description: |-
+          Status is installed, failed, in_progress (the progress stream
+          ended early: outcome unknown), incompatible or offline.
+        type: string
+    type: object
   internal_api.hostListResponse:
     properties:
       hosts:
@@ -2115,6 +2191,80 @@ paths:
       summary: Bulk command exec across N agents
       tags:
       - bulk-rpc
+  /api/v1/projects/{pid}/agents/bulk/install_plugin:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Installs one build on every agent_id, four at a time, and returns each
+        agent's outcome. The build is uploaded once (source inline: the fields
+        of the single-agent install) or fetched once from the marketplace
+        (source marketplace: plugin_id and version). Per-agent outcomes never
+        fail the call: an agent that cannot run the build is "incompatible"
+        (code needs_agent_upgrade or unsupported_plugin), one not connected is
+        "offline". At most 500 agent_ids; every one must be in the project and
+        the caller needs plugins:manage there. selector is recorded in the
+        activity log only.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Agents and build
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.bulkInstallRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.bulkInstallResponse'
+        "400":
+          description: invalid body, agent_ids (none, or more than 500) or artefacts
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: no plugins:manage, or an agent not in the project
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: no such marketplace version
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "424":
+          description: Failed Dependency
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "502":
+          description: Bad Gateway
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "503":
+          description: Service Unavailable
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Install one plugin on many agents
+      tags:
+      - plugins
   /api/v1/projects/{pid}/agents/bulk/plugin_call:
     post:
       consumes:

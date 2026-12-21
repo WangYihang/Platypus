@@ -6,6 +6,8 @@ import {
     classifyExecRow,
     commandFromLine,
     countExecOutcomes,
+    countInstallOutcomes,
+    installStatusLabel,
     decodeOutput,
     selectorLabel,
     targetsFromHosts,
@@ -49,5 +51,19 @@ describe("bulkTargets", () => {
     it("commandFromLine runs through sh -c or splits on spaces", () => {
         expect(commandFromLine("  uptime && df -h ", true)).toEqual({ command: "sh", args: ["-c", "uptime && df -h"] });
         expect(commandFromLine("ls  -la /tmp", false)).toEqual({ command: "ls", args: ["-la", "/tmp"] });
+    });
+
+    it("counts bulk install outcomes and names incompatible hosts by what would help", () => {
+        expect(
+            countInstallOutcomes([
+                { agent_id: "a", status: "installed" },
+                { agent_id: "b", status: "incompatible", code: "needs_agent_upgrade" },
+                { agent_id: "c", status: "offline" },
+                { agent_id: "d", status: "installed" },
+            ]),
+        ).toEqual({ installed: 2, failed: 0, incompatible: 1, offline: 1, in_progress: 0 });
+        expect(installStatusLabel({ agent_id: "b", status: "incompatible", code: "needs_agent_upgrade" })).toBe("needs agent upgrade");
+        expect(installStatusLabel({ agent_id: "b", status: "incompatible", code: "unsupported_plugin" })).toBe("unsupported");
+        expect(installStatusLabel({ agent_id: "e", status: "in_progress" })).toBe("outcome unknown");
     });
 });

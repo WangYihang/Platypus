@@ -1,0 +1,218 @@
+package operations
+
+import (
+	"context"
+	"io"
+	"net"
+	"slices"
+	"strconv"
+	"sync"
+	"sync/atomic"
+	"testing"
+
+	"google.golang.org/protobuf/proto"
+
+	"github.com/WangYihang/Platypus/internal/activity"
+	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/plugincompat"
+	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
+)
+
+// fakePluginAgents registers agents whose plugin-management streams
+// are answered by handle(agentID, request, stream).
+func fakePluginAgents(t *testing.T, handle func(agentID string, req *v2pb.PluginMgmtRequest, stream io.ReadWriteCloser), agentIDs ...string) *core.AgentLinkService {
+	t.Helper()
+	svc := core.NewAgentLinkService()
+	for _, id := range agentIDs {
+		clientConn, serverConn := net.Pipe()
+		peerCh := make(chan *link.Session, 1)
+		go func() {
+			s, err := link.NewServerSession(serverConn)
+			if err != nil {
+				t.Errorf("server session: %v", err)
+			}
+			peerCh <- s
+		}()
+		sess, err := link.NewClientSession(clientConn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		peer := <-peerCh
+		t.Cleanup(func() { _ = sess.Close(); _ = peer.Close() })
+		svc.Register(id, sess)
+		go func() {
+			for {
+				hdr, stream, err := peer.Accept()
+				if err != nil {
+					return
+				}
+				var req v2pb.PluginMgmtRequest
+				_ = proto.Unmarshal(hdr.Metadata, &req)
+				go func() {
+					defer stream.Close()
+					handle(id, &req, stream)
+				}()
+			}
+		}()
+	}
+	return svc
+}
+
+// installReply drains the three install chunks and answers with the
+// given terminal frame.
+func installReply(stream io.ReadWriteCloser, last *v2pb.PluginInstallProgress) {
+	for range 3 {
+		var c v2pb.PluginInstallChunk
+		if link.ReadFrame(stream, &c) != nil {
+			return
+		}
+	}
+	_ = link.WriteFrame(stream, &v2pb.PluginInstallProgress{Phase: v2pb.PluginInstallProgress_PHASE_VERIFY_SIG})
+	_ = link.WriteFrame(stream, last)
+}
+
+func testBuild(resolved *atomic.Int32) func(context.Context) (*PluginBuild, error) {
+	return func(context.Context) (*PluginBuild, error) {
+		resolved.Add(1)
+		return &PluginBuild{
+			PluginID: "com.example.x", Version: "1.0.0", PublisherPubkey: []byte("pub"),
+			Manifest: []byte("m"), Wasm: []byte("w"), Signature: []byte("s"),
+			GrantedCapabilities: []string{"log"},
+			Requirements:        plugincompat.Requirements{Features: []string{"new_feature"}},
+		}, nil
+	}
+}
+
+// A bulk install resolves the build once, sends it to every agent (a
+// repeated one once), and reports each outcome: installed, failed with
+// the agent's error code, offline, and incompatible (an agent that
+// lacks a feature the build needs gets nothing). One activity row
+// records the selector and the counts.
+func TestBulkInstallPluginOutcomesAndAudit(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	conflict := mkTestHost(t, f, "A", "conflict-a", "ag-conflict-a")
+	offline := mkTestHost(t, f, "A", "off-a", "ag-off-a")
+	adv := &plugincompat.Advertisement{Features: []string{"new_feature"}}
+	for _, id := range []string{f.hostA.AgentID, conflict.AgentID, offline.AgentID} {
+		if err := f.db.Hosts().SetAgentSupport(ctx, id, adv); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// f.dbA advertised nothing: a legacy agent without new_feature.
+
+	var mu sync.Mutex
+	var sent []string
+	links := fakePluginAgents(t, func(agentID string, req *v2pb.PluginMgmtRequest, stream io.ReadWriteCloser) {
+		in := req.GetInstall()
+		mu.Lock()
+		sent = append(sent, agentID)
+		mu.Unlock()
+		if in.GetPluginId() != "com.example.x" || !slices.Equal(in.GetGrantedCapabilities(), []string{"log"}) || in.GetActor() != "user:"+f.callers["admin"].UserID {
+			t.Errorf("%s: install request %+v", agentID, in)
+		}
+		if agentID == conflict.AgentID {
+			installReply(stream, &v2pb.PluginInstallProgress{
+				Phase: v2pb.PluginInstallProgress_PHASE_FAILED, ErrorCode: "publisher_key_conflict", ErrorMessage: "key id pinned to another key",
+			})
+			return
+		}
+		installReply(stream, &v2pb.PluginInstallProgress{Phase: v2pb.PluginInstallProgress_PHASE_INSTALLED})
+	}, f.hostA.AgentID, conflict.AgentID, f.dbA.AgentID)
+	f.svc = New(Deps{DB: f.db, Links: links})
+	rec := activity.New(f.db)
+	activity.SetRecorder(rec)
+	t.Cleanup(func() { activity.SetRecorder(nil) })
+
+	var resolved atomic.Int32
+	agents := []string{f.hostA.AgentID, conflict.AgentID, offline.AgentID, f.dbA.AgentID, f.hostA.AgentID}
+	res, err := f.svc.BulkInstallPlugin.Do(ctx, f.callers["admin"], &BulkInstallPluginRequest{
+		BulkRequest: BulkRequest{Project: "A", Agents: agents, Selector: "tag:env=prod"},
+		Source:      "inline",
+		Resolve:     testBuild(&resolved),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resolved.Load() != 1 {
+		t.Errorf("build resolved %d times, want once", resolved.Load())
+	}
+	if res.PluginID != "com.example.x" || res.Version != "1.0.0" {
+		t.Errorf("result names %s@%s", res.PluginID, res.Version)
+	}
+	want := map[string]string{
+		f.hostA.AgentID:  BulkInstallInstalled,
+		conflict.AgentID: BulkInstallFailed,
+		offline.AgentID:  BulkInstallOffline,
+		f.dbA.AgentID:    BulkInstallIncompatible,
+	}
+	if len(res.Replies) != len(want) {
+		t.Fatalf("%d replies, want %d: %+v", len(res.Replies), len(want), res.Replies)
+	}
+	for i, r := range res.Replies {
+		if r.AgentID != agents[i] {
+			t.Errorf("reply %d is %s, want %s (request order)", i, r.AgentID, agents[i])
+		}
+		if r.Status != want[r.AgentID] {
+			t.Errorf("%s: status %q, want %q (%+v)", r.AgentID, r.Status, want[r.AgentID], r)
+		}
+	}
+	if r := res.Replies[1]; r.Code != "publisher_key_conflict" || r.Error != "key id pinned to another key" || len(r.Progress) != 2 {
+		t.Errorf("failed reply: %+v", r)
+	}
+	if r := res.Replies[3]; r.Code != "needs_agent_upgrade" || !slices.Equal(r.Missing, []string{"feature new_feature"}) {
+		t.Errorf("incompatible reply: %+v", r)
+	}
+	slices.Sort(sent)
+	if wantSent := []string{f.hostA.AgentID, conflict.AgentID}; !slices.Equal(sent, slices.Sorted(slices.Values(wantSent))) {
+		t.Errorf("installs sent to %v, want %v (once each, none to the incompatible agent)", sent, wantSent)
+	}
+
+	meta := auditMeta(t, f, rec, "plugin.install.bulk")
+	for k, v := range map[string]any{
+		"selector": "tag:env=prod", "source": "inline", "plugin_id": "com.example.x", "version": "1.0.0",
+		"agents": 4.0, "installed": 1.0, "failed": 1.0, "offline": 1.0, "incompatible": 1.0, "in_progress": 0.0,
+	} {
+		if meta[k] != v {
+			t.Errorf("audit meta %s = %v, want %v (%v)", k, meta[k], v, meta)
+		}
+	}
+}
+
+// A bulk install is refused as a whole, before the build is fetched,
+// when the caller lacks plugins:manage in the project, names an agent
+// of another project (by name), or names more than MaxBulkAgents.
+func TestBulkInstallPluginRefusals(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	var resolved atomic.Int32
+	do := func(c *Caller, agents []string) error {
+		_, err := f.svc.BulkInstallPlugin.Do(ctx, c, &BulkInstallPluginRequest{
+			BulkRequest: BulkRequest{Project: "A", Agents: agents}, Source: "inline", Resolve: testBuild(&resolved),
+		})
+		return err
+	}
+	for _, role := range []string{"viewer", "operator", "non-member"} {
+		if err := do(f.callers[role], []string{f.hostA.AgentID}); KindOf(err) != KindForbidden {
+			t.Errorf("%s: %v, want forbidden", role, err)
+		}
+	}
+	err := do(f.callers["admin"], []string{f.hostA.AgentID, f.dbB.AgentID})
+	if KindOf(err) != KindForbidden || err.Error() != "agent "+f.dbB.AgentID+" not in project A" {
+		t.Errorf("agent of B: %v, want it named", err)
+	}
+	many := make([]string, MaxBulkAgents+1)
+	for i := range many {
+		many[i] = "ag-" + strconv.Itoa(i)
+	}
+	if err := do(f.callers["admin"], many); KindOf(err) != KindInvalidArgument {
+		t.Errorf("%d agents: %v, want invalid argument", len(many), err)
+	}
+	if err := do(f.callers["admin"], nil); KindOf(err) != KindInvalidArgument {
+		t.Errorf("no agents: %v, want invalid argument", err)
+	}
+	if resolved.Load() != 0 {
+		t.Errorf("build resolved %d times on refused calls", resolved.Load())
+	}
+}

@@ -83,6 +83,11 @@ func inlineBuild(c *gin.Context) (*operations.PluginBuild, error) {
 	if err := c.ShouldBindJSON(&body); err != nil {
 		return nil, replyf(http.StatusBadRequest, "%s", err.Error())
 	}
+	return inlineBuildFrom(&body)
+}
+
+// inlineBuildFrom decodes the artefacts of an inline-source body.
+func inlineBuildFrom(body *installRequest) (*operations.PluginBuild, error) {
 	manifest, err := base64.StdEncoding.DecodeString(body.ManifestB64)
 	if err != nil {
 		return nil, replyf(http.StatusBadRequest, "manifest_b64: %s", err.Error())

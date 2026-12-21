@@ -118,6 +118,11 @@ func (s *Service) openPluginMgmt(c *Call, req *v2pb.PluginMgmtRequest, tag strin
 	if err != nil {
 		return nil, err
 	}
+	return s.openPluginMgmtTo(agentID, req, tag)
+}
+
+// openPluginMgmtTo opens a plugin management stream to agentID.
+func (s *Service) openPluginMgmtTo(agentID string, req *v2pb.PluginMgmtRequest, tag string) (io.ReadWriteCloser, error) {
 	if s.links == nil {
 		return nil, Errorf(KindUnsupported, "agent links not configured")
 	}

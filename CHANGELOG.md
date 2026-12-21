@@ -188,6 +188,24 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (plugins) Install one plugin on many hosts (#508). The fleet's
+  **Bulk actions** menu (a tag filter active) has **Install plugin…**:
+  pick a marketplace version or the files of a plugin you built and
+  signed (as in **Install from files**), untick hosts, grant the
+  plugin's capabilities once for all of them and confirm. Each host
+  then shows installed, failed (with the reason in words, e.g. a
+  publisher key that conflicts with the one the agent pinned),
+  incompatible (`needs agent upgrade` / `unsupported`), offline or
+  outcome unknown, with counts and "Copy failed hosts". New
+  `POST /api/v1/projects/:pid/agents/bulk/install_plugin` (`agent_ids`,
+  `selector`, `source` `inline` with the single-agent install's
+  artefact fields, or `marketplace` with `plugin_id` and `version`;
+  `plugins:manage`): the build is uploaded or fetched once and
+  installed on four agents at a time, carrying on if the caller
+  disconnects; at most 500 agents, all in the project, else the whole
+  call is refused. It answers once every agent is done, one row per
+  agent. One `plugin.install.bulk` activity row records the selector,
+  source, plugin, version and the outcome counts.
 - (plugins) Install a plugin you built and signed yourself without the
   marketplace (#509). The host's Plugins tab has **Install from
   files**: pick or drop `plugin.yaml`, the `.wasm`, its `.minisig` and
@@ -305,8 +323,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   previewed agent ids, never to whatever the tag matches later; the
   request's `selector` (e.g. `tag:env=prod,tag:role=db`) is recorded in
   the activity row only, for `POST .../agents/bulk/exec` and
-  `POST .../agent_upgrades`. Bulk plugin install is still to come.
-  (#502)
+  `POST .../agent_upgrades`. (#502)
 - (terminal) The browser terminal no longer hardcodes `/bin/bash`, so
   a host without bash (Alpine/BusyBox, minimal containers, the BSDs)
   can open a shell. The server picks a per-OS default and falls back

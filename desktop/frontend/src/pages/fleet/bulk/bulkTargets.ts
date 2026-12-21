@@ -1,4 +1,5 @@
 import type { BulkExecResult, Host } from "@/lib/api";
+import type { BulkInstallRow } from "@/lib/api/agents/plugins";
 
 // Pure helpers for bulk actions on a tag-filtered host list (#502).
 // A bulk action goes to the agent ids previewed when its dialog
@@ -70,4 +71,28 @@ export function commandFromLine(line: string, shell: boolean): { command: string
 /** A host's display name. */
 export function hostLabel(h: Host): string {
     return h.primary_alias || h.hostname || h.machine_id?.slice(0, 8) || h.id;
+}
+
+export type InstallOutcome = BulkInstallRow["status"];
+
+export type InstallCounts = Record<InstallOutcome, number>;
+
+/** How many hosts of a bulk plugin install (#508) ended each way. */
+export function countInstallOutcomes(rows: readonly BulkInstallRow[]): InstallCounts {
+    const c: InstallCounts = { installed: 0, failed: 0, incompatible: 0, offline: 0, in_progress: 0 };
+    for (const r of rows) c[r.status]++;
+    return c;
+}
+
+/** A bulk install row's status in words: an incompatible host says
+ *  whether an agent upgrade would help. */
+export function installStatusLabel(row: BulkInstallRow): string {
+    switch (row.status) {
+        case "incompatible":
+            return row.code === "needs_agent_upgrade" ? "needs agent upgrade" : "unsupported";
+        case "in_progress":
+            return "outcome unknown";
+        default:
+            return row.status;
+    }
 }

@@ -171,6 +171,9 @@ func RegisterV1AgentPluginRoutes(engine *gin.Engine, h *AgentPluginsHandler, rba
 		admin.PATCH("/:agent_id/plugins/:plugin_id", h.Enable)
 		admin.GET("/:agent_id/plugins/:plugin_id/logs", h.Logs)
 		admin.GET("/:agent_id/plugin_compat", h.Compat)
+		// One build on many agents (#508); beside the other
+		// /agents/bulk routes, but it needs this handler's sources.
+		admin.POST("/bulk/install_plugin", h.BulkInstall)
 	}
 	// Reading a manifest the caller uploads touches no project or
 	// agent, so it needs authentication only (#509).

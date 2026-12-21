@@ -71,6 +71,14 @@ func (h *AgentPluginsHandler) marketplaceBuild(ctx context.Context, c *gin.Conte
 	if err := c.ShouldBindJSON(&body); err != nil {
 		return nil, replyf(http.StatusBadRequest, "%s", err.Error())
 	}
+	return h.marketplaceBuildFrom(ctx, &body)
+}
+
+// marketplaceBuildFrom fetches and checks the build body names.
+func (h *AgentPluginsHandler) marketplaceBuildFrom(ctx context.Context, body *installMarketplaceRequest) (*operations.PluginBuild, error) {
+	if h.catalog == nil || h.fetcher == nil {
+		return nil, replyf(http.StatusServiceUnavailable, "marketplace catalog not configured on this server")
+	}
 	row, err := h.catalogRow(ctx, body.PluginID, body.Version)
 	if err != nil {
 		return nil, err
