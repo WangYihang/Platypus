@@ -188,6 +188,29 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (plugins) Install a plugin you built and signed yourself without the
+  marketplace (#509). The host's Plugins tab has **Install from
+  files**: pick or drop `plugin.yaml`, the `.wasm`, its `.minisig` and
+  the publisher's `.pub` (the manifest only names the key); the dialog
+  shows the plugin id, version, publisher key id and requested
+  capabilities, grants through the capability dialog, and explains a
+  bad signature, a key that conflicts with the one the agent pinned
+  (`publisher_key_conflict`) or an agent too old for the plugin (409
+  `needs_agent_upgrade` / `unsupported_plugin`). New `platypus-cli
+  plugin install --server --project --agent [--grant all|cap,...]
+  [--pubkey] [--ca] <dir-or-files>`, with a personal access token from
+  `--token` or `PLATYPUS_TOKEN`, does the same from the command line:
+  it checks the signature and key id locally, grants capabilities only
+  with `--grant`, and exits non-zero on failure. Both use the existing
+  `POST /api/v1/projects/:pid/agents/:agent_id/plugins`; the web UI
+  reads the manifest through the new `POST /api/v1/plugins/inspect`
+  (authentication only; parses and validates a manifest, touches no
+  agent). The Rust plugin that `platypus-cli plugin new` scaffolds now
+  logs through `host_log`, so its lines show in the plugin's logs (it
+  used extism's `info!`, which the agent does not keep), and the
+  scaffold README and `plugin keygen` describe this install instead of
+  copying the public key onto every agent.
+
 - (security) A live agent link is now closed once the certificate it
   was let in with expires, by the 2-minute link re-check
   (`operations.RunLinkRecheck`; logged as `link.revoked` with reason

@@ -8,8 +8,8 @@ import (
 )
 
 // pluginKeygenCmd writes a new ed25519 keypair as two files:
-// `--out-public` is a minisign-format pubkey (deployable to agents
-// under publishers/) and `--out-secret` is a Platypus-internal
+// `--out-public` is a minisign-format pubkey (sent with each install,
+// which the agent pins to its key id) and `--out-secret` is a Platypus-internal
 // unencrypted secret key (suitable for `platypus-cli plugin sign
 // --key`). The split avoids accidentally distributing the secret
 // alongside the pubkey.
@@ -20,7 +20,7 @@ import (
 // and import the pubkey via the (TBD) `import-key` subcommand.
 type pluginKeygenCmd struct {
 	OutSecret string `name:"out-secret" required:"" help:"Path to write the secret key file. Keep this private."`
-	OutPublic string `name:"out-public" required:"" help:"Path to write the public key file (deployable to agent publishers/ dir)."`
+	OutPublic string `name:"out-public" required:"" help:"Path to write the public key file (sent with each install; agents pin it to its key id)."`
 	Force     bool   `help:"Overwrite the output files if they already exist."`
 }
 
@@ -56,8 +56,8 @@ func (c *pluginKeygenCmd) Run(_ *runContext) error {
 	fmt.Printf("Generated keypair %s\n", plugin.HumanKeyID(pk))
 	fmt.Printf("  secret: %s (mode 0600)\n", c.OutSecret)
 	fmt.Printf("  public: %s\n", c.OutPublic)
-	fmt.Printf("\nDistribute the public key to operators by dropping it under\n")
-	fmt.Printf("  ~/.platypus/agent/plugins/publishers/%s.pub\n", plugin.HumanKeyID(pk))
-	fmt.Printf("on every agent that should accept plugins signed by this key.\n")
+	fmt.Printf("\nPut %s in plugin.yaml as signature.key_id. The public key goes with\n", plugin.HumanKeyID(pk))
+	fmt.Printf("every install (platypus-cli plugin install --pubkey %s, or Install\n", c.OutPublic)
+	fmt.Printf("from files in the web UI); each agent pins it to this key id on first use.\n")
 	return nil
 }

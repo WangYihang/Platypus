@@ -184,3 +184,20 @@ func TestRandomDataRoundTrip(t *testing.T) {
 		t.Errorf("verify random data: %v", err)
 	}
 }
+
+func TestKeyIDMatches(t *testing.T) {
+	pk, _, err := LoadPublicKeyFromBytes([]byte(SystemPublisherKey))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"f6c41c3667ee20fb", "F6C41C3667EE20FB", "FB20EE67361CC4F6", "fb20ee67361cc4f6"} {
+		if !KeyIDMatches(id, pk) {
+			t.Errorf("KeyIDMatches(%q) = false, want true", id)
+		}
+	}
+	for _, id := range []string{"", "REPLACE_WITH_YOUR_KEY_ID", "f6c41c3667ee20fc"} {
+		if KeyIDMatches(id, pk) {
+			t.Errorf("KeyIDMatches(%q) = true, want false", id)
+		}
+	}
+}

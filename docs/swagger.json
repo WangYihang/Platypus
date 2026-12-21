@@ -281,6 +281,54 @@
                 }
             }
         },
+        "/api/v1/plugins/inspect": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Parses and validates a plugin.yaml and returns the plugin id, version,\npublisher key id and requested capabilities, so the web UI can show\nthem before an install from files. With publisher_pubkey, also checks\nthat the manifest's signature.key_id names that key (key_id_error when\nnot). Touches no agent and stores nothing; the agent verifies the\nsignature at install time.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "plugins"
+                ],
+                "summary": "Read a plugin manifest before installing it",
+                "parameters": [
+                    {
+                        "description": "Manifest and optional public key",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.inspectRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.inspectResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/activities": {
             "get": {
                 "security": [
@@ -3119,6 +3167,32 @@
                 "CapNetListen"
             ]
         },
+        "github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityScope": {
+            "type": "object",
+            "properties": {
+                "commands": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "family": {
+                    "type": "string"
+                },
+                "hosts": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "paths": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_inventory.Redaction": {
             "type": "string",
             "enum": [
@@ -4645,6 +4719,68 @@
                     }
                 },
                 "plugin_id": {
+                    "type": "string"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.inspectRequest": {
+            "type": "object",
+            "required": [
+                "manifest_b64"
+            ],
+            "properties": {
+                "manifest_b64": {
+                    "type": "string"
+                },
+                "publisher_pubkey": {
+                    "description": "raw minisign .pub file contents",
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.inspectResponse": {
+            "type": "object",
+            "properties": {
+                "author": {
+                    "type": "string"
+                },
+                "capabilities": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityScope"
+                    }
+                },
+                "description": {
+                    "type": "string"
+                },
+                "entry": {
+                    "type": "string"
+                },
+                "key_id_error": {
+                    "type": "string"
+                },
+                "manifest_key_id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "plugin_id": {
+                    "type": "string"
+                },
+                "publisher_key_id": {
+                    "type": "string"
+                },
+                "requires_features": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "sig_file": {
                     "type": "string"
                 },
                 "version": {

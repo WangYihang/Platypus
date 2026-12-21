@@ -48,8 +48,30 @@ pub fn hello(name: String) -> FnResult<String> {
     let out = format!("Hello, {} from {{.ID}}!", name);
 {{- end }}
 
-    info!("{{.ID}} invoked name={} reply={}", name, out);
+    log_info(&format!("{{.ID}} invoked name={} reply={}", name, out));
     Ok(out)
+}
+
+// host_log writes to the agent's per-plugin log: the plugin's Logs in
+// the web UI and GET .../plugins/{{.ID}}/logs. It takes (level: i32,
+// msg offset: i64), which #[host_fn] cannot express, so it is declared
+// as a raw import. Levels: 0 debug, 1 info, 2 warn, 3 error.
+#[cfg(target_arch = "wasm32")]
+#[link(wasm_import_module = "platypus")]
+extern "C" {
+    fn host_log(level: i32, msg: u64) -> i32;
+}
+
+fn log_info(msg: &str) {
+    #[cfg(target_arch = "wasm32")]
+    if let Ok(mem) = Memory::from_bytes(msg.as_bytes()) {
+        unsafe {
+            host_log(1, mem.offset());
+        }
+        mem.free();
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = msg;
 }
 {{- if .CapabilityHints }}
 

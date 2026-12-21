@@ -45,16 +45,22 @@ platypus-cli plugin validate-manifest plugin.yaml
 
 ## Install
 
-Drop the public key on every agent that should accept plugins
-signed by you:
+Install the signed plugin on one agent, from this directory:
 
 ```sh
-cp ~/.platypus/publisher.pub \
-    /etc/platypus/agent/plugins/publishers/<key-id>.pub
+export PLATYPUS_TOKEN=pat_...   # Account → Tokens in the web UI
+platypus-cli plugin install \
+    --server https://platypus.example.com \
+    --project <project-id> --agent <agent-id> \
+    --pubkey ~/.platypus/publisher.pub \
+    --grant all .
 ```
 
-For dev / system-managed plugins, stage the bundle under the server's
-system-plugins directory and the agent picks it up on next reconcile.
+Or use **Install from files** on the host's Plugins tab in the web UI
+and pick `plugin.yaml`, `{{.EntryWasm}}`, `{{.EntryWasm}}.minisig` and
+`publisher.pub`. The agent verifies the signature and pins your public
+key to its key id on first use.
+
 For marketplace-distributed plugins, publish to your index.
 {{- if .WithConfig }}
 

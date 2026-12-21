@@ -225,6 +225,100 @@ export async function installFromSystem(
     );
 }
 
+/** A requested capability with the manifest's upper bound on it.
+ *  Mirrors plugin.CapabilityScope (internal/agent/plugin/inspect.go). */
+export interface CapabilityScope {
+    family: string;
+    paths?: string[];
+    commands?: string[];
+    hosts?: string[];
+}
+
+/** A plugin.yaml as the server read it. Mirrors inspectResponse in
+ *  internal/api/handler_plugins_inspect.go. */
+export interface PluginBundleInfo {
+    plugin_id: string;
+    name: string;
+    version: string;
+    author: string;
+    description: string;
+    entry: string;
+    sig_file: string;
+    /** signature.key_id as written in the manifest. */
+    manifest_key_id: string;
+    /** Id of the public key sent along, when one was. */
+    publisher_key_id?: string;
+    capabilities: CapabilityScope[];
+    requires_features?: string[];
+    /** Set when the manifest's key id does not name the public key. */
+    key_id_error?: string;
+}
+
+/**
+ * Parse and validate a plugin.yaml on the server (the web UI has no
+ * YAML parser), and check its signature.key_id against the publisher
+ * public key when one is given. Touches no agent. 400 = the manifest
+ * or the key is invalid; the body's error says why.
+ */
+export async function inspectPluginManifest(
+    manifest: Uint8Array,
+    publisherPubkey: string,
+): Promise<PluginBundleInfo> {
+    const r = await authJSON<PluginBundleInfo>(`/api/v1/plugins/inspect`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            manifest_b64: base64Encode(manifest),
+            publisher_pubkey: publisherPubkey,
+        }),
+    });
+    return { ...r, capabilities: r.capabilities ?? [] };
+}
+
+export interface InstallFromFilesArgs {
+    pluginID: string;
+    version: string;
+    /** Contents of the .pub file `platypus-cli plugin keygen` wrote. */
+    publisherPubkey: string;
+    manifest: Uint8Array;
+    wasm: Uint8Array;
+    signature: Uint8Array;
+    grantedCapabilities: string[];
+}
+
+/**
+ * Install a plugin the operator built and signed (#509): the manifest,
+ * wasm and signature go inline, base64-encoded, with the publisher's
+ * public key. The agent verifies the signature and pins the key to its
+ * key id on first use.
+ *
+ * 409 = the agent cannot run this build (code needs_agent_upgrade or
+ * unsupported_plugin). Agent-side failures (bad signature, a key that
+ * conflicts with the pinned one) come back as status "failed".
+ */
+export async function installFromFiles(
+    pid: string,
+    agentID: string,
+    args: InstallFromFilesArgs,
+): Promise<InstallResult> {
+    return authJSON<InstallResult>(
+        `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentID)}/plugins`,
+        {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                plugin_id: args.pluginID,
+                version: args.version,
+                publisher_pubkey: args.publisherPubkey,
+                manifest_b64: base64Encode(args.manifest),
+                wasm_b64: base64Encode(args.wasm),
+                signature_b64: base64Encode(args.signature),
+                granted_capabilities: args.grantedCapabilities,
+            }),
+        },
+    );
+}
+
 // ---------------------------------------------------------------------------
 // invokePluginRPC — single-agent wrapper around POST .../bulk/plugin_call
 // ---------------------------------------------------------------------------
@@ -324,10 +418,15 @@ export async function invokePluginRPC<Resp = unknown>(
 
 // base64Encode / base64Decode work on Uint8Array. Wrapped so tests
 // can mock them if browser globals are flaky in the test runner.
+// Converts in chunks so a multi-megabyte wasm does not build its
+// binary string one character at a time.
 function base64Encode(bytes: Uint8Array): string {
-    let s = "";
-    for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]!);
-    return btoa(s);
+    const chunk = 0x8000;
+    const parts: string[] = [];
+    for (let i = 0; i < bytes.length; i += chunk) {
+        parts.push(String.fromCharCode(...bytes.subarray(i, i + chunk)));
+    }
+    return btoa(parts.join(""));
 }
 
 function base64Decode(b64: string): Uint8Array {

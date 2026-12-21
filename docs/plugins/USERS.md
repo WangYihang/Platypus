@@ -19,22 +19,73 @@ returns errors or burns its own per-call deadline.
 
 ## Trusting a publisher
 
-Before installing any plugin from publisher X, you must drop X's
-public key under each agent's
-`~/.platypus/agent/plugins/publishers/<keyid>.pub`. Plugin signatures
-are verified against this directory at install time and on every
-agent reboot; an unsigned-or-untrusted plugin is **quarantined**, not
-loaded.
+Every install carries the publisher's public key next to the signed
+wasm, and the agent verifies the signature with it. The agent then
+pins the key to its key id, trust on first use: the first install
+under a key id stores the key under
+`~/.platypus/agent/plugins/publishers/<keyid>.pub`, and a later
+install that presents a different key for the same key id is refused
+with `publisher_key_conflict`. The system publisher's key is compiled
+into the agent and cannot be replaced this way.
 
-Public keys ship through whatever channel you trust — author's
-website, Slack message, signed email. They're 32 bytes of Ed25519
-under one comment line; impossible to confuse with a malicious
-forgery as long as the channel itself wasn't compromised.
+Pinning does not stop a new key id from being accepted: anyone with
+`plugins:manage` in the project can introduce a publisher the agent
+has never seen. Get a publisher's `.pub` through a channel you trust
+(the author's website, a signed email) and check its key id before
+you install.
 
 ## Installing on one agent
 
-Two paths — REST (suitable for scripting) and Desktop UI
-(forthcoming, click-through).
+Plugins from the marketplace are installed from the host's **Plugins**
+tab (**Install from Marketplace**). A plugin you or a colleague built
+and signed (see [AUTHORS.md](AUTHORS.md)) is four files:
+
+- `plugin.yaml`, the manifest
+- `<name>.wasm`
+- `<name>.wasm.minisig`, its signature
+- the publisher's public key, the `.pub` that `platypus-cli plugin
+  keygen` wrote. The manifest only names the key (`signature.key_id`),
+  so the key itself comes with the files.
+
+Three ways to install them, all through the same route and all
+needing `plugins:manage` in the project: the web UI, `platypus-cli`
+and REST.
+
+### Web UI
+
+On the host's **Plugins** tab, click **Install from files** and pick
+or drop the four files (all at once or one by one; they are recognised
+by extension). The dialog shows the plugin id, version, publisher key
+id and requested capabilities read from the manifest, and refuses a
+`.pub` whose key id is not the one the manifest names. **Review
+capabilities** opens the usual capability dialog; nothing is granted
+unless you tick it. The result lists the agent's install phases and
+explains a failure: a bad signature, a key that conflicts with the one
+the agent pinned, or an agent too old for the plugin (HTTP 409
+`needs_agent_upgrade`).
+
+### CLI
+
+```sh
+export PLATYPUS_TOKEN=pat_...      # Account → Tokens in the web UI
+platypus-cli plugin install \
+    --server https://platypus.example.com \
+    --project <project-id> --agent <agent-id> \
+    --pubkey ~/.platypus/keys/me.pub \
+    --grant fs.read,net.http \
+    ./disk-monitor
+```
+
+The argument is the plugin directory (the command reads `plugin.yaml`,
+then the `runtime.entry` wasm and `signature.sig_file` it names, and a
+single `*.pub` there unless `--pubkey` is given), or the files
+themselves. Capabilities are granted only with `--grant`: `all` for
+everything the manifest requests, or a comma list; without it the
+plugin is installed with none and the command says so. The command
+checks the signature and the manifest's key id locally before
+uploading, prints the agent's install phases, and exits non-zero on
+any failure. `--ca <file.pem>` trusts a private CA for the server's
+certificate; `PLATYPUS_SERVER` can stand in for `--server`.
 
 ### REST
 

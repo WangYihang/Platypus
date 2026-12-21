@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/jedisct1/go-minisign"
 )
@@ -17,6 +18,20 @@ import (
 // rotating one key never collides with another in display.
 func HumanKeyID(pk minisign.PublicKey) string {
 	return hex.EncodeToString(pk.KeyId[:])
+}
+
+// KeyIDMatches reports whether a manifest's signature.key_id names pk.
+// Two spellings are in use: HumanKeyID (what `platypus-cli plugin
+// keygen` prints) and minisign(1)'s own, the same 8 bytes in reverse
+// order in upper case (what the system plugin manifests carry). Both
+// are accepted, case-insensitively.
+func KeyIDMatches(manifestKeyID string, pk minisign.PublicKey) bool {
+	reversed := make([]byte, len(pk.KeyId))
+	for i, b := range pk.KeyId {
+		reversed[len(pk.KeyId)-1-i] = b
+	}
+	return strings.EqualFold(manifestKeyID, HumanKeyID(pk)) ||
+		strings.EqualFold(manifestKeyID, hex.EncodeToString(reversed))
 }
 
 // LoadPublicKey parses a minisign public key file (the one-line file

@@ -27,7 +27,7 @@ via flags:
 
 ```sh
 platypus-cli plugin new \
-    --lang rust --id com.example.my-plugin --name "My Plugin" \
+    --id com.example.my-plugin --name "My Plugin" \
     --author-name "Jane" --author-email jane@example.com \
     --capabilities log,sysinfo --with-config ./my-plugin
 ```
@@ -422,11 +422,13 @@ The public key id (printed by the command) goes into your manifest's
 `signature.key_id`. The secret stays on your build machine — never
 checked in, never published.
 
-For trust to flow, every agent that should accept your plugin must
-have your public key under `~/.platypus/agent/plugins/publishers/`.
-Operators do this when they enroll your publisher; for system plugins
-shipped inside the agent build, it's
-`internal/agent/plugin/system/embedded/publisher.pub`.
+The public key (`me.pub`) travels with every install: the agent
+verifies your signature with it and pins it to its key id on first
+use, so a later install under the same key id with a different key is
+refused (`publisher_key_conflict`). Keep using one key per key id; to
+change keys, generate a new pair, which has a new key id. System
+plugins are signed with the system publisher key compiled into the
+agent (`internal/server/sysplugins/embedded/system-plugins/publisher.pub`).
 
 ## 5. Build + sign + ship
 
@@ -453,10 +455,27 @@ disk_monitor.wasm.minisig
 
 Distribution paths:
 
-- **Direct install** (operator uploads to a single agent): operator
-  bundles the three files in the desktop UI's Install dialog
-  (forthcoming) or POSTs them base64-encoded to the agent's plugin
-  REST endpoint. See [USERS.md](USERS.md).
+- **Direct install** onto one agent, by you or an operator with
+  `plugins:manage`: the three files plus your `me.pub`, either from the
+  host's **Plugins** tab (**Install from files**: pick or drop the four
+  files, review the manifest and grant capabilities) or from the
+  command line:
+
+  ```
+  export PLATYPUS_TOKEN=pat_...   # Account → Tokens in the web UI
+  platypus-cli plugin install \
+      --server https://platypus.example.com \
+      --project <project-id> --agent <agent-id> \
+      --pubkey ~/.platypus/keys/me.pub --grant all \
+      .
+  ```
+
+  The CLI checks the signature and `signature.key_id` locally, grants
+  capabilities only with `--grant` (`all` or a comma list) and prints
+  the agent's install phases. Both refuse a `.pub` whose key id is not
+  the manifest's `signature.key_id`. Both use the REST endpoint
+  described in [USERS.md](USERS.md#installing-on-one-agent), which you
+  can also call yourself.
 
 - **Marketplace** (forthcoming): publish to the
   `WangYihang/platypus-plugins` git index repo via PR; operators

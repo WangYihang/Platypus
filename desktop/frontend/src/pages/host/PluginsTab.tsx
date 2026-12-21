@@ -8,6 +8,7 @@ import {
     Plus,
     ScrollText,
     Trash2,
+    Upload,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -51,6 +52,7 @@ import {
 
 import PluginLogsDrawer from "./plugins/PluginLogsDrawer";
 import InstallFromMarketplaceDialog from "./plugins/InstallFromMarketplaceDialog";
+import InstallFromFilesDialog from "./plugins/InstallFromFilesDialog";
 import { viewsNeedingPlugin } from "./plugins/registry";
 
 interface Props {
@@ -171,6 +173,7 @@ export default function PluginsTab({
 
     const [logsTarget, setLogsTarget] = useState<InstalledPlugin | null>(null);
     const [installerOpen, setInstallerOpen] = useState(false);
+    const [filesInstallerOpen, setFilesInstallerOpen] = useState(false);
 
     // installFromSystem mutation — separate from the marketplace
     // install path because the trust source (system publisher key)
@@ -277,7 +280,11 @@ export default function PluginsTab({
 
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: space[3] }}>
-            <div style={{ display: "flex", justifyContent: "flex-end" }}>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: space[2] }}>
+                <Button size="sm" variant="outline" onClick={() => setFilesInstallerOpen(true)}>
+                    <Upload className="size-3.5" />
+                    Install from files
+                </Button>
                 <Button size="sm" onClick={() => setInstallerOpen(true)}>
                     <Plus className="size-3.5" />
                     Install from Marketplace
@@ -286,7 +293,7 @@ export default function PluginsTab({
             {list.length === 0 ? (
                 <EmptyState
                     title="No plugins installed"
-                    description="Install plugins from the marketplace to give this agent capabilities."
+                    description="Install plugins from the marketplace, or from files you built and signed, to give this agent capabilities."
                 />
             ) : (
                 <section>
@@ -450,6 +457,16 @@ export default function PluginsTab({
                 projectID={projectID}
                 agentID={agentID}
                 onClose={() => setInstallerOpen(false)}
+                onInstalled={() => {
+                    void queryClient.invalidateQueries({ queryKey });
+                }}
+            />
+
+            <InstallFromFilesDialog
+                open={filesInstallerOpen}
+                projectID={projectID}
+                agentID={agentID}
+                onClose={() => setFilesInstallerOpen(false)}
                 onInstalled={() => {
                     void queryClient.invalidateQueries({ queryKey });
                 }}

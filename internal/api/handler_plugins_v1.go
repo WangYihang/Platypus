@@ -152,7 +152,8 @@ func writePluginError(c *gin.Context, err error) {
 // RegisterV1AgentPluginRoutes mounts the per-agent plugin endpoints.
 // Authentication only: the operations authorize (plugins:read for the
 // list, logs and compatibility report, plugins:manage for the
-// changes), and the agent must belong to the project.
+// changes), and the agent must belong to the project. Also mounts
+// POST /api/v1/plugins/inspect.
 //
 // The `:agent_id` path param has to match the existing fs / terminal /
 // upgrade routes under the same prefix so Gin's trie doesn't reject
@@ -171,4 +172,7 @@ func RegisterV1AgentPluginRoutes(engine *gin.Engine, h *AgentPluginsHandler, rba
 		admin.GET("/:agent_id/plugins/:plugin_id/logs", h.Logs)
 		admin.GET("/:agent_id/plugin_compat", h.Compat)
 	}
+	// Reading a manifest the caller uploads touches no project or
+	// agent, so it needs authentication only (#509).
+	engine.POST("/api/v1/plugins/inspect", rbac.RequireAuth(), InspectPluginManifest)
 }

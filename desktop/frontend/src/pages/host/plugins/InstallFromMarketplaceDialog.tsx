@@ -2,10 +2,9 @@ import { useState } from "react";
 
 import { useResetOnOpen } from "@/lib/useOnValueChange";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { CheckCircle2, Loader2, XCircle } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
     Dialog,
@@ -23,10 +22,10 @@ import CapabilityConfirmDialog, {
 import { palette, space } from "../../../layout/theme";
 import { humanizeError } from "../../../lib/humanizeError";
 import {
-    InstallProgress,
     InstallResult,
     installFromMarketplace,
 } from "../../../lib/api/agents/plugins";
+import { InstallingView, InstallResultView } from "./InstallProgressView";
 import {
     MarketplacePlugin,
     searchPlugins,
@@ -124,7 +123,7 @@ export default function InstallFromMarketplaceDialog({
                     </DialogHeader>
 
                     {installResult ? (
-                        <ProgressView
+                        <InstallResultView
                             result={installResult}
                             onClose={onClose}
                             onReset={() => setInstallResult(null)}
@@ -299,120 +298,4 @@ function PickerBody({
             )}
         </div>
     );
-}
-
-function InstallingView() {
-    return (
-        <div
-            style={{
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                gap: space[2],
-                padding: space[5],
-            }}
-        >
-            <Loader2 className="size-6 animate-spin" />
-            <span style={{ fontSize: 13, color: palette.textMuted }}>
-                Installing — verifying signature, extracting, loading…
-            </span>
-        </div>
-    );
-}
-
-function ProgressView({
-    result,
-    onClose,
-    onReset,
-}: {
-    result: InstallResult;
-    onClose: () => void;
-    onReset: () => void;
-}) {
-    const ok = result.status === "installed";
-    return (
-        <div style={{ display: "flex", flexDirection: "column", gap: space[3] }}>
-            <div
-                style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: space[2],
-                    padding: space[3],
-                    border: `1px solid ${palette.border}`,
-                    borderRadius: 8,
-                    background: palette.surface,
-                }}
-            >
-                {ok ? (
-                    <CheckCircle2 className="size-5 text-green-600" />
-                ) : (
-                    <XCircle className="size-5 text-red-600" />
-                )}
-                <div style={{ display: "flex", flexDirection: "column" }}>
-                    <span style={{ fontSize: 13, fontWeight: 600 }}>
-                        {ok ? "Installed" : "Install failed"}
-                    </span>
-                    <span style={{ fontSize: 11, color: palette.textMuted }}>
-                        {result.plugin_id} v{result.version}
-                    </span>
-                </div>
-            </div>
-            <ol
-                style={{
-                    margin: 0,
-                    padding: 0,
-                    listStyle: "none",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 2,
-                }}
-            >
-                {result.progress.map((p, i) => (
-                    <li
-                        key={i}
-                        style={{
-                            fontSize: 11,
-                            fontFamily: "monospace",
-                            color: phaseColor(p),
-                        }}
-                    >
-                        <PhaseLine progress={p} />
-                    </li>
-                ))}
-            </ol>
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: space[2] }}>
-                {!ok && (
-                    <Button variant="outline" onClick={onReset}>
-                        Try another
-                    </Button>
-                )}
-                <Button onClick={onClose}>Close</Button>
-            </div>
-        </div>
-    );
-}
-
-function PhaseLine({ progress }: { progress: InstallProgress }) {
-    const phaseLabel = progress.phase.replace(/^PHASE_/, "");
-    if (progress.error_message) {
-        return (
-            <span>
-                {phaseLabel}: {progress.error_code}: {progress.error_message}
-            </span>
-        );
-    }
-    if (progress.bytes_total) {
-        return (
-            <span>
-                {phaseLabel} — {progress.bytes_done ?? 0} / {progress.bytes_total} bytes
-            </span>
-        );
-    }
-    return <span>{phaseLabel}</span>;
-}
-
-function phaseColor(p: InstallProgress): string {
-    if (p.phase.endsWith("FAILED")) return palette.danger;
-    if (p.phase.endsWith("INSTALLED")) return palette.success ?? palette.textPrimary;
-    return palette.textMuted;
 }
