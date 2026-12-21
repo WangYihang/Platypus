@@ -1,7 +1,7 @@
 # 交互式 Shell
 
-!!! Warning
-    由于 Windows 并未提供类似 Linux 伪终端的概念，因此 Platypus 暂不支持在 Windows Agent 上获取交互式 Shell。
+!!! Note
+    Windows Agent 通过 ConPTY 提供交互式 Shell，需要 Windows 10 1809 / Windows Server 2019 或更高版本；更早的 Windows 会返回明确的错误。
 
 Platypus 通过 Agent 与 Server 之间的 TLS + Protobuf 通道转发 PTY 数据，您可以对任意已上线的 Agent 打开完全交互式 Shell（体验接近 SSH）。
 

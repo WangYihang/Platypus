@@ -165,6 +165,16 @@ Revocation covers the key: revoking any certificate revokes every
 unrevoked certificate of the same agent and public key in the project
 and closes the links proved by any of them.
 
+### Agents enrolled by v2.0.0-rc.1
+
+Agents enrolled with v2.0.0-rc.1 hold 30-day certificates and have no
+renewal. Upgrade them before those certificates expire, about 30 days
+after enrollment: self-upgrade from the host page, or for a group,
+[Bulk actions → Upgrade agents](hosts.md#upgrade-agents); a reinstall
+works too. An upgraded agent renews its current certificate over its
+link like any other, and gets one of `--agent-cert-ttl`. One that
+expired first must be recovered as below.
+
 ### Recovering an agent whose certificate expired
 
 An agent offline for longer than the lifetime, or enrolled by a version

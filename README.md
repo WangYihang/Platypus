@@ -296,6 +296,11 @@ agent that's dialled in), Terminal, Files, Tunnels, Listeners.
 
 * [REST API](./docs/RESTful.md)
 * [MCP server for AI agents](./docs/mcp.md)
+* [Permissions and roles](./docs/permissions.md)
+* [Host notes, tags and bulk actions](./docs/hosts.md): label hosts, filter by tag, run a command, upgrade agents or install a plugin on a tagged group
+* [Host inventory](./docs/host-inventory.md): environment variables and command history, permissions, policy, retention
+* [Agent link security](./docs/agent-link.md): the agent protocol, certificates and their renewal, host approval
+* Plugins: [installing](./docs/plugins/USERS.md), [writing](./docs/plugins/AUTHORS.md), [paginated collectors](./docs/plugins/COLLECTORS.md)
 * [Metrics, health probes, tracing and profiling](./docs/observability.md)
 * [External notifications](./docs/notifications.md): Feishu host online/offline alerts, templates and host links
 * [Upgrading the server](./docs/upgrading.md): restarts, and rolling upgrades with no downtime on several replicas

@@ -27,7 +27,80 @@ Before the first collection each tab says so and offers *Collect now*
 [History](screenshots/27-host-history-empty.png)).
 
 Both routinely contain credentials, so access is split into separate
-permissions and every view is audited (#460).
+permissions and every view is audited (#460). How the two collector
+plugins page their data under the agent link's frame limit is written
+up for plugin authors in [plugins/COLLECTORS.md](plugins/COLLECTORS.md).
+
+## What is collected
+
+**Environment** (`com.platypus.sys-env-linux`, methods `collect_env`
+and `collect_env_files`):
+
+- every process under `/proc` whose `environ` the agent can read: its
+  variables, plus pid, parent pid, uid, gid, user name, name, command
+  line, executable, working directory and start time. A process whose
+  environment cannot be read is listed with the error. The snapshot
+  records the agent's own pid;
+- variables parsed from environment and shell startup files:
+  `/etc/environment`, `/etc/environment.d/*.conf`, `/etc/profile`,
+  `/etc/profile.d/*.sh`, `/etc/bash.bashrc`, the zsh files under `/etc`
+  and `/etc/zsh`, and in each home directory `.profile`,
+  `.bash_profile`, `.bash_login`, `.bashrc`, `.zshenv`, `.zprofile`,
+  `.zshrc`, `.zlogin`, `.pam_environment` and
+  `.config/environment.d/*.conf`. Files are read as text, never run:
+  `KEY=value` lines (with `export`, `declare -x` or `typeset -x` in
+  shell files) are taken literally, quotes stripped, nothing expanded.
+
+**History** (`com.platypus.sys-command-history-linux`, method
+`collect_history`): in each home directory (users from `/etc/passwd`,
+plus `/root` and every directory under `/home`) the files
+`.bash_history`, `.zsh_history`, `.zhistory`, `.sh_history`,
+`.ksh_history`, `.history`, fish's `fish_history` (under
+`.local/share/fish` or `.config/fish`), `.python_history`,
+`.mysql_history`, `.psql_history`, `.rediscli_history`,
+`.redis_history`, `.node_repl_history`, `.sqlite_history`,
+`.irb_history`, `.php_history`, `.scala_history`, `.ghci_history`,
+`.csh_history` and `.tcsh_history`, any other top-level file whose name
+contains `history`, and `.zsh_sessions/*history*`. Formats:
+
+| Format | Parsed as |
+|---|---|
+| bash | one command per line; a `#<unix time>` line before it gives its time (`HISTTIMEFORMAT`) |
+| zsh | extended history (`: <time>:<elapsed>;<command>`, multi-line commands joined) when the file uses it, else one command per line |
+| fish | `- cmd:` entries with their `when:` time; escapes decoded |
+| everything else | one command per line, no time |
+
+Each entry records the user, the shell (the file's format), the file,
+its position in the file and line number, the time when the file has
+one, and the command. The server keeps it as a new row only when that
+file position holds a command it has not stored before, so collecting
+again adds new entries without duplicating old ones.
+
+Collection limits, per collection: 4 096 processes, 2 048 files and
+16 MiB of environment data (beyond that the snapshot is marked
+truncated); 50 000 history entries; a single command over 64 KiB is cut
+(the entry is marked truncated). A file larger than the agent's 4 MiB
+read limit is skipped. Each page has 30 seconds on the agent and a whole
+collection 2 minutes.
+
+## Requirements
+
+- **Linux.** Only the Linux collectors are shipped with the server. On
+  other hosts *Collect now* answers `409` with `plugin_not_installed`
+  and the status shows that error; automatic collection records it
+  without logging a failure. (macOS and Windows collectors exist in
+  `examples/plugins/system/` but are not among the embedded system
+  plugins yet.)
+- **An agent recent enough** to have `host_fs_listdir_page`; older ones
+  are covered under [Older agents](#older-agents).
+- **What the agent's user can read.** The collectors read through the
+  agent, so an agent not running as root sees only its own user's
+  processes and files.
+- **Within the plugins' `fs.read` scope:** `/proc`, `/etc`, `/home`
+  and `/root` for the environment, `/etc`, `/home` and `/root` for
+  history. A home directory elsewhere (for example `/var/lib/postgresql`
+  for the `postgres` user), or a path that resolves outside these
+  through a symlink, is not read.
 
 ## Permissions
 
@@ -40,7 +113,8 @@ permissions and every view is audited (#460).
 | `inventory:policy` | Change the inventory policy of the project or a host | admin |
 
 They are ordinary RBAC permissions: an admin can add or remove them from
-any role under *Admin → Access control*. On upgrade, existing roles keep
+any role under *Admin → Access control* (all permissions:
+[permissions](permissions.md)). On upgrade, existing roles keep
 what they could do before: every role with `hosts:read` gets
 `inventory:read`, every role with `hosts:exec` gets `inventory:secrets`,
 `inventory:history` and `inventory:refresh`, and every role with
@@ -78,6 +152,20 @@ Responses say how they were redacted: `redaction` is `none`, `policy`
 or `all` (the caller lacks `inventory:secrets`), with `masked_values`
 counting the masked values; the environment response also carries the
 effective `policy_mode`.
+
+## Data and privacy
+
+- The collectors redact nothing, and the server stores what they
+  return unredacted in its database (the policy masks values when
+  they are read). Database backups therefore hold every collected
+  secret: protect them like the hosts' own credentials.
+- Archiving a host keeps its inventory; it is deleted with the host
+  row. Command history also ages out ([Storage lifecycle](#storage-lifecycle));
+  the environment snapshot is replaced by the next collection.
+- Mode `disabled` stops collection but keeps what was already stored.
+- On the host itself, any other plugin granted `fs.read` on `/proc` or
+  the home directories can read the same data; grant such scopes with
+  the same care ([plugin capabilities](plugins/SECURITY.md#capability-model)).
 
 ## Audit
 
@@ -137,6 +225,37 @@ the refusal once per plugin version. For such a host:
 - the scheduler skips the kind until the agent is upgraded; the
   upgraded agent reconnects, gets the plugin and is collected on
   connect.
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| *Collect now* answers `409` "... is held back from this agent" | The agent is too old for the collector: upgrade it ([Older agents](#older-agents)). |
+| `409` with `plugin_not_installed` or `plugin_disabled` | Not a Linux host, or the collector was disabled or removed on the host's Plugins tab. |
+| `409` "inventory collection is disabled by policy" | The project's or host's policy mode is `disabled` ([Policy](#policy)). |
+| Only *Collect now* collects | The policy sets `collect_env` or `collect_history` to `false` ([Scheduled collection](#scheduled-collection)). |
+| `404` "agent not connected" | The agent is offline; stored data stays readable. |
+| Few processes or files, or a user's history missing | The agent does not run as root, or the files are outside the collectors' scope ([Requirements](#requirements)). |
+| The snapshot says truncated | A limit above was reached, or one process's command line alone did not fit a page; the processes after it are not collected. |
+| Values show as masked | The caller lacks `inventory:secrets`, or the policy is `masked`; `redaction` in the response says which. |
+
+## Per-host API
+
+All under `/api/v1/projects/{pid}`, `{hid}` being the host id:
+
+| Route | Permission |
+|---|---|
+| `GET hosts/{hid}/env` | `inventory:read` (values need `inventory:secrets`) |
+| `POST hosts/{hid}/env/refresh` | `inventory:refresh` |
+| `GET hosts/{hid}/command-history` (`q`, `user`, `shell`, `offset`, `limit`) | `inventory:history` |
+| `POST hosts/{hid}/command-history/refresh` | `inventory:refresh` |
+| `GET hosts/{hid}/inventory/status` | `inventory:read` |
+| `GET`, `PUT hosts/{hid}/inventory/policy`; `GET`, `PUT inventory/policy` | `inventory:read` to read, `inventory:policy` to change |
+
+They are described with their parameters and response shapes in the
+OpenAPI spec (`docs/swagger.yaml`). The data lives in the tables
+`host_env_snapshots` (one row per host), `host_command_history` (one row
+per entry), `inventory_policies` and `host_inventory_status`.
 
 ## Fleet search and export
 

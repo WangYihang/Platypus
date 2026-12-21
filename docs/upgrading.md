@@ -223,3 +223,12 @@ connected. What each side promises:
   (the drain notice included) and the server falls back: such an
   agent simply reconnects with its own backoff when its link closes.
   Upgrade the agents after the servers.
+
+## Upgrading agents
+
+Agents upgrade themselves from the server's distributor, one from its
+host page or many with a batch
+([Bulk actions → Upgrade agents](hosts.md#upgrade-agents)), and only to
+a strictly newer version. Agents enrolled with v2.0.0-rc.1 cannot renew
+their 30-day certificates: upgrade them before those expire
+([agent link](agent-link.md#agents-enrolled-by-v200-rc1)).

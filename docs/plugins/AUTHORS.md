@@ -477,6 +477,10 @@ Distribution paths:
   described in [USERS.md](USERS.md#installing-on-one-agent), which you
   can also call yourself.
 
+- **Bulk install** of the same four files on every host with a tag
+  (**Bulk actions → Install plugin…** on a tag-filtered host list):
+  see [USERS.md](USERS.md#installing-on-many-agents).
+
 - **Marketplace** (forthcoming): publish to the
   `WangYihang/platypus-plugins` git index repo via PR; operators
   browse + install through the desktop UI.
@@ -503,6 +507,9 @@ reconnect.
 
 - [USERS.md](USERS.md) — installing + managing plugins as an operator
 - [SECURITY.md](SECURITY.md) — the trust model + sandbox guarantees
+- [COLLECTORS.md](COLLECTORS.md) — paginated collectors that stay under
+  the 1 MiB reply limit (cursors, byte budgets, testing), after
+  `sys-env-linux` and `sys-command-history-linux`
 - [CROSS_PLATFORM.md](CROSS_PLATFORM.md) — per-OS plugin matrix +
   exemplar references for multi-backend dispatch (M5a `sys-pkg-linux`),
   shell-out + column parsing (M4a `sys-services-darwin`),

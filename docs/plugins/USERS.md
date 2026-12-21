@@ -48,8 +48,10 @@ and signed (see [AUTHORS.md](AUTHORS.md)) is four files:
   so the key itself comes with the files.
 
 Three ways to install them, all through the same route and all
-needing `plugins:manage` in the project: the web UI, `platypus-cli`
-and REST.
+needing `plugins:manage` in the project (built-in role: admin; see
+[permissions](../permissions.md)): the web UI, `platypus-cli` and
+REST. To install on many agents at once, see
+[below](#installing-on-many-agents).
 
 ### Web UI
 
@@ -168,6 +170,21 @@ The agent rejects an install whose `granted_capabilities` includes
 an entry the manifest doesn't request (`capability_overgrant`) — you
 can't grant more than the plugin asked for, only less.
 
+## Installing on many agents
+
+To install one build on a group of hosts, tag them, filter the host
+list by the tag and use **Bulk actions → Install plugin…**: pick a
+marketplace version or the same four files as **Install from files**,
+untick hosts you want to leave out, grant the capabilities once for all
+of them and confirm. The server sends the build to four agents at a
+time (at most 500 per call) and reports each host as installed, failed,
+incompatible, offline or outcome unknown. The REST route is
+`POST /api/v1/projects/:pid/agents/bulk/install_plugin`, with the same
+artefact fields as the single-agent body above plus `agent_ids` and
+`source`; it needs `plugins:manage` and every agent in the project.
+Details, statuses and an example:
+[hosts: install a plugin](../hosts.md#install-a-plugin).
+
 ## Listing what's installed
 
 ```
@@ -278,3 +295,4 @@ the install / uninstall / enable rows for fleet-wide forensics.
 
 - [AUTHORS.md](AUTHORS.md) — building plugins yourself
 - [SECURITY.md](SECURITY.md) — the trust model + sandbox guarantees
+- [hosts](../hosts.md) — tags and the bulk actions (run, upgrade, install)

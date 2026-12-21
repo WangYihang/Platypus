@@ -1,0 +1,74 @@
+# Permissions and roles
+
+Every API call, MCP tool and web UI action is one operation, and each
+operation declares the one permission it needs, or none beyond being
+signed in (`internal/authz`, `internal/operations`). A user holds a
+permission in a project through the role of their membership there.
+Three roles are built in; admins can create others and change any
+role's permissions under *Admin → Access control*.
+
+- A **global admin** (a user whose own role is `admin`) passes every
+  project check, in every project.
+- **Server permissions** (`admin:*`, `projects:create`,
+  `projects:delete`) are checked against the user's own (global) role,
+  not a project role.
+- A **personal access token** can do only what its scopes list, and
+  only where its owner's role allows it.
+- A refused call answers 403. The host inventory, note and tag routes
+  also name the missing permission
+  (`{"error": "...", "permission": "hosts:annotate"}`).
+
+## Built-in roles
+
+As seeded on a new server (`internal/storage/migrations`). A
+permission added by an upgrade goes to the roles that could already do
+the same thing, so existing roles keep their access; the one deliberate
+exception is the viewer tier losing environment values and command
+history ([host inventory](host-inventory.md#permissions)).
+
+| Permission | Allows | viewer | operator | admin |
+|---|---|:-:|:-:|:-:|
+| `projects:read` | See a project and its members | ✓ | ✓ | ✓ |
+| `hosts:read` | List hosts, read their details, notes and tags, processes, sessions, scan results, the upgrade summary; filter by tag | ✓ | ✓ | ✓ |
+| `files:read` | List, read and download files on hosts | ✓ | ✓ | ✓ |
+| `activity:read` | Read the project's activity log | ✓ | ✓ | ✓ |
+| `activity:export` | Download the activity log | ✓ | ✓ | ✓ |
+| `recordings:read` | List, play and download terminal recordings | ✓ | ✓ | ✓ |
+| `inventory:read` | Environment tab with values masked, fleet environment search | ✓ | ✓ | ✓ |
+| `hosts:exec` | Open terminals, run commands, **bulk run a command** | | ✓ | ✓ |
+| `files:write` | Upload, edit, rename, chmod files | | ✓ | ✓ |
+| `files:delete` | Delete files | | ✓ | ✓ |
+| `rpc:invoke` | Bulk sysinfo and bulk plugin calls; cancel resumable jobs | | ✓ | ✓ |
+| `hosts:scan` | Run security scans and config audits | | ✓ | ✓ |
+| `recordings:manage` | Rename and delete recordings | | ✓ | ✓ |
+| `inventory:secrets` | See environment values | | ✓ | ✓ |
+| `inventory:history` | Read and search command history | | ✓ | ✓ |
+| `inventory:refresh` | Collect the inventory on demand | | ✓ | ✓ |
+| `hosts:annotate` | **Edit host notes and tags** | | | ✓ |
+| `hosts:manage` | Approve, reject, archive, restore and replace hosts | | | ✓ |
+| `hosts:upgrade` | **Upgrade agents**, one or in a batch | | | ✓ |
+| `hosts:enroll` | Issue and revoke enrollment tokens and install links; enrollment presets | | | ✓ |
+| `hosts:logs` | Read the agent and plugin logs a host forwards | | | ✓ |
+| `plugins:read` | List a host's plugins, their logs, its plugin compatibility | | | ✓ |
+| `plugins:manage` | **Install** (one host, from files, or in bulk), remove, enable and disable plugins; refresh the marketplace index | | | ✓ |
+| `inventory:policy` | Change the inventory policy | | | ✓ |
+| `projects:settings` | Project settings and members | | | ✓ |
+| `projects:secrets` | The project's secrets | | | ✓ |
+| `projects:pki` | The project CA, issued certificates (revoke), the CRL | | | ✓ |
+| `projects:create` | Create projects (server permission) | | | ✓ |
+| `projects:delete` | Delete projects (server permission) | | | ✓ |
+| `admin:users` | Manage users (server permission) | | | ✓ |
+| `admin:roles` | Manage roles (server permission) | | | ✓ |
+| `admin:settings` | Server-wide settings (server permission) | | | ✓ |
+
+`enrollment:issue` and `enrollment:revoke` are still seeded (operator
+and admin hold them) but no operation checks them; enrollment needs
+`hosts:enroll`.
+
+## Where they are described
+
+- Host notes, tags and the bulk actions: [hosts](hosts.md).
+- The `inventory:*` permissions, the inventory policy and redaction:
+  [host inventory](host-inventory.md#permissions).
+- Plugin installs: [plugins/USERS.md](plugins/USERS.md).
+- Token scopes over MCP: [MCP](mcp.md#creating-a-token).

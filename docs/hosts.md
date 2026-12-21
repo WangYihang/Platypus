@@ -1,0 +1,211 @@
+# Host notes, tags and bulk actions
+
+A host can carry a free-form **note** and a set of **tags**. Tags filter
+the host list, and a filtered list is the target of the **bulk
+actions**: run a command, upgrade the agents, or install a plugin on
+every matching host at once.
+
+The permissions named below, and which built-in roles hold them, are
+listed in [permissions](permissions.md).
+
+## Notes and tags
+
+The host page's **Info** tab has a **Notes & tags** card: the note as
+plain text (line breaks kept) and the tags as `key=value` chips.
+Callers with `hosts:annotate` on the host get **Add note** / **Edit
+note**, a form to add a tag and a remove button on each tag; everyone
+else with `hosts:read` sees the card marked *Read-only*. Of the built-in roles only admin holds
+`hosts:annotate`; give it to another role under *Admin → Access
+control* to let it label hosts without also approving or archiving them
+(`hosts:manage`).
+
+Rules:
+
+- **Note**: any text, at most 16 384 bytes. Saving replaces the whole
+  note; an empty note clears it.
+- **Tag key**: 1 to 64 characters from letters, digits and `- _ . : /`.
+  Leading and trailing spaces are trimmed. A host has at most one tag
+  per key; setting an existing key replaces its value.
+- **Tag value**: optional (a bare `key` is a tag), at most 256 bytes,
+  no control characters.
+- Keys and values are case-sensitive and matched exactly as stored.
+
+Notes and tags are stored as written and never interpreted as markup;
+clients must render them as text. They live in their own tables
+(`host_notes`, `host_tags`) keyed by host id, so they stay with the
+host when an admin [replaces it](agent-link.md#host-records-and-approval)
+after an identity conflict (the old host keeps its id). Tags set on the
+pending host that took its place are dropped with that pending row.
+
+Every change is in the activity log: `host.note.set` (with the note's
+length, not its text), `host.tag.set` and `host.tag.delete` (with the
+key).
+
+### REST
+
+| Route (`/api/v1/projects/{pid}/…`) | Permission | |
+|---|---|---|
+| `GET hosts/{hid}/annotations` | `hosts:read` | The note, the tags, and `can_edit`: whether the caller holds `hosts:annotate` on this host. The web UI shows editing only when it is `true`. |
+| `PUT hosts/{hid}/note` | `hosts:annotate` | Body `{"note": "..."}`. |
+| `POST hosts/{hid}/tags` | `hosts:annotate` | Body `{"key": "...", "value": "..."}`; adds the tag or replaces its value. |
+| `DELETE hosts/{hid}/tags?key=K` | `hosts:annotate` | Removes one tag; `{"removed": false}` when it was not there. The key is a query parameter so keys with `/` work. |
+| `GET hosts/by-tag?key=K[&value=V]` | `hosts:read` | Ids of the project's unarchived hosts with the tag (any value, or exactly `V`). |
+
+`{hid}` is the host id (`id` in the host list), not the agent id.
+
+```sh
+H="Authorization: Bearer $PLATYPUS_TOKEN"
+API=https://platypus.example.com/api/v1/projects/$PID
+curl -X POST -H "$H" "$API/hosts/$HID/tags" -d '{"key":"env","value":"prod"}'
+curl -X PUT  -H "$H" "$API/hosts/$HID/note" -d '{"note":"Primary DB. Call Ana before rebooting."}'
+curl -X DELETE -H "$H" "$API/hosts/$HID/tags?key=env"
+```
+
+The MCP server does not expose note or tag editing; its `list_hosts`
+tool shows tags and filters by them (below).
+
+## Filtering the host list by tag
+
+`GET /api/v1/projects/{pid}/hosts` returns each host's `tags`
+(`[{"key", "value", "created_by", "created_at_unix"}]`, ordered by key)
+and takes repeated `tag` parameters:
+
+- `tag=env` keeps hosts that have the `env` tag, whatever its value;
+- `tag=env=prod` keeps hosts whose `env` tag is exactly `prod`
+  (split at the first `=`; `tag=env=` is the same as `tag=env`);
+- several `tag` parameters mean **all** of them (AND).
+
+```sh
+curl -H "$H" "$API/hosts?tag=env=prod&tag=role=db"
+```
+
+An invalid key answers 400. The filter is applied in the database
+before paging, so totals and cursors count matching hosts only.
+
+The MCP `list_hosts` tool takes the same filters as `tags`
+(`["env=prod", "role=db"]`) and shows each host's tags
+([MCP](mcp.md#tools)).
+
+In the web UI, the fleet's Cards and Table views show tags as chips.
+Click a chip, or tick tags in the **Tags** menu, to filter; the filter
+is kept in the URL (`?tag=env=prod&tag=role=db`), so a filtered list
+can be bookmarked or shared.
+
+## Bulk actions
+
+With a tag filter active and at least one host matching, the host list
+shows **Bulk actions (N)** with **Run command…**, **Upgrade agents…**
+and **Install plugin…**.
+
+Each dialog opens on a snapshot of the filtered hosts taken at that
+moment, one tickbox per host, all ticked. Hosts without an agent are
+listed but cannot be picked; offline hosts can, and are reported as
+offline. The request goes to the agent ids of the ticked hosts, never
+to whatever the tag matches later. The tag filter is sent along as a
+`selector` (e.g. `tag:env=prod,tag:role=db`) and only recorded in the
+activity row.
+
+The menu is shown whatever the caller's role; the server checks the
+permission of each action when it runs and answers 403 without it.
+
+| Action | Route | Permission | Activity row |
+|---|---|---|---|
+| Run command | `POST /api/v1/projects/{pid}/agents/bulk/exec` | `hosts:exec` | `command.exec.bulk` |
+| Upgrade agents | `POST /api/v1/projects/{pid}/agent_upgrades` | `hosts:upgrade` | `agent.upgrade.bulk`, plus each agent's `agent.upgrade` rows |
+| Install plugin | `POST /api/v1/projects/{pid}/agents/bulk/install_plugin` | `plugins:manage` | `plugin.install.bulk` |
+
+Every listed agent must belong to the project, or the whole call is
+refused (403, naming the agent). Each call takes **at most 500 agents**
+(more is a 400) and draws on the caller's RPC rate limit.
+
+### Run a command
+
+The dialog takes a command line, run through `sh -c` by default
+(untick it for Windows hosts, or to run the program directly with the
+line split on spaces), and a timeout in seconds (default 30, at most
+300). For more than one host it asks you to type the number of hosts
+before **Run** is enabled. The result counts succeeded (exit 0),
+command failed (non-zero exit), failed (the command did not run) and
+offline, shows each host's output, and **Copy failed hosts** copies
+the names of the hosts that did not succeed.
+
+Over REST:
+
+```sh
+curl -X POST -H "$H" "$API/agents/bulk/exec" -d '{
+  "agent_ids": ["'$AGENT1'", "'$AGENT2'"],
+  "command": "sh", "args": ["-c", "uptime && df -h /"],
+  "timeout_ms": 60000,
+  "selector": "tag:env=prod"
+}'
+```
+
+- `timeout_ms` is per host: 30 000 when absent or 0, lowered to
+  300 000 (5 minutes) when larger.
+- Each host's `stdout` and `stderr` (base64 in JSON) are cut to their
+  first 16 KiB. `stdout_truncated` / `stderr_truncated` say whether they
+  were, and `stdout_bytes` / `stderr_bytes` give the full sizes.
+- Each row has `ok` (the command ran; check `exit_code`) or `error`
+  (an offline agent's starts with `agent_offline:`). The HTTP status is
+  200 whatever the rows say.
+- `max_concurrency` sets how many hosts run at once (default 32).
+
+The activity row records the command (first 256 bytes), up to 16
+arguments, the working directory, the agent count, the timeout and the
+counts `ok`, `nonzero`, `failed` and `offline`.
+
+### Upgrade agents
+
+The dialog starts an upgrade batch for the ticked agents and follows its
+progress; offline agents are skipped and reported. Over REST:
+
+```sh
+curl -X POST -H "$H" "$API/agent_upgrades" \
+  -d '{"agent_ids": ["'$AGENT1'", "'$AGENT2'"], "selector": "tag:env=prod"}'
+curl -H "$H" "$API/agent_upgrades/$BATCH_ID"     # progress
+```
+
+`{"all_affected": true}` instead of `agent_ids` upgrades every host the
+upgrade summary (`GET .../agent_upgrades/summary`) lists; the 500-agent
+limit applies to that list too (more is a 400). `target_version` and
+`channel` (default `stable`) pick the build; `max_concurrency` can lower
+the default of 4 upgrades at a time. Agents only upgrade to a strictly
+newer version ([agent link](agent-link.md#reboot-persistence-and-self-upgrade)).
+
+### Install a plugin
+
+The dialog installs one build on the ticked hosts: a marketplace
+version, or the four files of a plugin you built and signed
+(`plugin.yaml`, the `.wasm`, its `.minisig` and the publisher's `.pub`,
+as in **Install from files**). You grant the plugin's capabilities once,
+for every host, and confirm. The server takes the build once (uploaded
+or fetched from the marketplace) and installs it on four hosts at a
+time; it keeps going if you close the tab. Each host then shows one of:
+
+| Status | Meaning |
+|---|---|
+| `installed` | Installed. |
+| `failed` | The agent refused or failed the install; `code` and `error` say why (for example `signature_mismatch` or `publisher_key_conflict`). |
+| `incompatible` | Nothing was sent: the agent cannot run this build (`code` `needs_agent_upgrade` or `unsupported_plugin`, `missing` lists what it lacks). |
+| `offline` | The agent was not connected; it is not retried. |
+| `in_progress` | The progress stream ended before the install finished; the outcome is unknown (shown as "outcome unknown"). |
+
+Over REST the body is `agent_ids`, `selector`, `source` and the build:
+for `"source": "marketplace"`, `plugin_id` and `version`; for
+`"source": "inline"`, also the fields of the
+[single-agent install](plugins/USERS.md#rest) (`publisher_pubkey`,
+`manifest_b64`, `wasm_b64`, `signature_b64`). `granted_capabilities`
+applies to every agent. The call answers when every agent is done, with
+one row per agent (`agent_id`, `status`, `code`, `error`, `missing`,
+`progress`). The activity row records the selector, source, plugin,
+version, agent count and the count of each status.
+
+```sh
+curl -X POST -H "$H" "$API/agents/bulk/install_plugin" -d '{
+  "agent_ids": ["'$AGENT1'", "'$AGENT2'"],
+  "selector": "tag:role=web",
+  "source": "marketplace",
+  "plugin_id": "com.acme.disk-monitor", "version": "1.4.2",
+  "granted_capabilities": ["fs.read"]
+}'
+```

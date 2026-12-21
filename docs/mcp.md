@@ -15,7 +15,7 @@ roles apply, and every call is recorded in the activity log.
 | Tool | What it does | Permission |
 |------|--------------|------------|
 | `list_projects` | Projects you can access. | signed in |
-| `list_hosts` | Hosts of one project or all of yours; filter by online state or text; paginated. | `hosts:read` |
+| `list_hosts` | Hosts of one project or all of yours, with their tags; filter by online state, text or tags (`tags`: `key` or `key=value`, all must match, see [hosts](hosts.md#filtering-the-host-list-by-tag)); paginated. | `hosts:read` |
 | `get_host` | One host: OS, platform, architecture, agent version, online, last seen. | `hosts:read` |
 | `list_processes` | Processes on a host, busiest first (at most 500). | `hosts:read` |
 | `fs_list` | A directory on a host, paginated (at most 1000 entries a page). | `files:read` |

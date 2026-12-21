@@ -188,6 +188,18 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (docs) User and plugin-author documentation for the recent host
+  features (#481): new [hosts](docs/hosts.md) (notes and tags, the tag
+  filter, bulk run / upgrade / plugin install with their limits,
+  permissions and activity rows), [permissions](docs/permissions.md)
+  (every permission and the built-in roles that hold it) and
+  [paginated collectors](docs/plugins/COLLECTORS.md) (cursors and byte
+  budgets under the 1 MiB reply limit, after the inventory collectors);
+  [host inventory](docs/host-inventory.md) now lists what is collected,
+  the history formats, requirements, privacy notes, troubleshooting and
+  the per-host routes; the plugin, MCP, agent link and upgrading guides
+  and the README index link them, and rc.1 agents are told to upgrade
+  before their 30-day certificates expire.
 - (e2e) Browser tests for the host **Environment** and **History**
   tabs (#479): snapshot summary, search, process and file detail,
   *Collect now* and the empty states, with screenshots of both tabs in
@@ -291,8 +303,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (hosts) Hosts can carry a free-form note and `key`/`key=value` tags
   (#487). New operations behind `hosts:read` (view) and a new
   `hosts:annotate` permission (edit), audited, exposed over REST under
-  `/hosts/{hid}/annotations`, `/note`, `/tags` and `/hosts/by-tag`, and
-  as MCP tools. Notes and tags live in side tables keyed by host id, so
+  `/hosts/{hid}/annotations`, `/note`, `/tags` and `/hosts/by-tag`
+  (not as MCP tools: MCP only shows and filters tags, through
+  `list_hosts`, #503). Notes and tags live in side tables keyed by host id, so
   they survive a host being replaced after an identity conflict, and
   are returned verbatim for clients to render safely. The host-detail
   UI, tag-based bulk operations and a host-list tag filter are still to

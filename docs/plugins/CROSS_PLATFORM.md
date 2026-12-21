@@ -49,10 +49,16 @@ plugin reads from.
 | **Package list** (`list_installed`) | `sys-pkg-linux` (apt/dnf/yum/zypper/pacman auto-detect) | `sys-pkg-darwin` `brew list --versions` | `sys-pkg-windows` Get-Package |
 | **Package upgrade list** (`list_upgradable`) | `sys-pkg-linux` (per-backend) | `sys-pkg-darwin` `brew outdated --json=v2` | `sys-pkg-windows` `winget upgrade` (winget-only; missing → error="winget_not_installed") |
 | **Logs** (`query`) | `sys-journald-linux` `journalctl -o json` | (deferred — `log show --predicate` is verbose; v2) | (deferred — Get-WinEvent; v2) |
-| **Environment** (`collect_env` / `collect_env_files`) | `sys-env-linux` /proc, /etc/passwd, env/shell rc files | (not yet) | (not yet) |
-| **Command history** (`collect_history`) | `sys-command-history-linux` shell/REPL history files under /root, /home | (not yet) | (not yet) |
+| **Environment** (`collect_env` / `collect_env_files`) | `sys-env-linux` /proc, /etc/passwd, env/shell rc files | `sys-env-darwin` (source only, not shipped) | `sys-env-windows` (source only, not shipped) |
+| **Command history** (`collect_history`) | `sys-command-history-linux` shell/REPL history files under /root, /home | `sys-command-history-darwin` (source only, not shipped) | `sys-command-history-windows` (source only, not shipped) |
 | **Home proof** (`write_proof`) | `sys-home-proof` writes `~/.platypus/proof.json` for the agent user | same | same |
 | **TCP forwarding** (`pull` stream) | `sys-tunnel-tcp` (multi-platform via host_net_dial / host_net_relay) | same | same |
+
+The environment and history rows are the [host inventory](../host-inventory.md)
+collectors; their paging pattern is described in [COLLECTORS.md](COLLECTORS.md).
+"Source only" means the crate is in `examples/plugins/system/` and the
+server knows its id, but it is not among the system plugins the server
+embeds, so those hosts are not collected.
 
 ## Bulk RPC interaction
 
@@ -61,13 +67,14 @@ OS. An operator running
 
 ```
 POST /api/v1/projects/:pid/agents/bulk/exec
-{"command": "systemctl status"}
+{"agent_ids": ["..."], "command": "systemctl", "args": ["status"]}
 ```
 
 against a fleet that mixes Linux + macOS will see the darwin
 agents return per-row `exit_code != 0` with "command not found"
 in stderr. The bulk endpoint reports these as per-row failures
-correctly; the operator UI surfaces them.
+correctly; the operator UI surfaces them. Its limits (500 agents, the
+timeout, 16 KiB of output per stream) are in [hosts](../hosts.md#run-a-command).
 
 For OS-aware fleet operations, prefer the typed
 `/bulk/plugin_call` endpoint with the per-OS plugin id:
