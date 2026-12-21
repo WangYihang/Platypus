@@ -111,16 +111,22 @@ definitions:
     properties:
       entries:
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.CommandHistoryEntry'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HistoryEntry'
         type: array
       limit:
         type: integer
       masked_values:
         type: integer
+      next_cursor:
+        type: string
       offset:
         type: integer
       redaction:
-        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction'
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction'
+        description: |-
+          Redaction is "policy" when the host's policy masks secrets in
+          commands, else "none".
       total:
         type: integer
     type: object
@@ -128,6 +134,19 @@ definitions:
     properties:
       removed:
         type: boolean
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.EnvFileSummary:
+    properties:
+      kind:
+        type: string
+      path:
+        type: string
+      truncated:
+        type: boolean
+      user:
+        type: string
+      var_count:
+        type: integer
     type: object
   github_com_WangYihang_Platypus_internal_operations.EnvMatch:
     properties:
@@ -151,6 +170,35 @@ definitions:
         type: string
       value:
         type: string
+      value_truncated:
+        description: 'ValueTruncated: the value was cut for a bounded (MCP) caller.'
+        type: boolean
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.EnvProcessSummary:
+    properties:
+      cmdline:
+        description: |-
+          Cmdline is masked under the host's policy like the command
+          history.
+        type: string
+      cmdline_truncated:
+        type: boolean
+      env_var_count:
+        type: integer
+      environment_error:
+        type: string
+      environment_truncated:
+        type: boolean
+      exe:
+        type: string
+      name:
+        type: string
+      pid:
+        type: integer
+      ppid:
+        type: integer
+      user:
+        type: string
     type: object
   github_com_WangYihang_Platypus_internal_operations.EnvSearchResult:
     properties:
@@ -162,11 +210,16 @@ definitions:
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.EnvMatch'
         type: array
+      next_cursor:
+        type: string
       redaction:
         allOf:
         - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction'
         description: Redaction is the strongest redaction applied to any host scanned.
       truncated:
+        type: boolean
+      values_hidden_by_mcp:
+        description: 'ValuesHiddenByMCP: see HostEnvironmentResult.'
         type: boolean
     type: object
   github_com_WangYihang_Platypus_internal_operations.HeldBackPlugin:
@@ -180,6 +233,36 @@ definitions:
           type: string
         type: array
       version:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.HistoryEntry:
+    properties:
+      command:
+        type: string
+      entry_index:
+        type: integer
+      first_seen_at_unix:
+        type: integer
+      host_id:
+        type: string
+      id:
+        type: string
+      last_seen_at_unix:
+        type: integer
+      line_no:
+        type: integer
+      occurred_at_unix:
+        type: integer
+      project_id:
+        type: string
+      shell:
+        type: string
+      source_path:
+        type: string
+      truncated:
+        description: 'Truncated: the command was cut for a bounded (MCP) caller.'
+        type: boolean
+      username:
         type: string
     type: object
   github_com_WangYihang_Platypus_internal_operations.HistoryMatch:
@@ -208,6 +291,9 @@ definitions:
         type: string
       source_path:
         type: string
+      truncated:
+        description: 'Truncated: the command was cut for a bounded (MCP) caller.'
+        type: boolean
       username:
         type: string
     type: object
@@ -219,6 +305,8 @@ definitions:
         type: array
       limit:
         type: integer
+      next_cursor:
+        type: string
       offset:
         type: integer
       redaction:
@@ -262,6 +350,66 @@ definitions:
           type: integer
         type: array
       updated_at_unix:
+        type: integer
+      values_hidden_by_mcp:
+        description: |-
+          ValuesHiddenByMCP: the server hides inventory values from MCP
+          callers (no --mcp-allow-secret-values), so Redaction is "all"
+          whatever the caller's permissions.
+        type: boolean
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.HostEnvironmentSummary:
+    properties:
+      collected:
+        description: |-
+          Collected: a snapshot is stored. False before the first
+          collection; the rest is then empty.
+        type: boolean
+      collected_at_unix:
+        type: integer
+      errors:
+        items:
+          type: string
+        type: array
+      file_count:
+        type: integer
+      files:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.EnvFileSummary'
+        type: array
+      files_truncated:
+        type: boolean
+      host_id:
+        type: string
+      masked_values:
+        type: integer
+      policy_mode:
+        type: string
+      process_count:
+        type: integer
+      processes:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.EnvProcessSummary'
+        type: array
+      processes_truncated:
+        description: 'ProcessesTruncated / FilesTruncated: the list was cut at limit.'
+        type: boolean
+      project_id:
+        type: string
+      redaction:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction'
+        description: |-
+          Redaction, MaskedValues, PolicyMode and ValuesHiddenByMCP are
+          those of HostEnvironmentResult.
+      snapshot_truncated:
+        description: |-
+          SnapshotTruncated: the collector stopped before the end (too
+          many processes or files).
+        type: boolean
+      values_hidden_by_mcp:
+        type: boolean
+      variable_count:
         type: integer
     type: object
   github_com_WangYihang_Platypus_internal_operations.HostNoteView:
@@ -572,33 +720,6 @@ definitions:
       outdated:
         description: 'Outdated: build_version is older than LatestAgentVersion.'
         type: boolean
-    type: object
-  github_com_WangYihang_Platypus_internal_storage.CommandHistoryEntry:
-    properties:
-      command:
-        type: string
-      entry_index:
-        type: integer
-      first_seen_at_unix:
-        type: integer
-      host_id:
-        type: string
-      id:
-        type: string
-      last_seen_at_unix:
-        type: integer
-      line_no:
-        type: integer
-      occurred_at_unix:
-        type: integer
-      project_id:
-        type: string
-      shell:
-        type: string
-      source_path:
-        type: string
-      username:
-        type: string
     type: object
   github_com_WangYihang_Platypus_internal_storage.SeverityCounts:
     properties:
@@ -2630,6 +2751,52 @@ paths:
       security:
       - BearerAuth: []
       summary: Collect the host environment now
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/env/summary:
+    get:
+      description: |-
+        The host's stored environment snapshot without any variable value:
+        collection time, counts, collector errors, and the processes (command
+        lines masked under the host's policy) and environment files with their
+        number of variables. The same view as the MCP tool of the same name.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: 'Rows of each list (default: all)'
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostEnvironmentSummary'
+        "403":
+          description: missing inventory:read
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Host environment summary
       tags:
       - inventory
   /api/v1/projects/{pid}/hosts/{hid}/inventory/policy:

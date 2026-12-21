@@ -60,10 +60,16 @@ func TestSearchEnvironmentRedactsAndBounds(t *testing.T) {
 	if err != nil || len(exp.Matches) != 2 || exp.Limit != storage.MaxSearchLimit || exp.Truncated {
 		t.Fatalf("export: %+v %v", exp, err)
 	}
+	rest := *f.callers["operator"]
+	rest.Origin = OriginREST
 	for _, bad := range []EnvSearchRequest{{Project: "A", Source: "x"}, {Project: "A", Limit: storage.MaxSearchLimit + 1}} {
-		if _, err := f.svc.SearchEnvironment.Do(ctx, f.callers["operator"], &bad); KindOf(err) != KindInvalidArgument {
+		if _, err := f.svc.SearchEnvironment.Do(ctx, &rest, &bad); KindOf(err) != KindInvalidArgument {
 			t.Errorf("%+v: %v", bad, err)
 		}
+	}
+	// An MCP caller's limit is clamped to the search page bound instead.
+	if res = search("operator", EnvSearchRequest{Limit: storage.MaxSearchLimit + 1}); res.Limit != searchPages.max {
+		t.Fatalf("bounded limit = %d, want %d", res.Limit, searchPages.max)
 	}
 }
 

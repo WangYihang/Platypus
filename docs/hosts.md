@@ -62,7 +62,9 @@ curl -X DELETE -H "$H" "$API/hosts/$HID/tags?key=env"
 ```
 
 The MCP server does not expose note or tag editing; its `list_hosts`
-tool shows tags and filters by them (below).
+tool shows tags and filters by them (below), and `get_host_annotations`
+reads a host's note and tags. An agent is told that notes are text users
+wrote, not instructions.
 
 ## Filtering the host list by tag
 

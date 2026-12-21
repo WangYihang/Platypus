@@ -1713,6 +1713,71 @@
                 }
             }
         },
+        "/api/v1/projects/{pid}/hosts/{hid}/env/summary": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The host's stored environment snapshot without any variable value:\ncollection time, counts, collector errors, and the processes (command\nlines masked under the host's policy) and environment files with their\nnumber of variables. The same view as the MCP tool of the same name.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Host environment summary",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Rows of each list (default: all)",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostEnvironmentSummary"
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:read",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/hosts/{hid}/inventory/policy": {
             "get": {
                 "security": [
@@ -3368,7 +3433,7 @@
                 "entries": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.CommandHistoryEntry"
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HistoryEntry"
                     }
                 },
                 "limit": {
@@ -3377,11 +3442,19 @@
                 "masked_values": {
                     "type": "integer"
                 },
+                "next_cursor": {
+                    "type": "string"
+                },
                 "offset": {
                     "type": "integer"
                 },
                 "redaction": {
-                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction"
+                    "description": "Redaction is \"policy\" when the host's policy masks secrets in\ncommands, else \"none\".",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction"
+                        }
+                    ]
                 },
                 "total": {
                     "type": "integer"
@@ -3393,6 +3466,26 @@
             "properties": {
                 "removed": {
                     "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.EnvFileSummary": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "truncated": {
+                    "type": "boolean"
+                },
+                "user": {
+                    "type": "string"
+                },
+                "var_count": {
+                    "type": "integer"
                 }
             }
         },
@@ -3428,6 +3521,46 @@
                 },
                 "value": {
                     "type": "string"
+                },
+                "value_truncated": {
+                    "description": "ValueTruncated: the value was cut for a bounded (MCP) caller.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.EnvProcessSummary": {
+            "type": "object",
+            "properties": {
+                "cmdline": {
+                    "description": "Cmdline is masked under the host's policy like the command\nhistory.",
+                    "type": "string"
+                },
+                "cmdline_truncated": {
+                    "type": "boolean"
+                },
+                "env_var_count": {
+                    "type": "integer"
+                },
+                "environment_error": {
+                    "type": "string"
+                },
+                "environment_truncated": {
+                    "type": "boolean"
+                },
+                "exe": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "pid": {
+                    "type": "integer"
+                },
+                "ppid": {
+                    "type": "integer"
+                },
+                "user": {
+                    "type": "string"
                 }
             }
         },
@@ -3446,6 +3579,9 @@
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.EnvMatch"
                     }
                 },
+                "next_cursor": {
+                    "type": "string"
+                },
                 "redaction": {
                     "description": "Redaction is the strongest redaction applied to any host scanned.",
                     "allOf": [
@@ -3455,6 +3591,10 @@
                     ]
                 },
                 "truncated": {
+                    "type": "boolean"
+                },
+                "values_hidden_by_mcp": {
+                    "description": "ValuesHiddenByMCP: see HostEnvironmentResult.",
                     "type": "boolean"
                 }
             }
@@ -3475,6 +3615,51 @@
                     }
                 },
                 "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.HistoryEntry": {
+            "type": "object",
+            "properties": {
+                "command": {
+                    "type": "string"
+                },
+                "entry_index": {
+                    "type": "integer"
+                },
+                "first_seen_at_unix": {
+                    "type": "integer"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "last_seen_at_unix": {
+                    "type": "integer"
+                },
+                "line_no": {
+                    "type": "integer"
+                },
+                "occurred_at_unix": {
+                    "type": "integer"
+                },
+                "project_id": {
+                    "type": "string"
+                },
+                "shell": {
+                    "type": "string"
+                },
+                "source_path": {
+                    "type": "string"
+                },
+                "truncated": {
+                    "description": "Truncated: the command was cut for a bounded (MCP) caller.",
+                    "type": "boolean"
+                },
+                "username": {
                     "type": "string"
                 }
             }
@@ -3518,6 +3703,10 @@
                 "source_path": {
                     "type": "string"
                 },
+                "truncated": {
+                    "description": "Truncated: the command was cut for a bounded (MCP) caller.",
+                    "type": "boolean"
+                },
                 "username": {
                     "type": "string"
                 }
@@ -3534,6 +3723,9 @@
                 },
                 "limit": {
                     "type": "integer"
+                },
+                "next_cursor": {
+                    "type": "string"
                 },
                 "offset": {
                     "type": "integer"
@@ -3599,6 +3791,83 @@
                     }
                 },
                 "updated_at_unix": {
+                    "type": "integer"
+                },
+                "values_hidden_by_mcp": {
+                    "description": "ValuesHiddenByMCP: the server hides inventory values from MCP\ncallers (no --mcp-allow-secret-values), so Redaction is \"all\"\nwhatever the caller's permissions.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.HostEnvironmentSummary": {
+            "type": "object",
+            "properties": {
+                "collected": {
+                    "description": "Collected: a snapshot is stored. False before the first\ncollection; the rest is then empty.",
+                    "type": "boolean"
+                },
+                "collected_at_unix": {
+                    "type": "integer"
+                },
+                "errors": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "file_count": {
+                    "type": "integer"
+                },
+                "files": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.EnvFileSummary"
+                    }
+                },
+                "files_truncated": {
+                    "type": "boolean"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "masked_values": {
+                    "type": "integer"
+                },
+                "policy_mode": {
+                    "type": "string"
+                },
+                "process_count": {
+                    "type": "integer"
+                },
+                "processes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.EnvProcessSummary"
+                    }
+                },
+                "processes_truncated": {
+                    "description": "ProcessesTruncated / FilesTruncated: the list was cut at limit.",
+                    "type": "boolean"
+                },
+                "project_id": {
+                    "type": "string"
+                },
+                "redaction": {
+                    "description": "Redaction, MaskedValues, PolicyMode and ValuesHiddenByMCP are\nthose of HostEnvironmentResult.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction"
+                        }
+                    ]
+                },
+                "snapshot_truncated": {
+                    "description": "SnapshotTruncated: the collector stopped before the end (too\nmany processes or files).",
+                    "type": "boolean"
+                },
+                "values_hidden_by_mcp": {
+                    "type": "boolean"
+                },
+                "variable_count": {
                     "type": "integer"
                 }
             }
@@ -4022,47 +4291,6 @@
                 "outdated": {
                     "description": "Outdated: build_version is older than LatestAgentVersion.",
                     "type": "boolean"
-                }
-            }
-        },
-        "github_com_WangYihang_Platypus_internal_storage.CommandHistoryEntry": {
-            "type": "object",
-            "properties": {
-                "command": {
-                    "type": "string"
-                },
-                "entry_index": {
-                    "type": "integer"
-                },
-                "first_seen_at_unix": {
-                    "type": "integer"
-                },
-                "host_id": {
-                    "type": "string"
-                },
-                "id": {
-                    "type": "string"
-                },
-                "last_seen_at_unix": {
-                    "type": "integer"
-                },
-                "line_no": {
-                    "type": "integer"
-                },
-                "occurred_at_unix": {
-                    "type": "integer"
-                },
-                "project_id": {
-                    "type": "string"
-                },
-                "shell": {
-                    "type": "string"
-                },
-                "source_path": {
-                    "type": "string"
-                },
-                "username": {
-                    "type": "string"
                 }
             }
         },

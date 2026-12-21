@@ -1,0 +1,150 @@
+package mcpserver
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/modelcontextprotocol/go-sdk/auth"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/storage"
+)
+
+func testOps(t *testing.T) *operations.Service {
+	t.Helper()
+	db, err := storage.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	return operations.New(operations.Deps{DB: db})
+}
+
+// TestToolTable checks the invariants of the tool table: every tool
+// writes an activity row, every tool with side effects is behind a
+// flag, and no fan-out operation is exposed.
+func TestToolTable(t *testing.T) {
+	seen := map[string]bool{}
+	for _, tl := range Tools(testOps(t)) {
+		name := tl.Spec.Name
+		if seen[name] {
+			t.Errorf("%s listed twice", name)
+		}
+		seen[name] = true
+		if tl.Spec.Audit == nil {
+			t.Errorf("%s has no AuditSpec: MCP calls must be recorded", name)
+		}
+		if tl.Spec.SideEffect != operations.ReadOnly && (tl.Gate == "" || tl.Enabled == nil) {
+			t.Errorf("%s has side effects but no gate", name)
+		}
+		if strings.HasPrefix(name, "bulk_") {
+			t.Errorf("fan-out operation %s exposed", name)
+		}
+		if tl.Description == "" {
+			t.Errorf("%s has no description", name)
+		}
+	}
+	for _, want := range []string{
+		"get_inventory_status", "get_host_environment_summary", "list_host_env_variables", "search_environment",
+		"list_command_history", "search_command_history", "get_host_annotations",
+		"refresh_host_environment", "refresh_command_history",
+	} {
+		if !seen[want] {
+			t.Errorf("tool %s missing", want)
+		}
+	}
+	for _, never := range []string{"get_host_environment", "export_environment", "export_command_history", "set_host_note", "set_host_tag", "set_inventory_policy"} {
+		if seen[never] {
+			t.Errorf("tool %s must not be exposed", never)
+		}
+	}
+}
+
+func listTools(t *testing.T, opts Options) map[string]*mcp.Tool {
+	t.Helper()
+	ctx := context.Background()
+	server := NewServer(testOps(t), opts)
+	st, ct := mcp.NewInMemoryTransports()
+	ss, err := server.Connect(ctx, st, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ss.Close() })
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "t", Version: "1"}, nil).Connect(ctx, ct, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { cs.Close() })
+	res, err := cs.ListTools(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]*mcp.Tool{}
+	for _, tl := range res.Tools {
+		out[tl.Name] = tl
+	}
+	return out
+}
+
+func TestActionsGate(t *testing.T) {
+	refresh := []string{"refresh_host_environment", "refresh_command_history"}
+	off := listTools(t, Options{})
+	for _, name := range refresh {
+		if off[name] != nil {
+			t.Errorf("%s offered without --mcp-allow-actions", name)
+		}
+	}
+	if off["get_host_environment_summary"] == nil || !off["get_host_environment_summary"].Annotations.ReadOnlyHint {
+		t.Fatalf("read-only inventory tool missing: %v", off["get_host_environment_summary"])
+	}
+	on := listTools(t, Options{AllowActions: true})
+	for _, name := range refresh {
+		tl := on[name]
+		if tl == nil {
+			t.Fatalf("%s missing with --mcp-allow-actions", name)
+		}
+		if tl.Annotations.ReadOnlyHint || tl.Annotations.DestructiveHint == nil || *tl.Annotations.DestructiveHint {
+			t.Errorf("%s annotations = %+v, want additive (not read-only, not destructive)", name, tl.Annotations)
+		}
+	}
+	if on["exec"] != nil {
+		t.Error("--mcp-allow-actions offered exec")
+	}
+	// refresh_host_environment answers with the summary, not the
+	// snapshot.
+	if props := on["refresh_host_environment"].OutputSchema; props == nil || !strings.Contains(schemaKeys(props), "processes_truncated") || strings.Contains(schemaKeys(props), `"snapshot"`) {
+		t.Fatalf("refresh_host_environment output schema: %v", schemaKeys(props))
+	}
+}
+
+func schemaKeys(s any) string {
+	if s == nil {
+		return ""
+	}
+	var b strings.Builder
+	if m, ok := s.(map[string]any); ok {
+		if props, ok := m["properties"].(map[string]any); ok {
+			for k := range props {
+				b.WriteString(`"` + k + `" `)
+			}
+		}
+	}
+	return b.String()
+}
+
+func TestSecretValuesFlag(t *testing.T) {
+	base := &operations.Caller{Principal: authz.Principal{UserID: "u1"}, Origin: operations.OriginREST}
+	req := &mcp.CallToolRequest{Extra: &mcp.RequestExtra{TokenInfo: &auth.TokenInfo{Extra: map[string]any{callerExtra: base}}}}
+	if c := callerOf(req, Options{}); c.Origin != operations.OriginMCP || !c.MaskInventoryValues {
+		t.Fatalf("default caller = %+v, want MCP origin with values masked", c)
+	}
+	if c := callerOf(req, Options{AllowSecretValues: true}); c.MaskInventoryValues {
+		t.Fatal("--mcp-allow-secret-values still masks values")
+	}
+	if base.MaskInventoryValues || base.Origin != operations.OriginREST {
+		t.Fatal("callerOf changed the authenticated caller")
+	}
+}

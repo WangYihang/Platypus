@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/WangYihang/Platypus/internal/authz"
@@ -28,32 +29,35 @@ const DefaultSearchLimit = 200
 
 // EnvSearchRequest filters environment variables across a project.
 type EnvSearchRequest struct {
-	Project string   `json:"project"`
-	HostIDs []string `json:"host_ids,omitempty"`
+	Project string   `json:"project" jsonschema:"Project id."`
+	HostIDs []string `json:"host_ids,omitempty" jsonschema:"Only these host ids."`
 	// Name and Value match a substring, case-insensitively; with Exact
 	// they must equal it (Name still case-insensitively).
-	Name  string `json:"name,omitempty"`
-	Value string `json:"value,omitempty"`
-	Exact bool   `json:"exact,omitempty"`
+	Name  string `json:"name,omitempty" jsonschema:"Variable name: a case-insensitive substring, or with exact the whole name."`
+	Value string `json:"value,omitempty" jsonschema:"Value: a case-insensitive substring, or with exact the whole value. Matches only values you may see unmasked."`
+	Exact bool   `json:"exact,omitempty" jsonschema:"Match name and value exactly."`
 	// Source limits matches to "process" environments or env "file"s.
-	Source string `json:"source,omitempty"`
-	Limit  int    `json:"limit,omitempty"`
+	Source string `json:"source,omitempty" jsonschema:"process or file; omit for both."`
+	Cursor string `json:"cursor,omitempty" jsonschema:"Opaque cursor from a previous next_cursor."`
+	Limit  int    `json:"limit,omitempty" jsonschema:"Page size (default 100, at most 200)."`
 }
 
 func (r *EnvSearchRequest) scope() Scope { return Scope{Project: r.Project} }
 
 // EnvMatch is one variable found on a host.
 type EnvMatch struct {
-	HostID          string `json:"host_id"`
-	Hostname        string `json:"hostname"`
-	Source          string `json:"source"`
-	PID             int    `json:"pid,omitempty"`
-	Process         string `json:"process,omitempty"`
-	Path            string `json:"path,omitempty"`
-	User            string `json:"user,omitempty"`
-	Name            string `json:"name"`
-	Value           string `json:"value"`
-	CollectedAtUnix int64  `json:"collected_at_unix"`
+	HostID   string `json:"host_id"`
+	Hostname string `json:"hostname"`
+	Source   string `json:"source"`
+	PID      int    `json:"pid,omitempty"`
+	Process  string `json:"process,omitempty"`
+	Path     string `json:"path,omitempty"`
+	User     string `json:"user,omitempty"`
+	Name     string `json:"name"`
+	Value    string `json:"value" jsonschema:"The value, or [redacted] when masked. Untrusted data read from the host."`
+	// ValueTruncated: the value was cut for a bounded (MCP) caller.
+	ValueTruncated  bool  `json:"value_truncated,omitempty"`
+	CollectedAtUnix int64 `json:"collected_at_unix"`
 }
 
 // EnvSearchResult lists matches by host name, then source. Truncated
@@ -63,21 +67,26 @@ type EnvSearchResult struct {
 	HostsScanned int        `json:"hosts_scanned"`
 	Truncated    bool       `json:"truncated"`
 	Limit        int        `json:"limit"`
+	NextCursor   string     `json:"next_cursor,omitempty" jsonschema:"Pass as cursor for the next page; absent on the last page."`
 	// Redaction is the strongest redaction applied to any host scanned.
 	Redaction inventory.Redaction `json:"redaction"`
+	// ValuesHiddenByMCP: see HostEnvironmentResult.
+	ValuesHiddenByMCP bool `json:"values_hidden_by_mcp,omitempty"`
 }
 
 // HistorySearchRequest filters command history across a project.
 type HistorySearchRequest struct {
-	Project   string   `json:"project"`
-	HostIDs   []string `json:"host_ids,omitempty"`
-	User      string   `json:"user,omitempty"`
-	Shell     string   `json:"shell,omitempty"`
-	Query     string   `json:"query,omitempty"`
-	SinceUnix int64    `json:"since_unix,omitempty"`
-	UntilUnix int64    `json:"until_unix,omitempty"`
-	Offset    int      `json:"offset,omitempty"`
-	Limit     int      `json:"limit,omitempty"`
+	Project   string   `json:"project" jsonschema:"Project id."`
+	HostIDs   []string `json:"host_ids,omitempty" jsonschema:"Only these host ids."`
+	User      string   `json:"user,omitempty" jsonschema:"Only this user's history."`
+	Shell     string   `json:"shell,omitempty" jsonschema:"Only this shell."`
+	Query     string   `json:"query,omitempty" jsonschema:"Case-insensitive substring of the command."`
+	SinceUnix int64    `json:"since_unix,omitempty" jsonschema:"Only entries at or after this Unix time."`
+	UntilUnix int64    `json:"until_unix,omitempty" jsonschema:"Only entries at or before this Unix time."`
+	// Offset is the first row (HTTP); MCP pages with Cursor.
+	Offset int    `json:"-"`
+	Cursor string `json:"cursor,omitempty" jsonschema:"Opaque cursor from a previous next_cursor."`
+	Limit  int    `json:"limit,omitempty" jsonschema:"Page size (default 100, at most 200)."`
 }
 
 func (r *HistorySearchRequest) scope() Scope { return Scope{Project: r.Project} }
@@ -86,6 +95,8 @@ func (r *HistorySearchRequest) scope() Scope { return Scope{Project: r.Project} 
 type HistoryMatch struct {
 	storage.CommandHistoryEntry
 	Hostname string `json:"hostname"`
+	// Truncated: the command was cut for a bounded (MCP) caller.
+	Truncated bool `json:"truncated,omitempty"`
 }
 
 // HistorySearchResult is one page of matching entries, newest first.
@@ -93,12 +104,15 @@ type HistoryMatch struct {
 // them only inside a part the host's policy masks, or their host is
 // archived. Total excludes them.
 type HistorySearchResult struct {
-	Entries   []HistoryMatch      `json:"entries"`
-	Total     int                 `json:"total"`
-	Offset    int                 `json:"offset"`
-	Limit     int                 `json:"limit"`
-	Withheld  int                 `json:"withheld,omitempty"`
-	Redaction inventory.Redaction `json:"redaction"`
+	Entries    []HistoryMatch      `json:"entries"`
+	Total      int                 `json:"total"`
+	Offset     int                 `json:"offset"`
+	Limit      int                 `json:"limit"`
+	Withheld   int                 `json:"withheld,omitempty"`
+	NextCursor string              `json:"next_cursor,omitempty" jsonschema:"Pass as cursor for the next page; absent on the last page."`
+	Redaction  inventory.Redaction `json:"redaction"`
+	// masked counts the values masked, for the activity row.
+	masked int
 }
 
 func (s *Service) registerInventorySearch() {
@@ -127,9 +141,12 @@ func (s *Service) registerInventorySearch() {
 }
 
 // searchLimit is a request's row bound: the default for a search page,
-// the maximum for an export.
-func searchLimit(limit int, export bool) int {
+// the maximum for an export. A bounded caller's search pages are
+// clamped to searchPages.
+func searchLimit(limit int, export, bounded bool) int {
 	switch {
+	case bounded && !export:
+		return boundedLimit(limit, searchPages)
 	case limit > 0:
 		return min(limit, storage.MaxSearchLimit)
 	case export:
@@ -196,6 +213,15 @@ func (h *hostRedactors) get(ctx context.Context, host *storage.Host) (*inventory
 	return r, nil
 }
 
+// masked is the number of values masked over every host.
+func (h *hostRedactors) masked() int {
+	n := 0
+	for _, r := range h.byHost {
+		n += r.Masked()
+	}
+	return n
+}
+
 var redactionRank = map[inventory.Redaction]int{inventory.RedactNone: 0, inventory.RedactPolicy: 1, inventory.RedactAll: 2}
 
 // --- environment ---
@@ -222,110 +248,195 @@ func (m envMatcher) match(name, value string) bool {
 		(m.value == "" || strings.Contains(strings.ToLower(value), m.value))
 }
 
-func validEnvSearch(req *EnvSearchRequest) error {
-	switch req.Source {
+func validSource(source string) error {
+	switch source {
 	case "", "process", "file":
-	default:
-		return Errorf(KindInvalidArgument, "source must be process or file")
+		return nil
+	}
+	return Errorf(KindInvalidArgument, "source must be process or file")
+}
+
+// validEnvSearch checks a request; a bounded caller's limit is clamped
+// rather than refused.
+func validEnvSearch(req *EnvSearchRequest, bounded bool) error {
+	if err := validSource(req.Source); err != nil {
+		return err
+	}
+	if bounded {
+		return nil
 	}
 	return validLimit(req.Limit)
 }
 
 func (s *Service) searchEnvironment(export bool) func(context.Context, *Call, *EnvSearchRequest) (*EnvSearchResult, error) {
 	return func(ctx context.Context, c *Call, req *EnvSearchRequest) (*EnvSearchResult, error) {
-		if err := validEnvSearch(req); err != nil {
+		bounded := c.Caller.Origin.bounded() && !export
+		start, err := envSearchStart(c, req, bounded)
+		if err != nil {
 			return nil, err
-		}
-		// The value searched for is not logged: it may be a secret.
-		setSearchMeta(c, map[string]string{"name": req.Name, "source": req.Source})
-		if req.Value != "" {
-			c.setMeta("value_query", true)
 		}
 		hosts, err := s.projectHosts(ctx, req.Project, req.HostIDs)
 		if err != nil {
 			return nil, err
 		}
-		canSee, err := s.authz.Can(ctx, &c.Caller.Principal, authz.InventorySecrets, c.Resource)
+		reds, err := s.valueRedactors(ctx, c)
 		if err != nil {
-			return nil, &Error{Kind: KindInternal, Msg: "authorization lookup", Err: err}
-		}
-		reds := s.newHostRedactors(func(p *storage.InventoryPolicy) *inventory.Redactor { return inventory.NewRedactor(p, canSee) })
-		out := &EnvSearchResult{Matches: []EnvMatch{}, Limit: searchLimit(req.Limit, export)}
-		if err := s.scanEnv(ctx, hosts, reds, req, out); err != nil {
 			return nil, err
 		}
-		c.setMeta("redaction", string(out.Redaction))
+		out := &EnvSearchResult{Limit: searchLimit(req.Limit, export, c.Caller.Origin.bounded()), ValuesHiddenByMCP: c.Caller.MaskInventoryValues}
+		sink := newEnvSink(start, out.Limit, bounded)
+		if out.HostsScanned, err = s.scanEnv(ctx, hosts, reds, newEnvMatcher(req), req.Source, sink); err != nil {
+			return nil, err
+		}
+		out.Matches, out.Truncated, out.Redaction = sink.rows, sink.full, reds.level
+		if bounded && sink.full {
+			out.NextCursor = strconv.Itoa(start + len(sink.rows))
+		}
 		c.setMeta("matches", len(out.Matches))
+		setViewMeta(c, out.Redaction, reds.masked(), len(out.Matches), sink.clipped)
 		return out, nil
 	}
 }
 
-// scanEnv scans hosts in order until the limit is reached.
-func (s *Service) scanEnv(ctx context.Context, hosts []*storage.Host, reds *hostRedactors, req *EnvSearchRequest, out *EnvSearchResult) error {
-	m := newEnvMatcher(req)
-	for _, h := range hosts {
-		if out.Truncated {
-			break
-		}
-		if err := s.scanHostEnv(ctx, h, reds, m, req.Source, out); err != nil {
-			return err
-		}
+// envSearchStart checks a search, records its filters and returns the
+// first match of the page. The value searched for is not logged: it
+// may be a secret.
+func envSearchStart(c *Call, req *EnvSearchRequest, bounded bool) (int, error) {
+	if err := validEnvSearch(req, bounded); err != nil {
+		return 0, err
 	}
-	out.Redaction = reds.level
-	return nil
+	start, err := cursorOffset(req.Cursor, 0)
+	if err != nil {
+		return 0, err
+	}
+	setSearchMeta(c, map[string]string{"name": req.Name, "source": req.Source})
+	if req.Value != "" {
+		c.setMeta("value_query", true)
+	}
+	return start, nil
 }
 
-// scanHostEnv appends a host's matching variables to out.
+// valueRedactors builds per-host redactors for environment values the
+// caller may or may not see (canSeeValues).
+func (s *Service) valueRedactors(ctx context.Context, c *Call) (*hostRedactors, error) {
+	canSee, err := s.canSeeValues(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	return s.newHostRedactors(func(p *storage.InventoryPolicy) *inventory.Redactor { return inventory.NewRedactor(p, canSee) }), nil
+}
+
+// scanEnv scans hosts in order until sink is full and returns how many
+// hosts had a snapshot.
+func (s *Service) scanEnv(ctx context.Context, hosts []*storage.Host, reds *hostRedactors, m envMatcher, source string, sink *envSink) (int, error) {
+	scanned := 0
+	for _, h := range hosts {
+		if sink.full {
+			break
+		}
+		ok, _, err := s.scanHostEnv(ctx, h, reds, m, source, sink)
+		if err != nil {
+			return 0, err
+		}
+		scanned += boolInt(ok)
+	}
+	return scanned, nil
+}
+
+// envSink collects matching variables: it skips the first skip
+// matches, keeps limit rows (0: all) with values cut at clip bytes
+// (0: whole), and once full either stops the scan or, with countAll,
+// keeps counting matches in seen.
+type envSink struct {
+	skip, limit, clip int
+	countAll          bool
+	rows              []EnvMatch
+	// seen counts matches, skipped ones included; clipped the values
+	// cut.
+	seen, clipped int
+	// full: a match was found past the limit.
+	full bool
+}
+
+// newEnvSink is a sink for the page at start of limit rows; a bounded
+// caller's values are cut at MaxInventoryValueBytes.
+func newEnvSink(start, limit int, bounded bool) *envSink {
+	k := &envSink{skip: start, limit: limit, rows: []EnvMatch{}}
+	if bounded {
+		k.clip = MaxInventoryValueBytes
+	}
+	return k
+}
+
+// add offers one matching row; false stops the scan.
+func (k *envSink) add(row EnvMatch) bool {
+	k.seen++
+	if k.seen <= k.skip {
+		return true
+	}
+	if k.limit > 0 && len(k.rows) >= k.limit {
+		k.full = true
+		return k.countAll
+	}
+	if k.clip > 0 {
+		row.Value, row.ValueTruncated = clipText(row.Value, k.clip)
+		k.clipped += boolInt(row.ValueTruncated)
+	}
+	k.rows = append(k.rows, row)
+	return true
+}
+
+// scanHostEnv offers a host's matching variables to sink. It reports
+// whether the host had a readable snapshot and when it was collected.
 func (s *Service) scanHostEnv(
-	ctx context.Context, h *storage.Host, reds *hostRedactors, m envMatcher, source string, out *EnvSearchResult,
-) error {
+	ctx context.Context, h *storage.Host, reds *hostRedactors, m envMatcher, source string, sink *envSink,
+) (bool, int64, error) {
 	snap, err := s.db.EnvSnapshots().Get(ctx, h.ID)
 	if errors.Is(err, storage.ErrNotFound) {
-		return nil
+		return false, 0, nil
 	}
 	if err != nil {
-		return &Error{Kind: KindInternal, Msg: "load environment snapshot", Err: err}
+		return false, 0, &Error{Kind: KindInternal, Msg: "load environment snapshot", Err: err}
 	}
 	var decoded inventory.Snapshot
 	if json.Unmarshal(snap.Payload, &decoded) != nil {
-		return nil
+		return false, 0, nil
 	}
 	red, err := reds.get(ctx, h)
 	if err != nil {
-		return err
+		return false, 0, err
 	}
-	out.HostsScanned++
 	view := red.Snapshot(&decoded)
 	base := EnvMatch{HostID: h.ID, Hostname: h.Hostname, CollectedAtUnix: snap.CollectedAtUnix}
-	if source != "file" && !appendProcessVars(out, base, view.Processes, m) {
-		return nil
+	if source != "file" && !appendProcessVars(sink, base, view.Processes, m) {
+		return true, snap.CollectedAtUnix, nil
 	}
 	if source != "process" {
 		for _, f := range view.Files {
 			row := base
 			row.Source, row.Path, row.User = "file", f.Path, f.User
-			if !appendVars(out, row, f.Variables, m) {
-				return nil
+			if !appendVars(sink, row, f.Variables, m) {
+				break
 			}
 		}
 	}
-	return nil
+	return true, snap.CollectedAtUnix, nil
 }
 
-func appendProcessVars(out *EnvSearchResult, base EnvMatch, procs []inventory.EnvProcess, m envMatcher) bool {
+func appendProcessVars(sink *envSink, base EnvMatch, procs []inventory.EnvProcess, m envMatcher) bool {
 	for _, p := range procs {
 		row := base
 		row.Source, row.PID, row.Process, row.User = "process", p.PID, p.Name, p.User
-		if !appendVars(out, row, p.Environment, m) {
+		if !appendVars(sink, row, p.Environment, m) {
 			return false
 		}
 	}
 	return true
 }
 
-// appendVars adds the variables matching m, in name order; false once
-// the limit is reached.
-func appendVars(out *EnvSearchResult, row EnvMatch, vars map[string]string, m envMatcher) bool {
+// appendVars offers the variables matching m, in name order; false
+// once the sink stops the scan.
+func appendVars(sink *envSink, row EnvMatch, vars map[string]string, m envMatcher) bool {
 	names := make([]string, 0, len(vars))
 	for k := range vars {
 		names = append(names, k)
@@ -335,31 +446,36 @@ func appendVars(out *EnvSearchResult, row EnvMatch, vars map[string]string, m en
 		if !m.match(k, vars[k]) {
 			continue
 		}
-		if len(out.Matches) >= out.Limit {
-			out.Truncated = true
+		row.Name, row.Value = k, vars[k]
+		if !sink.add(row) {
 			return false
 		}
-		row.Name, row.Value = k, vars[k]
-		out.Matches = append(out.Matches, row)
 	}
 	return true
 }
 
 // --- command history ---
 
-func validHistorySearch(req *HistorySearchRequest) error {
+func validHistorySearch(req *HistorySearchRequest, bounded bool) error {
 	switch {
 	case req.Offset < 0:
 		return Errorf(KindInvalidArgument, "offset must not be negative")
 	case req.SinceUnix > 0 && req.UntilUnix > 0 && req.SinceUnix > req.UntilUnix:
 		return Errorf(KindInvalidArgument, "since is after until")
+	case bounded:
+		return nil
 	}
 	return validLimit(req.Limit)
 }
 
 func (s *Service) searchCommandHistory(export bool) func(context.Context, *Call, *HistorySearchRequest) (*HistorySearchResult, error) {
 	return func(ctx context.Context, c *Call, req *HistorySearchRequest) (*HistorySearchResult, error) {
-		if err := validHistorySearch(req); err != nil {
+		bounded := c.Caller.Origin.bounded() && !export
+		if err := validHistorySearch(req, bounded); err != nil {
+			return nil, err
+		}
+		start, err := cursorOffset(req.Cursor, req.Offset)
+		if err != nil {
 			return nil, err
 		}
 		setSearchMeta(c, map[string]string{"user": req.User, "shell": req.Shell, "query": req.Query})
@@ -369,7 +485,8 @@ func (s *Service) searchCommandHistory(export bool) func(context.Context, *Call,
 		}
 		page, err := s.db.CommandHistory().Search(ctx, storage.CommandHistorySearch{
 			ProjectID: req.Project, HostIDs: req.HostIDs, User: req.User, Shell: req.Shell, Query: req.Query,
-			SinceUnix: req.SinceUnix, UntilUnix: req.UntilUnix, Offset: req.Offset, Limit: searchLimit(req.Limit, export),
+			SinceUnix: req.SinceUnix, UntilUnix: req.UntilUnix, Offset: start,
+			Limit: searchLimit(req.Limit, export, c.Caller.Origin.bounded()),
 		})
 		if err != nil {
 			return nil, &Error{Kind: KindInternal, Msg: "search command history", Err: err}
@@ -378,9 +495,26 @@ func (s *Service) searchCommandHistory(export bool) func(context.Context, *Call,
 		if err != nil {
 			return nil, err
 		}
+		cut := 0
+		if bounded {
+			cut = clipHistoryMatches(out.Entries)
+			out.NextCursor = nextCursor(start, len(page.Entries), page.Total)
+		}
 		c.setMeta("matches", len(out.Entries))
+		setViewMeta(c, out.Redaction, out.masked, len(out.Entries), cut)
 		return out, nil
 	}
+}
+
+// clipHistoryMatches cuts each command at MaxHistoryCommandBytes and
+// returns how many it cut.
+func clipHistoryMatches(entries []HistoryMatch) int {
+	cut := 0
+	for i := range entries {
+		entries[i].Command, entries[i].Truncated = clipText(entries[i].Command, MaxHistoryCommandBytes)
+		cut += boolInt(entries[i].Truncated)
+	}
+	return cut
 }
 
 // redactHistory masks each entry under its host's policy. An entry the
@@ -414,5 +548,6 @@ func (s *Service) redactHistory(
 	}
 	out.Total = page.Total - out.Withheld
 	out.Redaction = reds.level
+	out.masked = reds.masked()
 	return out, nil
 }

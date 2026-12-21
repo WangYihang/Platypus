@@ -74,7 +74,8 @@ var secretDetectors = []*regexp.Regexp{
 	regexp.MustCompile(`\bglpat-[A-Za-z0-9_-]{20,}\b`),
 	regexp.MustCompile(`\bxox[abposr]-[A-Za-z0-9-]{10,}\b`),
 	regexp.MustCompile(`\bsk-[A-Za-z0-9_-]{20,}\b`),
-	regexp.MustCompile(`\b(pat|pst|plt)_[A-Za-z0-9_-]{16,}\b`),
+	// Platypus tokens are <prefix>_<id>.<secret>: mask both parts.
+	regexp.MustCompile(`\b(pat|pst|plt)_[A-Za-z0-9_-]{16,}(\.[A-Za-z0-9_-]+)?\b`),
 	regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b`),
 	regexp.MustCompile(`(?P<keep>[A-Za-z][A-Za-z0-9+.-]*://[^/\s:@]+:)[^/\s@]+@`),
 }
@@ -85,7 +86,10 @@ var assignment = regexp.MustCompile(`(?:\b([A-Za-z_][A-Za-z0-9_]*)=|--([A-Za-z][
 
 // Redactor masks inventory values for one caller.
 type Redactor struct {
-	level    Redaction
+	level Redaction
+	// policy: the host's policy is "masked", so command lines are
+	// masked whatever the caller may see (patterns are its patterns).
+	policy   bool
 	patterns []string
 	masked   int
 }
@@ -95,11 +99,8 @@ type Redactor struct {
 // permission, decided by authz.
 func NewRedactor(pol *storage.InventoryPolicy, canSeeValues bool) *Redactor {
 	r := &Redactor{level: RedactNone}
-	switch {
-	case !canSeeValues:
-		r.level = RedactAll
-	case pol != nil && pol.Mode == storage.InventoryModeMasked:
-		r.level = RedactPolicy
+	if pol != nil && pol.Mode == storage.InventoryModeMasked {
+		r.level, r.policy = RedactPolicy, true
 		src := pol.RedactPatterns
 		if len(src) == 0 {
 			src = DefaultRedactPatterns
@@ -108,6 +109,9 @@ func NewRedactor(pol *storage.InventoryPolicy, canSeeValues bool) *Redactor {
 		for i, p := range src {
 			r.patterns[i] = strings.ToUpper(p)
 		}
+	}
+	if !canSeeValues {
+		r.level = RedactAll
 	}
 	return r
 }
@@ -165,11 +169,14 @@ func (r *Redactor) detect(s string) string {
 }
 
 // Command masks secrets in a recorded command line: values assigned
-// to names matching the policy, and secrets found by shape. Commands
-// are shown in full to callers allowed to read the history, so
-// RedactAll does not apply to them.
+// to names matching the policy, and secrets found by shape. Only the
+// host's policy masks commands: they are shown in full to callers
+// allowed to read the history, so RedactAll does not apply to them,
+// but a masked policy does whatever the caller may see (#472: a
+// caller without inventory:secrets used to get process command lines
+// unmasked under a masked policy).
 func (r *Redactor) Command(cmd string) string {
-	if r.level != RedactPolicy {
+	if !r.policy {
 		return cmd
 	}
 	out := assignment.ReplaceAllStringFunc(cmd, func(m string) string {
@@ -207,7 +214,7 @@ func (r *Redactor) Snapshot(snap *Snapshot) *Snapshot {
 	out.Processes = make([]EnvProcess, len(snap.Processes))
 	for i, p := range snap.Processes {
 		p.Environment = r.vars(p.Environment)
-		if r.level == RedactPolicy && len(p.Cmdline) > 0 {
+		if r.policy && len(p.Cmdline) > 0 {
 			args := make([]string, len(p.Cmdline))
 			for j, a := range p.Cmdline {
 				args[j] = r.Command(a)

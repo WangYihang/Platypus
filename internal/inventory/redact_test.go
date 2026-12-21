@@ -89,7 +89,8 @@ func TestRedactor_Command(t *testing.T) {
 		"login --auth-token xyz":               "login --auth-token " + Mask,
 		"curl -H 'x' https://u:p4ss@host/path": "curl -H 'x' https://u:" + Mask + "@host/path",
 		"ls -la":                               "ls -la",
-		"FOO=bar make":                         "FOO=bar make",
+		"agent --server h:1 plt_aaaabbbbccccdddd1234.eeeeffffgggghhhh5678": "agent --server h:1 " + Mask,
+		"FOO=bar make": "FOO=bar make",
 	}
 	for in, want := range cases {
 		if got := r.Command(in); got != want {
@@ -120,6 +121,15 @@ func TestRedactor_Snapshot(t *testing.T) {
 	}
 	if NewRedactor(nil, true).Snapshot(snap) != snap {
 		t.Fatal("unredacted snapshot was copied")
+	}
+	// A masked policy masks command lines for a caller that may not
+	// see values too (#472).
+	out = NewRedactor(masked(), false).Snapshot(snap)
+	if out.Processes[0].Cmdline[1] != "--token="+Mask || out.Processes[0].Environment["LANG"] != Mask {
+		t.Fatalf("masked policy, may not see: %+v", out.Processes[0])
+	}
+	if got := NewRedactor(masked(), false).Command("export API_TOKEN=abc"); got != "export API_TOKEN="+Mask {
+		t.Fatalf("masked policy, may not see: command %q", got)
 	}
 }
 

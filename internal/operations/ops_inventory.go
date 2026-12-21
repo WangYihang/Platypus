@@ -42,24 +42,43 @@ type HostEnvironmentResult struct {
 	Redaction    inventory.Redaction `json:"redaction"`
 	MaskedValues int                 `json:"masked_values,omitempty"`
 	PolicyMode   string              `json:"policy_mode"`
+	// ValuesHiddenByMCP: the server hides inventory values from MCP
+	// callers (no --mcp-allow-secret-values), so Redaction is "all"
+	// whatever the caller's permissions.
+	ValuesHiddenByMCP bool `json:"values_hidden_by_mcp,omitempty"`
 }
 
 // CommandHistoryRequest filters a host's recorded command history.
 type CommandHistoryRequest struct {
 	HostTarget
-	User   string `json:"user,omitempty"`
-	Shell  string `json:"shell,omitempty"`
-	Query  string `json:"query,omitempty"`
-	Offset int    `json:"offset,omitempty"`
-	Limit  int    `json:"limit,omitempty"`
+	User  string `json:"user,omitempty" jsonschema:"Only this user's history."`
+	Shell string `json:"shell,omitempty" jsonschema:"Only this shell (bash, zsh, fish, ...)."`
+	Query string `json:"query,omitempty" jsonschema:"Case-insensitive substring of the command."`
+	// Offset is the first row (HTTP); MCP pages with Cursor.
+	Offset int    `json:"-"`
+	Cursor string `json:"cursor,omitempty" jsonschema:"Opaque cursor from a previous next_cursor."`
+	Limit  int    `json:"limit,omitempty" jsonschema:"Page size (default 50, at most 200)."`
 }
 
 func (r *CommandHistoryRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
 
-// CommandHistoryResult is one page of history, commands redacted under
-// the host's policy.
+// HistoryEntry is one recorded command as a caller sees it.
+type HistoryEntry struct {
+	storage.CommandHistoryEntry
+	// Truncated: the command was cut for a bounded (MCP) caller.
+	Truncated bool `json:"truncated,omitempty"`
+}
+
+// CommandHistoryResult is one page of history, newest first, commands
+// redacted under the host's policy.
 type CommandHistoryResult struct {
-	storage.CommandHistoryPage
+	Entries    []HistoryEntry `json:"entries"`
+	Total      int            `json:"total"`
+	Limit      int            `json:"limit"`
+	Offset     int            `json:"offset"`
+	NextCursor string         `json:"next_cursor,omitempty" jsonschema:"Pass as cursor for the next page; absent on the last page."`
+	// Redaction is "policy" when the host's policy masks secrets in
+	// commands, else "none".
 	Redaction    inventory.Redaction `json:"redaction"`
 	MaskedValues int                 `json:"masked_values,omitempty"`
 }
@@ -94,6 +113,16 @@ func (s *Service) registerInventory() {
 		Action: authz.InventoryHistory,
 		Audit:  &AuditSpec{Category: storage.CategoryAgent, Action: "inventory.history.view"},
 	}, s.listCommandHistory)
+	s.GetHostEnvironmentSummary = define(s, Spec{
+		Name:   "get_host_environment_summary",
+		Action: authz.InventoryRead,
+		Audit:  &AuditSpec{Category: storage.CategoryAgent, Action: "inventory.env.summary", Target: TargetHost},
+	}, s.getHostEnvironmentSummary)
+	s.ListHostEnvVariables = define(s, Spec{
+		Name:   "list_host_env_variables",
+		Action: authz.InventoryRead,
+		Audit:  &AuditSpec{Category: storage.CategoryAgent, Action: "inventory.env.variables", Target: TargetHost},
+	}, s.listHostEnvVariables)
 	s.RefreshCommandHistory = define(s, Spec{
 		Name:        "refresh_command_history",
 		Action:      authz.InventoryRefresh,
@@ -106,17 +135,31 @@ func (s *Service) registerInventory() {
 	s.registerInventorySearch()
 }
 
+// canSeeValues reports whether the caller may see inventory values on
+// the call's resource: it holds inventory:secrets and its transport
+// does not hide them (Caller.MaskInventoryValues). MCP calls record in
+// the activity row whether the server hid them.
+func (s *Service) canSeeValues(ctx context.Context, c *Call) (bool, error) {
+	if c.Caller.Origin == OriginMCP {
+		c.setMeta("values_hidden_by_mcp", c.Caller.MaskInventoryValues)
+	}
+	canSee, err := s.authz.Can(ctx, &c.Caller.Principal, authz.InventorySecrets, c.Resource)
+	if err != nil {
+		return false, &Error{Kind: KindInternal, Msg: "authorization lookup", Err: err}
+	}
+	return canSee && !c.Caller.MaskInventoryValues, nil
+}
+
 // redactorFor builds the caller's redactor for the call's host: the
-// host's effective policy, and whether authz lets the caller see
-// values.
+// host's effective policy, and whether the caller may see values.
 func (s *Service) redactorFor(ctx context.Context, c *Call) (*inventory.Redactor, *storage.InventoryPolicy, error) {
 	pol, err := s.db.InventoryPolicies().Effective(ctx, c.Host.ProjectID, c.Host.ID)
 	if err != nil {
 		return nil, nil, &Error{Kind: KindInternal, Msg: "load inventory policy", Err: err}
 	}
-	canSee, err := s.authz.Can(ctx, &c.Caller.Principal, authz.InventorySecrets, c.Resource)
+	canSee, err := s.canSeeValues(ctx, c)
 	if err != nil {
-		return nil, nil, &Error{Kind: KindInternal, Msg: "authorization lookup", Err: err}
+		return nil, nil, err
 	}
 	r := inventory.NewRedactor(pol, canSee)
 	c.setMeta("redaction", string(r.Level()))
@@ -141,7 +184,7 @@ func (s *Service) environmentResult(ctx context.Context, c *Call) (*HostEnvironm
 	}
 	out := &HostEnvironmentResult{
 		HostID: c.Host.ID, ProjectID: c.Host.ProjectID,
-		Redaction: red.Level(), PolicyMode: policyMode(pol),
+		Redaction: red.Level(), PolicyMode: policyMode(pol), ValuesHiddenByMCP: c.Caller.MaskInventoryValues,
 	}
 	snap, err := s.db.EnvSnapshots().Get(ctx, c.Host.ID)
 	if errors.Is(err, storage.ErrNotFound) {
@@ -153,6 +196,7 @@ func (s *Service) environmentResult(ctx context.Context, c *Call) (*HostEnvironm
 	out.CollectedAtUnix, out.UpdatedAtUnix = snap.CollectedAtUnix, snap.UpdatedAtUnix
 	out.Snapshot = redactPayload(red, inventory.PayloadAt(snap.Payload, snap.CollectedAtUnix))
 	out.MaskedValues = red.Masked()
+	c.setMeta("masked_values", out.MaskedValues)
 	return out, nil
 }
 
@@ -245,21 +289,40 @@ func (s *Service) listCommandHistory(ctx context.Context, c *Call, req *CommandH
 		return nil, &Error{Kind: KindInternal, Msg: "load inventory policy", Err: err}
 	}
 	red := historyRedactor(pol)
-	for k, v := range map[string]string{"user": req.User, "shell": req.Shell, "query": req.Query} {
-		if v != "" {
-			c.setMeta(k, v)
-		}
+	setSearchMeta(c, map[string]string{"user": req.User, "shell": req.Shell, "query": req.Query})
+	start, err := cursorOffset(req.Cursor, req.Offset)
+	if err != nil {
+		return nil, err
+	}
+	bounded := c.Caller.Origin.bounded()
+	limit := req.Limit
+	if bounded {
+		limit = boundedLimit(limit, historyPages)
 	}
 	page, err := s.db.CommandHistory().List(ctx, c.Host.ID, storage.CommandHistoryFilter{
-		User: req.User, Shell: req.Shell, Query: req.Query, Offset: req.Offset, Limit: req.Limit,
+		User: req.User, Shell: req.Shell, Query: req.Query, Offset: start, Limit: limit,
 	})
 	if err != nil {
 		return nil, &Error{Kind: KindInternal, Msg: "list command history", Err: err}
 	}
-	for i := range page.Entries {
-		page.Entries[i].Command = red.Command(page.Entries[i].Command)
+	out := &CommandHistoryResult{
+		Entries: make([]HistoryEntry, len(page.Entries)), Total: page.Total, Limit: page.Limit, Offset: page.Offset,
 	}
-	return &CommandHistoryResult{CommandHistoryPage: *page, Redaction: historyRedaction(red), MaskedValues: red.Masked()}, nil
+	cut := 0
+	for i, e := range page.Entries {
+		e.Command = red.Command(e.Command)
+		out.Entries[i] = HistoryEntry{CommandHistoryEntry: e}
+		if bounded {
+			out.Entries[i].Command, out.Entries[i].Truncated = clipText(e.Command, MaxHistoryCommandBytes)
+			cut += boolInt(out.Entries[i].Truncated)
+		}
+	}
+	if bounded {
+		out.NextCursor = nextCursor(start, len(page.Entries), page.Total)
+	}
+	out.Redaction, out.MaskedValues = historyRedaction(red), red.Masked()
+	setViewMeta(c, out.Redaction, out.MaskedValues, len(out.Entries), cut)
+	return out, nil
 }
 
 // historyRedactor masks commands under the host's policy alone: a

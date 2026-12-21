@@ -169,6 +169,18 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (inventory) Under a `masked` policy, process command lines in an
+  environment snapshot are now masked for callers without
+  `inventory:secrets` too. They used to be masked only for callers who
+  could see values, so a viewer saw `--password=…` arguments that an
+  operator saw masked. (#472)
+
+- (inventory) The `masked` policy's secret detector now masks the whole
+  of a Platypus token (`pat_…`, `pst_…`, `plt_…`), its secret after the
+  `.` included. It used to mask only the id, leaving the secret of, for
+  example, an enrollment token on an agent's command line readable.
+  (#472)
+
 - (ui) Dialogs taller than the window now scroll inside it instead of
   running off-screen. In a 720-pixel-high window the Generate button of
   "Generate install command" could not be reached. (#510)
@@ -200,6 +212,25 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (mcp) Host inventory tools for AI agents (#472): `get_inventory_status`,
+  `get_host_environment_summary` (counts, processes and files, no
+  values), `list_host_env_variables`, `search_environment`,
+  `list_command_history`, `search_command_history` and
+  `get_host_annotations` (read-only), plus `refresh_host_environment`
+  and `refresh_command_history` behind the new default-off
+  `--mcp-allow-actions` / `PLATYPUS_MCP_ALLOW_ACTIONS`. Over MCP every
+  environment variable value is masked unless the server runs with the
+  new `--mcp-allow-secret-values` / `PLATYPUS_MCP_ALLOW_SECRET_VALUES`
+  and the token holds `inventory:secrets`. MCP results are paged with
+  `cursor` / `next_cursor` and bounded: variables 100 a page (at most
+  500), values cut at 256 bytes (`value_truncated`); history 50 (at most
+  200), commands cut at 1 KiB (`truncated`); project-wide searches 100
+  (at most 200); summary lists at most 200 rows. Every call is in the
+  activity log with `redaction`, `masked_values`, `values_hidden_by_mcp`
+  and `returned`; `get_inventory_status` (`inventory.status.view`) and
+  `get_host_annotations` (`host.annotations.view`) are recorded for MCP
+  calls only. New REST route `GET .../hosts/{hid}/env/summary`; REST
+  responses are otherwise unchanged.
 - (docs) User and plugin-author documentation for the recent host
   features (#481): new [hosts](docs/hosts.md) (notes and tags, the tag
   filter, bulk run / upgrade / plugin install with their limits,

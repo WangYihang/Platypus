@@ -103,6 +103,7 @@ func (s *Service) registerHostAnnotations() {
 	s.GetHostAnnotations = define(s, Spec{
 		Name:   "get_host_annotations",
 		Action: authz.HostsRead,
+		Audit:  &AuditSpec{Category: storage.CategoryAgent, Action: "host.annotations.view", Reads: true, Target: TargetHost},
 	}, s.getHostAnnotations)
 	s.SetHostNote = define(s, Spec{
 		Name:       "set_host_note",

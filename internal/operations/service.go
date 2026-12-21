@@ -194,9 +194,13 @@ type Service struct {
 	GetHostEnvironment     *Op[HostEnvironmentRequest, HostEnvironmentResult]
 	RefreshHostEnvironment *Op[RefreshRequest, HostEnvironmentResult]
 	ListCommandHistory     *Op[CommandHistoryRequest, CommandHistoryResult]
-	RefreshCommandHistory  *Op[RefreshRequest, RefreshHistoryResult]
-	GetInventoryPolicy     *Op[InventoryPolicyRequest, InventoryPolicyView]
-	SetInventoryPolicy     *Op[SetInventoryPolicyRequest, InventoryPolicyView]
+	// GetHostEnvironmentSummary and ListHostEnvVariables are bounded
+	// views of the snapshot for AI agents (#472).
+	GetHostEnvironmentSummary *Op[HostEnvironmentSummaryRequest, HostEnvironmentSummary]
+	ListHostEnvVariables      *Op[HostEnvVariablesRequest, HostEnvVariablesResult]
+	RefreshCommandHistory     *Op[RefreshRequest, RefreshHistoryResult]
+	GetInventoryPolicy        *Op[InventoryPolicyRequest, InventoryPolicyView]
+	SetInventoryPolicy        *Op[SetInventoryPolicyRequest, InventoryPolicyView]
 
 	SearchEnvironment    *Op[EnvSearchRequest, EnvSearchResult]
 	ExportEnvironment    *Op[EnvSearchRequest, EnvSearchResult]

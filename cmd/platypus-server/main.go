@@ -506,7 +506,10 @@ func registerMCP(rest *gin.Engine, cfg *config.Options, links *core.AgentLinkSer
 	if !cfg.MCPEnabled {
 		return
 	}
-	api.RegisterMCPRoutes(rest, links, rbac, mcpserver.Options{AllowExec: cfg.MCPAllowExec, Version: version.Version})
+	api.RegisterMCPRoutes(rest, links, rbac, mcpserver.Options{
+		AllowExec: cfg.MCPAllowExec, AllowActions: cfg.MCPAllowActions, AllowSecretValues: cfg.MCPAllowSecretValues,
+		Version: version.Version,
+	})
 }
 
 func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc *pki.Service, settingsReg *settings.Registry, meshNode *mesh.Node, linkKeys *linkkey.Store, objects objstore.Store, cl *clusterRuntime) (*gin.Engine, *core.AgentLinkService, *recording.Manager) {

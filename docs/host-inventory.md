@@ -179,6 +179,18 @@ exports (`inventory.env.export`, `inventory.history.export`) are
 recorded with their filters, except an environment value searched for,
 which is recorded only as `value_query`.
 Repeated identical views within five minutes share one row with a count.
+AI agents read the same data through the [MCP tools](mcp.md#tools), which
+are audited the same way, with `origin: mcp`.
+
+## AI agents (MCP)
+
+The MCP server offers the inventory as bounded, paginated tools
+(`get_host_environment_summary`, `list_host_env_variables`,
+`search_environment`, `list_command_history`, `search_command_history`,
+`get_inventory_status`), under the same permissions and policy. Over MCP
+environment values are masked for every caller unless the server runs
+with `--mcp-allow-secret-values`, and the refresh tools exist only with
+`--mcp-allow-actions`; see [MCP](mcp.md#environment-values-and-secrets).
 
 ## Scheduled collection
 
@@ -246,6 +258,7 @@ All under `/api/v1/projects/{pid}`, `{hid}` being the host id:
 | Route | Permission |
 |---|---|
 | `GET hosts/{hid}/env` | `inventory:read` (values need `inventory:secrets`) |
+| `GET hosts/{hid}/env/summary` (`limit`) | `inventory:read`: counts, processes and files without any value |
 | `POST hosts/{hid}/env/refresh` | `inventory:refresh` |
 | `GET hosts/{hid}/command-history` (`q`, `user`, `shell`, `offset`, `limit`) | `inventory:history` |
 | `POST hosts/{hid}/command-history/refresh` | `inventory:refresh` |

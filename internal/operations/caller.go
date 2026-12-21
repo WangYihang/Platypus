@@ -38,6 +38,12 @@ type Caller struct {
 	IP        string
 	UserAgent string
 	RequestID string
+	// MaskInventoryValues hides every environment variable value from
+	// this caller, whatever its inventory:secrets permission. The MCP
+	// adapter sets it unless the server runs with
+	// --mcp-allow-secret-values, so values do not reach a model
+	// provider by default (#472).
+	MaskInventoryValues bool
 }
 
 // rateKey is the rate-limit bucket of the caller: per user, shared

@@ -165,7 +165,11 @@ The tool's name, input and output schemas and annotations
 (`readOnlyHint` / `destructiveHint`) come from the operation. A tool
 with side effects that should be opt-in is wrapped in `withGate`, like
 `exec` with `--mcp-allow-exec`. Say in the description when the result
-carries data read from a host (append `untrusted`).
+carries data read from a host (append `untrusted`). A tool that answers
+with a projection of the operation's result (a summary in place of a
+large snapshot) uses `toolMapped`. Every tool needs an `AuditSpec`, and
+every tool with side effects a gate (`TestToolTable`); bound what the
+operation returns for non-REST callers with `c.Caller.Origin.bounded()`.
 
 ### 3. Optionally, a REST route
 

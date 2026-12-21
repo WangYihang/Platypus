@@ -58,6 +58,34 @@ func (h *HostsHandler) GetHostEnvironment(c *gin.Context) {
 	writeInventoryJSON(c, res)
 }
 
+// GetHostEnvironmentSummary handles GET /projects/:pid/hosts/:hid/env/summary.
+//
+// @Summary     Host environment summary
+// @Description The host's stored environment snapshot without any variable value:
+// @Description collection time, counts, collector errors, and the processes (command
+// @Description lines masked under the host's policy) and environment files with their
+// @Description number of variables. The same view as the MCP tool of the same name.
+// @Tags        inventory
+// @Produce     json
+// @Param       pid   path  string true  "Project ID"
+// @Param       hid   path  string true  "Host ID"
+// @Param       limit query int    false "Rows of each list (default: all)"
+// @Success     200 {object} operations.HostEnvironmentSummary
+// @Failure     403 {object} map[string]string "missing inventory:read"
+// @Failure     404 {object} map[string]string
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/{hid}/env/summary [get]
+func (h *HostsHandler) GetHostEnvironmentSummary(c *gin.Context) {
+	res, err := h.ops.GetHostEnvironmentSummary.Do(c.Request.Context(), restCaller(c), &operations.HostEnvironmentSummaryRequest{
+		HostTarget: restHostTarget(c), Limit: parsePositiveInt(c.Query("limit"), 0),
+	})
+	if err != nil {
+		writeInventoryError(c, err)
+		return
+	}
+	writeInventoryJSON(c, res)
+}
+
 // RefreshHostEnvironment handles POST /projects/:pid/hosts/:hid/env/refresh.
 //
 // @Summary     Collect the host environment now
@@ -258,6 +286,7 @@ func registerInventoryRoutes(engine *gin.Engine, h *HostsHandler, rbac *RBAC) {
 	g.GET("/inventory/policy", h.GetInventoryPolicy)
 	g.PUT("/inventory/policy", h.PutInventoryPolicy)
 	g.GET("/hosts/:hid/env", h.GetHostEnvironment)
+	g.GET("/hosts/:hid/env/summary", h.GetHostEnvironmentSummary)
 	g.POST("/hosts/:hid/env/refresh", h.RefreshHostEnvironment)
 	g.GET("/hosts/:hid/command-history", h.ListHostCommandHistory)
 	g.POST("/hosts/:hid/command-history/refresh", h.RefreshHostCommandHistory)

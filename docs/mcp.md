@@ -3,8 +3,9 @@
 The server speaks the [Model Context Protocol](https://modelcontextprotocol.io)
 at `/api/v1/mcp`, so an AI agent (Claude Code, Claude Desktop, Cursor or
 any other MCP client) can look at your fleet: list projects and hosts,
-list a host's processes, browse and read files, and, if you allow it, run
-commands.
+list a host's processes, browse and read files, read the environment and
+command history the [host inventory](host-inventory.md) collected, and,
+if you allow it, collect them again or run commands.
 
 The agent acts as the user who owns the token it presents. It can do
 exactly what that user can do in the web UI, no more: the same project
@@ -21,15 +22,53 @@ roles apply, and every call is recorded in the activity log.
 | `fs_list` | A directory on a host, paginated (at most 1000 entries a page). | `files:read` |
 | `fs_read` | Part of a file: at most 64 KiB a call from an offset. Text in `content`, binary data base64 in `content_base64`; `truncated` and `next_offset` say whether it continues. | `files:read` |
 | `exec` | Runs a command (no shell) and returns the exit code and output, each stream cut at 64 KiB. Timeout 30 s by default, 5 min at most. **Only with `--mcp-allow-exec`.** | `hosts:exec` |
+| `get_host_annotations` | A host's note and tags. Notes are text users wrote: untrusted. | `hosts:read` |
+| `get_inventory_status` | Whether a host's environment and history are collected: per kind, automatic collection, last attempt, success and error, next run, collector held back. | `inventory:read` |
+| `get_host_environment_summary` | A host's environment snapshot without any value: when collected, counts, collector errors, and up to `limit` processes (pid, user, name, executable, command line cut at 256 bytes, number of variables) and files (path, number of variables). Lists: 100 rows by default, at most 200. | `inventory:read` |
+| `list_host_env_variables` | One host's variables (process environments, then files), filter by `name` and `source`; paginated, 100 a page, at most 500. Values masked (see below), cut at 256 bytes (`value_truncated`). | `inventory:read` (values: `inventory:secrets` and `--mcp-allow-secret-values`) |
+| `search_environment` | Variables over every host of a project by `name` and `value`; paginated, 100 a page, at most 200. Values as above. | `inventory:read` |
+| `list_command_history` | A host's command history, newest first, filter by `user`, `shell`, `query`; paginated, 50 a page, at most 200. Commands masked under the host's policy, cut at 1 KiB (`truncated`). | `inventory:history` |
+| `search_command_history` | Command history over every host of a project, also by time; paginated, 100 a page, at most 200. As above. | `inventory:history` |
+| `refresh_host_environment` | Collects the environment now; answers with the same summary as `get_host_environment_summary`. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
+| `refresh_command_history` | Collects the command history now; answers with the number of entries recorded. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
 
 Hosts are named by host id or by hostname. A hostname must be unique
 among the hosts you can see; when it is not, the tool answers with the
 matching host ids, and the agent can retry with one of them or with a
 `project`. Every result is structured JSON with a one-line summary.
 
-All tools but `exec` are read-only (`readOnlyHint`); `exec` carries
-`destructiveHint`, so clients that ask before destructive actions will
-ask.
+Paginated tools return `next_cursor`; pass it back as `cursor` for the
+next page. It is absent on the last page. A `limit` above a tool's
+maximum is lowered to it, not refused. Over REST the same operations
+keep their own limits and return whole values and commands.
+
+All tools but `exec` and the two refreshes are read-only
+(`readOnlyHint`); `exec` carries `destructiveHint`, and the refreshes
+are neither (they add data and destroy nothing). The server has no way
+to ask you to confirm a call (it keeps no session), so **leave your
+client's confirmation prompt on** for tools that are not read-only.
+
+### Environment values and secrets
+
+Values of environment variables are often passwords and API keys, and
+whatever a tool returns is sent to the model's provider. So over MCP
+every value is masked (`[redacted]`), whatever the token may see, unless
+the server runs with `--mcp-allow-secret-values`. Then a token whose
+owner and scopes hold `inventory:secrets` gets values as in the web UI:
+still masked under a `masked` [policy](host-inventory.md#policy). A
+token without `inventory:secrets` never gets them.
+
+Results say what applied: `redaction` is `none`, `policy` or `all`,
+`masked_values` counts the masked values, and `values_hidden_by_mcp:
+true` means the server's MCP setting hid them. A value search
+(`search_environment` with `value`) matches the masked text only, so it
+cannot be used to guess a hidden value.
+
+Command history and process command lines are masked by the host's
+policy alone, as in the web UI: under `full`, a token with
+`inventory:history` sees commands as recorded, including any secret
+typed on a command line. Use a `masked` policy on hosts whose history
+an agent should not read in full.
 
 ## Enabling
 
@@ -46,11 +85,16 @@ scopes has its owner's access on every surface.
 |---------|---------|---|
 | `--mcp-enabled` / `PLATYPUS_MCP_ENABLED` | `true` | `--mcp-enabled=false` removes `/api/v1/mcp`. |
 | `--mcp-allow-exec` / `PLATYPUS_MCP_ALLOW_EXEC` | `false` | Offers the `exec` tool. |
+| `--mcp-allow-actions` / `PLATYPUS_MCP_ALLOW_ACTIONS` | `false` | Offers `refresh_host_environment` and `refresh_command_history`. |
+| `--mcp-allow-secret-values` / `PLATYPUS_MCP_ALLOW_SECRET_VALUES` | `false` | Lets environment variable values through to tokens holding `inventory:secrets` (see [above](#environment-values-and-secrets)). |
 
 Without `--mcp-allow-exec` the `exec` tool does not exist on the server,
 whatever the token holds. With it, `exec` is still limited to projects
 where the token's owner has a role with `hosts:exec` (operator or
-admin), and to the token's scopes.
+admin), and to the token's scopes. `--mcp-allow-actions` works the same
+way for the two refresh tools and `inventory:refresh`: each collects
+from one host, and draws on the same per-user rate limit as the REST
+refresh routes.
 
 The transport is Streamable HTTP without sessions, so any replica of a
 [cluster](design/multi-replica.md) can answer any call; a call on a host
@@ -63,7 +107,10 @@ Agents authenticate with a personal access token (`pat_…`):
 1. In the web UI, open **Account → Tokens** and issue a token.
 2. Give it only the scopes the agent needs: `projects:read`,
    `hosts:read` and `files:read` for the read-only tools, plus
-   `hosts:exec` for `exec`. In each project, a token may do what its
+   `hosts:exec` for `exec`; `inventory:read` for the environment
+   tools, `inventory:history` for the command history,
+   `inventory:refresh` for the refreshes and `inventory:secrets` for
+   values (with `--mcp-allow-secret-values`). In each project, a token may do what its
    scopes name *and* its owner's role in that project allows: a token
    with `hosts:exec` whose owner is operator in one project and viewer
    in another can `exec` in the first only. The same scopes bind the
@@ -123,8 +170,17 @@ with actor type `api_token` and the token id, with `origin: mcp` and the
 client's name and version in its details (e.g. `claude-code/2.1.0`).
 Directory listings, file reads and commands use the same actions as the
 web UI (`file.list`, `file.read`, `command.exec`); the metadata reads
-add `project.list`, `host.list`, `host.get` and `process.list`, which
-the web UI's polling does not record.
+add `project.list`, `host.list`, `host.get`, `process.list`,
+`inventory.status.view` and `host.annotations.view`, which the web UI's
+polling does not record. The inventory tools record
+`inventory.env.summary`, `inventory.env.variables`,
+`inventory.env.search`, `inventory.history.view`,
+`inventory.history.search`, `inventory.env.refresh` and
+`inventory.history.refresh`, naming the host, with `redaction`,
+`masked_values`, `values_hidden_by_mcp`, `returned` and `truncated`
+(how many values or commands were cut) in the details. Values never
+appear in the log; a value searched for is recorded only as
+`value_query: true`.
 
 ## Security notes
 
@@ -144,6 +200,10 @@ the web UI's polling does not record.
   files and repositories, give them short lifetimes, and revoke them
   when done. `exec` draws on the same per-user rate limit as the REST
   API's exec.
+- **Inventory data is sensitive.** Environment values stay masked unless
+  you start the server with `--mcp-allow-secret-values`; command
+  history is not masked unless the host's policy is `masked`. Give
+  `inventory:history` only to tokens that need it.
 - Output is bounded (64 KiB per file read and per command stream, paged
-  lists), so a large file or a chatty command cannot flood the model's
-  context; the result says when it was cut.
+  lists, cut values and commands), so a large file or a chatty command
+  cannot flood the model's context; the result says when it was cut.
