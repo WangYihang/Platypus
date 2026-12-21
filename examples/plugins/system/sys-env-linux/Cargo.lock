@@ -332,7 +332,7 @@ dependencies = [
 
 [[package]]
 name = "sys-env-linux"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "extism-pdk",
  "serde",

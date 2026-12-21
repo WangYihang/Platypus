@@ -245,3 +245,113 @@ func TestCollectorPluginPerOS(t *testing.T) {
 		}
 	}
 }
+
+// TestCollectEnvironment_KeepsCollectorNotes: a page that cut a
+// process's command line (#511) marks it, says so in the snapshot's
+// errors, and collection goes on with the next page.
+func TestCollectEnvironment_KeepsCollectorNotes(t *testing.T) {
+	db, host := newInventoryTestDB(t)
+	host.AgentID = "agent-env-notes"
+	cut := "pid 2: command line cut from 500012 to 399000 bytes to fit the collection page"
+	skipped := "pid 3: skipped, its metadata does not fit a collection page"
+	svc := fakePluginAgent(t, host.AgentID, func(pc *v2pb.PluginCallRequest) *v2pb.PluginCallResponse {
+		var req map[string]any
+		_ = json.Unmarshal(pc.GetPayload(), &req)
+		if pc.GetMethod() == envFilesMethod {
+			return pluginResp(map[string]any{"files": []any{}, "next_offset": 0, "total": 0, "done": true})
+		}
+		switch int(req["after_pid"].(float64)) {
+		case 0:
+			return pluginResp(map[string]any{
+				"processes":      []map[string]any{{"pid": 1, "name": "init", "cmdline": []string{"init"}}},
+				"next_after_pid": 1, "done": false,
+			})
+		case 1:
+			// The cut process alone, the next one skipped: the page
+			// advanced past both.
+			return pluginResp(map[string]any{
+				"processes": []map[string]any{{
+					"pid": 2, "name": "sleep", "cmdline": []string{"sleep", "aaaa"}, "cmdline_truncated": true,
+				}},
+				"next_after_pid": 3, "done": false, "truncated": true, "errors": []string{cut, skipped},
+			})
+		default:
+			return pluginResp(map[string]any{
+				"processes":      []map[string]any{{"pid": 4, "name": "sshd"}},
+				"next_after_pid": 4, "done": true, "errors": []string{cut},
+			})
+		}
+	})
+	snap, err := CollectEnvironment(context.Background(), svc, db, host)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snap.ProcessCount != 3 || !snap.Truncated {
+		t.Fatalf("processes=%d truncated=%v; want 3, true", snap.ProcessCount, snap.Truncated)
+	}
+	if !snap.Processes[1].CmdlineTruncated || snap.Processes[0].CmdlineTruncated {
+		t.Fatalf("cmdline_truncated not kept: %+v", snap.Processes)
+	}
+	if len(snap.Errors) != 2 || snap.Errors[0] != cut || snap.Errors[1] != skipped {
+		t.Fatalf("errors = %q; want the two notes once each", snap.Errors)
+	}
+	// An untouched process does not carry the flag, so its JSON (and the
+	// content hash of an unchanged environment) is as before.
+	data, _ := json.Marshal(snap.Processes[0])
+	if strings.Contains(string(data), "cmdline_truncated") {
+		t.Fatalf("flag serialized for an untouched process: %s", data)
+	}
+}
+
+func TestAppendNotes_DedupesAndBounds(t *testing.T) {
+	got := appendNotes([]string{"a"}, []string{"a", "", "b", "c", "d"}, 3)
+	if strings.Join(got, ",") != "a,b,c" {
+		t.Fatalf("appendNotes = %q", got)
+	}
+}
+
+// TestRefreshCommandHistory_RecordsWarnings: what the collector could
+// not read (#512) reaches the status, once per note, and a later clean
+// collection clears it.
+func TestRefreshCommandHistory_RecordsWarnings(t *testing.T) {
+	db, host := newInventoryTestDB(t)
+	host.AgentID = "agent-hist-warn"
+	denied := "/var/lib/postgresql (user postgres): permission denied, history not collected"
+	scope := "/srv/app/.bash_history: outside the plugin's read scope (a symlink out of it?), not read"
+	clean := false
+	svc := fakePluginAgent(t, host.AgentID, func(pc *v2pb.PluginCallRequest) *v2pb.PluginCallResponse {
+		var req map[string]any
+		_ = json.Unmarshal(pc.GetPayload(), &req)
+		if clean {
+			return pluginResp(map[string]any{"entries": []any{}, "done": true})
+		}
+		if req["cursor"] == "" {
+			return pluginResp(map[string]any{
+				"entries": []map[string]any{{"user": "root", "shell": "bash", "source_path": "/root/.bash_history",
+					"entry_index": 0, "line_no": 1, "command": "id"}},
+				"next_cursor": "1:0", "done": false, "errors": []string{denied},
+			})
+		}
+		return pluginResp(map[string]any{"entries": []any{}, "done": true, "errors": []string{denied, scope}})
+	})
+	ctx := context.Background()
+	res, err := RefreshCommandHistory(ctx, svc, db, host, storage.InventoryTriggerManual)
+	if err != nil || res.Recorded != 1 {
+		t.Fatalf("refresh: %+v %v", res, err)
+	}
+	if strings.Join(res.Warnings, "|") != denied+"|"+scope {
+		t.Fatalf("warnings = %q", res.Warnings)
+	}
+	st, _ := db.InventoryStatuses().ListByHost(ctx, host.ID)
+	if got := st[storage.InventoryKindHistory].LastWarnings; strings.Join(got, "|") != denied+"|"+scope {
+		t.Fatalf("status warnings = %q", got)
+	}
+	clean = true
+	if _, err := RefreshCommandHistory(ctx, svc, db, host, storage.InventoryTriggerManual); err != nil {
+		t.Fatal(err)
+	}
+	st, _ = db.InventoryStatuses().ListByHost(ctx, host.ID)
+	if got := st[storage.InventoryKindHistory].LastWarnings; got != nil {
+		t.Fatalf("warnings survived a clean collection: %q", got)
+	}
+}

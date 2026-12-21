@@ -1,7 +1,7 @@
 // CollectionStatus shows when an inventory kind was last collected,
-// when it is next scheduled and the last error (#461). The server
-// computes all of it; an older server without the status route shows
-// nothing.
+// when it is next scheduled, the last error (#461) and what the last
+// successful collection could not read (#512). The server computes
+// all of it; an older server without the status route shows nothing.
 
 import { useQuery } from "@tanstack/react-query";
 
@@ -117,6 +117,22 @@ export default function CollectionStatus({
                     {st.last_error}
                 </span>
             )}
+            {st.warnings && st.warnings.length > 0 && <CollectionWarnings warnings={st.warnings} />}
+        </div>
+    );
+}
+
+// CollectionWarnings lists what the last collection could not read,
+// e.g. a home it was denied, so a gap is never silent.
+function CollectionWarnings({ warnings }: { warnings: string[] }) {
+    return (
+        <div aria-label="Not collected" style={{ color: palette.warning }}>
+            <span>Not collected:</span>
+            <ul style={{ margin: 0, paddingLeft: space[4] }}>
+                {warnings.map((w) => (
+                    <li key={w}>{w}</li>
+                ))}
+            </ul>
         </div>
     );
 }

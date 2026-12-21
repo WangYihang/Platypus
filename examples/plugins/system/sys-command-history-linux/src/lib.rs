@@ -12,7 +12,7 @@
 
 use extism_pdk::*;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[cfg(target_arch = "wasm32")]
 #[host_fn("platypus")]
@@ -83,6 +83,7 @@ struct ParsedEntry {
 struct HistoryFile {
     path: String,
     user: String,
+    home: String,
     shell: &'static str,
 }
 
@@ -179,7 +180,11 @@ fn format_cursor(file_index: usize, entry_index: usize) -> String {
 
 #[cfg(target_arch = "wasm32")]
 fn fs_read(path: &str) -> Result<String, String> {
-    let env: Envelope = unsafe { host_fs_read(path.to_string()).map_err(|e| format!("{e:?}"))?.0 };
+    let env: Envelope = unsafe {
+        host_fs_read(path.to_string())
+            .map_err(|e| format!("{e:?}"))?
+            .0
+    };
     if !env.ok {
         return Err(env.error);
     }
@@ -222,8 +227,11 @@ fn list_entries(path: &str, max_entries: usize) -> Result<Vec<DirEntryJSON>, Str
             limit: if limit == 0 { 1 } else { limit },
         };
         let req_json = serde_json::to_string(&req).map_err(|e| e.to_string())?;
-        let env: Envelope =
-            unsafe { host_fs_listdir_page(req_json).map_err(|e| format!("{e:?}"))?.0 };
+        let env: Envelope = unsafe {
+            host_fs_listdir_page(req_json)
+                .map_err(|e| format!("{e:?}"))?
+                .0
+        };
         if !env.ok {
             return Err(env.error);
         }
@@ -243,41 +251,76 @@ fn list_entries(path: &str, max_entries: usize) -> Result<Vec<DirEntryJSON>, Str
 
 // ---------- file discovery ----------
 
+// Home fields that mean "no home directory".
+const NO_HOME: &[&str] = &["/", "/nonexistent", "/dev/null"];
+
+fn has_login_shell(shell: &str) -> bool {
+    let name = shell.trim().rsplit('/').next().unwrap_or("");
+    !matches!(name, "nologin" | "false" | "sync" | "shutdown" | "halt")
+}
+
+/// parse_passwd_homes returns (user, home) for every account in
+/// /etc/passwd with a home directory, wherever it is (#512): service
+/// accounts such as postgres (/var/lib/postgresql) or www-data
+/// (/var/www) included, as an intruder's commands often end up there.
+/// Several accounts can share a home (bin, sys and sync often use
+/// /bin): the first one with a login shell names it, else the first.
 fn parse_passwd_homes(raw: &str) -> Vec<(String, String)> {
-    let mut out = Vec::new();
+    let mut by_home: BTreeMap<String, (String, bool)> = BTreeMap::new();
     for line in raw.lines() {
         let cols: Vec<&str> = line.split(':').collect();
         if cols.len() < 6 {
             continue;
         }
         let user = cols[0].trim();
-        let home = cols[5].trim().trim_end_matches('/');
-        if user.is_empty() || home.is_empty() {
+        let home = cols[5].trim();
+        let home = if home.len() > 1 {
+            home.trim_end_matches('/')
+        } else {
+            home
+        };
+        if user.is_empty() || !home.starts_with('/') || NO_HOME.contains(&home) {
             continue;
         }
-        if home == "/root" || home.starts_with("/home/") {
-            out.push((user.to_string(), home.to_string()));
+        let login = has_login_shell(cols.get(6).copied().unwrap_or(""));
+        match by_home.get(home) {
+            Some((_, true)) => continue,
+            Some((_, false)) if !login => continue,
+            _ => {}
         }
+        by_home.insert(home.to_string(), (user.to_string(), login));
     }
-    out
+    by_home
+        .into_iter()
+        .map(|(home, (user, _))| (user, home))
+        .collect()
 }
 
-fn build_candidates(passwd_raw: &str, extra_homes: &[(String, String)]) -> Vec<HistoryFile> {
+/// home_map merges the /etc/passwd homes with /root and the
+/// directories found under /home, keyed by home.
+fn home_map(passwd_raw: &str, extra_homes: &[(String, String)]) -> BTreeMap<String, String> {
     let mut homes: BTreeMap<String, String> = BTreeMap::new();
     for (user, home) in parse_passwd_homes(passwd_raw) {
         homes.insert(home, user);
     }
-    homes.entry("/root".to_string()).or_insert_with(|| "root".to_string());
+    homes
+        .entry("/root".to_string())
+        .or_insert_with(|| "root".to_string());
     for (home, user) in extra_homes {
         homes.entry(home.clone()).or_insert_with(|| user.clone());
     }
+    homes
+}
+
+fn build_candidates(passwd_raw: &str, extra_homes: &[(String, String)]) -> Vec<HistoryFile> {
     let mut by_path: BTreeMap<String, HistoryFile> = BTreeMap::new();
-    for (home, user) in homes {
+    for (home, user) in home_map(passwd_raw, extra_homes) {
         for (rel, shell) in HISTORY_FILES {
             let path = format!("{home}/{rel}");
             by_path.entry(path.clone()).or_insert_with(|| HistoryFile {
                 path,
                 user: user.clone(),
+                home: home.clone(),
                 shell,
             });
         }
@@ -286,11 +329,7 @@ fn build_candidates(passwd_raw: &str, extra_homes: &[(String, String)]) -> Vec<H
 }
 
 #[cfg(target_arch = "wasm32")]
-fn add_discovered_files(
-    by_path: &mut BTreeMap<String, HistoryFile>,
-    home: &str,
-    user: &str,
-) {
+fn add_discovered_files(by_path: &mut BTreeMap<String, HistoryFile>, home: &str, user: &str) {
     // Top-level files whose name contains "history" catch custom
     // HISTFILE names (e.g. `.my_zsh_history`) in addition to the
     // explicit standard list above.
@@ -305,6 +344,7 @@ fn add_discovered_files(
             by_path.entry(path.clone()).or_insert_with(|| HistoryFile {
                 path,
                 user: user.to_string(),
+                home: home.to_string(),
                 shell,
             });
         }
@@ -320,15 +360,21 @@ fn add_discovered_files(
             by_path.entry(path.clone()).or_insert_with(|| HistoryFile {
                 path,
                 user: user.to_string(),
+                home: home.to_string(),
                 shell: "zsh",
             });
         }
     }
 }
 
+/// history_file_candidates returns the files to read, and why
+/// /etc/passwd could not be read, if it could not.
 #[cfg(target_arch = "wasm32")]
-fn history_file_candidates() -> Vec<HistoryFile> {
-    let passwd = fs_read_opt("/etc/passwd").unwrap_or_default();
+fn history_file_candidates() -> (Vec<HistoryFile>, Option<String>) {
+    let (passwd, passwd_err) = match fs_read_opt("/etc/passwd") {
+        Ok(raw) => (raw, None),
+        Err(err) => (String::new(), Some(err)),
+    };
     let mut extra = Vec::new();
     if let Ok(entries) = list_entries("/home", MAX_DIR_ENTRIES) {
         for entry in entries {
@@ -342,18 +388,13 @@ fn history_file_candidates() -> Vec<HistoryFile> {
         .into_iter()
         .map(|f| (f.path.clone(), f))
         .collect();
-    let mut homes: BTreeMap<String, String> = BTreeMap::new();
-    for (user, home) in parse_passwd_homes(&passwd) {
-        homes.insert(home, user);
-    }
-    homes.entry("/root".to_string()).or_insert_with(|| "root".to_string());
-    for (home, user) in &extra {
-        homes.entry(home.clone()).or_insert_with(|| user.clone());
-    }
-    for (home, user) in homes {
+    // Listing a home outside the directory scope (/home, /root) is
+    // refused, so custom-named history files are only found there; the
+    // standard names above are read wherever the home is.
+    for (home, user) in home_map(&passwd, &extra) {
         add_discovered_files(&mut by_path, &home, &user);
     }
-    by_path.into_values().collect()
+    (by_path.into_values().collect(), passwd_err)
 }
 
 // ---------- pure history parsers ----------
@@ -409,7 +450,9 @@ fn parse_zsh_extended(line: &str) -> Option<(i64, &str)> {
 }
 
 fn parse_zsh(content: &str) -> Vec<ParsedEntry> {
-    let extended = content.lines().any(|l| parse_zsh_extended(l.trim_end_matches('\r')).is_some());
+    let extended = content
+        .lines()
+        .any(|l| parse_zsh_extended(l.trim_end_matches('\r')).is_some());
     if !extended {
         return parse_plain(content);
     }
@@ -580,10 +623,13 @@ fn fit_entry(
 }
 
 fn push_error(errors: &mut Vec<String>, path: &str, err: &str) {
+    push_note(errors, format!("{path}: {err}"));
+}
+
+fn push_note(errors: &mut Vec<String>, mut msg: String) {
     if errors.len() >= MAX_ERRORS {
         return;
     }
-    let mut msg = format!("{path}: {err}");
     if msg.len() > MAX_ERROR_LEN {
         let mut end = MAX_ERROR_LEN;
         while end > 0 && !msg.is_char_boundary(end) {
@@ -594,17 +640,61 @@ fn push_error(errors: &mut Vec<String>, path: &str, err: &str) {
     errors.push(msg);
 }
 
+/// read_error_note says why a history file was not read, with a key
+/// that folds the notes of one home into one, or None when there is
+/// nothing to report: the file does not exist. Every other failure is
+/// reported (#512) so a missing history is never silent.
+fn read_error_note(candidate: &HistoryFile, err: &str) -> Option<(String, String)> {
+    let lower = err.to_ascii_lowercase();
+    if lower.contains("no such file") || lower.contains("not a directory") {
+        return None;
+    }
+    let (home, user) = (&candidate.home, &candidate.user);
+    if lower.contains("permission denied") {
+        let msg = format!("{home} (user {user}): permission denied, history not collected");
+        return Some((format!("denied {home}"), msg));
+    }
+    if lower.contains("capability_denied") {
+        let msg = format!(
+            "{}: outside the plugin's read scope (a symlink out of it?), not read",
+            candidate.path
+        );
+        return Some((format!("scope {home}"), msg));
+    }
+    Some((candidate.path.clone(), format!("{}: {err}", candidate.path)))
+}
+
+/// PageNotes collects a page's errors, one per key.
+#[derive(Default)]
+struct PageNotes {
+    errors: Vec<String>,
+    seen: BTreeSet<String>,
+}
+
+impl PageNotes {
+    fn read_failed(&mut self, candidate: &HistoryFile, err: &str) {
+        if let Some((key, msg)) = read_error_note(candidate, err) {
+            if self.seen.insert(key) {
+                push_note(&mut self.errors, msg);
+            }
+        }
+    }
+}
+
 #[cfg(target_arch = "wasm32")]
 fn collect_history_page(req: CollectHistoryRequest) -> CollectHistoryResponse {
     let max_entries = clamp_entries(req.max_entries);
     let max_bytes = clamp_bytes(req.max_bytes);
     let (mut file_idx, mut entry_offset) = parse_cursor(&req.cursor);
-    let candidates = history_file_candidates();
+    let (candidates, passwd_err) = history_file_candidates();
     let files_total = candidates.len();
     let mut entries: Vec<HistoryEntry> = Vec::new();
     let mut bytes_used = 64usize;
     let mut truncated = false;
-    let mut errors: Vec<String> = Vec::new();
+    let mut notes = PageNotes::default();
+    if let (Some(err), true) = (passwd_err, req.cursor.is_empty()) {
+        push_error(&mut notes.errors, "/etc/passwd", &err);
+    }
     let mut files_scanned = 0usize;
     let mut done = true;
 
@@ -613,10 +703,8 @@ fn collect_history_page(req: CollectHistoryRequest) -> CollectHistoryResponse {
         let content = match fs_read_opt(&candidate.path) {
             Ok(c) => c,
             Err(err) => {
-                if err.contains("file_too_large") {
-                    truncated = true;
-                    push_error(&mut errors, &candidate.path, &err);
-                }
+                truncated |= err.contains("file_too_large");
+                notes.read_failed(candidate, &err);
                 file_idx += 1;
                 entry_offset = 0;
                 continue;
@@ -680,7 +768,7 @@ fn collect_history_page(req: CollectHistoryRequest) -> CollectHistoryResponse {
         truncated,
         files_total,
         files_scanned,
-        errors,
+        errors: notes.errors,
     }
 }
 
@@ -742,7 +830,8 @@ mod tests {
 
     #[test]
     fn fish_parses_cmd_when_and_escapes() {
-        let raw = "- cmd: echo hello\\nworld\n  when: 1700000123\n- cmd: ls\\t-la\n  when: 1700000124\n";
+        let raw =
+            "- cmd: echo hello\\nworld\n  when: 1700000123\n- cmd: ls\\t-la\n  when: 1700000124\n";
         let got = parse_fish(raw);
         assert_eq!(got.len(), 2);
         assert_eq!(got[0].command, "echo hello\nworld");
@@ -765,9 +854,15 @@ mod tests {
         let passwd = "root:x:0:0:root:/root:/bin/bash\nnix:x:999:999:nix:/nonexistent:/bin/false\nalice:x:1000:1000:a:/home/alice:/bin/zsh\n";
         let extra = vec![("/home/bob".to_string(), "bob".to_string())];
         let got = build_candidates(passwd, &extra);
-        assert!(got.iter().any(|c| c.path == "/root/.bash_history" && c.user == "root" && c.shell == "bash"));
-        assert!(got.iter().any(|c| c.path == "/home/alice/.zsh_history" && c.user == "alice" && c.shell == "zsh"));
-        assert!(got.iter().any(|c| c.path == "/home/bob/.local/share/fish/fish_history" && c.shell == "fish"));
+        assert!(got
+            .iter()
+            .any(|c| c.path == "/root/.bash_history" && c.user == "root" && c.shell == "bash"));
+        assert!(got.iter().any(|c| c.path == "/home/alice/.zsh_history"
+            && c.user == "alice"
+            && c.shell == "zsh"));
+        assert!(got
+            .iter()
+            .any(|c| c.path == "/home/bob/.local/share/fish/fish_history" && c.shell == "fish"));
         assert!(!got.iter().any(|c| c.path.starts_with("/nonexistent")));
         let mut sorted = got.clone();
         sorted.sort_by(|a, b| a.path.cmp(&b.path));
@@ -782,6 +877,7 @@ mod tests {
         let candidate = HistoryFile {
             path: "/home/a/.bash_history".to_string(),
             user: "a".to_string(),
+            home: "/home/a".to_string(),
             shell: "bash",
         };
         let parsed = ParsedEntry {
@@ -801,6 +897,7 @@ mod tests {
         let candidate = HistoryFile {
             path: "/root/.bash_history".to_string(),
             user: "root".to_string(),
+            home: "/root".to_string(),
             shell: "bash",
         };
         let parsed = ParsedEntry {
@@ -817,5 +914,153 @@ mod tests {
         let (cut, truncated) = truncate_utf8(s, 3);
         assert_eq!(cut, "é");
         assert!(truncated);
+    }
+    const PASSWD: &str = "root:x:0:0:root:/root:/bin/bash
+daemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin
+bin:x:2:2:bin:/bin:/usr/sbin/nologin
+sync:x:4:65534:sync:/bin:/bin/sync
+www-data:x:33:33:www-data:/var/www/:/usr/sbin/nologin
+nobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin
+systemd-network:x:998:998:systemd Network Management:/:/usr/sbin/nologin
+postgres:x:105:111:PostgreSQL administrator:/var/lib/postgresql:/bin/bash
+app:x:1001:1001::/srv/app:
+odd:x:1002:1002::relative/home:/bin/sh
+alice:x:1000:1000:a:/home/alice:/bin/zsh
+";
+
+    #[test]
+    fn parse_passwd_homes_keeps_homes_outside_home_and_root() {
+        let homes = parse_passwd_homes(PASSWD);
+        let want: Vec<(String, String)> = [
+            ("bin", "/bin"),
+            ("alice", "/home/alice"),
+            ("root", "/root"),
+            ("app", "/srv/app"),
+            ("daemon", "/usr/sbin"),
+            ("postgres", "/var/lib/postgresql"),
+            ("www-data", "/var/www"),
+        ]
+        .iter()
+        .map(|(u, h)| (u.to_string(), h.to_string()))
+        .collect();
+        assert_eq!(homes, want);
+    }
+
+    #[test]
+    fn parse_passwd_homes_prefers_a_login_shell_for_a_shared_home() {
+        let raw = "svc:x:10:10::/opt/shared:/usr/sbin/nologin\nops:x:11:11::/opt/shared:/bin/bash\nlate:x:12:12::/opt/shared:/bin/sh\n";
+        assert_eq!(
+            parse_passwd_homes(raw),
+            vec![("ops".to_string(), "/opt/shared".to_string())]
+        );
+        assert!(has_login_shell(""));
+        assert!(has_login_shell("/usr/bin/fish"));
+        assert!(!has_login_shell("/bin/false"));
+        assert!(!has_login_shell("/sbin/nologin"));
+    }
+
+    #[test]
+    fn build_candidates_covers_service_account_homes() {
+        let got = build_candidates(PASSWD, &[]);
+        let pg = got
+            .iter()
+            .find(|c| c.path == "/var/lib/postgresql/.psql_history")
+            .expect("postgres psql history is a candidate");
+        assert_eq!(
+            (pg.user.as_str(), pg.home.as_str(), pg.shell),
+            ("postgres", "/var/lib/postgresql", "psql")
+        );
+        assert!(got
+            .iter()
+            .any(|c| c.path == "/var/www/.bash_history" && c.user == "www-data"));
+        assert!(got
+            .iter()
+            .any(|c| c.path == "/srv/app/.bash_history" && c.user == "app"));
+        assert!(!got
+            .iter()
+            .any(|c| c.path.starts_with("//") || c.path.starts_with("/nonexistent")));
+        assert!(!got.iter().any(|c| c.path.starts_with("relative")));
+    }
+
+    /// Every candidate a passwd home can produce must be inside the
+    /// manifest's fs.read scope, or the agent refuses to read it.
+    #[test]
+    fn manifest_scope_covers_every_standard_history_file() {
+        let manifest = include_str!("../plugin.yaml");
+        let paths: Vec<&str> = manifest
+            .lines()
+            .map(str::trim)
+            .filter_map(|l| l.strip_prefix("- /"))
+            .collect();
+        for (rel, _) in HISTORY_FILES {
+            let glob = format!("**/{rel}");
+            assert!(paths.contains(&glob.as_str()), "fs.read misses /{glob}");
+        }
+        for need in ["etc/passwd", "home", "root"] {
+            assert!(paths.contains(&need), "fs.read misses /{need}");
+        }
+        assert!(
+            !paths.contains(&"etc"),
+            "fs.read should be /etc/passwd, not all of /etc"
+        );
+    }
+
+    fn candidate(home: &str, rel: &str) -> HistoryFile {
+        HistoryFile {
+            path: format!("{home}/{rel}"),
+            user: "postgres".to_string(),
+            home: home.to_string(),
+            shell: "bash",
+        }
+    }
+
+    #[test]
+    fn read_errors_are_reported_once_per_home_and_missing_files_are_not() {
+        let mut notes = PageNotes::default();
+        let home = "/var/lib/postgresql";
+        let bash = candidate(home, ".bash_history");
+        notes.read_failed(
+            &bash,
+            "open: open /var/lib/postgresql/.bash_history: no such file or directory",
+        );
+        assert!(notes.errors.is_empty());
+        notes.read_failed(
+            &bash,
+            "open: open /var/lib/postgresql/.bash_history: permission denied",
+        );
+        notes.read_failed(
+            &candidate(home, ".psql_history"),
+            "open: open x: permission denied",
+        );
+        assert_eq!(
+            notes.errors,
+            vec![
+                "/var/lib/postgresql (user postgres): permission denied, history not collected"
+                    .to_string()
+            ]
+        );
+        notes.read_failed(
+            &candidate("/srv/app", ".bash_history"),
+            "capability_denied: path_not_in_allowlist",
+        );
+        assert_eq!(
+            notes.errors[1],
+            "/srv/app/.bash_history: outside the plugin's read scope (a symlink out of it?), not read"
+        );
+        notes.read_failed(
+            &candidate("/root", ".zsh_history"),
+            "file_too_large: size=9 max=4",
+        );
+        assert_eq!(
+            notes.errors[2],
+            "/root/.zsh_history: file_too_large: size=9 max=4"
+        );
+        for i in 0..40 {
+            notes.read_failed(
+                &candidate(&format!("/h{i}"), ".x"),
+                "open: permission denied",
+            );
+        }
+        assert_eq!(notes.errors.len(), MAX_ERRORS);
     }
 }

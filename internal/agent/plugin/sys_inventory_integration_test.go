@@ -4,8 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
 	"runtime"
+	"slices"
+	"strconv"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -21,7 +28,41 @@ func installStagedInventoryPlugin(
 	version := stagedVersion(t, pluginID)
 	wasm := stagedWasmBytes(t, pluginID, version, entry)
 	manifestBytes := stagedManifestBytes(t, pluginID, version)
+	return installInventoryPluginBytes(t, pluginID, version, entry, wasm, manifestBytes, caps)
+}
 
+// installSourceInventoryPlugin installs the collector built from
+// examples/plugins/system/<crate> (wasm32 release build, honouring
+// CARGO_TARGET_DIR) with its source manifest, so a change is tested
+// before it is staged. Skipped when that build is absent, like
+// sourceSysFilesRead; `task test -- go` builds it first.
+func installSourceInventoryPlugin(t *testing.T, crate, pluginID, entry string) *plugin.Registry {
+	t.Helper()
+	src := filepath.Join("..", "..", "..", "examples", "plugins", "system", crate)
+	targetDir := filepath.Join(src, "target")
+	if d := os.Getenv("CARGO_TARGET_DIR"); d != "" {
+		targetDir = d
+	}
+	wasm, err := os.ReadFile(filepath.Join(targetDir, "wasm32-unknown-unknown", "release", entry))
+	if err != nil {
+		t.Skipf("%s not built (%v) — run `cargo build --release --target wasm32-unknown-unknown` in %s", entry, err, src)
+	}
+	manifest, err := os.ReadFile(filepath.Join(src, "plugin.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`(?m)^version:\s*(\S+)`).FindSubmatch(manifest)
+	if m == nil {
+		t.Fatal("no version in plugin.yaml")
+	}
+	return installInventoryPluginBytes(t, pluginID, string(m[1]), entry, wasm, manifest,
+		[]plugin.CapabilityID{"fs.read"})
+}
+
+func installInventoryPluginBytes(
+	t *testing.T, pluginID, version, entry string, wasm, manifestBytes []byte, caps []plugin.CapabilityID,
+) *plugin.Registry {
+	t.Helper()
 	pluginRoot := t.TempDir()
 	paths := plugin.NewPaths(pluginRoot)
 	sk, pk, err := plugin.GenerateKeyPair()
@@ -207,4 +248,133 @@ func TestSysCommandHistoryLinux_CollectsAndPaginates(t *testing.T) {
 	if total == 0 {
 		t.Fatalf("collect_history returned no entries and did not finish (cursor=%q)", cursor)
 	}
+}
+
+// TestSysEnvLinux_OversizedCmdlineDoesNotStopCollection (#511): a
+// process whose command line alone exceeds a page is kept with the
+// command line cut and noted, and the processes after it are still
+// collected.
+func TestSysEnvLinux_OversizedCmdlineDoesNotStopCollection(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("sys-env-linux reads /proc; linux-only")
+	}
+	const pluginID = "com.platypus.sys-env-linux"
+	reg := installSourceInventoryPlugin(t, "sys-env-linux", pluginID, "sys_env_linux.wasm")
+
+	// One argument is at most 128 KiB (MAX_ARG_STRLEN), so five make
+	// a 500 KB command line, over the 400 KB page.
+	var args []string
+	for range 5 {
+		args = append(args, strings.Repeat("a", 100_000))
+	}
+	huge := startSleeper(t, args...)
+	after := startSleeper(t, "small")
+	if after.Process.Pid <= huge.Process.Pid {
+		t.Skipf("pids wrapped (%d after %d)", after.Process.Pid, huge.Process.Pid)
+	}
+
+	type process struct {
+		PID              int      `json:"pid"`
+		Cmdline          []string `json:"cmdline"`
+		CmdlineTruncated bool     `json:"cmdline_truncated"`
+	}
+	type page struct {
+		Processes    []process `json:"processes"`
+		NextAfterPID int       `json:"next_after_pid"`
+		Done         bool      `json:"done"`
+		Truncated    bool      `json:"truncated"`
+		Errors       []string  `json:"errors"`
+	}
+	var cut, later *process
+	var notes []string
+	afterPID := 0
+	for pages := 0; pages < 64; pages++ {
+		var pg page
+		invokePluginJSON(t, reg, pluginID, "collect_env", map[string]any{
+			"after_pid": afterPID, "max_items": 256, "max_bytes": 400000,
+		}, &pg)
+		notes = append(notes, pg.Errors...)
+		for i := range pg.Processes {
+			switch pg.Processes[i].PID {
+			case huge.Process.Pid:
+				cut = &pg.Processes[i]
+			case after.Process.Pid:
+				later = &pg.Processes[i]
+			}
+		}
+		if pg.Done {
+			break
+		}
+		if pg.NextAfterPID <= afterPID {
+			t.Fatalf("pagination did not advance: after=%d next=%d", afterPID, pg.NextAfterPID)
+		}
+		afterPID = pg.NextAfterPID
+	}
+	if cut == nil || later == nil {
+		t.Fatalf("missing processes: oversized found=%v, later found=%v", cut != nil, later != nil)
+	}
+	if !cut.CmdlineTruncated || len(cut.Cmdline) == 0 || len(strings.Join(cut.Cmdline, " ")) >= 500_000 {
+		t.Fatalf("oversized process not cut: truncated=%v, %d args", cut.CmdlineTruncated, len(cut.Cmdline))
+	}
+	if later.CmdlineTruncated {
+		t.Fatalf("later process marked truncated: %+v", later)
+	}
+	want := "pid " + strconv.Itoa(huge.Process.Pid) + ": command line cut from "
+	if !slices.ContainsFunc(notes, func(n string) bool { return strings.HasPrefix(n, want) }) {
+		t.Fatalf("no note for the cut process in %q", notes)
+	}
+}
+
+// startSleeper starts a shell that idles with args as its positional
+// parameters, so they stay in its /proc/<pid>/cmdline.
+func startSleeper(t *testing.T, args ...string) *exec.Cmd {
+	t.Helper()
+	cmd := exec.Command("sh", append([]string{"-c", "while :; do sleep 1; done", "sleeper"}, args...)...)
+	if err := cmd.Start(); err != nil {
+		t.Skipf("start sleep: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+	})
+	// Let exec finish so /proc/<pid>/cmdline is the new one.
+	time.Sleep(50 * time.Millisecond)
+	return cmd
+}
+
+// TestSysCommandHistoryLinux_SourceManifestInstallsAndCollects: the
+// source manifest, with its history-name globs (#512), passes install
+// validation, and a whole collection finishes with errors as a list.
+func TestSysCommandHistoryLinux_SourceManifestInstallsAndCollects(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("sys-command-history-linux reads Linux homes; linux-only")
+	}
+	const pluginID = "com.platypus.sys-command-history-linux"
+	reg := installSourceInventoryPlugin(t, "sys-command-history-linux", pluginID, "sys_command_history_linux.wasm")
+	cursor := ""
+	for pages := 0; pages < 200; pages++ {
+		var pg struct {
+			NextCursor string   `json:"next_cursor"`
+			Done       bool     `json:"done"`
+			Errors     []string `json:"errors"`
+		}
+		invokePluginJSON(t, reg, pluginID, "collect_history",
+			map[string]any{"cursor": cursor, "max_entries": 500, "max_bytes": 400000}, &pg)
+		if pg.Errors == nil {
+			t.Fatal("errors missing from the page")
+		}
+		for _, e := range pg.Errors {
+			if strings.HasPrefix(e, "/etc/passwd") {
+				t.Fatalf("/etc/passwd not readable under the new scope: %s", e)
+			}
+		}
+		if pg.Done {
+			return
+		}
+		if pg.NextCursor == "" || pg.NextCursor == cursor {
+			t.Fatalf("cursor did not advance: %q -> %q", cursor, pg.NextCursor)
+		}
+		cursor = pg.NextCursor
+	}
+	t.Fatal("collection did not finish in 200 pages")
 }

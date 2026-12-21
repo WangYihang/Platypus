@@ -42,6 +42,9 @@ type InventoryKindStatus struct {
 	LastError           string `json:"last_error,omitempty"`
 	LastTrigger         string `json:"last_trigger,omitempty"`
 	ConsecutiveFailures int    `json:"consecutive_failures"`
+	// Warnings: what the last successful collection could not cover,
+	// e.g. a home whose history it was denied (#512).
+	Warnings []string `json:"warnings,omitempty"`
 	// NextRunUnix is when the scheduler next collects this kind while
 	// the host stays online; 0 when it is not scheduled (scheduling
 	// off, kind off by policy, collector held back).
@@ -111,6 +114,7 @@ func kindStatus(
 	if st != nil {
 		ks.LastAttemptUnix, ks.LastSuccessUnix = st.LastAttemptUnix, st.LastSuccessUnix
 		ks.LastError, ks.LastTrigger, ks.ConsecutiveFailures = st.LastError, st.LastTrigger, st.ConsecutiveFailures
+		ks.Warnings = st.LastWarnings
 	}
 	if ks.AutoCollect && interval > 0 {
 		ks.NextRunUnix = max(inventory.NextRun(st, host.ID, kind, interval), nowUnix)

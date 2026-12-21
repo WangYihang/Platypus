@@ -30,7 +30,7 @@ roles apply, and every call is recorded in the activity log.
 | `list_command_history` | A host's command history, newest first, filter by `user`, `shell`, `query`; paginated, 50 a page, at most 200. Commands masked under the host's policy, cut at 1 KiB (`truncated`). | `inventory:history` |
 | `search_command_history` | Command history over every host of a project, also by time; paginated, 100 a page, at most 200. As above. | `inventory:history` |
 | `refresh_host_environment` | Collects the environment now; answers with the same summary as `get_host_environment_summary`. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
-| `refresh_command_history` | Collects the command history now; answers with the number of entries recorded. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
+| `refresh_command_history` | Collects the command history now; answers with the number of entries recorded and `warnings`, what it could not read. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
 
 Hosts are named by host id or by hostname. A hostname must be unique
 among the hosts you can see; when it is not, the tool answers with the

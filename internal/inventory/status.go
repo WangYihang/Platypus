@@ -24,18 +24,20 @@ func RefreshEnvironment(
 	ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host, trigger string,
 ) (*Snapshot, error) {
 	snap, err := CollectEnvironment(ctx, svc, db, host)
-	recordAttempt(db, host, storage.InventoryKindEnv, trigger, err)
+	// The snapshot carries its own notes (Snapshot.Errors).
+	recordAttempt(db, host, storage.InventoryKindEnv, trigger, err, nil)
 	return snap, err
 }
 
 // RefreshCommandHistory collects the host's command history and
-// records the attempt in host_inventory_status (#461).
+// records the attempt, with the collector's warnings, in
+// host_inventory_status (#461, #512).
 func RefreshCommandHistory(
 	ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host, trigger string,
-) (int, error) {
-	n, err := CollectCommandHistory(ctx, svc, db, host)
-	recordAttempt(db, host, storage.InventoryKindHistory, trigger, err)
-	return n, err
+) (HistoryCollection, error) {
+	res, err := CollectCommandHistoryResult(ctx, svc, db, host)
+	recordAttempt(db, host, storage.InventoryKindHistory, trigger, err, res.Warnings)
+	return res, err
 }
 
 // Refresh collects one kind; see RefreshEnvironment and
@@ -60,7 +62,7 @@ func Offline(err error) bool {
 
 // recordAttempt stores the outcome. It uses its own context so a
 // collection cancelled by its deadline is still recorded as failed.
-func recordAttempt(db *storage.DB, host *storage.Host, kind, trigger string, err error) {
+func recordAttempt(db *storage.DB, host *storage.Host, kind, trigger string, err error, warnings []string) {
 	if host == nil || Offline(err) {
 		return
 	}
@@ -71,7 +73,7 @@ func recordAttempt(db *storage.DB, host *storage.Host, kind, trigger string, err
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if rerr := db.InventoryStatuses().Record(ctx, host.ID, host.ProjectID, kind, trigger,
-		time.Now().UTC().Unix(), msg); rerr != nil {
+		time.Now().UTC().Unix(), msg, warnings); rerr != nil {
 		log.L.Warn("host inventory: record status failed", "host_id", host.ID, "kind", kind, "error", rerr.Error())
 	}
 }

@@ -109,11 +109,15 @@ makes progress. `fit_process_item` in `sys-env-linux` does the same for
 a process: it keeps the metadata and drops variables (in sorted order)
 until the item fits, and records how many it dropped.
 
-Make sure a page always advances. A collector that can return an empty,
-not-done page at the same position (as `collect_env` does when one
-process's metadata alone exceeds the budget) relies on the caller to
-notice; prefer shrinking or skipping the item, as `collect_history`
-does.
+Make sure a page always advances: an item that does not fit an empty
+page must be shrunk or skipped, never left for the next page, or the
+caller asks for the same position forever. `collect_env`
+(`place_process`) cuts the command line of a process whose metadata
+alone exceeds the page, leaving the environment at least half of the
+room, and sets `cmdline_truncated`; one that still does not fit is
+skipped. Both are named in the page's `errors`, and `next_after_pid`
+moves past them (#511). Mark a shrunk item and say what was dropped,
+so the result is never silently incomplete.
 
 ## The caller's loop
 
@@ -153,14 +157,28 @@ drop the last two filters to see it.
 ## Capabilities and `fs.read` scope
 
 Declare the narrowest paths that hold your data. The environment
-collector asks for `/proc`, `/etc`, `/home` and `/root`; the history
-collector for `/etc`, `/home` and `/root`. The agent resolves symlinks
-before checking the allowlist ([SECURITY.md](SECURITY.md#path-allowlist-semantics-fsread)),
-so a path that leads outside it is refused, and the collector treats
-that like an unreadable file. A user whose home is elsewhere (for
-example `/var/lib/postgresql`) is silently not covered: say so in your
-plugin's documentation, or widen the scope and justify it to the
-operator who grants it.
+collector asks for `/proc`, `/etc`, `/home` and `/root`. The history
+collector asks for `/etc/passwd`, `/home`, `/root` and, for homes
+elsewhere (`/var/lib/postgresql`, `/srv/...`), one glob per standard
+history file name (`/**/.bash_history`, `/**/.psql_history`, ...):
+`*` stays within a path component and `**` crosses them, so those
+homes give the plugin their history files and nothing else, rather than
+all of `/var/lib` (#512). The agent resolves symlinks before checking
+the allowlist ([SECURITY.md](SECURITY.md#path-allowlist-semantics-fsread)),
+so a path that leads outside it is refused. Report what you could not
+read instead of treating it like a missing file: the history collector
+puts a note in the page's `errors` for a home it was denied, a file
+that resolves outside its scope and a file over the read limit (only a
+file that does not exist is silent), and the server shows them as the
+status's `warnings`.
+
+The path scope is part of the manifest, not of the operator's grant
+(which names capabilities such as `fs.read`), so a new version with
+wider paths applies once installed. For a system plugin the server
+installs it on every agent after a server upgrade, with no new
+confirmation; say so in the changelog. Narrow paths where you can: the
+history collector reads only `/etc/passwd`, so it no longer asks for
+all of `/etc`.
 
 `host_fs_readlink` checks the link path, not its target, which is how
 `sys-env-linux` reads `/proc/<pid>/exe` and `/proc/<pid>/cwd` without

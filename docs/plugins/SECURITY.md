@@ -114,6 +114,11 @@ path P is allowed iff:
   `/etc/nginx`.
 - The plugin can pass either the symlink path or the resolved path —
   same allowlist check applies.
+- An entry with `*`, `**` or `?` is a glob matched against the
+  resolved path: `*` and `?` stay within one path component, `**`
+  crosses them. `/**/.bash_history` allows every file of that name and
+  nothing else (the history collector uses one such entry per history
+  file name).
 
 Symlink follow-through is the subtle one. A plugin manifest with
 `fs.read.paths: [/etc/nginx]` and an operator-installed

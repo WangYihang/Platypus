@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -75,11 +76,17 @@ const (
 	envMaxProcesses   = 4096
 	envMaxFiles       = 2048
 	envMaxPayloadByte = 16 << 20 // 16 MiB snapshot cap
+	// envMaxErrors bounds Snapshot.Errors, the collectors' notes on
+	// processes they cut or skipped (#511).
+	envMaxErrors = 50
 
 	historyPageMaxEntries = 500
 	historyPageMaxBytes   = 400_000
 	historyMaxPages       = 200
 	historyMaxEntries     = 50_000
+	// historyMaxWarnings bounds the notes kept from one collection
+	// (homes and files the collector could not read, #512).
+	historyMaxWarnings = 20
 )
 
 // ErrNoAgent: the host has no registered agent to collect from.
@@ -96,17 +103,22 @@ type envProcessPage struct {
 	Done         bool         `json:"done"`
 	Truncated    bool         `json:"truncated"`
 	AgentPID     int          `json:"agent_pid"`
+	// Errors notes the processes the page cut or skipped (#511).
+	Errors []string `json:"errors,omitempty"`
 }
 
 // EnvProcess is one process's environment as the plugin reports it.
 type EnvProcess struct {
-	PID                  int               `json:"pid"`
-	PPID                 int               `json:"ppid"`
-	UID                  int               `json:"uid"`
-	GID                  int               `json:"gid"`
-	User                 string            `json:"user"`
-	Name                 string            `json:"name"`
-	Cmdline              []string          `json:"cmdline"`
+	PID     int      `json:"pid"`
+	PPID    int      `json:"ppid"`
+	UID     int      `json:"uid"`
+	GID     int      `json:"gid"`
+	User    string   `json:"user"`
+	Name    string   `json:"name"`
+	Cmdline []string `json:"cmdline"`
+	// CmdlineTruncated: the command line alone did not fit a
+	// collection page and was cut (#511).
+	CmdlineTruncated     bool              `json:"cmdline_truncated,omitempty"`
 	Executable           string            `json:"executable"`
 	Cwd                  string            `json:"cwd"`
 	StartedAtUnix        int64             `json:"started_at_unix"`
@@ -236,6 +248,7 @@ func (s *envCollectState) addProcessPage(pg *envProcessPage) {
 	if pg.Truncated {
 		s.snapshot.Truncated = true
 	}
+	s.snapshot.Errors = appendNotes(s.snapshot.Errors, pg.Errors, envMaxErrors)
 	if room := envMaxProcesses - len(s.snapshot.Processes); room > 0 {
 		n := len(pg.Processes)
 		if n > room {
@@ -246,6 +259,19 @@ func (s *envCollectState) addProcessPage(pg *envProcessPage) {
 	} else if len(pg.Processes) > 0 {
 		s.snapshot.Truncated = true
 	}
+}
+
+// appendNotes adds the notes not already in dst, up to max in all.
+func appendNotes(dst, notes []string, max int) []string {
+	for _, n := range notes {
+		if len(dst) >= max {
+			break
+		}
+		if n != "" && !slices.Contains(dst, n) {
+			dst = append(dst, n)
+		}
+	}
+	return dst
 }
 
 func (s *envCollectState) addFilePage(pg *envFilePage) {
@@ -458,13 +484,31 @@ func historyRequestEntries(pg *historyPage) []*storage.CommandHistoryEntry {
 func CollectCommandHistory(
 	ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host,
 ) (int, error) {
+	res, err := CollectCommandHistoryResult(ctx, svc, db, host)
+	return res.Recorded, err
+}
+
+// HistoryCollection is the outcome of one history collection.
+type HistoryCollection struct {
+	// Recorded is the number of entries written.
+	Recorded int
+	// Warnings are the collector's notes on what it could not read,
+	// e.g. a home it was denied (#512); at most historyMaxWarnings.
+	Warnings []string
+}
+
+// CollectCommandHistoryResult is CollectCommandHistory with the
+// collector's warnings.
+func CollectCommandHistoryResult(
+	ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host,
+) (HistoryCollection, error) {
+	var res HistoryCollection
 	if host == nil || host.AgentID == "" {
-		return 0, ErrNoAgent
+		return res, ErrNoAgent
 	}
 	nowUnix := time.Now().UTC().Unix()
 	pluginID := HistoryPluginFor(host.OS)
 	cursor := ""
-	total := 0
 	for page := 0; page < historyMaxPages; page++ {
 		var pg historyPage
 		req := map[string]any{
@@ -474,27 +518,28 @@ func CollectCommandHistory(
 		}
 		if err := CallPluginJSON(ctx, svc, host.AgentID, pluginID,
 			historyMethod, req, &pg); err != nil {
-			return total, err
+			return res, err
 		}
+		res.Warnings = appendNotes(res.Warnings, pg.Errors, historyMaxWarnings)
 		entries := historyRequestEntries(&pg)
 		n, err := db.CommandHistory().UpsertEntries(ctx, host.ID, host.ProjectID, entries, nowUnix)
 		if err != nil {
-			return total, err
+			return res, err
 		}
-		total += n
+		res.Recorded += n
 		if pg.Done {
-			return total, nil
+			return res, nil
 		}
 		if pg.NextCursor == "" || pg.NextCursor == cursor ||
-			total >= historyMaxEntries {
+			res.Recorded >= historyMaxEntries {
 			log.L.Warn("host inventory: history collection stopped early",
 				"host_id", host.ID, "agent_id", host.AgentID,
-				"entries", total, "truncated", pg.Truncated)
-			return total, nil
+				"entries", res.Recorded, "truncated", pg.Truncated)
+			return res, nil
 		}
 		cursor = pg.NextCursor
 	}
 	log.L.Warn("host inventory: history collection hit page cap",
-		"host_id", host.ID, "agent_id", host.AgentID, "entries", total)
-	return total, nil
+		"host_id", host.ID, "agent_id", host.AgentID, "entries", res.Recorded)
+	return res, nil
 }

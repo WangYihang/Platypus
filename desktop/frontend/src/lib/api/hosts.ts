@@ -390,6 +390,8 @@ export interface HostEnvProcess {
     user?: string;
     name?: string;
     cmdline?: string[];
+    /** The collector cut the command line to fit a page (#511). */
+    cmdline_truncated?: boolean;
     executable?: string;
     cwd?: string;
     started_at_unix?: number;
@@ -528,6 +530,8 @@ export interface InventoryKindStatus {
     last_error?: string;
     last_trigger?: "connect" | "manual" | "schedule";
     consecutive_failures: number;
+    /** What the last successful collection could not read, e.g. a home it was denied (#512). */
+    warnings?: string[];
     /** Next scheduled collection while the host is online; 0 when not scheduled. */
     next_run_unix: number;
     /** The system plugin that collects this kind. */
@@ -636,8 +640,8 @@ export async function listHostCommandHistory(
 export async function refreshHostCommandHistory(
     pid: string,
     hid: string,
-): Promise<{ recorded: number }> {
-    return authJSON<{ recorded: number }>(
+): Promise<{ recorded: number; warnings?: string[] }> {
+    return authJSON<{ recorded: number; warnings?: string[] }>(
         `/api/v1/projects/${pid}/hosts/${hid}/command-history/refresh`,
         { method: "POST" },
     );

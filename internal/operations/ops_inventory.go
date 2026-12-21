@@ -93,6 +93,9 @@ func (r *RefreshRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
 // RefreshHistoryResult counts the history entries a collection wrote.
 type RefreshHistoryResult struct {
 	Recorded int `json:"recorded"`
+	// Warnings: what the collection could not read, e.g. a home it was
+	// denied (#512). Also in the status's warnings.
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 func (s *Service) registerInventory() {
@@ -347,12 +350,15 @@ func (s *Service) refreshCommandHistory(ctx context.Context, c *Call, _ *Refresh
 	}
 	cctx, cancel := context.WithTimeout(ctx, inventory.Timeout)
 	defer cancel()
-	n, err := inventory.RefreshCommandHistory(cctx, s.links, s.db, c.Host, storage.InventoryTriggerManual)
+	res, err := inventory.RefreshCommandHistory(cctx, s.links, s.db, c.Host, storage.InventoryTriggerManual)
 	if err != nil {
 		return nil, s.collectFailure(ctx, c, storage.InventoryKindHistory, err)
 	}
-	c.setMeta("recorded", n)
-	return &RefreshHistoryResult{Recorded: n}, nil
+	c.setMeta("recorded", res.Recorded)
+	if len(res.Warnings) > 0 {
+		c.setMeta("warnings", len(res.Warnings))
+	}
+	return &RefreshHistoryResult{Recorded: res.Recorded, Warnings: res.Warnings}, nil
 }
 
 // --- policy ---

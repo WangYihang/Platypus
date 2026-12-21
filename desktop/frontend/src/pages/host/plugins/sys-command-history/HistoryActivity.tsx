@@ -134,7 +134,10 @@ export default function HistoryActivity({ projectID, active }: PluginUIProps) {
             void queryClient.invalidateQueries({
                 queryKey: ["hostCommandHistory", projectID, hostID],
             });
-            toast.success(`Recorded ${res.recorded} history entries`);
+            const skipped = res.warnings?.length
+                ? `; ${res.warnings.length} not collected, see the status`
+                : "";
+            toast.success(`Recorded ${res.recorded} history entries${skipped}`);
         },
         onError: (e) => toast.error(humanizeError(e)),
         onSettled: () =>

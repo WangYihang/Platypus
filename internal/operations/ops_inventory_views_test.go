@@ -249,3 +249,19 @@ func TestCommandHistoryBounded(t *testing.T) {
 		t.Fatalf("search last page: %d entries, next %q, %v", len(sr.Entries), sr.NextCursor, err)
 	}
 }
+
+// TestProcessSummaryKeepsCollectorCut: a command line the collector
+// cut to fit a page (#511) reads as truncated for every caller, REST
+// included, which gets whole command lines otherwise.
+func TestProcessSummaryKeepsCollectorCut(t *testing.T) {
+	p := inventory.EnvProcess{PID: 2, Name: "sleep", Cmdline: []string{"sleep", "aaa"}, CmdlineTruncated: true}
+	for _, bounded := range []bool{false, true} {
+		if s := processSummary(p, bounded); !s.CmdlineTruncated || s.Cmdline != "sleep aaa" {
+			t.Fatalf("bounded=%v: %+v", bounded, s)
+		}
+	}
+	p.CmdlineTruncated = false
+	if s := processSummary(p, false); s.CmdlineTruncated {
+		t.Fatalf("untouched process reads as truncated: %+v", s)
+	}
+}

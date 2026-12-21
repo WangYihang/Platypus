@@ -473,6 +473,13 @@ definitions:
       plugin_id:
         description: PluginID is the system plugin that collects this kind.
         type: string
+      warnings:
+        description: |-
+          Warnings: what the last successful collection could not cover,
+          e.g. a home whose history it was denied (#512).
+        items:
+          type: string
+        type: array
     type: object
   github_com_WangYihang_Platypus_internal_operations.InventoryPolicyView:
     properties:
@@ -563,6 +570,13 @@ definitions:
     properties:
       recorded:
         type: integer
+      warnings:
+        description: |-
+          Warnings: what the collection could not read, e.g. a home it was
+          denied (#512). Also in the status's warnings.
+        items:
+          type: string
+        type: array
     type: object
   github_com_WangYihang_Platypus_internal_operations.SetInventoryPolicyRequest:
     properties:

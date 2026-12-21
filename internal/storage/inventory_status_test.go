@@ -33,7 +33,7 @@ func TestInventoryStatus_RecordSequence(t *testing.T) {
 		{400, "", 400, 0},
 	}
 	for _, st := range steps {
-		if err := repo.Record(ctx, host.ID, proj.ID, storage.InventoryKindEnv, storage.InventoryTriggerSchedule, st.at, st.errMsg); err != nil {
+		if err := repo.Record(ctx, host.ID, proj.ID, storage.InventoryKindEnv, storage.InventoryTriggerSchedule, st.at, st.errMsg, nil); err != nil {
 			t.Fatal(err)
 		}
 		got, _ := repo.ListByHost(ctx, host.ID)
@@ -45,7 +45,7 @@ func TestInventoryStatus_RecordSequence(t *testing.T) {
 	}
 	// A failure first, kinds are independent, long errors are cut.
 	long := strings.Repeat("é", 400)
-	if err := repo.Record(ctx, host.ID, proj.ID, storage.InventoryKindHistory, storage.InventoryTriggerConnect, 50, long); err != nil {
+	if err := repo.Record(ctx, host.ID, proj.ID, storage.InventoryKindHistory, storage.InventoryTriggerConnect, 50, long, nil); err != nil {
 		t.Fatal(err)
 	}
 	got, _ = repo.ListByHost(ctx, host.ID)
@@ -60,6 +60,61 @@ func TestInventoryStatus_RecordSequence(t *testing.T) {
 	if got, _ := repo.ListByHost(ctx, host.ID); len(got) != 0 {
 		t.Fatalf("status rows survived host delete: %v", got)
 	}
+}
+
+// TestInventoryStatus_Warnings: a success replaces the warnings, a
+// failure keeps those of the last success, and they are bounded.
+func TestInventoryStatus_Warnings(t *testing.T) {
+	db := newTestDB(t)
+	ctx := context.Background()
+	admin := seedUser(t, db, "admin", user.RoleAdmin)
+	proj := seedProject(t, db, "prod", "Production", admin)
+	host := seedHostForInventoryTest(t, db, proj, "alpha")
+	repo := db.InventoryStatuses()
+	kind := storage.InventoryKindHistory
+	record := func(at int64, errMsg string, warnings []string) []string {
+		t.Helper()
+		if err := repo.Record(ctx, host.ID, proj.ID, kind, storage.InventoryTriggerManual, at, errMsg, warnings); err != nil {
+			t.Fatal(err)
+		}
+		got, err := repo.ListByHost(ctx, host.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got[kind].LastWarnings
+	}
+
+	first := []string{"/var/lib/postgresql (user postgres): permission denied", "two\nlines", " ", "/srv/x: too large"}
+	want := []string{first[0], "two lines", first[3]}
+	if got := record(100, "", first); !equalStrings(got, want) {
+		t.Fatalf("after success: %q, want %q", got, want)
+	}
+	if got := record(200, "boom", []string{"partial"}); !equalStrings(got, want) {
+		t.Fatalf("a failure replaced the warnings: %q", got)
+	}
+	if got := record(300, "", nil); got != nil {
+		t.Fatalf("a clean success kept warnings: %q", got)
+	}
+	many := make([]string, 30)
+	for i := range many {
+		many[i] = strings.Repeat("w", 600)
+	}
+	got := record(400, "", many)
+	if len(got) != 20 || len(got[0]) != 512 {
+		t.Fatalf("warnings not bounded: %d, first %d bytes", len(got), len(got[0]))
+	}
+}
+
+func equalStrings(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
 }
 
 func TestInventoryPolicy_CollectSwitches(t *testing.T) {

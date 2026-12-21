@@ -138,6 +138,38 @@ describe("<HistoryActivity>", () => {
         ).toBeInTheDocument();
     });
 
+    it("lists what the last collection could not read", async () => {
+        vi.mocked(listHostCommandHistory).mockResolvedValue({
+            entries: [],
+            total: 0,
+            limit: 1000,
+            offset: 0,
+        });
+        const now = Math.floor(Date.now() / 1000);
+        vi.mocked(getInventoryStatus).mockResolvedValue({
+            host_id: "hid-1",
+            online: true,
+            schedule_interval_seconds: 86400,
+            policy_mode: "full",
+            kinds: [
+                {
+                    kind: "command_history",
+                    auto_collect: true,
+                    last_attempt_unix: now - 60,
+                    last_success_unix: now - 60,
+                    consecutive_failures: 0,
+                    next_run_unix: now + 600,
+                    warnings: [
+                        "/var/lib/postgresql (user postgres): permission denied, history not collected",
+                    ],
+                },
+            ],
+        });
+        renderActivity();
+        const box = await screen.findByLabelText("Not collected");
+        expect(box).toHaveTextContent("/var/lib/postgresql (user postgres): permission denied");
+    });
+
     it("explains a collector held back from an old agent", async () => {
         vi.mocked(listHostCommandHistory).mockResolvedValue({
             entries: [],

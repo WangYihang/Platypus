@@ -1,7 +1,7 @@
 api_version: 1
 id: com.platypus.sys-env-linux
 name: Environment variables (linux)
-version: 1.0.0
+version: 1.1.0
 author:
   name: Platypus
   email: dev@example.com
@@ -18,7 +18,10 @@ description: |
   processes by after_pid and collect_env_files pages the file list by
   offset. Each page carries multiple items until its byte budget is
   spent; a single oversized environment is truncated with the omitted
-  variable count. No variable names or values are redacted.
+  variable count. A process whose command line alone does not fit an
+  empty page has it cut (cmdline_truncated), or is skipped if even that
+  is not enough, and the page's errors say so; the next page carries on
+  after it. No variable names or values are redacted.
 
 runtime:
   type: wasm

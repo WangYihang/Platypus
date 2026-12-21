@@ -293,3 +293,66 @@ func TestProcPath(t *testing.T) {
 		}
 	}
 }
+
+// TestCheckFSReadPath_HistoryCollectorScope pins what the command
+// history collector's manifest (#512) lets it read in a home outside
+// /home and /root: its history files, nothing else, and not through a
+// symlink out of the scope.
+func TestCheckFSReadPath_HistoryCollectorScope(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "examples", "plugins", "system",
+		"sys-command-history-linux", "plugin.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := ParseManifest(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	home := filepath.Join(t.TempDir(), "var", "lib", "postgresql")
+	if err := os.MkdirAll(filepath.Join(home, ".local", "share", "fish"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if resolved, err := filepath.EvalSymlinks(home); err == nil {
+		home = resolved
+	}
+	files := map[string]bool{
+		".bash_history":                  true,
+		".psql_history":                  true,
+		".local/share/fish/fish_history": true,
+		".bashrc":                        false,
+		".pgpass":                        false,
+		"notes.bash_history.bak":         false,
+	}
+	for rel := range files {
+		if err := os.WriteFile(filepath.Join(home, rel), []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	secret := filepath.Join(filepath.Dir(home), "secret")
+	if err := os.WriteFile(secret, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(home, ".zsh_history")
+	if err := os.Symlink(secret, link); err != nil {
+		t.Fatal(err)
+	}
+	pctx := &pluginCtx{manifest: m}
+	for rel, ok := range files {
+		_, err := pctx.checkFSReadPath(filepath.Join(home, rel))
+		if ok && err != nil {
+			t.Errorf("%s denied: %v", rel, err)
+		}
+		if !ok && err == nil {
+			t.Errorf("%s allowed", rel)
+		}
+	}
+	if _, err := pctx.checkFSReadPath(link); err == nil {
+		t.Error("a history name symlinked out of the scope was allowed")
+	}
+	if _, err := pctx.checkFSReadPath(home); err == nil {
+		t.Error("the home directory itself (listing) was allowed")
+	}
+	if _, err := pctx.checkFSReadPath("/etc/shadow"); err == nil {
+		t.Error("/etc/shadow allowed; the scope should be /etc/passwd only")
+	}
+}

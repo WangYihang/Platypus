@@ -138,6 +138,29 @@ function VariablesTable({
     );
 }
 
+const noteStyle = { marginTop: space[3], color: palette.warning, fontSize: 12 };
+
+// ProcessNotes says what the collector could not read or had to cut
+// for one process (#511).
+function ProcessNotes({ proc }: { proc: HostEnvProcess }) {
+    const omitted = proc.omitted_variables ? ` (${proc.omitted_variables} variables omitted)` : "";
+    return (
+        <>
+            {proc.environment_error && (
+                <div style={noteStyle}>Environment unreadable: {proc.environment_error}</div>
+            )}
+            {proc.cmdline_truncated && (
+                <div style={noteStyle}>Command line cut to fit the collection page.</div>
+            )}
+            {proc.environment_truncated && (
+                <div style={noteStyle}>
+                    Environment truncated to fit the collection page{omitted}.
+                </div>
+            )}
+        </>
+    );
+}
+
 function ProcessDetail({
     proc,
     query,
@@ -197,32 +220,7 @@ function ProcessDetail({
                     },
                 ]}
             />
-            {proc.environment_error && (
-                <div
-                    style={{
-                        marginTop: space[3],
-                        color: palette.warning,
-                        fontSize: 12,
-                    }}
-                >
-                    Environment unreadable: {proc.environment_error}
-                </div>
-            )}
-            {proc.environment_truncated && (
-                <div
-                    style={{
-                        marginTop: space[3],
-                        color: palette.warning,
-                        fontSize: 12,
-                    }}
-                >
-                    Environment truncated to fit the collection page
-                    {proc.omitted_variables
-                        ? ` (${proc.omitted_variables} variables omitted)`
-                        : ""}
-                    .
-                </div>
-            )}
+            <ProcessNotes proc={proc} />
             <div style={{ marginTop: space[3] }}>
                 <VariablesTable vars={proc.environment} query={query} />
             </div>

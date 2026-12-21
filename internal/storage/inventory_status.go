@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -24,6 +25,10 @@ const (
 // inventoryErrorMax bounds the stored error text.
 const inventoryErrorMax = 512
 
+// inventoryWarningsMax bounds the stored warnings: at most this many,
+// each cut at inventoryErrorMax bytes.
+const inventoryWarningsMax = 20
+
 // InventoryStatus is the outcome of the last collection attempt of
 // one kind on one host.
 type InventoryStatus struct {
@@ -35,6 +40,9 @@ type InventoryStatus struct {
 	LastError           string
 	LastTrigger         string
 	ConsecutiveFailures int
+	// LastWarnings is what the last successful collection could not
+	// cover, e.g. a home whose history it was not allowed to read.
+	LastWarnings []string
 }
 
 // InventoryStatuses returns the repo handle.
@@ -48,15 +56,16 @@ type InventoryStatusRepo struct {
 }
 
 // Record stores one attempt: errMsg "" is a success (resets the
-// failure count), anything else a failure (increments it and keeps
-// the last success time).
+// failure count and replaces the warnings), anything else a failure
+// (increments it and keeps the last success time and its warnings).
 func (r *InventoryStatusRepo) Record(
-	ctx context.Context, hostID, projectID, kind, trigger string, atUnix int64, errMsg string,
+	ctx context.Context, hostID, projectID, kind, trigger string, atUnix int64, errMsg string, warnings []string,
 ) error {
 	if hostID == "" || kind == "" {
 		return errors.New("host_inventory_status: host_id + kind required")
 	}
 	errMsg = truncateUTF8(errMsg, inventoryErrorMax)
+	warn := encodeWarnings(warnings)
 	success, failures := atUnix, 0
 	if errMsg != "" {
 		success, failures = 0, 1
@@ -64,8 +73,8 @@ func (r *InventoryStatusRepo) Record(
 	_, err := r.db.ExecContext(ctx, `
 		INSERT INTO host_inventory_status (
 			host_id, kind, project_id, last_attempt_unix, last_success_unix,
-			last_error, last_trigger, consecutive_failures
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+			last_error, last_trigger, consecutive_failures, last_warnings
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(host_id, kind) DO UPDATE SET
 			project_id           = excluded.project_id,
 			last_attempt_unix    = excluded.last_attempt_unix,
@@ -76,8 +85,11 @@ func (r *InventoryStatusRepo) Record(
 			last_trigger         = excluded.last_trigger,
 			consecutive_failures = CASE WHEN excluded.last_error = ''
 			                            THEN 0
-			                            ELSE host_inventory_status.consecutive_failures + 1 END`,
-		hostID, kind, projectID, atUnix, success, errMsg, trigger, failures)
+			                            ELSE host_inventory_status.consecutive_failures + 1 END,
+			last_warnings        = CASE WHEN excluded.last_error = ''
+			                            THEN excluded.last_warnings
+			                            ELSE host_inventory_status.last_warnings END`,
+		hostID, kind, projectID, atUnix, success, errMsg, trigger, failures, warn)
 	if err != nil {
 		return fmt.Errorf("host_inventory_status: record: %w", err)
 	}
@@ -88,7 +100,7 @@ func (r *InventoryStatusRepo) Record(
 func (r *InventoryStatusRepo) ListByHost(ctx context.Context, hostID string) (map[string]*InventoryStatus, error) {
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT host_id, kind, project_id, last_attempt_unix, last_success_unix,
-		       last_error, last_trigger, consecutive_failures
+		       last_error, last_trigger, consecutive_failures, last_warnings
 		  FROM host_inventory_status
 		 WHERE host_id = ?`, hostID)
 	if err != nil {
@@ -98,13 +110,38 @@ func (r *InventoryStatusRepo) ListByHost(ctx context.Context, hostID string) (ma
 	out := map[string]*InventoryStatus{}
 	for rows.Next() {
 		var s InventoryStatus
+		var warn string
 		if err := rows.Scan(&s.HostID, &s.Kind, &s.ProjectID, &s.LastAttemptUnix, &s.LastSuccessUnix,
-			&s.LastError, &s.LastTrigger, &s.ConsecutiveFailures); err != nil {
+			&s.LastError, &s.LastTrigger, &s.ConsecutiveFailures, &warn); err != nil {
 			return nil, fmt.Errorf("host_inventory_status: scan: %w", err)
 		}
+		s.LastWarnings = decodeWarnings(warn)
 		out[s.Kind] = &s
 	}
 	return out, rows.Err()
+}
+
+// encodeWarnings stores warnings one per line, bounded.
+func encodeWarnings(warnings []string) string {
+	lines := make([]string, 0, min(len(warnings), inventoryWarningsMax))
+	for _, w := range warnings {
+		w = strings.TrimSpace(strings.ReplaceAll(w, "\n", " "))
+		if w == "" {
+			continue
+		}
+		if len(lines) == inventoryWarningsMax {
+			break
+		}
+		lines = append(lines, truncateUTF8(w, inventoryErrorMax))
+	}
+	return strings.Join(lines, "\n")
+}
+
+func decodeWarnings(s string) []string {
+	if s == "" {
+		return nil
+	}
+	return strings.Split(s, "\n")
 }
 
 func truncateUTF8(s string, max int) string {

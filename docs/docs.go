@@ -3973,6 +3973,13 @@ const docTemplate = `{
                 "plugin_id": {
                     "description": "PluginID is the system plugin that collects this kind.",
                     "type": "string"
+                },
+                "warnings": {
+                    "description": "Warnings: what the last successful collection could not cover,\ne.g. a home whose history it was denied (#512).",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -4099,6 +4106,13 @@ const docTemplate = `{
             "properties": {
                 "recorded": {
                     "type": "integer"
+                },
+                "warnings": {
+                    "description": "Warnings: what the collection could not read, e.g. a home it was\ndenied (#512). Also in the status's warnings.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },

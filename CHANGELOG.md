@@ -190,6 +190,34 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (inventory) One process whose command line alone did not fit a
+  collection page (over ~400 KB) no longer stops environment
+  collection: `sys-env-linux` returned an empty page at the same pid, so
+  the server marked the snapshot truncated and every later process was
+  missing. The process is now kept with its command line cut (new
+  `cmdline_truncated` on the process, shown in the Environment tab) or,
+  if even that does not fit, skipped; the snapshot's `errors` name it
+  and collection carries on after it. `sys-env-linux` 1.1.0. (#511)
+
+- (inventory) Command history is now collected from every home in
+  `/etc/passwd`, not only `/root` and `/home/*`: service accounts such
+  as `postgres` (`/var/lib/postgresql`) or `www-data` (`/var/www`) and
+  homes under `/srv` or `/opt` were skipped without a sign. What cannot
+  be read (a home the agent is denied, a history file that is a symlink
+  out of the scope, a file over the read limit) is listed as *Not
+  collected* in the History tab, and as `warnings` in
+  `GET .../inventory/status` (new column
+  `host_inventory_status.last_warnings`) and in the *Collect now*
+  response. `sys-command-history-linux` 1.1.0. (#512)
+
+  **Permission change:** the plugin's `fs.read` scope changes from
+  `/etc`, `/home`, `/root` to `/etc/passwd`, `/home`, `/root` plus one
+  glob per standard history file name (`/**/.bash_history`,
+  `/**/.psql_history`, …): in a home elsewhere it can read those files
+  and nothing else. The grant (`fs.read`) is unchanged, so the server
+  installs the new version on every agent after the upgrade without a
+  new confirmation. Agents keep 1.0.0 until then.
+
 - (inventory) Under a `masked` policy, process command lines in an
   environment snapshot are now masked for callers without
   `inventory:secrets` too. They used to be masked only for callers who

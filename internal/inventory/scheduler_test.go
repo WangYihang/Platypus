@@ -69,7 +69,7 @@ func TestSchedulerSweep(t *testing.T) {
 			mu.Lock()
 			ran[kind]++
 			mu.Unlock()
-			return db.InventoryStatuses().Record(ctx, h.ID, h.ProjectID, kind, storage.InventoryTriggerSchedule, now.Unix(), "")
+			return db.InventoryStatuses().Record(ctx, h.ID, h.ProjectID, kind, storage.InventoryTriggerSchedule, now.Unix(), "", nil)
 		},
 	}
 	if n := s.Sweep(ctx); n != 2 || ran[storage.InventoryKindEnv] != 1 || ran[storage.InventoryKindHistory] != 1 {

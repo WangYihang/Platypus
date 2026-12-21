@@ -82,6 +82,33 @@ describe("<EnvActivity>", () => {
         expect((await screen.findAllByText("/usr/bin")).length).toBeGreaterThan(0);
     });
 
+    it("says when the collector cut a command line", async () => {
+        const note = "pid 42: command line cut from 500012 to 398000 bytes to fit the collection page";
+        vi.mocked(getHostEnvironment).mockResolvedValue({
+            host_id: "hid-1",
+            project_id: "p1",
+            collected_at_unix: 1700000000,
+            snapshot: {
+                collected_at_unix: 1700000000,
+                truncated: true,
+                errors: [note],
+                processes: [
+                    {
+                        pid: 42,
+                        name: "worker",
+                        cmdline: ["/usr/bin/worker", "aaaa"],
+                        cmdline_truncated: true,
+                        environment: {},
+                    },
+                ],
+                files: [],
+            },
+        });
+        renderActivity();
+        expect(await screen.findByText("Command line cut to fit the collection page.")).toBeInTheDocument();
+        expect(screen.getByText(note)).toBeInTheDocument();
+    });
+
     it("shows an empty state before the first collection", async () => {
         vi.mocked(getHostEnvironment).mockResolvedValue({
             host_id: "hid-1",

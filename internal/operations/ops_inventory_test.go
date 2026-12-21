@@ -301,7 +301,7 @@ func TestInventoryStatusAndCollectSwitches(t *testing.T) {
 	}
 
 	if err := f.db.InventoryStatuses().Record(ctx, f.dbA.ID, "A", storage.InventoryKindEnv,
-		storage.InventoryTriggerSchedule, 1000, "plugin_not_installed"); err != nil {
+		storage.InventoryTriggerSchedule, 1000, "plugin_not_installed", nil); err != nil {
 		t.Fatal(err)
 	}
 	off := false
@@ -322,6 +322,17 @@ func TestInventoryStatusAndCollectSwitches(t *testing.T) {
 	}
 	if hist.AutoCollect || hist.NextRunUnix != 0 {
 		t.Fatalf("history switched off = %+v", hist)
+	}
+	// What the last successful history collection could not read
+	// (#512) is part of its status.
+	warn := []string{"/var/lib/postgresql (user postgres): permission denied, history not collected"}
+	if err := f.db.InventoryStatuses().Record(ctx, f.dbA.ID, "A", storage.InventoryKindHistory,
+		storage.InventoryTriggerManual, 1000, "", warn); err != nil {
+		t.Fatal(err)
+	}
+	res, _ = f.svc.GetInventoryStatus.Do(ctx, admin, &InventoryStatusRequest{HostTarget: target})
+	if got := res.Kinds[1].Warnings; len(got) != 1 || got[0] != warn[0] || res.Kinds[0].Warnings != nil {
+		t.Fatalf("warnings = env %q, history %q", res.Kinds[0].Warnings, got)
 	}
 	// Scheduling off: nothing has a next run.
 	if err := f.db.AdminSettings().Upsert(ctx, "inventory.schedule_interval_hours", "0", "u-a-admin", time.Now()); err != nil {

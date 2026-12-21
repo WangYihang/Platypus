@@ -3,7 +3,7 @@
 Each Linux host's **environment** (every readable process's environment
 variables, plus the variables in system and per-user environment and
 shell startup files) and **command history** (shell and REPL history
-files under `/root` and `/home/*`) are collected by the
+files in every user's home directory) are collected by the
 `sys-env-linux` and `sys-command-history-linux` system plugins and
 stored on the server, so the host page shows them while the agent is
 offline. Collection runs after every agent connect and on demand
@@ -41,6 +41,13 @@ and `collect_env_files`):
   line, executable, working directory and start time. A process whose
   environment cannot be read is listed with the error. The snapshot
   records the agent's own pid;
+- a process whose command line alone does not fit a collection page
+  (about 400 KB) is kept with its command line cut
+  (`cmdline_truncated`) and as many variables as fit, and the
+  snapshot's `errors` name it ("pid N: command line cut from … to …
+  bytes"). One whose metadata cannot fit even then is skipped, also
+  with a note. Either way the snapshot is marked truncated and the
+  processes after it are collected (#511);
 - variables parsed from environment and shell startup files:
   `/etc/environment`, `/etc/environment.d/*.conf`, `/etc/profile`,
   `/etc/profile.d/*.sh`, `/etc/bash.bashrc`, the zsh files under `/etc`
@@ -52,16 +59,24 @@ and `collect_env_files`):
   shell files) are taken literally, quotes stripped, nothing expanded.
 
 **History** (`com.platypus.sys-command-history-linux`, method
-`collect_history`): in each home directory (users from `/etc/passwd`,
-plus `/root` and every directory under `/home`) the files
+`collect_history`): in each home directory (every account in
+`/etc/passwd` with a home, wherever it is, service accounts such as
+`postgres` in `/var/lib/postgresql` or `www-data` in `/var/www`
+included; plus `/root` and every directory under `/home`) the files
 `.bash_history`, `.zsh_history`, `.zhistory`, `.sh_history`,
 `.ksh_history`, `.history`, fish's `fish_history` (under
 `.local/share/fish` or `.config/fish`), `.python_history`,
 `.mysql_history`, `.psql_history`, `.rediscli_history`,
 `.redis_history`, `.node_repl_history`, `.sqlite_history`,
 `.irb_history`, `.php_history`, `.scala_history`, `.ghci_history`,
-`.csh_history` and `.tcsh_history`, any other top-level file whose name
-contains `history`, and `.zsh_sessions/*history*`. Formats:
+`.csh_history` and `.tcsh_history`, and, in homes under `/home` and
+`/root`, any other top-level file whose name contains `history` and
+`.zsh_sessions/*history*`. A history file that exists but cannot be read
+is not skipped silently: the History tab's status lists it under
+*Not collected* (a home whose files the agent was denied, a history
+file that is a symlink out of the collector's scope such as one to
+`/dev/null`, a file over the read limit), as does `warnings` in the
+inventory status and in the *Collect now* response (#512). Formats:
 
 | Format | Parsed as |
 |---|---|
@@ -97,10 +112,13 @@ collection 2 minutes.
   agent, so an agent not running as root sees only its own user's
   processes and files.
 - **Within the plugins' `fs.read` scope:** `/proc`, `/etc`, `/home`
-  and `/root` for the environment, `/etc`, `/home` and `/root` for
-  history. A home directory elsewhere (for example `/var/lib/postgresql`
-  for the `postgres` user), or a path that resolves outside these
-  through a symlink, is not read.
+  and `/root` for the environment; for history `/etc/passwd`, `/home`,
+  `/root`, and the standard history file names (`/**/.bash_history`,
+  `/**/.psql_history`, …) wherever they are, so a home elsewhere has
+  those files read and nothing else. The environment collector reads
+  shell startup files only in homes under `/home` and `/root`; a home
+  elsewhere (for example `/var/lib/postgresql`) is not read for it. A
+  path that resolves outside the scope through a symlink is not read.
 
 ## Permissions
 
@@ -214,7 +232,9 @@ policy body (both default to `true`). *Collect now* still works; mode
 `GET /api/v1/projects/{pid}/hosts/{hid}/inventory/status`
 (`inventory:read`) returns, per kind, the last attempt and success,
 the last error and its trigger (`connect`, `manual`, `schedule`), the
-consecutive failures and the next scheduled run; the Environment and
+consecutive failures, the next scheduled run and `warnings`, what the
+last successful collection could not read (history only, at most 20;
+a failed attempt keeps those of the last success); the Environment and
 History tabs show it.
 
 ## Older agents
@@ -247,8 +267,8 @@ the refusal once per plugin version. For such a host:
 | `409` "inventory collection is disabled by policy" | The project's or host's policy mode is `disabled` ([Policy](#policy)). |
 | Only *Collect now* collects | The policy sets `collect_env` or `collect_history` to `false` ([Scheduled collection](#scheduled-collection)). |
 | `404` "agent not connected" | The agent is offline; stored data stays readable. |
-| Few processes or files, or a user's history missing | The agent does not run as root, or the files are outside the collectors' scope ([Requirements](#requirements)). |
-| The snapshot says truncated | A limit above was reached, or one process's command line alone did not fit a page; the processes after it are not collected. |
+| Few processes or files, or a user's history missing | The agent does not run as root, or the files are outside the collectors' scope ([Requirements](#requirements)); for history, *Not collected* in the status lists the homes and files it could not read. |
+| The snapshot says truncated | A limit above was reached, or a process did not fit a page and was cut or skipped (the snapshot's errors name it); the processes after it are still collected. |
 | Values show as masked | The caller lacks `inventory:secrets`, or the policy is `masked`; `redaction` in the response says which. |
 
 ## Per-host API
