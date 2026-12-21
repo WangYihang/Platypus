@@ -1,0 +1,89 @@
+package operations
+
+import (
+	"context"
+	"testing"
+)
+
+func TestHostAnnotations_ReadAndEditPermissions(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	h := f.hostA
+
+	// A viewer may read annotations (hosts:read).
+	if _, err := f.svc.GetHostAnnotations.Do(ctx, f.callers["viewer"], &HostAnnotationsRequest{HostTarget: HostTarget{Host: h.ID}}); err != nil {
+		t.Fatalf("viewer read: %v", err)
+	}
+	// A viewer and an operator may not edit them (needs hosts:annotate).
+	// A denial is Forbidden or NotFound (the authz layer may hide the
+	// resource rather than admit it exists).
+	if k := KindOf(f.svc.SetHostNote.Check(ctx, f.callers["viewer"], &SetHostNoteRequest{HostTarget: HostTarget{Host: h.ID}, Note: "x"})); k != KindForbidden && k != KindNotFound {
+		t.Fatalf("viewer set note: kind = %v, want Forbidden or NotFound", k)
+	}
+	if k := KindOf(f.svc.SetHostTag.Check(ctx, f.callers["operator"], &SetHostTagRequest{HostTarget: HostTarget{Host: h.ID}, Key: "role"})); k != KindForbidden && k != KindNotFound {
+		t.Fatalf("operator set tag: kind = %v, want Forbidden or NotFound", k)
+	}
+
+	// An admin may edit, and the note then reads back.
+	admin := f.callers["admin"]
+	if _, err := f.svc.SetHostNote.Do(ctx, admin, &SetHostNoteRequest{HostTarget: HostTarget{Host: h.ID}, Note: "do not reboot"}); err != nil {
+		t.Fatalf("admin set note: %v", err)
+	}
+	res, err := f.svc.GetHostAnnotations.Do(ctx, f.callers["viewer"], &HostAnnotationsRequest{HostTarget: HostTarget{Host: h.ID}})
+	if err != nil {
+		t.Fatalf("read back: %v", err)
+	}
+	if res.Note.Note != "do not reboot" || res.Note.UpdatedBy != admin.Username {
+		t.Fatalf("note = %+v", res.Note)
+	}
+}
+
+func TestHostAnnotations_TagLifecycleAndFilter(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	admin := f.callers["admin"]
+	h := f.hostA
+
+	if _, err := f.svc.SetHostTag.Do(ctx, admin, &SetHostTagRequest{HostTarget: HostTarget{Host: h.ID}, Key: "role", Value: "dc"}); err != nil {
+		t.Fatalf("set tag: %v", err)
+	}
+	// Filter by key=value finds the host.
+	got, err := f.svc.ListHostsByTag.Do(ctx, f.callers["viewer"], &HostsByTagRequest{Project: h.ProjectID, Key: "role", Value: "dc"})
+	if err != nil {
+		t.Fatalf("list by tag: %v", err)
+	}
+	if len(got.HostIDs) != 1 || got.HostIDs[0] != h.ID {
+		t.Fatalf("by tag = %v, want [%s]", got.HostIDs, h.ID)
+	}
+	// Delete removes it.
+	del, err := f.svc.DeleteHostTag.Do(ctx, admin, &DeleteHostTagRequest{HostTarget: HostTarget{Host: h.ID}, Key: "role"})
+	if err != nil || !del.Removed {
+		t.Fatalf("delete tag: removed=%v err=%v", del, err)
+	}
+	got, _ = f.svc.ListHostsByTag.Do(ctx, admin, &HostsByTagRequest{Project: h.ProjectID, Key: "role"})
+	if len(got.HostIDs) != 0 {
+		t.Fatalf("after delete, by tag = %v, want none", got.HostIDs)
+	}
+}
+
+func TestHostAnnotations_Validation(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	admin := f.callers["admin"]
+	h := f.hostA
+	tt := HostTarget{Host: h.ID}
+
+	if _, err := f.svc.SetHostTag.Do(ctx, admin, &SetHostTagRequest{HostTarget: tt, Key: "bad key!"}); KindOf(err) != KindInvalidArgument {
+		t.Errorf("bad key: kind = %v, want KindInvalidArgument", KindOf(err))
+	}
+	if _, err := f.svc.SetHostTag.Do(ctx, admin, &SetHostTagRequest{HostTarget: tt, Key: ""}); KindOf(err) != KindInvalidArgument {
+		t.Errorf("empty key: kind = %v, want KindInvalidArgument", KindOf(err))
+	}
+	if _, err := f.svc.SetHostTag.Do(ctx, admin, &SetHostTagRequest{HostTarget: tt, Key: "ok", Value: "a\nb"}); KindOf(err) != KindInvalidArgument {
+		t.Errorf("control value: kind = %v, want KindInvalidArgument", KindOf(err))
+	}
+	big := make([]byte, maxNoteLen+1)
+	if _, err := f.svc.SetHostNote.Do(ctx, admin, &SetHostNoteRequest{HostTarget: tt, Note: string(big)}); KindOf(err) != KindInvalidArgument {
+		t.Errorf("huge note: kind = %v, want KindInvalidArgument", KindOf(err))
+	}
+}

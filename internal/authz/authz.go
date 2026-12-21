@@ -93,6 +93,15 @@ const (
 	HostsLogs Action = "hosts:logs"
 )
 
+// Host annotation actions (#487), seeded by migration 000063. Reading
+// a host's notes and tags uses HostsRead; editing them needs
+// HostsAnnotate, a permission below host lifecycle (HostsManage) so an
+// operator can label hosts without approving or archiving them.
+const (
+	// HostsAnnotate edits a host's notes and tags.
+	HostsAnnotate Action = "hosts:annotate"
+)
+
 // Project, user and role administration actions (#441 batch 5).
 // ProjectsSecrets is seeded by migration 000059, the others by 000019.
 const (

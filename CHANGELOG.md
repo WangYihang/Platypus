@@ -167,6 +167,15 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   carry OpenAPI annotations, so `docs/swagger.{json,yaml}` document
   their parameters, response shapes and the permission each needs. A
   `docs` test keeps the spec covering them. (#482)
+- (hosts) Hosts can carry a free-form note and `key`/`key=value` tags
+  (#487). New operations behind `hosts:read` (view) and a new
+  `hosts:annotate` permission (edit), audited, exposed over REST under
+  `/hosts/{hid}/annotations`, `/note`, `/tags` and `/hosts/by-tag`, and
+  as MCP tools. Notes and tags live in side tables keyed by host id, so
+  they survive a host being replaced after an identity conflict, and
+  are returned verbatim for clients to render safely. The host-detail
+  UI, tag-based bulk operations and a host-list tag filter are still to
+  come. (#487)
 - (terminal) The browser terminal no longer hardcodes `/bin/bash`, so
   a host without bash (Alpine/BusyBox, minimal containers, the BSDs)
   can open a shell. The server picks a per-OS default and falls back

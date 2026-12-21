@@ -1,0 +1,237 @@
+package operations
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"time"
+
+	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/storage"
+)
+
+// Host notes and tags (#487). Reading uses hosts:read; editing needs
+// hosts:annotate. Notes and tags are user content stored verbatim and
+// never interpreted as markup here — clients render them safely.
+
+// Annotation limits. A note is a paragraph or two, not a document; a
+// tag key is a short label and its value a short string.
+const (
+	maxNoteLen     = 16384
+	maxTagKeyLen   = 64
+	maxTagValueLen = 256
+)
+
+// HostNoteView is a host's note as the API returns it.
+type HostNoteView struct {
+	Note          string `json:"note"`
+	UpdatedBy     string `json:"updated_by,omitempty"`
+	UpdatedAtUnix int64  `json:"updated_at_unix,omitempty"`
+}
+
+// HostTagView is one tag as the API returns it.
+type HostTagView struct {
+	Key           string `json:"key"`
+	Value         string `json:"value,omitempty"`
+	CreatedBy     string `json:"created_by,omitempty"`
+	CreatedAtUnix int64  `json:"created_at_unix,omitempty"`
+}
+
+// HostAnnotationsResult is a host's note and tags together.
+type HostAnnotationsResult struct {
+	Note HostNoteView  `json:"note"`
+	Tags []HostTagView `json:"tags"`
+}
+
+// HostAnnotationsRequest names the host whose annotations to read.
+type HostAnnotationsRequest struct {
+	HostTarget
+}
+
+func (r *HostAnnotationsRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
+
+// SetHostNoteRequest replaces a host's note.
+type SetHostNoteRequest struct {
+	HostTarget
+	Note string `json:"note"`
+}
+
+func (r *SetHostNoteRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
+
+// SetHostTagRequest adds or updates one tag on a host.
+type SetHostTagRequest struct {
+	HostTarget
+	Key   string `json:"key"`
+	Value string `json:"value,omitempty"`
+}
+
+func (r *SetHostTagRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
+
+// DeleteHostTagRequest removes one tag from a host.
+type DeleteHostTagRequest struct {
+	HostTarget
+	Key string `json:"key"`
+}
+
+func (r *DeleteHostTagRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
+
+// DeleteHostTagResult reports whether a tag was removed.
+type DeleteHostTagResult struct {
+	Removed bool `json:"removed"`
+}
+
+// HostsByTagRequest filters a project's hosts by a tag.
+type HostsByTagRequest struct {
+	Project string `json:"project"`
+	Key     string `json:"key"`
+	// Value "" matches any value for the key; a value matches exactly.
+	Value string `json:"value,omitempty"`
+}
+
+func (r *HostsByTagRequest) scope() Scope { return Scope{Project: r.Project} }
+
+// HostsByTagResult lists the matching host ids.
+type HostsByTagResult struct {
+	HostIDs []string `json:"host_ids"`
+}
+
+func (s *Service) registerHostAnnotations() {
+	s.GetHostAnnotations = define(s, Spec{
+		Name:   "get_host_annotations",
+		Action: authz.HostsRead,
+	}, s.getHostAnnotations)
+	s.SetHostNote = define(s, Spec{
+		Name:       "set_host_note",
+		Action:     authz.HostsAnnotate,
+		SideEffect: Destructive,
+		Audit:      &AuditSpec{Category: storage.CategoryAgent, Action: "host.note.set"},
+	}, s.setHostNote)
+	s.SetHostTag = define(s, Spec{
+		Name:       "set_host_tag",
+		Action:     authz.HostsAnnotate,
+		SideEffect: Additive,
+		Audit:      &AuditSpec{Category: storage.CategoryAgent, Action: "host.tag.set"},
+	}, s.setHostTag)
+	s.DeleteHostTag = define(s, Spec{
+		Name:       "delete_host_tag",
+		Action:     authz.HostsAnnotate,
+		SideEffect: Destructive,
+		Audit:      &AuditSpec{Category: storage.CategoryAgent, Action: "host.tag.delete"},
+	}, s.deleteHostTag)
+	s.ListHostsByTag = define(s, Spec{
+		Name:   "list_hosts_by_tag",
+		Action: authz.HostsRead,
+	}, s.listHostsByTag)
+}
+
+func (s *Service) getHostAnnotations(ctx context.Context, c *Call, _ *HostAnnotationsRequest) (*HostAnnotationsResult, error) {
+	note, err := s.db.HostAnnotations().Note(ctx, c.Host.ID)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "load host note", Err: err}
+	}
+	tags, err := s.db.HostAnnotations().Tags(ctx, c.Host.ID)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "load host tags", Err: err}
+	}
+	return &HostAnnotationsResult{Note: noteView(note), Tags: tagViews(tags)}, nil
+}
+
+func (s *Service) setHostNote(ctx context.Context, c *Call, req *SetHostNoteRequest) (*HostNoteView, error) {
+	if len(req.Note) > maxNoteLen {
+		return nil, Errorf(KindInvalidArgument, "note too long (max %d bytes)", maxNoteLen)
+	}
+	c.setMeta("length", len(req.Note))
+	now := time.Now().UTC().Unix()
+	if err := s.db.HostAnnotations().SetNote(ctx, c.Host.ID, c.Host.ProjectID, req.Note, c.Caller.Username, now); err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "save host note", Err: err}
+	}
+	v := HostNoteView{Note: req.Note, UpdatedBy: c.Caller.Username, UpdatedAtUnix: now}
+	return &v, nil
+}
+
+func (s *Service) setHostTag(ctx context.Context, c *Call, req *SetHostTagRequest) (*HostTagView, error) {
+	key := strings.TrimSpace(req.Key)
+	if err := validateTagKey(key); err != nil {
+		return nil, Errorf(KindInvalidArgument, "tag key: %v", err)
+	}
+	if err := validateTagValue(req.Value); err != nil {
+		return nil, Errorf(KindInvalidArgument, "tag value: %v", err)
+	}
+	c.setMeta("key", key)
+	now := time.Now().UTC().Unix()
+	if err := s.db.HostAnnotations().SetTag(ctx, c.Host.ID, c.Host.ProjectID, key, req.Value, c.Caller.Username, now); err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "save host tag", Err: err}
+	}
+	v := HostTagView{Key: key, Value: req.Value, CreatedBy: c.Caller.Username, CreatedAtUnix: now}
+	return &v, nil
+}
+
+func (s *Service) deleteHostTag(ctx context.Context, c *Call, req *DeleteHostTagRequest) (*DeleteHostTagResult, error) {
+	key := strings.TrimSpace(req.Key)
+	if key == "" {
+		return nil, Errorf(KindInvalidArgument, "tag key required")
+	}
+	c.setMeta("key", key)
+	removed, err := s.db.HostAnnotations().DeleteTag(ctx, c.Host.ID, key)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "delete host tag", Err: err}
+	}
+	return &DeleteHostTagResult{Removed: removed}, nil
+}
+
+func (s *Service) listHostsByTag(ctx context.Context, _ *Call, req *HostsByTagRequest) (*HostsByTagResult, error) {
+	key := strings.TrimSpace(req.Key)
+	if key == "" {
+		return nil, Errorf(KindInvalidArgument, "tag key required")
+	}
+	ids, err := s.db.HostAnnotations().HostIDsByTag(ctx, req.Project, key, req.Value)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "list hosts by tag", Err: err}
+	}
+	return &HostsByTagResult{HostIDs: ids}, nil
+}
+
+// validateTagKey keeps keys short and to a safe label charset so they
+// render and filter predictably.
+func validateTagKey(key string) error {
+	if key == "" {
+		return errors.New("empty")
+	}
+	if len(key) > maxTagKeyLen {
+		return errors.New("too long")
+	}
+	for _, r := range key {
+		ok := r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' ||
+			r == '-' || r == '_' || r == '.' || r == ':' || r == '/'
+		if !ok {
+			return errors.New("only letters, digits and - _ . : /")
+		}
+	}
+	return nil
+}
+
+// validateTagValue bounds the value and rejects control characters;
+// an empty value is allowed (a bare key).
+func validateTagValue(value string) error {
+	if len(value) > maxTagValueLen {
+		return errors.New("too long")
+	}
+	for _, r := range value {
+		if r < 0x20 || r == 0x7f {
+			return errors.New("has a control character")
+		}
+	}
+	return nil
+}
+
+func noteView(n storage.HostNote) HostNoteView {
+	return HostNoteView{Note: n.Note, UpdatedBy: n.UpdatedBy, UpdatedAtUnix: n.UpdatedAtUnix}
+}
+
+func tagViews(tags []storage.HostTag) []HostTagView {
+	out := make([]HostTagView, 0, len(tags))
+	for _, t := range tags {
+		out = append(out, HostTagView{Key: t.Key, Value: t.Value, CreatedBy: t.CreatedBy, CreatedAtUnix: t.CreatedAtUnix})
+	}
+	return out
+}

@@ -1,0 +1,155 @@
+package storage
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+)
+
+// Host annotations (#487): a free-form note and a set of key/value
+// tags an operator attaches to a host. Both live in side tables keyed
+// by host_id and cascade on host delete, so a host that takes over a
+// conflicting row (ReplaceWithConflicting keeps the target's id) keeps
+// its annotations.
+
+// HostNote is a host's note with who last wrote it and when (unix
+// seconds). A host with no note reads as the zero value.
+type HostNote struct {
+	Note          string
+	UpdatedBy     string
+	UpdatedAtUnix int64
+}
+
+// HostTag is one key/value label on a host. Value is "" for a bare
+// key.
+type HostTag struct {
+	Key           string
+	Value         string
+	CreatedBy     string
+	CreatedAtUnix int64
+}
+
+// HostAnnotationRepo reads and writes host notes and tags.
+type HostAnnotationRepo struct {
+	db *sql.DB
+}
+
+// HostAnnotations returns the repo.
+func (db *DB) HostAnnotations() *HostAnnotationRepo { return &HostAnnotationRepo{db: db.DB} }
+
+// Note returns the host's note, or the zero value when it has none.
+func (r *HostAnnotationRepo) Note(ctx context.Context, hostID string) (HostNote, error) {
+	var n HostNote
+	err := r.db.QueryRowContext(ctx,
+		`SELECT note, updated_by, updated_at_unix FROM host_notes WHERE host_id = ?`, hostID).
+		Scan(&n.Note, &n.UpdatedBy, &n.UpdatedAtUnix)
+	if errors.Is(err, sql.ErrNoRows) {
+		return HostNote{}, nil
+	}
+	if err != nil {
+		return HostNote{}, fmt.Errorf("host_notes: get: %w", err)
+	}
+	return n, nil
+}
+
+// SetNote writes the host's note, overwriting any existing one. An
+// empty note keeps the row (recording who cleared it); use it to show
+// the note was deliberately emptied rather than never set.
+func (r *HostAnnotationRepo) SetNote(ctx context.Context, hostID, projectID, note, by string, atUnix int64) error {
+	if hostID == "" || projectID == "" {
+		return errors.New("host_notes: host_id and project_id required")
+	}
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO host_notes (host_id, project_id, note, updated_by, updated_at_unix)
+		VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT(host_id) DO UPDATE SET
+			note            = excluded.note,
+			updated_by      = excluded.updated_by,
+			updated_at_unix = excluded.updated_at_unix`,
+		hostID, projectID, note, by, atUnix)
+	if err != nil {
+		return fmt.Errorf("host_notes: set: %w", err)
+	}
+	return nil
+}
+
+// Tags returns the host's tags, ordered by key.
+func (r *HostAnnotationRepo) Tags(ctx context.Context, hostID string) ([]HostTag, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT key, value, created_by, created_at_unix FROM host_tags WHERE host_id = ? ORDER BY key`, hostID)
+	if err != nil {
+		return nil, fmt.Errorf("host_tags: list: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	tags := []HostTag{}
+	for rows.Next() {
+		var t HostTag
+		if err := rows.Scan(&t.Key, &t.Value, &t.CreatedBy, &t.CreatedAtUnix); err != nil {
+			return nil, fmt.Errorf("host_tags: scan: %w", err)
+		}
+		tags = append(tags, t)
+	}
+	return tags, rows.Err()
+}
+
+// SetTag adds or updates one tag. Re-tagging an existing key replaces
+// its value and records the new author and time.
+func (r *HostAnnotationRepo) SetTag(ctx context.Context, hostID, projectID, key, value, by string, atUnix int64) error {
+	if hostID == "" || projectID == "" || key == "" {
+		return errors.New("host_tags: host_id, project_id and key required")
+	}
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO host_tags (host_id, project_id, key, value, created_by, created_at_unix)
+		VALUES (?, ?, ?, ?, ?, ?)
+		ON CONFLICT(host_id, key) DO UPDATE SET
+			value           = excluded.value,
+			created_by      = excluded.created_by,
+			created_at_unix = excluded.created_at_unix`,
+		hostID, projectID, key, value, by, atUnix)
+	if err != nil {
+		return fmt.Errorf("host_tags: set: %w", err)
+	}
+	return nil
+}
+
+// DeleteTag removes one tag by key; it reports whether a row went.
+// Deleting a missing tag is not an error.
+func (r *HostAnnotationRepo) DeleteTag(ctx context.Context, hostID, key string) (bool, error) {
+	res, err := r.db.ExecContext(ctx, `DELETE FROM host_tags WHERE host_id = ? AND key = ?`, hostID, key)
+	if err != nil {
+		return false, fmt.Errorf("host_tags: delete: %w", err)
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
+}
+
+// HostIDsByTag returns the ids of the project's hosts carrying a tag.
+// key is required; an empty value matches any value for that key, a
+// non-empty value matches it exactly. Ids come back sorted.
+func (r *HostAnnotationRepo) HostIDsByTag(ctx context.Context, projectID, key, value string) ([]string, error) {
+	if projectID == "" || key == "" {
+		return nil, errors.New("host_tags: project_id and key required")
+	}
+	q := `SELECT host_id FROM host_tags WHERE project_id = ? AND key = ?`
+	args := []any{projectID, key}
+	if value != "" {
+		q += ` AND value = ?`
+		args = append(args, value)
+	}
+	q += ` ORDER BY host_id`
+	rows, err := r.db.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, fmt.Errorf("host_tags: by tag: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	ids := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("host_tags: scan id: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}

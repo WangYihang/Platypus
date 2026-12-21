@@ -87,6 +87,11 @@ definitions:
       total:
         type: integer
     type: object
+  github_com_WangYihang_Platypus_internal_operations.DeleteHostTagResult:
+    properties:
+      removed:
+        type: boolean
+    type: object
   github_com_WangYihang_Platypus_internal_operations.EnvMatch:
     properties:
       collected_at_unix:
@@ -186,6 +191,15 @@ definitions:
       withheld:
         type: integer
     type: object
+  github_com_WangYihang_Platypus_internal_operations.HostAnnotationsResult:
+    properties:
+      note:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostNoteView'
+      tags:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostTagView'
+        type: array
+    type: object
   github_com_WangYihang_Platypus_internal_operations.HostEnvironmentResult:
     properties:
       collected_at_unix:
@@ -210,6 +224,33 @@ definitions:
         type: array
       updated_at_unix:
         type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.HostNoteView:
+    properties:
+      note:
+        type: string
+      updated_at_unix:
+        type: integer
+      updated_by:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.HostTagView:
+    properties:
+      created_at_unix:
+        type: integer
+      created_by:
+        type: string
+      key:
+        type: string
+      value:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.HostsByTagResult:
+    properties:
+      host_ids:
+        items:
+          type: string
+        type: array
     type: object
   github_com_WangYihang_Platypus_internal_operations.InventoryKindStatus:
     properties:
@@ -1065,6 +1106,18 @@ definitions:
         description: Build metadata.
         type: string
     type: object
+  internal_api.setHostNoteBody:
+    properties:
+      note:
+        type: string
+    type: object
+  internal_api.setHostTagBody:
+    properties:
+      key:
+        type: string
+      value:
+        type: string
+    type: object
   internal_api.tokenError:
     properties:
       error:
@@ -1841,6 +1894,44 @@ paths:
       summary: Bulk sysinfo snapshot across N agents
       tags:
       - bulk-rpc
+  /api/v1/projects/{pid}/hosts/{hid}/annotations:
+    get:
+      description: The host's note and its tags, for the host detail view.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostAnnotationsResult'
+        "403":
+          description: missing hosts:read
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Host notes and tags
+      tags:
+      - hosts
   /api/v1/projects/{pid}/hosts/{hid}/command-history:
     get:
       description: |-
@@ -2216,6 +2307,208 @@ paths:
       security:
       - BearerAuth: []
       summary: Recent log lines a host's agent forwarded
+      tags:
+      - hosts
+  /api/v1/projects/{pid}/hosts/{hid}/note:
+    put:
+      consumes:
+      - application/json
+      description: Replaces the host's free-form note. Needs hosts:annotate.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: The note
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.setHostNoteBody'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostNoteView'
+        "400":
+          description: invalid body or note too long
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: missing hosts:annotate
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Set a host's note
+      tags:
+      - hosts
+  /api/v1/projects/{pid}/hosts/{hid}/tags:
+    delete:
+      description: |-
+        Removes the tag with the given key. Needs hosts:annotate. Removing a
+        missing tag succeeds with removed=false.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: Tag key to remove
+        in: query
+        name: key
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DeleteHostTagResult'
+        "400":
+          description: key required
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: missing hosts:annotate
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Remove a host tag
+      tags:
+      - hosts
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Adds a tag, or replaces the value of an existing key. Needs
+        hosts:annotate. A key is a short label (letters, digits and - _ . : /);
+        the value may be empty for a bare key.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: The tag
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.setHostTagBody'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostTagView'
+        "400":
+          description: invalid body, key or value
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: missing hosts:annotate
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Add or update a host tag
+      tags:
+      - hosts
+  /api/v1/projects/{pid}/hosts/by-tag:
+    get:
+      description: |-
+        Returns the ids of the project's hosts with a tag. An empty value
+        matches any value for the key; a value matches exactly. For filtering
+        the host list and selecting hosts for bulk operations. Needs hosts:read.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Tag key
+        in: query
+        name: key
+        required: true
+        type: string
+      - description: Tag value (exact); omit to match any value
+        in: query
+        name: value
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostsByTagResult'
+        "400":
+          description: key required
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: missing hosts:read
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List a project's hosts carrying a tag
       tags:
       - hosts
   /api/v1/projects/{pid}/inventory/command-history/export:

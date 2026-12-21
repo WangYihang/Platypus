@@ -183,6 +183,12 @@ type Service struct {
 	StartUpgradeBatch *Op[StartUpgradeBatchRequest, UpgradeBatch]
 	GetUpgradeBatch   *Op[GetUpgradeBatchRequest, UpgradeBatch]
 
+	GetHostAnnotations *Op[HostAnnotationsRequest, HostAnnotationsResult]
+	SetHostNote        *Op[SetHostNoteRequest, HostNoteView]
+	SetHostTag         *Op[SetHostTagRequest, HostTagView]
+	DeleteHostTag      *Op[DeleteHostTagRequest, DeleteHostTagResult]
+	ListHostsByTag     *Op[HostsByTagRequest, HostsByTagResult]
+
 	GetHostEnvironment     *Op[HostEnvironmentRequest, HostEnvironmentResult]
 	RefreshHostEnvironment *Op[RefreshRequest, HostEnvironmentResult]
 	ListCommandHistory     *Op[CommandHistoryRequest, CommandHistoryResult]
@@ -343,6 +349,7 @@ func New(d Deps) *Service {
 	s.registerTopology()
 	s.registerUpgrades()
 
+	s.registerHostAnnotations()
 	s.registerInventory()
 
 	s.registerPlugins()

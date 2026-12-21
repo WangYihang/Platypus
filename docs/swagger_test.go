@@ -115,6 +115,33 @@ func TestSwagger_InventoryRoutes(t *testing.T) {
 	}
 }
 
+// Host note and tag endpoints are documented (#487).
+func TestSwagger_HostAnnotationRoutes(t *testing.T) {
+	spec := loadSpec(t)
+	want := []struct {
+		path, method string
+		responses    []string
+	}{
+		{"/api/v1/projects/{pid}/hosts/{hid}/annotations", "get", []string{"200", "403"}},
+		{"/api/v1/projects/{pid}/hosts/{hid}/note", "put", []string{"200", "400", "403"}},
+		{"/api/v1/projects/{pid}/hosts/{hid}/tags", "post", []string{"200", "400", "403"}},
+		{"/api/v1/projects/{pid}/hosts/{hid}/tags", "delete", []string{"200", "403"}},
+		{"/api/v1/projects/{pid}/hosts/by-tag", "get", []string{"200", "403"}},
+	}
+	for _, w := range want {
+		op, ok := spec.Paths[w.path][w.method]
+		if !ok {
+			t.Errorf("%s %s missing from swagger.json", w.method, w.path)
+			continue
+		}
+		for _, code := range w.responses {
+			if _, ok := op.Responses[code]; !ok {
+				t.Errorf("%s %s: no %s response", w.method, w.path, code)
+			}
+		}
+	}
+}
+
 // The inventory result schemas carry the redaction fields that tell a
 // client how much a value was masked (#482).
 func TestSwagger_InventoryRedactionFields(t *testing.T) {

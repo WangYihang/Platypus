@@ -70,6 +70,7 @@ func TestMigration_RBAC_BuiltinRoles(t *testing.T) {
 			"hosts:logs", "projects:secrets",
 			"recordings:read", "recordings:manage",
 			"hosts:enroll", "projects:pki",
+			"hosts:annotate",
 		},
 	}
 
@@ -190,6 +191,7 @@ func TestMigration_RBAC_PermissionsCatalog(t *testing.T) {
 		"plugins:read", "plugins:manage", "hosts:scan",
 		"hosts:logs", "projects:secrets",
 		"recordings:read", "recordings:manage",
+		"hosts:annotate",
 	}
 	for _, slug := range want {
 		if _, ok := got[slug]; !ok {

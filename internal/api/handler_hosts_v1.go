@@ -572,4 +572,5 @@ func RegisterV1HostsRoutes(engine *gin.Engine, h *HostsHandler, rbac *RBAC) {
 
 	registerHostSecurityScanRoutes(engine, h, rbac)
 	registerInventoryRoutes(engine, h, rbac)
+	registerHostAnnotationRoutes(engine, h, rbac)
 }
