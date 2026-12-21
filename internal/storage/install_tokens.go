@@ -198,32 +198,28 @@ func (r *InstallDownloadTokenRepo) GetByConsumedPATID(ctx context.Context, patID
 	return scanInstallDownloadSingle(row)
 }
 
-// ListByProject returns install tokens for a project, newest first.
-// `includeInactive=false` hides revoked rows but NOT expired or consumed ones
-// (the distinction between "never used" and "used" matters for admins more
-// than the revoked flag).
-func (r *InstallDownloadTokenRepo) ListByProject(ctx context.Context, projectID string, includeInactive bool) ([]*InstallDownloadToken, error) {
+// ListByProject returns one page of a project's install tokens,
+// newest first (then by id), and the cursor of the next page ("" on
+// the last). `includeInactive=false` hides revoked rows but NOT
+// expired or consumed ones (the distinction between "never used" and
+// "used" matters for admins more than the revoked flag). Expired rows
+// are kept, so the list is paged in SQL (#518).
+func (r *InstallDownloadTokenRepo) ListByProject(ctx context.Context, projectID string, includeInactive bool, page PageOpts) ([]*InstallDownloadToken, string, error) {
 	q := installDownloadColumns + ` WHERE project_id = ?`
 	args := []any{projectID}
 	if !includeInactive {
 		q += ` AND revoked = 0`
 	}
-	q += ` ORDER BY issued_at DESC`
-
-	rows, err := r.db.QueryContext(ctx, q, args...)
+	after, afterArgs, err := afterTimeID(page.Cursor, "issued_at", "download_id")
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	defer func() { _ = rows.Close() }()
-	var out []*InstallDownloadToken
-	for rows.Next() {
-		t, err := scanInstallDownloadToken(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, t)
+	if after != "" {
+		q += ` AND ` + after
+		args = append(args, afterArgs...)
 	}
-	return out, rows.Err()
+	return queryPage(ctx, r.db, q+` ORDER BY issued_at DESC, download_id DESC`, args, page.Size(), scanInstallDownloadToken,
+		func(t *InstallDownloadToken) []string { return []string{timeKey(t.IssuedAt), t.DownloadID} })
 }
 
 // TryConsume atomically burns one use of a download token if it is

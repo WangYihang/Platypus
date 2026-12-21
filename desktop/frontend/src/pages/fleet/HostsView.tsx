@@ -2,12 +2,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { LayoutGrid, Rows3, Search } from "lucide-react";
 import { useNavigate, useParams, Outlet } from "react-router-dom";
 
+import LoadMoreButton from "@/components/LoadMoreButton";
 import StatusDot from "@/components/StatusDot";
 import RelativeTime from "@/components/RelativeTime";
 import { useCurrentProject } from "@/layout/ProjectShell";
 import { palette, space } from "@/layout/theme";
 import { Host } from "@/lib/api";
 import { useProjectHostList } from "@/lib/queries/hosts";
+import { useShowMore } from "@/lib/queries/showMore";
 import { hostOnline } from "@/lib/time";
 import { usePreference } from "@/lib/preferences";
 
@@ -138,6 +140,14 @@ function HostsMasterDetail({ hostId }: { hostId: string }) {
                 .some((v) => String(v).toLowerCase().includes(q)),
         );
     }, [hosts, query]);
+    // A large fleet renders a window at a time (#518). The selected
+    // host stays in the rail even when it is past the window.
+    const shown = useShowMore(filtered, query);
+    const rail = useMemo(() => {
+        if (shown.visible.some((h) => h.id === hostId)) return shown.visible;
+        const active = filtered.find((h) => h.id === hostId);
+        return active ? [...shown.visible, active] : shown.visible;
+    }, [shown.visible, filtered, hostId]);
 
     return (
         <div style={{ display: "flex", height: "100%", minHeight: 0 }}>
@@ -181,7 +191,7 @@ function HostsMasterDetail({ hostId }: { hostId: string }) {
                     />
                 </div>
                 <div style={{ flex: 1, overflow: "auto", padding: 4 }}>
-                    {filtered.map((h) => (
+                    {rail.map((h) => (
                         <RailRow
                             key={h.id}
                             host={h}
@@ -193,6 +203,9 @@ function HostsMasterDetail({ hostId }: { hostId: string }) {
                             }
                         />
                     ))}
+                    {shown.remaining > 0 && (
+                        <LoadMoreButton onClick={shown.more} label={`Show more (${shown.remaining})`} />
+                    )}
                 </div>
             </aside>
             <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }}>

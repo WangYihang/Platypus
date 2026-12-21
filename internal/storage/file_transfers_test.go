@@ -164,7 +164,7 @@ func TestFileTransfers_ListOrderedByStartedAtDesc(t *testing.T) {
 		}
 	}
 
-	rows, err := db.FileTransfers().List(ctx, storage.FileTransferFilter{})
+	rows, _, err := db.FileTransfers().List(ctx, storage.FileTransferFilter{})
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
@@ -195,7 +195,7 @@ func TestFileTransfers_ListByProject(t *testing.T) {
 		}
 	}
 
-	rows, err := db.FileTransfers().List(ctx, storage.FileTransferFilter{
+	rows, _, err := db.FileTransfers().List(ctx, storage.FileTransferFilter{
 		ProjectID: prod.ID,
 	})
 	if err != nil {
@@ -225,7 +225,7 @@ func TestFileTransfers_ListByHost(t *testing.T) {
 		}
 	}
 
-	rows, err := db.FileTransfers().List(ctx, storage.FileTransferFilter{
+	rows, _, err := db.FileTransfers().List(ctx, storage.FileTransferFilter{
 		HostID: "a",
 	})
 	if err != nil {
@@ -250,7 +250,7 @@ func TestFileTransfers_ListLimit(t *testing.T) {
 			t.Fatalf("Create: %v", err)
 		}
 	}
-	rows, err := db.FileTransfers().List(ctx, storage.FileTransferFilter{Limit: 2})
+	rows, _, err := db.FileTransfers().List(ctx, storage.FileTransferFilter{PageOpts: storage.PageOpts{Limit: 2}})
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}

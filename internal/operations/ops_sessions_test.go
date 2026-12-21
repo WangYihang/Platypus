@@ -232,7 +232,7 @@ func TestSessionOperationsValidateAfterAuthorization(t *testing.T) {
 	ctx := context.Background()
 	for role, kind := range map[string]Kind{"non-member": KindForbidden, "viewer": KindInvalidArgument} {
 		c := f.callers[role]
-		if _, err := f.svc.ListSessions.Do(ctx, c, &ListSessionsRequest{Project: "A", SessionPage: SessionPage{Limit: "x"}}); KindOf(err) != kind {
+		if _, err := f.svc.ListSessions.Do(ctx, c, &ListSessionsRequest{Project: "A", ListPage: ListPage{Limit: "x"}}); KindOf(err) != kind {
 			t.Errorf("%s list_sessions bad limit: %v, want %s", role, err, kind)
 		}
 		if _, err := f.svc.ListRecordings.Do(ctx, c, &ListRecordingsRequest{Project: "A", Cursor: "x"}); KindOf(err) != kind {

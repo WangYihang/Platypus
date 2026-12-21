@@ -105,9 +105,11 @@ func (h *EnrollmentTokensHandler) Issue(c *gin.Context) {
 
 // List handles GET /projects/:pid/pat-tokens.
 // Query: ?include_inactive=true to include revoked / consumed / expired.
+// Paged (#518), newest first: ?limit= (default 50, at most 200) and
+// ?cursor= (next_cursor of the previous page).
 func (h *EnrollmentTokensHandler) List(c *gin.Context) {
 	res, err := h.ops.ListEnrollmentTokens.Do(c.Request.Context(), restCaller(c), &operations.ListIssuedRequest{
-		Project: c.Param("pid"), IncludeInactive: c.Query("include_inactive") == "true",
+		Project: c.Param("pid"), IncludeInactive: c.Query("include_inactive") == "true", ListPage: listPage(c),
 	})
 	if writeOpRefusal(c, err) {
 		return
@@ -121,7 +123,7 @@ func (h *EnrollmentTokensHandler) List(c *gin.Context) {
 	for _, p := range res.Tokens {
 		out = append(out, toEnrollmentListItem(p, now))
 	}
-	c.JSON(http.StatusOK, gin.H{"tokens": out})
+	c.JSON(http.StatusOK, paged(gin.H{"tokens": out}, res.NextCursor))
 }
 
 // Get handles GET /projects/:pid/pat-tokens/:tid, with the token's

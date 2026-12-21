@@ -287,7 +287,7 @@ func TestIssueAgentCert_AllocatesIncrementingSerial(t *testing.T) {
 			t.Fatalf("issue[%d]: %v", i, err)
 		}
 	}
-	rows, err := db.IssuedCerts().ListByProject(ctx, proj.ID, false, time.Now())
+	rows, _, err := db.IssuedCerts().ListByProject(ctx, proj.ID, false, time.Now(), storage.PageOpts{})
 	if err != nil {
 		t.Fatalf("ListByProject: %v", err)
 	}

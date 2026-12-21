@@ -212,7 +212,7 @@ func TestHostRepo_ListArchivedByProject(t *testing.T) {
 		t.Fatalf("Archive: %v", err)
 	}
 
-	archived, err := db.Hosts().ListArchivedByProject(ctx, proj.ID)
+	archived, _, err := db.Hosts().ListArchivedByProject(ctx, proj.ID, storage.PageOpts{})
 	if err != nil {
 		t.Fatalf("ListArchivedByProject: %v", err)
 	}

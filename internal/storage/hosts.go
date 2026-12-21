@@ -1232,27 +1232,21 @@ func (r *HostRepo) Restore(ctx context.Context, id string) error {
 	return nil
 }
 
-// ListArchivedByProject returns the project's archived hosts, most
-// recently archived first. Backs the "show archived" view an operator
-// uses to find something to restore.
-func (r *HostRepo) ListArchivedByProject(ctx context.Context, projectID string) ([]*Host, error) {
-	rows, err := r.db.QueryContext(ctx, `
-		SELECT `+hostAllCols+`
-		  FROM hosts
-		 WHERE project_id = ? AND archived_at IS NOT NULL
-		 ORDER BY archived_at DESC`, projectID)
+// ListArchivedByProject returns one page of the project's archived
+// hosts, most recently archived first (then by id), and the cursor of
+// the next page ("" on the last). Backs the "show archived" view an
+// operator uses to find something to restore.
+func (r *HostRepo) ListArchivedByProject(ctx context.Context, projectID string, page PageOpts) ([]*Host, string, error) {
+	q := `SELECT ` + hostAllCols + ` FROM hosts WHERE project_id = ? AND archived_at IS NOT NULL`
+	args := []any{projectID}
+	after, afterArgs, err := afterTimeID(page.Cursor, "archived_at", "id")
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	defer func() { _ = rows.Close() }()
-
-	out := []*Host{}
-	for rows.Next() {
-		h, err := scanHostRow(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, h)
+	if after != "" {
+		q += ` AND ` + after
+		args = append(args, afterArgs...)
 	}
-	return out, rows.Err()
+	return queryPage(ctx, r.db, q+` ORDER BY archived_at DESC, id DESC`, args, page.Size(), scanHostRow,
+		func(h *Host) []string { return []string{timeKey(*h.ArchivedAt), h.ID} })
 }

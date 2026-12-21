@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
     absoluteTimestamp,
@@ -53,6 +53,15 @@ describe("absoluteTimestamp", () => {
 });
 
 describe("hostLastSeen", () => {
+    // hostLastSeen reads the real clock; pin it to the fixed now.
+    beforeEach(() => {
+        vi.useFakeTimers();
+        vi.setSystemTime(now);
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
     it("reads 'just now' for an online host regardless of last_seen_at", () => {
         expect(hostLastSeen({ online: true, last_seen_at: ago(5 * D) })).toBe("just now");
     });

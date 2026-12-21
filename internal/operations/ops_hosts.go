@@ -2,7 +2,6 @@ package operations
 
 import (
 	"context"
-	"strings"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/authz"
@@ -133,10 +132,7 @@ type ListProcessesResult struct {
 	Raw *v2pb.ProcessListResponse `json:"-"`
 }
 
-var (
-	hostPages    = pageBounds{def: 50, max: 200}
-	processPages = pageBounds{def: 50, max: 500}
-)
+var processPages = pageBounds{def: 50, max: 500}
 
 func (s *Service) registerHosts() {
 	s.ListHosts = define(s, Spec{
@@ -167,44 +163,38 @@ func (s *Service) listHosts(ctx context.Context, c *Call, req *ListHostsRequest)
 		return nil, err
 	}
 	now := time.Now()
-	var all []HostView
-	for _, pid := range projects {
-		views, err := s.projectHostViews(ctx, pid, tagFilters, req, now)
-		if err != nil {
-			return nil, err
-		}
-		all = append(all, views...)
+	// Filters and paging run in SQL, for every origin (#518): a page
+	// reads its own rows, not the fleet.
+	pg, err := s.db.Hosts().ListPage(ctx, storage.HostListOpts{
+		ProjectIDs: projects, Tags: tagFilters, Query: req.Query,
+		Online: req.Online, OnlineAfter: now.Add(-HostOnlineWindow),
+		PageOpts: storage.PageOpts{Limit: req.Limit, Cursor: req.Cursor},
+	})
+	if err != nil {
+		return nil, listError("list hosts", err)
 	}
-	if all == nil {
-		all = []HostView{}
-	}
-	hosts, next, err := page(all, req.Cursor, req.Limit, hostPages, c.Caller.Origin.bounded())
+	hosts, err := s.hostViews(ctx, pg.Hosts, req.WithSecurity, now)
 	if err != nil {
 		return nil, err
 	}
-	return &ListHostsResult{Hosts: hosts, NextCursor: next, Total: len(all)}, nil
+	return &ListHostsResult{Hosts: hosts, NextCursor: pg.NextCursor, Total: pg.Total}, nil
 }
 
-// projectHostViews lists one project's hosts matching the request,
-// with their tags and (when asked) security summaries attached.
-func (s *Service) projectHostViews(ctx context.Context, pid string, tagFilters []storage.TagFilter, req *ListHostsRequest, now time.Time) ([]HostView, error) {
-	// The tag filter runs in SQL, before the page is cut, so the
-	// total and the cursors count only matching hosts.
-	hosts, err := s.db.Hosts().ListByProjectTagged(ctx, pid, tagFilters)
-	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list hosts", Err: err}
+// hostViews renders a page of hosts with their tags and (when asked)
+// security summaries, read for these hosts only.
+func (s *Service) hostViews(ctx context.Context, hosts []*storage.Host, withSecurity bool, now time.Time) ([]HostView, error) {
+	ids := make([]string, len(hosts))
+	for i, h := range hosts {
+		ids[i] = h.ID
 	}
-	tags, err := s.db.HostAnnotations().TagsByProject(ctx, pid)
+	tags, err := s.db.HostAnnotations().TagsByHosts(ctx, ids)
 	if err != nil {
 		return nil, &Error{Kind: KindInternal, Msg: "list host tags", Err: err}
 	}
-	summaries := s.securitySummaries(ctx, pid, req.WithSecurity)
-	var views []HostView
+	summaries := s.securitySummaries(ctx, ids, withSecurity)
+	views := make([]HostView, 0, len(hosts))
 	for _, h := range hosts {
 		v := hostView(h, now)
-		if !hostMatches(v, req) {
-			continue
-		}
 		if t := tags[h.ID]; len(t) > 0 {
 			v.Tags = tagViews(t)
 		}
@@ -218,32 +208,16 @@ func (s *Service) projectHostViews(ctx context.Context, pid string, tagFilters [
 
 // securitySummaries is best effort: a failure leaves the hosts
 // without summaries rather than failing the list.
-func (s *Service) securitySummaries(ctx context.Context, pid string, want bool) map[string]storage.ScanSummary {
+func (s *Service) securitySummaries(ctx context.Context, hostIDs []string, want bool) map[string]storage.ScanSummary {
 	if !want {
 		return nil
 	}
-	sums, err := s.db.SecurityScans().LatestSummariesForProject(ctx, pid)
+	sums, err := s.db.SecurityScans().LatestSummariesForHosts(ctx, hostIDs)
 	if err != nil {
-		log.L.Warn("hosts.list: scan summary fetch failed", "project_id", pid, "error", err.Error())
+		log.L.Warn("hosts.list: scan summary fetch failed", "hosts", len(hostIDs), "error", err.Error())
 		return nil
 	}
 	return sums
-}
-
-func hostMatches(v HostView, req *ListHostsRequest) bool {
-	if req.Online != nil && v.Online != *req.Online {
-		return false
-	}
-	q := strings.ToLower(req.Query)
-	if q == "" {
-		return true
-	}
-	for _, f := range []string{v.Hostname, v.Alias, v.ID, v.AgentID, v.PrimaryIP, v.OS, v.Platform} {
-		if strings.Contains(strings.ToLower(f), q) {
-			return true
-		}
-	}
-	return false
 }
 
 func (s *Service) hostsRevision(ctx context.Context, _ *Call, req *HostsRevisionRequest) (*HostsRevisionResult, error) {

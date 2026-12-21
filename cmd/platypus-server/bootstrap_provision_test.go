@@ -103,7 +103,7 @@ func TestProvisionBootstrap_FullAndIdempotent(t *testing.T) {
 	if len(projects) != 2 { // default + acme
 		t.Errorf("projects after restart = %d; want 2", len(projects))
 	}
-	toks, err := db.EnrollmentTokens().ListByProject(ctx, p.ID, true)
+	toks, _, err := db.EnrollmentTokens().ListByProject(ctx, p.ID, true, storage.PageOpts{})
 	if err != nil {
 		t.Fatalf("list tokens: %v", err)
 	}

@@ -129,8 +129,9 @@ func (r *MeshStatsRepo) InsertMachineStats(ctx context.Context, rows []MachineSt
 
 // LinkHistoryOpts narrows ListLinkHistory. MaxPoints, when > 0, asks
 // the repo to downsample the result server-side so the frontend
-// always receives a bounded number of points. The repo uses a simple
-// modulo-based thinning: every Nth row where N = total / MaxPoints.
+// always receives a bounded number of points: evenly spaced rows,
+// first and last included, picked as the rows stream by, so memory
+// stays bounded by MaxPoints however wide the window (#518).
 type LinkHistoryOpts struct {
 	Since     time.Time
 	Until     time.Time
@@ -142,35 +143,19 @@ type LinkHistoryOpts struct {
 // before querying so callers don't have to.
 func (r *MeshStatsRepo) ListLinkHistory(ctx context.Context, projectID, nodeA, nodeB string, opts LinkHistoryOpts) ([]MeshLinkStat, error) {
 	a, b := canonicalPair(nodeA, nodeB)
-	rows, err := r.db.QueryContext(ctx, `
-		SELECT ts, project_id, node_a, node_b, bytes_in, bytes_out, msgs_in, msgs_out, rtt_ns
-		  FROM mesh_link_stats
-		 WHERE project_id = ? AND node_a = ? AND node_b = ?
-		   AND ts >= ? AND ts <= ?
-		 ORDER BY ts ASC`,
-		projectID, a, b, opts.Since.UTC(), opts.Until.UTC())
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-	var out []MeshLinkStat
-	for rows.Next() {
-		var s MeshLinkStat
-		var rtt sql.NullInt64
-		if err := rows.Scan(&s.At, &s.ProjectID, &s.NodeA, &s.NodeB,
-			&s.BytesIn, &s.BytesOut, &s.MsgsIn, &s.MsgsOut, &rtt); err != nil {
-			return nil, err
-		}
-		if rtt.Valid {
-			v := rtt.Int64
-			s.RTTNs = &v
-		}
-		out = append(out, s)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return thin(out, opts.MaxPoints), nil
+	from := `FROM mesh_link_stats WHERE project_id = ? AND node_a = ? AND node_b = ? AND ts >= ? AND ts <= ?`
+	args := []any{projectID, a, b, opts.Since.UTC(), opts.Until.UTC()}
+	return sampleRows(ctx, r.db, `SELECT ts, project_id, node_a, node_b, bytes_in, bytes_out, msgs_in, msgs_out, rtt_ns `,
+		from, args, opts.MaxPoints, func(row rowScanner) (MeshLinkStat, error) {
+			var s MeshLinkStat
+			var rtt sql.NullInt64
+			err := row.Scan(&s.At, &s.ProjectID, &s.NodeA, &s.NodeB, &s.BytesIn, &s.BytesOut, &s.MsgsIn, &s.MsgsOut, &rtt)
+			if rtt.Valid {
+				v := rtt.Int64
+				s.RTTNs = &v
+			}
+			return s, err
+		})
 }
 
 // MachineHistoryOpts narrows ListMachineHistory, same shape as
@@ -180,37 +165,77 @@ type MachineHistoryOpts = LinkHistoryOpts
 // ListMachineHistory returns CPU/memory samples for a single host in
 // the given window, oldest first.
 func (r *MeshStatsRepo) ListMachineHistory(ctx context.Context, hostID string, opts MachineHistoryOpts) ([]MachineStat, error) {
-	rows, err := r.db.QueryContext(ctx, `
-		SELECT ts, host_id, project_id, cpu_percent, mem_percent
-		  FROM machine_stats
-		 WHERE host_id = ? AND ts >= ? AND ts <= ?
-		 ORDER BY ts ASC`,
-		hostID, opts.Since.UTC(), opts.Until.UTC())
+	from := `FROM machine_stats WHERE host_id = ? AND ts >= ? AND ts <= ?`
+	args := []any{hostID, opts.Since.UTC(), opts.Until.UTC()}
+	return sampleRows(ctx, r.db, `SELECT ts, host_id, project_id, cpu_percent, mem_percent `,
+		from, args, opts.MaxPoints, func(row rowScanner) (MachineStat, error) {
+			var s MachineStat
+			var cpu, mem sql.NullFloat64
+			err := row.Scan(&s.At, &s.HostID, &s.ProjectID, &cpu, &mem)
+			if cpu.Valid {
+				v := cpu.Float64
+				s.CPUPercent = &v
+			}
+			if mem.Valid {
+				v := mem.Float64
+				s.MemPercent = &v
+			}
+			return s, err
+		})
+}
+
+// sampleRows reads `selectCols from ORDER BY ts`, keeping at most max
+// rows (max <= 0: all) evenly spaced, first and last included. A COUNT
+// over the same rows fixes the spacing; rows between kept ones are
+// skipped without being decoded.
+func sampleRows[T any](ctx context.Context, db *sql.DB, selectCols, from string, args []any, max int,
+	scan func(rowScanner) (T, error),
+) ([]T, error) {
+	n := 0
+	if max > 0 {
+		if err := db.QueryRowContext(ctx, `SELECT COUNT(*) `+from, args...).Scan(&n); err != nil {
+			return nil, err
+		}
+	}
+	rows, err := db.QueryContext(ctx, selectCols+from+` ORDER BY ts ASC`, args...)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = rows.Close() }()
-	var out []MachineStat
-	for rows.Next() {
-		var s MachineStat
-		var cpu, mem sql.NullFloat64
-		if err := rows.Scan(&s.At, &s.HostID, &s.ProjectID, &cpu, &mem); err != nil {
+	keep := sampler(n, max)
+	var out []T
+	for i := 0; rows.Next(); i++ {
+		if !keep(i) {
+			continue
+		}
+		v, err := scan(rows)
+		if err != nil {
 			return nil, err
 		}
-		if cpu.Valid {
-			v := cpu.Float64
-			s.CPUPercent = &v
-		}
-		if mem.Valid {
-			v := mem.Float64
-			s.MemPercent = &v
-		}
-		out = append(out, s)
+		out = append(out, v)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
+	return out, rows.Err()
+}
+
+// sampler reports, for row indexes 0, 1, … of n in order, whether to
+// keep the row so that max of them are kept, evenly spaced, the first
+// and the last included. With max <= 0 or n <= max, every row is kept.
+func sampler(n, max int) func(i int) bool {
+	if max <= 0 || n <= max {
+		return func(int) bool { return true }
 	}
-	return thinMachine(out, opts.MaxPoints), nil
+	if max == 1 {
+		return func(i int) bool { return i == 0 }
+	}
+	step := float64(n-1) / float64(max-1)
+	k := 0
+	return func(i int) bool {
+		if k < max && i == int(float64(k)*step) {
+			k++
+			return true
+		}
+		return false
+	}
 }
 
 // GCOlderThan deletes rows from both tables older than cutoff.
@@ -235,31 +260,4 @@ func canonicalPair(a, b string) (string, string) {
 		return b, a
 	}
 	return a, b
-}
-
-// thin returns at most max rows from src, evenly spaced. max<=0 means
-// no thinning. Preserves first and last so charts don't lose their
-// endpoints.
-func thin(src []MeshLinkStat, max int) []MeshLinkStat {
-	if max <= 0 || len(src) <= max {
-		return src
-	}
-	out := make([]MeshLinkStat, 0, max)
-	step := float64(len(src)-1) / float64(max-1)
-	for i := 0; i < max; i++ {
-		out = append(out, src[int(float64(i)*step)])
-	}
-	return out
-}
-
-func thinMachine(src []MachineStat, max int) []MachineStat {
-	if max <= 0 || len(src) <= max {
-		return src
-	}
-	out := make([]MachineStat, 0, max)
-	step := float64(len(src)-1) / float64(max-1)
-	for i := 0; i < max; i++ {
-		out = append(out, src[int(float64(i)*step)])
-	}
-	return out
 }

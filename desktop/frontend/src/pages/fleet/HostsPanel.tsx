@@ -14,6 +14,7 @@ import { useNavigate } from "react-router-dom";
 
 import Card from "@/components/Card";
 import EmptyState from "@/components/EmptyState";
+import LoadMoreButton from "@/components/LoadMoreButton";
 import Mono from "@/components/Mono";
 import RelativeTime from "@/components/RelativeTime";
 import RemoteAddr from "@/components/RemoteAddr";
@@ -73,7 +74,7 @@ export default function HostsPanel() {
     }, [error]);
 
     const filter = useHostListFilter(hosts, searchFields);
-    const { query, tagFilter, filterTags, filtered } = filter;
+    const { query, tagFilter, filterTags, filtered, shown } = filter;
 
     return (
         <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
@@ -143,7 +144,7 @@ export default function HostsPanel() {
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {(filtered ?? []).map((h) => {
+                                {shown.visible.map((h) => {
                                     const primary =
                                         h.primary_alias ||
                                         h.hostname ||
@@ -239,6 +240,12 @@ export default function HostsPanel() {
                                 })}
                             </TableBody>
                         </Table>
+                        {shown.remaining > 0 && (
+                            <LoadMoreButton
+                                onClick={shown.more}
+                                label={`Show more (${shown.remaining} more)`}
+                            />
+                        )}
                     </Card>
                 )}
             </div>

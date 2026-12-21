@@ -18,6 +18,7 @@
 
 import { authFetch, authJSON } from "./auth";
 import { NotifyEvent, onNotify } from "./notify";
+import { MAX_PAGE_LIMIT, pagePath } from "./api/paging";
 
 export type TransferDirection = "download" | "upload";
 export type TransferKind = "file" | "archive" | "folder";
@@ -55,6 +56,11 @@ export interface TransfersStore {
     /** Replace the in-memory list with the REST snapshot. Must be
      * called once before subscribers see any data. */
     load(): Promise<void>;
+    /** Append the next (older) page; a no-op when hasMore() is false.
+     * The server pages the list (#518). */
+    loadMore(): Promise<void>;
+    /** Whether the server has older rows than those loaded. */
+    hasMore(): boolean;
     /** Current rows, newest-first. Returned array is a copy — safe
      * to mutate. */
     snapshot(): TransferItem[];
@@ -73,6 +79,7 @@ export interface TransfersStore {
  */
 export function createTransfersStore(opts: TransfersStoreOptions): TransfersStore {
     let rows: TransferItem[] = [];
+    let nextCursor: string | undefined;
     const subscribers = new Set<(rows: TransferItem[]) => void>();
     let unsubWS: (() => void) | null = null;
 
@@ -104,19 +111,32 @@ export function createTransfersStore(opts: TransfersStoreOptions): TransfersStor
         return true;
     }
 
-    function applyEvent(it: TransferItem) {
-        if (!inScope(it)) return;
-        const idx = rows.findIndex((r) => r.id === it.id);
-        if (idx >= 0) {
-            rows[idx] = it;
-        } else {
-            rows.push(it);
+    function fetchPage(cursor?: string) {
+        return authJSON<{ items?: TransferItem[]; next_cursor?: string }>(
+            pagePath(listURL(), { limit: MAX_PAGE_LIMIT, cursor }),
+        );
+    }
+
+    // merge upserts items by id and keeps rows newest-first by
+    // started_at, ties broken by id (the server's order).
+    function merge(items: TransferItem[]) {
+        for (const it of items) {
+            const idx = rows.findIndex((r) => r.id === it.id);
+            if (idx >= 0) {
+                rows[idx] = it;
+            } else {
+                rows.push(it);
+            }
         }
-        // Newest-first by started_at; ties broken by id for stability.
         rows.sort((a, b) => {
             if (a.started_at === b.started_at) return a.id < b.id ? 1 : -1;
             return a.started_at < b.started_at ? 1 : -1;
         });
+    }
+
+    function applyEvent(it: TransferItem) {
+        if (!inScope(it)) return;
+        merge([it]);
         notifyAll();
     }
 
@@ -131,13 +151,23 @@ export function createTransfersStore(opts: TransfersStoreOptions): TransfersStor
 
     return {
         async load() {
-            const resp = await authJSON<{ items?: TransferItem[] }>(listURL());
-            rows = (resp.items || []).slice();
-            // Server already returns newest-first, but defensively
-            // sort so the contract is the same regardless of source.
-            rows.sort((a, b) => (a.started_at < b.started_at ? 1 : -1));
+            // The newest page, as large as the server gives (#518).
+            const resp = await fetchPage();
+            rows = [];
+            merge(resp.items || []);
+            nextCursor = resp.next_cursor;
             ensureSubscribed();
             notifyAll();
+        },
+        async loadMore() {
+            if (!nextCursor) return;
+            const resp = await fetchPage(nextCursor);
+            merge(resp.items || []);
+            nextCursor = resp.next_cursor;
+            notifyAll();
+        },
+        hasMore() {
+            return !!nextCursor;
         },
         snapshot() {
             return rows.slice();

@@ -238,10 +238,15 @@ func toHostResponse(h *storage.Host) hostResponse {
 // List handles GET /projects/:pid/hosts. The list_hosts operation
 // refuses non-members (403) before anything is read.
 //
+// The list is paged like every list that grows (#518): ?limit= (default
+// 50, at most 200) hosts in hostname order, and next_cursor, passed
+// back as ?cursor=, for the next page; total counts the matching hosts
+// over all pages.
+//
 // Each host carries its tags; repeated tag=key or tag=key=value
 // parameters keep only the hosts carrying all of them (#503).
 //
-// One extra query merges per-host security-scan summaries so the
+// One extra query merges the page's security-scan summaries so the
 // fleet card grid can render the severity indicator without N+1
 // requests. Hosts without a scan keep nil counts so the UI stays
 // honest about "never scanned" vs "scanned and clean".
@@ -250,22 +255,30 @@ func toHostResponse(h *storage.Host) hostResponse {
 // If-None-Match names the current one gets 304 with no body, after two
 // small queries and without loading the hosts. The ETag is computed
 // before the rows are read, so a change racing the request can only
-// make the next poll refetch, never hide a change behind a 304.
+// make the next poll refetch, never hide a change behind a 304. Every
+// page of an unchanged list keeps its ETag.
 //
 // @Summary     List a project's hosts
-// @Description The project's live (unarchived) hosts with their tags and latest
-// @Description security-scan summary. Repeat tag to filter: tag=key keeps hosts
+// @Description One page of the project's live (unarchived) hosts, in hostname
+// @Description order, with their tags and latest security-scan summary. A page
+// @Description holds limit hosts (default 50, at most 200); pass next_cursor
+// @Description back as cursor for the next page (absent on the last page).
+// @Description total counts the matching hosts over all pages. Before #518
+// @Description this route returned every host in one response.
+// @Description Repeat tag to filter: tag=key keeps hosts
 // @Description with that tag (any value), tag=key=value those with exactly that
 // @Description value; several tags mean all of them. Keys and values match as
 // @Description stored (case-sensitive). Answers 304 when If-None-Match names the
 // @Description current ETag. Needs hosts:read.
 // @Tags        hosts
 // @Produce     json
-// @Param       pid path  string   true  "Project ID"
-// @Param       tag query []string false "Tag filter, key or key=value (repeatable; all must match)" collectionFormat(multi)
+// @Param       pid    path  string   true  "Project ID"
+// @Param       tag    query []string false "Tag filter, key or key=value (repeatable; all must match)" collectionFormat(multi)
+// @Param       limit  query int      false "Page size (default 50, max 200)"
+// @Param       cursor query string   false "next_cursor of the previous page"
 // @Success     200 {object} hostListResponse
 // @Success     304 "unchanged since the ETag in If-None-Match"
-// @Failure     400 {object} map[string]string "invalid tag filter"
+// @Failure     400 {object} map[string]string "invalid tag filter, limit or cursor"
 // @Failure     403 {object} map[string]string "missing hosts:read"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts [get]
@@ -284,14 +297,22 @@ func (h *HostsHandler) List(c *gin.Context) {
 		writeOpJSONError(c, err)
 		return
 	}
-	etag := filteredHostListETag(hostListETag(rev.Rev, rev.Seen, now), tags)
+	page := listPage(c)
+	limit, err := page.Size()
+	if err != nil {
+		writeOpJSONError(c, err)
+		return
+	}
+	etag := filteredHostListETag(hostListETag(rev.Rev, rev.Seen, now), tags, page)
 	c.Header("ETag", etag)
 	c.Header("Cache-Control", "private, no-cache")
 	if etagMatches(c.GetHeader("If-None-Match"), etag) {
 		c.Status(http.StatusNotModified)
 		return
 	}
-	res, err := h.ops.ListHosts.Do(ctx, caller, &operations.ListHostsRequest{Project: pid, Tags: tags, WithSecurity: true})
+	res, err := h.ops.ListHosts.Do(ctx, caller, &operations.ListHostsRequest{
+		Project: pid, Tags: tags, WithSecurity: true, Limit: limit, Cursor: page.Cursor,
+	})
 	if err != nil {
 		writeOpJSONError(c, err)
 		return
@@ -308,12 +329,16 @@ func (h *HostsHandler) List(c *gin.Context) {
 		}
 		out = append(out, row)
 	}
-	c.JSON(http.StatusOK, hostListResponse{Hosts: out})
+	c.JSON(http.StatusOK, hostListResponse{Hosts: out, NextCursor: res.NextCursor, Total: res.Total})
 }
 
-// hostListResponse is the GET /projects/:pid/hosts body.
+// hostListResponse is the GET /projects/:pid/hosts body: one page.
 type hostListResponse struct {
 	Hosts []hostResponse `json:"hosts"`
+	// NextCursor is the cursor of the next page; absent on the last.
+	NextCursor string `json:"next_cursor,omitempty"`
+	// Total counts the matching hosts over all pages.
+	Total int `json:"total"`
 }
 
 // Get handles GET /projects/:pid/hosts/:hid. A host in project A must not
@@ -458,7 +483,7 @@ func hostRows(c *gin.Context, res *operations.HostRows, err error) {
 	for _, host := range res.Hosts {
 		out = append(out, toHostResponse(host))
 	}
-	c.JSON(http.StatusOK, gin.H{"hosts": out})
+	c.JSON(http.StatusOK, paged(gin.H{"hosts": out}, res.NextCursor))
 }
 
 // ListPendingApprovals handles GET /projects/:pid/hosts/pending. Returns
@@ -485,9 +510,13 @@ func (h *HostsHandler) PendingApprovalCount(c *gin.Context) {
 }
 
 // ListArchived handles GET /projects/:pid/hosts/archived — the view an
-// operator opens to find something to restore.
+// operator opens to find something to restore. Paged (#518): ?limit=
+// (default 50, at most 200) hosts, most recently archived first, and
+// next_cursor, passed back as ?cursor=, for the next page.
 func (h *HostsHandler) ListArchived(c *gin.Context) {
-	res, err := h.ops.ListArchivedHosts.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: c.Param("pid")})
+	res, err := h.ops.ListArchivedHosts.Do(c.Request.Context(), restCaller(c), &operations.ListArchivedHostsRequest{
+		Project: c.Param("pid"), ListPage: listPage(c),
+	})
 	hostRows(c, res, err)
 }
 

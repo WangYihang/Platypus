@@ -20,11 +20,11 @@ type TransferCanceler interface {
 	CancelAnywhere(id string, inFlight bool) bool
 }
 
-// TransferFilter narrows a transfer list.
+// TransferFilter narrows and pages a transfer list.
 type TransferFilter struct {
 	HostID string `json:"host_id,omitempty"`
 	Status string `json:"status,omitempty"`
-	Limit  int    `json:"limit,omitempty"`
+	ListPage
 }
 
 // ListTransfersRequest lists one project's transfers.
@@ -42,9 +42,11 @@ type ListAllTransfersRequest struct {
 
 func (r *ListAllTransfersRequest) scope() Scope { return Scope{Global: true} }
 
-// ListTransfersResult is the rows, newest first.
+// ListTransfersResult is one page of rows, newest first; NextCursor
+// is "" on the last page.
 type ListTransfersResult struct {
-	Transfers []*storage.FileTransfer `json:"transfers"`
+	Transfers  []*storage.FileTransfer `json:"transfers"`
+	NextCursor string                  `json:"next_cursor,omitempty"`
 }
 
 // CancelTransferRequest cancels one in-flight transfer of a project.
@@ -80,15 +82,17 @@ func (s *Service) listAllTransfers(ctx context.Context, _ *Call, req *ListAllTra
 }
 
 func (s *Service) transfers(ctx context.Context, project string, f TransferFilter) (*ListTransfersResult, error) {
-	filter := storage.FileTransferFilter{ProjectID: project, HostID: f.HostID, Status: f.Status}
-	if f.Limit > 0 {
-		filter.Limit = f.Limit
-	}
-	rows, err := s.db.FileTransfers().List(ctx, filter)
+	page, err := f.page()
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: err.Error(), Err: err}
+		return nil, err
 	}
-	return &ListTransfersResult{Transfers: rows}, nil
+	rows, next, err := s.db.FileTransfers().List(ctx, storage.FileTransferFilter{
+		ProjectID: project, HostID: f.HostID, Status: f.Status, PageOpts: page,
+	})
+	if err != nil {
+		return nil, listError("list transfers", err)
+	}
+	return &ListTransfersResult{Transfers: rows, NextCursor: next}, nil
 }
 
 func (s *Service) cancelTransfer(_ context.Context, c *Call, _ *CancelTransferRequest) (*Done, error) {

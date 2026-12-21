@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, Plus, Trash2 } from "lucide-react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import Card from "../../../components/Card";
 import EmptyState from "../../../components/EmptyState";
+import LoadMoreButton from "@/components/LoadMoreButton";
+import { usePagedList } from "@/lib/queries/paged";
 import Mono from "../../../components/Mono";
 import RefreshButton from "../../../components/RefreshButton";
 import Toolbar from "../../../components/Toolbar";
@@ -66,14 +68,16 @@ export default function PATPanel({ projectID }: Props) {
         () => ["enrollmentTokens", projectID, filter] as const,
         [projectID, filter],
     );
+    // Paged on the server (#518): a page at a time, "Load more" for
+    // the next one.
     const {
-        data: rows = null,
+        items: rows,
         error,
         isFetching: loading,
-    } = useQuery({
-        queryKey: enrollmentTokensKey,
-        queryFn: () => listEnrollmentTokens(projectID, filter === "all"),
-    });
+        hasMore,
+        loadingMore,
+        loadMore,
+    } = usePagedList(enrollmentTokensKey, (cursor) => listEnrollmentTokens(projectID, filter === "all", cursor));
     const refresh = useCallback(() => {
         void queryClient.invalidateQueries({ queryKey: enrollmentTokensKey });
     }, [queryClient, enrollmentTokensKey]);
@@ -149,10 +153,13 @@ export default function PATPanel({ projectID }: Props) {
                         description="Prefer the install command tab unless you need raw enrollment tokens for a CI pipeline."
                     />
                 ) : (
-                    <PATTable
-                        rows={rows}
-                        onRevoke={(r) => setPendingRevoke(r)}
-                    />
+                    <>
+                        <PATTable
+                            rows={rows}
+                            onRevoke={(r) => setPendingRevoke(r)}
+                        />
+                        {hasMore && <LoadMoreButton loading={loadingMore} onClick={loadMore} />}
+                    </>
                 )}
             </Card>
 

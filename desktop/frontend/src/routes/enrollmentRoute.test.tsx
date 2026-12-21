@@ -28,12 +28,12 @@ vi.mock("../layout/RequireAuth", () => ({
 }));
 
 vi.mock("../lib/api", () => ({
-    listInstallArtifacts: vi.fn().mockResolvedValue([]),
+    listInstallArtifacts: vi.fn().mockResolvedValue({ items: [] }),
     listInstallPlatforms: vi.fn().mockResolvedValue({
         channel: "stable",
         platforms: [{ os: "linux", arch: "amd64" }],
     }),
-    listEnrollmentTokens: vi.fn().mockResolvedValue([]),
+    listEnrollmentTokens: vi.fn().mockResolvedValue({ items: [] }),
     listPendingApprovals: vi.fn().mockResolvedValue([]),
     pendingApprovalCount: vi.fn().mockResolvedValue(0),
     issueInstallArtifact: vi.fn(),

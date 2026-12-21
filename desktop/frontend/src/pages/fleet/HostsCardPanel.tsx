@@ -4,9 +4,10 @@ import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 
 import EmptyState from "../../components/EmptyState";
+import LoadMoreButton from "@/components/LoadMoreButton";
 import { useCurrentProject } from "../../layout/ProjectShell";
 import { space } from "../../layout/theme";
-import { type Host, type InstallArtifactListItem, listInstallArtifacts } from "../../lib/api";
+import { type Host, type InstallArtifactListItem, listInstallArtifacts, MAX_PAGE_LIMIT } from "../../lib/api";
 import { qk } from "../../lib/queryKeys";
 import { useProjectHosts } from "../../lib/queries/hosts";
 import { humanizeError } from "../../lib/humanizeError";
@@ -70,7 +71,9 @@ export default function HostsCardPanel() {
     const upgradeByHost = useMemo(() => upgradeRowsByHostID(upgrades), [upgrades]);
     const artifactsQuery = useQuery({
         queryKey: artifactsKey,
-        queryFn: () => listInstallArtifacts(project.id, false),
+        // Pending links are the newest: one full page holds them.
+        queryFn: () =>
+            listInstallArtifacts(project.id, false, { limit: MAX_PAGE_LIMIT }).then((p) => p.items),
         refetchInterval: pollMs,
     });
 
@@ -88,7 +91,7 @@ export default function HostsCardPanel() {
     }, [hostsQuery.error]);
 
     const filter = useHostListFilter(hosts, searchFields);
-    const { query, tagFilter, filterTags, filtered: filteredHosts, filtering } = filter;
+    const { query, tagFilter, filterTags, filtered: filteredHosts, filtering, shown } = filter;
 
     // Pending placeholders only show when the operator isn't
     // filtering. They have no hostname / IP / OS / tags to match
@@ -153,7 +156,7 @@ export default function HostsCardPanel() {
                                 invalidationKey={artifactsKey}
                             />
                         ))}
-                        {(filteredHosts ?? []).map((h) => (
+                        {shown.visible.map((h) => (
                             <HostCard
                                 key={h.id}
                                 host={h}
@@ -185,6 +188,9 @@ export default function HostsCardPanel() {
                             />
                         ))}
                     </div>
+                )}
+                {shown.remaining > 0 && (
+                    <LoadMoreButton onClick={shown.more} label={`Show more (${shown.remaining} more)`} />
                 )}
             </div>
         </div>

@@ -111,10 +111,12 @@ func (h *CAHandler) InitCA(c *gin.Context) {
 }
 
 // ListCerts handles GET /api/v1/projects/:pid/certs.
-// ?active=true (default) hides revoked and expired rows.
+// ?active=true (default) hides revoked and expired rows. Paged (#518),
+// highest serial first: ?limit= (default 50, at most 200) and ?cursor=
+// (next_cursor of the previous page).
 func (h *CAHandler) ListCerts(c *gin.Context) {
 	res, err := h.ops.ListCerts.Do(c.Request.Context(), restCaller(c), &operations.ListCertsRequest{
-		Project: c.Param("pid"), ActiveOnly: c.DefaultQuery("active", "true") == "true",
+		Project: c.Param("pid"), ActiveOnly: c.DefaultQuery("active", "true") == "true", ListPage: listPage(c),
 	})
 	if err != nil {
 		writeOpJSONError(c, err)
@@ -124,7 +126,7 @@ func (h *CAHandler) ListCerts(c *gin.Context) {
 	for _, cc := range res.Certs {
 		out = append(out, toCertItem(cc, res.At))
 	}
-	c.JSON(http.StatusOK, gin.H{"certs": out})
+	c.JSON(http.StatusOK, paged(gin.H{"certs": out}, res.NextCursor))
 }
 
 // RevokeCert handles DELETE /api/v1/projects/:pid/certs/:serial.

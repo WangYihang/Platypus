@@ -273,9 +273,9 @@ type machineHistoryPoint struct {
 // GET /api/v1/projects/:pid/topology/links/:a/:b/stats?since=&until=&max=
 //
 // since / until are RFC3339 timestamps; when omitted the handler
-// defaults to [now-1h, now]. max is an optional point cap — when set
-// the repo thins the result to at most that many evenly-spaced
-// samples.
+// defaults to [now-1h, now]. max caps the points (default 500, at most
+// 2000, #518): a window holding more samples is thinned server-side to
+// that many evenly-spaced ones, first and last included.
 func (h *TopologyHandler) GetLinkHistory(c *gin.Context) {
 	if h.ops == nil {
 		c.JSON(http.StatusOK, gin.H{"points": []linkHistoryPoint{}})
@@ -300,7 +300,8 @@ func (h *TopologyHandler) GetLinkHistory(c *gin.Context) {
 
 // GetMachineHistory handles
 // GET /api/v1/projects/:pid/topology/machines/:hid/stats?since=&until=&max=
-// The host must be in :pid (404 otherwise).
+// The host must be in :pid (404 otherwise). since, until and max as
+// for GetLinkHistory.
 func (h *TopologyHandler) GetMachineHistory(c *gin.Context) {
 	if h.ops == nil {
 		c.JSON(http.StatusOK, gin.H{"points": []machineHistoryPoint{}})

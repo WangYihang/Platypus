@@ -292,7 +292,21 @@ func (r *SecurityScansRepo) ListScansForHost(ctx context.Context, hostID string,
 // latest-scan pointer, so it costs one index range plus one primary-key
 // lookup per scanned host, whatever the retained history.
 func (r *SecurityScansRepo) LatestSummariesForProject(ctx context.Context, projectID string) (map[string]ScanSummary, error) {
-	rows, err := r.db.QueryContext(ctx, latestSummariesSQL, projectID)
+	return r.latestSummaries(ctx, `l.project_id = ?`, projectID)
+}
+
+// LatestSummariesForHosts is LatestSummariesForProject for the given
+// hosts only: one query for a page of a host list.
+func (r *SecurityScansRepo) LatestSummariesForHosts(ctx context.Context, hostIDs []string) (map[string]ScanSummary, error) {
+	if len(hostIDs) == 0 {
+		return map[string]ScanSummary{}, nil
+	}
+	in, args := inList(hostIDs)
+	return r.latestSummaries(ctx, `l.host_id IN (`+in+`)`, args...)
+}
+
+func (r *SecurityScansRepo) latestSummaries(ctx context.Context, where string, args ...any) (map[string]ScanSummary, error) {
+	rows, err := r.db.QueryContext(ctx, latestSummariesSQL+where, args...) //nolint:gosec // G202: constant fragments, values bound via args
 	if err != nil {
 		return nil, err
 	}
@@ -321,7 +335,7 @@ const latestSummariesSQL = `
 	       s.finding_count_medium, s.finding_count_low, s.finding_count_info
 	  FROM host_security_latest_scans l
 	  JOIN host_security_scans s ON s.id = l.scan_id
-	 WHERE l.project_id = ?`
+	 WHERE `
 
 // ListFindings powers the project-level Security page. Restricted
 // to the latest scan per host (through the latest-scan pointer) so the

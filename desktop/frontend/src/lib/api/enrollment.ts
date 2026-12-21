@@ -1,4 +1,5 @@
 import { authFetch, authJSON } from "../auth";
+import { type Page, pagePath } from "./paging";
 
 // Admin-only surface for provisioning enrollment tokens. Backend tables
 // and URL segments still use the historical "PAT" name; the UI calls
@@ -42,15 +43,17 @@ export interface IssueEnrollmentTokenRequest {
     binding_host_alias?: string;
 }
 
+// One page of the project's enrollment tokens, newest first (#518).
 export async function listEnrollmentTokens(
     pid: string,
     includeInactive = false,
-): Promise<EnrollmentTokenListItem[]> {
+    cursor?: string,
+): Promise<Page<EnrollmentTokenListItem>> {
     const q = includeInactive ? "?include_inactive=true" : "";
-    const j = await authJSON<{ tokens: EnrollmentTokenListItem[] }>(
-        `/api/v1/projects/${pid}/pat-tokens${q}`,
+    const j = await authJSON<{ tokens: EnrollmentTokenListItem[]; next_cursor?: string }>(
+        pagePath(`/api/v1/projects/${pid}/pat-tokens${q}`, { cursor }),
     );
-    return j.tokens ?? [];
+    return { items: j.tokens ?? [], next_cursor: j.next_cursor };
 }
 
 export async function issueEnrollmentToken(

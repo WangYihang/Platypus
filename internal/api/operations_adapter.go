@@ -59,6 +59,21 @@ func restCaller(c *gin.Context) *operations.Caller {
 	}
 }
 
+// listPage reads the shared keyset-pagination query parameters
+// (?limit=N, ?cursor=…) of a list route; the operation validates them.
+func listPage(c *gin.Context) operations.ListPage {
+	return operations.ListPage{Limit: c.Query("limit"), Cursor: c.Query("cursor")}
+}
+
+// paged adds a page's next_cursor to a list body; the last page has
+// none.
+func paged(body gin.H, next string) gin.H {
+	if next != "" {
+		body["next_cursor"] = next
+	}
+	return body
+}
+
 // previewGrantKey is the gin context slot for the grant of a verified
 // preview URL (RequireFsReadAuth).
 const previewGrantKey = "platypus.auth.preview_grant"

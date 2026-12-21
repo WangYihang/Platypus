@@ -50,16 +50,17 @@ func hostListETag(rev int64, seen []storage.HostSeen, now time.Time) string {
 	return `"hl-` + hex.EncodeToString(h.Sum(nil)[:12]) + `"`
 }
 
-// filteredHostListETag is the ETag of the host list narrowed by tag
-// filters: the list's own ETag (tag edits move the revision, 000064)
-// salted with the filters, so a filtered and an unfiltered response
-// never share one.
-func filteredHostListETag(etag string, tags []string) string {
-	if len(tags) == 0 {
+// filteredHostListETag is the ETag of one page of the host list
+// narrowed by tag filters: the list's own ETag (tag edits move the
+// revision, 000064) salted with the filters and the page (limit and
+// cursor, #518), so two different responses never share one. A page
+// of an unchanged list keeps its ETag.
+func filteredHostListETag(etag string, tags []string, page operations.ListPage) string {
+	if len(tags) == 0 && page == (operations.ListPage{}) {
 		return etag
 	}
 	h := sha256.New()
-	h.Write([]byte(etag + "|tags|" + strings.Join(tags, "\x00")))
+	h.Write([]byte(etag + "|tags|" + strings.Join(tags, "\x00") + "|page|" + page.Limit + "|" + page.Cursor))
 	return `"hl-` + hex.EncodeToString(h.Sum(nil)[:12]) + `"`
 }
 

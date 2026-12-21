@@ -30,10 +30,21 @@ type ProjectRequest struct {
 
 func (r *ProjectRequest) scope() Scope { return Scope{Project: r.Project} }
 
-// HostRows is a list of host rows.
+// HostRows is a list of host rows; NextCursor, for a paged list, is
+// the cursor of the next page ("" on the last).
 type HostRows struct {
-	Hosts []*storage.Host `json:"hosts"`
+	Hosts      []*storage.Host `json:"hosts"`
+	NextCursor string          `json:"next_cursor,omitempty"`
 }
+
+// ListArchivedHostsRequest asks for one page of a project's archived
+// hosts.
+type ListArchivedHostsRequest struct {
+	Project string `json:"project"`
+	ListPage
+}
+
+func (r *ListArchivedHostsRequest) scope() Scope { return Scope{Project: r.Project} }
 
 // Count is a number.
 type Count struct {
@@ -87,13 +98,17 @@ func (s *Service) countPendingHosts(ctx context.Context, _ *Call, req *ProjectRe
 	return &Count{N: n}, nil
 }
 
-func (s *Service) listArchivedHosts(ctx context.Context, _ *Call, req *ProjectRequest) (*HostRows, error) {
-	hosts, err := s.db.Hosts().ListArchivedByProject(ctx, req.Project)
+func (s *Service) listArchivedHosts(ctx context.Context, _ *Call, req *ListArchivedHostsRequest) (*HostRows, error) {
+	page, err := req.page()
+	if err != nil {
+		return nil, err
+	}
+	hosts, next, err := s.db.Hosts().ListArchivedByProject(ctx, req.Project, page)
 	if err != nil {
 		log.Warn("hosts: list archived %s: %v", req.Project, err)
-		return nil, &Error{Kind: KindInternal, Msg: "list archived hosts", Err: err}
+		return nil, listError("list archived hosts", err)
 	}
-	return &HostRows{Hosts: hosts}, nil
+	return &HostRows{Hosts: hosts, NextCursor: next}, nil
 }
 
 // decide applies one approval decision with the caller as decider.

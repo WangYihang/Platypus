@@ -188,11 +188,24 @@ func tagFilterSQL(tags []TagFilter) (string, []any) {
 // by host id, each host's tags ordered by key. Hosts without tags are
 // absent. One query, for host lists.
 func (r *HostAnnotationRepo) TagsByProject(ctx context.Context, projectID string) (map[string][]HostTag, error) {
-	rows, err := r.db.QueryContext(ctx, `
-		SELECT host_id, key, value, created_by, created_at_unix FROM host_tags
-		 WHERE project_id = ? ORDER BY host_id, key`, projectID)
+	return r.tagsWhere(ctx, `project_id = ?`, projectID)
+}
+
+// TagsByHosts is TagsByProject for the given hosts only: one query for
+// a page of a host list.
+func (r *HostAnnotationRepo) TagsByHosts(ctx context.Context, hostIDs []string) (map[string][]HostTag, error) {
+	if len(hostIDs) == 0 {
+		return map[string][]HostTag{}, nil
+	}
+	in, args := inList(hostIDs)
+	return r.tagsWhere(ctx, `host_id IN (`+in+`)`, args...)
+}
+
+func (r *HostAnnotationRepo) tagsWhere(ctx context.Context, where string, args ...any) (map[string][]HostTag, error) {
+	q := `SELECT host_id, key, value, created_by, created_at_unix FROM host_tags WHERE ` + where + ` ORDER BY host_id, key` //nolint:gosec // G202: constant fragments, values bound via args
+	rows, err := r.db.QueryContext(ctx, q, args...)
 	if err != nil {
-		return nil, fmt.Errorf("host_tags: by project: %w", err)
+		return nil, fmt.Errorf("host_tags: list: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 	out := map[string][]HostTag{}

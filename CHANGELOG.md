@@ -7,6 +7,27 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Breaking changes
 
+- (api) Every REST list that grows with the data is now paged and
+  capped (#518), like sessions, recordings, scans and the activity
+  log: `?limit=` (default 50, at most 200; a larger value is lowered,
+  a negative or non-numeric one is a 400) and `?cursor=` (the
+  `next_cursor` of the previous page, absent on the last; a cursor
+  that does not decode is a 400). Paging is keyset in SQL, so a walk
+  returns every row once even while rows are added. This covers
+  `GET /api/v1/projects/:pid/hosts` (hostname order; the response
+  gains `next_cursor` and `total`, and each page has its own ETag),
+  `hosts/archived`, the transfer lists (`/transfers`,
+  `hosts/:hid/transfers`, global `/api/v1/transfers`; their default
+  drops from 200 to 50 and a bad `limit` is now a 400 instead of
+  ignored), issued certificates (`certs`; `active=false` lists revoked
+  and expired ones too), enrollment tokens (`pat-tokens`) and install
+  links (`install-artifacts`; `include_inactive=true` lists expired
+  ones too).
+  These used to return every row; a client that needs them all
+  follows `next_cursor`. Topology link and machine history are thinned
+  server-side to 500 points by default and at most 2000 (`max`),
+  for REST as for MCP. The web UI walks the host pages it needs and
+  shows lists in steps with "Show more" / "Load more".
 - (api) `POST /api/v1/projects/:pid/agents/bulk/exec` is now bounded
   for every caller (#502): at most 500 `agent_ids` (more is a 400, as
   for `bulk/sys_info`, `bulk/plugin_call` and an upgrade batch of

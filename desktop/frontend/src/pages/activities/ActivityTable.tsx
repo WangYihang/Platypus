@@ -1,12 +1,11 @@
-import { Loader2 } from "lucide-react";
 
 import Card from "../../components/Card";
 import Mono from "../../components/Mono";
 import StatusPill from "../../components/StatusPill";
-import { palette, space } from "../../layout/theme";
+import { palette } from "../../layout/theme";
 import { ActivityItem } from "../../lib/api";
 import { fromNow } from "../../lib/time";
-import { Button } from "@/components/ui/button";
+import LoadMoreButton from "@/components/LoadMoreButton";
 import {
     Table,
     TableBody,
@@ -115,25 +114,7 @@ export default function ActivityTable({
                     ))}
                 </TableBody>
             </Table>
-            {nextCursor && (
-                <div
-                    style={{
-                        padding: space[4],
-                        display: "flex",
-                        justifyContent: "center",
-                    }}
-                >
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={loadingMore}
-                        onClick={onLoadMore}
-                    >
-                        {loadingMore && <Loader2 className="size-3.5 animate-spin" />}
-                        Load more
-                    </Button>
-                </div>
-            )}
+            {nextCursor && <LoadMoreButton loading={loadingMore} onClick={onLoadMore} />}
         </Card>
     );
 }

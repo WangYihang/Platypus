@@ -72,19 +72,13 @@ func sessionsResponse(c *gin.Context, res *operations.Sessions) {
 	c.JSON(http.StatusOK, gin.H{"sessions": out, "next_cursor": res.NextCursor})
 }
 
-// sessionPage reads the shared keyset-pagination query params
-// (?limit=N, ?cursor=…); the operation validates them.
-func sessionPage(c *gin.Context) operations.SessionPage {
-	return operations.SessionPage{Limit: c.Query("limit"), Cursor: c.Query("cursor")}
-}
-
 // ListForHost handles GET /projects/:pid/hosts/:hid/sessions. Returns
 // every session (live + historical) for the given host, newest first.
 // The host must belong to :pid (else 404 "host not found").
 func (h *SessionsV2Handler) ListForHost(c *gin.Context) {
 	res, err := h.ops.ListHostSessions.Do(c.Request.Context(), restCaller(c), &operations.ListHostSessionsRequest{
-		HostTarget:  operations.HostTarget{Project: c.Param("pid"), HostID: c.Param("hid")},
-		SessionPage: sessionPage(c),
+		HostTarget: operations.HostTarget{Project: c.Param("pid"), HostID: c.Param("hid")},
+		ListPage:   listPage(c),
 	})
 	if err != nil {
 		writeSessionsOpError(c, err)
@@ -139,7 +133,7 @@ func (h *SessionsV2Handler) Dispatch(c *gin.Context) {
 // right now (the operation checks it).
 func (h *SessionsV2Handler) ListForProject(c *gin.Context) {
 	res, err := h.ops.ListSessions.Do(c.Request.Context(), restCaller(c), &operations.ListSessionsRequest{
-		Project: c.Param("pid"), SessionPage: sessionPage(c),
+		Project: c.Param("pid"), ListPage: listPage(c),
 		Live: c.Query("live"), Since: c.Query("since"),
 	})
 	if err != nil {

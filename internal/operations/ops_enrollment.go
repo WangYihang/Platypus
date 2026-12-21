@@ -47,6 +47,7 @@ func (r *IssueEnrollmentTokenRequest) scope() Scope { return Scope{Project: r.Pr
 type ListIssuedRequest struct {
 	Project         string
 	IncludeInactive bool
+	ListPage
 }
 
 func (r *ListIssuedRequest) scope() Scope { return Scope{Project: r.Project} }
@@ -54,6 +55,8 @@ func (r *ListIssuedRequest) scope() Scope { return Scope{Project: r.Project} }
 // EnrollmentTokens are enrollment tokens of a project.
 type EnrollmentTokens struct {
 	Tokens []*storage.EnrollmentToken
+	// NextCursor is the cursor of the next page, "" on the last.
+	NextCursor string
 }
 
 // EnrollmentTokenDetail is one token with its redemption attempts.
@@ -94,6 +97,8 @@ func (r *IssueInstallArtifactRequest) scope() Scope { return Scope{Project: r.Pr
 // InstallArtifacts are install links of a project.
 type InstallArtifacts struct {
 	Artifacts []*storage.InstallDownloadToken
+	// NextCursor is the cursor of the next page, "" on the last.
+	NextCursor string
 }
 
 // InstallArtifactDetail is one install link with its downloads.
@@ -230,11 +235,15 @@ func (s *Service) issueEnrollmentToken(ctx context.Context, c *Call, req *IssueE
 }
 
 func (s *Service) listEnrollmentTokens(ctx context.Context, _ *Call, req *ListIssuedRequest) (*EnrollmentTokens, error) {
-	toks, err := s.db.EnrollmentTokens().ListByProject(ctx, req.Project, req.IncludeInactive)
+	page, err := req.page()
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list pat tokens", Err: err}
+		return nil, err
 	}
-	return &EnrollmentTokens{Tokens: toks}, nil
+	toks, next, err := s.db.EnrollmentTokens().ListByProject(ctx, req.Project, req.IncludeInactive, page)
+	if err != nil {
+		return nil, listError("list pat tokens", err)
+	}
+	return &EnrollmentTokens{Tokens: toks, NextCursor: next}, nil
 }
 
 // getEnrollmentToken returns the token with its redemption attempts,
@@ -305,11 +314,15 @@ func (s *Service) issueInstallArtifact(ctx context.Context, c *Call, req *IssueI
 }
 
 func (s *Service) listInstallArtifacts(ctx context.Context, _ *Call, req *ListIssuedRequest) (*InstallArtifacts, error) {
-	toks, err := s.db.InstallDownloadTokens().ListByProject(ctx, req.Project, req.IncludeInactive)
+	page, err := req.page()
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list install tokens", Err: err}
+		return nil, err
 	}
-	return &InstallArtifacts{Artifacts: toks}, nil
+	toks, next, err := s.db.InstallDownloadTokens().ListByProject(ctx, req.Project, req.IncludeInactive, page)
+	if err != nil {
+		return nil, listError("list install tokens", err)
+	}
+	return &InstallArtifacts{Artifacts: toks, NextCursor: next}, nil
 }
 
 func (s *Service) getInstallArtifact(ctx context.Context, c *Call, req *InstallArtifactRequest) (*InstallArtifactDetail, error) {

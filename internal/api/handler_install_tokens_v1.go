@@ -319,10 +319,12 @@ func (h *InstallTokensHandler) renderBundleCommands(
 }
 
 // List handles GET /projects/:pid/install-artifacts.
-// ?include_inactive=true to also show revoked rows.
+// ?include_inactive=true to also show revoked rows. Paged (#518),
+// newest first: ?limit= (default 50, at most 200) and ?cursor=
+// (next_cursor of the previous page).
 func (h *InstallTokensHandler) List(c *gin.Context) {
 	res, err := h.ops.ListInstallArtifacts.Do(c.Request.Context(), restCaller(c), &operations.ListIssuedRequest{
-		Project: c.Param("pid"), IncludeInactive: c.Query("include_inactive") == "true",
+		Project: c.Param("pid"), IncludeInactive: c.Query("include_inactive") == "true", ListPage: listPage(c),
 	})
 	if err != nil {
 		writeOpJSONError(c, err)
@@ -333,7 +335,7 @@ func (h *InstallTokensHandler) List(c *gin.Context) {
 	for _, t := range res.Artifacts {
 		out = append(out, toInstallListItem(t, now))
 	}
-	c.JSON(http.StatusOK, gin.H{"install_artifacts": out})
+	c.JSON(http.StatusOK, paged(gin.H{"install_artifacts": out}, res.NextCursor))
 }
 
 // Get handles GET /projects/:pid/install-artifacts/:did, with the

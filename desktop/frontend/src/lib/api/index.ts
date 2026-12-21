@@ -2,6 +2,7 @@
 // server's handler_*_v2.go grouping; this barrel re-exports everything so
 // callers can keep `import { X } from "../lib/api"`.
 
+export * from "./paging";
 export * from "./projects";
 export * from "./hosts";
 export * from "./host_annotations";

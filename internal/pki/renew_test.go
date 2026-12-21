@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/pki"
+	"github.com/WangYihang/Platypus/internal/storage"
 )
 
 func parseLeaf(t *testing.T, certPEM string) *x509.Certificate {
@@ -94,7 +95,7 @@ func TestIssueAgentCert_InactiveParent(t *testing.T) {
 	if _, err := svc.IssueAgentCert(ctx, pki.IssueInput{ProjectID: proj.ID, AgentID: "a", AgentPubKey: pub, Parent: first.Serial}); !errors.Is(err, pki.ErrParentInactive) {
 		t.Fatalf("revoked parent: %v, want ErrParentInactive", err)
 	}
-	rows, err := db.IssuedCerts().ListByProject(ctx, proj.ID, false, time.Now())
+	rows, _, err := db.IssuedCerts().ListByProject(ctx, proj.ID, false, time.Now(), storage.PageOpts{})
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("issued rows = %d, %v; want only the parent", len(rows), err)
 	}

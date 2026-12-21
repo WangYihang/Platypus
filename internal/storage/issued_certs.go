@@ -61,10 +61,12 @@ func (r *IssuedCertRepo) InsertTx(ctx context.Context, tx *sql.Tx, c *IssuedCert
 	return err
 }
 
-// ListByProject returns all issued certs in a project, newest first.
-// Set activeOnly=true to filter out revoked + expired rows (hot path
-// for the admin "active certs" view).
-func (r *IssuedCertRepo) ListByProject(ctx context.Context, projectID string, activeOnly bool, now time.Time) ([]*IssuedCert, error) {
+// ListByProject returns one page of a project's issued certs, newest
+// (highest serial) first, and the cursor of the next page ("" on the
+// last). Set activeOnly=true to filter out revoked + expired rows (hot
+// path for the admin "active certs" view). Every issue and renewal
+// adds a row, so the list is paged in SQL (#518).
+func (r *IssuedCertRepo) ListByProject(ctx context.Context, projectID string, activeOnly bool, now time.Time, page PageOpts) ([]*IssuedCert, string, error) {
 	q := `
 		SELECT serial, project_id, agent_id, cert_pem, pubkey_pem,
 		       issued_at, not_before, not_after, issued_reason,
@@ -75,22 +77,20 @@ func (r *IssuedCertRepo) ListByProject(ctx context.Context, projectID string, ac
 		q += ` AND revoked_at IS NULL AND not_after > ?`
 		args = append(args, now.UTC())
 	}
-	q += ` ORDER BY serial DESC`
-
-	rows, err := r.db.QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-	var out []*IssuedCert
-	for rows.Next() {
-		c, err := scanIssuedCert(rows)
+	if page.Cursor != "" {
+		key, err := decodeCursor(page.Cursor, 1)
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
-		out = append(out, c)
+		serial, err := keyInt(key[0])
+		if err != nil {
+			return nil, "", err
+		}
+		q += ` AND serial < ?`
+		args = append(args, serial)
 	}
-	return out, rows.Err()
+	return queryPage(ctx, r.db, q+` ORDER BY serial DESC`, args, page.Size(), scanIssuedCert,
+		func(c *IssuedCert) []string { return []string{intKey(c.Serial)} })
 }
 
 // Get fetches a specific cert by (project, serial). Returns ErrNotFound

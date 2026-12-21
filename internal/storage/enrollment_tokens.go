@@ -164,50 +164,32 @@ func (r *EnrollmentTokenRepo) Get(ctx context.Context, tokenID string) (*Enrollm
 		  FROM enrollment_tokens WHERE token_id = ?`, tokenID)
 }
 
-// ListByProject returns all enrollment tokens in a project, newest
-// first. Optional includeInactive controls whether revoked rows show
-// up. This hits the idx_enrollment_unrevoked partial index only when
-// the caller filters on unrevoked; for full history we do a full scan,
-// which is fine for projects with thousands of historical tokens.
-func (r *EnrollmentTokenRepo) ListByProject(ctx context.Context, projectID string, includeInactive bool) ([]*EnrollmentToken, error) {
-	var (
-		rows *sql.Rows
-		err  error
-	)
-	if includeInactive {
-		rows, err = r.db.QueryContext(ctx, `
-			SELECT token_id, secret_hash, project_id, issued_by_user, issued_at,
-			       expires_at, max_uses, uses, binding_machine_id,
-			       binding_host_alias, description, auto_approve, revoked, revoked_at,
-			       revoked_by_user, revoked_reason
-			  FROM enrollment_tokens WHERE project_id = ?
-			  ORDER BY issued_at DESC`, projectID)
-	} else {
-		// Still returns consumed/expired rows alongside pending ones; callers
-		// filter precisely by status in-app. We rely on idx_enrollment_unrevoked
-		// for the revoked=0 path here.
-		rows, err = r.db.QueryContext(ctx, `
-			SELECT token_id, secret_hash, project_id, issued_by_user, issued_at,
-			       expires_at, max_uses, uses, binding_machine_id,
-			       binding_host_alias, description, auto_approve, revoked, revoked_at,
-			       revoked_by_user, revoked_reason
-			  FROM enrollment_tokens
-			 WHERE project_id = ? AND revoked = 0
-			 ORDER BY issued_at DESC`, projectID)
+// ListByProject returns one page of a project's enrollment tokens,
+// newest first (then by id), and the cursor of the next page ("" on
+// the last). includeInactive=false hides revoked rows (expired and
+// used-up ones stay; callers filter by status in-app). Expired rows
+// are kept, so the list is paged in SQL (#518).
+func (r *EnrollmentTokenRepo) ListByProject(ctx context.Context, projectID string, includeInactive bool, page PageOpts) ([]*EnrollmentToken, string, error) {
+	q := `
+		SELECT token_id, secret_hash, project_id, issued_by_user, issued_at,
+		       expires_at, max_uses, uses, binding_machine_id,
+		       binding_host_alias, description, auto_approve, revoked, revoked_at,
+		       revoked_by_user, revoked_reason
+		  FROM enrollment_tokens WHERE project_id = ?`
+	args := []any{projectID}
+	if !includeInactive {
+		q += ` AND revoked = 0`
 	}
+	after, afterArgs, err := afterTimeID(page.Cursor, "issued_at", "token_id")
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	defer func() { _ = rows.Close() }()
-	var out []*EnrollmentToken
-	for rows.Next() {
-		p, err := scanEnrollmentToken(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, p)
+	if after != "" {
+		q += ` AND ` + after
+		args = append(args, afterArgs...)
 	}
-	return out, rows.Err()
+	return queryPage(ctx, r.db, q+` ORDER BY issued_at DESC, token_id DESC`, args, page.Size(), scanEnrollmentToken,
+		func(t *EnrollmentToken) []string { return []string{timeKey(t.IssuedAt), t.TokenID} })
 }
 
 // TryConsume atomically verifies a token for use and increments its

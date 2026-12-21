@@ -58,14 +58,14 @@ type FileTransfer struct {
 	FinishedAt       *time.Time
 }
 
-// FileTransferFilter narrows a List query. Zero-value fields are
-// ignored. Limit defaults to 200; pass a negative number to disable.
+// FileTransferFilter narrows and pages a List query. Zero-value fields
+// are ignored; the page is PageOpts (default 50 rows, at most 200).
 type FileTransferFilter struct {
 	ProjectID string
 	HostID    string
 	UserID    string
 	Status    string // when set, restricts to one status
-	Limit     int
+	PageOpts
 }
 
 func (db *DB) FileTransfers() *FileTransfersRepo {
@@ -176,42 +176,30 @@ func (r *FileTransfersRepo) Finish(ctx context.Context, id, status string, bytes
 	return err
 }
 
-// List returns rows newest-first, optionally filtered.
-func (r *FileTransfersRepo) List(ctx context.Context, f FileTransferFilter) ([]*FileTransfer, error) {
-	q := "SELECT " + fileTransferColumns + " FROM file_transfers"
+// List returns one page of rows newest first (started_at, then id),
+// optionally filtered, and the cursor of the next page ("" on the
+// last). The keyset order keeps a page boundary in place while new
+// transfers start (#518).
+func (r *FileTransfersRepo) List(ctx context.Context, f FileTransferFilter) ([]*FileTransfer, string, error) {
 	conds, args := buildTransferWhere(f)
+	after, afterArgs, err := afterTimeID(f.Cursor, "started_at", "id")
+	if err != nil {
+		return nil, "", err
+	}
+	if after != "" {
+		conds = append(conds, after)
+		args = append(args, afterArgs...)
+	}
+	q := "SELECT " + fileTransferColumns + " FROM file_transfers"
 	if len(conds) > 0 {
 		// Not interpolation: every element of conds is a literal
 		// fragment ending in a `?`, and the values ride along in
 		// args for the driver to bind.
 		q += " WHERE " + strings.Join(conds, " AND ") //nolint:gosec // G202: literal fragments, values bound via args
 	}
-	q += " ORDER BY started_at DESC"
-
-	limit := f.Limit
-	if limit == 0 {
-		limit = 200
-	}
-	if limit > 0 {
-		q += " LIMIT ?"
-		args = append(args, limit)
-	}
-
-	rows, err := r.db.QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-
-	var out []*FileTransfer
-	for rows.Next() {
-		ft, err := scanFileTransfer(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, ft)
-	}
-	return out, rows.Err()
+	return queryPage(ctx, r.db, q+" ORDER BY started_at DESC, id DESC", args, f.Size(),
+		func(row rowScanner) (*FileTransfer, error) { return scanFileTransfer(row) },
+		func(ft *FileTransfer) []string { return []string{timeKey(ft.StartedAt), ft.ID} })
 }
 
 // CountActive returns the number of transfers in pending/running

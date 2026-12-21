@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { ArchiveRestore, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import EmptyState from "../../components/EmptyState";
+import LoadMoreButton from "@/components/LoadMoreButton";
+import { usePagedList } from "@/lib/queries/paged";
 import Mono from "../../components/Mono";
 import RefreshButton from "../../components/RefreshButton";
 import { useCurrentProject } from "../../layout/ProjectShell";
@@ -36,11 +38,13 @@ export default function ArchivedHostsPage() {
     const qc = useQueryClient();
     const [restoring, setRestoring] = useState<string | null>(null);
 
-    const { data, isLoading, isFetching, refetch } = useQuery({
-        queryKey: qk.archivedHosts(project.id),
-        queryFn: () => listArchivedHosts(project.id),
-    });
-    const hosts = data ?? [];
+    // Paged on the server (#518): a page at a time, "Load more" for the
+    // next one.
+    const { items, isLoading, isFetching, refetch, hasMore, loadingMore, loadMore } = usePagedList(
+        qk.archivedHosts(project.id),
+        (cursor) => listArchivedHosts(project.id, cursor),
+    );
+    const hosts = items ?? [];
 
     const restoreMu = useMutation({
         mutationFn: (hid: string) => restoreHost(project.id, hid),
@@ -78,7 +82,8 @@ export default function ArchivedHostsPage() {
                 }}
             >
                 <span data-testid="archived-hosts-count">
-                    {hosts.length} archived {hosts.length === 1 ? "host" : "hosts"}
+                    {hosts.length}
+                    {hasMore ? "+" : ""} archived {hosts.length === 1 && !hasMore ? "host" : "hosts"}
                 </span>
                 <RefreshButton loading={isFetching} onClick={() => void refetch()} />
             </div>
@@ -135,6 +140,7 @@ export default function ArchivedHostsPage() {
                             ))}
                         </TableBody>
                     </Table>
+                    {hasMore && <LoadMoreButton loading={loadingMore} onClick={loadMore} />}
                 </div>
             )}
         </div>

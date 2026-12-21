@@ -78,8 +78,18 @@ func (s *Service) topology(ctx context.Context, _ *Call, req *ProjectRequest) (*
 	return out, nil
 }
 
+// historyPoints bounds a link or machine history, for every caller:
+// a wide window is thinned server-side to this many samples (#518).
+var historyPoints = pageBounds{def: 500, max: 2000}
+
+// boundedHistory applies historyPoints to the requested max points.
+func boundedHistory(o storage.LinkHistoryOpts) storage.LinkHistoryOpts {
+	o.MaxPoints = boundedLimit(o.MaxPoints, historyPoints)
+	return o
+}
+
 func (s *Service) linkHistory(ctx context.Context, _ *Call, req *LinkHistoryRequest) (*LinkHistoryResult, error) {
-	rows, err := s.db.MeshStats().ListLinkHistory(ctx, req.Project, req.A, req.B, req.Opts)
+	rows, err := s.db.MeshStats().ListLinkHistory(ctx, req.Project, req.A, req.B, boundedHistory(req.Opts))
 	if err != nil {
 		return nil, &Error{Kind: KindInternal, Msg: "list link history", Err: err}
 	}
@@ -87,7 +97,7 @@ func (s *Service) linkHistory(ctx context.Context, _ *Call, req *LinkHistoryRequ
 }
 
 func (s *Service) machineHistory(ctx context.Context, c *Call, req *MachineHistoryRequest) (*MachineHistoryResult, error) {
-	rows, err := s.db.MeshStats().ListMachineHistory(ctx, c.Host.ID, req.Opts)
+	rows, err := s.db.MeshStats().ListMachineHistory(ctx, c.Host.ID, boundedHistory(req.Opts))
 	if err != nil {
 		return nil, &Error{Kind: KindInternal, Msg: "list machine history", Err: err}
 	}

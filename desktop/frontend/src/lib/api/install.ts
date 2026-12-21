@@ -1,4 +1,5 @@
 import { authFetch, authJSON } from "../auth";
+import { type Page, pagePath } from "./paging";
 
 // "Generate a curl command to install an agent". The returned
 // install_command is ready to paste. Links are one-shot by default and
@@ -120,15 +121,17 @@ export interface PluginSpecRef {
     schema_version?: number;
 }
 
+// One page of the project's install links, newest first (#518).
 export async function listInstallArtifacts(
     pid: string,
     includeInactive = false,
-): Promise<InstallArtifactListItem[]> {
+    page: { cursor?: string; limit?: number } = {},
+): Promise<Page<InstallArtifactListItem>> {
     const q = includeInactive ? "?include_inactive=true" : "";
-    const j = await authJSON<{ install_artifacts: InstallArtifactListItem[] }>(
-        `/api/v1/projects/${pid}/install-artifacts${q}`,
+    const j = await authJSON<{ install_artifacts: InstallArtifactListItem[]; next_cursor?: string }>(
+        pagePath(`/api/v1/projects/${pid}/install-artifacts${q}`, page),
     );
-    return j.install_artifacts ?? [];
+    return { items: j.install_artifacts ?? [], next_cursor: j.next_cursor };
 }
 
 export async function issueInstallArtifact(

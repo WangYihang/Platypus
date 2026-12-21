@@ -4,6 +4,7 @@ import { ArrowDownToLine, ArrowUpFromLine, ChevronRight } from "lucide-react";
 import { palette, radius, space } from "../layout/theme";
 import { humanizeError } from "../lib/humanizeError";
 import { type Host, listHosts } from "../lib/api";
+import LoadMoreButton from "@/components/LoadMoreButton";
 import {
     cancelTransfer,
     createTransfersStore,
@@ -112,6 +113,7 @@ export default function TransferTaskList({ projectId, hostId }: Props) {
     );
     const [rows, setRows] = useState<TransferItem[]>(() => store.snapshot());
     const [loaded, setLoaded] = useState(false);
+    const [loadingMore, setLoadingMore] = useState(false);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [hostsByID, setHostsByID] = useState<Record<string, Host>>({});
     // Set of transfer ids currently expanded into the detail row.
@@ -251,6 +253,18 @@ export default function TransferTaskList({ projectId, hostId }: Props) {
                     ))}
                 </tbody>
             </table>
+            {store.hasMore() && (
+                <LoadMoreButton
+                    loading={loadingMore}
+                    onClick={() => {
+                        setLoadingMore(true);
+                        store
+                            .loadMore()
+                            .catch((err) => setLoadError(humanizeError(err)))
+                            .finally(() => setLoadingMore(false));
+                    }}
+                />
+            )}
         </div>
     );
 }

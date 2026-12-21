@@ -21,6 +21,7 @@ type ListCertsRequest struct {
 	Project string
 	// ActiveOnly hides revoked and expired certificates.
 	ActiveOnly bool
+	ListPage
 }
 
 func (r *ListCertsRequest) scope() Scope { return Scope{Project: r.Project} }
@@ -28,6 +29,8 @@ func (r *ListCertsRequest) scope() Scope { return Scope{Project: r.Project} }
 // IssuedCerts are certificates a project's CA issued.
 type IssuedCerts struct {
 	Certs []*storage.IssuedCert
+	// NextCursor is the cursor of the next page, "" on the last.
+	NextCursor string
 	// At is the time the list was taken, for each certificate's
 	// active flag.
 	At time.Time
@@ -108,12 +111,16 @@ func (s *Service) initCA(ctx context.Context, c *Call, req *ProjectRequest) (*st
 }
 
 func (s *Service) listCerts(ctx context.Context, _ *Call, req *ListCertsRequest) (*IssuedCerts, error) {
-	now := time.Now().UTC()
-	certs, err := s.db.IssuedCerts().ListByProject(ctx, req.Project, req.ActiveOnly, now)
+	page, err := req.page()
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list certs", Err: err}
+		return nil, err
 	}
-	return &IssuedCerts{Certs: certs, At: now}, nil
+	now := time.Now().UTC()
+	certs, next, err := s.db.IssuedCerts().ListByProject(ctx, req.Project, req.ActiveOnly, now, page)
+	if err != nil {
+		return nil, listError("list certs", err)
+	}
+	return &IssuedCerts{Certs: certs, NextCursor: next, At: now}, nil
 }
 
 // revokeCert revokes a certificate and every other certificate of its

@@ -166,7 +166,7 @@ type Service struct {
 
 	ListPendingHosts  *Op[ProjectRequest, HostRows]
 	CountPendingHosts *Op[ProjectRequest, Count]
-	ListArchivedHosts *Op[ProjectRequest, HostRows]
+	ListArchivedHosts *Op[ListArchivedHostsRequest, HostRows]
 	ApproveHost       *Op[HostDecisionRequest, Done]
 	RejectHost        *Op[HostDecisionRequest, Done]
 	ArchiveHost       *Op[HostDecisionRequest, Done]

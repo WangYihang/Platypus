@@ -1,4 +1,5 @@
 import { authFetch, authJSON, authJSONRevalidated } from "../auth";
+import { fetchRest, MAX_PAGE_LIMIT, type Page, pagePath } from "./paging";
 
 export interface Host {
     id: string;
@@ -262,11 +263,34 @@ export interface SessionRow {
     disconnected_at?: string;
 }
 
-// listHosts revalidates by ETag: an unchanged list comes back as the
-// same array without the server sending it again (#435).
+interface HostListPage {
+    hosts: Host[];
+    next_cursor?: string;
+    total?: number;
+}
+
+// The whole list read by the last listHosts of a path, with the first
+// page it was read under.
+const hostWalks = new Map<string, { first: HostListPage; hosts: Host[] }>();
+
+// listHosts returns every live host of the project. The server pages
+// the list (#518), so this walks it in the largest pages, following
+// next_cursor. The first page revalidates by ETag (#435): every page
+// of an unchanged list keeps its ETag, so an unchanged list costs one
+// 304 and comes back as the same array without being sent again.
 export async function listHosts(pid: string): Promise<Host[]> {
-    const j = await authJSONRevalidated<{ hosts: Host[] }>(`/api/v1/projects/${pid}/hosts`);
-    return j.hosts;
+    const path = pagePath(`/api/v1/projects/${pid}/hosts`, { limit: MAX_PAGE_LIMIT });
+    const first = await authJSONRevalidated<HostListPage>(path);
+    const prev = hostWalks.get(path);
+    if (prev && prev.first === first) return prev.hosts;
+    const hosts = first.next_cursor
+        ? await fetchRest({ items: first.hosts, next_cursor: first.next_cursor }, async (cursor) => {
+              const p = await authJSON<HostListPage>(pagePath(path, { cursor }));
+              return { items: p.hosts, next_cursor: p.next_cursor };
+          })
+        : first.hosts;
+    hostWalks.set(path, { first, hosts });
+    return hosts;
 }
 
 // Hosts in the project still awaiting admin approval, oldest first.
@@ -316,11 +340,13 @@ export async function rejectHost(pid: string, hid: string, reason: string): Prom
     });
 }
 
-// Archived hosts, most recently archived first. Separate endpoint
-// because listHosts is the live fleet and never includes them.
-export async function listArchivedHosts(pid: string): Promise<Host[]> {
-    const j = await authJSON<{ hosts: Host[] }>(`/api/v1/projects/${pid}/hosts/archived`);
-    return j.hosts;
+// One page of archived hosts, most recently archived first. Separate
+// endpoint because listHosts is the live fleet and never includes them.
+export async function listArchivedHosts(pid: string, cursor?: string): Promise<Page<Host>> {
+    const j = await authJSON<{ hosts: Host[]; next_cursor?: string }>(
+        pagePath(`/api/v1/projects/${pid}/hosts/archived`, { cursor }),
+    );
+    return { items: j.hosts, next_cursor: j.next_cursor };
 }
 
 // Archive is a soft delete: the row leaves the fleet list and the

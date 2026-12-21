@@ -311,7 +311,7 @@ func TestCertRenew_ConcurrentRevoke(t *testing.T) {
 			t.Fatalf("round %d: renewal failed otherwise than refused: %v", i, renewErr)
 		}
 	}
-	certs, err := e.db.IssuedCerts().ListByProject(ctx, e.proj.ID, false, time.Now())
+	certs, _, err := e.db.IssuedCerts().ListByProject(ctx, e.proj.ID, false, time.Now(), storage.PageOpts{Limit: storage.MaxPageLimit})
 	if err != nil {
 		t.Fatal(err)
 	}

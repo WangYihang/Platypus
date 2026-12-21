@@ -3,7 +3,6 @@ package api
 import (
 	"encoding/json"
 	"net/http"
-	"strconv"
 
 	"github.com/gin-gonic/gin"
 
@@ -27,6 +26,10 @@ type TransferRoutesDeps struct {
 //	GET  /api/v1/projects/:pid/hosts/:hid/transfers
 //	POST /api/v1/projects/:pid/transfers/:id/cancel
 //	GET  /api/v1/transfers              (admin only — global)
+//
+// The lists page like every other list (#518): ?limit= (default 50,
+// at most 200) and ?cursor= the next_cursor of the previous page,
+// newest first; filters are ?status= and, on the global list, ?host_id=.
 //
 // All read endpoints are viewer-tier; cancel is operator-tier
 // (mutating effect on an in-flight resource). The routes carry
@@ -94,15 +97,12 @@ func toTransferItem(ft *storage.FileTransfer) transferItem {
 }
 
 // transferFilter parses the list query: ?host_id= (or the :hid of a
-// per-host route), ?status=, ?limit= (ignored unless a positive
-// integer).
+// per-host route), ?status=, and the page: ?limit= (default 50, at
+// most 200) and ?cursor= (next_cursor of the previous page).
 func transferFilter(c *gin.Context, perHost bool) operations.TransferFilter {
-	f := operations.TransferFilter{HostID: c.Query("host_id"), Status: c.Query("status")}
+	f := operations.TransferFilter{HostID: c.Query("host_id"), Status: c.Query("status"), ListPage: listPage(c)}
 	if perHost {
 		f.HostID = c.Param("hid")
-	}
-	if n, err := strconv.Atoi(c.Query("limit")); err == nil && n > 0 {
-		f.Limit = n
 	}
 	return f
 }
@@ -126,6 +126,13 @@ func listAllTransfers(ops *operations.Service) gin.HandlerFunc {
 	}
 }
 
+// transferListResponse is one page of a transfer list, newest first.
+type transferListResponse struct {
+	Items []transferItem `json:"items"`
+	// NextCursor is the cursor of the next page; absent on the last.
+	NextCursor string `json:"next_cursor,omitempty"`
+}
+
 func writeTransfers(c *gin.Context, res *operations.ListTransfersResult, err error) {
 	if err != nil {
 		writeOpJSONError(c, err)
@@ -135,7 +142,7 @@ func writeTransfers(c *gin.Context, res *operations.ListTransfersResult, err err
 	for _, ft := range res.Transfers {
 		out = append(out, toTransferItem(ft))
 	}
-	c.JSON(http.StatusOK, gin.H{"items": out})
+	c.JSON(http.StatusOK, transferListResponse{Items: out, NextCursor: res.NextCursor})
 }
 
 // cancelTransfer adapts POST .../transfers/:id/cancel to the

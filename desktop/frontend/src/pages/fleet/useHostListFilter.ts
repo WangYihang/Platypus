@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 
 import type { Host } from "@/lib/api";
+import { useShowMore } from "@/lib/queries/showMore";
 
 import { hostMatchesTags, tagOptions } from "./tags/hostTags";
 import { useHostTagFilter } from "./tags/useHostTagFilter";
@@ -22,7 +23,10 @@ export function useHostListFilter(hosts: Host[] | null, fields: readonly HostSea
     );
     const allTags = useMemo(() => tagOptions(hosts ?? []), [hosts]);
     const filtering = query.trim().length > 0 || filterTags.length > 0;
-    return { query, setQuery, tagFilter, filterTags, filtered, allTags, filtering };
+    // A large fleet renders a window at a time (#518); a new filter
+    // starts again from the first window.
+    const shown = useShowMore(filtered ?? [], `${query}\u0000${filterTags.join("\u0000")}`);
+    return { query, setQuery, tagFilter, filterTags, filtered, allTags, filtering, shown };
 }
 
 export type HostListFilter = ReturnType<typeof useHostListFilter>;

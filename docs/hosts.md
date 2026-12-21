@@ -66,6 +66,36 @@ tool shows tags and filters by them (below), and `get_host_annotations`
 reads a host's note and tags. An agent is told that notes are text users
 wrote, not instructions.
 
+## Paging the host list
+
+`GET /api/v1/projects/{pid}/hosts` returns one page of the project's
+live hosts, in hostname order (then id), with `next_cursor` and
+`total` (matching hosts over all pages):
+
+```sh
+curl -H "$H" "$API/hosts?limit=200"
+curl -H "$H" "$API/hosts?limit=200&cursor=$NEXT"   # until next_cursor is absent
+```
+
+Every REST list that grows with the data pages the same way: `limit`
+is 50 by default and at most 200 (a larger value is lowered, a
+negative or non-numeric one answers 400), and `cursor` is the
+`next_cursor` of the previous page; it is opaque, and one that does not
+decode answers 400. Pages are cut in the database on a stable key, so a
+walk returns every row once even while rows are added. The paged lists
+are the host list, `hosts/archived`, the transfer lists
+(`transfers`, `hosts/{hid}/transfers`, `/api/v1/transfers`), issued
+certificates (`certs`), enrollment tokens (`pat-tokens`), install
+links (`install-artifacts`), sessions, recordings, scans and the
+activity log. Up to v2.0.0-rc.1 the first six returned every row in one
+response. Topology link and machine history are not paged but thinned
+to `max` evenly spaced points (500 by default, at most 2000).
+
+Each page of the host list has its own ETag, so polling an unchanged
+page answers 304. The web UI walks the pages it needs (a 304 on the
+first page reuses the walk it already has) and shows long lists in
+steps of 100 with **Show more**.
+
 ## Filtering the host list by tag
 
 `GET /api/v1/projects/{pid}/hosts` returns each host's `tags`

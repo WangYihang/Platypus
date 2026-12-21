@@ -47,7 +47,7 @@ func (f *fixture) callHostOp(name string, c *Caller, h *storage.Host) error {
 	case "count_pending_hosts":
 		_, err = f.svc.CountPendingHosts.Do(ctx, c, &ProjectRequest{Project: "A"})
 	case "list_archived_hosts":
-		_, err = f.svc.ListArchivedHosts.Do(ctx, c, &ProjectRequest{Project: "A"})
+		_, err = f.svc.ListArchivedHosts.Do(ctx, c, &ListArchivedHostsRequest{Project: "A"})
 	case "get_control_proof":
 		_, err = f.svc.GetControlProof.Do(ctx, c, &GetHostRequest{HostTarget: byID})
 	case "rotate_control_proof":

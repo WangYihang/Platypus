@@ -1254,7 +1254,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "The project's live (unarchived) hosts with their tags and latest\nsecurity-scan summary. Repeat tag to filter: tag=key keeps hosts\nwith that tag (any value), tag=key=value those with exactly that\nvalue; several tags mean all of them. Keys and values match as\nstored (case-sensitive). Answers 304 when If-None-Match names the\ncurrent ETag. Needs hosts:read.",
+                "description": "One page of the project's live (unarchived) hosts, in hostname\norder, with their tags and latest security-scan summary. A page\nholds limit hosts (default 50, at most 200); pass next_cursor\nback as cursor for the next page (absent on the last page).\ntotal counts the matching hosts over all pages. Before #518\nthis route returned every host in one response.\nRepeat tag to filter: tag=key keeps hosts\nwith that tag (any value), tag=key=value those with exactly that\nvalue; several tags mean all of them. Keys and values match as\nstored (case-sensitive). Answers 304 when If-None-Match names the\ncurrent ETag. Needs hosts:read.",
                 "produces": [
                     "application/json"
                 ],
@@ -1279,6 +1279,18 @@ const docTemplate = `{
                         "description": "Tag filter, key or key=value (repeatable; all must match)",
                         "name": "tag",
                         "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -1292,7 +1304,7 @@ const docTemplate = `{
                         "description": "unchanged since the ETag in If-None-Match"
                     },
                     "400": {
-                        "description": "invalid tag filter",
+                        "description": "invalid tag filter, limit or cursor",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -4916,6 +4928,14 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/internal_api.hostResponse"
                     }
+                },
+                "next_cursor": {
+                    "description": "NextCursor is the cursor of the next page; absent on the last.",
+                    "type": "string"
+                },
+                "total": {
+                    "description": "Total counts the matching hosts over all pages.",
+                    "type": "integer"
                 }
             }
         },

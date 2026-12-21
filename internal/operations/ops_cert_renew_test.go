@@ -15,6 +15,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/pki"
+	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -273,7 +274,7 @@ func TestRenewAgentCert_NoRepeatedIssuance(t *testing.T) {
 	if _, err := f.renew(agent, "ag-web-a"); renewRejectCode(err) != RenewTooEarly {
 		t.Fatalf("at 90%% of the link certificate: %v, want too_early", err)
 	}
-	rows, err := f.db.IssuedCerts().ListByProject(context.Background(), "A", false, time.Now())
+	rows, _, err := f.db.IssuedCerts().ListByProject(context.Background(), "A", false, time.Now(), storage.PageOpts{})
 	if err != nil || len(rows) != 2 {
 		t.Fatalf("issued %d certificates, %v; want the original and one renewal", len(rows), err)
 	}

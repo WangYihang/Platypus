@@ -96,7 +96,7 @@ describe("<HostsCardPanel> polling cadence", () => {
         hostsFn.mockReset();
         artifactsFn.mockReset();
         hostsFn.mockResolvedValue([host("approved")]);
-        artifactsFn.mockResolvedValue([]);
+        artifactsFn.mockResolvedValue({ items: [] });
     });
     afterEach(() => {
         vi.useRealTimers();
@@ -113,7 +113,7 @@ describe("<HostsCardPanel> polling cadence", () => {
     });
 
     it("polls fast while an install or approval is pending, then slows down", async () => {
-        artifactsFn.mockResolvedValue([pendingInstall]);
+        artifactsFn.mockResolvedValue({ items: [pendingInstall] });
         renderPanel();
         await advance(0);
         await advance(FLEET_POLL_PENDING_MS);
@@ -123,7 +123,7 @@ describe("<HostsCardPanel> polling cadence", () => {
 
         // The agent dialled in: the install is consumed, the host waits
         // for approval — still fast.
-        artifactsFn.mockResolvedValue([]);
+        artifactsFn.mockResolvedValue({ items: [] });
         hostsFn.mockResolvedValue([host("pending")]);
         await advance(FLEET_POLL_PENDING_MS);
         await advance(FLEET_POLL_PENDING_MS);

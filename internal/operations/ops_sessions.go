@@ -3,7 +3,6 @@ package operations
 import (
 	"context"
 	"errors"
-	"strconv"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/authz"
@@ -16,31 +15,16 @@ import (
 // of a host, and the group dispatch of one command to every live
 // session of a project that opted in.
 
-// SessionPage is the keyset pagination of a session list, as the query
-// string gives it: Limit a non-negative integer (0 or empty: the
-// default page), Cursor an opaque next_cursor of a previous page.
-type SessionPage struct {
-	Limit  string `json:"limit,omitempty" jsonschema:"Page size, a non-negative integer (default 50, max 200)."`
-	Cursor string `json:"cursor,omitempty" jsonschema:"next_cursor of the previous page."`
-}
-
 // opts validates the page into storage options.
-func (p SessionPage) opts() (storage.SessionListOpts, error) {
-	opts := storage.SessionListOpts{Cursor: p.Cursor}
-	if p.Limit != "" {
-		n, err := strconv.Atoi(p.Limit)
-		if err != nil || n < 0 {
-			return opts, Errorf(KindInvalidArgument, "limit must be a non-negative integer")
-		}
-		opts.Limit = n
-	}
-	return opts, nil
+func (p ListPage) opts() (storage.SessionListOpts, error) {
+	page, err := p.page()
+	return storage.SessionListOpts{Limit: page.Limit, Cursor: page.Cursor}, err
 }
 
 // ListSessionsRequest lists a project's sessions, newest first.
 type ListSessionsRequest struct {
 	Project string `json:"project"`
-	SessionPage
+	ListPage
 	// Live is "true"/"1" for connected sessions only, "false"/"0" for
 	// closed ones, empty for both.
 	Live string `json:"live,omitempty" jsonschema:"true: only connected sessions; false: only closed ones."`
@@ -54,7 +38,7 @@ func (r *ListSessionsRequest) scope() Scope { return Scope{Project: r.Project} }
 // newest first.
 type ListHostSessionsRequest struct {
 	HostTarget
-	SessionPage
+	ListPage
 }
 
 func (r *ListHostSessionsRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
@@ -136,7 +120,7 @@ func (s *Service) listSessions(ctx context.Context, c *Call, req *ListSessionsRe
 	pid := c.Resource.ProjectID
 	sessions, next, err := s.db.Sessions().ListForProject(ctx, pid, opts)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list sessions", Err: err}
+		return nil, listError("list sessions", err)
 	}
 	// The DB's "live" (disconnected_at IS NULL) can hold rows a killed
 	// server left open; the agent links are the source of truth, so a
@@ -165,7 +149,7 @@ func (s *Service) listHostSessions(ctx context.Context, c *Call, req *ListHostSe
 	}
 	sessions, next, err := s.db.Sessions().ListForHost(ctx, c.Host.ID, opts)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list sessions", Err: err}
+		return nil, listError("list sessions", err)
 	}
 	return &Sessions{Sessions: sessions, NextCursor: next}, nil
 }

@@ -59,10 +59,10 @@ func (r *SessionRepo) Get(ctx context.Context, id string) (*Session, error) {
 }
 
 // DefaultSessionListLimit is applied when SessionListOpts.Limit <= 0.
-const DefaultSessionListLimit = 50
+const DefaultSessionListLimit = DefaultPageLimit
 
 // MaxSessionListLimit caps a single page.
-const MaxSessionListLimit = 200
+const MaxSessionListLimit = MaxPageLimit
 
 // ListForHost returns a page of the host's sessions (live + historical)
 // newest first, plus an opaque keyset cursor for the next page ("" when
@@ -122,17 +122,11 @@ func (r *SessionRepo) ListForProject(ctx context.Context, projectID string, opts
 // next cursor. The ordering tiebreaker on id makes the keyset stable
 // when two sessions share a connected_at.
 func (r *SessionRepo) listPaged(ctx context.Context, where []string, args []any, opts SessionListOpts) ([]*Session, string, error) {
-	limit := opts.Limit
-	if limit <= 0 {
-		limit = DefaultSessionListLimit
-	}
-	if limit > MaxSessionListLimit {
-		limit = MaxSessionListLimit
-	}
+	limit := PageOpts{Limit: opts.Limit}.Size()
 	if opts.Cursor != "" {
 		curAt, curID, err := decodeSessionCursor(opts.Cursor)
 		if err != nil {
-			return nil, "", fmt.Errorf("invalid cursor: %w", err)
+			return nil, "", fmt.Errorf("%w: %v", ErrInvalidCursor, err)
 		}
 		where = append(where, "(connected_at < ? OR (connected_at = ? AND id < ?))")
 		args = append(args, curAt, curAt, curID)

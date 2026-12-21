@@ -94,3 +94,26 @@ describe("<HostsPanel> tag filter", () => {
         await waitFor(() => expect(screen.getByTestId("bulk-actions").textContent).toBe("Bulk actions (2)"));
     });
 });
+
+// A large fleet renders a window of rows at a time (#518); the filter
+// and bulk actions still see every host.
+describe("<HostsPanel> large fleet", () => {
+    it("renders the first 100 hosts and shows more on demand", async () => {
+        const { listHosts } = await import("../../lib/api");
+        const many = Array.from({ length: 250 }, (_, i) => ({
+            ...hosts[0],
+            id: `h${i}`,
+            hostname: `host-${String(i).padStart(3, "0")}`,
+            tags: [],
+        }));
+        vi.mocked(listHosts).mockResolvedValueOnce(many);
+        renderPanel("/");
+        await waitFor(() => expect(screen.getByText("host-099")).toBeInTheDocument());
+        expect(screen.queryByText("host-100")).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: "Show more (150 more)" }));
+        await waitFor(() => expect(screen.getByText("host-199")).toBeInTheDocument());
+        fireEvent.click(screen.getByRole("button", { name: "Show more (50 more)" }));
+        await waitFor(() => expect(screen.getByText("host-249")).toBeInTheDocument());
+        expect(screen.queryByTestId("load-more")).toBeNull();
+    });
+});

@@ -232,12 +232,21 @@ export async function listProjectHosts(
     token: string,
     projectID: string,
 ): Promise<HostResp[]> {
-    const r = await fetch(`${backendURL}/api/v1/projects/${projectID}/hosts`, {
-        headers: { Authorization: `Bearer ${token}` },
-    });
-    if (!r.ok) throw new Error(`list project hosts → ${r.status}: ${await r.text()}`);
-    const j = (await r.json()) as { hosts?: HostResp[] };
-    return j.hosts || [];
+    // The list is paged (#518): follow next_cursor to the end.
+    const out: HostResp[] = [];
+    let cursor = "";
+    do {
+        const q = new URLSearchParams({ limit: "200" });
+        if (cursor) q.set("cursor", cursor);
+        const r = await fetch(`${backendURL}/api/v1/projects/${projectID}/hosts?${q}`, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!r.ok) throw new Error(`list project hosts → ${r.status}: ${await r.text()}`);
+        const j = (await r.json()) as { hosts?: HostResp[]; next_cursor?: string };
+        out.push(...(j.hosts || []));
+        cursor = j.next_cursor || "";
+    } while (cursor);
+    return out;
 }
 
 // waitForHosts polls the per-project hosts endpoint until at least
