@@ -83,7 +83,8 @@ func (h *MarketplaceHandler) Refresh(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"plugin_count": res.Count})
 }
 
-// RegisterV1MarketplaceRoutes mounts the four endpoints, with
+// RegisterV1MarketplaceRoutes mounts the four endpoints and the
+// project's plugin updates, with
 // authentication only: the operations authorize. Browsing (search,
 // versions, status) needs nothing more; refresh hits the network and
 // rebuilds rows for the whole server, so it needs plugins:manage on
@@ -102,4 +103,7 @@ func RegisterV1MarketplaceRoutes(engine *gin.Engine, h *MarketplaceHandler, rbac
 		g.GET("/status", h.Status)
 		g.POST("/refresh", h.Refresh)
 	}
+	// A project's available plugin updates (#475) compare its
+	// installed plugins with the index.
+	engine.GET("/api/v1/projects/:pid/plugins/updates", rbac.RequireAuth(), h.Updates)
 }

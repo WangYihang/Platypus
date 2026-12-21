@@ -5,9 +5,12 @@ import (
 	"errors"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/activity"
+	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/storage"
+	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
 // PluginBlocks is the storage of the server's own plugin reconcile
@@ -58,4 +61,45 @@ func (b *PluginBlocks) Record(ctx context.Context, blk storage.PluginInstallBloc
 // DeleteMany drops the agent's refusals of pluginIDs.
 func (b *PluginBlocks) DeleteMany(ctx context.Context, agentID string, pluginIDs []string) (int64, error) {
 	return b.db.PluginInstallBlocks().DeleteMany(ctx, agentID, pluginIDs)
+}
+
+// SystemScopeChange is how upgrading installed to the system build
+// with manifest, granted granted, changes what it may do (#475).
+func SystemScopeChange(installed *v2pb.PluginInfo, manifest []byte, granted []string) (*ScopeChange, error) {
+	m, err := plugin.ParseManifest(manifest)
+	if err != nil {
+		return nil, err
+	}
+	return computeScopeChange(installed, m, plugin.SystemPublisherKeyID(), granted), nil
+}
+
+// RecordSystemScopeWidened logs that the reconcile upgraded a system
+// plugin on agentID to a build that widens its scope, and records an
+// activity row (plugin.system.scope_widened). System plugins need no
+// approval (#475); the row lets an operator see what changed.
+func (b *PluginBlocks) RecordSystemScopeWidened(ctx context.Context, agentID string, ch *ScopeChange) {
+	log.Warn("plugin sync: system plugin %s %s -> %s on %s widens its scope (known=%v added=%v widened=%v)",
+		ch.PluginID, ch.FromVersion, ch.ToVersion, agentID, ch.Known, ch.AddedFamilies, ch.Widened)
+	if b == nil {
+		return
+	}
+	in := activity.Input{
+		ActorType: storage.ActorTypeSystem, ActorUser: "system:reconcile",
+		Category: storage.CategoryAgent, Action: "plugin.system.scope_widened",
+		TargetType: "agent", TargetID: agentID, TargetLabel: agentID,
+		Outcome: storage.OutcomeSuccess, At: time.Now().UTC(),
+		Meta: map[string]any{
+			"plugin_id": ch.PluginID, "from_version": ch.FromVersion, "to_version": ch.ToVersion,
+			"known": ch.Known, "added_families": ch.AddedFamilies, "widened": ch.Widened,
+			"revoked": ch.Revoked, "granted_capabilities": ch.Granted, "scope_digest": ch.Digest,
+		},
+	}
+	if h, err := b.db.Hosts().GetByAgentID(ctx, agentID); err == nil {
+		pid := h.ProjectID
+		in.ProjectID = &pid
+		if h.Hostname != "" {
+			in.TargetLabel = h.Hostname
+		}
+	}
+	activity.RecordWithContext(ctx, in)
 }

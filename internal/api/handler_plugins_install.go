@@ -28,6 +28,24 @@ type installRequest struct {
 	WasmB64             string                     `json:"wasm_b64" binding:"required"`
 	SignatureB64        string                     `json:"signature_b64" binding:"required"`
 	GrantedCapabilities []agentplugin.CapabilityID `json:"granted_capabilities"`
+	scopeApprovalJSON
+}
+
+// scopeApprovalJSON approves the scope change of an install over a
+// plugin the agent already has, which is an upgrade (#475): without it
+// a build that widens what the plugin may do is refused with 409
+// scope_change_needs_approval, carrying the change and its digest.
+type scopeApprovalJSON struct {
+	// ConfirmScopeChange approves the change.
+	ConfirmScopeChange bool `json:"confirm_scope_change,omitempty"`
+	// ScopeDigest, when set, approves only the change with this digest
+	// (scope_change.digest of the refusal or the preview). Required
+	// with confirm_scope_change in bulk calls.
+	ScopeDigest string `json:"scope_digest,omitempty"`
+}
+
+func (a scopeApprovalJSON) approval() operations.ScopeApproval {
+	return operations.ScopeApproval{Confirm: a.ConfirmScopeChange, Digest: a.ScopeDigest}
 }
 
 // installProgressJSON is the per-frame progress shape rendered in the
@@ -70,16 +88,20 @@ type installResponse struct {
 // @Success     200 {object} installResponse
 // @Success     202 {object} installResponse "outcome unknown: the progress stream ended early"
 // @Failure     400 {object} map[string]string
-// @Failure     409 {object} incompatibleJSON "the agent cannot run this build (code needs_agent_upgrade or unsupported_plugin), or the publisher key is refused (publisherRefusedJSON: code publisher_not_trusted or publisher_key_conflict)"
+// @Failure     409 {object} incompatibleJSON "the agent cannot run this build (code needs_agent_upgrade or unsupported_plugin), the publisher key is refused (publisherRefusedJSON: code publisher_not_trusted or publisher_key_conflict), or the agent has the plugin and the build widens its scope (scopeChangeJSON: code scope_change_needs_approval)"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/plugins [post]
 func (h *AgentPluginsHandler) Install(c *gin.Context) {
-	h.install(c, "inline", func(ctx context.Context) (*operations.PluginBuild, error) {
-		b, err := inlineBuild(c)
+	h.install(c, "inline", func(ctx context.Context) (*operations.PluginBuild, operations.ScopeApproval, error) {
+		var body installRequest
+		if err := c.ShouldBindJSON(&body); err != nil {
+			return nil, operations.ScopeApproval{}, replyf(http.StatusBadRequest, "%s", err.Error())
+		}
+		b, err := inlineBuildFrom(&body)
 		if err == nil {
 			h.withListedKey(ctx, b)
 		}
-		return b, err
+		return b, body.approval(), err
 	})
 }
 
@@ -94,15 +116,6 @@ func (h *AgentPluginsHandler) withListedKey(ctx context.Context, b *operations.P
 	if row, ok, err := h.catalog.Get(ctx, b.PluginID, b.Version); err == nil && ok {
 		b.ListedPubkey = row.PublisherPubkey
 	}
-}
-
-// inlineBuild decodes the inline-source body.
-func inlineBuild(c *gin.Context) (*operations.PluginBuild, error) {
-	var body installRequest
-	if err := c.ShouldBindJSON(&body); err != nil {
-		return nil, replyf(http.StatusBadRequest, "%s", err.Error())
-	}
-	return inlineBuildFrom(&body)
 }
 
 // inlineBuildFrom decodes the artefacts of an inline-source body.
@@ -132,11 +145,18 @@ func inlineBuildFrom(body *installRequest) (*operations.PluginBuild, error) {
 // fetches once the caller is authorized, and renders the progression:
 // 200 when the agent reached a terminal phase, 202 when the stream
 // ended before one ("we don't know how this finished, poll the audit
-// log", as the upgrade route answers).
-func (h *AgentPluginsHandler) install(c *gin.Context, source string, resolve func(context.Context) (*operations.PluginBuild, error)) {
-	res, err := h.ops.InstallPlugin.Do(c.Request.Context(), restCaller(c), &operations.InstallPluginRequest{
-		HostTarget: restAgentTarget(c), Source: source, Resolve: resolve,
-	})
+// log", as the upgrade route answers). resolve also reads the body's
+// scope approval.
+func (h *AgentPluginsHandler) install(c *gin.Context, source string,
+	resolve func(context.Context) (*operations.PluginBuild, operations.ScopeApproval, error),
+) {
+	req := &operations.InstallPluginRequest{HostTarget: restAgentTarget(c), Source: source}
+	req.Resolve = func(ctx context.Context) (*operations.PluginBuild, error) {
+		b, approval, err := resolve(ctx)
+		req.ScopeApproval = approval
+		return b, err
+	}
+	res, err := h.ops.InstallPlugin.Do(c.Request.Context(), restCaller(c), req)
 	if err != nil {
 		writePluginError(c, err)
 		return

@@ -841,7 +841,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Installs one build on every agent_id, four at a time, and returns each\nagent's outcome. The build is uploaded once (source inline: the fields\nof the single-agent install) or fetched once from the marketplace\n(source marketplace: plugin_id and version). Per-agent outcomes never\nfail the call: an agent that cannot run the build is \"incompatible\"\n(code needs_agent_upgrade or unsupported_plugin), one not connected is\n\"offline\". At most 500 agent_ids; every one must be in the project and\nthe caller needs plugins:manage there. selector is recorded in the\nactivity log only. The publisher key is vetted once, before any agent\ngets the build.",
+                "description": "Installs one build on every agent_id, four at a time, and returns each\nagent's outcome. The build is uploaded once (source inline: the fields\nof the single-agent install) or fetched once from the marketplace\n(source marketplace: plugin_id and version). Per-agent outcomes never\nfail the call: an agent that cannot run the build is \"incompatible\"\n(code needs_agent_upgrade or unsupported_plugin), one not connected is\n\"offline\". At most 500 agent_ids; every one must be in the project and\nthe caller needs plugins:manage there. selector is recorded in the\nactivity log only. The publisher key is vetted once, before any agent\ngets the build. On an agent that already has the plugin the install is\nan upgrade: a build that widens its scope is \"needs_approval\" unless\nconfirm_scope_change and that agent's scope_digest are sent (#475).",
                 "consumes": [
                     "application/json"
                 ],
@@ -1062,6 +1062,112 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/projects/{pid}/agents/bulk/upgrade_plugin": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Upgrades (or rolls back) plugin_id to a marketplace version on every\nagent_id, four at a time, each keeping its own grant. The build is fetched\nand its publisher vetted once. Per agent: up_to_date (already runs the\nversion), needs_approval (the change widens the plugin's scope; nothing\nsent; scope_change carries the change and its digest), failed with code\nplugin_not_installed, incompatible, offline, or the install outcome.\nconfirm_scope_change approves one exact change: it needs scope_digest, and\nonly agents whose change has that digest are upgraded. At most 500 agents.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "plugins"
+                ],
+                "summary": "Upgrade one plugin on many agents",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Agents, version and approval",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.bulkPluginUpgradeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.bulkInstallResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body, agent_ids, granted_capabilities, or confirm_scope_change without scope_digest",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "no plugins:manage, or an agent not in the project",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "no such marketplace version",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "the publisher key is refused; nothing was sent to any agent",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.publisherRefusedJSON"
+                        }
+                    },
+                    "424": {
+                        "description": "Failed Dependency",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "502": {
+                        "description": "Bad Gateway",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/agents/{agent_id}/plugin_compat": {
             "get": {
                 "security": [
@@ -1187,7 +1293,7 @@ const docTemplate = `{
                         }
                     },
                     "409": {
-                        "description": "the agent cannot run this build (code needs_agent_upgrade or unsupported_plugin), or the publisher key is refused (publisherRefusedJSON: code publisher_not_trusted or publisher_key_conflict)",
+                        "description": "the agent cannot run this build (code needs_agent_upgrade or unsupported_plugin), the publisher key is refused (publisherRefusedJSON: code publisher_not_trusted or publisher_key_conflict), or the agent has the plugin and the build widens its scope (scopeChangeJSON: code scope_change_needs_approval)",
                         "schema": {
                             "$ref": "#/definitions/internal_api.incompatibleJSON"
                         }
@@ -1269,7 +1375,7 @@ const docTemplate = `{
                         }
                     },
                     "409": {
-                        "description": "the agent cannot run this build (code needs_agent_upgrade or unsupported_plugin), or the publisher key is refused (publisherRefusedJSON: code publisher_key_conflict)",
+                        "description": "the agent cannot run this build (code needs_agent_upgrade or unsupported_plugin), the publisher key is refused (publisherRefusedJSON: code publisher_not_trusted or publisher_key_conflict), or the agent has the plugin and the build widens its scope (scopeChangeJSON: code scope_change_needs_approval)",
                         "schema": {
                             "$ref": "#/definitions/internal_api.incompatibleJSON"
                         }
@@ -1394,6 +1500,237 @@ const docTemplate = `{
                     },
                     "503": {
                         "description": "Service Unavailable",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/agents/{agent_id}/plugins/{plugin_id}/upgrade": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Installs another marketplace version of a plugin the agent has, keeping\nits grant: granted families the new version still requests, plus\ngranted_capabilities. The publisher key is vetted as for an install. A\nversion that widens what the plugin may do (a family granted, a path,\ncommand or host added, another publisher key, or a change the agent cannot\ndescribe) is refused with 409 scope_change_needs_approval unless\nconfirm_scope_change is true (and scope_digest, when sent, matches);\nthe system publisher's builds need no approval.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "plugins"
+                ],
+                "summary": "Upgrade or roll back a plugin",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Plugin ID",
+                        "name": "plugin_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Target version and approval",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.pluginUpgradeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.pluginUpgradeResponse"
+                        }
+                    },
+                    "202": {
+                        "description": "outcome unknown: the progress stream ended early",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.pluginUpgradeResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "no plugins:manage",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "no such marketplace version, or the plugin is not installed on the agent",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "the scope change needs approval (code scope_change_needs_approval), the publisher key is refused (publisherRefusedJSON), or the agent cannot run the version (incompatibleJSON)",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.scopeChangeJSON"
+                        }
+                    },
+                    "424": {
+                        "description": "Failed Dependency",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "502": {
+                        "description": "Bad Gateway",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/agents/{agent_id}/plugins/{plugin_id}/upgrade_preview": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Fetches the version from the marketplace and compares it with the plugin\nthe agent runs now (a live list): the scope change over the grant the\nupgrade would keep (granted families the new version still requests, plus\ngranted_capabilities), whether it needs approval, the publisher key's status\nand whether the agent can run it. An older version previews a rollback. An\nagent that does not report declared scopes gives scope_change.known false.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "plugins"
+                ],
+                "summary": "Preview a plugin upgrade or rollback",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Plugin ID",
+                        "name": "plugin_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Target version",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.pluginUpgradePreviewRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PluginUpgradePreview"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body, or granted_capabilities the version does not request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "no plugins:read",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "no such marketplace version, or the plugin is not installed on the agent",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "502": {
+                        "description": "Bad Gateway",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "agent offline or no marketplace",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -2980,6 +3317,70 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/projects/{pid}/plugins/updates": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Per plugin and publisher key, from the server's snapshot of what the\nproject's agents reported installed (refreshed on connect and whenever the\nserver lists or changes an agent's plugins): the versions installed and on\nhow many hosts, the newest version the marketplace index lists signed by the\nsame key (versions compared by semver), and how many hosts run an older\none. A version signed by another key is never offered. Paged by plugin id\n(?limit=, default 50, at most 200; ?cursor=next_cursor).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "plugins"
+                ],
+                "summary": "List available plugin updates",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PluginUpdates"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid limit or cursor",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "no plugins:read",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/resumable-job-schedules": {
             "get": {
                 "security": [
@@ -4090,6 +4491,23 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.IncompatibleVerdict": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "missing": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "reason": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.InventoryKindStatus": {
             "type": "object",
             "properties": {
@@ -4258,6 +4676,17 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.PluginInstalledVersion": {
+            "type": "object",
+            "properties": {
+                "hosts": {
+                    "type": "integer"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.PluginPublisherView": {
             "type": "object",
             "properties": {
@@ -4296,6 +4725,111 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.PluginUpdate": {
+            "type": "object",
+            "properties": {
+                "hosts_behind": {
+                    "description": "HostsBehind is how many hosts run a version older than\nLatestVersion.",
+                    "type": "integer"
+                },
+                "installed": {
+                    "description": "Installed are the versions the hosts run, newest first.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PluginInstalledVersion"
+                    }
+                },
+                "latest_version": {
+                    "description": "LatestVersion is the newest version the marketplace index lists\nsigned by PublisherKeyID; empty when it lists none.",
+                    "type": "string"
+                },
+                "plugin_id": {
+                    "type": "string"
+                },
+                "publisher_key_id": {
+                    "type": "string"
+                },
+                "publisher_status": {
+                    "description": "PublisherStatus is system, trusted, marketplace or unknown.",
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.PluginUpdates": {
+            "type": "object",
+            "properties": {
+                "next_cursor": {
+                    "type": "string"
+                },
+                "plugins": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PluginUpdate"
+                    }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.PluginUpgradePreview": {
+            "type": "object",
+            "properties": {
+                "compatible": {
+                    "description": "Compatible is false when the agent cannot run the target\nversion; Incompatible then says why.",
+                    "type": "boolean"
+                },
+                "direction": {
+                    "description": "Direction is upgrade, downgrade (a rollback) or reinstall.",
+                    "type": "string"
+                },
+                "from_version": {
+                    "type": "string"
+                },
+                "incompatible": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.IncompatibleVerdict"
+                },
+                "needs_approval": {
+                    "description": "NeedsApproval: the upgrade must send confirm_scope_change (the\nchange widens the scope and the publisher is not the system).",
+                    "type": "boolean"
+                },
+                "plugin_id": {
+                    "type": "string"
+                },
+                "publisher": {
+                    "description": "Publisher is the key that signs the target version.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PublisherVerdict"
+                        }
+                    ]
+                },
+                "scope_change": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ScopeChange"
+                },
+                "to_version": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.PublisherVerdict": {
+            "type": "object",
+            "properties": {
+                "allowed": {
+                    "description": "Allowed is false when the install would be refused; Code\n(publisher_not_trusted, publisher_key_conflict) and Reason say\nwhy.",
+                    "type": "boolean"
+                },
+                "code": {
+                    "type": "string"
+                },
+                "key_id": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.RefreshHistoryResult": {
             "type": "object",
             "properties": {
@@ -4308,6 +4842,97 @@ const docTemplate = `{
                     "items": {
                         "type": "string"
                     }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ScopeChange": {
+            "type": "object",
+            "properties": {
+                "added_families": {
+                    "description": "AddedFamilies are capability families granted after the change\nthat were not granted before.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "digest": {
+                    "description": "Digest names this exact change: a request approves it by\nsending it back as scope_digest.",
+                    "type": "string"
+                },
+                "from_key_id": {
+                    "type": "string"
+                },
+                "from_version": {
+                    "type": "string"
+                },
+                "granted_capabilities": {
+                    "description": "Granted is the grant the build is installed with.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "known": {
+                    "description": "Known is false when the agent did not report the installed\nplugin's declared scopes (built before #475): the change cannot\nbe computed and needs approval; Scopes shows the whole new scope.",
+                    "type": "boolean"
+                },
+                "narrowed": {
+                    "description": "Narrowed maps a granted family to the entries only the installed\nmanifest declares.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "newly_declared": {
+                    "description": "NewlyDeclared are families the new manifest requests and the\ninstalled one did not. They stay ungranted unless the request\ngrants them (then they are in AddedFamilies too).",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "plugin_id": {
+                    "type": "string"
+                },
+                "publisher_changed": {
+                    "description": "PublisherChanged: the build is signed by another key than the\ninstalled plugin (FromKeyID, ToKeyID).",
+                    "type": "boolean"
+                },
+                "revoked": {
+                    "description": "Revoked are families granted before that the new manifest no\nlonger requests: they are dropped.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "scopes": {
+                    "description": "Scopes is the new manifest's scope of the granted families.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityScope"
+                    }
+                },
+                "to_key_id": {
+                    "type": "string"
+                },
+                "to_version": {
+                    "type": "string"
+                },
+                "widened": {
+                    "description": "Widened maps a family granted before and after to the entries\n(paths, commands, hosts) only the new manifest declares.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "widens": {
+                    "description": "Widens: the change needs approval (unknown, another publisher,\na family added or an entry widened).",
+                    "type": "boolean"
                 }
             }
         },
@@ -5042,6 +5667,10 @@ const docTemplate = `{
                         "type": "string"
                     }
                 },
+                "confirm_scope_change": {
+                    "description": "ConfirmScopeChange approves the change.",
+                    "type": "boolean"
+                },
                 "granted_capabilities": {
                     "type": "array",
                     "items": {
@@ -5056,6 +5685,10 @@ const docTemplate = `{
                 },
                 "publisher_pubkey": {
                     "description": "Inline source only.",
+                    "type": "string"
+                },
+                "scope_digest": {
+                    "description": "ScopeDigest, when set, approves only the change with this digest\n(scope_change.digest of the refusal or the preview). Required\nwith confirm_scope_change in bulk calls.",
                     "type": "string"
                 },
                 "selector": {
@@ -5105,10 +5738,14 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "code": {
-                    "description": "Code is the agent's error code of a failed install, or\nneeds_agent_upgrade / unsupported_plugin for an incompatible one.",
+                    "description": "Code is the agent's error code of a failed install,\nneeds_agent_upgrade / unsupported_plugin for an incompatible one,\nscope_change_needs_approval, or plugin_not_installed for an\nupgrade of an agent without the plugin.",
                     "type": "string"
                 },
                 "error": {
+                    "type": "string"
+                },
+                "from_version": {
+                    "description": "FromVersion is the version the agent had, if any.",
                     "type": "string"
                 },
                 "missing": {
@@ -5123,8 +5760,56 @@ const docTemplate = `{
                         "$ref": "#/definitions/internal_api.installProgressJSON"
                     }
                 },
+                "scope_change": {
+                    "description": "ScopeChange is the change over the installed plugin, if any;\napprove a needs_approval agent by sending its digest back.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ScopeChange"
+                        }
+                    ]
+                },
                 "status": {
-                    "description": "Status is installed, failed, in_progress (the progress stream\nended early: outcome unknown), incompatible or offline.",
+                    "description": "Status is installed, failed, in_progress (the progress stream\nended early: outcome unknown), incompatible, offline,\nneeds_approval (the agent has the plugin and the build widens\nits scope; nothing was sent) or, for an upgrade, up_to_date.",
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.bulkPluginUpgradeRequest": {
+            "type": "object",
+            "required": [
+                "agent_ids",
+                "plugin_id",
+                "version"
+            ],
+            "properties": {
+                "agent_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "confirm_scope_change": {
+                    "description": "ConfirmScopeChange approves the change.",
+                    "type": "boolean"
+                },
+                "granted_capabilities": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "plugin_id": {
+                    "type": "string"
+                },
+                "scope_digest": {
+                    "description": "ScopeDigest, when set, approves only the change with this digest\n(scope_change.digest of the refusal or the preview). Required\nwith confirm_scope_change in bulk calls.",
+                    "type": "string"
+                },
+                "selector": {
+                    "description": "Selector is how the caller chose agent_ids; recorded only.",
+                    "type": "string"
+                },
+                "version": {
                     "type": "string"
                 }
             }
@@ -5461,6 +6146,10 @@ const docTemplate = `{
                 "version"
             ],
             "properties": {
+                "confirm_scope_change": {
+                    "description": "ConfirmScopeChange approves the change.",
+                    "type": "boolean"
+                },
                 "granted_capabilities": {
                     "type": "array",
                     "items": {
@@ -5468,6 +6157,10 @@ const docTemplate = `{
                     }
                 },
                 "plugin_id": {
+                    "type": "string"
+                },
+                "scope_digest": {
+                    "description": "ScopeDigest, when set, approves only the change with this digest\n(scope_change.digest of the refusal or the preview). Required\nwith confirm_scope_change in bulk calls.",
                     "type": "string"
                 },
                 "version": {
@@ -5534,6 +6227,10 @@ const docTemplate = `{
                 "wasm_b64"
             ],
             "properties": {
+                "confirm_scope_change": {
+                    "description": "ConfirmScopeChange approves the change.",
+                    "type": "boolean"
+                },
                 "granted_capabilities": {
                     "type": "array",
                     "items": {
@@ -5548,6 +6245,10 @@ const docTemplate = `{
                 },
                 "publisher_pubkey": {
                     "description": "raw minisign .pub file contents",
+                    "type": "string"
+                },
+                "scope_digest": {
+                    "description": "ScopeDigest, when set, approves only the change with this digest\n(scope_change.digest of the refusal or the preview). Required\nwith confirm_scope_change in bulk calls.",
                     "type": "string"
                 },
                 "signature_b64": {
@@ -5689,6 +6390,76 @@ const docTemplate = `{
                 }
             }
         },
+        "internal_api.pluginUpgradePreviewRequest": {
+            "type": "object",
+            "required": [
+                "version"
+            ],
+            "properties": {
+                "granted_capabilities": {
+                    "description": "GrantedCapabilities are families to grant beyond the installed\ngrant the new version still requests.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.pluginUpgradeRequest": {
+            "type": "object",
+            "required": [
+                "version"
+            ],
+            "properties": {
+                "confirm_scope_change": {
+                    "description": "ConfirmScopeChange approves the change.",
+                    "type": "boolean"
+                },
+                "granted_capabilities": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "scope_digest": {
+                    "description": "ScopeDigest, when set, approves only the change with this digest\n(scope_change.digest of the refusal or the preview). Required\nwith confirm_scope_change in bulk calls.",
+                    "type": "string"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.pluginUpgradeResponse": {
+            "type": "object",
+            "properties": {
+                "from_version": {
+                    "type": "string"
+                },
+                "plugin_id": {
+                    "type": "string"
+                },
+                "progress": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.installProgressJSON"
+                    }
+                },
+                "scope_change": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ScopeChange"
+                },
+                "status": {
+                    "description": "\"installed\" | \"failed\" | \"in_progress\"",
+                    "type": "string"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.publisherRefusedJSON": {
             "type": "object",
             "properties": {
@@ -5704,6 +6475,27 @@ const docTemplate = `{
                 },
                 "plugin_id": {
                     "type": "string"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.scopeChangeJSON": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "scope_change_needs_approval",
+                    "type": "string"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "plugin_id": {
+                    "type": "string"
+                },
+                "scope_change": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ScopeChange"
                 },
                 "version": {
                     "type": "string"

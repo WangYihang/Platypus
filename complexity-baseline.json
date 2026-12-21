@@ -252,7 +252,7 @@
       "metric": "cognitive",
       "file": "internal/api/plugin_sync.go",
       "func": "reconcileSystemPlugins",
-      "score": 29
+      "score": 20
     },
     {
       "lang": "go",

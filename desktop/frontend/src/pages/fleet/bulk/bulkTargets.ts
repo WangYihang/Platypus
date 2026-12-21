@@ -79,7 +79,15 @@ export type InstallCounts = Record<InstallOutcome, number>;
 
 /** How many hosts of a bulk plugin install (#508) ended each way. */
 export function countInstallOutcomes(rows: readonly BulkInstallRow[]): InstallCounts {
-    const c: InstallCounts = { installed: 0, failed: 0, incompatible: 0, offline: 0, in_progress: 0 };
+    const c: InstallCounts = {
+        installed: 0,
+        failed: 0,
+        incompatible: 0,
+        offline: 0,
+        in_progress: 0,
+        needs_approval: 0,
+        up_to_date: 0,
+    };
     for (const r of rows) c[r.status]++;
     return c;
 }
@@ -92,6 +100,10 @@ export function installStatusLabel(row: BulkInstallRow): string {
             return row.code === "needs_agent_upgrade" ? "needs agent upgrade" : "unsupported";
         case "in_progress":
             return "outcome unknown";
+        case "needs_approval":
+            return "needs approval";
+        case "up_to_date":
+            return "up to date";
         default:
             return row.status;
     }

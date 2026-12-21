@@ -79,30 +79,55 @@ func parsePublisherKey(raw []byte) (minisign.PublicKey, string, error) {
 // must be trusted unless unknown publishers are allowed. The first
 // sight of a key is recorded, untrusted. The audit row gets the key id
 // and status.
-func (s *Service) checkPublisher(ctx context.Context, c *Call, b *PluginBuild) error {
-	pk, keyID, err := parsePublisherKey(b.PublisherPubkey)
+func (s *Service) checkPublisher(ctx context.Context, c *Call, b *PluginBuild) (vettedPublisher, error) {
+	keyID, status, err := s.classifyPublisher(ctx, c, b)
 	if err != nil {
-		return Errorf(KindInvalidArgument, "publisher_pubkey: %v", err)
+		return vettedPublisher{}, err
 	}
-	m, err := plugin.ParseManifest(b.Manifest)
-	if err != nil {
-		return Errorf(KindInvalidArgument, "manifest: %v", err)
+	if err := s.trustDecision(b, keyID, status); err != nil {
+		return vettedPublisher{}, err
 	}
-	if !plugin.KeyIDMatches(m.Signature.KeyID, pk) {
-		return Errorf(KindInvalidArgument, "manifest signature.key_id %q does not name the publisher key %s", m.Signature.KeyID, keyID)
-	}
-	c.setMeta("publisher_key_id", keyID)
-	status, err := s.publisherStatus(ctx, c, b, pk, keyID)
-	if err != nil {
-		return err
-	}
-	c.setMeta("publisher_status", status)
+	return vettedPublisher{KeyID: keyID, Status: status}, nil
+}
+
+// vettedPublisher is the key that signs a build and its status.
+type vettedPublisher struct {
+	KeyID  string
+	Status string
+}
+
+// trustDecision refuses a key of status unknown unless unknown
+// publishers are allowed.
+func (s *Service) trustDecision(b *PluginBuild, keyID, status string) error {
 	if status != PublisherUnknown || settings.New(s.db, nil).PluginsAllowUnknownPublishers() {
 		return nil
 	}
 	log.Info("plugin install: refused %s@%s: publisher key %s is not trusted", b.PluginID, b.Version, keyID)
 	return publisherRefused(b, CodePublisherNotTrusted, keyID,
 		"publisher key "+keyID+" is not trusted; a server admin can trust it under Plugin publishers")
+}
+
+// classifyPublisher reads the key that signs b and returns its id and
+// status (checkPublisher without the trust decision).
+func (s *Service) classifyPublisher(ctx context.Context, c *Call, b *PluginBuild) (keyID, status string, err error) {
+	pk, keyID, err := parsePublisherKey(b.PublisherPubkey)
+	if err != nil {
+		return "", "", Errorf(KindInvalidArgument, "publisher_pubkey: %v", err)
+	}
+	m, err := plugin.ParseManifest(b.Manifest)
+	if err != nil {
+		return "", "", Errorf(KindInvalidArgument, "manifest: %v", err)
+	}
+	if !plugin.KeyIDMatches(m.Signature.KeyID, pk) {
+		return "", "", Errorf(KindInvalidArgument, "manifest signature.key_id %q does not name the publisher key %s", m.Signature.KeyID, keyID)
+	}
+	c.setMeta("publisher_key_id", keyID)
+	status, err = s.publisherStatus(ctx, c, b, pk, keyID)
+	if err != nil {
+		return "", "", err
+	}
+	c.setMeta("publisher_status", status)
+	return keyID, status, nil
 }
 
 // publisherStatus classifies pk, refusing a key that conflicts with the

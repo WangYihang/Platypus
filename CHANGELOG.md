@@ -7,6 +7,27 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Breaking changes
 
+- (plugins) Plugin upgrades and rollbacks (#475). New routes:
+  `GET /api/v1/projects/:pid/plugins/updates` (`plugins:read`, paged:
+  installed versions per plugin and key, the newest marketplace
+  version signed by the same key, semver-compared, and hosts behind),
+  `POST .../agents/:agent_id/plugins/:plugin_id/upgrade_preview`
+  (`plugins:read`), `POST .../plugins/:plugin_id/upgrade` (audit
+  `plugin.upgrade`) and `POST /api/v1/projects/:pid/agents/bulk/upgrade_plugin`
+  (audit `plugin.upgrade.bulk`). An upgrade keeps the host's grants the
+  new version still requests. **An install over an installed plugin
+  that widens its scope** (a new granted family, new paths, commands or
+  hosts, another publisher key, or an agent that does not report the
+  installed scope) **is now refused with 409
+  `scope_change_needs_approval`** carrying the change, unless the
+  request sets `confirm_scope_change` (bulk calls also `scope_digest`,
+  the digest of the reviewed change). This applies to the existing
+  install routes too. System plugins are exempt; a reconcile that widens
+  one records `plugin.system.scope_widened`. Bulk install rows can now
+  be `needs_approval` and gain `from_version` / `scope_change`. The
+  server snapshots each host's installed plugins (`host_plugins`,
+  migration 000069) whenever it lists them.
+
 - (plugins) The server now vets the publisher key of every plugin
   install before it reaches an agent (#475). **Fresh deployments
   refuse plugins signed by an unknown publisher**: only the system

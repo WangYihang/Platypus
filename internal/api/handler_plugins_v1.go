@@ -139,6 +139,7 @@ func replyf(status int, format string, args ...any) error {
 // writePluginError writes a plugin operation's error: a refusal as the
 // middleware did, an incompatible build as incompatibleJSON (409), a
 // build whose publisher key is refused as publisherRefusedJSON (409),
+// a scope change that needs approval as scopeChangeJSON (409),
 // an install source's answer as is, anything else as {"error": msg}.
 func writePluginError(c *gin.Context, err error) {
 	if writeOpRefusal(c, err) {
@@ -155,6 +156,14 @@ func writePluginError(c *gin.Context, err error) {
 	if errors.As(err, &refused) {
 		c.JSON(http.StatusConflict, publisherRefusedJSON{
 			Error: refused.Error(), Code: refused.Code, PluginID: refused.PluginID, Version: refused.Version, KeyID: refused.KeyID,
+		})
+		return
+	}
+	var scope *operations.PluginScopeChangeNeedsApproval
+	if errors.As(err, &scope) {
+		c.JSON(http.StatusConflict, scopeChangeJSON{
+			Error: scope.Error(), Code: operations.CodeScopeChangeNeedsApproval,
+			PluginID: scope.Change.PluginID, Version: scope.Change.ToVersion, ScopeChange: scope.Change,
 		})
 		return
 	}
@@ -187,10 +196,13 @@ func RegisterV1AgentPluginRoutes(engine *gin.Engine, h *AgentPluginsHandler, rba
 		admin.DELETE("/:agent_id/plugins/:plugin_id", h.Uninstall)
 		admin.PATCH("/:agent_id/plugins/:plugin_id", h.Enable)
 		admin.GET("/:agent_id/plugins/:plugin_id/logs", h.Logs)
+		admin.POST("/:agent_id/plugins/:plugin_id/upgrade_preview", h.UpgradePreview)
+		admin.POST("/:agent_id/plugins/:plugin_id/upgrade", h.Upgrade)
 		admin.GET("/:agent_id/plugin_compat", h.Compat)
 		// One build on many agents (#508); beside the other
 		// /agents/bulk routes, but it needs this handler's sources.
 		admin.POST("/bulk/install_plugin", h.BulkInstall)
+		admin.POST("/bulk/upgrade_plugin", h.BulkUpgrade)
 	}
 	// Reading a manifest the caller uploads touches no project or
 	// agent, so it needs authentication only (#509).

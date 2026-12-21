@@ -210,15 +210,18 @@ func reconcileSystemPlugins(
 	// has. Same id, different version → re-run install: the agent's
 	// catalog hot-swap handles the in-place replace (see
 	// edge_cases_test.go: UpgradePathReplacesEarlierVersion).
-	haveVersion := make(map[string]string, len(installed))
+	haveInfo := make(map[string]*v2pb.PluginInfo, len(installed))
 	keyIDs := make([]string, 0, len(installed))
 	for _, p := range installed {
-		haveVersion[p.GetId()] = p.GetVersion()
+		haveInfo[p.GetId()] = p
 		keyIDs = append(keyIDs, p.GetPublisherKeyId())
 	}
 	// Keys of plugins installed before the server kept a trust list
 	// (#475) show up there, untrusted, for an admin to decide on.
 	gate.blocks.RecordSeenPublishers(ctx, agentID, keyIDs)
+	// The installed-plugin snapshot (#475), refreshed again below
+	// when the reconcile changed anything.
+	gate.blocks.SnapshotInstalled(ctx, agentID, installed)
 
 	// Enumerate-once (#436): the agent link primes gate.catalog with
 	// the boot-time snapshot; a nil catalog (tests / legacy) enumerates
@@ -231,59 +234,115 @@ func reconcileSystemPlugins(
 		}
 		cat = loaded
 	}
-	pubkeyBytes := cat.pubkey
-	latestByID := cat.latestByID
-
+	r := &systemReconcile{
+		sess: sess, agentID: agentID, agentOS: agentOS, agentArch: agentArch,
+		bundle: systemBundle, gate: gate, specByID: specByID, haveInfo: haveInfo, pubkey: cat.pubkey,
+	}
+	changed := false
 	for _, id := range desired {
-		info, ok := latestByID[id]
+		info, ok := cat.latestByID[id]
 		if !ok {
 			log.Warn("plugin sync: %s not in system bundle; agent will return plugin_not_installed", id)
 			continue
 		}
-		if !platformMatches(info.OSTargets, agentOS) {
-			log.Info("plugin sync: skip %s for %s — os_targets=%v doesn't include %q",
-				id, agentID, info.OSTargets, agentOS)
-			continue
+		if r.one(ctx, id, info) {
+			changed = true
 		}
-		if !platformMatches(info.ArchTargets, agentArch) {
-			log.Info("plugin sync: skip %s for %s — arch_targets=%v doesn't include %q",
-				id, agentID, info.ArchTargets, agentArch)
-			continue
+	}
+	if changed && gate.blocks != nil {
+		if after, err := listInstalledViaMgmt(ctx, sess, agentID); err == nil {
+			gate.blocks.SnapshotInstalled(ctx, agentID, after)
 		}
-		if cur, present := haveVersion[id]; present && cur == info.Version {
-			// Already there: whatever was refused before is moot.
-			gate.clear(ctx, agentID, id)
-			continue
-		}
-		req, reqErr := gate.reqs.ForVersion(requirementsSourceSystem, info.ID, info.Version, func() ([]byte, []byte, error) {
-			manifest, wasm, _, err := readSystemBundle(systemBundle, info.ID, info.Version)
-			return wasm, manifest, err
-		})
-		if reqErr != nil {
-			// The agent verifies and loads the build itself and
-			// reports a broken one better than we can; don't block.
-			log.Warn("plugin sync: cannot read imports of %s@%s: %v; leaving the check to the agent", id, info.Version, reqErr)
-		} else if v := plugincompat.Check(req, gate.support); !v.OK() {
-			gate.refuse(ctx, agentID, id, info.Version, haveVersion[id], storage.BlockSourceReconcile, v)
-			continue
-		}
-		action := "installed"
-		if cur, present := haveVersion[id]; present && cur != info.Version {
-			action = "upgraded from " + cur + " to"
-		}
-		// specByID may not have an entry for mandatory-core plugins
-		// the operator didn't list explicitly. The zero PluginSpec
-		// (empty config, empty caps) is the right default for them
-		// — installOneViaMgmt falls back to manifest-declared caps.
-		spec := specByID[id]
-		if err := installOneViaMgmt(ctx, sess, agentID, info, spec, pubkeyBytes, systemBundle); err != nil {
-			log.Warn("plugin sync: install %s@%s on %s: %v", id, info.Version, agentID, err)
-			continue
-		}
-		gate.clear(ctx, agentID, id)
-		log.Info("plugin sync: %s %s@%s on %s", action, id, info.Version, agentID)
 	}
 	return nil
+}
+
+// systemReconcile is one reconcile's view of an agent: what it runs,
+// the host's specs and the system bundle.
+type systemReconcile struct {
+	sess               pluginSyncSession
+	agentID            string
+	agentOS, agentArch string
+	bundle             fs.FS
+	gate               *pluginGate
+	specByID           map[string]storage.PluginSpec
+	haveInfo           map[string]*v2pb.PluginInfo
+	pubkey             []byte
+}
+
+// one brings plugin id to the staged system build info, reporting
+// whether it installed anything.
+func (r *systemReconcile) one(ctx context.Context, id string, info systemPluginInfo) bool {
+	agentID, gate := r.agentID, r.gate
+	if !platformMatches(info.OSTargets, r.agentOS) {
+		log.Info("plugin sync: skip %s for %s — os_targets=%v doesn't include %q",
+			id, agentID, info.OSTargets, r.agentOS)
+		return false
+	}
+	if !platformMatches(info.ArchTargets, r.agentArch) {
+		log.Info("plugin sync: skip %s for %s — arch_targets=%v doesn't include %q",
+			id, agentID, info.ArchTargets, r.agentArch)
+		return false
+	}
+	have := r.haveInfo[id]
+	if have != nil && have.GetVersion() == info.Version {
+		// Already there: whatever was refused before is moot.
+		gate.clear(ctx, agentID, id)
+		return false
+	}
+	req, reqErr := gate.reqs.ForVersion(requirementsSourceSystem, info.ID, info.Version, func() ([]byte, []byte, error) {
+		manifest, wasm, _, err := readSystemBundle(r.bundle, info.ID, info.Version)
+		return wasm, manifest, err
+	})
+	if reqErr != nil {
+		// The agent verifies and loads the build itself and
+		// reports a broken one better than we can; don't block.
+		log.Warn("plugin sync: cannot read imports of %s@%s: %v; leaving the check to the agent", id, info.Version, reqErr)
+	} else if v := plugincompat.Check(req, gate.support); !v.OK() {
+		gate.refuse(ctx, agentID, id, info.Version, have.GetVersion(), storage.BlockSourceReconcile, v)
+		return false
+	}
+	action := "installed"
+	if have != nil {
+		action = "upgraded from " + have.GetVersion() + " to"
+	}
+	// specByID may not have an entry for mandatory-core plugins
+	// the operator didn't list explicitly. The zero PluginSpec
+	// (empty config, empty caps) is the right default for them
+	// — installOneViaMgmt falls back to manifest-declared caps.
+	spec := r.specByID[id]
+	widened := systemScopeWidening(have, info, spec, r.bundle)
+	if err := installOneViaMgmt(ctx, r.sess, agentID, info, spec, r.pubkey, r.bundle); err != nil {
+		log.Warn("plugin sync: install %s@%s on %s: %v", id, info.Version, agentID, err)
+		return false
+	}
+	if widened != nil {
+		// System plugins need no approval (#475); the widening
+		// is logged and recorded for operators to see.
+		gate.blocks.RecordSystemScopeWidened(ctx, agentID, widened)
+	}
+	gate.clear(ctx, agentID, id)
+	log.Info("plugin sync: %s %s@%s on %s", action, id, info.Version, agentID)
+	return true
+}
+
+// systemScopeWidening is the scope change of upgrading installed to
+// the staged system build info, when it widens what the plugin may do;
+// nil for a fresh install, a change that does not widen, or a build
+// whose manifest cannot be read.
+func systemScopeWidening(installed *v2pb.PluginInfo, info systemPluginInfo, spec storage.PluginSpec, systemBundle fs.FS) *operations.ScopeChange {
+	if installed == nil {
+		return nil
+	}
+	manifest, _, _, err := readSystemBundle(systemBundle, info.ID, info.Version)
+	if err != nil {
+		return nil
+	}
+	ch, err := operations.SystemScopeChange(installed, manifest, chooseCaps(spec.GrantedCapabilities, info.Capabilities))
+	if err != nil || !ch.Widens {
+		return nil
+	}
+	return ch
 }
 
 // platformMatches reports whether `value` is allowed by `targets`.

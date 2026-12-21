@@ -35,6 +35,25 @@ func setupPluginsAgent(
 	onMgmt func(*v2pb.PluginMgmtRequest, io.ReadWriteCloser),
 ) *pluginsTestAgent {
 	t.Helper()
+	// Installs list the agent's plugins first (#475): answer with
+	// none, so onMgmt sees the requests its test is about.
+	return setupPluginsListAgent(t, agentID, func(req *v2pb.PluginMgmtRequest, stream io.ReadWriteCloser) {
+		if req.GetList() != nil {
+			_ = link.WriteFrame(stream, &v2pb.PluginMgmtResponse{Result: &v2pb.PluginMgmtResponse_List{List: &v2pb.PluginListResponse{}}})
+			return
+		}
+		onMgmt(req, stream)
+	})
+}
+
+// setupPluginsListAgent is setupPluginsAgent with onMgmt answering list
+// requests too.
+func setupPluginsListAgent(
+	t *testing.T,
+	agentID string,
+	onMgmt func(*v2pb.PluginMgmtRequest, io.ReadWriteCloser),
+) *pluginsTestAgent {
+	t.Helper()
 	fixture := newAgentRouteFixture(t, agentID)
 
 	svc := core.NewAgentLinkService()
@@ -106,7 +125,7 @@ func registerPluginsRoute(r *gin.Engine, a *pluginsTestAgent) {
 // ---- happy-path tests ---------------------------------------------
 
 func TestAgentPluginsV1_List(t *testing.T) {
-	a := setupPluginsAgent(t, "agent-plug-list",
+	a := setupPluginsListAgent(t, "agent-plug-list",
 		func(req *v2pb.PluginMgmtRequest, stream io.ReadWriteCloser) {
 			if req.GetList() == nil {
 				t.Errorf("expected list op, got %T", req.GetOp())

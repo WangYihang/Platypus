@@ -116,6 +116,9 @@ func publisherFixture(t *testing.T) (*fixture, *activity.Recorder, *atomic.Int32
 	f := newFixture(t)
 	var pushed atomic.Int32
 	links := fakePluginAgents(t, func(_ string, req *v2pb.PluginMgmtRequest, stream io.ReadWriteCloser) {
+		if emptyList(req, stream) {
+			return
+		}
 		if req.GetInstall() != nil {
 			pushed.Add(1)
 			installReply(stream, &v2pb.PluginInstallProgress{Phase: v2pb.PluginInstallProgress_PHASE_INSTALLED})

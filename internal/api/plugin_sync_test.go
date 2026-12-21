@@ -8,17 +8,20 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"google.golang.org/protobuf/proto"
 
+	"github.com/WangYihang/Platypus/internal/activity"
 	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/plugincompat/wasmtest"
 	"github.com/WangYihang/Platypus/internal/server/sysplugins"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/user"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -30,6 +33,10 @@ type fakeSession struct {
 	installedVersions map[string]string
 	// publisherKeys is the {id: publisher key id} of installed plugins.
 	publisherKeys map[string]string
+	// scopes and granted are the declared scopes and grant of
+	// installed plugins.
+	scopes  map[string][]*v2pb.PluginCapabilityScope
+	granted map[string][]string
 	// installScript maps "plugin_id" → terminal phase to emit on the
 	// install stream. Missing entries default to PHASE_INSTALLED.
 	installScript map[string]v2pb.PluginInstallProgress_Phase
@@ -97,7 +104,10 @@ func (f *fakeSession) serveList() io.ReadWriteCloser {
 	a, b := net.Pipe()
 	infos := make([]*v2pb.PluginInfo, 0, len(f.installedVersions))
 	for id, ver := range f.installedVersions {
-		infos = append(infos, &v2pb.PluginInfo{Id: id, Version: ver, Enabled: true, PublisherKeyId: f.publisherKeys[id]})
+		infos = append(infos, &v2pb.PluginInfo{
+			Id: id, Version: ver, Enabled: true, PublisherKeyId: f.publisherKeys[id],
+			DeclaredScopes: f.scopes[id], Capabilities: f.granted[id],
+		})
 	}
 	resp := &v2pb.PluginMgmtResponse{
 		Result: &v2pb.PluginMgmtResponse_List{List: &v2pb.PluginListResponse{Plugins: infos}},
@@ -740,5 +750,77 @@ func TestReconcileSystemPlugins_RecordsInstalledPublisherKeys(t *testing.T) {
 	rows, err := db.PluginPublishers().List(ctx)
 	if err != nil || len(rows) != 1 || rows[0].KeyID != "1234567890abcdef" || rows[0].Trusted || rows[0].FirstSeenBy != "agent:agent-keys" {
 		t.Fatalf("rows = %+v, %v", rows, err)
+	}
+}
+
+// A system plugin upgrade that widens its scope goes through without
+// approval and is logged and recorded as plugin.system.scope_widened;
+// one that does not widen records nothing. The snapshot follows the
+// agent's list (#475).
+func TestReconcileSystemPlugins_RecordsScopeWidening(t *testing.T) {
+	ctx := context.Background()
+	db, err := storage.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	now := time.Now().UTC()
+	if err := db.Users().Create(ctx, &user.User{ID: "u1", Username: "u1", PasswordHash: "x", Role: user.RoleAdmin, CreatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Projects().Create(ctx, &storage.Project{ID: "P", Name: "P", Slug: "p", CreatedAt: now, CreatedBy: "u1"}); err != nil {
+		t.Fatal(err)
+	}
+	h, err := db.Hosts().Upsert(ctx, &storage.HostIdentity{
+		ProjectID: "P", MachineID: "m1", Fingerprint: "fp1", Hostname: "web", SeenAt: now, AgentID: "agent-w",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := activity.New(db)
+	activity.SetRecorder(rec)
+	defer activity.SetRecorder(nil)
+
+	root := filepath.Join(t.TempDir(), "system-plugins")
+	stagePublisherKey(t, root)
+	stageBundle(t, root, "com.platypus.sys-info", "2.0.0", nil)
+	stageBundle(t, root, "com.platypus.sys-process", "2.0.0", nil)
+	sysKey := agentplugin.SystemPublisherKeyID()
+	logOnly := []*v2pb.PluginCapabilityScope{{Family: "log"}}
+	withSysinfo := []*v2pb.PluginCapabilityScope{{Family: "log"}, {Family: "sysinfo"}}
+	sess := &fakeSession{
+		// sys-info 1.0.0 declared only log: 2.0.0 adds sysinfo, granted
+		// by the reconcile. sys-process already had it.
+		installedVersions: map[string]string{"com.platypus.sys-info": "1.0.0", "com.platypus.sys-process": "1.0.0"},
+		publisherKeys:     map[string]string{"com.platypus.sys-info": sysKey, "com.platypus.sys-process": sysKey},
+		scopes:            map[string][]*v2pb.PluginCapabilityScope{"com.platypus.sys-info": logOnly, "com.platypus.sys-process": withSysinfo},
+		granted:           map[string][]string{"com.platypus.sys-process": {"log", "sysinfo"}},
+	}
+	specs := specsOf("com.platypus.sys-info", "com.platypus.sys-process")
+	if err := reconcileSystemPlugins(ctx, sess, "agent-w", specs, "linux", "amd64", os.DirFS(root), newPluginGate(ctx, db, "agent-w")); err != nil {
+		t.Fatal(err)
+	}
+	installs := 0
+	for _, c := range sess.calls {
+		if c.op == "install" {
+			installs++
+		}
+	}
+	if installs != 2 {
+		t.Fatalf("calls = %+v, want both upgraded", sess.calls)
+	}
+	rec.Close()
+	rows, _, err := db.Activities().List(ctx, storage.ActivityFilter{Actions: []string{"plugin.system.scope_widened"}})
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("rows = %+v, %v", rows, err)
+	}
+	r := rows[0]
+	if r.TargetID != "agent-w" || r.ProjectID == nil || *r.ProjectID != "P" || !strings.Contains(r.Meta, `"added_families":["sysinfo"]`) ||
+		!strings.Contains(r.Meta, `"plugin_id":"com.platypus.sys-info"`) {
+		t.Fatalf("row = %+v", r)
+	}
+	snap, err := db.HostPlugins().ReportedByHost(ctx, h.ID)
+	if err != nil || len(snap) != 2 {
+		t.Fatalf("snapshot = %+v, %v", snap, err)
 	}
 }

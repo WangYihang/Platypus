@@ -1,0 +1,175 @@
+package operations
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+
+	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	corepkg "github.com/WangYihang/Platypus/internal/core/plugin"
+	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/storage"
+)
+
+// Available plugin updates (#475), read from the installed-plugin
+// snapshot and the marketplace index: per plugin and publisher key,
+// the versions a project's hosts run, the newest version the index
+// lists signed by the same key, and how many hosts run an older one.
+// A version signed by another key is never offered as an update.
+
+// PluginUpdatesRequest asks for one page of a project's plugins.
+type PluginUpdatesRequest struct {
+	Project string `json:"project"`
+	ListPage
+}
+
+func (r *PluginUpdatesRequest) scope() Scope { return Scope{Project: r.Project} }
+
+// PluginInstalledVersion is how many hosts run one version.
+type PluginInstalledVersion struct {
+	Version string `json:"version"`
+	Hosts   int    `json:"hosts"`
+}
+
+// PluginUpdate is one plugin, as signed by one key, on a project's
+// hosts.
+type PluginUpdate struct {
+	PluginID       string `json:"plugin_id"`
+	PublisherKeyID string `json:"publisher_key_id"`
+	// PublisherStatus is system, trusted, marketplace or unknown.
+	PublisherStatus string `json:"publisher_status"`
+	// Installed are the versions the hosts run, newest first.
+	Installed []PluginInstalledVersion `json:"installed"`
+	// LatestVersion is the newest version the marketplace index lists
+	// signed by PublisherKeyID; empty when it lists none.
+	LatestVersion string `json:"latest_version,omitempty"`
+	// HostsBehind is how many hosts run a version older than
+	// LatestVersion.
+	HostsBehind int `json:"hosts_behind"`
+}
+
+// PluginUpdates is one page of a project's plugins, by plugin id.
+type PluginUpdates struct {
+	Plugins    []PluginUpdate `json:"plugins"`
+	NextCursor string         `json:"next_cursor,omitempty"`
+}
+
+func (s *Service) pluginUpdates(ctx context.Context, _ *Call, req *PluginUpdatesRequest) (*PluginUpdates, error) {
+	page, err := req.page()
+	if err != nil {
+		return nil, err
+	}
+	repo := s.db.HostPlugins()
+	ids, next, err := repo.ProjectPluginIDs(ctx, req.Project, page)
+	if err != nil {
+		return nil, listError("list installed plugins", err)
+	}
+	counts, err := repo.ProjectPluginVersions(ctx, req.Project, ids)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "count installed plugins", Err: err}
+	}
+	out := &PluginUpdates{Plugins: []PluginUpdate{}, NextCursor: next}
+	keys := publisherStatuses{svc: s, ctx: ctx, known: map[string]string{}}
+	for _, group := range groupByPluginKey(counts) {
+		u := PluginUpdate{PluginID: group[0].PluginID, PublisherKeyID: group[0].PublisherKeyID}
+		for _, v := range group {
+			u.Installed = append(u.Installed, PluginInstalledVersion{Version: v.Version, Hosts: v.Hosts})
+		}
+		slices.SortFunc(u.Installed, func(a, b PluginInstalledVersion) int { return CompareVersions(b.Version, a.Version) })
+		listed := s.listedVersions(ctx, u.PluginID, u.PublisherKeyID)
+		if len(listed) > 0 {
+			u.LatestVersion = listed[0]
+			for _, v := range u.Installed {
+				if CompareVersions(v.Version, u.LatestVersion) < 0 {
+					u.HostsBehind += v.Hosts
+				}
+			}
+		}
+		u.PublisherStatus = keys.status(u.PublisherKeyID, len(listed) > 0)
+		out.Plugins = append(out.Plugins, u)
+	}
+	return out, nil
+}
+
+// groupByPluginKey splits counts, ordered by plugin and key, into one
+// group per plugin and key.
+func groupByPluginKey(counts []storage.PluginVersionCount) [][]storage.PluginVersionCount {
+	var out [][]storage.PluginVersionCount
+	for i, v := range counts {
+		if i == 0 || v.PluginID != counts[i-1].PluginID || v.PublisherKeyID != counts[i-1].PublisherKeyID {
+			out = append(out, nil)
+		}
+		out[len(out)-1] = append(out[len(out)-1], v)
+	}
+	return out
+}
+
+// listedVersions are the versions of pluginID the marketplace index
+// lists signed by keyID, newest first (semver order). None without a
+// marketplace, or for an empty key id.
+func (s *Service) listedVersions(ctx context.Context, pluginID, keyID string) []string {
+	if s.market == nil || keyID == "" {
+		return nil
+	}
+	rows, err := s.market.Versions(ctx, pluginID)
+	if err != nil {
+		log.Warn("plugin updates: marketplace versions of %s: %v", pluginID, err)
+		return nil
+	}
+	var out []string
+	for _, r := range rows {
+		if catalogKeyID(r) == strings.ToLower(keyID) {
+			out = append(out, r.Version)
+		}
+	}
+	slices.SortFunc(out, func(a, b string) int { return CompareVersions(b, a) })
+	return out
+}
+
+// catalogKeyID is the id of the key a catalog row's build is signed
+// with, read from the key itself; "" when the row has none.
+func catalogKeyID(r corepkg.PluginRow) string {
+	if len(r.PublisherPubkey) == 0 {
+		return ""
+	}
+	_, id, err := parsePublisherKey(r.PublisherPubkey)
+	if err != nil {
+		return ""
+	}
+	return id
+}
+
+// publisherStatuses memoises the status of key ids by id alone.
+type publisherStatuses struct {
+	svc   *Service
+	ctx   context.Context
+	known map[string]string
+}
+
+// status is keyID's status; listed says the marketplace index lists
+// the plugin with it.
+func (p publisherStatuses) status(keyID string, listed bool) string {
+	switch {
+	case keyID != "" && keyID == plugin.SystemPublisherKeyID():
+		return PublisherSystem
+	case keyID == "":
+		return PublisherUnknown
+	}
+	st, ok := p.known[keyID]
+	if !ok {
+		st = PublisherUnknown
+		row, err := p.svc.db.PluginPublishers().Get(p.ctx, keyID)
+		switch {
+		case err == nil && row.Trusted:
+			st = PublisherTrusted
+		case err != nil && !errors.Is(err, storage.ErrNotFound):
+			log.Warn("plugin updates: load publisher key %s: %v", keyID, err)
+		}
+		p.known[keyID] = st
+	}
+	if st == PublisherUnknown && listed {
+		return PublisherMarketplace
+	}
+	return st
+}

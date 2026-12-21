@@ -139,8 +139,9 @@ func TestReconcile_HoldsBackIncompatibleVersionUntilAgentAdvertises(t *testing.T
 	if err := reconcileSystemPlugins(ctx, sess, agentID, specs, "linux", "amd64", bundle, gateFor()); err != nil {
 		t.Fatalf("reconcile: %v", err)
 	}
-	if len(sess.calls) != 2 || sess.calls[1].op != "install" || sess.calls[1].pluginID != pluginID {
-		t.Fatalf("calls = %+v; want list + install", sess.calls)
+	// The last list refreshes the installed-plugin snapshot (#475).
+	if len(sess.calls) != 3 || sess.calls[1].op != "install" || sess.calls[1].pluginID != pluginID || sess.calls[2].op != "list" {
+		t.Fatalf("calls = %+v; want list + install + list", sess.calls)
 	}
 	if blocks, _ := db.PluginInstallBlocks().ListByAgent(ctx, agentID); len(blocks) != 0 {
 		t.Fatalf("block not cleared after install: %+v", blocks)

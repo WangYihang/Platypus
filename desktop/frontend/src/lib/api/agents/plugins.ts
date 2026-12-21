@@ -333,13 +333,41 @@ export type BulkInstallSource =
  *  internal/api/handler_plugins_bulk_install.go. */
 export interface BulkInstallRow {
     agent_id: string;
-    status: "installed" | "failed" | "in_progress" | "incompatible" | "offline";
-    /** The agent's error code of a failed install, or
-     *  needs_agent_upgrade / unsupported_plugin. */
+    /** needs_approval: the agent has the plugin and the build widens
+     *  its scope, so nothing was sent (#475). up_to_date: an upgrade
+     *  found the version already installed. */
+    status: "installed" | "failed" | "in_progress" | "incompatible" | "offline" | "needs_approval" | "up_to_date";
+    /** The agent's error code of a failed install,
+     *  needs_agent_upgrade / unsupported_plugin,
+     *  scope_change_needs_approval or plugin_not_installed. */
     code?: string;
     error?: string;
     missing?: string[];
     progress?: InstallProgress[];
+    /** The version the agent ran before (#475). */
+    from_version?: string;
+    scope_change?: ScopeChange;
+}
+
+/** How an install or upgrade changes what a plugin already installed
+ *  on an agent may do (#475). Mirrors operations.ScopeChange. */
+export interface ScopeChange {
+    plugin_id: string;
+    from_version: string;
+    to_version: string;
+    /** false: the agent did not report the installed scopes. */
+    known: boolean;
+    publisher_changed?: boolean;
+    from_key_id?: string;
+    to_key_id: string;
+    added_families?: string[];
+    widened?: Record<string, string[]>;
+    narrowed?: Record<string, string[]>;
+    revoked?: string[];
+    newly_declared?: string[];
+    granted_capabilities: string[];
+    widens: boolean;
+    digest: string;
 }
 
 export interface BulkInstallResponse {

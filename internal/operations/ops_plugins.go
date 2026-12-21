@@ -111,16 +111,6 @@ func (s *Service) registerPlugins() {
 	}, s.installPlugin)
 }
 
-// openPluginMgmt opens a plugin management stream to the call's host
-// carrying req. tag prefixes the stream's correlation id.
-func (s *Service) openPluginMgmt(c *Call, req *v2pb.PluginMgmtRequest, tag string) (io.ReadWriteCloser, error) {
-	agentID, err := needAgent(c)
-	if err != nil {
-		return nil, err
-	}
-	return s.openPluginMgmtTo(agentID, req, tag)
-}
-
 // openPluginMgmtTo opens a plugin management stream to agentID.
 func (s *Service) openPluginMgmtTo(agentID string, req *v2pb.PluginMgmtRequest, tag string) (io.ReadWriteCloser, error) {
 	if s.links == nil {
@@ -146,7 +136,16 @@ func (s *Service) openPluginMgmtTo(agentID string, req *v2pb.PluginMgmtRequest, 
 // agent's manager reports is internal (500), as the routes always
 // answered.
 func (s *Service) pluginMgmt(ctx context.Context, c *Call, req *v2pb.PluginMgmtRequest, tag string) (*v2pb.PluginMgmtResponse, error) {
-	stream, err := s.openPluginMgmt(c, req, tag)
+	agentID, err := needAgent(c)
+	if err != nil {
+		return nil, err
+	}
+	return s.pluginMgmtTo(ctx, agentID, req, tag)
+}
+
+// pluginMgmtTo is pluginMgmt to agentID.
+func (s *Service) pluginMgmtTo(ctx context.Context, agentID string, req *v2pb.PluginMgmtRequest, tag string) (*v2pb.PluginMgmtResponse, error) {
+	stream, err := s.openPluginMgmtTo(agentID, req, tag)
 	if err != nil {
 		return nil, err
 	}
@@ -165,14 +164,28 @@ func (s *Service) pluginMgmt(ctx context.Context, c *Call, req *v2pb.PluginMgmtR
 	return resp, nil
 }
 
-func (s *Service) listPlugins(ctx context.Context, c *Call, _ *PluginsRequest) (*PluginList, error) {
-	resp, err := s.pluginMgmt(ctx, c, &v2pb.PluginMgmtRequest{
+// livePlugins lists agentID's installed plugins and refreshes the
+// host's snapshot with them.
+func (s *Service) livePlugins(ctx context.Context, h *storage.Host) ([]*v2pb.PluginInfo, error) {
+	resp, err := s.pluginMgmtTo(ctx, h.AgentID, &v2pb.PluginMgmtRequest{
 		Op: &v2pb.PluginMgmtRequest_List{List: &v2pb.PluginListRequest{}},
 	}, "plugins-list")
 	if err != nil {
 		return nil, err
 	}
 	plugins := resp.GetList().GetPlugins()
+	snapshotPlugins(ctx, s.db, h.ID, plugins)
+	return plugins, nil
+}
+
+func (s *Service) listPlugins(ctx context.Context, c *Call, _ *PluginsRequest) (*PluginList, error) {
+	if _, err := needAgent(c); err != nil {
+		return nil, err
+	}
+	plugins, err := s.livePlugins(ctx, c.Host)
+	if err != nil {
+		return nil, err
+	}
 	keyIDs := make([]string, 0, len(plugins))
 	for _, p := range plugins {
 		keyIDs = append(keyIDs, p.GetPublisherKeyId())
@@ -212,6 +225,7 @@ func (s *Service) uninstallPlugin(ctx context.Context, c *Call, req *UninstallPl
 	if msg := resp.GetUninstall().GetError(); msg != "" {
 		return nil, Errorf(KindInvalidArgument, "%s", msg)
 	}
+	snapshotRemoved(ctx, s.db, c.Host.ID, req.PluginID)
 	return &Done{}, nil
 }
 
@@ -232,6 +246,7 @@ func (s *Service) enablePlugin(ctx context.Context, c *Call, req *EnablePluginRe
 	if msg := resp.GetEnable().GetError(); msg != "" {
 		return nil, Errorf(KindInvalidArgument, "%s", msg)
 	}
+	snapshotEnabled(ctx, s.db, c.Host.ID, req.PluginID, req.Enabled)
 	return &Done{}, nil
 }
 

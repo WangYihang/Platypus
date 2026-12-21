@@ -82,6 +82,8 @@ func TestPluginSecurityRoutes_DenialsMatchMiddleware(t *testing.T) {
 		{"PATCH", "/plugins/p", `{"enabled":true}`},
 		{"GET", "/plugins/p/logs", ""},
 		{"GET", "/plugin_compat", ""},
+		{"POST", "/plugins/p/upgrade_preview", `{"version":"2"}`},
+		{"POST", "/plugins/p/upgrade", `{"version":"2"}`},
 	} {
 		for _, role := range []string{"viewer", "operator", "non-member"} {
 			cases = append(cases, routeCase{role: role, method: rt.method, path: agent + rt.path, body: rt.body, status: 403, want: deniedProjectRole})
@@ -99,6 +101,27 @@ func TestPluginSecurityRoutes_DenialsMatchMiddleware(t *testing.T) {
 			want: `{"error":"marketplace catalog not configured on this server"}`},
 		routeCase{role: "admin", method: "POST", path: agent + "/plugins/install_system", body: install, status: 503,
 			want: `{"error":"system plugin bundle not configured on this server"}`},
+	)
+
+	// Upgrades (#475): project admin; they fetch from the marketplace.
+	noMarket := `{"error":"marketplace catalog not configured on this server"}`
+	bulkUpgrade := "/api/v1/projects/" + pid + "/agents/bulk/upgrade_plugin"
+	bulkBody := `{"agent_ids":[` + jsonString(e.fixture.AgentID) + `],"plugin_id":"p","version":"2"}`
+	updates := "/api/v1/projects/" + pid + "/plugins/updates"
+	for _, role := range []string{"viewer", "operator", "non-member"} {
+		cases = append(cases,
+			routeCase{role: role, method: "POST", path: bulkUpgrade, body: bulkBody, status: 403, want: deniedProjectRole},
+			routeCase{role: role, method: "GET", path: updates, status: 403, want: deniedProjectRole},
+		)
+	}
+	cases = append(cases,
+		routeCase{role: "admin", method: "POST", path: agent + "/plugins/p/upgrade", body: `{"version":"2"}`, status: 503, want: noMarket},
+		routeCase{role: "admin", method: "POST", path: agent + "/plugins/p/upgrade_preview", body: `{"version":"2"}`, status: 503, want: noMarket},
+		routeCase{role: "admin", method: "POST", path: bulkUpgrade, body: bulkBody, status: 503, want: noMarket},
+		routeCase{role: "", method: "POST", path: bulkUpgrade, body: bulkBody, status: 401},
+		routeCase{role: "admin", method: "GET", path: updates, status: 200},
+		routeCase{role: "global-admin", method: "GET", path: updates, status: 200},
+		routeCase{role: "", method: "GET", path: updates, status: 401},
 	)
 
 	// Marketplace: browsing for everyone, refresh for global admins.

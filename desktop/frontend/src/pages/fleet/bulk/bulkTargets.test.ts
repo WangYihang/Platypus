@@ -61,7 +61,15 @@ describe("bulkTargets", () => {
                 { agent_id: "c", status: "offline" },
                 { agent_id: "d", status: "installed" },
             ]),
-        ).toEqual({ installed: 2, failed: 0, incompatible: 1, offline: 1, in_progress: 0 });
+        ).toEqual({
+            installed: 2,
+            failed: 0,
+            incompatible: 1,
+            offline: 1,
+            in_progress: 0,
+            needs_approval: 0,
+            up_to_date: 0,
+        });
         expect(installStatusLabel({ agent_id: "b", status: "incompatible", code: "needs_agent_upgrade" })).toBe("needs agent upgrade");
         expect(installStatusLabel({ agent_id: "b", status: "incompatible", code: "unsupported_plugin" })).toBe("unsupported");
         expect(installStatusLabel({ agent_id: "e", status: "in_progress" })).toBe("outcome unknown");

@@ -207,6 +207,113 @@ artefact fields as the single-agent body above plus `agent_ids` and
 Details, statuses and an example:
 [hosts: install a plugin](../hosts.md#install-a-plugin).
 
+## Upgrading and rolling back
+
+An upgrade installs another marketplace version of a plugin a host
+already runs; a rollback is the same call with an older version. Both
+need `plugins:manage` and go through the publisher check above.
+
+**Which plugins have updates.** The server keeps a snapshot of what each
+host runs, written whenever it lists an agent's plugins (the plugin
+list, an agent connecting, an install, upgrade or uninstall). It is a
+cache for overviews only; every upgrade decision lists the agent live.
+
+```
+GET /api/v1/projects/:pid/plugins/updates?limit=50&cursor=…
+```
+
+needs `plugins:read` and returns, per plugin and publisher key, the
+versions the project's hosts run and how many hosts run each (newest
+first), the newest version the marketplace lists signed by **the same
+key**, and how many hosts run an older one. Versions compare as semver
+(`1.10.0` is newer than `1.9.0`). A plugin whose installed key the index
+does not list for it is never offered an update, so an index cannot
+swap the publisher of an installed plugin through this list.
+
+```json
+{
+  "plugins": [
+    {
+      "plugin_id": "com.acme.disk-monitor",
+      "publisher_key_id": "abcdef1234567890",
+      "publisher_status": "marketplace",
+      "installed": [{ "version": "1.4.2", "hosts": 3 }, { "version": "1.3.0", "hosts": 1 }],
+      "latest_version": "1.5.0",
+      "hosts_behind": 4
+    }
+  ],
+  "next_cursor": "…"
+}
+```
+
+**Preview.** Before changing anything, preview what the version would do
+on one agent:
+
+```
+POST /api/v1/projects/:pid/agents/:agent_id/plugins/:plugin_id/upgrade_preview
+{ "version": "1.5.0", "granted_capabilities": [] }
+```
+
+The answer (`plugins:read`) has `from_version`, `to_version`,
+`direction` (`upgrade`, `downgrade` or `reinstall`), the publisher
+key's status and whether it is allowed, whether the agent can run the
+build (`compatible`, `incompatible`), the `scope_change` and
+`needs_approval`.
+
+**Grants.** An upgrade keeps the capabilities the host granted that the
+new version still requests. Families the new version requests for the
+first time (`scope_change.newly_declared`) stay ungranted unless you
+list them in `granted_capabilities`; granted families it no longer
+requests are dropped (`revoked`).
+
+**Approval.** When the new version may do more than the installed one,
+the upgrade needs your approval: a capability family granted for the
+first time (`added_families`), a granted family reaching new paths,
+commands or hosts (`widened`), a different publisher key
+(`publisher_changed`), or an agent that does not report the installed
+plugin's scope (agents built before this change: `known: false`, and
+`scopes` shows the whole new scope). Without approval the server answers
+
+```
+409 { "error": "…", "code": "scope_change_needs_approval",
+      "plugin_id": "…", "version": "1.5.0", "scope_change": { …, "digest": "3f2a…" } }
+```
+
+and sends nothing. Review the change and send it again with
+`"confirm_scope_change": true` and `"scope_digest"` set to the
+`scope_change.digest` you reviewed:
+
+```
+POST /api/v1/projects/:pid/agents/:agent_id/plugins/:plugin_id/upgrade
+{ "version": "1.5.0", "confirm_scope_change": true, "scope_digest": "3f2a…" }
+```
+
+The digest names that exact change (versions, keys, granted families
+and every added entry): if the host changed in between, the digest no
+longer matches and you get the 409 again with the new change. A
+narrower or unchanged scope needs no approval. System plugins are
+exempt: the server upgrades them on connect and records a widening
+(see [SECURITY.md](SECURITY.md#scope-changes-on-upgrade)). Installing a
+plugin over itself with the install routes is an upgrade too, and needs
+the same approval.
+
+The upgrade answers like an install, plus `from_version` and the
+`scope_change` it applied; the activity log records `plugin.upgrade`.
+
+**Many hosts.** `POST /api/v1/projects/:pid/agents/bulk/upgrade_plugin`
+takes `agent_ids`, `plugin_id`, `version`, `granted_capabilities` and
+the approval fields, fetches the build once and upgrades each host
+like the single call (each keeps its own grants). Besides the bulk
+install statuses, a host can be `up_to_date` (it runs that version
+from the same key), `needs_approval` (its change needs approval and
+was not approved; the row carries `from_version` and `scope_change`) or
+`failed` with code `plugin_not_installed`. In a bulk call
+`confirm_scope_change` needs `scope_digest`: it approves the hosts
+whose change has that digest, and every other host whose scope widens
+reports `needs_approval` and gets nothing. Hosts that run the same
+version with the same grants share a digest, so one review covers
+them. The activity log records `plugin.upgrade.bulk`.
+
 ## Listing what's installed
 
 ```
@@ -307,6 +414,7 @@ the install / uninstall / enable rows for fleet-wide forensics.
 |--------------------------------------------------|----------------------------------------------------------------------------------------------------|
 | `publisher_not_trusted` (409) on install         | The server does not trust the key that signed the plugin — a server admin trusts it under Plugin publishers |
 | `publisher_key_conflict` (409) on install        | The server knows that key id with another key — sign with that key or generate a new one           |
+| `scope_change_needs_approval` (409) on install or upgrade | The new version may do more than the installed one — review `scope_change`, then confirm with its `digest` |
 | `signature_mismatch` on install                  | Publisher key on the agent doesn't match the .minisig — re-distribute the .pub file               |
 | `capability_overgrant` on install                | `granted_capabilities` includes something the manifest doesn't request — narrow the list           |
 | `manifest_id_mismatch` on install                | The id in `plugin.yaml` doesn't match the install request's `plugin_id` field                      |

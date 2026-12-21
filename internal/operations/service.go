@@ -217,6 +217,11 @@ type Service struct {
 
 	BulkInstallPlugin *Op[BulkInstallPluginRequest, BulkInstallResult]
 
+	PluginUpgradePreview *Op[PluginUpgradePreviewRequest, PluginUpgradePreview]
+	UpgradePlugin        *Op[UpgradePluginRequest, PluginUpgradeOutcome]
+	BulkUpgradePlugin    *Op[BulkUpgradePluginRequest, BulkInstallResult]
+	PluginUpdates        *Op[PluginUpdatesRequest, PluginUpdates]
+
 	ListPluginPublishers   *Op[PluginPublishersRequest, PluginPublishers]
 	TrustPluginPublisher   *Op[TrustPluginPublisherRequest, PluginPublisherView]
 	UntrustPluginPublisher *Op[UntrustPluginPublisherRequest, Done]
@@ -367,6 +372,7 @@ func New(d Deps) *Service {
 
 	s.registerPlugins()
 	s.registerBulkPluginInstall()
+	s.registerPluginUpgrades()
 	s.registerPluginPublishers()
 	s.registerMarketplace()
 	s.registerSecurity()

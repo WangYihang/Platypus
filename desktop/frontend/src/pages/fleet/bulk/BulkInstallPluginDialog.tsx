@@ -62,6 +62,8 @@ const outcomeTone: Record<InstallOutcome, "success" | "warning" | "danger" | "ne
     incompatible: "warning",
     offline: "neutral",
     in_progress: "warning",
+    needs_approval: "warning",
+    up_to_date: "success",
 };
 
 const outcomeLabel: Record<InstallOutcome, string> = {
@@ -70,6 +72,8 @@ const outcomeLabel: Record<InstallOutcome, string> = {
     incompatible: "incompatible",
     offline: "offline",
     in_progress: "outcome unknown",
+    needs_approval: "needs approval",
+    up_to_date: "up to date",
 };
 
 // BulkInstallPluginDialog installs one plugin on the previewed hosts

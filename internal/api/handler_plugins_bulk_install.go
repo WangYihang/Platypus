@@ -28,20 +28,32 @@ type bulkInstallRequest struct {
 	ManifestB64     string `json:"manifest_b64,omitempty"`
 	WasmB64         string `json:"wasm_b64,omitempty"`
 	SignatureB64    string `json:"signature_b64,omitempty"`
+	// Approves the scope change on agents that already have the
+	// plugin: confirm_scope_change needs scope_digest here.
+	scopeApprovalJSON
 }
 
 // bulkInstallRow is one agent's outcome.
 type bulkInstallRow struct {
 	AgentID string `json:"agent_id"`
 	// Status is installed, failed, in_progress (the progress stream
-	// ended early: outcome unknown), incompatible or offline.
+	// ended early: outcome unknown), incompatible, offline,
+	// needs_approval (the agent has the plugin and the build widens
+	// its scope; nothing was sent) or, for an upgrade, up_to_date.
 	Status string `json:"status"`
-	// Code is the agent's error code of a failed install, or
-	// needs_agent_upgrade / unsupported_plugin for an incompatible one.
+	// Code is the agent's error code of a failed install,
+	// needs_agent_upgrade / unsupported_plugin for an incompatible one,
+	// scope_change_needs_approval, or plugin_not_installed for an
+	// upgrade of an agent without the plugin.
 	Code     string                `json:"code,omitempty"`
 	Error    string                `json:"error,omitempty"`
 	Missing  []string              `json:"missing,omitempty"`
 	Progress []installProgressJSON `json:"progress,omitempty"`
+	// FromVersion is the version the agent had, if any.
+	FromVersion string `json:"from_version,omitempty"`
+	// ScopeChange is the change over the installed plugin, if any;
+	// approve a needs_approval agent by sending its digest back.
+	ScopeChange *operations.ScopeChange `json:"scope_change,omitempty"`
 }
 
 type bulkInstallResponse struct {
@@ -62,7 +74,9 @@ type bulkInstallResponse struct {
 // @Description "offline". At most 500 agent_ids; every one must be in the project and
 // @Description the caller needs plugins:manage there. selector is recorded in the
 // @Description activity log only. The publisher key is vetted once, before any agent
-// @Description gets the build.
+// @Description gets the build. On an agent that already has the plugin the install is
+// @Description an upgrade: a build that widens its scope is "needs_approval" unless
+// @Description confirm_scope_change and that agent's scope_digest are sent (#475).
 // @Tags        plugins
 // @Accept      json
 // @Produce     json
@@ -85,10 +99,16 @@ func (h *AgentPluginsHandler) BulkInstall(c *gin.Context) {
 		return
 	}
 	res, err := h.ops.BulkInstallPlugin.Do(c.Request.Context(), restCaller(c), &operations.BulkInstallPluginRequest{
-		BulkRequest: bulkTargets(c, body.AgentIDs, 0, body.Selector),
-		Source:      body.Source,
-		Resolve:     h.bulkBuild(&body),
+		BulkRequest:   bulkTargets(c, body.AgentIDs, 0, body.Selector),
+		Source:        body.Source,
+		Resolve:       h.bulkBuild(&body),
+		ScopeApproval: body.approval(),
 	})
+	writeBulkPluginResult(c, res, err)
+}
+
+// writeBulkPluginResult renders a bulk install or upgrade.
+func writeBulkPluginResult(c *gin.Context, res *operations.BulkInstallResult, err error) {
 	if err != nil {
 		writePluginError(c, err)
 		return
@@ -97,7 +117,7 @@ func (h *AgentPluginsHandler) BulkInstall(c *gin.Context) {
 	for i, r := range res.Replies {
 		out.Results[i] = bulkInstallRow{
 			AgentID: r.AgentID, Status: r.Status, Code: r.Code, Error: r.Error, Missing: r.Missing,
-			Progress: installProgressRows(r.Progress),
+			Progress: installProgressRows(r.Progress), FromVersion: r.FromVersion, ScopeChange: r.ScopeChange,
 		}
 	}
 	c.JSON(http.StatusOK, out)

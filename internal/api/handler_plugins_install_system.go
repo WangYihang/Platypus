@@ -77,7 +77,11 @@ func (h *AgentPluginsHandler) WithSystemBundle(bundle fs.FS) *AgentPluginsHandle
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/plugins/install_system [post]
 func (h *AgentPluginsHandler) InstallFromSystem(c *gin.Context) {
-	h.install(c, "system", func(context.Context) (*operations.PluginBuild, error) { return h.systemBuild(c) })
+	// System builds need no scope approval (#475).
+	h.install(c, "system", func(context.Context) (*operations.PluginBuild, operations.ScopeApproval, error) {
+		b, err := h.systemBuild(c)
+		return b, operations.ScopeApproval{}, err
+	})
 }
 
 // systemBuild reads the requested version off the system bundle.

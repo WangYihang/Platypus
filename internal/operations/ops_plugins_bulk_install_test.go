@@ -59,6 +59,16 @@ func fakePluginAgents(t *testing.T, handle func(agentID string, req *v2pb.Plugin
 	return svc
 }
 
+// emptyList answers a list request with no plugins, the agent's list
+// before an install (#475), and reports whether req was one.
+func emptyList(req *v2pb.PluginMgmtRequest, stream io.Writer) bool {
+	if req.GetList() == nil {
+		return false
+	}
+	_ = link.WriteFrame(stream, &v2pb.PluginMgmtResponse{Result: &v2pb.PluginMgmtResponse_List{List: &v2pb.PluginListResponse{}}})
+	return true
+}
+
 // installReply drains the three install chunks and answers with the
 // given terminal frame.
 func installReply(stream io.ReadWriteCloser, last *v2pb.PluginInstallProgress) {
@@ -107,6 +117,9 @@ func TestBulkInstallPluginOutcomesAndAudit(t *testing.T) {
 	var mu sync.Mutex
 	var sent []string
 	links := fakePluginAgents(t, func(agentID string, req *v2pb.PluginMgmtRequest, stream io.ReadWriteCloser) {
+		if emptyList(req, stream) {
+			return
+		}
 		in := req.GetInstall()
 		mu.Lock()
 		sent = append(sent, agentID)

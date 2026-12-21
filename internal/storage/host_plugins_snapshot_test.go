@@ -1,0 +1,146 @@
+package storage_test
+
+import (
+	"context"
+	"reflect"
+	"testing"
+	"time"
+
+	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/user"
+)
+
+// The installed-plugin snapshot (#475): a host's reported list replaces
+// its installed rows, keeping config, and a plugin no longer reported
+// is marked removed.
+func TestHostPlugins_ReplaceReported(t *testing.T) {
+	db := newTestDB(t)
+	ctx := context.Background()
+	admin := seedUser(t, db, "admin", user.RoleAdmin)
+	proj := seedProject(t, db, "p1", "Project 1", admin)
+	h := seedHost(t, db, proj.ID, "m1")
+	repo := db.HostPlugins()
+
+	// A row written by the old path keeps its config.
+	if err := repo.Upsert(ctx, storage.HostPluginUpsert{
+		HostID: h.ID, PluginID: "a", Version: "0.9", ConfigResolved: []byte(`{"k":1}`), SchemaVersion: 2,
+		State: storage.HostPluginInstalled,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	scopes := []agentplugin.CapabilityScope{{Family: "log"}, {Family: "fs.read", Paths: []string{"/etc"}}}
+	now := time.Unix(1_700_000_000, 0)
+	if err := repo.ReplaceReported(ctx, h.ID, []storage.ReportedPlugin{
+		{PluginID: "a", Version: "1.0.0", PublisherKeyID: "ABCD", Granted: []string{"fs.read"}, Scopes: scopes, Enabled: true},
+		{PluginID: "b", Version: "2.0.0", PublisherKeyID: "ef01"},
+	}, now); err != nil {
+		t.Fatal(err)
+	}
+	got, err := repo.ReportedByHost(ctx, h.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("reported = %+v", got)
+	}
+	a := got[0]
+	if a.PluginID != "a" || a.Version != "1.0.0" || a.PublisherKeyID != "abcd" || !a.Enabled ||
+		!reflect.DeepEqual(a.Granted, []string{"fs.read"}) || !reflect.DeepEqual(a.Scopes, scopes) {
+		t.Fatalf("a = %+v", a)
+	}
+	if b := got[1]; b.Enabled || b.Scopes != nil || b.Granted != nil {
+		t.Fatalf("b = %+v", b)
+	}
+	row, err := repo.Get(ctx, h.ID, "a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(row.ConfigResolved) != `{"k":1}` || row.SchemaVersion != 2 {
+		t.Fatalf("config not kept: %+v", row)
+	}
+
+	// b is gone from the next report; c appears.
+	if err := repo.ReplaceReported(ctx, h.ID, []storage.ReportedPlugin{
+		{PluginID: "a", Version: "1.1.0", Enabled: true}, {PluginID: "c", Version: "1.0.0", Enabled: true},
+	}, now.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if row, _ := repo.Get(ctx, h.ID, "b"); row.State != storage.HostPluginRemoved {
+		t.Fatalf("b state = %s, want removed", row.State)
+	}
+	// An empty report removes everything.
+	if err := repo.ReplaceReported(ctx, h.ID, nil, now.Add(2*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := repo.ReportedByHost(ctx, h.ID); len(got) != 0 {
+		t.Fatalf("after empty report: %+v", got)
+	}
+	// One plugin recorded alone leaves the others as they are.
+	if err := repo.RecordReported(ctx, h.ID, storage.ReportedPlugin{PluginID: "a", Version: "1.2.0", Enabled: true}, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.SetEnabled(ctx, h.ID, "a", false, now); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := repo.ReportedByHost(ctx, h.ID); len(got) != 1 || got[0].Version != "1.2.0" || got[0].Enabled {
+		t.Fatalf("after record: %+v", got)
+	}
+}
+
+// The project's plugins page by id; the counts group hosts by version
+// and key, leaving out other projects, archived hosts and removed rows.
+func TestHostPlugins_ProjectPluginVersions(t *testing.T) {
+	db := newTestDB(t)
+	ctx := context.Background()
+	admin := seedUser(t, db, "admin", user.RoleAdmin)
+	p1 := seedProject(t, db, "p1", "Project 1", admin)
+	p2 := seedProject(t, db, "p2", "Project 2", admin)
+	h1 := seedHost(t, db, p1.ID, "m1")
+	h2 := seedHost(t, db, p1.ID, "m2")
+	h3 := seedHost(t, db, p1.ID, "m3")
+	other := seedHost(t, db, p2.ID, "m4")
+	now := time.Now()
+	report := func(hostID string, ps ...storage.ReportedPlugin) {
+		t.Helper()
+		if err := db.HostPlugins().ReplaceReported(ctx, hostID, ps, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	x := func(v, key string) storage.ReportedPlugin {
+		return storage.ReportedPlugin{PluginID: "x", Version: v, PublisherKeyID: key}
+	}
+	report(h1.ID, x("1.9.0", "k1"), storage.ReportedPlugin{PluginID: "y", Version: "1.0.0", PublisherKeyID: "k2"})
+	report(h2.ID, x("1.10.0", "k1"), storage.ReportedPlugin{PluginID: "gone", Version: "1"})
+	report(h2.ID, x("1.10.0", "k1"))
+	report(h3.ID, x("1.9.0", "k1"), storage.ReportedPlugin{PluginID: "z", Version: "1"})
+	report(other.ID, x("1.9.0", "k1"), storage.ReportedPlugin{PluginID: "w", Version: "1"})
+	if err := db.Hosts().Archive(ctx, h3.ID, admin.ID, "", now); err != nil {
+		t.Fatal(err)
+	}
+
+	ids, next, err := db.HostPlugins().ProjectPluginIDs(ctx, p1.ID, storage.PageOpts{Limit: 1})
+	if err != nil || !reflect.DeepEqual(ids, []string{"x"}) || next == "" {
+		t.Fatalf("page 1 = %v %q %v", ids, next, err)
+	}
+	ids, next, err = db.HostPlugins().ProjectPluginIDs(ctx, p1.ID, storage.PageOpts{Limit: 1, Cursor: next})
+	if err != nil || !reflect.DeepEqual(ids, []string{"y"}) || next != "" {
+		t.Fatalf("page 2 = %v %q %v", ids, next, err)
+	}
+	if _, _, err := db.HostPlugins().ProjectPluginIDs(ctx, p1.ID, storage.PageOpts{Cursor: "!"}); err == nil {
+		t.Fatal("bad cursor accepted")
+	}
+
+	got, err := db.HostPlugins().ProjectPluginVersions(ctx, p1.ID, []string{"x", "y", "z", "w"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []storage.PluginVersionCount{
+		{PluginID: "x", PublisherKeyID: "k1", Version: "1.10.0", Hosts: 1},
+		{PluginID: "x", PublisherKeyID: "k1", Version: "1.9.0", Hosts: 1},
+		{PluginID: "y", PublisherKeyID: "k2", Version: "1.0.0", Hosts: 1},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("versions = %+v, want %+v", got, want)
+	}
+}

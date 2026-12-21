@@ -246,6 +246,43 @@ the operator at install. The agent's own pinning (above) still trusts
 a new key id on first use; the server's list is what keeps unknown
 keys from reaching it.
 
+## Scope changes on upgrade
+
+The signature covers the wasm, not `plugin.yaml`, and an operator
+confirmed the capabilities of the version they installed, not of later
+ones. So the server compares every install over an installed plugin (an
+upgrade, a rollback, or an install of the same id by any route) with
+what the agent runs now, from a live list (#475):
+
+- An upgrade keeps the host's grants that the new version still
+  requests; families it newly requests stay ungranted unless the
+  request grants them.
+- The change **widens** when a family is granted for the first time,
+  a granted family reaches new paths, commands or hosts, the build is
+  signed by another key than the installed plugin, or the agent does
+  not report the installed plugin's declared scope (agents built before
+  #475; the change is then unknown and treated as widening).
+- A widening change for a plugin not signed by the system key is
+  refused with 409 `scope_change_needs_approval` (carrying the change)
+  until the request sets `confirm_scope_change`. The approval can be
+  bound to the change that was reviewed: `scope_digest`, a hash of the
+  versions, keys, granted families and added entries, must then match
+  the change computed at install time. Bulk upgrades and installs
+  require the digest, so an approval reviewed for one host cannot
+  widen a host whose change differs; those hosts report
+  `needs_approval` and get nothing.
+- The publisher check above runs first, for every upgrade.
+- **System plugins are exempt**: reconcile upgrades them without
+  approval (the operator trusts them by trusting the build). When a
+  reconcile upgrade widens a system plugin's scope, the server logs a
+  warning and records an activity row `plugin.system.scope_widened`
+  (actor `system:reconcile`) with the change.
+
+Activity rows of installs over an installed plugin carry
+`from_version`, `scope_widens`, `scope_digest` and, for a widening
+change, `scope_approval` (`confirmed`, `system`, or `missing` on a
+refused one).
+
 ## System plugin trust
 
 System plugins (the bundles under

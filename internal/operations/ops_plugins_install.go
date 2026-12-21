@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 
+	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
@@ -23,6 +24,10 @@ type InstallPluginRequest struct {
 	// (inline, marketplace, system).
 	Source  string                                          `json:"source,omitempty"`
 	Resolve func(ctx context.Context) (*PluginBuild, error) `json:"-"`
+	// ScopeApproval approves the scope change when the plugin is
+	// already installed on the host: the install is then an upgrade
+	// (#475).
+	ScopeApproval
 }
 
 func (r *InstallPluginRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
@@ -87,21 +92,134 @@ func (s *Service) installPlugin(ctx context.Context, c *Call, req *InstallPlugin
 	}
 	c.setMeta("plugin_id", build.PluginID)
 	c.setMeta("version", build.Version)
-	if err := s.checkPublisher(ctx, c, build); err != nil {
-		return nil, err
-	}
-	if err := checkPluginCompat(c.Host, build); err != nil {
-		return nil, err
-	}
-	agentID, err := needAgent(c)
+	pub, err := s.checkPublisher(ctx, c, build)
 	if err != nil {
 		return nil, err
 	}
-	out, err := s.pushPluginBuild(ctx, agentID, pluginActor(c), build, req.Source)
+	if _, err := needAgent(c); err != nil {
+		return nil, err
+	}
+	// Over an installed plugin an install is an upgrade: the same
+	// scope check applies (#475).
+	plan, err := s.planHost(ctx, c.Host, &pushPlan{build: build, pub: pub, approval: req.ScopeApproval})
+	if err != nil {
+		return nil, err
+	}
+	plan.setMeta(c)
+	if err := plan.approve(); err != nil {
+		return nil, err
+	}
+	if err := checkPluginCompat(c.Host, plan.build); err != nil {
+		return nil, err
+	}
+	out, err := s.pushPlanned(ctx, c.Host, pluginActor(c), plan, req.Source)
 	if err != nil {
 		return nil, err
 	}
 	c.setMeta("status", out.Status)
+	return out, nil
+}
+
+// pushPlan is a build on its way to hosts: who signed it, how its
+// grant is chosen and what the request approves.
+type pushPlan struct {
+	build *PluginBuild
+	pub   vettedPublisher
+	// upgrade keeps each host's grant (the families the new manifest
+	// still requests) plus requested; otherwise the build's own
+	// grant is installed.
+	upgrade   bool
+	requested []string
+	approval  ScopeApproval
+}
+
+// hostPlan is a pushPlan worked out for one host from its live plugin
+// list.
+type hostPlan struct {
+	plan *pushPlan
+	// build is the plan's build with this host's grant.
+	build *PluginBuild
+	// was is the installed plugin the build replaces, nil if none.
+	was *v2pb.PluginInfo
+	// change is the scope change over was, nil if none.
+	change *ScopeChange
+}
+
+// planHost lists h's plugins and works out the build's grant there and
+// its scope change over the installed plugin. An upgrade of a plugin h
+// does not have is KindNotFound.
+func (s *Service) planHost(ctx context.Context, h *storage.Host, p *pushPlan) (*hostPlan, error) {
+	m, err := plugin.ParseManifest(p.build.Manifest)
+	if err != nil {
+		return nil, Errorf(KindInvalidArgument, "manifest: %v", err)
+	}
+	list, err := s.livePlugins(ctx, h)
+	if err != nil {
+		return nil, err
+	}
+	hp := &hostPlan{plan: p, was: findPlugin(list, p.build.PluginID)}
+	b := *p.build
+	hp.build = &b
+	if p.upgrade {
+		if hp.was == nil {
+			return nil, Errorf(KindNotFound, "plugin %s is not installed on agent %s", b.PluginID, h.AgentID)
+		}
+		if b.GrantedCapabilities, err = upgradeGrants(hp.was.GetCapabilities(), p.requested, m); err != nil {
+			return nil, err
+		}
+	}
+	if hp.was != nil {
+		hp.change = computeScopeChange(hp.was, m, p.pub.KeyID, b.GrantedCapabilities)
+	}
+	return hp, nil
+}
+
+// approve refuses a scope change that widens what the plugin may do
+// unless the request approves it; the system publisher's builds need
+// no approval.
+func (hp *hostPlan) approve() error {
+	if hp.change == nil || hp.plan.pub.Status == PublisherSystem || hp.plan.approval.approves(hp.change) {
+		return nil
+	}
+	return needsApproval(hp.change)
+}
+
+// approvalKind says what lets a widening change through: system (no
+// approval needed), confirmed, or missing.
+func (hp *hostPlan) approvalKind() string {
+	switch {
+	case hp.plan.pub.Status == PublisherSystem:
+		return "system"
+	case hp.plan.approval.approves(hp.change):
+		return "confirmed"
+	}
+	return "missing"
+}
+
+// setMeta adds the replaced version and the scope change to the audit
+// row.
+func (hp *hostPlan) setMeta(c *Call) {
+	if hp.was == nil {
+		return
+	}
+	c.setMeta("from_version", hp.was.GetVersion())
+	c.setMeta("scope_widens", hp.change.Widens)
+	c.setMeta("scope_digest", hp.change.Digest)
+	if hp.change.Widens {
+		c.setMeta("scope_approval", hp.approvalKind())
+	}
+}
+
+// pushPlanned pushes hp's build to h and records it in the snapshot
+// once installed.
+func (s *Service) pushPlanned(ctx context.Context, h *storage.Host, actor string, hp *hostPlan, source string) (*PluginInstallOutcome, error) {
+	out, err := s.pushPluginBuild(ctx, h.AgentID, actor, hp.build, source)
+	if err != nil {
+		return nil, err
+	}
+	if out.Status == BulkInstallInstalled {
+		snapshotInstalled(ctx, s.db, h.ID, hp.build, hp.plan.pub.KeyID, hp.was)
+	}
 	return out, nil
 }
 

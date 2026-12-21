@@ -31,6 +31,7 @@ type installMarketplaceRequest struct {
 	PluginID            string                     `json:"plugin_id" binding:"required"`
 	Version             string                     `json:"version" binding:"required"`
 	GrantedCapabilities []agentplugin.CapabilityID `json:"granted_capabilities"`
+	scopeApprovalJSON
 }
 
 // InstallFromMarketplace handles
@@ -49,29 +50,24 @@ type installMarketplaceRequest struct {
 // @Success     202 {object} installResponse "outcome unknown: the progress stream ended early"
 // @Failure     400 {object} map[string]string
 // @Failure     404 {object} map[string]string
-// @Failure     409 {object} incompatibleJSON "the agent cannot run this build (code needs_agent_upgrade or unsupported_plugin), or the publisher key is refused (publisherRefusedJSON: code publisher_key_conflict)"
+// @Failure     409 {object} incompatibleJSON "the agent cannot run this build (code needs_agent_upgrade or unsupported_plugin), the publisher key is refused (publisherRefusedJSON: code publisher_not_trusted or publisher_key_conflict), or the agent has the plugin and the build widens its scope (scopeChangeJSON: code scope_change_needs_approval)"
 // @Failure     424 {object} map[string]string
 // @Failure     502 {object} map[string]string
 // @Failure     503 {object} map[string]string
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/plugins/install_marketplace [post]
 func (h *AgentPluginsHandler) InstallFromMarketplace(c *gin.Context) {
-	h.install(c, "marketplace", func(ctx context.Context) (*operations.PluginBuild, error) {
-		return h.marketplaceBuild(ctx, c)
+	h.install(c, "marketplace", func(ctx context.Context) (*operations.PluginBuild, operations.ScopeApproval, error) {
+		if h.catalog == nil || h.fetcher == nil {
+			return nil, operations.ScopeApproval{}, replyf(http.StatusServiceUnavailable, "marketplace catalog not configured on this server")
+		}
+		var body installMarketplaceRequest
+		if err := c.ShouldBindJSON(&body); err != nil {
+			return nil, operations.ScopeApproval{}, replyf(http.StatusBadRequest, "%s", err.Error())
+		}
+		b, err := h.marketplaceBuildFrom(ctx, &body)
+		return b, body.approval(), err
 	})
-}
-
-// marketplaceBuild looks the requested version up in the catalog,
-// fetches its artefacts and checks them against the catalog row.
-func (h *AgentPluginsHandler) marketplaceBuild(ctx context.Context, c *gin.Context) (*operations.PluginBuild, error) {
-	if h.catalog == nil || h.fetcher == nil {
-		return nil, replyf(http.StatusServiceUnavailable, "marketplace catalog not configured on this server")
-	}
-	var body installMarketplaceRequest
-	if err := c.ShouldBindJSON(&body); err != nil {
-		return nil, replyf(http.StatusBadRequest, "%s", err.Error())
-	}
-	return h.marketplaceBuildFrom(ctx, &body)
 }
 
 // marketplaceBuildFrom fetches and checks the build body names.

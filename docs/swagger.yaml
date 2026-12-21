@@ -439,6 +439,17 @@ definitions:
           type: string
         type: array
     type: object
+  github_com_WangYihang_Platypus_internal_operations.IncompatibleVerdict:
+    properties:
+      code:
+        type: string
+      missing:
+        items:
+          type: string
+        type: array
+      reason:
+        type: string
+    type: object
   github_com_WangYihang_Platypus_internal_operations.InventoryKindStatus:
     properties:
       auto_collect:
@@ -566,6 +577,13 @@ definitions:
       version:
         type: string
     type: object
+  github_com_WangYihang_Platypus_internal_operations.PluginInstalledVersion:
+    properties:
+      hosts:
+        type: integer
+      version:
+        type: string
+    type: object
   github_com_WangYihang_Platypus_internal_operations.PluginPublisherView:
     properties:
       decided_at_unix:
@@ -596,6 +614,87 @@ definitions:
         description: Status is one of the Publisher* statuses.
         type: string
     type: object
+  github_com_WangYihang_Platypus_internal_operations.PluginUpdate:
+    properties:
+      hosts_behind:
+        description: |-
+          HostsBehind is how many hosts run a version older than
+          LatestVersion.
+        type: integer
+      installed:
+        description: Installed are the versions the hosts run, newest first.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PluginInstalledVersion'
+        type: array
+      latest_version:
+        description: |-
+          LatestVersion is the newest version the marketplace index lists
+          signed by PublisherKeyID; empty when it lists none.
+        type: string
+      plugin_id:
+        type: string
+      publisher_key_id:
+        type: string
+      publisher_status:
+        description: PublisherStatus is system, trusted, marketplace or unknown.
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.PluginUpdates:
+    properties:
+      next_cursor:
+        type: string
+      plugins:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PluginUpdate'
+        type: array
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.PluginUpgradePreview:
+    properties:
+      compatible:
+        description: |-
+          Compatible is false when the agent cannot run the target
+          version; Incompatible then says why.
+        type: boolean
+      direction:
+        description: Direction is upgrade, downgrade (a rollback) or reinstall.
+        type: string
+      from_version:
+        type: string
+      incompatible:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.IncompatibleVerdict'
+      needs_approval:
+        description: |-
+          NeedsApproval: the upgrade must send confirm_scope_change (the
+          change widens the scope and the publisher is not the system).
+        type: boolean
+      plugin_id:
+        type: string
+      publisher:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PublisherVerdict'
+        description: Publisher is the key that signs the target version.
+      scope_change:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ScopeChange'
+      to_version:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.PublisherVerdict:
+    properties:
+      allowed:
+        description: |-
+          Allowed is false when the install would be refused; Code
+          (publisher_not_trusted, publisher_key_conflict) and Reason say
+          why.
+        type: boolean
+      code:
+        type: string
+      key_id:
+        type: string
+      reason:
+        type: string
+      status:
+        type: string
+    type: object
   github_com_WangYihang_Platypus_internal_operations.RefreshHistoryResult:
     properties:
       recorded:
@@ -607,6 +706,90 @@ definitions:
         items:
           type: string
         type: array
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ScopeChange:
+    properties:
+      added_families:
+        description: |-
+          AddedFamilies are capability families granted after the change
+          that were not granted before.
+        items:
+          type: string
+        type: array
+      digest:
+        description: |-
+          Digest names this exact change: a request approves it by
+          sending it back as scope_digest.
+        type: string
+      from_key_id:
+        type: string
+      from_version:
+        type: string
+      granted_capabilities:
+        description: Granted is the grant the build is installed with.
+        items:
+          type: string
+        type: array
+      known:
+        description: |-
+          Known is false when the agent did not report the installed
+          plugin's declared scopes (built before #475): the change cannot
+          be computed and needs approval; Scopes shows the whole new scope.
+        type: boolean
+      narrowed:
+        additionalProperties:
+          items:
+            type: string
+          type: array
+        description: |-
+          Narrowed maps a granted family to the entries only the installed
+          manifest declares.
+        type: object
+      newly_declared:
+        description: |-
+          NewlyDeclared are families the new manifest requests and the
+          installed one did not. They stay ungranted unless the request
+          grants them (then they are in AddedFamilies too).
+        items:
+          type: string
+        type: array
+      plugin_id:
+        type: string
+      publisher_changed:
+        description: |-
+          PublisherChanged: the build is signed by another key than the
+          installed plugin (FromKeyID, ToKeyID).
+        type: boolean
+      revoked:
+        description: |-
+          Revoked are families granted before that the new manifest no
+          longer requests: they are dropped.
+        items:
+          type: string
+        type: array
+      scopes:
+        description: Scopes is the new manifest's scope of the granted families.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityScope'
+        type: array
+      to_key_id:
+        type: string
+      to_version:
+        type: string
+      widened:
+        additionalProperties:
+          items:
+            type: string
+          type: array
+        description: |-
+          Widened maps a family granted before and after to the entries
+          (paths, commands, hosts) only the new manifest declares.
+        type: object
+      widens:
+        description: |-
+          Widens: the change needs approval (unknown, another publisher,
+          a family added or an entry widened).
+        type: boolean
     type: object
   github_com_WangYihang_Platypus_internal_operations.SetInventoryPolicyRequest:
     properties:
@@ -1117,6 +1300,9 @@ definitions:
         items:
           type: string
         type: array
+      confirm_scope_change:
+        description: ConfirmScopeChange approves the change.
+        type: boolean
       granted_capabilities:
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID'
@@ -1127,6 +1313,12 @@ definitions:
         type: string
       publisher_pubkey:
         description: Inline source only.
+        type: string
+      scope_digest:
+        description: |-
+          ScopeDigest, when set, approves only the change with this digest
+          (scope_change.digest of the refusal or the preview). Required
+          with confirm_scope_change in bulk calls.
         type: string
       selector:
         description: |-
@@ -1168,10 +1360,15 @@ definitions:
         type: string
       code:
         description: |-
-          Code is the agent's error code of a failed install, or
-          needs_agent_upgrade / unsupported_plugin for an incompatible one.
+          Code is the agent's error code of a failed install,
+          needs_agent_upgrade / unsupported_plugin for an incompatible one,
+          scope_change_needs_approval, or plugin_not_installed for an
+          upgrade of an agent without the plugin.
         type: string
       error:
+        type: string
+      from_version:
+        description: FromVersion is the version the agent had, if any.
         type: string
       missing:
         items:
@@ -1181,11 +1378,50 @@ definitions:
         items:
           $ref: '#/definitions/internal_api.installProgressJSON'
         type: array
+      scope_change:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ScopeChange'
+        description: |-
+          ScopeChange is the change over the installed plugin, if any;
+          approve a needs_approval agent by sending its digest back.
       status:
         description: |-
           Status is installed, failed, in_progress (the progress stream
-          ended early: outcome unknown), incompatible or offline.
+          ended early: outcome unknown), incompatible, offline,
+          needs_approval (the agent has the plugin and the build widens
+          its scope; nothing was sent) or, for an upgrade, up_to_date.
         type: string
+    type: object
+  internal_api.bulkPluginUpgradeRequest:
+    properties:
+      agent_ids:
+        items:
+          type: string
+        type: array
+      confirm_scope_change:
+        description: ConfirmScopeChange approves the change.
+        type: boolean
+      granted_capabilities:
+        items:
+          type: string
+        type: array
+      plugin_id:
+        type: string
+      scope_digest:
+        description: |-
+          ScopeDigest, when set, approves only the change with this digest
+          (scope_change.digest of the refusal or the preview). Required
+          with confirm_scope_change in bulk calls.
+        type: string
+      selector:
+        description: Selector is how the caller chose agent_ids; recorded only.
+        type: string
+      version:
+        type: string
+    required:
+    - agent_ids
+    - plugin_id
+    - version
     type: object
   internal_api.hostListResponse:
     properties:
@@ -1425,11 +1661,20 @@ definitions:
     type: object
   internal_api.installMarketplaceRequest:
     properties:
+      confirm_scope_change:
+        description: ConfirmScopeChange approves the change.
+        type: boolean
       granted_capabilities:
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID'
         type: array
       plugin_id:
+        type: string
+      scope_digest:
+        description: |-
+          ScopeDigest, when set, approves only the change with this digest
+          (scope_change.digest of the refusal or the preview). Required
+          with confirm_scope_change in bulk calls.
         type: string
       version:
         type: string
@@ -1470,6 +1715,9 @@ definitions:
     type: object
   internal_api.installRequest:
     properties:
+      confirm_scope_change:
+        description: ConfirmScopeChange approves the change.
+        type: boolean
       granted_capabilities:
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID'
@@ -1480,6 +1728,12 @@ definitions:
         type: string
       publisher_pubkey:
         description: raw minisign .pub file contents
+        type: string
+      scope_digest:
+        description: |-
+          ScopeDigest, when set, approves only the change with this digest
+          (scope_change.digest of the refusal or the preview). Required
+          with confirm_scope_change in bulk calls.
         type: string
       signature_b64:
         type: string
@@ -1581,6 +1835,58 @@ definitions:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PluginPublisherView'
         type: array
     type: object
+  internal_api.pluginUpgradePreviewRequest:
+    properties:
+      granted_capabilities:
+        description: |-
+          GrantedCapabilities are families to grant beyond the installed
+          grant the new version still requests.
+        items:
+          type: string
+        type: array
+      version:
+        type: string
+    required:
+    - version
+    type: object
+  internal_api.pluginUpgradeRequest:
+    properties:
+      confirm_scope_change:
+        description: ConfirmScopeChange approves the change.
+        type: boolean
+      granted_capabilities:
+        items:
+          type: string
+        type: array
+      scope_digest:
+        description: |-
+          ScopeDigest, when set, approves only the change with this digest
+          (scope_change.digest of the refusal or the preview). Required
+          with confirm_scope_change in bulk calls.
+        type: string
+      version:
+        type: string
+    required:
+    - version
+    type: object
+  internal_api.pluginUpgradeResponse:
+    properties:
+      from_version:
+        type: string
+      plugin_id:
+        type: string
+      progress:
+        items:
+          $ref: '#/definitions/internal_api.installProgressJSON'
+        type: array
+      scope_change:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ScopeChange'
+      status:
+        description: '"installed" | "failed" | "in_progress"'
+        type: string
+      version:
+        type: string
+    type: object
   internal_api.publisherRefusedJSON:
     properties:
       code:
@@ -1592,6 +1898,20 @@ definitions:
         type: string
       plugin_id:
         type: string
+      version:
+        type: string
+    type: object
+  internal_api.scopeChangeJSON:
+    properties:
+      code:
+        description: scope_change_needs_approval
+        type: string
+      error:
+        type: string
+      plugin_id:
+        type: string
+      scope_change:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ScopeChange'
       version:
         type: string
     type: object
@@ -2306,13 +2626,185 @@ paths:
             type: object
         "409":
           description: 'the agent cannot run this build (code needs_agent_upgrade
-            or unsupported_plugin), or the publisher key is refused (publisherRefusedJSON:
-            code publisher_not_trusted or publisher_key_conflict)'
+            or unsupported_plugin), the publisher key is refused (publisherRefusedJSON:
+            code publisher_not_trusted or publisher_key_conflict), or the agent has
+            the plugin and the build widens its scope (scopeChangeJSON: code scope_change_needs_approval)'
           schema:
             $ref: '#/definitions/internal_api.incompatibleJSON'
       security:
       - BearerAuth: []
       summary: Install a plugin from inline artefacts
+      tags:
+      - plugins
+  /api/v1/projects/{pid}/agents/{agent_id}/plugins/{plugin_id}/upgrade:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Installs another marketplace version of a plugin the agent has, keeping
+        its grant: granted families the new version still requests, plus
+        granted_capabilities. The publisher key is vetted as for an install. A
+        version that widens what the plugin may do (a family granted, a path,
+        command or host added, another publisher key, or a change the agent cannot
+        describe) is refused with 409 scope_change_needs_approval unless
+        confirm_scope_change is true (and scope_digest, when sent, matches);
+        the system publisher's builds need no approval.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Agent ID
+        in: path
+        name: agent_id
+        required: true
+        type: string
+      - description: Plugin ID
+        in: path
+        name: plugin_id
+        required: true
+        type: string
+      - description: Target version and approval
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.pluginUpgradeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.pluginUpgradeResponse'
+        "202":
+          description: 'outcome unknown: the progress stream ended early'
+          schema:
+            $ref: '#/definitions/internal_api.pluginUpgradeResponse'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: no plugins:manage
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: no such marketplace version, or the plugin is not installed
+            on the agent
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: the scope change needs approval (code scope_change_needs_approval),
+            the publisher key is refused (publisherRefusedJSON), or the agent cannot
+            run the version (incompatibleJSON)
+          schema:
+            $ref: '#/definitions/internal_api.scopeChangeJSON'
+        "424":
+          description: Failed Dependency
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "502":
+          description: Bad Gateway
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "503":
+          description: Service Unavailable
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Upgrade or roll back a plugin
+      tags:
+      - plugins
+  /api/v1/projects/{pid}/agents/{agent_id}/plugins/{plugin_id}/upgrade_preview:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Fetches the version from the marketplace and compares it with the plugin
+        the agent runs now (a live list): the scope change over the grant the
+        upgrade would keep (granted families the new version still requests, plus
+        granted_capabilities), whether it needs approval, the publisher key's status
+        and whether the agent can run it. An older version previews a rollback. An
+        agent that does not report declared scopes gives scope_change.known false.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Agent ID
+        in: path
+        name: agent_id
+        required: true
+        type: string
+      - description: Plugin ID
+        in: path
+        name: plugin_id
+        required: true
+        type: string
+      - description: Target version
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.pluginUpgradePreviewRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PluginUpgradePreview'
+        "400":
+          description: invalid body, or granted_capabilities the version does not
+            request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: no plugins:read
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: no such marketplace version, or the plugin is not installed
+            on the agent
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "502":
+          description: Bad Gateway
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "503":
+          description: agent offline or no marketplace
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Preview a plugin upgrade or rollback
       tags:
       - plugins
   /api/v1/projects/{pid}/agents/{agent_id}/plugins/install_marketplace:
@@ -2361,8 +2853,9 @@ paths:
             type: object
         "409":
           description: 'the agent cannot run this build (code needs_agent_upgrade
-            or unsupported_plugin), or the publisher key is refused (publisherRefusedJSON:
-            code publisher_key_conflict)'
+            or unsupported_plugin), the publisher key is refused (publisherRefusedJSON:
+            code publisher_not_trusted or publisher_key_conflict), or the agent has
+            the plugin and the build widens its scope (scopeChangeJSON: code scope_change_needs_approval)'
           schema:
             $ref: '#/definitions/internal_api.incompatibleJSON'
         "424":
@@ -2518,7 +3011,9 @@ paths:
         "offline". At most 500 agent_ids; every one must be in the project and
         the caller needs plugins:manage there. selector is recorded in the
         activity log only. The publisher key is vetted once, before any agent
-        gets the build.
+        gets the build. On an agent that already has the plugin the install is
+        an upgrade: a build that widens its scope is "needs_approval" unless
+        confirm_scope_change and that agent's scope_digest are sent (#475).
       parameters:
       - description: Project ID
         in: path
@@ -2671,6 +3166,84 @@ paths:
       summary: Bulk sysinfo snapshot across N agents
       tags:
       - bulk-rpc
+  /api/v1/projects/{pid}/agents/bulk/upgrade_plugin:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Upgrades (or rolls back) plugin_id to a marketplace version on every
+        agent_id, four at a time, each keeping its own grant. The build is fetched
+        and its publisher vetted once. Per agent: up_to_date (already runs the
+        version), needs_approval (the change widens the plugin's scope; nothing
+        sent; scope_change carries the change and its digest), failed with code
+        plugin_not_installed, incompatible, offline, or the install outcome.
+        confirm_scope_change approves one exact change: it needs scope_digest, and
+        only agents whose change has that digest are upgraded. At most 500 agents.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Agents, version and approval
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.bulkPluginUpgradeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.bulkInstallResponse'
+        "400":
+          description: invalid body, agent_ids, granted_capabilities, or confirm_scope_change
+            without scope_digest
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: no plugins:manage, or an agent not in the project
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: no such marketplace version
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: the publisher key is refused; nothing was sent to any agent
+          schema:
+            $ref: '#/definitions/internal_api.publisherRefusedJSON'
+        "424":
+          description: Failed Dependency
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "502":
+          description: Bad Gateway
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "503":
+          description: Service Unavailable
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Upgrade one plugin on many agents
+      tags:
+      - plugins
   /api/v1/projects/{pid}/hosts:
     get:
       description: |-
@@ -3761,6 +4334,54 @@ paths:
       summary: Set the inventory policy
       tags:
       - inventory
+  /api/v1/projects/{pid}/plugins/updates:
+    get:
+      description: |-
+        Per plugin and publisher key, from the server's snapshot of what the
+        project's agents reported installed (refreshed on connect and whenever the
+        server lists or changes an agent's plugins): the versions installed and on
+        how many hosts, the newest version the marketplace index lists signed by the
+        same key (versions compared by semver), and how many hosts run an older
+        one. A version signed by another key is never offered. Paged by plugin id
+        (?limit=, default 50, at most 200; ?cursor=next_cursor).
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Page size
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PluginUpdates'
+        "400":
+          description: invalid limit or cursor
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: no plugins:read
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List available plugin updates
+      tags:
+      - plugins
   /api/v1/projects/{pid}/resumable-job-schedules:
     get:
       description: |-

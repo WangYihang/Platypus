@@ -5,7 +5,7 @@
 // conflicts with the one the agent pinned for its key id).
 
 import { humanizeError } from "@/lib/humanizeError";
-import type { BulkInstallRow, InstallResult } from "@/lib/api/agents/plugins";
+import type { BulkInstallRow, InstallResult, ScopeChange } from "@/lib/api/agents/plugins";
 
 const AGENT_HINTS: Record<string, string> = {
     signature_mismatch:
@@ -35,6 +35,7 @@ interface Refusal {
     code?: string;
     missing?: string[];
     key_id?: string;
+    scope_change?: ScopeChange;
 }
 
 function parseRefusal(err: unknown): Refusal | null {
@@ -52,6 +53,9 @@ function parseRefusal(err: unknown): Refusal | null {
  *  on. Falls back to humanizeError. */
 export function explainInstallError(err: unknown): string {
     const r = parseRefusal(err);
+    if (r?.status === 409 && r.code === "scope_change_needs_approval") {
+        return explainScopeChange(r.scope_change);
+    }
     if (r?.status === 409 && r.code) {
         const why = explainPublisher(r.code, r.key_id) ?? explainIncompatible(r.code, r.missing);
         if (why) return why;
@@ -69,6 +73,23 @@ export function explainPublisher(code: string, keyID = ""): string | null {
         return `The server already knows key id ${keyID} with a different public key. Sign with that key, or generate a new key (a new key id) with platypus-cli plugin keygen.`;
     }
     return null;
+}
+
+/** Why an install over an installed plugin needs approval (#475):
+ *  what it would add to what the plugin may do. */
+export function explainScopeChange(ch?: ScopeChange): string {
+    const head = ch?.from_version
+        ? `The agent runs ${ch.plugin_id} ${ch.from_version}; installing ${ch.to_version} over it`
+        : "This plugin is already installed; installing over it";
+    if (!ch) return `${head} changes what it may do and needs approval. Use Upgrade to review the change.`;
+    const what: string[] = [];
+    if (!ch.known) what.push("an unknown change (the agent does not report the installed scope)");
+    if (ch.publisher_changed) what.push(`a different publisher key (${ch.from_key_id} to ${ch.to_key_id})`);
+    if (ch.added_families?.length) what.push(`new capabilities: ${ch.added_families.join(", ")}`);
+    for (const [family, entries] of Object.entries(ch.widened ?? {})) {
+        what.push(`wider ${family}: ${entries.join(", ")}`);
+    }
+    return `${head} brings ${what.join("; ") || "a wider scope"}. Review the change with Upgrade and confirm it there.`;
 }
 
 /** Why an agent cannot run a build, by the server's reason code. */
@@ -95,6 +116,10 @@ export function explainBulkInstallRow(row: BulkInstallRow): string {
             return "The agent stopped reporting before the install finished. Check the host's plugin list.";
         case "incompatible":
             return explainIncompatible(row.code ?? "", row.missing) ?? row.error ?? "The agent cannot run this plugin.";
+        case "needs_approval":
+            return explainScopeChange(row.scope_change);
+        case "up_to_date":
+            return "The agent already runs this version.";
     }
     const hint = row.code ? AGENT_HINTS[row.code] : undefined;
     return hint ?? (row.error ? `Install failed: ${row.error}` : "Install failed.");

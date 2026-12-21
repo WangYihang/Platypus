@@ -21,7 +21,7 @@ import (
 
 var pluginScanOps = []string{
 	"list_plugins", "plugin_logs", "plugin_compat", "uninstall_plugin", "enable_plugin", "install_plugin",
-	"bulk_install_plugin", "security_scan", "get_security_scan", "list_security_scans", "list_security_checks", "list_security_findings",
+	"bulk_install_plugin", "plugin_upgrade_preview", "upgrade_plugin", "bulk_upgrade_plugin", "plugin_updates", "security_scan", "get_security_scan", "list_security_scans", "list_security_checks", "list_security_findings",
 	"config_audit", "get_config_audit", "list_config_audits", "list_config_auditors",
 	"search_marketplace", "marketplace_versions", "marketplace_status", "refresh_marketplace",
 }
@@ -54,6 +54,23 @@ func (f *fixture) callPluginScanOp(name string, c *Caller, h *storage.Host) erro
 			BulkRequest: BulkRequest{Project: "A", Agents: []string{h.AgentID}}, Source: "inline",
 			Resolve: func(context.Context) (*PluginBuild, error) { return nil, errNoBuild },
 		})
+	case "plugin_upgrade_preview":
+		_, err = f.svc.PluginUpgradePreview.Do(ctx, c, &PluginUpgradePreviewRequest{
+			HostTarget: byAgent, PluginID: "p", Version: "1.0.0",
+			Resolve: func(context.Context) (*PluginBuild, error) { return nil, errNoBuild },
+		})
+	case "upgrade_plugin":
+		_, err = f.svc.UpgradePlugin.Do(ctx, c, &UpgradePluginRequest{
+			HostTarget: byAgent, PluginID: "p", Version: "1.0.0",
+			Resolve: func(context.Context) (*PluginBuild, error) { return nil, errNoBuild },
+		})
+	case "bulk_upgrade_plugin":
+		_, err = f.svc.BulkUpgradePlugin.Do(ctx, c, &BulkUpgradePluginRequest{
+			BulkRequest: BulkRequest{Project: "A", Agents: []string{h.AgentID}}, PluginID: "p", Version: "1.0.0",
+			Resolve: func(context.Context) (*PluginBuild, error) { return nil, errNoBuild },
+		})
+	case "plugin_updates":
+		_, err = f.svc.PluginUpdates.Do(ctx, c, &PluginUpdatesRequest{Project: "A"})
 	case "security_scan":
 		_, err = f.svc.SecurityScan.Do(ctx, c, &SecurityScanRequest{HostTarget: byID})
 	case "get_security_scan":

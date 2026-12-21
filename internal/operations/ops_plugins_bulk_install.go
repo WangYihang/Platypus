@@ -5,6 +5,7 @@ import (
 	"errors"
 	"sync"
 
+	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -35,7 +36,25 @@ const (
 	BulkInstallIncompatible = "incompatible"
 	// BulkInstallOffline: the agent was not connected.
 	BulkInstallOffline = "offline"
+	// BulkInstallNeedsApproval: the agent has the plugin and the build
+	// widens what it may do; the request did not approve this change
+	// (ScopeChange says what changes). Nothing was sent (#475).
+	BulkInstallNeedsApproval = "needs_approval"
+	// BulkInstallUpToDate: an upgrade found the agent already running
+	// the version; nothing was sent.
+	BulkInstallUpToDate = "up_to_date"
 )
+
+// bulkOutcomes are the outcome counts a bulk install or upgrade
+// records in its activity row.
+var bulkOutcomes = []string{
+	BulkInstallInstalled, BulkInstallFailed, BulkInstallUnknown, BulkInstallIncompatible, BulkInstallOffline,
+	BulkInstallNeedsApproval, BulkInstallUpToDate,
+}
+
+// CodePluginNotInstalled is the code of a failed upgrade on an agent
+// that does not have the plugin.
+const CodePluginNotInstalled = "plugin_not_installed"
 
 // BulkInstallPluginRequest installs one plugin build on every agent.
 // Resolve fetches the build once the call is authorized, as for
@@ -45,6 +64,10 @@ type BulkInstallPluginRequest struct {
 	// Source names where the build came from (inline, marketplace).
 	Source  string                                          `json:"source,omitempty"`
 	Resolve func(ctx context.Context) (*PluginBuild, error) `json:"-"`
+	// ScopeApproval approves the scope change on agents that already
+	// have the plugin; in a bulk call it needs Digest, and approves
+	// only agents whose change has that digest.
+	ScopeApproval
 }
 
 // BulkInstallReply is one agent's outcome.
@@ -60,6 +83,10 @@ type BulkInstallReply struct {
 	// Missing lists what an incompatible agent lacks.
 	Missing  []string
 	Progress []*v2pb.PluginInstallProgress
+	// FromVersion is the version the agent had, if any.
+	FromVersion string
+	// ScopeChange is the change over the installed plugin, if any.
+	ScopeChange *ScopeChange
 }
 
 // BulkInstallResult is every agent's outcome, in request order
@@ -78,29 +105,65 @@ func (s *Service) registerBulkPluginInstall() {
 }
 
 func (s *Service) bulkInstallPlugin(ctx context.Context, c *Call, req *BulkInstallPluginRequest) (*BulkInstallResult, error) {
-	if err := needAgents(c, &req.BulkRequest); err != nil {
+	return s.bulkPush(ctx, c, &req.BulkRequest, req.Source, req.Resolve, func(b *PluginBuild, pub vettedPublisher) *pushPlan {
+		return &pushPlan{build: b, pub: pub, approval: req.ScopeApproval}
+	}, req.ScopeApproval)
+}
+
+// checkRequested refuses an upgrade granting families the build does
+// not request: they are the same for every agent.
+func (p *pushPlan) checkRequested() error {
+	if !p.upgrade {
+		return nil
+	}
+	m, err := plugin.ParseManifest(p.build.Manifest)
+	if err != nil {
+		return Errorf(KindInvalidArgument, "manifest: %v", err)
+	}
+	_, err = upgradeGrants(nil, p.requested, m)
+	return err
+}
+
+// bulkPush resolves one build, vets its publisher once and pushes it
+// to every agent of req as plan says, a few at a time, recording the
+// outcome counts.
+func (s *Service) bulkPush(ctx context.Context, c *Call, req *BulkRequest, source string,
+	resolve func(ctx context.Context) (*PluginBuild, error), plan func(*PluginBuild, vettedPublisher) *pushPlan, approval ScopeApproval,
+) (*BulkInstallResult, error) {
+	if err := needAgents(c, req); err != nil {
 		return nil, err
 	}
-	if req.Resolve == nil {
+	if resolve == nil {
 		return nil, Errorf(KindInvalidArgument, "no plugin build to install")
+	}
+	if approval.Confirm && approval.Digest == "" {
+		return nil, Errorf(KindInvalidArgument, "confirm_scope_change in a bulk call needs scope_digest: the digest of the one scope change it approves")
 	}
 	if s.links == nil {
 		return nil, Errorf(KindUnsupported, "agent links not configured")
 	}
-	if req.Source != "" {
-		c.setMeta("source", req.Source)
+	if source != "" {
+		c.setMeta("source", source)
 	}
 	hosts := distinctHosts(c.Hosts)
 	c.setMeta("agents", len(hosts))
-	build, err := req.Resolve(ctx)
+	build, err := resolve(ctx)
 	if err != nil {
 		return nil, err
 	}
 	c.setMeta("plugin_id", build.PluginID)
 	c.setMeta("version", build.Version)
 	// Vetted once for every agent: a refused key reaches none.
-	if err := s.checkPublisher(ctx, c, build); err != nil {
+	pub, err := s.checkPublisher(ctx, c, build)
+	if err != nil {
 		return nil, err
+	}
+	p := plan(build, pub)
+	if err := p.checkRequested(); err != nil {
+		return nil, err
+	}
+	if approval.Digest != "" {
+		c.setMeta("scope_digest", approval.Digest)
 	}
 
 	out := &BulkInstallResult{PluginID: build.PluginID, Version: build.Version, Replies: make([]BulkInstallReply, len(hosts))}
@@ -115,7 +178,7 @@ func (s *Service) bulkInstallPlugin(ctx context.Context, c *Call, req *BulkInsta
 		sem <- struct{}{}
 		go func() {
 			defer func() { <-sem; wg.Done() }()
-			out.Replies[i] = s.installOnHost(dctx, h, actor, build, req.Source)
+			out.Replies[i] = s.installOnHost(dctx, h, actor, p, source)
 		}()
 	}
 	wg.Wait()
@@ -124,22 +187,47 @@ func (s *Service) bulkInstallPlugin(ctx context.Context, c *Call, req *BulkInsta
 	for _, r := range out.Replies {
 		counts[r.Status]++
 	}
-	for _, k := range []string{BulkInstallInstalled, BulkInstallFailed, BulkInstallUnknown, BulkInstallIncompatible, BulkInstallOffline} {
+	for _, k := range bulkOutcomes {
 		c.setMeta(k, counts[k])
 	}
 	return out, nil
 }
 
-// installOnHost installs build on one host and classifies the outcome.
-func (s *Service) installOnHost(ctx context.Context, h *storage.Host, actor string, build *PluginBuild, source string) BulkInstallReply {
+// installOnHost pushes p's build to one host and classifies the
+// outcome: the host's live plugin list decides the grant and the scope
+// change, then the approval, the compatibility check and the push.
+func (s *Service) installOnHost(ctx context.Context, h *storage.Host, actor string, p *pushPlan, source string) BulkInstallReply {
 	r := BulkInstallReply{AgentID: h.AgentID}
-	if err := checkPluginCompat(h, build); err != nil {
+	hp, err := s.planHost(ctx, h, p)
+	if hp != nil && hp.was != nil {
+		r.FromVersion, r.ScopeChange = hp.was.GetVersion(), hp.change
+	}
+	switch {
+	case KindOf(err) == KindOffline:
+		r.Status, r.Error = BulkInstallOffline, "agent not connected"
+		return r
+	case KindOf(err) == KindNotFound && p.upgrade:
+		r.Status, r.Code, r.Error = BulkInstallFailed, CodePluginNotInstalled, err.Error()
+		return r
+	case err != nil:
+		r.Status, r.Error = BulkInstallFailed, err.Error()
+		return r
+	}
+	if p.upgrade && hp.was.GetVersion() == hp.build.Version && !hp.change.PublisherChanged {
+		r.Status = BulkInstallUpToDate
+		return r
+	}
+	if err := hp.approve(); err != nil {
+		r.Status, r.Code, r.Error = BulkInstallNeedsApproval, CodeScopeChangeNeedsApproval, err.Error()
+		return r
+	}
+	if err := checkPluginCompat(h, hp.build); err != nil {
 		var inc *PluginIncompatible
 		errors.As(err, &inc)
 		r.Status, r.Code, r.Error, r.Missing = BulkInstallIncompatible, inc.Code, inc.Reason, inc.Missing
 		return r
 	}
-	res, err := s.pushPluginBuild(ctx, h.AgentID, actor, build, source)
+	res, err := s.pushPlanned(ctx, h, actor, hp, source)
 	switch {
 	case KindOf(err) == KindOffline:
 		r.Status, r.Error = BulkInstallOffline, "agent not connected"
