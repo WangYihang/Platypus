@@ -201,6 +201,19 @@ func (r *Registry) PluginsAllowUnknownPublishers() bool {
 	})
 }
 
+// RecordingEnabled reports whether new terminal sessions are recorded
+// (#519). Existing recordings stay readable either way.
+func (r *Registry) RecordingEnabled() bool {
+	return r.getBool(KeyRecordingsEnabled, func() bool { return boolDefaults[KeyRecordingsEnabled] })
+}
+
+// RecordingRetentionDays is the number of days finished terminal
+// recordings are kept before the retention sweep deletes them (#519).
+// 0 = keep forever.
+func (r *Registry) RecordingRetentionDays() int {
+	return r.intSetting(KeyRecordingsRetentionDays)
+}
+
 // MeshPeers is the list of bootstrap peer addresses ("host:port").
 // The mesh Node reconciles against this on every tick so admins can
 // add / remove peers live from the Web UI without a restart. The

@@ -311,6 +311,24 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (recordings) Terminal recording switch and opt-in retention (#519),
+  two admin settings (Admin → Settings → Terminal recordings).
+  `recordings.enabled` (default on) turns terminal recording off: new
+  shells still work but write no cast and no row; existing recordings
+  stay viewable. `recordings.retention_days` (default `0`, keep
+  forever, on new and upgraded deployments alike; nothing is deleted
+  unless an admin sets it, e.g. to 90) makes the cluster leader
+  delete, hourly, finished recordings that started longer ago than
+  that: the cast in the object store (local or S3), then the row.
+  Recordings still in progress are never deleted. Each sweep that
+  deletes anything writes one activity row,
+  `recording.retention_delete` (actor `system:retention`, meta:
+  `deleted`, `bytes`, `projects`, `retention_days`, `cutoff`).
+  `GET /api/v1/projects/:pid/recordings` (and the `list_recordings`
+  operation) gains `recording_enabled` and `retention_days`, and the
+  Recordings page says when recording is off and, when a retention
+  period is set, when old recordings are deleted.
+
 - (plugins) Publisher trust and upgrades in the web UI (#475): a
   publisher badge (system, trusted, marketplace, unknown) on the host
   Plugins tab, the marketplace and the install dialogs; a new **Admin →

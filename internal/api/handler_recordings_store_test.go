@@ -102,6 +102,12 @@ func testRecordingDownloads(t *testing.T, store objstore.Store) {
 	if resp.StatusCode != http.StatusOK || body != testCast {
 		t.Fatalf("cast = %d %q", resp.StatusCode, body)
 	}
+	// The list says whether new sessions are recorded and for how
+	// long recordings are kept (#519).
+	if resp, body := fetch(t, http.MethodGet, srv.URL+"/api/v1/projects/p1/recordings", auth); resp.StatusCode != http.StatusOK ||
+		!strings.Contains(body, `"recording_enabled":true`) || !strings.Contains(body, `"retention_days":0`) {
+		t.Errorf("list = %d %s", resp.StatusCode, body)
+	}
 	resp, body = fetch(t, http.MethodGet, recordingURL(srv, "p1", "r1", "/cast?download=1"),
 		map[string]string{"Authorization": "Bearer " + tok, "Range": "bytes=5-11"})
 	if resp.StatusCode != http.StatusPartialContent || body != testCast[5:12] ||

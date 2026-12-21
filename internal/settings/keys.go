@@ -46,6 +46,9 @@ const (
 	KeyInventoryScheduleIntervalHours    = "inventory.schedule_interval_hours"
 	// Plugin publisher trust (#475).
 	KeyPluginsAllowUnknownPublishers = "plugins.allow_unknown_publishers"
+	// Terminal recording switch and retention (#519).
+	KeyRecordingsEnabled       = "recordings.enabled"
+	KeyRecordingsRetentionDays = "recordings.retention_days"
 )
 
 // Hardcoded defaults — the last line of the resolution chain. Must
@@ -92,6 +95,14 @@ const (
 	// true on a deployment that already had data, so only fresh
 	// deployments start strict.
 	DefaultPluginsAllowUnknownPublishers = false
+	// Terminal sessions are recorded unless an admin turns it off
+	// (#519).
+	DefaultRecordingsEnabled = true
+	// Finished recordings are deleted (cast and row) after this many
+	// days (#519). 0 = keep forever, the default for new and upgraded
+	// deployments alike: recordings are audit evidence, so nothing is
+	// deleted until an admin opts in.
+	DefaultRecordingsRetentionDays = 0
 )
 
 // valueType tags determine how the registry and HTTP layer serialise

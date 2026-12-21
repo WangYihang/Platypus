@@ -197,6 +197,7 @@ The elector runs these tasks:
 |---|---|
 | resumable job runner and schedules (#404/#432/#436) | `go resumableRunner.Run` |
 | activity retention reaper | `go reaper.Run` |
+| recording retention (#519; opt-in, off by default) | new |
 | plugin index refresh | `go pluginCatalog.RefreshLoop` |
 | cluster janitor | new |
 

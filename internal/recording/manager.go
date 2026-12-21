@@ -54,6 +54,9 @@ type Manager struct {
 	prefix   string // object key prefix, e.g. "recordings/"
 	spool    string // local directory live casts are written to
 	disabled bool
+	// policy is the admin switch and retention window (#519); nil
+	// records always and keeps recordings forever.
+	policy Policy
 
 	// llm is the summariser client. Always non-nil (llm.FromEnv never
 	// returns nil) but Available() is false unless an API key is
@@ -103,9 +106,37 @@ func (m *Manager) WithLLM(c *llm.Client) *Manager {
 	return m
 }
 
-// Enabled reports whether the manager will actually persist. Useful
-// for the handler to decide whether to log "recording started".
-func (m *Manager) Enabled() bool { return !m.disabled }
+// Policy supplies the admin settings recordings follow (#519). The
+// settings registry implements it; it is consulted on every use, so an
+// edit applies without a restart.
+type Policy interface {
+	// RecordingEnabled reports whether new sessions are recorded.
+	RecordingEnabled() bool
+	// RecordingRetentionDays is how long finished recordings are
+	// kept; 0 or less keeps them forever.
+	RecordingRetentionDays() int
+}
+
+// WithPolicy makes the manager follow p's switch and retention window.
+func (m *Manager) WithPolicy(p Policy) *Manager {
+	m.policy = p
+	return m
+}
+
+// Enabled reports whether a session begun now would be recorded: the
+// manager can persist and recording is not turned off.
+func (m *Manager) Enabled() bool {
+	return !m.disabled && (m.policy == nil || m.policy.RecordingEnabled())
+}
+
+// RetentionDays is how many days finished recordings are kept; 0 keeps
+// them forever.
+func (m *Manager) RetentionDays() int {
+	if m.policy == nil {
+		return 0
+	}
+	return max(m.policy.RecordingRetentionDays(), 0)
+}
 
 // Store returns the object store finished casts live in.
 func (m *Manager) Store() objstore.Store { return m.objects }
@@ -126,12 +157,12 @@ type BeginInput struct {
 }
 
 // Begin opens a new recording session. When the manager is disabled
-// it returns a no-op Session; otherwise it allocates an ID, opens
-// the cast file, and inserts a row. Errors creating the file or row
+// or recording is turned off it returns a no-op Session; otherwise it
+// allocates an ID, opens the cast file, and inserts a row. Errors creating the file or row
 // are returned verbatim — callers can choose to abort the shell or
 // continue without persistence.
 func (m *Manager) Begin(ctx context.Context, in BeginInput) (*Session, error) {
-	if m.disabled {
+	if !m.Enabled() {
 		return &Session{disabled: true}, nil
 	}
 

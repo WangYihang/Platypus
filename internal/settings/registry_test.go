@@ -166,8 +166,8 @@ func TestRegistry_DescribeAll(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DescribeAll: %v", err)
 	}
-	if len(descs) != 16 {
-		t.Fatalf("len = %d, want 16", len(descs))
+	if len(descs) != 18 {
+		t.Fatalf("len = %d, want 18", len(descs))
 	}
 
 	byKey := map[string]settings.SettingDescriptor{}
@@ -220,6 +220,27 @@ func TestRegistry_PluginsAllowUnknownPublishers(t *testing.T) {
 	}
 	if !reg.PluginsAllowUnknownPublishers() {
 		t.Fatal("after Set true: want true")
+	}
+}
+
+func TestRegistry_RecordingSettings(t *testing.T) {
+	db := newTestDB(t)
+	seedAdminUser(t, db, "admin")
+	reg := settings.New(db, nil)
+	// Defaults: record, keep forever (#519: nothing is deleted unless
+	// an admin opts in).
+	if !reg.RecordingEnabled() || reg.RecordingRetentionDays() != 0 {
+		t.Fatalf("defaults = %v, %d", reg.RecordingEnabled(), reg.RecordingRetentionDays())
+	}
+	ctx := context.Background()
+	if err := reg.Set(ctx, settings.KeyRecordingsEnabled, "false", "admin"); err != nil {
+		t.Fatal(err)
+	}
+	if err := reg.Set(ctx, settings.KeyRecordingsRetentionDays, "90", "admin"); err != nil {
+		t.Fatal(err)
+	}
+	if reg.RecordingEnabled() || reg.RecordingRetentionDays() != 90 {
+		t.Fatalf("after Set = %v, %d", reg.RecordingEnabled(), reg.RecordingRetentionDays())
 	}
 }
 

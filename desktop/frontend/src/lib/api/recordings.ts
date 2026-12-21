@@ -49,6 +49,10 @@ export interface ListRecordingsResponse {
     items: TerminalRecording[];
     total: number;
     next_cursor?: string;
+    /** False when new terminal sessions are not recorded (#519). */
+    recording_enabled?: boolean;
+    /** Days finished recordings are kept; 0 = forever (#519). */
+    retention_days?: number;
 }
 
 export async function listRecordings(

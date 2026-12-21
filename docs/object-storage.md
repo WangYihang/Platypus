@@ -95,7 +95,8 @@ objects of more than 16 MiB are sent as a multipart upload, streamed
 in parts (no whole-file buffering on either backend).
 
 The server only ever deletes recordings (the recording's Delete
-action).
+action, and the retention sweep, see
+[Turning recording off and retention](#turning-recording-off-and-retention)).
 
 ## Recordings
 
@@ -117,6 +118,33 @@ need.
 Recordings made before this change are rows whose file path is under
 `<data-dir>/recordings/`; they are found under the same key in the
 store, so `objects migrate` is all that is needed to move them.
+
+### Turning recording off and retention
+
+Two admin settings (Admin → Settings → Terminal recordings) control
+recording. Both apply without a restart, on every replica:
+
+| Setting | Default | Effect |
+|---|---|---|
+| `recordings.enabled` | on | When off, new terminal sessions are not recorded: no spool file, no cast, no row. The shells themselves work as before. A session already being recorded keeps recording until it ends, and existing recordings stay viewable. |
+| `recordings.retention_days` | 0 (keep forever) | Finished recordings (completed or failed) that started more than this many days ago are deleted: the cast from the store, then the row. `0` keeps them forever. |
+
+Retention is opt-in: by default, on new and upgraded deployments
+alike, no recording is ever deleted automatically. To bound storage,
+set `recordings.retention_days`, for example to 90 (the window closed
+sessions are kept for). With it at `0` the sweep reads the setting and
+does nothing else.
+
+The retention sweep runs hourly (the first a minute after start) on
+the cluster leader only, like the other retention jobs. It never
+deletes a recording still in progress. If deleting a cast fails, its
+row is kept and the sweep stops; the next sweep retries. Both deletes
+are idempotent, so a sweep that overlaps a manual delete, or a
+leadership change, is harmless. A sweep that deleted anything, or
+failed, writes one activity row, `recording.retention_delete` (actor
+`system:retention`), with the number of recordings and bytes deleted
+per project in its meta. The Recordings page shows when recording is
+off and how long recordings are kept.
 
 ### Presigned downloads
 

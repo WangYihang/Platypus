@@ -100,6 +100,12 @@ type RecordingPage struct {
 	Items      []RecordingView `json:"items"`
 	Total      int             `json:"total"`
 	NextCursor string          `json:"next_cursor,omitempty"`
+	// RecordingEnabled is false when new terminal sessions are not
+	// recorded (turned off in Settings, or no store) (#519).
+	RecordingEnabled bool `json:"recording_enabled"`
+	// RetentionDays is how many days finished recordings are kept
+	// before they are deleted; 0 keeps them forever (#519).
+	RetentionDays int `json:"retention_days"`
 }
 
 // RecordingCast is an authorized handle on a finished recording's
@@ -195,6 +201,9 @@ func (s *Service) listRecordings(ctx context.Context, c *Call, req *ListRecordin
 		return nil, &Error{Kind: KindInternal, Msg: "list recordings", Err: err}
 	}
 	page := &RecordingPage{}
+	if s.recordings != nil {
+		page.RecordingEnabled, page.RetentionDays = s.recordings.Enabled(), s.recordings.RetentionDays()
+	}
 	if len(rows) > limit {
 		page.NextCursor = rows[limit-1].StartedAt.UTC().Format(time.RFC3339Nano)
 		rows = rows[:limit]

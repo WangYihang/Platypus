@@ -150,6 +150,20 @@ var allDescriptors = []descriptorMeta{
 		Label:       "Allow unknown plugin publishers",
 		Description: "When off, installing a plugin signed by a publisher key that is not trusted (Plugin publishers; the system key and keys the marketplace lists are trusted implicitly) is refused. Off on fresh deployments; deployments upgraded from before it was added start with it on.",
 	},
+	{
+		Key:         KeyRecordingsEnabled,
+		Type:        typeBool,
+		Section:     "recordings",
+		Label:       "Record terminal sessions",
+		Description: "When off, new terminal sessions are not recorded (no cast file, no Recordings entry). Sessions already being recorded finish recording; existing recordings stay viewable.",
+	},
+	{
+		Key:         KeyRecordingsRetentionDays,
+		Type:        typeInt,
+		Section:     "recordings",
+		Label:       "Retention (days)",
+		Description: "Delete finished recordings (the cast in the object store and the entry) that started more than this many days ago. Checked hourly; recordings still in progress are never deleted. 0 (the default) = keep forever; 90 is a reasonable bound.",
+	},
 }
 
 func descriptor(key string) (descriptorMeta, bool) {
@@ -203,6 +217,7 @@ var intDefaults = map[string]int{
 	KeyInventoryHistoryRetentionDays:     DefaultInventoryHistoryRetentionDays,
 	KeyInventoryHistoryMaxEntriesPerHost: DefaultInventoryHistoryMaxEntriesPerHost,
 	KeyInventoryScheduleIntervalHours:    DefaultInventoryScheduleIntervalHours,
+	KeyRecordingsRetentionDays:           DefaultRecordingsRetentionDays,
 }
 
 // boolDefaults are the hardcoded defaults of the plain boolean
@@ -211,6 +226,7 @@ var boolDefaults = map[string]bool{
 	KeyMeshDiscoveryLAN:              DefaultMeshDiscoveryLAN,
 	KeyEnrollmentRequireApproval:     DefaultEnrollmentRequireApproval,
 	KeyPluginsAllowUnknownPublishers: DefaultPluginsAllowUnknownPublishers,
+	KeyRecordingsEnabled:             DefaultRecordingsEnabled,
 }
 
 // intSetting resolves a plain-integer setting with its registered

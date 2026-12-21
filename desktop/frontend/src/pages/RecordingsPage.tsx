@@ -40,6 +40,9 @@ import {
 
 import PreviewOverlay from "./recordings/PreviewOverlay";
 import RecordingCard from "./recordings/RecordingCard";
+import RecordingPolicyNotice, {
+    emptyRecordingsDescription,
+} from "./recordings/RecordingPolicyNotice";
 
 const PAGE_SIZE = 24;
 
@@ -234,6 +237,7 @@ export default function RecordingsPage() {
             />
 
             <div style={{ flex: 1, overflow: "auto", padding: space[8] }}>
+                <RecordingPolicyNotice policy={recordingsQuery.data} />
                 {error && (
                     <div
                         style={{
@@ -264,7 +268,7 @@ export default function RecordingsPage() {
                     <EmptyState
                         icon={<I.shell className="size-5" />}
                         title="No recordings yet"
-                        description="Every interactive shell opened from this project will appear here as an asciinema-compatible recording."
+                        description={emptyRecordingsDescription(recordingsQuery.data)}
                     />
                 )}
                 {items && items.length > 0 && (

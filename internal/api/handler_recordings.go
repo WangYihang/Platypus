@@ -75,7 +75,10 @@ func (h *RecordingsHandler) List(c *gin.Context) {
 		writeRecordingOpError(c, err)
 		return
 	}
-	resp := gin.H{"items": res.Items, "total": res.Total}
+	resp := gin.H{
+		"items": res.Items, "total": res.Total,
+		"recording_enabled": res.RecordingEnabled, "retention_days": res.RetentionDays,
+	}
 	if res.NextCursor != "" {
 		resp["next_cursor"] = res.NextCursor
 	}

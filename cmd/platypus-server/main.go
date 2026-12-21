@@ -252,6 +252,7 @@ func main() {
 	// single server the elector always leads.
 	cl.elector.Add("activity-reaper", activity.NewReaper(db, settingsReg, log.L).Run)
 	cl.elector.Add("inventory-gc", inventory.NewGC(db, settingsReg, log.L).Run)
+	cl.elector.Add("recording-retention", recording.NewReaper(recMgr, log.L).Run)
 	cl.elector.Add("inventory-scheduler", inventory.NewScheduler(db, agentLinkSvc, settingsReg, log.L).Run)
 	cl.start(ctx, rest)
 
@@ -740,10 +741,14 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	// Terminal session recording: every operator shell is mirrored to
 	// an asciinema v2 cast file, spooled locally while the session is
 	// live and stored as recordings/<id>.cast in the object store when
-	// it ends (<data_dir>/recordings on the local backend).
+	// it ends (<data_dir>/recordings on the local backend). Admins
+	// turn it off and bound how long recordings are kept in Settings
+	// (recordings.enabled, recordings.retention_days; #519).
 	recMgr := recording.NewWithStore(db, objects, recordingsPrefix, recordingSpoolDir(cfg), true).
-		WithLLM(llm.New(cfg.LLMBaseURL, cfg.LLMAPIKey, cfg.LLMModel))
-	log.L.Info("terminal_recording_enabled", "backend", objects.Backend(), "spool", recordingSpoolDir(cfg))
+		WithLLM(llm.New(cfg.LLMBaseURL, cfg.LLMAPIKey, cfg.LLMModel)).
+		WithPolicy(settingsReg)
+	log.L.Info("terminal_recording", "enabled", recMgr.Enabled(), "retention_days", recMgr.RetentionDays(),
+		"backend", objects.Backend(), "spool", recordingSpoolDir(cfg))
 
 	// Audit-tail close for recordings: a previous instance that exited
 	// without graceful shutdown leaves rows in `recording` state. Mark

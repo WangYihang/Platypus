@@ -33,6 +33,7 @@ const SECTION_TITLES: Record<string, string> = {
     mesh: "Mesh overlay",
     audit: "Audit log",
     plugins: "Plugins",
+    recordings: "Terminal recordings",
 };
 
 const SOURCE_TONE: Record<SettingDescriptor["source"], "danger" | "info" | "neutral"> = {

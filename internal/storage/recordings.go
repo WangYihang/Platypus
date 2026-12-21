@@ -167,6 +167,35 @@ func (r *RecordingsRepo) Delete(ctx context.Context, id string) error {
 	return err
 }
 
+// ListFinishedBefore returns up to limit finished (completed or failed)
+// recordings that started before cutoff, oldest first: the retention
+// sweep's batch (#519). A recording still in progress is never
+// returned, however old.
+func (r *RecordingsRepo) ListFinishedBefore(ctx context.Context, cutoff time.Time, limit int) ([]*TerminalRecording, error) {
+	return r.query(ctx, "SELECT "+recordingColumns+` FROM terminal_recordings
+		 WHERE status <> ? AND started_at < ?
+		 ORDER BY started_at LIMIT ?`, RecordingStatusRecording, cutoff.UTC(), limit)
+}
+
+// query runs a SELECT of recordingColumns and scans every row.
+func (r *RecordingsRepo) query(ctx context.Context, q string, args ...any) ([]*TerminalRecording, error) {
+	rows, err := r.db.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	out := []*TerminalRecording{}
+	for rows.Next() {
+		rec, err := scanRecording(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, rec)
+	}
+	return out, rows.Err()
+}
+
 // List returns rows newest-first for the given filter. When Limit is 0
 // it defaults to 50; pass a negative number to disable.
 func (r *RecordingsRepo) List(ctx context.Context, f RecordingFilter) ([]*TerminalRecording, error) {
@@ -192,22 +221,7 @@ func (r *RecordingsRepo) List(ctx context.Context, f RecordingFilter) ([]*Termin
 		q += " LIMIT ?"
 		args = append(args, limit)
 	}
-
-	rows, err := r.db.QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-
-	out := []*TerminalRecording{}
-	for rows.Next() {
-		rec, err := scanRecording(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, rec)
-	}
-	return out, rows.Err()
+	return r.query(ctx, q, args...)
 }
 
 // Count returns the total number of rows matching the filter (ignoring
