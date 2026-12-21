@@ -41,13 +41,21 @@ and `collect_env_files`):
   line, executable, working directory and start time. A process whose
   environment cannot be read is listed with the error. The snapshot
   records the agent's own pid;
-- a process whose command line alone does not fit a collection page
-  (about 400 KB) is kept with its command line cut
-  (`cmdline_truncated`) and as many variables as fit, and the
-  snapshot's `errors` name it ("pid N: command line cut from … to …
-  bytes"). One whose metadata cannot fit even then is skipped, also
-  with a note. Either way the snapshot is marked truncated and the
-  processes after it are collected (#511);
+- a process too large for one collection page (about 400 KB; Linux
+  allows about 2 MB of command line and environment) is collected in
+  full: the collector sends it in chunks over several pages and the
+  server joins them before storing the snapshot (#521). If the
+  sequence breaks off (the process exited or its pid was reused
+  between pages, its command line was rewritten, or the page or 16 MiB
+  limit below was reached) the process is kept with what arrived and
+  marked incomplete (`cmdline_truncated` and `environment_truncated`
+  on the process, or only `environment_truncated` when the command
+  line was complete); the snapshot's `errors` say why and the
+  processes after it are still collected. A variable whose name alone
+  does not fit half a page is left out and counted in
+  `omitted_variables`; a process whose executable and working directory
+  alone do not fit a page is skipped. Each of these marks the snapshot
+  truncated (#511);
 - variables parsed from environment and shell startup files:
   `/etc/environment`, `/etc/environment.d/*.conf`, `/etc/profile`,
   `/etc/profile.d/*.sh`, `/etc/bash.bashrc`, the zsh files under `/etc`
@@ -91,9 +99,10 @@ one, and the command. The server keeps it as a new row only when that
 file position holds a command it has not stored before, so collecting
 again adds new entries without duplicating old ones.
 
-Collection limits, per collection: 4 096 processes, 2 048 files and
-16 MiB of environment data (beyond that the snapshot is marked
-truncated); 50 000 history entries; a single command over 64 KiB is cut
+Collection limits, per collection: 4 096 processes, 2 048 files,
+16 MiB of environment data and 128 pages each for processes and files
+(beyond that the snapshot is marked truncated, and a process cut off
+by the limit is marked incomplete); 50 000 history entries; a single command over 64 KiB is cut
 (the entry is marked truncated). A file larger than the agent's 4 MiB
 read limit is skipped. Each page has 30 seconds on the agent and a whole
 collection 2 minutes.
@@ -268,7 +277,7 @@ the refusal once per plugin version. For such a host:
 | Only *Collect now* collects | The policy sets `collect_env` or `collect_history` to `false` ([Scheduled collection](#scheduled-collection)). |
 | `404` "agent not connected" | The agent is offline; stored data stays readable. |
 | Few processes or files, or a user's history missing | The agent does not run as root, or the files are outside the collectors' scope ([Requirements](#requirements)); for history, *Not collected* in the status lists the homes and files it could not read. |
-| The snapshot says truncated | A limit above was reached, or a process did not fit a page and was cut or skipped (the snapshot's errors name it); the processes after it are still collected. |
+| The snapshot says truncated | A limit above was reached, or a process changed while it was being collected over several pages and is incomplete (the snapshot's errors name it); the processes after it are still collected. Collect again to get it in full. |
 | Values show as masked | The caller lacks `inventory:secrets`, or the policy is `masked`; `redaction` in the response says which. |
 
 ## Per-host API

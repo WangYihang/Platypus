@@ -37,8 +37,11 @@ Request and response, as `collect_history` has them:
 
 - **A position to resume from.** `collect_history` uses an opaque
   cursor (`"<file index>:<entry index>"`), `collect_env` the last pid
-  it returned (`after_pid` / `next_after_pid`), `collect_env_files` an
-  offset into its file list. Missing means the start.
+  it returned (`after_pid` / `next_after_pid`, plus a `continuation`
+  when a page ends inside a process, see
+  [Splitting an item across pages](#splitting-an-item-across-pages)),
+  `collect_env_files` an offset into its file list. Missing means the
+  start.
 - **Two bounds, both clamped.** An item count (`max_entries`,
   `max_items`) and a byte budget (`max_bytes`). The shipped collectors
   default to 400 000 bytes and clamp what a caller asks to
@@ -105,19 +108,74 @@ while file_idx < candidates.len() {
 `fit_entry` measures the entry with `serde_json::to_string(...).len()`,
 cuts a command over 64 KiB, and, for the first entry of a page only,
 shrinks an entry that still does not fit until it does, so every page
-makes progress. `fit_process_item` in `sys-env-linux` does the same for
-a process: it keeps the metadata and drops variables (in sorted order)
-until the item fits, and records how many it dropped.
+makes progress.
 
 Make sure a page always advances: an item that does not fit an empty
-page must be shrunk or skipped, never left for the next page, or the
-caller asks for the same position forever. `collect_env`
-(`place_process`) cuts the command line of a process whose metadata
-alone exceeds the page, leaving the environment at least half of the
-room, and sets `cmdline_truncated`; one that still does not fit is
-skipped. Both are named in the page's `errors`, and `next_after_pid`
-moves past them (#511). Mark a shrunk item and say what was dropped,
-so the result is never silently incomplete.
+page must be split, shrunk or skipped, never left for the next page, or
+the caller asks for the same position forever. Mark a shrunk or
+skipped item and say what was dropped in the page's `errors`, so the
+result is never silently incomplete.
+
+## Splitting an item across pages
+
+Shrinking loses data. When an item is bounded but can be larger than a
+page, split it instead, as `collect_env` does for a process (Linux
+allows about 2 MB of command line and environment; a page is 400 KB)
+(#521):
+
+- A process that fits the page goes whole. One that does not fit what
+  is left of the page but fits an empty one starts the next page. A
+  larger one is split: the page carries its metadata and as much of its
+  command line, then its environment (variables in key order), as
+  fits, cutting an argument or a value where the budget ends, on a
+  character boundary and with JSON escapes counted (`cut_json_str`).
+- The page then ends with a `continuation` and `done: false`;
+  `next_after_pid` is that process's pid:
+
+  ```json
+  {"processes": [..., {"pid": 812, "name": "java", "cmdline": ["java", "-cp", "/opt/a.jar:/op"], ...}],
+   "next_after_pid": 812, "done": false,
+   "continuation": {"pid": 812, "start_ticks": 1234567, "digest": "9f0c...",
+                    "field": "cmdline", "index": 2, "offset": 14}}
+  ```
+
+  `field` is `cmdline` or `environment`, `index` the argument (or the
+  variable in sorted key order) and `offset` the byte in it (in the
+  variable's value) where the rest starts.
+- The caller sends the continuation back unchanged in the next request
+  (`{"after_pid": 812, "continuation": {...}, ...}`). That page starts
+  with a chunk marked `"continued": true` that holds only the pid and
+  the next part of the command line and environment, then goes on with
+  the following processes, or ends inside the same process again.
+- The caller joins the chunks: when the continuation's `field` was
+  `cmdline` with an `offset` above 0, the chunk's first argument
+  continues the last one; every other argument is appended; a variable
+  that is already there continues (only the one a page cut can appear
+  twice), the others are added.
+- Each page re-reads `/proc`, so the continuation carries the process's
+  start time (`start_ticks`, from `/proc/<pid>/stat`) and an FNV-1a
+  `digest` of its command line and environment. If the process exited,
+  its pid now belongs to another process, its command line or
+  environment changed, or the position does not match, the plugin does
+  not continue it: it notes why in `errors` and goes on after that pid.
+
+The server (`collectEnvProcesses` in `internal/inventory/collect.go`)
+checks each continuation before it sends it back: it must name the
+page's last process, which must have been kept, with a known `field`
+and a position that moves forward (the same `pid`, `start_ticks` and
+`digest` as the last one and a later place, or a later pid), on a page
+that is not `done`. A continuation that fails, a page that does not
+start with the expected chunk, or the page or snapshot limit ends the
+sequence: the process is stored with what arrived and marked incomplete
+(`cmdline_truncated` and `environment_truncated`, or only the latter
+when the command line was complete) and a note goes into the
+snapshot's errors. The next request then asks for the processes after
+that pid, so the plugin never resumes a sequence the server refused.
+
+What still cannot be split is dropped with a note: a variable whose name
+alone takes more than half a page (`omitted_variables`), or a process
+whose metadata (executable, working directory) does not fit an empty
+page.
 
 ## The caller's loop
 
@@ -126,10 +184,12 @@ Whatever drives yours should bound the loop the same way:
 
 - a maximum number of pages and of items or bytes in total, marking the
   result truncated when it stops early (the environment collection
-  stops at 64 pages, 4 096 processes, 2 048 files or 16 MiB; history at
-  200 pages or 50 000 entries);
-- a no-progress check: stop when a page returns nothing and the cursor
-  did not move;
+  stops at 128 pages, 4 096 processes, 2 048 files or 16 MiB; history at
+  200 pages or 50 000 entries). Count split items in the page limit:
+  128 pages leave room for 4 096 processes at 64 a page plus 16 MiB of
+  large processes in 400 KB chunks;
+- a no-progress check: stop when the cursor did not move (for
+  `collect_env`, neither `next_after_pid` nor a continuation moved it);
 - a timeout per call (`timeout_ms`, here 30 s, matching the manifest's
   `max_invocation_ms`) and one for the whole collection (2 minutes);
 - error handling: `plugin_not_installed` and `plugin_disabled` are

@@ -250,10 +250,10 @@ func TestSysCommandHistoryLinux_CollectsAndPaginates(t *testing.T) {
 	}
 }
 
-// TestSysEnvLinux_OversizedCmdlineDoesNotStopCollection (#511): a
-// process whose command line alone exceeds a page is kept with the
-// command line cut and noted, and the processes after it are still
-// collected.
+// TestSysEnvLinux_OversizedCmdlineDoesNotStopCollection (#511, #521):
+// a process whose command line and environment take ~2 MB, five pages,
+// is split across pages and joined back in full, byte for byte, and the
+// processes after it are still collected.
 func TestSysEnvLinux_OversizedCmdlineDoesNotStopCollection(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("sys-env-linux reads /proc; linux-only")
@@ -261,75 +261,139 @@ func TestSysEnvLinux_OversizedCmdlineDoesNotStopCollection(t *testing.T) {
 	const pluginID = "com.platypus.sys-env-linux"
 	reg := installSourceInventoryPlugin(t, "sys-env-linux", pluginID, "sys_env_linux.wasm")
 
-	// One argument is at most 128 KiB (MAX_ARG_STRLEN), so five make
-	// a 500 KB command line, over the 400 KB page.
+	// One argument or variable is at most 128 KiB (MAX_ARG_STRLEN) and
+	// all of them about 2 MiB (ARG_MAX), so 15 arguments of 125 000
+	// bytes and a 100 000-byte variable make ~1.98 MB.
 	var args []string
-	for range 5 {
-		args = append(args, strings.Repeat("a", 100_000))
+	for i := range 15 {
+		args = append(args, strconv.Itoa(i)+":"+strings.Repeat("aé\"\\z", 125_000/6))
 	}
-	huge := startSleeper(t, args...)
+	big := strings.Repeat("/opt/lib/ü.jar:", 100_000/16)
+	huge := startSleeperEnv(t, []string{"PLATYPUS_BIG=" + big}, args...)
 	after := startSleeper(t, "small")
 	if after.Process.Pid <= huge.Process.Pid {
 		t.Skipf("pids wrapped (%d after %d)", after.Process.Pid, huge.Process.Pid)
 	}
 
-	type process struct {
-		PID              int      `json:"pid"`
-		Cmdline          []string `json:"cmdline"`
-		CmdlineTruncated bool     `json:"cmdline_truncated"`
+	procs, notes, pages := collectAllEnvPages(t, reg, pluginID)
+	got, later := procs[huge.Process.Pid], procs[after.Process.Pid]
+	if got == nil || later == nil {
+		t.Fatalf("missing processes: oversized found=%v, later found=%v", got != nil, later != nil)
 	}
+	want := append([]string{"sh", "-c", "while :; do sleep 1; done", "sleeper"}, args...)
+	if !slices.Equal(got.Cmdline, want) {
+		t.Fatalf("command line not joined in full: %d args, %d bytes", len(got.Cmdline), len(strings.Join(got.Cmdline, " ")))
+	}
+	if got.Environment["PLATYPUS_BIG"] != big || got.EnvironmentTruncated || got.CmdlineTruncated {
+		t.Fatalf("environment not joined in full: %d bytes, truncated=%v", len(got.Environment["PLATYPUS_BIG"]), got.EnvironmentTruncated)
+	}
+	if got.Continued || got.Name == "" {
+		t.Fatalf("metadata of the first chunk lost: %+v", got.Name)
+	}
+	if pages[huge.Process.Pid] < 5 {
+		t.Fatalf("the ~2 MB process took %d pages; want it split", pages[huge.Process.Pid])
+	}
+	prefix := "pid " + strconv.Itoa(huge.Process.Pid) + ":"
+	if slices.ContainsFunc(notes, func(n string) bool { return strings.HasPrefix(n, prefix) }) {
+		t.Fatalf("note for the joined process in %q", notes)
+	}
+}
+
+type envChunkProcess struct {
+	PID                  int               `json:"pid"`
+	Name                 string            `json:"name"`
+	Cmdline              []string          `json:"cmdline"`
+	CmdlineTruncated     bool              `json:"cmdline_truncated"`
+	Environment          map[string]string `json:"environment"`
+	EnvironmentTruncated bool              `json:"environment_truncated"`
+	Continued            bool              `json:"continued"`
+}
+
+// envContinuation is the part of a page's continuation the join needs;
+// the page's continuation goes back to the plugin as it came.
+type envContinuation struct {
+	PID    int    `json:"pid"`
+	Field  string `json:"field"`
+	Offset int    `json:"offset"`
+}
+
+// collectAllEnvPages pages collect_env to the end the way the server
+// does, joining a process's chunks: it returns the processes by pid,
+// the notes and the number of pages each process took.
+func collectAllEnvPages(t *testing.T, reg *plugin.Registry, pluginID string) (map[int]*envChunkProcess, []string, map[int]int) {
+	t.Helper()
 	type page struct {
-		Processes    []process `json:"processes"`
-		NextAfterPID int       `json:"next_after_pid"`
-		Done         bool      `json:"done"`
-		Truncated    bool      `json:"truncated"`
-		Errors       []string  `json:"errors"`
+		Processes    []envChunkProcess `json:"processes"`
+		NextAfterPID int               `json:"next_after_pid"`
+		Done         bool              `json:"done"`
+		Errors       []string          `json:"errors"`
+		Continuation json.RawMessage   `json:"continuation"`
 	}
-	var cut, later *process
+	procs, pages := map[int]*envChunkProcess{}, map[int]int{}
 	var notes []string
-	afterPID := 0
-	for pages := 0; pages < 64; pages++ {
+	afterPID, cont := 0, json.RawMessage(nil)
+	for range 256 {
+		req := map[string]any{"after_pid": afterPID, "max_items": 256, "max_bytes": 400000}
+		if cont != nil {
+			req["continuation"] = cont
+		}
 		var pg page
-		invokePluginJSON(t, reg, pluginID, "collect_env", map[string]any{
-			"after_pid": afterPID, "max_items": 256, "max_bytes": 400000,
-		}, &pg)
+		invokePluginJSON(t, reg, pluginID, "collect_env", req, &pg)
+		var sent envContinuation
+		_ = json.Unmarshal(cont, &sent)
 		notes = append(notes, pg.Errors...)
 		for i := range pg.Processes {
-			switch pg.Processes[i].PID {
-			case huge.Process.Pid:
-				cut = &pg.Processes[i]
-			case after.Process.Pid:
-				later = &pg.Processes[i]
+			p := &pg.Processes[i]
+			pages[p.PID]++
+			if prev := procs[p.PID]; p.Continued && prev != nil && cont != nil && sent.PID == p.PID {
+				joinEnvChunk(prev, p, &sent)
+				continue
 			}
+			procs[p.PID] = p
 		}
 		if pg.Done {
-			break
+			return procs, notes, pages
 		}
-		if pg.NextAfterPID <= afterPID {
+		if pg.NextAfterPID <= afterPID && pg.Continuation == nil && cont == nil {
 			t.Fatalf("pagination did not advance: after=%d next=%d", afterPID, pg.NextAfterPID)
 		}
-		afterPID = pg.NextAfterPID
+		if string(pg.Continuation) == string(cont) {
+			t.Fatalf("continuation did not move: %s", cont)
+		}
+		afterPID, cont = pg.NextAfterPID, pg.Continuation
 	}
-	if cut == nil || later == nil {
-		t.Fatalf("missing processes: oversized found=%v, later found=%v", cut != nil, later != nil)
+	t.Fatal("collection did not finish in 256 pages")
+	return nil, nil, nil
+}
+
+func joinEnvChunk(dst, chunk *envChunkProcess, sent *envContinuation) {
+	args := chunk.Cmdline
+	if sent.Field == "cmdline" && sent.Offset > 0 && len(args) > 0 && len(dst.Cmdline) > 0 {
+		dst.Cmdline[len(dst.Cmdline)-1] += args[0]
+		args = args[1:]
 	}
-	if !cut.CmdlineTruncated || len(cut.Cmdline) == 0 || len(strings.Join(cut.Cmdline, " ")) >= 500_000 {
-		t.Fatalf("oversized process not cut: truncated=%v, %d args", cut.CmdlineTruncated, len(cut.Cmdline))
+	dst.Cmdline = append(dst.Cmdline, args...)
+	if dst.Environment == nil {
+		dst.Environment = map[string]string{}
 	}
-	if later.CmdlineTruncated {
-		t.Fatalf("later process marked truncated: %+v", later)
+	for k, v := range chunk.Environment {
+		dst.Environment[k] += v
 	}
-	want := "pid " + strconv.Itoa(huge.Process.Pid) + ": command line cut from "
-	if !slices.ContainsFunc(notes, func(n string) bool { return strings.HasPrefix(n, want) }) {
-		t.Fatalf("no note for the cut process in %q", notes)
-	}
+	dst.EnvironmentTruncated = dst.EnvironmentTruncated || chunk.EnvironmentTruncated
 }
 
 // startSleeper starts a shell that idles with args as its positional
 // parameters, so they stay in its /proc/<pid>/cmdline.
 func startSleeper(t *testing.T, args ...string) *exec.Cmd {
 	t.Helper()
+	return startSleeperEnv(t, nil, args...)
+}
+
+// startSleeperEnv is startSleeper with env added to the environment.
+func startSleeperEnv(t *testing.T, env []string, args ...string) *exec.Cmd {
+	t.Helper()
 	cmd := exec.Command("sh", append([]string{"-c", "while :; do sleep 1; done", "sleeper"}, args...)...)
+	cmd.Env = append(os.Environ(), env...)
 	if err := cmd.Start(); err != nil {
 		t.Skipf("start sleep: %v", err)
 	}

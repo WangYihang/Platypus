@@ -194,10 +194,18 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   collection page (over ~400 KB) no longer stops environment
   collection: `sys-env-linux` returned an empty page at the same pid, so
   the server marked the snapshot truncated and every later process was
-  missing. The process is now kept with its command line cut (new
-  `cmdline_truncated` on the process, shown in the Environment tab) or,
-  if even that does not fit, skipped; the snapshot's `errors` name it
-  and collection carries on after it. `sys-env-linux` 1.1.0. (#511)
+  missing. Such a process is now collected in full: the plugin sends it
+  in chunks over several pages (a page that ends inside a process
+  carries a `continuation`, sent back with the next request) and the
+  server joins them before storing the snapshot. If the sequence breaks
+  off (the process exited, its pid was reused or its command line
+  changed between pages, or the page or 16 MiB limit was reached) the
+  process is kept with what arrived and marked incomplete (new
+  `cmdline_truncated`, and `environment_truncated`, shown in the
+  Environment tab), the snapshot's `errors` say why, and collection
+  carries on after it. The environment collection's page limit rises
+  from 64 to 128 so that large processes do not crowd out the rest.
+  `sys-env-linux` 1.1.0. (#511, #521)
 
 - (inventory) Command history is now collected from every home in
   `/etc/passwd`, not only `/root` and `/home/*`: service accounts such

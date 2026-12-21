@@ -246,13 +246,14 @@ func TestCollectorPluginPerOS(t *testing.T) {
 	}
 }
 
-// TestCollectEnvironment_KeepsCollectorNotes: a page that cut a
-// process's command line (#511) marks it, says so in the snapshot's
-// errors, and collection goes on with the next page.
+// TestCollectEnvironment_KeepsCollectorNotes: the collector's notes on
+// processes it skipped or could not finish (#511) reach the snapshot's
+// errors once each, a process's flags are kept, and collection goes on
+// with the next page.
 func TestCollectEnvironment_KeepsCollectorNotes(t *testing.T) {
 	db, host := newInventoryTestDB(t)
 	host.AgentID = "agent-env-notes"
-	cut := "pid 2: command line cut from 500012 to 399000 bytes to fit the collection page"
+	cut := "pid 2: 1 variables omitted, their names do not fit a collection page"
 	skipped := "pid 3: skipped, its metadata does not fit a collection page"
 	svc := fakePluginAgent(t, host.AgentID, func(pc *v2pb.PluginCallRequest) *v2pb.PluginCallResponse {
 		var req map[string]any

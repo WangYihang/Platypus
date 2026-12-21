@@ -9,9 +9,11 @@
 //                      per-user environment / shell startup files
 //
 // Nothing is redacted: the operator explicitly asked for the complete
-// environment. Oversized environments (per process or per file) are
-// truncated only to fit the page budget, and the item says how many
-// variables were omitted.
+// environment. A process that does not fit a page is split across
+// pages with a continuation and the server joins the chunks (#521), so
+// it is collected in full. An oversized environment file is truncated
+// to fit the page budget, and the item says how many variables were
+// omitted.
 
 // The plugin entry points and host calls only exist on wasm32, so a
 // native `cargo test` build sees everything they use as dead code.
@@ -61,7 +63,31 @@ struct CollectEnvRequest {
     max_items: usize,
     #[serde(default)]
     max_bytes: usize,
+    // Resume the process the previous page ended inside (#521).
+    #[serde(default)]
+    continuation: Option<Continuation>,
 }
+
+/// Continuation is where the next page resumes a process that did not
+/// fit the page it started on (#521); the server sends it back as is.
+/// `start_ticks` (from /proc/<pid>/stat) and `digest` (of the command
+/// line and environment) make sure the next page continues the same
+/// process with the same data, not one that reused the pid.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+struct Continuation {
+    pid: u32,
+    start_ticks: u64,
+    digest: String,
+    /// "cmdline" or "environment".
+    field: String,
+    /// The argument, or the variable in sorted key order.
+    index: usize,
+    /// The byte in that argument or variable value.
+    offset: usize,
+}
+
+const FIELD_CMDLINE: &str = "cmdline";
+const FIELD_ENVIRONMENT: &str = "environment";
 
 #[derive(Deserialize, Default)]
 struct CollectEnvFilesRequest {
@@ -82,11 +108,6 @@ struct ProcessEnv {
     user: String,
     name: String,
     cmdline: Vec<String>,
-    // Set when the command line alone did not fit an empty page and was
-    // cut (#511). Omitted when false so unchanged processes serialize
-    // exactly as before.
-    #[serde(skip_serializing_if = "is_false")]
-    cmdline_truncated: bool,
     executable: String,
     cwd: String,
     started_at_unix: i64,
@@ -95,6 +116,14 @@ struct ProcessEnv {
     environment_error: String,
     environment_truncated: bool,
     omitted_variables: usize,
+    // A later chunk of the process the previous page ended inside: it
+    // carries only the pid and more of the command line and environment
+    // (#521). Omitted when false so whole processes serialize as before.
+    #[serde(skip_serializing_if = "is_false")]
+    continued: bool,
+    // /proc/<pid>/stat starttime, for the continuation; not sent.
+    #[serde(skip)]
+    start_ticks: u64,
 }
 
 #[derive(Serialize)]
@@ -104,9 +133,13 @@ struct CollectEnvResponse {
     done: bool,
     truncated: bool,
     agent_pid: u32,
-    // Processes this page cut or skipped, one note each (#511).
+    // Processes this page skipped or could not finish, one note each
+    // (#511).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     errors: Vec<String>,
+    // Set when the page ends inside its last process (#521).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    continuation: Option<Continuation>,
 }
 
 fn is_false(b: &bool) -> bool {
@@ -145,8 +178,14 @@ const MAX_ERROR_LEN: usize = 240;
 // budget so its note (pid and sizes only, plain ASCII) always fits.
 const MAX_PAGE_NOTES: usize = 20;
 const NOTE_RESERVE: usize = 128;
-// Bytes fit_process_item keeps back for the truncation flags.
+// Bytes build_chunk keeps back for the truncation flags.
 const FLAG_RESERVE: usize = 80;
+// A process page's own JSON besides its items and notes: the field
+// names, pids, flags and the largest continuation.
+const PAGE_OVERHEAD: usize = 320;
+// A process that does not fit an empty page starts on a page with at
+// least this much room left, else on the next one.
+const MIN_CHUNK: usize = 4096;
 
 fn clamp_items(requested: usize, max: usize) -> usize {
     if requested == 0 {
@@ -485,6 +524,16 @@ fn truncate_env(env: BTreeMap<String, String>, budget: usize) -> (BTreeMap<Strin
 }
 
 // ---------- process collection ----------
+//
+// A process that does not fit a page is split across pages (#521): the
+// page carries as much of its command line and environment as fits and
+// ends with a `continuation` naming where the rest starts. The server
+// sends the continuation back with the next request and joins the
+// chunks into one process. Each page re-reads the process, so the
+// continuation carries the process's start time and a digest of its
+// command line and environment: a process that exited, a pid reused by
+// another process, or a command line rewritten in between ends the
+// sequence instead of stitching two different things together.
 
 #[cfg(target_arch = "wasm32")]
 fn list_pids() -> Vec<u32> {
@@ -533,55 +582,14 @@ fn read_process(pid: u32, users: &BTreeMap<u32, String>, boot_time: u64) -> Proc
         user: users.get(&status.uid).cloned().unwrap_or_default(),
         name,
         cmdline,
-        cmdline_truncated: false,
         executable,
         cwd,
         started_at_unix: started_at_unix(&stat, boot_time),
         environment,
         environment_error,
-        environment_truncated: false,
-        omitted_variables: 0,
+        start_ticks: parse_starttime_ticks(&stat).unwrap_or(0),
+        ..Default::default()
     }
-}
-
-fn fit_process_item(mut item: ProcessEnv, remaining: usize) -> Option<(ProcessEnv, usize, bool)> {
-    let env = std::mem::take(&mut item.environment);
-    let base = serde_json::to_string(&item).ok()?.len() + 1;
-    if base > remaining {
-        return None;
-    }
-    // The empty map in `base` already counts "{}"; entries add their
-    // serialized members on top of that, so allow remaining-base+2
-    // bytes of members. Keep a small reserve for the truncation flags
-    // and the omitted count so the final size can never exceed
-    // `remaining` once we've decided to include this item.
-    let budget = (remaining - base + 2).saturating_sub(FLAG_RESERVE);
-    let (kept, omitted) = truncate_env(env, budget);
-    item.environment = kept;
-    item.omitted_variables = omitted;
-    item.environment_truncated = omitted > 0;
-    let size = serde_json::to_string(&item).ok()?.len() + 1;
-    if size > remaining {
-        return None;
-    }
-    let truncated = omitted > 0 || item.cmdline_truncated;
-    Some((item, size, truncated))
-}
-
-/// metadata_len is the serialized size of `item` without its
-/// environment: what has to fit before any variable can.
-fn metadata_len(item: &mut ProcessEnv) -> usize {
-    let env = std::mem::take(&mut item.environment);
-    let len = serde_json::to_string(&*item)
-        .map(|s| s.len())
-        .unwrap_or(usize::MAX)
-        + 1;
-    item.environment = env;
-    len
-}
-
-fn env_members_len(env: &BTreeMap<String, String>) -> usize {
-    serde_json::to_string(env).map(|s| s.len()).unwrap_or(2) - 2
 }
 
 /// cut_json_str returns the longest prefix of `s`, on a char boundary,
@@ -600,81 +608,262 @@ fn cut_json_str(s: &str, budget: usize) -> String {
             return s[..end].to_string();
         }
         // Every input byte encodes to at least one output byte, so
-        // dropping the overshoot always shrinks the encoding.
-        end -= len - budget;
+        // dropping the overshoot always shrinks the encoding. When the
+        // overshoot is the larger (escapes take up to six bytes), scale
+        // the prefix down instead of dropping it all.
+        let over = len - budget;
+        end = if over < end {
+            end - over
+        } else {
+            end * budget / len
+        };
     }
 }
 
-/// cut_args keeps the leading arguments whose JSON members fit
-/// `budget` bytes, cutting the first one that does not.
-fn cut_args(args: Vec<String>, budget: usize) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut used = 0usize;
-    for arg in args {
-        let sep = usize::from(!out.is_empty());
-        let len = json_str_len(&arg) + sep;
-        if used + len <= budget {
-            used += len;
-            out.push(arg);
-            continue;
+fn fnv1a(mut hash: u64, bytes: &[u8]) -> u64 {
+    for b in bytes {
+        hash ^= u64::from(*b);
+        hash = hash.wrapping_mul(0x0100_0000_01b3);
+    }
+    hash
+}
+
+/// process_digest fingerprints a process's command line and
+/// environment, so a continuation is refused if either changed.
+fn process_digest(item: &ProcessEnv) -> String {
+    let mut h = 0xcbf2_9ce4_8422_2325u64;
+    for arg in &item.cmdline {
+        h = fnv1a(fnv1a(h, arg.as_bytes()), &[0]);
+    }
+    h = fnv1a(h, &[1]);
+    for (k, v) in &item.environment {
+        h = fnv1a(
+            fnv1a(fnv1a(fnv1a(h, k.as_bytes()), b"="), v.as_bytes()),
+            &[0],
+        );
+    }
+    format!("{h:016x}")
+}
+
+/// Pos is a place in a process's command line and environment: `index`
+/// is the argument, or the variable in sorted key order, and `offset`
+/// the byte in it (in a variable's value) where the next chunk starts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Pos {
+    env: bool,
+    index: usize,
+    offset: usize,
+}
+
+const START: Pos = Pos {
+    env: false,
+    index: 0,
+    offset: 0,
+};
+
+fn continuation(item: &ProcessEnv, pos: Pos) -> Continuation {
+    Continuation {
+        pid: item.pid,
+        start_ticks: item.start_ticks,
+        digest: process_digest(item),
+        field: if pos.env {
+            FIELD_ENVIRONMENT
+        } else {
+            FIELD_CMDLINE
         }
-        let cut = cut_json_str(&arg, budget.saturating_sub(used + sep));
-        if !cut.is_empty() {
-            out.push(cut);
+        .to_string(),
+        index: pos.index,
+        offset: pos.offset,
+    }
+}
+
+/// resume_pos checks that `c` continues `item` (the same process, with
+/// the same command line and environment) and returns where.
+fn resume_pos(item: &ProcessEnv, c: &Continuation) -> Result<Pos, &'static str> {
+    if item.start_ticks == 0 || item.start_ticks != c.start_ticks {
+        return Err("exited or its pid was reused between pages");
+    }
+    if process_digest(item) != c.digest {
+        return Err("its command line or environment changed between pages");
+    }
+    let text = match c.field.as_str() {
+        FIELD_CMDLINE => item.cmdline.get(c.index),
+        FIELD_ENVIRONMENT => item.environment.values().nth(c.index),
+        _ => None,
+    };
+    match text {
+        Some(t) if t.is_char_boundary(c.offset) => Ok(Pos {
+            env: c.field == FIELD_ENVIRONMENT,
+            index: c.index,
+            offset: c.offset,
+        }),
+        _ => Err("the page cursor does not match it"),
+    }
+}
+
+/// chunk_head is the process without its command line and environment.
+/// A continued chunk carries only the pid: the first chunk had the rest.
+fn chunk_head(item: &ProcessEnv, continued: bool) -> ProcessEnv {
+    if continued {
+        return ProcessEnv {
+            pid: item.pid,
+            continued: true,
+            ..Default::default()
+        };
+    }
+    ProcessEnv {
+        pid: item.pid,
+        ppid: item.ppid,
+        uid: item.uid,
+        gid: item.gid,
+        user: item.user.clone(),
+        name: item.name.clone(),
+        executable: item.executable.clone(),
+        cwd: item.cwd.clone(),
+        started_at_unix: item.started_at_unix,
+        environment_error: item.environment_error.clone(),
+        ..Default::default()
+    }
+}
+
+/// piece is the part of `rest` whose JSON fits `room` bytes, and
+/// whether that is all of it.
+fn piece(rest: &str, room: usize) -> (String, bool) {
+    if json_str_len(rest) <= room {
+        (rest.to_string(), true)
+    } else {
+        (cut_json_str(rest, room), false)
+    }
+}
+
+/// Filler moves a process's command line and environment into a chunk
+/// until `budget` bytes of JSON members are used.
+struct Filler<'a> {
+    out: &'a mut ProcessEnv,
+    used: usize,
+    budget: usize,
+    /// Variables whose name alone takes more JSON than this never fit a
+    /// page; they are omitted and counted.
+    max_key: usize,
+}
+
+impl Filler<'_> {
+    /// args copies arguments from `pos`; returns where the next chunk
+    /// starts, or None when the command line is complete.
+    fn args(&mut self, args: &[String], pos: Pos) -> Option<Pos> {
+        for (i, arg) in args.iter().enumerate().skip(pos.index) {
+            let start = if i == pos.index { pos.offset } else { 0 };
+            let sep = usize::from(!self.out.cmdline.is_empty());
+            let room = self.budget.saturating_sub(self.used + sep);
+            let (text, whole) = piece(&arg[start..], room);
+            if !whole && text.is_empty() {
+                return Some(Pos {
+                    env: false,
+                    index: i,
+                    offset: start,
+                });
+            }
+            let len = text.len();
+            self.used += json_str_len(&text) + sep;
+            self.out.cmdline.push(text);
+            if !whole {
+                return Some(Pos {
+                    env: false,
+                    index: i,
+                    offset: start + len,
+                });
+            }
         }
-        break;
+        None
     }
-    out
-}
 
-/// shrink_cmdline cuts the command line of a process whose metadata
-/// does not fit `remaining` on its own (#511), leaving the environment
-/// at least half of what is left. Returns false when even an empty
-/// command line does not fit.
-fn shrink_cmdline(item: &mut ProcessEnv, remaining: usize) -> bool {
-    let args = std::mem::take(&mut item.cmdline);
-    item.cmdline_truncated = true;
-    let bare = metadata_len(item);
-    if bare + FLAG_RESERVE > remaining {
-        return false;
+    /// vars copies variables from `pos`, like args.
+    fn vars(&mut self, env: &BTreeMap<String, String>, pos: Pos) -> Option<Pos> {
+        for (i, (key, value)) in env.iter().enumerate().skip(pos.index) {
+            let key_len = json_str_len(key) + 1;
+            if key_len > self.max_key {
+                self.out.omitted_variables += 1;
+                self.out.environment_truncated = true;
+                continue;
+            }
+            let start = if i == pos.index { pos.offset } else { 0 };
+            let sep = usize::from(!self.out.environment.is_empty());
+            let room = self.budget.saturating_sub(self.used + sep + key_len);
+            let (text, whole) = piece(&value[start..], room);
+            if !whole && text.is_empty() {
+                return Some(Pos {
+                    env: true,
+                    index: i,
+                    offset: start,
+                });
+            }
+            let len = text.len();
+            self.used += key_len + json_str_len(&text) + sep;
+            self.out.environment.insert(key.clone(), text);
+            if !whole {
+                return Some(Pos {
+                    env: true,
+                    index: i,
+                    offset: start + len,
+                });
+            }
+        }
+        None
     }
-    let avail = remaining - bare - FLAG_RESERVE;
-    let env_len = env_members_len(&item.environment);
-    let budget = (avail / 2).max(avail.saturating_sub(env_len));
-    item.cmdline = cut_args(args, budget);
-    true
 }
 
-fn cmdline_bytes(args: &[String]) -> usize {
-    args.iter().map(|a| a.len() + 1).sum()
+/// Chunk is the part of a process one page carries: the item, its
+/// serialized size, and where the next chunk starts (None: complete).
+struct Chunk {
+    item: ProcessEnv,
+    size: usize,
+    next: Option<Pos>,
 }
 
-enum Placement {
-    /// The (possibly cut) item and its serialized size.
-    Item(Box<ProcessEnv>, usize),
+/// build_chunk takes what fits `remaining` bytes of `item` from `pos`.
+/// None when not even the metadata fits.
+fn build_chunk(
+    item: &ProcessEnv,
+    pos: Pos,
+    continued: bool,
+    remaining: usize,
+    max_key: usize,
+) -> Option<Chunk> {
+    let mut out = chunk_head(item, continued);
+    let head = serde_json::to_string(&out).ok()?.len() + 1;
+    // FLAG_RESERVE leaves room for the omitted count and flags the
+    // filler may set.
+    let budget = remaining.checked_sub(head + FLAG_RESERVE)?;
+    let mut fill = Filler {
+        out: &mut out,
+        used: 0,
+        budget,
+        max_key,
+    };
+    let next = if pos.env {
+        fill.vars(&item.environment, pos)
+    } else {
+        let env_start = Pos { env: true, ..START };
+        fill.args(&item.cmdline, pos)
+            .or_else(|| fill.vars(&item.environment, env_start))
+    };
+    let size = serde_json::to_string(&out).ok()?.len() + 1;
+    (size <= remaining).then_some(Chunk {
+        item: out,
+        size,
+        next,
+    })
+}
+
+enum Placed {
+    /// The process (or its last chunk) is on the page.
+    Done,
+    /// A chunk is on the page and the rest starts at the continuation.
+    Split(Continuation),
     /// The page is full: the process starts the next page.
     Full,
-    /// Nothing of it fits even an empty page: skip it.
+    /// Not even its metadata fits an empty page: skip it.
     Skipped,
-}
-
-/// place_process fits one process into `remaining` bytes. Only the
-/// first process of a page has its command line cut, or is skipped,
-/// so a page always advances and a full page never drops anything.
-fn place_process(mut item: ProcessEnv, remaining: usize, first_on_page: bool) -> Placement {
-    if metadata_len(&mut item) > remaining {
-        if !first_on_page {
-            return Placement::Full;
-        }
-        if !shrink_cmdline(&mut item, remaining) {
-            return Placement::Skipped;
-        }
-    }
-    match fit_process_item(item, remaining) {
-        Some((item, size, _)) => Placement::Item(Box::new(item), size),
-        None if first_on_page => Placement::Skipped,
-        None => Placement::Full,
-    }
 }
 
 #[derive(Default)]
@@ -684,7 +873,9 @@ struct ProcessPage {
     done: bool,
     truncated: bool,
     errors: Vec<String>,
+    continuation: Option<Continuation>,
     bytes_used: usize,
+    max_bytes: usize,
 }
 
 impl ProcessPage {
@@ -695,50 +886,129 @@ impl ProcessPage {
         }
     }
 
-    fn add(&mut self, pid: u32, item: ProcessEnv, size: usize, full_cmdline: usize) {
-        if item.cmdline_truncated {
-            let kept = cmdline_bytes(&item.cmdline);
+    /// empty_room is what one item may take on an empty page.
+    fn empty_room(&self) -> usize {
+        self.max_bytes.saturating_sub(PAGE_OVERHEAD + NOTE_RESERVE)
+    }
+
+    fn push(&mut self, item: ProcessEnv, size: usize) {
+        if item.omitted_variables > 0 && item.environment_truncated {
             self.note(format!(
-                "pid {pid}: command line cut from {full_cmdline} to {kept} bytes to fit the collection page"
+                "pid {}: {} variables omitted, their names do not fit a collection page",
+                item.pid, item.omitted_variables
             ));
         }
-        self.truncated |= item.cmdline_truncated || item.environment_truncated;
+        self.truncated |= item.environment_truncated;
         self.processes.push(item);
         self.bytes_used += size;
     }
-}
 
-/// fill_process_page pages `pids` (sorted) after `after_pid` within
-/// `max_items` and `max_bytes`, reading each process with `read`.
-fn fill_process_page(
-    pids: &[u32],
-    after_pid: u32,
-    max_items: usize,
-    max_bytes: usize,
-    mut read: impl FnMut(u32) -> ProcessEnv,
-) -> ProcessPage {
-    let mut page = ProcessPage {
-        next_after_pid: after_pid,
-        bytes_used: 64,
-        ..Default::default()
-    };
-    let mut idx = pids.partition_point(|&p| p <= after_pid);
-    while idx < pids.len() && page.processes.len() < max_items {
-        let pid = pids[idx];
-        let remaining = max_bytes.saturating_sub(page.bytes_used + NOTE_RESERVE);
-        let item = read(pid);
-        let full_cmdline = cmdline_bytes(&item.cmdline);
-        match place_process(item, remaining, page.processes.is_empty()) {
-            Placement::Item(item, size) => page.add(pid, *item, size, full_cmdline),
-            Placement::Full => break,
-            Placement::Skipped => {
-                page.truncated = true;
-                page.note(format!(
+    /// place puts `item` on the page from `pos`: whole when it fits,
+    /// else split, starting it on the next page if it fits an empty one.
+    fn place(&mut self, item: &ProcessEnv, pos: Pos, continued: bool) -> Placed {
+        let remaining = self
+            .max_bytes
+            .saturating_sub(self.bytes_used + NOTE_RESERVE);
+        let first = self.processes.is_empty();
+        if !continued {
+            let size = serde_json::to_string(item).map_or(usize::MAX, |s| s.len() + 1);
+            if size <= remaining {
+                self.push(item.clone(), size);
+                return Placed::Done;
+            }
+            if !first && (size <= self.empty_room() || remaining < MIN_CHUNK) {
+                return Placed::Full;
+            }
+        }
+        match build_chunk(item, pos, continued, remaining, self.empty_room() / 2) {
+            Some(chunk) => {
+                self.push(chunk.item, chunk.size);
+                match chunk.next {
+                    Some(next) => Placed::Split(continuation(item, next)),
+                    None => Placed::Done,
+                }
+            }
+            None if first => Placed::Skipped,
+            None => Placed::Full,
+        }
+    }
+
+    /// resume carries on with the process `c` names; returns true when
+    /// the page ends inside it again.
+    fn resume(&mut self, c: &Continuation, read: &mut impl FnMut(u32) -> ProcessEnv) -> bool {
+        let item = read(c.pid);
+        let placed = match resume_pos(&item, c) {
+            Ok(pos) => self.place(&item, pos, true),
+            Err(why) => {
+                self.truncated = true;
+                self.note(format!(
+                    "pid {}: {why}; kept what earlier pages collected",
+                    c.pid
+                ));
+                return false;
+            }
+        };
+        self.settle(c.pid, placed)
+    }
+
+    /// settle records where `pid` was placed; returns true when the page
+    /// must end (full, or ending inside the process).
+    fn settle(&mut self, pid: u32, placed: Placed) -> bool {
+        match placed {
+            Placed::Done => {}
+            Placed::Full => return true,
+            Placed::Split(c) => {
+                self.continuation = Some(c);
+                self.next_after_pid = pid;
+                return true;
+            }
+            Placed::Skipped => {
+                self.truncated = true;
+                self.note(format!(
                     "pid {pid}: skipped, its metadata does not fit a collection page"
                 ));
             }
         }
-        page.next_after_pid = pid;
+        self.next_after_pid = pid;
+        false
+    }
+}
+
+/// fill_process_page pages `pids` (sorted) after `after_pid`, or
+/// resumes the process `cont` names, within `max_items` and
+/// `max_bytes`, reading each process with `read`.
+fn fill_process_page(
+    pids: &[u32],
+    after_pid: u32,
+    cont: Option<&Continuation>,
+    max_items: usize,
+    max_bytes: usize,
+    mut read: impl FnMut(u32) -> ProcessEnv,
+) -> ProcessPage {
+    let after = cont.map_or(after_pid, |c| c.pid);
+    let mut page = ProcessPage {
+        next_after_pid: after,
+        bytes_used: PAGE_OVERHEAD,
+        max_bytes,
+        ..Default::default()
+    };
+    if let Some(c) = cont {
+        if page.resume(c, &mut read) {
+            return page;
+        }
+    }
+    let mut idx = pids.partition_point(|&p| p <= after);
+    while idx < pids.len() && page.processes.len() < max_items {
+        let pid = pids[idx];
+        let item = read(pid);
+        let placed = page.place(&item, START, false);
+        let split = matches!(placed, Placed::Split(_));
+        if page.settle(pid, placed) {
+            if split {
+                return page;
+            }
+            break;
+        }
         idx += 1;
     }
     page.done = idx >= pids.len();
@@ -752,9 +1022,14 @@ fn collect_process_page(req: CollectEnvRequest) -> CollectEnvResponse {
     let pids = list_pids();
     let users = parse_passwd_users(&fs_read_opt("/etc/passwd").unwrap_or_default());
     let boot_time = parse_boot_time(&fs_read_opt("/proc/stat").unwrap_or_default());
-    let page = fill_process_page(&pids, req.after_pid, max_items, max_bytes, |pid| {
-        read_process(pid, &users, boot_time)
-    });
+    let page = fill_process_page(
+        &pids,
+        req.after_pid,
+        req.continuation.as_ref(),
+        max_items,
+        max_bytes,
+        |pid| read_process(pid, &users, boot_time),
+    );
     CollectEnvResponse {
         processes: page.processes,
         next_after_pid: page.next_after_pid,
@@ -762,6 +1037,7 @@ fn collect_process_page(req: CollectEnvRequest) -> CollectEnvResponse {
         truncated: page.truncated,
         agent_pid: read_agent_pid(),
         errors: page.errors,
+        continuation: page.continuation,
     }
 }
 
@@ -1056,25 +1332,6 @@ mod tests {
         assert_eq!(omitted_all, 0);
     }
 
-    #[test]
-    fn fit_process_item_truncates_oversized_env_to_budget() {
-        let mut env = BTreeMap::new();
-        for i in 0..100 {
-            env.insert(format!("KEY_{i:03}"), "x".repeat(50));
-        }
-        let item = ProcessEnv {
-            pid: 7,
-            name: "test".to_string(),
-            environment: env,
-            ..Default::default()
-        };
-        let (fitted, size, trunc) = fit_process_item(item, 2048).unwrap();
-        assert!(size <= 2048);
-        assert!(trunc);
-        assert!(fitted.environment_truncated);
-        assert!(fitted.omitted_variables > 0);
-        assert!(!fitted.environment.is_empty());
-    }
     fn proc_with(pid: u32, cmdline: Vec<String>, env_vars: usize) -> ProcessEnv {
         let mut env = BTreeMap::new();
         for i in 0..env_vars {
@@ -1086,138 +1343,343 @@ mod tests {
             cmdline,
             executable: "/usr/bin/sleep".to_string(),
             environment: env,
+            start_ticks: u64::from(pid) * 100 + 1,
             ..Default::default()
         }
+    }
+
+    /// big_proc has a ~2 MB command line of mixed text (multi-byte
+    /// characters, quotes, control characters) and a large environment.
+    fn big_proc(pid: u32) -> ProcessEnv {
+        let unit = "aé\"\\\u{1}😀z/";
+        let mut args = vec!["java".to_string()];
+        for i in 0..17 {
+            args.push(format!("--a{i}=") + &unit.repeat(125_000 / unit.len()));
+        }
+        let mut p = proc_with(pid, args, 300);
+        p.environment
+            .insert("CLASSPATH".to_string(), "/opt/lib/x.jar:".repeat(8_000));
+        p.environment
+            .insert("QUOTED".to_string(), "\"\n\u{7}ü".repeat(20_000));
+        p
     }
 
     fn page_json_len(page: &ProcessPage) -> usize {
         let resp = CollectEnvResponse {
             processes: page.processes.clone(),
-            next_after_pid: page.next_after_pid,
+            next_after_pid: u32::MAX,
             done: page.done,
             truncated: page.truncated,
             agent_pid: u32::MAX,
             errors: page.errors.clone(),
+            continuation: page.continuation.clone().map(|mut c| {
+                c.pid = u32::MAX;
+                c.start_ticks = u64::MAX;
+                c.index = usize::MAX;
+                c.offset = usize::MAX;
+                c
+            }),
         };
         serde_json::to_string(&resp).unwrap().len()
     }
 
-    /// collect_all pages through `procs` the way the server does,
-    /// checking every page advances and stays within max_bytes.
-    fn collect_all(
-        procs: &[ProcessEnv],
+    /// join adds a page's processes to `got` the way the server does,
+    /// joining a continued chunk onto the process `sent` named.
+    fn join(got: &mut Vec<ProcessEnv>, page: &ProcessPage, sent: Option<&Continuation>) {
+        for p in &page.processes {
+            if !p.continued {
+                got.push(p.clone());
+                continue;
+            }
+            let c = sent.expect("continued chunk without a continuation");
+            let last = got.last_mut().unwrap();
+            assert_eq!(last.pid, p.pid);
+            let mut args = p.cmdline.clone();
+            if c.field == FIELD_CMDLINE && c.offset > 0 && !args.is_empty() {
+                last.cmdline.last_mut().unwrap().push_str(&args.remove(0));
+            }
+            last.cmdline.extend(args);
+            for (k, v) in &p.environment {
+                last.environment.entry(k.clone()).or_default().push_str(v);
+            }
+            last.omitted_variables += p.omitted_variables;
+            last.environment_truncated |= p.environment_truncated;
+        }
+    }
+
+    #[derive(Default)]
+    struct Run {
+        got: Vec<ProcessEnv>,
+        notes: Vec<String>,
+        truncated: bool,
+        pages: usize,
+    }
+
+    /// collect pages through `procs` the way the server does, checking
+    /// every page advances and stays within max_bytes. `between` may
+    /// change the host after each page.
+    fn collect(
+        procs: &mut Vec<ProcessEnv>,
         max_items: usize,
         max_bytes: usize,
-    ) -> (Vec<ProcessEnv>, Vec<String>, bool) {
-        let pids: Vec<u32> = procs.iter().map(|p| p.pid).collect();
-        let (mut after, mut got, mut notes, mut truncated) = (0u32, Vec::new(), Vec::new(), false);
-        for _ in 0..1000 {
-            let page = fill_process_page(&pids, after, max_items, max_bytes, |pid| {
-                procs.iter().find(|p| p.pid == pid).unwrap().clone()
-            });
+        mut between: impl FnMut(usize, &mut Vec<ProcessEnv>),
+    ) -> Run {
+        let (mut after, mut cont, mut run) = (0u32, None::<Continuation>, Run::default());
+        for n in 0..10_000 {
+            let pids: Vec<u32> = procs.iter().map(|p| p.pid).collect();
+            let page =
+                fill_process_page(&pids, after, cont.as_ref(), max_items, max_bytes, |pid| {
+                    let found = procs.iter().find(|p| p.pid == pid).cloned();
+                    found.unwrap_or(ProcessEnv {
+                        pid,
+                        ..Default::default()
+                    })
+                });
+            let len = page_json_len(&page);
+            assert!(len <= max_bytes, "page over budget: {len} > {max_bytes}");
+            let advanced =
+                page.next_after_pid > after || cont.is_some() || page.continuation.is_some();
             assert!(
-                page_json_len(&page) <= max_bytes,
-                "page over budget: {}",
-                page_json_len(&page)
-            );
-            assert!(
-                page.done || page.next_after_pid > after,
+                page.done || advanced,
                 "page did not advance after pid {after}"
             );
-            truncated |= page.truncated;
-            notes.extend(page.errors.iter().cloned());
-            got.extend(page.processes.iter().cloned());
+            assert!(page.continuation.is_none() || page.continuation != cont);
+            join(&mut run.got, &page, cont.as_ref());
+            run.truncated |= page.truncated;
+            run.notes.extend(page.errors.iter().cloned());
+            run.pages += 1;
             if page.done {
-                return (got, notes, truncated);
+                assert!(page.continuation.is_none(), "a done page continues");
+                return run;
             }
             after = page.next_after_pid;
+            cont = page.continuation.clone();
+            between(n, procs);
         }
         panic!("collection never finished");
     }
 
-    #[test]
-    fn oversized_cmdline_in_the_middle_does_not_stop_collection() {
-        let huge = vec!["sleep".to_string(), "9999".to_string(), "a".repeat(500_000)];
-        let procs = vec![
+    fn assert_same(got: &ProcessEnv, want: &ProcessEnv) {
+        assert_eq!(got.pid, want.pid);
+        assert_eq!(got.name, want.name);
+        assert_eq!(got.executable, want.executable);
+        assert!(
+            got.cmdline == want.cmdline,
+            "pid {}: command line differs",
+            got.pid
+        );
+        assert!(
+            got.environment == want.environment,
+            "pid {}: environment differs",
+            got.pid
+        );
+        assert!(!got.environment_truncated && got.omitted_variables == 0);
+    }
+
+    fn small_procs_around(big: ProcessEnv) -> Vec<ProcessEnv> {
+        vec![
             proc_with(10, vec!["init".to_string()], 20),
-            proc_with(20, huge, 20),
+            big,
             proc_with(30, vec!["bash".to_string()], 20),
             proc_with(40, vec!["sshd".to_string()], 20),
+        ]
+    }
+
+    #[test]
+    fn huge_process_is_split_across_pages_and_nothing_is_lost() {
+        let want = small_procs_around(big_proc(20));
+        assert!(cmdline_len(&want[1]) > 2_000_000);
+        for max_bytes in [DEFAULT_MAX_BYTES, MIN_MAX_BYTES, MAX_MAX_BYTES] {
+            let mut procs = want.clone();
+            let run = collect(&mut procs, 64, max_bytes, |_, _| {});
+            assert_eq!(run.got.len(), want.len(), "max_bytes={max_bytes}");
+            for (got, want) in run.got.iter().zip(&want) {
+                assert_same(got, want);
+            }
+            assert!(!run.truncated && run.notes.is_empty(), "{:?}", run.notes);
+            assert!(run.pages > 2_000_000 / max_bytes, "{} pages", run.pages);
+        }
+    }
+
+    fn cmdline_len(p: &ProcessEnv) -> usize {
+        p.cmdline.iter().map(|a| a.len() + 1).sum()
+    }
+
+    #[test]
+    fn many_mixed_processes_always_make_progress() {
+        let want: Vec<ProcessEnv> = (1..=60u32)
+            .map(|pid| {
+                let arg = "q".repeat((pid as usize * 7919) % 40_000);
+                let mut p = proc_with(pid, vec![arg], (pid as usize * 13) % 300);
+                if pid % 9 == 0 {
+                    p.cmdline.push("é".repeat(300_000));
+                }
+                p
+            })
+            .collect();
+        for max_bytes in [MIN_MAX_BYTES, 50_000, DEFAULT_MAX_BYTES] {
+            for max_items in [1, 7, 64] {
+                let mut procs = want.clone();
+                let run = collect(&mut procs, max_items, max_bytes, |_, _| {});
+                assert_eq!(run.got.len(), want.len(), "max_bytes={max_bytes}");
+                for (got, want) in run.got.iter().zip(&want) {
+                    assert_same(got, want);
+                }
+            }
+        }
+    }
+
+    /// A process that does not fit what is left of a page but fits an
+    /// empty one starts the next page whole instead of being split.
+    #[test]
+    fn process_that_fits_an_empty_page_is_not_split() {
+        let mut procs = vec![
+            proc_with(1, vec!["a".repeat(300_000)], 0),
+            proc_with(2, vec!["b".repeat(300_000)], 0),
         ];
-        let (got, notes, truncated) = collect_all(&procs, 64, DEFAULT_MAX_BYTES);
-        let pids: Vec<u32> = got.iter().map(|p| p.pid).collect();
+        let run = collect(&mut procs, 64, DEFAULT_MAX_BYTES, |_, _| {});
+        assert_eq!(run.pages, 2);
+        assert_eq!(run.got.len(), 2);
+    }
+
+    fn broken_run(change: impl Fn(&mut ProcessEnv)) -> Run {
+        let mut procs = small_procs_around(big_proc(20));
+        let run = collect(&mut procs, 64, DEFAULT_MAX_BYTES, |n, procs| {
+            if n == 0 {
+                change(&mut procs[1]);
+            }
+        });
+        let pids: Vec<u32> = run.got.iter().map(|p| p.pid).collect();
         assert_eq!(pids, vec![10, 20, 30, 40]);
-        let cut = &got[1];
-        assert!(cut.cmdline_truncated);
-        assert_eq!(
-            &cut.cmdline[..2],
-            &["sleep".to_string(), "9999".to_string()]
-        );
-        assert!(cut.cmdline[2].len() < 500_000 && !cut.cmdline[2].is_empty());
-        // The environment keeps at least half the room left.
-        assert_eq!(cut.environment.len(), 20);
-        assert!(!got[0].cmdline_truncated && !got[2].cmdline_truncated);
-        assert!(truncated);
-        assert_eq!(notes.len(), 1);
+        assert!(run.truncated);
+        assert_eq!(run.notes.len(), 1, "{:?}", run.notes);
+        assert!(cmdline_len(&run.got[1]) < 2_000_000);
+        run
+    }
+
+    #[test]
+    fn process_exiting_mid_sequence_is_reported_and_collection_goes_on() {
+        let run = broken_run(|p| {
+            *p = ProcessEnv {
+                pid: p.pid,
+                ..Default::default()
+            }
+        });
         assert!(
-            notes[0].starts_with("pid 20: command line cut from 500012 to "),
+            run.notes[0].starts_with("pid 20: exited or its pid was reused between pages"),
             "{}",
-            notes[0]
+            run.notes[0]
         );
     }
 
     #[test]
-    fn oversized_first_item_on_the_smallest_page_still_fits() {
-        let procs = vec![
-            proc_with(5, vec!["x".repeat(100_000)], 500),
-            proc_with(6, vec!["y".to_string()], 1),
-        ];
-        let (got, notes, truncated) = collect_all(&procs, 64, MIN_MAX_BYTES);
-        assert_eq!(got.len(), 2);
-        assert!(got[0].cmdline_truncated && got[0].environment_truncated);
+    fn reused_pid_is_not_stitched() {
+        let run = broken_run(|p| {
+            *p = proc_with(20, vec!["other".repeat(200_000)], 3);
+            p.start_ticks += 7;
+        });
+        assert!(run.notes[0].starts_with("pid 20: exited or its pid was reused"));
+        assert!(run.got[1].cmdline.iter().all(|a| !a.contains("other")));
+    }
+
+    #[test]
+    fn rewritten_cmdline_is_not_stitched() {
+        let run = broken_run(|p| p.cmdline[3].replace_range(0..1, "X"));
         assert!(
-            !got[0].environment.is_empty(),
-            "the environment keeps half the page"
+            run.notes[0].starts_with("pid 20: its command line or environment changed"),
+            "{}",
+            run.notes[0]
         );
-        assert!(truncated);
-        assert_eq!(notes.len(), 1);
+    }
+
+    #[test]
+    fn unknown_continuation_is_refused() {
+        let procs = small_procs_around(big_proc(20));
+        let pids: Vec<u32> = procs.iter().map(|p| p.pid).collect();
+        let read = |pid: u32| procs.iter().find(|p| p.pid == pid).cloned().unwrap();
+        let good = continuation(
+            &procs[1],
+            Pos {
+                env: false,
+                index: 2,
+                offset: 1,
+            },
+        );
+        let bad = [
+            Continuation {
+                field: "argv".to_string(),
+                ..good.clone()
+            },
+            Continuation {
+                index: 999,
+                ..good.clone()
+            },
+            // Inside a multi-byte character.
+            Continuation {
+                offset: 7,
+                ..good.clone()
+            },
+        ];
+        for c in bad {
+            let page = fill_process_page(&pids, 0, Some(&c), 64, DEFAULT_MAX_BYTES, read);
+            assert!(page.truncated && page.continuation.is_none(), "{c:?}");
+            assert_eq!(
+                page.errors,
+                vec![
+                    "pid 20: the page cursor does not match it; kept what earlier pages collected"
+                ]
+            );
+            let pids: Vec<u32> = page.processes.iter().map(|p| p.pid).collect();
+            assert_eq!(pids, vec![30, 40]);
+        }
+        let page = fill_process_page(&pids, 0, Some(&good), 64, DEFAULT_MAX_BYTES, read);
+        assert!(page.errors.is_empty() && page.processes[0].continued);
     }
 
     #[test]
     fn process_whose_metadata_cannot_fit_is_skipped_and_reported() {
         let mut bad = proc_with(7, vec!["z".to_string()], 3);
         bad.executable = "/".repeat(MIN_MAX_BYTES * 2);
-        let procs = vec![
+        let mut procs = vec![
             proc_with(3, vec!["a".to_string()], 3),
             bad,
             proc_with(9, vec!["b".to_string()], 3),
         ];
-        let (got, notes, truncated) = collect_all(&procs, 64, MIN_MAX_BYTES);
-        assert_eq!(got.iter().map(|p| p.pid).collect::<Vec<_>>(), vec![3, 9]);
-        assert!(truncated);
+        let run = collect(&mut procs, 64, MIN_MAX_BYTES, |_, _| {});
         assert_eq!(
-            notes,
+            run.got.iter().map(|p| p.pid).collect::<Vec<_>>(),
+            vec![3, 9]
+        );
+        assert!(run.truncated);
+        assert_eq!(
+            run.notes,
             vec!["pid 7: skipped, its metadata does not fit a collection page".to_string()]
         );
     }
 
     #[test]
-    fn many_mixed_processes_always_make_progress() {
-        let procs: Vec<ProcessEnv> = (1..=60u32)
-            .map(|pid| {
-                let arg = "q".repeat((pid as usize * 7919) % 40_000);
-                proc_with(pid, vec![arg], (pid as usize * 13) % 300)
-            })
-            .collect();
-        for max_bytes in [MIN_MAX_BYTES, 50_000, DEFAULT_MAX_BYTES] {
-            let (got, _, _) = collect_all(&procs, 7, max_bytes);
-            assert_eq!(got.len(), procs.len(), "max_bytes={max_bytes}");
-        }
+    fn variable_whose_name_cannot_fit_a_page_is_omitted() {
+        let mut p = proc_with(5, vec!["x".repeat(30_000)], 3);
+        p.environment.insert("K".repeat(10_000), "v".to_string());
+        let mut procs = vec![p, proc_with(6, vec!["y".to_string()], 1)];
+        let run = collect(&mut procs, 64, MIN_MAX_BYTES, |_, _| {});
+        assert_eq!(run.got.len(), 2);
+        let got = &run.got[0];
+        assert!(got.environment_truncated && got.omitted_variables == 1);
+        assert_eq!(got.environment.len(), 3);
+        assert_eq!(got.cmdline, procs[0].cmdline);
+        assert_eq!(
+            run.notes,
+            vec![
+                "pid 5: 1 variables omitted, their names do not fit a collection page".to_string()
+            ]
+        );
     }
 
     #[test]
-    fn untruncated_process_serializes_without_the_new_flag() {
+    fn whole_process_serializes_as_before() {
         let json = serde_json::to_string(&proc_with(1, vec!["a".to_string()], 0)).unwrap();
+        assert!(!json.contains("continued") && !json.contains("start_ticks"));
         assert!(!json.contains("cmdline_truncated"));
     }
 
@@ -1232,16 +1694,10 @@ mod tests {
         let multi = "ééé";
         let cut = cut_json_str(multi, 6);
         assert_eq!(cut, "éé");
-    }
-
-    #[test]
-    fn cut_args_keeps_leading_args_and_cuts_the_next() {
-        let args = vec!["java".to_string(), "-cp".to_string(), "x".repeat(100)];
-        let got = cut_args(
-            args,
-            json_str_len("java") + 1 + json_str_len("-cp") + 1 + 12,
-        );
-        assert_eq!(got[..2], ["java".to_string(), "-cp".to_string()]);
-        assert_eq!(got[2], "x".repeat(10));
+        // Escapes larger than the overshoot's prefix (#521).
+        assert_eq!(cut_json_str(&"\u{1}".repeat(100), 30), "\u{1}".repeat(4));
+        let mixed = "\"\n\u{7}ü".repeat(1000);
+        let cut = cut_json_str(&mixed, 5000);
+        assert!(json_str_len(&cut) <= 5000 && json_str_len(&cut) > 4990);
     }
 }

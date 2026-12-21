@@ -216,7 +216,7 @@ func processSummary(p inventory.EnvProcess, bounded bool) EnvProcessSummary {
 	if bounded {
 		ps.Cmdline, ps.CmdlineTruncated = clipText(ps.Cmdline, MaxSummaryCmdlineBytes)
 	}
-	// The collector already cut it to fit a page (#511).
+	// The collector could not collect it in full (#511, #521).
 	ps.CmdlineTruncated = ps.CmdlineTruncated || p.CmdlineTruncated
 	return ps
 }

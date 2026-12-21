@@ -70,9 +70,15 @@ func HistoryPluginFor(os string) string {
 const (
 	pluginCallTimeoutMS = 30_000
 
-	envPageMaxItems   = 64
-	envPageMaxBytes   = 400_000
-	envMaxPages       = 64
+	envPageMaxItems = 64
+	envPageMaxBytes = 400_000
+	// envMaxPages bounds the round trips of one listing (processes or
+	// files). 4096 processes at 64 per page take 64 pages, and since a
+	// process that does not fit a page is split across pages (#521),
+	// large ones take more: 16 MiB of them is about 42 full pages. 128
+	// leaves the process and snapshot caps as the limits that bind;
+	// memory is bounded by envMaxPayloadByte either way.
+	envMaxPages       = 128
 	envMaxProcesses   = 4096
 	envMaxFiles       = 2048
 	envMaxPayloadByte = 16 << 20 // 16 MiB snapshot cap
@@ -103,8 +109,52 @@ type envProcessPage struct {
 	Done         bool         `json:"done"`
 	Truncated    bool         `json:"truncated"`
 	AgentPID     int          `json:"agent_pid"`
-	// Errors notes the processes the page cut or skipped (#511).
+	// Errors notes the processes the page skipped or could not finish
+	// (#511).
 	Errors []string `json:"errors,omitempty"`
+	// Continuation is set when the page ends inside its last process
+	// (#521): the next request sends it back and the next page starts
+	// with the rest of that process.
+	Continuation *envContinuation `json:"continuation,omitempty"`
+}
+
+// Continuation fields: where in a process the next chunk starts.
+const (
+	contFieldCmdline     = "cmdline"
+	contFieldEnvironment = "environment"
+)
+
+// envContinuation is where the next page resumes a process that did
+// not fit the page it started on (#521). The plugin checks StartTicks
+// (the process's start time) and Digest (of its command line and
+// environment) before continuing, so a process that exited, a reused
+// pid or a rewritten command line ends the sequence instead of being
+// stitched on.
+type envContinuation struct {
+	PID        int    `json:"pid"`
+	StartTicks uint64 `json:"start_ticks"`
+	Digest     string `json:"digest"`
+	// Field is contFieldCmdline or contFieldEnvironment; Index the
+	// argument or the variable in sorted key order; Offset the byte in
+	// it (in the variable's value).
+	Field  string `json:"field"`
+	Index  int    `json:"index"`
+	Offset int    `json:"offset"`
+}
+
+// position orders continuations within one process.
+func (c *envContinuation) position() []int {
+	field := 0
+	if c.Field == contFieldEnvironment {
+		field = 1
+	}
+	return []int{field, c.Index, c.Offset}
+}
+
+// beyond reports whether c is the same process as prev and further on.
+func (c *envContinuation) beyond(prev *envContinuation) bool {
+	return c.PID == prev.PID && c.StartTicks == prev.StartTicks && c.Digest == prev.Digest &&
+		slices.Compare(c.position(), prev.position()) > 0
 }
 
 // EnvProcess is one process's environment as the plugin reports it.
@@ -116,8 +166,11 @@ type EnvProcess struct {
 	User    string   `json:"user"`
 	Name    string   `json:"name"`
 	Cmdline []string `json:"cmdline"`
-	// CmdlineTruncated: the command line alone did not fit a
-	// collection page and was cut (#511).
+	// CmdlineTruncated: the command line was not collected in full.
+	// A process larger than a page arrives in chunks (#521); this is set
+	// when the sequence broke off inside the command line (the process
+	// exited or changed, or a page or snapshot cap was reached), and
+	// EnvironmentTruncated with it, as the environment comes after.
 	CmdlineTruncated     bool              `json:"cmdline_truncated,omitempty"`
 	Executable           string            `json:"executable"`
 	Cwd                  string            `json:"cwd"`
@@ -126,6 +179,10 @@ type EnvProcess struct {
 	EnvironmentError     string            `json:"environment_error,omitempty"`
 	EnvironmentTruncated bool              `json:"environment_truncated"`
 	OmittedVariables     int               `json:"omitted_variables"`
+	// Continued marks a later chunk of the process the previous page
+	// ended inside (#521). Only on the wire: chunks are joined before
+	// the snapshot is stored.
+	Continued bool `json:"continued,omitempty"`
 }
 
 type envFilePage struct {
@@ -239,9 +296,27 @@ func PluginUnavailable(err error) bool {
 type envCollectState struct {
 	snapshot *Snapshot
 	bytes    int
+	// afterPID and cont are the process listing's cursor: the next
+	// request asks for processes after afterPID, or for the rest of the
+	// process cont names; pending is that process's index in
+	// snapshot.Processes (-1 without cont).
+	afterPID int
+	cont     *envContinuation
+	pending  int
 }
 
-func (s *envCollectState) addProcessPage(pg *envProcessPage) {
+func newEnvCollectState(snap *Snapshot) *envCollectState {
+	return &envCollectState{snapshot: snap, pending: -1}
+}
+
+func (s *envCollectState) note(msg string) {
+	s.snapshot.Errors = appendNotes(s.snapshot.Errors, []string{msg}, envMaxErrors)
+}
+
+// addProcessPage adds a page's processes, joining a continued chunk
+// onto the process the last page ended inside, and moves the cursor.
+// It reports whether the cursor moved forward.
+func (s *envCollectState) addProcessPage(pg *envProcessPage) bool {
 	if pg.AgentPID != 0 {
 		s.snapshot.AgentPID = pg.AgentPID
 	}
@@ -249,15 +324,143 @@ func (s *envCollectState) addProcessPage(pg *envProcessPage) {
 		s.snapshot.Truncated = true
 	}
 	s.snapshot.Errors = appendNotes(s.snapshot.Errors, pg.Errors, envMaxErrors)
-	if room := envMaxProcesses - len(s.snapshot.Processes); room > 0 {
-		n := len(pg.Processes)
-		if n > room {
-			n = room
+	sent, sentAfter := s.cont, s.afterPID
+	procs, lastIdx, lastPID := s.joinChunk(pg)
+	for _, p := range procs {
+		if p.Continued {
 			s.snapshot.Truncated = true
+			s.note(fmt.Sprintf("pid %d: a continued chunk arrived with no process to continue; ignored", p.PID))
+			lastIdx, lastPID = -1, p.PID
+			continue
 		}
-		s.snapshot.Processes = append(s.snapshot.Processes, pg.Processes[:n]...)
-	} else if len(pg.Processes) > 0 {
+		lastIdx, lastPID = s.appendProcess(p), p.PID
+	}
+	s.acceptContinuation(pg, sent, lastIdx, lastPID)
+	if pg.NextAfterPID > s.afterPID {
+		s.afterPID = pg.NextAfterPID
+	}
+	// Leaving a continuation behind is progress too: without it the
+	// plugin must move past that pid.
+	return s.afterPID > sentAfter || s.cont != nil || sent != nil
+}
+
+// appendProcess adds p under the process cap; returns its index, or -1
+// when the cap dropped it.
+func (s *envCollectState) appendProcess(p EnvProcess) int {
+	if len(s.snapshot.Processes) >= envMaxProcesses {
 		s.snapshot.Truncated = true
+		return -1
+	}
+	s.snapshot.Processes = append(s.snapshot.Processes, p)
+	return len(s.snapshot.Processes) - 1
+}
+
+// joinChunk joins the page's leading chunk onto the process the last
+// page ended inside. It returns the page's other processes, and the
+// index and pid of the last process added so far (-1, 0 if none). A
+// page that does not start with that chunk breaks the sequence.
+func (s *envCollectState) joinChunk(pg *envProcessPage) ([]EnvProcess, int, int) {
+	sent := s.cont
+	if sent == nil {
+		return pg.Processes, -1, 0
+	}
+	if len(pg.Processes) == 0 || !pg.Processes[0].Continued || pg.Processes[0].PID != sent.PID {
+		s.breakOff("the agent did not send the rest of it", pg.Errors)
+		return pg.Processes, -1, 0
+	}
+	idx := s.pending
+	joinProcessChunk(&s.snapshot.Processes[idx], &pg.Processes[0], sent)
+	s.cont, s.pending = nil, -1
+	return pg.Processes[1:], idx, sent.PID
+}
+
+// joinProcessChunk appends chunk to dst. An argument or value the last
+// page cut continues with the chunk's first piece of it.
+func joinProcessChunk(dst, chunk *EnvProcess, sent *envContinuation) {
+	args := chunk.Cmdline
+	if sent.Field == contFieldCmdline && sent.Offset > 0 && len(args) > 0 && len(dst.Cmdline) > 0 {
+		dst.Cmdline[len(dst.Cmdline)-1] += args[0]
+		args = args[1:]
+	}
+	dst.Cmdline = append(dst.Cmdline, args...)
+	if len(chunk.Environment) > 0 && dst.Environment == nil {
+		dst.Environment = make(map[string]string, len(chunk.Environment))
+	}
+	// Variables come in key order and only the one a page cut appears
+	// in two chunks, so appending joins it and adds the others.
+	for k, v := range chunk.Environment {
+		dst.Environment[k] += v
+	}
+	dst.OmittedVariables += chunk.OmittedVariables
+	dst.EnvironmentTruncated = dst.EnvironmentTruncated || chunk.EnvironmentTruncated
+}
+
+// acceptContinuation takes the page's continuation as the cursor if it
+// is valid: it names the page's last process, which was kept, and
+// moves forward. Otherwise that process is kept as received and marked
+// incomplete.
+func (s *envCollectState) acceptContinuation(pg *envProcessPage, sent *envContinuation, lastIdx, lastPID int) {
+	c := pg.Continuation
+	if c == nil {
+		return
+	}
+	if lastIdx < 0 {
+		// The process cap dropped it, or there was none to continue.
+		s.snapshot.Truncated = true
+		return
+	}
+	s.cont, s.pending = c, lastIdx
+	if why := invalidContinuation(pg, sent, s.afterPID, lastPID); why != "" {
+		s.breakOff("the agent's page cursor was refused ("+why+")", nil)
+	}
+}
+
+// invalidContinuation says what is wrong with pg's continuation, or ""
+// when it is valid. afterPID is the pid the page was asked to start
+// after; lastPID the page's last process.
+func invalidContinuation(pg *envProcessPage, sent *envContinuation, afterPID, lastPID int) string {
+	c := pg.Continuation
+	switch {
+	case pg.Done:
+		return "the page says the listing is done"
+	case c.PID != lastPID || c.PID != pg.NextAfterPID:
+		return fmt.Sprintf("it names pid %d, not the page's last process", c.PID)
+	case c.Field != contFieldCmdline && c.Field != contFieldEnvironment:
+		return fmt.Sprintf("unknown field %q", c.Field)
+	case c.Index < 0 || c.Offset < 0:
+		return "negative position"
+	case sent != nil && sent.PID == c.PID:
+		if !c.beyond(sent) {
+			return "it does not move forward"
+		}
+	case c.PID <= afterPID:
+		return "it does not move forward"
+	}
+	return ""
+}
+
+// breakOff ends the chunk sequence of the pending process: it keeps
+// what arrived, marked incomplete, and notes why unless the plugin's
+// notes already name the process.
+func (s *envCollectState) breakOff(reason string, pluginNotes []string) {
+	c := s.cont
+	if c == nil {
+		return
+	}
+	pid := c.PID
+	if s.pending >= 0 {
+		p := &s.snapshot.Processes[s.pending]
+		pid = p.PID
+		p.EnvironmentTruncated = true
+		if c.Field != contFieldEnvironment {
+			p.CmdlineTruncated = true
+		}
+	}
+	s.cont, s.pending = nil, -1
+	s.snapshot.Truncated = true
+	prefix := fmt.Sprintf("pid %d:", pid)
+	if !slices.ContainsFunc(pluginNotes, func(n string) bool { return strings.HasPrefix(n, prefix) }) {
+		s.note(fmt.Sprintf("%s collected in part only, %s; kept what arrived", prefix, reason))
 	}
 }
 
@@ -290,33 +493,36 @@ func (s *envCollectState) addFilePage(pg *envFilePage) {
 func collectEnvProcesses(
 	ctx context.Context, svc *core.AgentLinkService, agentID, pluginID string, st *envCollectState,
 ) (bool, error) {
-	afterPID := 0
 	for page := 0; page < envMaxPages; page++ {
 		var pg envProcessPage
 		req := map[string]any{
-			"after_pid": afterPID,
+			"after_pid": st.afterPID,
 			"max_items": envPageMaxItems,
 			"max_bytes": envPageMaxBytes,
+		}
+		if st.cont != nil {
+			req["continuation"] = st.cont
 		}
 		if err := CallPluginJSON(ctx, svc, agentID, pluginID, envCollectMethod, req, &pg); err != nil {
 			return false, err
 		}
 		data, _ := json.Marshal(&pg)
 		st.bytes += len(data)
-		st.addProcessPage(&pg)
+		advanced := st.addProcessPage(&pg)
 		if st.bytes >= envMaxPayloadByte {
+			st.breakOff("the 16 MiB snapshot cap was reached", nil)
 			st.snapshot.Truncated = true
 			return true, nil
 		}
 		if pg.Done {
 			return true, nil
 		}
-		if pg.NextAfterPID <= afterPID && len(pg.Processes) == 0 {
+		if !advanced || (st.cont == nil && len(st.snapshot.Processes) >= envMaxProcesses) {
 			st.snapshot.Truncated = true
 			return true, nil
 		}
-		afterPID = pg.NextAfterPID
 	}
+	st.breakOff(fmt.Sprintf("the %d-page limit was reached", envMaxPages), nil)
 	st.snapshot.Truncated = true
 	return false, nil
 }
@@ -380,12 +586,12 @@ func CollectEnvironment(
 	if host == nil || host.AgentID == "" {
 		return nil, ErrNoAgent
 	}
-	st := &envCollectState{snapshot: &Snapshot{
+	st := newEnvCollectState(&Snapshot{
 		CollectedAtUnix: time.Now().UTC().Unix(),
 		Hostname:        host.Hostname,
 		Processes:       make([]EnvProcess, 0),
 		Files:           make([]EnvFile, 0),
-	}}
+	})
 	pluginID := EnvPluginFor(host.OS)
 	if done, err := collectEnvProcesses(ctx, svc, host.AgentID, pluginID, st); err != nil {
 		return nil, err

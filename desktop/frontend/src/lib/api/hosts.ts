@@ -390,7 +390,7 @@ export interface HostEnvProcess {
     user?: string;
     name?: string;
     cmdline?: string[];
-    /** The collector cut the command line to fit a page (#511). */
+    /** The command line was not collected in full: a process split across pages broke off (#521). */
     cmdline_truncated?: boolean;
     executable?: string;
     cwd?: string;

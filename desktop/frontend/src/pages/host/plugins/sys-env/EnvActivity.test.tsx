@@ -82,8 +82,9 @@ describe("<EnvActivity>", () => {
         expect((await screen.findAllByText("/usr/bin")).length).toBeGreaterThan(0);
     });
 
-    it("says when the collector cut a command line", async () => {
-        const note = "pid 42: command line cut from 500012 to 398000 bytes to fit the collection page";
+    it("says when the collector could not collect a command line in full", async () => {
+        const note =
+            "pid 42: exited or its pid was reused between pages; kept what earlier pages collected";
         vi.mocked(getHostEnvironment).mockResolvedValue({
             host_id: "hid-1",
             project_id: "p1",
@@ -105,7 +106,7 @@ describe("<EnvActivity>", () => {
             },
         });
         renderActivity();
-        expect(await screen.findByText("Command line cut to fit the collection page.")).toBeInTheDocument();
+        expect(await screen.findByText("Command line not collected in full.")).toBeInTheDocument();
         expect(screen.getByText(note)).toBeInTheDocument();
     });
 

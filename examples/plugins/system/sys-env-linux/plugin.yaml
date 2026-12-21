@@ -17,11 +17,11 @@ description: |
   Responses are paginated under the RPC frame limit: collect_env pages
   processes by after_pid and collect_env_files pages the file list by
   offset. Each page carries multiple items until its byte budget is
-  spent; a single oversized environment is truncated with the omitted
-  variable count. A process whose command line alone does not fit an
-  empty page has it cut (cmdline_truncated), or is skipped if even that
-  is not enough, and the page's errors say so; the next page carries on
-  after it. No variable names or values are redacted.
+  spent; an oversized environment file is truncated with the omitted
+  variable count. A process that does not fit a page is split across
+  pages: the page ends with a continuation, which the caller sends back
+  to get the rest, and the caller joins the chunks. No variable names
+  or values are redacted.
 
 runtime:
   type: wasm

@@ -74,8 +74,9 @@ func collectWith(tb testing.TB, a *envAgent) (*Snapshot, *storage.EnvSnapshot) {
 func TestCollectEnvironmentStopsAtProcessCap(t *testing.T) {
 	a := &envAgent{procs: envMaxProcesses + 500, perPage: envPageMaxItems, vars: 1, valueBytes: 1}
 	snap, _ := collectWith(t, a)
-	// The page cap (64 pages of 64) and the process cap (4096) meet.
-	if snap.ProcessCount != envMaxProcesses || !snap.Truncated || snap.FileCount != 1 || a.calls.Load() != envMaxPages+1 {
+	// Paging stops once 64 pages of 64 reach the process cap (4096).
+	if snap.ProcessCount != envMaxProcesses || !snap.Truncated || snap.FileCount != 1 ||
+		a.calls.Load() != envMaxProcesses/envPageMaxItems+1 {
 		t.Fatalf("%d processes, truncated %v, %d files, %d calls", snap.ProcessCount, snap.Truncated, snap.FileCount, a.calls.Load())
 	}
 	// A short collection is complete.

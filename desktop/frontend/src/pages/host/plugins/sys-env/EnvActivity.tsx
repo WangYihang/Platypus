@@ -140,8 +140,8 @@ function VariablesTable({
 
 const noteStyle = { marginTop: space[3], color: palette.warning, fontSize: 12 };
 
-// ProcessNotes says what the collector could not read or had to cut
-// for one process (#511).
+// ProcessNotes says what the collector could not read or collect in
+// full for one process (#511, #521); the snapshot's notes say why.
 function ProcessNotes({ proc }: { proc: HostEnvProcess }) {
     const omitted = proc.omitted_variables ? ` (${proc.omitted_variables} variables omitted)` : "";
     return (
@@ -150,11 +150,11 @@ function ProcessNotes({ proc }: { proc: HostEnvProcess }) {
                 <div style={noteStyle}>Environment unreadable: {proc.environment_error}</div>
             )}
             {proc.cmdline_truncated && (
-                <div style={noteStyle}>Command line cut to fit the collection page.</div>
+                <div style={noteStyle}>Command line not collected in full.</div>
             )}
             {proc.environment_truncated && (
                 <div style={noteStyle}>
-                    Environment truncated to fit the collection page{omitted}.
+                    Environment not collected in full{omitted}.
                 </div>
             )}
         </>

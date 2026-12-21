@@ -251,8 +251,8 @@ func TestCommandHistoryBounded(t *testing.T) {
 }
 
 // TestProcessSummaryKeepsCollectorCut: a command line the collector
-// cut to fit a page (#511) reads as truncated for every caller, REST
-// included, which gets whole command lines otherwise.
+// could not collect in full (#511, #521) reads as truncated for every
+// caller, REST included, which gets whole command lines otherwise.
 func TestProcessSummaryKeepsCollectorCut(t *testing.T) {
 	p := inventory.EnvProcess{PID: 2, Name: "sleep", Cmdline: []string{"sleep", "aaa"}, CmdlineTruncated: true}
 	for _, bounded := range []bool{false, true} {
