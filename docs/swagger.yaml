@@ -494,10 +494,17 @@ definitions:
     type: object
   github_com_WangYihang_Platypus_internal_operations.InventoryPolicyView:
     properties:
+      collect:
+        additionalProperties:
+          type: boolean
+        description: |-
+          Collect: whether each inventory kind is collected automatically
+          (#461), keyed by kind.
+        type: object
       collect_env:
         description: |-
-          CollectEnv / CollectHistory: whether the environment / command
-          history is collected automatically (#461).
+          CollectEnv / CollectHistory repeat Collect["environment"] /
+          Collect["command_history"] for older clients.
         type: boolean
       collect_history:
         type: boolean
@@ -800,10 +807,19 @@ definitions:
     type: object
   github_com_WangYihang_Platypus_internal_operations.SetInventoryPolicyRequest:
     properties:
+      collect:
+        additionalProperties:
+          type: boolean
+        description: |-
+          Collect switches automatic (connect-time and scheduled)
+          collection per inventory kind ("environment", "command_history",
+          ...); a kind omitted is on (#461).
+        type: object
       collect_env:
         description: |-
-          CollectEnv / CollectHistory switch automatic (connect-time and
-          scheduled) collection of each kind; omitted means on (#461).
+          CollectEnv / CollectHistory are the older spelling of
+          Collect["environment"] / Collect["command_history"], used when
+          Collect omits that kind.
         type: boolean
       collect_history:
         type: boolean

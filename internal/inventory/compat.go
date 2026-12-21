@@ -7,21 +7,6 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// PluginFor is the system plugin that collects kind on a host running
-// os (#462).
-func PluginFor(kind, os string) string {
-	if kind == storage.InventoryKindEnv {
-		return EnvPluginFor(os)
-	}
-	return HistoryPluginFor(os)
-}
-
-// collectorPlugins are every inventory collector, all OSes.
-var collectorPlugins = map[string]bool{
-	EnvPluginID: true, EnvPluginDarwinID: true, EnvPluginWindowsID: true,
-	HistoryPluginID: true, HistoryPluginDarwinID: true, HistoryPluginWindowsID: true,
-}
-
 // HeldBack returns, by plugin id, the inventory collector builds the
 // server holds back from agentID because the agent cannot run them
 // (#463), e.g. an agent built before host_fs_listdir_page existed.

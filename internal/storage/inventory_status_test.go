@@ -128,12 +128,12 @@ func TestInventoryPolicy_CollectSwitches(t *testing.T) {
 		t.Fatal("default policy must collect")
 	}
 	if err := db.InventoryPolicies().Put(ctx, &storage.InventoryPolicy{
-		ProjectID: proj.ID, Mode: storage.InventoryModeFull, UpdatedAtUnix: 1, SkipHistory: true,
+		ProjectID: proj.ID, Mode: storage.InventoryModeFull, UpdatedAtUnix: 1, Skip: map[string]bool{storage.InventoryKindHistory: true},
 	}); err != nil {
 		t.Fatal(err)
 	}
 	p, err := db.InventoryPolicies().Get(ctx, proj.ID, "")
-	if err != nil || p.SkipEnv || !p.SkipHistory {
+	if err != nil || p.Skip[storage.InventoryKindEnv] || !p.Skip[storage.InventoryKindHistory] {
 		t.Fatalf("round trip: %+v %v", p, err)
 	}
 	if !p.AutoCollects(storage.InventoryKindEnv) || p.AutoCollects(storage.InventoryKindHistory) {

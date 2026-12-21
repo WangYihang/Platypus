@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/authz"
@@ -386,10 +387,37 @@ type SetInventoryPolicyRequest struct {
 	// Inherit removes the row: a host falls back to its project's
 	// policy, a project to the default.
 	Inherit bool `json:"inherit,omitempty"`
-	// CollectEnv / CollectHistory switch automatic (connect-time and
-	// scheduled) collection of each kind; omitted means on (#461).
+	// Collect switches automatic (connect-time and scheduled)
+	// collection per inventory kind ("environment", "command_history",
+	// ...); a kind omitted is on (#461).
+	Collect map[string]bool `json:"collect,omitempty"`
+	// CollectEnv / CollectHistory are the older spelling of
+	// Collect["environment"] / Collect["command_history"], used when
+	// Collect omits that kind.
 	CollectEnv     *bool `json:"collect_env,omitempty"`
 	CollectHistory *bool `json:"collect_history,omitempty"`
+}
+
+// skipKinds is the policy's set of kinds not collected automatically,
+// or an error naming an unknown kind.
+func (r *SetInventoryPolicyRequest) skipKinds() (map[string]bool, error) {
+	legacy := map[string]*bool{storage.InventoryKindEnv: r.CollectEnv, storage.InventoryKindHistory: r.CollectHistory}
+	for kind := range r.Collect {
+		if !slices.Contains(inventory.Kinds, kind) {
+			return nil, Errorf(KindInvalidArgument, "collect: unknown inventory kind %q", kind)
+		}
+	}
+	skip := map[string]bool{}
+	for _, kind := range inventory.Kinds {
+		on, ok := r.Collect[kind]
+		if !ok {
+			on = boolOr(legacy[kind], true)
+		}
+		if !on {
+			skip[kind] = true
+		}
+	}
+	return skip, nil
 }
 
 // InventoryPolicyView is a policy as the API shows it.
@@ -404,8 +432,11 @@ type InventoryPolicyView struct {
 	UpdatedAtUnix         int64    `json:"updated_at_unix,omitempty"`
 	UpdatedBy             string   `json:"updated_by,omitempty"`
 	DefaultRedactPatterns []string `json:"default_redact_patterns"`
-	// CollectEnv / CollectHistory: whether the environment / command
-	// history is collected automatically (#461).
+	// Collect: whether each inventory kind is collected automatically
+	// (#461), keyed by kind.
+	Collect map[string]bool `json:"collect"`
+	// CollectEnv / CollectHistory repeat Collect["environment"] /
+	// Collect["command_history"] for older clients.
 	CollectEnv     bool `json:"collect_env"`
 	CollectHistory bool `json:"collect_history"`
 }
@@ -434,7 +465,6 @@ func (s *Service) policyView(ctx context.Context, projectID, hostID string) (*In
 	v := &InventoryPolicyView{
 		ProjectID: projectID, HostID: hostID, Mode: storage.InventoryModeFull,
 		RedactPatterns: []string{}, DefaultRedactPatterns: inventory.DefaultRedactPatterns,
-		CollectEnv: true, CollectHistory: true,
 	}
 	own, err := s.db.InventoryPolicies().Get(ctx, projectID, hostID)
 	if err != nil && !errors.Is(err, storage.ErrNotFound) {
@@ -451,11 +481,15 @@ func (s *Service) policyView(ctx context.Context, projectID, hostID string) (*In
 	}
 	if p != nil {
 		v.Mode, v.UpdatedAtUnix, v.UpdatedBy = p.Mode, p.UpdatedAtUnix, p.UpdatedBy
-		v.CollectEnv, v.CollectHistory = !p.SkipEnv, !p.SkipHistory
 		if p.RedactPatterns != nil {
 			v.RedactPatterns = p.RedactPatterns
 		}
 	}
+	v.Collect = make(map[string]bool, len(inventory.Kinds))
+	for _, kind := range inventory.Kinds {
+		v.Collect[kind] = p == nil || !p.Skip[kind]
+	}
+	v.CollectEnv, v.CollectHistory = v.Collect[storage.InventoryKindEnv], v.Collect[storage.InventoryKindHistory]
 	return v, nil
 }
 
@@ -482,12 +516,15 @@ func (s *Service) setInventoryPolicy(ctx context.Context, c *Call, req *SetInven
 	if err := inventory.ValidatePatterns(req.RedactPatterns); err != nil {
 		return nil, Errorf(KindInvalidArgument, "%s", err.Error())
 	}
+	skip, err := req.skipKinds()
+	if err != nil {
+		return nil, err
+	}
 	c.setMeta("mode", req.Mode)
 	c.setMeta("redact_patterns", len(req.RedactPatterns))
-	err := s.db.InventoryPolicies().Put(ctx, &storage.InventoryPolicy{
+	err = s.db.InventoryPolicies().Put(ctx, &storage.InventoryPolicy{
 		ProjectID: pid, HostID: hid, Mode: req.Mode, RedactPatterns: req.RedactPatterns,
-		UpdatedAtUnix: time.Now().UTC().Unix(), UpdatedBy: c.Caller.Username,
-		SkipEnv: !boolOr(req.CollectEnv, true), SkipHistory: !boolOr(req.CollectHistory, true),
+		UpdatedAtUnix: time.Now().UTC().Unix(), UpdatedBy: c.Caller.Username, Skip: skip,
 	})
 	if err != nil {
 		return nil, &Error{Kind: KindInternal, Msg: "save inventory policy", Err: err}

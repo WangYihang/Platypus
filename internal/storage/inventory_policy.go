@@ -40,16 +40,15 @@ type InventoryPolicy struct {
 	RedactPatterns []string
 	UpdatedAtUnix  int64
 	UpdatedBy      string
-	// SkipEnv / SkipHistory turn off automatic (connect-time and
-	// scheduled) collection of that kind (#461). The zero value
-	// collects; a manual refresh ignores them.
-	SkipEnv     bool
-	SkipHistory bool
+	// Skip holds the kinds whose automatic (connect-time and
+	// scheduled) collection is off (#461). A kind not in it collects;
+	// a manual refresh ignores it. Only kinds in InventoryPolicyKinds
+	// are stored.
+	Skip map[string]bool
 }
 
-// AutoCollects reports whether automatic collection of kind
-// (InventoryKindEnv or InventoryKindHistory) is allowed by p; a nil
-// policy is the default and allows it.
+// AutoCollects reports whether automatic collection of kind is allowed
+// by p; a nil policy is the default and allows it.
 func (p *InventoryPolicy) AutoCollects(kind string) bool {
 	if p == nil {
 		return true
@@ -57,10 +56,57 @@ func (p *InventoryPolicy) AutoCollects(kind string) bool {
 	if p.Mode == InventoryModeDisabled {
 		return false
 	}
-	if kind == InventoryKindEnv {
-		return !p.SkipEnv
+	return !p.Skip[kind]
+}
+
+// inventoryPolicyColumns maps each inventory kind to its
+// inventory_policies switch column (1 collects automatically, 0 does
+// not). A new kind adds its column in a migration (INTEGER NOT NULL
+// DEFAULT 1) and an entry here. One column per kind, rather than a
+// list of switched-off kinds in one column, keeps rows written by an
+// older server in a cluster valid: its upsert sets only the columns
+// it knows and leaves a newer kind's switch as it was.
+var inventoryPolicyColumns = []struct{ kind, column string }{
+	{InventoryKindEnv, "collect_env"},
+	{InventoryKindHistory, "collect_history"},
+}
+
+// InventoryPolicyKinds lists the kinds the policy has a switch for.
+func InventoryPolicyKinds() []string {
+	out := make([]string, len(inventoryPolicyColumns))
+	for i, c := range inventoryPolicyColumns {
+		out[i] = c.kind
 	}
-	return !p.SkipHistory
+	return out
+}
+
+// Policy statements, built once from inventoryPolicyColumns (constant
+// column names; every value is a bound parameter).
+var inventoryPolicyGetSQL, inventoryPolicyPutSQL = buildInventoryPolicySQL()
+
+func buildInventoryPolicySQL() (get, put string) {
+	cols := make([]string, len(inventoryPolicyColumns))
+	sets := make([]string, len(inventoryPolicyColumns))
+	for i, c := range inventoryPolicyColumns {
+		cols[i] = c.column
+		sets[i] = fmt.Sprintf(",\n\t\t\t%s = excluded.%s", c.column, c.column)
+	}
+	get = `
+		SELECT project_id, host_id, mode, redact_patterns, updated_at_unix, updated_by,
+		       ` + strings.Join(cols, ", ") + `
+		  FROM inventory_policies
+		 WHERE project_id = ? AND host_id = ?`
+	put = `
+		INSERT INTO inventory_policies (
+			project_id, host_id, mode, redact_patterns, updated_at_unix, updated_by,
+			` + strings.Join(cols, ", ") + `
+		) VALUES (?, ?, ?, ?, ?, ?` + strings.Repeat(", ?", len(cols)) + `)
+		ON CONFLICT(project_id, host_id) DO UPDATE SET
+			mode            = excluded.mode,
+			redact_patterns = excluded.redact_patterns,
+			updated_at_unix = excluded.updated_at_unix,
+			updated_by      = excluded.updated_by` + strings.Join(sets, "")
+	return get, put
 }
 
 // InventoryPolicies returns the repo handle.
@@ -88,16 +134,15 @@ func splitPatterns(s string) []string {
 // project's own. ErrNotFound when none was set.
 func (r *InventoryPolicyRepo) Get(ctx context.Context, projectID, hostID string) (*InventoryPolicy, error) {
 	var (
-		p         InventoryPolicy
-		patterns  string
-		env, hist int
+		p        InventoryPolicy
+		patterns string
+		collect  = make([]int, len(inventoryPolicyColumns))
 	)
-	err := r.db.QueryRowContext(ctx, `
-		SELECT project_id, host_id, mode, redact_patterns, updated_at_unix, updated_by,
-		       collect_env, collect_history
-		  FROM inventory_policies
-		 WHERE project_id = ? AND host_id = ?`, projectID, hostID).
-		Scan(&p.ProjectID, &p.HostID, &p.Mode, &patterns, &p.UpdatedAtUnix, &p.UpdatedBy, &env, &hist)
+	dest := []any{&p.ProjectID, &p.HostID, &p.Mode, &patterns, &p.UpdatedAtUnix, &p.UpdatedBy}
+	for i := range collect {
+		dest = append(dest, &collect[i])
+	}
+	err := r.db.QueryRowContext(ctx, inventoryPolicyGetSQL, projectID, hostID).Scan(dest...)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -105,7 +150,14 @@ func (r *InventoryPolicyRepo) Get(ctx context.Context, projectID, hostID string)
 		return nil, fmt.Errorf("inventory_policies: get: %w", err)
 	}
 	p.RedactPatterns = splitPatterns(patterns)
-	p.SkipEnv, p.SkipHistory = env == 0, hist == 0
+	for i, c := range inventoryPolicyColumns {
+		if collect[i] == 0 {
+			if p.Skip == nil {
+				p.Skip = map[string]bool{}
+			}
+			p.Skip[c.kind] = true
+		}
+	}
 	return &p, nil
 }
 
@@ -133,20 +185,11 @@ func (r *InventoryPolicyRepo) Put(ctx context.Context, p *InventoryPolicy) error
 	if !ValidInventoryMode(p.Mode) {
 		return fmt.Errorf("inventory_policies: invalid mode %q", p.Mode)
 	}
-	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO inventory_policies (
-			project_id, host_id, mode, redact_patterns, updated_at_unix, updated_by,
-			collect_env, collect_history
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT(project_id, host_id) DO UPDATE SET
-			mode            = excluded.mode,
-			redact_patterns = excluded.redact_patterns,
-			updated_at_unix = excluded.updated_at_unix,
-			updated_by      = excluded.updated_by,
-			collect_env     = excluded.collect_env,
-			collect_history = excluded.collect_history`,
-		p.ProjectID, p.HostID, p.Mode, joinPatterns(p.RedactPatterns), p.UpdatedAtUnix, p.UpdatedBy,
-		boolInt(!p.SkipEnv), boolInt(!p.SkipHistory))
+	args := []any{p.ProjectID, p.HostID, p.Mode, joinPatterns(p.RedactPatterns), p.UpdatedAtUnix, p.UpdatedBy}
+	for _, c := range inventoryPolicyColumns {
+		args = append(args, boolInt(!p.Skip[c.kind]))
+	}
+	_, err := r.db.ExecContext(ctx, inventoryPolicyPutSQL, args...)
 	if err != nil {
 		return fmt.Errorf("inventory_policies: put: %w", err)
 	}

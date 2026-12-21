@@ -1,174 +1,45 @@
 package storage
 
 import (
-	"bytes"
-	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"database/sql"
-	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
 	"strings"
 
 	"github.com/google/uuid"
 )
 
-// EnvSnapshot is the latest environment inventory collected for a host.
-// Payload is the opaque JSON snapshot produced by the server from the
-// sys-env-linux plugin's paginated pages; the repo stores it
-// compressed and hands it back as plain JSON.
-type EnvSnapshot struct {
-	HostID          string
-	ProjectID       string
-	CollectedAtUnix int64
-	UpdatedAtUnix   int64
-	Payload         []byte
-	// ContentHash identifies the snapshot's content without its
-	// collection time. When Save finds the stored row has the same
-	// hash it only refreshes the timestamps. Empty disables that.
-	ContentHash string
-	// Unchanged is set by Save when the content matched the stored
-	// row and the payload was not rewritten.
-	Unchanged bool
-}
-
-// Payload encodings of host_env_snapshots.payload.
-const (
-	envEncodingPlain = ""
-	envEncodingGzip  = "gzip+base64"
-	// envCompressMin: smaller payloads are stored as they are.
-	envCompressMin = 512
-)
+// EnvSnapshot is the latest environment inventory collected for a
+// host, from the sys-env-* plugins' paginated pages.
+type EnvSnapshot = HostSnapshot
 
 func (db *DB) EnvSnapshots() *EnvSnapshotRepo {
-	return &EnvSnapshotRepo{db: db.DB, formatReady: db.FormatReady}
+	formatReady := db.FormatReady
+	return &EnvSnapshotRepo{store: snapshotStore{
+		db: db.DB, table: "host_env_snapshots",
+		// Compressed payloads came after the table (#484): wait until
+		// every server sharing the database reads them.
+		gzipReady: func(ctx context.Context) bool { return formatReady(ctx, FormatEnvGzip) },
+	}}
 }
 
+// EnvSnapshotRepo stores host_env_snapshots rows.
 type EnvSnapshotRepo struct {
-	db          *sql.DB
-	formatReady FormatGate
+	store snapshotStore
 }
 
-// encodeEnvPayload stores raw compressed when it is large enough and
-// compress is set: every server sharing the database reads the
-// compressed format (#484). Otherwise it is stored as plain JSON.
-func encodeEnvPayload(raw []byte, compress bool) (string, string, error) {
-	if !compress || len(raw) < envCompressMin {
-		return string(raw), envEncodingPlain, nil
-	}
-	var buf bytes.Buffer
-	zw := gzip.NewWriter(&buf)
-	if _, err := zw.Write(raw); err != nil {
-		return "", "", err
-	}
-	if err := zw.Close(); err != nil {
-		return "", "", err
-	}
-	return base64.StdEncoding.EncodeToString(buf.Bytes()), envEncodingGzip, nil
-}
-
-// decodeEnvPayload reverses encodeEnvPayload. A row whose payload does
-// not decode as its encoding says is returned as stored: an older
-// server may have rewritten the payload in plain JSON without knowing
-// the encoding column.
-func decodeEnvPayload(stored, encoding string) []byte {
-	if encoding != envEncodingGzip {
-		return []byte(stored)
-	}
-	gz, err := base64.StdEncoding.DecodeString(stored)
-	if err != nil {
-		return []byte(stored)
-	}
-	zr, err := gzip.NewReader(bytes.NewReader(gz))
-	if err != nil {
-		return []byte(stored)
-	}
-	defer func() { _ = zr.Close() }()
-	raw, err := io.ReadAll(zr)
-	if err != nil {
-		return []byte(stored)
-	}
-	return raw
-}
-
-// Save replaces the host's environment snapshot. One row per host keeps
-// the table bounded across reconnects. A snapshot whose ContentHash
-// matches the stored row only refreshes the row's timestamps.
+// Save replaces the host's environment snapshot; see snapshotStore.save.
 func (r *EnvSnapshotRepo) Save(ctx context.Context, snapshot *EnvSnapshot) error {
-	if snapshot == nil {
-		return errors.New("host_env_snapshots: Save with nil snapshot")
-	}
-	if snapshot.HostID == "" || snapshot.ProjectID == "" {
-		return errors.New("host_env_snapshots: host_id + project_id required")
-	}
-	snapshot.Unchanged = false
-	if snapshot.ContentHash != "" {
-		res, err := r.db.ExecContext(ctx, `
-			UPDATE host_env_snapshots
-			   SET collected_at_unix = ?, updated_at_unix = ?
-			 WHERE host_id = ? AND project_id = ? AND content_hash = ?`,
-			snapshot.CollectedAtUnix, snapshot.UpdatedAtUnix,
-			snapshot.HostID, snapshot.ProjectID, snapshot.ContentHash)
-		if err != nil {
-			return fmt.Errorf("host_env_snapshots: touch: %w", err)
-		}
-		if n, _ := res.RowsAffected(); n == 1 {
-			snapshot.Unchanged = true
-			return nil
-		}
-	}
-	compress := len(snapshot.Payload) >= envCompressMin && r.formatReady(ctx, FormatEnvGzip)
-	payload, encoding, err := encodeEnvPayload(snapshot.Payload, compress)
-	if err != nil {
-		return fmt.Errorf("host_env_snapshots: compress: %w", err)
-	}
-	_, err = r.db.ExecContext(ctx, `
-		INSERT INTO host_env_snapshots (
-			host_id, project_id, collected_at_unix, updated_at_unix, payload,
-			payload_encoding, content_hash, raw_bytes
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT(host_id) DO UPDATE SET
-			project_id        = excluded.project_id,
-			collected_at_unix = excluded.collected_at_unix,
-			updated_at_unix   = excluded.updated_at_unix,
-			payload           = excluded.payload,
-			payload_encoding  = excluded.payload_encoding,
-			content_hash      = excluded.content_hash,
-			raw_bytes         = excluded.raw_bytes`,
-		snapshot.HostID, snapshot.ProjectID, snapshot.CollectedAtUnix,
-		snapshot.UpdatedAtUnix, payload, encoding, snapshot.ContentHash, len(snapshot.Payload),
-	)
-	if err != nil {
-		return fmt.Errorf("host_env_snapshots: save: %w", err)
-	}
-	return nil
+	return r.store.save(ctx, snapshot)
 }
 
 // Get returns the host's latest environment snapshot, or ErrNotFound
 // when the host has never been collected.
 func (r *EnvSnapshotRepo) Get(ctx context.Context, hostID string) (*EnvSnapshot, error) {
-	var (
-		s                 EnvSnapshot
-		payload, encoding string
-	)
-	err := r.db.QueryRowContext(ctx, `
-		SELECT host_id, project_id, collected_at_unix, updated_at_unix, payload,
-		       payload_encoding, content_hash
-		  FROM host_env_snapshots
-		 WHERE host_id = ?`, hostID).
-		Scan(&s.HostID, &s.ProjectID, &s.CollectedAtUnix, &s.UpdatedAtUnix, &payload,
-			&encoding, &s.ContentHash)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, ErrNotFound
-	}
-	if err != nil {
-		return nil, fmt.Errorf("host_env_snapshots: get: %w", err)
-	}
-	s.Payload = decodeEnvPayload(payload, encoding)
-	return &s, nil
+	return r.store.get(ctx, hostID)
 }
 
 // InventoryUsage is what the inventory tables hold, for metrics.

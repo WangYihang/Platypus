@@ -81,7 +81,7 @@ func TestSchedulerSweep(t *testing.T) {
 	now = now.Add(27 * time.Hour)
 	// History collection switched off for the project.
 	if err := db.InventoryPolicies().Put(ctx, &storage.InventoryPolicy{
-		ProjectID: host.ProjectID, Mode: storage.InventoryModeFull, UpdatedAtUnix: 1, SkipHistory: true,
+		ProjectID: host.ProjectID, Mode: storage.InventoryModeFull, UpdatedAtUnix: 1, Skip: map[string]bool{storage.InventoryKindHistory: true},
 	}); err != nil {
 		t.Fatal(err)
 	}

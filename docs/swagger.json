@@ -4577,8 +4577,15 @@
         "github_com_WangYihang_Platypus_internal_operations.InventoryPolicyView": {
             "type": "object",
             "properties": {
+                "collect": {
+                    "description": "Collect: whether each inventory kind is collected automatically\n(#461), keyed by kind.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "boolean"
+                    }
+                },
                 "collect_env": {
-                    "description": "CollectEnv / CollectHistory: whether the environment / command\nhistory is collected automatically (#461).",
+                    "description": "CollectEnv / CollectHistory repeat Collect[\"environment\"] /\nCollect[\"command_history\"] for older clients.",
                     "type": "boolean"
                 },
                 "collect_history": {
@@ -4962,8 +4969,15 @@
         "github_com_WangYihang_Platypus_internal_operations.SetInventoryPolicyRequest": {
             "type": "object",
             "properties": {
+                "collect": {
+                    "description": "Collect switches automatic (connect-time and scheduled)\ncollection per inventory kind (\"environment\", \"command_history\",\n...); a kind omitted is on (#461).",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "boolean"
+                    }
+                },
                 "collect_env": {
-                    "description": "CollectEnv / CollectHistory switch automatic (connect-time and\nscheduled) collection of each kind; omitted means on (#461).",
+                    "description": "CollectEnv / CollectHistory are the older spelling of\nCollect[\"environment\"] / Collect[\"command_history\"], used when\nCollect omits that kind.",
                     "type": "boolean"
                 },
                 "collect_history": {

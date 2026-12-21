@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import Card from "../../components/Card";
 import { palette, space } from "../../layout/theme";
 import {
+    InventoryKind,
     InventoryPolicy,
     InventoryPolicyMode,
     getInventoryPolicy,
@@ -32,6 +33,29 @@ const MODES: Array<{ value: InventoryPolicyMode; label: string; note: string }> 
         note: "Stop collecting environment and command history. Data already stored stays readable.",
     },
 ];
+
+// COLLECT_KINDS are the inventory kinds with an automatic collection
+// switch, in display order. A new kind adds a row here.
+const COLLECT_KINDS: Array<{ kind: InventoryKind; label: string }> = [
+    { kind: "environment", label: "Environment" },
+    { kind: "command_history", label: "Command history" },
+];
+
+type CollectSwitches = Record<InventoryKind, boolean>;
+
+// collectSwitches reads the policy's switches; older servers send
+// only collect_env / collect_history, and a kind missing is on.
+function collectSwitches(policy?: InventoryPolicy): CollectSwitches {
+    const legacy: Partial<CollectSwitches> = {
+        environment: policy?.collect_env,
+        command_history: policy?.collect_history,
+    };
+    const out = {} as CollectSwitches;
+    for (const { kind } of COLLECT_KINDS) {
+        out[kind] = policy?.collect?.[kind] ?? legacy[kind] ?? true;
+    }
+    return out;
+}
 
 function parsePatterns(text: string): string[] {
     return text
@@ -76,8 +100,7 @@ function initialForm(policy?: InventoryPolicy) {
     return {
         mode: policy?.mode ?? "full",
         patterns: (policy?.redact_patterns ?? []).join("\n"),
-        collectEnv: policy?.collect_env ?? true,
-        collectHistory: policy?.collect_history ?? true,
+        collect: collectSwitches(policy),
     };
 }
 
@@ -91,8 +114,7 @@ function PolicyForm({ projectID, policy }: { projectID: string; policy?: Invento
     const initial = initialForm(policy);
     const [mode, setMode] = useState<InventoryPolicyMode>(initial.mode);
     const [patterns, setPatterns] = useState(initial.patterns);
-    const [collectEnv, setCollectEnv] = useState(initial.collectEnv);
-    const [collectHistory, setCollectHistory] = useState(initial.collectHistory);
+    const [collect, setCollect] = useState(initial.collect);
     const [saving, setSaving] = useState(false);
 
     const save = async () => {
@@ -101,8 +123,9 @@ function PolicyForm({ projectID, policy }: { projectID: string; policy?: Invento
             const next = await setInventoryPolicy(projectID, {
                 mode,
                 redact_patterns: parsePatterns(patterns),
-                collect_env: collectEnv,
-                collect_history: collectHistory,
+                collect,
+                collect_env: collect.environment,
+                collect_history: collect.command_history,
             });
             queryClient.setQueryData(["inventoryPolicy", projectID], next);
             toast.success("Inventory policy saved");
@@ -180,11 +203,9 @@ function PolicyForm({ projectID, policy }: { projectID: string; policy?: Invento
                 )}
                 {mode !== "disabled" && (
                     <CollectToggles
-                        env={collectEnv}
-                        history={collectHistory}
+                        value={collect}
                         disabled={locked}
-                        onEnv={setCollectEnv}
-                        onHistory={setCollectHistory}
+                        onChange={(kind, on) => setCollect((c) => ({ ...c, [kind]: on }))}
                     />
                 )}
                 <div style={{ display: "flex", justifyContent: "flex-end" }}>
@@ -228,17 +249,13 @@ function CollectToggle({
 }
 
 function CollectToggles({
-    env,
-    history,
+    value,
     disabled,
-    onEnv,
-    onHistory,
+    onChange,
 }: {
-    env: boolean;
-    history: boolean;
+    value: CollectSwitches;
     disabled: boolean;
-    onEnv: (v: boolean) => void;
-    onHistory: (v: boolean) => void;
+    onChange: (kind: InventoryKind, on: boolean) => void;
 }) {
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: space[1], fontSize: 12 }}>
@@ -246,8 +263,15 @@ function CollectToggles({
                 Collect automatically, when an agent connects and on the server&apos;s schedule.
                 &ldquo;Collect now&rdquo; on a host works either way.
             </span>
-            <CollectToggle label="Environment" checked={env} disabled={disabled} onChange={onEnv} />
-            <CollectToggle label="Command history" checked={history} disabled={disabled} onChange={onHistory} />
+            {COLLECT_KINDS.map(({ kind, label }) => (
+                <CollectToggle
+                    key={kind}
+                    label={label}
+                    checked={value[kind]}
+                    disabled={disabled}
+                    onChange={(on) => onChange(kind, on)}
+                />
+            ))}
         </div>
     );
 }

@@ -43,29 +43,30 @@ const (
 	HistoryPluginWindowsID = "com.platypus.sys-command-history-windows"
 )
 
-// EnvPluginFor is the environment collector for a host OS; an unknown
-// or empty OS gets the Linux one.
-func EnvPluginFor(os string) string {
-	switch os {
-	case "darwin":
-		return EnvPluginDarwinID
-	case "windows":
-		return EnvPluginWindowsID
+// envPlugins and historyPlugins map a host OS to its collector; ""
+// is any other or unknown OS, which gets the Linux one.
+var (
+	envPlugins = map[string]string{
+		"": EnvPluginID, "darwin": EnvPluginDarwinID, "windows": EnvPluginWindowsID,
 	}
-	return EnvPluginID
+	historyPlugins = map[string]string{
+		"": HistoryPluginID, "darwin": HistoryPluginDarwinID, "windows": HistoryPluginWindowsID,
+	}
+)
+
+// pluginForOS picks os's entry of plugins, else the "" entry.
+func pluginForOS(plugins map[string]string, os string) string {
+	if id, ok := plugins[os]; ok {
+		return id
+	}
+	return plugins[""]
 }
 
-// HistoryPluginFor is the command history collector for a host OS; an
-// unknown or empty OS gets the Linux one.
-func HistoryPluginFor(os string) string {
-	switch os {
-	case "darwin":
-		return HistoryPluginDarwinID
-	case "windows":
-		return HistoryPluginWindowsID
-	}
-	return HistoryPluginID
-}
+// EnvPluginFor is the environment collector for a host OS.
+func EnvPluginFor(os string) string { return pluginForOS(envPlugins, os) }
+
+// HistoryPluginFor is the command history collector for a host OS.
+func HistoryPluginFor(os string) string { return pluginForOS(historyPlugins, os) }
 
 const (
 	pluginCallTimeoutMS = 30_000

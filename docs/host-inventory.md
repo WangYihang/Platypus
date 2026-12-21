@@ -234,8 +234,11 @@ per consecutive failure up to the interval; an agent that went offline
 is not counted as a failure.
 
 A policy can turn automatic collection (on connect and scheduled) off
-per kind: `"collect_env": false` or `"collect_history": false` in the
-policy body (both default to `true`). *Collect now* still works; mode
+per kind, with the `collect` map in the policy body, keyed by kind:
+`"collect": {"environment": true, "command_history": false}`. A kind
+left out is on; an unknown kind is refused. The older
+`"collect_env"` / `"collect_history"` fields still work and are used
+when `collect` leaves that kind out. *Collect now* still works; mode
 `disabled` still stops every collection.
 
 `GET /api/v1/projects/{pid}/hosts/{hid}/inventory/status`
@@ -274,7 +277,7 @@ the refusal once per plugin version. For such a host:
 | *Collect now* answers `409` "... is held back from this agent" | The agent is too old for the collector: upgrade it ([Older agents](#older-agents)). |
 | `409` with `plugin_not_installed` or `plugin_disabled` | Not a Linux host, or the collector was disabled or removed on the host's Plugins tab. |
 | `409` "inventory collection is disabled by policy" | The project's or host's policy mode is `disabled` ([Policy](#policy)). |
-| Only *Collect now* collects | The policy sets `collect_env` or `collect_history` to `false` ([Scheduled collection](#scheduled-collection)). |
+| Only *Collect now* collects | The policy's `collect` map sets that kind to `false` ([Scheduled collection](#scheduled-collection)). |
 | `404` "agent not connected" | The agent is offline; stored data stays readable. |
 | Few processes or files, or a user's history missing | The agent does not run as root, or the files are outside the collectors' scope ([Requirements](#requirements)); for history, *Not collected* in the status lists the homes and files it could not read. |
 | The snapshot says truncated | A limit above was reached, or a process changed while it was being collected over several pages and is incomplete (the snapshot's errors name it); the processes after it are still collected. Collect again to get it in full. |

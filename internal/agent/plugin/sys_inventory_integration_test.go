@@ -35,8 +35,19 @@ func installStagedInventoryPlugin(
 // examples/plugins/system/<crate> (wasm32 release build, honouring
 // CARGO_TARGET_DIR) with its source manifest, so a change is tested
 // before it is staged. Skipped when that build is absent, like
-// sourceSysFilesRead; `task test -- go` builds it first.
+// sourceSysFilesRead; `task test -- go` builds it first. It grants
+// fs.read only; see installSourceInventoryPluginCaps.
 func installSourceInventoryPlugin(t *testing.T, crate, pluginID, entry string) *plugin.Registry {
+	t.Helper()
+	return installSourceInventoryPluginCaps(t, crate, pluginID, entry, []plugin.CapabilityID{"fs.read"})
+}
+
+// installSourceInventoryPluginCaps is installSourceInventoryPlugin
+// granting caps, e.g. fs.read and exec for a collector that runs a
+// command (#444).
+func installSourceInventoryPluginCaps(
+	t *testing.T, crate, pluginID, entry string, caps []plugin.CapabilityID,
+) *plugin.Registry {
 	t.Helper()
 	src := filepath.Join("..", "..", "..", "examples", "plugins", "system", crate)
 	targetDir := filepath.Join(src, "target")
@@ -55,8 +66,7 @@ func installSourceInventoryPlugin(t *testing.T, crate, pluginID, entry string) *
 	if m == nil {
 		t.Fatal("no version in plugin.yaml")
 	}
-	return installInventoryPluginBytes(t, pluginID, string(m[1]), entry, wasm, manifest,
-		[]plugin.CapabilityID{"fs.read"})
+	return installInventoryPluginBytes(t, pluginID, string(m[1]), entry, wasm, manifest, caps)
 }
 
 func installInventoryPluginBytes(

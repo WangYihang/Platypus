@@ -1,0 +1,108 @@
+package inventory
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/storage"
+)
+
+// KindSpec is one inventory kind: what collects it and how. The
+// connect-time collection, the scheduler, the collection status and
+// the plugin hold-back checks all walk the registry, so adding a kind
+// takes:
+//
+//   - a storage.InventoryKind* constant;
+//   - its policy switch: a collect_<kind> column in inventory_policies
+//     (migration) and an entry in storage's inventoryPolicyColumns;
+//   - an entry in registry below.
+type KindSpec struct {
+	// Kind is the storage.InventoryKind* name, as stored in
+	// host_inventory_status and keyed in the policy.
+	Kind string
+	// Plugins maps a host OS (storage.Host.OS) to the system plugin
+	// that collects the kind there; the "" entry is used for any other
+	// or unknown OS.
+	Plugins map[string]string
+	// Collect runs one collection on host and returns the collector's
+	// warnings, which are kept in the kind's status.
+	Collect func(ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host) ([]string, error)
+}
+
+// registry lists the inventory kinds in collection order.
+var registry = []KindSpec{
+	{
+		Kind:    storage.InventoryKindEnv,
+		Plugins: envPlugins,
+		Collect: func(ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host) ([]string, error) {
+			// The snapshot carries its own notes (Snapshot.Errors).
+			_, err := CollectEnvironment(ctx, svc, db, host)
+			return nil, err
+		},
+	},
+	{
+		Kind:    storage.InventoryKindHistory,
+		Plugins: historyPlugins,
+		Collect: func(ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host) ([]string, error) {
+			res, err := CollectCommandHistoryResult(ctx, svc, db, host)
+			return res.Warnings, err
+		},
+	},
+}
+
+// Kinds lists the inventory kinds in collection order.
+var Kinds = kindNames()
+
+func kindNames() []string {
+	out := make([]string, len(registry))
+	for i, k := range registry {
+		out[i] = k.Kind
+	}
+	return out
+}
+
+// kindSpec returns kind's registry entry, nil for an unknown kind.
+func kindSpec(kind string) *KindSpec {
+	for i := range registry {
+		if registry[i].Kind == kind {
+			return &registry[i]
+		}
+	}
+	return nil
+}
+
+// PluginFor is the system plugin that collects kind on a host running
+// os (#462); "" for an unknown kind.
+func PluginFor(kind, os string) string {
+	k := kindSpec(kind)
+	if k == nil {
+		return ""
+	}
+	return pluginForOS(k.Plugins, os)
+}
+
+// collectorPlugins are every inventory collector, all kinds and OSes.
+var collectorPlugins = func() map[string]bool {
+	out := map[string]bool{}
+	for _, k := range registry {
+		for _, id := range k.Plugins {
+			out[id] = true
+		}
+	}
+	return out
+}()
+
+// Refresh collects one kind and records the attempt, with the
+// collector's warnings, in host_inventory_status (#461, #512).
+func Refresh(
+	ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host, kind, trigger string,
+) error {
+	k := kindSpec(kind)
+	if k == nil {
+		return fmt.Errorf("unknown inventory kind %q", kind)
+	}
+	warnings, err := k.Collect(ctx, svc, db, host)
+	recordAttempt(db, host, kind, trigger, err, warnings)
+	return err
+}

@@ -11,9 +11,6 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Kinds lists the inventory kinds in collection order.
-var Kinds = []string{storage.InventoryKindEnv, storage.InventoryKindHistory}
-
 // retryBase is the first retry delay after a failed collection; it
 // doubles per consecutive failure up to the schedule interval.
 const retryBase = 5 * time.Minute
@@ -38,19 +35,6 @@ func RefreshCommandHistory(
 	res, err := CollectCommandHistoryResult(ctx, svc, db, host)
 	recordAttempt(db, host, storage.InventoryKindHistory, trigger, err, res.Warnings)
 	return res, err
-}
-
-// Refresh collects one kind; see RefreshEnvironment and
-// RefreshCommandHistory.
-func Refresh(
-	ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host, kind, trigger string,
-) error {
-	if kind == storage.InventoryKindEnv {
-		_, err := RefreshEnvironment(ctx, svc, db, host, trigger)
-		return err
-	}
-	_, err := RefreshCommandHistory(ctx, svc, db, host, trigger)
-	return err
 }
 
 // Offline reports whether err means the agent was not reachable, which

@@ -68,6 +68,12 @@ const (
 	// truncated flags; a plugin that merely sets a limit as a hint
 	// need not require it.
 	FeatureExecMaxOutput = "exec_max_output"
+	// FeatureFSStatOwner: host_fs_stat and the host_fs_listdir(_page)
+	// entries carry the owner's numeric "uid" and "gid" on unix agents
+	// (#444). An agent without it, or on Windows, omits both fields,
+	// so a plugin reports the owner as unknown rather than requiring
+	// this flag.
+	FeatureFSStatOwner = "fs_stat_owner"
 )
 
 // Advertisement is what an agent reports about its plugin runtime: the

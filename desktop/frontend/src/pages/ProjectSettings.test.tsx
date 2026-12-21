@@ -129,6 +129,7 @@ describe("<ProjectSettings>", () => {
             expect(setInventoryPolicy).toHaveBeenCalledWith("p1", {
                 mode: "masked",
                 redact_patterns: ["DB_*"],
+                collect: { environment: true, command_history: true },
                 collect_env: true,
                 collect_history: true,
             }),
@@ -149,10 +150,24 @@ describe("<ProjectSettings>", () => {
             expect(setInventoryPolicy).toHaveBeenCalledWith("p1", {
                 mode: "full",
                 redact_patterns: [],
+                collect: { environment: true, command_history: false },
                 collect_env: true,
                 collect_history: false,
             }),
         );
+    });
+
+    it("reads the per-kind collection switches", async () => {
+        vi.mocked(getInventoryPolicy).mockResolvedValueOnce({
+            ...basePolicy,
+            collect: { environment: true, command_history: false },
+        });
+        renderInRouter(<ProjectSettings />);
+        const toggle = () =>
+            screen.getByRole("checkbox", { name: /collect command history automatically/i });
+        await waitFor(() => expect(toggle()).not.toBeDisabled());
+        expect(toggle()).not.toBeChecked();
+        expect(screen.getByRole("checkbox", { name: /collect environment automatically/i })).toBeChecked();
     });
 
     it("names the missing permission when saving is refused", async () => {

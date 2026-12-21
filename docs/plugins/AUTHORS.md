@@ -111,7 +111,7 @@ manifest (and operator confirmation at install time):
 | `host_fs_read`                  | `fs.read`   | Read a file under a manifest-allowlisted path     |
 | `host_fs_listdir_page`          | `fs.read`   | One page of a directory listing (see below)        |
 | `host_fs_listdir`               | `fs.read`   | Legacy: first page only, as a bare array           |
-| `host_fs_stat`                  | `fs.read`   | Stat a path under the same allowlist               |
+| `host_fs_stat`                  | `fs.read`   | Stat a path under the same allowlist (owner `uid`/`gid` on unix, see [COLLECTORS.md](COLLECTORS.md#file-owners)) |
 | `host_fs_readlink`              | `fs.read`   | Read a symlink's target without following it (see below) |
 | `host_exec`                     | `exec`      | Run a command from the manifest's exact-path list  |
 | `host_sysinfo`                  | `sysinfo`   | Read-only host snapshot                            |
@@ -314,6 +314,7 @@ requires_features:
   - typed_response_unknown_fields   # agent ignores unknown response fields
   - plugin_continuation             # agent knows the resumable-job field
   - exec_max_output                 # host_exec enforces max_output_bytes + truncated flags
+  - fs_stat_owner                   # host_fs_stat / listdir entries carry uid and gid (unix)
 ```
 
 The known flags are the `Feature*` constants in

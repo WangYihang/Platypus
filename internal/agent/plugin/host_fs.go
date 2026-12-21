@@ -65,6 +65,27 @@ type fsListEntry struct {
 	// later for sys-security's fs.suid_outliers check; existing
 	// plugins that mask with `& 0o777` keep working.
 	Mode uint32 `json:"mode,omitempty"`
+	// UID / GID are the owner's numeric ids from lstat, on unix only
+	// (plugincompat.FeatureFSStatOwner). Absent on Windows and from
+	// older agents, so a plugin tells "unknown" from root (0).
+	UID *uint32 `json:"uid,omitempty"`
+	GID *uint32 `json:"gid,omitempty"`
+}
+
+// newFSListEntry is the wire shape of an entry named name, from its
+// lstat info.
+func newFSListEntry(name string, info fs.FileInfo) fsListEntry {
+	e := fsListEntry{
+		Name:    name,
+		IsDir:   info.IsDir(),
+		Size:    info.Size(),
+		ModTime: info.ModTime().Unix(),
+		Mode:    posixMode(info.Mode()),
+	}
+	if uid, gid, ok := fileOwner(info); ok {
+		e.UID, e.GID = &uid, &gid
+	}
+	return e
 }
 
 func (pctx *pluginCtx) hostFSRead(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
@@ -447,13 +468,7 @@ func dirEntriesToList(entries []fs.DirEntry) []fsListEntry {
 		if err != nil {
 			continue
 		}
-		out = append(out, fsListEntry{
-			Name:    e.Name(),
-			IsDir:   e.IsDir(),
-			Size:    info.Size(),
-			ModTime: info.ModTime().Unix(),
-			Mode:    posixMode(info.Mode()),
-		})
+		out = append(out, newFSListEntry(e.Name(), info))
 	}
 	return out
 }
@@ -554,13 +569,7 @@ func (pctx *pluginCtx) hostFSStat(_ context.Context, p *extism.CurrentPlugin, st
 		returnEnvelope(p, stack, failed("stat: "+err.Error()))
 		return
 	}
-	returnEnvelope(p, stack, okData(fsListEntry{
-		Name:    st.Name(),
-		IsDir:   st.IsDir(),
-		Size:    st.Size(),
-		ModTime: st.ModTime().Unix(),
-		Mode:    posixMode(st.Mode()),
-	}))
+	returnEnvelope(p, stack, okData(newFSListEntry(st.Name(), st)))
 }
 
 // fsReadlinkResult is envelope.Data for host_fs_readlink.

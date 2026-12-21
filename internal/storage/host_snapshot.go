@@ -1,0 +1,172 @@
+package storage
+
+import (
+	"bytes"
+	"compress/gzip"
+	"context"
+	"database/sql"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"io"
+)
+
+// HostSnapshot is the latest snapshot of one inventory kind for a
+// host. Payload is opaque JSON the server builds from a collector's
+// pages; the store keeps it compressed and hands it back as plain
+// JSON.
+type HostSnapshot struct {
+	HostID          string
+	ProjectID       string
+	CollectedAtUnix int64
+	UpdatedAtUnix   int64
+	Payload         []byte
+	// ContentHash identifies the snapshot's content without its
+	// collection time. When Save finds the stored row has the same
+	// hash it only refreshes the timestamps. Empty disables that.
+	ContentHash string
+	// Unchanged is set by Save when the content matched the stored
+	// row and the payload was not rewritten.
+	Unchanged bool
+}
+
+// Payload encodings of a snapshot table's payload_encoding column.
+const (
+	snapshotEncodingPlain = ""
+	snapshotEncodingGzip  = "gzip+base64"
+	// snapshotCompressMin: smaller payloads are stored as they are.
+	snapshotCompressMin = 512
+)
+
+// snapshotStore keeps one snapshot row per host in table, which has
+// the columns of host_env_snapshots: host_id (primary key),
+// project_id, collected_at_unix, updated_at_unix, payload,
+// payload_encoding, content_hash and raw_bytes. A new snapshot kind
+// creates such a table in its migration and wraps a snapshotStore.
+type snapshotStore struct {
+	db *sql.DB
+	// table is a constant table name, never input.
+	table string
+	// gzipReady reports whether every server sharing the database
+	// reads compressed payloads in table. nil compresses always: right
+	// for a table no older server knows of.
+	gzipReady func(ctx context.Context) bool
+}
+
+// encodeSnapshotPayload stores raw compressed when it is large enough
+// and compress is set. Otherwise it is stored as plain JSON.
+func encodeSnapshotPayload(raw []byte, compress bool) (string, string, error) {
+	if !compress || len(raw) < snapshotCompressMin {
+		return string(raw), snapshotEncodingPlain, nil
+	}
+	var buf bytes.Buffer
+	zw := gzip.NewWriter(&buf)
+	if _, err := zw.Write(raw); err != nil {
+		return "", "", err
+	}
+	if err := zw.Close(); err != nil {
+		return "", "", err
+	}
+	return base64.StdEncoding.EncodeToString(buf.Bytes()), snapshotEncodingGzip, nil
+}
+
+// decodeSnapshotPayload reverses encodeSnapshotPayload. A row whose
+// payload does not decode as its encoding says is returned as stored:
+// an older server may have rewritten the payload in plain JSON without
+// knowing the encoding column.
+func decodeSnapshotPayload(stored, encoding string) []byte {
+	if encoding != snapshotEncodingGzip {
+		return []byte(stored)
+	}
+	gz, err := base64.StdEncoding.DecodeString(stored)
+	if err != nil {
+		return []byte(stored)
+	}
+	zr, err := gzip.NewReader(bytes.NewReader(gz))
+	if err != nil {
+		return []byte(stored)
+	}
+	defer func() { _ = zr.Close() }()
+	raw, err := io.ReadAll(zr)
+	if err != nil {
+		return []byte(stored)
+	}
+	return raw
+}
+
+// save replaces the host's snapshot. One row per host keeps the table
+// bounded across reconnects. A snapshot whose ContentHash matches the
+// stored row only refreshes the row's timestamps.
+func (s snapshotStore) save(ctx context.Context, snapshot *HostSnapshot) error {
+	if snapshot == nil {
+		return fmt.Errorf("%s: Save with nil snapshot", s.table)
+	}
+	if snapshot.HostID == "" || snapshot.ProjectID == "" {
+		return fmt.Errorf("%s: host_id + project_id required", s.table)
+	}
+	snapshot.Unchanged = false
+	if snapshot.ContentHash != "" {
+		touch := "UPDATE " + s.table + //nolint:gosec // G202: constant table name, values bound
+			` SET collected_at_unix = ?, updated_at_unix = ?
+			 WHERE host_id = ? AND project_id = ? AND content_hash = ?`
+		res, err := s.db.ExecContext(ctx, touch,
+			snapshot.CollectedAtUnix, snapshot.UpdatedAtUnix,
+			snapshot.HostID, snapshot.ProjectID, snapshot.ContentHash)
+		if err != nil {
+			return fmt.Errorf("%s: touch: %w", s.table, err)
+		}
+		if n, _ := res.RowsAffected(); n == 1 {
+			snapshot.Unchanged = true
+			return nil
+		}
+	}
+	compress := len(snapshot.Payload) >= snapshotCompressMin && (s.gzipReady == nil || s.gzipReady(ctx))
+	payload, encoding, err := encodeSnapshotPayload(snapshot.Payload, compress)
+	if err != nil {
+		return fmt.Errorf("%s: compress: %w", s.table, err)
+	}
+	upsert := "INSERT INTO " + s.table + //nolint:gosec // G202: constant table name, values bound
+		` (
+			host_id, project_id, collected_at_unix, updated_at_unix, payload,
+			payload_encoding, content_hash, raw_bytes
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT(host_id) DO UPDATE SET
+			project_id        = excluded.project_id,
+			collected_at_unix = excluded.collected_at_unix,
+			updated_at_unix   = excluded.updated_at_unix,
+			payload           = excluded.payload,
+			payload_encoding  = excluded.payload_encoding,
+			content_hash      = excluded.content_hash,
+			raw_bytes         = excluded.raw_bytes`
+	_, err = s.db.ExecContext(ctx, upsert,
+		snapshot.HostID, snapshot.ProjectID, snapshot.CollectedAtUnix,
+		snapshot.UpdatedAtUnix, payload, encoding, snapshot.ContentHash, len(snapshot.Payload),
+	)
+	if err != nil {
+		return fmt.Errorf("%s: save: %w", s.table, err)
+	}
+	return nil
+}
+
+// get returns the host's latest snapshot, or ErrNotFound when the
+// host has never been collected.
+func (s snapshotStore) get(ctx context.Context, hostID string) (*HostSnapshot, error) {
+	var (
+		out               HostSnapshot
+		payload, encoding string
+	)
+	query := `SELECT host_id, project_id, collected_at_unix, updated_at_unix, payload,
+		       payload_encoding, content_hash FROM ` + s.table + //nolint:gosec // G202: constant table name, values bound
+		` WHERE host_id = ?`
+	err := s.db.QueryRowContext(ctx, query, hostID).
+		Scan(&out.HostID, &out.ProjectID, &out.CollectedAtUnix, &out.UpdatedAtUnix, &payload,
+			&encoding, &out.ContentHash)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("%s: get: %w", s.table, err)
+	}
+	out.Payload = decodeSnapshotPayload(payload, encoding)
+	return &out, nil
+}

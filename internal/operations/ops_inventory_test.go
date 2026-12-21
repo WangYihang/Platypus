@@ -309,8 +309,30 @@ func TestInventoryStatusAndCollectSwitches(t *testing.T) {
 		InventoryPolicyRequest: InventoryPolicyRequest{Project: "A"},
 		Mode:                   storage.InventoryModeFull, CollectHistory: &off,
 	})
-	if err != nil || !pv.CollectEnv || pv.CollectHistory {
+	if err != nil || !pv.CollectEnv || pv.CollectHistory ||
+		!pv.Collect[storage.InventoryKindEnv] || pv.Collect[storage.InventoryKindHistory] {
 		t.Fatalf("set switches = %+v, %v", pv, err)
+	}
+	// The per-kind map wins over the older field; unknown kinds are
+	// refused.
+	on := true
+	pv, err = f.svc.SetInventoryPolicy.Do(ctx, admin, &SetInventoryPolicyRequest{
+		InventoryPolicyRequest: InventoryPolicyRequest{Project: "A"}, Mode: storage.InventoryModeFull,
+		Collect: map[string]bool{storage.InventoryKindEnv: false}, CollectEnv: &on, CollectHistory: &off,
+	})
+	if err != nil || pv.Collect[storage.InventoryKindEnv] || pv.CollectHistory {
+		t.Fatalf("set by kind = %+v, %v", pv, err)
+	}
+	if _, err := f.svc.SetInventoryPolicy.Do(ctx, admin, &SetInventoryPolicyRequest{
+		InventoryPolicyRequest: InventoryPolicyRequest{Project: "A"}, Mode: storage.InventoryModeFull,
+		Collect: map[string]bool{"bogus": true},
+	}); KindOf(err) != KindInvalidArgument {
+		t.Fatalf("unknown kind: %v", err)
+	}
+	if _, err := f.svc.SetInventoryPolicy.Do(ctx, admin, &SetInventoryPolicyRequest{
+		InventoryPolicyRequest: InventoryPolicyRequest{Project: "A"}, Mode: storage.InventoryModeFull, CollectHistory: &off,
+	}); err != nil {
+		t.Fatal(err)
 	}
 	res, err = f.svc.GetInventoryStatus.Do(ctx, admin, &InventoryStatusRequest{HostTarget: target})
 	if err != nil {

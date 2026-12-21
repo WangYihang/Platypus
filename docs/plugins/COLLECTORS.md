@@ -246,6 +246,48 @@ having the targets in scope. Both collectors import
 `host_fs_listdir_page`, so the server holds them back from agents that
 predate it ([AUTHORS.md](AUTHORS.md#host-functions-and-older-agents)).
 
+## File owners
+
+`host_fs_stat` and every `host_fs_listdir(_page)` entry return `name`,
+`is_dir`, `size`, `mtime_unix` and `mode` (permission bits plus
+setuid, setgid and sticky). On unix agents that advertise the
+`fs_stat_owner` feature they also return the owner's numeric `uid` and
+`gid` from lstat(2), e.g.
+`{"name":"authorized_keys","is_dir":false,"size":402,"mtime_unix":1766300000,"mode":384,"uid":1000,"gid":1000}`.
+Windows agents and agents built before the feature omit both fields.
+`0` is root, so test for the field being present, not for a non-zero
+value, and report the owner as unknown when it is missing; do not list
+`fs_stat_owner` in `requires_features` just to read it, or older agents
+lose the whole collector.
+
+## Adding an inventory kind on the server
+
+The server collects each inventory kind on connect, on the schedule
+and on demand, records its status and honours the policy switch that
+turns automatic collection off. All of that walks one registry,
+`registry` in `internal/inventory/kinds.go`. A new kind needs:
+
+1. a `storage.InventoryKind*` constant (the name in
+   `host_inventory_status.kind` and the policy's `collect` map);
+2. its policy switch: a migration adding
+   `collect_<kind> INTEGER NOT NULL DEFAULT 1` to `inventory_policies`,
+   and an entry in `inventoryPolicyColumns`
+   (`internal/storage/inventory_policy.go`);
+3. a `KindSpec` entry: the collector plugin per host OS (the `""`
+   entry is the fallback) and a `Collect` function that pages the
+   plugin, stores the result and returns the collector's warnings;
+4. the toggle's label in `COLLECT_KINDS`
+   (`desktop/frontend/src/pages/settings/InventoryPolicyCard.tsx`) and
+   the `InventoryKind` type in `desktop/frontend/src/lib/api/hosts.ts`.
+
+`TestRegistry_Complete` fails when a registered kind has no policy
+switch. A kind kept as one snapshot per host can store it through
+`snapshotStore` (`internal/storage/host_snapshot.go`): create a table
+with the columns of `host_env_snapshots` and wrap the store as
+`EnvSnapshotRepo` does; payloads of 512 bytes or more are kept
+gzip-compressed and a snapshot whose content hash is unchanged only
+refreshes its timestamps.
+
 ## Checklist
 
 1. Keep parsing and page budgeting in plain functions, and put host

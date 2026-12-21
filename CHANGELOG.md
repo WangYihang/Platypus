@@ -311,6 +311,24 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (inventory) The inventory policy takes and returns the automatic
+  collection switches as one map keyed by kind, `collect`
+  (`{"environment": true, "command_history": false}`), on
+  `GET`/`PUT /api/v1/projects/:pid/inventory/policy` and the host
+  routes and the `get_inventory_policy` / `set_inventory_policy`
+  operations; an unknown kind is refused with 400. `collect_env` and
+  `collect_history` stay as aliases (used when `collect` omits that
+  kind), so older clients keep working, and the settings page sends
+  both. Internally the inventory kinds (collector plugin per OS, policy
+  switch, collect function) are one registry, so later kinds such as
+  the SSH audit (#444) and login timeline (#445) are registrations;
+  environment and command history behave as before. No migration.
+  (#444, #445)
+- (agent) `host_fs_stat` and `host_fs_listdir(_page)` entries now carry
+  the owner's numeric `uid` and `gid` on unix agents, which advertise
+  the new `fs_stat_owner` feature. Windows agents and older agents omit
+  the fields; plugins treat a missing owner as unknown. (#444)
+
 - (recordings) Terminal recording switch and opt-in retention (#519),
   two admin settings (Admin → Settings → Terminal recordings).
   `recordings.enabled` (default on) turns terminal recording off: new

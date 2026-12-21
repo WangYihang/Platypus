@@ -498,13 +498,7 @@ func lstatBrowseEntry(dir string, e browseEntry) (fsListEntry, bool) {
 	if err != nil {
 		return fsListEntry{}, false
 	}
-	return fsListEntry{
-		Name:    e.name,
-		IsDir:   info.IsDir(),
-		Size:    info.Size(),
-		ModTime: info.ModTime().Unix(),
-		Mode:    posixMode(info.Mode()),
-	}, true
+	return newFSListEntry(e.name, info), true
 }
 
 // viewFor returns snap's view for vk, building (and caching) it when

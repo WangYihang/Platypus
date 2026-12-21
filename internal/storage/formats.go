@@ -19,7 +19,7 @@ import (
 // To add a format: name it here, add it to ReadableFormats in the
 // release that learns to read it, and gate the writer on FormatReady.
 
-// FormatEnvGzip: host_env_snapshots payloads of envCompressMin bytes or
+// FormatEnvGzip: host_env_snapshots payloads of snapshotCompressMin bytes or
 // more stored gzip-compressed (#465).
 const FormatEnvGzip = "env-gzip"
 
