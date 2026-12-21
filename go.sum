@@ -88,8 +88,8 @@ github.com/clipperhouse/uax29/v2 v2.7.0 h1:+gs4oBZ2gPfVrKPthwbMzWZDaAFPGYK72F0NJ
 github.com/clipperhouse/uax29/v2 v2.7.0/go.mod h1:EFJ2TJMRUaplDxHKj1qAEhCtQPW2tJSwu5BF98AuoVM=
 github.com/cloudwego/base64x v0.1.7 h1:NppS+Fgzg5ovhn4NkUXaDT3x9jldgH5ToMCqzBSi2zI=
 github.com/cloudwego/base64x v0.1.7/go.mod h1:Cu1PV9zfrSf7ET2tIbWbbEy7jO7HHJ13q4X2SQ8aWYg=
-github.com/coder/websocket v1.8.16 h1:3u7G2/C4IF5ncN2CgWFzJDxi6r2YcAkrH4iuhW9Ufwo=
-github.com/coder/websocket v1.8.16/go.mod h1:slZlZ2RCpBuY7SoXP2ua+STdhFHqyi8S9HbNrP06H18=
+github.com/coder/websocket v1.8.17 h1:nA5x7JVYEZI8GU0EG97skw9fhLA7pmsODOSM8En1JdU=
+github.com/coder/websocket v1.8.17/go.mod h1:slZlZ2RCpBuY7SoXP2ua+STdhFHqyi8S9HbNrP06H18=
 github.com/creack/pty v1.1.24 h1:bJrF4RRfyJnbTJqzRLHzcGaZK1NeM5kTC9jGgovnR1s=
 github.com/creack/pty v1.1.24/go.mod h1:08sCNb52WyoAwi2QDyzUCTgcvVFhUzewun7wtTfvcwE=
 github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
@@ -545,8 +545,8 @@ google.golang.org/genproto/googleapis/api v0.0.0-20261208174415-ec42e8b014cb h1:
 google.golang.org/genproto/googleapis/api v0.0.0-20261208174415-ec42e8b014cb/go.mod h1:4jR+drEJF/cB1dZIGPOH2FZYGDq8frPkyxK5GS0+l00=
 google.golang.org/genproto/googleapis/rpc v0.0.0-20261208174415-ec42e8b014cb h1:Pv75o/IxG1jCEKnH/tjhqX6zHQaPnAnhiYqDpHPdrcA=
 google.golang.org/genproto/googleapis/rpc v0.0.0-20261208174415-ec42e8b014cb/go.mod h1:OaIUM3+LpYcK2GXM4FTmhWoIq371Owdr+Cc7/BsYHHc=
-google.golang.org/grpc v1.85.0 h1:BPBCfuVRQ1qvBhKDOq9uvQllMvO59rKsYhXpp7Dd8vw=
-google.golang.org/grpc v1.85.0/go.mod h1:0rQrOD58yjal/0EaVbGBANindixsCZNQPDV3VKtaKuQ=
+google.golang.org/grpc v1.86.0 h1:6fjQ2dP70r1tBE0hu+9JwTqJQFM4DtwWP/nh21yt97k=
+google.golang.org/grpc v1.86.0/go.mod h1:f7bX1I6BdLwkqJASE3AYJxCO7OojoaPuneadNRZujxg=
 google.golang.org/protobuf v1.36.12 h1:pJOKDDOyeXErUroCihFAd5LQuwXBSpVnKGrj5o/fwxc=
 google.golang.org/protobuf v1.36.12/go.mod h1:HTf+CrKn2C3g5S8VImy6tdcUvCska2kB7j23XfzDpco=
 gopkg.in/check.v1 v0.0.0-20161208181325-20d25e280405/go.mod h1:Co6ibVJAznAaIkqp8huTwlJQCZ016jof/cbN4VW5Yz0=
