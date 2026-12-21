@@ -3385,6 +3385,9 @@ const docTemplate = `{
         "github_com_WangYihang_Platypus_internal_operations.HostAnnotationsResult": {
             "type": "object",
             "properties": {
+                "can_edit": {
+                    "type": "boolean"
+                },
                 "note": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostNoteView"
                 },

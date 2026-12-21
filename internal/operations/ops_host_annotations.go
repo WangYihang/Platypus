@@ -37,10 +37,14 @@ type HostTagView struct {
 	CreatedAtUnix int64  `json:"created_at_unix,omitempty"`
 }
 
-// HostAnnotationsResult is a host's note and tags together.
+// HostAnnotationsResult is a host's note and tags together. CanEdit
+// says whether the caller holds hosts:annotate on this host, so a
+// client can show or hide its edit controls; the edit operations
+// still enforce it.
 type HostAnnotationsResult struct {
-	Note HostNoteView  `json:"note"`
-	Tags []HostTagView `json:"tags"`
+	Note    HostNoteView  `json:"note"`
+	Tags    []HostTagView `json:"tags"`
+	CanEdit bool          `json:"can_edit"`
 }
 
 // HostAnnotationsRequest names the host whose annotations to read.
@@ -133,7 +137,11 @@ func (s *Service) getHostAnnotations(ctx context.Context, c *Call, _ *HostAnnota
 	if err != nil {
 		return nil, &Error{Kind: KindInternal, Msg: "load host tags", Err: err}
 	}
-	return &HostAnnotationsResult{Note: noteView(note), Tags: tagViews(tags)}, nil
+	canEdit, err := s.authz.Can(ctx, &c.Caller.Principal, authz.HostsAnnotate, c.Resource)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "authorization lookup", Err: err}
+	}
+	return &HostAnnotationsResult{Note: noteView(note), Tags: tagViews(tags), CanEdit: canEdit}, nil
 }
 
 func (s *Service) setHostNote(ctx context.Context, c *Call, req *SetHostNoteRequest) (*HostNoteView, error) {

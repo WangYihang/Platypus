@@ -242,6 +242,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   menu, filters the list (kept in the URL as `?tag=`). Migration 000064
   makes tag changes move the host-list revision, so the list's ETag and
   live refresh pick them up. (#503)
+- (hosts) The host detail Info tab has a Notes & tags card: the host's
+  note as plain text (line breaks kept), its tags as `key=value` chips,
+  and, for callers holding `hosts:annotate`, editing the note and
+  adding or removing tags, with the server's error shown on failure.
+  Callers without it see the card read-only. `GET .../annotations` now
+  returns `can_edit`, whether the caller holds `hosts:annotate` on the
+  host, since the web UI otherwise only knows the caller's permissions
+  across all projects. Edits refresh the host list's tag chips. (#501)
 - (terminal) The browser terminal no longer hardcodes `/bin/bash`, so
   a host without bash (Alpine/BusyBox, minimal containers, the BSDs)
   can open a shell. The server picks a per-OS default and falls back

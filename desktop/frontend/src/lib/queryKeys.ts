@@ -27,6 +27,8 @@ export const qk = {
         ["hostEnvironment", projectId, hostId] as const,
     inventoryStatus: (projectId: string, hostId: string) =>
         ["inventoryStatus", projectId, hostId] as const,
+    hostAnnotations: (projectId: string, hostId: string) =>
+        ["hostAnnotations", projectId, hostId] as const,
     hostControlProof: (projectId: string, hostId: string) =>
         ["hostControlProof", projectId, hostId] as const,
     hostCommandHistory: (

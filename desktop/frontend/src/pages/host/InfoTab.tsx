@@ -27,6 +27,7 @@ import {
 
 import ControlProofCard from "./ControlProofCard";
 import HardwareCard from "./HardwareCard";
+import HostNotesCard from "./HostNotesCard";
 import InfoKPIStrip from "./InfoKPIStrip";
 import {
     formatBytes,
@@ -52,7 +53,8 @@ interface Props {
 
 // InfoTab renders the host detail Info tab. Three regions, top-down:
 //
-//   1. KPI strip (InfoKPIStrip): five live metrics at a glance.
+//   1. KPI strip (InfoKPIStrip): five live metrics at a glance, then
+//      the operator's note and tags (HostNotesCard).
 //   2. Detail grid: Identity / System / Network / Hardware / Storage /
 //      Logged-in users, in a CSS auto-fit grid. Each card prefers the
 //      live SysInfo value and falls through to the DB-cached Host
@@ -125,6 +127,7 @@ export default function InfoTab({
             }}
         >
             <InfoKPIStrip host={host} sysInfo={sysInfo} />
+            <HostNotesCard projectID={host.project_id} hostID={host.id} />
             <AutoGrid
                 minSize={380}
                 gap={3}

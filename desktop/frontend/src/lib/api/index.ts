@@ -4,6 +4,7 @@
 
 export * from "./projects";
 export * from "./hosts";
+export * from "./host_annotations";
 export * from "./config_audit";
 export * from "./resumable_jobs";
 export * from "./users";

@@ -12,9 +12,16 @@ func TestHostAnnotations_ReadAndEditPermissions(t *testing.T) {
 	ctx := context.Background()
 	h := f.hostA
 
-	// A viewer may read annotations (hosts:read).
-	if _, err := f.svc.GetHostAnnotations.Do(ctx, f.callers["viewer"], &HostAnnotationsRequest{HostTarget: HostTarget{Host: h.ID}}); err != nil {
-		t.Fatalf("viewer read: %v", err)
+	// A viewer may read annotations (hosts:read), and is told it may
+	// not edit them; an admin is told it may.
+	for role, want := range map[string]bool{"viewer": false, "operator": false, "admin": true} {
+		res, err := f.svc.GetHostAnnotations.Do(ctx, f.callers[role], &HostAnnotationsRequest{HostTarget: HostTarget{Host: h.ID}})
+		if err != nil {
+			t.Fatalf("%s read: %v", role, err)
+		}
+		if res.CanEdit != want {
+			t.Errorf("%s can_edit = %v, want %v", role, res.CanEdit, want)
+		}
 	}
 	// A viewer and an operator may not edit them (needs hosts:annotate).
 	// A denial is Forbidden or NotFound (the authz layer may hide the
