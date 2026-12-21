@@ -10,9 +10,11 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/agent"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/link"
@@ -327,4 +329,100 @@ func TestCertRenew_ConcurrentRevoke(t *testing.T) {
 		t.Fatalf("%d certificates of the agent, want %d", n, 50+renewed)
 	}
 	t.Logf("renewals that won the race: %d of 50", renewed)
+}
+
+// The periodic re-check closes a link once the certificate of its
+// handshake expires (#507), even though the agent renewed it over that
+// link. The agent takes the close as an ordinary disconnect, not a
+// refusal: it reconnects at once with the renewed certificate (the one
+// it saved to disk), and that link survives the same re-check.
+func TestRecheckLinks_ExpiredCertReconnectsRenewed(t *testing.T) {
+	e := newRenewEnv(t, true)
+	a := e.enroll(t, "agent-expiry-close", shortTTL)
+	opts := e.tls.dialOptions(t, e.srv.URL)
+	static, err := link.StaticKeyFromEd25519(a.key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts.Static = static
+
+	// onDisk is the certificate the agent dials with.
+	var onDisk atomic.Pointer[[]byte]
+	onDisk.Store(&a.der)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	sessions := make(chan *link.Session, 4)
+	connect := func() (time.Duration, error) {
+		o := opts
+		o.Cert = *onDisk.Load()
+		sess, err := link.Dial(ctx, o)
+		if err != nil {
+			return 0, err
+		}
+		defer func() { _ = sess.Close() }()
+		stop := context.AfterFunc(ctx, func() { _ = sess.Close() })
+		defer stop()
+		start := time.Now()
+		sessions <- sess
+		for {
+			_, stream, err := sess.Accept()
+			if err != nil {
+				return time.Since(start), err
+			}
+			_ = stream.Close()
+		}
+	}
+	done := make(chan error, 1)
+	go func() { done <- agent.ReconnectLoop(ctx, agent.NewBackoff(), connect, nil) }()
+
+	nextSession := func() *link.Session {
+		t.Helper()
+		select {
+		case s := <-sessions:
+			return s
+		case err := <-done:
+			t.Fatalf("reconnect loop stopped: %v", err)
+		case <-time.After(5 * time.Second):
+			t.Fatal("agent did not connect")
+		}
+		return nil
+	}
+	resp := askRenewal(t, nextSession())
+	if resp.GetRejectCode() != "" {
+		t.Fatalf("renewal refused: %s: %s", resp.GetRejectCode(), resp.GetRejectMessage())
+	}
+	renewed := pemDER(t, resp.GetCertPem())
+	onDisk.Store(&renewed)
+	leaf, err := x509.ParseCertificate(renewed)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	expiry := a.cert.NotAfter
+	if n := operations.RecheckLinksAt(ctx, e.db, e.svc, expiry); n != 1 {
+		t.Fatalf("recheck at expiry closed %d links, want 1", n)
+	}
+	nextSession()
+	waitTrackedSerials(t, e.svc, leaf.SerialNumber.Int64())
+	if n := operations.RecheckLinksAt(ctx, e.db, e.svc, expiry); n != 0 {
+		t.Fatalf("recheck closed %d links on the renewed certificate", n)
+	}
+	cancel()
+	if err := <-done; err != nil {
+		t.Fatalf("reconnect loop stopped for good: %v", err)
+	}
+}
+
+// waitTrackedSerials polls until the tracked links are exactly one,
+// proving serial.
+func waitTrackedSerials(t *testing.T, svc *core.AgentLinkService, serial int64) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if tr := svc.Tracked(); len(tr) == 1 && tr[0].Serial == serial {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("tracked links %+v, want one with serial %d", svc.Tracked(), serial)
 }

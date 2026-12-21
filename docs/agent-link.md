@@ -89,8 +89,19 @@ once, on whichever replica holds it (the `agent.revoked` bus event),
 and every replica re-checks the links it holds every 2 minutes
 (`operations.RunLinkRecheck`): a link whose certificate is revoked or
 no longer on record, or whose host is rejected or archived, is closed.
-A certificate that merely expires keeps its link until the agent
-reconnects; agents renew theirs well before that (next section).
+
+The same pass closes a link once the certificate it was let in with
+has expired (judged by the server's clock against the `NotAfter`
+recorded at handshake, logged as `link.revoked` with reason
+`certificate expired`), so a link may outlive its certificate by up to
+2 minutes. Only the links that proved that certificate are closed,
+never the agent's others, and each replica closes its own (nothing
+goes over the bus). This is routine for a long-lived link: renewal
+(next section) saves a new certificate but the link keeps running on
+the one of its handshake, so at that certificate's expiry the agent
+loses the link, takes it as an ordinary disconnect and reconnects at
+once with the renewed certificate from disk. Only an agent that failed
+to renew is then refused, as an expired certificate.
 
 ## Certificate lifetime and renewal
 
@@ -128,8 +139,10 @@ not reject it); then it replaces `client.crt` with one atomic rename,
 unless the key on disk has changed meanwhile (the host was enrolled
 again), in which case it drops the certificate and stops renewing on
 that link. The key never changes. The live link keeps running on the
-old certificate and the next connect presents the new one; the agent
-keeps renewing on that link as each new certificate comes due. The old
+old certificate and the next connect presents the new one (at the
+latest when the server closes the link as the old certificate
+expires, see above); the agent keeps renewing on that link as each new
+certificate comes due. The old
 certificate is not revoked; it expires on its own.
 
 A refusal is retried 6 hours after `too_early` and an hour after

@@ -169,6 +169,16 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (security) A live agent link is now closed once the certificate it
+  was let in with expires, by the 2-minute link re-check
+  (`operations.RunLinkRecheck`; logged as `link.revoked` with reason
+  `certificate expired`), so a link may outlive its certificate by up
+  to one interval. It used to stay up until the agent reconnected.
+  Only the links proved by that certificate close, never the agent's
+  links on a renewed one, and each replica closes its own. An agent
+  that renewed over the link (which keeps running on its handshake
+  certificate) takes the close as an ordinary disconnect and
+  reconnects at once with the renewed certificate (#507).
 - (agents) Automatic certificate renewal. Two thirds into its
   certificate's lifetime (give or take 5%, so a fleet does not renew
   at once) an agent asks the server for a new certificate for the same

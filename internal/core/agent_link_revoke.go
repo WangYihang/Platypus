@@ -2,6 +2,7 @@ package core
 
 import (
 	"io"
+	"time"
 )
 
 // Revoking an agent's access ends its live link at once, on whichever
@@ -10,11 +11,13 @@ import (
 // stops the next connect.
 
 // LinkCredential is what a live link was let in with: the agent, its
-// project and the serial of the certificate it proved.
+// project and the serial and expiry of the certificate it proved.
 type LinkCredential struct {
 	AgentID   string
 	ProjectID string
 	Serial    int64
+	// NotAfter is when that certificate expires; zero when unknown.
+	NotAfter time.Time
 }
 
 type trackedLink struct {
