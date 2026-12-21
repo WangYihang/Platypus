@@ -11,6 +11,7 @@ import { toast } from "sonner";
 
 import { onActiveChange } from "../lib/auth";
 import { getActiveServerId } from "../lib/servers";
+import { rememberShell, rememberedShell } from "@/lib/terminalShells";
 
 const MAX_SHELLS = 8;
 const DEFAULT_HEIGHT = 320;
@@ -47,6 +48,11 @@ export interface ShellEntry {
     // prevents duplicate execution if <Terminal> remounts (e.g.
     // drawer collapse / expand).
     initialCommand?: string;
+    // shell is the shell asked for ("" = the server's per-OS default,
+    // see lib/terminalShells); startedShell is the one the server
+    // reports it started, which for the default may be a fallback.
+    shell: string;
+    startedShell?: string;
 }
 
 export interface OpenShellInput {
@@ -56,6 +62,9 @@ export interface OpenShellInput {
     sessionHash: string;
     label: string;
     initialCommand?: string;
+    // shell picks the shell ("" = default); once it starts it becomes
+    // the host's remembered choice. Omitted, the remembered one is used.
+    shell?: string;
 }
 
 interface GlobalTerminalContextValue {
@@ -76,6 +85,8 @@ interface GlobalTerminalContextValue {
     // ever runs on first attach — a remount (drawer collapse /
     // expand, route nav within the same host) returns undefined.
     consumeInitialCommand: (id: string) => string | undefined;
+    // setStartedShell records the shell the server reports it started.
+    setStartedShell: (id: string, shell: string) => void;
 }
 
 const GlobalTerminalContext = createContext<GlobalTerminalContextValue | null>(null);
@@ -165,6 +176,7 @@ export function GlobalTerminalProvider({ children }: { children: ReactNode }) {
 
     const openShell = useCallback((input: OpenShellInput): string | null => {
         let created: string | null = null;
+        const shell = input.shell ?? rememberedShell(input.hostId);
         setShells((prev) => {
             if (prev.length >= MAX_SHELLS) {
                 toast.warning(`Shell limit reached (${MAX_SHELLS}). Close a shell to open a new one.`);
@@ -186,6 +198,7 @@ export function GlobalTerminalProvider({ children }: { children: ReactNode }) {
                     hostId: input.hostId,
                     sessionHash: input.sessionHash,
                     initialCommand: input.initialCommand,
+                    shell,
                 },
             ];
         });
@@ -238,6 +251,16 @@ export function GlobalTerminalProvider({ children }: { children: ReactNode }) {
         return cmd;
     }, []);
 
+    // A shell becomes the host's remembered choice only once it has
+    // started, so a picked shell the host lacks is never remembered.
+    const setStartedShell = useCallback((id: string, startedShell: string) => {
+        setShells((prev) => {
+            const entry = prev.find((s) => s.id === id);
+            if (entry) rememberShell(entry.hostId, entry.shell);
+            return prev.map((s) => (s.id === id ? { ...s, startedShell } : s));
+        });
+    }, []);
+
     const value = useMemo<GlobalTerminalContextValue>(
         () => ({
             shells,
@@ -252,6 +275,7 @@ export function GlobalTerminalProvider({ children }: { children: ReactNode }) {
             closeDrawer,
             setDrawerHeight,
             consumeInitialCommand,
+            setStartedShell,
         }),
         [
             shells,
@@ -266,6 +290,7 @@ export function GlobalTerminalProvider({ children }: { children: ReactNode }) {
             closeDrawer,
             setDrawerHeight,
             consumeInitialCommand,
+            setStartedShell,
         ],
     );
 

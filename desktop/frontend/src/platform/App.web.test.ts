@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { adaptEntry } from "./App.web";
+import { adaptEntry, terminalWsPath } from "./App.web";
 
 const GO_MODE_DIR = 1 << 31;
 const GO_MODE_SYMLINK = 1 << 27;
@@ -101,5 +101,21 @@ describe("adaptEntry", () => {
         });
         expect(got.isDir).toBe(false);
         expect(got.isSymlink).toBe(false);
+    });
+});
+
+describe("terminalWsPath (#500)", () => {
+    it("sends no shell for the default, so the server picks the host's", () => {
+        expect(terminalWsPath("p1", "agent-1")).toBe("/api/v1/projects/p1/agents/agent-1/terminal/ws");
+        expect(terminalWsPath("p1", "agent-1", "")).toBe("/api/v1/projects/p1/agents/agent-1/terminal/ws");
+    });
+
+    it("passes a chosen shell as ?shell=, encoded", () => {
+        expect(terminalWsPath("p1", "agent-1", "/bin/sh")).toBe(
+            "/api/v1/projects/p1/agents/agent-1/terminal/ws?shell=%2Fbin%2Fsh",
+        );
+        expect(terminalWsPath("p1", "a", "C:\\Program Files\\pwsh.exe")).toContain(
+            "?shell=C%3A%5CProgram%20Files%5Cpwsh.exe",
+        );
     });
 });

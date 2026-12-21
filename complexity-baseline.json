@@ -245,7 +245,7 @@
       "metric": "cognitive",
       "file": "internal/api/handler_terminal_v2.go",
       "func": "runV2Terminal",
-      "score": 23
+      "score": 20
     },
     {
       "lang": "go",

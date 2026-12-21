@@ -19,8 +19,10 @@ vi.mock("../lib/auth", () => ({
     onActiveChange: () => () => {},
 }));
 
+// The active server scopes the remembered shell; null disables it.
+const activeServer: { id: string | null } = { id: null };
 vi.mock("../lib/servers", () => ({
-    getActiveServerId: () => null,
+    getActiveServerId: () => activeServer.id,
 }));
 
 const OpenTerminal = vi.fn().mockResolvedValue("term-id");
@@ -35,8 +37,14 @@ vi.mock("@wails/go/app/App", () => ({
     SendTerminalInput: (...args: unknown[]) => SendTerminalInput(...args),
 }));
 
+// Event handlers the terminal registers, so a test can play the
+// server's side (e.g. the started-shell frame).
+const eventHandlers = new Map<string, (...args: unknown[]) => void>();
 vi.mock("@wails/runtime/runtime", () => ({
-    EventsOn: () => () => {},
+    EventsOn: (name: string, fn: (...args: unknown[]) => void) => {
+        eventHandlers.set(name, fn);
+        return () => {};
+    },
     EventsOff: () => {},
 }));
 
@@ -50,6 +58,7 @@ vi.mock("../layout/ProjectShell", () => ({
 }));
 
 import TerminalDrawer from "./TerminalDrawer";
+import { rememberShell, rememberedShell } from "@/lib/terminalShells";
 import { GlobalTerminalProvider, useGlobalTerminal } from "./GlobalTerminalContext";
 
 // TerminalDrawer is host-scoped *visually* — it only reveals on the
@@ -77,6 +86,7 @@ interface SeedShell {
     projectSlug: string;
     sessionHash: string;
     label: string;
+    shell?: string;
 }
 
 // Harness mirrors the real ProjectShell layout: the drawer is mounted
@@ -158,6 +168,8 @@ function ShellSeeder({ shells }: { shells: SeedShell[] }) {
 
 beforeEach(() => {
     localStorage.clear();
+    eventHandlers.clear();
+    activeServer.id = null;
     OpenTerminal.mockClear();
     CloseTerminal.mockClear();
     ResizeTerminal.mockClear();
@@ -283,5 +295,64 @@ describe("<TerminalDrawer> host scoping", () => {
         // Tab labels — only host-1 should be visible in the tab bar.
         expect(drawer!.textContent).toContain("host-1");
         expect(drawer!.textContent).not.toContain("host-2");
+    });
+});
+
+describe("<TerminalDrawer> shell choice (#500)", () => {
+    const seed = (shell?: string): SeedShell[] => [
+        { hostId: "h1", projectID: "p1", projectSlug: "x", sessionHash: "agent-h1", label: "host-1", shell },
+    ];
+
+    it("opens the default shell by sending no shell to the server", async () => {
+        render(<Harness initialEntries={["/projects/x/hosts/h1/info"]} seedShells={seed()} />);
+        await waitFor(() => expect(OpenTerminal).toHaveBeenCalledWith("p1", "agent-h1", ""));
+    });
+
+    it("opens the chosen shell and shows the shell the server started", async () => {
+        const { container } = render(
+            <Harness initialEntries={["/projects/x/hosts/h1/info"]} seedShells={seed("/bin/sh")} />,
+        );
+        await waitFor(() => expect(OpenTerminal).toHaveBeenCalledWith("p1", "agent-h1", "/bin/sh"));
+        await waitFor(() => expect(eventHandlers.has("terminal:shell:term-id")).toBe(true));
+        await act(async () => {
+            eventHandlers.get("terminal:shell:term-id")!("/bin/sh");
+        });
+        const started = container.querySelector('[data-testid="terminal-started-shell"]');
+        expect(started?.textContent).toBe("sh");
+        expect(started?.getAttribute("title")).toBe("Shell: /bin/sh (asked for /bin/sh)");
+    });
+});
+
+describe("<TerminalDrawer> remembered shell (#500)", () => {
+    const seed = (shell?: string): SeedShell[] => [
+        { hostId: "h1", projectID: "p1", projectSlug: "x", sessionHash: "agent-h1", label: "host-1", shell },
+    ];
+    const fire = async (name: string, arg: string) => {
+        await waitFor(() => expect(eventHandlers.has(name)).toBe(true));
+        await act(async () => {
+            eventHandlers.get(name)!(arg);
+        });
+    };
+
+    it("remembers a picked shell only once it has started", async () => {
+        activeServer.id = "srv1";
+        render(<Harness initialEntries={["/projects/x/hosts/h1/info"]} seedShells={seed("/bin/zsh")} />);
+        await waitFor(() => expect(OpenTerminal).toHaveBeenCalledWith("p1", "agent-h1", "/bin/zsh"));
+        expect(rememberedShell("h1")).toBe("");
+        await fire("terminal:shell:term-id", "/bin/zsh");
+        expect(rememberedShell("h1")).toBe("/bin/zsh");
+    });
+
+    it("opens the remembered shell and forgets it when it fails", async () => {
+        activeServer.id = "srv1";
+        rememberShell("h1", "/bin/zsh");
+        render(<Harness initialEntries={["/projects/x/hosts/h1/info"]} seedShells={seed()} />);
+        await waitFor(() => expect(OpenTerminal).toHaveBeenCalledWith("p1", "agent-h1", "/bin/zsh"));
+        await fire("terminal:closed:term-id", "shell_failed: spawn_pty: fork/exec /bin/zsh: no such file or directory");
+        expect(rememberedShell("h1")).toBe("");
+        // The failed tab closed; the harness reseeds a shell without
+        // a pick, which now opens the host's default.
+        await waitFor(() => expect(OpenTerminal).toHaveBeenCalledTimes(2));
+        expect(OpenTerminal).toHaveBeenLastCalledWith("p1", "agent-h1", "");
     });
 });

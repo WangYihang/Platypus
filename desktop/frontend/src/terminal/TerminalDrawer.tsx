@@ -18,6 +18,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ShellEntry, useGlobalTerminal } from "./GlobalTerminalContext";
 import { useRouteHostId } from "./useRouteHostId";
+import { CustomShellDialog, ShellMenuItems } from "@/terminal/ShellMenu";
+import { reportShellFailure } from "@/terminal/reportShellFailure";
+import { rememberedShell, shellName } from "@/lib/terminalShells";
 
 // Tab bar height constant is exported because ShellChrome needs to size
 // the resizable drawer panel to exactly the tab bar when the operator
@@ -55,6 +58,7 @@ export default function TerminalDrawer() {
         setActive,
         openDrawer,
         closeDrawer,
+        setStartedShell,
     } = useGlobalTerminal();
 
     // Not useParams: the drawer is mounted in ShellChrome, above the
@@ -157,7 +161,15 @@ export default function TerminalDrawer() {
                                 shellId={s.id}
                                 projectID={s.projectID}
                                 sessionHash={s.sessionHash}
-                                onClose={() => closeShell(s.id)}
+                                shell={s.shell}
+                                onShellStarted={(sh) => setStartedShell(s.id, sh)}
+                                onClose={(reason) => {
+                                    // The tab closes with the session, taking
+                                    // the terminal's last line with it; a shell
+                                    // that never started says why in a toast.
+                                    reportShellFailure(reason, s);
+                                    closeShell(s.id);
+                                }}
                             />
                         </div>
                     );
@@ -251,6 +263,7 @@ function TabBar({
                             }}
                         >
                             <span>{s.label}</span>
+                            <StartedShell shell={s.shell} started={s.startedShell} />
                             <button
                                 onClick={(e) => {
                                     e.stopPropagation();
@@ -310,21 +323,57 @@ function TabBar({
     );
 }
 
+// StartedShell shows the shell the server started ("sh"), with what
+// was asked for in its tooltip: the default chain may have fallen back.
+function StartedShell({ shell, started }: { shell: string; started?: string }) {
+    if (!started) return null;
+    const asked = shell || "the host's default";
+    return (
+        <span
+            data-testid="terminal-started-shell"
+            title={`Shell: ${started} (asked for ${asked})`}
+            style={{ color: palette.textMuted }}
+        >
+            {shellName(started)}
+        </span>
+    );
+}
+
+interface ActiveHostShellItemsProps {
+    activeShell: ShellEntry | null;
+    os?: string;
+    onPick: (shell: string) => void;
+    onCustom: () => void;
+}
+
+// ActiveHostShellItems is the menu section that picks the shell for a
+// new tab on the active shell's host (#500).
+function ActiveHostShellItems({ activeShell, os, onPick, onCustom }: ActiveHostShellItemsProps) {
+    if (!activeShell) return null;
+    return (
+        <>
+            <DropdownMenuLabel>New shell on this host with</DropdownMenuLabel>
+            <ShellMenuItems
+                os={os}
+                current={rememberedShell(activeShell.hostId)}
+                onPick={onPick}
+                onCustom={onCustom}
+            />
+            <DropdownMenuSeparator />
+        </>
+    );
+}
+
 interface NewShellButtonProps {
-    activeShell: {
-        hostId: string;
-        sessionHash: string;
-        projectID: string;
-        projectSlug: string;
-        label: string;
-    } | null;
+    activeShell: ShellEntry | null;
 }
 
 // NewShellButton offers two affordances:
 //   · click → opens a new shell on the host that owns the currently
 //     active shell (the most common "another tab on the same host"
 //     case, matching iTerm / VSCode).
-//   · chevron → opens a dropdown listing live hosts in the current
+//   · chevron → opens a dropdown that picks the shell for a new tab on
+//     the current host (#500) and lists live hosts in the current
 //     project so an operator can open a shell on a different host
 //     without leaving the drawer.
 function NewShellButton({ activeShell }: NewShellButtonProps) {
@@ -332,8 +381,10 @@ function NewShellButton({ activeShell }: NewShellButtonProps) {
     const { project } = useShell();
     const navigate = useNavigate();
     const [menuOpen, setMenuOpen] = useState(false);
+    const [customOpen, setCustomOpen] = useState(false);
 
-    const quickNew = () => {
+    // shell undefined takes the host's remembered shell.
+    const quickNew = (shell?: string) => {
         if (!activeShell) return;
         openShell({
             projectID: activeShell.projectID,
@@ -343,6 +394,7 @@ function NewShellButton({ activeShell }: NewShellButtonProps) {
             // Keep the base label (strip any existing " · N" suffix) so
             // the registry's counter appends the correct index.
             label: activeShell.label.replace(/ · \d+$/, ""),
+            shell,
         });
     };
 
@@ -355,7 +407,7 @@ function NewShellButton({ activeShell }: NewShellButtonProps) {
     return (
         <div style={{ display: "inline-flex", alignItems: "center" }}>
             <button
-                onClick={quickNew}
+                onClick={() => quickNew()}
                 disabled={!activeShell}
                 aria-label="New shell on current host"
                 title="New shell on current host"
@@ -380,7 +432,7 @@ function NewShellButton({ activeShell }: NewShellButtonProps) {
                     <button
                         disabled={!project}
                         aria-label="Open shell on another host"
-                        title="Open shell on another host"
+                        title="Pick a shell, or open one on another host"
                         style={{
                             display: "inline-flex",
                             alignItems: "center",
@@ -398,6 +450,12 @@ function NewShellButton({ activeShell }: NewShellButtonProps) {
                     </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" side="top" className="min-w-[220px]">
+                    <ActiveHostShellItems
+                        activeShell={activeShell}
+                        os={hosts.find((h) => h.id === activeShell?.hostId)?.os}
+                        onPick={quickNew}
+                        onCustom={() => setCustomOpen(true)}
+                    />
                     <DropdownMenuLabel>Open shell on…</DropdownMenuLabel>
                     <DropdownMenuSeparator />
                     {loading && (
@@ -446,6 +504,7 @@ function NewShellButton({ activeShell }: NewShellButtonProps) {
                             })}
                 </DropdownMenuContent>
             </DropdownMenu>
+            <CustomShellDialog open={customOpen} onOpenChange={setCustomOpen} onSubmit={quickNew} />
         </div>
     );
 }

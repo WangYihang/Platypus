@@ -24,7 +24,13 @@ interface Props {
     // that mount Terminal outside the drawer (e.g. tests, future
     // standalone surfaces) can omit it.
     shellId?: string;
-    onClose?: () => void;
+    // shell is the shell to start ("" or omitted = the server's per-OS
+    // default, see lib/terminalShells).
+    shell?: string;
+    // onShellStarted gets the shell the server reports it started.
+    onShellStarted?: (shell: string) => void;
+    // onClose gets the close reason (e.g. "shell_failed: …").
+    onClose?: (reason?: string) => void;
 }
 
 // xterm theme aligned with Vercel neutral palette: pure-black background
@@ -79,7 +85,7 @@ const MIN_TERM_ROWS = 10;
 // One <Terminal> per open session tab. Owns the xterm instance and the
 // underlying termID returned from OpenTerminal; reroutes Wails events to
 // xterm.write() and xterm.onData → SendTerminalInput.
-export default function Terminal({ projectID, sessionHash, shellId, onClose }: Props) {
+export default function Terminal({ projectID, sessionHash, shellId, shell = "", onShellStarted, onClose }: Props) {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const xtermRef = useRef<Xterm | null>(null);
     const fitRef = useRef<FitAddon | null>(null);
@@ -91,6 +97,10 @@ export default function Terminal({ projectID, sessionHash, shellId, onClose }: P
     useEffect(() => {
         onCloseRef.current = onClose;
     }, [onClose]);
+    const onShellStartedRef = useRef(onShellStarted);
+    useEffect(() => {
+        onShellStartedRef.current = onShellStarted;
+    }, [onShellStarted]);
 
     const term = useGlobalTerminalSafe();
     // Stash the consumer in a ref so the xterm setup effect (which
@@ -143,7 +153,7 @@ export default function Terminal({ projectID, sessionHash, shellId, onClose }: P
         let cancelled = false;
         let cleanupFns: Array<() => void> = [];
 
-        OpenTerminal(projectID, sessionHash)
+        OpenTerminal(projectID, sessionHash, shell)
             .then((id: string) => {
                 if (cancelled) {
                     void CloseTerminal(id);
@@ -172,6 +182,14 @@ export default function Terminal({ projectID, sessionHash, shellId, onClose }: P
                 let rafHandle: number | null = null;
                 const applyResize = () => {
                     rafHandle = null;
+                    // A hidden terminal (another tab active, the drawer
+                    // collapsed) has no layout, but FitAddon still reads a
+                    // width from the computed style ("100%" → 100px) and
+                    // shrinks xterm to ~10 columns, which reflows and cuts
+                    // the visible lines (the prompt read "root@deb" once
+                    // the tab showed again). Fit only a laid-out terminal.
+                    const el = containerRef.current;
+                    if (!el || el.clientWidth === 0 || el.clientHeight === 0) return;
                     try {
                         fit.fit();
                     } catch {
@@ -227,12 +245,16 @@ export default function Terminal({ projectID, sessionHash, shellId, onClose }: P
                         xterm.write(`\r\n[decode err: ${String(e)}]\r\n`);
                     }
                 });
+                EventsOn(`terminal:shell:${id}`, (started: string) => {
+                    onShellStartedRef.current?.(started);
+                });
                 EventsOn(`terminal:closed:${id}`, (reason?: string) => {
                     xterm.write(terminalClosedMessage(reason));
-                    onCloseRef.current?.();
+                    onCloseRef.current?.(reason);
                 });
                 cleanupFns.push(() => {
                     EventsOff(`terminal:output:${id}`);
+                    EventsOff(`terminal:shell:${id}`);
                     EventsOff(`terminal:closed:${id}`);
                 });
 
@@ -278,7 +300,7 @@ export default function Terminal({ projectID, sessionHash, shellId, onClose }: P
             }
             xterm.dispose();
         };
-    }, [projectID, sessionHash]);
+    }, [projectID, sessionHash, shell]);
 
     return (
         <div

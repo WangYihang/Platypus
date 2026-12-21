@@ -38,6 +38,7 @@ import { humanizeError } from "../lib/humanizeError";
 import { NotifyEvent, SessionEventPayload, onNotify } from "../lib/notify";
 import { qk } from "../lib/queryKeys";
 import { useGlobalTerminal } from "../terminal/GlobalTerminalContext";
+import { ShellPickerButton } from "@/terminal/ShellMenu";
 
 import { decideAutoOpenShell } from "./host/autoOpenShell";
 import { computeScrollSwap } from "./host/scrollPreservation";
@@ -323,28 +324,40 @@ export default function HostView({ projectID, hostID }: Props) {
     const liveSessions = sessions.filter((s) => !s.disconnected_at);
     const liveCount = liveSessions.length;
     const canOpenShell = liveCount > 0 && !!host.agent_id;
+    // shell undefined opens the host's remembered shell (#500).
+    const openHostShell = (shell?: string) => {
+        if (!host.agent_id) return;
+        openShell({
+            projectID: project.id,
+            projectSlug: project.slug,
+            hostId: hostID,
+            sessionHash: host.agent_id,
+            label: primary,
+            shell,
+        });
+    };
 
     const headerActions = (
         <span style={{ display: "inline-flex", alignItems: "center", gap: space[2] }}>
-            <Button
-                size="icon-sm"
-                variant="outline"
-                disabled={!canOpenShell}
-                onClick={() => {
-                    if (!host.agent_id) return;
-                    openShell({
-                        projectID: project.id,
-                        projectSlug: project.slug,
-                        hostId: hostID,
-                        sessionHash: host.agent_id,
-                        label: primary,
-                    });
-                }}
-                aria-label="Open terminal"
-                title={canOpenShell ? "Open a shell in the bottom drawer" : "No live agent session"}
-            >
-                <TerminalSquare className="size-3.5" />
-            </Button>
+            <span style={{ display: "inline-flex" }}>
+                <Button
+                    size="icon-sm"
+                    variant="outline"
+                    disabled={!canOpenShell}
+                    onClick={() => openHostShell()}
+                    className="rounded-r-none"
+                    aria-label="Open terminal"
+                    title={canOpenShell ? "Open a shell in the bottom drawer" : "No live agent session"}
+                >
+                    <TerminalSquare className="size-3.5" />
+                </Button>
+                <ShellPickerButton
+                    os={host.os}
+                    hostId={hostID}
+                    disabled={!canOpenShell}
+                    onOpen={openHostShell}
+                />
+            </span>
             <Button
                 size="icon-sm"
                 variant="outline"

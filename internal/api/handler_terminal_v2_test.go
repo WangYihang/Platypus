@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -9,6 +10,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/coder/websocket"
 	"github.com/gin-gonic/gin"
@@ -44,6 +46,13 @@ type terminalTestEnv struct {
 // HandleProcessStream. Returns the env + a paired-to-registered-
 // agent teardown.
 func setupTerminalV2Test(t *testing.T, agentID string) *terminalTestEnv {
+	t.Helper()
+	return setupTerminalV2TestAck(t, agentID, "")
+}
+
+// setupTerminalV2TestAck is setupTerminalV2Test with a fake agent that
+// refuses every shell with ackErr when it is non-empty.
+func setupTerminalV2TestAck(t *testing.T, agentID, ackErr string) *terminalTestEnv {
 	t.Helper()
 	fixture := newAgentRouteFixture(t, agentID)
 
@@ -90,6 +99,10 @@ func setupTerminalV2Test(t *testing.T, agentID string) *terminalTestEnv {
 			// stdout frame and an exit frame, then close.
 			go func(s io.ReadWriteCloser) {
 				defer s.Close()
+				if ackErr != "" {
+					_ = link.WriteFrame(s, &v2pb.ProcessOpenResponse{Error: ackErr})
+					return
+				}
 				_ = link.WriteFrame(s, &v2pb.ProcessOpenResponse{Pid: 1234})
 				_ = link.WriteFrame(s, &v2pb.ProcessFrame{
 					Payload: &v2pb.ProcessFrame_Stdout{Stdout: []byte("hello from v2\n")},
@@ -392,5 +405,69 @@ func TestOpenShellWithFallback_AllRejected(t *testing.T) {
 	})
 	if err == nil || !strings.Contains(err.Error(), "not found") {
 		t.Errorf("err = %v, want agent open error mentioning not found", err)
+	}
+}
+
+// dialTerminalV2 opens the terminal WS (with an optional ?shell=) and
+// sends the initial resize frame.
+func dialTerminalV2(t *testing.T, ctx context.Context, env *terminalTestEnv, query string) *websocket.Conn {
+	t.Helper()
+	wsURL := strings.Replace(env.srv.URL, "http://", "ws://", 1) + env.fixture.URL("/terminal/ws") + query
+	c, _, err := websocket.Dial(ctx, wsURL, &websocket.DialOptions{
+		HTTPHeader: http.Header{"Authorization": []string{"Bearer " + env.fixture.Token}},
+	})
+	if err != nil {
+		t.Fatalf("Dial: %v", err)
+	}
+	t.Cleanup(func() { _ = c.CloseNow() })
+	if err := c.Write(ctx, websocket.MessageBinary, []byte(`1{"columns":80,"rows":24}`)); err != nil {
+		t.Fatalf("write resize: %v", err)
+	}
+	return c
+}
+
+// The browser learns which shell started (opcode '4') before any
+// output, so the UI can show a fallback (#500).
+func TestTerminalV2_AnnouncesStartedShell(t *testing.T) {
+	env := setupTerminalV2Test(t, "agent-term-shell")
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	c := dialTerminalV2(t, ctx, env, "?shell=/bin/zsh")
+
+	_, data, err := c.Read(ctx)
+	if err != nil {
+		t.Fatalf("read: %v", err)
+	}
+	if got := string(data); got != "4/bin/zsh" {
+		t.Fatalf("first frame = %q, want %q", got, "4/bin/zsh")
+	}
+}
+
+// A shell the agent cannot start closes the WS with shell_failed and
+// the agent's reason instead of dropping the connection (#500).
+func TestTerminalV2_ShellFailedCloseReason(t *testing.T) {
+	env := setupTerminalV2TestAck(t, "agent-term-noshell", `spawn_pty: fork/exec /bin/fish: no such file or directory`)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	c := dialTerminalV2(t, ctx, env, "?shell=/bin/fish")
+
+	_, _, err := c.Read(ctx)
+	if code := websocket.CloseStatus(err); code != shellFailedCloseCode {
+		t.Fatalf("close status = %d (err %v), want %d", code, err, shellFailedCloseCode)
+	}
+	var ce websocket.CloseError
+	if !errors.As(err, &ce) || !strings.HasPrefix(ce.Reason, shellFailedReason) || !strings.Contains(ce.Reason, "/bin/fish") {
+		t.Fatalf("close reason = %q, want shell_failed with the agent error", ce.Reason)
+	}
+}
+
+func TestTruncateCloseReason(t *testing.T) {
+	if got := truncateCloseReason("short"); got != "short" {
+		t.Errorf("short reason changed: %q", got)
+	}
+	long := strings.Repeat("é", 100) // 200 bytes
+	got := truncateCloseReason(long)
+	if len(got) > maxCloseReason || !utf8.ValidString(got) {
+		t.Errorf("truncated to %d bytes (valid=%v), want <= %d and valid UTF-8", len(got), utf8.ValidString(got), maxCloseReason)
 	}
 }

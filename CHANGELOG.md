@@ -169,6 +169,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (ui) A terminal tab no longer loses part of its screen (the prompt
+  cut to e.g. "root@deb") after another tab on the same host is opened
+  and closed: a hidden terminal was fitted to a bogus ~10-column width
+  and reflowed. Hidden terminals are no longer fitted. (#500)
+
 - (hosts) `GET /api/v1/projects/:pid/hosts/by-tag` no longer lists
   archived hosts that still carry the tag. (#502)
 
@@ -289,6 +294,24 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   gates it. The shell that started is recorded in the `shell.open` and
   `shell.close` audit rows and the session recording. A per-host/project
   default shell and an in-UI picker are still to come. (#485)
+- (ui) Pick the terminal's shell in the Web UI. The chevron beside the
+  host page's terminal button, and the new-shell menu in the terminal
+  drawer, offer "Default" (the server's per-OS chain, shown as e.g.
+  "bash → sh"), the usual shells for the host's OS (bash, sh, zsh;
+  zsh, bash, sh on macOS; PowerShell, pwsh, cmd on Windows) and a
+  custom path. A shell that started is remembered per host in the
+  browser and used for the next terminal on that host, including the
+  one opened on arrival; a picked shell that fails is not remembered,
+  and a remembered one that fails is forgotten (the toast says the
+  next terminal uses the host's default). Default sends no `?shell=`. The drawer tab shows the shell
+  that actually started, so a fallback (bash → sh) is visible: the
+  terminal WebSocket now sends it once as a new server→browser frame,
+  opcode `'4'` plus the shell's path. A chosen shell has no fallback;
+  when the agent cannot start it (not installed, or refused by its
+  process allowlist) the WebSocket closes with code 4001 and reason
+  `shell_failed: <agent error>`, which the UI shows instead of a bare
+  "connection closed". The agent still does not report which shells a
+  host has. (#500)
 - (terminal) The browser terminal works on Windows agents: the agent
   runs the shell on a ConPTY pseudo console (Windows 10 1809 / Server
   2019 or later), with resize, and puts it in a job object so closing

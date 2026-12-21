@@ -741,6 +741,11 @@ export async function UploadBrowserFile(
 //   '0' = INPUT (c→s) / OUTPUT & STDERR (s→c)
 //   '1' = RESIZE {columns,rows}  (c→s; also required as the FIRST frame)
 //   '2'/'3' = pause/resume (ignored, legacy zmodem)
+//   '4' = SHELL (s→c): the shell that started, sent once before output
+//
+// An optional ?shell=<command> picks the shell (#485/#500); without it
+// the server starts the host's per-OS default. A shell the agent cannot
+// start closes the socket with a "shell_failed: …" reason.
 //
 // The server blocks on the first WS read and uses that resize frame to
 // learn cols/rows before opening the agent-side PROCESS_OPEN stream —
@@ -755,6 +760,7 @@ export async function UploadBrowserFile(
 
 const OP_INPUT = 0x30; // '0'
 const OP_RESIZE = 0x31; // '1'
+const OP_SHELL = 0x34; // '4'
 
 interface Term {
     ws: WebSocket;
@@ -770,15 +776,21 @@ function wsURL(path: string): string {
     return base.replace(/^http/, "ws") + path;
 }
 
-export async function OpenTerminal(projectID: string, sessionHash: string): Promise<string> {
+// terminalWsPath is the terminal endpoint for an agent; shell "" (the
+// default) sends no ?shell= so the server picks the host's default.
+export function terminalWsPath(projectID: string, sessionHash: string, shell = ""): string {
+    const path =
+        "/api/v1/projects/" + encodeURIComponent(projectID) +
+        "/agents/" + encodeURIComponent(sessionHash) + "/terminal/ws";
+    return shell ? path + "?shell=" + encodeURIComponent(shell) : path;
+}
+
+export async function OpenTerminal(projectID: string, sessionHash: string, shell = ""): Promise<string> {
     const termID = `t${++termSeq}`;
     const session = getSession();
     if (!session) throw new Error("not connected — log in first");
     const ws = new WebSocket(
-        wsURL(
-            "/api/v1/projects/" + encodeURIComponent(projectID) +
-                "/agents/" + encodeURIComponent(sessionHash) + "/terminal/ws",
-        ),
+        wsURL(terminalWsPath(projectID, sessionHash, shell)),
         ["tty", "Bearer." + session.sessionToken],
     );
     ws.binaryType = "arraybuffer";
@@ -796,6 +808,9 @@ export async function OpenTerminal(projectID: string, sessionHash: string): Prom
             case 0x30: // OUTPUT / STDERR → base64-encode to match the desktop
                 // Wails contract (Terminal.tsx does atob(b64)).
                 emitEvent(`terminal:output:${termID}`, uint8ToBase64(payload));
+                break;
+            case OP_SHELL:
+                emitEvent(`terminal:shell:${termID}`, new TextDecoder().decode(payload));
                 break;
             // Other opcodes (title, prefs) aren't emitted by the v2 handler.
         }

@@ -7,6 +7,7 @@ import (
 	"io"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/coder/websocket"
 	"github.com/gin-gonic/gin"
@@ -28,7 +29,29 @@ const (
 	termOpcodeResize byte = '1' // browser→server: JSON {columns, rows}
 	termOpcodePause  byte = '2' // ignored (legacy zmodem)
 	termOpcodeResume byte = '3' // ignored (legacy zmodem)
+	// termOpcodeShell is server→browser: the shell that started (its
+	// path, UTF-8), sent once before any output so the UI can show
+	// which shell of the fallback chain is running (#500).
+	termOpcodeShell byte = '4'
 )
+
+// Close of a terminal whose shell could not start (#500): a private
+// WebSocket close code and a reason prefix the Web UI recognises, so
+// an explicitly chosen shell the host lacks says so instead of the
+// connection just dropping. The agent's error text follows the prefix.
+const (
+	shellFailedCloseCode = 4001
+	shellFailedReason    = "shell_failed: "
+	// maxCloseReason is the WebSocket limit on a close reason (125
+	// bytes of control-frame payload less the 2-byte code).
+	maxCloseReason = 123
+)
+
+// shellOpenError is the agent's refusal to start every shell of the
+// chain (a missing binary, a denied allowlist entry).
+type shellOpenError struct{ msg string }
+
+func (e *shellOpenError) Error() string { return "agent open error: " + e.msg }
 
 // termResize is the JSON shape the browser sends after the '1'
 // opcode.
@@ -96,6 +119,7 @@ func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager) gi
 			log.Debug("v2 terminal %s: %v", agentID, runErr)
 		}
 		closeIfMoved(ws, dr, term)
+		closeIfShellFailed(ws, runErr)
 		term.Closed(runErr)
 	}
 }
@@ -121,7 +145,51 @@ func openShellWithFallback(chain []string, open func(shell string) (io.ReadWrite
 		_ = stream.Close()
 		lastAgentErr = ackErr
 	}
-	return nil, "", errors.New("agent open error: " + lastAgentErr)
+	return nil, "", &shellOpenError{msg: lastAgentErr}
+}
+
+// closeIfShellFailed closes a terminal whose shell did not start with
+// the agent's reason, so the Web UI can show it (#500).
+func closeIfShellFailed(ws *websocket.Conn, runErr error) {
+	var se *shellOpenError
+	if errors.As(runErr, &se) {
+		_ = ws.Close(websocket.StatusCode(shellFailedCloseCode), truncateCloseReason(shellFailedReason+se.msg))
+	}
+}
+
+// truncateCloseReason trims s to the close-reason limit on a rune
+// boundary.
+func truncateCloseReason(s string) string {
+	if len(s) <= maxCloseReason {
+		return s
+	}
+	s = s[:maxCloseReason]
+	for len(s) > 0 && !utf8.ValidString(s) {
+		s = s[:len(s)-1]
+	}
+	return s
+}
+
+// openTerminalShell opens the PTY on the agent with the first shell of
+// term.Shells it can start, reading each candidate's open ack.
+func openTerminalShell(term *operations.Terminal, cols, rows uint32) (io.ReadWriteCloser, string, error) {
+	return openShellWithFallback(term.Shells, func(sh string) (io.ReadWriteCloser, string, error) {
+		st, oerr := term.OpenShell(&v2pb.ProcessOpenRequest{
+			Command: sh,
+			Cols:    cols,
+			Rows:    rows,
+			Pty:     true,
+		})
+		if oerr != nil {
+			return nil, "", oerr
+		}
+		var ack v2pb.ProcessOpenResponse
+		if rerr := link.ReadFrame(st, &ack); rerr != nil {
+			_ = st.Close()
+			return nil, "", rerr
+		}
+		return st, ack.Error, nil
+	})
 }
 
 // closeOnDrainExpiry closes a long-lived terminal with the moved
@@ -153,7 +221,8 @@ func closeIfMoved(ws *websocket.Conn, dr *drain.State, term *operations.Terminal
 //     starting at 0×0 breaks ncurses apps (vim, tmux) until the
 //     first SIGWINCH.
 //  2. Open STREAM_TYPE_PROCESS_OPEN with those dimensions.
-//  3. Read ProcessOpenResponse; abort on Error.
+//  3. Read ProcessOpenResponse; abort on Error (the handler then
+//     closes with shell_failed). Send the started shell (opcode '4').
 //  4. Open a recording session (no-op when recMgr is disabled).
 //  5. Run two pumps: WS → stream, stream → WS.
 func runV2Terminal(ctx context.Context, ws *websocket.Conn, term *operations.Terminal, recMgr *recording.Manager, recMeta recording.BeginInput) error {
@@ -179,27 +248,16 @@ func runV2Terminal(ctx context.Context, ws *websocket.Conn, term *operations.Ter
 	recMeta.Cols = cols
 	recMeta.Rows = rows
 
-	stream, shell, err := openShellWithFallback(term.Shells, func(sh string) (io.ReadWriteCloser, string, error) {
-		st, oerr := term.OpenShell(&v2pb.ProcessOpenRequest{
-			Command: sh,
-			Cols:    cols,
-			Rows:    rows,
-			Pty:     true,
-		})
-		if oerr != nil {
-			return nil, "", oerr
-		}
-		var ack v2pb.ProcessOpenResponse
-		if rerr := link.ReadFrame(st, &ack); rerr != nil {
-			_ = st.Close()
-			return nil, "", rerr
-		}
-		return st, ack.Error, nil
-	})
+	stream, shell, err := openTerminalShell(term, cols, rows)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = stream.Close() }()
+	// Tell the browser which shell started (no pump runs yet, so this
+	// write needs no lock).
+	if err := ws.Write(ctx, websocket.MessageBinary, append([]byte{termOpcodeShell}, shell...)); err != nil {
+		return err
+	}
 
 	// Record the shell that actually started, for the .cast metadata
 	// and the shell.close audit row.

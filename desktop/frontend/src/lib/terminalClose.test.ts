@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CONNECTION_MOVED, terminalClosedMessage } from "./terminalClose";
+import { CONNECTION_MOVED, shellFailure, terminalClosedMessage } from "./terminalClose";
 
 describe("terminalClosedMessage", () => {
     it("tells the user to reopen when a draining server moved the connection", () => {
@@ -16,5 +16,19 @@ describe("terminalClosedMessage", () => {
     it("keeps the plain message for any other close", () => {
         expect(terminalClosedMessage("")).toBe("\r\n[connection closed]\r\n");
         expect(terminalClosedMessage(undefined)).toBe("\r\n[connection closed]\r\n");
+    });
+});
+
+describe("shell failures (#500)", () => {
+    it("shows the agent's reason when the chosen shell could not start", () => {
+        const reason = "shell_failed: spawn_pty: fork/exec /bin/fish: no such file or directory";
+        expect(shellFailure(reason)).toBe("spawn_pty: fork/exec /bin/fish: no such file or directory");
+        expect(terminalClosedMessage(reason)).toContain("the shell could not start: spawn_pty");
+    });
+
+    it("is null for any other close", () => {
+        expect(shellFailure("")).toBeNull();
+        expect(shellFailure(undefined)).toBeNull();
+        expect(shellFailure(CONNECTION_MOVED)).toBeNull();
     });
 });
