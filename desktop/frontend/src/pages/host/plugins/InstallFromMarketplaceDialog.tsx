@@ -13,12 +13,12 @@ import {
 } from "@/components/ui/dialog";
 
 import CapabilityConfirmDialog from "../../../components/CapabilityConfirmDialog";
-import { humanizeError } from "../../../lib/humanizeError";
 import {
     InstallResult,
     installFromMarketplace,
 } from "../../../lib/api/agents/plugins";
 import { InstallingView, InstallResultView } from "./InstallProgressView";
+import { explainInstallError } from "@/pages/host/plugins/installErrors";
 import type { MarketplacePlugin } from "../../../lib/api/marketplace";
 import { MarketplacePicker, pickedDeclared } from "./MarketplacePicker";
 
@@ -82,7 +82,7 @@ export default function InstallFromMarketplaceDialog({
             }
         },
         onError: (err) => {
-            toast.error(humanizeError(err));
+            toast.error(explainInstallError(err));
             setPicked(null);
         },
     });

@@ -215,8 +215,10 @@ func setupCompatPluginsAgent(t *testing.T, agentID string, installs *atomic.Int3
 func TestAgentPluginsV1_InstallRefusesIncompatibleBuild(t *testing.T) {
 	var installs atomic.Int32
 	a, srv := setupCompatPluginsAgent(t, "agent-plug-compat", &installs)
+	pub := newTestPublisher(t)
+	pub.trust(t, a.fixture.DB)
 	body := `{"plugin_id":"com.example.paged","version":"1.0.3",` +
-		`"publisher_pubkey":"pk","manifest_b64":"` + b64("manifest") + `",` +
+		`"publisher_pubkey":` + jsonString(pub.Pubkey) + `,"manifest_b64":"` + b64(string(pub.manifest("com.example.paged", "1.0.3"))) + `",` +
 		`"wasm_b64":"` + base64.StdEncoding.EncodeToString(pagingWasm()) + `",` +
 		`"signature_b64":"` + b64("sig") + `"}`
 
@@ -321,8 +323,9 @@ func TestAgentPluginsV1_Compat(t *testing.T) {
 func TestInstallFromMarketplace_RefusesIncompatibleBuild(t *testing.T) {
 	wasm := pagingWasm()
 	sum := sha256.Sum256(wasm)
+	pub := newTestPublisher(t)
 	row := MarketplaceRow{
-		PluginID: "com.example.mkt", Version: "1.2.0", PublisherPubkey: []byte("RWQkey"),
+		PluginID: "com.example.mkt", Version: "1.2.0", PublisherPubkey: []byte(pub.Pubkey),
 		WasmURL: "https://e/x.wasm", SignatureURL: "https://e/x.sig", ManifestURL: "https://e/plugin.yaml",
 		WasmSHA256Hex: hex.EncodeToString(sum[:]),
 	}
@@ -335,7 +338,7 @@ func TestInstallFromMarketplace_RefusesIncompatibleBuild(t *testing.T) {
 	r := gin.New()
 	h := NewAgentPluginsHandler(a.svc).WithMarketplace(
 		CatalogFunc(func(context.Context, string, string) (MarketplaceRow, bool, error) { return row, true, nil }),
-		stubFetcher{row.ManifestURL: []byte("m"), row.WasmURL: wasm, row.SignatureURL: []byte("s")},
+		stubFetcher{row.ManifestURL: pub.manifest("com.example.mkt", "1.2.0"), row.WasmURL: wasm, row.SignatureURL: []byte("s")},
 	)
 	RegisterV1AgentPluginRoutes(r, h, a.fixture.RBAC)
 	srv := httptest.NewServer(r)

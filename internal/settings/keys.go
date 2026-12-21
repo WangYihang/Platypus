@@ -44,6 +44,8 @@ const (
 	KeyInventoryHistoryRetentionDays     = "inventory.history_retention_days"
 	KeyInventoryHistoryMaxEntriesPerHost = "inventory.history_max_entries_per_host"
 	KeyInventoryScheduleIntervalHours    = "inventory.schedule_interval_hours"
+	// Plugin publisher trust (#475).
+	KeyPluginsAllowUnknownPublishers = "plugins.allow_unknown_publishers"
 )
 
 // Hardcoded defaults — the last line of the resolution chain. Must
@@ -85,6 +87,11 @@ const (
 	// this off for low-trust environments where every host is known
 	// to be friendly (dev clusters, ephemeral CI fleets).
 	DefaultEnrollmentRequireApproval = true
+	// Refuse plugin installs signed by a publisher key that is not
+	// trusted (#475). The migration that added the setting seeded it
+	// true on a deployment that already had data, so only fresh
+	// deployments start strict.
+	DefaultPluginsAllowUnknownPublishers = false
 )
 
 // valueType tags determine how the registry and HTTP layer serialise

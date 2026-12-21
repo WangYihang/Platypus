@@ -42,15 +42,18 @@ func (s stubFetcher) Fetch(_ context.Context, url string) ([]byte, error) {
 
 func TestInstallFromMarketplace_HappyPath(t *testing.T) {
 	wasm := []byte("FAKE-WASM-BYTES")
-	manifest := []byte("api_version: 1\nid: com.example.x\nversion: 1.0.0\n")
+	// The key the index lists for the row is trusted implicitly
+	// (#475): nothing stored, unknown publishers not allowed.
+	pub := newTestPublisher(t)
+	manifest := pub.manifest("com.example.x", "1.0.0")
 	sig := []byte("MINISIG-FAKE")
 	wasmHash := sha256.Sum256(wasm)
 
 	catalogRow := MarketplaceRow{
 		PluginID:        "com.example.x",
 		Version:         "1.0.0",
-		PublisherKeyID:  "abc123",
-		PublisherPubkey: []byte("RWQfTRUSTED-KEY"),
+		PublisherKeyID:  pub.KeyID,
+		PublisherPubkey: []byte(pub.Pubkey),
 		WasmURL:         "https://example.test/x.wasm",
 		SignatureURL:    "https://example.test/x.wasm.minisig",
 		ManifestURL:     "https://example.test/plugin.yaml",

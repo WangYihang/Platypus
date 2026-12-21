@@ -11,6 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/link"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -64,12 +65,14 @@ func stageSystemBundle(t *testing.T, dataDir, pluginID, version string) (wasm []
 	if err := os.MkdirAll(pluginRoot, 0o755); err != nil {
 		t.Fatal(err)
 	}
+	// The embedded system publisher key: installs signed by it skip
+	// the server's publisher trust check (#475).
 	if err := os.WriteFile(filepath.Join(root, "publisher.pub"),
-		[]byte("untrusted comment: system\nFAKE-SYSTEM-PUBKEY"), 0o600); err != nil {
+		[]byte(plugin.SystemPublisherKey), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(pluginRoot, "plugin.yaml"),
-		[]byte(systemTestManifest), 0o600); err != nil {
+		manifestFor(pluginID, version, plugin.SystemPublisherKeyID()), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	wasm = []byte("FAKE-SYSTEM-WASM-BYTES")

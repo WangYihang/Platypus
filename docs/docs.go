@@ -336,6 +336,157 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/plugins/publishers": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The system publisher key first, then every key the server has seen\n(in an install, or reported by an agent) or the marketplace index\nlists, by key id. status is system, trusted, marketplace (listed by\nthe index for the plugins in marketplace_plugins) or unknown.\npubkey is empty for a key known only by id. Needs admin:settings.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "plugins"
+                ],
+                "summary": "List plugin publisher keys",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.pluginPublishersJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/plugins/publishers/{key_id}": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Plugins signed by a trusted key install even when unknown publishers\nare not allowed (setting plugins.allow_unknown_publishers). pubkey must\nhave key_id; 409 when the server already knows key_id with another key.\nNeeds admin:settings; recorded as plugin.publisher.trust.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "plugins"
+                ],
+                "summary": "Trust a plugin publisher key",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Publisher key id (16 hex characters)",
+                        "name": "key_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The public key and a display name",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.trustPublisherRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PluginPublisherView"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The key stays listed, as unknown. Plugins already installed keep\nrunning; new installs signed by it are refused unless unknown\npublishers are allowed. Needs admin:settings; recorded as\nplugin.publisher.untrust.",
+                "tags": [
+                    "plugins"
+                ],
+                "summary": "Stop trusting a plugin publisher key",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Publisher key id",
+                        "name": "key_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/activities": {
             "get": {
                 "security": [
@@ -690,7 +841,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Installs one build on every agent_id, four at a time, and returns each\nagent's outcome. The build is uploaded once (source inline: the fields\nof the single-agent install) or fetched once from the marketplace\n(source marketplace: plugin_id and version). Per-agent outcomes never\nfail the call: an agent that cannot run the build is \"incompatible\"\n(code needs_agent_upgrade or unsupported_plugin), one not connected is\n\"offline\". At most 500 agent_ids; every one must be in the project and\nthe caller needs plugins:manage there. selector is recorded in the\nactivity log only.",
+                "description": "Installs one build on every agent_id, four at a time, and returns each\nagent's outcome. The build is uploaded once (source inline: the fields\nof the single-agent install) or fetched once from the marketplace\n(source marketplace: plugin_id and version). Per-agent outcomes never\nfail the call: an agent that cannot run the build is \"incompatible\"\n(code needs_agent_upgrade or unsupported_plugin), one not connected is\n\"offline\". At most 500 agent_ids; every one must be in the project and\nthe caller needs plugins:manage there. selector is recorded in the\nactivity log only. The publisher key is vetted once, before any agent\ngets the build.",
                 "consumes": [
                     "application/json"
                 ],
@@ -751,6 +902,12 @@ const docTemplate = `{
                             "additionalProperties": {
                                 "type": "string"
                             }
+                        }
+                    },
+                    "409": {
+                        "description": "the publisher key is refused (code publisher_not_trusted or publisher_key_conflict); nothing was sent to any agent",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.publisherRefusedJSON"
                         }
                     },
                     "424": {
@@ -1030,7 +1187,7 @@ const docTemplate = `{
                         }
                     },
                     "409": {
-                        "description": "the agent cannot run this build (code needs_agent_upgrade or unsupported_plugin)",
+                        "description": "the agent cannot run this build (code needs_agent_upgrade or unsupported_plugin), or the publisher key is refused (publisherRefusedJSON: code publisher_not_trusted or publisher_key_conflict)",
                         "schema": {
                             "$ref": "#/definitions/internal_api.incompatibleJSON"
                         }
@@ -1112,7 +1269,7 @@ const docTemplate = `{
                         }
                     },
                     "409": {
-                        "description": "the agent cannot run this build (code needs_agent_upgrade or unsupported_plugin)",
+                        "description": "the agent cannot run this build (code needs_agent_upgrade or unsupported_plugin), or the publisher key is refused (publisherRefusedJSON: code publisher_key_conflict)",
                         "schema": {
                             "$ref": "#/definitions/internal_api.incompatibleJSON"
                         }
@@ -1221,7 +1378,7 @@ const docTemplate = `{
                         }
                     },
                     "409": {
-                        "description": "the agent cannot run this build (code needs_agent_upgrade or unsupported_plugin)",
+                        "description": "the agent cannot run this build (code needs_agent_upgrade or unsupported_plugin), or the publisher key is refused (publisherRefusedJSON; a bundle signed with a custom key that is not trusted)",
                         "schema": {
                             "$ref": "#/definitions/internal_api.incompatibleJSON"
                         }
@@ -4101,6 +4258,44 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.PluginPublisherView": {
+            "type": "object",
+            "properties": {
+                "decided_at_unix": {
+                    "type": "integer"
+                },
+                "decided_by": {
+                    "type": "string"
+                },
+                "first_seen_at_unix": {
+                    "type": "integer"
+                },
+                "first_seen_by": {
+                    "type": "string"
+                },
+                "key_id": {
+                    "type": "string"
+                },
+                "marketplace_plugins": {
+                    "description": "MarketplacePlugins are the plugins the marketplace index lists\nwith this key.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "name": {
+                    "type": "string"
+                },
+                "pubkey": {
+                    "description": "Pubkey is the key line of the .pub file; empty when the key is\nknown only by id (an agent reported it).",
+                    "type": "string"
+                },
+                "status": {
+                    "description": "Status is one of the Publisher* statuses.",
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.RefreshHistoryResult": {
             "type": "object",
             "properties": {
@@ -5483,6 +5678,38 @@ const docTemplate = `{
                 }
             }
         },
+        "internal_api.pluginPublishersJSON": {
+            "type": "object",
+            "properties": {
+                "publishers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PluginPublisherView"
+                    }
+                }
+            }
+        },
+        "internal_api.publisherRefusedJSON": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "publisher_not_trusted | publisher_key_conflict",
+                    "type": "string"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "key_id": {
+                    "type": "string"
+                },
+                "plugin_id": {
+                    "type": "string"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.serverInfoResponse": {
             "type": "object",
             "properties": {
@@ -5581,6 +5808,20 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "token": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.trustPublisherRequest": {
+            "type": "object",
+            "required": [
+                "pubkey"
+            ],
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "pubkey": {
                     "type": "string"
                 }
             }

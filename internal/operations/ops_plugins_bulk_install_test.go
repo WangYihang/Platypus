@@ -72,12 +72,14 @@ func installReply(stream io.ReadWriteCloser, last *v2pb.PluginInstallProgress) {
 	_ = link.WriteFrame(stream, last)
 }
 
+// testBuild resolves com.example.x@1.0.0 signed by bulkTestPublisher,
+// which the tests that get past the publisher check trust.
 func testBuild(resolved *atomic.Int32) func(context.Context) (*PluginBuild, error) {
 	return func(context.Context) (*PluginBuild, error) {
 		resolved.Add(1)
 		return &PluginBuild{
-			PluginID: "com.example.x", Version: "1.0.0", PublisherPubkey: []byte("pub"),
-			Manifest: []byte("m"), Wasm: []byte("w"), Signature: []byte("s"),
+			PluginID: "com.example.x", Version: "1.0.0", PublisherPubkey: []byte(bulkTestPublisher.file),
+			Manifest: bulkTestPublisher.manifest("com.example.x", "1.0.0"), Wasm: []byte("w"), Signature: []byte("s"),
 			GrantedCapabilities: []string{"log"},
 			Requirements:        plugincompat.Requirements{Features: []string{"new_feature"}},
 		}, nil
@@ -121,6 +123,7 @@ func TestBulkInstallPluginOutcomesAndAudit(t *testing.T) {
 		installReply(stream, &v2pb.PluginInstallProgress{Phase: v2pb.PluginInstallProgress_PHASE_INSTALLED})
 	}, f.hostA.AgentID, conflict.AgentID, f.dbA.AgentID)
 	f.svc = New(Deps{DB: f.db, Links: links})
+	bulkTestPublisher.trust(t, f.db)
 	rec := activity.New(f.db)
 	activity.SetRecorder(rec)
 	t.Cleanup(func() { activity.SetRecorder(nil) })
@@ -173,6 +176,7 @@ func TestBulkInstallPluginOutcomesAndAudit(t *testing.T) {
 	for k, v := range map[string]any{
 		"selector": "tag:env=prod", "source": "inline", "plugin_id": "com.example.x", "version": "1.0.0",
 		"agents": 4.0, "installed": 1.0, "failed": 1.0, "offline": 1.0, "incompatible": 1.0, "in_progress": 0.0,
+		"publisher_key_id": bulkTestPublisher.id, "publisher_status": PublisherTrusted,
 	} {
 		if meta[k] != v {
 			t.Errorf("audit meta %s = %v, want %v (%v)", k, meta[k], v, meta)

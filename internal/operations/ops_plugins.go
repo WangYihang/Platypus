@@ -172,7 +172,13 @@ func (s *Service) listPlugins(ctx context.Context, c *Call, _ *PluginsRequest) (
 	if err != nil {
 		return nil, err
 	}
-	return &PluginList{Plugins: resp.GetList().GetPlugins()}, nil
+	plugins := resp.GetList().GetPlugins()
+	keyIDs := make([]string, 0, len(plugins))
+	for _, p := range plugins {
+		keyIDs = append(keyIDs, p.GetPublisherKeyId())
+	}
+	recordSeenPublishers(ctx, s.db, "agent:"+c.Host.AgentID, keyIDs)
+	return &PluginList{Plugins: plugins}, nil
 }
 
 func (s *Service) pluginLogs(ctx context.Context, c *Call, req *PluginLogsRequest) (*PluginLogs, error) {

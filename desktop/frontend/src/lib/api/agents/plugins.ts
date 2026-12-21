@@ -19,6 +19,10 @@ export interface InstalledPlugin {
     install_unix: number;
     source_url?: string;
     publisher_key_id: string;
+    /** The installed manifest's requested capabilities with their
+     *  declared scope (#475). Absent from agents built before it: an
+     *  upgrade's scope change is then unknown. */
+    declared_scopes?: CapabilityScope[];
 }
 
 interface ListResponse {

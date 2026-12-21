@@ -211,9 +211,14 @@ func reconcileSystemPlugins(
 	// catalog hot-swap handles the in-place replace (see
 	// edge_cases_test.go: UpgradePathReplacesEarlierVersion).
 	haveVersion := make(map[string]string, len(installed))
+	keyIDs := make([]string, 0, len(installed))
 	for _, p := range installed {
 		haveVersion[p.GetId()] = p.GetVersion()
+		keyIDs = append(keyIDs, p.GetPublisherKeyId())
 	}
+	// Keys of plugins installed before the server kept a trust list
+	// (#475) show up there, untrusted, for an admin to decide on.
+	gate.blocks.RecordSeenPublishers(ctx, agentID, keyIDs)
 
 	// Enumerate-once (#436): the agent link primes gate.catalog with
 	// the boot-time snapshot; a nil catalog (tests / legacy) enumerates

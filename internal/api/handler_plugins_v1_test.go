@@ -114,7 +114,10 @@ func TestAgentPluginsV1_List(t *testing.T) {
 			_ = link.WriteFrame(stream, &v2pb.PluginMgmtResponse{
 				Result: &v2pb.PluginMgmtResponse_List{
 					List: &v2pb.PluginListResponse{Plugins: []*v2pb.PluginInfo{
-						{Id: "com.example.foo", Name: "Foo", Version: "1.0.0", Enabled: true},
+						{Id: "com.example.foo", Name: "Foo", Version: "1.0.0", Enabled: true, DeclaredScopes: []*v2pb.PluginCapabilityScope{
+							{Family: "log"}, {Family: "fs.read", Paths: []string{"/etc"}},
+						}},
+						// An agent built before #475 reports no scopes.
 						{Id: "com.example.bar", Name: "Bar", Version: "2.0.0", Enabled: false},
 					}},
 				},
@@ -144,6 +147,12 @@ func TestAgentPluginsV1_List(t *testing.T) {
 	}
 	if got.Plugins[0].ID != "com.example.foo" || got.Plugins[1].Enabled {
 		t.Errorf("unexpected plugin payload: %+v", got.Plugins)
+	}
+	if ds := got.Plugins[0].DeclaredScopes; len(ds) != 2 || ds[1].Family != "fs.read" || ds[1].Paths[0] != "/etc" {
+		t.Errorf("declared scopes = %+v", ds)
+	}
+	if got.Plugins[1].DeclaredScopes != nil {
+		t.Errorf("legacy agent scopes = %+v, want none", got.Plugins[1].DeclaredScopes)
 	}
 }
 
@@ -185,9 +194,11 @@ func TestAgentPluginsV1_Install(t *testing.T) {
 	srv := httptest.NewServer(r)
 	defer srv.Close()
 
+	pub := newTestPublisher(t)
+	pub.trust(t, a.fixture.DB)
 	body := `{"plugin_id":"com.example.foo","version":"1.0.0",` +
-		`"publisher_pubkey":"pk-bytes",` +
-		`"manifest_b64":"` + b64("manifest") + `",` +
+		`"publisher_pubkey":` + jsonString(pub.Pubkey) + `,` +
+		`"manifest_b64":"` + b64(string(pub.manifest("com.example.foo", "1.0.0"))) + `",` +
 		`"wasm_b64":"` + b64("wasm") + `",` +
 		`"signature_b64":"` + b64("sig") + `",` +
 		`"granted_capabilities":["kv"]}`
@@ -229,9 +240,11 @@ func TestAgentPluginsV1_InstallAgentReportsFailure(t *testing.T) {
 	srv := httptest.NewServer(r)
 	defer srv.Close()
 
+	pub := newTestPublisher(t)
+	pub.trust(t, a.fixture.DB)
 	body := `{"plugin_id":"com.example.foo","version":"1.0.0",` +
-		`"publisher_pubkey":"pk",` +
-		`"manifest_b64":"` + b64("m") + `",` +
+		`"publisher_pubkey":` + jsonString(pub.Pubkey) + `,` +
+		`"manifest_b64":"` + b64(string(pub.manifest("com.example.foo", "1.0.0"))) + `",` +
 		`"wasm_b64":"` + b64("w") + `",` +
 		`"signature_b64":"` + b64("s") + `"}`
 	resp := a.authed(t, http.MethodPost, srv.URL, "/plugins", body)

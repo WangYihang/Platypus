@@ -61,7 +61,8 @@ type bulkInstallResponse struct {
 // @Description (code needs_agent_upgrade or unsupported_plugin), one not connected is
 // @Description "offline". At most 500 agent_ids; every one must be in the project and
 // @Description the caller needs plugins:manage there. selector is recorded in the
-// @Description activity log only.
+// @Description activity log only. The publisher key is vetted once, before any agent
+// @Description gets the build.
 // @Tags        plugins
 // @Accept      json
 // @Produce     json
@@ -71,6 +72,7 @@ type bulkInstallResponse struct {
 // @Failure     400 {object} map[string]string "invalid body, agent_ids (none, or more than 500) or artefacts"
 // @Failure     403 {object} map[string]string "no plugins:manage, or an agent not in the project"
 // @Failure     404 {object} map[string]string "no such marketplace version"
+// @Failure     409 {object} publisherRefusedJSON "the publisher key is refused (code publisher_not_trusted or publisher_key_conflict); nothing was sent to any agent"
 // @Failure     424 {object} map[string]string
 // @Failure     502 {object} map[string]string
 // @Failure     503 {object} map[string]string
@@ -113,10 +115,14 @@ func (h *AgentPluginsHandler) bulkBuild(body *bulkInstallRequest) func(context.C
 		if body.PublisherPubkey == "" || body.ManifestB64 == "" || body.WasmB64 == "" || body.SignatureB64 == "" {
 			return nil, replyf(http.StatusBadRequest, "inline source needs publisher_pubkey, manifest_b64, wasm_b64 and signature_b64")
 		}
-		return inlineBuildFrom(&installRequest{
+		b, err := inlineBuildFrom(&installRequest{
 			PluginID: body.PluginID, Version: body.Version, PublisherPubkey: body.PublisherPubkey,
 			ManifestB64: body.ManifestB64, WasmB64: body.WasmB64, SignatureB64: body.SignatureB64,
 			GrantedCapabilities: body.GrantedCapabilities,
 		})
+		if err == nil {
+			h.withListedKey(ctx, b)
+		}
+		return b, err
 	}
 }

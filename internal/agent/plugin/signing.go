@@ -142,10 +142,7 @@ func EncodePublicKey(pk minisign.PublicKey, comment string) string {
 		comment = "untrusted comment: minisign public key " +
 			strings.ToUpper(hex.EncodeToString(pk.KeyId[:]))
 	}
-	body := append([]byte{}, pk.SignatureAlgorithm[:]...)
-	body = append(body, pk.KeyId[:]...)
-	body = append(body, pk.PublicKey[:]...)
-	return comment + "\n" + base64.StdEncoding.EncodeToString(body) + "\n"
+	return comment + "\n" + PublicKeyLine(pk) + "\n"
 }
 
 // EncodeSecretKey serialises a SecretKey to the Platypus-internal

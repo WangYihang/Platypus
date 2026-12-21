@@ -98,6 +98,10 @@ func (s *Service) bulkInstallPlugin(ctx context.Context, c *Call, req *BulkInsta
 	}
 	c.setMeta("plugin_id", build.PluginID)
 	c.setMeta("version", build.Version)
+	// Vetted once for every agent: a refused key reaches none.
+	if err := s.checkPublisher(ctx, c, build); err != nil {
+		return nil, err
+	}
 
 	out := &BulkInstallResult{PluginID: build.PluginID, Version: build.Version, Replies: make([]BulkInstallReply, len(hosts))}
 	// Detached from the request: hosts not yet started still get the

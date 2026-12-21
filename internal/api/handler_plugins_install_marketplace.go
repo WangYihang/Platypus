@@ -49,7 +49,7 @@ type installMarketplaceRequest struct {
 // @Success     202 {object} installResponse "outcome unknown: the progress stream ended early"
 // @Failure     400 {object} map[string]string
 // @Failure     404 {object} map[string]string
-// @Failure     409 {object} incompatibleJSON "the agent cannot run this build (code needs_agent_upgrade or unsupported_plugin)"
+// @Failure     409 {object} incompatibleJSON "the agent cannot run this build (code needs_agent_upgrade or unsupported_plugin), or the publisher key is refused (publisherRefusedJSON: code publisher_key_conflict)"
 // @Failure     424 {object} map[string]string
 // @Failure     502 {object} map[string]string
 // @Failure     503 {object} map[string]string
@@ -113,6 +113,7 @@ func (h *AgentPluginsHandler) marketplaceBuildFrom(ctx context.Context, body *in
 		PluginID: body.PluginID, Version: body.Version, PublisherPubkey: row.PublisherPubkey,
 		Manifest: manifestBytes, Wasm: wasmBytes, Signature: sigBytes,
 		GrantedCapabilities: agentplugin.CapabilityIDsToStrings(body.GrantedCapabilities),
+		ListedPubkey:        row.PublisherPubkey,
 		Requirements:        req, RequirementsErr: reqErr,
 	}, nil
 }

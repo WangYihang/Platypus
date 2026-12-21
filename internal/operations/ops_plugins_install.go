@@ -37,6 +37,10 @@ type PluginBuild struct {
 	Wasm                []byte
 	Signature           []byte
 	GrantedCapabilities []string
+	// ListedPubkey is the publisher key file the marketplace index
+	// lists for this plugin version, if it lists the version: a build
+	// signed with that key is trusted implicitly (#475).
+	ListedPubkey []byte
 	// Requirements is what the build imports; RequirementsErr is set
 	// when they could not be read, and the check is then left to
 	// the agent's own load, which reports it in more detail.
@@ -83,6 +87,9 @@ func (s *Service) installPlugin(ctx context.Context, c *Call, req *InstallPlugin
 	}
 	c.setMeta("plugin_id", build.PluginID)
 	c.setMeta("version", build.Version)
+	if err := s.checkPublisher(ctx, c, build); err != nil {
+		return nil, err
+	}
 	if err := checkPluginCompat(c.Host, build); err != nil {
 		return nil, err
 	}

@@ -143,6 +143,13 @@ var allDescriptors = []descriptorMeta{
 		Label:       "Require admin approval",
 		Description: "When on, fresh agent enrollments land in `pending` and can't open a link until an admin approves them. PATs minted with auto_approve=true bypass this regardless of the global setting.",
 	},
+	{
+		Key:         KeyPluginsAllowUnknownPublishers,
+		Type:        typeBool,
+		Section:     "plugins",
+		Label:       "Allow unknown plugin publishers",
+		Description: "When off, installing a plugin signed by a publisher key that is not trusted (Plugin publishers; the system key and keys the marketplace lists are trusted implicitly) is refused. Off on fresh deployments; deployments upgraded from before it was added start with it on.",
+	},
 }
 
 func descriptor(key string) (descriptorMeta, bool) {
@@ -198,6 +205,14 @@ var intDefaults = map[string]int{
 	KeyInventoryScheduleIntervalHours:    DefaultInventoryScheduleIntervalHours,
 }
 
+// boolDefaults are the hardcoded defaults of the plain boolean
+// settings, described generically.
+var boolDefaults = map[string]bool{
+	KeyMeshDiscoveryLAN:              DefaultMeshDiscoveryLAN,
+	KeyEnrollmentRequireApproval:     DefaultEnrollmentRequireApproval,
+	KeyPluginsAllowUnknownPublishers: DefaultPluginsAllowUnknownPublishers,
+}
+
 // intSetting resolves a plain-integer setting with its registered
 // hardcoded default as the fallback.
 func (r *Registry) intSetting(key string) int {
@@ -207,6 +222,9 @@ func (r *Registry) intSetting(key string) int {
 func (r *Registry) describeDefault(m descriptorMeta) any {
 	if n, ok := intDefaults[m.Key]; ok {
 		return int64(n)
+	}
+	if b, ok := boolDefaults[m.Key]; ok {
+		return b
 	}
 	switch m.Key {
 	case KeyAuthAccessTokenTTL:
@@ -219,14 +237,10 @@ func (r *Registry) describeDefault(m descriptorMeta) any {
 		return DefaultDistributorChannel
 	case KeyDistributorPresignedTTL:
 		return int64(DefaultPresignedTTL.Seconds())
-	case KeyMeshDiscoveryLAN:
-		return DefaultMeshDiscoveryLAN
 	case KeyMeshDiscoveryIntervalSec:
 		return int64(DefaultMeshDiscoveryIntSecs)
 	case KeyMeshPeers:
 		return []string{}
-	case KeyEnrollmentRequireApproval:
-		return DefaultEnrollmentRequireApproval
 	}
 	return nil
 }
@@ -289,6 +303,9 @@ func (r *Registry) describeEffective(m descriptorMeta) any {
 	if _, ok := intDefaults[m.Key]; ok {
 		return int64(r.intSetting(m.Key))
 	}
+	if b, ok := boolDefaults[m.Key]; ok {
+		return r.getBool(m.Key, func() bool { return b })
+	}
 	switch m.Key {
 	case KeyAuthAccessTokenTTL:
 		return int64(r.AccessTokenTTL().Seconds())
@@ -300,14 +317,10 @@ func (r *Registry) describeEffective(m descriptorMeta) any {
 		return r.DistributorChannel()
 	case KeyDistributorPresignedTTL:
 		return int64(r.DistributorPresignedTTL().Seconds())
-	case KeyMeshDiscoveryLAN:
-		return r.MeshDiscoveryLAN()
 	case KeyMeshDiscoveryIntervalSec:
 		return int64(r.MeshDiscoveryInterval().Seconds())
 	case KeyMeshPeers:
 		return r.MeshPeers()
-	case KeyEnrollmentRequireApproval:
-		return r.EnrollmentRequireApproval()
 	}
 	return nil
 }

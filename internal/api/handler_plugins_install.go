@@ -70,11 +70,30 @@ type installResponse struct {
 // @Success     200 {object} installResponse
 // @Success     202 {object} installResponse "outcome unknown: the progress stream ended early"
 // @Failure     400 {object} map[string]string
-// @Failure     409 {object} incompatibleJSON "the agent cannot run this build (code needs_agent_upgrade or unsupported_plugin)"
+// @Failure     409 {object} incompatibleJSON "the agent cannot run this build (code needs_agent_upgrade or unsupported_plugin), or the publisher key is refused (publisherRefusedJSON: code publisher_not_trusted or publisher_key_conflict)"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/plugins [post]
 func (h *AgentPluginsHandler) Install(c *gin.Context) {
-	h.install(c, "inline", func(context.Context) (*operations.PluginBuild, error) { return inlineBuild(c) })
+	h.install(c, "inline", func(ctx context.Context) (*operations.PluginBuild, error) {
+		b, err := inlineBuild(c)
+		if err == nil {
+			h.withListedKey(ctx, b)
+		}
+		return b, err
+	})
+}
+
+// withListedKey sets the key the marketplace index lists for b's
+// plugin version, if it lists the version, so a build signed with it
+// is trusted as from the marketplace (#475). A failed lookup lists
+// nothing.
+func (h *AgentPluginsHandler) withListedKey(ctx context.Context, b *operations.PluginBuild) {
+	if h.catalog == nil {
+		return
+	}
+	if row, ok, err := h.catalog.Get(ctx, b.PluginID, b.Version); err == nil && ok {
+		b.ListedPubkey = row.PublisherPubkey
+	}
 }
 
 // inlineBuild decodes the inline-source body.

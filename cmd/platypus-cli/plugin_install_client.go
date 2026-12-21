@@ -52,11 +52,13 @@ type installReply struct {
 }
 
 // errorReply is a refusal: {"error"} and, for a build the agent cannot
-// run (409), code and missing.
+// run (409), code and missing; for a refused publisher key (409),
+// code and key_id.
 type errorReply struct {
 	Error   string   `json:"error"`
 	Code    string   `json:"code"`
 	Missing []string `json:"missing"`
+	KeyID   string   `json:"key_id"`
 }
 
 // httpClient trusts the system roots plus, when caPath is set, the
@@ -135,6 +137,10 @@ func refusalError(status int, data []byte) error {
 		return fmt.Errorf("the agent is too old for this plugin (missing %s): upgrade the agent, then install again", strings.Join(r.Missing, ", "))
 	case status == http.StatusConflict && r.Code == "unsupported_plugin":
 		return fmt.Errorf("no agent can run this plugin: it imports %s, which Platypus does not provide", strings.Join(r.Missing, ", "))
+	case status == http.StatusConflict && r.Code == "publisher_not_trusted":
+		return fmt.Errorf("the server does not trust publisher key %s: ask a server admin to trust it (Plugin publishers), then install again", r.KeyID)
+	case status == http.StatusConflict && r.Code == "publisher_key_conflict":
+		return fmt.Errorf("the server already knows key id %s with a different key: sign with that key, or generate a new key with platypus-cli plugin keygen", r.KeyID)
 	case status == http.StatusUnauthorized:
 		return fmt.Errorf("the server refused the token (401): %s", r.Error)
 	case status == http.StatusForbidden:

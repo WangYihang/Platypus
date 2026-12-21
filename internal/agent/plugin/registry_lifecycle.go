@@ -26,6 +26,7 @@ func (r *Registry) List() []*v2pb.PluginInfo {
 			InstallUnix:    uint64(l.entry.InstalledAt.Unix()),
 			SourceUrl:      l.entry.SourceURL,
 			PublisherKeyId: l.entry.PublisherKeyID,
+			DeclaredScopes: ScopesToProto(l.manifest.CapabilityScopes()),
 		})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].GetId() < out[j].GetId() })

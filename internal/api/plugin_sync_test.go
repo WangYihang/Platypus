@@ -28,6 +28,8 @@ type fakeSession struct {
 	// installedVersions is the {id: version} map returned for the
 	// first PluginMgmt:list. Empty version means "not installed".
 	installedVersions map[string]string
+	// publisherKeys is the {id: publisher key id} of installed plugins.
+	publisherKeys map[string]string
 	// installScript maps "plugin_id" → terminal phase to emit on the
 	// install stream. Missing entries default to PHASE_INSTALLED.
 	installScript map[string]v2pb.PluginInstallProgress_Phase
@@ -95,7 +97,7 @@ func (f *fakeSession) serveList() io.ReadWriteCloser {
 	a, b := net.Pipe()
 	infos := make([]*v2pb.PluginInfo, 0, len(f.installedVersions))
 	for id, ver := range f.installedVersions {
-		infos = append(infos, &v2pb.PluginInfo{Id: id, Version: ver, Enabled: true})
+		infos = append(infos, &v2pb.PluginInfo{Id: id, Version: ver, Enabled: true, PublisherKeyId: f.publisherKeys[id]})
 	}
 	resp := &v2pb.PluginMgmtResponse{
 		Result: &v2pb.PluginMgmtResponse_List{List: &v2pb.PluginListResponse{Plugins: infos}},
@@ -169,7 +171,7 @@ resources:
   max_invocation_ms: 1000
 signature:
   algo: minisign-ed25519
-  key_id: TESTKEY
+  key_id: ` + agentplugin.SystemPublisherKeyID() + `
   sig_file: plugin.wasm.minisig
 `
 	if err := os.WriteFile(filepath.Join(dir, "plugin.yaml"), []byte(manifest), 0o644); err != nil {
@@ -223,7 +225,7 @@ resources:
   max_invocation_ms: 1000
 signature:
   algo: minisign-ed25519
-  key_id: TESTKEY
+  key_id: ` + agentplugin.SystemPublisherKeyID() + `
   sig_file: plugin.wasm.minisig
 `
 	if err := os.WriteFile(filepath.Join(dir, "plugin.yaml"), []byte(manifest), 0o644); err != nil {
@@ -251,16 +253,17 @@ func joinQuoted(xs []string) string {
 	return out
 }
 
-// stagePublisherKey writes a non-empty publisher.pub at root. The
-// fake session doesn't validate it; this is just so the reconciler's
-// "trust anchor present" check passes.
+// stagePublisherKey writes the system publisher key as publisher.pub
+// at root, the key stageBundle's manifests name. The fake session
+// doesn't verify signatures; install_system's publisher check (#475)
+// lets the system key through.
 func stagePublisherKey(t *testing.T, root string) {
 	t.Helper()
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		t.Fatalf("mkdir: %v", err)
 	}
 	if err := os.WriteFile(filepath.Join(root, "publisher.pub"),
-		[]byte("untrusted comment: fake\nKEY\n"), 0o644); err != nil {
+		[]byte(agentplugin.SystemPublisherKey), 0o644); err != nil {
 		t.Fatalf("write publisher.pub: %v", err)
 	}
 }
@@ -710,5 +713,32 @@ func TestPlatformMatches(t *testing.T) {
 				t.Errorf("got %v; want %v", got, c.want)
 			}
 		})
+	}
+}
+
+// The reconciler records the publisher keys of the plugins an agent
+// already runs, by id and untrusted, so keys installed before the
+// server kept a trust list show up there (#475). The system key is
+// not stored.
+func TestReconcileSystemPlugins_RecordsInstalledPublisherKeys(t *testing.T) {
+	ctx := context.Background()
+	db, err := storage.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	root := filepath.Join(t.TempDir(), "system-plugins")
+	stagePublisherKey(t, root)
+	stageBundle(t, root, "com.platypus.sys-info", "2.0.0", nil)
+	sess := &fakeSession{
+		installedVersions: map[string]string{"com.platypus.sys-info": "2.0.0", "com.acme.x": "1.0.0"},
+		publisherKeys:     map[string]string{"com.platypus.sys-info": agentplugin.SystemPublisherKeyID(), "com.acme.x": "1234567890abcdef"},
+	}
+	if err := reconcileSystemPlugins(ctx, sess, "agent-keys", nil, "linux", "amd64", os.DirFS(root), newPluginGate(ctx, db, "agent-keys")); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := db.PluginPublishers().List(ctx)
+	if err != nil || len(rows) != 1 || rows[0].KeyID != "1234567890abcdef" || rows[0].Trusted || rows[0].FirstSeenBy != "agent:agent-keys" {
+		t.Fatalf("rows = %+v, %v", rows, err)
 	}
 }

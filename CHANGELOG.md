@@ -7,6 +7,27 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Breaking changes
 
+- (plugins) The server now vets the publisher key of every plugin
+  install before it reaches an agent (#475). **Fresh deployments
+  refuse plugins signed by an unknown publisher**: only the system
+  key, the keys the marketplace index lists for a plugin, and keys a
+  server admin trusted (`admin:settings`, new routes
+  `GET/PUT/DELETE /api/v1/plugins/publishers[/:key_id]`, audit actions
+  `plugin.publisher.trust` / `.untrust`) are accepted; anything else
+  answers 409 `publisher_not_trusted` with the `key_id`. A deployment
+  that already has projects or hosts keeps allowing unknown publishers
+  (migration 000068 seeds the new setting
+  `plugins.allow_unknown_publishers` to true); turn it off once the
+  keys in use are trusted. Keys of plugins already on agents are
+  recorded, untrusted, and those plugins keep running. Installs whose
+  manifest `signature.key_id` does not name the key sent with them are
+  now a 400, and a key id the server already knows with another key is
+  a 409 `publisher_key_conflict` instead of an agent-side failure.
+  Install activity rows gain `publisher_key_id` and
+  `publisher_status`. `GET .../agents/:agent_id/plugins` rows gain
+  `declared_scopes`, the installed manifest's requested capabilities
+  with their scope (absent from older agents).
+
 - (api) Every REST list that grows with the data is now paged and
   capped (#518), like sessions, recordings, scans and the activity
   log: `?limit=` (default 50, at most 200; a larger value is lowered,

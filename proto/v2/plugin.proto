@@ -286,6 +286,20 @@ message PluginInfo {
   uint64 install_unix                = 7;
   string source_url                  = 8; // empty for inline installs
   string publisher_key_id            = 9; // human-readable minisign key id
+  // declared_scopes is the installed manifest's requested capability
+  // families with their declared upper bounds (paths, commands,
+  // hosts), so the server can diff them against an upgrade's (#475).
+  // Empty from agents built before it: the diff is then unknown.
+  repeated PluginCapabilityScope declared_scopes = 10;
+}
+
+// PluginCapabilityScope is one capability family a manifest requests
+// with its declared scope; only the list matching the family is set.
+message PluginCapabilityScope {
+  string family            = 1;
+  repeated string paths    = 2;
+  repeated string commands = 3;
+  repeated string hosts    = 4;
 }
 
 message PluginEnableRequest {

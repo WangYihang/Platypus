@@ -166,8 +166,8 @@ func TestRegistry_DescribeAll(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DescribeAll: %v", err)
 	}
-	if len(descs) != 15 {
-		t.Fatalf("len = %d, want 15", len(descs))
+	if len(descs) != 16 {
+		t.Fatalf("len = %d, want 16", len(descs))
 	}
 
 	byKey := map[string]settings.SettingDescriptor{}
@@ -196,6 +196,30 @@ func TestRegistry_DescribeAll(t *testing.T) {
 	refresh := byKey[settings.KeyAuthRefreshTokenTTL]
 	if refresh.Source != "default" {
 		t.Errorf("refresh source = %q, want default", refresh.Source)
+	}
+
+	// Boolean settings are described from their registered default.
+	unknown := byKey[settings.KeyPluginsAllowUnknownPublishers]
+	if unknown.DefaultValue != false || unknown.Effective != false || unknown.Source != "default" {
+		t.Errorf("allow unknown publishers = %+v, want default false", unknown)
+	}
+	if approval := byKey[settings.KeyEnrollmentRequireApproval]; approval.DefaultValue != true || approval.Effective != true {
+		t.Errorf("require approval = %+v, want true", approval)
+	}
+}
+
+func TestRegistry_PluginsAllowUnknownPublishers(t *testing.T) {
+	db := newTestDB(t)
+	seedAdminUser(t, db, "admin")
+	reg := settings.New(db, nil)
+	if reg.PluginsAllowUnknownPublishers() {
+		t.Fatal("default: want false on a fresh database")
+	}
+	if err := reg.Set(context.Background(), settings.KeyPluginsAllowUnknownPublishers, "true", "admin"); err != nil {
+		t.Fatal(err)
+	}
+	if !reg.PluginsAllowUnknownPublishers() {
+		t.Fatal("after Set true: want true")
 	}
 }
 

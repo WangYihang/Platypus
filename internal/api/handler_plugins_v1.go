@@ -9,6 +9,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/objstore"
 	"github.com/WangYihang/Platypus/internal/operations"
@@ -97,10 +98,14 @@ type pluginInfoJSON struct {
 	InstallUnix         uint64   `json:"install_unix"`
 	SourceURL           string   `json:"source_url,omitempty"`
 	PublisherKeyID      string   `json:"publisher_key_id"`
+	// DeclaredScopes is the installed manifest's requested families
+	// with their declared scope (#475); absent from agents built
+	// before it, for which an upgrade's scope change is unknown.
+	DeclaredScopes []agentplugin.CapabilityScope `json:"declared_scopes,omitempty"`
 }
 
 func toPluginInfoJSON(p *v2pb.PluginInfo) pluginInfoJSON {
-	return pluginInfoJSON{
+	out := pluginInfoJSON{
 		ID:                  p.GetId(),
 		Name:                p.GetName(),
 		Version:             p.GetVersion(),
@@ -111,6 +116,10 @@ func toPluginInfoJSON(p *v2pb.PluginInfo) pluginInfoJSON {
 		SourceURL:           p.GetSourceUrl(),
 		PublisherKeyID:      p.GetPublisherKeyId(),
 	}
+	if ds := p.GetDeclaredScopes(); len(ds) > 0 {
+		out.DeclaredScopes = agentplugin.ScopesFromProto(ds)
+	}
+	return out
 }
 
 // pluginReply is an install source's own answer, status and
@@ -128,8 +137,9 @@ func replyf(status int, format string, args ...any) error {
 }
 
 // writePluginError writes a plugin operation's error: a refusal as the
-// middleware did, an incompatible build as incompatibleJSON (409), an
-// install source's answer as is, anything else as {"error": msg}.
+// middleware did, an incompatible build as incompatibleJSON (409), a
+// build whose publisher key is refused as publisherRefusedJSON (409),
+// an install source's answer as is, anything else as {"error": msg}.
 func writePluginError(c *gin.Context, err error) {
 	if writeOpRefusal(c, err) {
 		return
@@ -138,6 +148,13 @@ func writePluginError(c *gin.Context, err error) {
 	if errors.As(err, &inc) {
 		c.JSON(http.StatusConflict, incompatibleJSON{
 			Error: inc.Error(), Code: inc.Code, PluginID: inc.PluginID, Version: inc.Version, Missing: inc.Missing,
+		})
+		return
+	}
+	var refused *operations.PluginPublisherRefused
+	if errors.As(err, &refused) {
+		c.JSON(http.StatusConflict, publisherRefusedJSON{
+			Error: refused.Error(), Code: refused.Code, PluginID: refused.PluginID, Version: refused.Version, KeyID: refused.KeyID,
 		})
 		return
 	}

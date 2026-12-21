@@ -728,6 +728,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		// install_system endpoint is always usable.
 		WithSystemBundle(systemBundle)
 	api.RegisterV1AgentPluginRoutes(rest, pluginsHandler, rbac)
+	api.RegisterV1PluginPublisherRoutes(rest, rbac)
 	api.RegisterV1MarketplaceRoutes(rest, api.NewMarketplaceHandler(pluginCatalog), rbac)
 	if meshNode != nil {
 		// Inbound peers chain to the mesh project's CA only; the node's

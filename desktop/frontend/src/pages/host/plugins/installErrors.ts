@@ -1,7 +1,8 @@
-// Plain-language explanations of why an install from files failed
-// (#509): the server's refusals (409 when the agent cannot run the
-// build) and the agent's own error codes (bad signature, a publisher
-// key that conflicts with the one the agent pinned for its key id).
+// Plain-language explanations of why an install failed (#509): the
+// server's refusals (409 when the agent cannot run the build, or when
+// the server does not trust the key that signed it, #475) and the
+// agent's own error codes (bad signature, a publisher key that
+// conflicts with the one the agent pinned for its key id).
 
 import { humanizeError } from "@/lib/humanizeError";
 import type { BulkInstallRow, InstallResult } from "@/lib/api/agents/plugins";
@@ -33,6 +34,7 @@ interface Refusal {
     error?: string;
     code?: string;
     missing?: string[];
+    key_id?: string;
 }
 
 function parseRefusal(err: unknown): Refusal | null {
@@ -51,11 +53,22 @@ function parseRefusal(err: unknown): Refusal | null {
 export function explainInstallError(err: unknown): string {
     const r = parseRefusal(err);
     if (r?.status === 409 && r.code) {
-        const why = explainIncompatible(r.code, r.missing);
+        const why = explainPublisher(r.code, r.key_id) ?? explainIncompatible(r.code, r.missing);
         if (why) return why;
     }
     if (r?.status === 400 && r.error) return `The server rejected the files: ${r.error}`;
     return humanizeError(err);
+}
+
+/** Why the server refused the key that signed the build (#475). */
+export function explainPublisher(code: string, keyID = ""): string | null {
+    if (code === "publisher_not_trusted") {
+        return `The server does not trust the publisher key ${keyID} that signed this plugin. Ask a server admin to trust key ${keyID} under Plugin publishers, then install again.`;
+    }
+    if (code === "publisher_key_conflict") {
+        return `The server already knows key id ${keyID} with a different public key. Sign with that key, or generate a new key (a new key id) with platypus-cli plugin keygen.`;
+    }
+    return null;
 }
 
 /** Why an agent cannot run a build, by the server's reason code. */

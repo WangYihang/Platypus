@@ -224,6 +224,12 @@ func TestPluginInstallServerErrors(t *testing.T) {
 			"agent is too old for this plugin (missing host_fs_readlink)"},
 		{"unsupported", http.StatusConflict,
 			map[string]any{"error": "x", "code": "unsupported_plugin", "missing": []string{"env.foo"}}, "imports env.foo"},
+		{"untrusted publisher", http.StatusConflict,
+			map[string]any{"error": "x", "code": "publisher_not_trusted", "key_id": "0123456789abcdef"},
+			"does not trust publisher key 0123456789abcdef: ask a server admin"},
+		{"server key conflict", http.StatusConflict,
+			map[string]any{"error": "x", "code": "publisher_key_conflict", "key_id": "0123456789abcdef"},
+			"already knows key id 0123456789abcdef with a different key"},
 		{"forbidden", http.StatusForbidden, map[string]string{"error": "denied"}, "plugins:manage"},
 		{"pin conflict", http.StatusOK, map[string]any{
 			"status": "failed", "progress": []map[string]string{{

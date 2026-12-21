@@ -28,11 +28,33 @@ install that presents a different key for the same key id is refused
 with `publisher_key_conflict`. The system publisher's key is compiled
 into the agent and cannot be replaced this way.
 
-Pinning does not stop a new key id from being accepted: anyone with
-`plugins:manage` in the project can introduce a publisher the agent
-has never seen. Get a publisher's `.pub` through a channel you trust
-(the author's website, a signed email) and check its key id before
-you install.
+Pinning does not stop a new key id from being accepted by the agent,
+so the server vets keys first (#475): it installs only builds signed
+by a key it trusts. The system publisher key and the keys the
+configured marketplace index lists for a plugin are trusted
+implicitly; any other key needs a server admin (`admin:settings`) to
+trust it. Get a publisher's `.pub` through a channel you trust (the
+author's website, a signed email) and check its key id first.
+
+What an admin does:
+
+- **See the keys**: `GET /api/v1/plugins/publishers` lists the system
+  key, the marketplace keys and every key the server has seen (in an
+  install, or on an agent), with its status (`system`, `trusted`,
+  `marketplace`, `unknown`) and who first used it.
+- **Trust a key**: `PUT /api/v1/plugins/publishers/<key_id>` with
+  `{"pubkey": "<contents of the .pub file>", "name": "Acme"}`.
+- **Stop trusting it**: `DELETE /api/v1/plugins/publishers/<key_id>`.
+  Plugins already installed keep running; new installs are refused.
+- **Allow unknown publishers** (setting
+  `plugins.allow_unknown_publishers`, Admin settings, Plugins): off on
+  a fresh deployment, on for a deployment upgraded from before the
+  list existed. Turn it off once the keys your fleet uses are trusted.
+
+An install signed by a key the server does not trust fails with 409
+`publisher_not_trusted` and names the key id: ask a server admin to
+trust it. `publisher_key_conflict` (409) means the server already
+knows that key id with another key.
 
 ## Installing on one agent
 
@@ -283,6 +305,8 @@ the install / uninstall / enable rows for fleet-wide forensics.
 
 | Symptom                                          | Likely cause                                                                                       |
 |--------------------------------------------------|----------------------------------------------------------------------------------------------------|
+| `publisher_not_trusted` (409) on install         | The server does not trust the key that signed the plugin — a server admin trusts it under Plugin publishers |
+| `publisher_key_conflict` (409) on install        | The server knows that key id with another key — sign with that key or generate a new one           |
 | `signature_mismatch` on install                  | Publisher key on the agent doesn't match the .minisig — re-distribute the .pub file               |
 | `capability_overgrant` on install                | `granted_capabilities` includes something the manifest doesn't request — narrow the list           |
 | `manifest_id_mismatch` on install                | The id in `plugin.yaml` doesn't match the install request's `plugin_id` field                      |

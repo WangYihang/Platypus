@@ -192,6 +192,15 @@ func (r *Registry) EnrollmentRequireApproval() bool {
 	})
 }
 
+// PluginsAllowUnknownPublishers reports whether a plugin signed by a
+// publisher key the server does not trust may still be installed
+// (#475).
+func (r *Registry) PluginsAllowUnknownPublishers() bool {
+	return r.getBool(KeyPluginsAllowUnknownPublishers, func() bool {
+		return DefaultPluginsAllowUnknownPublishers
+	})
+}
+
 // MeshPeers is the list of bootstrap peer addresses ("host:port").
 // The mesh Node reconciles against this on every tick so admins can
 // add / remove peers live from the Web UI without a restart. The

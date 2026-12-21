@@ -566,6 +566,36 @@ definitions:
       version:
         type: string
     type: object
+  github_com_WangYihang_Platypus_internal_operations.PluginPublisherView:
+    properties:
+      decided_at_unix:
+        type: integer
+      decided_by:
+        type: string
+      first_seen_at_unix:
+        type: integer
+      first_seen_by:
+        type: string
+      key_id:
+        type: string
+      marketplace_plugins:
+        description: |-
+          MarketplacePlugins are the plugins the marketplace index lists
+          with this key.
+        items:
+          type: string
+        type: array
+      name:
+        type: string
+      pubkey:
+        description: |-
+          Pubkey is the key line of the .pub file; empty when the key is
+          known only by id (an agent reported it).
+        type: string
+      status:
+        description: Status is one of the Publisher* statuses.
+        type: string
+    type: object
   github_com_WangYihang_Platypus_internal_operations.RefreshHistoryResult:
     properties:
       recorded:
@@ -1544,6 +1574,27 @@ definitions:
       version:
         type: string
     type: object
+  internal_api.pluginPublishersJSON:
+    properties:
+      publishers:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PluginPublisherView'
+        type: array
+    type: object
+  internal_api.publisherRefusedJSON:
+    properties:
+      code:
+        description: publisher_not_trusted | publisher_key_conflict
+        type: string
+      error:
+        type: string
+      key_id:
+        type: string
+      plugin_id:
+        type: string
+      version:
+        type: string
+    type: object
   internal_api.serverInfoResponse:
     properties:
       commit:
@@ -1618,6 +1669,15 @@ definitions:
     properties:
       token:
         type: string
+    type: object
+  internal_api.trustPublisherRequest:
+    properties:
+      name:
+        type: string
+      pubkey:
+        type: string
+    required:
+    - pubkey
     type: object
   internal_api.versionResponse:
     properties:
@@ -1855,6 +1915,115 @@ paths:
       security:
       - BearerAuth: []
       summary: Read a plugin manifest before installing it
+      tags:
+      - plugins
+  /api/v1/plugins/publishers:
+    get:
+      description: |-
+        The system publisher key first, then every key the server has seen
+        (in an install, or reported by an agent) or the marketplace index
+        lists, by key id. status is system, trusted, marketplace (listed by
+        the index for the plugins in marketplace_plugins) or unknown.
+        pubkey is empty for a key known only by id. Needs admin:settings.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.pluginPublishersJSON'
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List plugin publisher keys
+      tags:
+      - plugins
+  /api/v1/plugins/publishers/{key_id}:
+    delete:
+      description: |-
+        The key stays listed, as unknown. Plugins already installed keep
+        running; new installs signed by it are refused unless unknown
+        publishers are allowed. Needs admin:settings; recorded as
+        plugin.publisher.untrust.
+      parameters:
+      - description: Publisher key id
+        in: path
+        name: key_id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Stop trusting a plugin publisher key
+      tags:
+      - plugins
+    put:
+      consumes:
+      - application/json
+      description: |-
+        Plugins signed by a trusted key install even when unknown publishers
+        are not allowed (setting plugins.allow_unknown_publishers). pubkey must
+        have key_id; 409 when the server already knows key_id with another key.
+        Needs admin:settings; recorded as plugin.publisher.trust.
+      parameters:
+      - description: Publisher key id (16 hex characters)
+        in: path
+        name: key_id
+        required: true
+        type: string
+      - description: The public key and a display name
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.trustPublisherRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PluginPublisherView'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Trust a plugin publisher key
       tags:
       - plugins
   /api/v1/projects/{pid}/activities:
@@ -2136,8 +2305,9 @@ paths:
               type: string
             type: object
         "409":
-          description: the agent cannot run this build (code needs_agent_upgrade or
-            unsupported_plugin)
+          description: 'the agent cannot run this build (code needs_agent_upgrade
+            or unsupported_plugin), or the publisher key is refused (publisherRefusedJSON:
+            code publisher_not_trusted or publisher_key_conflict)'
           schema:
             $ref: '#/definitions/internal_api.incompatibleJSON'
       security:
@@ -2190,8 +2360,9 @@ paths:
               type: string
             type: object
         "409":
-          description: the agent cannot run this build (code needs_agent_upgrade or
-            unsupported_plugin)
+          description: 'the agent cannot run this build (code needs_agent_upgrade
+            or unsupported_plugin), or the publisher key is refused (publisherRefusedJSON:
+            code publisher_key_conflict)'
           schema:
             $ref: '#/definitions/internal_api.incompatibleJSON'
         "424":
@@ -2263,7 +2434,8 @@ paths:
             type: object
         "409":
           description: the agent cannot run this build (code needs_agent_upgrade or
-            unsupported_plugin)
+            unsupported_plugin), or the publisher key is refused (publisherRefusedJSON;
+            a bundle signed with a custom key that is not trusted)
           schema:
             $ref: '#/definitions/internal_api.incompatibleJSON'
         "424":
@@ -2345,7 +2517,8 @@ paths:
         (code needs_agent_upgrade or unsupported_plugin), one not connected is
         "offline". At most 500 agent_ids; every one must be in the project and
         the caller needs plugins:manage there. selector is recorded in the
-        activity log only.
+        activity log only. The publisher key is vetted once, before any agent
+        gets the build.
       parameters:
       - description: Project ID
         in: path
@@ -2383,6 +2556,11 @@ paths:
             additionalProperties:
               type: string
             type: object
+        "409":
+          description: the publisher key is refused (code publisher_not_trusted or
+            publisher_key_conflict); nothing was sent to any agent
+          schema:
+            $ref: '#/definitions/internal_api.publisherRefusedJSON'
         "424":
           description: Failed Dependency
           schema:

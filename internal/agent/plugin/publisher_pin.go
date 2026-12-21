@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"os"
@@ -78,4 +79,21 @@ func (r *Registry) checkPublisherPin(keyID string, pk minisign.PublicKey) error 
 		return fmt.Errorf("%w: key id %s is already pinned to a different key; refusing to replace it", ErrPublisherKeyConflict, keyID)
 	}
 	return nil
+}
+
+// IsSystemPublisherKey reports whether pk is the compiled-in system
+// publisher key.
+func IsSystemPublisherKey(pk minisign.PublicKey) bool {
+	sys, _ := systemPublisher()
+	return sameMinisignKey(sys, pk)
+}
+
+// PublicKeyLine is the key line of pk's minisign .pub file (base64 of
+// algorithm, key id and key): the key without its comment, the form
+// the server stores and compares (#475).
+func PublicKeyLine(pk minisign.PublicKey) string {
+	body := append([]byte{}, pk.SignatureAlgorithm[:]...)
+	body = append(body, pk.KeyId[:]...)
+	body = append(body, pk.PublicKey[:]...)
+	return base64.StdEncoding.EncodeToString(body)
 }

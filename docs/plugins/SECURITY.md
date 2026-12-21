@@ -187,9 +187,64 @@ the server vouches for. The agent pins keys by key id:
   resolving the key they were verified with.
 
 Pinning does not stop a server from introducing a key id the agent has
-never seen. The marketplace index (`plugin-marketplace/index.json`),
-which carries publisher keys, is not signed yet; signing it is
-deferred.
+never seen: which keys may sign what the server installs is the
+server's decision (below). The marketplace index
+(`plugin-marketplace/index.json`), which carries publisher keys, is not
+signed yet; signing it is deferred.
+
+## Server publisher trust
+
+The server keeps one global list of plugin publisher keys
+(`plugin_publishers`, managed with `admin:settings`; #475) and vets
+the key of every install it sends (one agent, many agents, the
+marketplace, files or the system bundle) before any agent sees it:
+
+1. The manifest's `signature.key_id` must name the key sent with it
+   (either spelling, see `KeyIDMatches`); otherwise the install is a
+   400.
+2. A key whose id the server already knows with another key (or that
+   claims the system key's id) is refused with 409
+   `publisher_key_conflict`, so a conflict no longer has to reach an
+   agent to be caught.
+3. A key seen for the first time is recorded, untrusted, with who sent
+   it (`first_seen_by`, `user:<id>`). Keys of plugins agents already
+   run are recorded the same way, by id only (`agent:<id>`), when the
+   server lists or reconciles an agent's plugins. Recording never
+   trusts a key and never stops those plugins.
+4. The key must be trusted, unless the setting
+   `plugins.allow_unknown_publishers` is on; otherwise the install is
+   refused with 409 `publisher_not_trusted` (body: `error`, `code`,
+   `plugin_id`, `version`, `key_id`). A bulk install is refused once,
+   as a whole: no agent gets the build.
+
+A key is trusted when it is:
+
+- **the system publisher key** compiled into the server (implicit,
+  never stored; installs signed with it skip the check),
+- **listed by the marketplace index** for the plugin version being
+  installed (implicit, not stored: the index URL is the admin's
+  choice, but the index itself is not signed, so whoever can change
+  the index can introduce keys for the plugins it lists),
+- or **trusted by an admin** (`PUT /api/v1/plugins/publishers/:key_id`,
+  audit action `plugin.publisher.trust`; `DELETE` withdraws it,
+  `plugin.publisher.untrust`).
+
+Every install's activity row records `publisher_key_id` and
+`publisher_status` (`system`, `trusted`, `marketplace` or `unknown`).
+
+**Default.** A fresh deployment refuses unknown publishers
+(`plugins.allow_unknown_publishers` is false). A deployment that
+already had projects or hosts when the migration that added the list
+ran (000068) gets the setting seeded true, so installs that worked
+before keep working; an admin turns it off once the keys in use are
+trusted. Resetting the setting returns it to the default, false.
+
+**Caveat: the manifest is not signed.** The signature covers the wasm
+only, so the trust decision is about who built the code, not about
+what its `plugin.yaml` asks for: capabilities are still confirmed by
+the operator at install. The agent's own pinning (above) still trusts
+a new key id on first use; the server's list is what keeps unknown
+keys from reaching it.
 
 ## System plugin trust
 
@@ -216,7 +271,10 @@ override signed with the built-in key is used as is. One with any other
 publisher key makes the server refuse to start unless it runs with
 `--system-plugins-custom-key` (`PLATYPUS_SYSTEM_PLUGINS_CUSTOM_KEY`), so
 a key dropped onto the data volume cannot silently become the trust
-anchor. A custom key must use its own key id; agents refuse it under
+anchor. Reconcile pushes the override's plugins as before, but a manual
+install from it (`install_system`) goes through the server's publisher
+check like any other key: a server admin trusts the custom key, or the
+install is refused. A custom key must use its own key id; agents refuse it under
 the built-in key's id.
 
 Rotation: bumping the system signing key is a coordinated event —
