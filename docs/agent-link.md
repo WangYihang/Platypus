@@ -77,8 +77,11 @@ Link handshake payloads:
 * first transport message (server → agent): JSON
   `{"status": "ok|pending|rejected|denied|error", "message": "...", "server_keys": ["..."]}`.
   `pending` means the host waits for admin approval; `rejected` and
-  `denied` stop the agent for good. `server_keys` lists the keys the
-  agent should pin from now on (primary first).
+  `denied` stop the agent for good, except a refusal of the agent's own
+  expired certificate, which it retries hourly (see
+  [Certificate lifetime and renewal](#certificate-lifetime-and-renewal)).
+  `server_keys` lists the keys the agent should pin from now on
+  (primary first).
 
 These checks are not only made at connect. Revoking the certificate a
 link proved, rejecting its host or archiving it closes the live link at
@@ -87,7 +90,92 @@ and every replica re-checks the links it holds every 2 minutes
 (`operations.RunLinkRecheck`): a link whose certificate is revoked or
 no longer on record, or whose host is rejected or archived, is closed.
 A certificate that merely expires keeps its link until the agent
-reconnects.
+reconnects; agents renew theirs well before that (next section).
+
+## Certificate lifetime and renewal
+
+Agent certificates last `--agent-cert-ttl` (`PLATYPUS_AGENT_CERT_TTL`,
+90 days by default, at least 1 hour), counted from enrollment or
+renewal; changing it affects certificates issued from then on.
+
+Two thirds into the lifetime (plus or minus 5% at random), an agent
+with a live link opens a `STREAM_TYPE_CERT_RENEW` stream. The stream
+header is the whole request; the server answers with one
+`CertRenewResponse` and closes the stream. The server (operation
+`renew_agent_cert`, audited as `cert.renew`):
+
+* re-checks the link's admission against the database: the serial is
+  on record, issued to this agent and not revoked, and the host is not
+  rejected, pending or archived (`refused` otherwise);
+* takes the newest unrevoked certificate of the same agent and key as
+  the one to renew (a long-lived link may still present an older one,
+  even an expired one: it proves the agent and its key, nothing more);
+* refuses when that certificate has expired (`refused`: strict mode, an
+  expired certificate never renews) or has more than half its lifetime
+  left (`too_early`, not audited), so each certificate renews once;
+* issues a new certificate (reason `rotation`) for the same public key,
+  in a transaction that locks the current certificate's row and checks
+  it is still the newest of its key, so a concurrent revocation either
+  refuses the renewal or also revokes the new certificate, and of two
+  concurrent renewals one is `too_early`;
+* answers `unavailable` when the PKI or the database fails.
+
+The agent accepts the new certificate only if it is for its own key,
+names the same agent and project, chains to the project CA it already
+holds (which must not have changed) and expires later (checked at its
+start time at the earliest, so an agent clock behind the server's does
+not reject it); then it replaces `client.crt` with one atomic rename,
+unless the key on disk has changed meanwhile (the host was enrolled
+again), in which case it drops the certificate and stops renewing on
+that link. The key never changes. The live link keeps running on the
+old certificate and the next connect presents the new one; the agent
+keeps renewing on that link as each new certificate comes due. The old
+certificate is not revoked; it expires on its own.
+
+A refusal is retried 6 hours after `too_early` and an hour after
+anything else, each delay capped at a quarter of the time the
+certificate has left (at least a minute), logged as an error once less
+than 3 days are left. A renewal stream that cannot be opened or read is
+retried with a growing delay (from a minute up to an hour, capped the
+same way) for as long as the link is up. An older server answers the
+unknown stream with `unsupported_type`; the agent then tries again on
+its next link.
+
+The agent's mesh identity (when the mesh is enabled) is loaded once, at
+agent start, and does not follow renewals: restart the agent to have
+the mesh present the renewed certificate (it must, before the
+certificate it started with expires, or mesh peers refuse it). The
+server's own mesh certificate lasts 30 days whatever
+`--agent-cert-ttl` says and is minted afresh at every server start.
+
+Revocation covers the key: revoking any certificate revokes every
+unrevoked certificate of the same agent and public key in the project
+and closes the links proved by any of them.
+
+### Recovering an agent whose certificate expired
+
+An agent offline for longer than the lifetime, or enrolled by a version
+without renewal (v2.0.0-rc.1, 30-day certificates), is refused at
+connect. It does not exit; it logs
+
+```
+certificate expired at <time> (offline longer than its lifetime, or installed by a version without renewal); it cannot renew itself; re-run the install command from the web UI to re-enroll this host
+```
+
+and retries hourly. The agent enrolls again on its own only when it was
+started by an install command (one carrying a token) and only on that
+process's first connect (repeated while that enrollment cannot reach
+the server); it never re-enrolls from a token it kept in memory on a
+later retry. To recover:
+
+1. Issue an install command in the web UI (Enrollment) and run it
+   on the host. The agent enrolls again with a new agent id and key,
+   replacing the expired identity; the old agent process notices and
+   exits.
+2. The new agent's host is pending and marked as conflicting with the
+   old host (same machine id). Approve it with **Replace host** to keep
+   the old host's id, name, tags and history (see
+   [Host records and approval](#host-records-and-approval)).
 
 ## Host records and approval
 

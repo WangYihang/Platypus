@@ -130,6 +130,8 @@ type Service struct {
 	agentLinks       AgentLinkDeps
 	chain            []Interceptor
 	specs            []Spec
+	// now is the clock certificate renewal judges validity by.
+	now func() time.Time
 
 	ListProjects  *Op[ListProjectsRequest, ListProjectsResult]
 	ListHosts     *Op[ListHostsRequest, ListHostsResult]
@@ -318,6 +320,7 @@ type Service struct {
 
 	EnrollAgent     *Op[EnrollAgentRequest, Enrolled]
 	AcceptAgentLink *Op[AcceptAgentLinkRequest, AgentLink]
+	RenewAgentCert  *Op[RenewAgentCertRequest, RenewedCert]
 }
 
 // New registers every operation.
@@ -329,7 +332,7 @@ func New(d Deps) *Service {
 		recordings: d.Recordings, presignTTL: d.PresignTTL,
 		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle,
 		enrollment: d.Enrollment, pki: d.PKI, agentHostAllowed: d.AgentHostAllowed,
-		settings: d.Settings, agentLinks: d.AgentLinks,
+		settings: d.Settings, agentLinks: d.AgentLinks, now: time.Now,
 	}
 	if s.upg == nil {
 		s.upg = NewAgentUpgrades(d.DB, d.Links)
@@ -375,6 +378,7 @@ func New(d Deps) *Service {
 	s.registerPKI()
 	s.registerSettings()
 	s.registerAgents()
+	s.registerCertRenew()
 	return s
 }
 

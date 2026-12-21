@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
@@ -41,6 +42,15 @@ type BootstrapV2Options struct {
 	PAT       string
 	Hostname  string
 	MachineID string
+
+	// ReenrollExpired lets PAT enroll afresh over an identity whose
+	// certificate has expired. The caller sets it only for the first
+	// connect of a process (a re-run install command), not for every
+	// retry with the token still in memory.
+	ReenrollExpired bool
+	// OnEnrolled, when set, is called once this call has written a
+	// fresh enrollment to disk.
+	OnEnrolled func()
 
 	// Build identity, sourced from pkg/version. Forwarded to the
 	// server so the host row records exactly which binary is on
@@ -204,11 +214,23 @@ func rememberServerKeys(id *Identity, announced []string) {
 
 // loadOrEnroll returns the identity to dial with: the active one on
 // disk when it pins opts.ServerKey (or no key was given, i.e. a plain
-// restart), otherwise a fresh enrollment.
+// restart), otherwise a fresh enrollment. An install token given over
+// an identity whose certificate has expired enrolls afresh too, with
+// opts.ReenrollExpired: that is how an agent offline for longer than
+// its certificate's lifetime recovers (re-running the install command).
 func loadOrEnroll(ctx context.Context, root string, opts BootstrapV2Options) (*Identity, error) {
 	id, err := LoadActiveIdentity(root)
 	if err == nil && (opts.ServerKey == "" || id.PinsServerKey(opts.ServerKey)) {
-		return id, nil
+		notAfter, expired := IdentityExpired(root, time.Now())
+		if !expired || opts.PAT == "" || !opts.ReenrollExpired {
+			return id, nil
+		}
+		fresh, err := enrollAndPersist(ctx, opts)
+		if err != nil {
+			return nil, fmt.Errorf("%w at %s; re-enrollment with the install token failed: %w",
+				ErrCertificateExpired, notAfter.UTC().Format(time.RFC3339), err)
+		}
+		return fresh, nil
 	}
 	if err != nil && !errors.Is(err, ErrIdentityNotFound) {
 		return nil, fmt.Errorf("agent: BootstrapV2 load identity: %w", err)
@@ -260,7 +282,11 @@ func enrollAndPersist(ctx context.Context, opts BootstrapV2Options) (*Identity, 
 	if err != nil {
 		return nil, err
 	}
-	return persistEnrollment(opts, res)
+	id, err := persistEnrollment(opts, res)
+	if err == nil && opts.OnEnrolled != nil {
+		opts.OnEnrolled()
+	}
+	return id, err
 }
 
 // persistEnrollment writes a fresh enrollment to disk and points the

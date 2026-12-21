@@ -193,6 +193,10 @@ type Options struct {
 
 	ReplicaSecretFile string `name:"replica-secret-file" env:"PLATYPUS_REPLICA_SECRET_FILE" placeholder:"PATH" help:"Read --replica-secret from this file (trailing newline trimmed). Mutually exclusive with --replica-secret."`
 
+	// --- Agent certificates --------------------------------------------
+
+	AgentCertTTL time.Duration `name:"agent-cert-ttl" env:"PLATYPUS_AGENT_CERT_TTL" default:"2160h" placeholder:"DURATION" help:"Lifetime of the certificates agents are issued at enrollment and on renewal (2160h = 90 days; at least 1h). A connected agent renews its certificate over its link once two thirds of the lifetime have passed, keeping its key. An agent offline for longer than the lifetime cannot renew and must be enrolled again with a fresh install command. Changing it affects certificates issued from then on."`
+
 	// --- CA key-encryption-key ----------------------------------------
 
 	CAKEK string `name:"ca-kek" env:"PLATYPUS_CA_KEK" secret:"true" placeholder:"HEX" help:"32-byte CA private-key encryption key, hex-encoded (64 chars; generate with: openssl rand -hex 32). With no --ca-kek, --ca-kek-file or --dev the server creates <data-dir>/ca.kek on first start and warns; production deployments should keep the key off the data volume."`

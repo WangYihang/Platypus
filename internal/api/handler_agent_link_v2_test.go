@@ -144,10 +144,15 @@ func (p *agentLinkTestPKI) recordIssued(t *testing.T, db *storage.DB, agentID st
 		t.Fatalf("BeginTx: %v", err)
 	}
 	now := time.Now().UTC()
+	pubDER, err := x509.MarshalPKIXPublicKey(p.agentKey.Public())
+	if err != nil {
+		t.Fatalf("MarshalPKIXPublicKey: %v", err)
+	}
 	if err := db.IssuedCerts().InsertTx(ctx, tx, &storage.IssuedCert{
 		Serial: p.serial, ProjectID: p.projectID, AgentID: agentID,
-		CertPEM:  string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: p.agentCert})),
-		IssuedAt: now, NotBefore: now.Add(-time.Minute), NotAfter: now.Add(time.Hour),
+		CertPEM:   string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: p.agentCert})),
+		PubKeyPEM: string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: pubDER})),
+		IssuedAt:  now, NotBefore: now.Add(-time.Minute), NotAfter: now.Add(time.Hour),
 		IssuedReason: "enroll",
 	}); err != nil {
 		t.Fatalf("InsertTx: %v", err)

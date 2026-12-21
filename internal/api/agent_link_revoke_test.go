@@ -2,6 +2,9 @@ package api
 
 import (
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"crypto/x509"
 	"testing"
 	"time"
 
@@ -82,12 +85,14 @@ func TestRevokeCert_ClosesLiveLink(t *testing.T) {
 	waitGone(t, svc, "agent-live-revoke")
 }
 
-// Revoking another certificate of the same agent (an older one it no
-// longer uses) leaves the link it holds alone.
+// Revoking another certificate of the same agent for another key (an
+// older enrollment it no longer uses) leaves the link it holds alone.
 func TestRevokeCert_OtherCertKeepsLink(t *testing.T) {
 	db, svc, _, pki := connectApproved(t, "agent-other-cert")
 	older := *pki
 	older.serial = pki.serial + 100
+	_, older.agentKey, _ = ed25519.GenerateKey(rand.Reader)
+	older.agentCert = older.mintLeaf(t, "agent-other-cert", "proj-1", older.agentKey.Public().(ed25519.PublicKey), older.serial, x509.ExtKeyUsageClientAuth)
 	older.recordIssued(t, db, "agent-other-cert")
 	ops, admin := adminOps(t, db, svc)
 	if _, err := ops.RevokeCert.Do(context.Background(), admin, &operations.RevokeCertRequest{

@@ -24,6 +24,7 @@
 package pki
 
 import (
+	"cmp"
 	"context"
 	"crypto/ecdsa"
 	"crypto/ed25519"
@@ -32,6 +33,7 @@ import (
 	"crypto/sha256"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"database/sql"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -50,10 +52,21 @@ const (
 	// long enough that the MVP doesn't need an automatic rotation job.
 	CAValidity = 10 * 365 * 24 * time.Hour
 
-	// DefaultAgentCertTTL is the leaf TTL for agent identity certs.
-	// Matches DefaultSessionTTL in the enrollment package so one is
-	// always valid when the other is — simplifies reasoning.
-	DefaultAgentCertTTL = 30 * 24 * time.Hour
+	// DefaultAgentCertTTL is the default lifetime of agent identity
+	// certificates (--agent-cert-ttl, see WithAgentCertTTL). Agents
+	// renew theirs over the link once two thirds of it have passed
+	// (internal/agent CertRenewer), so it bounds how long an agent may
+	// stay offline and still renew itself.
+	DefaultAgentCertTTL = 90 * 24 * time.Hour
+
+	// MinAgentCertTTL is the shortest agent certificate lifetime the
+	// server accepts.
+	MinAgentCertTTL = time.Hour
+
+	// ServerCertTTL is the lifetime of the server's own ingress / mesh
+	// leaf (IssueServerCert), minted afresh at every start. It used to
+	// share DefaultAgentCertTTL and keeps that value.
+	ServerCertTTL = 30 * 24 * time.Hour
 
 // KEKEnvVar / KEKPath are kept as alias spellings for back-compat
 // with the pre-cryptobox call sites; the canonical names live in the
@@ -73,14 +86,47 @@ var (
 	ErrKEKMalformed = cryptobox.ErrKEKMalformed
 )
 
-// Service wraps the storage + KEK plumbing. Stateless — safe to share
-// across goroutines.
+// ErrParentInactive is a renewal (IssueInput.Parent) whose current
+// certificate is unknown, issued to another agent, or revoked by the
+// time the new one would be recorded. Nothing is issued.
+var ErrParentInactive = errors.New("pki: parent certificate is not active")
+
+// ErrParentSuperseded is a renewal (IssueInput.Parent) whose parent a
+// newer certificate of the same key has already renewed. Nothing is
+// issued.
+var ErrParentSuperseded = errors.New("pki: parent certificate already renewed")
+
+// Service wraps the storage + KEK plumbing. Safe to share across
+// goroutines once configured.
 type Service struct {
-	db *storage.DB
+	db           *storage.DB
+	agentCertTTL time.Duration
 }
 
+// New returns a Service issuing agent certificates valid for
+// DefaultAgentCertTTL.
 func New(db *storage.DB) *Service {
-	return &Service{db: db}
+	return &Service{db: db, agentCertTTL: DefaultAgentCertTTL}
+}
+
+// WithAgentCertTTL sets the lifetime of the agent certificates the
+// service issues when IssueInput.TTL is zero (enrollment and
+// renewal). d <= 0 keeps the current one. Call it before the service
+// is shared.
+func (s *Service) WithAgentCertTTL(d time.Duration) *Service {
+	if d > 0 {
+		s.agentCertTTL = d
+	}
+	return s
+}
+
+// AgentCertTTL is the lifetime of the agent certificates the service
+// issues by default.
+func (s *Service) AgentCertTTL() time.Duration {
+	if s.agentCertTTL <= 0 { // a Service not built by New
+		return DefaultAgentCertTTL
+	}
+	return s.agentCertTTL
 }
 
 // IssueForAgent is the enrollment.PKIIssuer adapter. Errors here are
@@ -177,9 +223,16 @@ type IssueInput struct {
 	ProjectID    string
 	AgentID      string
 	AgentPubKey  ed25519.PublicKey
-	TTL          time.Duration // default DefaultAgentCertTTL
+	TTL          time.Duration // default: the service's agent certificate lifetime
 	Reason       string        // "enroll" | "rotation" | "reissue" | "admin"
 	IssuedByUser string        // "" for auto issuance during enrollment
+	// Parent, when non-zero, is the serial of the certificate this one
+	// renews. It must be an unrevoked certificate of AgentID in
+	// ProjectID; it is locked in the issuing transaction, so a
+	// concurrent revocation either lands first (ErrParentInactive) or
+	// waits and then sees, and revokes, the new certificate too
+	// (storage.IssuedCertRepo.RevokeKey).
+	Parent int64
 }
 
 type IssueResult struct {
@@ -188,6 +241,24 @@ type IssueResult struct {
 	CAPem     string
 	NotBefore time.Time
 	NotAfter  time.Time
+}
+
+// lockParent locks in.Parent, the certificate a rotation replaces, in
+// tx (see storage.IssuedCertRepo.LockActiveTx): ErrParentInactive when
+// it is revoked, unknown or not in.AgentID's, ErrParentSuperseded when
+// it was already renewed. No-op without a parent.
+func (s *Service) lockParent(ctx context.Context, tx *sql.Tx, in IssueInput) error {
+	if in.Parent == 0 {
+		return nil
+	}
+	err := s.db.IssuedCerts().LockActiveTx(ctx, tx, in.ProjectID, in.Parent, in.AgentID)
+	switch {
+	case errors.Is(err, storage.ErrNotFound):
+		return ErrParentInactive
+	case errors.Is(err, storage.ErrCertSuperseded):
+		return ErrParentSuperseded
+	}
+	return err
 }
 
 // IssueAgentCert issues a leaf cert for the supplied agent pubkey. If
@@ -200,10 +271,7 @@ func (s *Service) IssueAgentCert(ctx context.Context, in IssueInput) (*IssueResu
 	if in.Reason == "" {
 		in.Reason = "enroll"
 	}
-	ttl := in.TTL
-	if ttl <= 0 {
-		ttl = DefaultAgentCertTTL
-	}
+	ttl := cmp.Or(max(in.TTL, 0), s.AgentCertTTL())
 
 	creator := in.IssuedByUser
 	if creator == "" {
@@ -251,6 +319,9 @@ func (s *Service) IssueAgentCert(ctx context.Context, in IssueInput) (*IssueResu
 
 	serial, err := s.db.ProjectCA().AllocateSerial(ctx, tx, in.ProjectID)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.lockParent(ctx, tx, in); err != nil {
 		return nil, err
 	}
 
@@ -363,7 +434,7 @@ func (s *Service) IssueServerCert(ctx context.Context, projectID string, hosts [
 	}
 
 	notBefore := time.Now().Add(-5 * time.Minute).UTC()
-	notAfter := notBefore.Add(DefaultAgentCertTTL + 5*time.Minute)
+	notAfter := notBefore.Add(ServerCertTTL + 5*time.Minute)
 	// Mesh peer identity rides in the same cert via a URI SAN
 	// (platypus://server/<projectID>). Mesh peers extract NodeID
 	// from this after mTLS.

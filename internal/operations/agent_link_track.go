@@ -8,15 +8,16 @@ import (
 )
 
 // Track remembers that conn is this agent's live link, let in with the
-// DER certificate cert, so revoking the certificate, rejecting or
-// archiving the host, or the periodic re-check (RecheckLinks) ends it.
-// Call the returned func when the link ends.
-func (l *AgentLink) Track(conn io.Closer, cert []byte) (untrack func()) {
+// certificate accept_agent_link was given, so revoking the certificate
+// (or any other of its key), rejecting or archiving the host, or the
+// periodic re-check (RecheckLinks) ends it. Call the returned func
+// when the link ends.
+func (l *AgentLink) Track(conn io.Closer) (untrack func()) {
 	if l.s.links == nil {
 		return func() {}
 	}
 	return l.s.links.Track(core.LinkCredential{
-		AgentID: l.agent.AgentID, ProjectID: l.agent.ProjectID, Serial: certSerial(cert),
+		AgentID: l.agent.AgentID, ProjectID: l.agent.ProjectID, Serial: certSerial(l.cert),
 	}, conn)
 }
 

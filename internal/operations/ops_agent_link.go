@@ -49,6 +49,11 @@ type AgentLink struct {
 	Welcome link.Welcome
 	s       *Service
 	agent   authz.Agent
+	// caller is the agent as accept_agent_link was called, for the
+	// operations the link runs on its behalf (renew_agent_cert).
+	caller *Caller
+	// cert is the DER certificate the link was let in with.
+	cert []byte
 }
 
 // AgentLinkPeer is the connection an agent link arrived on.
@@ -275,13 +280,17 @@ func (l *AgentLink) heartbeat(ctx context.Context) {
 	}
 }
 
-// dispatchStream serves a stream the agent opened. Log forwarding is
-// the only kind the server handles; anything else is rejected so the
-// agent knows this build does not understand it.
+// dispatchStream serves a stream the agent opened: log forwarding and
+// certificate renewal. Anything else is rejected so the agent knows
+// this build does not understand it.
 func (l *AgentLink) dispatchStream(ctx context.Context, hdr *v2pb.StreamHeader, stream io.ReadWriteCloser) {
 	defer func() { _ = stream.Close() }()
-	if hdr.GetType() == v2pb.StreamType_STREAM_TYPE_LOG_FORWARD {
+	switch hdr.GetType() {
+	case v2pb.StreamType_STREAM_TYPE_LOG_FORWARD:
 		l.serveLogStream(ctx, stream)
+		return
+	case v2pb.StreamType_STREAM_TYPE_CERT_RENEW:
+		l.serveCertRenew(ctx, stream)
 		return
 	}
 	rej := &v2pb.StreamReject{

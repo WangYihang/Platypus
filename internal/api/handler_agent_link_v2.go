@@ -18,6 +18,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/logingest"
 	"github.com/WangYihang/Platypus/internal/metrics"
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/pki"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -62,6 +63,9 @@ type AgentLinkHandler struct {
 	// logs, when set, serves the agents' log forwarding streams.
 	// Nil refuses them, and agents stop forwarding on that link.
 	logs *logingest.Hub
+	// pki, when set, renews agent certificates over the link
+	// (STREAM_TYPE_CERT_RENEW). Nil answers renewals unavailable.
+	pki *pki.Service
 
 	// sysCatalog is the enumerate-once snapshot of systemBundle, built
 	// lazily on the first connect and reused thereafter (#436).
@@ -137,6 +141,13 @@ func (h *AgentLinkHandler) WithLogHub(hub *logingest.Hub) *AgentLinkHandler {
 	return h
 }
 
+// WithPKI lets agents renew their certificates over the link
+// (STREAM_TYPE_CERT_RENEW) with svc.
+func (h *AgentLinkHandler) WithPKI(svc *pki.Service) *AgentLinkHandler {
+	h.pki = svc
+	return h
+}
+
 // WithAgentConnectHook registers fn to run on each successful agent
 // connect, after the link is registered (so the agent reads as online).
 // The resumable runner uses it to wake jobs that were waiting on the
@@ -151,7 +162,7 @@ func (h *AgentLinkHandler) WithAgentConnectHook(fn func(agentID string)) *AgentL
 func (h *AgentLinkHandler) operations() *operations.Service {
 	h.opsOnce.Do(func() {
 		deps := operations.Deps{
-			DB: h.db, Links: h.svc,
+			DB: h.db, Links: h.svc, PKI: h.pki,
 			AgentLinks: operations.AgentLinkDeps{Logs: h.logs, OnConnect: h.onAgentConnect},
 		}
 		if h.systemBundle != nil {
@@ -207,7 +218,7 @@ func (h *AgentLinkHandler) Handle(c *gin.Context) {
 	// Remember what the link was let in with, so revoking the
 	// certificate or rejecting the host ends it (and the periodic
 	// re-check finds it).
-	defer accepted.Track(conn, peer.Hello.Cert)()
+	defer accepted.Track(conn)()
 	accepted.Serve(c.Request.Context(), conn, operations.AgentLinkPeer{
 		RemoteAddr:  c.Request.RemoteAddr,
 		ClientIP:    c.ClientIP(),
@@ -237,7 +248,7 @@ func (h *AgentLinkHandler) accept(c *gin.Context, peer *link.Peer) (authz.Agent,
 		RequestID: c.GetString("request_id"),
 	}
 	l, err := h.operations().AcceptAgentLink.Do(ctx, caller,
-		&operations.AcceptAgentLinkRequest{Project: agent.ProjectID, AgentID: agent.AgentID})
+		&operations.AcceptAgentLinkRequest{Project: agent.ProjectID, AgentID: agent.AgentID, Cert: peer.Hello.Cert})
 	switch {
 	case operations.Refused(err):
 		return agent, nil, link.Welcome{Status: link.WelcomeDenied, Message: err.Error()}

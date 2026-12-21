@@ -110,6 +110,15 @@ enum StreamType {
   // together. An older agent rejects the type (unsupported_type) and
   // reconnects with its usual backoff.
   STREAM_TYPE_LINK_DRAIN = 12;
+
+  // agent->server. Certificate renewal (cert_renew.proto): the agent
+  // asks for a new certificate for the key it proved in this link's
+  // handshake. The header alone is the request: metadata is empty,
+  // reserved for a future request message. The server answers with
+  // one CertRenewResponse and closes the stream. A server without a
+  // handler answers StreamReject, which decodes as a CertRenewResponse
+  // carrying reject_code "unsupported_type".
+  STREAM_TYPE_CERT_RENEW = 13;
 }
 
 // LinkDrain is the StreamHeader.metadata of STREAM_TYPE_LINK_DRAIN.

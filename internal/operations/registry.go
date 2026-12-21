@@ -178,6 +178,9 @@ type Call struct {
 	// outcome and error in place of the ones derived from the result
 	// (a login refused for a bad password is denied, and says why).
 	outcome, auditErr string
+	// noAudit, when Run sets it, writes no activity row for the call
+	// (a routine answer such as a renewal asked for too early).
+	noAudit bool
 }
 
 // auditTargetRow is an activity row's target.
@@ -195,6 +198,9 @@ func (c *Call) setAction(a string) { c.action = a }
 
 // setProject names the activity row's project.
 func (c *Call) setProject(pid string) { c.project = pid }
+
+// skipAudit writes no activity row for the call.
+func (c *Call) skipAudit() { c.noAudit = true }
 
 // setFailed records the call as failed in its activity row although it
 // returns a result.

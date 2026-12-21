@@ -311,7 +311,7 @@ func auditInterceptor(next Handler) Handler {
 	return func(ctx context.Context, c *Call) (any, error) {
 		out, err := next(ctx, c)
 		a := c.Spec.Audit
-		if a == nil || (a.Reads && !c.Caller.Origin.auditsReads()) || (a.FailuresOnly && err == nil) {
+		if a == nil || c.noAudit || (a.Reads && !c.Caller.Origin.auditsReads()) || (a.FailuresOnly && err == nil) {
 			return out, err
 		}
 		activity.Record(auditRow(c, err))

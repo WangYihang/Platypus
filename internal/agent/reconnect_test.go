@@ -128,3 +128,30 @@ func TestServeLinkDrainNotice(t *testing.T) {
 		_ = srv.Close()
 	}
 }
+
+// RetryAfter replaces the backoff schedule with its own delay, plus
+// up to 10% jitter, and the loop keeps going.
+func TestReconnectLoopRetryAfter(t *testing.T) {
+	b := &Backoff{Base: time.Millisecond, Cap: time.Millisecond, Rand: func(n int64) int64 { return n - 1 }}
+	expired := errors.New("certificate expired")
+	calls := 0
+	var nexts []time.Duration
+	err := ReconnectLoop(t.Context(), b, func() (time.Duration, error) {
+		calls++
+		if calls == 1 {
+			return 0, RetryAfter(expired, 20*time.Millisecond)
+		}
+		return 0, Permanent(errors.New("stop"))
+	}, func(err error, next time.Duration) {
+		if !errors.Is(err, expired) {
+			t.Errorf("notified %v, want the wrapped error", err)
+		}
+		nexts = append(nexts, next)
+	})
+	if err == nil || calls != 2 || len(nexts) != 1 {
+		t.Fatalf("err=%v calls=%d nexts=%v", err, calls, nexts)
+	}
+	if nexts[0] < 20*time.Millisecond || nexts[0] >= 22*time.Millisecond {
+		t.Fatalf("next = %s, want 20ms plus under 10%% jitter", nexts[0])
+	}
+}

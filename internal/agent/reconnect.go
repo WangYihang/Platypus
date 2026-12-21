@@ -94,6 +94,16 @@ func (b *Backoff) jitter(ceil time.Duration) time.Duration {
 	return time.Duration(r(int64(ceil)))
 }
 
+// after returns the delay before the attempt that follows err: the
+// error's own (RetryAfter) plus up to 10% jitter, else b.Next().
+func (b *Backoff) after(err error) time.Duration {
+	var later *RetryAfterError
+	if errors.As(err, &later) {
+		return later.D + b.jitter(later.D/10)
+	}
+	return b.Next()
+}
+
 // ReconnectLoop runs connect until it returns a permanent error (see
 // Permanent), which it returns, or ctx ends (it then returns nil: the
 // agent was asked to stop), waiting b.Next() between attempts. connect
@@ -112,7 +122,7 @@ func ReconnectLoop(ctx context.Context, b *Backoff, connect func() (up time.Dura
 		if up >= StableLinkAfter {
 			b.Reset()
 		}
-		next := b.Next()
+		next := b.after(err)
 		if notify != nil {
 			if err == nil {
 				err = errors.New("link closed")
@@ -137,6 +147,20 @@ func (e *PermanentError) Unwrap() error { return e.Err }
 
 // Permanent wraps err so ReconnectLoop stops with it.
 func Permanent(err error) error { return &PermanentError{Err: err} }
+
+// RetryAfterError makes ReconnectLoop wait D, plus up to a tenth of it
+// at random, before the next attempt instead of its backoff: for a
+// failure that retrying sooner cannot fix.
+type RetryAfterError struct {
+	Err error
+	D   time.Duration
+}
+
+func (e *RetryAfterError) Error() string { return e.Err.Error() }
+func (e *RetryAfterError) Unwrap() error { return e.Err }
+
+// RetryAfter wraps err so ReconnectLoop retries after d (plus jitter).
+func RetryAfter(err error, d time.Duration) error { return &RetryAfterError{Err: err, D: d} }
 
 // ReadLinkDrain decodes a STREAM_TYPE_LINK_DRAIN header's metadata
 // and closes the stream (nothing else flows on it).

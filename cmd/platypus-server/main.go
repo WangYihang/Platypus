@@ -203,8 +203,9 @@ func main() {
 	// pkiSvc is constructed here (rather than inside buildRESTEngine)
 	// so the mesh bring-up below can self-issue the server's leaf
 	// cert against the configured project CA. buildRESTEngine
-	// receives the same instance.
-	pkiSvc := pki.New(db)
+	// receives the same instance. Agent certificates (enrollment and
+	// renewal) last --agent-cert-ttl.
+	pkiSvc := pki.New(db).WithAgentCertTTL(cfg.AgentCertTTL)
 
 	// settingsReg is the live policy-config layer. Built up front so
 	// the mesh Node (below) and the REST engine can both attach to
@@ -595,7 +596,8 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		WithAnnouncedKeys(linkKeys.Live).
 		WithDB(db).
 		WithSystemBundle(systemBundle).
-		WithLogHub(logHub)
+		WithLogHub(logHub).
+		WithPKI(pkiSvc)
 	activitiesH := api.NewActivitiesHandler(db)
 	caH := api.NewCAHandler(db, pkiSvc).WithAgentLinks(agentLinkSvc)
 	topologyH := api.NewTopologyHandler(db).WithAgentLinks(agentLinkSvc)
@@ -1046,6 +1048,15 @@ func meshPeerVerifier(db *storage.DB, projectID string) mesh.PeerVerifier {
 	}
 }
 
+// issueServerMeshLeaf self-issues the server's mesh leaf for pub
+// (SAN platypus://agent/server). It lasts pki.ServerCertTTL, minted
+// afresh at every start, whatever --agent-cert-ttl says.
+func issueServerMeshLeaf(ctx context.Context, pkiSvc *pki.Service, projectID string, pub ed25519.PublicKey) (*pki.IssueResult, error) {
+	return pkiSvc.IssueAgentCert(ctx, pki.IssueInput{
+		ProjectID: projectID, AgentID: "server", AgentPubKey: pub, Reason: "admin", TTL: pki.ServerCertTTL,
+	})
+}
+
 // Project scoping: cfg.MeshProjectID picks which project's CA to
 // chain the server's leaf to. Agents in the same project will
 // trust the resulting identity via the same CA.
@@ -1073,11 +1084,12 @@ func tryStartServerMesh(ctx context.Context, db *storage.DB, pkiSvc *pki.Service
 	// — the server is acting on its own authority to mint a mesh
 	// identity. Use it rather than introducing a new enum value,
 	// which would need a SQLite-flavour table-recreate migration.
-	certPEM, caPEM, err := pkiSvc.IssueForAgent(ctx, projectID, "server", pub, "admin")
-	if err != nil || certPEM == "" {
+	leaf, err := issueServerMeshLeaf(ctx, pkiSvc, projectID, pub)
+	if err != nil {
 		log.Error("mesh: self-issue server leaf: %v", err)
 		return nil
 	}
+	certPEM, caPEM := leaf.CertPEM, leaf.CAPem
 	keyDER, err := x509.MarshalPKCS8PrivateKey(priv)
 	if err != nil {
 		log.Error("mesh: marshal server key: %v", err)

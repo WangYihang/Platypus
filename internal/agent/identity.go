@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 )
@@ -172,14 +173,72 @@ func SaveServerTrust(dir string, keys []string, tlsCAPEM []byte) error {
 	return nil
 }
 
+// SaveCertificate replaces the client certificate in dir with certPEM
+// (a renewal: the key and the project CA stay). The swap is one atomic
+// rename, so the agent always finds either the old certificate or the
+// new one. certPEM must be for the key on disk: when the host was
+// enrolled again meanwhile (another key), nothing is written and the
+// error is ErrIdentityReplaced.
+func SaveCertificate(dir string, certPEM []byte) error {
+	leaf, err := parseCertPEM(certPEM)
+	if err != nil {
+		return fmt.Errorf("agent: SaveCertificate: %w", err)
+	}
+	id, err := LoadIdentity(dir)
+	if err != nil {
+		return fmt.Errorf("agent: SaveCertificate: %w", err)
+	}
+	if pub, ok := leaf.PublicKey.(ed25519.PublicKey); !ok || !pub.Equal(id.PrivateKey.Public()) {
+		return fmt.Errorf("agent: SaveCertificate: certificate is not for the key in %s: %w", dir, ErrIdentityReplaced)
+	}
+	if err := writeFileAtomic(filepath.Join(dir, crtFileName), certPEM); err != nil {
+		return fmt.Errorf("agent: SaveCertificate: %w", err)
+	}
+	return nil
+}
+
 // writeFileAtomic writes via a temp file + rename so a crash never
-// leaves a truncated key list behind.
+// leaves a truncated file behind: the temp file is flushed to disk
+// before the rename, and the directory after it where the platform
+// allows (best effort).
 func writeFileAtomic(path string, body []byte) error {
 	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, body, 0o600); err != nil {
+	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600) //nolint:gosec // path is under the agent's own state dir
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, path)
+	_, err = f.Write(body)
+	if err == nil {
+		err = f.Sync()
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	syncDir(filepath.Dir(path))
+	return nil
+}
+
+// syncDir flushes a directory entry change (a rename) to disk. Best
+// effort: Windows cannot open a directory for this, and some
+// filesystems refuse to sync one.
+func syncDir(dir string) {
+	if runtime.GOOS == "windows" {
+		return
+	}
+	d, err := os.Open(dir) //nolint:gosec // the agent's own state dir
+	if err != nil {
+		return
+	}
+	_ = d.Sync()
+	_ = d.Close()
 }
 
 // loadServerTrust fills id.ServerKeys / id.TLSCAPEM from dir. Both

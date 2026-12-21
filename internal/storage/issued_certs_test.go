@@ -1,0 +1,182 @@
+package storage_test
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/user"
+)
+
+// issuedCertFixture: a project with certificates of two agents.
+type issuedCertFixture struct {
+	db    *storage.DB
+	ctx   context.Context
+	admin *user.User
+	proj  *storage.Project
+}
+
+func newIssuedCertFixture(t *testing.T) *issuedCertFixture {
+	t.Helper()
+	db := newTestDB(t)
+	admin := seedUser(t, db, "admin", user.RoleAdmin)
+	return &issuedCertFixture{db: db, ctx: context.Background(), admin: admin, proj: seedProject(t, db, "prod", "Production", admin)}
+}
+
+func (f *issuedCertFixture) insert(t *testing.T, serial int64, agentID, pubKey string) {
+	t.Helper()
+	tx, err := f.db.BeginTx(f.ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	if err := f.db.IssuedCerts().InsertTx(f.ctx, tx, &storage.IssuedCert{
+		Serial: serial, ProjectID: f.proj.ID, AgentID: agentID, CertPEM: "c", PubKeyPEM: pubKey,
+		IssuedAt: now, NotBefore: now.Add(-time.Minute), NotAfter: now.Add(time.Hour), IssuedReason: "enroll",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (f *issuedCertFixture) lock(serial int64, agentID string) error {
+	tx, err := f.db.BeginTx(f.ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	return f.db.IssuedCerts().LockActiveTx(f.ctx, tx, f.proj.ID, serial, agentID)
+}
+
+func (f *issuedCertFixture) revoked(t *testing.T, serial int64) bool {
+	t.Helper()
+	c, err := f.db.IssuedCerts().Get(f.ctx, f.proj.ID, serial)
+	if err != nil {
+		t.Fatalf("Get %d: %v", serial, err)
+	}
+	return c.RevokedAt != nil
+}
+
+// LockActiveTx finds only an unrevoked certificate of the named agent.
+func TestIssuedCerts_LockActiveTx(t *testing.T) {
+	f := newIssuedCertFixture(t)
+	f.insert(t, 1, "agent-a", "key-a")
+	f.insert(t, 2, "agent-a", "key-a")
+	if err := f.db.IssuedCerts().Revoke(f.ctx, f.proj.ID, 2, f.admin.ID, "", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.lock(1, "agent-a"); err != nil {
+		t.Fatalf("active certificate: %v", err)
+	}
+	for name, c := range map[string]struct {
+		serial int64
+		agent  string
+	}{
+		"revoked": {2, "agent-a"}, "unknown": {99, "agent-a"}, "other agent": {1, "agent-b"},
+	} {
+		if err := f.lock(c.serial, c.agent); !errors.Is(err, storage.ErrNotFound) {
+			t.Errorf("%s: %v, want ErrNotFound", name, err)
+		}
+	}
+}
+
+// LockActiveTx refuses a certificate that a newer unrevoked
+// certificate of the same key has renewed; a revoked renewal or one of
+// another key does not count.
+func TestIssuedCerts_LockActiveTx_Superseded(t *testing.T) {
+	f := newIssuedCertFixture(t)
+	f.insert(t, 1, "agent-a", "key-a")
+	f.insert(t, 2, "agent-a", "key-other")
+	if err := f.lock(1, "agent-a"); err != nil {
+		t.Fatalf("other key's newer certificate: %v", err)
+	}
+	f.insert(t, 3, "agent-a", "key-a")
+	if err := f.lock(1, "agent-a"); !errors.Is(err, storage.ErrCertSuperseded) {
+		t.Fatalf("renewed certificate: %v, want ErrCertSuperseded", err)
+	}
+	if err := f.lock(3, "agent-a"); err != nil {
+		t.Fatalf("newest certificate: %v", err)
+	}
+	if err := f.db.IssuedCerts().Revoke(f.ctx, f.proj.ID, 3, f.admin.ID, "", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.lock(1, "agent-a"); err != nil {
+		t.Fatalf("renewal revoked: %v", err)
+	}
+}
+
+// LatestActiveForKey is the highest unrevoked serial of the agent's key.
+func TestIssuedCerts_LatestActiveForKey(t *testing.T) {
+	f := newIssuedCertFixture(t)
+	f.insert(t, 1, "agent-a", "key-a")
+	f.insert(t, 2, "agent-a", "key-a")
+	f.insert(t, 3, "agent-a", "key-a")
+	f.insert(t, 4, "agent-a", "key-other")
+	f.insert(t, 5, "agent-b", "key-a")
+	if err := f.db.IssuedCerts().Revoke(f.ctx, f.proj.ID, 3, f.admin.ID, "", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	c, err := f.db.IssuedCerts().LatestActiveForKey(f.ctx, f.proj.ID, "agent-a", "key-a")
+	if err != nil || c.Serial != 2 {
+		t.Fatalf("LatestActiveForKey = %+v, %v; want serial 2", c, err)
+	}
+	if _, err := f.db.IssuedCerts().LatestActiveForKey(f.ctx, f.proj.ID, "agent-c", "key-a"); !errors.Is(err, storage.ErrNotFound) {
+		t.Fatalf("unknown agent: %v, want ErrNotFound", err)
+	}
+}
+
+// RevokeKey revokes the certificate and the unrevoked certificates of
+// the same agent and key, and nothing else.
+func TestIssuedCerts_RevokeKey(t *testing.T) {
+	f := newIssuedCertFixture(t)
+	f.insert(t, 1, "agent-a", "key-a")
+	f.insert(t, 2, "agent-a", "key-a") // renewal of 1
+	f.insert(t, 3, "agent-a", "key-a") // renewal of 2
+	f.insert(t, 4, "agent-a", "key-old")
+	f.insert(t, 5, "agent-b", "key-a")
+	got, err := f.db.IssuedCerts().RevokeKey(f.ctx, f.proj.ID, 2, f.admin.ID, "compromised", time.Now())
+	if err != nil {
+		t.Fatalf("RevokeKey: %v", err)
+	}
+	slices.Sort(got)
+	if !slices.Equal(got, []int64{1, 2, 3}) {
+		t.Fatalf("revoked serials %v, want [1 2 3]", got)
+	}
+	for serial, want := range map[int64]bool{1: true, 2: true, 3: true, 4: false, 5: false} {
+		if r := f.revoked(t, serial); r != want {
+			t.Errorf("serial %d revoked=%v, want %v", serial, r, want)
+		}
+	}
+	c, _ := f.db.IssuedCerts().Get(f.ctx, f.proj.ID, 3)
+	if c.RevokedByUser != f.admin.ID || c.RevokedReason != "compromised" {
+		t.Fatalf("sibling revocation not attributed: %+v", c)
+	}
+
+	// Again: idempotent, nothing more to sweep.
+	got, err = f.db.IssuedCerts().RevokeKey(f.ctx, f.proj.ID, 2, f.admin.ID, "", time.Now())
+	if err != nil || !slices.Equal(got, []int64{2}) {
+		t.Fatalf("second RevokeKey: %v, %v", got, err)
+	}
+	if _, err := f.db.IssuedCerts().RevokeKey(f.ctx, f.proj.ID, 99, f.admin.ID, "", time.Now()); !errors.Is(err, storage.ErrNotFound) {
+		t.Fatalf("unknown serial: %v, want ErrNotFound", err)
+	}
+}
+
+// A row without a recorded key revokes alone.
+func TestIssuedCerts_RevokeKey_NoKey(t *testing.T) {
+	f := newIssuedCertFixture(t)
+	f.insert(t, 1, "agent-a", "")
+	f.insert(t, 2, "agent-a", "")
+	got, err := f.db.IssuedCerts().RevokeKey(f.ctx, f.proj.ID, 1, f.admin.ID, "", time.Now())
+	if err != nil || !slices.Equal(got, []int64{1}) {
+		t.Fatalf("RevokeKey: %v, %v", got, err)
+	}
+	if f.revoked(t, 2) {
+		t.Fatal("a certificate without a key was swept")
+	}
+}

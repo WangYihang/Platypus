@@ -7,6 +7,19 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Breaking changes
 
+- (agents) Agent certificates now last 90 days instead of 30, set by
+  the new server option `--agent-cert-ttl` / `PLATYPUS_AGENT_CERT_TTL`
+  (default `2160h`, at least `1h`; enrollment and renewal both use
+  it), and agents renew them on their own (see Changes). Agents
+  enrolled with v2.0.0-rc.1 hold 30-day certificates and cannot
+  renew: upgrade them (self-upgrade or reinstall) before their
+  certificates expire, about 30 days after enrollment, or re-run the
+  install command once they have.
+- (security) Revoking an agent certificate revokes every unrevoked
+  certificate of the same agent and key in the project (its renewals)
+  and closes the links proved by any of them, on whichever replica
+  holds them. The audit row lists the extra serials (`serials`).
+
 - (security) A host is never moved to another agent because that agent
   reports its machine id or fingerprint. An agent enrolling with the
   identifiers of a host bound to another agent (approved, pending,
@@ -156,6 +169,38 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (agents) Automatic certificate renewal. Two thirds into its
+  certificate's lifetime (give or take 5%, so a fleet does not renew
+  at once) an agent asks the server for a new certificate for the same
+  key over its live link (new stream type `STREAM_TYPE_CERT_RENEW`,
+  answered with one `CertRenewResponse`; no protocol version bump). The
+  server re-checks the admission rules from the database (serial on
+  record, issued to this agent and not revoked; host not rejected,
+  pending or archived), renews the newest unrevoked certificate of the
+  agent's key (so a long-lived link renews again and again, and each
+  certificate renews once), refuses it when it has expired or has more
+  than half its lifetime left (`too_early`, not audited), and issues a
+  `rotation` certificate (operation `renew_agent_cert`, audited as
+  `cert.renew`). The agent checks it (same key, agent and project,
+  same project CA, later expiry; tolerant of an agent clock behind the
+  server's) and swaps the certificate file with one atomic rename,
+  unless the host was enrolled again with another key meanwhile; the
+  live link keeps running and the next connect uses the new
+  certificate. The old certificate is not revoked and expires on its
+  own. Refusals are retried (6 h after `too_early`, 1 h otherwise,
+  each capped at a quarter of the time left), a failed renewal stream
+  with a growing delay while the link is up; an older server answers
+  `unsupported_type` and the agent tries again on its next link. The
+  agent's mesh identity is loaded at start and does not follow
+  renewals: restart the agent for the mesh to use the renewed
+  certificate. An expired certificate can never renew itself: such
+  an agent no longer exits but logs how to recover (re-run the install
+  command from the web UI) and retries hourly (it re-enrolls with its
+  install token only on the first connect of an install run, never on
+  later retries); re-running the install
+  command enrolls a new agent (pending, marked as conflicting with the
+  old host: approve it with "Replace host") and the old process then
+  exits. See docs/agent-link.md, "Certificate lifetime and renewal".
 - (ui) Relative times in the web/desktop UI now show two units
   ("1d 23h ago", "24m 12s ago") instead of a single coarse unit, with
   the full local and UTC timestamp on hover; a host's last-seen reads

@@ -189,6 +189,9 @@ func coalesce(a, b string) string {
 type AcceptAgentLinkRequest struct {
 	Project string
 	AgentID string
+	// Cert is the DER certificate the agent proved in the handshake.
+	// The link keeps it: revocation tracking and renewal act on it.
+	Cert []byte
 }
 
 func (r *AcceptAgentLinkRequest) scope() Scope {
@@ -201,7 +204,10 @@ func (r *AcceptAgentLinkRequest) scope() Scope {
 // enrollment's upsert is still settling; the link's refresh records
 // it).
 func (s *Service) acceptAgentLink(_ context.Context, c *Call, req *AcceptAgentLinkRequest) (*AgentLink, error) {
-	l := &AgentLink{s: s, agent: authz.Agent{AgentID: req.AgentID, ProjectID: req.Project}, Welcome: link.Welcome{Status: link.WelcomeOK}}
+	l := &AgentLink{
+		s: s, agent: authz.Agent{AgentID: req.AgentID, ProjectID: req.Project},
+		caller: c.Caller, cert: req.Cert, Welcome: link.Welcome{Status: link.WelcomeOK},
+	}
 	if c.Host == nil {
 		return l, nil
 	}

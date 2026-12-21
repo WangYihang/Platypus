@@ -1,0 +1,26 @@
+syntax = "proto3";
+package platypus.v2;
+option go_package = "github.com/WangYihang/Platypus/pkg/proto/v2;v2pb";
+
+// Certificate renewal over STREAM_TYPE_CERT_RENEW (common.proto). The
+// agent opens the stream on its live link, which already proved its
+// key and certificate; the server re-checks that certificate against
+// its records and, when it may be renewed, signs a new one for the
+// same key.
+
+// CertRenewResponse is the server's one answer. Fields 1 and 2 mirror
+// StreamReject so a server without a handler, which answers with a
+// plain StreamReject, is read as a refusal ("unsupported_type").
+message CertRenewResponse {
+  // Empty on success. Otherwise one of "unsupported_type" (the server
+  // cannot renew), "too_early" (the certificate is not due yet),
+  // "refused" (the certificate or host may not be renewed) or
+  // "unavailable" (the server could not sign one now).
+  string reject_code = 1;
+  string reject_message = 2;
+  // The new certificate (PEM), for the key the link proved.
+  string cert_pem = 3;
+  // The project CA (PEM) the certificate chains to. The agent
+  // requires it to equal the CA it holds.
+  string ca_pem = 4;
+}

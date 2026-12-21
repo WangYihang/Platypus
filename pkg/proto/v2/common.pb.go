@@ -119,6 +119,14 @@ const (
 	// together. An older agent rejects the type (unsupported_type) and
 	// reconnects with its usual backoff.
 	StreamType_STREAM_TYPE_LINK_DRAIN StreamType = 12
+	// agent->server. Certificate renewal (cert_renew.proto): the agent
+	// asks for a new certificate for the key it proved in this link's
+	// handshake. The header alone is the request: metadata is empty,
+	// reserved for a future request message. The server answers with
+	// one CertRenewResponse and closes the stream. A server without a
+	// handler answers StreamReject, which decodes as a CertRenewResponse
+	// carrying reject_code "unsupported_type".
+	StreamType_STREAM_TYPE_CERT_RENEW StreamType = 13
 )
 
 // Enum value maps for StreamType.
@@ -137,6 +145,7 @@ var (
 		10: "STREAM_TYPE_PLUGIN_STREAM",
 		11: "STREAM_TYPE_LOG_FORWARD",
 		12: "STREAM_TYPE_LINK_DRAIN",
+		13: "STREAM_TYPE_CERT_RENEW",
 	}
 	StreamType_value = map[string]int32{
 		"STREAM_TYPE_UNSPECIFIED":   0,
@@ -152,6 +161,7 @@ var (
 		"STREAM_TYPE_PLUGIN_STREAM": 10,
 		"STREAM_TYPE_LOG_FORWARD":   11,
 		"STREAM_TYPE_LINK_DRAIN":    12,
+		"STREAM_TYPE_CERT_RENEW":    13,
 	}
 )
 
@@ -453,7 +463,7 @@ const file_common_proto_rawDesc = "" +
 	"\fStreamAccept\"<\n" +
 	"\fStreamReject\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage*\xf7\x02\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage*\x93\x03\n" +
 	"\n" +
 	"StreamType\x12\x1b\n" +
 	"\x17STREAM_TYPE_UNSPECIFIED\x10\x00\x12\x1c\n" +
@@ -469,7 +479,8 @@ const file_common_proto_rawDesc = "" +
 	"\x19STREAM_TYPE_PLUGIN_STREAM\x10\n" +
 	"\x12\x1b\n" +
 	"\x17STREAM_TYPE_LOG_FORWARD\x10\v\x12\x1a\n" +
-	"\x16STREAM_TYPE_LINK_DRAIN\x10\fB2Z0github.com/WangYihang/Platypus/pkg/proto/v2;v2pbb\x06proto3"
+	"\x16STREAM_TYPE_LINK_DRAIN\x10\f\x12\x1a\n" +
+	"\x16STREAM_TYPE_CERT_RENEW\x10\rB2Z0github.com/WangYihang/Platypus/pkg/proto/v2;v2pbb\x06proto3"
 
 var (
 	file_common_proto_rawDescOnce sync.Once

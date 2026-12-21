@@ -5,6 +5,7 @@ import (
 	"net"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/alecthomas/kong"
 
@@ -174,5 +175,30 @@ func TestExternalAddrMustBeHostPort(t *testing.T) {
 	if errors.As(err, &addrErr) {
 		// fine
 		return
+	}
+}
+
+// --agent-cert-ttl: 90 days by default, set by flag or env, and no
+// shorter than an hour.
+func TestAgentCertTTL(t *testing.T) {
+	opts, err := parseFromEnv(t, nil)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if opts.AgentCertTTL != 90*24*time.Hour {
+		t.Errorf("default AgentCertTTL = %s; want 2160h", opts.AgentCertTTL)
+	}
+	opts, err = parseFromEnv(t, map[string]string{"PLATYPUS_AGENT_CERT_TTL": "720h"})
+	if err != nil || opts.AgentCertTTL != 720*time.Hour {
+		t.Errorf("env AgentCertTTL = %s, %v; want 720h", opts.AgentCertTTL, err)
+	}
+	opts, err = parseArgs(t, []string{"--agent-cert-ttl=1h"}, map[string]string{"PLATYPUS_CA_KEK": testKEK})
+	if err != nil || opts.AgentCertTTL != time.Hour {
+		t.Errorf("flag AgentCertTTL = %s, %v; want 1h", opts.AgentCertTTL, err)
+	}
+	for _, v := range []string{"59m", "0s", "-1h"} {
+		if _, err := parseFromEnv(t, map[string]string{"PLATYPUS_AGENT_CERT_TTL": v}); err == nil {
+			t.Errorf("AgentCertTTL %s accepted; want at least 1h", v)
+		}
 	}
 }

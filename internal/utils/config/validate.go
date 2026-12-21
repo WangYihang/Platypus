@@ -12,6 +12,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/cryptobox"
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/notify"
+	"github.com/WangYihang/Platypus/internal/pki"
 )
 
 // ErrInvalid wraps every validation failure so callers can tell
@@ -224,10 +225,14 @@ func checkURL(raw string, schemes ...string) error {
 }
 
 func (o *Options) validateDurations() error {
+	var errs []error
 	if o.ResumablePause < 0 {
-		return fmt.Errorf("--resumable-pause (PLATYPUS_RESUMABLE_PAUSE) %s: must not be negative", o.ResumablePause)
+		errs = append(errs, fmt.Errorf("--resumable-pause (PLATYPUS_RESUMABLE_PAUSE) %s: must not be negative", o.ResumablePause))
 	}
-	return nil
+	if o.AgentCertTTL < pki.MinAgentCertTTL {
+		errs = append(errs, fmt.Errorf("--agent-cert-ttl (PLATYPUS_AGENT_CERT_TTL) %s: must be at least %s; example: 2160h (90 days)", o.AgentCertTTL, pki.MinAgentCertTTL))
+	}
+	return errors.Join(errs...)
 }
 
 // validateTrustedProxies accepts IP addresses and CIDR ranges, and

@@ -116,19 +116,26 @@ func (s *Service) listCerts(ctx context.Context, _ *Call, req *ListCertsRequest)
 	return &IssuedCerts{Certs: certs, At: now}, nil
 }
 
-// revokeCert revokes a certificate. Idempotent.
+// revokeCert revokes a certificate and every other certificate of its
+// key (its renewals, and the one it renewed), and closes the links
+// that proved any of them. Idempotent.
 func (s *Service) revokeCert(ctx context.Context, c *Call, req *RevokeCertRequest) (*Done, error) {
 	target := req.Project + "/" + strconv.FormatInt(req.Serial, 10)
 	c.setTarget("issued_cert", target, target)
 	c.setMeta("reason", req.Reason)
-	err := s.db.IssuedCerts().Revoke(ctx, req.Project, req.Serial, c.Caller.UserID, req.Reason, time.Now().UTC())
+	serials, err := s.db.IssuedCerts().RevokeKey(ctx, req.Project, req.Serial, c.Caller.UserID, req.Reason, time.Now().UTC())
 	if errors.Is(err, storage.ErrNotFound) {
 		return nil, Errorf(KindNotFound, "cert not found")
 	}
 	if err != nil {
 		return nil, &Error{Kind: KindInternal, Msg: "revoke cert", Err: err}
 	}
-	s.endCertLinks(ctx, req.Project, req.Serial)
+	if len(serials) > 1 {
+		c.setMeta("serials", serials)
+	}
+	for _, serial := range serials {
+		s.endCertLinks(ctx, req.Project, serial)
+	}
 	return &Done{}, nil
 }
 
