@@ -575,6 +575,9 @@ tasks:
       docs/screenshots/ and rebuilds the gallery README.
     aliases: [e2e:screenshots]
     cmds:
+      # ts first: the server must embed the web UI for the specs that
+      # drive it directly (22-recording-playback's prod variant).
+      - task: _build:ts
       - task: _build:go
       - task: e2e:deps
       - cmd: pnpm run e2e

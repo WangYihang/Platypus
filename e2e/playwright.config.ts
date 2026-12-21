@@ -73,6 +73,14 @@ export default defineConfig({
         url: baseURL,
         timeout: 90_000,
         reuseExistingServer: false,
+        // Without this, Playwright SIGKILLs the dev server's process
+        // group and returns at once. Vite holds a per-project lock
+        // (node_modules/.vite/lock) keyed on its PID, so a run started
+        // straight after saw the dying process still alive and failed
+        // with "Found another Vite dev process" (#510). SIGTERM lets
+        // Vite shut down and drop its lock, and Playwright waits for
+        // the process to close; it falls back to SIGKILL after 10s.
+        gracefulShutdown: { signal: "SIGTERM", timeout: 10_000 },
         stdout: "ignore",
         stderr: "pipe",
         env: { E2E_BACKEND_URL: backendURL },

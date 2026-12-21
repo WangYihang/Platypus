@@ -31,9 +31,12 @@ test.describe("global terminal drawer", () => {
         // state before clicking. Without the gate the click would
         // fire while the title still reads "No live agent session"
         // and the openShell handler bails.
+        // exact: the shell-picker chevron beside it is labelled
+        // "Open terminal with a shell" (#500), and role names match by
+        // substring otherwise.
         const openBtn = page
             .getByTestId("shell-content-frame")
-            .getByRole("button", { name: "Open terminal" });
+            .getByRole("button", { name: "Open terminal", exact: true });
         await expect(openBtn).toBeEnabled({ timeout: 15_000 });
         await openBtn.click();
 

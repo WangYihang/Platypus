@@ -35,12 +35,14 @@ test.describe("host view", () => {
             await expect(page.getByTestId(`host-activity-${key}`)).toBeVisible();
         }
         // "Open terminal" button lives in the page header actions
-        // row. Match the exact name so the status-bar's terminals
-        // pill ("N open terminal(s)") doesn't double-resolve.
+        // row. Match the exact name: role names match by substring
+        // unless `exact` is set, so without it the shell-picker
+        // chevron joined to it ("Open terminal with a shell", #500)
+        // and the status-bar's terminals pill both resolve too.
         await expect(
             page
                 .getByTestId("shell-content-frame")
-                .getByRole("button", { name: "Open terminal" }),
+                .getByRole("button", { name: "Open terminal", exact: true }),
         ).toBeVisible();
 
         await page.screenshot({

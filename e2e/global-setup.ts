@@ -27,7 +27,8 @@ import {
 import { bootstrapAdmin, createProject, listProjects, waitForBackend } from "./fixtures/api";
 
 // globalSetup is the once-per-run bootstrapper. It:
-//   1. asserts the backend + agent binaries exist (build them via `task build -- go`)
+//   1. asserts the backend + agent binaries exist (build them via
+//      `task build -- ts go`; the server must embed the web UI)
 //   2. spawns ./build/platypus-server with a freshly-written temp
 //      config that points at a temp SQLite file
 //   3. captures the bootstrap secret from stdout
@@ -57,7 +58,7 @@ export default async function globalSetup() {
             [
                 `Backend binary not found at ${SERVER_BINARY}.`,
                 "Build it first:",
-                "    cd <repo-root> && scripts/task build -- go",
+                "    cd <repo-root> && scripts/task build -- ts go",
                 "Then re-run the e2e suite.",
             ].join("\n"),
         );
@@ -67,7 +68,7 @@ export default async function globalSetup() {
             [
                 `Agent binary not found at ${AGENT_BINARY}.`,
                 "Build it first:",
-                "    cd <repo-root> && scripts/task build -- go",
+                "    cd <repo-root> && scripts/task build -- ts go",
                 "Then re-run the e2e suite.",
             ].join("\n"),
         );
@@ -161,6 +162,7 @@ export default async function globalSetup() {
     // The secret line lands almost immediately at startup; serving
     // takes a beat longer. Wait for both.
     await waitForBackend(backendURL, 30_000);
+    await assertEmbeddedUI(backendURL);
 
     // After /auth/login starts answering, the secret should be readable.
     // Preferred path: <data-dir>/bootstrap.secret, written 0600 on first
@@ -250,6 +252,25 @@ export default async function globalSetup() {
         throw new Error("globalSetup: default project missing after seeding");
     }
     await startBaselineAgent(tmpdir, defaultProject.id, auth.access_token);
+}
+
+// assertEmbeddedUI fails the run up front when the server binary was
+// built without the web UI (`task build -- go` alone). The server then
+// serves internal/webui/stub.html at /, and 22-recording-playback's
+// "prod (embedded)" variant timed out after a minute waiting for a
+// login form that the stub page does not have (#510).
+async function assertEmbeddedUI(serverURL: string): Promise<void> {
+    const html = await (await fetch(`${serverURL}/`)).text();
+    if (!html.includes('id="root"')) {
+        throw new Error(
+            [
+                `${SERVER_BINARY} does not embed the web UI (GET / served the stub page).`,
+                "Build the UI bundle into it first:",
+                "    cd <repo-root> && scripts/task build -- ts go",
+                "Then re-run the e2e suite.",
+            ].join("\n"),
+        );
+    }
 }
 
 async function updateGlobalSetting(

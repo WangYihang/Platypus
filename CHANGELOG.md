@@ -169,6 +169,18 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (ui) Dialogs taller than the window now scroll inside it instead of
+  running off-screen. In a 720-pixel-high window the Generate button of
+  "Generate install command" could not be reached. (#510)
+
+- (e2e) The Playwright suite passes again, and a new `e2e` workflow
+  runs it. Two specs now match the "Open terminal" button by exact name,
+  because the shell picker from #500 added a second button with a
+  similar name. `task e2e:run` now builds the web UI into the server,
+  which one spec needs. Setup fails at once if the server has no web UI.
+  When a run ends, Vite is stopped with SIGTERM, so a run started right
+  after no longer fails with "Found another Vite dev process". (#510)
+
 - (ui) A terminal tab no longer loses part of its screen (the prompt
   cut to e.g. "root@deb") after another tab on the same host is opened
   and closed: a hidden terminal was fitted to a bogus ~10-column width
