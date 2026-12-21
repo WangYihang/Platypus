@@ -72,6 +72,9 @@ type StartUpgradeBatchRequest struct {
 	Channel       string `json:"channel"`
 	// MaxConcurrency lowers the server's cap; 0 keeps it.
 	MaxConcurrency int `json:"max_concurrency"`
+	// Selector is how the caller chose the agents, such as
+	// "tag:env=prod"; recorded in the activity log only.
+	Selector string `json:"selector,omitempty"`
 }
 
 // The listed agents are authorized one by one; all_affected takes the
@@ -256,6 +259,7 @@ func (s *Service) startUpgradeBatch(ctx context.Context, c *Call, req *StartUpgr
 	c.setMeta("channel", target.channel())
 	c.setMeta("max_concurrency", strconv.Itoa(limit))
 	c.setMeta("all_affected", strconv.FormatBool(req.AllAffected))
+	setSelectorMeta(c, req.Selector)
 
 	if len(queued) > 0 {
 		record := u.recorder(c.Caller, map[string]string{"batch_id": b.json.ID})
@@ -265,13 +269,18 @@ func (s *Service) startUpgradeBatch(ctx context.Context, c *Call, req *StartUpgr
 }
 
 // upgradeBatchAgents is the batch's agents, deduplicated in order:
-// the listed ones, or every host the summary lists.
+// the listed ones, or every host the summary lists. Either way a batch
+// holds at most MaxBulkAgents agents.
 func (s *Service) upgradeBatchAgents(ctx context.Context, req *StartUpgradeBatchRequest) ([]string, error) {
 	if !req.AllAffected {
 		if len(req.AgentIDs) == 0 {
 			return nil, Errorf(KindInvalidArgument, "agent_ids must be non-empty, or set all_affected")
 		}
-		return dedupe(req.AgentIDs), nil
+		ids := dedupe(req.AgentIDs)
+		if len(ids) > MaxBulkAgents {
+			return nil, tooManyAgents(len(ids))
+		}
+		return ids, nil
 	}
 	sum, err := s.upg.summary(ctx, req.Project, s.upg.LatestVersion(ctx))
 	if err != nil {
@@ -281,7 +290,11 @@ func (s *Service) upgradeBatchAgents(ctx context.Context, req *StartUpgradeBatch
 	for _, row := range sum.Hosts {
 		ids = append(ids, row.AgentID)
 	}
-	return dedupe(ids), nil
+	ids = dedupe(ids)
+	if len(ids) > MaxBulkAgents {
+		return nil, tooManyAgents(len(ids))
+	}
+	return ids, nil
 }
 
 // dedupe drops empty and repeated ids, keeping the first occurrence.

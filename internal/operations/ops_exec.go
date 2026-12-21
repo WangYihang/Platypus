@@ -70,14 +70,10 @@ func (s *Service) exec(ctx context.Context, c *Call, req *ExecRequest) (*ExecRes
 	bounded := c.Caller.Origin.bounded()
 	timeout := req.TimeoutMs
 	if bounded {
-		d := time.Duration(timeout) * time.Millisecond
-		if d <= 0 {
-			d = DefaultExecTimeout
-		}
-		d = min(d, MaxExecTimeout)
-		timeout = uint32(d.Milliseconds())
+		var d time.Duration
+		timeout, d = clampExecTimeout(timeout)
 		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, d+10*time.Second)
+		ctx, cancel = context.WithTimeout(ctx, d+execReplyGrace)
 		defer cancel()
 	}
 	resp, err := s.callAgent(ctx, agentID, &v2pb.RpcRequest{
@@ -104,6 +100,22 @@ func (s *Service) exec(ctx context.Context, c *Call, req *ExecRequest) (*ExecRes
 	}
 	out.Stdout, out.Stderr = string(stdout), string(stderr)
 	return out, nil
+}
+
+// execReplyGrace is how long past the command's own timeout the server
+// waits for the agent's reply.
+const execReplyGrace = 10 * time.Second
+
+// clampExecTimeout bounds a requested exec timeout: 0 means
+// DefaultExecTimeout and nothing runs past MaxExecTimeout. It returns
+// the timeout for the agent in milliseconds and as a duration.
+func clampExecTimeout(ms uint32) (uint32, time.Duration) {
+	d := time.Duration(ms) * time.Millisecond
+	if d <= 0 {
+		d = DefaultExecTimeout
+	}
+	d = min(d, MaxExecTimeout)
+	return uint32(d.Milliseconds()), d
 }
 
 // TruncateForAudit clips s to n bytes with an ellipsis.

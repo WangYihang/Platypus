@@ -434,7 +434,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Starts the single-host agent upgrade on each listed agent (or every\naffected host), a bounded number at a time. Offline agents are skipped and\nreported. Returns the batch at once (202); poll GET .../agent_upgrades/{batch_id}.",
+                "description": "Starts the single-host agent upgrade on each listed agent (or every\naffected host), a bounded number at a time. Offline agents are skipped and\nreported. Returns the batch at once (202); poll GET .../agent_upgrades/{batch_id}.\nA batch holds at most 500 agents (after removing duplicates), else 400.\nselector (e.g. \"tag:env=prod\") is recorded in the activity log only.",
                 "consumes": [
                     "application/json"
                 ],
@@ -581,7 +581,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Runs the same shell command on every agent_id in parallel.\nok=true means the agent ran the command and reported back; a\nnon-zero exit_code does NOT flip ok to false (that's a successful\nround-trip with a structured \"command failed\" outcome). Use the\n` + "`" + `error` + "`" + ` field to detect transport / agent_offline failures.",
+                "description": "Runs the same shell command on every agent_id in parallel.\nok=true means the agent ran the command and reported back; a\nnon-zero exit_code does NOT flip ok to false (that's a successful\nround-trip with a structured \"command failed\" outcome). Use the\n` + "`" + `error` + "`" + ` field to detect transport / agent_offline failures\n(an offline agent's error starts with \"agent_offline:\").\nLimits: at most 500 agent_ids (else 400); timeout_ms defaults to\n30000 and is lowered to at most 300000; each host's stdout and stderr\nare clipped to 16 KiB (see *_truncated and *_bytes).\nselector is recorded in the activity log only.",
                 "consumes": [
                     "application/json"
                 ],
@@ -618,7 +618,7 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "invalid body / agent_ids / command",
+                        "description": "invalid body / agent_ids (none, or more than 500) / command",
                         "schema": {
                             "type": "string"
                         }
@@ -3696,6 +3696,10 @@ const docTemplate = `{
                     "description": "MaxConcurrency lowers the server's cap; 0 keeps it.",
                     "type": "integer"
                 },
+                "selector": {
+                    "description": "Selector is how the caller chose the agents, such as\n\"tag:env=prod\"; recorded in the activity log only.",
+                    "type": "string"
+                },
                 "target_version": {
                     "description": "TargetVersion / Channel as for one agent.",
                     "type": "string"
@@ -3945,7 +3949,12 @@ const docTemplate = `{
                 "max_concurrency": {
                     "type": "integer"
                 },
+                "selector": {
+                    "description": "Selector is how the caller chose agent_ids, e.g.\n\"tag:env=prod,tag:role=db\". Recorded in the activity log only:\nthe command goes to agent_ids.",
+                    "type": "string"
+                },
                 "timeout_ms": {
+                    "description": "TimeoutMS bounds the command on each host: 0 means 30 s, and\nmore than 5 min is lowered to 5 min.",
                     "type": "integer"
                 }
             }
@@ -3982,11 +3991,23 @@ const docTemplate = `{
                         "type": "integer"
                     }
                 },
+                "stderr_bytes": {
+                    "type": "integer"
+                },
+                "stderr_truncated": {
+                    "type": "boolean"
+                },
                 "stdout": {
                     "type": "array",
                     "items": {
                         "type": "integer"
                     }
+                },
+                "stdout_bytes": {
+                    "type": "integer"
+                },
+                "stdout_truncated": {
+                    "type": "boolean"
                 }
             }
         },

@@ -1,12 +1,17 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"sync"
 	"testing"
+	"time"
 
+	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -159,6 +164,63 @@ func TestBulkExec_OfflineAgent(t *testing.T) {
 	})
 	if resp.StatusCode != 403 && resp.StatusCode != 404 {
 		t.Errorf("status = %d, want 403/404", resp.StatusCode)
+	}
+}
+
+// TestBulkExec_Bounds (#502): more than 500 agent_ids is a 400; the
+// timeout is clamped to 5 min; output is clipped to 16 KiB per stream
+// with *_truncated / *_bytes; an offline host gets its own row.
+func TestBulkExec_Bounds(t *testing.T) {
+	big := strings.Repeat("y", 16*1024+10)
+	var got sync.Map
+	env := setupBulkRPC(t, []string{"a1"}, func(id string, req *v2pb.RpcRequest) *v2pb.RpcResponse {
+		got.Store(id, req.GetExec().GetTimeoutMs())
+		return &v2pb.RpcResponse{Payload: &v2pb.RpcResponse_Exec{Exec: &v2pb.ExecResponse{Stdout: []byte(big)}}}
+	})
+	if _, err := env.db.Hosts().Upsert(context.Background(), &storage.HostIdentity{
+		ProjectID: env.projectID, MachineID: "m-off", Fingerprint: "fp-off",
+		Hostname: "host-off", OS: "linux", SeenAt: time.Now().UTC(), AgentID: "off1",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	many := make([]string, 501)
+	for i := range many {
+		many[i] = fmt.Sprintf("ag-%d", i)
+	}
+	resp := env.postBulk(t, "/exec", map[string]any{"agent_ids": many, "command": "id"})
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("501 agents: status %d, want 400", resp.StatusCode)
+	}
+
+	resp = env.postBulk(t, "/exec", map[string]any{
+		"agent_ids":  []string{"a1", "off1"},
+		"command":    "cat",
+		"timeout_ms": 3_600_000,
+		"selector":   "tag:env=prod",
+	})
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		b, _ := io.ReadAll(resp.Body)
+		t.Fatalf("status %d body %s", resp.StatusCode, b)
+	}
+	var body BulkExecResponse
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := got.Load("a1"); v != uint32(300_000) {
+		t.Errorf("agent got timeout_ms %v, want 300000", v)
+	}
+	if len(body.Results) != 2 {
+		t.Fatalf("results = %+v", body.Results)
+	}
+	r := body.Results[0]
+	if !r.Ok || len(r.Stdout) != 16*1024 || !r.StdoutTruncated || r.StderrTruncated || r.StdoutBytes != len(big) {
+		t.Errorf("clipped row: ok=%v stdout=%d truncated=%v bytes=%d", r.Ok, len(r.Stdout), r.StdoutTruncated, r.StdoutBytes)
+	}
+	if off := body.Results[1]; off.Ok || off.Error != "agent_offline: off1" {
+		t.Errorf("offline row = %+v", off)
 	}
 }
 

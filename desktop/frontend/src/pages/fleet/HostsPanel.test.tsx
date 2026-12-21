@@ -83,5 +83,14 @@ describe("<HostsPanel> tag filter", () => {
     it("says no host matches when none carries all the tags", async () => {
         renderPanel("/?tag=env=dev&tag=role");
         await waitFor(() => expect(screen.getByText(/carries all of: env=dev, role/)).toBeInTheDocument());
+        expect(screen.queryByTestId("bulk-actions")).toBeNull();
+    });
+
+    it("offers bulk actions on the filtered hosts only while a tag filter is active (#502)", async () => {
+        renderPanel("/");
+        await waitFor(() => expect(shown()).toEqual(["alpha", "beta", "gamma"]));
+        expect(screen.queryByTestId("bulk-actions")).toBeNull();
+        fireEvent.click(screen.getAllByRole("button", { name: "env=prod" })[0]);
+        await waitFor(() => expect(screen.getByTestId("bulk-actions").textContent).toBe("Bulk actions (2)"));
     });
 });

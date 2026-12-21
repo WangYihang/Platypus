@@ -153,6 +153,46 @@ func TestHosts_ListFiltersByTag(t *testing.T) {
 	}
 }
 
+// GET /hosts/by-tag leaves archived hosts out (#502): bulk actions
+// select their targets from it, and an archived host has no agent.
+func TestHosts_ByTagExcludesArchived(t *testing.T) {
+	r, db := hostsTestSetup(t)
+	ctx := context.Background()
+	admin := seedUserForAPITest(t, db, "admin", user.RoleAdmin)
+	proj := seedProjectForAPITest(t, db, "prod", admin)
+	ids := map[string]string{}
+	for _, name := range []string{"alpha", "beta"} {
+		h, err := db.Hosts().Upsert(ctx, &storage.HostIdentity{
+			ProjectID: proj.ID, MachineID: "m-" + name, Fingerprint: "fp-" + name,
+			Hostname: name, OS: "linux", SeenAt: time.Now().UTC(),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids[name] = h.ID
+		if err := db.HostAnnotations().SetTag(ctx, h.ID, proj.ID, "env", "prod", admin.ID, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.Hosts().Archive(ctx, ids["beta"], admin.ID, "gone", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	tok := mintBearerForUserID(t, db, admin.ID, user.RoleAdmin)
+	w := probeReqWithPath(r, "GET", "/api/v1/projects/"+proj.ID+"/hosts/by-tag?key=env&value=prod", tok, nil)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
+	}
+	var resp struct {
+		HostIDs []string `json:"host_ids"`
+	}
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.HostIDs) != 1 || resp.HostIDs[0] != ids["alpha"] {
+		t.Fatalf("host_ids = %v; want only alpha %s", resp.HostIDs, ids["alpha"])
+	}
+}
+
 func TestHosts_ViewerBlocked_NonMember(t *testing.T) {
 	r, db := hostsTestSetup(t)
 	admin := seedUserForAPITest(t, db, "admin", user.RoleAdmin)

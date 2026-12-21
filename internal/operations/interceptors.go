@@ -201,6 +201,10 @@ func (s *Service) scopeAgents(ctx context.Context, c *Call, sc Scope) error {
 	if err := s.authz.Authorize(ctx, &c.Caller.Principal, c.Spec.Action, res); err != nil {
 		return fromAuthz(err)
 	}
+	// Refuse an oversized list before looking up each of its agents.
+	if n := countDistinct(sc.Agents); n > MaxBulkAgents {
+		return tooManyAgents(n)
+	}
 	for _, id := range sc.Agents {
 		if id == "" {
 			return Errorf(KindInvalidArgument, "agent_ids contains empty entry")
@@ -417,4 +421,13 @@ func setAuditTarget(in *activity.Input, c *Call) {
 			in.TargetType, in.TargetID = "agent", c.Host.AgentID
 		}
 	}
+}
+
+// countDistinct is the number of distinct entries of ids.
+func countDistinct(ids []string) int {
+	seen := make(map[string]struct{}, len(ids))
+	for _, id := range ids {
+		seen[id] = struct{}{}
+	}
+	return len(seen)
 }

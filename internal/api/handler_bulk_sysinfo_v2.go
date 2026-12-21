@@ -73,7 +73,7 @@ func v2BulkSysInfo(ops *operations.Service) gin.HandlerFunc {
 			return
 		}
 		res, err := ops.BulkSysInfo.Do(c.Request.Context(), restCaller(c), &operations.BulkSysInfoRequest{
-			BulkRequest: bulkTargets(c, req.AgentIDs, req.MaxConcurrency),
+			BulkRequest: bulkTargets(c, req.AgentIDs, req.MaxConcurrency, ""),
 		})
 		if err != nil {
 			writeOpTextError(c, err)

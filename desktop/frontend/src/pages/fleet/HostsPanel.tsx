@@ -29,6 +29,7 @@ import { hostOnline } from "@/lib/time";
 import AgentUpgradeBadge from "./AgentUpgradeBadge";
 import { upgradeRowsByHostID, useAgentUpgradeSummary } from "./agentUpgrades";
 import HostTagChips from "./tags/HostTagChips";
+import BulkActionsMenu from "./bulk/BulkActionsMenu";
 import TagFilterMenu from "./tags/TagFilterMenu";
 import { hostMatchesTags, tagOptions } from "./tags/hostTags";
 import { useHostTagFilter } from "./tags/useHostTagFilter";
@@ -101,12 +102,15 @@ export default function HostsPanel() {
                     minWidth: 280,
                 }}
                 filters={
-                    <TagFilterMenu
-                        options={allTags}
-                        active={filterTags}
-                        onToggle={tagFilter.toggle}
-                        onClear={tagFilter.clear}
-                    />
+                    <>
+                        <TagFilterMenu
+                            options={allTags}
+                            active={filterTags}
+                            onToggle={tagFilter.toggle}
+                            onClear={tagFilter.clear}
+                        />
+                        <BulkActionsMenu projectID={project.id} hosts={filtered} tags={filterTags} />
+                    </>
                 }
                 count={
                     hosts === null

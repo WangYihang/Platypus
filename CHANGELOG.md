@@ -7,6 +7,17 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Breaking changes
 
+- (api) `POST /api/v1/projects/:pid/agents/bulk/exec` is now bounded
+  for every caller (#502): at most 500 `agent_ids` (more is a 400, as
+  for `bulk/sys_info`, `bulk/plugin_call` and an upgrade batch of
+  `POST .../agent_upgrades`, counted after removing duplicates);
+  `timeout_ms` defaults to 30000 and is lowered to at most 300000
+  (5 min); and each host's `stdout` and `stderr` are clipped to 16 KiB,
+  with new row fields `stdout_truncated`, `stderr_truncated`,
+  `stdout_bytes` and `stderr_bytes` (full sizes). REST callers used to
+  get no timeout and the full output. The `command.exec.bulk` activity
+  row now also records `timeout_ms` and the outcome counts `ok`
+  (exit 0), `nonzero`, `failed` and `offline`.
 - (agents) Agent certificates now last 90 days instead of 30, set by
   the new server option `--agent-cert-ttl` / `PLATYPUS_AGENT_CERT_TTL`
   (default `2160h`, at least `1h`; enrollment and renewal both use
@@ -158,6 +169,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (hosts) `GET /api/v1/projects/:pid/hosts/by-tag` no longer lists
+  archived hosts that still carry the tag. (#502)
+
 - (desktop) The native desktop Connect flow no longer uses the legacy
   `/api/v1/auth/token` secret exchange, which the server refuses with
   410 Gone once it has been bootstrapped — so Connect failed against
@@ -250,6 +264,21 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   returns `can_edit`, whether the caller holds `hosts:annotate` on the
   host, since the web UI otherwise only knows the caller's permissions
   across all projects. Edits refresh the host list's tag chips. (#501)
+- (fleet) Bulk actions by tag in the web UI. With a tag filter active,
+  the host list (table and cards) shows a Bulk actions menu: "Run
+  command…" and "Upgrade agents…". Both open on a preview of the
+  filtered hosts taken when the dialog opens, one tickbox per host;
+  hosts without an agent cannot be picked and offline hosts are kept
+  and reported as offline. Running a command on more than one host
+  asks the operator to type the number of hosts first; the result
+  shows ok / exit-code / failed / offline counts and each host's
+  output, with "Copy failed hosts". The upgrade starts a batch for the
+  ticked agents and shows its progress. The command goes to the
+  previewed agent ids, never to whatever the tag matches later; the
+  request's `selector` (e.g. `tag:env=prod,tag:role=db`) is recorded in
+  the activity row only, for `POST .../agents/bulk/exec` and
+  `POST .../agent_upgrades`. Bulk plugin install is still to come.
+  (#502)
 - (terminal) The browser terminal no longer hardcodes `/bin/bash`, so
   a host without bash (Alpine/BusyBox, minimal containers, the BSDs)
   can open a shell. The server picks a per-OS default and falls back

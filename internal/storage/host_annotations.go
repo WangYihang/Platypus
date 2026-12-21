@@ -127,18 +127,21 @@ func (r *HostAnnotationRepo) DeleteTag(ctx context.Context, hostID, key string) 
 
 // HostIDsByTag returns the ids of the project's hosts carrying a tag.
 // key is required; an empty value matches any value for that key, a
-// non-empty value matches it exactly. Ids come back sorted.
+// non-empty value matches it exactly. Archived hosts are left out, as
+// in every other host listing. Ids come back sorted.
 func (r *HostAnnotationRepo) HostIDsByTag(ctx context.Context, projectID, key, value string) ([]string, error) {
 	if projectID == "" || key == "" {
 		return nil, errors.New("host_tags: project_id and key required")
 	}
-	q := `SELECT host_id FROM host_tags WHERE project_id = ? AND key = ?`
+	q := `SELECT t.host_id FROM host_tags t
+		JOIN hosts h ON h.id = t.host_id
+		WHERE t.project_id = ? AND t.key = ? AND h.archived_at IS NULL`
 	args := []any{projectID, key}
 	if value != "" {
-		q += ` AND value = ?`
+		q += ` AND t.value = ?`
 		args = append(args, value)
 	}
-	q += ` ORDER BY host_id`
+	q += ` ORDER BY t.host_id`
 	rows, err := r.db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, fmt.Errorf("host_tags: by tag: %w", err)

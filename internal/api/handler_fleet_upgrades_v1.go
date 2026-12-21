@@ -87,6 +87,8 @@ func (h *FleetUpgradesHandler) summary(ops *operations.Service) gin.HandlerFunc 
 // @Description Starts the single-host agent upgrade on each listed agent (or every
 // @Description affected host), a bounded number at a time. Offline agents are skipped and
 // @Description reported. Returns the batch at once (202); poll GET .../agent_upgrades/{batch_id}.
+// @Description A batch holds at most 500 agents (after removing duplicates), else 400.
+// @Description selector (e.g. "tag:env=prod") is recorded in the activity log only.
 // @Tags        agents
 // @Accept      json
 // @Produce     json

@@ -90,6 +90,8 @@ export interface BulkAgentUpgradeRequest {
     all_affected?: boolean;
     target_version?: string;
     channel?: string;
+    /** How the agents were chosen (e.g. "tag:env=prod"); activity log only. */
+    selector?: string;
 }
 
 const base = (pid: string) =>

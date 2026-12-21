@@ -1,0 +1,73 @@
+import type { BulkExecResult, Host } from "@/lib/api";
+
+// Pure helpers for bulk actions on a tag-filtered host list (#502).
+// A bulk action goes to the agent ids previewed when its dialog
+// opened; the tag filters only describe that choice (the selector the
+// server records in the activity log).
+
+/** The agent ids of hosts, in order: hosts without an agent are dropped, repeats kept once. */
+export function targetsFromHosts(hosts: readonly Host[]): string[] {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const h of hosts) {
+        const id = h.agent_id;
+        if (!id || seen.has(id)) continue;
+        seen.add(id);
+        out.push(id);
+    }
+    return out;
+}
+
+/** The selector for the active tag filters: "tag:env=prod,tag:role=db". */
+export function selectorLabel(tags: readonly string[]): string {
+    return tags.map((t) => `tag:${t}`).join(",");
+}
+
+export type ExecOutcome = "succeeded" | "command_failed" | "failed" | "offline";
+
+/**
+ * How one host's bulk exec went: succeeded (exit 0), command_failed
+ * (ran, non-zero exit), failed (did not run or no usable reply) or
+ * offline (agent not connected).
+ */
+export function classifyExecRow(row: BulkExecResult): ExecOutcome {
+    if (row.error?.startsWith("agent_offline:")) return "offline";
+    if (!row.ok || row.error) return "failed";
+    return (row.exit_code ?? 0) === 0 ? "succeeded" : "command_failed";
+}
+
+export type ExecCounts = Record<ExecOutcome, number>;
+
+export function countExecOutcomes(rows: readonly BulkExecResult[]): ExecCounts {
+    const c: ExecCounts = { succeeded: 0, command_failed: 0, failed: 0, offline: 0 };
+    for (const r of rows) c[classifyExecRow(r)]++;
+    return c;
+}
+
+/** Decodes a base64 []byte from the server as UTF-8 text. */
+export function decodeOutput(b64: string | undefined): string {
+    if (!b64) return "";
+    try {
+        const bin = atob(b64);
+        const bytes = Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
+        return new TextDecoder().decode(bytes);
+    } catch {
+        return b64;
+    }
+}
+
+/**
+ * Splits a command line into the exec request's command and args: as
+ * `sh -c <line>` with a shell, else on whitespace (no quoting).
+ */
+export function commandFromLine(line: string, shell: boolean): { command: string; args: string[] } {
+    const trimmed = line.trim();
+    if (shell) return { command: "sh", args: ["-c", trimmed] };
+    const [command = "", ...args] = trimmed.split(/\s+/).filter(Boolean);
+    return { command, args };
+}
+
+/** A host's display name. */
+export function hostLabel(h: Host): string {
+    return h.primary_alias || h.hostname || h.machine_id?.slice(0, 8) || h.id;
+}

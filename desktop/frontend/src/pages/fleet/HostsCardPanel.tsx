@@ -20,6 +20,7 @@ import PendingArtifactCard from "./cards/PendingArtifactCard";
 import { useApprovalMutations } from "./cards/useApprovalMutations";
 import { upgradeRowsByHostID, useAgentUpgradeSummary } from "./agentUpgrades";
 import { fleetHasPending, fleetPollInterval, useHostsPush } from "./fleetPolling";
+import BulkActionsMenu from "./bulk/BulkActionsMenu";
 import TagFilterMenu from "./tags/TagFilterMenu";
 import { hostMatchesTags, tagOptions } from "./tags/hostTags";
 import { useHostTagFilter } from "./tags/useHostTagFilter";
@@ -139,12 +140,15 @@ export default function HostsCardPanel() {
                     minWidth: 280,
                 }}
                 filters={
-                    <TagFilterMenu
-                        options={allTags}
-                        active={filterTags}
-                        onToggle={tagFilter.toggle}
-                        onClear={tagFilter.clear}
-                    />
+                    <>
+                        <TagFilterMenu
+                            options={allTags}
+                            active={filterTags}
+                            onToggle={tagFilter.toggle}
+                            onClear={tagFilter.clear}
+                        />
+                        <BulkActionsMenu projectID={project.id} hosts={filteredHosts} tags={filterTags} />
+                    </>
                 }
                 count={
                     hosts === null

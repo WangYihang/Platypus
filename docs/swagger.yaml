@@ -437,6 +437,11 @@ definitions:
       max_concurrency:
         description: MaxConcurrency lowers the server's cap; 0 keeps it.
         type: integer
+      selector:
+        description: |-
+          Selector is how the caller chose the agents, such as
+          "tag:env=prod"; recorded in the activity log only.
+        type: string
       target_version:
         description: TargetVersion / Channel as for one agent.
         type: string
@@ -611,7 +616,16 @@ definitions:
         type: object
       max_concurrency:
         type: integer
+      selector:
+        description: |-
+          Selector is how the caller chose agent_ids, e.g.
+          "tag:env=prod,tag:role=db". Recorded in the activity log only:
+          the command goes to agent_ids.
+        type: string
       timeout_ms:
+        description: |-
+          TimeoutMS bounds the command on each host: 0 means 30 s, and
+          more than 5 min is lowered to 5 min.
         type: integer
     type: object
   internal_api.BulkExecResponse:
@@ -635,10 +649,18 @@ definitions:
         items:
           type: integer
         type: array
+      stderr_bytes:
+        type: integer
+      stderr_truncated:
+        type: boolean
       stdout:
         items:
           type: integer
         type: array
+      stdout_bytes:
+        type: integer
+      stdout_truncated:
+        type: boolean
     type: object
   internal_api.BulkPluginCallRequest:
     properties:
@@ -1626,6 +1648,8 @@ paths:
         Starts the single-host agent upgrade on each listed agent (or every
         affected host), a bounded number at a time. Offline agents are skipped and
         reported. Returns the batch at once (202); poll GET .../agent_upgrades/{batch_id}.
+        A batch holds at most 500 agents (after removing duplicates), else 400.
+        selector (e.g. "tag:env=prod") is recorded in the activity log only.
       parameters:
       - description: Project ID
         in: path
@@ -1957,7 +1981,12 @@ paths:
         ok=true means the agent ran the command and reported back; a
         non-zero exit_code does NOT flip ok to false (that's a successful
         round-trip with a structured "command failed" outcome). Use the
-        `error` field to detect transport / agent_offline failures.
+        `error` field to detect transport / agent_offline failures
+        (an offline agent's error starts with "agent_offline:").
+        Limits: at most 500 agent_ids (else 400); timeout_ms defaults to
+        30000 and is lowered to at most 300000; each host's stdout and stderr
+        are clipped to 16 KiB (see *_truncated and *_bytes).
+        selector is recorded in the activity log only.
       parameters:
       - description: Project ID
         in: path
@@ -1978,7 +2007,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.BulkExecResponse'
         "400":
-          description: invalid body / agent_ids / command
+          description: invalid body / agent_ids (none, or more than 500) / command
           schema:
             type: string
         "403":

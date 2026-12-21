@@ -14,13 +14,19 @@ import (
 // RpcRequest_Exec — every operator-visible "run this command on N
 // hosts" UI hits this single endpoint.
 type BulkExecRequest struct {
-	AgentIDs       []string          `json:"agent_ids"`
-	Command        string            `json:"command"`
-	Args           []string          `json:"args,omitempty"`
-	CWD            string            `json:"cwd,omitempty"`
-	Env            map[string]string `json:"env,omitempty"`
-	TimeoutMS      uint32            `json:"timeout_ms,omitempty"`
-	MaxConcurrency int               `json:"max_concurrency,omitempty"`
+	AgentIDs []string          `json:"agent_ids"`
+	Command  string            `json:"command"`
+	Args     []string          `json:"args,omitempty"`
+	CWD      string            `json:"cwd,omitempty"`
+	Env      map[string]string `json:"env,omitempty"`
+	// TimeoutMS bounds the command on each host: 0 means 30 s, and
+	// more than 5 min is lowered to 5 min.
+	TimeoutMS      uint32 `json:"timeout_ms,omitempty"`
+	MaxConcurrency int    `json:"max_concurrency,omitempty"`
+	// Selector is how the caller chose agent_ids, e.g.
+	// "tag:env=prod,tag:role=db". Recorded in the activity log only:
+	// the command goes to agent_ids.
+	Selector string `json:"selector,omitempty"`
 }
 
 // BulkExecResult mirrors v2pb.ExecResponse projected onto the
@@ -29,13 +35,21 @@ type BulkExecRequest struct {
 // command ran but failed). The error field captures
 // transport/offline failures only; service-level command failures
 // surface via exit_code + stderr instead.
+//
+// stdout and stderr are base64 (JSON []byte), each clipped to 16 KiB;
+// *_truncated says whether it was clipped and *_bytes is the size of
+// the full output.
 type BulkExecResult struct {
-	AgentID  string `json:"agent_id"`
-	Ok       bool   `json:"ok"`
-	ExitCode int32  `json:"exit_code,omitempty"`
-	Stdout   []byte `json:"stdout,omitempty"`
-	Stderr   []byte `json:"stderr,omitempty"`
-	Error    string `json:"error,omitempty"`
+	AgentID         string `json:"agent_id"`
+	Ok              bool   `json:"ok"`
+	ExitCode        int32  `json:"exit_code,omitempty"`
+	Stdout          []byte `json:"stdout,omitempty"`
+	Stderr          []byte `json:"stderr,omitempty"`
+	StdoutTruncated bool   `json:"stdout_truncated,omitempty"`
+	StderrTruncated bool   `json:"stderr_truncated,omitempty"`
+	StdoutBytes     int    `json:"stdout_bytes,omitempty"`
+	StderrBytes     int    `json:"stderr_bytes,omitempty"`
+	Error           string `json:"error,omitempty"`
 }
 
 type BulkExecResponse struct {
@@ -50,14 +64,19 @@ type BulkExecResponse struct {
 // @Description ok=true means the agent ran the command and reported back; a
 // @Description non-zero exit_code does NOT flip ok to false (that's a successful
 // @Description round-trip with a structured "command failed" outcome). Use the
-// @Description `error` field to detect transport / agent_offline failures.
+// @Description `error` field to detect transport / agent_offline failures
+// @Description (an offline agent's error starts with "agent_offline:").
+// @Description Limits: at most 500 agent_ids (else 400); timeout_ms defaults to
+// @Description 30000 and is lowered to at most 300000; each host's stdout and stderr
+// @Description are clipped to 16 KiB (see *_truncated and *_bytes).
+// @Description selector is recorded in the activity log only.
 // @Tags        bulk-rpc
 // @Accept      json
 // @Produce     json
 // @Param       pid  path string           true "Project ID"
 // @Param       body body BulkExecRequest  true "Bulk exec request"
 // @Success     200 {object} BulkExecResponse
-// @Failure     400 {string} string "invalid body / agent_ids / command"
+// @Failure     400 {string} string "invalid body / agent_ids (none, or more than 500) / command"
 // @Failure     403 {object} map[string]string "agent not in project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/bulk/exec [post]
@@ -69,7 +88,7 @@ func v2BulkExec(ops *operations.Service) gin.HandlerFunc {
 			return
 		}
 		res, err := ops.BulkExec.Do(c.Request.Context(), restCaller(c), &operations.BulkExecRequest{
-			BulkRequest: bulkTargets(c, req.AgentIDs, req.MaxConcurrency),
+			BulkRequest: bulkTargets(c, req.AgentIDs, req.MaxConcurrency, req.Selector),
 			Command:     req.Command,
 			Args:        req.Args,
 			Cwd:         req.CWD,
@@ -110,6 +129,10 @@ func bulkExecRow(r operations.BulkReply) BulkExecResult {
 		row.ExitCode = ex.GetExitCode()
 		row.Stdout = ex.GetStdout()
 		row.Stderr = ex.GetStderr()
+		if o := r.Exec; o != nil {
+			row.StdoutTruncated, row.StderrTruncated = o.StdoutTruncated, o.StderrTruncated
+			row.StdoutBytes, row.StderrBytes = o.StdoutBytes, o.StderrBytes
+		}
 	}
 	return row
 }

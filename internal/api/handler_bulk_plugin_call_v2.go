@@ -61,8 +61,9 @@ func RegisterV2BulkRPCRoutes(engine *gin.Engine, svc *core.AgentLinkService, rba
 }
 
 // bulkTargets is the bulk request of a /projects/:pid/agents/bulk route.
-func bulkTargets(c *gin.Context, agentIDs []string, maxConcurrency int) operations.BulkRequest {
-	return operations.BulkRequest{Project: c.Param("pid"), Agents: agentIDs, MaxConcurrency: maxConcurrency}
+// selector, if any, is how the caller chose them, for the activity log.
+func bulkTargets(c *gin.Context, agentIDs []string, maxConcurrency int, selector string) operations.BulkRequest {
+	return operations.BulkRequest{Project: c.Param("pid"), Agents: agentIDs, MaxConcurrency: maxConcurrency, Selector: selector}
 }
 
 // v2BulkPluginCall adapts POST /agents/bulk/plugin_call to the
@@ -94,7 +95,7 @@ func v2BulkPluginCall(ops *operations.Service) gin.HandlerFunc {
 			return
 		}
 		res, err := ops.BulkPluginCall.Do(c.Request.Context(), restCaller(c), &operations.BulkPluginCallRequest{
-			BulkRequest: bulkTargets(c, req.AgentIDs, req.MaxConcurrency),
+			BulkRequest: bulkTargets(c, req.AgentIDs, req.MaxConcurrency, ""),
 			PluginID:    req.PluginID,
 			Method:      req.Method,
 			Payload:     req.Payload,

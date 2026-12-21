@@ -129,6 +129,18 @@ func TestHostAnnotations_HostIDsByTag(t *testing.T) {
 	if err != nil || len(ids) != 0 {
 		t.Fatalf("unknown key = %v, %v", ids, err)
 	}
+
+	// An archived host keeps its tags but is no longer listed (#502).
+	if err := db.Hosts().Archive(ctx, b.ID, admin.ID, "decommissioned", time.Now()); err != nil {
+		t.Fatalf("Archive: %v", err)
+	}
+	ids, err = repo.HostIDsByTag(ctx, proj.ID, "role", "dc")
+	if err != nil {
+		t.Fatalf("HostIDsByTag after archive: %v", err)
+	}
+	if len(ids) != 1 || ids[0] != a.ID {
+		t.Fatalf("role=dc after archiving b = %v, want [%s]", ids, a.ID)
+	}
 }
 
 // ListByProjectTagged keeps the hosts carrying every tag filter (AND),

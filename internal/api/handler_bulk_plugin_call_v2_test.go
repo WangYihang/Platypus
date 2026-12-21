@@ -31,6 +31,7 @@ type bulkRPCEnv struct {
 	token     string
 	projectID string
 	prefix    string
+	db        *storage.DB
 }
 
 // setupBulkRPC seeds N agents into one project, paired with N live
@@ -126,6 +127,7 @@ func setupBulkRPC(t *testing.T, agentIDs []string, handler func(agentID string, 
 		token:     tok,
 		projectID: proj.ID,
 		prefix:    "/api/v1/projects/" + proj.ID + "/agents/bulk",
+		db:        db,
 	}
 }
 
