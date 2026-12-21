@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 )
 
 // Host annotations (#487): a free-form note and a set of key/value
@@ -152,4 +153,53 @@ func (r *HostAnnotationRepo) HostIDsByTag(ctx context.Context, projectID, key, v
 		ids = append(ids, id)
 	}
 	return ids, rows.Err()
+}
+
+// TagFilter selects the hosts carrying a tag: Key with any value when
+// Value is "", or Key with exactly Value. Keys and values are compared
+// as stored (case-sensitive).
+type TagFilter struct {
+	Key   string
+	Value string
+}
+
+// tagFilterSQL is the WHERE fragment (starting with " AND", or empty)
+// that keeps the hosts rows carrying every tag in tags, and its args.
+// One EXISTS per tag, so several tags mean all of them (AND).
+func tagFilterSQL(tags []TagFilter) (string, []any) {
+	var b strings.Builder
+	args := make([]any, 0, 2*len(tags))
+	for _, t := range tags {
+		b.WriteString(` AND EXISTS (SELECT 1 FROM host_tags ht WHERE ht.host_id = hosts.id AND ht.key = ?`)
+		args = append(args, t.Key)
+		if t.Value != "" {
+			b.WriteString(` AND ht.value = ?`)
+			args = append(args, t.Value)
+		}
+		b.WriteString(`)`)
+	}
+	return b.String(), args
+}
+
+// TagsByProject returns the tags of every host of the project, keyed
+// by host id, each host's tags ordered by key. Hosts without tags are
+// absent. One query, for host lists.
+func (r *HostAnnotationRepo) TagsByProject(ctx context.Context, projectID string) (map[string][]HostTag, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT host_id, key, value, created_by, created_at_unix FROM host_tags
+		 WHERE project_id = ? ORDER BY host_id, key`, projectID)
+	if err != nil {
+		return nil, fmt.Errorf("host_tags: by project: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string][]HostTag{}
+	for rows.Next() {
+		var id string
+		var t HostTag
+		if err := rows.Scan(&id, &t.Key, &t.Value, &t.CreatedBy, &t.CreatedAtUnix); err != nil {
+			return nil, fmt.Errorf("host_tags: scan: %w", err)
+		}
+		out[id] = append(out[id], t)
+	}
+	return out, rows.Err()
 }

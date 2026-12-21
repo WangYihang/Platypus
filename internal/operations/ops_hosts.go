@@ -39,6 +39,8 @@ type HostView struct {
 	Online          bool      `json:"online"`
 	LastSeenAt      time.Time `json:"last_seen_at"`
 	FirstSeenAt     time.Time `json:"first_seen_at"`
+	// Tags are the host's tags, ordered by key (list_hosts only).
+	Tags []HostTagView `json:"tags,omitempty" jsonschema:"Operator-set labels (key or key=value), ordered by key."`
 
 	// For adapters that render more: the storage row and, when asked
 	// for, the latest security scan summary.
@@ -59,11 +61,12 @@ func hostView(h *storage.Host, now time.Time) HostView {
 
 // ListHostsRequest lists live (not archived) hosts.
 type ListHostsRequest struct {
-	Project string `json:"project,omitempty" jsonschema:"Project id. Omit to list hosts of every project you can see."`
-	Online  *bool  `json:"online,omitempty" jsonschema:"Only hosts that are (true) or are not (false) online."`
-	Query   string `json:"query,omitempty" jsonschema:"Case-insensitive substring of hostname, alias, id, agent id, IP or OS."`
-	Cursor  string `json:"cursor,omitempty" jsonschema:"Opaque cursor from a previous next_cursor."`
-	Limit   int    `json:"limit,omitempty" jsonschema:"Page size (default 50, at most 200)."`
+	Project string   `json:"project,omitempty" jsonschema:"Project id. Omit to list hosts of every project you can see."`
+	Online  *bool    `json:"online,omitempty" jsonschema:"Only hosts that are (true) or are not (false) online."`
+	Query   string   `json:"query,omitempty" jsonschema:"Case-insensitive substring of hostname, alias, id, agent id, IP or OS."`
+	Tags    []string `json:"tags,omitempty" jsonschema:"Only hosts carrying every one of these tags: key (any value) or key=value (exact value). Case-sensitive."`
+	Cursor  string   `json:"cursor,omitempty" jsonschema:"Opaque cursor from a previous next_cursor."`
+	Limit   int      `json:"limit,omitempty" jsonschema:"Page size (default 50, at most 200)."`
 	// WithSecurity attaches each host's latest scan summary (HTTP).
 	WithSecurity bool `json:"-"`
 }
@@ -159,18 +162,31 @@ func (s *Service) listHosts(ctx context.Context, c *Call, req *ListHostsRequest)
 	if req.Project != "" {
 		projects = []string{req.Project}
 	}
+	tagFilters, err := ParseTagFilters(req.Tags)
+	if err != nil {
+		return nil, err
+	}
 	now := time.Now()
 	var all []HostView
 	for _, pid := range projects {
-		hosts, err := s.db.Hosts().ListByProject(ctx, pid)
+		// The tag filter runs in SQL, before the page is cut, so the
+		// total and the cursors count only matching hosts.
+		hosts, err := s.db.Hosts().ListByProjectTagged(ctx, pid, tagFilters)
 		if err != nil {
 			return nil, &Error{Kind: KindInternal, Msg: "list hosts", Err: err}
+		}
+		tags, err := s.db.HostAnnotations().TagsByProject(ctx, pid)
+		if err != nil {
+			return nil, &Error{Kind: KindInternal, Msg: "list host tags", Err: err}
 		}
 		summaries := s.securitySummaries(ctx, pid, req.WithSecurity)
 		for _, h := range hosts {
 			v := hostView(h, now)
 			if !hostMatches(v, req) {
 				continue
+			}
+			if t := tags[h.ID]; len(t) > 0 {
+				v.Tags = tagViews(t)
 			}
 			if sum, ok := summaries[h.ID]; ok {
 				v.Security = &sum

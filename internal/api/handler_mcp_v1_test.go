@@ -250,6 +250,20 @@ func TestMCP_ReadTools(t *testing.T) {
 	if len(hosts.Hosts) != 1 || hosts.Hosts[0].Hostname != "host-mcp-agent" {
 		t.Fatalf("hosts = %+v", hosts)
 	}
+	// list_hosts filters by tag (#503) and shows each host's tags.
+	if err := env.fixture.DB.HostAnnotations().SetTag(context.Background(), hosts.Hosts[0].ID, env.fixture.ProjectID, "role", "dc", "admin", 1); err != nil {
+		t.Fatal(err)
+	}
+	hosts = operations.ListHostsResult{}
+	call(t, cs, "list_hosts", map[string]any{"project": env.fixture.ProjectID, "tags": []string{"role=dc"}}, &hosts)
+	if len(hosts.Hosts) != 1 || len(hosts.Hosts[0].Tags) != 1 || hosts.Hosts[0].Tags[0].Key != "role" || hosts.Hosts[0].Tags[0].Value != "dc" {
+		t.Fatalf("hosts tagged role=dc = %+v", hosts)
+	}
+	hosts = operations.ListHostsResult{}
+	call(t, cs, "list_hosts", map[string]any{"project": env.fixture.ProjectID, "tags": []string{"role=web"}}, &hosts)
+	if len(hosts.Hosts) != 0 || hosts.Total != 0 {
+		t.Fatalf("hosts tagged role=web = %+v", hosts)
+	}
 	var host operations.HostView
 	res := call(t, cs, "get_host", map[string]any{"host": "host-mcp-agent"}, &host)
 	if host.AgentID != env.fixture.AgentID || !strings.Contains(toolText(res), "host-mcp-agent") {

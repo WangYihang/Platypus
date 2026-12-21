@@ -665,10 +665,17 @@ func coalesceString(a, b string) string {
 // ListByProject returns the project's live hosts. Archived rows are
 // excluded — see ListArchivedByProject for those.
 func (r *HostRepo) ListByProject(ctx context.Context, projectID string) ([]*Host, error) {
+	return r.ListByProjectTagged(ctx, projectID, nil)
+}
+
+// ListByProjectTagged is ListByProject narrowed to the hosts carrying
+// every tag in tags (see TagFilter); no tags means no narrowing.
+func (r *HostRepo) ListByProjectTagged(ctx context.Context, projectID string, tags []TagFilter) ([]*Host, error) {
+	where, tagArgs := tagFilterSQL(tags)
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT `+hostAllCols+`
-		  FROM hosts WHERE project_id = ? AND archived_at IS NULL
-		 ORDER BY hostname ASC`, projectID)
+		  FROM hosts WHERE project_id = ? AND archived_at IS NULL`+where+`
+		 ORDER BY hostname ASC`, append([]any{projectID}, tagArgs...)...)
 	if err != nil {
 		return nil, err
 	}

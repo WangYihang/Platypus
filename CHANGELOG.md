@@ -231,6 +231,17 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   are returned verbatim for clients to render safely. The host-detail
   UI, tag-based bulk operations and a host-list tag filter are still to
   come. (#487)
+- (hosts) The host list can be filtered by tag. `GET
+  /projects/{pid}/hosts` returns each host's `tags` and takes repeated
+  `tag=key` (any value) or `tag=key=value` (exact value) parameters; a
+  host must carry all of them, matched case-sensitively as stored. The
+  MCP `list_hosts` tool takes the same filters as `tags` and shows each
+  host's tags. The filter runs in SQL before paging, so totals and
+  cursors count matching hosts only. In the web UI, the Cards and Table
+  views show tags as chips; clicking one, or ticking it in the new Tags
+  menu, filters the list (kept in the URL as `?tag=`). Migration 000064
+  makes tag changes move the host-list revision, so the list's ETag and
+  live refresh pick them up. (#503)
 - (terminal) The browser terminal no longer hardcodes `/bin/bash`, so
   a host without bash (Alpine/BusyBox, minimal containers, the BSDs)
   can open a shell. The server picks a per-OS default and falls back

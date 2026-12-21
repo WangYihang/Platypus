@@ -50,6 +50,19 @@ func hostListETag(rev int64, seen []storage.HostSeen, now time.Time) string {
 	return `"hl-` + hex.EncodeToString(h.Sum(nil)[:12]) + `"`
 }
 
+// filteredHostListETag is the ETag of the host list narrowed by tag
+// filters: the list's own ETag (tag edits move the revision, 000064)
+// salted with the filters, so a filtered and an unfiltered response
+// never share one.
+func filteredHostListETag(etag string, tags []string) string {
+	if len(tags) == 0 {
+		return etag
+	}
+	h := sha256.New()
+	h.Write([]byte(etag + "|tags|" + strings.Join(tags, "\x00")))
+	return `"hl-` + hex.EncodeToString(h.Sum(nil)[:12]) + `"`
+}
+
 // etagMatches reports whether an If-None-Match header names etag
 // (weak or strong, or "*").
 func etagMatches(ifNoneMatch, etag string) bool {

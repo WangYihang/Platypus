@@ -1099,6 +1099,71 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/projects/{pid}/hosts": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The project's live (unarchived) hosts with their tags and latest\nsecurity-scan summary. Repeat tag to filter: tag=key keeps hosts\nwith that tag (any value), tag=key=value those with exactly that\nvalue; several tags mean all of them. Keys and values match as\nstored (case-sensitive). Answers 304 when If-None-Match names the\ncurrent ETag. Needs hosts:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "hosts"
+                ],
+                "summary": "List a project's hosts",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "Tag filter, key or key=value (repeatable; all must match)",
+                        "name": "tag",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.hostListResponse"
+                        }
+                    },
+                    "304": {
+                        "description": "unchanged since the ETag in If-None-Match"
+                    },
+                    "400": {
+                        "description": "invalid tag filter",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/hosts/by-tag": {
             "get": {
                 "security": [
@@ -3074,6 +3139,36 @@ const docTemplate = `{
                 "RedactAll"
             ]
         },
+        "github_com_WangYihang_Platypus_internal_ipinfo.Info": {
+            "type": "object",
+            "properties": {
+                "city": {
+                    "type": "string"
+                },
+                "country": {
+                    "type": "string"
+                },
+                "ip": {
+                    "type": "string"
+                },
+                "is_loopback": {
+                    "type": "boolean"
+                },
+                "is_private": {
+                    "type": "boolean"
+                },
+                "isp": {
+                    "type": "string"
+                },
+                "province": {
+                    "type": "string"
+                },
+                "version": {
+                    "description": "4 or 6; 0 when unparseable",
+                    "type": "integer"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_logingest.Entry": {
             "type": "object",
             "properties": {
@@ -3797,6 +3892,26 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_storage.SeverityCounts": {
+            "type": "object",
+            "properties": {
+                "critical": {
+                    "type": "integer"
+                },
+                "high": {
+                    "type": "integer"
+                },
+                "info": {
+                    "type": "integer"
+                },
+                "low": {
+                    "type": "integer"
+                },
+                "medium": {
+                    "type": "integer"
+                }
+            }
+        },
         "internal_api.BulkExecRequest": {
             "type": "object",
             "properties": {
@@ -4265,6 +4380,17 @@ const docTemplate = `{
                 }
             }
         },
+        "internal_api.hostListResponse": {
+            "type": "object",
+            "properties": {
+                "hosts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.hostResponse"
+                    }
+                }
+            }
+        },
         "internal_api.hostLogForwarding": {
             "type": "object",
             "properties": {
@@ -4293,6 +4419,195 @@ const docTemplate = `{
                 },
                 "forwarding": {
                     "$ref": "#/definitions/internal_api.hostLogForwarding"
+                }
+            }
+        },
+        "internal_api.hostResponse": {
+            "type": "object",
+            "properties": {
+                "agent_id": {
+                    "type": "string"
+                },
+                "approval_decided_at": {
+                    "type": "string"
+                },
+                "approval_decided_by": {
+                    "type": "string"
+                },
+                "approval_reason": {
+                    "type": "string"
+                },
+                "approval_status": {
+                    "type": "string"
+                },
+                "arch": {
+                    "type": "string"
+                },
+                "archived_at": {
+                    "description": "Archive metadata. Only ever set on rows from the archived\nlisting — the fleet list filters archived hosts out — so the\nUI can treat a present archived_at as \"this is an archived\nrow\" without a second flag.",
+                    "type": "string"
+                },
+                "archived_by": {
+                    "type": "string"
+                },
+                "archived_reason": {
+                    "type": "string"
+                },
+                "bios_vendor": {
+                    "type": "string"
+                },
+                "bios_version": {
+                    "type": "string"
+                },
+                "boot_time_unix": {
+                    "type": "integer"
+                },
+                "build_commit": {
+                    "type": "string"
+                },
+                "build_date": {
+                    "type": "string"
+                },
+                "build_version": {
+                    "type": "string"
+                },
+                "chassis_type": {
+                    "type": "string"
+                },
+                "conflict_field": {
+                    "type": "string"
+                },
+                "conflict_host_id": {
+                    "description": "Identity conflict: set on a pending host whose agent reported the\nmachine id or fingerprint (conflict_field) of another host\n(conflict_host_id) bound to a different agent. Approve makes it a\nnew host; POST .../replace lets it take that host over.",
+                    "type": "string"
+                },
+                "cpu_model": {
+                    "type": "string"
+                },
+                "current_user": {
+                    "type": "string"
+                },
+                "egress_ip": {
+                    "type": "string"
+                },
+                "egress_ip_info": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_ipinfo.Info"
+                },
+                "fingerprint": {
+                    "type": "string"
+                },
+                "fingerprint_fallback": {
+                    "type": "boolean"
+                },
+                "first_seen_at": {
+                    "type": "string"
+                },
+                "gpu_summary": {
+                    "type": "string"
+                },
+                "hostname": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kernel_version": {
+                    "type": "string"
+                },
+                "last_seen_at": {
+                    "type": "string"
+                },
+                "machine_id": {
+                    "type": "string"
+                },
+                "machine_type": {
+                    "type": "string"
+                },
+                "mem_total_bytes": {
+                    "type": "integer"
+                },
+                "num_cpu": {
+                    "type": "integer"
+                },
+                "online": {
+                    "description": "Online: seen within hostOnlineWindow when the response was made.\nClients use it rather than recomputing from LastSeenAt, which a\n304 from the list endpoint can leave stale while the host stays\nonline.",
+                    "type": "boolean"
+                },
+                "os": {
+                    "type": "string"
+                },
+                "platform": {
+                    "type": "string"
+                },
+                "platform_family": {
+                    "type": "string"
+                },
+                "platform_version": {
+                    "type": "string"
+                },
+                "primary_alias": {
+                    "type": "string"
+                },
+                "primary_ip": {
+                    "type": "string"
+                },
+                "primary_ip_info": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_ipinfo.Info"
+                },
+                "primary_mac": {
+                    "type": "string"
+                },
+                "product_name": {
+                    "type": "string"
+                },
+                "product_vendor": {
+                    "type": "string"
+                },
+                "project_id": {
+                    "type": "string"
+                },
+                "protocol_version": {
+                    "type": "integer"
+                },
+                "public_ip": {
+                    "description": "legacy single-family field",
+                    "type": "string"
+                },
+                "public_ip_info": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_ipinfo.Info"
+                },
+                "public_ipv4": {
+                    "type": "string"
+                },
+                "public_ipv4_info": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_ipinfo.Info"
+                },
+                "public_ipv6": {
+                    "type": "string"
+                },
+                "public_ipv6_info": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_ipinfo.Info"
+                },
+                "security_scanned_at_unix": {
+                    "type": "integer"
+                },
+                "security_severity_counts": {
+                    "description": "Security scan summary, populated only on the List endpoint\n(single batched query) so HostCard renders the indicator\nwithout an N+1 fan-out. Absent (nil pointer) = host has never\nbeen scanned; UI distinguishes that from \"scanned, all clean\"\n(counts present, all zero).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.SeverityCounts"
+                        }
+                    ]
+                },
+                "tags": {
+                    "description": "Tags are the host's tags, ordered by key (list only).",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostTagView"
+                    }
+                },
+                "timezone": {
+                    "type": "string"
                 }
             }
         },

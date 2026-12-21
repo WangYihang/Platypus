@@ -10,6 +10,8 @@ import type { AgentUpgradeHost, Host } from "@/lib/api";
 import AgentUpgradeBadge from "@/pages/fleet/AgentUpgradeBadge";
 import { hostOnline } from "@/lib/time";
 
+import HostTagChips from "@/pages/fleet/tags/HostTagChips";
+
 import ApprovalActions from "./ApprovalActions";
 import { PendingConflict } from "./HostConflict";
 import Dim from "./Dim";
@@ -27,6 +29,9 @@ interface Props {
     /** Set when the host needs an agent upgrade (#408). */
     upgrade?: AgentUpgradeHost;
     latestAgentVersion?: string;
+    /** Tag filters in force; clicking a tag chip toggles one (#503). */
+    activeTags?: readonly string[];
+    onToggleTag?: (tag: string) => void;
 }
 
 // HostCard is one tile in the Fleet card grid. Three visual modes,
@@ -50,6 +55,8 @@ export default function HostCard({
     onReject,
     upgrade,
     latestAgentVersion,
+    activeTags = [],
+    onToggleTag = () => {},
 }: Props) {
     const online = hostOnline(host);
     const primary =
@@ -117,6 +124,8 @@ export default function HostCard({
                     compact
                 />
             </div>
+
+            <HostTagChips tags={host.tags} active={activeTags} onToggle={onToggleTag} />
 
             <div
                 style={{

@@ -115,7 +115,8 @@ func TestSwagger_InventoryRoutes(t *testing.T) {
 	}
 }
 
-// Host note and tag endpoints are documented (#487).
+// Host note and tag endpoints are documented (#487), and the host list
+// with its tag filter (#503).
 func TestSwagger_HostAnnotationRoutes(t *testing.T) {
 	spec := loadSpec(t)
 	want := []struct {
@@ -127,6 +128,7 @@ func TestSwagger_HostAnnotationRoutes(t *testing.T) {
 		{"/api/v1/projects/{pid}/hosts/{hid}/tags", "post", []string{"200", "400", "403"}},
 		{"/api/v1/projects/{pid}/hosts/{hid}/tags", "delete", []string{"200", "403"}},
 		{"/api/v1/projects/{pid}/hosts/by-tag", "get", []string{"200", "403"}},
+		{"/api/v1/projects/{pid}/hosts", "get", []string{"200", "304", "400", "403"}},
 	}
 	for _, w := range want {
 		op, ok := spec.Paths[w.path][w.method]
@@ -158,5 +160,12 @@ func TestSwagger_InventoryRedactionFields(t *testing.T) {
 		if _, ok := defs[c.def].Properties[c.field]; !ok {
 			t.Errorf("%s lacks %s", c.def, c.field)
 		}
+	}
+}
+
+// The host list's rows carry their tags (#503).
+func TestSwagger_HostListTags(t *testing.T) {
+	if _, ok := loadSpec(t).Definitions["internal_api.hostResponse"].Properties["tags"]; !ok {
+		t.Error("hostResponse lacks tags")
 	}
 }

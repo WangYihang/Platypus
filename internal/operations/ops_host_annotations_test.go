@@ -3,6 +3,8 @@ package operations
 import (
 	"context"
 	"testing"
+
+	"github.com/WangYihang/Platypus/internal/storage"
 )
 
 func TestHostAnnotations_ReadAndEditPermissions(t *testing.T) {
@@ -85,5 +87,85 @@ func TestHostAnnotations_Validation(t *testing.T) {
 	big := make([]byte, maxNoteLen+1)
 	if _, err := f.svc.SetHostNote.Do(ctx, admin, &SetHostNoteRequest{HostTarget: tt, Note: string(big)}); KindOf(err) != KindInvalidArgument {
 		t.Errorf("huge note: kind = %v, want KindInvalidArgument", KindOf(err))
+	}
+}
+
+// list_hosts filters by tag before paging, so the total and cursors
+// count matching hosts only (#503).
+func TestListHosts_TagFilter(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	admin, viewer := f.callers["admin"], f.callers["viewer"]
+	pid := f.hostA.ProjectID
+	all, err := f.svc.ListHosts.Do(ctx, viewer, &ListHostsRequest{Project: pid})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if all.Total < 2 {
+		t.Fatalf("fixture has %d hosts in the project; want at least 2", all.Total)
+	}
+	for _, h := range all.Hosts[:2] {
+		if _, err := f.svc.SetHostTag.Do(ctx, admin, &SetHostTagRequest{HostTarget: HostTarget{Host: h.ID}, Key: "env", Value: "prod"}); err != nil {
+			t.Fatalf("tag %s: %v", h.ID, err)
+		}
+	}
+	if _, err := f.svc.SetHostTag.Do(ctx, admin, &SetHostTagRequest{HostTarget: HostTarget{Host: all.Hosts[0].ID}, Key: "role", Value: "dc"}); err != nil {
+		t.Fatal(err)
+	}
+
+	// One page of one host at a time: the total is the filtered count.
+	var seen []string
+	req := &ListHostsRequest{Project: pid, Tags: []string{" env =prod"}, Limit: 1}
+	for {
+		res, err := f.svc.ListHosts.Do(ctx, viewer, req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Total != 2 || len(res.Hosts) != 1 {
+			t.Fatalf("page: total %d, %d hosts; want 2 and 1", res.Total, len(res.Hosts))
+		}
+		if len(res.Hosts[0].Tags) == 0 {
+			t.Fatalf("host %s has no tags in the list", res.Hosts[0].ID)
+		}
+		seen = append(seen, res.Hosts[0].ID)
+		if res.NextCursor == "" {
+			break
+		}
+		req.Cursor = res.NextCursor
+	}
+	if len(seen) != 2 {
+		t.Fatalf("paged through %v; want 2 hosts", seen)
+	}
+
+	// Two tags mean both; no match is an empty page, not an error.
+	res, err := f.svc.ListHosts.Do(ctx, viewer, &ListHostsRequest{Project: pid, Tags: []string{"env=prod", "role=dc"}})
+	if err != nil || res.Total != 1 || res.Hosts[0].ID != all.Hosts[0].ID {
+		t.Fatalf("env=prod AND role=dc: %+v, %v", res, err)
+	}
+	res, err = f.svc.ListHosts.Do(ctx, viewer, &ListHostsRequest{Project: pid, Tags: []string{"env=staging"}})
+	if err != nil || res.Total != 0 || len(res.Hosts) != 0 {
+		t.Fatalf("env=staging: %+v, %v", res, err)
+	}
+	if _, err := f.svc.ListHosts.Do(ctx, viewer, &ListHostsRequest{Project: pid, Tags: []string{"bad key"}}); KindOf(err) != KindInvalidArgument {
+		t.Fatalf("invalid filter: kind = %v, want KindInvalidArgument", KindOf(err))
+	}
+}
+
+func TestParseTagFilters(t *testing.T) {
+	got, err := ParseTagFilters([]string{"env", " role = dc", "", "k=a=b", "x="})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []storage.TagFilter{{Key: "env"}, {Key: "role", Value: " dc"}, {Key: "k", Value: "a=b"}, {Key: "x"}}
+	if len(got) != len(want) {
+		t.Fatalf("got %+v, want %+v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("got %+v, want %+v", got, want)
+		}
+	}
+	if _, err := ParseTagFilters([]string{"=v"}); KindOf(err) != KindInvalidArgument {
+		t.Fatalf("empty key: kind = %v", KindOf(err))
 	}
 }

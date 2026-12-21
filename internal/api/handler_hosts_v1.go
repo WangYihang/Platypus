@@ -147,6 +147,8 @@ type hostResponse struct {
 	// (counts present, all zero).
 	SecuritySeverityCounts *storage.SeverityCounts `json:"security_severity_counts,omitempty"`
 	SecurityScannedAtUnix  int64                   `json:"security_scanned_at_unix,omitempty"`
+	// Tags are the host's tags, ordered by key (list only).
+	Tags []operations.HostTagView `json:"tags,omitempty"`
 }
 
 func toHostResponse(h *storage.Host) hostResponse {
@@ -236,6 +238,9 @@ func toHostResponse(h *storage.Host) hostResponse {
 // List handles GET /projects/:pid/hosts. The list_hosts operation
 // refuses non-members (403) before anything is read.
 //
+// Each host carries its tags; repeated tag=key or tag=key=value
+// parameters keep only the hosts carrying all of them (#503).
+//
 // One extra query merges per-host security-scan summaries so the
 // fleet card grid can render the severity indicator without N+1
 // requests. Hosts without a scan keep nil counts so the UI stays
@@ -246,6 +251,24 @@ func toHostResponse(h *storage.Host) hostResponse {
 // small queries and without loading the hosts. The ETag is computed
 // before the rows are read, so a change racing the request can only
 // make the next poll refetch, never hide a change behind a 304.
+//
+// @Summary     List a project's hosts
+// @Description The project's live (unarchived) hosts with their tags and latest
+// @Description security-scan summary. Repeat tag to filter: tag=key keeps hosts
+// @Description with that tag (any value), tag=key=value those with exactly that
+// @Description value; several tags mean all of them. Keys and values match as
+// @Description stored (case-sensitive). Answers 304 when If-None-Match names the
+// @Description current ETag. Needs hosts:read.
+// @Tags        hosts
+// @Produce     json
+// @Param       pid path  string   true  "Project ID"
+// @Param       tag query []string false "Tag filter, key or key=value (repeatable; all must match)" collectionFormat(multi)
+// @Success     200 {object} hostListResponse
+// @Success     304 "unchanged since the ETag in If-None-Match"
+// @Failure     400 {object} map[string]string "invalid tag filter"
+// @Failure     403 {object} map[string]string "missing hosts:read"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts [get]
 func (h *HostsHandler) List(c *gin.Context) {
 	pid := c.Param("pid")
 	ctx := c.Request.Context()
@@ -256,14 +279,19 @@ func (h *HostsHandler) List(c *gin.Context) {
 		writeOpJSONError(c, err)
 		return
 	}
-	etag := hostListETag(rev.Rev, rev.Seen, now)
+	tags := c.QueryArray("tag")
+	if _, err := operations.ParseTagFilters(tags); err != nil {
+		writeOpJSONError(c, err)
+		return
+	}
+	etag := filteredHostListETag(hostListETag(rev.Rev, rev.Seen, now), tags)
 	c.Header("ETag", etag)
 	c.Header("Cache-Control", "private, no-cache")
 	if etagMatches(c.GetHeader("If-None-Match"), etag) {
 		c.Status(http.StatusNotModified)
 		return
 	}
-	res, err := h.ops.ListHosts.Do(ctx, caller, &operations.ListHostsRequest{Project: pid, WithSecurity: true})
+	res, err := h.ops.ListHosts.Do(ctx, caller, &operations.ListHostsRequest{Project: pid, Tags: tags, WithSecurity: true})
 	if err != nil {
 		writeOpJSONError(c, err)
 		return
@@ -272,6 +300,7 @@ func (h *HostsHandler) List(c *gin.Context) {
 	for _, v := range res.Hosts {
 		row := toHostResponse(v.Row)
 		row.Online = hostOnline(v.Row.LastSeenAt, now)
+		row.Tags = v.Tags
 		if v.Security != nil {
 			counts := v.Security.Counts
 			row.SecuritySeverityCounts = &counts
@@ -279,7 +308,12 @@ func (h *HostsHandler) List(c *gin.Context) {
 		}
 		out = append(out, row)
 	}
-	c.JSON(http.StatusOK, gin.H{"hosts": out})
+	c.JSON(http.StatusOK, hostListResponse{Hosts: out})
+}
+
+// hostListResponse is the GET /projects/:pid/hosts body.
+type hostListResponse struct {
+	Hosts []hostResponse `json:"hosts"`
 }
 
 // Get handles GET /projects/:pid/hosts/:hid. A host in project A must not

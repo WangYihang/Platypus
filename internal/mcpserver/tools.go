@@ -25,7 +25,7 @@ func tools(ops *operations.Service) []Tool {
 				return fmt.Sprintf("%d of %d projects%s", len(r.Projects), r.Total, more(r.NextCursor))
 			}),
 		toolFor(ops.ListHosts,
-			"List managed hosts (machines running the Platypus agent), optionally in one project, filtered by online state or a text query. Paginated."+untrusted,
+			"List managed hosts (machines running the Platypus agent) with their tags, optionally in one project, filtered by online state, a text query or tags (key or key=value; a host must carry all of them). Paginated."+untrusted,
 			hostsSummary),
 		toolFor(ops.GetHost,
 			"Show one host: OS, platform, architecture, agent version, online state and when it was last seen. Address it by host id or unique hostname."+untrusted,

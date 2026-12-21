@@ -133,6 +133,12 @@ func TestHostListRevs_BumpsOnChangesNotHeartbeats(t *testing.T) {
 	step("scan saved", true, func() error {
 		return db.SecurityScans().Save(ctx, &SecurityScan{ID: "s1", ProjectID: "p1", HostID: hostID, StartedAtUnix: 1}, nil)
 	})
+	// Tags show in the list (#503), so tag edits move it too.
+	tags := db.HostAnnotations()
+	step("tag set", true, func() error { return tags.SetTag(ctx, hostID, "p1", "env", "prod", "u1", 1) })
+	step("tag value", true, func() error { return tags.SetTag(ctx, hostID, "p1", "env", "dev", "u1", 2) })
+	step("tag delete", true, func() error { _, err := tags.DeleteTag(ctx, hostID, "env"); return err })
+	step("note", false, func() error { return tags.SetNote(ctx, hostID, "p1", "hi", "u1", 3) })
 	step("archive", true, func() error { return hosts.Archive(ctx, hostID, "u1", "", time.Now().UTC()) })
 	step("restore", true, func() error { return hosts.Restore(ctx, hostID) })
 	step("other project's host", false, func() error {

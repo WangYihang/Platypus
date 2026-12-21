@@ -53,6 +53,26 @@ definitions:
     - RedactNone
     - RedactPolicy
     - RedactAll
+  github_com_WangYihang_Platypus_internal_ipinfo.Info:
+    properties:
+      city:
+        type: string
+      country:
+        type: string
+      ip:
+        type: string
+      is_loopback:
+        type: boolean
+      is_private:
+        type: boolean
+      isp:
+        type: string
+      province:
+        type: string
+      version:
+        description: 4 or 6; 0 when unparseable
+        type: integer
+    type: object
   github_com_WangYihang_Platypus_internal_logingest.Entry:
     properties:
       attrs:
@@ -556,6 +576,19 @@ definitions:
       username:
         type: string
     type: object
+  github_com_WangYihang_Platypus_internal_storage.SeverityCounts:
+    properties:
+      critical:
+        type: integer
+      high:
+        type: integer
+      info:
+        type: integer
+      low:
+        type: integer
+      medium:
+        type: integer
+    type: object
   internal_api.BulkExecRequest:
     properties:
       agent_ids:
@@ -872,6 +905,13 @@ definitions:
           lists are the assumed legacy defaults.
         type: boolean
     type: object
+  internal_api.hostListResponse:
+    properties:
+      hosts:
+        items:
+          $ref: '#/definitions/internal_api.hostResponse'
+        type: array
+    type: object
   internal_api.hostLogForwarding:
     properties:
       level:
@@ -894,6 +934,149 @@ definitions:
         type: array
       forwarding:
         $ref: '#/definitions/internal_api.hostLogForwarding'
+    type: object
+  internal_api.hostResponse:
+    properties:
+      agent_id:
+        type: string
+      approval_decided_at:
+        type: string
+      approval_decided_by:
+        type: string
+      approval_reason:
+        type: string
+      approval_status:
+        type: string
+      arch:
+        type: string
+      archived_at:
+        description: |-
+          Archive metadata. Only ever set on rows from the archived
+          listing — the fleet list filters archived hosts out — so the
+          UI can treat a present archived_at as "this is an archived
+          row" without a second flag.
+        type: string
+      archived_by:
+        type: string
+      archived_reason:
+        type: string
+      bios_vendor:
+        type: string
+      bios_version:
+        type: string
+      boot_time_unix:
+        type: integer
+      build_commit:
+        type: string
+      build_date:
+        type: string
+      build_version:
+        type: string
+      chassis_type:
+        type: string
+      conflict_field:
+        type: string
+      conflict_host_id:
+        description: |-
+          Identity conflict: set on a pending host whose agent reported the
+          machine id or fingerprint (conflict_field) of another host
+          (conflict_host_id) bound to a different agent. Approve makes it a
+          new host; POST .../replace lets it take that host over.
+        type: string
+      cpu_model:
+        type: string
+      current_user:
+        type: string
+      egress_ip:
+        type: string
+      egress_ip_info:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_ipinfo.Info'
+      fingerprint:
+        type: string
+      fingerprint_fallback:
+        type: boolean
+      first_seen_at:
+        type: string
+      gpu_summary:
+        type: string
+      hostname:
+        type: string
+      id:
+        type: string
+      kernel_version:
+        type: string
+      last_seen_at:
+        type: string
+      machine_id:
+        type: string
+      machine_type:
+        type: string
+      mem_total_bytes:
+        type: integer
+      num_cpu:
+        type: integer
+      online:
+        description: |-
+          Online: seen within hostOnlineWindow when the response was made.
+          Clients use it rather than recomputing from LastSeenAt, which a
+          304 from the list endpoint can leave stale while the host stays
+          online.
+        type: boolean
+      os:
+        type: string
+      platform:
+        type: string
+      platform_family:
+        type: string
+      platform_version:
+        type: string
+      primary_alias:
+        type: string
+      primary_ip:
+        type: string
+      primary_ip_info:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_ipinfo.Info'
+      primary_mac:
+        type: string
+      product_name:
+        type: string
+      product_vendor:
+        type: string
+      project_id:
+        type: string
+      protocol_version:
+        type: integer
+      public_ip:
+        description: legacy single-family field
+        type: string
+      public_ip_info:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_ipinfo.Info'
+      public_ipv4:
+        type: string
+      public_ipv4_info:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_ipinfo.Info'
+      public_ipv6:
+        type: string
+      public_ipv6_info:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_ipinfo.Info'
+      security_scanned_at_unix:
+        type: integer
+      security_severity_counts:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.SeverityCounts'
+        description: |-
+          Security scan summary, populated only on the List endpoint
+          (single batched query) so HostCard renders the indicator
+          without an N+1 fan-out. Absent (nil pointer) = host has never
+          been scanned; UI distinguishes that from "scanned, all clean"
+          (counts present, all zero).
+      tags:
+        description: Tags are the host's tags, ordered by key (list only).
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostTagView'
+        type: array
+      timezone:
+        type: string
     type: object
   internal_api.incompatibleJSON:
     properties:
@@ -1894,6 +2077,54 @@ paths:
       summary: Bulk sysinfo snapshot across N agents
       tags:
       - bulk-rpc
+  /api/v1/projects/{pid}/hosts:
+    get:
+      description: |-
+        The project's live (unarchived) hosts with their tags and latest
+        security-scan summary. Repeat tag to filter: tag=key keeps hosts
+        with that tag (any value), tag=key=value those with exactly that
+        value; several tags mean all of them. Keys and values match as
+        stored (case-sensitive). Answers 304 when If-None-Match names the
+        current ETag. Needs hosts:read.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - collectionFormat: multi
+        description: Tag filter, key or key=value (repeatable; all must match)
+        in: query
+        items:
+          type: string
+        name: tag
+        type: array
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.hostListResponse'
+        "304":
+          description: unchanged since the ETag in If-None-Match
+        "400":
+          description: invalid tag filter
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: missing hosts:read
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List a project's hosts
+      tags:
+      - hosts
   /api/v1/projects/{pid}/hosts/{hid}/annotations:
     get:
       description: The host's note and its tags, for the host detail view.

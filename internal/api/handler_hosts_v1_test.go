@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -78,6 +79,77 @@ func TestHosts_ListFiltersByProject(t *testing.T) {
 	_ = json.NewDecoder(w.Body).Decode(&resp)
 	if len(resp.Hosts) != 1 || resp.Hosts[0].Hostname != "alpha" {
 		t.Fatalf("hosts: %+v", resp.Hosts)
+	}
+}
+
+// GET /hosts?tag=... keeps the hosts carrying every tag (#503), shows
+// each host's tags, and gives each filter its own ETag.
+func TestHosts_ListFiltersByTag(t *testing.T) {
+	r, db := hostsTestSetup(t)
+	ctx := context.Background()
+	admin := seedUserForAPITest(t, db, "admin", user.RoleAdmin)
+	proj := seedProjectForAPITest(t, db, "prod", admin)
+	ids := map[string]string{}
+	for _, name := range []string{"alpha", "beta", "gamma"} {
+		h, err := db.Hosts().Upsert(ctx, &storage.HostIdentity{
+			ProjectID: proj.ID, MachineID: "m-" + name, Fingerprint: "fp-" + name,
+			Hostname: name, OS: "linux", SeenAt: time.Now().UTC(),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids[name] = h.ID
+	}
+	for _, tag := range []struct{ host, key, value string }{
+		{"alpha", "env", "prod"}, {"alpha", "role", "dc"},
+		{"beta", "env", "prod"}, {"gamma", "env", "dev"},
+	} {
+		if err := db.HostAnnotations().SetTag(ctx, ids[tag.host], proj.ID, tag.key, tag.value, admin.ID, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tok := mintBearerForUserID(t, db, admin.ID, user.RoleAdmin)
+	list := func(query string) (int, []hostResponse, string) {
+		t.Helper()
+		w := probeReqWithPath(r, "GET", "/api/v1/projects/"+proj.ID+"/hosts"+query, tok, nil)
+		var resp struct {
+			Hosts []hostResponse `json:"hosts"`
+		}
+		_ = json.NewDecoder(w.Body).Decode(&resp)
+		var names []string
+		for _, h := range resp.Hosts {
+			names = append(names, h.Hostname)
+		}
+		return w.Code, resp.Hosts, strings.Join(names, ",")
+	}
+
+	for _, c := range []struct{ query, want string }{
+		{"", "alpha,beta,gamma"},
+		{"?tag=env", "alpha,beta,gamma"},
+		{"?tag=env=prod", "alpha,beta"},
+		{"?tag=env=prod&tag=role", "alpha"},
+		{"?tag=env=dev&tag=role", ""},
+		{"?tag=env=PROD", ""},
+		{"?tag=nope", ""},
+	} {
+		code, _, got := list(c.query)
+		if code != http.StatusOK || got != c.want {
+			t.Errorf("%q: status %d hosts %q; want %q", c.query, code, got, c.want)
+		}
+	}
+	_, hosts, _ := list("?tag=role=dc")
+	if len(hosts) != 1 || len(hosts[0].Tags) != 2 || hosts[0].Tags[0].Key != "env" || hosts[0].Tags[1].Key != "role" {
+		t.Fatalf("alpha's tags = %+v", hosts)
+	}
+	if code, _, _ := list("?tag=bad%20key"); code != http.StatusBadRequest {
+		t.Fatalf("invalid tag key: status %d; want 400", code)
+	}
+
+	etag := func(query string) string {
+		return probeReqWithPath(r, "GET", "/api/v1/projects/"+proj.ID+"/hosts"+query, tok, nil).Header().Get("ETag")
+	}
+	if all, env := etag(""), etag("?tag=env"); all == "" || all == env {
+		t.Fatalf("filtered and unfiltered ETags must differ: %q %q", all, env)
 	}
 }
 

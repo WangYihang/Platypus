@@ -94,6 +94,19 @@ export interface Host {
     // HostCard distinguishes the two visually.
     security_severity_counts?: SeverityCounts | null;
     security_scanned_at_unix?: number;
+
+    // Operator-set tags (#487), ordered by key. Only the list endpoint
+    // fills them; absent = no tags.
+    tags?: HostTag[];
+}
+
+// HostTag is one key or key=value label on a host. value is absent
+// (or "") for a bare key.
+export interface HostTag {
+    key: string;
+    value?: string;
+    created_by?: string;
+    created_at_unix?: number;
 }
 
 export type Severity = "critical" | "high" | "medium" | "low" | "info";

@@ -28,6 +28,10 @@ import { hostOnline } from "@/lib/time";
 
 import AgentUpgradeBadge from "./AgentUpgradeBadge";
 import { upgradeRowsByHostID, useAgentUpgradeSummary } from "./agentUpgrades";
+import HostTagChips from "./tags/HostTagChips";
+import TagFilterMenu from "./tags/TagFilterMenu";
+import { hostMatchesTags, tagOptions } from "./tags/hostTags";
+import { useHostTagFilter } from "./tags/useHostTagFilter";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -69,16 +73,21 @@ export default function HostsPanel() {
         if (error) toast.error(`load hosts: ${humanizeError(error)}`);
     }, [error]);
 
+    const tagFilter = useHostTagFilter();
+    const filterTags = tagFilter.tags;
     const filtered = useMemo(() => {
         if (!hosts) return null;
         const q = query.trim().toLowerCase();
-        if (!q) return hosts;
-        return hosts.filter((h) =>
-            [h.hostname, h.primary_alias, h.os, h.machine_id]
-                .filter(Boolean)
-                .some((v) => String(v).toLowerCase().includes(q)),
+        return hosts.filter(
+            (h) =>
+                hostMatchesTags(h, filterTags) &&
+                (!q ||
+                    [h.hostname, h.primary_alias, h.os, h.machine_id]
+                        .filter(Boolean)
+                        .some((v) => String(v).toLowerCase().includes(q))),
         );
-    }, [hosts, query]);
+    }, [hosts, query, filterTags]);
+    const allTags = useMemo(() => tagOptions(hosts ?? []), [hosts]);
 
     const onlineCount = hosts?.filter((h) => hostOnline(h)).length ?? 0;
 
@@ -91,10 +100,18 @@ export default function HostsPanel() {
                     placeholder: "Search hostname, alias, OS",
                     minWidth: 280,
                 }}
+                filters={
+                    <TagFilterMenu
+                        options={allTags}
+                        active={filterTags}
+                        onToggle={tagFilter.toggle}
+                        onClear={tagFilter.clear}
+                    />
+                }
                 count={
                     hosts === null
                         ? "Loading…"
-                        : `${hosts.length} total · ${onlineCount} online`
+                        : `${filterTags.length > 0 ? `${filtered?.length ?? 0} of ` : ""}${hosts.length} total · ${onlineCount} online`
                 }
                 refreshLoading={loading}
                 onRefresh={refresh}
@@ -130,7 +147,14 @@ export default function HostsPanel() {
                 ) : !hosts ? (
                     <HostsTableSkeleton />
                 ) : filtered && filtered.length === 0 ? (
-                    <EmptyState title="No matches" description={`No host matches "${query}".`} />
+                    <EmptyState
+                        title="No matches"
+                        description={
+                            filterTags.length > 0
+                                ? `No host${query.trim() ? ` matching "${query}"` : ""} carries all of: ${filterTags.join(", ")}.`
+                                : `No host matches "${query}".`
+                        }
+                    />
                 ) : (
                     <Card padding={0}>
                         <Table>
@@ -174,23 +198,30 @@ export default function HostsPanel() {
                                                 {renderMachineTypeIcon(h.machine_type)}
                                             </TableCell>
                                             <TableCell>
-                                                <div className="flex items-center gap-2">
-                                                    <StatusDot
-                                                        status={
-                                                            hostOnline(h)
-                                                                ? "online"
-                                                                : "offline"
-                                                        }
-                                                    />
-                                                    <span className="font-medium text-text-primary">
-                                                        {primary}
-                                                    </span>
-                                                    <AgentUpgradeBadge
-                                                        row={upgradeByHost.get(h.id)}
-                                                        latest={
-                                                            upgrades?.latest_agent_version ||
-                                                            undefined
-                                                        }
+                                                <div className="flex flex-col gap-1">
+                                                    <div className="flex items-center gap-2">
+                                                        <StatusDot
+                                                            status={
+                                                                hostOnline(h)
+                                                                    ? "online"
+                                                                    : "offline"
+                                                            }
+                                                        />
+                                                        <span className="font-medium text-text-primary">
+                                                            {primary}
+                                                        </span>
+                                                        <AgentUpgradeBadge
+                                                            row={upgradeByHost.get(h.id)}
+                                                            latest={
+                                                                upgrades?.latest_agent_version ||
+                                                                undefined
+                                                            }
+                                                        />
+                                                    </div>
+                                                    <HostTagChips
+                                                        tags={h.tags}
+                                                        active={filterTags}
+                                                        onToggle={tagFilter.toggle}
                                                     />
                                                 </div>
                                             </TableCell>

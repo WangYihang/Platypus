@@ -140,6 +140,16 @@ func TestHosts_ListETag(t *testing.T) {
 	changed("comes online", func() error {
 		return db.Hosts().TouchLastSeen(ctx, "agent-1", time.Now().UTC())
 	}, func(h []hostResponse) bool { return h[0].Online })
+	changed("tag set", func() error {
+		return db.HostAnnotations().SetTag(ctx, host.ID, proj.ID, "role", "dc", admin.ID, 1)
+	}, func(h []hostResponse) bool { return len(h[0].Tags) == 1 && h[0].Tags[0].Value == "dc" })
+	changed("tag value", func() error {
+		return db.HostAnnotations().SetTag(ctx, host.ID, proj.ID, "role", "web", admin.ID, 2)
+	}, func(h []hostResponse) bool { return len(h[0].Tags) == 1 && h[0].Tags[0].Value == "web" })
+	changed("tag delete", func() error {
+		_, err := db.HostAnnotations().DeleteTag(ctx, host.ID, "role")
+		return err
+	}, func(h []hostResponse) bool { return len(h[0].Tags) == 0 })
 	changed("archive", func() error {
 		return db.Hosts().Archive(ctx, host.ID, admin.ID, "gone", time.Now().UTC())
 	}, func(h []hostResponse) bool { return len(h) == 0 })

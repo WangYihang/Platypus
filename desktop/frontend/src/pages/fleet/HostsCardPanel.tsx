@@ -20,6 +20,9 @@ import PendingArtifactCard from "./cards/PendingArtifactCard";
 import { useApprovalMutations } from "./cards/useApprovalMutations";
 import { upgradeRowsByHostID, useAgentUpgradeSummary } from "./agentUpgrades";
 import { fleetHasPending, fleetPollInterval, useHostsPush } from "./fleetPolling";
+import TagFilterMenu from "./tags/TagFilterMenu";
+import { hostMatchesTags, tagOptions } from "./tags/hostTags";
+import { useHostTagFilter } from "./tags/useHostTagFilter";
 
 // HostsCardPanel renders the Fleet inventory as a responsive grid of
 // cards. After the 2026-04 enrollment IA pass, the grid composes
@@ -86,27 +89,33 @@ export default function HostsCardPanel() {
         }
     }, [hostsQuery.error]);
 
+    const tagFilter = useHostTagFilter();
+    const filterTags = tagFilter.tags;
     const filteredHosts = useMemo(() => {
         if (!hosts) return null;
         const q = query.trim().toLowerCase();
-        if (!q) return hosts;
-        return hosts.filter((h) =>
-            [h.hostname, h.primary_alias, h.os, h.machine_id, h.primary_ip]
-                .filter(Boolean)
-                .some((v) => String(v).toLowerCase().includes(q)),
+        return hosts.filter(
+            (h) =>
+                hostMatchesTags(h, filterTags) &&
+                (!q ||
+                    [h.hostname, h.primary_alias, h.os, h.machine_id, h.primary_ip]
+                        .filter(Boolean)
+                        .some((v) => String(v).toLowerCase().includes(q))),
         );
-    }, [hosts, query]);
+    }, [hosts, query, filterTags]);
+    const allTags = useMemo(() => tagOptions(hosts ?? []), [hosts]);
+    const filtering = query.trim().length > 0 || filterTags.length > 0;
 
-    // Pending placeholders only show when the operator hasn't typed
-    // a search. They have no hostname / IP / OS to match against; if
-    // the operator is searching, hiding them keeps the result set
-    // honest.
+    // Pending placeholders only show when the operator isn't
+    // filtering. They have no hostname / IP / OS / tags to match
+    // against; if the operator is searching, hiding them keeps the
+    // result set honest.
     const pendingArtifacts = useMemo(() => {
-        if (query.trim()) return [];
+        if (filtering) return [];
         return artifacts.filter(
             (a) => a.status === "pending" && !a.consumed_at,
         );
-    }, [artifacts, query]);
+    }, [artifacts, filtering]);
 
     const onlineCount = hosts?.filter((h) => hostOnline(h)).length ?? 0;
     const loading = hostsQuery.isFetching || artifactsQuery.isFetching;
@@ -118,7 +127,7 @@ export default function HostsCardPanel() {
         filteredHosts !== null &&
         filteredHosts.length === 0 &&
         pendingArtifacts.length === 0 &&
-        query.trim().length > 0;
+        filtering;
 
     return (
         <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
@@ -129,10 +138,18 @@ export default function HostsCardPanel() {
                     placeholder: "Search hostname, alias, OS, IP",
                     minWidth: 280,
                 }}
+                filters={
+                    <TagFilterMenu
+                        options={allTags}
+                        active={filterTags}
+                        onToggle={tagFilter.toggle}
+                        onClear={tagFilter.clear}
+                    />
+                }
                 count={
                     hosts === null
                         ? "Loading…"
-                        : `${hosts.length} total · ${onlineCount} online`
+                        : `${filterTags.length > 0 ? `${filteredHosts?.length ?? 0} of ` : ""}${hosts.length} total · ${onlineCount} online`
                 }
                 refreshLoading={loading}
                 onRefresh={refresh}
@@ -143,7 +160,11 @@ export default function HostsCardPanel() {
                 ) : noResults ? (
                     <EmptyState
                         title="No matches"
-                        description={`No host or pending enrollment matches "${query}".`}
+                        description={
+                            filterTags.length > 0
+                                ? `No host${query.trim() ? ` matching "${query}"` : ""} carries all of: ${filterTags.join(", ")}.`
+                                : `No host or pending enrollment matches "${query}".`
+                        }
                     />
                 ) : (
                     <div
@@ -169,6 +190,8 @@ export default function HostsCardPanel() {
                                 key={h.id}
                                 host={h}
                                 upgrade={upgradeByHost.get(h.id)}
+                                activeTags={filterTags}
+                                onToggleTag={tagFilter.toggle}
                                 latestAgentVersion={
                                     upgrades?.latest_agent_version || undefined
                                 }

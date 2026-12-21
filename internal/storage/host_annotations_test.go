@@ -2,6 +2,8 @@ package storage_test
 
 import (
 	"context"
+	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -126,6 +128,80 @@ func TestHostAnnotations_HostIDsByTag(t *testing.T) {
 	ids, err = repo.HostIDsByTag(ctx, proj.ID, "nope", "")
 	if err != nil || len(ids) != 0 {
 		t.Fatalf("unknown key = %v, %v", ids, err)
+	}
+}
+
+// ListByProjectTagged keeps the hosts carrying every tag filter (AND),
+// in SQL, and TagsByProject returns every host's tags in one query.
+func TestHostAnnotations_ListByProjectTagged(t *testing.T) {
+	db := newTestDB(t)
+	ctx := context.Background()
+	admin := seedUser(t, db, "admin", user.RoleAdmin)
+	proj := seedProject(t, db, "p1", "Project 1", admin)
+	other := seedProject(t, db, "p2", "Project 2", admin)
+	a := seedHost(t, db, proj.ID, "a")
+	b := seedHost(t, db, proj.ID, "b")
+	c := seedHost(t, db, proj.ID, "c")
+	o := seedHost(t, db, other.ID, "o")
+	repo := db.HostAnnotations()
+	for _, s := range []struct {
+		host, project, key, value string
+	}{
+		{a.ID, proj.ID, "env", "prod"}, {a.ID, proj.ID, "role", "dc"},
+		{b.ID, proj.ID, "env", "prod"}, {b.ID, proj.ID, "role", ""},
+		{c.ID, proj.ID, "env", "dev"},
+		{o.ID, other.ID, "env", "prod"},
+	} {
+		if err := repo.SetTag(ctx, s.host, s.project, s.key, s.value, admin.ID, 1); err != nil {
+			t.Fatalf("SetTag: %v", err)
+		}
+	}
+	names := map[string]string{a.ID: "a", b.ID: "b", c.ID: "c", o.ID: "o"}
+	list := func(tags ...storage.TagFilter) string {
+		t.Helper()
+		hosts, err := db.Hosts().ListByProjectTagged(ctx, proj.ID, tags)
+		if err != nil {
+			t.Fatalf("ListByProjectTagged %v: %v", tags, err)
+		}
+		var out []string
+		for _, h := range hosts {
+			out = append(out, names[h.ID])
+		}
+		sort.Strings(out)
+		return strings.Join(out, ",")
+	}
+	for _, tc := range []struct {
+		name string
+		tags []storage.TagFilter
+		want string
+	}{
+		{"no filter", nil, "a,b,c"},
+		{"key, any value", []storage.TagFilter{{Key: "env"}}, "a,b,c"},
+		{"key=value", []storage.TagFilter{{Key: "env", Value: "prod"}}, "a,b"},
+		{"bare key matches", []storage.TagFilter{{Key: "role"}}, "a,b"},
+		{"two tags (AND)", []storage.TagFilter{{Key: "env", Value: "prod"}, {Key: "role", Value: "dc"}}, "a"},
+		{"two tags, no host has both", []storage.TagFilter{{Key: "env", Value: "dev"}, {Key: "role"}}, ""},
+		{"case-sensitive", []storage.TagFilter{{Key: "ENV"}}, ""},
+		{"unknown key", []storage.TagFilter{{Key: "nope"}}, ""},
+	} {
+		if got := list(tc.tags...); got != tc.want {
+			t.Errorf("%s: hosts = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+	// Archived hosts stay out, filter or not.
+	if err := db.Hosts().Archive(ctx, b.ID, admin.ID, "gone", time.Now().UTC()); err != nil {
+		t.Fatal(err)
+	}
+	if got := list(storage.TagFilter{Key: "env", Value: "prod"}); got != "a" {
+		t.Errorf("after archiving b: hosts = %q, want a", got)
+	}
+
+	byHost, err := repo.TagsByProject(ctx, proj.ID)
+	if err != nil {
+		t.Fatalf("TagsByProject: %v", err)
+	}
+	if len(byHost) != 3 || len(byHost[a.ID]) != 2 || byHost[a.ID][0].Key != "env" || byHost[a.ID][1].Key != "role" || byHost[o.ID] != nil {
+		t.Fatalf("TagsByProject = %+v", byHost)
 	}
 }
 

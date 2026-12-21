@@ -1,0 +1,87 @@
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter, useLocation } from "react-router-dom";
+
+import type { Host } from "../../lib/api";
+
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("../../layout/ProjectShell", () => ({
+    useCurrentProject: () => ({ id: "p1", slug: "proj", name: "Proj" }),
+}));
+
+const hosts: Host[] = [
+    { name: "alpha", tags: [{ key: "env", value: "prod" }, { key: "role", value: "dc" }] },
+    { name: "beta", tags: [{ key: "env", value: "prod" }] },
+    { name: "gamma", tags: [{ key: "env", value: "dev" }] },
+].map(
+    (h) =>
+        ({
+            id: h.name,
+            project_id: "p1",
+            fingerprint: "fp",
+            fingerprint_fallback: false,
+            hostname: h.name,
+            first_seen_at: "2026-01-01T00:00:00Z",
+            last_seen_at: "2026-01-01T00:00:00Z",
+            online: true,
+            approval_status: "approved",
+            tags: h.tags,
+        }) as Host,
+);
+
+vi.mock("../../lib/api", async (orig) => ({
+    ...(await orig<typeof import("../../lib/api")>()),
+    listHosts: vi.fn(async () => hosts),
+    getAgentUpgradeSummary: vi.fn().mockResolvedValue({ latest_agent_version: "", hosts: [] }),
+}));
+
+import HostsPanel from "./HostsPanel";
+
+function Search() {
+    const loc = useLocation();
+    return <div data-testid="search">{loc.pathname + loc.search}</div>;
+}
+
+function renderPanel(url: string) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+        <QueryClientProvider client={client}>
+            <MemoryRouter initialEntries={[url]}>
+                <HostsPanel />
+                <Search />
+            </MemoryRouter>
+        </QueryClientProvider>,
+    );
+}
+
+const shown = () =>
+    ["alpha", "beta", "gamma"].filter((n) => screen.queryByText(n, { selector: "span.font-medium" }));
+
+// The table view filters by the ?tag= filters in the URL (#503), shows
+// each host's tags, and clicking a tag chip adds it as a filter.
+describe("<HostsPanel> tag filter", () => {
+    it("keeps the hosts carrying every tag in the URL", async () => {
+        renderPanel("/?tag=env=prod");
+        await waitFor(() => expect(shown()).toEqual(["alpha", "beta"]));
+        expect(screen.getByText(/2 of 3 total/)).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Remove tag filter env=prod" })).toBeInTheDocument();
+    });
+
+    it("adds a filter when a tag chip is clicked, without opening the host", async () => {
+        renderPanel("/?tag=env=prod");
+        await waitFor(() => expect(shown()).toEqual(["alpha", "beta"]));
+        fireEvent.click(screen.getByRole("button", { name: "role=dc" }));
+        await waitFor(() => expect(shown()).toEqual(["alpha"]));
+        expect(screen.getByTestId("search").textContent).toBe("/?tag=env%3Dprod&tag=role%3Ddc");
+
+        fireEvent.click(screen.getByRole("button", { name: "Remove tag filter env=prod" }));
+        fireEvent.click(screen.getByRole("button", { name: "Remove tag filter role=dc" }));
+        await waitFor(() => expect(shown()).toEqual(["alpha", "beta", "gamma"]));
+    });
+
+    it("says no host matches when none carries all the tags", async () => {
+        renderPanel("/?tag=env=dev&tag=role");
+        await waitFor(() => expect(screen.getByText(/carries all of: env=dev, role/)).toBeInTheDocument());
+    });
+});
