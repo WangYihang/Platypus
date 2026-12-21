@@ -11,7 +11,7 @@
         "demos": "playwright test --project=demo && tsx scripts/build-demos.ts"
     },
     "devDependencies": {
-        "@playwright/test": "^1.66.0",
+        "@playwright/test": "^1.66.1",
         "@types/node": "^26.6.12",
         "tsx": "^4.23.16",
         "yaml": "^2.9.1"
