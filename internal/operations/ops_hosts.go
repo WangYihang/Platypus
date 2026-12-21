@@ -169,30 +169,11 @@ func (s *Service) listHosts(ctx context.Context, c *Call, req *ListHostsRequest)
 	now := time.Now()
 	var all []HostView
 	for _, pid := range projects {
-		// The tag filter runs in SQL, before the page is cut, so the
-		// total and the cursors count only matching hosts.
-		hosts, err := s.db.Hosts().ListByProjectTagged(ctx, pid, tagFilters)
+		views, err := s.projectHostViews(ctx, pid, tagFilters, req, now)
 		if err != nil {
-			return nil, &Error{Kind: KindInternal, Msg: "list hosts", Err: err}
+			return nil, err
 		}
-		tags, err := s.db.HostAnnotations().TagsByProject(ctx, pid)
-		if err != nil {
-			return nil, &Error{Kind: KindInternal, Msg: "list host tags", Err: err}
-		}
-		summaries := s.securitySummaries(ctx, pid, req.WithSecurity)
-		for _, h := range hosts {
-			v := hostView(h, now)
-			if !hostMatches(v, req) {
-				continue
-			}
-			if t := tags[h.ID]; len(t) > 0 {
-				v.Tags = tagViews(t)
-			}
-			if sum, ok := summaries[h.ID]; ok {
-				v.Security = &sum
-			}
-			all = append(all, v)
-		}
+		all = append(all, views...)
 	}
 	if all == nil {
 		all = []HostView{}
@@ -202,6 +183,37 @@ func (s *Service) listHosts(ctx context.Context, c *Call, req *ListHostsRequest)
 		return nil, err
 	}
 	return &ListHostsResult{Hosts: hosts, NextCursor: next, Total: len(all)}, nil
+}
+
+// projectHostViews lists one project's hosts matching the request,
+// with their tags and (when asked) security summaries attached.
+func (s *Service) projectHostViews(ctx context.Context, pid string, tagFilters []storage.TagFilter, req *ListHostsRequest, now time.Time) ([]HostView, error) {
+	// The tag filter runs in SQL, before the page is cut, so the
+	// total and the cursors count only matching hosts.
+	hosts, err := s.db.Hosts().ListByProjectTagged(ctx, pid, tagFilters)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "list hosts", Err: err}
+	}
+	tags, err := s.db.HostAnnotations().TagsByProject(ctx, pid)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "list host tags", Err: err}
+	}
+	summaries := s.securitySummaries(ctx, pid, req.WithSecurity)
+	var views []HostView
+	for _, h := range hosts {
+		v := hostView(h, now)
+		if !hostMatches(v, req) {
+			continue
+		}
+		if t := tags[h.ID]; len(t) > 0 {
+			v.Tags = tagViews(t)
+		}
+		if sum, ok := summaries[h.ID]; ok {
+			v.Security = &sum
+		}
+		views = append(views, v)
+	}
+	return views, nil
 }
 
 // securitySummaries is best effort: a failure leaves the hosts

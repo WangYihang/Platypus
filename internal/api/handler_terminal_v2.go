@@ -209,25 +209,8 @@ func runV2Terminal(ctx context.Context, ws *websocket.Conn, term *operations.Ter
 	// Begin recording AFTER the agent acknowledges the PTY open — a
 	// rejected open should not leave an empty .cast on disk. When the
 	// manager is disabled Begin returns a no-op session.
-	var recSess *recording.Session
-	if recMgr != nil {
-		// Use a context detached from the request so the row finalisation
-		// can run after the WS has closed.
-		bgCtx := context.Background()
-		var beginErr error
-		recSess, beginErr = recMgr.Begin(bgCtx, recMeta)
-		if beginErr != nil {
-			log.L.Warn("recording_begin_failed",
-				"agent_id", agentID,
-				"error", beginErr.Error(),
-			)
-		}
-	}
-	defer func() {
-		if recSess != nil {
-			recSess.Finish(context.Background(), "")
-		}
-	}()
+	recSess := beginTerminalRecording(recMgr, recMeta, agentID)
+	defer recSess.Finish(context.Background(), "") // nil-safe
 
 	// writeWS serialises the single browser-facing write stream.
 	var wsMu sync.Mutex
@@ -257,35 +240,7 @@ func runV2Terminal(ctx context.Context, ws *websocket.Conn, term *operations.Ter
 
 	go func() {
 		defer closeDone()
-		for {
-			typ, data, err := ws.Read(ctx)
-			if err != nil {
-				return
-			}
-			if typ != websocket.MessageBinary || len(data) == 0 {
-				continue
-			}
-			switch data[0] {
-			case termOpcodeInput:
-				recSess.WriteInput(data[1:])
-				if err := link.WriteFrame(stream, &v2pb.ProcessFrame{
-					Payload: &v2pb.ProcessFrame_Stdin{Stdin: data[1:]},
-				}); err != nil {
-					return
-				}
-			case termOpcodeResize:
-				cols, rows, perr := parseResizeFrame(data)
-				if perr != nil {
-					continue
-				}
-				recSess.WriteResize(cols, rows)
-				_ = link.WriteFrame(stream, &v2pb.ProcessFrame{
-					Payload: &v2pb.ProcessFrame_Resize{Resize: &v2pb.WindowSize{Cols: cols, Rows: rows}},
-				})
-			case termOpcodePause, termOpcodeResume:
-				// ignored
-			}
-		}
+		pumpTerminalInput(ctx, ws, stream, recSess)
 	}()
 
 	// stream → WS pump.
@@ -318,6 +273,61 @@ func runV2Terminal(ctx context.Context, ws *websocket.Conn, term *operations.Ter
 			// beat and close the WS.
 			closeDone()
 			return nil
+		}
+	}
+}
+
+// beginTerminalRecording opens a recording session for the terminal.
+// It returns nil when recording is disabled (recMgr == nil); a Begin
+// failure is logged and Begin's result is returned as is. The
+// *recording.Session methods are nil-safe.
+func beginTerminalRecording(recMgr *recording.Manager, recMeta recording.BeginInput, agentID string) *recording.Session {
+	if recMgr == nil {
+		return nil
+	}
+	// Use a context detached from the request so the row finalisation
+	// can run after the WS has closed.
+	recSess, err := recMgr.Begin(context.Background(), recMeta)
+	if err != nil {
+		log.L.Warn("recording_begin_failed",
+			"agent_id", agentID,
+			"error", err.Error(),
+		)
+	}
+	return recSess
+}
+
+// pumpTerminalInput is the WS → stream pump: it forwards browser
+// input and resize frames to the agent's process stream until the WS
+// read or a stdin write fails.
+func pumpTerminalInput(ctx context.Context, ws *websocket.Conn, stream io.Writer, recSess *recording.Session) {
+	for {
+		typ, data, err := ws.Read(ctx)
+		if err != nil {
+			return
+		}
+		if typ != websocket.MessageBinary || len(data) == 0 {
+			continue
+		}
+		switch data[0] {
+		case termOpcodeInput:
+			recSess.WriteInput(data[1:])
+			if err := link.WriteFrame(stream, &v2pb.ProcessFrame{
+				Payload: &v2pb.ProcessFrame_Stdin{Stdin: data[1:]},
+			}); err != nil {
+				return
+			}
+		case termOpcodeResize:
+			cols, rows, perr := parseResizeFrame(data)
+			if perr != nil {
+				continue
+			}
+			recSess.WriteResize(cols, rows)
+			_ = link.WriteFrame(stream, &v2pb.ProcessFrame{
+				Payload: &v2pb.ProcessFrame_Resize{Resize: &v2pb.WindowSize{Cols: cols, Rows: rows}},
+			})
+		case termOpcodePause, termOpcodeResume:
+			// ignored
 		}
 	}
 }

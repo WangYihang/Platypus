@@ -7,7 +7,7 @@
       "metric": "cognitive",
       "file": "cmd/platypus-agent/main.go",
       "func": "main",
-      "score": 47
+      "score": 42
     },
     {
       "lang": "go",
@@ -70,14 +70,14 @@
       "metric": "cognitive",
       "file": "internal/agent/plugin/host_process.go",
       "func": "(*pluginCtx).hostProcessSpawn",
-      "score": 22
+      "score": 21
     },
     {
       "lang": "go",
       "metric": "cognitive",
       "file": "internal/agent/plugin/host_process.go",
       "func": "relayPTY",
-      "score": 30
+      "score": 28
     },
     {
       "lang": "go",
@@ -105,7 +105,7 @@
       "metric": "cognitive",
       "file": "internal/agent/plugin/manifest_validate.go",
       "func": "(ManifestCapabilities).validate",
-      "score": 77
+      "score": 71
     },
     {
       "lang": "go",
@@ -182,7 +182,7 @@
       "metric": "cognitive",
       "file": "internal/agent/upgrade_stream.go",
       "func": "(*UpgradeRunner).Handle",
-      "score": 21
+      "score": 19
     },
     {
       "lang": "go",
@@ -245,7 +245,7 @@
       "metric": "cognitive",
       "file": "internal/api/handler_terminal_v2.go",
       "func": "runV2Terminal",
-      "score": 46
+      "score": 23
     },
     {
       "lang": "go",
@@ -567,7 +567,7 @@
       "metric": "cyclomatic",
       "file": "desktop/frontend/src/pages/fleet/AgentUpgradeBanner.tsx",
       "func": "AgentUpgradeBanner",
-      "score": 24
+      "score": 22
     },
     {
       "lang": "ts",
@@ -582,13 +582,6 @@
       "file": "desktop/frontend/src/pages/fleet/TopologyPanel.tsx",
       "func": "TopologyPanel",
       "score": 17
-    },
-    {
-      "lang": "ts",
-      "metric": "cyclomatic",
-      "file": "desktop/frontend/src/pages/fleet/cards/HostCard.tsx",
-      "func": "HostCard",
-      "score": 18
     },
     {
       "lang": "ts",

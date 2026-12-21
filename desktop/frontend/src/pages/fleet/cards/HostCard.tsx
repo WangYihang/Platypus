@@ -127,89 +127,9 @@ export default function HostCard({
 
             <HostTagChips tags={host.tags} active={activeTags} onToggle={onToggleTag} />
 
-            <div
-                style={{
-                    display: "grid",
-                    gridTemplateColumns: "auto 1fr",
-                    rowGap: 4,
-                    columnGap: space[2],
-                    fontSize: 12,
-                    color: palette.textSecondary,
-                }}
-            >
-                <span style={{ color: palette.textMuted }}>OS</span>
-                <span
-                    style={{
-                        whiteSpace: "nowrap",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                    }}
-                >
-                    {osLabel(host) ?? <Dim>—</Dim>}
-                </span>
-                <span style={{ color: palette.textMuted }}>Arch</span>
-                <span>
-                    {host.arch ? <Mono>{host.arch}</Mono> : <Dim>—</Dim>}
-                </span>
-                <span style={{ color: palette.textMuted }}>IP</span>
-                <span>
-                    {host.primary_ip ? (
-                        <RemoteAddr addr={host.primary_ip} info={host.primary_ip_info} />
-                    ) : (
-                        <Dim>—</Dim>
-                    )}
-                </span>
-                <span style={{ color: palette.textMuted }}>Egress</span>
-                <span>
-                    {host.egress_ip ? (
-                        <RemoteAddr addr={host.egress_ip} info={host.egress_ip_info} />
-                    ) : (
-                        <Dim>—</Dim>
-                    )}
-                </span>
-                <span style={{ color: palette.textMuted }}>Hardware</span>
-                <span
-                    style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: space[2],
-                    }}
-                >
-                    <span
-                        style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: 4,
-                        }}
-                    >
-                        <Cpu className="size-3" />
-                        {host.num_cpu ? `${host.num_cpu}×` : "—"}
-                    </span>
-                    <span style={{ color: palette.border }}>·</span>
-                    <span>{formatMem(host.mem_total_bytes)}</span>
-                </span>
-            </div>
+            <HostCardDetails host={host} />
 
-            <div
-                style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    fontSize: 11,
-                    color: palette.textMuted,
-                    borderTop: `1px solid ${palette.border}`,
-                    paddingTop: space[2],
-                }}
-            >
-                <span>
-                    {host.machine_id ? (
-                        <Mono size={11}>{host.machine_id.slice(0, 12)}…</Mono>
-                    ) : (
-                        "fp pending"
-                    )}
-                </span>
-                <RelativeTime value={host.last_seen_at} online={online} />
-            </div>
+            <HostCardFooter host={host} online={online} />
 
             <PendingConflict host={host} style={{ marginTop: space[2] }} />
 
@@ -223,5 +143,99 @@ export default function HostCard({
                 />
             )}
         </button>
+    );
+}
+
+// HostCardDetails is the card's OS / arch / IP / egress / hardware grid.
+function HostCardDetails({ host }: { host: Host }) {
+    return (
+        <div
+            style={{
+                display: "grid",
+                gridTemplateColumns: "auto 1fr",
+                rowGap: 4,
+                columnGap: space[2],
+                fontSize: 12,
+                color: palette.textSecondary,
+            }}
+        >
+            <span style={{ color: palette.textMuted }}>OS</span>
+            <span
+                style={{
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                }}
+            >
+                {osLabel(host) ?? <Dim>—</Dim>}
+            </span>
+            <span style={{ color: palette.textMuted }}>Arch</span>
+            <span>
+                {host.arch ? <Mono>{host.arch}</Mono> : <Dim>—</Dim>}
+            </span>
+            <span style={{ color: palette.textMuted }}>IP</span>
+            <span>
+                {host.primary_ip ? (
+                    <RemoteAddr addr={host.primary_ip} info={host.primary_ip_info} />
+                ) : (
+                    <Dim>—</Dim>
+                )}
+            </span>
+            <span style={{ color: palette.textMuted }}>Egress</span>
+            <span>
+                {host.egress_ip ? (
+                    <RemoteAddr addr={host.egress_ip} info={host.egress_ip_info} />
+                ) : (
+                    <Dim>—</Dim>
+                )}
+            </span>
+            <span style={{ color: palette.textMuted }}>Hardware</span>
+            <span
+                style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: space[2],
+                }}
+            >
+                <span
+                    style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 4,
+                    }}
+                >
+                    <Cpu className="size-3" />
+                    {host.num_cpu ? `${host.num_cpu}×` : "—"}
+                </span>
+                <span style={{ color: palette.border }}>·</span>
+                <span>{formatMem(host.mem_total_bytes)}</span>
+            </span>
+        </div>
+    );
+}
+
+// HostCardFooter shows the machine id (or "fp pending") and last seen.
+function HostCardFooter({ host, online }: { host: Host; online: boolean }) {
+    return (
+        <div
+            style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                fontSize: 11,
+                color: palette.textMuted,
+                borderTop: `1px solid ${palette.border}`,
+                paddingTop: space[2],
+            }}
+        >
+            <span>
+                {host.machine_id ? (
+                    <Mono size={11}>{host.machine_id.slice(0, 12)}…</Mono>
+                ) : (
+                    "fp pending"
+                )}
+            </span>
+            <RelativeTime value={host.last_seen_at} online={online} />
+        </div>
     );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
     Boxes,
@@ -17,7 +17,6 @@ import EmptyState from "@/components/EmptyState";
 import Mono from "@/components/Mono";
 import RelativeTime from "@/components/RelativeTime";
 import RemoteAddr from "@/components/RemoteAddr";
-import FilterToolbar from "@/components/FilterToolbar";
 import StatusDot from "@/components/StatusDot";
 import { useCurrentProject } from "@/layout/ProjectShell";
 import { palette, space } from "@/layout/theme";
@@ -29,10 +28,8 @@ import { hostOnline } from "@/lib/time";
 import AgentUpgradeBadge from "./AgentUpgradeBadge";
 import { upgradeRowsByHostID, useAgentUpgradeSummary } from "./agentUpgrades";
 import HostTagChips from "./tags/HostTagChips";
-import BulkActionsMenu from "./bulk/BulkActionsMenu";
-import TagFilterMenu from "./tags/TagFilterMenu";
-import { hostMatchesTags, tagOptions } from "./tags/hostTags";
-import { useHostTagFilter } from "./tags/useHostTagFilter";
+import HostsFilterToolbar from "./HostsFilterToolbar";
+import { type HostSearchField, noMatchDescription, useHostListFilter } from "./useHostListFilter";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -45,6 +42,8 @@ import {
     TableRow,
 } from "@/components/ui/table";
 
+const searchFields: readonly HostSearchField[] = ["hostname", "primary_alias", "os", "machine_id"];
+
 // HostsPanel is the Fleet page's table view. It was previously a
 // standalone HostsPage — the page chrome (PageHeader / route entry)
 // moved out because Fleet hosts it alongside Sessions / Topology,
@@ -54,7 +53,6 @@ export default function HostsPanel() {
     const project = useCurrentProject();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
-    const [query, setQuery] = useState("");
     const {
         data: hosts = null,
         error,
@@ -74,50 +72,17 @@ export default function HostsPanel() {
         if (error) toast.error(`load hosts: ${humanizeError(error)}`);
     }, [error]);
 
-    const tagFilter = useHostTagFilter();
-    const filterTags = tagFilter.tags;
-    const filtered = useMemo(() => {
-        if (!hosts) return null;
-        const q = query.trim().toLowerCase();
-        return hosts.filter(
-            (h) =>
-                hostMatchesTags(h, filterTags) &&
-                (!q ||
-                    [h.hostname, h.primary_alias, h.os, h.machine_id]
-                        .filter(Boolean)
-                        .some((v) => String(v).toLowerCase().includes(q))),
-        );
-    }, [hosts, query, filterTags]);
-    const allTags = useMemo(() => tagOptions(hosts ?? []), [hosts]);
-
-    const onlineCount = hosts?.filter((h) => hostOnline(h)).length ?? 0;
+    const filter = useHostListFilter(hosts, searchFields);
+    const { query, tagFilter, filterTags, filtered } = filter;
 
     return (
         <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
-            <FilterToolbar
-                search={{
-                    value: query,
-                    onChange: setQuery,
-                    placeholder: "Search hostname, alias, OS",
-                    minWidth: 280,
-                }}
-                filters={
-                    <>
-                        <TagFilterMenu
-                            options={allTags}
-                            active={filterTags}
-                            onToggle={tagFilter.toggle}
-                            onClear={tagFilter.clear}
-                        />
-                        <BulkActionsMenu projectID={project.id} hosts={filtered} tags={filterTags} />
-                    </>
-                }
-                count={
-                    hosts === null
-                        ? "Loading…"
-                        : `${filterTags.length > 0 ? `${filtered?.length ?? 0} of ` : ""}${hosts.length} total · ${onlineCount} online`
-                }
-                refreshLoading={loading}
+            <HostsFilterToolbar
+                projectID={project.id}
+                hosts={hosts}
+                filter={filter}
+                placeholder="Search hostname, alias, OS"
+                loading={loading}
                 onRefresh={refresh}
             />
             <div style={{ flex: 1, overflow: "auto", padding: space[8] }}>
@@ -153,11 +118,7 @@ export default function HostsPanel() {
                 ) : filtered && filtered.length === 0 ? (
                     <EmptyState
                         title="No matches"
-                        description={
-                            filterTags.length > 0
-                                ? `No host${query.trim() ? ` matching "${query}"` : ""} carries all of: ${filterTags.join(", ")}.`
-                                : `No host matches "${query}".`
-                        }
+                        description={noMatchDescription(query, filterTags, `No host matches "${query}".`)}
                     />
                 ) : (
                     <Card padding={0}>

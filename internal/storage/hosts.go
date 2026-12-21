@@ -672,10 +672,8 @@ func (r *HostRepo) ListByProject(ctx context.Context, projectID string) ([]*Host
 // every tag in tags (see TagFilter); no tags means no narrowing.
 func (r *HostRepo) ListByProjectTagged(ctx context.Context, projectID string, tags []TagFilter) ([]*Host, error) {
 	where, tagArgs := tagFilterSQL(tags)
-	rows, err := r.db.QueryContext(ctx, `
-		SELECT `+hostAllCols+`
-		  FROM hosts WHERE project_id = ? AND archived_at IS NULL`+where+`
-		 ORDER BY hostname ASC`, append([]any{projectID}, tagArgs...)...)
+	q := `SELECT ` + hostAllCols + ` FROM hosts WHERE project_id = ? AND archived_at IS NULL` + where + ` ORDER BY hostname ASC` //nolint:gosec // G202: tagFilterSQL emits constant fragments with ? placeholders; tag values bound via tagArgs
+	rows, err := r.db.QueryContext(ctx, q, append([]any{projectID}, tagArgs...)...)
 	if err != nil {
 		return nil, err
 	}

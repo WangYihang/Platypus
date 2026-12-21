@@ -1,17 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 
 import EmptyState from "../../components/EmptyState";
-import FilterToolbar from "../../components/FilterToolbar";
 import { useCurrentProject } from "../../layout/ProjectShell";
 import { space } from "../../layout/theme";
 import { type Host, type InstallArtifactListItem, listInstallArtifacts } from "../../lib/api";
 import { qk } from "../../lib/queryKeys";
 import { useProjectHosts } from "../../lib/queries/hosts";
 import { humanizeError } from "../../lib/humanizeError";
-import { hostOnline } from "../../lib/time";
 
 import CardGridSkeleton from "./cards/CardGridSkeleton";
 import EnrollAgentTile from "./cards/EnrollAgentTile";
@@ -20,10 +18,10 @@ import PendingArtifactCard from "./cards/PendingArtifactCard";
 import { useApprovalMutations } from "./cards/useApprovalMutations";
 import { upgradeRowsByHostID, useAgentUpgradeSummary } from "./agentUpgrades";
 import { fleetHasPending, fleetPollInterval, useHostsPush } from "./fleetPolling";
-import BulkActionsMenu from "./bulk/BulkActionsMenu";
-import TagFilterMenu from "./tags/TagFilterMenu";
-import { hostMatchesTags, tagOptions } from "./tags/hostTags";
-import { useHostTagFilter } from "./tags/useHostTagFilter";
+import HostsFilterToolbar from "./HostsFilterToolbar";
+import { type HostSearchField, noMatchDescription, useHostListFilter } from "./useHostListFilter";
+
+const searchFields: readonly HostSearchField[] = ["hostname", "primary_alias", "os", "machine_id", "primary_ip"];
 
 // HostsCardPanel renders the Fleet inventory as a responsive grid of
 // cards. After the 2026-04 enrollment IA pass, the grid composes
@@ -50,7 +48,6 @@ export default function HostsCardPanel() {
     const project = useCurrentProject();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
-    const [query, setQuery] = useState("");
 
     const artifactsKey = useMemo(() => ["installArtifactsActive", project.id] as const, [project.id]);
     const refresh = useCallback(() => {
@@ -90,22 +87,8 @@ export default function HostsCardPanel() {
         }
     }, [hostsQuery.error]);
 
-    const tagFilter = useHostTagFilter();
-    const filterTags = tagFilter.tags;
-    const filteredHosts = useMemo(() => {
-        if (!hosts) return null;
-        const q = query.trim().toLowerCase();
-        return hosts.filter(
-            (h) =>
-                hostMatchesTags(h, filterTags) &&
-                (!q ||
-                    [h.hostname, h.primary_alias, h.os, h.machine_id, h.primary_ip]
-                        .filter(Boolean)
-                        .some((v) => String(v).toLowerCase().includes(q))),
-        );
-    }, [hosts, query, filterTags]);
-    const allTags = useMemo(() => tagOptions(hosts ?? []), [hosts]);
-    const filtering = query.trim().length > 0 || filterTags.length > 0;
+    const filter = useHostListFilter(hosts, searchFields);
+    const { query, tagFilter, filterTags, filtered: filteredHosts, filtering } = filter;
 
     // Pending placeholders only show when the operator isn't
     // filtering. They have no hostname / IP / OS / tags to match
@@ -118,7 +101,6 @@ export default function HostsCardPanel() {
         );
     }, [artifacts, filtering]);
 
-    const onlineCount = hosts?.filter((h) => hostOnline(h)).length ?? 0;
     const loading = hostsQuery.isFetching || artifactsQuery.isFetching;
 
     const { approveMu, rejectMu } = useApprovalMutations(project.id);
@@ -132,30 +114,12 @@ export default function HostsCardPanel() {
 
     return (
         <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
-            <FilterToolbar
-                search={{
-                    value: query,
-                    onChange: setQuery,
-                    placeholder: "Search hostname, alias, OS, IP",
-                    minWidth: 280,
-                }}
-                filters={
-                    <>
-                        <TagFilterMenu
-                            options={allTags}
-                            active={filterTags}
-                            onToggle={tagFilter.toggle}
-                            onClear={tagFilter.clear}
-                        />
-                        <BulkActionsMenu projectID={project.id} hosts={filteredHosts} tags={filterTags} />
-                    </>
-                }
-                count={
-                    hosts === null
-                        ? "Loading…"
-                        : `${filterTags.length > 0 ? `${filteredHosts?.length ?? 0} of ` : ""}${hosts.length} total · ${onlineCount} online`
-                }
-                refreshLoading={loading}
+            <HostsFilterToolbar
+                projectID={project.id}
+                hosts={hosts}
+                filter={filter}
+                placeholder="Search hostname, alias, OS, IP"
+                loading={loading}
                 onRefresh={refresh}
             />
             <div style={{ flex: 1, overflow: "auto", padding: space[8] }}>
@@ -164,11 +128,11 @@ export default function HostsCardPanel() {
                 ) : noResults ? (
                     <EmptyState
                         title="No matches"
-                        description={
-                            filterTags.length > 0
-                                ? `No host${query.trim() ? ` matching "${query}"` : ""} carries all of: ${filterTags.join(", ")}.`
-                                : `No host or pending enrollment matches "${query}".`
-                        }
+                        description={noMatchDescription(
+                            query,
+                            filterTags,
+                            `No host or pending enrollment matches "${query}".`,
+                        )}
                     />
                 ) : (
                     <div
