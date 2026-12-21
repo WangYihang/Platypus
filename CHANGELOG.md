@@ -328,6 +328,23 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   the owner's numeric `uid` and `gid` on unix agents, which advertise
   the new `fs_stat_owner` feature. Windows agents and older agents omit
   the fields; plugins treat a missing owner as unknown. (#444)
+- (plugins) New SSH audit collector for Linux,
+  `com.platypus.sys-ssh-audit-linux`, as source in
+  `examples/plugins/system/sys-ssh-audit-linux`. **It is not shipped
+  with the server, installed or collected yet**; the server side
+  follows. `collect_ssh_config` returns the sshd version, the
+  `sshd_config` files and settings (Include and Match followed), the
+  effective settings from `sshd -T`, and the host keys;
+  `collect_ssh_keys` pages over each user's authorized keys (options,
+  type, bits, SHA256 fingerprint), the modes and owners of `~/.ssh` and
+  private keys, `known_hosts` counts and `~/.ssh/config` hosts. Private
+  keys are never returned: at most the first 512 bytes of a user's key
+  file are read, to say whether it is encrypted. Its scopes: `fs.read`
+  on `/etc/passwd`, `/etc/ssh`,
+  `/etc/crypto-policies/back-ends/opensshserver.config`, `/hom?`,
+  `/home/*` and `/roo?` (the directories `/home`, `/home/<user>` and
+  `/root` themselves, not what is below) and `/**/.ssh/**`; `exec` of
+  `/usr/sbin/sshd` only. (#444)
 
 - (recordings) Terminal recording switch and opt-in retention (#519),
   two admin settings (Admin → Settings → Terminal recordings).

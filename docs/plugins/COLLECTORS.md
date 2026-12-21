@@ -260,6 +260,50 @@ value, and report the owner as unknown when it is missing; do not list
 `fs_stat_owner` in `requires_features` just to read it, or older agents
 lose the whole collector.
 
+## Example: many item types and a command
+
+`sys-ssh-audit-linux` (#444) is a third example. It exists as source
+only: the server neither ships nor collects it yet.
+
+- `collect_ssh_config` returns one page of at most 400 KB. Each list has
+  a share of the page; what does not fit is counted in a
+  `response_truncated` warning. The effective settings come from
+  `sshd -T`. When that fails (for example because `/run/sshd` does not
+  exist), `effective.source` is `derived`: worked out from the files and
+  the defaults in sshd_config(5), without the algorithm lists.
+- `collect_ssh_keys` returns `items` of several types, told apart by
+  `kind`, in account name order. Its cursor holds the account's name, so
+  accounts added or removed between pages shift nothing, and a byte
+  offset into an `authorized_keys` file, which is therefore not parsed
+  again from the start for each page. A file that changed between pages
+  gets a `file_changed` warning. Problems with one file are `warning`
+  items rather than `errors`, so none is lost to the bound on that list.
+  Those about no account have an empty `user` and come first. `errors`
+  holds the few about the whole host, repeated on every page.
+  A page also ends after 100 accounts or about 16 MiB of reading, so it
+  can have few items, or none, with `done: false`: go on while
+  `next_cursor` changes.
+- Text a user controls is bounded and stripped of control characters,
+  and a line that does not parse is reported by number and reason, never
+  by content, since it may be a line of a private key.
+- Whatever is left out is reported. A setting's value over 32 KiB is cut
+  with a `value_truncated` warning that names the keyword. Lines of
+  `/etc/passwd` that are not used are counted in one warning each for
+  malformed lines, repeated names, oversized fields and NIS entries
+  (`passwd_malformed_lines`, `passwd_duplicate_accounts`,
+  `passwd_oversized_fields`, `passwd_nis_entries`), with line numbers but
+  not the text. Other text that is cut has a `truncated` flag beside it
+  or ends in `...[cut]`.
+- A file whose size is 0 is not opened. `host_fs_stat` does not tell a
+  FIFO from an empty file, and opening a FIFO that a user left in
+  `~/.ssh` would block the agent.
+- `host_fs_listdir_page` returns the mode of a symlink itself (always
+  0777); `host_fs_stat` returns that of the file it leads to.
+- A `fs.read` path without wildcards covers everything below it. To
+  allow a directory's own mode and names but not its contents, the
+  manifest uses globs that match one path component: `/home/*` for each
+  home, `/roo?` for `/root`.
+
 ## Adding an inventory kind on the server
 
 The server collects each inventory kind on connect, on the schedule

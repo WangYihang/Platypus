@@ -356,3 +356,89 @@ func TestCheckFSReadPath_HistoryCollectorScope(t *testing.T) {
 		t.Error("/etc/shadow allowed; the scope should be /etc/passwd only")
 	}
 }
+
+// TestCheckFSReadPath_SSHAuditScope pins what the SSH audit collector's
+// manifest (#444) lets it read: /etc/passwd, /etc/ssh, .ssh directories
+// and the home directories themselves, but nothing else in them.
+func TestCheckFSReadPath_SSHAuditScope(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "examples", "plugins", "system",
+		"sys-ssh-audit-linux", "plugin.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := ParseManifest(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := m.Capabilities.Exec.Commands; len(got) != 1 || got[0] != "/usr/sbin/sshd" {
+		t.Errorf("exec commands = %q; want only /usr/sbin/sshd", got)
+	}
+	pctx := &pluginCtx{manifest: m}
+
+	// Matched as resolved paths, so the result does not depend on what
+	// this machine has.
+	for path, want := range map[string]bool{
+		"/etc/passwd":                        true,
+		"/etc/ssh":                           true,
+		"/etc/ssh/sshd_config.d/50-x.conf":   true,
+		"/etc/ssh/ssh_host_rsa_key.pub":      true,
+		"/home":                              true,
+		"/home/alice":                        true,
+		"/root":                              true,
+		"/root/.ssh":                         true,
+		"/root/.ssh/authorized_keys":         true,
+		"/home/alice/.ssh/config":            true,
+		"/home/corp/bob/.ssh/id_rsa":         true,
+		"/var/lib/postgresql/.ssh":           true,
+		"/var/lib/postgresql/.ssh/id_rsa":    true,
+		"/.ssh/authorized_keys":              true,
+		"/etc/shadow":                        false,
+		"/etc/passwd-":                       false,
+		"/etc":                               false,
+		"/etc/ssh2/x":                        false,
+		"/":                                  false,
+		"/homes/alice":                       false,
+		"/home/alice/.bashrc":                false,
+		"/home/alice/.pgpass":                false,
+		"/home/alice/notes/x":                false,
+		"/root/.bash_history":                false,
+		"/root/x.ssh/id_rsa":                 false,
+		"/var/lib/postgresql":                false,
+		"/var/lib/postgresql/.bashrc":        false,
+		"/var/lib/postgresql/.pgpass":        false,
+		"/var/lib/postgresql/.sshx/a":        false,
+		"/etc/crypto-policies/config":        false,
+		"/etc/ssl/private/ssl-cert-snake.ke": false,
+	} {
+		if got := pctx.fsReadAllowed(path); got != want {
+			t.Errorf("fsReadAllowed(%q) = %v; want %v", path, got, want)
+		}
+	}
+
+	// Through real files: symlinks are judged by where they lead.
+	home := filepath.Join(t.TempDir(), "srv", "git")
+	if err := os.MkdirAll(filepath.Join(home, ".ssh"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, rel := range []string{".ssh/authorized_keys", ".pgpass", ".bashrc"} {
+		if err := os.WriteFile(filepath.Join(home, rel), []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link := filepath.Join(home, ".ssh", "id_rsa")
+	if err := os.Symlink(filepath.Join(home, ".pgpass"), link); err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]bool{
+		filepath.Join(home, ".ssh", "authorized_keys"): true,
+		filepath.Join(home, ".bashrc"):                 false,
+		filepath.Join(home, ".pgpass"):                 false,
+		filepath.Join(home, ".ssh", "..", ".pgpass"):   false,
+		link: false,
+		home: false,
+	} {
+		if _, err := pctx.checkFSReadPath(path); (err == nil) != want {
+			t.Errorf("checkFSReadPath(%q) error = %v; want allowed=%v", path, err, want)
+		}
+	}
+}
