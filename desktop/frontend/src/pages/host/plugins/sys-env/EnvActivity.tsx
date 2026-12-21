@@ -147,7 +147,7 @@ function ProcessDetail({
 }) {
     if (!proc) {
         return (
-            <Card header="Process" padding={5}>
+            <Card header="Process" padding={5} data-testid="env-process-detail">
                 <span style={{ color: palette.textMuted, fontSize: 12 }}>
                     No process selected.
                 </span>
@@ -165,6 +165,7 @@ function ProcessDetail({
                 </span>
             }
             padding={5}
+            data-testid="env-process-detail"
         >
             <DataList
                 columnLabelWidth={110}
@@ -251,6 +252,7 @@ function ProcessesPane({
             <Card
                 header={`Processes (${processes.length})`}
                 padding={0}
+                data-testid="env-process-list"
                 style={{ maxHeight: 620, overflow: "auto" }}
             >
                 {processes.length === 0 ? (
@@ -320,7 +322,7 @@ function FileDetail({
 }) {
     if (!file) {
         return (
-            <Card header="File" padding={5}>
+            <Card header="File" padding={5} data-testid="env-file-detail">
                 <span style={{ color: palette.textMuted, fontSize: 12 }}>
                     No file selected.
                 </span>
@@ -337,6 +339,7 @@ function FileDetail({
                 </span>
             }
             padding={5}
+            data-testid="env-file-detail"
         >
             <DataList
                 columnLabelWidth={110}
@@ -383,6 +386,7 @@ function FilesPane({
             <Card
                 header={`Environment files (${files.length})`}
                 padding={0}
+                data-testid="env-file-list"
                 style={{ maxHeight: 620, overflow: "auto" }}
             >
                 {files.length === 0 ? (
@@ -473,6 +477,7 @@ function SnapshotSummary({
                 </span>
             }
             padding={5}
+            data-testid="env-snapshot-summary"
         >
             <DataList
                 columnLabelWidth={150}
@@ -667,6 +672,7 @@ export default function EnvActivity({ projectID, active }: PluginUIProps) {
                         type="button"
                         size="sm"
                         variant={mode === "processes" ? "default" : "outline"}
+                        aria-pressed={mode === "processes"}
                         onClick={() => setMode("processes")}
                     >
                         Processes ({processCount})
@@ -675,6 +681,7 @@ export default function EnvActivity({ projectID, active }: PluginUIProps) {
                         type="button"
                         size="sm"
                         variant={mode === "files" ? "default" : "outline"}
+                        aria-pressed={mode === "files"}
                         onClick={() => setMode("files")}
                     >
                         Files ({fileCount})

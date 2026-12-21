@@ -188,6 +188,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (e2e) Browser tests for the host **Environment** and **History**
+  tabs (#479): snapshot summary, search, process and file detail,
+  *Collect now* and the empty states, with screenshots of both tabs in
+  [host inventory](docs/host-inventory.md). The e2e setup now installs
+  the system plugin builds the server embeds instead of pinned, stale
+  versions.
 - (plugins) Install one plugin on many hosts (#508). The fleet's
   **Bulk actions** menu (a tag filter active) has **Install plugin…**:
   pick a marketplace version or the files of a plugin you built and

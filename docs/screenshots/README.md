@@ -124,6 +124,18 @@ Two agents on the same managed host show up as two distinct live sessions; the t
 
 <img src="20-multi-agent.png" alt="Multiple agents on one host" width="900">
 
+### Host environment
+
+Latest environment snapshot: summary, collection status, search, and the variables of the selected process or file.
+
+<img src="24-host-environment.png" alt="Host environment" width="900">
+
+### Host command history
+
+Recorded shell history, newest first, with user, shell and source file; searchable, with Collect now.
+
+<img src="25-host-history.png" alt="Host command history" width="900">
+
 ## Admin
 
 ### Admin · users
@@ -139,6 +151,18 @@ Global user CRUD reachable from the user menu.
 A fresh project with no listener and no agent. Empty-state CTA points to the listener page since hosts only appear after an agent connects.
 
 <img src="21-hosts-empty.png" alt="Hosts (empty)" width="900">
+
+### Host environment (empty)
+
+No snapshot collected yet: the tab says so and offers Collect now.
+
+<img src="26-host-environment-empty.png" alt="Host environment (empty)" width="900">
+
+### Host command history (empty)
+
+No history recorded yet.
+
+<img src="27-host-history-empty.png" alt="Host command history (empty)" width="900">
 
 ## Misc
 

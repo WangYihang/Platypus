@@ -111,6 +111,26 @@ const TITLES: Record<string, { title: string; caption: string; section: string }
         caption: "Two agents on the same managed host show up as two distinct live sessions; the table groups by host and disambiguates by session hash.",
         section: "Host pages",
     },
+    "24-host-environment": {
+        title: "Host environment",
+        caption: "Latest environment snapshot: summary, collection status, search, and the variables of the selected process or file.",
+        section: "Host pages",
+    },
+    "25-host-history": {
+        title: "Host command history",
+        caption: "Recorded shell history, newest first, with user, shell and source file; searchable, with Collect now.",
+        section: "Host pages",
+    },
+    "26-host-environment-empty": {
+        title: "Host environment (empty)",
+        caption: "No snapshot collected yet: the tab says so and offers Collect now.",
+        section: "Edge cases",
+    },
+    "27-host-history-empty": {
+        title: "Host command history (empty)",
+        caption: "No history recorded yet.",
+        section: "Edge cases",
+    },
     "21-hosts-empty": {
         title: "Hosts (empty)",
         caption: "A fresh project with no listener and no agent. Empty-state CTA points to the listener page since hosts only appear after an agent connects.",

@@ -60,7 +60,7 @@ function HistoryTable({
     entries: HostCommandHistoryEntry[];
 }) {
     return (
-        <Card padding={0} style={{ maxHeight: 640, overflow: "auto" }}>
+        <Card padding={0} style={{ maxHeight: 640, overflow: "auto" }} data-testid="history-table">
             <Table>
                 <TableHeader>
                     <TableRow>
@@ -198,7 +198,7 @@ export default function HistoryActivity({ projectID, active }: PluginUIProps) {
                         fontSize: 13,
                     }}
                 />
-                <span style={{ color: palette.textSecondary, fontSize: 12 }}>
+                <span data-testid="history-total" style={{ color: palette.textSecondary, fontSize: 12 }}>
                     {total} recorded
                     {entries.length < total
                         ? ` · showing ${entries.length}`

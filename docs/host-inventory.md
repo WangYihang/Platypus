@@ -9,6 +9,23 @@ stored on the server, so the host page shows them while the agent is
 offline. Collection runs after every agent connect and on demand
 ("Collect now").
 
+The host page has a tab for each. **Environment** summarises the
+latest snapshot and lists the processes and files it covers; pick one
+to see its variables, and search across names, values, command lines
+and paths:
+
+![Environment tab](screenshots/24-host-environment.png)
+
+**History** lists the recorded commands newest first, with the user,
+shell and the history file each came from; the search matches
+commands, paths and users:
+
+![History tab](screenshots/25-host-history.png)
+
+Before the first collection each tab says so and offers *Collect now*
+([Environment](screenshots/26-host-environment-empty.png),
+[History](screenshots/27-host-history-empty.png)).
+
 Both routinely contain credentials, so access is split into separate
 permissions and every view is audited (#460).
 

@@ -1,5 +1,5 @@
 import { ChildProcess, spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
 
 // Backend ingress serves a self-signed TLS cert on dev / first-boot.
@@ -17,6 +17,7 @@ import {
     BACKEND_PORT,
     MESH_PSK,
     MESH_PSK_FILENAME,
+    REPO_ROOT,
     SCREENSHOT_DIR,
     SEEDED_PROJECTS,
     SERVER_BINARY,
@@ -400,17 +401,14 @@ async function startBaselineAgent(
     // plugin_not_installed.
     await installSystemPlugin(projectID, agentID, adminToken, {
         pluginID: "com.platypus.sys-files-read",
-        version: "1.0.1",
         grantedCapabilities: ["fs.read"],
     });
     await installSystemPlugin(projectID, agentID, adminToken, {
         pluginID: "com.platypus.sys-files-write",
-        version: "1.0.0",
         grantedCapabilities: ["fs.write"],
     });
     await installSystemPlugin(projectID, agentID, adminToken, {
         pluginID: "com.platypus.sys-process",
-        version: "1.0.0",
         grantedCapabilities: ["process", "exec"],
     });
 }
@@ -421,10 +419,10 @@ async function installSystemPlugin(
     adminToken: string,
     spec: {
         pluginID: string;
-        version: string;
         grantedCapabilities: string[];
     },
 ): Promise<void> {
+    const version = stagedSystemPluginVersion(spec.pluginID);
     const r = await fetch(
         `${backendURL}/api/v1/projects/${projectID}/agents/${agentID}/plugins/install_system`,
         {
@@ -435,7 +433,7 @@ async function installSystemPlugin(
             },
             body: JSON.stringify({
                 plugin_id: spec.pluginID,
-                version: spec.version,
+                version,
                 granted_capabilities: spec.grantedCapabilities,
             }),
         },
@@ -445,9 +443,22 @@ async function installSystemPlugin(
         // across runs that reuse the same temp data dir.
         if (r.status === 409) return;
         throw new Error(
-            `globalSetup: install_system ${spec.pluginID}@${spec.version}: ${r.status} ${r.statusText}`,
+            `globalSetup: install_system ${spec.pluginID}@${version}: ${r.status} ${r.statusText}`,
         );
     }
+}
+
+// stagedSystemPluginVersion reads the version of a system plugin from
+// the tree the server binary embeds, so a plugin version bump cannot
+// leave globalSetup asking for a build the server no longer ships.
+function stagedSystemPluginVersion(pluginID: string): string {
+    const dir = path.join(REPO_ROOT, "internal/server/sysplugins/embedded/system-plugins", pluginID);
+    const versions = readdirSync(dir).sort((a, b) =>
+        a.localeCompare(b, undefined, { numeric: true }),
+    );
+    const latest = versions.at(-1);
+    if (!latest) throw new Error(`globalSetup: no staged build of ${pluginID} under ${dir}`);
+    return latest;
 }
 
 // Re-export the backend handle for teardown via the env-passed PID.
