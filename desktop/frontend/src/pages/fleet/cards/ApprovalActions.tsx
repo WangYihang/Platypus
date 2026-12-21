@@ -48,7 +48,7 @@ export default function ApprovalActions({
         <div
             data-testid="host-card-approval-actions"
             onClick={(e) => {
-                // The HostCard wrapper is itself a button — stop the
+                // The HostCard wrapper is itself clickable — stop the
                 // click so approving doesn't also navigate into the
                 // host detail view.
                 e.stopPropagation();

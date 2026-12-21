@@ -43,9 +43,14 @@ interface Props {
 //              the common single-host case)
 //   rejected → standard card with a muted "rejected" pill
 //
-// The whole card is a button that navigates to the host detail; the
-// approval action row inside stops propagation so clicks there don't
-// also navigate.
+// Clicking anywhere on the card opens the host detail. The card itself
+// is a plain container, not a button, because it holds other controls
+// (tag chips, Approve / Reject) and a button may not contain buttons
+// (#520). The hostname is the one real button: it carries keyboard
+// focus and the accessible name, its pointer-transparent ::after draws
+// the focus ring round the whole card, and its click (mouse or Enter /
+// Space) bubbles to the card's onClick. The nested controls stop
+// propagation so using them does not also open the host.
 export default function HostCard({
     host,
     onOpen,
@@ -68,14 +73,13 @@ export default function HostCard({
     const rejected = host.approval_status === "rejected";
 
     return (
-        <button
-            type="button"
+        <div
             onClick={onOpen}
             data-testid="fleet-card"
             data-online={online ? "true" : "false"}
             data-approval={host.approval_status}
             style={{
-                textAlign: "left",
+                position: "relative",
                 background: palette.surface,
                 border: `1px solid ${pending ? palette.warning : palette.border}`,
                 borderRadius: radius.md,
@@ -101,7 +105,10 @@ export default function HostCard({
                     <MachineTypeIcon type={host.machine_type} />
                 </span>
                 <StatusDot status={online ? "online" : "offline"} />
-                <span
+                <button
+                    type="button"
+                    data-testid="fleet-card-open"
+                    className="cursor-pointer text-left outline-none after:pointer-events-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring"
                     style={{
                         fontWeight: 600,
                         fontSize: 14,
@@ -114,7 +121,7 @@ export default function HostCard({
                     title={primary}
                 >
                     {primary}
-                </span>
+                </button>
                 {pending && <StatusPill tone="warning">pending</StatusPill>}
                 {rejected && <StatusPill tone="neutral">rejected</StatusPill>}
                 <AgentUpgradeBadge row={upgrade} latest={latestAgentVersion} />
@@ -142,7 +149,7 @@ export default function HostCard({
                     onReject={onReject}
                 />
             )}
-        </button>
+        </div>
     );
 }
 
