@@ -20,7 +20,7 @@ go 1.27.0
 toolchain go1.27.5
 
 require (
-	github.com/coder/websocket v1.8.16
+	github.com/coder/websocket v1.8.17
 	github.com/google/uuid v1.6.0
 	github.com/wailsapp/wails/v2 v2.17.3
 	github.com/zalando/go-keyring v0.2.9
