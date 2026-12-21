@@ -16,6 +16,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/operations"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -156,7 +157,7 @@ func TestAgentPluginsV1_List(t *testing.T) {
 		t.Fatalf("status = %d, body = %s", resp.StatusCode, b)
 	}
 	var got struct {
-		Plugins []pluginInfoJSON `json:"plugins"`
+		Plugins []operations.InstalledPlugin `json:"plugins"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&got); err != nil {
 		t.Fatalf("decode: %v", err)
@@ -172,6 +173,9 @@ func TestAgentPluginsV1_List(t *testing.T) {
 	}
 	if got.Plugins[1].DeclaredScopes != nil {
 		t.Errorf("legacy agent scopes = %+v, want none", got.Plugins[1].DeclaredScopes)
+	}
+	if got.Plugins[0].PublisherStatus != operations.PublisherUnknown {
+		t.Errorf("publisher_status = %q, want unknown", got.Plugins[0].PublisherStatus)
 	}
 }
 

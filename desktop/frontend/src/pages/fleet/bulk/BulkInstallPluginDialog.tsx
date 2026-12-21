@@ -30,6 +30,7 @@ import {
     type BulkInstallResponse,
     type BulkInstallRow,
     type BulkInstallSource,
+    type ScopeApproval,
     bulkInstallPlugin,
 } from "@/lib/api/agents/plugins";
 import type { MarketplacePlugin } from "@/lib/api/marketplace";
@@ -44,7 +45,15 @@ import { explainBulkInstallRow, explainInstallError } from "@/pages/host/plugins
 
 import BulkTargetList from "./BulkTargetList";
 import CopyFailedHostsButton from "./CopyFailedHostsButton";
-import { countInstallOutcomes, hostLabel, type InstallOutcome, installStatusLabel, targetsFromHosts } from "./bulkTargets";
+import ScopeApprovalGroups from "./ScopeApprovalGroups";
+import {
+    countInstallOutcomes,
+    hostLabel,
+    type InstallOutcome,
+    installStatusLabel,
+    mergeBulkRows,
+    targetsFromHosts,
+} from "./bulkTargets";
 
 /** The plugin build chosen in the first step. */
 type Picked = { kind: "marketplace"; plugin: MarketplacePlugin } | { kind: "files" };
@@ -103,19 +112,25 @@ export default function BulkInstallPluginDialog({
     const [granting, setGranting] = useState(false);
     const [granted, setGranted] = useState<string[] | null>(null);
     const [results, setResults] = useState<BulkInstallResponse | null>(null);
+    // The grant of the last run, for approving its scope changes.
+    const [usedCaps, setUsedCaps] = useState<string[]>([]);
 
     const agentIDs = useMemo(() => targetsFromHosts(hosts.filter((h) => selected.has(h.id))), [hosts, selected]);
     const n = agentIDs.length;
     const plugin = pluginRef(picked, files);
 
     const run = useMutation({
-        mutationFn: async (caps: string[]) =>
-            bulkInstallPlugin(projectID, agentIDs, selector, await sourceOf(picked!, files, caps)),
-        onSuccess: (res) => {
-            setResults(res);
-            const c = countInstallOutcomes(res.results);
-            (c.installed === res.results.length ? toast.success : toast.warning)(
-                `${res.plugin_id}: installed on ${c.installed} of ${res.results.length} hosts`,
+        mutationFn: async (v: { caps: string[]; agents: string[]; approve?: ScopeApproval }) =>
+            bulkInstallPlugin(projectID, v.agents, selector, await sourceOf(picked!, files, v.caps), v.approve),
+        onSuccess: (res, v) => {
+            // An approval runs again on some hosts: their rows replace
+            // the earlier ones.
+            const all = v.approve && results ? { ...res, results: mergeBulkRows(results.results, res.results) } : res;
+            setResults(all);
+            setUsedCaps(v.caps);
+            const c = countInstallOutcomes(all.results);
+            (c.installed === all.results.length ? toast.success : toast.warning)(
+                `${all.plugin_id}: installed on ${c.installed} of ${all.results.length} hosts`,
             );
         },
         onError: (e) => toast.error(`Install plugin: ${explainInstallError(e)}`),
@@ -141,7 +156,16 @@ export default function BulkInstallPluginDialog({
                 </DialogHeader>
 
                 {results ? (
-                    <InstallResults response={results} names={names} />
+                    <>
+                        <InstallResults response={results} names={names} />
+                        <ScopeApprovalGroups
+                            rows={results.results}
+                            names={names}
+                            verb="install on"
+                            busy={run.isPending}
+                            onApprove={(approve, agents) => run.mutate({ caps: usedCaps, agents, approve })}
+                        />
+                    </>
                 ) : run.isPending ? (
                     <Installing n={n} />
                 ) : !picked ? (
@@ -187,7 +211,7 @@ export default function BulkInstallPluginDialog({
                     n={n}
                     granted={granted}
                     onCancel={() => !run.isPending && setGranted(null)}
-                    onConfirm={(caps) => run.mutate(caps)}
+                    onConfirm={(caps) => run.mutate({ caps, agents: agentIDs })}
                 />
             </DialogContent>
         </Dialog>
@@ -330,7 +354,7 @@ function Installing({ n }: { n: number }) {
     );
 }
 
-function InstallResults({ response, names }: { response: BulkInstallResponse; names: ReadonlyMap<string, string> }) {
+export function InstallResults({ response, names }: { response: BulkInstallResponse; names: ReadonlyMap<string, string> }) {
     const counts = useMemo(() => countInstallOutcomes(response.results), [response]);
     const name = (r: BulkInstallRow) => names.get(r.agent_id) ?? r.agent_id;
     const failed = response.results.filter((r) => r.status !== "installed").map(name);

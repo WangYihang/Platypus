@@ -32,6 +32,13 @@ vi.mock("../../lib/api/agents/plugins", () => ({
     uninstallPlugin: vi.fn(),
     installFromSystem: vi.fn(),
     getPluginCompat: vi.fn(),
+    listAllPluginUpdates: vi.fn(),
+    previewPluginUpgrade: vi.fn(),
+    upgradePlugin: vi.fn(),
+}));
+
+vi.mock("../../lib/api/marketplace", () => ({
+    pluginVersions: vi.fn(),
 }));
 
 vi.mock("../../lib/api/hostLogs", () => ({
@@ -48,7 +55,11 @@ import {
     uninstallPlugin,
     installFromSystem,
     getPluginCompat,
+    listAllPluginUpdates,
+    previewPluginUpgrade,
+    upgradePlugin,
 } from "../../lib/api/agents/plugins";
+import { pluginVersions } from "../../lib/api/marketplace";
 import { hostLogs } from "../../lib/api/hostLogs";
 import { listSystemPlugins } from "../../lib/api/system_plugins";
 import PluginsTab from "./PluginsTab";
@@ -87,6 +98,10 @@ const mocked = {
     installFromSystem: vi.mocked(installFromSystem),
     listSystemPlugins: vi.mocked(listSystemPlugins),
     getPluginCompat: vi.mocked(getPluginCompat),
+    listAllPluginUpdates: vi.mocked(listAllPluginUpdates),
+    previewPluginUpgrade: vi.mocked(previewPluginUpgrade),
+    upgradePlugin: vi.mocked(upgradePlugin),
+    pluginVersions: vi.mocked(pluginVersions),
 };
 
 beforeEach(() => {
@@ -107,6 +122,12 @@ beforeEach(() => {
         agent_support: { legacy: false, host_functions: [], features: [] },
         blocks: [],
     });
+    mocked.listAllPluginUpdates.mockReset();
+    mocked.listAllPluginUpdates.mockResolvedValue([]);
+    mocked.previewPluginUpgrade.mockReset();
+    mocked.upgradePlugin.mockReset();
+    mocked.pluginVersions.mockReset();
+    mocked.pluginVersions.mockResolvedValue([]);
 });
 
 describe("<PluginsTab>", () => {
@@ -121,6 +142,7 @@ describe("<PluginsTab>", () => {
                 granted_capabilities: [],
                 install_unix: 1_700_000_000,
                 publisher_key_id: "abcd",
+                publisher_status: "trusted",
             },
         ]);
         mocked.getPluginCompat.mockResolvedValue({
@@ -192,6 +214,7 @@ describe("<PluginsTab>", () => {
                 granted_capabilities: [],
                 install_unix: 1_700_000_000,
                 publisher_key_id: "abcd",
+                publisher_status: "trusted",
             },
         ]);
         renderTab();
@@ -219,6 +242,7 @@ describe("<PluginsTab>", () => {
                 granted_capabilities: ["log", "fs.read"],
                 install_unix: 1_700_000_000,
                 publisher_key_id: "abcd",
+                publisher_status: "trusted",
             },
         ]);
         renderTab();
@@ -242,6 +266,7 @@ describe("<PluginsTab>", () => {
                 granted_capabilities: [],
                 install_unix: 0,
                 publisher_key_id: "k",
+                publisher_status: "trusted",
             },
         ]);
         mocked.enablePlugin.mockResolvedValueOnce(undefined);
@@ -257,6 +282,7 @@ describe("<PluginsTab>", () => {
                 granted_capabilities: [],
                 install_unix: 0,
                 publisher_key_id: "k",
+                publisher_status: "trusted",
             },
         ]);
 
@@ -289,6 +315,7 @@ describe("<PluginsTab>", () => {
                 granted_capabilities: [],
                 install_unix: 0,
                 publisher_key_id: "k",
+                publisher_status: "trusted",
             },
         ]);
         mocked.uninstallPlugin.mockResolvedValueOnce(undefined);
@@ -343,6 +370,7 @@ describe("<PluginsTab>", () => {
                 granted_capabilities: ["log", "fs.read"],
                 install_unix: 0,
                 publisher_key_id: "k",
+                publisher_status: "trusted",
             },
         ]);
         mocked.listSystemPlugins.mockResolvedValueOnce([
@@ -443,6 +471,7 @@ describe("<PluginsTab>", () => {
                 granted_capabilities: ["log", "fs.read"],
                 install_unix: 0,
                 publisher_key_id: "k",
+                publisher_status: "trusted",
             },
         ]);
 
@@ -476,6 +505,7 @@ describe("<PluginsTab>", () => {
                 granted_capabilities: ["log"],
                 install_unix: 0,
                 publisher_key_id: "k",
+                publisher_status: "trusted",
             },
         ]);
         mocked.listSystemPlugins.mockResolvedValueOnce([
@@ -522,5 +552,85 @@ describe("<PluginsTab> agent enrolls while mounted", () => {
         await waitFor(() => {
             expect(screen.queryByText(/Agent not enrolled/i)).not.toBeInTheDocument();
         });
+    });
+});
+
+// Upgrades with approval (#475): the row offers the newer version,
+// the dialog previews it, and a widening change needs the box ticked
+// before the upgrade goes out with the change's digest.
+describe("<PluginsTab> upgrade", () => {
+    it("previews the scope change and sends its digest once approved", async () => {
+        mocked.listPlugins.mockResolvedValue([
+            {
+                id: "com.acme.disk",
+                name: "Disk",
+                version: "1.0.0",
+                author: "Acme",
+                enabled: true,
+                granted_capabilities: ["fs.read"],
+                install_unix: 0,
+                publisher_key_id: "ABCD",
+                publisher_status: "marketplace",
+            },
+        ]);
+        mocked.listAllPluginUpdates.mockResolvedValue([
+            {
+                plugin_id: "com.acme.disk",
+                publisher_key_id: "abcd",
+                publisher_status: "marketplace",
+                installed: [{ version: "1.0.0", hosts: 1 }],
+                latest_version: "1.1.0",
+                hosts_behind: 1,
+            },
+        ]);
+        mocked.pluginVersions.mockResolvedValue([
+            { version: "1.0.0" },
+            { version: "1.1.0" },
+        ] as Awaited<ReturnType<typeof pluginVersions>>);
+        mocked.previewPluginUpgrade.mockResolvedValue({
+            plugin_id: "com.acme.disk",
+            from_version: "1.0.0",
+            to_version: "1.1.0",
+            direction: "upgrade",
+            publisher: { key_id: "abcd", status: "marketplace", allowed: true },
+            compatible: true,
+            needs_approval: true,
+            scope_change: {
+                plugin_id: "com.acme.disk",
+                from_version: "1.0.0",
+                to_version: "1.1.0",
+                known: true,
+                to_key_id: "abcd",
+                widened: { "fs.read": ["/home"] },
+                granted_capabilities: ["fs.read"],
+                widens: true,
+                digest: "d1g3st",
+            },
+        });
+        mocked.upgradePlugin.mockResolvedValue({
+            status: "installed",
+            plugin_id: "com.acme.disk",
+            version: "1.1.0",
+            progress: [],
+            from_version: "1.0.0",
+        });
+
+        renderTab();
+        expect(await screen.findByText("marketplace")).toBeInTheDocument();
+        await userEvent.click(await screen.findByTestId("plugin-update-com.acme.disk"));
+
+        expect(await screen.findByText(/fs\.read reaches more: \/home/)).toBeInTheDocument();
+        expect(mocked.previewPluginUpgrade).toHaveBeenCalledWith("proj1", "agent-a1", "com.acme.disk", "1.1.0");
+        const go = screen.getByTestId("scope-approval-go");
+        expect(go).toBeDisabled();
+        await userEvent.click(screen.getByTestId("scope-approval-check"));
+        expect(go).toBeEnabled();
+        await userEvent.click(go);
+        await waitFor(() =>
+            expect(mocked.upgradePlugin).toHaveBeenCalledWith("proj1", "agent-a1", "com.acme.disk", "1.1.0", {
+                digest: "d1g3st",
+            }),
+        );
+        expect(toastMocks.success).toHaveBeenCalledWith("com.acme.disk: 1.0.0 → 1.1.0");
     });
 });

@@ -31,7 +31,7 @@ func NewMarketplaceHandler(catalog *corepkg.Catalog) *MarketplaceHandler {
 
 // Search handles GET /api/v1/marketplace/plugins?q=…. Empty q
 // returns everything, sorted by name. Filter is a substring match
-// against the plugin's display name.
+// against the plugin's display name, id and description.
 func (h *MarketplaceHandler) Search(c *gin.Context) {
 	res, err := h.ops.SearchMarketplace.Do(c.Request.Context(), restCaller(c), &operations.SearchMarketplaceRequest{
 		Query: c.Query("q"),

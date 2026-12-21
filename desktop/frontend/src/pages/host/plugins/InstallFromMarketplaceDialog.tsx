@@ -15,12 +15,22 @@ import {
 import CapabilityConfirmDialog from "../../../components/CapabilityConfirmDialog";
 import {
     InstallResult,
+    type ScopeApproval,
+    type ScopeChange,
     installFromMarketplace,
 } from "../../../lib/api/agents/plugins";
+import ApproveScopeChange from "./ApproveScopeChange";
 import { InstallingView, InstallResultView } from "./InstallProgressView";
-import { explainInstallError } from "@/pages/host/plugins/installErrors";
+import { explainInstallError, scopeChangeOf } from "@/pages/host/plugins/installErrors";
 import type { MarketplacePlugin } from "../../../lib/api/marketplace";
 import { MarketplacePicker, pickedDeclared } from "./MarketplacePicker";
+
+interface InstallVars {
+    pluginID: string;
+    version: string;
+    granted: string[];
+    approve?: ScopeApproval;
+}
 
 interface Props {
     open: boolean;
@@ -54,22 +64,28 @@ export default function InstallFromMarketplaceDialog({
 }: Props) {
     const [picked, setPicked] = useState<MarketplacePlugin | null>(null);
     const [installResult, setInstallResult] = useState<InstallResult | null>(null);
+    // An install over the installed plugin that widens its scope
+    // waits here for approval (#475).
+    const [pending, setPending] = useState<{ change: ScopeChange; vars: InstallVars } | null>(null);
 
     // Reset the picker on every reopen — re-using state across opens
     // would surprise an operator who closed mid-flow then reopened.
     useResetOnOpen(open, () => {
         setPicked(null);
         setInstallResult(null);
+        setPending(null);
     });
 
     const install = useMutation({
-        mutationFn: (vars: { pluginID: string; version: string; granted: string[] }) =>
+        mutationFn: (vars: InstallVars) =>
             installFromMarketplace(projectID, agentID, {
                 pluginID: vars.pluginID,
                 version: vars.version,
                 grantedCapabilities: vars.granted,
+                approve: vars.approve,
             }),
         onSuccess: (res) => {
+            setPending(null);
             setInstallResult(res);
             // Close the cap dialog so the operator sees the progress
             // in the outer dialog (we do the close by clearing
@@ -81,9 +97,11 @@ export default function InstallFromMarketplaceDialog({
                 onInstalled(res.plugin_id);
             }
         },
-        onError: (err) => {
-            toast.error(explainInstallError(err));
+        onError: (err, vars) => {
             setPicked(null);
+            const change = scopeChangeOf(err);
+            setPending(change ? { change, vars } : null);
+            if (!change) toast.error(explainInstallError(err));
         },
     });
 
@@ -112,6 +130,14 @@ export default function InstallFromMarketplaceDialog({
                         />
                     ) : install.isPending ? (
                         <InstallingView />
+                    ) : pending ? (
+                        <ApproveScopeChange
+                            key={pending.change.digest}
+                            change={pending.change}
+                            needsApproval
+                            action="Approve and install"
+                            onGo={(approve) => install.mutate({ ...pending.vars, approve })}
+                        />
                     ) : (
                         <MarketplacePicker open={open} onPick={setPicked} />
                     )}

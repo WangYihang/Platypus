@@ -20,7 +20,7 @@ import (
 
 // PluginUpdatesRequest asks for one page of a project's plugins.
 type PluginUpdatesRequest struct {
-	Project string `json:"project"`
+	Project string `json:"project" jsonschema:"Project id."`
 	ListPage
 }
 
@@ -47,6 +47,9 @@ type PluginUpdate struct {
 	// HostsBehind is how many hosts run a version older than
 	// LatestVersion.
 	HostsBehind int `json:"hosts_behind"`
+	// BehindAgentIDs are the agent ids of the hosts behind, at most
+	// MaxBulkAgents (one bulk upgrade), in agent id order.
+	BehindAgentIDs []string `json:"behind_agent_ids,omitempty"`
 }
 
 // PluginUpdates is one page of a project's plugins, by plugin id.
@@ -80,16 +83,35 @@ func (s *Service) pluginUpdates(ctx context.Context, _ *Call, req *PluginUpdates
 		listed := s.listedVersions(ctx, u.PluginID, u.PublisherKeyID)
 		if len(listed) > 0 {
 			u.LatestVersion = listed[0]
-			for _, v := range u.Installed {
-				if CompareVersions(v.Version, u.LatestVersion) < 0 {
-					u.HostsBehind += v.Hosts
-				}
+			if err := s.hostsBehind(ctx, req.Project, &u); err != nil {
+				return nil, err
 			}
 		}
 		u.PublisherStatus = keys.status(u.PublisherKeyID, len(listed) > 0)
 		out.Plugins = append(out.Plugins, u)
 	}
 	return out, nil
+}
+
+// hostsBehind counts u's hosts that run a version older than
+// LatestVersion and names the first MaxBulkAgents of them.
+func (s *Service) hostsBehind(ctx context.Context, project string, u *PluginUpdate) error {
+	var older []string
+	for _, v := range u.Installed {
+		if CompareVersions(v.Version, u.LatestVersion) < 0 {
+			u.HostsBehind += v.Hosts
+			older = append(older, v.Version)
+		}
+	}
+	if len(older) == 0 {
+		return nil
+	}
+	ids, err := s.db.HostPlugins().ProjectPluginAgents(ctx, project, u.PluginID, u.PublisherKeyID, older, MaxBulkAgents)
+	if err != nil {
+		return &Error{Kind: KindInternal, Msg: "list hosts behind", Err: err}
+	}
+	u.BehindAgentIDs = ids
+	return nil
 }
 
 // groupByPluginKey splits counts, ordered by plugin and key, into one

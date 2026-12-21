@@ -7,8 +7,14 @@
 // surfaces as a 404.
 
 import { authJSON } from "../../auth";
+import { type Page, pagePath } from "../paging";
 
-/** One installed plugin on the agent. Mirrors PluginInfoJSON. */
+/** How the server classifies the key that signs a plugin (#475):
+ *  the system key, a key a server admin trusts, a key the configured
+ *  marketplace index lists for the plugin, or none of these. */
+export type PublisherStatus = "system" | "trusted" | "marketplace" | "unknown";
+
+/** One installed plugin on the agent. Mirrors operations.InstalledPlugin. */
 export interface InstalledPlugin {
     id: string;
     name: string;
@@ -19,6 +25,7 @@ export interface InstalledPlugin {
     install_unix: number;
     source_url?: string;
     publisher_key_id: string;
+    publisher_status: PublisherStatus;
     /** The installed manifest's requested capabilities with their
      *  declared scope (#475). Absent from agents built before it: an
      *  upgrade's scope change is then unknown. */
@@ -166,6 +173,14 @@ export interface InstallFromMarketplaceArgs {
     pluginID: string;
     version: string;
     grantedCapabilities: string[];
+    /** Approves the scope change of an install over the installed
+     *  plugin (#475): the digest of the change reviewed. */
+    approve?: ScopeApproval;
+}
+
+/** The approval fields of an install or upgrade body. */
+function approvalBody(approve?: ScopeApproval) {
+    return approve ? { confirm_scope_change: true, scope_digest: approve.digest } : {};
 }
 
 /**
@@ -192,6 +207,7 @@ export async function installFromMarketplace(
                 plugin_id: args.pluginID,
                 version: args.version,
                 granted_capabilities: args.grantedCapabilities,
+                ...approvalBody(args.approve),
             }),
         },
     );
@@ -256,6 +272,8 @@ export interface PluginBundleInfo {
     requires_features?: string[];
     /** Set when the manifest's key id does not name the public key. */
     key_id_error?: string;
+    /** How an install would classify the public key (#475). */
+    publisher_status?: PublisherStatus;
 }
 
 /**
@@ -288,6 +306,7 @@ export interface InstallFromFilesArgs {
     wasm: Uint8Array;
     signature: Uint8Array;
     grantedCapabilities: string[];
+    approve?: ScopeApproval;
 }
 
 /**
@@ -318,6 +337,7 @@ export async function installFromFiles(
                 wasm_b64: base64Encode(args.wasm),
                 signature_b64: base64Encode(args.signature),
                 granted_capabilities: args.grantedCapabilities,
+                ...approvalBody(args.approve),
             }),
         },
     );
@@ -366,6 +386,8 @@ export interface ScopeChange {
     revoked?: string[];
     newly_declared?: string[];
     granted_capabilities: string[];
+    /** The new manifest's scope of the granted families. */
+    scopes?: CapabilityScope[];
     widens: boolean;
     digest: string;
 }
@@ -387,6 +409,7 @@ export async function bulkInstallPlugin(
     agentIDs: string[],
     selector: string,
     source: BulkInstallSource,
+    approve?: ScopeApproval,
 ): Promise<BulkInstallResponse> {
     const build =
         source.kind === "files"
@@ -411,7 +434,147 @@ export async function bulkInstallPlugin(
         {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ agent_ids: agentIDs, selector: selector || undefined, ...build }),
+            body: JSON.stringify({ agent_ids: agentIDs, selector: selector || undefined, ...build, ...approvalBody(approve) }),
+        },
+    );
+    return { ...r, results: r.results ?? [] };
+}
+
+// ---------------------------------------------------------------------------
+// Upgrades and rollbacks (#475)
+// ---------------------------------------------------------------------------
+
+/** What upgrading a host's plugin to a marketplace version would do.
+ *  Mirrors operations.PluginUpgradePreview. */
+export interface PluginUpgradePreview {
+    plugin_id: string;
+    from_version: string;
+    to_version: string;
+    direction: "upgrade" | "downgrade" | "reinstall";
+    publisher: {
+        key_id: string;
+        status: PublisherStatus;
+        /** false: the server would refuse the key; code and reason say why. */
+        allowed: boolean;
+        code?: string;
+        reason?: string;
+    };
+    compatible: boolean;
+    incompatible?: { code: string; reason: string; missing?: string[] };
+    scope_change: ScopeChange;
+    /** The upgrade must be sent with confirm_scope_change. */
+    needs_approval: boolean;
+}
+
+function agentPluginPath(pid: string, agentID: string, pluginID: string, op: string): string {
+    return `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentID)}/plugins/${encodeURIComponent(pluginID)}/${op}`;
+}
+
+/** Preview the upgrade (or rollback) of a plugin on one agent. */
+export async function previewPluginUpgrade(
+    pid: string,
+    agentID: string,
+    pluginID: string,
+    version: string,
+): Promise<PluginUpgradePreview> {
+    return authJSON<PluginUpgradePreview>(agentPluginPath(pid, agentID, pluginID, "upgrade_preview"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ version }),
+    });
+}
+
+/** An approval of a scope change: the digest of the change reviewed. */
+export interface ScopeApproval {
+    digest: string;
+}
+
+/** The upgrade's progression and the change it applied. */
+export interface UpgradeResult extends InstallResult {
+    from_version: string;
+    scope_change?: ScopeChange;
+}
+
+/**
+ * Upgrade (or roll back) a plugin on one agent to a marketplace
+ * version. A widening change is refused with 409
+ * scope_change_needs_approval unless approve names its digest.
+ */
+export async function upgradePlugin(
+    pid: string,
+    agentID: string,
+    pluginID: string,
+    version: string,
+    approve?: ScopeApproval,
+): Promise<UpgradeResult> {
+    return authJSON<UpgradeResult>(agentPluginPath(pid, agentID, pluginID, "upgrade"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ version, ...approvalBody(approve) }),
+    });
+}
+
+/** One plugin, as signed by one key, on a project's hosts. Mirrors
+ *  operations.PluginUpdate. */
+export interface PluginUpdate {
+    plugin_id: string;
+    publisher_key_id: string;
+    publisher_status: PublisherStatus;
+    /** Versions the hosts run, newest first. */
+    installed: { version: string; hosts: number }[];
+    /** Newest version the marketplace lists signed by the same key. */
+    latest_version?: string;
+    hosts_behind: number;
+    /** Agent ids of the hosts behind, at most one bulk call (500). */
+    behind_agent_ids?: string[];
+}
+
+/** One page of a project's plugins and their available updates. */
+export async function listPluginUpdates(pid: string, cursor?: string): Promise<Page<PluginUpdate>> {
+    const r = await authJSON<{ plugins: PluginUpdate[]; next_cursor?: string }>(
+        pagePath(`/api/v1/projects/${encodeURIComponent(pid)}/plugins/updates`, { cursor }),
+    );
+    return { items: r.plugins ?? [], next_cursor: r.next_cursor };
+}
+
+/** Every page of a project's plugin updates. A project runs few
+ *  distinct plugins, so this is a page or two. */
+export async function listAllPluginUpdates(pid: string): Promise<PluginUpdate[]> {
+    const out: PluginUpdate[] = [];
+    let cursor: string | undefined;
+    do {
+        const page = await listPluginUpdates(pid, cursor);
+        out.push(...page.items);
+        cursor = page.next_cursor;
+    } while (cursor);
+    return out;
+}
+
+/**
+ * Upgrade one plugin to a marketplace version on many agents. With
+ * approve, the agents whose scope change has that digest are upgraded
+ * too; other widening hosts report needs_approval.
+ */
+export async function bulkUpgradePlugin(
+    pid: string,
+    agentIDs: string[],
+    selector: string,
+    pluginID: string,
+    version: string,
+    approve?: ScopeApproval,
+): Promise<BulkInstallResponse> {
+    const r = await authJSON<BulkInstallResponse>(
+        `/api/v1/projects/${encodeURIComponent(pid)}/agents/bulk/upgrade_plugin`,
+        {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                agent_ids: agentIDs,
+                selector: selector || undefined,
+                plugin_id: pluginID,
+                version,
+                ...approvalBody(approve),
+            }),
         },
     );
     return { ...r, results: r.results ?? [] };

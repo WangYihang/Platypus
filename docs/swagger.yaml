@@ -616,6 +616,13 @@ definitions:
     type: object
   github_com_WangYihang_Platypus_internal_operations.PluginUpdate:
     properties:
+      behind_agent_ids:
+        description: |-
+          BehindAgentIDs are the agent ids of the hosts behind, at most
+          MaxBulkAgents (one bulk upgrade), in agent id order.
+        items:
+          type: string
+        type: array
       hosts_behind:
         description: |-
           HostsBehind is how many hosts run a version older than
@@ -1650,6 +1657,12 @@ definitions:
         type: string
       publisher_key_id:
         type: string
+      publisher_status:
+        description: |-
+          PublisherStatus is how the server would classify the public key
+          in an install of this plugin (#475): system, trusted,
+          marketplace or unknown. Absent without a usable key.
+        type: string
       requires_features:
         items:
           type: string
@@ -1830,6 +1843,8 @@ definitions:
     type: object
   internal_api.pluginPublishersJSON:
     properties:
+      next_cursor:
+        type: string
       publishers:
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PluginPublisherView'
@@ -2210,8 +2225,9 @@ paths:
         publisher key id and requested capabilities, so the web UI can show
         them before an install from files. With publisher_pubkey, also checks
         that the manifest's signature.key_id names that key (key_id_error when
-        not). Touches no agent and stores nothing; the agent verifies the
-        signature at install time.
+        not) and returns publisher_status, how an install would classify the key
+        (system, trusted, marketplace or unknown). Touches no agent and stores
+        nothing; the agent verifies the signature at install time.
       parameters:
       - description: Manifest and optional public key
         in: body
@@ -2244,7 +2260,17 @@ paths:
         (in an install, or reported by an agent) or the marketplace index
         lists, by key id. status is system, trusted, marketplace (listed by
         the index for the plugins in marketplace_plugins) or unknown.
-        pubkey is empty for a key known only by id. Needs admin:settings.
+        pubkey is empty for a key known only by id. Paged (?limit=, default 50,
+        at most 200; ?cursor=next_cursor). Needs admin:settings.
+      parameters:
+      - description: Page size
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
       produces:
       - application/json
       responses:
@@ -2252,6 +2278,12 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/internal_api.pluginPublishersJSON'
+        "400":
+          description: invalid limit or cursor
+          schema:
+            additionalProperties:
+              type: string
+            type: object
         "403":
           description: Forbidden
           schema:

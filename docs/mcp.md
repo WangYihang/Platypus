@@ -4,8 +4,9 @@ The server speaks the [Model Context Protocol](https://modelcontextprotocol.io)
 at `/api/v1/mcp`, so an AI agent (Claude Code, Claude Desktop, Cursor or
 any other MCP client) can look at your fleet: list projects and hosts,
 list a host's processes, browse and read files, read the environment and
-command history the [host inventory](host-inventory.md) collected, and,
-if you allow it, collect them again or run commands.
+command history the [host inventory](host-inventory.md) collected, see
+which plugins hosts run and which updates wait, and, if you allow it,
+collect the inventory again or run commands.
 
 The agent acts as the user who owns the token it presents. It can do
 exactly what that user can do in the web UI, no more: the same project
@@ -29,8 +30,13 @@ roles apply, and every call is recorded in the activity log.
 | `search_environment` | Variables over every host of a project by `name` and `value`; paginated, 100 a page, at most 200. Values as above. | `inventory:read` |
 | `list_command_history` | A host's command history, newest first, filter by `user`, `shell`, `query`; paginated, 50 a page, at most 200. Commands masked under the host's policy, cut at 1 KiB (`truncated`). | `inventory:history` |
 | `search_command_history` | Command history over every host of a project, also by time; paginated, 100 a page, at most 200. As above. | `inventory:history` |
+| `list_plugins` | Plugins installed on a host: version, enabled, granted capabilities, declared scope, and the key that signed each with its `publisher_status` (`system`, `trusted`, `marketplace` or `unknown`, see [plugin security](plugins/SECURITY.md#server-publisher-trust)); paginated, 50 a page, at most 200. The host must be online. | `plugins:read` |
+| `plugin_updates` | Plugins a project's hosts run as they last reported them: per plugin and signing key, the versions installed and on how many hosts, the newest version the marketplace lists signed by the same key, and `hosts_behind`; paginated by plugin id, 50 a page, at most 200. | `plugins:read` |
 | `refresh_host_environment` | Collects the environment now; answers with the same summary as `get_host_environment_summary`. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
 | `refresh_command_history` | Collects the command history now; answers with the number of entries recorded and `warnings`, what it could not read. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
+
+The plugin tools only read: installing, upgrading and trusting a
+publisher are not offered over MCP. Use the web UI or the REST API.
 
 Hosts are named by host id or by hostname. A hostname must be unique
 among the hosts you can see; when it is not, the tool answers with the

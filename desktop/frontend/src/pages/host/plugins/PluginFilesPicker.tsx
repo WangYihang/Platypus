@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { palette, radius, space } from "@/layout/theme";
 import { type InstallFromFilesArgs, type PluginBundleInfo, inspectPluginManifest } from "@/lib/api/agents/plugins";
 
+import PublisherBadge, { publisherMeaning } from "./PublisherBadge";
 import { explainInstallError } from "./installErrors";
 import {
     PLUGIN_FILE_ACCEPT,
@@ -191,6 +192,15 @@ function ManifestSummary({ info }: { info: PluginBundleInfo }) {
                     <span style={{ fontFamily: "monospace", color: palette.textPrimary }}>{v}</span>
                 </div>
             ))}
+            {info.publisher_status && (
+                <div style={{ display: "flex", gap: space[2], fontSize: 12, alignItems: "baseline" }}>
+                    <span style={{ width: 130, color: palette.textMuted }}>Publisher</span>
+                    <PublisherBadge status={info.publisher_status} keyID={info.publisher_key_id} />
+                    {info.publisher_status === "unknown" && (
+                        <span style={{ color: palette.textMuted }}>{publisherMeaning("unknown")}</span>
+                    )}
+                </div>
+            )}
             <div style={{ display: "flex", gap: space[2], fontSize: 12, alignItems: "baseline" }}>
                 <span style={{ width: 130, color: palette.textMuted }}>Requests</span>
                 <span style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>

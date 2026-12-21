@@ -231,6 +231,10 @@ A key is trusted when it is:
 
 Every install's activity row records `publisher_key_id` and
 `publisher_status` (`system`, `trusted`, `marketplace` or `unknown`).
+The web UI shows the same status as a badge next to every plugin and
+in the install dialogs, so an operator sees an unknown publisher
+before installing; MCP clients can read it (`list_plugins`) but cannot
+change trust.
 
 **Default.** A fresh deployment refuses unknown publishers
 (`plugins.allow_unknown_publishers` is false). A deployment that
@@ -277,6 +281,12 @@ what the agent runs now, from a live list (#475):
   reconcile upgrade widens a system plugin's scope, the server logs a
   warning and records an activity row `plugin.system.scope_widened`
   (actor `system:reconcile`) with the change.
+
+The web UI never sends `confirm_scope_change` on its own: its upgrade,
+install and bulk dialogs show the change from the server and send the
+approval, with that change's digest, only after the operator ticks a
+box under it. A bulk dialog asks once per digest, for the hosts that
+share it. MCP has no install or upgrade tool.
 
 Activity rows of installs over an installed plugin carry
 `from_version`, `scope_widens`, `scope_digest` and, for a widening

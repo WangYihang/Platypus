@@ -2,7 +2,7 @@
 // version. Shared by the single-host install dialog and the bulk
 // install (#508).
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
@@ -14,6 +14,56 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { palette, space } from "@/layout/theme";
 import { humanizeError } from "@/lib/humanizeError";
 import { MarketplacePlugin, searchPlugins } from "@/lib/api/marketplace";
+
+import PublisherBadge from "./PublisherBadge";
+
+/** The search box's hint: the server matches name, id and description. */
+export const MARKETPLACE_SEARCH_PLACEHOLDER = "Search by plugin name, id or description…";
+
+/**
+ * useTagFilter narrows a marketplace listing to one tag: tags are the
+ * tags of the plugins listed, sorted; picking the active tag again
+ * clears it.
+ */
+export function useTagFilter(plugins: MarketplacePlugin[]) {
+    const [tag, setTag] = useState<string | null>(null);
+    const tags = useMemo(() => [...new Set(plugins.flatMap((p) => p.tags ?? []))].sort(), [plugins]);
+    const active = tag && tags.includes(tag) ? tag : null;
+    return {
+        tags,
+        active,
+        toggle: (t: string) => setTag(active === t ? null : t),
+        filtered: active ? plugins.filter((p) => p.tags?.includes(active)) : plugins,
+    };
+}
+
+/** The tag chips of useTagFilter; nothing when no plugin has a tag. */
+export function TagChips({ filter }: { filter: ReturnType<typeof useTagFilter> }) {
+    if (filter.tags.length === 0) return null;
+    return (
+        <div data-testid="marketplace-tags" style={{ display: "flex", flexWrap: "wrap", gap: space[1] }}>
+            {filter.tags.map((t) => (
+                <button
+                    key={t}
+                    type="button"
+                    aria-pressed={filter.active === t}
+                    onClick={() => filter.toggle(t)}
+                    style={{
+                        fontSize: 11,
+                        padding: "1px 8px",
+                        borderRadius: 999,
+                        cursor: "pointer",
+                        border: `1px solid ${filter.active === t ? palette.info : palette.border}`,
+                        color: filter.active === t ? palette.info : palette.textSecondary,
+                        background: "transparent",
+                    }}
+                >
+                    {t}
+                </button>
+            ))}
+        </div>
+    );
+}
 
 /** Searches the catalog while open and calls onPick with the row clicked. */
 export function MarketplacePicker({ open, onPick }: { open: boolean; onPick: (p: MarketplacePlugin) => void }) {
@@ -61,14 +111,16 @@ function PickerBody({
     error: unknown;
     onPick: (p: MarketplacePlugin) => void;
 }) {
+    const tags = useTagFilter(plugins);
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: space[2] }}>
             <Input
-                placeholder="Search by plugin name…"
+                placeholder={MARKETPLACE_SEARCH_PLACEHOLDER}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 autoFocus
             />
+            <TagChips filter={tags} />
             {isLoading ? (
                 <div style={{ display: "flex", justifyContent: "center", padding: space[5] }}>
                     <Loader2 className="size-5 animate-spin" />
@@ -99,7 +151,7 @@ function PickerBody({
                             gap: space[1],
                         }}
                     >
-                        {plugins.map((p) => (
+                        {tags.filtered.map((p) => (
                             <li key={`${p.plugin_id}@${p.version}`}>
                                 <button
                                     type="button"
@@ -137,8 +189,12 @@ function PickerBody({
                                             style={{
                                                 fontSize: 11,
                                                 color: palette.textMuted,
+                                                display: "flex",
+                                                gap: space[2],
+                                                alignItems: "center",
                                             }}
                                         >
+                                            <PublisherBadge status="marketplace" keyID={p.publisher_key_id} />
                                             v{p.version}
                                         </span>
                                     </div>

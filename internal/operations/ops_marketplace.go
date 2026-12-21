@@ -21,7 +21,7 @@ type MarketplaceIndex interface {
 }
 
 // SearchMarketplaceRequest filters the index by a substring of the
-// plugin's display name; empty lists everything.
+// plugin's display name, id or description; empty lists everything.
 type SearchMarketplaceRequest struct {
 	Query string `json:"query,omitempty"`
 }

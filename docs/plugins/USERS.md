@@ -41,7 +41,9 @@ What an admin does:
 - **See the keys**: `GET /api/v1/plugins/publishers` lists the system
   key, the marketplace keys and every key the server has seen (in an
   install, or on an agent), with its status (`system`, `trusted`,
-  `marketplace`, `unknown`) and who first used it.
+  `marketplace`, `unknown`) and who first used it. It is paged
+  (`?limit=`, default 50, at most 200; `?cursor=` from `next_cursor`),
+  the system key first, then by key id.
 - **Trust a key**: `PUT /api/v1/plugins/publishers/<key_id>` with
   `{"pubkey": "<contents of the .pub file>", "name": "Acme"}`.
 - **Stop trusting it**: `DELETE /api/v1/plugins/publishers/<key_id>`.
@@ -50,6 +52,18 @@ What an admin does:
   `plugins.allow_unknown_publishers`, Admin settings, Plugins): off on
   a fresh deployment, on for a deployment upgraded from before the
   list existed. Turn it off once the keys your fleet uses are trusted.
+
+In the web UI all of this is on **Admin → Plugin publishers**: the
+keys and their status, **Trust…** (paste the `.pub`; the dialog reads
+the key id from it and refuses a key whose id is not the listed one),
+**Stop trusting**, and the **Allow unknown publishers** switch.
+
+Everywhere a plugin is shown (the host's Plugins tab, the marketplace,
+and the install dialogs) a badge names its publisher's status:
+**system**, **trusted publisher**, **marketplace** or **unknown
+publisher**. The marketplace dialogs show **marketplace** (the index
+lists the key); **Install from files** asks the server
+(`POST /api/v1/plugins/inspect` answers `publisher_status` too).
 
 An install signed by a key the server does not trust fails with 409
 `publisher_not_trusted` and names the key id: ask a server admin to
@@ -86,7 +100,9 @@ capabilities** opens the usual capability dialog; nothing is granted
 unless you tick it. The result lists the agent's install phases and
 explains a failure: a bad signature, a key that conflicts with the one
 the agent pinned, or an agent too old for the plugin (HTTP 409
-`needs_agent_upgrade`).
+`needs_agent_upgrade`). When the install would widen the scope of a
+plugin the host already runs, the dialog shows the change and asks you
+to approve it (see [Approval](#upgrading-and-rolling-back)).
 
 ### CLI
 
@@ -229,6 +245,8 @@ key**, and how many hosts run an older one. Versions compare as semver
 (`1.10.0` is newer than `1.9.0`). A plugin whose installed key the index
 does not list for it is never offered an update, so an index cannot
 swap the publisher of an installed plugin through this list.
+`behind_agent_ids` lists the agents of those hosts (at most 500, by
+agent id), so a client can upgrade them in one bulk call.
 
 ```json
 {
@@ -239,7 +257,8 @@ swap the publisher of an installed plugin through this list.
       "publisher_status": "marketplace",
       "installed": [{ "version": "1.4.2", "hosts": 3 }, { "version": "1.3.0", "hosts": 1 }],
       "latest_version": "1.5.0",
-      "hosts_behind": 4
+      "hosts_behind": 4,
+      "behind_agent_ids": ["a1", "a2", "a3", "a4"]
     }
   ],
   "next_cursor": "…"
@@ -314,6 +333,21 @@ reports `needs_approval` and gets nothing. Hosts that run the same
 version with the same grants share a digest, so one review covers
 them. The activity log records `plugin.upgrade.bulk`.
 
+**Web UI.** On the host's **Plugins** tab a plugin with a newer
+marketplace version from the same key shows **Update to v…**; the row
+menu's **Change version…** opens the same dialog for any listed
+version (older ones roll back). The dialog previews the version on the
+agent and shows the publisher, whether the agent can run it, and the
+scope change, widening lines first (unknown previous scope, publisher
+change, newly granted families, entries a family reaches more). A
+widening change needs the **I reviewed this change…** box ticked before
+the upgrade is sent, with the change's digest. The fleet **Hosts** view
+shows a **Plugin updates** panel (from `GET .../plugins/updates`) with
+**Upgrade all** per plugin: it opens the bulk dialog with the hosts
+behind, asks you to type their count, runs the bulk upgrade and lists
+each host's result. Hosts that report `needs_approval` are grouped by
+digest; approve a group to upgrade just those hosts.
+
 ## Listing what's installed
 
 ```
@@ -333,11 +367,19 @@ Returns
       "enabled": true,
       "granted_capabilities": ["fs.read", "net.http"],
       "install_unix": 1714737600,
-      "publisher_key_id": "ABCDEF1234567890"
+      "publisher_key_id": "ABCDEF1234567890",
+      "publisher_status": "trusted"
     }
   ]
 }
 ```
+
+`publisher_status` is the server's view of the publisher key
+(`system`, `trusted`, `marketplace` or `unknown`; see
+[Trusting a publisher](#trusting-a-publisher)). Over MCP the same list
+is the read-only `list_plugins` tool, paged, and `plugin_updates`
+lists a project's updates; MCP cannot install, upgrade or trust
+anything ([MCP tools](../mcp.md)).
 
 System plugins (those baked into the agent build) appear in the same
 list but are tagged differently in the desktop UI; they refuse to

@@ -2,7 +2,9 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
     AlertTriangle,
+    ArrowUpCircle,
     Download,
+    History,
     Loader2,
     MoreHorizontal,
     Plus,
@@ -51,6 +53,8 @@ import {
 } from "../../lib/api/system_plugins";
 
 import PluginLogsDrawer from "./plugins/PluginLogsDrawer";
+import PublisherBadge from "./plugins/PublisherBadge";
+import UpgradePluginDialog, { usePluginLatest } from "./plugins/UpgradePluginDialog";
 import InstallFromMarketplaceDialog from "./plugins/InstallFromMarketplaceDialog";
 import InstallFromFilesDialog from "./plugins/InstallFromFilesDialog";
 import { viewsNeedingPlugin } from "./plugins/registry";
@@ -172,6 +176,9 @@ export default function PluginsTab({
     });
 
     const [logsTarget, setLogsTarget] = useState<InstalledPlugin | null>(null);
+    const [upgrading, setUpgrading] = useState<InstalledPlugin | null>(null);
+    // Newest marketplace version per installed plugin (#475).
+    const latestOf = usePluginLatest(projectID, active && agentID !== "");
     const [installerOpen, setInstallerOpen] = useState(false);
     const [filesInstallerOpen, setFilesInstallerOpen] = useState(false);
 
@@ -320,6 +327,8 @@ export default function PluginsTab({
                                 }
                                 onUninstall={() => setConfirming(p)}
                                 onViewLogs={() => setLogsTarget(p)}
+                                latest={latestOf(p)}
+                                onUpgrade={() => setUpgrading(p)}
                             />
                         ))}
                     </ul>
@@ -452,6 +461,19 @@ export default function PluginsTab({
                 onClose={() => setLogsTarget(null)}
             />
 
+            <UpgradePluginDialog
+                open={upgrading !== null}
+                projectID={projectID}
+                agentID={agentID}
+                plugin={upgrading}
+                latest={upgrading ? latestOf(upgrading) : undefined}
+                onClose={() => setUpgrading(null)}
+                onUpgraded={() => {
+                    void queryClient.invalidateQueries({ queryKey });
+                    void queryClient.invalidateQueries({ queryKey: ["plugin-updates", projectID] });
+                }}
+            />
+
             <InstallFromMarketplaceDialog
                 open={installerOpen}
                 projectID={projectID}
@@ -517,16 +539,21 @@ function HeldBackNotice({ block }: { block: PluginInstallBlock }) {
 function PluginRow({
     plugin,
     block,
+    latest,
     onToggle,
     onUninstall,
     onViewLogs,
+    onUpgrade,
 }: {
     plugin: InstalledPlugin;
     /** Set when a newer version is held back from this agent. */
     block?: PluginInstallBlock;
+    /** A newer marketplace version from the same publisher. */
+    latest?: string;
     onToggle: (next: boolean) => void;
     onUninstall: () => void;
     onViewLogs: () => void;
+    onUpgrade: () => void;
 }) {
     return (
         <li
@@ -560,6 +587,19 @@ function PluginRow({
                     <span style={{ fontSize: 11, color: palette.textMuted }}>
                         v{plugin.version}
                     </span>
+                    <PublisherBadge status={plugin.publisher_status} keyID={plugin.publisher_key_id} />
+                    {latest && (
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-6 px-2 text-xs"
+                            data-testid={`plugin-update-${plugin.id}`}
+                            onClick={onUpgrade}
+                        >
+                            <ArrowUpCircle className="size-3.5" />
+                            Update to v{latest}
+                        </Button>
+                    )}
                 </div>
                 <div
                     style={{
@@ -626,6 +666,10 @@ function PluginRow({
                         <DropdownMenuItem onClick={onViewLogs}>
                             <ScrollText className="size-4" />
                             View logs
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={onUpgrade}>
+                            <History className="size-4" />
+                            Change version…
                         </DropdownMenuItem>
                         <DropdownMenuItem
                             onClick={onUninstall}

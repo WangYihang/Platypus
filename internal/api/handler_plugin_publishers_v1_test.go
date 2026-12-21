@@ -81,6 +81,21 @@ func TestPluginPublishersRoutes(t *testing.T) {
 		list.Publishers[1].KeyID != pub.KeyID || list.Publishers[1].Status != "trusted" {
 		t.Fatalf("list: %d %s", code, raw)
 	}
+	code, raw = do(f.Token, http.MethodGet, "?limit=1", "")
+	var first pluginPublishersJSON
+	_ = json.Unmarshal(raw, &first)
+	if code != http.StatusOK || len(first.Publishers) != 1 || first.NextCursor == "" {
+		t.Fatalf("page 1: %d %s", code, raw)
+	}
+	code, raw = do(f.Token, http.MethodGet, "?limit=1&cursor="+first.NextCursor, "")
+	var second pluginPublishersJSON
+	_ = json.Unmarshal(raw, &second)
+	if code != http.StatusOK || len(second.Publishers) != 1 || second.Publishers[0].KeyID != pub.KeyID || second.NextCursor != "" {
+		t.Fatalf("page 2: %d %s", code, raw)
+	}
+	if code, raw := do(f.Token, http.MethodGet, "?limit=x", ""); code != http.StatusBadRequest {
+		t.Errorf("bad limit: %d %s", code, raw)
+	}
 
 	if code, raw := do(f.Token, http.MethodDelete, "/"+pub.KeyID, ""); code != http.StatusNoContent {
 		t.Errorf("untrust: %d %s", code, raw)

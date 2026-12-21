@@ -14,12 +14,13 @@ import {
 } from "@/components/ui/dialog";
 import CapabilityConfirmDialog from "@/components/CapabilityConfirmDialog";
 import { space } from "@/layout/theme";
-import { InstallResult, installFromFiles } from "@/lib/api/agents/plugins";
+import { InstallResult, type ScopeApproval, type ScopeChange, installFromFiles } from "@/lib/api/agents/plugins";
 import { useResetOnOpen } from "@/lib/useOnValueChange";
 
 import { InstallingView, InstallResultView } from "./InstallProgressView";
 import { Note, PluginFilesPicker, readPluginBuild, usePluginFiles } from "./PluginFilesPicker";
-import { explainInstallError, installFailureHint } from "./installErrors";
+import ApproveScopeChange from "./ApproveScopeChange";
+import { explainInstallError, installFailureHint, scopeChangeOf } from "./installErrors";
 
 interface Props {
     open: boolean;
@@ -55,27 +56,38 @@ export default function InstallFromFilesDialog({
     const [confirming, setConfirming] = useState(false);
     const [result, setResult] = useState<InstallResult | null>(null);
     const [installError, setInstallError] = useState<string | null>(null);
+    // An install over the installed plugin that widens its scope
+    // waits here for approval (#475).
+    const [pending, setPending] = useState<{ change: ScopeChange; granted: string[] } | null>(null);
 
     useResetOnOpen(open, () => {
         picked.reset();
         setConfirming(false);
         setResult(null);
         setInstallError(null);
+        setPending(null);
     });
 
     const install = useMutation({
-        mutationFn: async (granted: string[]) =>
-            installFromFiles(projectID, agentID, await readPluginBuild(picked.files, info!, granted)),
+        mutationFn: async (vars: { granted: string[]; approve?: ScopeApproval }) =>
+            installFromFiles(projectID, agentID, {
+                ...(await readPluginBuild(picked.files, info!, vars.granted)),
+                approve: vars.approve,
+            }),
         onSuccess: (res) => {
             setConfirming(false);
+            setPending(null);
             setResult(res);
             if (res.status === "installed") {
                 toast.success(`Installed ${res.plugin_id}`);
                 onInstalled(res.plugin_id);
             }
         },
-        onError: (err) => {
+        onError: (err, vars) => {
             setConfirming(false);
+            const change = scopeChangeOf(err);
+            setPending(change ? { change, granted: vars.granted } : null);
+            if (change) return;
             const msg = explainInstallError(err);
             setInstallError(msg);
             toast.error(msg);
@@ -107,6 +119,14 @@ export default function InstallFromFilesDialog({
                         />
                     ) : install.isPending ? (
                         <InstallingView />
+                    ) : pending ? (
+                        <ApproveScopeChange
+                            key={pending.change.digest}
+                            change={pending.change}
+                            needsApproval
+                            action="Approve and install"
+                            onGo={(approve) => install.mutate({ granted: pending.granted, approve })}
+                        />
                     ) : (
                         <div style={{ display: "flex", flexDirection: "column", gap: space[3] }}>
                             <PluginFilesPicker state={{ ...picked, add: addFiles }} />
@@ -131,7 +151,7 @@ export default function InstallFromFilesDialog({
                 pluginVersion={info?.version ?? ""}
                 pluginName={info?.name ?? ""}
                 declared={info?.capabilities ?? []}
-                onApprove={(granted) => install.mutate(granted)}
+                onApprove={(granted) => install.mutate({ granted })}
             />
         </>
     );

@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"slices"
 	"strings"
@@ -165,6 +166,36 @@ func (s *Service) publisherStatus(ctx context.Context, c *Call, b *PluginBuild, 
 	return PublisherUnknown, nil
 }
 
+// PublisherKeyStatus classifies the publisher key pubkey as an install
+// of pluginID would, without recording or refusing it: system,
+// trusted, marketplace or unknown. A key whose id the server knows
+// with another key is unknown (its install would be refused).
+func (s *Service) PublisherKeyStatus(ctx context.Context, pubkey []byte, pluginID string) string {
+	pk, keyID, err := parsePublisherKey(pubkey)
+	switch {
+	case err != nil:
+		return PublisherUnknown
+	case keyID == plugin.SystemPublisherKeyID():
+		if plugin.IsSystemPublisherKey(pk) {
+			return PublisherSystem
+		}
+		return PublisherUnknown
+	}
+	row, err := s.db.PluginPublishers().Get(ctx, keyID)
+	switch {
+	case err == nil && row.Pubkey != "" && row.Pubkey != plugin.PublicKeyLine(pk):
+		return PublisherUnknown
+	case err == nil && row.Trusted:
+		return PublisherTrusted
+	case err != nil && !errors.Is(err, storage.ErrNotFound):
+		log.Warn("plugin publishers: load key %s: %v", keyID, err)
+	}
+	if len(s.listedVersions(ctx, pluginID, keyID)) > 0 {
+		return PublisherMarketplace
+	}
+	return PublisherUnknown
+}
+
 // listedKey reports whether the marketplace key file listed is line.
 func listedKey(listed []byte, line string) bool {
 	if len(listed) == 0 {
@@ -201,8 +232,10 @@ func recordSeenPublishers(ctx context.Context, db *storage.DB, by string, keyIDs
 	}
 }
 
-// PluginPublishersRequest lists the publisher keys.
-type PluginPublishersRequest struct{}
+// PluginPublishersRequest asks for one page of the publisher keys.
+type PluginPublishersRequest struct {
+	ListPage
+}
 
 func (*PluginPublishersRequest) scope() Scope { return Scope{Server: true} }
 
@@ -224,10 +257,11 @@ type PluginPublisherView struct {
 	MarketplacePlugins []string `json:"marketplace_plugins,omitempty"`
 }
 
-// PluginPublishers are the publisher keys: the system key first, then
-// by key id.
+// PluginPublishers is one page of the publisher keys: the system key
+// first, then by key id.
 type PluginPublishers struct {
 	Publishers []PluginPublisherView `json:"publishers"`
+	NextCursor string                `json:"next_cursor,omitempty"`
 }
 
 // TrustPluginPublisherRequest trusts a key; Pubkey is its .pub file or
@@ -263,7 +297,11 @@ func (s *Service) registerPluginPublishers() {
 	}, s.untrustPluginPublisher)
 }
 
-func (s *Service) listPluginPublishers(ctx context.Context, _ *Call, _ *PluginPublishersRequest) (*PluginPublishers, error) {
+func (s *Service) listPluginPublishers(ctx context.Context, _ *Call, req *PluginPublishersRequest) (*PluginPublishers, error) {
+	opts, err := req.page()
+	if err != nil {
+		return nil, err
+	}
 	rows, err := s.db.PluginPublishers().List(ctx)
 	if err != nil {
 		return nil, &Error{Kind: KindInternal, Msg: "list publisher keys", Err: err}
@@ -288,7 +326,41 @@ func (s *Service) listPluginPublishers(ctx context.Context, _ *Call, _ *PluginPu
 	}
 	out = mergeMarketplaceKeys(out, byID, listings, sysID)
 	slices.SortFunc(out[1:], func(a, b PluginPublisherView) int { return strings.Compare(a.KeyID, b.KeyID) })
-	return &PluginPublishers{Publishers: out}, nil
+	page, next, err := pagePublishers(out, opts)
+	if err != nil {
+		return nil, err
+	}
+	return &PluginPublishers{Publishers: page, NextCursor: next}, nil
+}
+
+// pagePublishers cuts one page from keys, the system key first and the
+// others by key id (#518: every growing list pages). The list is built
+// in memory from the trust list and the marketplace index, so it pages
+// there; the cursor is the last key id of the previous page, and the
+// system key's id resumes at the first other key.
+func pagePublishers(keys []PluginPublisherView, opts storage.PageOpts) ([]PluginPublisherView, string, error) {
+	rest := keys
+	if opts.Cursor != "" {
+		raw, err := base64.RawURLEncoding.DecodeString(opts.Cursor)
+		if err != nil || len(raw) == 0 {
+			return nil, "", Errorf(KindInvalidArgument, "invalid cursor")
+		}
+		after := string(raw)
+		rest = keys[1:]
+		if after != keys[0].KeyID {
+			i, _ := slices.BinarySearchFunc(rest, after, func(v PluginPublisherView, k string) int { return strings.Compare(v.KeyID, k) })
+			for i < len(rest) && rest[i].KeyID <= after {
+				i++
+			}
+			rest = rest[i:]
+		}
+	}
+	size := opts.Size()
+	if len(rest) <= size {
+		return rest, "", nil
+	}
+	rest = rest[:size]
+	return rest, base64.RawURLEncoding.EncodeToString([]byte(rest[size-1].KeyID)), nil
 }
 
 // mergeMarketplaceKeys adds the keys the marketplace index lists to

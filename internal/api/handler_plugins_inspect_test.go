@@ -75,3 +75,38 @@ func TestInspectPluginManifestRejects(t *testing.T) {
 		}
 	}
 }
+
+// Inspect says how an install would classify the key (#475): unknown
+// until an admin trusts it.
+func TestInspectPluginManifestPublisherStatus(t *testing.T) {
+	f := newAgentRouteFixture(t, "agent-inspect-status")
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	h := &AgentPluginsHandler{ops: newRESTOperations(f.RBAC, nil, nil)}
+	r.POST("/inspect", h.Inspect)
+	pub := newTestPublisher(t)
+	status := func() any {
+		t.Helper()
+		raw, _ := json.Marshal(map[string]string{
+			"manifest_b64":     base64.StdEncoding.EncodeToString(pub.manifest("com.example.foo", "1.0.0")),
+			"publisher_pubkey": pub.Pubkey,
+		})
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/inspect", strings.NewReader(string(raw)))
+		req.Header.Set("Content-Type", "application/json")
+		r.ServeHTTP(w, req)
+		var out map[string]any
+		_ = json.Unmarshal(w.Body.Bytes(), &out)
+		if w.Code != http.StatusOK {
+			t.Fatalf("code=%d out=%v", w.Code, out)
+		}
+		return out["publisher_status"]
+	}
+	if got := status(); got != "unknown" {
+		t.Errorf("before trust: %v", got)
+	}
+	pub.trust(t, f.DB)
+	if got := status(); got != "trusted" {
+		t.Errorf("after trust: %v", got)
+	}
+}

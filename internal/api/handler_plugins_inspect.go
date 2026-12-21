@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/operations"
 )
 
 // maxInspectBody bounds an inspect request: a manifest and a public
@@ -27,6 +28,10 @@ type inspectRequest struct {
 type inspectResponse struct {
 	*agentplugin.BundleInfo
 	KeyIDError string `json:"key_id_error,omitempty"`
+	// PublisherStatus is how the server would classify the public key
+	// in an install of this plugin (#475): system, trusted,
+	// marketplace or unknown. Absent without a usable key.
+	PublisherStatus string `json:"publisher_status,omitempty"`
 }
 
 // InspectPluginManifest handles POST /api/v1/plugins/inspect.
@@ -36,8 +41,9 @@ type inspectResponse struct {
 // @Description publisher key id and requested capabilities, so the web UI can show
 // @Description them before an install from files. With publisher_pubkey, also checks
 // @Description that the manifest's signature.key_id names that key (key_id_error when
-// @Description not). Touches no agent and stores nothing; the agent verifies the
-// @Description signature at install time.
+// @Description not) and returns publisher_status, how an install would classify the key
+// @Description (system, trusted, marketplace or unknown). Touches no agent and stores
+// @Description nothing; the agent verifies the signature at install time.
 // @Tags        plugins
 // @Accept      json
 // @Produce     json
@@ -46,7 +52,12 @@ type inspectResponse struct {
 // @Failure     400  {object} map[string]string
 // @Security    BearerAuth
 // @Router      /api/v1/plugins/inspect [post]
-func InspectPluginManifest(c *gin.Context) {
+func InspectPluginManifest(c *gin.Context) { inspectManifest(c, nil) }
+
+// Inspect is InspectPluginManifest with the publisher key's status.
+func (h *AgentPluginsHandler) Inspect(c *gin.Context) { inspectManifest(c, h.ops) }
+
+func inspectManifest(c *gin.Context, ops *operations.Service) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxInspectBody)
 	var body inspectRequest
 	if err := c.ShouldBindJSON(&body); err != nil {
@@ -66,6 +77,10 @@ func InspectPluginManifest(c *gin.Context) {
 	case err != nil:
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 	default:
-		c.JSON(http.StatusOK, inspectResponse{BundleInfo: info})
+		out := inspectResponse{BundleInfo: info}
+		if ops != nil && info.PublisherKeyID != "" {
+			out.PublisherStatus = ops.PublisherKeyStatus(c.Request.Context(), []byte(body.PublisherPubkey), info.ID)
+		}
+		c.JSON(http.StatusOK, out)
 	}
 }

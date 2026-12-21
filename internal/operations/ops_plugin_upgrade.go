@@ -122,7 +122,10 @@ func (s *Service) registerPluginUpgrades() {
 		Name: "bulk_upgrade_plugin", Action: authz.PluginsManage, SideEffect: Destructive, RateLimited: true,
 		Audit: &AuditSpec{Category: storage.CategoryAgent, Action: "plugin.upgrade.bulk", Target: TargetProject},
 	}, s.bulkUpgradePlugin)
-	s.PluginUpdates = define(s, Spec{Name: "plugin_updates", Action: authz.PluginsRead}, s.pluginUpdates)
+	s.PluginUpdates = define(s, Spec{
+		Name: "plugin_updates", Action: authz.PluginsRead,
+		Audit: &AuditSpec{Category: storage.CategoryAgent, Action: "plugin.updates.list", Reads: true, Target: TargetProject},
+	}, s.pluginUpdates)
 }
 
 // resolveUpgrade checks the request names a version and fetches its

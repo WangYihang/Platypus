@@ -1,5 +1,5 @@
 import type { BulkExecResult, Host } from "@/lib/api";
-import type { BulkInstallRow } from "@/lib/api/agents/plugins";
+import type { BulkInstallRow, ScopeChange } from "@/lib/api/agents/plugins";
 
 // Pure helpers for bulk actions on a tag-filtered host list (#502).
 // A bulk action goes to the agent ids previewed when its dialog
@@ -107,4 +107,31 @@ export function installStatusLabel(row: BulkInstallRow): string {
         default:
             return row.status;
     }
+}
+
+/** Hosts of a bulk install or upgrade whose scope change needs one
+ *  approval: they share the change's digest (#475). */
+export interface ApprovalGroup {
+    change: ScopeChange;
+    agentIDs: string[];
+}
+
+/** The needs_approval rows grouped by the digest of their change, in
+ *  the order the rows came. */
+export function approvalGroups(rows: readonly BulkInstallRow[]): ApprovalGroup[] {
+    const groups = new Map<string, ApprovalGroup>();
+    for (const r of rows) {
+        const ch = r.scope_change;
+        if (r.status !== "needs_approval" || !ch) continue;
+        const g = groups.get(ch.digest) ?? { change: ch, agentIDs: [] };
+        g.agentIDs.push(r.agent_id);
+        groups.set(ch.digest, g);
+    }
+    return [...groups.values()];
+}
+
+/** prev with each agent's row replaced by its row in next, if any. */
+export function mergeBulkRows(prev: readonly BulkInstallRow[], next: readonly BulkInstallRow[]): BulkInstallRow[] {
+    const byAgent = new Map(next.map((r) => [r.agent_id, r]));
+    return prev.map((r) => byAgent.get(r.agent_id) ?? r);
 }

@@ -18,7 +18,7 @@ const MCPPath = "/api/v1/mcp"
 // limits and the activity log are the operation layer's, as for the
 // HTTP routes.
 func RegisterMCPRoutes(engine *gin.Engine, links *core.AgentLinkService, rbac *RBAC, opts mcpserver.Options) {
-	ops := operations.New(operations.Deps{DB: rbac.storage, Links: links, Limiter: rbac.RPCThrottle()})
+	ops := operations.New(operations.Deps{DB: rbac.storage, Links: links, Limiter: rbac.RPCThrottle(), Marketplace: marketplaceCache(rbac.storage)})
 	h := mcpserver.NewHandler(ops, opts)
 	serve := func(c *gin.Context) {
 		caller := restCaller(c)

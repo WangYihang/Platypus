@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -388,6 +389,25 @@ func TestPluginPublisherOperations(t *testing.T) {
 		if list.Publishers[i-1].KeyID > list.Publishers[i].KeyID {
 			t.Errorf("not ordered by key id: %+v", list.Publishers)
 		}
+	}
+	// Paged one key at a time, the pages are the whole list in order.
+	var paged []PluginPublisherView
+	cursor := ""
+	for range 10 {
+		pg, err := f.svc.ListPluginPublishers.Do(ctx, admin, &PluginPublishersRequest{ListPage: ListPage{Limit: "1", Cursor: cursor}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		paged = append(paged, pg.Publishers...)
+		if cursor = pg.NextCursor; cursor == "" {
+			break
+		}
+	}
+	if !slices.EqualFunc(paged, list.Publishers, func(a, b PluginPublisherView) bool { return a.KeyID == b.KeyID }) {
+		t.Errorf("paged = %+v, want %+v", paged, list.Publishers)
+	}
+	if _, err := f.svc.ListPluginPublishers.Do(ctx, admin, &PluginPublishersRequest{ListPage: ListPage{Cursor: "!"}}); KindOf(err) != KindInvalidArgument {
+		t.Errorf("bad cursor: %v", err)
 	}
 
 	if _, err := f.svc.UntrustPluginPublisher.Do(ctx, admin, &UntrustPluginPublisherRequest{KeyID: p.id}); err != nil {

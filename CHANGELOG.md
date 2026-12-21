@@ -311,6 +311,26 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (plugins) Publisher trust and upgrades in the web UI (#475): a
+  publisher badge (system, trusted, marketplace, unknown) on the host
+  Plugins tab, the marketplace and the install dialogs; a new **Admin →
+  Plugin publishers** page to trust or stop trusting keys and switch
+  `plugins.allow_unknown_publishers`; **Update to v…** and **Change
+  version…** on the host Plugins tab, with a preview of the scope
+  change that a widening upgrade or install must be approved for (a
+  checkbox; the change's digest is sent); and a **Plugin updates**
+  panel on the fleet Hosts view whose **Upgrade all** runs the bulk
+  upgrade, with per-host results and one approval per digest. API
+  additions for it: `GET .../agents/:agent_id/plugins` rows gain
+  `publisher_status`; `POST /api/v1/plugins/inspect` answers
+  `publisher_status`; `GET .../plugins/updates` rows gain
+  `behind_agent_ids` (at most 500); `GET /api/v1/plugins/publishers`
+  is paged (`limit`, `cursor`, `next_cursor`). The marketplace search
+  (`?q=`) now matches plugin ids and descriptions as well as names, and
+  the marketplace lists filter by tag. New read-only MCP tools
+  `list_plugins` (a host's plugins with publisher status, paged) and
+  `plugin_updates` (`plugins:read`, audited as `plugin.list` and
+  `plugin.updates.list`).
 - (mcp) Host inventory tools for AI agents (#472): `get_inventory_status`,
   `get_host_environment_summary` (counts, processes and files, no
   values), `list_host_env_variables`, `search_environment`,

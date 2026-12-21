@@ -59,7 +59,45 @@ func tools(ops *operations.Service) []Tool {
 			fmt.Sprintf("Run a command on a host as the agent's user and return its exit code and output (each stream cut at %d bytes). No shell: to use pipes or globs run sh with args [\"-c\", \"...\"]. This changes the host and can destroy data; it is recorded in the activity log. The host must be online.", operations.MaxExecOutputBytes)+untrusted,
 			execSummary),
 			"--mcp-allow-exec", func(o Options) bool { return o.AllowExec }),
-	}, inventoryTools(ops)...)
+	}, append(inventoryTools(ops), pluginTools(ops)...)...)
+}
+
+// pluginTools are the read-only plugin tools (#475): what a host has
+// installed and which updates a project's hosts wait for. Installs and
+// upgrades are not exposed.
+func pluginTools(ops *operations.Service) []Tool {
+	return []Tool{
+		toolFor(ops.ListPlugins,
+			"List the plugins installed on a host: version, enabled, granted capabilities, declared scope, and the key that signed each with its status (system, trusted by a server admin, marketplace: listed by the configured marketplace index, or unknown). Paginated: pass next_cursor back as cursor. The host must be online."+untrusted,
+			func(_ *operations.PluginsRequest, r *operations.PluginList) string {
+				unknown := 0
+				for _, p := range r.Plugins {
+					if p.PublisherStatus == operations.PublisherUnknown {
+						unknown++
+					}
+				}
+				return fmt.Sprintf("%d plugins (%d signed by an unknown publisher)%s", len(r.Plugins), unknown, more(r.NextCursor))
+			}),
+		toolMapped(ops.PluginUpdates,
+			"List the plugins a project's hosts run, as they last reported them: per plugin and signing key, the versions installed and on how many hosts, the newest version the marketplace index lists signed by the same key, and how many hosts run an older one. Paginated by plugin id: pass next_cursor back as cursor.",
+			func(_ *operations.PluginUpdatesRequest, r *operations.PluginUpdates) *operations.PluginUpdates {
+				out := &operations.PluginUpdates{Plugins: make([]operations.PluginUpdate, 0, len(r.Plugins)), NextCursor: r.NextCursor}
+				for _, u := range r.Plugins {
+					u.BehindAgentIDs = nil // up to 500 per plugin: for the web UI's bulk upgrade only
+					out.Plugins = append(out.Plugins, u)
+				}
+				return out
+			},
+			func(_ *operations.PluginUpdatesRequest, r *operations.PluginUpdates) string {
+				behind := 0
+				for _, u := range r.Plugins {
+					if u.HostsBehind > 0 {
+						behind++
+					}
+				}
+				return fmt.Sprintf("%d plugins, %d with hosts behind the latest version%s", len(r.Plugins), behind, more(r.NextCursor))
+			}),
+	}
 }
 
 // inventoryTools are the host inventory tools (#472): read-only views

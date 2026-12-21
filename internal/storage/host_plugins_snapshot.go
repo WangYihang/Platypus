@@ -266,3 +266,34 @@ func (r *HostPluginRepo) ProjectPluginVersions(ctx context.Context, projectID st
 	}
 	return out, rows.Err()
 }
+
+// ProjectPluginAgents is the agent ids, in order, of at most limit
+// hosts of a project (archived hosts and hosts without an agent left
+// out) that run pluginID signed by keyID at one of versions.
+func (r *HostPluginRepo) ProjectPluginAgents(ctx context.Context, projectID, pluginID, keyID string, versions []string, limit int) ([]string, error) {
+	if len(versions) == 0 || limit <= 0 {
+		return []string{}, nil
+	}
+	ph, in := inList(versions)
+	const sel = `SELECT h.agent_id
+	        FROM host_plugins hp JOIN hosts h ON h.id = hp.host_id
+	       WHERE h.project_id = ? AND h.archived_at IS NULL AND h.agent_id IS NOT NULL AND h.agent_id <> ''
+	         AND hp.state = 'installed' AND hp.plugin_id = ? AND hp.publisher_key_id = ?
+	         AND hp.version IN (`
+	q := sel + ph + `) ORDER BY h.agent_id LIMIT ?` //nolint:gosec // G202: placeholders only, values bound via args
+	args := append(append([]any{projectID, pluginID, keyID}, in...), limit)
+	rows, err := r.db.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
+}

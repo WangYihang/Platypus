@@ -4,18 +4,20 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { palette, space } from "../../layout/theme";
 
 // AdminLayout is the parent route for /admin/* — Users, Access Control,
-// and Settings share the sub-tab strip the Admin top-tab opens. Body
+// Settings and Plugin publishers share the sub-tab strip the Admin
+// top-tab opens. Body
 // stays an Outlet so each child page keeps owning its own PageShell
 // (StatusPills, RefreshButton, primary actions). The strip lives in a
 // thin band above the outlet rather than inside PageHeader so the
 // individual pages don't have to plumb identical Tabs JSX through.
-const TABS = ["users", "access-control", "settings"] as const;
+const TABS = ["users", "access-control", "settings", "plugin-publishers"] as const;
 type AdminTab = (typeof TABS)[number];
 
 const TAB_LABELS: Record<AdminTab, string> = {
     users: "Users",
     "access-control": "Access Control",
     settings: "Settings",
+    "plugin-publishers": "Plugin publishers",
 };
 
 export default function AdminLayout() {

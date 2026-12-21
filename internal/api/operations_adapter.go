@@ -5,7 +5,9 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
+	corepkg "github.com/WangYihang/Platypus/internal/core/plugin"
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/storage"
 )
 
 // This file is the HTTP side of the operation layer
@@ -102,7 +104,20 @@ func restGrantCaller(c *gin.Context) *operations.Caller {
 // newRESTOperations builds the operation layer for a group of REST
 // routes.
 func newRESTOperations(rbac *RBAC, links *core.AgentLinkService, cancels operations.TransferCanceler) *operations.Service {
-	return operations.New(operations.Deps{DB: rbac.storage, Links: links, Limiter: rbac.RPCThrottle(), Cancels: cancels})
+	return operations.New(operations.Deps{
+		DB: rbac.storage, Links: links, Limiter: rbac.RPCThrottle(), Cancels: cancels, Marketplace: marketplaceCache(rbac.storage),
+	})
+}
+
+// marketplaceCache reads the marketplace index the server last fetched
+// (its database cache), for the operations that compare installed
+// plugins with it: publisher status and available updates (#475).
+// Refreshing the cache is the marketplace routes' job.
+func marketplaceCache(db *storage.DB) operations.MarketplaceIndex {
+	if db == nil {
+		return nil
+	}
+	return corepkg.New(db.DB, "")
 }
 
 // writeOpRefusal writes an operation refused before it ran the way

@@ -18,6 +18,7 @@ type PluginPublishersHandler struct {
 // pluginPublishersJSON is the GET /api/v1/plugins/publishers body.
 type pluginPublishersJSON struct {
 	Publishers []operations.PluginPublisherView `json:"publishers"`
+	NextCursor string                           `json:"next_cursor,omitempty"`
 }
 
 // trustPublisherRequest is the PUT body: the key (the .pub file
@@ -58,20 +59,24 @@ func RegisterV1PluginPublisherRoutes(engine *gin.Engine, rbac *RBAC) {
 // @Description (in an install, or reported by an agent) or the marketplace index
 // @Description lists, by key id. status is system, trusted, marketplace (listed by
 // @Description the index for the plugins in marketplace_plugins) or unknown.
-// @Description pubkey is empty for a key known only by id. Needs admin:settings.
+// @Description pubkey is empty for a key known only by id. Paged (?limit=, default 50,
+// @Description at most 200; ?cursor=next_cursor). Needs admin:settings.
 // @Tags        plugins
 // @Produce     json
+// @Param       limit  query int    false "Page size"
+// @Param       cursor query string false "next_cursor of the previous page"
 // @Success     200 {object} pluginPublishersJSON
+// @Failure     400 {object} map[string]string "invalid limit or cursor"
 // @Failure     403 {object} map[string]string
 // @Security    BearerAuth
 // @Router      /api/v1/plugins/publishers [get]
 func (h *PluginPublishersHandler) List(c *gin.Context) {
-	out, err := h.ops.ListPluginPublishers.Do(c.Request.Context(), restCaller(c), &operations.PluginPublishersRequest{})
+	out, err := h.ops.ListPluginPublishers.Do(c.Request.Context(), restCaller(c), &operations.PluginPublishersRequest{ListPage: listPage(c)})
 	if err != nil {
 		writePluginError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, pluginPublishersJSON{Publishers: out.Publishers})
+	c.JSON(http.StatusOK, pluginPublishersJSON{Publishers: out.Publishers, NextCursor: out.NextCursor})
 }
 
 // Trust handles PUT /api/v1/plugins/publishers/:key_id.

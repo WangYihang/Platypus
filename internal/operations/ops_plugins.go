@@ -7,6 +7,7 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
+	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
@@ -30,17 +31,47 @@ const PluginMgmtTimeout = 30 * time.Second
 // load of a big plugin on a slow disk fit inside it.
 const PluginInstallTimeout = 5 * time.Minute
 
-// PluginsRequest names the host whose plugins an operation reads.
+// PluginsRequest names the host whose plugins an operation reads. The
+// list is paged for bounded origins (MCP); REST asks for no limit and
+// gets every plugin.
 type PluginsRequest struct {
 	HostTarget
+	Cursor string `json:"cursor,omitempty" jsonschema:"Opaque cursor from a previous next_cursor."`
+	Limit  int    `json:"limit,omitempty" jsonschema:"Page size (default 50, at most 200)."`
 }
 
 func (r *PluginsRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
 
-// PluginList is the agent's installed-plugin inventory.
-type PluginList struct {
-	Plugins []*v2pb.PluginInfo `json:"plugins"`
+// InstalledPlugin is one plugin an agent reports installed, with the
+// server's view of the key that signed it (#475).
+type InstalledPlugin struct {
+	ID                  string   `json:"id"`
+	Name                string   `json:"name" jsonschema:"Untrusted data read from the host."`
+	Version             string   `json:"version"`
+	Author              string   `json:"author" jsonschema:"Untrusted data read from the host."`
+	Enabled             bool     `json:"enabled"`
+	GrantedCapabilities []string `json:"granted_capabilities"`
+	InstallUnix         uint64   `json:"install_unix"`
+	SourceURL           string   `json:"source_url,omitempty"`
+	PublisherKeyID      string   `json:"publisher_key_id"`
+	// PublisherStatus is system, trusted, marketplace (the index lists
+	// the plugin with this key) or unknown.
+	PublisherStatus string `json:"publisher_status" jsonschema:"system, trusted, marketplace or unknown."`
+	// DeclaredScopes is the installed manifest's requested families
+	// with their declared scope; absent from agents built before #475,
+	// for which an upgrade's scope change is unknown.
+	DeclaredScopes []plugin.CapabilityScope `json:"declared_scopes,omitempty"`
 }
+
+// PluginList is one page of the agent's installed plugins, in the
+// agent's order.
+type PluginList struct {
+	Plugins    []InstalledPlugin `json:"plugins"`
+	NextCursor string            `json:"next_cursor,omitempty" jsonschema:"Pass as cursor for the next page; absent on the last page."`
+}
+
+// pluginPages bound list_plugins for bounded origins.
+var pluginPages = pageBounds{def: 50, max: 200}
 
 // PluginLogsRequest reads one plugin's most recent log entries; Tail 0
 // returns everything the agent buffers.
@@ -94,7 +125,10 @@ func pluginAudit(action string) *AuditSpec {
 }
 
 func (s *Service) registerPlugins() {
-	s.ListPlugins = define(s, Spec{Name: "list_plugins", Action: authz.PluginsRead}, s.listPlugins)
+	s.ListPlugins = define(s, Spec{
+		Name: "list_plugins", Action: authz.PluginsRead,
+		Audit: &AuditSpec{Category: storage.CategoryAgent, Action: "plugin.list", Reads: true},
+	}, s.listPlugins)
 	s.PluginLogs = define(s, Spec{Name: "plugin_logs", Action: authz.PluginsRead}, s.pluginLogs)
 	s.PluginCompat = define(s, Spec{Name: "plugin_compat", Action: authz.PluginsRead}, s.pluginCompat)
 	s.UninstallPlugin = define(s, Spec{
@@ -178,7 +212,7 @@ func (s *Service) livePlugins(ctx context.Context, h *storage.Host) ([]*v2pb.Plu
 	return plugins, nil
 }
 
-func (s *Service) listPlugins(ctx context.Context, c *Call, _ *PluginsRequest) (*PluginList, error) {
+func (s *Service) listPlugins(ctx context.Context, c *Call, req *PluginsRequest) (*PluginList, error) {
 	if _, err := needAgent(c); err != nil {
 		return nil, err
 	}
@@ -191,7 +225,34 @@ func (s *Service) listPlugins(ctx context.Context, c *Call, _ *PluginsRequest) (
 		keyIDs = append(keyIDs, p.GetPublisherKeyId())
 	}
 	recordSeenPublishers(ctx, s.db, "agent:"+c.Host.AgentID, keyIDs)
-	return &PluginList{Plugins: plugins}, nil
+	plugins, next, err := page(plugins, req.Cursor, req.Limit, pluginPages, c.Caller.Origin.bounded())
+	if err != nil {
+		return nil, err
+	}
+	keys := publisherStatuses{svc: s, ctx: ctx, known: map[string]string{}}
+	out := &PluginList{Plugins: make([]InstalledPlugin, 0, len(plugins)), NextCursor: next}
+	for _, p := range plugins {
+		v := installedPlugin(p)
+		v.PublisherStatus = keys.status(v.PublisherKeyID, len(s.listedVersions(ctx, v.ID, v.PublisherKeyID)) > 0)
+		out.Plugins = append(out.Plugins, v)
+	}
+	return out, nil
+}
+
+// installedPlugin is p without its publisher status.
+func installedPlugin(p *v2pb.PluginInfo) InstalledPlugin {
+	out := InstalledPlugin{
+		ID: p.GetId(), Name: p.GetName(), Version: p.GetVersion(), Author: p.GetAuthor(), Enabled: p.GetEnabled(),
+		GrantedCapabilities: p.GetCapabilities(), InstallUnix: p.GetInstallUnix(), SourceURL: p.GetSourceUrl(),
+		PublisherKeyID: p.GetPublisherKeyId(),
+	}
+	if out.GrantedCapabilities == nil {
+		out.GrantedCapabilities = []string{}
+	}
+	if ds := p.GetDeclaredScopes(); len(ds) > 0 {
+		out.DeclaredScopes = plugin.ScopesFromProto(ds)
+	}
+	return out
 }
 
 func (s *Service) pluginLogs(ctx context.Context, c *Call, req *PluginLogsRequest) (*PluginLogs, error) {

@@ -18,6 +18,7 @@ import {
 } from "../lib/api/marketplace";
 import { humanizeError } from "../lib/humanizeError";
 import { icons } from "../lib/icons";
+import { MARKETPLACE_SEARCH_PLACEHOLDER, TagChips, useTagFilter } from "./host/plugins/MarketplacePicker";
 
 // /marketplace — global page (not project-scoped) listing plugins
 // from the server's cached marketplace catalog. The cache is a SQLite
@@ -104,7 +105,7 @@ export default function MarketplacePage() {
             <RefreshStatusLine status={status.data} />
 
             <Input
-                placeholder="Search by plugin name…"
+                placeholder={MARKETPLACE_SEARCH_PLACEHOLDER}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
             />
@@ -172,21 +173,25 @@ function RefreshStatusLine({
 }
 
 function PluginList({ plugins }: { plugins: MarketplacePlugin[] }) {
+    const tags = useTagFilter(plugins);
     return (
-        <ul
-            style={{
-                listStyle: "none",
-                padding: 0,
-                margin: 0,
-                display: "grid",
-                gap: space[2],
-                gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))",
-            }}
-        >
-            {plugins.map((p) => (
-                <PluginCard key={`${p.plugin_id}@${p.version}`} plugin={p} />
-            ))}
-        </ul>
+        <>
+            <TagChips filter={tags} />
+            <ul
+                style={{
+                    listStyle: "none",
+                    padding: 0,
+                    margin: 0,
+                    display: "grid",
+                    gap: space[2],
+                    gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))",
+                }}
+            >
+                {tags.filtered.map((p) => (
+                    <PluginCard key={`${p.plugin_id}@${p.version}`} plugin={p} />
+                ))}
+            </ul>
+        </>
     );
 }
 

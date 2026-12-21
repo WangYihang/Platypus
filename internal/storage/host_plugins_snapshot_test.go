@@ -144,3 +144,53 @@ func TestHostPlugins_ProjectPluginVersions(t *testing.T) {
 		t.Fatalf("versions = %+v, want %+v", got, want)
 	}
 }
+
+// ProjectPluginAgents names the hosts that run given versions of a
+// plugin signed by one key, leaving out hosts without an agent,
+// archived hosts and other projects.
+func TestHostPlugins_ProjectPluginAgents(t *testing.T) {
+	db := newTestDB(t)
+	ctx := context.Background()
+	admin := seedUser(t, db, "admin", user.RoleAdmin)
+	p1 := seedProject(t, db, "p1", "Project 1", admin)
+	p2 := seedProject(t, db, "p2", "Project 2", admin)
+	now := time.Now()
+	host := func(projectID, name, agentID string, ps ...storage.ReportedPlugin) *storage.Host {
+		t.Helper()
+		h, err := db.Hosts().Upsert(ctx, &storage.HostIdentity{
+			ProjectID: projectID, MachineID: name, Fingerprint: "fp-" + name, Hostname: name, AgentID: agentID, SeenAt: now,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := db.HostPlugins().ReplaceReported(ctx, h.ID, ps, now); err != nil {
+			t.Fatal(err)
+		}
+		return h
+	}
+	x := func(v, key string) storage.ReportedPlugin {
+		return storage.ReportedPlugin{PluginID: "x", Version: v, PublisherKeyID: key}
+	}
+	host(p1.ID, "m1", "agent-b", x("1.0.0", "k1"))
+	host(p1.ID, "m2", "agent-a", x("1.1.0", "k1"))
+	host(p1.ID, "m3", "agent-c", x("2.0.0", "k1"))
+	host(p1.ID, "m4", "agent-d", x("1.0.0", "k2"))
+	host(p1.ID, "m5", "", x("1.0.0", "k1"))
+	archived := host(p1.ID, "m6", "agent-e", x("1.0.0", "k1"))
+	host(p2.ID, "m7", "agent-f", x("1.0.0", "k1"))
+	if err := db.Hosts().Archive(ctx, archived.ID, admin.ID, "", now); err != nil {
+		t.Fatal(err)
+	}
+	repo := db.HostPlugins()
+	got, err := repo.ProjectPluginAgents(ctx, p1.ID, "x", "k1", []string{"1.0.0", "1.1.0"}, 10)
+	if err != nil || !reflect.DeepEqual(got, []string{"agent-a", "agent-b"}) {
+		t.Fatalf("agents = %v, %v", got, err)
+	}
+	got, err = repo.ProjectPluginAgents(ctx, p1.ID, "x", "k1", []string{"1.0.0", "1.1.0"}, 1)
+	if err != nil || !reflect.DeepEqual(got, []string{"agent-a"}) {
+		t.Fatalf("limited = %v, %v", got, err)
+	}
+	if got, err := repo.ProjectPluginAgents(ctx, p1.ID, "x", "k1", nil, 10); err != nil || len(got) != 0 {
+		t.Fatalf("no versions = %v, %v", got, err)
+	}
+}

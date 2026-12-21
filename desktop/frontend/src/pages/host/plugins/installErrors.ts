@@ -49,6 +49,15 @@ function parseRefusal(err: unknown): Refusal | null {
     }
 }
 
+/** The scope change an install or upgrade was refused for (409
+ *  scope_change_needs_approval, #475), or null for any other error.
+ *  The dialogs show it for approval and send its digest back. */
+export function scopeChangeOf(err: unknown): ScopeChange | null {
+    const r = parseRefusal(err);
+    if (r?.status !== 409 || r.code !== "scope_change_needs_approval") return null;
+    return r.scope_change ?? null;
+}
+
 /** Why the server refused the install, in words an operator can act
  *  on. Falls back to humanizeError. */
 export function explainInstallError(err: unknown): string {
@@ -81,7 +90,7 @@ export function explainScopeChange(ch?: ScopeChange): string {
     const head = ch?.from_version
         ? `The agent runs ${ch.plugin_id} ${ch.from_version}; installing ${ch.to_version} over it`
         : "This plugin is already installed; installing over it";
-    if (!ch) return `${head} changes what it may do and needs approval. Use Upgrade to review the change.`;
+    if (!ch) return `${head} changes what it may do and needs approval. Use Change version on the host's Plugins tab to review it.`;
     const what: string[] = [];
     if (!ch.known) what.push("an unknown change (the agent does not report the installed scope)");
     if (ch.publisher_changed) what.push(`a different publisher key (${ch.from_key_id} to ${ch.to_key_id})`);
@@ -89,7 +98,7 @@ export function explainScopeChange(ch?: ScopeChange): string {
     for (const [family, entries] of Object.entries(ch.widened ?? {})) {
         what.push(`wider ${family}: ${entries.join(", ")}`);
     }
-    return `${head} brings ${what.join("; ") || "a wider scope"}. Review the change with Upgrade and confirm it there.`;
+    return `${head} brings ${what.join("; ") || "a wider scope"}. Review the change and approve it to go ahead.`;
 }
 
 /** Why an agent cannot run a build, by the server's reason code. */

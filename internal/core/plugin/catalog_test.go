@@ -66,7 +66,7 @@ func TestCatalog_RefreshPopulatesAndSearchFinds(t *testing.T) {
 		GeneratedAt: 1700000000,
 		Plugins: []IndexEntry{
 			{PluginID: "com.example.alpha", Version: "1.0.0", Name: "Alpha",
-				LatestVersion: "1.0.0", PublisherKeyID: "AAA",
+				Description: "Watches disk usage", LatestVersion: "1.0.0", PublisherKeyID: "AAA",
 				WasmURL: "https://example/a.wasm", SignatureURL: "https://example/a.sig",
 				WasmSHA256Hex: "deadbeef", Capabilities: []string{"fs.read"},
 			},
@@ -123,6 +123,12 @@ func TestCatalog_RefreshPopulatesAndSearchFinds(t *testing.T) {
 	}
 	if len(rows[0].Tags) != 2 {
 		t.Errorf("tags decode = %+v", rows[0].Tags)
+	}
+	// The query also matches the id and the description (#475).
+	for q, want := range map[string]string{"example.alpha": "com.example.alpha", "DISK usage": "com.example.alpha"} {
+		if rows, _ := cat.Search(context.Background(), q); len(rows) != 1 || rows[0].PluginID != want {
+			t.Errorf("search %q = %+v, want %s", q, rows, want)
+		}
 	}
 
 	// Versions returns both rows for beta, newest-first.

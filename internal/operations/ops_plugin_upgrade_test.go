@@ -539,6 +539,11 @@ func TestPluginUpdates(t *testing.T) {
 		len(x.Installed) != 3 || x.Installed[0].Version != "1.10.0" || x.Installed[2].Version != "1.2.0" {
 		t.Errorf("x = %+v", x)
 	}
+	behind := []string{"ag-h3", f.hostA.AgentID}
+	slices.Sort(behind)
+	if !slices.Equal(x.BehindAgentIDs, behind) {
+		t.Errorf("behind_agent_ids = %v, want %v", x.BehindAgentIDs, behind)
+	}
 	// y's only listed version is signed by another key: no update.
 	if y.LatestVersion != "" || y.HostsBehind != 0 || y.PublisherStatus != PublisherUnknown {
 		t.Errorf("y = %+v", y)
@@ -575,5 +580,41 @@ func TestPluginSnapshotWrites(t *testing.T) {
 	snapshotRemoved(ctx, f.db, f.hostA.ID, upPlugin)
 	if got, _ := f.db.HostPlugins().ReportedByHost(ctx, f.hostA.ID); len(got) != 0 {
 		t.Fatalf("after remove: %+v", got)
+	}
+}
+
+// list_plugins gives each plugin its publisher key's status, pages for
+// bounded origins and records the read for them (#475).
+func TestListPluginsPublisherStatusAndPaging(t *testing.T) {
+	f, fl, rec := upgradeFixture(t)
+	ctx := context.Background()
+	p := newTestPublisher()
+	sys := &v2pb.PluginInfo{Id: "sys", Version: "1.0.0", PublisherKeyId: plugin.SystemPublisherKeyID()}
+	fl.set(f.hostA.AgentID, p.installedAs(t, "1.0.0", capsV1, nil, false), sys)
+	if _, err := f.db.PluginPublishers().RecordSeen(ctx, p.id, "", "test", 1); err != nil {
+		t.Fatal(err)
+	}
+	target := HostTarget{Project: "A", AgentID: f.hostA.AgentID}
+	first, err := f.svc.ListPlugins.Do(ctx, f.callers["admin"], &PluginsRequest{HostTarget: target, Limit: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(first.Plugins) != 1 || first.NextCursor == "" || first.Plugins[0].PublisherStatus != PublisherUnknown {
+		t.Fatalf("page 1 = %+v", first)
+	}
+	if len(first.Plugins[0].DeclaredScopes) == 0 || first.Plugins[0].GrantedCapabilities == nil {
+		t.Fatalf("plugin view = %+v", first.Plugins[0])
+	}
+	second, err := f.svc.ListPlugins.Do(ctx, f.callers["admin"], &PluginsRequest{HostTarget: target, Cursor: first.NextCursor})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(second.Plugins) != 1 || second.NextCursor != "" || second.Plugins[0].PublisherStatus != PublisherSystem {
+		t.Fatalf("page 2 = %+v", second)
+	}
+	rec.Close()
+	rows, _, err := f.db.Activities().List(ctx, storage.ActivityFilter{Actions: []string{"plugin.list"}})
+	if err != nil || len(rows) != 2 {
+		t.Fatalf("plugin.list activity = %d rows, %v", len(rows), err)
 	}
 }

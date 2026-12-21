@@ -51,12 +51,17 @@ func TestToolTable(t *testing.T) {
 		"get_inventory_status", "get_host_environment_summary", "list_host_env_variables", "search_environment",
 		"list_command_history", "search_command_history", "get_host_annotations",
 		"refresh_host_environment", "refresh_command_history",
+		"list_plugins", "plugin_updates",
 	} {
 		if !seen[want] {
 			t.Errorf("tool %s missing", want)
 		}
 	}
-	for _, never := range []string{"get_host_environment", "export_environment", "export_command_history", "set_host_note", "set_host_tag", "set_inventory_policy"} {
+	for _, never := range []string{
+		"get_host_environment", "export_environment", "export_command_history", "set_host_note", "set_host_tag", "set_inventory_policy",
+		"install_plugin", "upgrade_plugin", "uninstall_plugin", "enable_plugin", "plugin_upgrade_preview",
+		"list_plugin_publishers", "trust_plugin_publisher", "untrust_plugin_publisher",
+	} {
 		if seen[never] {
 			t.Errorf("tool %s must not be exposed", never)
 		}
@@ -99,6 +104,15 @@ func TestActionsGate(t *testing.T) {
 	}
 	if off["get_host_environment_summary"] == nil || !off["get_host_environment_summary"].Annotations.ReadOnlyHint {
 		t.Fatalf("read-only inventory tool missing: %v", off["get_host_environment_summary"])
+	}
+	// The plugin tools are read-only and need no flag (#475).
+	for _, name := range []string{"list_plugins", "plugin_updates"} {
+		if tl := off[name]; tl == nil || !tl.Annotations.ReadOnlyHint || !strings.Contains(schemaKeys(tl.InputSchema), `"cursor"`) {
+			t.Errorf("%s: %+v, want a read-only paged tool", name, tl)
+		}
+	}
+	if s := schemaKeys(off["plugin_updates"].OutputSchema); !strings.Contains(s, `"next_cursor"`) {
+		t.Errorf("plugin_updates output schema: %s", s)
 	}
 	on := listTools(t, Options{AllowActions: true})
 	for _, name := range refresh {

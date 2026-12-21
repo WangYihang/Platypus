@@ -40,6 +40,7 @@ const AdminUsers = lazy(() => import("./pages/admin/AdminUsers"));
 const MarketplacePage = lazy(() => import("./pages/MarketplacePage"));
 const PluginDetailPage = lazy(() => import("./pages/marketplace/PluginDetailPage"));
 const AdminSettings = lazy(() => import("./pages/admin/AdminSettings"));
+const AdminPluginPublishers = lazy(() => import("./pages/admin/AdminPluginPublishers"));
 const AdminAccessControl = lazy(() => import("./pages/admin/AdminAccessControl"));
 const AdminLayout = lazy(() => import("./pages/admin/AdminLayout"));
 const Servers = lazy(() => import("./pages/Servers"));
@@ -177,6 +178,7 @@ export const routeTree: RouteObject[] = [
                             { path: "users", element: withSuspense(<AdminUsers />) },
                             { path: "access-control", element: withSuspense(<AdminAccessControl />) },
                             { path: "settings", element: withSuspense(<AdminSettings />) },
+                            { path: "plugin-publishers", element: withSuspense(<AdminPluginPublishers />) },
                         ],
                     },
                     { path: "/account", element: withSuspense(<Account />) },

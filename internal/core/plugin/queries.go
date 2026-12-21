@@ -55,8 +55,8 @@ type PluginRow struct {
 	PublisherPubkey []byte `json:"-"`
 }
 
-// Search returns the latest version of every plugin whose name
-// contains q (case-insensitive). q="" returns everything. Result is
+// Search returns the latest version of every plugin whose name, id or
+// description contains q (case-insensitive). q="" returns everything. Result is
 // sorted by name for deterministic UI rendering.
 func (c *Catalog) Search(ctx context.Context, q string) ([]PluginRow, error) {
 	const baseQuery = `
@@ -78,8 +78,10 @@ func (c *Catalog) Search(ctx context.Context, q string) ([]PluginRow, error) {
 		// Case-insensitive substring match. LOWER on both sides
 		// because SQLite's LIKE ignores ASCII case and PostgreSQL's
 		// does not.
-		rows, err = c.db.QueryContext(ctx,
-			baseQuery+` AND LOWER(name) LIKE LOWER(?) ORDER BY name`, "%"+q+"%")
+		like := "%" + q + "%"
+		rows, err = c.db.QueryContext(ctx, baseQuery+`
+			AND (LOWER(name) LIKE LOWER(?) OR LOWER(plugin_id) LIKE LOWER(?) OR LOWER(description) LIKE LOWER(?))
+			ORDER BY name`, like, like, like)
 	}
 	if err != nil {
 		return nil, err

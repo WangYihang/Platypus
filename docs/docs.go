@@ -295,7 +295,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Parses and validates a plugin.yaml and returns the plugin id, version,\npublisher key id and requested capabilities, so the web UI can show\nthem before an install from files. With publisher_pubkey, also checks\nthat the manifest's signature.key_id names that key (key_id_error when\nnot). Touches no agent and stores nothing; the agent verifies the\nsignature at install time.",
+                "description": "Parses and validates a plugin.yaml and returns the plugin id, version,\npublisher key id and requested capabilities, so the web UI can show\nthem before an install from files. With publisher_pubkey, also checks\nthat the manifest's signature.key_id names that key (key_id_error when\nnot) and returns publisher_status, how an install would classify the key\n(system, trusted, marketplace or unknown). Touches no agent and stores\nnothing; the agent verifies the signature at install time.",
                 "consumes": [
                     "application/json"
                 ],
@@ -343,7 +343,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "The system publisher key first, then every key the server has seen\n(in an install, or reported by an agent) or the marketplace index\nlists, by key id. status is system, trusted, marketplace (listed by\nthe index for the plugins in marketplace_plugins) or unknown.\npubkey is empty for a key known only by id. Needs admin:settings.",
+                "description": "The system publisher key first, then every key the server has seen\n(in an install, or reported by an agent) or the marketplace index\nlists, by key id. status is system, trusted, marketplace (listed by\nthe index for the plugins in marketplace_plugins) or unknown.\npubkey is empty for a key known only by id. Paged (?limit=, default 50,\nat most 200; ?cursor=next_cursor). Needs admin:settings.",
                 "produces": [
                     "application/json"
                 ],
@@ -351,11 +351,34 @@ const docTemplate = `{
                     "plugins"
                 ],
                 "summary": "List plugin publisher keys",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Page size",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/internal_api.pluginPublishersJSON"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid limit or cursor",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
                         }
                     },
                     "403": {
@@ -4728,6 +4751,13 @@ const docTemplate = `{
         "github_com_WangYihang_Platypus_internal_operations.PluginUpdate": {
             "type": "object",
             "properties": {
+                "behind_agent_ids": {
+                    "description": "BehindAgentIDs are the agent ids of the hosts behind, at most\nMaxBulkAgents (one bulk upgrade), in agent id order.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "hosts_behind": {
                     "description": "HostsBehind is how many hosts run a version older than\nLatestVersion.",
                     "type": "integer"
@@ -6125,6 +6155,10 @@ const docTemplate = `{
                 "publisher_key_id": {
                     "type": "string"
                 },
+                "publisher_status": {
+                    "description": "PublisherStatus is how the server would classify the public key\nin an install of this plugin (#475): system, trusted,\nmarketplace or unknown. Absent without a usable key.",
+                    "type": "string"
+                },
                 "requires_features": {
                     "type": "array",
                     "items": {
@@ -6382,6 +6416,9 @@ const docTemplate = `{
         "internal_api.pluginPublishersJSON": {
             "type": "object",
             "properties": {
+                "next_cursor": {
+                    "type": "string"
+                },
                 "publishers": {
                     "type": "array",
                     "items": {

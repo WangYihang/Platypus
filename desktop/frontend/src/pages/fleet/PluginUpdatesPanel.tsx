@@ -1,0 +1,100 @@
+import { useMemo, useState } from "react";
+import { ArrowUpCircle } from "lucide-react";
+
+import LoadMoreButton from "@/components/LoadMoreButton";
+import { Button } from "@/components/ui/button";
+import { palette, radius, space } from "@/layout/theme";
+import type { Host } from "@/lib/api";
+import { type PluginUpdate, listPluginUpdates } from "@/lib/api/agents/plugins";
+import { usePagedList } from "@/lib/queries/paged";
+import { useProjectHostList } from "@/lib/queries/hosts";
+import PublisherBadge from "@/pages/host/plugins/PublisherBadge";
+
+import BulkPluginUpgradeDialog from "./bulk/BulkPluginUpgradeDialog";
+
+type Open = { update: PluginUpdate; hosts: Host[]; key: number };
+
+// PluginUpdatesPanel is the fleet's list of plugins with a newer
+// marketplace version from the same publisher (#475), above the host
+// list: per plugin the versions hosts run, the latest and how many
+// hosts are behind, and Upgrade all, which opens the bulk upgrade on
+// those hosts. Paged by plugin id like the server; hidden when no
+// plugin is behind.
+export default function PluginUpdatesPanel({ projectID }: { projectID: string }) {
+    const list = usePagedList(["plugin-updates-paged", projectID], (cursor) => listPluginUpdates(projectID, cursor));
+    const behind = useMemo(() => (list.items ?? []).filter((u) => u.hosts_behind > 0 && u.latest_version), [list.items]);
+    const hosts = useProjectHostList(projectID);
+    const [open, setOpen] = useState<Open | null>(null);
+
+    if (behind.length === 0 && !list.hasMore && !open) return null;
+
+    const start = (update: PluginUpdate) => {
+        const ids = new Set(update.behind_agent_ids ?? []);
+        setOpen({ update, hosts: hosts.filter((h) => h.agent_id && ids.has(h.agent_id)), key: Date.now() });
+    };
+
+    return (
+        <div
+            data-testid="plugin-updates-panel"
+            style={{
+                margin: `${space[3]}px ${space[8]}px 0`,
+                padding: `${space[3]}px ${space[4]}px`,
+                border: `1px solid ${palette.info}`,
+                borderRadius: radius.md,
+                fontSize: 13,
+                display: "flex",
+                flexDirection: "column",
+                gap: space[2],
+            }}
+        >
+            <div style={{ display: "flex", alignItems: "center", gap: space[2], fontWeight: 500 }}>
+                <ArrowUpCircle className="size-4" style={{ color: palette.info }} />
+                Plugin updates
+            </div>
+            {behind.map((u) => (
+                <UpdateRow key={`${u.plugin_id}|${u.publisher_key_id}`} update={u} onUpgrade={() => start(u)} />
+            ))}
+            {list.hasMore && <LoadMoreButton loading={list.loadingMore} onClick={list.loadMore} />}
+            {open && (
+                <BulkPluginUpgradeDialog
+                    key={open.key}
+                    projectID={projectID}
+                    update={open.update}
+                    hosts={open.hosts}
+                    open
+                    onOpenChange={(o) => !o && setOpen(null)}
+                />
+            )}
+        </div>
+    );
+}
+
+function UpdateRow({ update, onUpgrade }: { update: PluginUpdate; onUpgrade: () => void }) {
+    const runs = update.installed.map((v) => `${v.version} on ${v.hosts}`).join(", ");
+    return (
+        <div
+            data-testid={`plugin-update-row-${update.plugin_id}`}
+            style={{
+                display: "flex",
+                alignItems: "center",
+                gap: space[3],
+                paddingTop: space[2],
+                borderTop: `1px solid ${palette.border}`,
+            }}
+        >
+            <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: space[2] }}>
+                    <span style={{ fontFamily: "monospace" }}>{update.plugin_id}</span>
+                    <PublisherBadge status={update.publisher_status} keyID={update.publisher_key_id} />
+                </div>
+                <div style={{ color: palette.textSecondary, fontSize: 12, marginTop: 2 }}>
+                    {update.latest_version} available · {update.hosts_behind} host
+                    {update.hosts_behind === 1 ? "" : "s"} behind · runs {runs}
+                </div>
+            </div>
+            <Button size="sm" onClick={onUpgrade} data-testid={`plugin-update-all-${update.plugin_id}`}>
+                Upgrade all
+            </Button>
+        </div>
+    );
+}

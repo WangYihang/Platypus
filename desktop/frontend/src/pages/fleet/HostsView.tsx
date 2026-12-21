@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 import AgentUpgradeBanner from "./AgentUpgradeBanner";
+import PluginUpdatesPanel from "./PluginUpdatesPanel";
 import HostsCardPanel from "./HostsCardPanel";
 import HostsPanel from "./HostsPanel";
 
@@ -62,6 +63,8 @@ function HostsListOnly() {
                 nothing when no host is affected. */}
             <div style={{ flexShrink: 0 }}>
                 <AgentUpgradeBanner projectID={project.id} />
+                {/* Plugins with a newer marketplace version (#475). */}
+                <PluginUpdatesPanel projectID={project.id} />
             </div>
             <div
                 style={{

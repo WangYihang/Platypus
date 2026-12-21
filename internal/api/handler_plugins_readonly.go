@@ -9,8 +9,8 @@ import (
 )
 
 // List handles GET .../plugins. Returns the agent's installed-plugin
-// inventory as a JSON array. Maps directly onto the agent's
-// PluginListResponse.
+// inventory as a JSON array, each plugin with its publisher key's
+// status (#475).
 func (h *AgentPluginsHandler) List(c *gin.Context) {
 	res, err := h.ops.ListPlugins.Do(c.Request.Context(), restCaller(c), &operations.PluginsRequest{
 		HostTarget: restAgentTarget(c),
@@ -19,15 +19,11 @@ func (h *AgentPluginsHandler) List(c *gin.Context) {
 		writePluginError(c, err)
 		return
 	}
-	out := make([]pluginInfoJSON, 0, len(res.Plugins))
-	for _, p := range res.Plugins {
-		out = append(out, toPluginInfoJSON(p))
-	}
-	c.JSON(http.StatusOK, gin.H{"plugins": out})
+	c.JSON(http.StatusOK, gin.H{"plugins": res.Plugins})
 }
 
-// pluginLogEntryJSON mirrors PluginLogEntry. Same schema-isolation
-// reason as pluginInfoJSON.
+// pluginLogEntryJSON mirrors PluginLogEntry, so protobuf field-tag
+// changes do not leak into the public API.
 type pluginLogEntryJSON struct {
 	UnixNano      int64  `json:"unix_nano"`
 	Level         string `json:"level"`
