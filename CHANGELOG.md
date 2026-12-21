@@ -186,6 +186,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   gates it. The shell that started is recorded in the `shell.open` and
   `shell.close` audit rows and the session recording. A per-host/project
   default shell and an in-UI picker are still to come. (#485)
+- (terminal) The browser terminal works on Windows agents: the agent
+  runs the shell on a ConPTY pseudo console (Windows 10 1809 / Server
+  2019 or later), with resize, and puts it in a job object so closing
+  the session also ends the shell's child processes. Older Windows
+  refuses with a clear error. On every OS the relay no longer drops the
+  last output of a short-lived command, kills the shell when the
+  session is cancelled, and cleans up a terminal that was opened but
+  never attached. (#486)
 
 ## v2.0.0-rc.1 (2026-12-19)
 

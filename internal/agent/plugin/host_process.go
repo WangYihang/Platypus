@@ -11,8 +11,8 @@ import (
 	"os/exec"
 	"sync"
 	"sync/atomic"
+	"time"
 
-	"github.com/creack/pty"
 	extism "github.com/extism/go-sdk"
 
 	"github.com/WangYihang/Platypus/internal/link"
@@ -70,12 +70,12 @@ type processHandleRelayResponse struct {
 	Error    string `json:"error,omitempty"`
 }
 
-// processHandle is the per-spawn agent-side state. Either ptmx is set
-// (PTY mode) or the three pipe fields are (plain mode).
+// processHandle is the per-spawn agent-side state. Either pty is set
+// (PTY mode) or cmd and the three pipe fields are (plain mode).
 type processHandle struct {
 	id         uint32
 	cmd        *exec.Cmd
-	ptmx       *os.File
+	pty        ptySession
 	stdin      io.WriteCloser
 	stdoutPipe io.ReadCloser
 	stderrPipe io.ReadCloser
@@ -134,15 +134,14 @@ func (pctx *pluginCtx) hostProcessSpawn(_ context.Context, p *extism.CurrentPlug
 		cmd.Env = append(os.Environ(), envSliceFromMap(req.Env)...)
 	}
 
-	h := &processHandle{cmd: cmd}
+	h := &processHandle{}
 	if req.Pty {
-		ws := &pty.Winsize{Cols: ptyDim(req.Cols), Rows: ptyDim(req.Rows)}
-		ptmx, perr := pty.StartWithSize(cmd, ws)
+		sess, perr := startPTY(cmd, ptyDim(req.Cols), ptyDim(req.Rows))
 		if perr != nil {
 			returnEnvelope(p, stack, failed("spawn_pty: "+perr.Error()))
 			return
 		}
-		h.ptmx = ptmx
+		h.pty = sess
 	} else {
 		stdin, perr := cmd.StdinPipe()
 		if perr != nil {
@@ -163,6 +162,7 @@ func (pctx *pluginCtx) hostProcessSpawn(_ context.Context, p *extism.CurrentPlug
 			returnEnvelope(p, stack, failed("spawn: "+perr.Error()))
 			return
 		}
+		h.cmd = cmd
 		h.stdin = stdin
 		h.stdoutPipe = stdoutP
 		h.stderrPipe = stderrP
@@ -176,11 +176,7 @@ func (pctx *pluginCtx) hostProcessSpawn(_ context.Context, p *extism.CurrentPlug
 	pctx.processHandles[h.id] = h
 	pctx.processMu.Unlock()
 
-	pid := int32(0)
-	if cmd.Process != nil {
-		pid = int32(cmd.Process.Pid)
-	}
-	returnEnvelope(p, stack, okData(processHandleSpawnResponse{Handle: h.id, Pid: pid}))
+	returnEnvelope(p, stack, okData(processHandleSpawnResponse{Handle: h.id, Pid: h.pid()}))
 }
 
 // hostProcessRelay drives the bidirectional pump. The wire is
@@ -204,13 +200,15 @@ func (pctx *pluginCtx) hostProcessRelay(ctx context.Context, p *extism.CurrentPl
 		returnEnvelope(p, stack, failed("unknown_handle"))
 		return
 	}
-	if !h.relayed.CompareAndSwap(false, true) {
-		returnEnvelope(p, stack, failed("already_relayed"))
-		return
-	}
+	// Check the stream before claiming the handle, so a refused relay
+	// leaves it to the reaper instead of leaking it.
 	s := pctx.activeStream()
 	if s == nil || s.wire == nil {
 		returnEnvelope(p, stack, failed("stream_not_legacy_bridge"))
+		return
+	}
+	if !h.relayed.CompareAndSwap(false, true) {
+		returnEnvelope(p, stack, failed("already_relayed"))
 		return
 	}
 	wire := s.wire
@@ -248,10 +246,29 @@ func (pctx *pluginCtx) hostProcessKill(_ context.Context, p *extism.CurrentPlugi
 		return
 	}
 	h.killed.Store(true)
-	if h.cmd != nil && h.cmd.Process != nil {
+	h.kill()
+	returnEnvelope(p, stack, envelope{Ok: true})
+}
+
+// pid is the child's OS process id, or 0 if unknown.
+func (h *processHandle) pid() int32 {
+	switch {
+	case h.pty != nil:
+		return int32(h.pty.Pid())
+	case h.cmd != nil && h.cmd.Process != nil:
+		return int32(h.cmd.Process.Pid)
+	}
+	return 0
+}
+
+// kill terminates the child, best effort.
+func (h *processHandle) kill() {
+	switch {
+	case h.pty != nil:
+		_ = h.pty.Kill()
+	case h.cmd != nil && h.cmd.Process != nil:
 		_ = h.cmd.Process.Kill()
 	}
-	returnEnvelope(p, stack, envelope{Ok: true})
 }
 
 // relayProcess runs the bidirectional pump on the wire ↔ child. Same
@@ -260,10 +277,28 @@ func (pctx *pluginCtx) hostProcessKill(_ context.Context, p *extism.CurrentPlugi
 // infrastructure while the wasm plugin owns spawn policy. Blocks
 // until the child exits.
 func relayProcess(ctx context.Context, wire io.ReadWriter, h *processHandle) processHandleRelayResponse {
-	if h.ptmx != nil {
+	if h.pty != nil {
 		return relayPTY(ctx, wire, h)
 	}
 	return relayPipes(ctx, wire, h)
+}
+
+// ptyDrainGrace is how long relayPTY lets the reader drain the
+// terminal after the child exits before it closes the terminal.
+const ptyDrainGrace = 300 * time.Millisecond
+
+// closePTYAfterDrain closes s once the child has exited, after giving
+// its reader (which closes readerDone when Read fails) a moment to
+// drain what the child wrote: on Unix, closing the master discards
+// unread output. On Windows the console's output stays open after the
+// child exits, so the reader only finishes after Close and this waits
+// out the grace.
+func closePTYAfterDrain(s ptySession, readerDone <-chan struct{}) error {
+	select {
+	case <-readerDone:
+	case <-time.After(ptyDrainGrace):
+	}
+	return s.Close()
 }
 
 func relayPTY(ctx context.Context, wire io.ReadWriter, h *processHandle) processHandleRelayResponse {
@@ -279,38 +314,36 @@ func relayPTY(ctx context.Context, wire io.ReadWriter, h *processHandle) process
 		for {
 			var f v2pb.ProcessFrame
 			if err := link.ReadFrame(wire, &f); err != nil {
-				if h.cmd != nil && h.cmd.Process != nil && !h.killed.Load() {
-					_ = h.cmd.Process.Kill()
+				if !h.killed.Load() {
+					h.kill()
 				}
 				return
 			}
 			switch p := f.Payload.(type) {
 			case *v2pb.ProcessFrame_Stdin:
-				if _, err := h.ptmx.Write(p.Stdin); err != nil {
+				if _, err := h.pty.Write(p.Stdin); err != nil {
 					return
 				}
 			case *v2pb.ProcessFrame_Resize:
-				_ = pty.Setsize(h.ptmx, &pty.Winsize{
-					Cols: ptyDim(p.Resize.Cols),
-					Rows: ptyDim(p.Resize.Rows),
-				})
+				_ = h.pty.Resize(ptyDim(p.Resize.Cols), ptyDim(p.Resize.Rows))
 			}
 		}
 	}()
 
-	// PTY -> server
+	// PTY -> server. After a wire write fails, keep reading and
+	// discarding until Read fails: on Windows, ClosePseudoConsole can
+	// block until the console's output pipe is drained.
 	ptyDone := make(chan struct{})
 	go func() {
 		defer close(ptyDone)
 		buf := make([]byte, 4096)
+		wireOK := true
 		for {
-			n, err := h.ptmx.Read(buf)
-			if n > 0 {
-				if wErr := write(&v2pb.ProcessFrame{
+			n, err := h.pty.Read(buf)
+			if n > 0 && wireOK {
+				wireOK = write(&v2pb.ProcessFrame{
 					Payload: &v2pb.ProcessFrame_Stdout{Stdout: append([]byte(nil), buf[:n]...)},
-				}); wErr != nil {
-					return
-				}
+				}) == nil
 			}
 			if err != nil {
 				return
@@ -318,14 +351,27 @@ func relayPTY(ctx context.Context, wire io.ReadWriter, h *processHandle) process
 		}
 	}()
 
-	waitErr := h.cmd.Wait()
-	_ = h.ptmx.Close()
+	// Kill the child if ctx ends before it exits; Wait below would
+	// otherwise block until the child exits on its own.
+	exited := make(chan struct{})
+	go func() {
+		select {
+		case <-ctx.Done():
+			h.kill()
+		case <-exited:
+		}
+	}()
+
+	code, _ := h.pty.Wait()
+	close(exited)
+
+	_ = closePTYAfterDrain(h.pty, ptyDone)
 	select {
 	case <-ptyDone:
 	case <-ctx.Done():
 	}
 
-	exit := waitInfoFor(h.cmd, waitErr)
+	exit := &v2pb.ExitInfo{Code: code}
 	_ = write(&v2pb.ProcessFrame{Payload: &v2pb.ProcessFrame_Exit{Exit: exit}})
 	return processHandleRelayResponse{
 		ExitCode: exit.GetCode(),
@@ -478,8 +524,18 @@ func (pctx *pluginCtx) reapProcessHandles() {
 	pctx.processHandles = nil
 	pctx.processMu.Unlock()
 	for _, h := range handles {
-		if h.cmd != nil && h.cmd.Process != nil {
-			_ = h.cmd.Process.Kill()
+		h.kill()
+		// A relay owns Wait and Close of its terminal. For a terminal
+		// that was never relayed, claim it so a late relay is refused,
+		// then reap the child and Close: Kill alone leaves a zombie and
+		// the pty master fd (Unix), or the pseudo console, its conhost,
+		// pipes and job (Windows). Wait comes first because Close
+		// releases the process handle Wait uses on Windows.
+		if h.pty != nil && h.relayed.CompareAndSwap(false, true) {
+			go func(s ptySession) {
+				_, _ = s.Wait()
+				_ = s.Close()
+			}(h.pty)
 		}
 	}
 }
@@ -490,7 +546,7 @@ func (pctx *pluginCtx) reapProcessHandles() {
 var _ = base64.StdEncoding
 
 // ptyDim narrows a wire-supplied terminal dimension to the uint16 the
-// TIOCSWINSZ ioctl takes. A plain conversion wraps — 65616 columns
+// pty layer takes (TIOCSWINSZ on Unix; ConPTY narrows further). A plain conversion wraps — 65616 columns
 // would arrive as 80 — which is a confusing way to answer a nonsense
 // request. Saturating says what we mean, and nothing legitimate is
 // anywhere near the ceiling.
