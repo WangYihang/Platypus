@@ -254,23 +254,72 @@ func historyRowArgs(
 	}, true
 }
 
-func upsertHistoryRows(
-	ctx context.Context, stmt *sql.Stmt, hostID, projectID string,
-	entries []*CommandHistoryEntry, nowUnix int64,
-) (int, error) {
-	written := 0
+// historyChunk is the number of rows one INSERT writes: 13 bound
+// parameters a row stays far under SQLite's and PostgreSQL's limits.
+// One statement per row cost a round trip per row on PostgreSQL, about
+// 175 ms for the collector's page of 500 entries, all of it under the
+// database-wide write lock (#480).
+const historyChunk = 100
+
+const (
+	historyInsert = `INSERT INTO host_command_history (
+			id, host_id, project_id, username, shell, source_path,
+			entry_index, line_no, occurred_at_unix, command,
+			command_hash, first_seen_at_unix, last_seen_at_unix
+		) VALUES `
+	historyRowValues = `(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+	historyConflict  = `
+		ON CONFLICT(host_id, source_path, entry_index, command_hash) DO UPDATE SET
+			username           = excluded.username,
+			shell              = excluded.shell,
+			line_no            = excluded.line_no,
+			occurred_at_unix   = excluded.occurred_at_unix,
+			last_seen_at_unix  = excluded.last_seen_at_unix`
+)
+
+// historyRows returns the rows to write for entries and the number of
+// valid entries. An entry whose key comes twice in the batch is one
+// row, with the first one's id and the last one's values, as one
+// upsert per entry left it: PostgreSQL refuses an INSERT that updates
+// the same row twice.
+func historyRows(hostID, projectID string, entries []*CommandHistoryEntry, nowUnix int64) ([][]any, int) {
+	rows := make([][]any, 0, len(entries))
+	byKey := make(map[[3]any]int, len(entries))
+	valid := 0
 	for _, e := range entries {
 		args, ok := historyRowArgs(hostID, projectID, e, nowUnix)
 		if !ok {
 			continue
 		}
-		if _, err := stmt.ExecContext(ctx, args...); err != nil {
-			return written, fmt.Errorf("host_command_history: upsert %s#%d: %w",
-				e.SourcePath, e.EntryIndex, err)
+		valid++
+		key := [3]any{args[5], args[6], args[10]} // source_path, entry_index, command_hash
+		if i, dup := byKey[key]; dup {
+			args[0] = rows[i][0]
+			rows[i] = args
+			continue
 		}
-		written++
+		byKey[key] = len(rows)
+		rows = append(rows, args)
 	}
-	return written, nil
+	return rows, valid
+}
+
+// upsertHistoryRows writes rows historyChunk at a time.
+func upsertHistoryRows(ctx context.Context, tx *sql.Tx, rows [][]any) error {
+	for len(rows) > 0 {
+		chunk := rows[:min(historyChunk, len(rows))]
+		rows = rows[len(chunk):]
+		args := make([]any, 0, len(chunk)*len(chunk[0]))
+		for _, r := range chunk {
+			args = append(args, r...)
+		}
+		//nolint:gosec // G202: literal fragments, values bound via args
+		q := historyInsert + strings.Repeat(historyRowValues+", ", len(chunk)-1) + historyRowValues + historyConflict
+		if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+			return fmt.Errorf("host_command_history: upsert %d entries: %w", len(chunk), err)
+		}
+	}
+	return nil
 }
 
 // UpsertEntries records a batch of entries atomically. Re-seeing an
@@ -286,35 +335,20 @@ func (r *CommandHistoryRepo) UpsertEntries(
 	if hostID == "" || projectID == "" {
 		return 0, errors.New("host_command_history: host_id + project_id required")
 	}
+	rows, written := historyRows(hostID, projectID, entries, nowUnix)
+	if len(rows) == 0 {
+		return 0, nil
+	}
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, fmt.Errorf("host_command_history: begin tx: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-
-	stmt, err := tx.PrepareContext(ctx, `
-		INSERT INTO host_command_history (
-			id, host_id, project_id, username, shell, source_path,
-			entry_index, line_no, occurred_at_unix, command,
-			command_hash, first_seen_at_unix, last_seen_at_unix
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT(host_id, source_path, entry_index, command_hash) DO UPDATE SET
-			username           = excluded.username,
-			shell              = excluded.shell,
-			line_no            = excluded.line_no,
-			occurred_at_unix   = excluded.occurred_at_unix,
-			last_seen_at_unix  = excluded.last_seen_at_unix`)
-	if err != nil {
-		return 0, fmt.Errorf("host_command_history: prepare: %w", err)
-	}
-	defer func() { _ = stmt.Close() }()
-
-	written, err := upsertHistoryRows(ctx, stmt, hostID, projectID, entries, nowUnix)
-	if err != nil {
-		return written, err
+	if err := upsertHistoryRows(ctx, tx, rows); err != nil {
+		return 0, err
 	}
 	if err := tx.Commit(); err != nil {
-		return written, fmt.Errorf("host_command_history: commit: %w", err)
+		return 0, fmt.Errorf("host_command_history: commit: %w", err)
 	}
 	return written, nil
 }

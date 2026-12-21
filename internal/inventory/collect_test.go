@@ -17,7 +17,7 @@ import (
 )
 
 // newInventoryTestDB opens a database with one project and one host.
-func newInventoryTestDB(t *testing.T) (*storage.DB, *storage.Host) {
+func newInventoryTestDB(t testing.TB) (*storage.DB, *storage.Host) {
 	t.Helper()
 	db, err := storage.Open(":memory:")
 	if err != nil {
@@ -44,7 +44,7 @@ func newInventoryTestDB(t *testing.T) (*storage.DB, *storage.Host) {
 // fakePluginAgent starts a yamux client session registered under
 // agentID and serves every STREAM_TYPE_RPC stream with handle(pc).
 func fakePluginAgent(
-	t *testing.T, agentID string, handle func(pc *v2pb.PluginCallRequest) *v2pb.PluginCallResponse,
+	t testing.TB, agentID string, handle func(pc *v2pb.PluginCallRequest) *v2pb.PluginCallResponse,
 ) *core.AgentLinkService {
 	t.Helper()
 	clientConn, serverConn := net.Pipe()

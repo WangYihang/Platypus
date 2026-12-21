@@ -443,6 +443,32 @@ tasks:
 
   # ---------- Namespaced jobs ----------
 
+  bench:inventory:
+    desc: 'Host inventory scale benchmarks on SQLite and PostgreSQL  [-- sqlite postgres]'
+    summary: |
+      The host inventory benchmarks (#480): storage (snapshots near the
+      16 MiB cap, 50 000-entry histories, a 1000-host search, migrations
+      over a seeded database), the bounded MCP views paged to the end,
+      and the collection loops at their caps through a fake agent.
+      Packages run one at a time; datasets are built per run, so a run
+      takes several minutes. docs/host-inventory.md#limits-and-scaling
+      records the numbers.
+        sqlite    storage, operations and inventory on a SQLite file
+        postgres  storage and operations on PostgreSQL: the server at
+                  PLATYPUS_TEST_POSTGRES_URL, else a throwaway postgres:17
+                  container (needs docker), removed afterwards
+      BENCH=<regexp> narrows the benchmarks, BENCHTIME=… (default 500ms)
+      sets -benchtime.
+    vars:
+      ALL: sqlite postgres
+      SCOPES: '{{.SCOPES | default .ARGS | default "sqlite postgres"}}'
+      BAD: '{{range splitList " " .SCOPES}}{{if and . (not (has . (splitList " " $.ALL)))}}{{.}} {{end}}{{end}}'
+    preconditions: *scopes
+    cmds:
+      - for: { var: ALL }
+        task: '_bench:inventory:{{.ITEM}}'
+        if: '{{has .ITEM (splitList " " .SCOPES)}}'
+
   complexity:check:
     desc: 'Complexity ratchet (limit 15) against complexity-baseline.json  [-- go ts rust]'
     summary: |
@@ -961,6 +987,30 @@ tasks:
         {{.GO_RUN_TOOL}} ./scripts/complexity_ratchet
         -langs {{.LANG_LIST}} -cargo-target-dir {{.COMPLEXITY_TARGET_DIR}}
         -golangci "{{.GOLANGCI_LINT}}" {{.EXTRA}}
+
+  _bench:inventory:sqlite:
+    internal: true
+    env:
+      PLATYPUS_SKIP_POSTGRES: '1'
+      PLATYPUS_TEST_DB: ''
+    cmds:
+      - '{{.GO}} test -p 1 -run "^$" -bench "{{.BENCH | default "Inventory|Collect"}}" -benchmem -benchtime={{.BENCHTIME | default "500ms"}} -timeout=3600s ./internal/storage ./internal/operations ./internal/inventory'
+
+  # The collection loop benchmarks (internal/inventory) are SQLite only.
+  _bench:inventory:postgres:
+    internal: true
+    env:
+      PLATYPUS_TEST_DB: postgres
+    cmds:
+      - |
+        if [ -z "${PLATYPUS_TEST_POSTGRES_URL:-}" ]; then
+          id=$(docker run -d --rm -p 127.0.0.1::5432 -e POSTGRES_PASSWORD=bench --tmpfs /var/lib/postgresql/data postgres:17 -c fsync=off -c max_connections=300)
+          trap 'docker rm -f "$id" >/dev/null' EXIT
+          addr=$(docker port "$id" 5432/tcp | head -n1)
+          until docker exec "$id" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; do sleep 1; done
+          export PLATYPUS_TEST_POSTGRES_URL="postgres://postgres:bench@$addr/postgres?sslmode=disable"
+        fi
+        {{.GO}} test -p 1 -run "^$" -bench "{{.BENCH | default "Inventory"}}" -benchmem -benchtime={{.BENCHTIME | default "500ms"}} -timeout=3600s ./internal/storage ./internal/operations
 
   # Scans every lockfile (Go, pnpm, Cargo) against osv.dev.
   _vulns:

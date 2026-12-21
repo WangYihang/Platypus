@@ -231,6 +231,20 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `get_host_annotations` (`host.annotations.view`) are recorded for MCP
   calls only. New REST route `GET .../hosts/{hid}/env/summary`; REST
   responses are otherwise unchanged.
+- (inventory) Scale tests and benchmarks for the host inventory (#480):
+  the caps and truncation of collection, storage and the MCP views are
+  asserted in `task test`, and `task bench:inventory [-- sqlite
+  postgres]` times large snapshots, 50 000-entry histories, a
+  1000-host search, paging to the end and migrations on both
+  databases ([limits and scaling](docs/host-inventory.md#limits-and-scaling)).
+  Migration 000065 adds two command-history indexes covering the
+  history's newest-first order: a host's history pages no longer sort
+  the whole collection (first page of 50 000 entries 45 ms → 3 ms on
+  SQLite; paging it to the end over MCP 15 s → 1.7 s, 28 s → 3.9 s on
+  PostgreSQL), and deep pages of a project search no longer sort every
+  entry before them. A collected history page is written with
+  multi-row upserts instead of one statement per entry: 500 entries
+  take 20 ms instead of 177 ms on PostgreSQL, under the write lock.
 - (docs) User and plugin-author documentation for the recent host
   features (#481): new [hosts](docs/hosts.md) (notes and tags, the tag
   filter, bulk run / upgrade / plugin install with their limits,

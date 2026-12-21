@@ -337,6 +337,65 @@ they switch to compressed snapshots on their own (see
 switches at once. Rows written plain stay plain until their content
 changes.
 
+## Limits and scaling
+
+Every stage is bounded, and the bounds are tested (#480):
+
+| Stage | Bound | When reached |
+|---|---|---|
+| Collection | [collection limits](#what-is-collected); each page under the 1 MiB agent link reply ([collectors](plugins/COLLECTORS.md#the-limits-a-page-must-fit)) | the snapshot is marked truncated; history stops at 50 000 entries |
+| Storage | one snapshot row per host, stored compressed; history GC per host ([storage lifecycle](#storage-lifecycle)) | oldest-seen entries deleted |
+| REST | history pages of at most 1000; fleet search and export at most 10 000 rows | a larger `limit` is lowered (history) or refused (search) |
+| MCP | the page sizes and cuts in [AI agents](#ai-agents-mcp) | `next_cursor`, `*_truncated` / `truncated` flags |
+
+One full MCP page stays under about 270 KB of JSON whatever is stored:
+500 variables with values cut at 256 bytes, or 200 history entries with
+commands cut at 1 KiB.
+
+Measured with `scripts/task bench:inventory` on a 4-core VM (SQLite file
+/ PostgreSQL 17 in Docker), per call unless it says otherwise:
+
+| Operation | Data | SQLite | PostgreSQL |
+|---|---|---|---|
+| Store a history page (500 entries) | host with 50 000 | 16 ms | 20 ms |
+| One host's history, first / last page of 200 | 50 000 entries | 3.6 / 7.8 ms | 9 / 17 ms |
+| Page one host's history to the end over MCP (250 pages) | 50 000 entries | 1.7 s | 3.9 s |
+| Fleet history search, first / last page of 200 | 1000 hosts, 100 000 entries | 8 / 15 ms | 15 / 30 ms |
+| Fleet history search with a query (`needle`) | same | 42 ms | 106 ms |
+| Fleet history export (10 000 rows) | same | 29 ms | 37 ms |
+| Store / read a snapshot | 15 MiB | 43 / 16 ms | 37 / 25 ms |
+| Store an unchanged snapshot (timestamps only) | 15 MiB | 0.04 ms | 0.3 ms |
+| Environment summary, or one page of variables (MCP) | 15 MiB snapshot | 128 / 100 ms | 144 / 110 ms |
+| Environment search with no match | 1000 hosts, 30 KB snapshots | 0.36 s | 1.1 s |
+| Collect a 16 MiB snapshot / 50 000 history entries | fake agent, SQLite | 0.6 s / 1.1 s | — |
+| Open an empty database (every migration) | — | 66 ms | 116 ms |
+| Inventory migrations over existing data (000053 on) / 000065 alone | 1000 hosts, 200 000 entries | 0.65 / 0.34 s | 0.52 / 0.29 s |
+
+What grows with the data:
+
+- Every environment view decodes the host's whole snapshot, about five
+  times its size in memory (a 15 MiB snapshot: 73 to 86 MB per call),
+  and every page of `list_host_env_variables` decodes it again. Paging
+  a 4 MiB snapshot to the end at 500 variables a page (64 pages) takes
+  about 2 s.
+- `search_environment` reads each host's snapshot in turn, and each
+  page starts again from the first host: paging 1000 hosts to the end
+  (50 pages) takes 9 s on SQLite and 31 s on PostgreSQL. Narrow it with
+  `host_ids`, `name` or `source`.
+- History pages count every matching row for `total`, and a page at
+  offset N reads the N rows before it, so paging to the end grows with
+  the square of the history's length; a query (`q`) reads every row of
+  the host or project.
+- On PostgreSQL, a table loaded in bulk is planned badly until
+  autovacuum has analysed it: right after a host's first 50 000-entry
+  collection a history page can take about 80 ms instead of 9.
+
+Run the benchmarks with `scripts/task bench:inventory` (`-- sqlite` or
+`-- postgres` for one database; PostgreSQL is the server at
+`PLATYPUS_TEST_POSTGRES_URL`, else a throwaway Docker container;
+`BENCH=<regexp>` and `BENCHTIME=` narrow and lengthen it). The cap and
+truncation tests run in `task test`.
+
 ## Limitations
 
 - In `masked` mode the per-host history search (`q`) still matches the

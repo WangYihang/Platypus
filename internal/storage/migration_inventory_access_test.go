@@ -14,7 +14,7 @@ import (
 const inventoryAccessMigration = "000052"
 
 // migrationsBefore returns the embedded migrations older than version.
-func migrationsBefore(t *testing.T, version string) fstest.MapFS {
+func migrationsBefore(t testing.TB, version string) fstest.MapFS {
 	t.Helper()
 	out := fstest.MapFS{}
 	err := fs.WalkDir(migrationsFS, "migrations", func(p string, d fs.DirEntry, err error) error {
