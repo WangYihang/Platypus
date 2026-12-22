@@ -2,7 +2,7 @@
 // counters + RTT, plus a "load last hour" button that queries the
 // history stats endpoint and renders it with recharts.
 
-import { Suspense, lazy, useState } from "react";
+import { Suspense, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -19,9 +19,10 @@ import { palette } from "../../layout/theme";
 import { TopologyLink, LinkHistoryPoint, fetchLinkHistory } from "../../lib/api";
 import DataList from "@/components/DataList";
 import InlineError from "@/components/InlineError";
+import { lazyPart } from "@/components/lazyPart";
 
 // Fetched when the history is, not with the graph.
-const LinkRateChart = lazy(() => import("./LinkRateChart"));
+const LinkRateChart = lazyPart(() => import("./LinkRateChart"));
 
 export interface LinkDetailPanelProps {
     projectId: string;

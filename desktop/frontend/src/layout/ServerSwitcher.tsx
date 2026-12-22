@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useState } from "react";
+import { Suspense, useCallback, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Plus, Settings } from "lucide-react";
 
@@ -23,9 +23,10 @@ import {
     useActiveServerId,
     useServerList,
 } from "./server-switcher/hooks";
+import { lazyPart } from "@/components/lazyPart";
 
 // The rows bring the library that drags them.
-const ServerRows = lazy(() => import("./server-switcher/ServerRows"));
+const ServerRows = lazyPart(() => import("./server-switcher/ServerRows"));
 const ROW_HEIGHT = 40;
 
 interface Props {
