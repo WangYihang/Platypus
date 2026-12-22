@@ -39,12 +39,11 @@ func checkUpgradeVersion(running, candidate string) *upgradeError {
 		return upgradeErrf("version_invalid",
 			"running agent version %q is not a semantic version; cannot rule out a rollback", running)
 	}
-	next := version.Canonical(candidate)
-	if next == "" {
+	if version.Canonical(candidate) == "" {
 		return upgradeErrf("version_invalid",
 			"manifest version %q is not a semantic version", candidate)
 	}
-	switch c := semver.Compare(next, cur); {
+	switch c := version.Compare(candidate, running); {
 	case c > 0:
 		return nil
 	case c == 0 && isDevBuild(cur):

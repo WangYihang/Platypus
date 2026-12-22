@@ -12,6 +12,7 @@ import (
 	corepkg "github.com/WangYihang/Platypus/internal/core/plugin"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/pkg/version"
 )
 
 // Available plugin updates (#475), read from the installed-plugin
@@ -84,7 +85,7 @@ func (s *Service) pluginUpdates(ctx context.Context, _ *Call, req *PluginUpdates
 		for _, v := range group {
 			u.Installed = append(u.Installed, PluginInstalledVersion{Version: v.Version, Hosts: v.Hosts})
 		}
-		slices.SortFunc(u.Installed, func(a, b PluginInstalledVersion) int { return CompareVersions(b.Version, a.Version) })
+		slices.SortFunc(u.Installed, func(a, b PluginInstalledVersion) int { return version.Compare(b.Version, a.Version) })
 		listed := s.listedVersions(ctx, u.PluginID, u.PublisherKeyID)
 		if len(listed) > 0 {
 			u.LatestVersion = listed[0]
@@ -103,7 +104,7 @@ func (s *Service) pluginUpdates(ctx context.Context, _ *Call, req *PluginUpdates
 func (s *Service) hostsBehind(ctx context.Context, project string, u *PluginUpdate, installed []storage.PluginVersionCount) error {
 	var older []string
 	for _, v := range installed {
-		if CompareVersions(v.Version, u.LatestVersion) < 0 {
+		if version.Compare(v.Version, u.LatestVersion) < 0 {
 			u.HostsBehind += v.Hosts
 			u.OnlineHostsBehind += v.Online
 			older = append(older, v.Version)
@@ -151,7 +152,7 @@ func (s *Service) listedVersions(ctx context.Context, pluginID, keyID string) []
 			out = append(out, r.Version)
 		}
 	}
-	slices.SortFunc(out, func(a, b string) int { return CompareVersions(b, a) })
+	slices.SortFunc(out, func(a, b string) int { return version.Compare(b, a) })
 	return out
 }
 

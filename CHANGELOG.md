@@ -461,6 +461,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   or the bucket are passed over when they are of a release before the
   server's (`agent_releases_outdated` in the log). See
   [which agents the server offers](docs/upgrading.md#which-agents-the-server-offers).
+- (agent, server) **A host kept showing the version it was enrolled with**
+  after its agent was upgraded, and stayed in the list of outdated ones: the
+  agent did not name its version when the server asked. It does now, also
+  while its plugins are not running.
+- (server) An agent of `v2.0.0-rc.1` counted as up to date when the server
+  offered `v2.0.0-rc.2`. Server, agent and plugins compare versions in the
+  same way now.
 - (inventory) A masked policy also masks secrets in PowerShell commands, and
   in `--env NAME=value`.
 - (inventory) Letters beyond ASCII in zsh history were damaged. Stored
