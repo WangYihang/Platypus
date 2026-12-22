@@ -7,20 +7,6 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Breaking changes
 
-- (alerts) Alert rules, first part (#467): the server opens an alert when
-  a host gets a new SSH key, when a login succeeds after many failed ones
-  from the same address, and when a new critical or high security finding
-  appears. Two more rules, many failed logins and host offline, are off.
-  **Every project gets these rules with the upgrade.** What a host has
-  then is only a baseline: it opens no alerts, and neither do the
-  findings of new checks after a later upgrade. For now over REST
-  (`/api/v1/projects/:pid/alerts` and `/alert_rules`) and MCP
-  (`list_alerts`, `get_alert`, `list_alert_rules`). New permissions:
-  `alerts:ack` (operators) and `alerts:manage` (admins). Alerts are kept
-  forever unless `alerts.retention_days` is set. The migration builds an
-  index on the login events, which takes longer on a large timeline. See
-  [alerts](docs/alerts.md).
-
 - (ui) The host list is one table (#530); the card view and its
   preference are gone. It searches, filters (status, tags, OS, agent
   version, machine type) and sorts on the server, keeps all of that in
@@ -464,6 +450,46 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   search in the activity log. `GET .../inventory/ssh-keys/search` and the
   MCP tool `search_ssh_keys` list every key of the project when neither
   `fingerprint` nor `comment` is given; they answered 400.
+
+- (inventory) **The SSH audit and login events of connected hosts are
+  collected every hour**, no longer every 24, because alerts are based on
+  them (#467). The new setting `inventory.access_interval_hours` changes
+  that; `inventory.schedule_interval_hours` stays for the environment and
+  the command history, and its `0` still turns every scheduled collection
+  off. Collections are now spread evenly over the interval, so the first
+  one after an agent connects can come earlier than a full interval. The
+  inventory status has `interval_seconds` per kind. Saving an SSH audit no
+  longer holds SQLite's write lock while it counts the hosts that share a
+  key.
+
+- (alerts) Alert rules can be changed and added (#467): admins set the
+  name, limits, severity and hosts (by tag) of a rule under *Alerts →
+  Rules*, add rules of the same kinds, up to 50 in a project, and preview
+  a rule on the stored data before saving it. New: `POST` and `DELETE
+  /api/v1/projects/:pid/alert_rules`, `POST .../alert_rules/preview`, and
+  more fields in `PATCH .../alert_rules/:id`.
+
+- (alerts) Alerts in the web UI (#467): a new project tab, *Alerts*, with
+  the number of open ones. It lists them with filters by state, severity,
+  rule and host, links each to the page of the host it is about, and lets
+  operators acknowledge one or many. *Alerts → Rules* turns the built-in
+  rules on and off (admins) and says what each one watches. Open alerts
+  are the first row of *Needs attention* on the Overview. The pages follow
+  changes by themselves.
+
+- (alerts) Alert rules, first part (#467): the server opens an alert when
+  a host gets a new SSH key, when a login succeeds after many failed ones
+  from the same address, and when a new critical or high security finding
+  appears. Two more rules, many failed logins and host offline, are off.
+  **Every project gets these rules with the upgrade.** What a host has
+  then is only a baseline: it opens no alerts, and neither do the
+  findings of new checks after a later upgrade. Also over REST
+  (`/api/v1/projects/:pid/alerts` and `/alert_rules`) and MCP
+  (`list_alerts`, `get_alert`, `list_alert_rules`). New permissions:
+  `alerts:ack` (operators) and `alerts:manage` (admins). Alerts are kept
+  forever unless `alerts.retention_days` is set. The migration builds an
+  index on the login events, which takes longer on a large timeline. See
+  [alerts](docs/alerts.md).
 
 - (ui, api, mcp) Compare 2 to 10 hosts side by side (#473): tick them in
   the host list and press **Compare**, or open *Inventory → Compare*.

@@ -5,9 +5,13 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/WangYihang/Platypus/internal/alerts"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/inventory"
+	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -139,15 +143,138 @@ type AlertRuleView struct {
 type AlertRulesPage struct {
 	Rules      []AlertRuleView `json:"rules"`
 	NextCursor string          `json:"next_cursor,omitempty"`
+	// CollectionIntervalSec is how often logins and the SSH audit are
+	// collected on a schedule; 0 when they are not.
+	CollectionIntervalSec int64 `json:"collection_interval_sec"`
 }
 
-// UpdateAlertRuleRequest changes a rule. Absent fields stay.
+// MaxAlertRules is how many rules a project may have, the built-in ones
+// included. Each one is evaluated for every host.
+const MaxAlertRules = 50
+
+const maxAlertRuleName = 100
+
+// AlertRuleFields are what a user chooses of a rule. In a change, absent
+// fields stay; in a new rule they are as in the built-in rule of its
+// kind.
+type AlertRuleFields struct {
+	Name *string `json:"name,omitempty"`
+	// Enabled turns the rule on, for what happens from now on, or off,
+	// which resolves its active alerts.
+	Enabled *bool `json:"enabled,omitempty"`
+	// Severity of the rule's alerts. A rule on findings has none: its
+	// alerts have the severity of their finding.
+	Severity *string `json:"severity,omitempty" enums:"critical,high,medium,low,info"`
+	// Params and Scope are replaced as a whole.
+	Params *alerts.Params      `json:"params,omitempty"`
+	Scope  *storage.AlertScope `json:"scope,omitempty"`
+}
+
+// apply checks the fields and sets them on r, a rule of kind k.
+func (f *AlertRuleFields) apply(k *alerts.Kind, r *storage.AlertRule) error {
+	if f.Name != nil {
+		r.Name = strings.TrimSpace(*f.Name)
+		if r.Name == "" || utf8.RuneCountInString(r.Name) > maxAlertRuleName || strings.ContainsFunc(r.Name, unicode.IsControl) {
+			return Errorf(KindInvalidArgument, "name must be 1 to %d characters on one line", maxAlertRuleName)
+		}
+	}
+	if f.Enabled != nil {
+		r.Enabled = *f.Enabled
+	}
+	if f.Severity != nil {
+		if err := checkAlertSeverity(k, *f.Severity); err != nil {
+			return err
+		}
+		r.Severity = *f.Severity
+	}
+	if f.Params != nil {
+		p, err := k.Check(*f.Params)
+		if err != nil {
+			return Errorf(KindInvalidArgument, "params: %v", err)
+		}
+		r.Params = p.JSON()
+	}
+	if f.Scope != nil {
+		scope, err := checkAlertScope(*f.Scope)
+		if err != nil {
+			return err
+		}
+		r.Scope = scope
+	}
+	return nil
+}
+
+func checkAlertSeverity(k *alerts.Kind, severity string) error {
+	if k.Name == storage.AlertFindingNew {
+		return Errorf(KindInvalidArgument, "a rule on findings has no severity: its alerts have that of their finding")
+	}
+	if !slices.Contains(alerts.Severities, severity) {
+		return Errorf(KindInvalidArgument, "severity %q is not one of %s", severity, strings.Join(alerts.Severities, ", "))
+	}
+	return nil
+}
+
+// checkAlertScope returns the scope with its tags as ParseTagFilters
+// reads them.
+func checkAlertScope(scope storage.AlertScope) (storage.AlertScope, error) {
+	for _, tag := range []*string{&scope.Tag, &scope.NotTag} {
+		tags, err := ParseTagFilters([]string{*tag})
+		if err != nil {
+			return scope, err
+		}
+		*tag = ""
+		for _, t := range tags {
+			if err := validateTagValue(t.Value); err != nil {
+				return scope, Errorf(KindInvalidArgument, "tag %q: value: %v", t.Key, err)
+			}
+			*tag = strings.TrimSuffix(t.Key+"="+t.Value, "=")
+		}
+	}
+	if scope.Tag != "" && scope.Tag == scope.NotTag {
+		return scope, Errorf(KindInvalidArgument, "no host is with the tag %s and without it", scope.Tag)
+	}
+	return scope, nil
+}
+
+// CreateAlertRuleRequest adds a rule.
+type CreateAlertRuleRequest struct {
+	Project string
+	Kind    string
+	AlertRuleFields
+}
+
+func (r *CreateAlertRuleRequest) scope() Scope { return Scope{Project: r.Project} }
+
+// PreviewAlertRuleRequest asks what a rule finds in the data stored now.
+type PreviewAlertRuleRequest struct {
+	Project string
+	Kind    string
+	Params  *alerts.Params
+	Scope   *storage.AlertScope
+}
+
+func (r *PreviewAlertRuleRequest) scope() Scope { return Scope{Project: r.Project} }
+
+// AlertRuleRequest names an alert rule of a project.
+type AlertRuleRequest struct {
+	Project string
+	ID      string
+}
+
+func (r *AlertRuleRequest) scope() Scope {
+	return Scope{Project: r.Project, Object: &ObjectRef{Kind: ObjectAlertRule, ID: r.ID}}
+}
+
+// DeletedAlertRule is the answer to deleting a rule.
+type DeletedAlertRule struct {
+	Deleted bool `json:"deleted"`
+}
+
+// UpdateAlertRuleRequest changes a rule.
 type UpdateAlertRuleRequest struct {
 	Project string
 	ID      string
-	// Enabled turns the rule on, for what happens from now on, or off,
-	// which resolves its active alerts.
-	Enabled *bool
+	AlertRuleFields
 }
 
 func (r *UpdateAlertRuleRequest) scope() Scope {
@@ -171,6 +298,15 @@ func (s *Service) registerAlerts() {
 	s.UpdateAlertRule = define(s, Spec{
 		Name: "update_alert_rule", Action: authz.AlertsManage, SideEffect: Destructive, Audit: audit("alert_rule.update"),
 	}, s.updateAlertRule)
+	s.CreateAlertRule = define(s, Spec{
+		Name: "create_alert_rule", Action: authz.AlertsManage, SideEffect: Additive, Audit: audit("alert_rule.create"),
+	}, s.createAlertRule)
+	s.DeleteAlertRule = define(s, Spec{
+		Name: "delete_alert_rule", Action: authz.AlertsManage, SideEffect: Destructive, Audit: audit("alert_rule.delete"),
+	}, s.deleteAlertRule)
+	s.PreviewAlertRule = define(s, Spec{
+		Name: "preview_alert_rule", Action: authz.AlertsManage, Audit: reads("alert_rule.preview"),
+	}, s.previewAlertRule)
 }
 
 // visibleAlertKinds lists the kinds of rules (of only, when set) whose
@@ -217,10 +353,6 @@ func oneOf(name, list string, allowed []string) ([]string, error) {
 	return terms, nil
 }
 
-var alertSeverities = []string{
-	storage.SeverityCritical, storage.SeverityHigh, storage.SeverityMedium, storage.SeverityLow, storage.SeverityInfo,
-}
-
 func alertKindNames() []string {
 	out := make([]string, len(alerts.Kinds))
 	for i, k := range alerts.Kinds {
@@ -241,7 +373,7 @@ func (s *Service) listAlerts(ctx context.Context, c *Call, req *ListAlertsReques
 	if f.States, err = oneOf("state", req.State, storage.AlertStates); err != nil {
 		return nil, err
 	}
-	if f.Severities, err = oneOf("severity", req.Severity, alertSeverities); err != nil {
+	if f.Severities, err = oneOf("severity", req.Severity, alerts.Severities); err != nil {
 		return nil, err
 	}
 	kinds, err := oneOf("kind", req.Kind, alertKindNames())
@@ -302,6 +434,12 @@ func (s *Service) alertsSummary(ctx context.Context, c *Call, _ *ProjectRequest)
 	return out, nil
 }
 
+func (s *Service) alertsChanged(c *Call) {
+	if s.hooks.AlertsChanged != nil {
+		s.hooks.AlertsChanged(c.Resource.ProjectID)
+	}
+}
+
 func (s *Service) acknowledgeAlerts(ctx context.Context, c *Call, req *AcknowledgeAlertsRequest) (*AcknowledgedAlerts, error) {
 	ids := distinct(req.IDs, func(id string) string { return id })
 	if len(ids) == 0 || len(ids) > MaxAcknowledge {
@@ -320,6 +458,7 @@ func (s *Service) acknowledgeAlerts(ctx context.Context, c *Call, req *Acknowled
 		return nil, &Error{Kind: KindInternal, Msg: "acknowledge alerts", Err: err}
 	}
 	c.setMeta("acknowledged", n)
+	s.alertsChanged(c)
 	return &AcknowledgedAlerts{Acknowledged: n}, nil
 }
 
@@ -342,7 +481,8 @@ func (s *Service) listAlertRules(ctx context.Context, c *Call, req *ListAlertRul
 		return nil, listError("list alert rules", err)
 	}
 	names := map[string]string{}
-	out := &AlertRulesPage{Rules: make([]AlertRuleView, len(rows)), NextCursor: next}
+	every := inventory.Interval(settings.New(s.db, nil), storage.InventoryKindSSHAudit)
+	out := &AlertRulesPage{Rules: make([]AlertRuleView, len(rows)), NextCursor: next, CollectionIntervalSec: int64(every.Seconds())}
 	for i, r := range rows {
 		v, err := s.alertRuleView(ctx, r, names)
 		if err != nil {
@@ -372,16 +512,89 @@ func (s *Service) updateAlertRule(ctx context.Context, c *Call, req *UpdateAlert
 		return nil, err
 	}
 	c.setTarget("alert_rule", r.ID, r.Name)
-	if req.Enabled == nil {
+	if req.AlertRuleFields == (AlertRuleFields{}) {
 		return nil, Errorf(KindInvalidArgument, "nothing to change")
 	}
-	c.setMeta("enabled", *req.Enabled)
-	_, err := s.db.Alerts().SetRuleEnabled(ctx, r.ID, *req.Enabled, c.Caller.UserID, s.now())
-	if err != nil {
+	if err := req.apply(alerts.KindOf(r.Kind), r); err != nil {
+		return nil, err
+	}
+	c.setMeta("changed", req.AlertRuleFields)
+	if err := s.db.Alerts().UpdateRule(ctx, r, c.Caller.UserID, s.now()); err != nil {
 		return nil, &Error{Kind: KindInternal, Msg: "update alert rule", Err: err}
 	}
-	if r, err = s.db.Alerts().Rule(ctx, r.ID); err != nil {
+	return s.changedAlertRule(ctx, c, r.ID)
+}
+
+// changedAlertRule announces a rule that was stored and returns it.
+func (s *Service) changedAlertRule(ctx context.Context, c *Call, id string) (*AlertRuleView, error) {
+	s.alertsChanged(c)
+	r, err := s.db.Alerts().Rule(ctx, id)
+	if err != nil {
 		return nil, lookupError(err, ObjectAlertRule, "read alert rule")
 	}
 	return s.alertRuleView(ctx, r, map[string]string{})
+}
+
+// newAlertRule is a rule of the project that is not stored, of a kind
+// whose source the caller may read.
+func (s *Service) newAlertRule(ctx context.Context, c *Call, kind string, fields *AlertRuleFields) (*storage.AlertRule, error) {
+	k := alerts.KindOf(kind)
+	if k == nil {
+		return nil, Errorf(KindInvalidArgument, "kind %q is not one of %s", kind, strings.Join(alertKindNames(), ", "))
+	}
+	if err := s.mayInProject(ctx, c.Caller, k.Reads, c.Resource.ProjectID); err != nil {
+		return nil, fromAuthz(err)
+	}
+	r := alerts.NewRule(c.Resource.ProjectID, k, k.Params, storage.AlertScope{})
+	return &r, fields.apply(k, &r)
+}
+
+func (s *Service) createAlertRule(ctx context.Context, c *Call, req *CreateAlertRuleRequest) (*AlertRuleView, error) {
+	r, err := s.newAlertRule(ctx, c, req.Kind, &req.AlertRuleFields)
+	if err != nil {
+		return nil, err
+	}
+	// The built-in ones come first, in age too.
+	if err := s.db.Alerts().EnsureBuiltinRules(ctx, c.Resource.ProjectID, alerts.BuiltinRules(), s.now()); err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "create the built-in alert rules", Err: err}
+	}
+	err = s.db.Alerts().CreateRule(ctx, r, MaxAlertRules, c.Caller.UserID, s.now())
+	if errors.Is(err, storage.ErrTooManyAlertRules) {
+		return nil, Errorf(KindConflict, "the project has %d alert rules, which is the most it may have: delete one first", MaxAlertRules)
+	}
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "create alert rule", Err: err}
+	}
+	c.setTarget("alert_rule", r.ID, r.Name)
+	c.setMeta("kind", r.Kind)
+	c.setMeta("rule", req.AlertRuleFields)
+	return s.changedAlertRule(ctx, c, r.ID)
+}
+
+func (s *Service) deleteAlertRule(ctx context.Context, c *Call, _ *AlertRuleRequest) (*DeletedAlertRule, error) {
+	r := c.Object.(*storage.AlertRule)
+	if err := s.alertKindVisible(ctx, c, r.Kind, ObjectAlertRule); err != nil {
+		return nil, err
+	}
+	c.setTarget("alert_rule", r.ID, r.Name)
+	if r.Builtin {
+		return nil, Errorf(KindConflict, "a built-in rule cannot be deleted: turn it off instead")
+	}
+	if err := s.db.Alerts().DeleteRule(ctx, r.ID, s.now()); err != nil {
+		return nil, lookupError(err, ObjectAlertRule, "delete alert rule")
+	}
+	s.alertsChanged(c)
+	return &DeletedAlertRule{Deleted: true}, nil
+}
+
+func (s *Service) previewAlertRule(ctx context.Context, c *Call, req *PreviewAlertRuleRequest) (*alerts.Preview, error) {
+	r, err := s.newAlertRule(ctx, c, req.Kind, &AlertRuleFields{Params: req.Params, Scope: req.Scope})
+	if err != nil {
+		return nil, err
+	}
+	out, err := alerts.PreviewRule(ctx, s.db, *r, s.now())
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "preview alert rule", Err: err}
+	}
+	return out, nil
 }

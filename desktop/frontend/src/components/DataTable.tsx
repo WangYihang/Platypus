@@ -130,6 +130,8 @@ interface CommonProps<T> {
     refreshable?: boolean;
     /** Stands in for the table while there are no rows at all. */
     empty: ReactNode;
+    /** Says it better than "No … match" that the filters leave nothing. */
+    noMatch?: ReactNode;
     /** Rows of another kind inside the table's box, above its header. */
     banner?: ReactNode;
 }
@@ -264,12 +266,14 @@ interface RowsProps<T> extends ListProps<T> {
     refetch?: () => unknown;
     /** How many rows there are without search and filters. */
     of?: number;
+    noMatch?: ReactNode;
 }
 
 // Rows are the rows, or what stands in for them.
-function Rows<T>({ noun, phone, loaded, error, refetch, of, ...list }: RowsProps<T>) {
+function Rows<T>({ noun, phone, loaded, error, refetch, of, noMatch, ...list }: RowsProps<T>) {
     if (!loaded && error) return <StateView state="error" what={plural(noun)} error={error} onRetry={refetch} />;
     if (loaded && list.rows.length === 0) {
+        if (noMatch) return noMatch;
         return (
             <StateView
                 state="no-match"

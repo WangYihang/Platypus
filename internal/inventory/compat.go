@@ -27,6 +27,21 @@ func HeldBack(ctx context.Context, db *storage.DB, agentID string) (map[string]*
 	return out, nil
 }
 
+// heldBackAgents is HeldBack for every agent, keyed "agent/plugin".
+func heldBackAgents(ctx context.Context, db *storage.DB) (map[string]bool, error) {
+	blocks, err := db.PluginInstallBlocks().All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]bool{}
+	for _, b := range blocks {
+		if collectorPlugins[b.PluginID] {
+			out[b.AgentID+"/"+b.PluginID] = true
+		}
+	}
+	return out, nil
+}
+
 // HeldBackError explains a collection that failed because the
 // collector plugin is held back from the agent.
 func HeldBackError(b *storage.PluginInstallBlock) error {

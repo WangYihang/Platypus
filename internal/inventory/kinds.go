@@ -28,6 +28,9 @@ type KindSpec struct {
 	// Collect runs one collection on host and returns the collector's
 	// warnings, which are kept in the kind's status.
 	Collect func(ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host) ([]string, error)
+	// Access marks who can or did log in, which alert rules read: it is
+	// collected at the shorter interval, many hosts at once.
+	Access bool
 }
 
 // registry lists the inventory kinds in collection order.
@@ -52,6 +55,7 @@ var registry = []KindSpec{
 	{
 		Kind:    storage.InventoryKindSSHAudit,
 		Plugins: sshAuditPlugins,
+		Access:  true,
 		Collect: func(ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host) ([]string, error) {
 			audit, err := CollectSSHAudit(ctx, svc, db, host)
 			return sshStatusWarnings(audit), err
@@ -60,6 +64,7 @@ var registry = []KindSpec{
 	{
 		Kind:    storage.InventoryKindAuthEvents,
 		Plugins: authEventsPlugins,
+		Access:  true,
 		Collect: func(ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host) ([]string, error) {
 			res, err := CollectAuthEvents(ctx, svc, db, host)
 			return res.Warnings, err

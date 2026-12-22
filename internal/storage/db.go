@@ -58,6 +58,8 @@ type DB struct {
 	// formatGate decides when a new on-disk format may be written
 	// (#484); nil on a single server. See formats.go.
 	formatGate FormatGate
+	// commonKeys is what SSHAudits knows of keys on many hosts.
+	commonKeys *commonSSHKeys
 }
 
 // memDBCounter gives each ":memory:" Open() call a process-unique name so
@@ -90,7 +92,7 @@ func openWith(path string, files fs.FS) (*DB, error) {
 	if err := runMigrationsFrom(raw, dialect, files); err != nil {
 		return nil, closeWith(raw, err)
 	}
-	return &DB{DB: raw, Dialect: dialect}, nil
+	return &DB{DB: raw, Dialect: dialect, commonKeys: &commonSSHKeys{}}, nil
 }
 
 // OpenURL opens the database named by a configuration URL and runs every
@@ -122,7 +124,7 @@ func openURLWith(url string, files fs.FS) (*DB, error) {
 	if err := runMigrationsFrom(raw, dialect, files); err != nil {
 		return nil, closeWith(raw, err)
 	}
-	return &DB{DB: raw, Dialect: dialect}, nil
+	return &DB{DB: raw, Dialect: dialect, commonKeys: &commonSSHKeys{}}, nil
 }
 
 // sqlitePathFromURL strips a sqlite: scheme prefix so callers may write

@@ -255,7 +255,6 @@ func main() {
 	cl.elector.Add("inventory-gc", inventory.NewGC(db, settingsReg, log.L).Run)
 	cl.elector.Add("recording-retention", recording.NewReaper(recMgr, log.L).Run)
 	cl.elector.Add("inventory-scheduler", inventory.NewScheduler(db, agentLinkSvc, settingsReg, log.L).Run)
-	cl.elector.Add("alerts", alerts.NewEngine(db, log.L).Run)
 	cl.start(ctx, rest)
 
 	httpSrv := &http.Server{
@@ -661,7 +660,11 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	startHostPresenceNotifications(cfg, db, cl)
 	api.RegisterV1ResumableJobRoutes(rest, api.NewResumableJobsHandler(db, resumableRunner), rbac)
 	api.RegisterV1SecurityFindingsRoutes(rest, api.NewSecurityFindingsHandler(db), rbac)
-	api.RegisterV1AlertRoutes(rest, db, rbac)
+	alertsChanged := api.AlertsNotifier(notifyHub)
+	api.RegisterV1AlertRoutes(rest, db, rbac, alertsChanged)
+	alertEngine := alerts.NewEngine(db, log.L)
+	alertEngine.OnChange = alertsChanged
+	cl.elector.Add("alerts", alertEngine.Run)
 	api.RegisterV1ProjectSessionsRoutes(rest, sessionsH, rbac)
 	api.RegisterV1EnrollmentTokenRoutes(rest, enrollTokensH, rbac)
 	api.RegisterV1EnrollmentPresetRoutes(rest, enrollPresetsH, rbac)

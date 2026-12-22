@@ -3,9 +3,10 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "../fixtures/test";
 import { fillLogin, loginAsAdmin, loginAsMember } from "../fixtures/auth";
 import { ADMIN_PASSWORD, ADMIN_USERNAME, backendURL, baseURL } from "../fixtures/env";
+import { fakeAlerts } from "../fixtures/alerts";
 import { fakeFleet } from "../fixtures/fleet";
 
-// Navigation (#529): six tabs, their sub-tabs, old addresses, roles.
+// Navigation (#529): seven tabs, their sub-tabs, old addresses, roles.
 const P = "/projects/default";
 const main = (page: Page) => page.getByRole("navigation", { name: "Main" });
 
@@ -145,7 +146,7 @@ for (const role of ["viewer", "operator"] as const) {
     test(`a ${role} keeps the members and is not offered administration`, async ({ page }) => {
         await loginAsMember(page, role);
         await page.goto(`${P}/overview`);
-        await expect(main(page).getByRole("link")).toHaveText(["Overview", "Hosts", "Activity", "Security", "Inventory", "Settings"]);
+        await expect(main(page).getByRole("link")).toHaveText(["Overview", "Hosts", "Alerts", "Activity", "Security", "Inventory", "Settings"]);
         await main(page).getByRole("link", { name: "Settings" }).click();
         await expect(page.getByRole("navigation", { name: "Settings pages" }).getByRole("link")).toHaveText(["General", "Members"]);
         await page.getByRole("link", { name: "Members" }).click();
@@ -199,6 +200,7 @@ test.describe("on a phone", () => {
     test("every page fits and every tab is reachable", async ({ page }) => {
         test.setTimeout(120_000);
         await fakeFleet(page);
+        await fakeAlerts(page);
         await loginAsAdmin(page);
         for (const path of [
             "/overview",
@@ -206,6 +208,8 @@ test.describe("on a phone", () => {
             "/hosts/enrollment/approvals",
             "/hosts/enrollment/install",
             "/hosts/topology",
+            "/alerts",
+            "/alerts/rules",
             "/activity/sessions",
             "/security",
             "/inventory",

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/netip"
 	"slices"
 	"strings"
@@ -735,11 +736,15 @@ func (r *AuthEventRepo) CollectedSpan(ctx context.Context, hostID string, collec
 }
 
 // LoginAttempts returns the host's login attempts from one time to
-// another, both included, in the order they happened.
-func (r *AuthEventRepo) LoginAttempts(ctx context.Context, hostID string, fromUs, toUs int64) ([]LoginAttempt, error) {
+// another, both included, in the order they happened: the first limit of
+// them, or all when it is 0.
+func (r *AuthEventRepo) LoginAttempts(ctx context.Context, hostID string, fromUs, toUs int64, limit int) ([]LoginAttempt, error) {
+	if limit == 0 {
+		limit = math.MaxInt32
+	}
 	rows, err := r.db.QueryContext(ctx, `SELECT ts_us, remote_ip, kind = '`+AuthKindLogin+`',
 		CASE WHEN kind = '`+AuthKindLogin+`' AND name_private = 0 THEN username ELSE '' END, times`+loginAttempts+
-		` AND ts_us BETWEEN ? AND ? ORDER BY ts_us, id`, hostID, fromUs, toUs)
+		` AND ts_us BETWEEN ? AND ? ORDER BY ts_us, id LIMIT ?`, hostID, fromUs, toUs, limit)
 	if err != nil {
 		return nil, fmt.Errorf("host_auth_events: login attempts: %w", err)
 	}
