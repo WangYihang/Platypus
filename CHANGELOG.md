@@ -568,6 +568,23 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   longer holds SQLite's write lock while it counts the hosts that share a
   key.
 
+- (alerts) New findings about autostart and containers open alerts (#467),
+  under the existing rule *New security finding*. What is stored at the
+  upgrade is the baseline and opens none. They are collected once a day by
+  default, so such an alert can be a day late. After an incomplete
+  collection no finding counts as gone, except that a container runtime
+  which never answers does not hold back the findings of the others.
+
+- (alerts) Alerts can be sent to channels (#467): Slack, Feishu / Lark or a
+  webhook that gets JSON with an optional signature. Admins add them under
+  *Alerts → Channels* and choose them in rules; nothing is sent before
+  that. Messages name hosts, accounts, IP addresses and key fingerprints. A
+  message that does not arrive is tried 8 times over about 12 hours, and
+  the alert shows what became of it. That an alert is over is sent once it
+  has stayed so for 10 minutes. Internal addresses are refused unless the
+  server runs with the new `--alert-channel-allow`, and `HTTPS_PROXY` is not
+  used. See [alerts](docs/alerts.md#channels).
+
 - (ui, mcp) Connect an AI agent from the web UI (#550): *Account → AI
   agents → Connect an AI agent* asks for the client (Claude Code, Codex,
   Cursor, VS Code, the Claude app or another) and for what it may do,
@@ -782,7 +799,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   (`inventory:read`, paged) and `POST .../refresh` (`inventory:refresh`).
   MCP tools: `get_host_credential_files`, `list_host_credential_files`, and
   `refresh_host_credential_files` with `--mcp-allow-actions`. Activity:
-  `inventory.credential_files.view`, `.list`, `.refresh`. Migration 000081.
+  `inventory.credential_files.view`, `.list`, `.refresh`. New ones of high severity open alerts
+  under the rule *New security finding*. Migration 000083.
   **The collector `com.platypus.sys-credential-files-linux` becomes a
   mandatory system plugin**, installed on every Linux host without a
   confirmation. Its signed bundle is not in the server yet; until then the

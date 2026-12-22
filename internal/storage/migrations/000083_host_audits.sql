@@ -53,3 +53,17 @@ CREATE TRIGGER host_list_rev_audits_delete AFTER DELETE ON host_audits BEGIN
     INSERT INTO host_list_revs (project_id, rev) VALUES (old.project_id, 1)
     ON CONFLICT(project_id) DO UPDATE SET rev = rev + 1;
 END;
+
+-- Their findings are sources of alerts, as in 000082_alert_finding_kinds.sql.
+
+CREATE TRIGGER alert_source_audits_insert AFTER INSERT ON host_inventory_status
+WHEN new.kind IN ('credential_files', 'network_security') BEGIN
+    INSERT INTO alert_sources (host_id, source, project_id, rev) VALUES (new.host_id, new.kind, new.project_id, 1)
+    ON CONFLICT(host_id, source) DO UPDATE SET rev = rev + 1, project_id = excluded.project_id;
+END;
+
+CREATE TRIGGER alert_source_audits_update AFTER UPDATE ON host_inventory_status
+WHEN new.kind IN ('credential_files', 'network_security') BEGIN
+    INSERT INTO alert_sources (host_id, source, project_id, rev) VALUES (new.host_id, new.kind, new.project_id, 1)
+    ON CONFLICT(host_id, source) DO UPDATE SET rev = rev + 1, project_id = excluded.project_id;
+END;

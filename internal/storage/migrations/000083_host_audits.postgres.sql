@@ -1,4 +1,4 @@
--- PostgreSQL body of 000081_host_audits.sql (BIGINT columns, trigger
+-- PostgreSQL body of 000083_host_audits.sql (BIGINT columns, trigger
 -- function of the baseline); the tables are described there.
 
 ALTER TABLE inventory_policies ADD COLUMN collect_credential_files BIGINT NOT NULL DEFAULT 1;
@@ -37,3 +37,8 @@ CREATE TRIGGER host_list_rev_audits_update AFTER UPDATE ON host_audits
     FOR EACH ROW EXECUTE FUNCTION host_list_rev_bump();
 CREATE TRIGGER host_list_rev_audits_delete AFTER DELETE ON host_audits
     FOR EACH ROW EXECUTE FUNCTION host_list_rev_bump();
+
+CREATE TRIGGER alert_source_audits_insert AFTER INSERT ON host_inventory_status
+    FOR EACH ROW WHEN (NEW.kind IN ('credential_files', 'network_security')) EXECUTE FUNCTION alert_source_bump();
+CREATE TRIGGER alert_source_audits_update AFTER UPDATE ON host_inventory_status
+    FOR EACH ROW WHEN (NEW.kind IN ('credential_files', 'network_security')) EXECUTE FUNCTION alert_source_bump();

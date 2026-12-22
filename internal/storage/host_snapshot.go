@@ -185,6 +185,17 @@ func (s snapshotStore) get(ctx context.Context, hostID string) (*HostSnapshot, e
 	return &out, nil
 }
 
+// contentHash returns the content hash of the host's snapshot, or
+// ErrNotFound.
+func (s snapshotStore) contentHash(ctx context.Context, hostID string) (string, error) {
+	var hash string
+	err := s.db.QueryRowContext(ctx, `SELECT content_hash FROM `+s.table+` WHERE host_id = ?`, hostID).Scan(&hash) //nolint:gosec // G202: constant table name
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return hash, err
+}
+
 // InventoryTimes says when each kind of inventory of a host, by its
 // InventoryKind or HostList name, was last collected. A kind without
 // data is left out.

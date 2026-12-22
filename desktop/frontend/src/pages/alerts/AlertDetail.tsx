@@ -7,6 +7,7 @@ import type { Alert } from "@/lib/api";
 import { absoluteTimestamp, clockTime } from "@/lib/time";
 import { HOST_VIEWS } from "@/pages/host/views";
 
+import AlertDeliveries from "./AlertDeliveries";
 import { kindOf } from "./kinds";
 
 const at = (ms: number) => <span title={absoluteTimestamp(new Date(ms))}>{clockTime(ms)}</span>;
@@ -50,6 +51,7 @@ export default function AlertDetail({ alert: a, slug }: { alert: Alert; slug: st
                         : []),
                 ]}
             />
+            <AlertDeliveries alertID={a.id} />
             {view && (
                 <div>
                     <Button asChild size="sm" variant="outline">

@@ -30,7 +30,8 @@ behind REST and MCP. Only what differs from that page is written here.
   and behave as before.
 - **Permissions.** `inventory:read` and `inventory:refresh`. Nothing here is
   a secret value, so there is nothing to mask.
-- Findings open no alert, like those of autostart and containers.
+- New findings open alerts under the rule *New security finding*, like those of
+  autostart and containers (#467).
 
 ## Credential files
 

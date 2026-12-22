@@ -423,7 +423,8 @@ it does not.
 
 The findings are part of the *Security* findings by the same rules as
 those of the [SSH audit](#ssh-audit): only while the policy collects the
-kind automatically. They replace no check of the security scan. Evidence
+kind automatically, and a new one can open an
+[alert](alerts.md). They replace no check of the security scan. Evidence
 is places, never a command.
 
 | Route (`/api/v1/projects/{pid}/…`) | Permission |
@@ -777,8 +778,8 @@ schedule, on which the leader replica re-collects every connected host:
 
 | Setting (Admin → Settings → inventory) | Default | Collects |
 |---|---|---|
-| `inventory.schedule_interval_hours` | 24 | environment and command history; `0` turns the schedule off for **every** kind |
-| `inventory.access_interval_hours` | 1 | SSH audit and login events, which [alerts](alerts.md) are based on; `0` turns only these off |
+| `inventory.schedule_interval_hours` | 24 | environment, command history, autostart and containers; `0` turns the schedule off for **every** kind |
+| `inventory.access_interval_hours` | 1 | SSH audit and login events, which most [alerts](alerts.md) are based on; `0` turns only these off |
 
 The number of other hosts that have a key, in the findings, can be up to
 10 minutes old for a key that is on 100 hosts or more.

@@ -99,3 +99,49 @@ func saveAudit(
 func kindFindings(ctx context.Context, db *sql.DB, hostID, kind string) ([]*AuditFinding, error) {
 	return queryAuditFindings(ctx, db, "FROM host_inventory_findings f WHERE f.host_id = ? AND f.kind = ?", hostID, kind)
 }
+
+// findingStores says where the snapshots are of every kind in
+// host_inventory_findings. The triggers of alert_sources name the kinds
+// too: a new one needs a migration for them.
+var findingStores = map[string]snapshotStore{
+	InventoryKindAutostart:       {table: autostartTable},
+	InventoryKindContainers:      {table: containersTable},
+	InventoryKindCredentialFiles: auditStore(InventoryKindCredentialFiles),
+}
+
+// HasFindings says whether an inventory kind keeps its findings in
+// host_inventory_findings.
+func HasFindings(kind string) bool { return findingStores[kind].table != "" }
+
+// KindFindingsRepo reads the last collection of any kind that HasFindings.
+type KindFindingsRepo struct {
+	db   *sql.DB
+	kind string
+}
+
+func (db *DB) KindFindings(kind string) *KindFindingsRepo {
+	return &KindFindingsRepo{db: db.DB, kind: kind}
+}
+
+func (r *KindFindingsRepo) snapshots() snapshotStore {
+	store := findingStores[r.kind]
+	store.db = r.db
+	return store
+}
+
+// Get returns the host's snapshot, or ErrNotFound before the first
+// collection.
+func (r *KindFindingsRepo) Get(ctx context.Context, hostID string) (*HostSnapshot, error) {
+	return r.snapshots().get(ctx, hostID)
+}
+
+// ContentHash identifies the content of the host's snapshot, which its
+// findings follow from.
+func (r *KindFindingsRepo) ContentHash(ctx context.Context, hostID string) (string, error) {
+	return r.snapshots().contentHash(ctx, hostID)
+}
+
+// Findings returns the host's findings, most severe first.
+func (r *KindFindingsRepo) Findings(ctx context.Context, hostID string) ([]*AuditFinding, error) {
+	return kindFindings(ctx, r.db, hostID, r.kind)
+}

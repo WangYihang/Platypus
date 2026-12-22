@@ -32,8 +32,13 @@ var AuditItemKinds = []string{InventoryKindCredentialFiles}
 
 func (db *DB) HostAudits(kind string) *HostAuditsRepo { return &HostAuditsRepo{db: db.DB, kind: kind} }
 
+// auditStore is where the heads of kind are.
+func auditStore(kind string) snapshotStore { return snapshotStore{table: "host_audits", kind: kind} }
+
 func (r *HostAuditsRepo) store() snapshotStore {
-	return snapshotStore{db: r.db, table: "host_audits", kind: r.kind}
+	store := auditStore(r.kind)
+	store.db = r.db
+	return store
 }
 
 // Get returns the host's snapshot, or ErrNotFound before the first

@@ -22,11 +22,11 @@ describe("navigation", () => {
         const hidden = (role: string | Permission[]) =>
             [...allPages(PROJECT_NAV), ...allPages(GLOBAL_NAV)].filter((p) => !mayOpen(accessAs(role), p)).map((p) => p.label);
         const admins = ["Admin", "Users", "Access control", "Server settings", "Plugin publishers", "Server status"];
-        const settings = ["Install commands", "Enrollment tokens", "Data collection"];
+        const enroll = ["Install commands", "Enrollment tokens"];
         expect(hidden("admin")).toEqual([]);
-        expect(hidden("operator")).toEqual([...settings, ...admins]);
-        expect(hidden("viewer")).toEqual([...settings.slice(0, 2), "Tasks", settings[2], ...admins]);
-        expect(hidden(["hosts:enroll", "admin:users"])).toEqual(["Tasks", "Data collection", ...admins.slice(2)]);
+        expect(hidden("operator")).toEqual([...enroll, "Channels", "Data collection", ...admins]);
+        expect(hidden("viewer")).toEqual([...enroll, "Channels", "Tasks", "Data collection", ...admins]);
+        expect(hidden(["hosts:enroll", "admin:users"])).toEqual(["Channels", "Tasks", "Data collection", ...admins.slice(2)]);
     });
 
     it("finds the active tab and sub-tab", () => {

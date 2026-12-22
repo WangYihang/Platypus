@@ -9,8 +9,8 @@ import (
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
-// Migration 73 (#467) makes what is stored at the upgrade due for its
-// first evaluation, the baseline, and gives the alert permissions to the
+// The migrations alerts and alert_finding_kinds (#467) make what is stored at the upgrade due for its
+// first evaluation, the baseline, and the first gives the alert permissions to the
 // roles that hold all of the operator's or the admin's.
 func TestMigrationAlerts(t *testing.T) {
 	raw, err := sql.Open("sqlite", buildDSN(t.TempDir()+"/upgrade.db"))
@@ -32,7 +32,8 @@ func TestMigrationAlerts(t *testing.T) {
 		`INSERT INTO hosts (id, project_id, machine_id, fingerprint, fingerprint_fallback, hostname, os, first_seen_at, last_seen_at, agent_id) VALUES
 			('h1', 'p1', 'm', 'f', 0, 'web', 'linux', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'a1')`,
 		`INSERT INTO host_inventory_status (host_id, kind, project_id, last_attempt_unix, last_success_unix) VALUES
-			('h1', 'ssh_audit', 'p1', 5, 5), ('h1', 'auth_events', 'p1', 5, 0), ('h1', 'env', 'p1', 5, 5)`,
+			('h1', 'ssh_audit', 'p1', 5, 5), ('h1', 'auth_events', 'p1', 5, 0), ('h1', 'env', 'p1', 5, 5),
+			('h1', 'autostart', 'p1', 5, 5), ('h1', 'containers', 'p1', 5, 0)`,
 		`INSERT INTO roles (slug, name, is_builtin, is_global, is_project, created_at, updated_at) VALUES
 			('ops', 'Ops', 0, 0, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP), ('fewer', 'Fewer', 0, 0, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
 		`INSERT INTO role_permissions (role_slug, perm_slug) SELECT 'ops', perm_slug FROM role_permissions WHERE role_slug = 'operator'`,
@@ -47,8 +48,17 @@ func TestMigrationAlerts(t *testing.T) {
 	}
 
 	due, err := db.Alerts().PendingSources(ctx, nil, 10)
-	if err != nil || len(due) != 1 || due[0].Source != AlertSourceSSHAudit || due[0].HostID != "h1" {
-		t.Fatalf("due after the upgrade: %+v, %v; want the SSH audit alone", due, err)
+	if err != nil || len(due) != 2 || due[0].Source != InventoryKindAutostart || due[1].Source != AlertSourceSSHAudit || due[0].HostID != "h1" {
+		t.Fatalf("due after the upgrade: %+v, %v; want autostart and the SSH audit", due, err)
+	}
+	for kind := range findingStores {
+		if err := db.InventoryStatuses().Record(ctx, "h1", "p1", kind, InventoryTriggerManual, 9, "", nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	due, err = db.Alerts().PendingSources(ctx, nil, 10)
+	if want := len(findingStores) + 1; err != nil || len(due) != want {
+		t.Fatalf("due after a collection of every kind with findings: %+v, %v; want %d", due, err, want)
 	}
 	rows, err := raw.Query(`SELECT role_slug || ' ' || perm_slug FROM role_permissions WHERE perm_slug LIKE 'alerts:%' ORDER BY 1`)
 	if err != nil {

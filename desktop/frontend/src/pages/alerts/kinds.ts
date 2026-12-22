@@ -1,4 +1,4 @@
-import type { AlertKind, AlertRuleParams, Severity } from "@/lib/api";
+import type { AlertKind, AlertRuleParams, ChannelKind, Severity } from "@/lib/api";
 
 interface Kind {
     label: string;
@@ -34,7 +34,7 @@ export const ALERT_KINDS: Readonly<Record<AlertKind, Kind>> = {
         label: "New security finding",
         view: "security",
         when: (p) =>
-            `A security scan or the SSH audit finds a new problem of ${p.min_severity} severity${p.min_severity === "critical" ? "" : " or worse"}.`,
+            `A security scan, the SSH audit or the collection of autostart, containers or credential files finds a new kind of problem on a host, of ${p.min_severity} severity${p.min_severity === "critical" ? "" : " or worse"}.`,
         params: { min_severity: "high" },
         severity: "high",
     },
@@ -51,6 +51,27 @@ export const ALERT_KINDS: Readonly<Record<AlertKind, Kind>> = {
         when: (p) => `A host has not been seen for ${minutes(p.offline_min)}.`,
         params: { offline_min: 15 },
         severity: "medium",
+    },
+};
+
+interface ChannelKindInfo {
+    label: string;
+    urlHint: string;
+    /** What the signing key is; absent for a kind without one. */
+    signing?: string;
+}
+
+export const CHANNEL_KINDS: Record<ChannelKind, ChannelKindInfo> = {
+    slack: { label: "Slack", urlHint: "The incoming webhook URL of Slack, or of a service that takes Slack messages." },
+    feishu: {
+        label: "Feishu / Lark",
+        urlHint: "The webhook URL of a custom bot.",
+        signing: "Only for a bot with signature verification: its secret.",
+    },
+    json: {
+        label: "JSON",
+        urlHint: "Gets a POST with JSON.",
+        signing: "Optional. Lets the receiver check that a message is from this server.",
     },
 };
 
