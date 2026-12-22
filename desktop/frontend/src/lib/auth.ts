@@ -257,13 +257,23 @@ function findOrCreateProfile(url: string): ServerProfile {
     return addServer({ url: norm });
 }
 
-// InvalidCredentialsError is a login refused for its username or
-// password. Everywhere else a 401 means the session is gone.
+// InvalidCredentialsError is a login, first-admin setup or password
+// change refused for a credential typed into its form. Everywhere else
+// a 401 means the session is gone.
 export class InvalidCredentialsError extends Error {
-    constructor() {
-        super("Wrong username or password");
+    constructor(message: string) {
+        super(message);
         this.name = "InvalidCredentialsError";
     }
+}
+
+// refusedCredential handles a rejected request: an HTTP `status` answer
+// becomes an InvalidCredentialsError, any other error is passed on.
+function refusedCredential(status: number, message: string) {
+    return (err: unknown): never => {
+        if (err instanceof Error && err.message.startsWith(`${status}:`)) throw new InvalidCredentialsError(message);
+        throw err;
+    };
 }
 
 export interface LoginOpts {
@@ -282,10 +292,7 @@ export async function login(
     const resp = await postJSON<LoginResponse>(
         profile.url + "/api/v1/auth/login",
         { username, password },
-    ).catch((err: unknown) => {
-        if (err instanceof Error && err.message.startsWith("401:")) throw new InvalidCredentialsError();
-        throw err;
-    });
+    ).catch(refusedCredential(401, "Wrong username or password"));
     storeSession(profile, resp);
     setActiveServerId(profile.id);
     return profile;
@@ -304,7 +311,7 @@ export async function bootstrap(
     const resp = await postJSON<LoginResponse>(
         profile.url + "/api/v1/auth/bootstrap",
         { secret, username, password },
-    );
+    ).catch(refusedCredential(401, "Wrong bootstrap secret"));
     storeSession(profile, resp);
     setActiveServerId(profile.id);
     return profile;
@@ -360,7 +367,8 @@ export async function changePassword(
             new_password: newPassword,
             revoke_tokens: revokeTokens,
         }),
-    });
+        // 403, not 401: the session is fine, only the typed password is not.
+    }).catch(refusedCredential(403, "Current password is wrong"));
     // No local rotation needed — the caller's pst_ token is still
     // valid (the cascade kills only "other" sessions). Re-emit so
     // any UI subscribed to session changes refreshes.

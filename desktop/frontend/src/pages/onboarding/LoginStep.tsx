@@ -2,7 +2,7 @@ import { Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { palette, space } from "../../layout/theme";
-import WrongLogin from "@/components/WrongLogin";
+import FieldError from "@/components/FieldError";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -67,7 +67,7 @@ export default function LoginStep({
                     data-testid="onboarding-password"
                     aria-invalid={wrongLogin}
                 />
-                <WrongLogin show={wrongLogin} />
+                <FieldError show={wrongLogin} message={tc("errors.wrongCredentials")} />
             </Field>
             <div style={{ display: "flex", gap: space[2] }}>
                 <Button variant="outline" onClick={onBack}>

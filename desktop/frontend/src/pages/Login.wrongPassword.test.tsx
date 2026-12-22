@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 
 const toastError = vi.hoisted(() => vi.fn());
@@ -12,12 +13,16 @@ function answer(status: number, error: string) {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error }), { status })));
 }
 
-async function submit() {
+function renderLogin() {
     render(
         <MemoryRouter>
             <Login onLoggedIn={vi.fn()} initialURL="https://platypus.test" />
         </MemoryRouter>,
     );
+}
+
+async function submit() {
+    renderLogin();
     fireEvent.change(screen.getByLabelText("Username"), { target: { value: "admin" } });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "nope" } });
     fireEvent.click(screen.getByRole("button", { name: "Log in" }));
@@ -35,6 +40,19 @@ describe("<Login> refused", () => {
         await submit();
         expect(await screen.findByText("Wrong username or password")).toBeInTheDocument();
         expect(screen.getByLabelText("Password")).toHaveAttribute("aria-invalid", "true");
+        expect(toastError).not.toHaveBeenCalled();
+    });
+
+    it("says inline that the server secret is wrong (#531)", async () => {
+        answer(401, "invalid secret");
+        const user = userEvent.setup();
+        renderLogin();
+        await user.click(screen.getByRole("tab", { name: "Bootstrap admin" }));
+        await user.type(screen.getByLabelText("Server secret"), "nope");
+        await user.type(screen.getByLabelText("Admin password"), "admin12345");
+        await user.click(screen.getByRole("button", { name: /create admin/i }));
+        expect(await screen.findByText("Wrong server secret")).toBeInTheDocument();
+        expect(screen.getByLabelText("Server secret")).toHaveAttribute("aria-invalid", "true");
         expect(toastError).not.toHaveBeenCalled();
     });
 

@@ -60,6 +60,7 @@ export default function Onboarding() {
     const [password, setPassword] = useState("");
     const [wrongLogin, setWrongLogin] = useState(false);
     const [secret, setSecret] = useState("");
+    const [wrongSecret, setWrongSecret] = useState(false);
     const [bootstrapUsername, setBootstrapUsername] = useState("admin");
     const [bootstrapPassword, setBootstrapPassword] = useState("");
     const [busy, setBusy] = useState(false);
@@ -76,7 +77,9 @@ export default function Onboarding() {
         setFailedProbe(null);
         setUsername("");
         setPassword("");
+        setWrongLogin(false);
         setSecret("");
+        setWrongSecret(false);
         setBootstrapPassword("");
     });
 
@@ -126,13 +129,15 @@ export default function Onboarding() {
 
     async function doBootstrap() {
         setBusy(true);
+        setWrongSecret(false);
         const profile = addServer({ name: displayName, url });
         try {
             await bootstrap(profile, secret, bootstrapUsername, bootstrapPassword);
             showAdminCreatedToast();
             void navigate("/projects", { replace: true });
         } catch (err) {
-            toast.error(`bootstrap: ${humanizeError(err)}`);
+            if (err instanceof InvalidCredentialsError) setWrongSecret(true);
+            else toast.error(`bootstrap: ${humanizeError(err)}`);
             forgetAndRemoveServer(profile.id);
         } finally {
             setBusy(false);
@@ -184,6 +189,7 @@ export default function Onboarding() {
                         username={bootstrapUsername}
                         password={bootstrapPassword}
                         busy={busy}
+                        wrongSecret={wrongSecret}
                         onSecret={setSecret}
                         onUsername={setBootstrapUsername}
                         onPassword={setBootstrapPassword}

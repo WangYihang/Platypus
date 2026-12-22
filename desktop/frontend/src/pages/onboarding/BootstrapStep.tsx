@@ -3,6 +3,7 @@ import { Trans, useTranslation } from "react-i18next";
 
 import CopyButton from "../../components/CopyButton";
 import { palette, radius, space } from "../../layout/theme";
+import FieldError from "@/components/FieldError";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -20,6 +21,8 @@ interface Props {
     username: string;
     password: string;
     busy: boolean;
+    /** The last attempt was refused for its server secret. */
+    wrongSecret: boolean;
     onSecret: (v: string) => void;
     onUsername: (v: string) => void;
     onPassword: (v: string) => void;
@@ -33,6 +36,7 @@ export default function BootstrapStep({
     username,
     password,
     busy,
+    wrongSecret,
     onSecret,
     onUsername,
     onPassword,
@@ -105,7 +109,9 @@ export default function BootstrapStep({
                     value={secret}
                     onChange={(e) => onSecret(e.target.value)}
                     data-testid="onboarding-secret"
+                    aria-invalid={wrongSecret}
                 />
+                <FieldError show={wrongSecret} message={tc("errors.wrongBootstrapSecret")} />
             </Field>
             <Field label={t("bootstrap.adminUsername")}>
                 <Input

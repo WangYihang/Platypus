@@ -14,7 +14,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog";
-import WrongLogin from "@/components/WrongLogin";
+import FieldError from "@/components/FieldError";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -70,6 +70,7 @@ export default function AddServerDialog({ open, onOpenChange, onAdded }: Props) 
 
     // Bootstrap
     const [secret, setSecret] = useState("");
+    const [wrongSecret, setWrongSecret] = useState(false);
     const [bootstrapUsername, setBootstrapUsername] = useState("admin");
     const [bootstrapPassword, setBootstrapPassword] = useState("");
 
@@ -83,6 +84,7 @@ export default function AddServerDialog({ open, onOpenChange, onAdded }: Props) 
         setPassword("");
         setWrongLogin(false);
         setSecret("");
+        setWrongSecret(false);
         setBootstrapPassword("");
         setBootstrapUsername("admin");
     });
@@ -132,6 +134,7 @@ export default function AddServerDialog({ open, onOpenChange, onAdded }: Props) 
 
     async function doBootstrap() {
         setBusy(true);
+        setWrongSecret(false);
         const profile = addServer({ name: displayName, url });
         try {
             await bootstrap(profile, secret, bootstrapUsername, bootstrapPassword);
@@ -140,7 +143,8 @@ export default function AddServerDialog({ open, onOpenChange, onAdded }: Props) 
             showAdminCreatedToast();
             onOpenChange(false);
         } catch (err) {
-            toast.error(`bootstrap: ${humanizeError(err)}`);
+            if (err instanceof InvalidCredentialsError) setWrongSecret(true);
+            else toast.error(`bootstrap: ${humanizeError(err)}`);
             forgetAndRemoveServer(profile.id);
         } finally {
             setBusy(false);
@@ -232,7 +236,7 @@ export default function AddServerDialog({ open, onOpenChange, onAdded }: Props) 
                                 onChange={(e) => setPassword(e.target.value)}
                                 aria-invalid={wrongLogin}
                             />
-                            <WrongLogin show={wrongLogin} />
+                            <FieldError show={wrongLogin} message={tc("errors.wrongCredentials")} />
                         </Field>
                     </div>
                 )}
@@ -245,7 +249,9 @@ export default function AddServerDialog({ open, onOpenChange, onAdded }: Props) 
                                 type="password"
                                 value={secret}
                                 onChange={(e) => setSecret(e.target.value)}
+                                aria-invalid={wrongSecret}
                             />
+                            <FieldError show={wrongSecret} message={tc("errors.wrongBootstrapSecret")} />
                         </Field>
                         <Field label={to("bootstrap.adminUsername")}>
                             <Input

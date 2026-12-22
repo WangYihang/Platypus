@@ -101,8 +101,12 @@ func TestChangePassword_WrongOldPassword(t *testing.T) {
 	r, db, _, u, _ := passwordTestSetup(t)
 	tok := mintSessionFor(t, db, u)
 	w := passwordReq(r, tok, "not-the-old-one", "new-secure-one")
-	if w.Code != http.StatusUnauthorized {
-		t.Fatalf("wrong-old status=%d; want 401", w.Code)
+	// Not 401: clients drop the session on one (#531).
+	if w.Code != http.StatusForbidden || w.Body.String() != `{"error":"current password is incorrect"}` {
+		t.Fatalf("wrong-old = %d %s; want 403 current password is incorrect", w.Code, w.Body.String())
+	}
+	if w := passwordReq(r, tok, "not-the-old-one", "new-secure-one"); w.Code != http.StatusForbidden {
+		t.Fatalf("second attempt = %d; want 403: the session must survive", w.Code)
 	}
 }
 

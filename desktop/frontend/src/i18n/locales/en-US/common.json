@@ -21,6 +21,8 @@
         "required": "Required",
         "minChars": "Min {{count}} chars",
         "invalidUrl": "Must be a valid URL",
-        "wrongCredentials": "Wrong username or password"
+        "wrongCredentials": "Wrong username or password",
+        "wrongCurrentPassword": "Current password is wrong",
+        "wrongBootstrapSecret": "Wrong server secret"
     }
 }

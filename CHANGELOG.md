@@ -240,6 +240,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   already exists without a CA gets one, owned by the `system` user,
   with its first enrollment. (#523)
 
+- (auth) A wrong current password on Account > Change password no longer
+  signs you out: `PATCH /api/v1/auth/password` answers it with 403
+  `current password is incorrect` (was 401 `invalid credentials`, which
+  clients read as a lost session) and the form says so under the field.
+  A wrong server secret when creating the first admin is reported under
+  its field too, instead of "Session expired". (#531)
+
 - (ui) Opening a host's page no longer opens a terminal by itself. A
   terminal is a real shell on the host, recorded and audited, so it now
   opens only from a button, a menu or the command palette. An open

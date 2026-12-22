@@ -1,4 +1,5 @@
 import { Loader2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useForm } from "react-hook-form";
@@ -10,7 +11,7 @@ import DataList from "../components/DataList";
 import Mono from "../components/Mono";
 import PageShell from "../components/PageShell";
 import { palette, space } from "../layout/theme";
-import { changePassword, getSessionUser } from "../lib/auth";
+import { changePassword, getSessionUser, InvalidCredentialsError } from "../lib/auth";
 import { humanizeError } from "../lib/humanizeError";
 
 import { Button } from "@/components/ui/button";
@@ -53,6 +54,7 @@ type PasswordFormValues = z.infer<typeof passwordSchema>;
 export default function Account() {
     const user = getSessionUser();
     const navigate = useNavigate();
+    const { t: tc } = useTranslation("common");
 
     const pwForm = useForm<PasswordFormValues>({
         resolver: zodResolver(passwordSchema),
@@ -70,6 +72,10 @@ export default function Account() {
             toast.success("Password updated — please log in again");
             void navigate("/login", { replace: true });
         } catch (e) {
+            if (e instanceof InvalidCredentialsError) {
+                pwForm.setError("old_password", { message: tc("errors.wrongCurrentPassword") });
+                return;
+            }
             toast.error(`change password: ${humanizeError(e)}`);
         }
     }

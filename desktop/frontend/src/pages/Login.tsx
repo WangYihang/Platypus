@@ -108,6 +108,10 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
             showAdminCreatedToast();
             onLoggedIn();
         } catch (err) {
+            if (err instanceof InvalidCredentialsError) {
+                bootstrapForm.setError("secret", { message: tc("errors.wrongBootstrapSecret") });
+                return;
+            }
             toast.error(`bootstrap: ${humanizeError(err)}`);
         } finally {
             setBusy(false);

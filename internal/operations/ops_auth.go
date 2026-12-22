@@ -295,7 +295,9 @@ func (s *Service) changePassword(ctx context.Context, c *Call, req *ChangePasswo
 	c.setTarget("user", c.Caller.UserID, c.Caller.Username)
 	u, err := s.db.Users().GetByID(ctx, c.Caller.UserID)
 	if err != nil || !user.VerifyPassword(u.PasswordHash, req.OldPassword) {
-		return nil, errInvalidCredentials()
+		// Not KindUnauthenticated: the caller is signed in, and clients
+		// read a 401 as a lost session.
+		return nil, Errorf(KindForbidden, "current password is incorrect")
 	}
 	hashed, err := user.HashPassword(req.NewPassword)
 	if err != nil {

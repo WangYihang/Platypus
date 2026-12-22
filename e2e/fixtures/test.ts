@@ -42,14 +42,17 @@ function formatMsg(msg: ConsoleMessage): Capture {
     };
 }
 
-// Chromium also logs the 401 a login with a wrong password gets. Only
-// that route: a 401 anywhere else is a lost session.
-function isRefusedLogin(m: Capture): boolean {
-    return /status of 401/.test(m.text) && !!m.location?.endsWith("/api/v1/auth/login");
+// Chromium also logs the answers to a wrong password or secret. Only
+// these routes: a 401 anywhere else is a lost session.
+function isRefusedCredential(m: Capture): boolean {
+    return (
+        (/status of 401/.test(m.text) && /\/api\/v1\/auth\/(login|bootstrap)$/.test(m.location ?? "")) ||
+        (/status of 403/.test(m.text) && !!m.location?.endsWith("/api/v1/auth/password"))
+    );
 }
 
 function isIgnored(m: Capture): boolean {
-    return isRefusedLogin(m) || IGNORE_PATTERNS.some((re) => re.test(m.text));
+    return isRefusedCredential(m) || IGNORE_PATTERNS.some((re) => re.test(m.text));
 }
 
 export const test = base.extend<{ quietConsole: void }>({

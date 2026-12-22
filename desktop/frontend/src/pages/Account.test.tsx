@@ -12,6 +12,7 @@ vi.mock("../lib/auth", () => ({
         role: "admin" as const,
     }),
     changePassword: vi.fn().mockResolvedValue(undefined),
+    InvalidCredentialsError: class extends Error {},
 }));
 
 const listAccountPATs = vi.fn().mockResolvedValue([]);

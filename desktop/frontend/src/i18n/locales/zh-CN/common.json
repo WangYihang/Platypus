@@ -21,6 +21,8 @@
         "required": "必填",
         "minChars": "至少 {{count}} 个字符",
         "invalidUrl": "请输入合法的 URL",
-        "wrongCredentials": "用户名或密码错误"
+        "wrongCredentials": "用户名或密码错误",
+        "wrongCurrentPassword": "当前密码错误",
+        "wrongBootstrapSecret": "服务器密钥错误"
     }
 }
