@@ -7,6 +7,16 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Breaking changes
 
+- (agent) One agent per data directory. Two agents with one identity cut
+  each other's link for ever, so terminals closed a few seconds after
+  opening. **A second agent started with the same data directory now exits
+  with code 1** and names the running one, also when that is an older agent
+  (Linux). Running the install command on a host with a running agent
+  therefore changes nothing: stop the agent first to replace it by hand or
+  to move it to another server. An agent whose certificate expired can
+  still be recovered with an install command alone. See
+  [one agent per data directory](docs/agent-link.md#one-agent-per-data-directory).
+
 - (ui) The host list is one table (#530); the card view and its
   preference are gone. It searches, filters (status, tags, OS, agent
   version, machine type) and sorts on the server, keeps all of that in
@@ -280,6 +290,16 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   interface.
 
 ### Fixed
+
+- (terminal) A terminal that loses its host says why in a message, instead
+  of its tab just vanishing: the connection was lost (close code 4003,
+  `link_lost`), or the agent connected again and replaced it (4002,
+  `agent_reconnected`). When two agents with one identity keep doing that (a
+  copied machine, say), the host's page warns, `GET .../hosts/:hid` has
+  `duplicate_agent`, and the server logs `link.duplicate_agent` with both
+  addresses, at most every ten minutes. `link.displaced` and its metric now
+  also count links replaced from another replica. See
+  [when a terminal closes by itself](docs/terminal.md#when-a-terminal-closes-by-itself).
 
 - (server) IP locations are right again. With newer ip2region databases
   every field was shown one place off: the city as the province, the ISP

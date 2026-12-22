@@ -19,7 +19,7 @@ import { useSeamDrag } from "@/lib/useSeamDrag";
 import Terminal from "@/pages/Terminal";
 
 import NewTerminalButton from "./NewTerminalButton";
-import { reportShellFailure } from "./reportShellFailure";
+import { reportTerminalEnd } from "./reportTerminalEnd";
 import { type ShellEntry, useTerminals, whyNoTerminal } from "./terminals";
 
 // Below this an open terminal has fewer rows than the shell is told (see
@@ -306,9 +306,9 @@ function DockTabs({
                             onShellStarted={(shell) => setStartedShell(s.id, shell)}
                             onClose={(reason) => {
                                 // The tab closes with the session, taking the
-                                // terminal's last line with it; a shell that
-                                // never started says why in a toast.
-                                reportShellFailure(reason, s);
+                                // terminal's last line with it; a toast says
+                                // why when nobody asked for it.
+                                reportTerminalEnd(reason, s);
                                 closeShell(s.id);
                             }}
                         />

@@ -4480,6 +4480,12 @@ definitions:
         type: string
       current_user:
         type: string
+      duplicate_agent:
+        description: |-
+          DuplicateAgent: two running agents share this host's identity (started
+          twice, or a copied data directory) and have kept cutting each other's
+          link in the last minutes. Single host only, not in the list.
+        type: boolean
       egress_ip:
         type: string
       egress_ip_info:
