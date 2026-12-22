@@ -1,0 +1,147 @@
+package alerts
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/WangYihang/Platypus/internal/storage"
+)
+
+// oomQuiet is how long after the last kill an alert about it ends. A kill
+// the server hears of later than that opens none.
+const oomQuiet = 24 * time.Hour
+
+// oomBaseline is the baseline of the kills.
+type oomBaseline struct {
+	// Seen are the ids of the kills within oomQuiet that were looked at.
+	Seen []string `json:"seen"`
+}
+
+func (e *Engine) oomKills(ctx context.Context, in *input, base *oomBaseline, out *storage.AlertChanges) error {
+	// What a new host came with is not new.
+	from := in.now.Add(-oomQuiet)
+	if in.host.FirstSeenAt.After(from) {
+		from = in.host.FirstSeenAt
+	}
+	byHost, err := e.db.OomKills().Since(ctx, []string{in.host.ID}, from)
+	if err != nil {
+		return err
+	}
+	var fresh []storage.OomKill
+	seen := []string{}
+	for _, k := range byHost[in.host.ID] {
+		seen = append(seen, k.ID)
+		if !slices.Contains(base.Seen, k.ID) {
+			fresh = append(fresh, k)
+		}
+	}
+	base.Seen = seen
+	for _, r := range in.of(storage.AlertOomKill) {
+		out.Raise = append(out.Raise, in.outOfMemory(r, fresh)...)
+	}
+	return nil
+}
+
+// outOfMemory are the alerts about kills, which are in the order of time:
+// one for each subject.
+func (in *input) outOfMemory(r rule, kills []storage.OomKill) []storage.AlertRaise {
+	last, count := map[string]storage.OomKill{}, map[string]int64{}
+	var keys []string
+	for _, k := range kills {
+		if k.At.UnixMilli() < r.ActiveFrom {
+			continue
+		}
+		key := oomSubject(k)
+		if count[key] == 0 {
+			keys = append(keys, key)
+		}
+		last[key] = k
+		count[key] += max(k.Kills, 1)
+	}
+	var out []storage.AlertRaise
+	for _, key := range keys {
+		title, detail := oomText(last[key])
+		if n := count[key]; n > 1 && last[key].Process != "" {
+			detail += fmt.Sprintf(" It is the last of %d.", n)
+		}
+		a := in.raise(r, key, r.Severity, title, detail)
+		a.Count = count[key]
+		out = append(out, a)
+	}
+	return out
+}
+
+// oomSubject is what an alert is about: a service, or a program in a
+// container. Kubernetes restarts a program in a new container, and that
+// must not be a new alert each time.
+func oomSubject(k storage.OomKill) string {
+	if k.Container {
+		return "container " + k.Process
+	}
+	return k.Service
+}
+
+func oomText(k storage.OomKill) (title, detail string) {
+	if k.Process == "" {
+		return "Processes were ended for lack of memory", "The agent may not read the kernel's log, which has their names. Seen at " + utc(k.At) + "."
+	}
+	title = k.Process + " was ended for lack of memory"
+	if k.Service != "" {
+		title = k.Process + " ran out of memory in " + oomPlace(k)
+	}
+	cause := "The host was out of memory."
+	if k.ServiceLimit {
+		cause = "It was at the memory limit of the " + strings.Fields(oomPlace(k))[0] + "."
+	}
+	return title, fmt.Sprintf("The kernel ended it at %s, when it used %d MB. %s", utc(k.At), k.MemoryBytes>>20, cause)
+}
+
+func oomPlace(k storage.OomKill) string {
+	if k.Container {
+		return "container " + k.Service
+	}
+	return "service " + k.Service
+}
+
+// oomOver resolves the alerts of r after a day without another kill.
+func (e *Engine) oomOver(ctx context.Context, r rule) error {
+	now := e.now()
+	quiet, err := e.db.Alerts().QuietSubjects(ctx, r.ID, now.Add(-oomQuiet))
+	if err != nil {
+		return err
+	}
+	var changes storage.AlertChanges
+	for _, s := range quiet {
+		changes.Resolve = append(changes.Resolve, storage.AlertResolve{RuleID: r.ID, Subject: s, Reason: "Not again for 24 hours."})
+	}
+	return e.noteChange(r.ProjectID, changes, e.db.Alerts().Apply(ctx, changes, now))
+}
+
+// previewOom counts each service once, however often it ran out.
+func previewOom(ctx context.Context, db *storage.DB, r rule, now time.Time, out *Preview) error {
+	from := now.Add(-previewSpan)
+	out.FromMs = from.UnixMilli()
+	r.AlertRule = &storage.AlertRule{Severity: r.Severity, ProjectID: r.ProjectID, Scope: r.Scope} // since ever
+	for after := ""; ; {
+		hosts, err := db.Alerts().ScopeHosts(ctx, r.ProjectID, r.Scope, after, batch)
+		if err != nil || len(hosts) == 0 {
+			return err
+		}
+		ids := make([]string, len(hosts))
+		for i, h := range hosts {
+			ids[i] = h.ID
+		}
+		kills, err := db.OomKills().Since(ctx, ids, from)
+		if err != nil {
+			return err
+		}
+		for _, h := range hosts {
+			in := &input{host: &storage.Host{ID: h.ID, Hostname: h.Name}, now: now}
+			out.add(in.outOfMemory(r, kills[h.ID])...)
+		}
+		after = hosts[len(hosts)-1].ID
+	}
+}

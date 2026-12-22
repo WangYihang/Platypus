@@ -55,7 +55,7 @@ func alertFixture(t *testing.T) (*fixture, map[string]string) {
 func TestAlertPermissions(t *testing.T) {
 	f, ids := alertFixture(t)
 	ctx := context.Background()
-	viewer := []string{storage.AlertFindingNew, storage.AlertHostHealth, storage.AlertHostOffline, storage.AlertSSHKeyAdded, storage.AlertUsageHigh}
+	viewer := []string{storage.AlertFindingNew, storage.AlertHostHealth, storage.AlertHostOffline, storage.AlertOomKill, storage.AlertSSHKeyAdded, storage.AlertUsageHigh}
 	all := append([]string{storage.AlertLoginAfterFailures, storage.AlertLoginFailures}, viewer...)
 	slices.Sort(all)
 	for name, want := range map[string][]string{"viewer": viewer, "operator": all, "admin": all, "global-admin": all} {
@@ -138,8 +138,8 @@ func TestAcknowledgeAlerts(t *testing.T) {
 		t.Fatalf("acknowledged alert: %+v, %v", a, err)
 	}
 	page, err := f.svc.ListAlerts.Do(ctx, op, &ListAlertsRequest{Project: "A", State: "open", Severity: "critical,medium"})
-	if err != nil || len(page.Alerts) != 4 {
-		t.Fatalf("filtered: %d alerts, %v; want 4", len(page.Alerts), err)
+	if err != nil || len(page.Alerts) != 5 {
+		t.Fatalf("filtered: %d alerts, %v; want 5", len(page.Alerts), err)
 	}
 	for _, bad := range []ListAlertsRequest{{State: "closed"}, {Severity: "red"}, {Kind: "x"}, {ListPage: ListPage{Cursor: "x"}}} {
 		bad.Project = "A"
@@ -267,7 +267,7 @@ func TestOwnAlertRules(t *testing.T) {
 		t.Fatalf("renamed %+v, %v", v, err)
 	}
 	page, err := f.svc.ListAlertRules.Do(ctx, admin, &ListAlertRulesRequest{Project: "A"})
-	if err != nil || len(page.Rules) != 8 || page.Rules[7].ID != own.ID {
+	if err != nil || len(page.Rules) != 9 || page.Rules[8].ID != own.ID {
 		t.Fatalf("rules %+v, %v", page, err)
 	}
 	remove := func(project, id string) error {

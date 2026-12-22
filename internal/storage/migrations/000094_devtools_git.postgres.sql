@@ -1,4 +1,4 @@
--- PostgreSQL body of 000093_devtools_git.sql (BIGINT columns, trigger
+-- PostgreSQL body of 000094_devtools_git.sql (BIGINT columns, trigger
 -- function of the baseline).
 
 ALTER TABLE inventory_policies ADD COLUMN collect_developer_tools BIGINT NOT NULL DEFAULT 1;

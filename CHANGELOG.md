@@ -644,6 +644,20 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (alerts) A new kind of rule, *Out of memory* (`oom_kill`), opens an
+  alert when the kernel of a Linux host ends a process for lack of memory
+  (#450). **It is on by default**: turn it off under *Alerts → Rules* if you
+  do not want it. *High usage* can also watch how much of the time a host
+  waits for memory (`memory_pressure`). Both need an updated agent.
+  Migration 000093. See [alerts](docs/alerts.md#rules).
+- (hosts) *Usage* of a Linux host also shows what it waits for (#450): the
+  share of the time in which something waited for CPU, memory or disk, the
+  services that used most in a busy minute, and the processes the kernel
+  ended for lack of memory, with their container or service. See
+  [usage](docs/hosts.md#usage). The metrics route and the MCP tool
+  `host_metrics` return it. It needs an updated agent, and one that runs as
+  root to name the ended processes; only fields of those records leave the
+  host. This adds about 0.1 GB for 1,000 hosts in 7 days.
 - (inventory) Hardware: what a Linux host is made of, its kernel modules, and
   whether hardware and kernel are in order (#449). The new plugin
   `sys-hardware-linux` starts no program; it reads the processor with its
@@ -684,15 +698,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
     `.../git-repositories`, each with `/items` (`inventory:read`, paged) and
     `POST .../refresh` (`inventory:refresh`); MCP tools
     `get_`, `list_` and `refresh_host_developer_tools` and
-    `_host_git_repositories`. Migration 000093.
-- (hosts) *Usage* of a Linux host also shows what it waits for (#450): the
-  share of the time in which something waited for CPU, memory or disk, the
-  services that used most in a busy minute, and the processes the kernel
-  ended for lack of memory, with their container or service. See
-  [usage](docs/hosts.md#usage). The metrics route and the MCP tool
-  `host_metrics` return it. It needs an updated agent, and one that runs as
-  root to name the ended processes; only fields of those records leave the
-  host. This adds about 0.1 GB for 1,000 hosts in 7 days.
+    `_host_git_repositories`. Migration 000094.
 - (inventory) Network security: what can be reached on a Linux host, what
   filters it, who answers its DNS questions, and its TLS certificates
   (#477). You see which services other hosts may reach although they often

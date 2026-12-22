@@ -68,6 +68,7 @@ are.
 | `host_offline` | An approved host has not been seen for T minutes | T (15) | medium | no |
 | `usage_high` (#553, later) | A disk, the memory or the CPU of a host is at P % or more for T minutes | metric (disk), P (90), T (15) | medium | no |
 | `host_health` | `finding_new` for the findings about health (kind `hardware`), which that rule leaves out | S (high) | the finding's | no |
+| `oom_kill` (#450, later) | The kernel of a host ends a process for lack of memory | none | medium | **yes** |
 
 - **Why three are off.** A host with SSH open to the internet sees failed
   logins all day, so `login_failures` would always be open there. Laptops

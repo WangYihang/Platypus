@@ -76,7 +76,7 @@ test("a rule on usage is added, previewed, changed and deleted; its alert opens 
     await dialog.getByRole("combobox", { name: "Watch for" }).click();
     await page.getByRole("option", { name: "High usage" }).click();
     await dialog.getByLabel("Name").fill("Any disk in use");
-    await dialog.getByLabel("Used, at least %").fill("5");
+    await dialog.getByLabel("At least %").fill("5");
     await dialog.getByLabel("For minutes").fill("1");
     await expect(dialog.getByText("A disk of a host is 5% used or more for a minute. The alert ends below 3%.")).toBeVisible();
     await dialog.getByRole("button", { name: "Preview on stored data" }).click();
@@ -95,7 +95,7 @@ test("a rule on usage is added, previewed, changed and deleted; its alert opens 
 
     // The disk of the machine running this cannot be emptied: the limit moves.
     await page.getByRole("button", { name: "Edit Any disk in use" }).click();
-    await dialog.getByLabel("Used, at least %").fill("100");
+    await dialog.getByLabel("At least %").fill("100");
     await dialog.getByRole("button", { name: "Save" }).click();
     await expect(dialog).toHaveCount(0);
     await expect(page.getByText("A disk of a host is 100% used or more for a minute.")).toBeVisible();

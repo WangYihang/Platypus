@@ -13,7 +13,8 @@ export type AlertKind =
     | "login_failures"
     | "host_offline"
     | "usage_high"
-    | "host_health";
+    | "host_health"
+    | "oom_kill";
 
 export type AlertState = "open" | "acknowledged" | "resolved";
 
@@ -73,7 +74,7 @@ export interface AlertRuleParams {
     window_min?: number;
     min_severity?: Severity;
     offline_min?: number;
-    metric?: "disk" | "memory" | "cpu";
+    metric?: "disk" | "memory" | "cpu" | "memory_pressure";
     limit_percent?: number;
     high_min?: number;
 }
