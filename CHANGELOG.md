@@ -568,6 +568,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (ui) Transfers show their current speed and the time left in the drawer, on
+  the transfers page and in the detail. A transfer without bytes for
+  8 seconds reads "Stalled", and one of unknown size shows its speed only.
+  (#564)
+- (server) The progress of a slow download no longer jumps ahead by
+  megabytes and then stands still (servers on Linux). (#564)
 - (website) A registry for plugins that other people submit, with a check of
   checksum, signature and permissions for each pull request
   ([guide](docs/plugins/PUBLISHING.md)). It is empty, and submissions are not
