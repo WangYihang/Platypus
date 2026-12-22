@@ -2,7 +2,7 @@
 // ip2region databases name (see internal/ipinfo).
 //
 // The table in places.tsv.gz is built by ./gen from GeoNames
-// (https://www.geonames.org, CC BY 4.0); see docs/third-party.md.
+// (https://www.geonames.org, CC BY 4.0); see THIRD_PARTY_NOTICES.md.
 package geoplace
 
 import (

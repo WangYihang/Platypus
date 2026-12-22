@@ -2,7 +2,7 @@ import land from "./land.json";
 import { flat, radians } from "./projection";
 
 // The land is a grid of dots, not an outline: it stays light to draw while
-// the globe turns, and shows no borders. See docs/third-party.md.
+// the globe turns, and shows no borders. See THIRD_PARTY_NOTICES.md.
 
 /** Dots of one parallel, with what a projector needs of them. */
 export interface Row {

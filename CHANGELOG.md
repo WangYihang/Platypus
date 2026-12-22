@@ -452,6 +452,26 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (ui) The host list shows each host's public IP with its place and ISP:
+  what the agent found out for itself, else the address its link comes
+  from, never a private one. *Primary IP* is now off until chosen under
+  **Columns**; what you chose before stays. Host page, sessions,
+  approvals and notifications write place and ISP the same way, and the
+  `.PublicAddress` of a notification template is empty where a host has
+  only a private address. See [hosts](docs/hosts.md#searching-filtering-and-sorting).
+
+- (ui) An icon of the operating system stands before its name, in the host
+  list, on the host page, for hosts waiting for approval and in the
+  topology. A Mac reads **macOS**, not Darwin. The marks and their
+  licences are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+- (ui, api, mcp) The host list and the host page show each online host's
+  latency, the round trip between the server and the agent (`latency_ms`).
+  The server pings the agents on the links they have, with the heartbeat
+  every 20 seconds; agents need no upgrade. The list is at most about two
+  minutes behind. Migration 000077 adds the column `hosts.latency_ms`.
+  See [latency](docs/hosts.md#latency).
+
 - (ui) *Topology* is no longer a sub-tab of *Hosts* but the other view of
   the host list: **List | Topology** at the start of its toolbar. Its
   address, `/hosts/topology`, and the command palette entry stay, and the

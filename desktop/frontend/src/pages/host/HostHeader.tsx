@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
 import CopyButton from "@/components/CopyButton";
+import OsName from "@/components/OsName";
 import RelativeTime from "@/components/RelativeTime";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,8 +26,8 @@ import { hostState } from "@/lib/time";
 import { ShellPickerButton } from "@/terminal/ShellMenu";
 import { useTerminals, whyNoTerminal } from "@/terminal/terminals";
 
+import { latencyText } from "./format";
 import HostTags from "./HostTags";
-import { osName } from "./format";
 
 interface Props {
     host: Host;
@@ -41,6 +42,7 @@ interface Props {
 export default function HostHeader({ host, role, live, refreshing, onRefresh }: Props) {
     const state = hostState(host);
     const pending = host.approval_status === "pending";
+    const latency = latencyText(host);
     return (
         <div className="flex flex-wrap items-start justify-between gap-4" data-testid="host-header">
             <div className="min-w-0">
@@ -49,6 +51,12 @@ export default function HostHeader({ host, role, live, refreshing, onRefresh }: 
                     <Badge tone={state.tone} dot className="gap-2 text-sm font-normal">
                         {state.label}
                     </Badge>
+                    {latency && (
+                        <span className="text-sm text-text-secondary" title="Round trip between the server and the agent">
+                            <span className="sr-only">Latency </span>
+                            {latency}
+                        </span>
+                    )}
                     {host.approval_status === "rejected" && <Badge tone="danger">Rejected</Badge>}
                     {host.fingerprint_fallback && (
                         <Badge tone="warning" title="The agent did not report a stable machine ID, so another host could be taken for this one">
@@ -57,7 +65,7 @@ export default function HostHeader({ host, role, live, refreshing, onRefresh }: 
                     )}
                 </div>
                 <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-text-secondary">
-                    <span>{osName(host)}</span>
+                    <OsName host={host} />
                     {host.primary_ip && (
                         <span className="flex items-center gap-1">
                             <span className="font-mono">{host.primary_ip}</span>

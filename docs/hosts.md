@@ -151,9 +151,40 @@ Hosts waiting for approval count in `status` only.
 
 In the web UI the search, the filters and the order are in the URL under
 the same names, so a view can be bookmarked or shared. **Columns** adds
-CPU, memory, egress IP, machine ID, machine type and security to the
-table; the choice is kept in the browser. Hosts waiting for approval are
-above the table, whatever the filter.
+primary IP, CPU, memory, egress IP, machine ID, machine type and security
+to the table; the choice is kept in the browser. Hosts waiting for
+approval are above the table, whatever the filter.
+
+**Public IP** is the address the agent found out for itself (IPv4, else
+IPv6) or, without one, the address its link comes from (the egress IP),
+which behind a reverse proxy or CDN is the proxy's. A private address is
+not shown there. The location and ISP beneath it come from the server's
+own ip2region files, which name most places in Chinese; without those
+files there is only the address. Nothing is asked of an outside service.
+
+### Latency
+
+**Latency** (`latency_ms` in the API, on the host page beside *Online*) is
+the round trip between the server and the host's agent. The server that
+holds the agent's link pings it when it connects and then every 20
+seconds, over the link itself, so agents of every version answer; the
+replicas share the result in the database (`hosts.latency_ms`). The
+number is the shortest of the last five pings: a file transfer that
+fills the link for a moment does not move it, while a path that got
+slower shows after about 100 seconds. A host that is offline, or was not
+measured yet, has none.
+
+It is the time on the agent's own link, all the way to the agent and
+back: a reverse proxy, CDN, VPN or other relay in between is part of it
+(and never answers in the agent's place), while an
+[agent mesh](configuration.md) is not, as every agent has a link of its
+own to the server. With several server replicas it is measured from the
+one the agent is linked to.
+
+The host page is at most about 35 seconds behind. The host list answers
+polls with 304 while nothing but latencies changed, and in full every 2
+minutes, so that a latency there is at most that much older; it cannot be
+sorted by latency.
 
 ### Filtering by tag
 

@@ -416,17 +416,11 @@ func hostPresenceSystem(h storage.HostPresence) string {
 	return base
 }
 
+// hostPresencePublicIP is the address h has on the internet; see
+// ipinfo.Public.
 func hostPresencePublicIP(h storage.HostPresence) string {
-	switch {
-	case h.PublicIPv4 != "":
-		return h.PublicIPv4
-	case h.PublicIPv6 != "":
-		return h.PublicIPv6
-	case h.PublicIP != "":
-		return h.PublicIP
-	default:
-		return h.EgressIP
-	}
+	addr, _ := ipinfo.Public(h.PublicIPv4, h.PublicIPv6, h.PublicIP, h.EgressIP)
+	return addr
 }
 
 func formatNotifyTime(t time.Time) string {

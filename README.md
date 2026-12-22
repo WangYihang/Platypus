@@ -302,7 +302,7 @@ agent that's dialled in), Terminal, Files, Tunnels, Listeners.
 * Plugins: [installing](./docs/plugins/USERS.md), [writing](./docs/plugins/AUTHORS.md), [paginated collectors](./docs/plugins/COLLECTORS.md)
 * [Metrics, health probes, tracing and profiling](./docs/observability.md)
 * [External notifications](./docs/notifications.md): Feishu host online/offline alerts, templates and host links
-* [Third-party data](./docs/third-party.md): what ships with it, and the licences
+* [Third-party notices](./THIRD_PARTY_NOTICES.md): artwork and data that ship with it, and their licences
 * [Upgrading the server](./docs/upgrading.md): restarts, and rolling upgrades with no downtime on several replicas
 * Python SDK
 

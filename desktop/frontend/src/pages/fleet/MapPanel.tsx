@@ -6,6 +6,7 @@ import HostMap from "@/components/hostmap/HostMap";
 import { hostCount, placeName, placePrecision, placeRegion } from "@/components/hostmap/placeName";
 import HostLink from "@/components/HostLink";
 import LoadMoreButton from "@/components/LoadMoreButton";
+import OsName from "@/components/OsName";
 import { PageBody } from "@/components/PageShell";
 import StateView from "@/components/StateView";
 import StatusDot from "@/components/StatusDot";
@@ -227,6 +228,7 @@ function PlaceHosts({
                         <StatusDot tone={hostState(h).tone} title={hostState(h).label} />
                         <span className="min-w-0 flex-1 break-words">
                             <HostLink project={project.slug} id={h.id} name={hostName(h)} />
+                            <OsName host={h} className="block text-xs text-text-muted" />
                         </span>
                     </li>
                 ))}

@@ -206,6 +206,20 @@ func fileExists(p string) bool {
 	return err == nil && !st.IsDir()
 }
 
+// Public is the address a host has on the internet, with its Info: the
+// first of the addresses known of it that is neither private nor loopback.
+// Callers give the ones its agent found out, IPv4 first, then the one its
+// link comes from. The web UI goes by the same rule (publicAddress in
+// desktop/frontend/src/lib/ipinfo.ts).
+func Public(addrs ...string) (addr string, info Info) {
+	for _, a := range addrs {
+		if i := Lookup(a); i.Version != 0 && !i.IsPrivate && !i.IsLoopback {
+			return a, i
+		}
+	}
+	return "", Info{}
+}
+
 // Lookup returns enrichment for an IP literal. host:port forms and
 // surrounding whitespace are tolerated. Results are LRU-cached so
 // repeated calls (e.g. listing the same sessions every poll) only

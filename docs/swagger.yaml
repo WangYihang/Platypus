@@ -3735,6 +3735,13 @@ definitions:
         type: string
       last_seen_at:
         type: string
+      latency_ms:
+        description: |-
+          LatencyMS is the round trip between the server and the agent, in
+          milliseconds, measured on the link with every heartbeat. Absent
+          while the host is offline or not measured yet. In the list it is at
+          most about two minutes old.
+        type: integer
       machine_id:
         type: string
       machine_type:

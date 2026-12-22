@@ -449,7 +449,7 @@ tasks:
       Downloads GeoNames' and Natural Earth's files (about 65 MB, into
       build/geonames/), and writes internal/geoplace/places.tsv.gz and the
       web UI's land.json. Only needed when ip2region names new places; the
-      results are committed. Set the date in docs/third-party.md after it.
+      results are committed. Set the date in THIRD_PARTY_NOTICES.md after it.
     deps: [_data:all]
     cmds:
       - mkdir -p build/geonames

@@ -46,12 +46,8 @@ const (
 
 // hostPlace is where a host is, and the id of that.
 func hostPlace(h *storage.Host) (string, geoplace.Place) {
-	addr := publicAddress(h)
+	addr, info := ipinfo.Public(h.PublicIPv4, h.PublicIPv6, h.PublicIP, h.EgressIP)
 	if addr == "" {
-		return PlaceNoAddress, geoplace.Place{}
-	}
-	info := ipinfo.Lookup(addr)
-	if info.Version == 0 || info.IsPrivate || info.IsLoopback {
 		return PlaceNoAddress, geoplace.Place{}
 	}
 	p, ok := geoplace.Locate(info)

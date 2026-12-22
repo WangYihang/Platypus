@@ -1,0 +1,28 @@
+import { Monitor } from "lucide-react";
+
+import { cn } from "@/lib/cn";
+import { type HostOs, osMark, osName } from "@/lib/os";
+
+// OsIcon stands before a system's name, which says the same.
+function OsIcon({ host }: { host: HostOs }) {
+    const mark = osMark(host);
+    const look = "mr-1.5 inline-block size-3.5 shrink-0 align-[-0.125em]";
+    if (!mark) return <Monitor aria-hidden className={look} />;
+    return (
+        <svg aria-hidden viewBox="0 0 24 24" fill="currentColor" className={look}>
+            <path d={mark} />
+        </svg>
+    );
+}
+
+/** A host's operating system, "Ubuntu 24.04", behind its icon. more is
+ *  text that goes with it, such as the architecture. */
+export default function OsName({ host, more, className }: { host: HostOs; more?: string; className?: string }) {
+    const text = [osName(host), more].filter(Boolean).join(" ");
+    return (
+        <span className={cn("wrap-anywhere", className)} title={text}>
+            <OsIcon host={host} />
+            {text}
+        </span>
+    );
+}
