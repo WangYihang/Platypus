@@ -654,7 +654,7 @@ and `PUT /api/v1/projects/{pid}/hosts/{hid}/inventory/policy`):
   passwords in URLs). The same rules mask `NAME=value`, `--flag=value`
   and `--flag value` in recorded commands and process command lines.
 - **`disabled`**: do not collect (on connect or on demand; on demand
-  answers `409`). Data already stored stays readable.
+  answers `409`), and do not record [usage](hosts.md#usage). Data already stored stays readable.
 
 `{"inherit": true}` removes a host's override (or resets the project to
 the default). Values are stored unredacted and masked when read, so a
@@ -766,7 +766,8 @@ A policy can turn automatic collection (on connect and scheduled) off
 per kind, with the `collect` map in the policy body, keyed by kind:
 `"collect": {"environment": true, "command_history": false, "ssh_audit": true, "auth_events": true, "autostart": true, "containers": true}`.
 Environment or command history left out is on; `ssh_audit`,
-`auth_events`, `autostart` or `containers` left out keeps its switch, so clients that do not know it change nothing. An unknown kind is refused. The older
+`auth_events`, `autostart` or `containers` left out keeps its switch, so clients that do not know it change nothing. `metrics` is the switch of the host's [usage](hosts.md#usage), which agents send
+all the time, and works like the latter. An unknown kind is refused. The older
 `"collect_env"` / `"collect_history"` fields still work and are used
 when `collect` leaves that kind out. *Collect now* still works; mode
 `disabled` still stops every collection.

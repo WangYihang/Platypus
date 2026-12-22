@@ -11,6 +11,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/ipinfo"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 	_ "github.com/WangYihang/Platypus/pkg/proto/v2" // v2pb, in the annotations
 )
@@ -23,6 +24,7 @@ type HostsHandler struct {
 	db       *storage.DB
 	svc      *core.AgentLinkService
 	hostJobs HostJobCanceller
+	settings *settings.Registry
 	// ops serves the routes migrated to the operation layer.
 	ops *operations.Service
 }
@@ -40,7 +42,7 @@ func NewHostsHandler(db *storage.DB) *HostsHandler {
 
 // buildOps rebuilds the operation layer after a dependency changes.
 func (h *HostsHandler) buildOps() {
-	h.ops = operations.New(operations.Deps{DB: h.db, Links: h.svc, HostJobs: h.hostJobs})
+	h.ops = operations.New(operations.Deps{DB: h.db, Links: h.svc, HostJobs: h.hostJobs, Settings: h.settings})
 }
 
 // WithAgentLinks attaches the live-link registry so GetSysInfo can
@@ -48,6 +50,14 @@ func (h *HostsHandler) buildOps() {
 // live lookup keep working without it.
 func (h *HostsHandler) WithAgentLinks(svc *core.AgentLinkService) *HostsHandler {
 	h.svc = svc
+	h.buildOps()
+	return h
+}
+
+// WithSettings attaches the settings registry, which says how long
+// reports and usage are kept. Optional.
+func (h *HostsHandler) WithSettings(reg *settings.Registry) *HostsHandler {
+	h.settings = reg
 	h.buildOps()
 	return h
 }
@@ -89,6 +99,10 @@ type hostResponse struct {
 	// while the host is offline or not measured yet. In the list it is at
 	// most about two minutes old.
 	LatencyMS *int64 `json:"latency_ms,omitempty"`
+	// Usage is what the host used in the last minute recorded (#553), as
+	// old as LatencyMS in the list. Absent while the host is offline or
+	// its usage is not recorded.
+	Usage *operations.HostUsageNow `json:"usage,omitempty"`
 	// DuplicateAgent: two running agents share this host's identity (started
 	// twice, or a copied data directory) and have kept cutting each other's
 	// link in the last minutes. Single host only, not in the list.
@@ -333,7 +347,7 @@ func (h *HostsHandler) List(c *gin.Context) {
 // hostViewResponse is a host with its tags and its latest scan summary.
 func hostViewResponse(v operations.HostView) hostResponse {
 	row := toHostResponse(v.Row)
-	row.Online, row.LatencyMS = v.Online, v.LatencyMS
+	row.Online, row.LatencyMS, row.Usage = v.Online, v.LatencyMS, v.Usage
 	row.Tags = v.Tags
 	row.DuplicateAgent = v.DuplicateAgent
 	if v.Security != nil {

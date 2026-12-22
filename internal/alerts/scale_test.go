@@ -85,6 +85,19 @@ func BenchmarkFleet(b *testing.B) {
 	open(storage.AlertHostOffline, benchHosts)
 	per("still offline", func() { must(e.Timer(ctx)) })
 
+	// Every host has a full disk: the first round reads 15 minutes of each.
+	exec(`UPDATE alert_rules SET enabled = 0 WHERE kind <> '` + storage.AlertUsageHigh + `'`)
+	for m := range 15 {
+		rows := make([]storage.UsageRow, len(hosts))
+		for i, h := range hosts {
+			rows[i] = storage.UsageRow{HostID: h.ID, HostUsage: storage.HostUsage{At: e.now().Truncate(time.Minute).Add(-time.Duration(m) * time.Minute), Disks: map[string]float64{"/": 95, "/a": 10, "/b": 20}}}
+		}
+		must(db.HostUsage().Insert(ctx, storage.UsageMinutes, rows))
+	}
+	per("all disks full", func() { must(e.Timer(ctx)) })
+	open(storage.AlertUsageHigh, benchHosts)
+	per("still full", func() { must(e.Timer(ctx)) })
+
 	// 5 failed logins an hour on every host for the last week: more than
 	// a preview reads.
 	const week = 7 * 24
@@ -99,7 +112,7 @@ func BenchmarkFleet(b *testing.B) {
 	}
 	for _, k := range Kinds {
 		per("preview "+k.Name, func() {
-			_, err := PreviewRule(ctx, db, NewRule(hosts[0].ProjectID, &k, k.Params, storage.AlertScope{}), e.now())
+			_, err := PreviewRule(ctx, db, NewRule(hosts[0].ProjectID, &k, k.Params, storage.AlertScope{}), e.now(), time.Minute)
 			must(err)
 		})
 	}

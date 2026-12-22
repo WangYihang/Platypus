@@ -506,7 +506,7 @@ func startHostPresenceNotifications(cfg *config.Options, db *storage.DB, cl *clu
 
 // registerMCP mounts /api/v1/mcp unless --mcp-enabled=false (#440), and
 // what the page that connects AI agents asks for (#550).
-func registerMCP(rest *gin.Engine, cfg *config.Options, links *core.AgentLinkService, rbac *api.RBAC) {
+func registerMCP(rest *gin.Engine, cfg *config.Options, links *core.AgentLinkService, reg *settings.Registry, rbac *api.RBAC) {
 	opts := mcpserver.Options{
 		AllowExec: cfg.MCPAllowExec, AllowActions: cfg.MCPAllowActions, AllowSecretValues: cfg.MCPAllowSecretValues,
 		Version: version.Version,
@@ -519,7 +519,7 @@ func registerMCP(rest *gin.Engine, cfg *config.Options, links *core.AgentLinkSer
 	}
 	api.RegisterMCPInfoRoute(rest, rbac, offer)
 	if cfg.MCPEnabled {
-		api.RegisterMCPRoutes(rest, links, rbac, opts)
+		api.RegisterMCPRoutes(rest, links, rbac, reg, opts)
 	}
 }
 
@@ -559,7 +559,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	// downstream handler that needs to reach an agent (sessionsH's
 	// dispatch, terminal, file REST, RPC REST) looks it up here.
 	agentLinkSvc := cl.links
-	hostsH := api.NewHostsHandler(db).WithAgentLinks(agentLinkSvc)
+	hostsH := api.NewHostsHandler(db).WithAgentLinks(agentLinkSvc).WithSettings(settingsReg)
 	sessionsH := api.NewSessionsV2Handler(agentLinkSvc)
 
 	enrollSvc := enrollment.New(db).WithPKI(pkiSvc).WithSettings(settingsReg)
@@ -611,6 +611,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		WithDB(db).
 		WithSystemBundle(systemBundle).
 		WithLogHub(logHub).
+		WithMetricsHub(cl.wireMetrics(ctx, db, settingsReg)).
 		WithPKI(pkiSvc)
 	activitiesH := api.NewActivitiesHandler(db)
 	caH := api.NewCAHandler(db, pkiSvc).WithAgentLinks(agentLinkSvc)
@@ -677,6 +678,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	api.RegisterV1AlertRoutes(rest, db, rbac, alertsChanged, channels)
 	alertEngine := alerts.NewEngine(db, log.L)
 	alertEngine.OnChange = alertsChanged
+	alertEngine.UsageEvery = settingsReg.MetricsInterval
 	cl.elector.Add("alerts", alertEngine.Run)
 	api.RegisterV1ProjectSessionsRoutes(rest, sessionsH, rbac)
 	api.RegisterV1EnrollmentTokenRoutes(rest, enrollTokensH, rbac)
@@ -834,7 +836,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		hostLogs: hostLogsH, agentLink: agentLinkH,
 	})
 	api.RegisterV2AgentRPCRoutes(rest, agentLinkSvc, rbac)
-	registerMCP(rest, cfg, agentLinkSvc, rbac)
+	registerMCP(rest, cfg, agentLinkSvc, settingsReg, rbac)
 	api.RegisterV1ActivitiesRoutes(rest, activitiesH, rbac)
 	api.RegisterV1CARoutes(rest, caH, rbac)
 	api.RegisterV1TopologyRoutes(rest, topologyH, rbac)

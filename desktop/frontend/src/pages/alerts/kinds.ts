@@ -52,6 +52,14 @@ export const ALERT_KINDS: Readonly<Record<AlertKind, Kind>> = {
         params: { offline_min: 15 },
         severity: "medium",
     },
+    usage_high: {
+        label: "High usage",
+        view: "usage",
+        when: (p) =>
+            `${p.metric === "disk" ? "A disk" : p.metric === "cpu" ? "The CPU" : "The memory"} of a host is ${p.limit_percent}% used or more for ${p.high_min === 1 ? "a minute" : minutes(p.high_min)}. The alert ends below ${(p.limit_percent ?? 0) - 2}%.`,
+        params: { metric: "disk", limit_percent: 90, high_min: 15 },
+        severity: "medium",
+    },
 };
 
 interface ChannelKindInfo {

@@ -74,6 +74,10 @@ const (
 	// so a plugin reports the owner as unknown rather than requiring
 	// this flag.
 	FeatureFSStatOwner = "fs_stat_owner"
+	// FeatureHostMetrics: the agent measures CPU, memory, disk and
+	// network usage and sends it over STREAM_TYPE_HOST_METRICS (#553).
+	// An agent without it leaves no usage history.
+	FeatureHostMetrics = "host_metrics"
 )
 
 // Advertisement is what an agent reports about its plugin runtime: the

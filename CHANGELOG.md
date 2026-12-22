@@ -581,6 +581,25 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (alerts) A sixth kind of rule, *High usage* (`usage_high`), opens an alert
+  when a disk, the memory or the CPU of a host is at a limit for some
+  minutes, and resolves it when that is over (#553). The built-in one, disks
+  at 90 % for 15 minutes, is off. See [alerts](docs/alerts.md#rules).
+
+- (hosts) The server records what each host uses, once a minute (#553):
+  CPU, memory, swap, load, network traffic and how full each file system
+  is, see [usage](docs/hosts.md#usage). Minutes are kept for 7 days, then
+  one average and maximum an hour for ever. `GET
+  /api/v1/projects/:pid/hosts/:hid/metrics` and the MCP tool
+  `host_metrics` return it. *Usage* on the host page has charts for the
+  last hour, 24 hours, 7 and 30 days, and the host list has columns for
+  CPU, memory and the fullest disk. **It is on by default**, for agents of this
+  version on; the settings `metrics.*` change the interval (0 = off) and
+  the retention, and *Settings → Data collection* switches it off for a
+  project. 1,000 hosts take about 1.2 GB for 7 days on SQLite and 3 GB
+  on PostgreSQL. `GET .../topology/machines/:hid/stats`, which never
+  returned anything, is gone.
+
 - (files) The file browser shows the real permissions of files and
   directories, and links as links with their target (#566). Permissions a
   host does not report are shown as a dash, and the dialog that changes them

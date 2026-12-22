@@ -50,7 +50,7 @@ func TestAdminSettings_ListReturnsAllDescriptors(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
-	if len(body.Settings) != 24 {
+	if len(body.Settings) != 27 {
 		t.Fatalf("len=%d want=24 body=%s", len(body.Settings), w.Body.String())
 	}
 }

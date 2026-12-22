@@ -19,6 +19,7 @@ roles apply, and every call is recorded in the activity log.
 | `list_projects` | Projects you can access. | signed in |
 | `list_hosts` | Hosts of one project or all of yours, with their tags and, while online, their [latency](hosts.md#latency) (`latency_ms`); filter by online state, text or tags (`tags`: `key` or `key=value`, all must match, see [hosts](hosts.md#filtering-by-tag)); paginated. | `hosts:read` |
 | `get_host` | One host: OS, platform, architecture, agent version, online, last seen. | `hosts:read` |
+| `host_metrics` | What a host used over time ([usage](hosts.md#usage)): CPU, memory, swap, load, network and disks, average and maximum per step; `since`, `until` (an hour by default), at most `max` points (500, up to 2000). Times without a record have no point. | `hosts:read` |
 | `list_processes` | Processes on a host, busiest first (at most 500). | `hosts:read` |
 | `fs_list` | A directory on a host, paginated (at most 1000 entries a page). | `files:read` |
 | `fs_read` | Part of a file: at most 64 KiB a call from an offset. Text in `content`, binary data base64 in `content_base64`; `truncated` and `next_offset` say whether it continues. | `files:read` |

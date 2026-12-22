@@ -65,6 +65,17 @@ definitions:
       failures:
         description: Failures within WindowMin minutes, for the login kinds.
         type: integer
+      high_min:
+        type: integer
+      limit_percent:
+        type: integer
+      metric:
+        description: Metric (one of Metrics) at LimitPercent or more for HighMin minutes.
+        enum:
+        - disk
+        - memory
+        - cpu
+        type: string
       min_severity:
         description: MinSeverity is the least severity of a finding.
         type: string
@@ -84,8 +95,8 @@ definitions:
       found:
         description: |-
           Found counts the alerts a login rule would have opened since
-          FromMs, the hosts that are offline that long now, the findings that
-          are severe enough now, or the SSH keys that are known now. The last
+          FromMs, the hosts that are offline that long now, what is above
+          the limit that long now, the findings that are severe enough now, or the SSH keys that are known now. The last
           two are the baseline: only later ones open alerts.
         type: integer
       from_ms:
@@ -631,6 +642,7 @@ definitions:
         - finding_new
         - login_failures
         - host_offline
+        - usage_high
         type: string
       last_alert_at_ms:
         description: |-
@@ -713,6 +725,7 @@ definitions:
         - finding_new
         - login_failures
         - host_offline
+        - usage_high
         type: string
       last_seen_at_ms:
         type: integer
@@ -2032,6 +2045,50 @@ definitions:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostListRead'
         type: array
     type: object
+  github_com_WangYihang_Platypus_internal_operations.HostMetrics:
+    properties:
+      host_id:
+        type: string
+      points:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostMetricsPoint'
+        type: array
+      recording:
+        type: boolean
+      since:
+        type: integer
+      step_seconds:
+        type: integer
+      supported:
+        description: 'Supported: the host''s agent can measure. Recording: it is asked
+          to.'
+        type: boolean
+      until:
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.HostMetricsPoint:
+    properties:
+      at:
+        type: integer
+      cpu:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue'
+      disks:
+        additionalProperties:
+          format: float64
+          type: number
+        description: Disks is how full each file system was at most.
+        type: object
+      load:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue'
+      memory:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue'
+      receive:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue'
+      swap:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue'
+      transmit:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue'
+    type: object
   github_com_WangYihang_Platypus_internal_operations.HostNoteView:
     properties:
       note:
@@ -2338,6 +2395,19 @@ definitions:
       value:
         type: string
     type: object
+  github_com_WangYihang_Platypus_internal_operations.HostUsageNow:
+    properties:
+      at:
+        type: integer
+      cpu:
+        type: number
+      disk:
+        type: number
+      disk_mount:
+        type: string
+      memory:
+        type: number
+    type: object
   github_com_WangYihang_Platypus_internal_operations.HostsByTagResult:
     properties:
       host_ids:
@@ -2556,6 +2626,13 @@ definitions:
         type: integer
       ttl_seconds:
         type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.MetricsValue:
+    properties:
+      avg:
+        type: number
+      max:
+        type: number
     type: object
   github_com_WangYihang_Platypus_internal_operations.PluginHold:
     properties:
@@ -3515,7 +3592,8 @@ definitions:
         description: |-
           Collect switches automatic (connect-time and scheduled)
           collection per inventory kind ("environment", "command_history",
-          "ssh_audit", "auth_events", "autostart", "containers"). An omitted kind is on for
+          "ssh_audit", "auth_events", "autostart", "containers") and of
+          resource usage ("metrics", #553). An omitted kind is on for
           the first two (#461) and left as it is for the others, which older
           clients do not know.
         type: object
@@ -4814,6 +4892,7 @@ definitions:
         - finding_new
         - login_failures
         - host_offline
+        - usage_high
         type: string
       name:
         type: string
@@ -4844,6 +4923,7 @@ definitions:
         - finding_new
         - login_failures
         - host_offline
+        - usage_high
         type: string
       params:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_alerts.Params'
@@ -6084,6 +6164,13 @@ definitions:
         type: array
       timezone:
         type: string
+      usage:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostUsageNow'
+        description: |-
+          Usage is what the host used in the last minute recorded (#553), as
+          old as LatencyMS in the list. Absent while the host is offline or
+          its usage is not recorded.
     type: object
   internal_api.incompatibleJSON:
     properties:
@@ -6653,15 +6740,6 @@ definitions:
         type: string
       user:
         $ref: '#/definitions/internal_api.userBody'
-    type: object
-  internal_api.machineHistoryPoint:
-    properties:
-      at:
-        type: string
-      cpu_percent:
-        type: number
-      mem_percent:
-        type: number
     type: object
   internal_api.mcpInfoResponse:
     properties:
@@ -11654,7 +11732,7 @@ paths:
         name: severity
         type: string
       - description: 'only these kinds, separated by commas: ssh_key_added, login_after_failures,
-          finding_new, login_failures, host_offline'
+          finding_new, login_failures, host_offline, usage_high'
         in: query
         name: kind
         type: string
@@ -14177,6 +14255,61 @@ paths:
       security:
       - BearerAuth: []
       summary: Recent log lines a host's agent forwarded
+      tags:
+      - hosts
+  /api/v1/projects/{pid}/hosts/{hid}/metrics:
+    get:
+      description: |-
+        Needs hosts:read. Processor, memory, swap, load, network and file systems as average and
+        maximum per step, oldest first. A longer time has longer steps. A value the
+        host did not report is absent. Points further apart than step_seconds have a
+        gap between them: nothing was recorded.
+      operationId: host_metrics
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: 'Unix time the series begins at (default: an hour before until)'
+        in: query
+        name: since
+        type: integer
+      - description: 'Unix time the series ends at (default: now)'
+        in: query
+        name: until
+        type: integer
+      - description: Points at most (default 500, max 2000)
+        in: query
+        name: max
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostMetrics'
+        "400":
+          description: since is not before until
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing hosts:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project or host
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Get what a host used over time
       tags:
       - hosts
   /api/v1/projects/{pid}/hosts/{hid}/note:
@@ -17980,58 +18113,6 @@ paths:
       security:
       - BearerAuth: []
       summary: Get the traffic of a mesh link over time
-      tags:
-      - topology
-  /api/v1/projects/{pid}/topology/machines/{hid}/stats:
-    get:
-      description: Needs hosts:read.
-      operationId: machine_history
-      parameters:
-      - description: Project ID
-        in: path
-        name: pid
-        required: true
-        type: string
-      - description: Host ID
-        in: path
-        name: hid
-        required: true
-        type: string
-      - description: From this time (RFC3339; default an hour ago)
-        in: query
-        name: since
-        type: string
-      - description: Until this time (RFC3339; default now)
-        in: query
-        name: until
-        type: string
-      - description: At most this many points, evenly spaced (default 500, max 2000)
-        in: query
-        name: max
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            properties:
-              points:
-                items:
-                  $ref: '#/definitions/internal_api.machineHistoryPoint'
-                type: array
-            type: object
-        "403":
-          description: missing hosts:read
-          schema:
-            $ref: '#/definitions/internal_api.deniedJSON'
-        "404":
-          description: no such project or host
-          schema:
-            $ref: '#/definitions/internal_api.errorJSON'
-      security:
-      - BearerAuth: []
-      summary: Get the load of a host over time
       tags:
       - topology
   /api/v1/projects/{pid}/transfers:
