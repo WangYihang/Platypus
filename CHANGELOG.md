@@ -474,6 +474,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   binary by itself now, and keeps the old one if the new one does not run on
   the host. On Windows, where it cannot, the upgrade is refused. See
   [self-upgrade](docs/agent-link.md#reboot-persistence-and-self-upgrade).
+- (agent) An enrolled agent started without `--server` tried to reach a
+  server without a name for ever, although its help says that it needs none.
+  It remembers the server it was connected to now, and says so if it knows
+  none.
 - (inventory) A masked policy also masks secrets in PowerShell commands, and
   in `--env NAME=value`.
 - (inventory) Letters beyond ASCII in zsh history were damaged. Stored
