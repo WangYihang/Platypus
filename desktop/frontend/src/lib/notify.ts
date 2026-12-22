@@ -418,7 +418,7 @@ export const NotifyEvent = {
     TopologyNodeLeft: "topology.node_left",
     FileTransferUpdated: "file_transfer_updated",
     // A project's host list changed (a host row, its latest scan, or
-    // who is online); data is HostsChangedPayload.
+    // who is online); data is ProjectPayload.
     HostsChanged: "hosts.changed",
     // An approved host transitioned offline -> online; data is
     // HostOnlinePayload with enough detail to render a browser
@@ -428,10 +428,10 @@ export const NotifyEvent = {
     // second per task.
     BulkTaskUpdated: "bulk_task_updated",
     // A project's alerts or alert rules changed; data is
-    // AlertsChangedPayload.
+    // ProjectPayload.
     AlertsChanged: "alerts_changed",
     // An inspection changed, or a run of one began or ended; data is
-    // InspectionsChangedPayload.
+    // ProjectPayload.
     InspectionsChanged: "inspections_changed",
 } as const;
 
@@ -441,15 +441,8 @@ export interface BulkTaskUpdatedPayload {
     kind: string;
 }
 
-export interface AlertsChangedPayload {
-    project_id: string;
-}
-
-export interface InspectionsChangedPayload {
-    project_id: string;
-}
-
-export interface HostsChangedPayload {
+/** Says only that something of a project changed: ask the server what. */
+export interface ProjectPayload {
     project_id: string;
 }
 

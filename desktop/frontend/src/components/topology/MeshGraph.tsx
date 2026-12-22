@@ -54,8 +54,12 @@ export interface MeshGraphProps {
 // elementsFor builds the cytoscape element array from the snapshot.
 // Machines become compound parents; sessions / mesh nodes become
 // children or free-floating diamonds as appropriate.
-function elementsFor(props: MeshGraphProps): ElementDefinition[] {
-    const { machines, meshNodes, links, linkRates } = props;
+function elementsFor({
+    machines,
+    meshNodes,
+    links,
+    linkRates,
+}: Pick<MeshGraphProps, "machines" | "meshNodes" | "links" | "linkRates">): ElementDefinition[] {
     const out: ElementDefinition[] = [];
 
     const meshNodesByHost = new Map<string, TopologyMeshNodeRef>();
@@ -173,7 +177,11 @@ export default function MeshGraph(props: MeshGraphProps) {
     const cyRef = useRef<Core | null>(null);
     const lastIdHashRef = useRef<string>("");
 
-    const elements = useMemo(() => elementsFor(props), [props]);
+    const { machines, meshNodes, links, linkRates } = props;
+    const elements = useMemo(
+        () => elementsFor({ machines, meshNodes, links, linkRates }),
+        [machines, meshNodes, links, linkRates],
+    );
     const currentHash = useMemo(() => idHash(elements), [elements]);
 
     // Mount once.
@@ -232,7 +240,9 @@ export default function MeshGraph(props: MeshGraphProps) {
                 if (!id) continue;
                 const existing = cy.getElementById(id);
                 if (existing.nonempty()) {
-                    existing.data(el.data);
+                    // Any write makes cytoscape style and draw it again.
+                    const now = existing.data();
+                    if (Object.entries(el.data).some(([k, v]) => now[k] !== v)) existing.data(el.data);
                 } else {
                     cy.add(el);
                 }
