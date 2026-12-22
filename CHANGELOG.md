@@ -658,6 +658,16 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `host_metrics` return it. It needs an updated agent, and one that runs as
   root to name the ended processes; only fields of those records leave the
   host. This adds about 0.1 GB for 1,000 hosts in 7 days.
+- (inventory) Changes: what appeared, went or changed on a host between two
+  collections of autostart, containers and the SSH audit (#453), with before
+  and after, in the new **Changes** view of the host page. The first
+  collection after the upgrade is what later ones are compared with. Over
+  REST `GET hosts/{hid}/changes` and `GET inventory/changes` for a project,
+  over MCP `list_host_changes` and `list_inventory_changes`, all with
+  `inventory:read`; commands are masked as in their own views. Changes are
+  kept for 180 days and at most 20,000 per host
+  (`inventory.changes_retention_days`, `inventory.changes_max_per_host`).
+  See [changes](docs/host-inventory.md#changes).
 - (inventory) Hardware: what a Linux host is made of, its kernel modules, and
   whether hardware and kernel are in order (#449). The new plugin
   `sys-hardware-linux` starts no program; it reads the processor with its
