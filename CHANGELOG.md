@@ -568,6 +568,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (website) A registry for plugins that other people submit, with a check of
+  checksum, signature and permissions for each pull request
+  ([guide](docs/plugins/PUBLISHING.md)). It is empty, and submissions are not
+  open yet. (#552)
+- (docs) The table of what each system plugin does is written from the
+  plugins. (#551)
 - (docs) [Hardening a server](docs/hardening.md): what the defaults do and
   what to do before the server faces an untrusted network (#558).
 
