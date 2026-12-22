@@ -869,6 +869,24 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   them. `reports.retention_days` limits how long reports are kept (default:
   forever). In the activity log as `host.report.*`. Migration 000079. See
   [host report](docs/host-report.md).
+- (inventory) The **Network** view says who listens (#447): the process,
+  user, systemd service and container behind each TCP and UDP port of a
+  Linux host, with links to Services and Containers. It is read live and
+  not stored; command lines follow the host's inventory policy. New:
+  `GET /api/v1/projects/:pid/hosts/:hid/listeners` (`rpc:invoke`; names of
+  containers need `inventory:read`) and the MCP tool `list_host_listeners`,
+  only with `--mcp-allow-actions`. macOS, Windows and hosts with an older
+  plugin list ports without processes. See [host
+  inventory](docs/host-inventory.md#network).
+
+- (plugins) `sys-net-linux` 1.1.0 lists UDP and the process of each socket
+  (#447). Its scope is now `fs.read` on `/proc/net/{tcp,tcp6,udp,udp6}`,
+  `/proc/sys/net/ipv4/ip_local_port_range`, `/pro?`, `/proc/*/fd`,
+  `/proc/*/fd/*`, `/proc/*/{status,cmdline,exe,cgroup}` and `/etc/passwd`,
+  and no longer all of `/proc/net`.
+  The autostart, containers, cron and SSH audit collectors get a patch
+  version: many reads in one collection no longer slow each other down.
+
 - (inventory) Autostart: what starts by itself on a Linux host, and what
   sudo allows (#443). The new inventory kind `autostart` stores cron and
   at jobs, systemd units, init scripts, shell, SSH and desktop startup

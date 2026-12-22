@@ -42,7 +42,7 @@ history ([host inventory](host-inventory.md#permissions)).
 | `hosts:exec` | Open terminals, run commands, **bulk run a command**; read every bulk command of the project with its output, whoever ran it, cancel and retry it | | ✓ | ✓ |
 | `files:write` | Upload, edit, rename, chmod files | | ✓ | ✓ |
 | `files:delete` | Delete files | | ✓ | ✓ |
-| `rpc:invoke` | Bulk sysinfo and bulk plugin calls; cancel resumable jobs; read packages, services and listening ports to compare hosts, and see that comparison | | ✓ | ✓ |
+| `rpc:invoke` | Bulk sysinfo and bulk plugin calls; cancel resumable jobs; read packages, services and listening ports to compare hosts, and see that comparison; see what a host listens on | | ✓ | ✓ |
 | `hosts:scan` | Run security scans and config audits | | ✓ | ✓ |
 | `recordings:manage` | Rename and delete recordings | | ✓ | ✓ |
 | `inventory:secrets` | See environment values, commands in the SSH audit, in autostart entries and of containers, and names in failed logins that may be passwords | | ✓ | ✓ |

@@ -50,30 +50,34 @@ server's operation returns:
 | `family` | `ipv4` or `ipv6` |
 | `exposure` | `loopback`, `any` (all addresses) or `address` (one that is not loopback) |
 | `owners` | at most 5: `pid`, `ppid`, `name`, `user`, `exe`, `command`, `command_truncated`, `unit`, `container_id`, `container_name` |
+| `user` | who made the socket; known even when no process was found |
 | `processes` | how many processes have the socket; 0 when none was found |
 
 `owners` has the processes whose parent does not have the socket too, so
 nginx's master and not its workers. systemd (PID 1) is left out when another
 process has the socket: it keeps the socket of an activated service.
 
-The answer also has `owners_supported` (false with an old plugin) and
-`unreadable_processes`: an agent that is not root sees only its own
+The answer also has `owners_supported` (false with an old plugin),
+`owners_limited` and `unreadable_processes`: an agent that is not root sees only its own
 processes, and the view says so instead of showing "no owner".
 
 A UDP socket counts as listening when it has no peer, as in `ss -lu`. That
-includes the short-lived ones of clients.
+includes the short-lived ones of clients. A port in the kernel's range for
+clients (`ip_local_port_range`) that a process has is marked `client_port`.
 
-**Unit** is the innermost `.service` in the cgroup path. **Container** is the
+**Unit** is the innermost `.service` or `.scope` in the cgroup path. **Container** is the
 64-digit ID in it (Docker, Podman, containerd, CRI-O). The port of a
 published Docker container belongs to `docker-proxy`; the server names the
 container from the stored container inventory, by published port, for callers
-with `inventory:read`. A listener without unit and container is marked "No
-service": someone started it by hand, or a program did.
+with `inventory:read`. What a login session started has its scope,
+`session-3.scope`, and is marked "Login session". That is information, not a
+warning.
 
 ### Server and UI
 
 - Operation `list_host_listeners`, `GET hosts/{hid}/listeners` and an MCP
-  tool. It needs `rpc:invoke`, as reading ports does today.
+  tool. It needs `rpc:invoke`, as reading ports does today; the tool is only
+  offered with `--mcp-allow-actions`, as `read_host_lists` is.
 - `command` is masked argument by argument under a `masked` policy, as in the
   Environment view. That is why the UI asks the server and no longer the
   plugin. Arguments are cut whole, so half a token cannot escape the mask.
@@ -82,13 +86,15 @@ service": someone started it by hand, or a program did.
   columns, filters, and links to Services and Containers. Connections get
   `pid` and the process' name, so filtering by process replaces a summary per
   process. macOS and Windows stay as they are.
-- With the old plugin the new columns are empty and a line says that the
-  host's plugin does not tell the owner yet.
+- With the old plugin the new columns are left out and a line says that the
+  plugin needs an update.
+- Comparison lists TCP only, as before.
 
 ### Limits and what is not covered
 
-100 000 processes, 4 096 descriptors a process, 1 000 000 in all, 5 owners a
-listener, 2 KiB of arguments, 15 s. What a limit left out is said.
+100 000 processes, 10 000 descriptors a process, 50 000 in all, the lowest 256
+of every process first, 5 owners a listener, 2 KiB of arguments, 20 s. What a
+limit left out is said.
 
 Not covered: sockets in other network namespaces (a container's own ports are
 in Containers), ports that only the firewall forwards (Docker without
@@ -128,13 +134,13 @@ All `fs.read`. A path under `/sys/bus` or `/sys/class` is a link into
 | `/sys/firmware/dmi/entries/17-*/raw` | memory modules (root only) |
 | `/sys/firmware/devicetree/base/{model,serial-number}` | system on ARM |
 | `/sys/hypervisor/type` | Xen |
-| `/sys/bus/pci/devices`, `/sys/bus/usb/devices`, `/sys/class/block` | names of the devices |
+| `/sys/bus/pci/devices`, `/sys/bus/usb/devices`, `/sys/class/block` and the links in them | names of the devices, and where they are |
 | `/sys/devices/**/{vendor,device,class,subsystem_vendor,subsystem_device,driver}` | PCI |
-| `/sys/devices/**/{idVendor,idProduct,manufacturer,product,serial,bDeviceClass,speed}` | USB, serial number of disks |
-| `/sys/devices/**/block/**/{size,removable,ro,partition,model,rotational,state}`, `/sys/devices/virtual/block/*/{dm/name,md/level,md/degraded,size}` | disks, RAID |
+| `/sys/devices/**/{idVendor,idProduct,manufacturer,product,serial,speed}` | USB, serial number of disks |
+| `/sys/devices/**/{size,removable,ro,queue/rotational,model,state,vpd_pg80}`, `/sys/devices/virtual/block/*/{dm/name,md/level,md/degraded}` | disks, RAID |
 | `/sys/module/*/parameters/*` | parameters |
 | `/usr/share/hwdata/{pci,usb}.ids`, `/usr/share/misc/{pci,usb}.ids` | names; without them the numbers are shown |
-| `/usr/lib/module?`, `/run/reboot-required`, `/sys/fs/pstor?`, `/var/cras?` | installed kernels, pending reboot, crash dumps: names and times, not contents |
+| `/usr/lib/module?`, `/lib/module?`, `/run/reboot-required`, `/sys/fs/pstor?`, `/var/cras?` | installed kernels, pending reboot, crash dumps: names and times, not contents |
 
 `/usr/lib/module?` and its like stand for the directory itself. Braces are
 for this page; the manifest has one entry each.
@@ -145,8 +151,8 @@ for this page; the manifest has one entry each.
 partitions), `module`, `boot`, `warning`. A GPU is a PCI device of the display
 or accelerator class. The hypervisor comes from the vendor and product name,
 which on a cloud is the instance type (`m5.large`); no metadata service is
-asked. In a container most of `/sys` describes the machine below it; the head
-says that it is a container.
+asked. In a container most of `/sys` describes the machine below it; the view
+says so when the host's machine type is container.
 
 ### Serial numbers and other values
 
@@ -178,10 +184,10 @@ degraded RAID are what files give.
 
 ### Server, UI and limits
 
-- One table `host_hardware` for the snapshot and the switch
-  `collect_hardware`, so **one migration**. The items fit in the snapshot
-  (some 100 KB, stored compressed); lists are filtered in Go.
-- `GET hosts/{hid}/hardware`, `…/hardware/devices`, `…/hardware/modules`,
+- The items go into `host_audits` and `host_audit_items`, which #478 brings,
+  with its collecting and listing. Only the switch `collect_hardware` needs a
+  migration.
+- `GET hosts/{hid}/hardware`, `…/hardware/items` (by type),
   `POST …/hardware/refresh`, and MCP tools for the same.
 - View **Hardware** (System): findings, facts, memory modules, and tables of
   devices and modules; a tab for boots and kernel errors.

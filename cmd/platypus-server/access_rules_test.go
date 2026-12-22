@@ -305,6 +305,7 @@ recordings:read
 	GET /api/v1/projects/:pid/recordings/:id/cast
 	GET /api/v1/projects/:pid/recordings/:id/download_url
 rpc:invoke
+	GET /api/v1/projects/:pid/hosts/:hid/listeners
 	POST /api/v1/projects/:pid/agents/bulk/plugin_call
 	POST /api/v1/projects/:pid/agents/bulk/sys_info
 	POST /api/v1/projects/:pid/inventory/compare/read
@@ -362,6 +363,7 @@ inventory:refresh
 	refresh_host_environment
 	refresh_host_ssh_audit
 rpc:invoke
+	list_host_listeners
 	read_host_lists
 `
 

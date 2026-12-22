@@ -263,6 +263,8 @@ type Service struct {
 	ListHostAutostart    *Op[AutostartListRequest, HostAutostartEntries]
 	RefreshHostAutostart *Op[RefreshRequest, AutostartRefreshed]
 
+	ListHostListeners *Op[HostListenersRequest, HostListeners]
+
 	GetHostContainers       *Op[HostContainersRequest, HostContainers]
 	ListHostContainers      *Op[ContainerListRequest, HostContainerList]
 	ListHostContainerImages *Op[ContainerImageListRequest, HostContainerImages]
@@ -445,6 +447,7 @@ func New(d Deps) *Service {
 	s.registerTransfers()
 	s.registerExec()
 	s.registerAgentRPCs()
+	s.registerListeners()
 	s.registerBulkTasks()
 	s.registerHostLifecycle()
 	s.registerHostSummary()
