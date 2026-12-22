@@ -357,10 +357,13 @@ func (b *terminalBridge) fromBrowser(op byte, payload []byte) {
 		}
 		return
 	}
+	// The newest answer counts: one that was not taken yet is to another
+	// question. Only this goroutine sends, so there is room after it.
 	select {
-	case t.answers <- m:
+	case <-t.answers:
 	default:
 	}
+	t.answers <- m
 }
 
 // terminalTransfer is one run of sz or rz.
