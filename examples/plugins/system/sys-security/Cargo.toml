@@ -1,6 +1,6 @@
 [package]
 name = "sys-security"
-version = "3.0.4"
+version = "3.1.0"
 edition = "2021"
 publish = false
 
@@ -11,9 +11,13 @@ name = "sys_security"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+collector = { path = "../../shared/collector" }
 extism-pdk = "1.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+
+[dev-dependencies]
+collector = { path = "../../shared/collector", features = ["fake"] }
 
 [profile.release]
 opt-level = "z"
