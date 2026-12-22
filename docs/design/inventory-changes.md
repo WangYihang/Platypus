@@ -123,8 +123,9 @@ Table `host_inventory_changes`, by host and by project; deleted with the host.
    SSH audit, since a port is a way in. **They are:** with
    `inventory.access_interval_hours`. To find the program of a port the agent
    follows only open files that can be a socket, and stops when each port has
-   its program. One collection takes about 0.4 s of CPU with 4,400 open files
-   and 20 ports (1.0 s if nearly all can be sockets), 2.3 to 3.5 s with 17,500
-   and 1,000 ports. A port that no process has makes it look at all.
+   its program. One collection takes 0.3 to 0.4 s of CPU with 4,400 open files
+   and 20 ports (0.9 s if nearly all can be sockets), 2.3 to 3.5 s with 17,500
+   and 1,000 ports, and 4.2 s, 0.12% of a core, with 2,000 processes, 23,000
+   such files and 300 ports. A port that no process has makes it look at all.
 4. **Keep 180 days?** Recommended: yes, as command history.
 5. **Alert rule off by default?** Recommended: yes; every deployment would raise it.
