@@ -3,6 +3,7 @@ package storage
 import (
 	"context"
 	"fmt"
+	"slices"
 )
 
 // What the preview of an alert rule reads.
@@ -64,7 +65,7 @@ func (r *SecurityScansRepo) FindingsInScope(ctx context.Context, projectID strin
 	cols := `SELECT f.host_id, f.severity, f.severity_rank, f.title`
 	q, scopeArgs := scope.sql()
 	from := currentFindings(cols, cols, where) + ` cur JOIN hosts ON hosts.id = cur.host_id AND hosts.approval_status = 'approved'` + q
-	args = append(append(args, args...), scopeArgs...)
+	args = append(slices.Repeat(args, currentFindingsArgs), scopeArgs...)
 	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*), COUNT(DISTINCT cur.host_id) FROM `+from, args...).Scan(&total, &hosts); err != nil {
 		return nil, 0, 0, fmt.Errorf("alerts: count findings: %w", err)
 	}
