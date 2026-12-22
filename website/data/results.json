@@ -120,7 +120,7 @@
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-22",
-      "commit": "51d36e681d9d",
+      "commit": "90c7382e6dbc",
       "by": "website/scripts/test-platforms.mjs"
     },
     "alpine": {
@@ -129,7 +129,7 @@
       "results": {
         "core.link": {
           "result": "pass",
-          "detail": "linked, 23 plugins installed"
+          "detail": "linked, 25 plugins installed"
         },
         "core.exec": {
           "result": "pass"
@@ -140,6 +140,11 @@
         "core.terminal": {
           "result": "pass",
           "detail": "started /bin/sh"
+        },
+        "com.platypus.sys-autostart-linux": {
+          "result": "pass",
+          "detail": "10 items",
+          "version": "1.0.0"
         },
         "com.platypus.sys-command-history-linux": {
           "result": "pass",
@@ -153,8 +158,8 @@
         },
         "com.platypus.sys-cron-linux": {
           "result": "pass",
-          "detail": "6 jobs",
-          "version": "1.0.4"
+          "detail": "7 jobs",
+          "version": "1.0.5"
         },
         "com.platypus.sys-disk-linux": {
           "result": "pass",
@@ -222,7 +227,7 @@
         "com.platypus.sys-ssh-audit-linux": {
           "result": "pass",
           "detail": "19 items",
-          "version": "1.0.0"
+          "version": "1.0.1"
         },
         "com.platypus.sys-systemd-linux": {
           "result": "skip",
@@ -238,7 +243,7 @@
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-22",
-      "commit": "115d9b9db012",
+      "commit": "90c7382e6dbc",
       "by": "website/scripts/test-platforms.mjs"
     },
     "rhel": {
@@ -361,7 +366,7 @@
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-22",
-      "commit": "51d36e681d9d",
+      "commit": "90c7382e6dbc",
       "by": "website/scripts/test-platforms.mjs"
     },
     "fedora": {
@@ -484,7 +489,7 @@
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-22",
-      "commit": "51d36e681d9d",
+      "commit": "90c7382e6dbc",
       "by": "website/scripts/test-platforms.mjs"
     },
     "suse": {
@@ -607,7 +612,7 @@
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-22",
-      "commit": "51d36e681d9d",
+      "commit": "90c7382e6dbc",
       "by": "website/scripts/test-platforms.mjs"
     },
     "ubuntu": {
@@ -730,7 +735,7 @@
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-22",
-      "commit": "51d36e681d9d",
+      "commit": "90c7382e6dbc",
       "by": "website/scripts/test-platforms.mjs"
     },
     "arch": {
@@ -853,7 +858,7 @@
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-22",
-      "commit": "51d36e681d9d",
+      "commit": "90c7382e6dbc",
       "by": "website/scripts/test-platforms.mjs"
     }
   }

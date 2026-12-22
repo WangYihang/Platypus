@@ -5,7 +5,7 @@ The design of the official website ([#493](https://github.com/WangYihang/Platypu
 ```sh
 cd website
 pnpm install
-sh scripts/example-packages.sh   # optional: two example plugins, signed with a throwaway key
+sh scripts/example-packages.sh   # optional: two example plugins, signed with a throwaway key; needs Rust
 pnpm build && pnpm check && pnpm preview
 ```
 
@@ -68,7 +68,7 @@ probe:                       # how to test it; may be a list
 
 Rows are in `website/data/features.yaml`, columns in `website/data/platforms.yaml`. A plugin whose feature is not a row still appears, under "Other plugins". `pnpm check` fails when a plugin has no `platforms.yaml`, a limit names an unknown platform, a result is older than the plugin's version, or a failed test has no written reason.
 
-**Tests.** `pnpm test:platforms [target …]` starts a real server and a real agent in one container per distribution and calls every plugin that has a probe. The run in the draft (2026-12-22, amd64, seven distributions) recorded 144 passed checks, 3 failed and 14 skipped. The skipped ones are systemd and the journal, which a container does not run. The tests on real machines ([#489](https://github.com/WangYihang/Platypus/issues/489)) can write the same file with `"environment": "vm"`; they are what can fill macOS, Windows, services, reboots and upgrades.
+**Tests.** `pnpm test:platforms [target …]` starts a real server and a real agent in one container per distribution and calls every plugin that has a probe. The run in the draft (2026-12-22, amd64, seven distributions) recorded 151 passed checks, 3 failed and 14 skipped. The skipped ones are systemd and the journal, which a container does not run. The tests on real machines ([#489](https://github.com/WangYihang/Platypus/issues/489)) can write the same file with `"environment": "vm"`; they are what can fill macOS, Windows, services, reboots and upgrades.
 
 ## The plugin directory
 
