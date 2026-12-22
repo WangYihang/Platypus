@@ -70,6 +70,31 @@ func TestToolTable(t *testing.T) {
 	}
 }
 
+// Stored bulk tasks (#533) stay out of reach of AI agents: neither
+// starting one nor reading its output, cancelling or retrying it is a
+// tool, whatever the server's flags allow.
+func TestBulkTasksNotExposed(t *testing.T) {
+	never := map[string]bool{}
+	for _, spec := range testOps(t).Specs() {
+		if spec.Name == "bulk_exec" || strings.HasPrefix(spec.Name, "bulk_task_") {
+			never[spec.Name] = true
+		}
+	}
+	if len(never) != 7 {
+		t.Fatalf("bulk task operations = %v, want 7", never)
+	}
+	for _, tl := range Tools(testOps(t)) {
+		if never[tl.Spec.Name] || strings.Contains(tl.Description, "bulk task") {
+			t.Errorf("bulk task operation %s exposed", tl.Spec.Name)
+		}
+	}
+	for name := range listTools(t, Options{AllowExec: true, AllowActions: true, AllowSecretValues: true}) {
+		if never[name] {
+			t.Errorf("tool %s served", name)
+		}
+	}
+}
+
 func listTools(t *testing.T, opts Options) map[string]*mcp.Tool {
 	t.Helper()
 	ctx := context.Background()

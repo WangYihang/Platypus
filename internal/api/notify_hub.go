@@ -53,6 +53,7 @@ var notifyEvents = map[string]authz.Action{ // type -> permission
 	HostListNotifyEvent:          authz.HostsRead,
 	HostOnlineNotifyEvent:        authz.HostsRead,
 	EventTypeFileTransferUpdated: authz.FilesRead,
+	BulkTaskNotifyEvent:          authz.HostsRead,
 }
 
 // NotifyPublisher sends /notify events; *NotifyHub in production.

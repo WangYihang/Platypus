@@ -796,7 +796,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Runs the same shell command on every agent_id in parallel.\nok=true means the agent ran the command and reported back; a\nnon-zero exit_code does NOT flip ok to false (that's a successful\nround-trip with a structured \"command failed\" outcome). Use the\n`error` field to detect transport / agent_offline failures\n(an offline agent's error starts with \"agent_offline:\").\nLimits: at most 500 agent_ids (else 400); timeout_ms defaults to\n30000 and is lowered to at most 300000; each host's stdout and stderr\nare clipped to 16 KiB (see *_truncated and *_bytes).\nselector is recorded in the activity log only.",
+                "description": "Runs the same shell command on every agent_id in parallel.\nok=true means the agent ran the command and reported back; a\nnon-zero exit_code does NOT flip ok to false (that's a successful\nround-trip with a structured \"command failed\" outcome). Use the\n`error` field to detect transport / agent_offline failures\n(an offline agent's error starts with \"agent_offline:\").\nLimits: at most 500 agent_ids (else 400); timeout_ms defaults to\n30000 and is lowered to at most 300000; each host's stdout and stderr\nare clipped to 16 KiB (see *_truncated and *_bytes).\nselector is recorded in the activity log only. An agent_id named\ntwice runs the command once and gets a row each time.\nThe command (sealed; env values are deleted when it ends) and each\nhost's output (as sent) are stored as a bulk task: see\n/projects/{pid}/bulk_tasks. With \"async\": true the call answers 202\nwith that task at once.",
                 "consumes": [
                     "application/json"
                 ],
@@ -830,6 +830,12 @@
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/internal_api.BulkExecResponse"
+                        }
+                    },
+                    "202": {
+                        "description": "async: the stored task",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView"
                         }
                     },
                     "400": {
@@ -1747,6 +1753,458 @@
                     },
                     "503": {
                         "description": "agent offline or no marketplace",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/bulk_tasks": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Newest first. Lists only the kinds of task the caller may run\n(a bulk command needs hosts:exec); others are left out.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bulk-tasks"
+                ],
+                "summary": "List bulk tasks",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "one kind only: exec",
+                        "name": "kind",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "unfinished tasks only",
+                        "name": "active",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "page size (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.BulkTasksResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "bad kind, active, limit or cursor",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/bulk_tasks/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "With its counts per host state and what was asked for: for a\ncommand, the command, args, cwd, timeout_ms and the names of its\nenvironment variables (never their values).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bulk-tasks"
+                ],
+                "summary": "Get a bulk task",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Bulk task ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/bulk_tasks/{id}/cancel": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Hosts not started yet are cancelled. Running hosts finish: a command\nalready sent to an agent cannot be stopped. Cancelling a finished\ntask changes nothing.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bulk-tasks"
+                ],
+                "summary": "Cancel a bulk task",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Bulk task ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/bulk_tasks/{id}/hosts": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "In request order, without what they answered. Host states: queued,\nrunning, succeeded, failed, offline (nothing was sent), cancelled\n(nothing was sent), unknown (the server stopped or lost the agent\nafter it may have sent the command, which may have run).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bulk-tasks"
+                ],
+                "summary": "List a bulk task's hosts",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Bulk task ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "only these states, separated by commas",
+                        "name": "state",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "page size (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.BulkTaskHostsResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "bad state, limit or cursor",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/bulk_tasks/{id}/hosts/{seq}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "result is the row a bulk exec call returns for the host: exit_code,\nand stdout and stderr (base64, each cut to 16 KiB), as the host sent\nthem, unmasked.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bulk-tasks"
+                ],
+                "summary": "Get one host of a bulk task",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Bulk task ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "The host's seq in the task",
+                        "name": "seq",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.BulkTaskHostResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "bad seq",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/bulk_tasks/{id}/retry": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Starts a new task (retry_of names the old one) on the hosts in the\ngiven states: failed and offline by default. unknown hosts may have\nrun the command already, so they are repeated only when named.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bulk-tasks"
+                ],
+                "summary": "Retry a bulk task",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Bulk task ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Host states to repeat",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.BulkTaskRetryRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "the new task",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView"
+                        }
+                    },
+                    "400": {
+                        "description": "bad body or states",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "still running, already being retried, no such host, or the command had environment values",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -5263,6 +5721,116 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.BulkTaskHostView": {
+            "type": "object",
+            "properties": {
+                "agent_id": {
+                    "type": "string"
+                },
+                "code": {
+                    "description": "Code refines state for programs, such as exit_nonzero, not_sent,\nno_reply, server_stopped, forbidden or host_archived.",
+                    "type": "string"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "finished_at_ms": {
+                    "type": "integer"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "hostname": {
+                    "type": "string"
+                },
+                "seq": {
+                    "type": "integer"
+                },
+                "started_at_ms": {
+                    "type": "integer"
+                },
+                "state": {
+                    "type": "string",
+                    "enum": [
+                        "queued",
+                        "running",
+                        "succeeded",
+                        "failed",
+                        "offline",
+                        "cancelled",
+                        "unknown"
+                    ]
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.BulkTaskView": {
+            "type": "object",
+            "properties": {
+                "cancelled_at_ms": {
+                    "type": "integer"
+                },
+                "cancelled_by": {
+                    "type": "string"
+                },
+                "counts": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer"
+                    }
+                },
+                "created_at_ms": {
+                    "type": "integer"
+                },
+                "created_by": {
+                    "type": "string"
+                },
+                "created_by_name": {
+                    "type": "string"
+                },
+                "finished_at_ms": {
+                    "type": "integer"
+                },
+                "hosts": {
+                    "description": "Hosts is the number of hosts, Counts how many are in each state.",
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "max_concurrency": {
+                    "type": "integer"
+                },
+                "project_id": {
+                    "type": "string"
+                },
+                "request": {
+                    "description": "Request is what was asked for, on a single task only. For a\ncommand: command, args, cwd, timeout_ms and env_names (the names\nof its environment variables; their values are not kept).",
+                    "type": "object"
+                },
+                "retry_of": {
+                    "description": "RetryOf is the task this one repeats for some of its hosts.",
+                    "type": "string"
+                },
+                "selector": {
+                    "type": "string"
+                },
+                "state": {
+                    "description": "State is running until every host has an outcome, then finished.",
+                    "type": "string",
+                    "enum": [
+                        "running",
+                        "finished"
+                    ]
+                },
+                "title": {
+                    "description": "Title says in one line what the task does.",
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.CommandHistoryResult": {
             "type": "object",
             "properties": {
@@ -7310,6 +7878,10 @@
                         "type": "string"
                     }
                 },
+                "async": {
+                    "description": "Async answers 202 with the stored bulk task at once instead of\nwaiting for the hosts.",
+                    "type": "boolean"
+                },
                 "command": {
                     "type": "string"
                 },
@@ -7516,6 +8088,96 @@
                 },
                 "uptime_seconds": {
                     "type": "integer"
+                }
+            }
+        },
+        "internal_api.BulkTaskHostResponse": {
+            "type": "object",
+            "properties": {
+                "agent_id": {
+                    "type": "string"
+                },
+                "code": {
+                    "description": "Code refines state for programs, such as exit_nonzero, not_sent,\nno_reply, server_stopped, forbidden or host_archived.",
+                    "type": "string"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "finished_at_ms": {
+                    "type": "integer"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "hostname": {
+                    "type": "string"
+                },
+                "result": {
+                    "description": "Result is what the host answered, in the shape of a bulk exec\nrow; absent for a host that did not run the command.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/internal_api.BulkExecResult"
+                        }
+                    ]
+                },
+                "seq": {
+                    "type": "integer"
+                },
+                "started_at_ms": {
+                    "type": "integer"
+                },
+                "state": {
+                    "type": "string",
+                    "enum": [
+                        "queued",
+                        "running",
+                        "succeeded",
+                        "failed",
+                        "offline",
+                        "cancelled",
+                        "unknown"
+                    ]
+                }
+            }
+        },
+        "internal_api.BulkTaskHostsResponse": {
+            "type": "object",
+            "properties": {
+                "hosts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskHostView"
+                    }
+                },
+                "next_cursor": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.BulkTaskRetryRequest": {
+            "type": "object",
+            "properties": {
+                "states": {
+                    "description": "States are the host states to repeat: failed, offline, unknown,\ncancelled. Default: failed and offline.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "internal_api.BulkTasksResponse": {
+            "type": "object",
+            "properties": {
+                "next_cursor": {
+                    "type": "string"
+                },
+                "tasks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView"
+                    }
                 }
             }
         },

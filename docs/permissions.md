@@ -29,13 +29,13 @@ history ([host inventory](host-inventory.md#permissions)).
 | Permission | Allows | viewer | operator | admin |
 |---|---|:-:|:-:|:-:|
 | `projects:read` | See a project and its members | ✓ | ✓ | ✓ |
-| `hosts:read` | List hosts, read their details, notes and tags, processes, sessions, scan results, the upgrade summary; filter by tag | ✓ | ✓ | ✓ |
+| `hosts:read` | List hosts, read their details, notes and tags, processes, sessions, scan results, the upgrade summary; filter by tag; list bulk tasks (only those of a kind the user may run) | ✓ | ✓ | ✓ |
 | `files:read` | List, read and download files on hosts | ✓ | ✓ | ✓ |
 | `activity:read` | Read the project's activity log | ✓ | ✓ | ✓ |
 | `activity:export` | Download the activity log | ✓ | ✓ | ✓ |
 | `recordings:read` | List, play and download terminal recordings | ✓ | ✓ | ✓ |
 | `inventory:read` | Environment tab with values masked, fleet environment search; SSH audit with commands masked, SSH key search | ✓ | ✓ | ✓ |
-| `hosts:exec` | Open terminals, run commands, **bulk run a command** | | ✓ | ✓ |
+| `hosts:exec` | Open terminals, run commands, **bulk run a command**; read every bulk command of the project with its output, whoever ran it, cancel and retry it | | ✓ | ✓ |
 | `files:write` | Upload, edit, rename, chmod files | | ✓ | ✓ |
 | `files:delete` | Delete files | | ✓ | ✓ |
 | `rpc:invoke` | Bulk sysinfo and bulk plugin calls; cancel resumable jobs | | ✓ | ✓ |
@@ -67,7 +67,8 @@ and admin hold them) but no operation checks them; enrollment needs
 
 ## Where they are described
 
-- Host notes, tags and the bulk actions: [hosts](hosts.md).
+- Host notes, tags and the bulk actions: [hosts](hosts.md); who may
+  read, cancel and retry them: [bulk tasks](hosts.md#bulk-tasks).
 - The `inventory:*` permissions, the inventory policy and redaction:
   [host inventory](host-inventory.md#permissions).
 - Plugin installs: [plugins/USERS.md](plugins/USERS.md).

@@ -252,6 +252,7 @@ func notifyProducers(db *storage.DB, hub *NotifyHub) map[string]func(pid string)
 				Direction: "download", Kind: "file", Status: "running", StartedAt: time.Now(),
 			}, []string{"/etc/secret-" + pid})
 		},
+		BulkTaskNotifyEvent: func(pid string) { BulkTaskNotifier(hub)(pid, "bt-"+pid, "exec") },
 	}
 }
 

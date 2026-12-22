@@ -392,6 +392,26 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `/var/log/auth.log-*`, `/var/log/secure`, `/var/log/secure.*` and
   `/var/log/secure-*`; `exec` of `/usr/bin/journalctl` and
   `/bin/journalctl` only. (#445)
+- (fleet) Bulk commands are stored as bulk tasks (#533; no UI yet).
+  `POST /api/v1/projects/:pid/agents/bulk/exec` answers as before, and
+  each command, its hosts and their output (16 KiB per stream, **stored
+  as the hosts sent it, not masked**) can be read afterwards by anyone
+  with `hosts:exec` in the project. A command is sent to a host at most
+  once per task: if the server stops after it may have been sent, the
+  host reads `unknown`, and hosts not started carry on. The caller's
+  permission and the host's state are checked again before each send. An
+  agent id named twice now runs the command once. New: `"async": true`
+  answers 202 with the task; `GET /api/v1/projects/:pid/bulk_tasks`,
+  `/:id`, `/:id/hosts` and `/:id/hosts/:seq`, `POST /:id/cancel` and
+  `/:id/retry`; the `/notify` event `bulk_task_updated`; activity rows
+  `bulk_task.end`, `.cancel` and `.retry`, and `task_id` on
+  `command.exec.bulk`. Tasks are kept forever unless
+  `bulk_tasks.retention_days` is set. The command and environment are
+  sealed with the KEK (**a bulk command without a KEK is refused with
+  503**); environment values are never returned and are deleted when the
+  task ends. Not offered over MCP. Migration 000072. During a rolling
+  upgrade an old replica does not know the new routes and ignores
+  `async`. See docs/hosts.md, "Bulk tasks".
 - (inventory) SSH audit, server side (#444; no UI yet). The new
   inventory kind `ssh_audit` stores a host's sshd configuration,
   accounts and SSH keys on connect, on schedule and on demand; the

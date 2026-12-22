@@ -16,6 +16,7 @@ flags.
 * [The replica channel](#the-replica-channel)
 * [Cross-replica events](#cross-replica-events)
 * [Leader election and singleton work](#leader-election-and-singleton-work)
+* [Bulk tasks (#533)](#bulk-tasks-533)
 * [Startup cleanup and the janitor](#startup-cleanup-and-the-janitor)
 * [The global write lock](#the-global-write-lock)
 * [Draining and rolling upgrades (#438)](#draining-and-rolling-upgrades-438)
@@ -196,7 +197,7 @@ The elector runs these tasks:
 | Task | Before |
 |---|---|
 | resumable job runner and schedules (#404/#432/#436) | `go resumableRunner.Run` |
-| activity retention reaper | `go reaper.Run` |
+| retention reaper: activity, sessions, jobs, finished bulk tasks | `go reaper.Run` |
 | recording retention (#519; opt-in, off by default) | new |
 | plugin index refresh | `go pluginCatalog.RefreshLoop` |
 | cluster janitor | new |
@@ -217,6 +218,54 @@ per second, plus a final write). `GET` works on any replica. The "agent
 is already being upgraded" check covers batches on every replica. When
 the owning replica dies, the janitor marks its unfinished items as
 failed ("server replica stopped during the upgrade").
+
+## Bulk tasks (#533)
+
+A bulk command is stored in `bulk_tasks` with a row per host in
+`bulk_task_hosts` (migration 000071;
+[what users see](../hosts.md#bulk-tasks)). There is no leader for them:
+every replica runs hosts of any task (`operations.BulkTasks`), and the
+database decides who gets a host.
+
+* **Claim, commit, send.** A replica takes queued hosts in one write
+  transaction, up to the task's `max_concurrency` over all replicas,
+  marking them `running` with its `replica-id/boot-id` and a deadline.
+  Only after that commit does it send. No statement moves a host back to
+  `queued`, so a command reaches a host at most once per task.
+* **Who runs.** The replica that took the request claims first. Every
+  2 s each replica also claims queued hosts whose agent is online; hosts
+  still offline a minute after a replica found them left over are
+  reported `offline`.
+* **Lost hosts.** Every 2 s each replica marks `unknown` the running
+  hosts whose runner has no live heartbeat (10 s), is an earlier run of
+  itself, or let the deadline pass (the time limit plus 40 s at most).
+  An outcome stored later by a runner that was only slow replaces
+  `unknown`.
+
+| The server stops | The host | Command runs |
+|---|---|---|
+| before the claim commits | stays queued, runs later | once |
+| after the commit, before sending | `unknown` | never |
+| after sending, before the reply | `unknown` | once at most |
+| after the reply, before it is stored | `unknown` | once |
+| after the outcome is stored | keeps its outcome | once |
+
+* **Drain.** A draining replica claims nothing more, finishes the hosts
+  it runs within the grace, and leaves the queued ones to the others. A
+  synchronous caller on it keeps waiting for them. On a single server
+  that call ends with the grace, which cancels its queued hosts; those
+  of an `async` task run after the restart.
+* **Events.** `bulk_task_updated` goes out at most once a second per
+  task and replica.
+* **Rolling upgrades.** A replica without bulk tasks answers 404 for
+  `/bulk_tasks`, and ignores `async`: it runs the command as before and
+  answers 200 with the results. A replica leaves tasks of a kind it does
+  not know alone. Agents need no upgrade.
+
+Limits: a claim whose commit is in doubt on a replica that lives on
+reads `running` until its deadline, then `unknown`, though nothing was
+sent. A task whose last commit was in doubt may miss its
+`bulk_task.end` row. Deadlines compare the replicas' clocks.
 
 ## Startup cleanup and the janitor
 
@@ -385,6 +434,10 @@ Kubernetes.
   leader failover and version negotiation, on SQLite.
 * `internal/storage/cluster_test.go`: every new repository, on SQLite and
   Postgres.
+* `internal/operations/bulk_runner_test.go`: bulk tasks with fake agents
+  that count executions, the server stopped at every point of the table
+  above, on SQLite and Postgres, and two replicas claiming from one
+  Postgres database.
 * `internal/api/cluster_integration_test.go`
   (`TestMultiReplicaCluster`): three in-process replicas on one Postgres
   database and one MinIO bucket, each with its own pool, token cache,

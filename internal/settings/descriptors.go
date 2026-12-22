@@ -102,6 +102,13 @@ var allDescriptors = []descriptorMeta{
 		Description: "host:port addresses the mesh node dials at boot and on every reconcile tick. Live-editable; the Node picks up adds/removes on the next tick.",
 	},
 	{
+		Key:         KeyBulkTaskRetentionDays,
+		Type:        typeInt,
+		Section:     "bulk_tasks",
+		Label:       "Finished bulk task retention (days)",
+		Description: "Delete finished bulk tasks, with the output of their commands, older than this many days. 0 = keep forever.",
+	},
+	{
 		Key:         KeyResumableJobRetentionDays,
 		Type:        typeInt,
 		Section:     "resumable",
@@ -234,6 +241,7 @@ var intDefaults = map[string]int{
 	KeyInventoryAuthEventsMaxPerHost:     DefaultInventoryAuthEventsMaxPerHost,
 	KeyInventoryScheduleIntervalHours:    DefaultInventoryScheduleIntervalHours,
 	KeyRecordingsRetentionDays:           DefaultRecordingsRetentionDays,
+	KeyBulkTaskRetentionDays:             DefaultBulkTaskRetentionDays,
 }
 
 // boolDefaults are the hardcoded defaults of the plain boolean

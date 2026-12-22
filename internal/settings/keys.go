@@ -51,6 +51,8 @@ const (
 	// Terminal recording switch and retention (#519).
 	KeyRecordingsEnabled       = "recordings.enabled"
 	KeyRecordingsRetentionDays = "recordings.retention_days"
+	// Bulk task retention (#533).
+	KeyBulkTaskRetentionDays = "bulk_tasks.retention_days"
 )
 
 // Hardcoded defaults — the last line of the resolution chain. Must
@@ -78,6 +80,9 @@ const (
 	// the session history table itself can be bounded. 0 = keep
 	// forever.
 	DefaultClosedSessionRetentionDays = 90
+	// Finished bulk tasks, command output included, are kept until an
+	// admin sets a limit. 0 = keep forever.
+	DefaultBulkTaskRetentionDays = 0
 	// Command history entries not seen on their host for this many
 	// days are pruned by the inventory GC (#465). 0 = keep forever.
 	DefaultInventoryHistoryRetentionDays = 180

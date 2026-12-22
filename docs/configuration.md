@@ -49,8 +49,9 @@ the server, and exits non-zero after printing if validation fails.
 
 ### The CA key-encryption-key
 
-The server seals every project CA private key with a 32-byte key (the
-KEK). It refuses to start without one unless `--dev` is set. Pick one:
+The server seals every project CA private key, and the stored commands
+of [bulk tasks](hosts.md#bulk-tasks), with a 32-byte key (the KEK). It
+refuses to start without one unless `--dev` is set. Pick one:
 
 - `PLATYPUS_CA_KEK`: 64 hex characters (`openssl rand -hex 32`).
 - `PLATYPUS_CA_KEK_FILE`: a file holding that value (Docker or Kubernetes secret).

@@ -98,6 +98,10 @@ type Scope struct {
 	// job or schedule, a secret); the interceptor resolves it into
 	// Call.Object and authz checks it belongs to Project.
 	Object *ObjectRef
+	// BulkTask is a bulk task in Project; the interceptor resolves it
+	// into Call.Object. The caller needs the permission of what the task
+	// does (bulkKind.action) in place of the operation's Action.
+	BulkTask string
 	// Server: the operation needs a server permission, held by the
 	// caller's global role (authz.Resource.Server). Project, when set
 	// too, only names the project the call is about.
@@ -154,7 +158,8 @@ type Call struct {
 	Transfer *storage.FileTransfer
 	Projects []string
 	// Object is the resolved Scope.Object (*storage.ResumableJob,
-	// *storage.ResumableJobSchedule, *storage.TerminalRecording).
+	// *storage.ResumableJobSchedule, *storage.TerminalRecording) or
+	// Scope.BulkTask (*storage.BulkTask).
 	Object any
 	// Meta is the activity row's meta; Run adds to it.
 	Meta map[string]any

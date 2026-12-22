@@ -38,6 +38,8 @@ const (
 	bulkPoll = 250 * time.Millisecond
 	// bulkDBTimeout bounds one attempt to store something.
 	bulkDBTimeout = 10 * time.Second
+	// bulkNotifyEvery is how often listeners hear about a busy task.
+	bulkNotifyEvery = time.Second
 )
 
 // Codes of a host in a bulk task: what State alone does not say.
@@ -108,11 +110,17 @@ type BulkTasks struct {
 	// Drain stops new claims when the server drains, and is held open
 	// for hosts that are running. Nil never drains.
 	Drain *drain.State
+	// Notify tells listeners that a task changed, at most once per
+	// bulkNotifyEvery and task. Nil tells nobody.
+	Notify func(projectID, taskID, kind string)
 
 	mu sync.Mutex
 	// pumps are the tasks being run here; the channel closes when the
 	// pump ends.
 	pumps map[string]chan struct{}
+	// notices are the tasks Notify was called for in the last
+	// bulkNotifyEvery; true once they changed again since.
+	notices map[string]bool
 	// probe, in tests, is called at each point the server could stop
 	// at; an error at bulkPointClaimed is a commit in doubt.
 	probe func(point string) error
@@ -130,7 +138,7 @@ const (
 func NewBulkTasks(db *storage.DB, links *core.AgentLinkService) *BulkTasks {
 	b := &BulkTasks{
 		db: db, links: links, authz: authz.New(db), Runner: "local/" + uuid.NewString(),
-		pumps: map[string]chan struct{}{},
+		pumps: map[string]chan struct{}{}, notices: map[string]bool{},
 		probe: func(string) error { return nil },
 	}
 	b.kinds = map[string]bulkKind{bulkKindExec: execBulkKind(links)}
@@ -150,8 +158,37 @@ func (b *BulkTasks) create(ctx context.Context, t *storage.BulkTask, secrets str
 	return err
 }
 
-// changed tells listeners that t changed.
-func (b *BulkTasks) changed(*storage.BulkTask) {}
+// changed tells listeners that t changed: at once, then at most once
+// per bulkNotifyEvery, the last change included.
+func (b *BulkTasks) changed(t *storage.BulkTask) {
+	if b.Notify == nil {
+		return
+	}
+	b.mu.Lock()
+	_, recent := b.notices[t.ID]
+	b.notices[t.ID] = recent
+	b.mu.Unlock()
+	if !recent {
+		b.notify(t.ProjectID, t.ID, t.Kind)
+	}
+}
+
+func (b *BulkTasks) notify(projectID, id, kind string) {
+	b.Notify(projectID, id, kind)
+	time.AfterFunc(bulkNotifyEvery, func() {
+		b.mu.Lock()
+		again := b.notices[id]
+		if again {
+			b.notices[id] = false
+		} else {
+			delete(b.notices, id)
+		}
+		b.mu.Unlock()
+		if again {
+			b.notify(projectID, id, kind)
+		}
+	})
+}
 
 // start runs task id's queued hosts here, unless that already happens,
 // and returns a channel that closes when no host of it runs here any

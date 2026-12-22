@@ -17,7 +17,9 @@ for the streaming routes), the transfer operations (`list_transfers`,
 `approve_host`, `reject_host`, `archive_host`, `restore_host`,
 `replace_host`), the live
 and bulk agent RPCs (`agent_sysinfo`, `host_sysinfo`, `bulk_exec`,
-`bulk_sysinfo`, `bulk_plugin_call`), the host control proof
+`bulk_sysinfo`, `bulk_plugin_call`), the stored bulk tasks
+(`bulk_task_list`, `bulk_task_get`, `bulk_task_hosts`,
+`bulk_task_host`, `bulk_task_cancel`, `bulk_task_retry`), the host control proof
 (`get_control_proof`, `rotate_control_proof`), topology (`topology`,
 `link_history`, `machine_history`) and agent upgrades (`upgrade_agent`,
 `upgrade_summary`, `start_upgrade_batch`, `get_upgrade_batch`), agent
@@ -255,6 +257,9 @@ trace → audit → authorize → rate limit → run
   project, then agent by agent in request order: the first one that is
   unknown or in another project refuses the whole call by name
   (`agent X not in project P`), before any agent is called.
+  A stored bulk task (`Scope.BulkTask`) is authorized with the
+  permission of what it does, not the operation's own: reading a bulk
+  command needs `hosts:exec`.
   Lists filter with authz's visibility answers instead of deriving
   their own: `VisibleProjects` for projects and hosts,
   `SeesAllGlobalActivity` for the project-less activity rows a

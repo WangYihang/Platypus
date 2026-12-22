@@ -181,10 +181,74 @@ curl -X POST -H "$H" "$API/agents/bulk/exec" -d '{
   (an offline agent's starts with `agent_offline:`). The HTTP status is
   200 whatever the rows say.
 - `max_concurrency` sets how many hosts run at once (default 32).
+- An agent id named twice runs the command once; each of its rows shows
+  the same answer.
+- `"async": true` answers 202 with the [bulk task](#bulk-tasks) at once
+  instead of waiting for the hosts.
+- A caller that disconnects cancels the hosts not started yet, unless
+  the call is `async`.
 
 The activity row records the command (first 256 bytes), up to 16
-arguments, the working directory, the agent count, the timeout and the
-counts `ok`, `nonzero`, `failed` and `offline`.
+arguments, the working directory, the agent count, the timeout, the
+`task_id` and the counts `ok`, `nonzero`, `failed` and `offline` (an
+`async` call has no counts; the `bulk_task.end` row has them).
+
+### Bulk tasks
+
+Every bulk command is stored as a **bulk task**, one row per host, and
+stays readable after the call, the browser or the server that started
+it is gone. Agent upgrades and plugin installs are not bulk tasks yet.
+
+| Route, under `/api/v1/projects/{pid}/bulk_tasks` | Answers |
+|---|---|
+| `GET /` | The project's tasks, newest first (`kind=exec`, `active=true` for unfinished ones; paged with `limit` and `cursor`) |
+| `GET /{id}` | One task: `state` (`running` or `finished`), `counts` per host state, and the `request` |
+| `GET /{id}/hosts` | Its hosts in request order, without output (`state=failed,unknown`; paged) |
+| `GET /{id}/hosts/{seq}` | One host; `result` is the row the bulk call returns, output included |
+| `POST /{id}/cancel` | Cancels the hosts not started yet; running ones finish |
+| `POST /{id}/retry` | 202 with a new task for the hosts in `{"states": [...]}` |
+
+All of them need the permission of what the task does: `hosts:exec` for
+a command, whoever started it. The list needs `hosts:read` and leaves
+out what the caller may not see. `/notify` pushes `bulk_task_updated`
+(`project_id`, `task_id`, `kind`, nothing else) to `hosts:read` when a
+task changes, about once a second at most; read the task again then.
+
+| Host state | Meaning |
+|---|---|
+| `queued`, `running` | Not started yet; started |
+| `succeeded` | The command exited 0 |
+| `failed` | A non-zero exit (`exit_nonzero`), an error from the agent (`agent_error`), or nothing was sent (`not_sent`) |
+| `offline` | The agent was not connected; nothing was sent |
+| `cancelled` | Nothing was sent: the task was cancelled, its creator lost the permission (`forbidden`), or the host was archived, rejected or moved |
+| `unknown` | The server stopped, or the connection broke, after the command may have been sent. **It may have run.** |
+
+- **At most once.** The server never sends a command to the same host
+  twice for one task, whatever stops or restarts. Hosts a stopped
+  server had not started carry on when it, or another replica, runs.
+- **Before each host** the server checks again that the creator still
+  holds `hosts:exec` in the project, that the token used is still valid
+  and in scope, and that the host is still in the project and neither
+  archived nor rejected.
+- **Retry** starts a new task (`retry_of`), as the caller. It repeats
+  `failed` and `offline` hosts; name `unknown` or `cancelled` to repeat
+  those. A command that had environment values cannot be retried, since
+  the values are gone: send it again.
+- **What is stored.** The command, its arguments and the working
+  directory, sealed with the [KEK](configuration.md#the-ca-key-encryption-key).
+  Values of `env` are sealed too, never returned (only their names are,
+  as `env_names`), and deleted when the task ends. Without a KEK a bulk
+  command is refused with 503. **Output is stored as the host sent it,
+  not masked and not sealed**, up to 16 KiB per stream; do not print
+  secrets.
+- **Kept forever** by default. *Admin → Settings*,
+  `bulk_tasks.retention_days`, deletes finished tasks and their output
+  that many days after they ended (0 = never); the sweep runs hourly.
+- **Activity rows**: `command.exec.bulk` when a command is started,
+  `bulk_task.end` once when a task ended, `bulk_task.cancel` and
+  `bulk_task.retry`. None has output, environment names or values.
+- AI agents have no tool for bulk tasks or bulk commands
+  ([MCP](mcp.md)).
 
 ### Upgrade agents
 

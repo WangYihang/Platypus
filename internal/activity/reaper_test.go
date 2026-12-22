@@ -2,10 +2,13 @@ package activity
 
 import (
 	"context"
+	"errors"
 	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/cryptobox"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 )
@@ -14,11 +17,13 @@ type fakeRetention struct {
 	audit    int
 	jobs     int
 	sessions int
+	bulk     int
 }
 
 func (f fakeRetention) AuditRetentionDays() int         { return f.audit }
 func (f fakeRetention) ResumableJobRetentionDays() int  { return f.jobs }
 func (f fakeRetention) ClosedSessionRetentionDays() int { return f.sessions }
+func (f fakeRetention) BulkTaskRetentionDays() int      { return f.bulk }
 
 // TestReaper_SweepPrunesFinishedJobs proves the existing retention
 // reaper also prunes finished resumable jobs per the setting (#432),
@@ -74,5 +79,50 @@ func TestReaper_SweepPrunesFinishedJobs(t *testing.T) {
 	r0.sweep(ctx)
 	if _, err := repo.Get(ctx, "old2"); err != nil {
 		t.Fatalf("retention disabled but old2 pruned: %v", err)
+	}
+}
+
+// Finished bulk tasks are kept forever by default and pruned once an
+// admin sets a limit (#533); unfinished ones never are.
+func TestReaper_SweepPrunesFinishedBulkTasks(t *testing.T) {
+	t.Setenv(cryptobox.EnvVar, strings.Repeat("5a", 32))
+	db, err := storage.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	ctx := context.Background()
+	uid, err := storage.EnsureSystemUser(ctx, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proj, err := storage.EnsureDefaultProject(ctx, db, uid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, ended := range map[string]time.Duration{"old": 100 * 24 * time.Hour, "recent": time.Hour, "open": 0} {
+		if err := db.BulkTasks().Create(ctx, &storage.BulkTask{ID: id, ProjectID: proj.ID, Kind: "exec", Title: "x", Request: "{}", MaxConcurrency: 1, CreatedBy: uid, CreatedAt: 1},
+			"", []*storage.BulkTaskHost{{HostID: "h", AgentID: "a"}}); err != nil {
+			t.Fatal(err)
+		}
+		if ended > 0 {
+			if _, _, err := db.BulkTasks().CloseQueued(ctx, id, storage.BulkCancelled, "", "", "", time.Now().Add(-ended)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	left := func() (n int) {
+		if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM bulk_tasks`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	NewReaper(db, fakeRetention{}, slog.Default()).sweep(ctx)
+	if n := left(); n != 3 {
+		t.Fatalf("%d tasks left with retention off, want 3", n)
+	}
+	NewReaper(db, fakeRetention{bulk: 30}, slog.Default()).sweep(ctx)
+	if _, err := db.BulkTasks().Get(ctx, "old"); !errors.Is(err, storage.ErrNotFound) || left() != 2 {
+		t.Errorf("old task: %v, %d left; want it gone and 2 left", err, left())
 	}
 }

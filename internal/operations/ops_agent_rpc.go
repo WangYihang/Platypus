@@ -77,6 +77,9 @@ type BulkReply struct {
 // BulkResult is every agent's outcome.
 type BulkResult struct {
 	Replies []BulkReply
+	// Task is the stored task of an async bulk command, which has no
+	// replies yet.
+	Task *BulkTaskView
 }
 
 func (s *Service) registerAgentRPCs() {

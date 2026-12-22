@@ -168,6 +168,13 @@ type Service struct {
 	BulkSysInfo    *Op[BulkSysInfoRequest, BulkResult]
 	BulkPluginCall *Op[BulkPluginCallRequest, BulkResult]
 
+	ListBulkTasks     *Op[ListBulkTasksRequest, BulkTasksPage]
+	GetBulkTask       *Op[BulkTaskRequest, BulkTaskView]
+	ListBulkTaskHosts *Op[ListBulkTaskHostsRequest, BulkTaskHostsPage]
+	GetBulkTaskHost   *Op[BulkTaskHostRequest, BulkTaskHostView]
+	CancelBulkTask    *Op[BulkTaskRequest, BulkTaskView]
+	RetryBulkTask     *Op[RetryBulkTaskRequest, BulkTaskView]
+
 	ListPendingHosts  *Op[ProjectRequest, HostRows]
 	CountPendingHosts *Op[ProjectRequest, Count]
 	ListArchivedHosts *Op[ListArchivedHostsRequest, HostRows]
@@ -380,6 +387,7 @@ func New(d Deps) *Service {
 	s.registerTransfers()
 	s.registerExec()
 	s.registerAgentRPCs()
+	s.registerBulkTasks()
 	s.registerHostLifecycle()
 	s.registerHostConflicts()
 	s.registerControlProof()

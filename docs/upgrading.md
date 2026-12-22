@@ -57,6 +57,9 @@ once:
    continue." Reopening it reaches the agent wherever it reconnected.
    A file transfer cut this way is marked failed with a "connection
    moved" message; start it again.
+   Hosts of a [bulk command](hosts.md#bulk-tasks) still running then
+   read `unknown`; those not started run on another replica, or after
+   the restart if the command was started with `async`.
 6. It waits for recording summaries, leaves the cluster and exits.
 
 Drain and clean-up take at most `--shutdown-grace` plus about 15 s.

@@ -38,6 +38,13 @@ func TestSwagger_DocumentsRoutes(t *testing.T) {
 		responses    []string
 	}{
 		{"/api/v1/projects/{pid}/agents/bulk/plugin_call", "post", []string{"200"}},
+		{"/api/v1/projects/{pid}/agents/bulk/exec", "post", []string{"200", "202"}},
+		{"/api/v1/projects/{pid}/bulk_tasks", "get", []string{"200", "400"}},
+		{"/api/v1/projects/{pid}/bulk_tasks/{id}", "get", []string{"200", "404"}},
+		{"/api/v1/projects/{pid}/bulk_tasks/{id}/hosts", "get", []string{"200", "404"}},
+		{"/api/v1/projects/{pid}/bulk_tasks/{id}/hosts/{seq}", "get", []string{"200", "404"}},
+		{"/api/v1/projects/{pid}/bulk_tasks/{id}/cancel", "post", []string{"200", "404"}},
+		{"/api/v1/projects/{pid}/bulk_tasks/{id}/retry", "post", []string{"202", "409"}},
 		{"/api/v1/projects/{pid}/agents/{agent_id}/plugin_compat", "get", []string{"200"}},
 		{"/api/v1/projects/{pid}/resumable-jobs", "post", []string{"201", "409"}},
 		{"/api/v1/projects/{pid}/resumable-jobs", "get", []string{"200"}},

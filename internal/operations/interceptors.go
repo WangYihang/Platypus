@@ -92,6 +92,9 @@ func (s *Service) authorize(ctx context.Context, c *Call) error {
 	// A token's scopes bind on every surface; tokens issued before
 	// #441 keep theirs on MCP only (authz.ScopeMode).
 	p.BindScopes(c.Caller.Origin == OriginREST)
+	if sc.BulkTask != "" {
+		return s.authorizeBulkTask(ctx, c, sc)
+	}
 	if err := authz.CheckScope(p, action); err != nil {
 		return fromAuthz(err)
 	}
@@ -262,6 +265,42 @@ func (s *Service) scopeObject(ctx context.Context, c *Call, sc Scope) error {
 	project.Owned = []authz.Owned{{Kind: sc.Object.Kind, ID: sc.Object.ID, ProjectID: owner}}
 	c.Resource = project
 	return nil
+}
+
+// authorizeBulkTask resolves a request naming a bulk task into c.Object
+// and authorizes it for what the task does: whoever may run commands
+// here may read, cancel and retry them, whoever started them (#533). A
+// task that is not in the project, or of a kind this server does not
+// know, is not found for a caller with the operation's own permission.
+func (s *Service) authorizeBulkTask(ctx context.Context, c *Call, sc Scope) error {
+	c.Resource = authz.Resource{ProjectID: sc.Project}
+	t, err := s.db.BulkTasks().Get(ctx, sc.BulkTask)
+	if t == nil && !errors.Is(err, storage.ErrNotFound) {
+		return &Error{Kind: KindInternal, Msg: "bulk task lookup", Err: err}
+	}
+	action, found := c.Spec.Action, false
+	if t != nil && t.ProjectID == sc.Project {
+		if kind, ok := s.bulk.kinds[t.Kind]; ok {
+			action, found = kind.action, true
+		}
+	}
+	if err := s.mayInProject(ctx, c.Caller, action, sc.Project); err != nil {
+		return fromAuthz(err)
+	}
+	if !found {
+		return Errorf(KindNotFound, "bulk task not found")
+	}
+	c.Object = t
+	return nil
+}
+
+// mayInProject is nil when caller may do action in the project, within
+// the scopes of its token.
+func (s *Service) mayInProject(ctx context.Context, caller *Caller, action authz.Action, projectID string) error {
+	if err := authz.CheckScope(&caller.Principal, action); err != nil {
+		return err
+	}
+	return s.authz.Authorize(ctx, &caller.Principal, action, authz.Resource{ProjectID: projectID})
 }
 
 // scopePersonal resolves a request naming a personal object into

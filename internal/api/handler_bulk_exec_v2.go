@@ -27,6 +27,9 @@ type BulkExecRequest struct {
 	// "tag:env=prod,tag:role=db". Recorded in the activity log only:
 	// the command goes to agent_ids.
 	Selector string `json:"selector,omitempty"`
+	// Async answers 202 with the stored bulk task at once instead of
+	// waiting for the hosts.
+	Async bool `json:"async,omitempty"`
 }
 
 // BulkExecResult mirrors v2pb.ExecResponse projected onto the
@@ -69,13 +72,19 @@ type BulkExecResponse struct {
 // @Description Limits: at most 500 agent_ids (else 400); timeout_ms defaults to
 // @Description 30000 and is lowered to at most 300000; each host's stdout and stderr
 // @Description are clipped to 16 KiB (see *_truncated and *_bytes).
-// @Description selector is recorded in the activity log only.
+// @Description selector is recorded in the activity log only. An agent_id named
+// @Description twice runs the command once and gets a row each time.
+// @Description The command (sealed; env values are deleted when it ends) and each
+// @Description host's output (as sent) are stored as a bulk task: see
+// @Description /projects/{pid}/bulk_tasks. With "async": true the call answers 202
+// @Description with that task at once.
 // @Tags        bulk-rpc
 // @Accept      json
 // @Produce     json
 // @Param       pid  path string           true "Project ID"
 // @Param       body body BulkExecRequest  true "Bulk exec request"
 // @Success     200 {object} BulkExecResponse
+// @Success     202 {object} operations.BulkTaskView "async: the stored task"
 // @Failure     400 {string} string "invalid body / agent_ids (none, or more than 500) / command"
 // @Failure     403 {object} map[string]string "agent not in project"
 // @Security    BearerAuth
@@ -94,19 +103,24 @@ func v2BulkExec(ops *operations.Service) gin.HandlerFunc {
 			Cwd:         req.CWD,
 			Env:         req.Env,
 			TimeoutMs:   req.TimeoutMS,
+			Async:       req.Async,
 		})
 		if err != nil {
 			writeOpTextError(c, err)
+			return
+		}
+		log.L.Info("http.rpc.bulk.exec",
+			"project_id", c.Param("pid"),
+			"agents", len(req.AgentIDs),
+		)
+		if res.Task != nil {
+			c.JSON(http.StatusAccepted, res.Task)
 			return
 		}
 		out := BulkExecResponse{Results: make([]BulkExecResult, len(res.Replies))}
 		for i, r := range res.Replies {
 			out.Results[i] = bulkExecRow(r)
 		}
-		log.L.Info("http.rpc.bulk.exec",
-			"project_id", c.Param("pid"),
-			"agents", len(req.AgentIDs),
-		)
 		c.JSON(http.StatusOK, out)
 	}
 }

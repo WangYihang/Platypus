@@ -39,6 +39,10 @@ type BulkExecRequest struct {
 	Cwd       string            `json:"cwd,omitempty"`
 	Env       map[string]string `json:"env,omitempty"`
 	TimeoutMs uint32            `json:"timeout_ms,omitempty"`
+	// Async returns as soon as the task is stored (BulkResult.Task).
+	Async bool `json:"-"`
+	// RetryOf is the task this call repeats (retry_bulk_task).
+	RetryOf string `json:"-"`
 }
 
 // BulkExecOutput records how one host's exec output was clipped to
@@ -164,6 +168,9 @@ func (s *Service) bulkExec(ctx context.Context, c *Call, req *BulkExecRequest) (
 	c.setMeta("cwd", req.Cwd)
 	c.setMeta("agents", len(req.Agents))
 	c.setMeta("timeout_ms", timeout)
+	if req.RetryOf != "" {
+		c.setMeta("retry_of", req.RetryOf)
+	}
 	if s.links == nil {
 		return nil, Errorf(KindUnsupported, "agent links not configured")
 	}
@@ -172,6 +179,11 @@ func (s *Service) bulkExec(ctx context.Context, c *Call, req *BulkExecRequest) (
 		return nil, err
 	}
 	c.setMeta("task_id", t.ID)
+	if req.Async {
+		v := s.bulkTaskView(ctx, t, map[string]string{})
+		s.bulk.start(ctx, t.ID, nil)
+		return &BulkResult{Task: &v}, nil
+	}
 	gone := s.bulk.wait(ctx, t.ID)
 	if gone != nil {
 		// The caller left: hosts not started yet are cancelled, running
@@ -205,6 +217,7 @@ func (s *Service) createBulkExec(ctx context.Context, c *Call, req *BulkExecRequ
 		Kind:    bulkKindExec,
 		Title:   TruncateForAudit(strings.Join(append([]string{req.Command}, req.Args...), " "), 256),
 		Request: string(request),
+		RetryOf: req.RetryOf,
 	}, string(secrets))
 }
 
@@ -232,9 +245,12 @@ func (s *Service) createBulkTask(ctx context.Context, c *Call, req *BulkRequest,
 	switch {
 	case errors.Is(err, cryptobox.ErrKEKMissing):
 		return nil, &Error{Kind: KindUnavailable, Msg: "bulk tasks are stored encrypted; set " + cryptobox.EnvVar, Err: err}
+	case errors.Is(err, storage.ErrBulkTaskRetrying):
+		return nil, Errorf(KindConflict, "a retry of this task is still running")
 	case err != nil:
 		return nil, &Error{Kind: KindInternal, Msg: "store bulk task", Err: err}
 	}
+	t.Counts = map[string]int{storage.BulkQueued: len(hosts)}
 	return t, nil
 }
 

@@ -160,8 +160,8 @@ func (cl *clusterRuntime) wire(db *storage.DB, h clusterHooks) {
 // it stops claiming when the server drains and, with --cluster, runs
 // under the node's identity, whose heartbeat tells the other replicas
 // it is alive.
-func (cl *clusterRuntime) wireBulkTasks(b *operations.BulkTasks) {
-	b.Drain = cl.dr
+func (cl *clusterRuntime) wireBulkTasks(b *operations.BulkTasks, hub *api.NotifyHub) {
+	b.Drain, b.Notify = cl.dr, api.BulkTaskNotifier(hub)
 	if cl.node != nil {
 		b.Runner, b.LiveSince = cl.node.Holder(), cl.node.LiveSince
 	}
