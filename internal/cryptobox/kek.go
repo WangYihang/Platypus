@@ -20,7 +20,9 @@ package cryptobox
 import (
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -91,6 +93,18 @@ func Open(nonce, ciphertext []byte) ([]byte, error) {
 		return nil, err
 	}
 	return aesGCMOpen(kek, nonce, ciphertext)
+}
+
+// Derive returns a key for one purpose other than sealing. It is always the
+// same for a KEK and a purpose, and tells nothing about the KEK.
+func Derive(purpose string) ([]byte, error) {
+	kek, err := readKEK()
+	if err != nil {
+		return nil, err
+	}
+	mac := hmac.New(sha256.New, kek)
+	mac.Write([]byte(purpose))
+	return mac.Sum(nil), nil
 }
 
 // readKEK loads the KEK in priority order:

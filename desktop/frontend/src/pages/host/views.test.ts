@@ -7,7 +7,7 @@ const titles = (os: string, may = true) => hostViews(os, { can: () => may }).map
 describe("host views", () => {
     it("come in the order of the sidebar", () => {
         expect(VIEW_GROUPS.map((g) => HOST_VIEWS.filter((v) => v.group === g).map((v) => v.title))).toEqual([
-            ["Info", "Usage", "Reports"],
+            ["Info", "Usage", "Reports", "Changes"],
             ["Files", "Processes", "Sessions"],
             ["Services", "Packages", "Updates & trust", "Scheduled tasks", "Users", "Disks", "Mounts", "Containers", "Hardware", "Developer tools", "Repositories", "Environment"],
             ["Findings", "SSH", "Logins", "Autostart", "Credential files", "Network security", "Network", "Firewall", "File capabilities", "Config audit"],

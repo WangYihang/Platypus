@@ -197,6 +197,21 @@ func (s snapshotStore) contentHash(ctx context.Context, hostID string) (string, 
 	return hash, err
 }
 
+// SnapshotStamp returns the content hash of the host's last collection of
+// a kind that is a source of alerts, and when it was made, or ErrNotFound.
+func (db *DB) SnapshotStamp(ctx context.Context, kind, hostID string) (hash string, at int64, err error) {
+	store := findingStores[kind]
+	if kind == InventoryKindSSHAudit {
+		store.table = sshAuditTable
+	}
+	query, args := equal(`SELECT content_hash, collected_at_unix FROM `+store.table+` WHERE host_id = ?`, []any{hostID}, "kind", store.kind) //nolint:gosec // G202: constant table name, values bound
+	err = db.QueryRowContext(ctx, query, args...).Scan(&hash, &at)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", 0, ErrNotFound
+	}
+	return hash, at, err
+}
+
 // InventoryTimes says when each kind of inventory of a host, by its
 // InventoryKind or HostList name, was last collected. A kind without
 // data is left out.

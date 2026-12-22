@@ -1011,6 +1011,51 @@ programs).
 Pages hold 50 rows by default, at most 200. Limits per collection: 20 000
 repositories, 500 in one home, 20 remotes of one repository.
 
+## Changes
+
+**Changes** on the host page lists what appeared, went or changed between
+two collections of [autostart](#autostart), [containers](#containers) and the
+[SSH audit](#ssh-audit), the last seen first (#453). Other kinds are not
+recorded yet.
+
+| Area | Item | A change of |
+|---|---|---|
+| Autostart | entry, by kind, path, name and user | command, schedule, enabled, mode, owner |
+| Containers | container, by runtime and pod or name | image and its ID, command, user, ports, mounts of host paths, privileges |
+| SSH | key that may log in, by user and fingerprint | comment, options |
+| SSH | `sshd` setting, by keyword and `Match` block | value |
+
+- **When** is a range: after the collection before, and before the one that
+  saw it. "May be older" marks an item in a place that could not be read
+  before. **Who** made a change is not known; *User* is whose item it is.
+- **The first collection** of a kind is what later ones are compared with, so
+  it brings no changes. The note below the list says since when each area is
+  recorded. A new server version that reads an area in another way, or another
+  [KEK](configuration.md), leaves out one comparison.
+- **Not read is not gone.** What could not be read keeps its last known state:
+  a runtime that does not answer removes no containers.
+- What came and went between two collections is not seen. Not compared:
+  container IDs and states, times, sizes, line numbers and volumes.
+- An edited cron line is one change. When several lines of a file change at
+  once they are listed as removed and added.
+- A collection brings at most 200 changes per type of item, the worst first,
+  and one row with the number of the rest. A text is kept up to 1 KiB.
+
+Commands, key options and settings that run commands are masked as in their
+own views (`inventory:secrets`, [policy](#policy)); the search looks at
+title, path and user only. The server keeps the last known state of each area
+beside the changes. Of a longer text it has a digest made with a key
+derived from the KEK, which is not in the database.
+
+| Route | MCP tool | Permission |
+|---|---|---|
+| `GET hosts/{hid}/changes` | `list_host_changes` | `inventory:read` |
+| `GET inventory/changes` | `list_inventory_changes` | `inventory:read` |
+
+Both take `kind`, `change` (`added`, `removed`, `changed`, `many`) and
+`severity`, each repeatable, and `user`, `q`, `since`, `until` (Unix seconds),
+`limit` and `cursor`.
+
 ## Requirements
 
 - **Linux.** Only the Linux collectors are installed by default. On
@@ -1037,7 +1082,7 @@ repositories, 500 in one home, 20 remotes of one repository.
 
 | Permission | Allows | Builtin roles |
 |---|---|---|
-| `inventory:read` | Open the Environment view: variable names, values masked; open the SSH view and search SSH keys, the Autostart and Containers views, commands masked, and the Credential files, Network security, Updates & trust, Developer tools, Repositories and Hardware views, serial numbers masked | viewer, operator, admin |
+| `inventory:read` | Open the Environment view: variable names, values masked; open the SSH view and search SSH keys, the Autostart and Containers views, commands masked, and the Credential files, Network security, Updates & trust, Developer tools, Repositories and Hardware views, serial numbers masked; open the [changes](#changes), commands masked | viewer, operator, admin |
 | `inventory:secrets` | See environment values, commands in the SSH audit, in autostart entries and of containers, serial numbers, module parameters and the kernel command line, and names in failed logins that may be passwords (subject to the policy below) | operator, admin |
 | `inventory:history` | Read the command history and the login timeline | operator, admin |
 | `inventory:refresh` | Collect environment, history, the SSH audit, login events, autostart, containers, credential files, network security, updates, hardware, developer tools and Git repositories on demand | operator, admin |
@@ -1108,6 +1153,8 @@ effective `policy_mode`.
 - Autostart entries hold commands as they are, secrets in them included,
   and say who may use sudo for what. Names, paths and commands in a
   user's own files are written by that user: untrusted text.
+- [Changes](#changes) keep commands as they were, also after the host no
+  longer has them, for as long as the [storage lifecycle](#storage-lifecycle) says.
 - The command of a container is stored as it is, a password in it
   included. Its environment is not collected.
 - On the host itself, any other plugin granted `fs.read` on `/proc` or
@@ -1135,6 +1182,8 @@ updates (`inventory.package_audit.view`, `.list`, `.refresh`), of hardware
 (`inventory.hardware.view`, `.list`, `.refresh`), of developer tools
 (`inventory.developer_tools.view`, `.list`, `.refresh`) and of Git repositories
 (`inventory.git_repositories.view`, `.list`, `.refresh`).
+Views of [changes](#changes) are `inventory.changes.view` for a host and
+`inventory.changes.list` for a project.
 Fleet searches (`inventory.env.search`, `inventory.ssh.search`,
 `inventory.history.search`, `inventory.auth.search`) and exports
 (`inventory.env.export`, `inventory.history.export`,
@@ -1163,6 +1212,7 @@ The MCP server offers the inventory as bounded, paginated tools
 `get_host_hardware`, `list_host_hardware`,
 `get_host_developer_tools`, `list_host_developer_tools`,
 `get_host_git_repositories`, `list_host_git_repositories`,
+`list_host_changes`, `list_inventory_changes`,
 `get_inventory_status`, `compare_hosts`), under the same permissions and policy. Over MCP
 environment values, serial numbers, and login names that may be passwords, are masked for every caller unless the server runs
 with `--mcp-allow-secret-values`, and the refresh tools and `read_host_lists` exist only with
@@ -1266,7 +1316,7 @@ All under `/api/v1/projects/{pid}`, `{hid}` being the host id:
 
 Those of the [SSH audit](#ssh-audit), the
 [login timeline](#login-timeline), [autostart](#autostart),
-[containers](#containers), [credential files](#credential-files), [network security](#network-security), [updates](#updates-and-package-trust), [hardware](#hardware), [developer tools](#developer-tools), [Git repositories](#git-repositories) and the [network](#network) are in their sections. All
+[containers](#containers), [credential files](#credential-files), [network security](#network-security), [updates](#updates-and-package-trust), [hardware](#hardware), [developer tools](#developer-tools), [Git repositories](#git-repositories), [changes](#changes) and the [network](#network) are in their sections. All
 are described with their parameters and response shapes in the
 OpenAPI spec (`docs/swagger.yaml`). The data lives in the tables
 `host_env_snapshots`, `host_ssh_audits`, `host_autostart` and `host_containers` (one row per host), `host_audits`
@@ -1274,7 +1324,7 @@ OpenAPI spec (`docs/swagger.yaml`). The data lives in the tables
 `host_command_history`, `host_ssh_keys`, `host_ssh_findings`,
 `host_autostart_entries`, `host_container_items`, `host_container_images`, `host_inventory_findings` and
 `host_auth_events` (one row per entry), `host_auth_sources` (how far
-each log was read), `inventory_policies` and `host_inventory_status`.
+each log was read), `inventory_policies`, `host_inventory_status` and `host_inventory_changes`.
 
 ## Fleet search and export
 
@@ -1384,7 +1434,7 @@ snapshot also stores a hash of its content without the collection
 time: when a reconnect collects the same environment again, only the
 row's timestamps change and the payload is not rewritten.
 
-Command history and login events are one row per entry. A background GC,
+Command history, login events and changes are one row per entry. A background GC,
 run hourly on the leader replica, deletes:
 
 | Setting (Admin → Settings → inventory) | Default | Deletes |
@@ -1393,6 +1443,8 @@ run hourly on the leader replica, deletes:
 | `inventory.history_max_entries_per_host` | 100000 | the least recently seen entries of a host over this count |
 | `inventory.auth_events_retention_days` | 0 (off) | login events older than this many days |
 | `inventory.auth_events_max_per_host` | 0 (off) | the oldest login events of a host over this count |
+| `inventory.changes_retention_days` | 180 | [changes](#changes) older than this many days |
+| `inventory.changes_max_per_host` | 20000 | the oldest changes of a host over this count |
 
 `0` turns a limit off. Edits apply on the next sweep. An entry still in
 a host's history file is collected again on the next refresh, so keep
