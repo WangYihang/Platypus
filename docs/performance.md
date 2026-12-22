@@ -97,8 +97,8 @@ the internet, set
 From these runs:
 
 - **Up to about 100 hosts** SQLite meets every target. After a restart 12 of
-  600 collections failed. The server repeats them on its schedule: within
-  an hour for SSH and login events, within a day for the rest.
+  600 collections failed. The server repeats a failed collection after 5
+  minutes, then less and less often.
 - **1,000 hosts** are too many for SQLite today, because most collections
   fail when all agents return at once. PostgreSQL loses fewer, but does not
   meet the targets either.
@@ -129,8 +129,10 @@ For the server and the database (#561):
    refused ("too many clients already"): 2,065 handshakes failed, and so
    did collections.
 2. **Everything is collected at once after a restart.** The server asks all
-   hosts at the same time. What fails waits for the schedule, an hour or a
-   day. On SQLite, 4,135 writes gave up because the database was busy.
+   hosts at the same time. On SQLite, 4,135 writes gave up because the
+   database was busy. A failed collection is repeated after 5 minutes, but
+   only if the failure itself could be stored. Else, and for hosts that were
+   never asked, it waits for its usual turn, an hour or a day.
 3. **SQLite's log (WAL) grows without a limit while many hosts write.** With
    1,000 new hosts, 8 at a time and nothing else on the disk, it reached
    7.7 GB in 5 minutes, beside a database of 1.9 GB. The file stays that
