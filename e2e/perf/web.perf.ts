@@ -1,3 +1,7 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+
 import { type Page, type WebSocketRoute, expect, test } from "@playwright/test";
 
 import { fillLogin } from "../fixtures/auth";
@@ -92,6 +96,45 @@ test("first load on a slow line", async ({ page }) => {
         }
     }
     report("load", "First load: Fast 3G, processor 4x slower", rows);
+});
+
+// With the real agent, whose machine is this one.
+test("terminal and files on a slow line", async ({ page }) => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "platypus-perf-"));
+    writeFileSync(path.join(dir, "notes.txt"), "a line of text\n".repeat(20_000));
+    const probe = await openProbe(page);
+    await login(page);
+    await page.goto(`${PROJECT}/hosts/${BASELINE_HOST_ID}/files`, { waitUntil: "commit" });
+    await page.getByRole("button", { name: "Edit path" }).click();
+    await page.getByLabel("Go to path").fill(dir);
+    await page.getByLabel("Go to path").press("Enter");
+    const file = page.getByText("notes.txt", { exact: true });
+    await file.waitFor();
+    await probe.slowLine();
+    await probe.slowMachine();
+    const rows: Record<string, string | number>[] = [];
+    const add = (Step: string, ms: number) => rows.push({ Step, "Until shown (s)": round(ms / 1000) });
+    const text = () => page.locator(".cm-line").filter({ hasText: "a line of text" }).first();
+    const timed = async (act: () => Promise<unknown>, shown: () => Promise<unknown>) => {
+        const from = Date.now();
+        await act();
+        await shown();
+        return Date.now() - from;
+    };
+    try {
+        add("Open a file of 300 kB, first time", await timed(() => file.dblclick(), () => text().waitFor()));
+        await page.goto(`${PROJECT}/hosts/${BASELINE_HOST_ID}/info`, { waitUntil: "commit" });
+        const open = page.getByTestId("host-header").getByRole("button", { name: "Open terminal", exact: true });
+        await expect(open).toBeEnabled();
+        await page.waitForTimeout(3000);
+        const shell = page.locator(".xterm-rows").first();
+        add("Open a terminal, first time", await timed(() => open.click(), () => expect(shell).toContainText(/[$#%>]/)));
+        await page.waitForTimeout(1000);
+        add("A command and its answer", await timed(() => page.keyboard.type("echo $((40+2))x\n", { delay: 0 }), () => expect(shell).toContainText("42x")));
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+    report("terminal", "Terminal and files: Fast 3G, processor 4x slower", rows);
 });
 
 test(`host list with ${HOSTS} hosts`, async ({ page }) => {
