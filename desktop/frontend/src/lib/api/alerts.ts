@@ -1,3 +1,4 @@
+import type { InventoryKind } from "@/lib/inventoryKinds";
 import { authJSON } from "../auth";
 import { postJSON } from "./bulk";
 import { type Page, fetchRest, MAX_PAGE_LIMIT, pagePath } from "./paging";
@@ -38,6 +39,8 @@ export interface Alert {
     acknowledged_by_name?: string;
     resolved_at_ms?: number;
     resolved_reason?: string;
+    /** Kinds of the inventory that are collected every hour because of it. */
+    collecting?: { kinds: InventoryKind[]; until_ms: number };
     /** What channels were told about it, or will be. Lists leave it out. */
     deliveries?: AlertDelivery[];
     /** Of which deliveries has the last 50. */

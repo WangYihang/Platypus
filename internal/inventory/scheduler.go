@@ -38,13 +38,16 @@ func Interval(s ScheduleSettings, kind string) time.Duration {
 const (
 	bulkConcurrency   = 4
 	accessConcurrency = 16
+	// soonerConcurrency is for the hosts of Sooner. They have turns of
+	// their own, so that the others do not wait for them.
+	soonerConcurrency = 2
 )
 
 // Scheduler re-collects the inventory of connected hosts on a schedule
 // (#461). It runs on the leader replica only. Hosts are taken from the
 // live agent links, so offline hosts are never attempted; each
-// collection has the usual Timeout. The access kinds and the others
-// have a lane each, so neither waits for the other.
+// collection has the usual Timeout. The access kinds, the others and what
+// is collected sooner have a lane each, so none waits for another.
 type Scheduler struct {
 	db       *storage.DB
 	settings ScheduleSettings
@@ -55,13 +58,15 @@ type Scheduler struct {
 	// connected lists the agent ids with a live link; collect runs
 	// one collection. Both are replaceable in tests.
 	connected func() []string
-	collect   func(ctx context.Context, host *storage.Host, kind string) error
+	collect   func(ctx context.Context, host *storage.Host, kind, trigger string) error
 }
 
 // lane is a set of kinds and how many collections of them run at once.
 type lane struct {
 	kinds       []string
 	concurrency int
+	// sooner: only what is collected sooner. The other lanes leave it out.
+	sooner bool
 }
 
 func lanes() []lane {
@@ -73,7 +78,7 @@ func lanes() []lane {
 			bulk.kinds = append(bulk.kinds, k.Kind)
 		}
 	}
-	return []lane{bulk, access}
+	return []lane{bulk, access, {kinds: SoonerKinds, concurrency: soonerConcurrency, sooner: true}}
 }
 
 // NewScheduler builds a scheduler checking for due hosts every minute.
@@ -89,8 +94,8 @@ func NewScheduler(db *storage.DB, svc *core.AgentLinkService, settings ScheduleS
 		lanes:     lanes(),
 		now:       time.Now,
 		connected: svc.IDs,
-		collect: func(ctx context.Context, host *storage.Host, kind string) error {
-			return Refresh(ctx, svc, db, host, kind, storage.InventoryTriggerSchedule)
+		collect: func(ctx context.Context, host *storage.Host, kind, trigger string) error {
+			return Refresh(ctx, svc, db, host, kind, trigger)
 		},
 	}
 }
@@ -132,7 +137,7 @@ func (s *Scheduler) Sweep(ctx context.Context) int {
 }
 
 func (s *Scheduler) sweep(ctx context.Context, l lane) int {
-	jobs, err := s.dueJobs(ctx, l.kinds, s.now().UTC().Unix())
+	jobs, err := s.dueJobs(ctx, l, s.now())
 	if err != nil {
 		if ctx.Err() == nil {
 			s.logger.Warn("cannot tell which collections are due", slog.String("error", err.Error()))
@@ -148,32 +153,43 @@ func (s *Scheduler) sweep(ctx context.Context, l lane) int {
 		}
 		wg.Go(func() {
 			defer func() { <-sem }()
-			s.runJob(ctx, j)
+			s.runJob(ctx, j, l.trigger())
 		})
 	}
 	wg.Wait()
 	return len(jobs)
 }
 
-func (s *Scheduler) runJob(ctx context.Context, j scheduledJob) {
+func (l lane) trigger() string {
+	if l.sooner {
+		return storage.InventoryTriggerAlert
+	}
+	return storage.InventoryTriggerSchedule
+}
+
+func (s *Scheduler) runJob(ctx context.Context, j scheduledJob, trigger string) {
 	cctx, cancel := context.WithTimeout(ctx, Timeout)
 	defer cancel()
 	host, err := s.db.Hosts().GetByAgentID(cctx, j.agentID)
 	if err != nil {
 		return
 	}
-	if err := s.collect(cctx, host, j.kind); err != nil && !Offline(err) {
+	if err := s.collect(cctx, host, j.kind, trigger); err != nil && !Offline(err) {
 		s.logger.Debug("scheduled collection failed",
 			slog.String("host_id", host.ID), slog.String("kind", j.kind), slog.String("error", err.Error()))
 	}
 }
 
-// dueJobs lists the collections of kinds due at nowUnix on connected
-// hosts whose policy allows automatic collection, the longest due first.
-func (s *Scheduler) dueJobs(ctx context.Context, kinds []string, nowUnix int64) ([]scheduledJob, error) {
-	intervals := s.intervals(kinds)
+// dueJobs lists the collections of l due at now on connected hosts whose
+// policy allows automatic collection, the longest due first.
+func (s *Scheduler) dueJobs(ctx context.Context, l lane, now time.Time) ([]scheduledJob, error) {
+	intervals := s.intervals(l.kinds)
 	if len(intervals) == 0 {
 		return nil, nil
+	}
+	sooner, err := LoadSooner(ctx, s.db, now)
+	if err != nil || l.sooner && len(sooner) == 0 {
+		return nil, err
 	}
 	fleet, err := loadFleet(ctx, s.db)
 	if err != nil {
@@ -186,13 +202,14 @@ func (s *Scheduler) dueJobs(ctx context.Context, kinds []string, nowUnix int64) 
 			continue
 		}
 		for kind, every := range intervals {
-			if due := NextRun(h.Statuses[kind], h.HostID, kind, every); due <= nowUnix && fleet.collects(agentID, h, kind) {
+			due, _ := sooner.Next(h.Statuses[kind], h.HostID, kind, every)
+			if due <= now.Unix() && sooner.Collects(h.HostID, kind) == l.sooner && fleet.collects(agentID, h, kind) {
 				jobs = append(jobs, scheduledJob{agentID: agentID, kind: kind, due: due})
 			}
 		}
 	}
 	slices.SortFunc(jobs, func(a, b scheduledJob) int {
-		return cmp.Or(cmp.Compare(a.due, b.due), cmp.Compare(slices.Index(kinds, a.kind), slices.Index(kinds, b.kind)))
+		return cmp.Or(cmp.Compare(a.due, b.due), cmp.Compare(slices.Index(l.kinds, a.kind), slices.Index(l.kinds, b.kind)))
 	})
 	return jobs, nil
 }

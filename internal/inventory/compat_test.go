@@ -85,7 +85,7 @@ func TestHeldBackAndScheduler(t *testing.T) {
 	s := &Scheduler{
 		db: db, settings: fixedInterval(time.Hour), logger: discardLogger(), lanes: []lane{{kinds: Kinds, concurrency: 1}}, now: time.Now,
 		connected: func() []string { return []string{"agent-old"} },
-		collect: func(_ context.Context, _ *storage.Host, kind string) error {
+		collect: func(_ context.Context, _ *storage.Host, kind, _ string) error {
 			ran = append(ran, kind)
 			return nil
 		},

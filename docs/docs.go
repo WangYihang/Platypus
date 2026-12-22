@@ -20083,6 +20083,21 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.AlertCollecting": {
+            "type": "object",
+            "properties": {
+                "kinds": {
+                    "description": "Kinds are inventory kinds, without those the policy turns off.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "until_ms": {
+                    "type": "integer"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.AlertDeliveryView": {
             "type": "object",
             "properties": {
@@ -20286,6 +20301,14 @@ const docTemplate = `{
                 },
                 "acknowledged_by_name": {
                     "type": "string"
+                },
+                "collecting": {
+                    "description": "Collecting is set while the alert has its host collected every hour.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertCollecting"
+                        }
+                    ]
                 },
                 "count": {
                     "description": "Count is how often it happened.",
@@ -23780,7 +23803,7 @@ const docTemplate = `{
                     ]
                 },
                 "interval_seconds": {
-                    "description": "IntervalSeconds is how often this kind is collected on a\nschedule; 0 when it is not.",
+                    "description": "IntervalSeconds is how often this kind is collected on a\nschedule, now: a suspicious login makes some kinds hourly for a\nday. 0 when it is not.",
                     "type": "integer"
                 },
                 "kind": {

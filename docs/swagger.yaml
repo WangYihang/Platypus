@@ -1173,6 +1173,16 @@ definitions:
           reason.
         type: object
     type: object
+  github_com_WangYihang_Platypus_internal_operations.AlertCollecting:
+    properties:
+      kinds:
+        description: Kinds are inventory kinds, without those the policy turns off.
+        items:
+          type: string
+        type: array
+      until_ms:
+        type: integer
+    type: object
   github_com_WangYihang_Platypus_internal_operations.AlertDeliveryView:
     properties:
       attempts:
@@ -1330,6 +1340,11 @@ definitions:
         type: string
       acknowledged_by_name:
         type: string
+      collecting:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertCollecting'
+        description: Collecting is set while the alert has its host collected every
+          hour.
       count:
         description: Count is how often it happened.
         type: integer
@@ -3903,7 +3918,8 @@ definitions:
       interval_seconds:
         description: |-
           IntervalSeconds is how often this kind is collected on a
-          schedule; 0 when it is not.
+          schedule, now: a suspicious login makes some kinds hourly for a
+          day. 0 when it is not.
         type: integer
       kind:
         type: string
