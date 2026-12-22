@@ -480,6 +480,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   server without a name for ever, although its help says that it needs none.
   It remembers the server it was connected to now, and says so if it knows
   none.
+- (web, docs) **Agents of `v2.0.0-rc.1` need one command on their host**
+  within 30 days of their enrolment; most cannot upgrade themselves. The
+  upgrade dialogs and [upgrading](docs/upgrading.md#agents-of-v200-rc1) name
+  it.
 - (inventory) A masked policy also masks secrets in PowerShell commands, and
   in `--env NAME=value`.
 - (inventory) Letters beyond ASCII in zsh history were damaged. Stored

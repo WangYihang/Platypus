@@ -164,12 +164,11 @@ and closes the links proved by any of them.
 ### Agents enrolled by v2.0.0-rc.1
 
 Agents enrolled with v2.0.0-rc.1 hold 30-day certificates and have no
-renewal. Upgrade them before those certificates expire, about 30 days
-after enrollment: self-upgrade from the host page, or for a group,
-[Bulk actions → Upgrade agents](hosts.md#upgrade-agents); a reinstall
-works too. An upgraded agent renews its current certificate over its
-link like any other, and gets one of `--agent-cert-ttl`. One that
-expired first must be recovered as below.
+renewal, and those that the install command started cannot upgrade
+themselves. Replace them before the certificates expire, as in
+[upgrading](upgrading.md#agents-of-v200-rc1). The new agent renews its
+current certificate over its link like any other, and gets one of
+`--agent-cert-ttl`. One that expired first must be recovered as below.
 
 ### Recovering an agent whose certificate expired
 
@@ -345,7 +344,10 @@ verify. Nothing about the insecure mode is persisted.
 An agent started by the install script copies its (verified) binary to
 `~/.platypus/agent/bin/platypus-agent` (mode 0700) before removing the
 temporary download, and writes `~/.platypus/agent/reboot-command`,
-which the Linux cron-reboot system plugin installs as an `@reboot` job:
+which the Linux cron-reboot system plugin installs as an `@reboot` job.
+This needs cron on the host: where it is missing, as in many container
+images and some minimal systems, install it or start the agent from a
+systemd unit, or the host stays offline after a reboot. The job:
 
 ```sh
 export PLATYPUS_SERVER='host:port'; exec '/root/.platypus/agent/bin/platypus-agent' --detach

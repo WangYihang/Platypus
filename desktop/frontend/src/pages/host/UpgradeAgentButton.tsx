@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { useAgentUpgradeMutation } from "./useAgentUpgrade";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import RC1AgentNote from "../fleet/RC1AgentNote";
 import { HostActionButton } from "./HostContext";
 
 // UpgradeAgentButton fires a server-driven self-upgrade against this
@@ -55,9 +56,14 @@ export function UpgradeAgentButton({
                 open={open}
                 onOpenChange={setOpen}
                 title={isCurrent ? `Reinstall agent ${latestVersion}?` : `Upgrade agent to ${latestVersion}?`}
-                description={`The agent downloads the new version, checks its signature, replaces itself and restarts. The host is offline for a few seconds. ${
-                    currentVersion ? `Currently running ${currentVersion}.` : "Current build version unknown."
-                }`}
+                description={
+                    <>
+                        The agent downloads the new version, checks its signature, replaces itself and restarts. The
+                        host is offline for a few seconds.{" "}
+                        {currentVersion ? `Currently running ${currentVersion}.` : "Current build version unknown."}
+                        <RC1AgentNote builds={[currentVersion]} />
+                    </>
+                }
                 confirmLabel={isCurrent ? "Reinstall" : "Upgrade"}
                 onConfirm={() =>
                     upgradeMu.mutateAsync({ target_version: latestVersion, channel: "stable" })

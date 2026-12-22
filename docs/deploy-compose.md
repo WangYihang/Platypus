@@ -179,14 +179,24 @@ refuses to start with a shorter one.
 
 1. Read the [changelog](../CHANGELOG.md) between your version and the
    new one, and [back up](#backup-and-restore) the data volume.
-2. Use the `deploy/` directory of the new release (configuration and
-   dashboards may have changed), keeping your `.env` and `secrets/`.
+2. Take the `deploy/` directory of the new release (configuration and
+   dashboards may have changed). `.env`, `secrets/` and a
+   `docker-compose.override.yml` of yours are not in Git and stay:
+
+   ```bash
+   git fetch --depth 1 origin tag <new version>
+   git checkout <new version>
+   ```
+
 3. Set `PLATYPUS_VERSION` in `.env` to the new tag, then:
 
    ```bash
    docker compose pull
    docker compose up -d --wait
    ```
+
+4. [Upgrade the agents](upgrading.md#upgrading-agents). Those of
+   v2.0.0-rc.1 need it within 30 days of their enrolment.
 
 This is a restart: expect a few seconds of downtime while the new
 container starts (Compose runs one server, so there is nothing to fail

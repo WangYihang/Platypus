@@ -1,5 +1,10 @@
 # Upgrading the server
 
+> **Coming from v2.0.0-rc.1?** Its agents have certificates of 30 days and
+> cannot renew them, and **Upgrade agents** fails for those that the install
+> command started. After the server, and within 30 days of a host's
+> enrolment, [replace its agent with one command](#agents-of-v200-rc1).
+
 What an upgrade costs depends on how the server runs:
 
 | Deployment | What an upgrade looks like |
@@ -26,6 +31,7 @@ Whatever the deployment:
    [Kubernetes](deploy-kubernetes.md#backup-and-restore)).
 3. Upgrade one release at a time when a release says so (see
    [the two-release rule](#the-two-release-rule)).
+4. After the server, [upgrade the agents](#upgrading-agents).
 
 Migrations only go forward. To go back to an older version, restore the
 backup taken before the upgrade.
@@ -233,17 +239,47 @@ connected. What each side promises:
 
 ## Upgrading agents
 
-Agents upgrade themselves from the server's distributor, one from its
-host page or many with a batch
-([Bulk actions → Upgrade agents](hosts.md#upgrade-agents)), and only to
-a strictly newer version. A batch survives a restart of the server
-and is followed under *Activity → Tasks*
+Agents upgrade themselves from the server, one from its host page or many
+with a batch ([Bulk actions → Upgrade agents](hosts.md#upgrade-agents)),
+and only to a strictly newer version. A batch survives a restart of the
+server and is followed under *Activity → Tasks*
 ([bulk tasks](hosts.md#bulk-tasks)). Do not start one while servers are
 being rolled out from a release that keeps batches in memory: an old
 replica does not see the batches of a new one and may upgrade the same
-agent twice. Agents enrolled with v2.0.0-rc.1 cannot renew
-their 30-day certificates: upgrade them before those expire
-([agent link](agent-link.md#agents-enrolled-by-v200-rc1)).
+agent twice.
+
+### Agents of v2.0.0-rc.1
+
+<!-- Read from the code of v2.0.0-rc.1; to be rehearsed with it before the release. -->
+
+**These need another way, and within 30 days of their enrolment.** Their
+certificates last 30 days and they cannot renew them, and one that the
+install command started cannot upgrade itself: it deleted its own file, so
+**Upgrade agents** fails with `install_failed`. On Linux and macOS, rc.1 left
+a file on every host that fetches the agent of the server and starts it. End
+the old agent and run that file, on the host as the user of the agent:
+
+```bash
+pkill platypus-agent; sh ~/.platypus/agent/reboot-command
+```
+
+or on many Linux hosts at once, with
+[Bulk actions → Run a command](hosts.md#run-a-command). The command has to
+outlive the agent that runs it:
+
+```bash
+setsid sh -c 'sleep 2; pkill platypus-agent; sleep 1; sh ~/.platypus/agent/reboot-command' >/dev/null 2>&1 &
+```
+
+Each host goes offline for some seconds and comes back as the same host, with
+the new agent. From then on it renews its certificate and upgrades itself. Try
+one host first. It fetches the agent the way the install command did, without
+a check of the certificate if you chose that. A Linux host with cron does the
+same at its next reboot. On Windows, stop the agent and run a new install
+command.
+
+A host whose certificate has expired must be
+[recovered](agent-link.md#recovering-an-agent-whose-certificate-expired).
 
 ### Which agents the server offers
 
