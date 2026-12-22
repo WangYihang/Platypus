@@ -110,7 +110,7 @@ row's header and the host id, once in the row and once in the key.
 
 # Pressure (#450)
 
-**Status: recorded and in the API; page and alerts follow.** Which hosts are short of CPU, memory or disk, and which
+**Status: recorded and on the page; alerts follow.** Which hosts are short of CPU, memory or disk, and which
 service causes it. Linux only. It is Go code of the agent, on the stream, tables and page
 above: no plugin, no new permission, no new collection.
 

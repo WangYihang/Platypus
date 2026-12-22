@@ -13,10 +13,11 @@ import { Alert } from "@/components/ui/alert";
 import { useCurrentProject } from "@/layout/ProjectShell";
 import { hostHref } from "@/layout/nav";
 import { palette } from "@/layout/theme";
-import { type HostMetrics, type HostMetricsPoint, type MetricsValue, getHostMetrics } from "@/lib/api";
+import { type HostMetrics, type HostMetricsPoint, type MetricsValue, type ServiceUsage, getHostMetrics } from "@/lib/api";
 import { qk } from "@/lib/queryKeys";
 
 import { useHostContext } from "./HostContext";
+import OutOfMemory from "./OutOfMemory";
 
 const HOUR = 3600;
 const RANGES = [
@@ -32,15 +33,30 @@ const REFRESH_MS = 60_000;
 
 type PointSeries = Series<HostMetricsPoint>;
 
+const PRESSURE = "Waiting for";
+
 const series = (name: string, of: (p: HostMetricsPoint) => MetricsValue | undefined): PointSeries => ({
     name,
     value: (p) => of(p)?.avg,
     max: (p) => of(p)?.max,
 });
 
-const CHARTS: readonly { title: string; unit: Unit; series: readonly PointSeries[] }[] = [
-    { title: "CPU", unit: "percent", series: [series("CPU", (p) => p.cpu)] },
-    { title: "Memory", unit: "percent", series: [series("Memory", (p) => p.memory), series("Swap", (p) => p.swap)] },
+interface Chart {
+    title: string;
+    unit: Unit;
+    series: readonly PointSeries[];
+    // What the services of a busy minute are ordered by.
+    services?: "cpu" | "memory";
+}
+
+const CHARTS: readonly Chart[] = [
+    { title: "CPU", unit: "percent", series: [series("CPU", (p) => p.cpu)], services: "cpu" },
+    { title: "Memory", unit: "percent", series: [series("Memory", (p) => p.memory), series("Swap", (p) => p.swap)], services: "memory" },
+    {
+        title: PRESSURE,
+        unit: "percent",
+        series: [series("CPU", (p) => p.cpu_pressure), series("Memory", (p) => p.memory_pressure), series("Disk", (p) => p.io_pressure)],
+    },
     { title: "Load, 1 minute", unit: "number", series: [series("Load", (p) => p.load)] },
     { title: "Network", unit: "rate", series: [series("Received", (p) => p.receive), series("Sent", (p) => p.transmit)] },
 ];
@@ -74,6 +90,7 @@ export default function UsageTab({ active }: { active: boolean }) {
             ) : (
                 <StateView state="empty" title="No usage recorded" description="There is nothing from this time." />
             )}
+            <OutOfMemory kills={data.oom_kills} />
         </div>
     );
 }
@@ -98,6 +115,7 @@ function NotRecording({ data }: { data: HostMetrics }): ReactNode {
 }
 
 function Charts({ data }: { data: HostMetrics }) {
+    const { host } = useHostContext();
     const { points, since, until, step_seconds: step } = data;
     const time = { points, since, until, step };
     // A chart of something the host never reports is left out.
@@ -105,12 +123,44 @@ function Charts({ data }: { data: HostMetrics }) {
     const charts = CHARTS.map((c) => ({ ...c, series: c.series.filter(has) })).filter((c) => c.series.length > 0);
     return (
         <div className="grid gap-x-10 gap-y-7 lg:grid-cols-2">
-            {charts.map((c) => (
-                <Section key={c.title} title={c.title}>
-                    <TimeChart {...c} {...time} />
+            {charts.map(({ services, ...c }) => (
+                <Section key={c.title} title={c.title} aside={c.title === PRESSURE && "Share of the time something had to wait"}>
+                    <TimeChart
+                        {...c}
+                        {...time}
+                        marks={c.title === "Memory" ? { label: "Process ended", at: data.oom_kills.map((k) => k.at) } : undefined}
+                        detail={services && ((p: HostMetricsPoint) => <Services key={p.at} all={p.services} by={services} />)}
+                    />
                 </Section>
             ))}
             <Disks {...time} />
+            {host.os === "linux" && !charts.some((c) => c.title === PRESSURE) && (
+                <p className="text-xs text-text-secondary">
+                    This host does not say what it waits for: its agent is older, or its kernel has that switched off (<Mono>psi=1</Mono> turns it on).
+                </p>
+            )}
+        </div>
+    );
+}
+
+const TOP = 5;
+
+// Services are what used most in a busy minute, in a chart's tooltip.
+function Services({ all = [], by }: { all?: readonly ServiceUsage[]; by: "cpu" | "memory" }) {
+    const top = all
+        .filter((s) => s[by] > 0)
+        .sort((a, b) => b[by] - a[by])
+        .slice(0, TOP);
+    if (top.length === 0) return null;
+    return (
+        <div className="mt-1 grid gap-1">
+            <span className="text-text-secondary">Used most</span>
+            {top.map((s) => (
+                <span key={`${s.name} ${s.container}`} className="flex gap-1.5 tabular-nums">
+                    <span className="w-9 text-right">{FORMAT.percent(s[by])}</span>
+                    <Mono>{s.name}</Mono>
+                </span>
+            ))}
         </div>
     );
 }

@@ -243,6 +243,10 @@ On Linux the records also say what was short, and why:
   leaves the host. When it does not run as root, or runs in a container, only their number is
   known. The newest 500 of a host are kept, as long as the hours.
 
+The page draws the pressure as *Waiting for*, marks the ended processes in the
+memory chart and lists the last ten. The readings of a busy minute in the CPU
+and memory charts name the services.
+
 An [alert rule](alerts.md#rules) can watch disks, memory or CPU.
 
 What the values are:
