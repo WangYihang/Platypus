@@ -114,7 +114,7 @@ inventory status and in the *Collect now* response (#512). Formats:
 | Format | Parsed as |
 |---|---|
 | bash | one command per line; a `#<unix time>` line before it gives its time (`HISTTIMEFORMAT`) |
-| zsh | extended history (`: <time>:<elapsed>;<command>`, multi-line commands joined) when the file uses it, else one command per line |
+| zsh | extended history (`: <time>:<elapsed>;<command>`, multi-line commands joined) when the file uses it, else one command per line. zsh's own encoding of letters beyond ASCII is undone (from plugin 1.1.1 on; what an older one stored damaged is corrected in place at the next collection) |
 | fish | `- cmd:` entries with their `when:` time; escapes decoded |
 | everything else | one command per line, no time |
 
@@ -135,6 +135,67 @@ by the limit is marked incomplete); 50 000 history entries; a single command ove
 (the entry is marked truncated). A file larger than the agent's 4 MiB
 read limit is skipped. Each page has 30 seconds on the agent and a whole
 collection 2 minutes.
+
+### macOS and Windows
+
+The same two kinds, with collectors of their own that return the same
+data: permissions, masking, policy, search and export are those above. They
+are not installed by default: the *Environment* and *Command history* views
+of such a host offer to install them.
+
+> These collectors were **not tried on a real host** yet. Their parsers are
+> tested on files that zsh, bash, fish and PowerShell wrote, and the plugins
+> ran in the agent's runtime on Linux with stand-ins for `ps` and
+> PowerShell. The [checklist](#checklist-for-a-real-host) is what is left.
+
+| | macOS | Windows |
+|---|---|---|
+| Processes | All, with arguments and environment | Only the agent, with its environment |
+| Variables from | `/etc/paths`, `/etc/paths.d`; `/etc/profile`, `/etc/zshrc` and the like; launchd jobs in `/Library` and `~/Library/LaunchAgents`; startup files of root and of each home in `/Users` | The registry: the machine, users who are logged in, accounts of services; PowerShell profiles in *Documents*, also in OneDrive |
+| History of | zsh with `~/.zsh_sessions`, bash and the other files of Linux, PowerShell | PowerShell (PSReadLine), one file per program with a prompt |
+| Runs | `/bin/ps`, three times per page | `powershell.exe`, one fixed script that only reads, once per page; nothing for the history |
+
+What to expect less of:
+
+- **macOS** hides the environment of the programs it protects; such a
+  process says so. `ps` prints variables in one line, so where a value with
+  spaces ends is a guess. A launchd job in the binary format that sets
+  variables is named in the notes and not read. What `launchctl setenv` set
+  is in no file.
+- **Windows** has no command that shows the environment of another process.
+  A user who is not logged in has no registry loaded. Values of users show
+  `%NAME%` as it is stored. PSReadLine stores no times and leaves out lines
+  with `password`, `asplaintext`, `token`, `apikey` or `secret`; `cmd.exe`
+  keeps no history. Profiles outside `C:\Users` are not read.
+- An agent that is not root, or not SYSTEM or an administrator, sees only
+  its own user.
+
+#### Checklist for a real host
+
+On a Mac, then on Windows, with an agent as root or SYSTEM:
+
+1. Open *Environment* on the host's page and install the offered plugin; the
+   same in *Command history*.
+2. In a new terminal (zsh; PowerShell on Windows) run `echo één 日本語`, then
+   type a command over several lines: `for i in 1 2; do`, `echo $i`, `done`,
+   or `1..2 | % {`, `$_`, `}`. Close the terminal.
+3. *Collect now* in *Command history*. Both commands are there once, letters
+   intact, the second one as one entry, with the right user.
+4. *Collect now* again. The number of entries has not grown.
+5. The status names nothing under *Not collected* that the agent should be
+   able to read.
+6. Set a variable: `export CHECK_TOKEN="a b"` in `~/.zshrc`, or `setx
+   CHECK_TOKEN "a b"`. *Collect now* in *Environment*: *Files* has it, with
+   the right user.
+7. macOS: start `CHECK_TOKEN=1 sleep 600` with a `sleep` that is not
+   Apple's (Homebrew's `gsleep`), collect, and look for it under
+   *Processes*. Note how many processes have variables and whether those of
+   other users do. Windows: the agent is the one process, with its `Path`.
+8. Set the project's inventory policy to `masked`: `CHECK_TOKEN` reads
+   `[redacted]`.
+9. Note how long *Collect now* takes in *Environment*, and any message in
+   the notes above the table.
+10. Remove the variable, and write down the system's version and the result.
 
 ## SSH audit
 
@@ -889,9 +950,9 @@ repositories, 500 in one home, 20 remotes of one repository.
 - **Linux.** Only the Linux collectors are installed by default. On
   other hosts *Collect now* answers `409` with `plugin_not_installed`
   and the status shows that error; automatic collection records it
-  without logging a failure. (The server has macOS and Windows
-  collectors for the environment and the command history; they are
-  installed on a host from its *Plugins* page.)
+  without logging a failure. For the environment and the command history
+  there are collectors for [macOS and Windows](#macos-and-windows) to
+  install.
 - **An agent recent enough** to have `host_fs_listdir_page`; older ones
   are covered under [Older agents](#older-agents).
 - **What the agent's user can read.** The collectors read through the
@@ -1113,7 +1174,7 @@ the refusal once per plugin version. For such a host:
 | Symptom | Cause and fix |
 |---|---|
 | *Collect now* answers `409` "... is held back from this agent" | The agent is too old for the collector: upgrade it ([Older agents](#older-agents)). |
-| `409` with `plugin_not_installed` or `plugin_disabled` | Not a Linux host, or the collector was disabled or removed on the host's Plugins view. |
+| `409` with `plugin_not_installed` or `plugin_disabled` | Not a Linux host (for the environment and the history: the collector is [not installed yet](#macos-and-windows)), or the collector was disabled or removed on the host's Plugins view. |
 | `409` "inventory collection is disabled by policy" | The project's or host's policy mode is `disabled` ([Policy](#policy)). |
 | Only *Collect now* collects | The policy's `collect` map sets that kind to `false` ([Scheduled collection](#scheduled-collection)). |
 | `404` "agent not connected" | The agent is offline; stored data stays readable. |

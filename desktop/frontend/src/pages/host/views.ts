@@ -29,6 +29,11 @@ export interface HostView {
     // The view says itself what a missing plugin means; the others make
     // way for the install guide.
     explainsMissing?: boolean;
+    // OSes whose plugins are not installed by default: there the install
+    // guide comes anyway.
+    optionalOn?: readonly HostOS[];
+    // What is not to be expected on an OS, shown above the view.
+    limits?: Partial<Record<HostOS, string>>;
 }
 
 const sys = (...names: string[]) => names.map((n) => `com.platypus.sys-${n}`);
@@ -115,8 +120,13 @@ export const HOST_VIEWS = [
         key: "environment",
         title: "Environment",
         group: "System",
-        plugins: { linux: sys("env-linux") },
+        plugins: onEachOS("env"),
         explainsMissing: true,
+        optionalOn: ["darwin", "windows"],
+        limits: {
+            darwin: "macOS hides the environment of the programs it protects, and does not say where a value with spaces ends.",
+            windows: "Windows shows the environment of the machine, of users who are logged in and of the agent, not of other processes.",
+        },
     },
 
     { key: "security", title: "Findings", group: "Security & network", plugins: sys("security") },
@@ -178,8 +188,12 @@ export const HOST_VIEWS = [
         key: "history",
         title: "Command history",
         group: "Logs & plugins",
-        plugins: { linux: sys("command-history-linux") },
+        plugins: onEachOS("command-history"),
         explainsMissing: true,
+        optionalOn: ["darwin", "windows"],
+        limits: {
+            windows: "Only PowerShell keeps a history, without times. It leaves out lines with words such as password or token.",
+        },
     },
     { key: "plugins", title: "Plugins", group: "Logs & plugins", plugins: [], live: true },
 ] as const satisfies readonly HostView[];
@@ -229,3 +243,9 @@ export function findView(segment: string): { view?: HostView; moved: boolean } {
     const pluginID = segment.slice(OLD_PREFIX.length);
     return { view: VIEWS.find((v) => uses(v, pluginID)), moved: true };
 }
+
+// guidesInstall says whether the install guide stands in for a view whose
+// plugins are missing.
+export const guidesInstall = (view: HostView, os: string) => !view.explainsMissing || !!view.optionalOn?.includes(os as HostOS);
+
+export const viewLimits = (view: HostView, os: string) => view.limits?.[os as HostOS];
