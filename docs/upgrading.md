@@ -79,7 +79,8 @@ sudo install -m 0755 platypus-server-<new> /usr/local/bin/platypus-server
 sudo systemctl start platypus-server
 ```
 
-Migrations run at start. Agents reconnect within a minute, usually a few
+Migrations run at start. Agents reconnect within 20 seconds
+of the server answering again, older ones within a minute, usually a few
 seconds. A terminal open during the upgrade is closed with the "connection
 moved" message; reopen it.
 
