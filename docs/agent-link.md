@@ -170,6 +170,41 @@ themselves. Replace them before the certificates expire, as in
 current certificate over its link like any other, and gets one of
 `--agent-cert-ttl`. One that expired first must be recovered as below.
 
+### As a systemd service
+
+After the install command has enrolled the host, stop its agent and let
+systemd start the installed binary. For an agent of root, in
+`/etc/systemd/system/platypus-agent.service`:
+
+```ini
+[Unit]
+Description=Platypus agent
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Environment=HOME=/root
+ExecStart=/root/.platypus/agent/bin/platypus-agent
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+pkill platypus-agent
+rm -f /root/.platypus/agent/reboot-command /etc/cron.d/platypus-agent
+systemctl daemon-reload
+systemctl enable --now platypus-agent
+```
+
+The two files are the reboot job. With it cron would start the agent too,
+and of two agents with one data directory only the first runs. The agent
+knows its server and identity from its data directory. For the
+agent of a normal user, set `User=` and use that user's home directory in
+both lines.
+
 ### Recovering an agent whose certificate expired
 
 An agent offline for longer than the lifetime, or enrolled by a version
@@ -345,9 +380,10 @@ An agent started by the install script copies its (verified) binary to
 `~/.platypus/agent/bin/platypus-agent` (mode 0700) before removing the
 temporary download, and writes `~/.platypus/agent/reboot-command`,
 which the Linux cron-reboot system plugin installs as an `@reboot` job.
-This needs cron on the host: where it is missing, as in many container
-images and some minimal systems, install it or start the agent from a
-systemd unit, or the host stays offline after a reboot. The job:
+This needs Linux, an agent that runs as root, and a cron that reads
+`/etc/cron.d`. Elsewhere the host stays offline after a reboot, and the
+install command says so: install cron, or run the agent as a service, for
+example from a [systemd unit](#as-a-systemd-service). The job:
 
 ```sh
 export PLATYPUS_SERVER='host:port'; exec '/root/.platypus/agent/bin/platypus-agent' --detach

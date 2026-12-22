@@ -486,6 +486,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   it.
 - (server) An enrollment that failed on the server used up the install
   token, so that the host could not try again. The token stays valid now.
+- (agent) An agent whose server came back under another address gives the old
+  one up after 20 seconds. It waited until the system did, for minutes, and
+  without end for a server that took the connection and said nothing.
+- (agent) The install command says when the agent will not come back after a
+  reboot: without cron, not as root, or not on Linux. See
+  [as a systemd service](docs/agent-link.md#as-a-systemd-service).
 - (inventory) A masked policy also masks secrets in PowerShell commands, and
   in `--env NAME=value`.
 - (inventory) Letters beyond ASCII in zsh history were damaged. Stored

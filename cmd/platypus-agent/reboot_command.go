@@ -214,3 +214,26 @@ func writeFileAtomic0600(path string, data []byte) error {
 func shellQuoteArg(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
+
+// rebootWarning tells who runs the install command that the agent will not
+// come back after a reboot, or "". The reboot command is run by cron, from
+// a file in /etc/cron.d that a plugin writes: only on Linux and only as
+// root. root is "/" but in tests.
+func rebootWarning(goos string, uid int, root string) string {
+	const advice = "the agent will not start again after a reboot; run it as a service of the system"
+	switch {
+	case goos != "linux":
+		return advice
+	case uid != 0:
+		return "not started as root: " + advice
+	}
+	if _, err := os.Stat(filepath.Join(root, "etc/cron.d")); err == nil {
+		// Not in PATH: sbin is missing from that of many users.
+		for _, bin := range []string{"usr/sbin/cron", "usr/sbin/crond", "usr/bin/cron", "usr/bin/crond", "sbin/crond", "bin/crond"} {
+			if _, err := os.Stat(filepath.Join(root, bin)); err == nil {
+				return ""
+			}
+		}
+	}
+	return "this host has no cron with /etc/cron.d: " + advice + ", or install cron"
+}
