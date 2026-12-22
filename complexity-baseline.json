@@ -504,7 +504,7 @@
       "metric": "cyclomatic",
       "file": "desktop/frontend/src/pages/host/files/FileBrowser.tsx",
       "func": "FileBrowser",
-      "score": 21
+      "score": 19
     },
     {
       "lang": "ts",

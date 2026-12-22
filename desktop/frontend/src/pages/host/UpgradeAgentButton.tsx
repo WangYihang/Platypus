@@ -41,7 +41,7 @@ export function UpgradeAgentButton({
     return (
         <>
             <HostActionButton
-                min="admin"
+                needs="hosts:upgrade"
                 size="sm"
                 variant={isCurrent ? "outline" : "default"}
                 onClick={() => setOpen(true)}

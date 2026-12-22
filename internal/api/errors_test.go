@@ -15,6 +15,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/alerts"
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/app"
 	"github.com/WangYihang/Platypus/internal/core"
@@ -23,6 +24,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/logingest"
+	"github.com/WangYihang/Platypus/internal/notify"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/pki"
 	"github.com/WangYihang/Platypus/internal/resumable"
@@ -88,7 +90,7 @@ func mountAPI(t *testing.T) (*gin.Engine, *agentRouteFixture) {
 	RegisterV1ConfigAuditRoutes(r, hosts, rbac)
 	RegisterV1ResumableJobRoutes(r, NewResumableJobsHandler(db, runner), rbac)
 	RegisterV1SecurityFindingsRoutes(r, NewSecurityFindingsHandler(db), rbac)
-	RegisterV1AlertRoutes(r, db, rbac, func(string) {})
+	RegisterV1AlertRoutes(r, db, rbac, func(string) {}, alerts.NewChannels(db, notify.NewWebhookClient(nil), "https://p.example", nil))
 	RegisterV1ProjectSessionsRoutes(r, NewSessionsV2Handler(links), rbac)
 	RegisterV1EnrollmentTokenRoutes(r, NewEnrollmentTokensHandler(db, enroll), rbac)
 	RegisterV1EnrollmentPresetRoutes(r, NewEnrollmentPresetsHandler(db), rbac)

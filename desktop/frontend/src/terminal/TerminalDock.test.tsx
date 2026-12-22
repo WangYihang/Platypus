@@ -29,6 +29,10 @@ vi.mock("@/lib/api", async (original) => ({
     listProjectMembers: vi.fn(() => Promise.resolve([{ user_id: "u1", role: state.role }])),
     listRecordings: vi.fn().mockResolvedValue({ items: [], total: 0, recording_enabled: true }),
 }));
+vi.mock("@/lib/useAccess", async () => {
+    const { accessAs } = await import("@/testing/access");
+    return { useAccess: () => accessAs(state.role) };
+});
 vi.mock("@/lib/auth", async (original) => ({
     ...(await original<typeof import("@/lib/auth")>()),
     getSessionUser: () => ({ id: "u1", username: "ada", role: state.role }),

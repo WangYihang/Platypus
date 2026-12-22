@@ -1,4 +1,5 @@
 import { authFetch, authJSON } from "../auth";
+import type { PermissionAccess } from "../permissions";
 
 // User-issued, long-lived API tokens for the /account page Tokens tab.
 // Distinct from EnrollmentToken (`plt_*`) — those are admin-issued
@@ -73,4 +74,11 @@ export async function revokeAccountPAT(tokenID: string): Promise<void> {
 export async function listMyPermissions(): Promise<string[]> {
     const j = await authJSON<{ permissions: string[] }>(`/api/v1/account/permissions`);
     return j.permissions ?? [];
+}
+
+// Every permission, and whether the caller may use it: on the server, and
+// in the project when one is given.
+export async function getAccess(projectID?: string): Promise<PermissionAccess[]> {
+    const query = projectID ? `?project=${encodeURIComponent(projectID)}` : "";
+    return (await authJSON<{ permissions: PermissionAccess[] }>(`/api/v1/account/access${query}`)).permissions;
 }

@@ -1,4 +1,4 @@
-import type { Role } from "@/lib/roles";
+import type { Access, Permission } from "@/lib/permissions";
 
 // The navigation, once: the tab row, the sub-tabs, the command palette,
 // the project switcher and the redirects of old URLs all read it.
@@ -7,9 +7,9 @@ export interface NavPage {
     // Below /projects/:slug for project pages, below / for global ones.
     path: string;
     label: string;
-    // The lowest role that can use the page. The server checks every
-    // request; this only decides what to offer.
-    minRole?: Role;
+    // The page is for who holds one of these; for everyone when unset. The
+    // server checks every request; this only decides what to offer.
+    needs?: readonly [Permission, ...Permission[]];
     // More words the command palette finds the page by.
     keywords?: string;
     // Shows a number: the hosts that wait for approval, or the open alerts.
@@ -20,6 +20,12 @@ export interface NavPage {
     // The page's sub-tabs. The first one is where the page opens.
     children?: readonly NavPage[];
 }
+
+// What starts a task on many hosts: a command, an upgrade or a plugin.
+export const TASKS = ["hosts:exec", "hosts:upgrade", "plugins:manage"] as const satisfies readonly Permission[];
+
+// mayOpen is whether a page is one for the caller.
+export const mayOpen = ({ can }: Access, page: NavPage | undefined) => !page?.needs || can(...page.needs);
 
 export const PROJECT_NAV: readonly NavPage[] = [
     { path: "overview", label: "Overview", keywords: "dashboard" },
@@ -39,8 +45,8 @@ export const PROJECT_NAV: readonly NavPage[] = [
                 count: "pending",
                 children: [
                     { path: "hosts/enrollment/approvals", label: "Approvals", keywords: "pending approve reject", count: "pending" },
-                    { path: "hosts/enrollment/install", label: "Install commands", minRole: "admin", keywords: "artifacts curl" },
-                    { path: "hosts/enrollment/tokens", label: "Enrollment tokens", minRole: "admin", keywords: "pat" },
+                    { path: "hosts/enrollment/install", label: "Install commands", needs: ["hosts:enroll"], keywords: "artifacts curl" },
+                    { path: "hosts/enrollment/tokens", label: "Enrollment tokens", needs: ["hosts:enroll"], keywords: "pat" },
                 ],
             },
             { path: "hosts/archived", label: "Archived", keywords: "restore" },
@@ -54,6 +60,7 @@ export const PROJECT_NAV: readonly NavPage[] = [
         children: [
             { path: "alerts", label: "Alerts", count: "alerts" },
             { path: "alerts/rules", label: "Rules", keywords: "alert rules" },
+            { path: "alerts/channels", label: "Channels", needs: ["alerts:manage"], keywords: "slack feishu lark notifications send" },
         ],
     },
     {
@@ -63,8 +70,8 @@ export const PROJECT_NAV: readonly NavPage[] = [
         children: [
             { path: "activity/sessions", label: "Sessions" },
             { path: "activity/events", label: "Events", keywords: "audit" },
-            // Whoever may run a command on hosts may read what became of it.
-            { path: "activity/tasks", label: "Tasks", minRole: "operator", keywords: "bulk commands upgrades installs running" },
+            // Whoever may start a task may read what became of it.
+            { path: "activity/tasks", label: "Tasks", needs: TASKS, keywords: "bulk commands upgrades installs running" },
             { path: "activity/recordings", label: "Recordings", keywords: "terminal playback" },
             { path: "activity/transfers", label: "Transfers", keywords: "uploads downloads" },
         ],
@@ -86,7 +93,7 @@ export const PROJECT_NAV: readonly NavPage[] = [
         children: [
             { path: "settings/general", label: "General", keywords: "identity slug delete" },
             { path: "settings/members", label: "Members", keywords: "team roles users" },
-            { path: "settings/collection", label: "Data collection", minRole: "admin", keywords: "inventory policy log forwarding" },
+            { path: "settings/collection", label: "Data collection", needs: ["inventory:policy", "projects:settings"], keywords: "inventory policy log forwarding" },
         ],
     },
 ];
@@ -98,13 +105,13 @@ export const GLOBAL_NAV: readonly NavPage[] = [
     {
         path: "admin",
         label: "Admin",
-        minRole: "admin",
+        needs: ["admin:users", "admin:roles", "admin:settings"],
         children: [
-            { path: "admin/users", label: "Users", minRole: "admin" },
-            { path: "admin/access-control", label: "Access control", minRole: "admin", keywords: "roles permissions" },
-            { path: "admin/settings", label: "Server settings", minRole: "admin" },
-            { path: "admin/plugin-publishers", label: "Plugin publishers", minRole: "admin", keywords: "trust keys" },
-            { path: "admin/server", label: "Server status", minRole: "admin", keywords: "metrics memory cpu goroutines uptime version" },
+            { path: "admin/users", label: "Users", needs: ["admin:users"] },
+            { path: "admin/access-control", label: "Access control", needs: ["admin:roles"], keywords: "roles permissions" },
+            { path: "admin/settings", label: "Server settings", needs: ["admin:settings"] },
+            { path: "admin/plugin-publishers", label: "Plugin publishers", needs: ["admin:settings"], keywords: "trust keys" },
+            { path: "admin/server", label: "Server status", needs: ["admin:settings"], keywords: "metrics memory cpu goroutines uptime version" },
         ],
     },
 ];

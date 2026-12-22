@@ -1,3 +1,4 @@
+import type { TASKS } from "@/layout/nav";
 import type { Tone } from "@/layout/theme";
 import type { BulkHostState, BulkTask, BulkTaskHost, BulkTaskKind } from "@/lib/api";
 import type { ScopeChange } from "@/lib/api/agents/plugins";
@@ -81,6 +82,14 @@ export const TASK_KINDS: Record<BulkTaskKind, string> = {
     agent_upgrade: "Agent upgrade",
     plugin_install: "Plugin install",
     plugin_upgrade: "Plugin upgrade",
+};
+
+// What it takes to start a task of a kind, and to see one.
+export const TASK_NEEDS: Record<BulkTaskKind, (typeof TASKS)[number]> = {
+    exec: "hosts:exec",
+    agent_upgrade: "hosts:upgrade",
+    plugin_install: "plugins:manage",
+    plugin_upgrade: "plugins:manage",
 };
 
 /** What the task does; for a command, the line that was typed. */

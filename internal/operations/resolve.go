@@ -168,6 +168,8 @@ const (
 	ObjectPreset          = "preset"
 	ObjectAlert           = "alert"
 	ObjectAlertRule       = "alert rule"
+	ObjectAlertChannel    = "channel"
+	ObjectAlertDelivery   = "delivery"
 )
 
 // Personal object kinds Scope.Personal can name: objects of one user.
@@ -206,20 +208,35 @@ func (s *Service) objectByID(ctx context.Context, ref *ObjectRef) (string, any, 
 		}
 		return rec.ProjectID, rec, nil
 	}
-	if ref.Kind == ObjectAlert || ref.Kind == ObjectAlertRule {
+	switch ref.Kind {
+	case ObjectAlert, ObjectAlertRule, ObjectAlertChannel, ObjectAlertDelivery:
 		return s.alertObjectByID(ctx, ref)
 	}
 	return s.enrollmentObjectByID(ctx, ref)
 }
 
-// alertObjectByID is objectByID for alerts and their rules.
+// alertObjectByID is objectByID for alerts, their rules, channels and
+// deliveries.
 func (s *Service) alertObjectByID(ctx context.Context, ref *ObjectRef) (string, any, error) {
-	if ref.Kind == ObjectAlertRule {
+	switch ref.Kind {
+	case ObjectAlertRule:
 		r, err := s.db.Alerts().Rule(ctx, ref.ID)
 		if err != nil {
 			return "", nil, lookupError(err, ref.Kind, "load alert rule")
 		}
 		return r.ProjectID, r, nil
+	case ObjectAlertChannel:
+		w, err := s.db.Alerts().Channel(ctx, ref.ID)
+		if err != nil {
+			return "", nil, lookupError(err, ref.Kind, "load channel")
+		}
+		return w.ProjectID, w, nil
+	case ObjectAlertDelivery:
+		projectID, d, err := s.db.Alerts().Delivery(ctx, ref.ID)
+		if err != nil {
+			return "", nil, lookupError(err, ref.Kind, "load delivery")
+		}
+		return projectID, d, nil
 	}
 	a, err := s.db.Alerts().Get(ctx, ref.ID)
 	if err != nil {
@@ -355,11 +372,38 @@ func (s *Service) rolePermissions(ctx context.Context, roles ...string) ([]strin
 	return out, nil
 }
 
+// roleSlug is the slug of the role a request calls name: a builtin role
+// in any letter case, a custom one as it is written. What a role grants
+// is checked, and the role is stored, under this slug.
+func roleSlug(name string) string {
+	if r, err := user.ParseRole(name); err == nil {
+		return string(r)
+	}
+	return strings.TrimSpace(name)
+}
+
+// assignableRole is the role a request calls name. It must be one for
+// projects, or with project false one for the server.
+func (s *Service) assignableRole(ctx context.Context, name string, project bool) (user.Role, error) {
+	r, err := s.db.Roles().Get(ctx, roleSlug(name))
+	switch {
+	case errors.Is(err, storage.ErrNotFound):
+		return "", Errorf(KindInvalidArgument, "invalid role")
+	case err != nil:
+		return "", &Error{Kind: KindInternal, Msg: "role lookup", Err: err}
+	case project && !r.IsProject:
+		return "", Errorf(KindInvalidArgument, "role %s cannot be given in a project", r.Slug)
+	case !project && !r.IsGlobal:
+		return "", Errorf(KindInvalidArgument, "role %s cannot be a global role", r.Slug)
+	}
+	return user.Role(r.Slug), nil
+}
+
 // grantRoles lists the role slugs g names: the role handed out, the
 // role edited, a user's global role and a member's role in projectID.
 // A user or member that does not exist names none.
 func (s *Service) grantRoles(ctx context.Context, projectID string, g *GrantRef) ([]string, error) {
-	roles := []string{strings.ToLower(strings.TrimSpace(g.Role)), g.EditedRole}
+	roles := []string{roleSlug(g.Role), g.EditedRole}
 	if g.UserRole != "" {
 		u, err := s.db.Users().GetByID(ctx, g.UserRole)
 		switch {

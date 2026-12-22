@@ -86,12 +86,14 @@ func newUserChecks(t *testing.T, db *storage.DB) *userChecks {
 		"root":    mintSessionForTest(t, db, root),
 		"manager": mintSessionForTest(t, db, seedUserForAPITest(t, db, "mgr", "manager")),
 		"super":   mintSessionForTest(t, db, seedUserForAPITest(t, db, "sup", "super")),
+		"lead":    mintSessionForTest(t, db, &user.User{ID: "u-lead-super", Username: "lead-super", Role: user.RoleViewer}),
 		"scoped": mintEnforcedPAT(t, db, root,
 			perms(user.RoleViewer, authz.AdminUsers, authz.AdminRoles)),
 	}}}
 	rbac := NewRBAC(db, NewTokenVerifier(db, optoken.NewCache(64, 30*time.Second)))
 	r := gin.New()
 	RegisterV1UsersRoutes(r, NewUsersHandler(db), rbac)
+	RegisterV1ProjectsRoutes(r, NewProjectsHandler(db), rbac)
 	RegisterV1AdminRolesRoutes(r, NewAdminRolesHandler(db), rbac)
 	e.srv = httptest.NewServer(r)
 	t.Cleanup(e.srv.Close)

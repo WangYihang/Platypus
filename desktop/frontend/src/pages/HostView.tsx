@@ -16,9 +16,8 @@ import { cn } from "@/lib/cn";
 import { useInstalledPluginIDs } from "@/lib/installedPlugins";
 import { NotifyEvent, type SessionEventPayload, onNotify } from "@/lib/notify";
 import { qk } from "@/lib/queryKeys";
-import { hasRole } from "@/lib/roles";
 import { clockTime, hostLastSeen, hostOnline, hostPending } from "@/lib/time";
-import { useProjectRole } from "@/lib/useProjectRole";
+import { useAccess } from "@/lib/useAccess";
 
 import { ApproveButton, PendingConflict, RejectButton } from "./fleet/HostConflict";
 import { useApprovalMutations } from "./fleet/useApprovalMutations";
@@ -43,7 +42,7 @@ interface Props {
 // on a phone), its heading, and the view.
 export default function HostView({ projectID, hostID, view: segment }: Props) {
     const project = useCurrentProject();
-    const role = useProjectRole(project.id);
+    const access = useAccess(project.id);
     const hostQuery = useQuery({
         queryKey: qk.host(projectID, hostID),
         queryFn: () => getHost(projectID, hostID),
@@ -54,9 +53,9 @@ export default function HostView({ projectID, hostID, view: segment }: Props) {
 
     const liveSessions = sessions.filter((s) => !s.disconnected_at).length;
     const live = !!host?.agent_id && hostOnline(host) && liveSessions > 0;
-    // Only an admin may list the plugins. For others nothing is marked, and a
+    // Without the permission to list the plugins nothing is marked, and a
     // view that lacks one says so when it asks the host.
-    const canList = live && hasRole(role, "admin");
+    const canList = live && access.can("plugins:read");
     const { ids: installed } = useInstalledPluginIDs(projectID, canList ? (host?.agent_id ?? "") : "");
     const { view, moved } = findView(segment);
     const scroll = useScrollPerView(segment);
@@ -86,7 +85,7 @@ export default function HostView({ projectID, hostID, view: segment }: Props) {
             value={{
                 host,
                 hostID,
-                role,
+                access,
                 live,
                 installed,
                 sessions,
@@ -119,8 +118,8 @@ export default function HostView({ projectID, hostID, view: segment }: Props) {
                                 {sidebar}
                             </Disclosure>
                         </div>
-                        <Banner host={host} live={live} canDecide={hasRole(role, "admin")} />
-                        <HostHeader host={host} role={role} live={live} refreshing={refreshing} onRefresh={refresh} />
+                        <Banner host={host} live={live} canDecide={access.can("hosts:manage")} />
+                        <HostHeader host={host} access={access} live={live} refreshing={refreshing} onRefresh={refresh} />
                         {!shown ? (
                             <NoSuchView segment={segment} view={view} href={hostHref(project.slug, hostID)} />
                         ) : pending && shown.key !== "info" ? (

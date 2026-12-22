@@ -32,7 +32,7 @@ import Split from "@/components/ui/Split";
 import { useViewMode } from "./useViewMode";
 import { useListingView, visiblePageEntries } from "./useListingView";
 import { listingStatusText, needsIncompleteNotice } from "./listingStatus";
-import { menuTargetsOf, targetMenuProps } from "./listingMenu";
+import { allowedChanges, menuTargetsOf, targetMenuProps } from "./listingMenu";
 import { entryNameAt } from "./useRowDropTarget";
 import FilePagination from "./FilePagination";
 import { usePreference } from "../../../lib/preferences";
@@ -55,7 +55,7 @@ import {
     RenameDialog,
 } from "./dialogs";
 import { joinPath, parentPath, splitCrumbs } from "./paths";
-import { shouldSkipBrowserShortcut } from "./keymap";
+import { type FileRights, skipShortcut } from "./keymap";
 import { useAskedFile } from "./useAskedFile";
 import { useDensity } from "./useDensity";
 import { useDirectory } from "./useDirectory";
@@ -70,7 +70,7 @@ import { pickViewerKind } from "./viewerKind";
 import { copyText } from "@/lib/clipboard";
 import StateView from "@/components/StateView";
 
-interface Props {
+interface Props extends FileRights {
     projectID: string;
     sessionHash: string;
     host?: Host | null;
@@ -89,7 +89,7 @@ function shellQuote(s: string): string {
     return "'" + s.replace(/'/g, "'\\''") + "'";
 }
 
-export default function FileBrowser({ projectID, sessionHash, host = null, onOpenTerminal, file }: Props) {
+export default function FileBrowser({ projectID, sessionHash, host = null, onOpenTerminal, file, canWrite, canDelete }: Props) {
     const { setOpen: setTransfersDrawerOpen } = useTransfersDrawer();
     const [selected, setSelected] = useState<Set<string>>(new Set());
     const [sorting, setSorting] = useState<SortingState>([{ id: "name", desc: false }]);
@@ -176,21 +176,17 @@ export default function FileBrowser({ projectID, sessionHash, host = null, onOpe
     useOnValueChange(previewEntry?.name, () => setEditMode(false));
 
     const isEditableEntry = useCallback((entry: FileEntryDTO): boolean => {
-        if (entry.isDir || entry.isSymlink) return false;
+        if (!canWrite || entry.isDir || entry.isSymlink) return false;
         if (entry.size > SMALL_FILE_LIMIT) return false;
         const k = pickViewerKind(entry.mime, entry.name);
         return k === "text" || k === "markdown";
-    }, []);
+    }, [canWrite]);
 
     const previewKind = useMemo(() => {
         if (!previewEntry) return null;
         return pickViewerKind(previewEntry.mime, previewEntry.name);
     }, [previewEntry]);
-    const canToggleEdit = !!(
-        previewEntry &&
-        previewEntry.size <= SMALL_FILE_LIMIT &&
-        (previewKind === "markdown" || previewKind === "text")
-    );
+    const canToggleEdit = !!previewEntry && isEditableEntry(previewEntry);
 
     // Right-click on a row reconciles selection (right-click on an unselected row
     // first selects it; right-click within an existing multi-selection keeps the set).
@@ -238,6 +234,7 @@ export default function FileBrowser({ projectID, sessionHash, host = null, onOpe
         projectID,
         sessionHash,
         currentPath: dir.path,
+        enabled: canWrite,
         onStart: () => setTransfersDrawerOpen(true),
         onFinished: () => {
             dir.reload();
@@ -471,7 +468,7 @@ export default function FileBrowser({ projectID, sessionHash, host = null, onOpe
     // return now, so naming the objects is both correct and cheap.
     useEffect(() => {
         function onKey(ev: KeyboardEvent) {
-            if (shouldSkipBrowserShortcut(ev.target, preview.open)) return;
+            if (skipShortcut(ev, preview.open, { canWrite, canDelete })) return;
             if (ev.key === "Backspace") {
                 ev.preventDefault();
                 goUp();
@@ -515,7 +512,7 @@ export default function FileBrowser({ projectID, sessionHash, host = null, onOpe
         }
         window.addEventListener("keydown", onKey);
         return () => window.removeEventListener("keydown", onKey);
-    }, [goUp, dir, preview, openEntry, selectedEntries]);
+    }, [goUp, dir, preview, openEntry, selectedEntries, canWrite, canDelete]);
 
     const crumbs = splitCrumbs(dir.path);
     const quickPaths = quickPathsForHost(host);
@@ -529,23 +526,36 @@ export default function FileBrowser({ projectID, sessionHash, host = null, onOpe
     });
     const previewExpanded = preview.open && !!previewEntry;
 
+    const change = allowedChanges(
+        { canWrite, canDelete },
+        {
+            rename: () => setShowRename(true),
+            chmod: () => setShowChmod(true),
+            move: handleInternalMove,
+            create: {
+                onNewFile: () => setShowNewFile(true),
+                onNewFolder: () => setShowNewFolder(true),
+                onUploadHere: () => void handleUploadClick(),
+            },
+            remove: () => setShowDelete(true),
+        },
+    );
+
     const listing = (
         <FileContextMenu
             {...targetMenuProps(menuEntry, menuTargets, {
                 open: (e) => void openEntry(e),
                 edit: editEntry,
                 isEditable: isEditableEntry,
-                rename: () => setShowRename(true),
-                chmod: () => setShowChmod(true),
+                rename: change.rename,
+                chmod: change.chmod,
                 copyPath: (e) => void copyText(joinPath(dir.path, e.name), "Copied path"),
                 copyName: (e) => void copyText(e.name, "Copied name"),
                 openInTerminal: onOpenTerminal ? handleOpenInTerminal : undefined,
             })}
             onDownload={handleDownloadClick}
-            onDelete={() => setShowDelete(true)}
-            onNewFile={() => setShowNewFile(true)}
-            onNewFolder={() => setShowNewFolder(true)}
-            onUploadHere={handleUploadClick}
+            onDelete={change.remove}
+            {...change.create}
             onRefresh={dir.reload}
         >
             <div
@@ -582,9 +592,7 @@ export default function FileBrowser({ projectID, sessionHash, host = null, onOpe
                     <EmptyDirectoryState
                         hasFilter={!!filterTrimmed}
                         onClearFilter={() => setFilter("")}
-                        onNewFile={() => setShowNewFile(true)}
-                        onNewFolder={() => setShowNewFolder(true)}
-                        onUploadHere={handleUploadClick}
+                        create={change.create}
                     />
                 ) : viewMode === "grid" ? (
                     <FileGrid
@@ -593,7 +601,7 @@ export default function FileBrowser({ projectID, sessionHash, host = null, onOpe
                         selectedNames={selected}
                         setSelectedNames={setSelected}
                         onOpen={openEntry}
-                        onInternalMove={handleInternalMove}
+                        onInternalMove={change.move}
                         projectID={projectID}
                         sessionHash={sessionHash}
                     />
@@ -606,7 +614,7 @@ export default function FileBrowser({ projectID, sessionHash, host = null, onOpe
                         onOpen={openEntry}
                         sorting={sorting}
                         setSorting={setSorting}
-                        onInternalMove={handleInternalMove}
+                        onInternalMove={change.move}
                         density={density}
                     />
                 )}

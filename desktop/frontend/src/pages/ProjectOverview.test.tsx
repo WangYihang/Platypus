@@ -6,9 +6,12 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Project } from "@/lib/api";
-import type { Role } from "@/lib/roles";
 
 const api = vi.hoisted(() => ({ role: "viewer" as string, authJSON: vi.fn(), failing: "" }));
+vi.mock("@/lib/useAccess", async () => {
+    const { accessAs } = await import("@/testing/access");
+    return { useAccess: () => accessAs(api.role) };
+});
 vi.mock("@/lib/auth", async (orig) => ({
     ...(await orig<typeof import("@/lib/auth")>()),
     authJSON: api.authJSON,
@@ -24,7 +27,7 @@ const ANSWERS: Record<string, () => unknown> = {
         recently_offline_hosts: [], pending_hosts: [{ id: "h9", hostname: "new", alias: "", last_seen_at: "2026-01-01T00:00:00Z" }],
     }),
     "security-findings/summary": () => ({ critical: 0, high: 0, hosts: 0, categories: [], scanned_hosts: 3 }),
-    "alerts/summary": () => ({ open: 0, by_severity: {} }),
+    "alerts/summary": () => ({ open: 0, by_severity: {}, failing_channels: 0 }),
     "agent_upgrades/summary": () => ({ hosts: [] }),
     "plugins/updates": () => ({ plugins: [] }),
     "sessions/stats": () => ({
@@ -37,7 +40,7 @@ const ANSWERS: Record<string, () => unknown> = {
     }),
 };
 
-function open(role: Role, failing = "") {
+function open(role: string, failing = "") {
     api.role = role;
     api.failing = failing;
     render(

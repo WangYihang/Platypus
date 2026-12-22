@@ -15,12 +15,12 @@ import { humanizeError } from "@/lib/humanizeError";
 import { useHostFilter } from "@/lib/queries/hosts";
 import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
-import { hasRole } from "@/lib/roles";
-import { useProjectRole } from "@/lib/useProjectRole";
+import { useAccess } from "@/lib/useAccess";
 import { type TableState, useTableState } from "@/lib/useTableState";
 import { plural } from "@/pages/fleet/agentUpgrades";
 
 import AlertDetail from "./AlertDetail";
+import FailingChannels from "./FailingChannels";
 import { ALERT_FILTERS, alertColumns } from "./alertColumns";
 
 // AlertsPage is every alert of the project, the last seen first. The tab
@@ -30,7 +30,7 @@ export default function AlertsPage() {
     const state = useTableState(ALERT_FILTERS);
     const { filters } = state;
     const host = useHostFilter(project.id, filters.host_id);
-    const mayAcknowledge = hasRole(useProjectRole(project.id), "operator");
+    const mayAcknowledge = useAccess(project.id).can("alerts:ack");
     const { acknowledge, busy, done } = useAcknowledge(project.id);
     const columns = useMemo(
         () => alertColumns(project.slug, host, mayAcknowledge ? (a) => acknowledge([a]) : undefined),
@@ -42,6 +42,7 @@ export default function AlertsPage() {
     });
     return (
         <PageBody>
+            <FailingChannels />
             <DataTable<Alert>
                 // A new table after acknowledging: what was selected is done.
                 key={`${project.id} ${done}`}

@@ -17,10 +17,11 @@ vi.mock("../../lib/api/hosts", async (orig) => ({
     setInventoryPolicy: vi.fn(),
 }));
 
-vi.mock("@/lib/auth", async (orig) => ({
-    ...(await orig<typeof import("@/lib/auth")>()),
-    getSessionUser: vi.fn(() => ({ id: "u1", username: "ada", role: "admin" })),
-}));
+const as = vi.hoisted(() => ({ role: "admin" }));
+vi.mock("@/lib/useAccess", async () => {
+    const { accessAs } = await import("@/testing/access");
+    return { useAccess: () => accessAs(as.role) };
+});
 
 vi.mock("@/lib/api", async (orig) => ({
     ...(await orig<typeof import("@/lib/api")>()),
@@ -51,7 +52,6 @@ import { type InventoryPolicy, getInventoryPolicy, setInventoryPolicy } from "..
 import { toast } from "sonner";
 import CollectionSettings from "./CollectionSettings";
 import GeneralSettings from "./GeneralSettings";
-import { getSessionUser } from "@/lib/auth";
 import { pickOption } from "@/testing/dialogs";
 
 const basePolicy = {
@@ -75,17 +75,17 @@ function renderInRouter(ui: React.ReactElement, policy: InventoryPolicy = basePo
 }
 
 describe("project settings", () => {
-    it("shows who the project is, and its deletion to a server admin only", () => {
+    it("shows who the project is, and its deletion to who may delete it", () => {
         renderInRouter(<GeneralSettings />);
         expect(screen.getByText("test-project")).toBeInTheDocument();
         expect(screen.getByRole("button", { name: /delete project/i })).toBeInTheDocument();
         cleanup();
 
-        vi.mocked(getSessionUser).mockReturnValue({ id: "u2", username: "vera", role: "viewer" });
+        as.role = "viewer";
         renderInRouter(<GeneralSettings />);
         expect(screen.getByText("test-project")).toBeInTheDocument();
         expect(screen.queryByText(/danger zone/i)).not.toBeInTheDocument();
-        vi.mocked(getSessionUser).mockReturnValue({ id: "u1", username: "ada", role: "admin" });
+        as.role = "admin";
     });
 
     it("sets the project's log forwarding level and explains what is forwarded", async () => {

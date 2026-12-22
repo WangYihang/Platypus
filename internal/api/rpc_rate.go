@@ -44,9 +44,16 @@ type rpcBucket struct {
 	updatedAt time.Time
 }
 
-func newRPCThrottle() *rpcThrottle {
+// memberNameRateConfig limits adding project members by user name: 20 at
+// once, then one a minute, enough to fill a team and too slow to guess
+// names.
+var memberNameRateConfig = rpcRateConfig{burst: 20, rate: time.Minute, maxKey: 4096}
+
+func newRPCThrottle() *rpcThrottle { return newThrottle(defaultRPCRateConfig) }
+
+func newThrottle(cfg rpcRateConfig) *rpcThrottle {
 	return &rpcThrottle{
-		cfg:  defaultRPCRateConfig,
+		cfg:  cfg,
 		now:  time.Now,
 		keys: make(map[string]*rpcBucket),
 	}

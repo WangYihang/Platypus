@@ -125,7 +125,7 @@ test("a viewer looks and changes nothing", async ({ page }) => {
     await fakeFleet(page, { role: "viewer" });
     await loginAsMember(page, "viewer");
     await page.goto(`${H}/host-web/info`);
-    await expect(page.getByText("Your role is viewer, so you can look but not change anything.")).toBeVisible();
+    await expect(page.getByText("Your role lets you look but not change anything.")).toBeVisible();
     await expect(page.getByRole("button", { name: /Open terminal|More actions|Add tag|Edit note/ })).toHaveCount(0);
     await expect(page.getByTestId("terminal-dock")).toHaveCount(0);
 });

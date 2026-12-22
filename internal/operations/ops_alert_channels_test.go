@@ -1,0 +1,195 @@
+package operations
+
+import (
+	"context"
+	"encoding/json"
+	"maps"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/WangYihang/Platypus/internal/activity"
+	"github.com/WangYihang/Platypus/internal/alerts"
+	"github.com/WangYihang/Platypus/internal/notify"
+	"github.com/WangYihang/Platypus/internal/storage"
+)
+
+func TestAlertChannels(t *testing.T) {
+	f, ids := alertFixture(t)
+	ctx, admin := context.Background(), f.callers["admin"]
+	rec := activity.New(f.db)
+	activity.SetRecorder(rec)
+	t.Cleanup(func() { activity.SetRecorder(nil) })
+	status := http.StatusOK
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(status) }))
+	defer srv.Close()
+	allowed, err := notify.ParseAllowed([]string{"127.0.0.0/8"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.svc.channels = alerts.NewChannels(f.db, notify.NewWebhookClient(allowed), "https://p.example", nil)
+	create := func(kind string, fields AlertChannelFields) (*AlertChannelView, error) {
+		return f.svc.CreateAlertChannel.Do(ctx, admin, &CreateAlertChannelRequest{Project: "A", Kind: kind, AlertChannelFields: fields})
+	}
+	url := func(u string) map[string]string { return map[string]string{"url": u} }
+	good := srv.URL + "/token-in-the-path"
+	for name, bad := range map[string]struct {
+		kind   string
+		fields AlertChannelFields
+	}{
+		"unknown kind": {"discord", AlertChannelFields{Name: ptr("x"), Settings: url(good)}},
+		"no name":      {"slack", AlertChannelFields{Settings: url(good)}},
+		"no url":       {"slack", AlertChannelFields{Name: ptr("x")}},
+		"internal":     {"slack", AlertChannelFields{Name: ptr("x"), Settings: url("https://10.0.0.1/")}},
+		"slack key":    {"slack", AlertChannelFields{Name: ptr("x"), Settings: map[string]string{"url": good, "signing_key": "k"}}},
+	} {
+		if v, err := create(bad.kind, bad.fields); KindOf(err) != KindInvalidArgument {
+			t.Errorf("%s: %+v, %v", name, v, err)
+		}
+	}
+	ch, err := create("json", AlertChannelFields{Name: ptr(" Pager "), Settings: map[string]string{"url": " " + good, "signing_key": "the-signing-key"}})
+	if err != nil || ch.Name != "Pager" || !ch.Enabled || strings.Join(ch.Settings, " ") != "signing_key url" || ch.Target != strings.TrimPrefix(srv.URL, "http://") || ch.UpdatedByName != "a-admin" {
+		t.Fatalf("created %+v, %v", ch, err)
+	}
+	update := func(fields AlertChannelFields) *AlertChannelView {
+		t.Helper()
+		v, err := f.svc.UpdateAlertChannel.Do(ctx, admin, &UpdateAlertChannelRequest{Project: "A", ID: ch.ID, AlertChannelFields: fields})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	settings := func() storage.ChannelSettings {
+		t.Helper()
+		s, err := f.db.Alerts().ChannelSettings(ctx, ch.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	// What a change leaves out stays.
+	if v := update(AlertChannelFields{Name: ptr("On call")}); v.Name != "On call" || len(v.Settings) != 2 || !maps.Equal(settings(), storage.ChannelSettings{"url": good, "signing_key": "the-signing-key"}) {
+		t.Fatalf("renamed %+v", v)
+	}
+
+	// A rule names its channels, those of its project only.
+	rules, err := f.svc.ListAlertRules.Do(ctx, admin, &ListAlertRulesRequest{Project: "A"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	route := func(ids ...string) (*AlertRuleView, error) {
+		return f.svc.UpdateAlertRule.Do(ctx, admin, &UpdateAlertRuleRequest{Project: "A", ID: rules.Rules[0].ID, AlertRuleFields: AlertRuleFields{ChannelIDs: &ids}})
+	}
+	if v, err := route(ch.ID, ch.ID); err != nil || len(v.Channels) != 1 || v.Channels[0].Name != "On call" {
+		t.Fatalf("rule %+v, %v", v, err)
+	}
+	other := &storage.AlertChannel{ProjectID: "B", Name: "other", Kind: "slack", Enabled: true}
+	if err := f.db.Alerts().CreateChannel(ctx, other, url(good), 5, "u", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if v, err := route(ch.ID, other.ID); KindOf(err) != KindInvalidArgument {
+		t.Fatalf("a channel of another project: %+v, %v", v, err)
+	}
+	if _, err := f.svc.DeleteAlertChannel.Do(ctx, f.callers["global-admin"], &AlertChannelRequest{Project: "A", ID: other.ID}); KindOf(err) != KindNotFound {
+		t.Fatalf("deleted through another project: %v", err)
+	}
+
+	// A failed message shows on the channel, in the summary and on the
+	// alert, from which it is sent again.
+	status = http.StatusForbidden
+	rule, err := f.db.Alerts().Rule(ctx, rules.Rules[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.db.Alerts().Apply(ctx, storage.AlertChanges{Raise: []storage.AlertRaise{{Rule: rule, HostID: f.hostA.ID, Hostname: "web", Subject: "new", Severity: "high", Title: "new"}}}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.channels.Send(ctx); err != nil {
+		t.Fatal(err)
+	}
+	page, err := f.svc.ListAlerts.Do(ctx, admin, &ListAlertsRequest{Project: "A", RuleID: rule.ID})
+	if err != nil || len(page.Alerts) != 2 {
+		t.Fatalf("alerts %+v, %v", page, err)
+	}
+	a, err := f.svc.GetAlert.Do(ctx, admin, &AlertRequest{Project: "A", ID: page.Alerts[0].ID})
+	if err != nil || len(a.Deliveries) != 1 || a.Deliveries[0].State != "failed" || a.Deliveries[0].ChannelName != "On call" || !strings.Contains(a.Deliveries[0].Error, "403") {
+		t.Fatalf("alert %+v, %v", a, err)
+	}
+	if s, err := f.svc.AlertsSummary.Do(ctx, admin, &ProjectRequest{Project: "A"}); err != nil || s.FailingChannels != 1 {
+		t.Fatalf("summary %+v, %v", s, err)
+	}
+	retry := func() error {
+		_, err := f.svc.RetryAlertDelivery.Do(ctx, admin, &RetryAlertDeliveryRequest{Project: "A", ID: a.Deliveries[0].ID})
+		return err
+	}
+	if err := retry(); err != nil {
+		t.Fatal(err)
+	}
+	if err := retry(); KindOf(err) != KindConflict {
+		t.Fatalf("retried a pending message: %v", err)
+	}
+	test := func() *AlertChannelTest {
+		t.Helper()
+		v, err := f.svc.TestAlertChannel.Do(ctx, admin, &AlertChannelRequest{Project: "A", ID: ch.ID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	if v := test(); v.OK || !strings.Contains(v.Error, "403") {
+		t.Fatalf("test %+v", v)
+	}
+	status = http.StatusNoContent
+	if v := test(); !v.OK {
+		t.Fatalf("test %+v", v)
+	}
+	if v := update(AlertChannelFields{Settings: map[string]string{"signing_key": ""}, Enabled: ptr(false)}); len(v.Settings) != 1 || v.Enabled || settings()["url"] != good || v.Target != ch.Target {
+		t.Fatalf("turned off %+v", v)
+	}
+	if v, err := f.svc.GetAlert.Do(ctx, admin, &AlertRequest{Project: "A", ID: ids[storage.AlertHostOffline]}); err != nil || v.Deliveries != nil {
+		t.Fatalf("an alert that was not sent: %+v, %v", v, err)
+	}
+	for range MaxAlertChannels - 1 {
+		if _, err := create("slack", AlertChannelFields{Name: ptr("x"), Settings: url(good)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := create("slack", AlertChannelFields{Name: ptr("x"), Settings: url(good)}); KindOf(err) != KindConflict {
+		t.Fatalf("one channel too many: %v", err)
+	}
+	if _, err := f.svc.DeleteAlertChannel.Do(ctx, admin, &AlertChannelRequest{Project: "A", ID: ch.ID}); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"viewer", "operator"} {
+		if _, err := f.svc.ListAlertChannels.Do(ctx, f.callers[name], &ListAlertChannelsRequest{Project: "A"}); KindOf(err) != KindForbidden {
+			t.Errorf("%s lists channels: %v", name, err)
+		}
+	}
+
+	// Neither the URL nor the key is in the audit log or stored readable.
+	rec.Close()
+	rows, _, err := f.db.Activities().List(ctx, storage.ActivityFilter{Limit: 200})
+	if err != nil {
+		t.Fatal(err)
+	}
+	log, err := json.Marshal(rows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, action := range []string{"create", "update", "delete", "test"} {
+		if !strings.Contains(string(log), "alert_channel."+action) {
+			t.Errorf("no %s in the audit log", action)
+		}
+	}
+	var stored string
+	if err := f.db.QueryRowContext(ctx, `SELECT settings FROM alert_channels WHERE id = ?`, other.ID).Scan(&stored); err != nil {
+		t.Fatal(err)
+	}
+	for _, private := range []string{"token-in-the-path", "the-signing-key"} {
+		if strings.Contains(string(log)+stored, private) {
+			t.Errorf("%q is readable in the database", private)
+		}
+	}
+}

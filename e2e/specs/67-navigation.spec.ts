@@ -155,11 +155,11 @@ for (const role of ["viewer", "operator"] as const) {
         await expect(page.getByRole("cell", { name: new RegExp(`^${role}-`) }).first()).toBeVisible();
         await expect(page.getByRole("button", { name: /Add member|Remove/ })).toHaveCount(0);
 
-        // By address, the page says which role it needs.
+        // By address, the page says what it needs.
         await page.goto(`${P}/settings/collection`);
-        await expect(page.getByText("You need the admin role")).toBeVisible();
+        await expect(page.getByText("You need permission to change host inventory collection and redaction policies")).toBeVisible();
         await page.goto(`${P}/hosts/enrollment/tokens`);
-        await expect(page.getByText("You need the admin role")).toBeVisible();
+        await expect(page.getByText("You need permission to issue and revoke enrollment tokens")).toBeVisible();
         await page.goto(`${P}/hosts`);
         await expect(page.getByTestId("hosts-table").locator("tbody tr").first()).toBeVisible();
         await expect(page.getByTestId("hosts-enroll-trigger")).toHaveCount(0);
@@ -212,6 +212,7 @@ test.describe("on a phone", () => {
             "/hosts/topology",
             "/alerts",
             "/alerts/rules",
+            "/alerts/channels",
             "/activity/sessions",
             "/security",
             "/inventory",

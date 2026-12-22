@@ -26,9 +26,9 @@ type Props =
     // The request failed and there is nothing to show. A 403 is not a
     // failure to retry and reads as "denied".
     | { state: "error"; what: string; error: unknown; onRetry?: () => unknown }
-    // The caller's role does not reach this. `role` is the one that does,
-    // where the page knows it.
-    | { state: "denied"; what: string; role?: string; description?: ReactNode }
+    // The caller may not see this. `need` says what it takes, where the
+    // page knows it.
+    | { state: "denied"; what: string; need?: string; description?: ReactNode }
     // The host is away; what follows is what it reported until dataFrom.
     | { state: "offline"; lastSeen?: string; dataFrom?: string };
 
@@ -97,11 +97,11 @@ function Failed({ what, error, onRetry }: { what: string; error: unknown; onRetr
     );
 }
 
-function Denied({ what, role, description }: { what: string; role?: string; description?: ReactNode }) {
+function Denied({ what, need, description }: { what: string; need?: string; description?: ReactNode }) {
     return (
         <Centered
             icon={<Lock />}
-            title={role ? `You need the ${role} role` : `You cannot see ${what}`}
+            title={need ?? `You cannot see ${what}`}
             description={
                 description ?? `Your role does not give access to ${what}. An admin can change it.`
             }

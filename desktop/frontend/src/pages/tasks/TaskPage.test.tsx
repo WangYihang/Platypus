@@ -9,7 +9,10 @@ vi.mock("@/layout/ProjectShell", () => ({
     useShell: () => ({ project, projects: [project] }),
 }));
 const role = vi.hoisted(() => ({ value: "admin" }));
-vi.mock("@/lib/useProjectRole", () => ({ useProjectRole: () => role.value }));
+vi.mock("@/lib/useAccess", async () => {
+    const { accessAs } = await import("@/testing/access");
+    return { useAccess: () => accessAs(role.value) };
+});
 vi.mock("@/lib/notify", async (orig) => ({
     ...(await orig<typeof import("@/lib/notify")>()),
     onNotify: vi.fn(() => () => {}),

@@ -65,7 +65,7 @@ func (s *containersState) addRuntime(raw json.RawMessage) error {
 		return err
 	}
 	s.audit.Runtimes = append(s.audit.Runtimes, r)
-	if r.Message != "" && r.Status != containers.StatusMissing {
+	if r.Unanswered() || r.Status == containers.StatusOK && r.Message != "" {
 		s.cover.Missing(fmt.Sprintf("the containers and images of %s: %s", r.Runtime, r.Message))
 	}
 	return nil

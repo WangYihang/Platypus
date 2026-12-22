@@ -31,9 +31,9 @@ describe("<StateView>", () => {
         expect(screen.queryByRole("button")).toBeNull();
     });
 
-    it("names the role that has access", () => {
-        render(<StateView state="denied" what="the settings" role="admin" />);
-        expect(screen.getByText("You need the admin role")).toBeInTheDocument();
+    it("says what it takes", () => {
+        render(<StateView state="denied" what="the settings" need="You need permission to edit settings" />);
+        expect(screen.getByText("You need permission to edit settings")).toBeInTheDocument();
     });
 
     it("offers to clear the filters that hide everything", async () => {

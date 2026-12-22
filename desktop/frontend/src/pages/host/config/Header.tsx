@@ -72,6 +72,7 @@ export function Header({ audit, isAnyRunning, onReauditAll }: Props) {
             <span style={{ flex: 1 }} />
 
             <HostActionButton
+                needs="hosts:scan"
                 type="button"
                 size="sm"
                 variant="outline"

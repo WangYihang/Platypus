@@ -25,7 +25,7 @@ import {
 export interface SessionUser {
     id: string;
     username: string;
-    role: "admin" | "operator" | "viewer";
+    role: string;
 }
 
 export interface Session {

@@ -1,0 +1,209 @@
+package alerts
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"maps"
+	"net/http"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/WangYihang/Platypus/internal/notify"
+	"github.com/WangYihang/Platypus/internal/storage"
+)
+
+// Kinds of channels.
+const (
+	ChannelJSON   = "json"
+	ChannelSlack  = "slack"
+	ChannelFeishu = "feishu"
+)
+
+// Settings of the kinds.
+const (
+	settingURL        = "url"
+	settingSigningKey = "signing_key"
+)
+
+const maxSigningKey = 256
+
+// channelKind is a way to send alerts. What all share, such as retries,
+// is in Channels and storage.AlertsRepo.
+type channelKind struct {
+	// settings are the names of what the kind can be told and whether it
+	// must be.
+	settings map[string]bool
+	// spacing is the least time between two messages.
+	spacing time.Duration
+	// check returns where the settings send to, as it may be shown, "" when
+	// they do not say. They are the changed ones only.
+	check func(ctx context.Context, client *notify.WebhookClient, changed storage.ChannelSettings) (target string, err error)
+	// send sends m. Its error is a notify.SendError.
+	send func(ctx context.Context, client *notify.WebhookClient, settings storage.ChannelSettings, m message) error
+}
+
+var channelKinds = map[string]channelKind{
+	ChannelJSON:   {map[string]bool{settingURL: true, settingSigningKey: false}, 30 * time.Second, checkURL, sendJSON},
+	ChannelSlack:  {map[string]bool{settingURL: true}, 30 * time.Second, checkURL, sendSlack},
+	ChannelFeishu: {map[string]bool{settingURL: true, settingSigningKey: false}, 30 * time.Second, checkURL, sendFeishu},
+}
+
+// ChannelKinds returns the kinds, sorted.
+func ChannelKinds() []string { return slices.Sorted(maps.Keys(channelKinds)) }
+
+// CheckNew trims and checks the settings of a new channel and returns its
+// target. The error is for the user.
+func (w *Channels) CheckNew(ctx context.Context, kind string, settings storage.ChannelSettings) (target string, err error) {
+	for _, name := range slices.Sorted(maps.Keys(channelKinds[kind].settings)) {
+		if channelKinds[kind].settings[name] && settings[name] == "" {
+			return "", fmt.Errorf("%s is required", name)
+		}
+	}
+	return w.CheckChange(ctx, kind, settings)
+}
+
+// CheckChange is CheckNew for settings to change, of which "" removes one.
+// The target is "" when it stays.
+func (w *Channels) CheckChange(ctx context.Context, kind string, changed storage.ChannelSettings) (target string, err error) {
+	k, ok := channelKinds[kind]
+	if !ok {
+		return "", fmt.Errorf("kind %q is not one of %s", kind, strings.Join(ChannelKinds(), ", "))
+	}
+	for name, value := range changed {
+		required, known := k.settings[name]
+		if !known {
+			return "", fmt.Errorf("%s channels have no setting %q", kind, name)
+		}
+		changed[name] = strings.TrimSpace(value)
+		if required && changed[name] == "" {
+			return "", fmt.Errorf("%s is required", name)
+		}
+	}
+	return k.check(ctx, w.client, changed)
+}
+
+func checkURL(ctx context.Context, client *notify.WebhookClient, changed storage.ChannelSettings) (string, error) {
+	if utf8.RuneCountInString(changed[settingSigningKey]) > maxSigningKey {
+		return "", fmt.Errorf("signing_key is longer than %d characters", maxSigningKey)
+	}
+	if changed[settingURL] == "" {
+		return "", nil
+	}
+	return client.CheckURL(ctx, changed[settingURL])
+}
+
+// Headers of a webhook message. The signature is "sha256=" and the hex
+// HMAC-SHA256, keyed by the signing key, of the timestamp (Unix seconds),
+// a dot and the body.
+const (
+	HeaderDelivery  = "X-Platypus-Delivery"
+	HeaderTimestamp = "X-Platypus-Timestamp"
+	HeaderSignature = "X-Platypus-Signature"
+)
+
+func sendJSON(ctx context.Context, client *notify.WebhookClient, settings storage.ChannelSettings, m message) error {
+	body, err := json.Marshal(m.json())
+	if err != nil {
+		return errUnwritten
+	}
+	header := http.Header{}
+	if m.delivery != "" {
+		header.Set(HeaderDelivery, m.delivery)
+	}
+	sign(header, settings[settingSigningKey], m.now, body)
+	_, err = client.Post(ctx, settings[settingURL], header, body)
+	return err
+}
+
+var errUnwritten = &notify.SendError{Reason: "the message could not be written"}
+
+func sign(header http.Header, key string, now time.Time, body []byte) {
+	ts := strconv.FormatInt(now.Unix(), 10)
+	header.Set(HeaderTimestamp, ts)
+	if key == "" {
+		return
+	}
+	mac := hmac.New(sha256.New, []byte(key))
+	mac.Write([]byte(ts + "."))
+	mac.Write(body)
+	header.Set(HeaderSignature, "sha256="+hex.EncodeToString(mac.Sum(nil)))
+}
+
+// Limits of the text of a message, in bytes: a Slack text is best kept
+// short, Discord, which takes the Slack format too, refuses more than 2,000
+// characters, and a Feishu request may have 20 KB.
+const (
+	slackText   = 12_000
+	discordText = 1_800
+	feishuText  = 14_000
+)
+
+func sendSlack(ctx context.Context, client *notify.WebhookClient, settings storage.ChannelSettings, m message) error {
+	host := ""
+	if u, err := url.Parse(settings[settingURL]); err == nil {
+		host = u.Hostname()
+	}
+	body, err := json.Marshal(map[string]string{"text": m.slack(host)})
+	if err != nil {
+		return errUnwritten
+	}
+	_, err = client.Post(ctx, settings[settingURL], nil, body)
+	return err
+}
+
+// slackClean keeps names that come from hosts from being read as markup
+// or, by receivers that look like Slack, as a mention of everyone.
+var slackClean = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", "@", "@\u200b").Replace
+
+func (m message) slack(host string) string {
+	limit := slackText
+	if host == "discord.com" || host == "discordapp.com" {
+		limit = discordText
+	}
+	return slackClean(m.title()) + "\n" + m.text(limit, slackClean) + "\n" + m.web + "/list"
+}
+
+func sendFeishu(ctx context.Context, client *notify.WebhookClient, settings storage.ChannelSettings, m message) error {
+	body, err := notify.FeishuMessage(m.feishu(), settings[settingSigningKey], m.now)
+	if err != nil {
+		return errUnwritten
+	}
+	answer, err := client.Post(ctx, settings[settingURL], nil, body)
+	if err != nil {
+		return err
+	}
+	return feishuError(answer)
+}
+
+func (m message) feishu() notify.Notification {
+	return notify.Notification{
+		Title: m.title(), Body: m.text(feishuText, func(s string) string { return s }), Plain: true,
+		URL: m.web + "/list", LinkText: "Open alerts",
+	}
+}
+
+// feishuError reads the answer of a Feishu bot, which refuses a message
+// with HTTP 200 and a code.
+func feishuError(answer []byte) error {
+	code, _, err := notify.FeishuResult(answer)
+	if err != nil {
+		return &notify.SendError{Reason: "the answer is not that of a Feishu bot"}
+	}
+	switch code {
+	case 0:
+		return nil
+	case 11232: // too many messages
+		return &notify.SendError{Reason: "Feishu's limit of messages is reached", Retry: true}
+	case 19021:
+		return &notify.SendError{Reason: "Feishu refused the signature: check the signing key"}
+	}
+	return &notify.SendError{Reason: fmt.Sprintf("Feishu refused the message with code %d", code)}
+}

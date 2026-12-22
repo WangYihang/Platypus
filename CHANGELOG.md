@@ -496,6 +496,32 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (ui) Give a user access to chosen projects from one place (#563), see
+  [permissions](docs/permissions.md#give-someone-one-project). *New user*
+  takes projects and the role in each, *Users* shows and changes them
+  later, and *Members* lets whoever may change the project's settings add
+  an existing user by exact name. Custom roles can be given, in a project
+  and globally, within what the caller holds. For the API:
+  `POST /api/v1/users` takes `projects: [{project_id, role}]`, all or
+  nothing; `GET /api/v1/users` has each user's `projects` and
+  `other_projects`, how many more the caller cannot see;
+  `POST /api/v1/projects/:pid/members` takes `username` in place of
+  `user_id`, 20 at once and then one a minute per user; new are
+  `GET /api/v1/projects/:pid/roles` and `GET /api/v1/users/roles`, the
+  roles with `assignable`. Adding a user id that does not exist answers
+  404, no longer 500.
+
+- (ui) **The *New user* dialog starts with the global role Viewer**, no
+  longer Operator (#563). By itself neither shows a project.
+
+- (ui) The web UI asks the server what the caller may do
+  (`GET /api/v1/account/access?project=<id>`) instead of comparing role
+  names (#563). A custom role now gets exactly the buttons and pages of
+  its permissions, and a page that is not for the caller names the
+  missing permission. The file browser no longer offers changes, or takes
+  dropped files, from who may only read files; the server refused them
+  before.
+
 - (docs) The old documentation site (`docs/platypus`), which described
   version 1, is removed. How to choose a terminal's shell is now in
   [docs/terminal.md](docs/terminal.md). A website for version 2 is in `website/`, not
@@ -562,6 +588,23 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   inventory status has `interval_seconds` per kind. Saving an SSH audit no
   longer holds SQLite's write lock while it counts the hosts that share a
   key.
+
+- (alerts) New findings about autostart and containers open alerts (#467),
+  under the existing rule *New security finding*. What is stored at the
+  upgrade is the baseline and opens none. They are collected once a day by
+  default, so such an alert can be a day late. After an incomplete
+  collection no finding counts as gone, except that a container runtime
+  which never answers does not hold back the findings of the others.
+
+- (alerts) Alerts can be sent to channels (#467): Slack, Feishu / Lark or a
+  webhook that gets JSON with an optional signature. Admins add them under
+  *Alerts → Channels* and choose them in rules; nothing is sent before
+  that. Messages name hosts, accounts, IP addresses and key fingerprints. A
+  message that does not arrive is tried 8 times over about 12 hours, and
+  the alert shows what became of it. That an alert is over is sent once it
+  has stayed so for 10 minutes. Internal addresses are refused unless the
+  server runs with the new `--alert-channel-allow`, and `HTTPS_PROXY` is not
+  used. See [alerts](docs/alerts.md#channels).
 
 - (ui, mcp) Connect an AI agent from the web UI (#550): *Account → AI
   agents → Connect an AI agent* asks for the client (Claude Code, Codex,

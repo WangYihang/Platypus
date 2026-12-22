@@ -13,9 +13,8 @@ import { cn } from "@/lib/cn";
 import { hostName } from "@/lib/hostName";
 import { preferenceDefaults, usePreference } from "@/lib/preferences";
 import { qk } from "@/lib/queryKeys";
-import { hasRole } from "@/lib/roles";
 import { shellName } from "@/lib/terminalShells";
-import { useProjectRole } from "@/lib/useProjectRole";
+import { useAccess } from "@/lib/useAccess";
 import { useSeamDrag } from "@/lib/useSeamDrag";
 import Terminal from "@/pages/Terminal";
 
@@ -42,7 +41,7 @@ export default function TerminalDock() {
     const { shells, activeID, open, maximized, closeAll } = useTerminals();
     const { project } = useShell();
     const { host } = useRouteHost();
-    const role = useProjectRole(project?.id);
+    const access = useAccess(project?.id);
     const [height, setHeight] = usePreference("terminal.dockHeight");
     const dock = useRef<HTMLElement>(null);
     const toggle = useDockToggle(dock);
@@ -50,10 +49,10 @@ export default function TerminalDock() {
     // Without the dock there are no connections: signed out, say.
     useEffect(() => closeAll, [closeAll]);
 
-    const offered = host && hasRole(role, "operator") && host.approval_status !== "pending";
+    const offered = host && access.can("hosts:exec") && host.approval_status !== "pending";
     if (!open && shells.length === 0 && !offered) return null;
     const empty = shells.length === 0;
-    const why = host && whyNoTerminal(host, role);
+    const why = host && whyNoTerminal(host, access);
 
     return (
         <section

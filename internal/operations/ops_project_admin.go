@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -70,11 +71,13 @@ type ProjectMembers struct {
 	Members []*storage.ProjectMember
 }
 
-// AddMemberRequest adds a member, or changes a member's role.
+// AddMemberRequest adds a member, or changes a member's role. It names
+// the user by id, or by exact user name; by name it only adds.
 type AddMemberRequest struct {
-	Project string `json:"project"`
-	UserID  string `json:"user_id"`
-	Role    string `json:"role"`
+	Project  string `json:"project"`
+	UserID   string `json:"user_id"`
+	Username string `json:"username"`
+	Role     string `json:"role"`
 }
 
 // The caller must hold every permission of the role it hands out and
@@ -122,6 +125,7 @@ func (s *Service) registerProjectAdmin() {
 		Name: "add_project_member", Action: authz.ProjectsSettings, SideEffect: Destructive,
 		Audit: projectAudit("project.member_add"),
 	}, s.addMember)
+	s.ListProjectRoles = define(s, Spec{Name: "list_project_roles", Action: authz.ProjectsRead}, s.listProjectRoles)
 	s.RemoveMember = define(s, Spec{
 		Name: "remove_project_member", Action: authz.ProjectsSettings, SideEffect: Destructive,
 		Audit: projectAudit("project.member_remove"),
@@ -233,17 +237,70 @@ func (s *Service) listMembers(ctx context.Context, c *Call, _ *ProjectRequest) (
 	return &ProjectMembers{Members: members}, nil
 }
 
+// listProjectRoles lists the roles a member can have. Assignable is the
+// answer AddMember would give the caller.
+func (s *Service) listProjectRoles(ctx context.Context, c *Call, req *ProjectRequest) (*AssignableRoles, error) {
+	yes := true
+	return s.assignableRoles(ctx, storage.RoleFilter{IsProject: &yes}, func(slug string) error {
+		return s.AddMember.Check(ctx, c.Caller, &AddMemberRequest{Project: req.Project, Role: slug})
+	})
+}
+
 func (s *Service) addMember(ctx context.Context, c *Call, req *AddMemberRequest) (*Done, error) {
-	role, err := user.ParseRole(req.Role)
+	if (req.UserID == "") == (req.Username == "") {
+		return nil, Errorf(KindInvalidArgument, "give either user_id or username")
+	}
+	role, err := s.assignableRole(ctx, req.Role, true)
 	if err != nil {
-		return nil, Errorf(KindInvalidArgument, "%s", err.Error())
+		return nil, err
+	}
+	c.setMeta("role", string(role))
+	if req.Username != "" {
+		return s.addMemberByName(ctx, c, strings.TrimSpace(req.Username), role)
 	}
 	c.setTarget("user", req.UserID, req.UserID)
-	err = s.db.Projects().SetMemberRoleKeepAdmin(ctx, c.Resource.ProjectID, req.UserID, role, string(authz.ProjectsSettings))
+	u, err := s.db.Users().GetByID(ctx, req.UserID)
+	if err == nil && u.ID == storage.SystemUserID {
+		err = storage.ErrNotFound
+	}
+	if err != nil {
+		return nil, userLookup(err, "add member")
+	}
+	c.setTarget("user", u.ID, u.Username)
+	err = s.db.Projects().SetMemberRoleKeepAdmin(ctx, c.Resource.ProjectID, u.ID, role, string(authz.ProjectsSettings))
 	if err != nil {
 		return nil, memberChanged(err, "add member")
 	}
-	c.setMeta("role", string(role))
+	return &Done{}, nil
+}
+
+// addMemberByName adds the user with exactly this name. Whoever may do
+// so need not see the server's users, so a name no user has gets an
+// answer that says no more than that nobody was added, every try is in
+// the activity log, and tries are limited whether they find someone or
+// not.
+func (s *Service) addMemberByName(ctx context.Context, c *Call, name string, role user.Role) (*Done, error) {
+	c.setTarget("user", "", name)
+	if s.nameLimiter != nil && !s.nameLimiter.Allow(c.Caller.rateKey()) {
+		err := Errorf(KindRateLimited, "too many users added by name: wait a minute, then try again")
+		err.RetryAfter = s.nameLimiter.RetryAfter(c.Caller.rateKey())
+		return nil, err
+	}
+	u, err := s.db.Users().GetByUsername(ctx, name)
+	if errors.Is(err, storage.ErrNotFound) || (err == nil && u.ID == storage.SystemUserID) {
+		return nil, Errorf(KindInvalidArgument, "No user was added. Check the name with a server admin.")
+	}
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "add member", Err: err}
+	}
+	c.setTarget("user", u.ID, u.Username)
+	err = s.db.Projects().InsertMember(ctx, c.Resource.ProjectID, u.ID, role)
+	if storage.IsUniqueViolation(err) {
+		return nil, Errorf(apierror.CodeAlreadyExists, "%s is already a member", u.Username)
+	}
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "add member", Err: err}
+	}
 	return &Done{}, nil
 }
 

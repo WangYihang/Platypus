@@ -17,7 +17,7 @@ import { useRouteHost } from "@/layout/useRouteHost";
 import { hostName } from "@/lib/hostName";
 import { useHostPages } from "@/lib/queries/hosts";
 import { rememberedShell } from "@/lib/terminalShells";
-import { useProjectRole } from "@/lib/useProjectRole";
+import { useAccess } from "@/lib/useAccess";
 
 import { CustomShellDialog, ShellMenuItems } from "./ShellMenu";
 import { type ShellEntry, useTerminals, whyNoTerminal } from "./terminals";
@@ -104,9 +104,9 @@ export default function NewTerminalButton({ active, labelled = false }: { active
 function useTarget(active: ShellEntry | undefined): Pick<ShellEntry, "host" | "projectID"> | undefined {
     const { project } = useShell();
     const { host } = useRouteHost();
-    const role = useProjectRole(project?.id);
+    const access = useAccess(project?.id);
     if (active) return { host: active.host, projectID: active.projectID };
-    if (!project || !host || whyNoTerminal(host, role)) return undefined;
+    if (!project || !host || whyNoTerminal(host, access)) return undefined;
     return { host, projectID: project.id };
 }
 
@@ -126,9 +126,9 @@ function GoToHost({ host, projectID }: Pick<ShellEntry, "host" | "projectID">) {
 function OtherHosts({ besides }: { besides: string | undefined }) {
     const openShell = useTerminals((s) => s.openShell);
     const { project } = useShell();
-    const role = useProjectRole(project?.id);
+    const access = useAccess(project?.id);
     const online = useHostPages(project?.id ?? "", ONLINE);
-    const hosts = (online.items ?? []).filter((h) => h.id !== besides && !whyNoTerminal(h, role));
+    const hosts = (online.items ?? []).filter((h) => h.id !== besides && !whyNoTerminal(h, access));
     return (
         <>
             <DropdownMenuLabel>Open a terminal on</DropdownMenuLabel>

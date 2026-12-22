@@ -74,6 +74,7 @@ test("an admin previews, adds, edits and deletes a rule", async ({ page }) => {
     // It is of the old limit once that changes.
     await dialog.getByLabel("Failed logins, at least").fill("6");
     await expect(dialog.getByTestId("alert-rule-preview")).toHaveCount(0);
+    await dialog.getByRole("checkbox", { name: "On-call channel" }).click();
     await dialog.getByRole("button", { name: "Add rule" }).click();
     await expect(dialog).toHaveCount(0);
     await expect(page.getByText("failed 6 times or more")).toBeVisible();
@@ -81,6 +82,7 @@ test("an admin previews, adds, edits and deletes a rule", async ({ page }) => {
     await page.getByRole("button", { name: "Edit Host offline" }).click();
     await dialog.getByLabel("Not seen for minutes").fill("5");
     await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toHaveCount(0);
     await expect(page.getByText("A host has not been seen for 5 minutes.")).toBeVisible();
 
     await expect(page.getByRole("button", { name: /^Delete/ })).toHaveCount(1);
@@ -88,8 +90,8 @@ test("an admin previews, adds, edits and deletes a rule", async ({ page }) => {
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete rule" }).click();
     await expect(page.getByRole("switch")).toHaveCount(5);
     expect(calls.filter((c) => !c.includes("preview"))).toEqual([
-        'POST /alert_rules {"name":"Break-ins on production","params":{"failures":6,"window_min":60},"scope":{"tag":"env=prod"},"severity":"critical","kind":"login_after_failures","enabled":true}',
-        'PATCH /alert_rules/rule-host_offline {"name":"Host offline","params":{"offline_min":5},"scope":{},"severity":"medium"}',
+        'POST /alert_rules {"name":"Break-ins on production","params":{"failures":6,"window_min":60},"scope":{"tag":"env=prod"},"channel_ids":["w1"],"severity":"critical","kind":"login_after_failures","enabled":true}',
+        'PATCH /alert_rules/rule-host_offline {"name":"Host offline","params":{"offline_min":5},"scope":{},"channel_ids":[],"severity":"medium"}',
         "DELETE /alert_rules/rule-own null",
     ]);
 });
@@ -110,6 +112,55 @@ test("the real server previews, adds and deletes a rule", async ({ page }) => {
     await expect(page.getByRole("switch")).toHaveCount(5);
 });
 
+test("channels: a failed message is seen and sent again; one is added, tested and turned off", async ({ page }) => {
+    await fakeFleet(page);
+    const { calls } = await fakeAlerts(page);
+    await loginAsAdmin(page);
+    await page.goto(`${URL}/list`);
+    await expect(page.getByText("Messages to 1 channel do not arrive")).toBeVisible();
+    await rows(page).first().getByRole("button", { name: "Details" }).click();
+    const sent = page.getByRole("list", { name: "Sent to channels" });
+    await expect(sent).toContainText("Alert to On-call channel");
+    await expect(sent).toContainText("the receiver answered HTTP 503 (8 attempts)");
+    await sent.getByRole("button", { name: "Send again" }).click();
+    await expect(sent.getByText("pending")).toBeVisible();
+
+    await page.getByRole("link", { name: "Open channels" }).click();
+    await expect(page.getByTestId("alert-channels-table")).toContainText("the receiver answered HTTP 503");
+    await page.getByRole("button", { name: "Add channel" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Name").fill("Pager");
+    await dialog.getByLabel("URL").fill("https://pager.example/token");
+    await dialog.getByRole("button", { name: "Add channel" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByTestId("alert-channels-table")).toContainText("pager.example");
+    await page.getByRole("button", { name: "Send a test to Pager" }).click();
+    await expect(page.getByText("“Pager” took the test message")).toBeVisible();
+    await page.getByRole("button", { name: "Send a test to Ticket system" }).click();
+    await expect(page.getByText("The test message did not arrive: the receiver answered HTTP 503")).toBeVisible();
+    await page.getByRole("switch", { name: "Pager" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Turn off" }).click();
+    await expect(page.getByRole("switch", { name: "Pager" })).not.toBeChecked();
+    expect(calls).toContain("POST /alert_deliveries/d2/retry {}");
+});
+
+test("the real server keeps the URL of a channel to itself", async ({ page }) => {
+    await loginAsAdmin(page);
+    await page.goto(`${URL}/channels`);
+    await expect(page.getByText("No channels")).toBeVisible();
+    await page.getByRole("button", { name: "Add channel" }).first().click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Name").fill("Pager");
+    // A documentation name: it does not resolve, and nothing is sent to it.
+    await dialog.getByLabel("URL").fill("https://pager.invalid/token");
+    await dialog.getByRole("button", { name: "Add channel" }).click();
+    await expect(page.getByTestId("alert-channels-table")).toContainText("pager.invalid");
+    await expect(page.locator("body")).not.toContainText("pager.invalid/token");
+    await page.getByRole("button", { name: "Delete Pager" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete channel" }).click();
+    await expect(page.getByText("No channels")).toBeVisible();
+});
+
 test("a viewer reads, and is told who may change", async ({ page }) => {
     await fakeAlerts(page);
     await loginAsMember(page, "viewer");
@@ -118,7 +169,7 @@ test("a viewer reads, and is told who may change", async ({ page }) => {
     await expect(page.getByRole("button", { name: "Acknowledge" })).toHaveCount(0);
     await expect(page.getByRole("checkbox")).toHaveCount(0);
     await page.getByRole("link", { name: "Rules", exact: true }).click();
-    await expect(page.getByText("Only an admin can change rules.")).toBeVisible();
+    await expect(page.getByText("You need permission to change alert rules and channels.")).toBeVisible();
     await expect(page.getByRole("switch", { name: "New SSH key" })).toBeDisabled();
 });
 

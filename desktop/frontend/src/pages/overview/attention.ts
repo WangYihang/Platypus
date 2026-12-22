@@ -2,9 +2,9 @@ import { alertsHref, hostsHref, projectHref } from "@/layout/nav";
 import type { Tone } from "@/layout/theme";
 import type { AgentUpgradeSummary, AlertsSummary, FindingsSummary, HostRef, HostSummary } from "@/lib/api";
 import type { PluginUpdate } from "@/lib/api/agents/plugins";
-import { isForbidden } from "@/lib/apiError";
 import { hostName } from "@/lib/hostName";
-import { hasRole, type Role } from "@/lib/roles";
+import { listWords } from "@/lib/listWords";
+import type { Access } from "@/lib/permissions";
 import { severityTone, worstSeverity } from "@/lib/severity";
 import { ago } from "@/lib/time";
 import { plural } from "@/pages/fleet/agentUpgrades";
@@ -21,12 +21,11 @@ export interface Source<T> {
 }
 
 export interface Sources {
-    // What the caller may do; `known` is false until that is settled.
-    role: { role: Role | undefined; known: boolean; error: unknown; refetch: () => unknown };
+    access: Access;
     hosts: Source<HostSummary>;
     findings: Source<FindingsSummary>;
     alerts: Source<AlertsSummary>;
-    // Only an admin's to read and act on.
+    // Only for who may act on them.
     agents: Source<AgentUpgradeSummary>;
     plugins: Source<PluginUpdate[]>;
 }
@@ -50,29 +49,26 @@ export interface Attention {
 }
 
 export function attention(slug: string, sources: Sources): Attention {
-    const { role, hosts, findings, alerts, agents, plugins } = sources;
-    const isAdmin = hasRole(role.role, "admin");
+    const { access, hosts, findings, alerts, agents, plugins } = sources;
+    const mayUpgrade = access.can("hosts:upgrade");
+    const mayUpdate = mayUpdatePlugins(access);
     const rows: (AttentionRow | null)[] = [
         alerts.data ? alertsRow(slug, alerts.data) : null,
         findings.data ? findingsRow(slug, findings.data) : null,
-        isAdmin && hosts.data ? pendingRow(slug, hosts.data) : null,
+        access.can("hosts:manage") && hosts.data ? pendingRow(slug, hosts.data) : null,
         hosts.data ? offlineRow(slug, hosts.data) : null,
-        isAdmin && agents.data ? agentsRow(slug, agents.data) : null,
-        isAdmin && plugins.data ? pluginsRow(plugins.data) : null,
+        mayUpgrade && agents.data ? agentsRow(slug, agents.data) : null,
+        mayUpdate && plugins.data ? pluginsRow(plugins.data) : null,
     ];
 
     const read: { what: string; error: unknown; done: boolean; refetch: () => unknown }[] = [
-        { what: "your role", error: role.error, done: role.known, refetch: role.refetch },
+        { what: "what you may do", error: access.error, done: access.known, refetch: access.refetch },
         { what: "the hosts", ...settled(hosts) },
         { what: "security findings", ...settled(findings) },
         { what: "the alerts", ...settled(alerts) },
     ];
-    if (isAdmin) {
-        // A custom role may leave these out: then they are not the
-        // caller's to see.
-        if (!isForbidden(agents.error)) read.push({ what: "agent upgrades", ...settled(agents) });
-        if (!isForbidden(plugins.error)) read.push({ what: "plugin updates", ...settled(plugins) });
-    }
+    if (mayUpgrade) read.push({ what: "agent upgrades", ...settled(agents) });
+    if (mayUpdate) read.push({ what: "plugin updates", ...settled(plugins) });
     return {
         rows: rows.filter((r) => r !== null),
         checking: read.some((r) => !r.done && !r.error),
@@ -80,22 +76,30 @@ export function attention(slug: string, sources: Sources): Attention {
     };
 }
 
+// mayUpdatePlugins is for who may both list the updates and install them.
+export const mayUpdatePlugins = ({ can }: Access) => can("plugins:read") && can("plugins:manage");
+
 function settled(s: Source<unknown>) {
     return { error: s.error, done: s.data !== undefined, refetch: s.refetch };
 }
 
 // allClear is what "Nothing needs attention" rests on, and what it does
 // not cover: hosts nobody has seen for long or never scanned.
-export function allClear(role: Role | undefined, hosts: HostSummary, findings: FindingsSummary): string {
+export function allClear(access: Access, hosts: HostSummary, findings: FindingsSummary): string {
     const gone = hosts.offline - hosts.recently_offline;
     const unscanned = hosts.approved - findings.scanned_hosts;
     const away = `been offline for more than ${hosts.recently_offline_days} days`;
+    const waiting = [
+        access.can("hosts:manage") && "approval",
+        access.can("hosts:upgrade") && "agent upgrade",
+        mayUpdatePlugins(access) && "plugin update",
+    ].filter((w) => w !== false);
     return [
         "No alert is open.",
         gone === 0 && "Every host is online.",
         gone > 0 && gone < hosts.approved && `${plural(gone, "host has", "hosts have")} ${away}; the rest are online.`,
         gone > 0 && gone === hosts.approved && `Every host has ${away}.`,
-        hasRole(role, "admin") && "No approval, agent upgrade or plugin update is waiting.",
+        waiting.length > 0 && `No ${listWords(waiting, "or")} is waiting.`,
         findings.scanned_hosts > 0 && "Security scans found nothing critical or high.",
         unscanned > 0 && findings.scanned_hosts > 0 && `${plural(unscanned, "host has", "hosts have")} not been scanned.`,
         findings.scanned_hosts === 0 && "No host has been scanned for security problems yet.",
@@ -114,7 +118,7 @@ function alertsRow(slug: string, a: AlertsSummary): AttentionRow | null {
         key: "alerts",
         tone: severityTone(worstSeverity(a.by_severity) ?? "info"),
         title: plural(a.open, "open alert"),
-        detail: `${list(counts)}.`,
+        detail: `${listWords(counts)}.`,
         action: { label: a.open === 1 ? "View alert" : "View alerts", to: alertsHref(slug) },
     };
 }
@@ -138,7 +142,7 @@ function mostly(categories: FindingsSummary["categories"], total: number): strin
     const sum = top.reduce((n, c) => n + c.count, 0);
     if (sum * 2 <= total) return "";
     const names = top.map((c) => (c.category === "ssh" ? "SSH" : c.category));
-    return `, ${sum === total ? "from" : "mostly"} ${list(names)} checks`;
+    return `, ${sum === total ? "from" : "mostly"} ${listWords(names)} checks`;
 }
 
 function pendingRow(slug: string, h: HostSummary): AttentionRow | null {
@@ -185,7 +189,7 @@ function agentsRow(slug: string, s: AgentUpgradeSummary): AttentionRow | null {
     const tooOld = `too old for ${plural(blocked, "plugin update")}`;
     const all = heldBack.length === hosts.length;
     const versions = new Set(hosts.map((h) => h.build_version));
-    const who = list(shorten(hosts.map((h) => h.hostname || h.host_id.slice(0, 8)), hosts.length));
+    const who = listWords(shorten(hosts.map((h) => h.hostname || h.host_id.slice(0, 8)), hosts.length));
     const runs =
         versions.size === 1 && hosts[0]?.build_version
             ? `${who} ${hosts.length === 1 ? "runs" : "run"} ${hosts[0].build_version}.`
@@ -215,7 +219,7 @@ function pluginsRow(updates: PluginUpdate[]): AttentionRow | null {
         title: plural(behind.length, "plugin has an update", "plugins have an update"),
         ...(behind.length === 1
             ? { code: first.plugin_id, detail: `${first.latest_version}, ${hosts(first)}${away > 0 ? `, ${away} of them offline` : ""}.` }
-            : { detail: `${list(shorten(behind.map((u) => u.plugin_id), behind.length))}.` }),
+            : { detail: `${listWords(shorten(behind.map((u) => u.plugin_id), behind.length))}.` }),
         action: { label: "Review upgrades…", upgrade: behind },
     };
 }
@@ -228,10 +232,5 @@ function shorten(all: string[], total: number): string[] {
 }
 
 function names(hosts: HostRef[], total: number): string {
-    return list(shorten(hosts.map((h) => hostName({ id: h.id, hostname: h.hostname, primary_alias: h.alias })), total));
-}
-
-// list joins names as a sentence does: "a, b and c".
-function list(items: string[]): string {
-    return items.length < 2 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+    return listWords(shorten(hosts.map((h) => hostName({ id: h.id, hostname: h.hostname, primary_alias: h.alias })), total));
 }

@@ -168,6 +168,28 @@ func (h *AccountPATHandler) ListMyPermissions(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"permissions": perms})
 }
 
+type permissionAccess struct {
+	Slug        string `json:"slug"`
+	Description string `json:"description"`
+	Held        bool   `json:"held"`
+}
+
+// Access handles GET /api/v1/account/access?project=<id>: every
+// permission and whether the caller may use it, on the server and in the
+// project. A UI offers what is held; each request is checked again.
+func (h *AccountPATHandler) Access(c *gin.Context) {
+	res, err := h.ops.GetAccess.Do(c.Request.Context(), restCaller(c), &operations.AccessRequest{Project: c.Query("project")})
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	out := make([]permissionAccess, len(res.Permissions))
+	for i, p := range res.Permissions {
+		out[i] = permissionAccess(p)
+	}
+	c.JSON(http.StatusOK, gin.H{"permissions": out})
+}
+
 // Revoke handles DELETE /api/v1/account/pat/:tid. Idempotent, and 204
 // for a token that is missing or someone else's too, so existence does
 // not leak.
@@ -181,12 +203,13 @@ func (h *AccountPATHandler) Revoke(c *gin.Context) {
 }
 
 // RegisterV1AccountPATRoutes mounts the user-self PAT routes and the
-// /api/v1/account/permissions reflector behind RequireAuth. The
+// /api/v1/account/permissions and /access reflectors behind RequireAuth. The
 // operations enforce "browser session only" on POST and ownership on
 // GET / DELETE.
 func RegisterV1AccountPATRoutes(engine *gin.Engine, h *AccountPATHandler, rbac *RBAC) {
 	auth := engine.Group("/api/v1/account").Use(rbac.RequireAuth())
 	auth.GET("/permissions", h.ListMyPermissions)
+	auth.GET("/access", h.Access)
 	g := engine.Group("/api/v1/account/pat")
 	g.Use(rbac.RequireAuth())
 	{

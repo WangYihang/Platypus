@@ -342,8 +342,128 @@ definitions:
       acknowledged:
         type: integer
     type: object
+  github_com_WangYihang_Platypus_internal_operations.AlertChannelFields:
+    properties:
+      enabled:
+        type: boolean
+      name:
+        type: string
+      settings:
+        additionalProperties:
+          type: string
+        description: |-
+          Settings depend on the kind. All have url; json and feishu may have
+          signing_key: the key of the HMAC, and the bot's signing secret. In a
+          change "" removes one, and those that are absent stay.
+        type: object
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.AlertChannelTest:
+    properties:
+      error:
+        description: Error is why it did not arrive.
+        type: string
+      ok:
+        type: boolean
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.AlertChannelView:
+    properties:
+      created_at_ms:
+        type: integer
+      enabled:
+        type: boolean
+      id:
+        type: string
+      kind:
+        enum:
+        - json
+        - slack
+        - feishu
+        type: string
+      last_error:
+        description: |-
+          LastError is why the last message did not arrive, absent once one
+          arrived again.
+        type: string
+      last_error_at_ms:
+        type: integer
+      last_ok_at_ms:
+        type: integer
+      name:
+        type: string
+      project_id:
+        type: string
+      settings:
+        description: |-
+          Settings are the names of the settings that are stored. Their values
+          are never returned.
+        items:
+          type: string
+        type: array
+      target:
+        description: 'Target says where it sends to: the host of a URL.'
+        type: string
+      updated_at_ms:
+        type: integer
+      updated_by:
+        type: string
+      updated_by_name:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.AlertChannelsPage:
+    properties:
+      channels:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelView'
+        type: array
+      next_cursor:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.AlertDeliveryView:
+    properties:
+      attempts:
+        type: integer
+      channel_id:
+        type: string
+      channel_name:
+        type: string
+      error:
+        type: string
+      event:
+        enum:
+        - opened
+        - resolved
+        type: string
+      finished_at_ms:
+        type: integer
+      id:
+        description: ID is absent while it waits to join a message.
+        type: string
+      next_attempt_at_ms:
+        description: NextAttemptAtMs is when a pending one is sent, at the earliest.
+        type: integer
+      state:
+        enum:
+        - pending
+        - sent
+        - failed
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.AlertRuleChannel:
+    properties:
+      id:
+        type: string
+      name:
+        type: string
+    type: object
   github_com_WangYihang_Platypus_internal_operations.AlertRuleFields:
     properties:
+      channel_ids:
+        description: |-
+          ChannelIDs are where the rule sends its alerts, replaced as a
+          whole.
+        items:
+          type: string
+        type: array
       enabled:
         description: |-
           Enabled turns the rule on, for what happens from now on, or off,
@@ -377,6 +497,11 @@ definitions:
       builtin:
         description: Builtin rules cannot be deleted.
         type: boolean
+      channels:
+        description: Channels are where it sends its alerts.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertRuleChannel'
+        type: array
       cooldown_sec:
         description: |-
           CooldownSec: what comes back this soon after its alert finished
@@ -450,6 +575,16 @@ definitions:
       count:
         description: Count is how often it happened.
         type: integer
+      deliveries:
+        description: |-
+          Deliveries are what channels were told about it, or will be: the last
+          50, the latest first. DeliveriesTotal counts all. A list of alerts
+          leaves them out.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertDeliveryView'
+        type: array
+      deliveries_total:
+        type: integer
       detail:
         type: string
       host_id:
@@ -517,6 +652,11 @@ definitions:
           type: integer
         description: BySeverity has only the severities that occur.
         type: object
+      failing_channels:
+        description: |-
+          FailingChannels counts the channels that are on and whose last
+          message did not arrive.
+        type: integer
       open:
         type: integer
     type: object
@@ -1172,6 +1312,11 @@ definitions:
   github_com_WangYihang_Platypus_internal_operations.DeleteHostTagResult:
     properties:
       removed:
+        type: boolean
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.DeletedAlertChannel:
+    properties:
+      deleted:
         type: boolean
     type: object
   github_com_WangYihang_Platypus_internal_operations.DeletedAlertRule:
@@ -2866,6 +3011,11 @@ definitions:
     - ReportNotPermitted
     - ReportLeftOut
     - ReportFailed
+  github_com_WangYihang_Platypus_internal_operations.RetriedAlertDelivery:
+    properties:
+      pending:
+        type: boolean
+    type: object
   github_com_WangYihang_Platypus_internal_operations.SSHAuditRefreshed:
     properties:
       accounts:
@@ -3882,8 +4032,36 @@ definitions:
           type: string
         type: array
     type: object
+  internal_api.AlertChannelCreateRequest:
+    properties:
+      enabled:
+        type: boolean
+      kind:
+        enum:
+        - json
+        - slack
+        - feishu
+        type: string
+      name:
+        type: string
+      settings:
+        additionalProperties:
+          type: string
+        description: |-
+          Settings depend on the kind. All have url; json and feishu may have
+          signing_key: the key of the HMAC, and the bot's signing secret. In a
+          change "" removes one, and those that are absent stay.
+        type: object
+    type: object
   internal_api.AlertRuleCreateRequest:
     properties:
+      channel_ids:
+        description: |-
+          ChannelIDs are where the rule sends its alerts, replaced as a
+          whole.
+        items:
+          type: string
+        type: array
       enabled:
         description: |-
           Enabled turns the rule on, for what happens from now on, or off,
@@ -6395,6 +6573,254 @@ paths:
       summary: Upgrade one plugin on many agents
       tags:
       - plugins
+  /api/v1/projects/{pid}/alert_channels:
+    get:
+      description: Needs alerts:manage. The oldest first, without the values of the
+        settings.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: page size (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelsPage'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing alerts:manage
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+      security:
+      - BearerAuth: []
+      summary: List alert channels
+      tags:
+      - alerts
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Needs alerts:manage. Rules send to it once they name it (channel_ids). kind, name and the
+        settings of the kind are required; it starts on. The settings are stored encrypted and never
+        returned. A URL must be https:// and lead to a public address, or to one that the
+        server's operator allowed with --alert-channel-allow. A project may have 20.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: The channel
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.AlertChannelCreateRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelView'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing alerts:manage
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "409":
+          description: the project has as many channels as it may have
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "503":
+          description: no key to encrypt with
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Create an alert channel
+      tags:
+      - alerts
+  /api/v1/projects/{pid}/alert_channels/{id}:
+    delete:
+      description: Needs alerts:manage. Its messages are deleted too, also those not
+        sent yet.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Channel ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DeletedAlertChannel'
+        "403":
+          description: missing alerts:manage
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Delete an alert channel
+      tags:
+      - alerts
+    patch:
+      consumes:
+      - application/json
+      description: |-
+        Needs alerts:manage. Absent fields and settings stay; an empty setting is removed. Turning a
+        channel off gives up the messages that were not sent yet.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Channel ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: What to change
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelFields'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelView'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing alerts:manage
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: 'the stored settings cannot be read: send all of them'
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Change an alert channel
+      tags:
+      - alerts
+  /api/v1/projects/{pid}/alert_channels/{id}/test:
+    post:
+      description: |-
+        Needs alerts:manage. Sends one message without alerts and waits for the answer, at most
+        10 seconds. A message that did not arrive is a 200 with ok false and the reason.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Channel ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelTest'
+        "403":
+          description: missing alerts:manage
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Test an alert channel
+      tags:
+      - alerts
+  /api/v1/projects/{pid}/alert_deliveries/{id}/retry:
+    post:
+      description: |-
+        Needs alerts:manage. The ids are in the deliveries of an alert. The message goes out
+        within seconds, with all its attempts.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Delivery ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.RetriedAlertDelivery'
+        "403":
+          description: missing alerts:manage
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: it has not failed, or its channel is off
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Send a failed alert message again
+      tags:
+      - alerts
   /api/v1/projects/{pid}/alert_rules:
     get:
       description: |-
