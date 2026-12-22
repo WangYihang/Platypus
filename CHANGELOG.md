@@ -319,6 +319,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   connection was dropped without a close frame instead, because the
   server cancelled its own read before it sent the reason (#532).
 
+- (plugins) **Firewall** shows native nftables rules on a host that has
+  iptables too (`sys-firewall-linux` 1.0.2). They were hidden, and a rule
+  for some source addresses could look open to everybody. Rules that begin
+  with a counter are listed, and rules below a set keep their table. Rules
+  of iptables on top of nftables are now shown the way `nft` prints them.
+  (#493)
+
 - (projects) A new project now gets its certificate authority when it
   is created, in the same transaction, so agents can enroll into it
   straight away; enrolling used to fail with 500 "project CA not
