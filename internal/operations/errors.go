@@ -31,7 +31,7 @@ const (
 	KindUpstream
 	KindTimeout
 	// KindUnavailable: a server subsystem the operation needs is not
-	// configured (e.g. the PKI without its key).
+	// configured (e.g. the PKI without its key), or too busy.
 	KindUnavailable
 )
 

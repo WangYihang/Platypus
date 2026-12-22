@@ -11,6 +11,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -193,11 +194,12 @@ func anonymousName(fns []oxFunc, f oxFunc) string {
 func runClippy(t tools) ([]Finding, error) {
 	crates, _ := filepath.Glob("examples/plugins/*/Cargo.toml")
 	system, _ := filepath.Glob("examples/plugins/system/*/Cargo.toml")
+	shared, _ := filepath.Glob("examples/plugins/shared/*/Cargo.toml")
 	target, _ := filepath.Abs(t.cargoTarget)
 	conf, _ := filepath.Abs(configDir)
 	env := []string{"CARGO_TARGET_DIR=" + target, "CLIPPY_CONF_DIR=" + conf}
 	var fs []Finding
-	for _, manifest := range append(crates, system...) {
+	for _, manifest := range slices.Concat(crates, system, shared) {
 		dir := filepath.ToSlash(filepath.Dir(manifest))
 		out, err := runTool(dir, env, "cargo", "clippy", "-q", "--release",
 			"--target", "wasm32-unknown-unknown", "--message-format=json",

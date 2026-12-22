@@ -170,7 +170,7 @@ fn host_keys(
                     "more than 2000 entries, the rest not searched for host keys",
                 );
             }
-            for e in entries.iter().filter(|e| !e.is_dir) {
+            for e in entries.iter().filter(|e| !e.stat.is_dir) {
                 let path = format!("{CONFIG_DIR}/{}", e.name);
                 if e.name.ends_with("_key.pub") {
                     public.push(path);

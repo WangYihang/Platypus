@@ -1,0 +1,185 @@
+package inventory
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/storage"
+)
+
+// Reading a host's packages, services and listening ports for a
+// comparison (#473), through the plugins the host's views use. They are
+// read on request only, and the last list read is stored.
+
+// HostList is one list of a host, reduced to what is compared.
+type HostList struct {
+	// Source is where it is from, such as the package manager.
+	Source string `json:"source,omitempty"`
+	// Total is how many entries the host has when Items has fewer.
+	Total int            `json:"total,omitempty"`
+	Items []HostListItem `json:"items"`
+}
+
+// HostListItem is a package, a service or a listening port.
+type HostListItem struct {
+	Name string `json:"name"`
+	// Order is a port's number (CompareKey.Order).
+	Order int    `json:"order,omitempty"`
+	Value string `json:"value"`
+}
+
+const (
+	// maxPackages is the most sys-pkg is asked for; its reply is not
+	// paged and has to fit an agent link frame.
+	maxPackages = 5000
+	// listPageItems and listMaxPages bound the lists that are paged.
+	listPageItems = 1000
+	listMaxPages  = 20
+)
+
+type hostListSpec struct {
+	// plugins has the plugin per host OS, "" for any other.
+	plugins map[string]string
+	read    func(ctx context.Context, call listCall) (*HostList, error)
+}
+
+// listCall calls a method of the host's plugin.
+type listCall func(ctx context.Context, method string, req, out any) error
+
+func pluginPerOS(name string) map[string]string {
+	return map[string]string{"": name + "-linux", "darwin": name + "-darwin", "windows": name + "-windows"}
+}
+
+var hostListSpecs = map[string]hostListSpec{
+	storage.HostListPackages: {plugins: pluginPerOS("com.platypus.sys-pkg"), read: readPackages},
+	storage.HostListServices: {plugins: map[string]string{
+		"": "com.platypus.sys-systemd-linux", "darwin": "com.platypus.sys-services-darwin", "windows": "com.platypus.sys-services-windows",
+	}, read: readServices},
+	storage.HostListListeners: {plugins: pluginPerOS("com.platypus.sys-net"), read: readListeners},
+}
+
+// CollectHostList reads a list from the host's agent and stores it.
+func CollectHostList(ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host, kind string) error {
+	spec, ok := hostListSpecs[kind]
+	if !ok {
+		return fmt.Errorf("unknown host list %q", kind)
+	}
+	if host.AgentID == "" {
+		return ErrNoAgent
+	}
+	list, err := spec.read(ctx, func(ctx context.Context, method string, req, out any) error {
+		return CallPluginJSON(ctx, svc, host.AgentID, pluginForOS(spec.plugins, host.OS), method, req, out)
+	})
+	if err != nil {
+		return err
+	}
+	// The order an agent lists in must not make the content look changed.
+	slices.SortFunc(list.Items, func(a, b HostListItem) int {
+		return cmp.Or(cmp.Compare(a.Order, b.Order), strings.Compare(a.Name, b.Name), strings.Compare(a.Value, b.Value))
+	})
+	payload, err := json.Marshal(list)
+	if err != nil {
+		return fmt.Errorf("encode host list: %w", err)
+	}
+	now := time.Now().Unix()
+	return db.HostLists().Save(ctx, kind, &storage.HostSnapshot{
+		HostID: host.ID, ProjectID: host.ProjectID, CollectedAtUnix: now, UpdatedAtUnix: now,
+		Payload: payload, ContentHash: contentHash(list),
+	})
+}
+
+func readPackages(ctx context.Context, call listCall) (*HostList, error) {
+	var r struct {
+		Packages    []struct{ Name, Version string } `json:"packages"`
+		Backend     string                           `json:"backend"`
+		TruncatedAt int                              `json:"truncated_at"`
+		Error       string                           `json:"error"`
+	}
+	if err := call(ctx, "list_installed", map[string]int{"max_results": maxPackages}, &r); err != nil {
+		return nil, err
+	}
+	if r.Error != "" {
+		return nil, errors.New(r.Error)
+	}
+	out := &HostList{Source: r.Backend, Total: r.TruncatedAt, Items: make([]HostListItem, len(r.Packages))}
+	for i, p := range r.Packages {
+		out.Items[i] = HostListItem{Name: p.Name, Value: p.Version}
+	}
+	return out, nil
+}
+
+// hostListRow has the fields of the units of every service plugin and of
+// the listeners.
+type hostListRow struct {
+	Name  string `json:"name"`  // systemd, Windows
+	Label string `json:"label"` // macOS
+	Load  string `json:"load"`
+	// Active and Sub are systemd's states; macOS has Active alone.
+	Active string `json:"active"`
+	Sub    string `json:"sub"`
+	// Status is the state on Windows, the last exit code on macOS.
+	Status    any    `json:"status"`
+	StartType string `json:"startType"`
+
+	Proto     string `json:"proto"`
+	LocalAddr string `json:"localAddr"`
+	LocalPort int    `json:"localPort"`
+}
+
+func readServices(ctx context.Context, call listCall) (*HostList, error) {
+	return readPagedList(ctx, call, "list_units", func(r hostListRow) HostListItem {
+		status, _ := r.Status.(string)
+		load := r.Load
+		if load == "loaded" {
+			load = ""
+		}
+		parts := slices.DeleteFunc([]string{load, r.Active, r.Sub, status, r.StartType}, func(s string) bool { return s == "" })
+		return HostListItem{Name: r.Name + r.Label, Value: strings.Join(parts, ", ")}
+	})
+}
+
+func readListeners(ctx context.Context, call listCall) (*HostList, error) {
+	return readPagedList(ctx, call, "list_listeners", func(r hostListRow) HostListItem {
+		return HostListItem{Name: fmt.Sprintf("%d/%s", r.LocalPort, r.Proto), Order: r.LocalPort, Value: r.LocalAddr}
+	})
+}
+
+func readPagedList(ctx context.Context, call listCall, method string, item func(hostListRow) HostListItem) (*HostList, error) {
+	out := &HostList{Items: []HostListItem{}}
+	for range listMaxPages {
+		var r struct {
+			Units      []hostListRow `json:"units"`
+			Listeners  []hostListRow `json:"listeners"`
+			TotalCount int           `json:"totalCount"`
+			HasMore    bool          `json:"hasMore"`
+			Error      string        `json:"error"`
+		}
+		if err := call(ctx, method, map[string]int{"offset": len(out.Items), "limit": listPageItems}, &r); err != nil {
+			return nil, err
+		}
+		if r.Error != "" {
+			return nil, errors.New(r.Error)
+		}
+		rows := slices.Concat(r.Units, r.Listeners)
+		for _, row := range rows {
+			out.Items = append(out.Items, item(row))
+		}
+		if !r.HasMore {
+			// All of it, even if it shrank between two pages.
+			out.Total = 0
+			return out, nil
+		}
+		out.Total = r.TotalCount
+		if len(rows) == 0 {
+			return out, nil
+		}
+	}
+	return out, nil
+}

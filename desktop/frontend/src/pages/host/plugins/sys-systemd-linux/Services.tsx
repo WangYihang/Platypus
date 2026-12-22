@@ -4,6 +4,7 @@ import type { Tone } from "@/layout/theme";
 
 import type { PluginUIProps } from "../registry";
 import { field } from "@/components/tableField";
+import { ToAutostart } from "../sys-autostart/ToAutostart";
 import PluginTable, { type PluginAnswer } from "../shared/PluginTable";
 import type { RowAction } from "../shared/RowActions";
 
@@ -73,6 +74,7 @@ export function SystemdServices(plugin: PluginUIProps) {
             search="Search name or description"
             actions={ACTIONS}
             refreshMs={30_000}
+            aside={<ToAutostart kind="systemd" />}
             empty="No services"
         />
     );

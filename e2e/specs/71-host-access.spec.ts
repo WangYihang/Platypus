@@ -2,7 +2,7 @@ import { expect, test } from "../fixtures/test";
 import { loginAsAdmin, loginAsMember, openBaselineHost } from "../fixtures/auth";
 import { fakeFleet } from "../fixtures/fleet";
 
-// The SSH view (#444) and the Logins view (#445).
+// The SSH view (#444), the Logins view (#445) and the Autostart view (#443).
 const H = "/projects/default/hosts";
 
 test("SSH shows findings, settings, host keys and who can log in", async ({ page }) => {
@@ -64,6 +64,55 @@ test("Logins shows the summary, what is missing, and a timeline to filter", asyn
     await expect(rows).toHaveCount(6);
 });
 
+test("Autostart shows findings, what starts, and what was not read", async ({ page }) => {
+    const fleet = await fakeFleet(page);
+    await loginAsAdmin(page);
+    await page.goto(`${H}/host-web/autostart`);
+    const view = page.getByTestId("host-view-body-autostart");
+    const rows = view.getByTestId("autostart-table").locator("tbody tr");
+
+    await expect(view.getByText("the home of postgres could not be read")).toBeVisible();
+    await expect(rows).toHaveCount(7);
+    await expect(rows.nth(0)).toContainText("Downloads and runs");
+    await expect(rows.nth(4)).toContainText("Off");
+    await expect(view.getByRole("region", { name: "Coverage" })).toContainText("41 systemd units from packages that nothing starts");
+    await view.getByRole("button", { name: /2 files and lines could not be read/ }).click();
+    await expect(view.getByText("/etc/cron.d/backup:9:")).toBeVisible();
+
+    // From a finding to its entries, and the script text stays out.
+    await view.getByRole("button", { name: /sudo allows everything/ }).click();
+    await view.getByRole("button", { name: "Show the entries" }).click();
+    await expect(rows).toHaveCount(1);
+    await expect(page).toHaveURL(/flags=sudo_all_without_password/);
+    await view.getByRole("button", { name: "Clear" }).click();
+    await expect(rows).toHaveCount(7);
+    await view.getByPlaceholder("Search name, file, user or command").fill(".bashrc");
+    await expect(rows).toHaveCount(1);
+    await rows.first().click();
+    await expect(view.getByText("The text stays on the host")).toBeVisible();
+    await expect(view.getByText("Lines 112, 118 and 3 more")).toBeVisible();
+
+    await view.getByRole("button", { name: "Collect now" }).click();
+    await expect(page.getByText("Collected 7 entries, 2 findings")).toBeVisible();
+    expect(fleet.calls).toEqual(["POST /hosts/host-web/autostart/refresh"]);
+
+    await view.getByRole("link", { name: "/home/ada/.bashrc" }).click();
+    await expect(page).toHaveURL(/\/files\?file=/);
+});
+
+test("Autostart and the live lists lead to each other", async ({ page }) => {
+    await fakeFleet(page);
+    await loginAsAdmin(page);
+    await page.goto(`${H}/host-web/services`);
+    await page.getByRole("link", { name: "What of this starts by itself" }).click();
+    await expect(page).toHaveURL(`${H}/host-web/autostart?kind=systemd`);
+    const rows = page.getByTestId("autostart-table").locator("tbody tr");
+    await expect(rows).toHaveCount(2);
+    await rows.first().click();
+    await page.getByRole("link", { name: "Open in Services" }).click();
+    await expect(page).toHaveURL(`${H}/host-web/services?q=nginx.service`);
+});
+
 test("what a viewer may not see is called hidden, or refused", async ({ page }) => {
     await fakeFleet(page, { role: "viewer" });
     await loginAsMember(page, "viewer");
@@ -77,6 +126,12 @@ test("what a viewer may not see is called hidden, or refused", async ({ page }) 
     await expect(view).not.toContainText("[redacted]");
     await expect(view.getByRole("button", { name: "Collect now" })).toBeDisabled();
 
+    await page.getByTestId("host-view-autostart").click();
+    const autostart = page.getByTestId("host-view-body-autostart");
+    await expect(autostart.getByText(/Commands are hidden, and the search does not look into them/)).toBeVisible();
+    await expect(autostart.getByTestId("autostart-table").locator("tbody tr").first()).toContainText("Hidden");
+    await expect(autostart).not.toContainText("[redacted]");
+
     await page.getByTestId("host-view-logins").click();
     await expect(page.getByText("You cannot see the logins")).toBeVisible();
     await expect(page.getByText(/inventory:history/)).toBeVisible();
@@ -85,7 +140,7 @@ test("what a viewer may not see is called hidden, or refused", async ({ page }) 
 test("a host without the collectors says what to install", async ({ page }) => {
     await fakeFleet(page, { noCollectors: true });
     await loginAsAdmin(page);
-    for (const [view, plugin] of [["ssh", "com.platypus.sys-ssh-audit-linux"], ["logins", "com.platypus.sys-logins-linux"]]) {
+    for (const [view, plugin] of [["ssh", "com.platypus.sys-ssh-audit-linux"], ["logins", "com.platypus.sys-logins-linux"], ["autostart", "com.platypus.sys-autostart-linux"]]) {
         await page.goto(`${H}/host-web/${view}`);
         await expect(page.getByTestId(`host-view-${view}`)).toContainText("Needs plugin");
         await expect(page.getByTestId(`host-view-body-${view}`)).toContainText(plugin);
@@ -101,6 +156,8 @@ test("a host never collected from says so", async ({ page }) => {
     await expect(page.getByText("The SSH setup was not collected yet")).toBeVisible();
     await page.goto(`${H}/host-web/logins`);
     await expect(page.getByText("No logins were collected yet")).toBeVisible();
+    await page.goto(`${H}/host-web/autostart`);
+    await expect(page.getByText("What starts by itself was not collected yet")).toBeVisible();
 });
 
 test("the real agent answers both, whatever this machine has", async ({ page }) => {

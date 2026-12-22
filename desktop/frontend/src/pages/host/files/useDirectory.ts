@@ -86,14 +86,14 @@ export interface DirectoryPaging {
     hasMore: boolean;
 }
 
-function readSavedPath(sessionHash: string, fallback: string): string {
+function readSavedPath(sessionHash: string): string {
     try {
         const saved = localStorage.getItem(LAST_DIR_KEY(sessionHash));
         if (saved) return saved;
     } catch {
         // localStorage may be unavailable in some embedded WebViews.
     }
-    return fallback;
+    return "/";
 }
 
 function writeSavedPath(sessionHash: string, path: string) {
@@ -156,12 +156,11 @@ export function useDirectory(
     projectID: string,
     sessionHash: string,
     view: DirectoryView,
-    initialPath = "/",
+    // Where to start instead of the directory last open.
+    startAt?: string,
 ) {
     const queryClient = useQueryClient();
-    const [path, setPath] = useState<string>(() =>
-        readSavedPath(sessionHash, initialPath),
-    );
+    const [path, setPath] = useState<string>(() => startAt ?? readSavedPath(sessionHash));
     // Per-session navigation history: a back stack of paths the user
     // has visited and a forward stack populated when they go back.
     // Modelled on a browser tab — clicking on a directory truncates
@@ -309,7 +308,7 @@ export function useDirectory(
     // Adjusted during render rather than from an effect, so the first
     // paint after the switch already shows the new host's path.
     useOnValueChange(sessionHash, (next) => {
-        setPath(readSavedPath(next, initialPath));
+        setPath(readSavedPath(next));
         setHistory({ back: [], forward: [] });
     });
 

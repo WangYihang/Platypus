@@ -6,6 +6,7 @@ import (
 	"hash/fnv"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/autostart"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/sshaudit"
@@ -47,6 +48,17 @@ func RefreshSSHAudit(
 	audit, err := CollectSSHAudit(ctx, svc, db, host)
 	warnings := sshStatusWarnings(audit)
 	recordAttempt(db, host, storage.InventoryKindSSHAudit, trigger, err, warnings)
+	return audit, warnings, err
+}
+
+// RefreshAutostart collects what starts by itself on the host and
+// records the attempt, with the notes it also returns (#443).
+func RefreshAutostart(
+	ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host, trigger string,
+) (*autostart.Audit, []string, error) {
+	audit, err := CollectAutostart(ctx, svc, db, host)
+	warnings := autostartStatusWarnings(audit)
+	recordAttempt(db, host, storage.InventoryKindAutostart, trigger, err, warnings)
 	return audit, warnings, err
 }
 

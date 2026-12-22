@@ -1,0 +1,112 @@
+api_version: 1
+id: com.platypus.sys-autostart-linux
+name: Autostart (linux)
+version: 1.0.0
+author:
+  name: Platypus
+  email: dev@example.com
+license: Apache-2.0
+description: |
+  Linux autostart collector. One read-only RPC, collect_autostart, paged
+  by cursor: what starts by itself on the host (cron, at, systemd units,
+  init scripts, shell startup files, sshrc, desktop autostart) with its
+  user, trigger, file and commands, and what sudoers allows. Suspicious
+  commands and files that others can change are flagged.
+
+  It reads files and runs no command. Of shell startup files, init
+  scripts and cron.daily and the like it returns the path, mode, owner
+  and the numbers of flagged lines, never their text. The environment
+  saved with an at job, Environment= of units, variables in crontabs and
+  the values of sudoers Defaults are dropped. A line that is not
+  understood is reported by its number.
+
+  /hom?, /home/* and /roo? stand for the directories /home, /home/<user>
+  and /root themselves, without what is below them.
+
+runtime:
+  type: wasm
+  entry: sys_autostart_linux.wasm
+  abi: extism/1
+  lang: rust
+  os_targets: [linux]
+
+rpc:
+  - name: collect_autostart
+
+capabilities:
+  fs.read:
+    paths:
+      # Accounts and their homes, as in sys-ssh-audit-linux.
+      - /etc/passwd
+      - /hom?
+      - /home/*
+      - /roo?
+      # cron, anacron and at.
+      - /etc/crontab
+      - /etc/anacrontab
+      - /etc/cron.*/**
+      - /var/spool/cron
+      - /var/spool/at
+      # systemd units. Not all of /etc/systemd and /run/systemd: networkd
+      # files have keys.
+      - /etc/systemd/system
+      - /etc/systemd/user
+      - /run/systemd/system
+      - /run/systemd/user
+      - /run/systemd/generator
+      - /run/systemd/generator.early
+      - /run/systemd/generator.late
+      - /usr/local/lib/systemd
+      - /usr/lib/systemd
+      - /lib/systemd
+      - /**/.config/systemd/user/**
+      - /**/.local/share/systemd/user/**
+      # init scripts.
+      - /etc/rc.local
+      - /etc/rc.d
+      - /etc/rc?.d/**
+      - /etc/init.d
+      - /etc/runlevels
+      # Shell startup files.
+      - /etc/profile
+      - /etc/profile.d
+      - /etc/bash.bashrc
+      - /etc/bashrc
+      - /etc/bash.bash_logout
+      - /etc/zshenv
+      - /etc/zprofile
+      - /etc/zshrc
+      - /etc/zlogin
+      - /etc/zsh
+      - /**/.profile
+      - /**/.bash_profile
+      - /**/.bash_login
+      - /**/.bashrc
+      - /**/.bash_aliases
+      - /**/.bash_logout
+      - /**/.zshenv
+      - /**/.zprofile
+      - /**/.zshrc
+      - /**/.zlogin
+      - /**/.zlogout
+      - /**/.xprofile
+      - /**/.xsession
+      - /**/.xsessionrc
+      - /**/.xinitrc
+      # SSH and desktop login.
+      - /etc/ssh/sshrc
+      - /**/.ssh/rc
+      - /etc/xdg/autostart
+      - /**/.config/autostart/**
+      # sudo.
+      - /etc/sudoers
+      - /etc/sudoers.d
+
+resources:
+  max_memory_mb: 64
+  max_invocation_ms: 30000
+
+signature:
+  algo: minisign-ed25519
+  key_id: 5C9C41AD529D87AC
+  sig_file: sys_autostart_linux.wasm.minisig

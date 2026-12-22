@@ -285,11 +285,16 @@ class FakeInventory {
 export class InventoryHost {
     constructor(private readonly page: Page) {}
 
-    // open logs in, answers the inventory routes from `seed`, lands on
-    // the baseline host's `tab` and returns the tab's body.
-    async open(tab: InventoryTab, seed: InventorySeed = {}): Promise<Locator> {
+    // fake answers the inventory routes from `seed`.
+    async fake(seed: InventorySeed = {}): Promise<void> {
         const fake = new FakeInventory(seed);
         await this.page.route(INVENTORY_ROUTE, (route) => fake.handle(route));
+    }
+
+    // open logs in, lands on the baseline host's `tab` with the
+    // inventory of `seed` and returns the tab's body.
+    async open(tab: InventoryTab, seed: InventorySeed = {}): Promise<Locator> {
+        await this.fake(seed);
         await loginAsAdmin(this.page);
         await openBaselineHost(this.page);
         await this.page.getByTestId(`host-view-${tab}`).click();
@@ -302,11 +307,8 @@ export class InventoryHost {
     }
 }
 
-// Screenshots in docs/ share one viewport at 2x, and times render in
-// UTC en-US wherever the suite runs.
+// Times render in UTC en-US wherever the suite runs.
 export const test = base.extend<{ inventory: InventoryHost }>({
-    viewport: { width: 1280, height: 800 },
-    deviceScaleFactor: 2,
     timezoneId: "UTC",
     locale: "en-US",
     inventory: async ({ page }, use) => {

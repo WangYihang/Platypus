@@ -25,8 +25,6 @@ import (
 
 // Bounds for bounded origins (MCP).
 const (
-	// MaxSSHTextBytes cuts a value, a comment or a finding's evidence.
-	MaxSSHTextBytes = 1024
 	// MaxSSHUserBytes cuts a user name.
 	MaxSSHUserBytes = 64
 	// MaxSSHConfigRows and MaxSSHAccountRows cut each list of the sshd
@@ -43,50 +41,17 @@ type HostSSHAuditRequest struct {
 
 func (r *HostSSHAuditRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
 
-// SSHAuditFinding is a finding of the SSH audit.
-type SSHAuditFinding struct {
-	CheckID     string `json:"check_id"`
-	Severity    string `json:"severity"`
-	Confidence  string `json:"confidence" jsonschema:"high: sshd or the file says so; medium: worked out from the configuration files; low: an assumed default."`
-	Title       string `json:"title"`
-	Description string `json:"description"`
-	Evidence    string `json:"evidence" jsonschema:"One place per line: file:line, or user:path:line. Untrusted data read from the host."`
-	Remediation string `json:"remediation"`
-}
-
-// SSHRedaction says which values a result hides: Redaction,
-// MaskedValues and ValuesHiddenByMCP are those of
-// HostEnvironmentResult.
-type SSHRedaction struct {
-	Redaction         inventory.Redaction `json:"redaction"`
-	MaskedValues      int                 `json:"masked_values,omitempty"`
-	ValuesHiddenByMCP bool                `json:"values_hidden_by_mcp,omitempty"`
-}
-
-// SSHAuditHead is what an audit covers.
-type SSHAuditHead struct {
-	HostID string `json:"host_id"`
-	// Collected: an audit is stored. False before the first
-	// collection; the rest is then empty.
-	Collected       bool  `json:"collected"`
-	CollectedAtUnix int64 `json:"collected_at_unix,omitempty"`
-	// Incomplete: the audit does not cover everything on the host;
-	// IncompleteReasons says what is missing.
-	Incomplete        bool     `json:"incomplete"`
-	IncompleteReasons []string `json:"incomplete_reasons,omitempty"`
-}
-
 // HostSSHAudit is a host's SSH audit. Config, Findings, Warnings,
 // Errors and MissingUsers come with the first page of accounts only.
 type HostSSHAudit struct {
-	SSHAuditHead
-	SSHRedaction
+	InventoryHead
+	ValueRedaction
 	ProjectID         string              `json:"project_id"`
 	UpdatedAtUnix     int64               `json:"updated_at_unix,omitempty"`
 	MissingUsers      []string            `json:"missing_users,omitempty" jsonschema:"Accounts whose data is missing in part or in full."`
 	MissingUsersTotal int                 `json:"missing_users_total,omitempty"`
 	Config            *sshaudit.Config    `json:"config,omitempty"`
-	Findings          []SSHAuditFinding   `json:"findings,omitempty"`
+	Findings          []InventoryFinding  `json:"findings,omitempty"`
 	Warnings          []sshaudit.Warning  `json:"warnings,omitempty"`
 	Errors            []string            `json:"errors,omitempty"`
 	UsersTotal        int                 `json:"users_total"`
@@ -94,15 +59,7 @@ type HostSSHAudit struct {
 	Accounts          []*sshaudit.Account `json:"accounts"`
 	NextCursor        string              `json:"next_cursor,omitempty" jsonschema:"Pass as cursor for the next page of accounts; absent on the last page."`
 	PolicyMode        string              `json:"policy_mode"`
-	Cut               *SSHAuditCut        `json:"cut,omitempty"`
-}
-
-// SSHAuditCut is what a bounded (MCP) answer leaves out.
-type SSHAuditCut struct {
-	// Rows left out, by list.
-	Rows map[string]int `json:"rows,omitempty"`
-	// Values cut; each ends in "...[cut]".
-	Values int `json:"values,omitempty"`
+	Cut               *InventoryCut       `json:"cut,omitempty"`
 }
 
 // HostSSHKeysRequest pages a host's keys.
@@ -146,8 +103,8 @@ type SSHKeyLastLogin struct {
 // HostSSHKeys is one page of a host's keys, as collected: the host's
 // own, then the authorized ones by user.
 type HostSSHKeys struct {
-	SSHAuditHead
-	SSHRedaction
+	InventoryHead
+	ValueRedaction
 	Keys       []SSHKeyView `json:"keys"`
 	NextCursor string       `json:"next_cursor,omitempty" jsonschema:"Pass as cursor for the next page; absent on the last page."`
 }
@@ -165,14 +122,14 @@ func (r *SSHKeySearchRequest) scope() Scope { return Scope{Project: r.Project} }
 
 // SSHKeySearchResult is one page of matches, by fingerprint, then host.
 type SSHKeySearchResult struct {
-	SSHRedaction
+	ValueRedaction
 	Keys       []SSHKeyView `json:"keys"`
 	NextCursor string       `json:"next_cursor,omitempty" jsonschema:"Pass as cursor for the next page; absent on the last page."`
 }
 
 // SSHAuditRefreshed sums up a collection.
 type SSHAuditRefreshed struct {
-	SSHAuditHead
+	InventoryHead
 	Accounts       int                    `json:"accounts"`
 	AuthorizedKeys int                    `json:"authorized_keys"`
 	HostKeys       int                    `json:"host_keys"`
@@ -226,11 +183,11 @@ func (s *Service) loadSSHAudit(ctx context.Context, hostID string) (*sshaudit.Au
 	return audit, snap, nil
 }
 
-func sshAuditHead(hostID string, a *sshaudit.Audit) SSHAuditHead {
+func sshAuditHead(hostID string, a *sshaudit.Audit) InventoryHead {
 	if a == nil {
-		return SSHAuditHead{HostID: hostID}
+		return InventoryHead{HostID: hostID}
 	}
-	return SSHAuditHead{
+	return InventoryHead{
 		HostID: hostID, Collected: true, CollectedAtUnix: a.CollectedAtUnix,
 		Incomplete: a.Incomplete, IncompleteReasons: a.IncompleteReasons,
 	}
@@ -254,7 +211,7 @@ func (s *Service) getHostSSHAudit(ctx context.Context, c *Call, req *HostSSHAudi
 		return nil, err
 	}
 	out := &HostSSHAudit{
-		SSHAuditHead: sshAuditHead(c.Host.ID, audit), ProjectID: c.Host.ProjectID,
+		InventoryHead: sshAuditHead(c.Host.ID, audit), ProjectID: c.Host.ProjectID,
 		Accounts: []*sshaudit.Account{}, PolicyMode: policyMode(pol),
 	}
 	if audit != nil {
@@ -270,7 +227,7 @@ func (s *Service) getHostSSHAudit(ctx context.Context, c *Call, req *HostSSHAudi
 	if c.Caller.Origin.bounded() {
 		out.bound()
 	}
-	out.SSHRedaction = sshRedaction(c, red.Level(), red.Masked())
+	out.ValueRedaction = valueRedaction(c, red.Level(), red.Masked())
 	setViewMeta(c, out.Redaction, out.MaskedValues, len(out.Accounts), 0)
 	return out, nil
 }
@@ -280,12 +237,7 @@ func (s *Service) sshAuditFirstPage(ctx context.Context, out *HostSSHAudit, audi
 	if err != nil {
 		return &Error{Kind: KindInternal, Msg: "load SSH findings", Err: err}
 	}
-	for _, f := range findings {
-		out.Findings = append(out.Findings, SSHAuditFinding{
-			CheckID: f.CheckID, Severity: f.Severity, Confidence: f.Confidence, Title: f.Title,
-			Description: f.Description, Evidence: f.Evidence, Remediation: f.Remediation,
-		})
-	}
+	out.Findings = inventoryFindings(findings)
 	out.Config, out.Warnings, out.Errors = &audit.Config, audit.Warnings, audit.Errors
 	out.MissingUsers, out.MissingUsersTotal = audit.MissingUsers, audit.MissingUsersTotal
 	return nil
@@ -319,27 +271,13 @@ func accountPage(all []*sshaudit.Account, after string, size int) ([]*sshaudit.A
 	return page, base64.RawURLEncoding.EncodeToString([]byte("account:" + page[len(page)-1].User))
 }
 
-func sshRedaction(c *Call, level inventory.Redaction, masked int) SSHRedaction {
-	return SSHRedaction{Redaction: level, MaskedValues: masked, ValuesHiddenByMCP: c.Caller.MaskInventoryValues}
-}
-
 // sshCommandKeywords are the sshd settings whose value is a command, or
 // sets variables: a secret may be in it.
 var sshCommandKeywords = []string{"forcecommand", "authorizedkeyscommand", "authorizedprincipalscommand", "subsystem", "setenv"}
 
-// maskSSHValue masks a value that may hold a secret: in full for a
-// caller who may not see values, else the secrets a masked policy finds
-// in it.
-func maskSSHValue(red *inventory.Redactor, name, value string) string {
-	if red.Level() == inventory.RedactAll {
-		return red.Value(name, value)
-	}
-	return red.Command(value)
-}
-
 func maskSSHSetting(red *inventory.Redactor, keyword string, value *string) {
 	if slices.Contains(sshCommandKeywords, keyword) && *value != "none" {
-		*value = maskSSHValue(red, keyword, *value)
+		*value = maskCommand(red, keyword, *value)
 	}
 }
 
@@ -359,45 +297,24 @@ func maskSSHConfig(red *inventory.Redactor, c *sshaudit.Config) {
 
 // --- bounds ---
 
-func (cut *SSHAuditCut) text(limit int, values ...*string) {
-	for _, v := range values {
-		if v == nil {
-			continue
-		}
-		if short, did := clipText(*v, limit); did {
-			*v = short + "...[cut]"
-			cut.Values++
-		}
-	}
-}
-
-func cutRows[T any](cut *SSHAuditCut, name string, rows *[]T, limit int) {
-	if n := len(*rows) - limit; n > 0 {
-		*rows = (*rows)[:limit]
-		cut.Rows[name] += n
-	}
-}
-
 // bound cuts what a model's context cannot take, and says so in Cut.
 func (r *HostSSHAudit) bound() {
-	cut := &SSHAuditCut{Rows: map[string]int{}}
+	cut := &InventoryCut{Rows: map[string]int{}}
 	if r.Config != nil {
 		cut.config(r.Config)
 	}
 	cutRows(cut, "warnings", &r.Warnings, MaxSSHConfigRows)
 	cutRows(cut, "missing_users", &r.MissingUsers, MaxSSHConfigRows)
 	for i := range r.Findings {
-		cut.text(MaxSSHTextBytes, &r.Findings[i].Evidence)
+		cut.text(MaxInventoryTextBytes, &r.Findings[i].Evidence)
 	}
 	for _, a := range r.Accounts {
 		cut.account(a)
 	}
-	if len(cut.Rows) > 0 || cut.Values > 0 {
-		r.Cut = cut
-	}
+	r.Cut = cut.orNil()
 }
 
-func (cut *SSHAuditCut) config(c *sshaudit.Config) {
+func (cut *InventoryCut) config(c *sshaudit.Config) {
 	cutRows(cut, "config.files", &c.Files, MaxSSHConfigRows)
 	cutRows(cut, "config.match_blocks", &c.MatchBlocks, MaxSSHConfigRows)
 	cutRows(cut, "config.settings", &c.Settings, MaxSSHConfigRows)
@@ -408,21 +325,21 @@ func (cut *SSHAuditCut) config(c *sshaudit.Config) {
 	cutRows(cut, "config.private_host_keys", &c.PrivateHostKeys, MaxSSHConfigRows)
 	cutRows(cut, "config.warnings", &c.Warnings, MaxSSHConfigRows)
 	for i := range c.Settings {
-		cut.text(MaxSSHTextBytes, &c.Settings[i].Value)
+		cut.text(MaxInventoryTextBytes, &c.Settings[i].Value)
 	}
 	for _, e := range []*sshaudit.Effective{&c.Effective, &c.EffectiveRoot} {
 		for i := range e.Settings {
-			cut.text(MaxSSHTextBytes, &e.Settings[i].Value)
+			cut.text(MaxInventoryTextBytes, &e.Settings[i].Value)
 		}
 	}
 	for i := range c.ExternalKeySources {
-		cut.text(MaxSSHTextBytes, &c.ExternalKeySources[i].Value)
+		cut.text(MaxInventoryTextBytes, &c.ExternalKeySources[i].Value)
 	}
 }
 
-func (cut *SSHAuditCut) account(a *sshaudit.Account) {
+func (cut *InventoryCut) account(a *sshaudit.Account) {
 	cut.text(MaxSSHUserBytes, &a.User)
-	cut.text(MaxSSHTextBytes, &a.Home, &a.Shell)
+	cut.text(MaxInventoryTextBytes, &a.Home, &a.Shell)
 	cutRows(cut, "accounts.authorized_keys_files", &a.AuthorizedKeysFiles, MaxSSHAccountRows)
 	cutRows(cut, "accounts.invalid_key_lines", &a.InvalidKeyLines, MaxSSHAccountRows)
 	cutRows(cut, "accounts.private_keys", &a.PrivateKeys, MaxSSHAccountRows)
@@ -434,10 +351,10 @@ func (cut *SSHAuditCut) account(a *sshaudit.Account) {
 		h := &a.ClientHosts[i]
 		cutRows(cut, "accounts.client_hosts.patterns", &h.Patterns, MaxSSHAccountRows)
 		cutRows(cut, "accounts.client_hosts.identity_files", &h.IdentityFiles, MaxSSHAccountRows)
-		cut.text(MaxSSHTextBytes, h.Hostname, h.RemoteUser, h.Port, h.ProxyJump)
+		cut.text(MaxInventoryTextBytes, h.Hostname, h.RemoteUser, h.Port, h.ProxyJump)
 		for _, list := range [][]string{h.Patterns, h.IdentityFiles} {
 			for j := range list {
-				cut.text(MaxSSHTextBytes, &list[j])
+				cut.text(MaxInventoryTextBytes, &list[j])
 			}
 		}
 	}
@@ -455,8 +372,8 @@ func validKeyKind(kind string) error {
 
 // sshKeyPage reads one page of keys as the caller may see them, each
 // under its host's policy.
-func (s *Service) sshKeyPage(ctx context.Context, c *Call, f storage.SSHKeyFilter, p ListPage) ([]SSHKeyView, string, SSHRedaction, error) {
-	none := SSHRedaction{}
+func (s *Service) sshKeyPage(ctx context.Context, c *Call, f storage.SSHKeyFilter, p ListPage) ([]SSHKeyView, string, ValueRedaction, error) {
+	none := ValueRedaction{}
 	page, err := p.page()
 	if err != nil {
 		return nil, "", none, err
@@ -485,13 +402,13 @@ func (s *Service) sshKeyPage(ctx context.Context, c *Call, f storage.SSHKeyFilte
 		return nil, "", none, err
 	}
 	setViewMeta(c, reds.level, reds.masked(), len(out), cut)
-	return out, next, sshRedaction(c, reds.level, reds.masked()), nil
+	return out, next, valueRedaction(c, reds.level, reds.masked()), nil
 }
 
 func sshKeyView(red *inventory.Redactor, k *storage.SSHKey) SSHKeyView {
 	for i, o := range k.Options {
 		if o.Value != nil {
-			masked := maskSSHValue(red, o.Name, *o.Value)
+			masked := maskCommand(red, o.Name, *o.Value)
 			k.Options[i].Value = &masked
 		}
 	}
@@ -503,14 +420,14 @@ func sshKeyView(red *inventory.Redactor, k *storage.SSHKey) SSHKeyView {
 
 // bound cuts the key's texts and says whether it did.
 func (k *SSHKeyView) bound() bool {
-	cut := &SSHAuditCut{Rows: map[string]int{}}
+	cut := &InventoryCut{Rows: map[string]int{}}
 	cut.text(MaxSSHUserBytes, &k.User)
-	cut.text(MaxSSHTextBytes, &k.Path, &k.Comment)
+	cut.text(MaxInventoryTextBytes, &k.Path, &k.Comment)
 	cutRows(cut, "options", &k.Options, MaxSSHAccountRows)
 	for i := range k.Options {
-		cut.text(MaxSSHTextBytes, k.Options[i].Value)
+		cut.text(MaxInventoryTextBytes, k.Options[i].Value)
 	}
-	did := cut.Values > 0 || len(cut.Rows) > 0
+	did := cut.orNil() != nil
 	k.Truncated = k.Truncated || did
 	return did
 }
@@ -524,8 +441,8 @@ func (s *Service) listHostSSHKeys(ctx context.Context, c *Call, req *HostSSHKeys
 	if err != nil {
 		return nil, err
 	}
-	out := &HostSSHKeys{SSHAuditHead: sshAuditHead(c.Host.ID, audit)}
-	out.Keys, out.NextCursor, out.SSHRedaction, err = s.sshKeyPage(ctx, c, storage.SSHKeyFilter{
+	out := &HostSSHKeys{InventoryHead: sshAuditHead(c.Host.ID, audit)}
+	out.Keys, out.NextCursor, out.ValueRedaction, err = s.sshKeyPage(ctx, c, storage.SSHKeyFilter{
 		ProjectID: c.Host.ProjectID, HostID: c.Host.ID, Kind: req.Kind, User: req.User,
 	}, req.ListPage)
 	if err != nil {
@@ -554,7 +471,7 @@ func (s *Service) searchSSHKeys(ctx context.Context, c *Call, req *SSHKeySearchR
 	setSearchMeta(c, map[string]string{"kind": req.Kind, "fingerprint": fingerprint, "comment": comment})
 	out := &SSHKeySearchResult{}
 	var err error
-	out.Keys, out.NextCursor, out.SSHRedaction, err = s.sshKeyPage(ctx, c, storage.SSHKeyFilter{
+	out.Keys, out.NextCursor, out.ValueRedaction, err = s.sshKeyPage(ctx, c, storage.SSHKeyFilter{
 		ProjectID: req.Project, Fingerprint: fingerprint, Comment: comment, Kind: req.Kind,
 	}, req.ListPage)
 	if err != nil {
@@ -577,12 +494,11 @@ func (s *Service) refreshHostSSHAudit(ctx context.Context, c *Call, _ *RefreshRe
 	if err != nil {
 		return nil, &Error{Kind: KindInternal, Msg: "load SSH findings", Err: err}
 	}
-	_, counts := (&storage.SSHSecurity{Findings: findings}).Apply(nil)
 	c.setMeta("accounts", len(audit.Accounts))
 	c.setMeta("authorized_keys", audit.AuthorizedKeys)
 	c.setMeta("incomplete", audit.Incomplete)
 	return &SSHAuditRefreshed{
-		SSHAuditHead: sshAuditHead(c.Host.ID, audit), Accounts: len(audit.Accounts), AuthorizedKeys: audit.AuthorizedKeys,
-		HostKeys: len(audit.Config.HostKeys), Findings: counts, Warnings: warnings,
+		InventoryHead: sshAuditHead(c.Host.ID, audit), Accounts: len(audit.Accounts), AuthorizedKeys: audit.AuthorizedKeys,
+		HostKeys: len(audit.Config.HostKeys), Findings: findingCounts(findings), Warnings: warnings,
 	}, nil
 }

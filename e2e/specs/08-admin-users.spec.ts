@@ -1,6 +1,6 @@
 import { expect, test } from "../fixtures/test";
 
-import { loginAsAdmin, shotPath } from "../fixtures/auth";
+import { loginAsAdmin } from "../fixtures/auth";
 
 // 2026-05 IA pass: the user-menu "Manage users" button moved to a
 // global "Admin" tab in the top bar (visible when no project is in
@@ -18,10 +18,5 @@ test.describe("admin users", () => {
             page.getByRole("cell", { name: "admin" }).first(),
         ).toBeVisible();
         await expect(page.getByRole("button", { name: /New user/ })).toBeVisible();
-
-        await page.screenshot({
-            path: shotPath("12-admin-users.png"),
-            fullPage: false,
-        });
     });
 });

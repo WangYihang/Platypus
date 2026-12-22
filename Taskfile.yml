@@ -594,20 +594,32 @@ tasks:
       - pnpm exec playwright install chromium
 
   e2e:run:
-    desc: Playwright e2e suite against a fresh backend; rewrites docs/screenshots
+    desc: Playwright e2e suite against a fresh backend
     summary: |
       Boots a fresh backend (temp SQLite + bootstrap), spawns one agent,
-      starts vite, runs every spec in e2e/specs/, writes screenshots into
-      docs/screenshots/ and rebuilds the gallery README.
-    aliases: [e2e:screenshots]
+      starts vite and runs every spec in e2e/specs/.
+    cmds:
+      - task: _e2e
+        vars: { SCRIPT: e2e }
+
+  e2e:screenshots:
+    desc: Retake the images in docs/screenshots (nothing else writes them)
+    summary: |
+      Boots the same stack as e2e:run and runs e2e/screenshots/ instead of
+      the suite. Look at the images before you commit them.
+    cmds:
+      - task: _e2e
+        vars: { SCRIPT: screenshots }
+
+  _e2e:
+    internal: true
     cmds:
       # ts first: the server must embed the web UI for the specs that
       # drive it directly (22-recording-playback's prod variant).
       - task: _build:ts
       - task: _build:go
       - task: e2e:deps
-      - cmd: pnpm run e2e
-        dir: e2e
+      - cd e2e && pnpm run {{.SCRIPT}}
 
   hooks:install:
     desc: Install the pre-commit git hooks
@@ -764,7 +776,7 @@ tasks:
     internal: true
     label: 'plugin {{base .CRATE}}'
     dir: '{{.CRATE}}'
-    sources: [src/**/*, Cargo.toml, Cargo.lock]
+    sources: [src/**/*, Cargo.toml, Cargo.lock, '{{.ROOT_DIR}}/examples/plugins/shared/*/src/**/*', '{{.ROOT_DIR}}/examples/plugins/shared/*/Cargo.toml']
     generates: [target/wasm32-unknown-unknown/release/*.wasm]
     env: { RUSTFLAGS: -D warnings }
     cmds:
@@ -830,7 +842,7 @@ tasks:
       CARGO_TARGET_DIR: '{{.ROOT_DIR}}/{{.BUILD_DIR}}/plugin-test-target'
     vars:
       CRATES:
-        sh: ls -d examples/plugins/*/Cargo.toml examples/plugins/system/*/Cargo.toml
+        sh: ls -d examples/plugins/*/Cargo.toml examples/plugins/system/*/Cargo.toml examples/plugins/shared/*/Cargo.toml
     preconditions:
       - sh: command -v cargo
         msg: 'cargo not found: install https://rustup.rs/'
@@ -1042,7 +1054,7 @@ tasks:
     internal: true
     vars:
       CRATES:
-        sh: ls -d examples/plugins/*/Cargo.toml examples/plugins/system/*/Cargo.toml
+        sh: ls -d examples/plugins/*/Cargo.toml examples/plugins/system/*/Cargo.toml examples/plugins/shared/*/Cargo.toml
     cmds:
       - for: { var: CRATES }
         cmd: cd {{dir .ITEM}} && cargo fmt
@@ -1153,4 +1165,4 @@ tasks:
   _clean:rust:
     internal: true
     cmds:
-      - rm -rf examples/plugins/*/target examples/plugins/system/*/target
+      - rm -rf examples/plugins/*/target examples/plugins/system/*/target examples/plugins/shared/*/target

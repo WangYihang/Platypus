@@ -143,7 +143,7 @@ func (s *Service) securityScan(ctx context.Context, c *Call, req *SecurityScanRe
 		log.L.Warn("security_scan: persist failed", "host_id", c.Host.ID, "error", err.Error())
 		return nil, &Error{Kind: KindInternal, Msg: "persist scan", Err: err}
 	}
-	return s.withSSHAudit(ctx, c.Host.ID, &SecurityScanResult{Scan: scan, Findings: findings})
+	return s.withInventory(ctx, c.Host.ID, &SecurityScanResult{Scan: scan, Findings: findings})
 }
 
 func (s *Service) getSecurityScan(ctx context.Context, c *Call, req *GetSecurityScanRequest) (*SecurityScanResult, error) {
@@ -172,14 +172,14 @@ func (s *Service) getSecurityScan(ctx context.Context, c *Call, req *GetSecurity
 	if req.ScanID != "" {
 		return res, nil // what that scan found, as it was
 	}
-	return s.withSSHAudit(ctx, c.Host.ID, res)
+	return s.withInventory(ctx, c.Host.ID, res)
 }
 
 // unscannedHost answers for a host without a scan: the findings of its
-// SSH audit, in a scan without an id or a time, if there are any.
+// inventory, in a scan without an id or a time, if there are any.
 func (s *Service) unscannedHost(ctx context.Context, c *Call, req *GetSecurityScanRequest) (*SecurityScanResult, error) {
 	if req.ScanID == "" {
-		res, err := s.withSSHAudit(ctx, c.Host.ID, &SecurityScanResult{
+		res, err := s.withInventory(ctx, c.Host.ID, &SecurityScanResult{
 			Scan: &storage.SecurityScan{HostID: c.Host.ID, ProjectID: c.Resource.ProjectID},
 		})
 		if err != nil || len(res.Findings) > 0 {
@@ -189,37 +189,37 @@ func (s *Service) unscannedHost(ctx context.Context, c *Call, req *GetSecuritySc
 	return nil, Errorf(KindNotFound, "host has never been scanned")
 }
 
-func (s *Service) sshSecurity(ctx context.Context, hostID string) (*storage.SSHSecurity, map[string]struct{}, error) {
-	ssh, err := s.db.SecurityScans().SSHForHost(ctx, hostID)
+func (s *Service) inventorySecurity(ctx context.Context, hostID string) (*storage.InventorySecurity, map[string]struct{}, error) {
+	inv, err := s.db.SecurityScans().InventoryForHost(ctx, hostID)
 	if err != nil {
-		return nil, nil, &Error{Kind: KindInternal, Msg: "load SSH findings", Err: err}
+		return nil, nil, &Error{Kind: KindInternal, Msg: "load inventory findings", Err: err}
 	}
 	replaced := map[string]struct{}{}
-	if ssh.Replaces {
+	if inv.Replaces {
 		replaced[storage.SSHConfigCheckID] = struct{}{}
 	}
-	return ssh, replaced, nil
+	return inv, replaced, nil
 }
 
-// withSSHAudit puts the findings of the host's SSH audit into its
+// withInventory puts the findings of the host's SSH audit into its
 // current result, in place of the ssh.config check unless the audit is
 // stale (#444). Only the answer changes, not the stored scan.
-func (s *Service) withSSHAudit(ctx context.Context, hostID string, res *SecurityScanResult) (*SecurityScanResult, error) {
-	ssh, replaced, err := s.sshSecurity(ctx, hostID)
+func (s *Service) withInventory(ctx context.Context, hostID string, res *SecurityScanResult) (*SecurityScanResult, error) {
+	inv, replaced, err := s.inventorySecurity(ctx, hostID)
 	if err != nil {
 		return nil, err
 	}
-	res.Findings, res.Scan.SeverityCounts = ssh.Apply(res.Findings)
-	if len(ssh.Findings) == 0 && !ssh.Replaces {
+	res.Findings, res.Scan.SeverityCounts = inv.Apply(res.Findings)
+	if len(inv.Findings) == 0 && !inv.Replaces {
 		return res, nil
 	}
-	rows := make([]scanCheckRow, len(ssh.Findings))
-	for i, f := range ssh.Findings {
+	rows := make([]scanCheckRow, len(inv.Findings))
+	for i, f := range inv.Findings {
 		rows[i] = scanCheckRow{ID: f.CheckID, Category: f.Category, Status: "ok", FindingCount: 1}
 	}
 	fresh, err := json.Marshal(rows)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "encode SSH checks", Err: err}
+		return nil, &Error{Kind: KindInternal, Msg: "encode inventory checks", Err: err}
 	}
 	res.Scan.ChecksJSON = mergeResultRows(string(fresh), res.Scan.ChecksJSON, replaced,
 		func(r scanCheckRow) string { return r.ID })
@@ -249,8 +249,8 @@ func (s *Service) listSecurityChecks(ctx context.Context, c *Call, _ *GetHostReq
 	if list == nil {
 		return nil, Errorf(KindUpstream, "agent returned empty checks response")
 	}
-	// As withSSHAudit, so the checks and the results name the same.
-	ssh, replaced, err := s.sshSecurity(ctx, c.Host.ID)
+	// As withInventory, so the checks and the results name the same.
+	inv, replaced, err := s.inventorySecurity(ctx, c.Host.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -258,7 +258,7 @@ func (s *Service) listSecurityChecks(ctx context.Context, c *Call, _ *GetHostReq
 		_, gone := replaced[c.GetId()]
 		return gone
 	})
-	for _, f := range ssh.Findings {
+	for _, f := range inv.Findings {
 		checks = append(checks, &v2pb.AvailableSecurityCheck{Id: f.CheckID, Category: f.Category, Applicable: true, Title: f.Title, Description: f.Description})
 	}
 	return &SecurityChecks{Checks: checks}, nil

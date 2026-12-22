@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/WangYihang/Platypus/internal/hostaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -217,12 +218,12 @@ func (e *evaluation) settingHit(r settingRule, v *view, severity string) {
 		}
 		where, sure := v.where(k)
 		parts = append(parts, where)
-		if confidenceRank(sure) < confidenceRank(confidence) {
+		if hostaudit.ConfidenceRank(sure) < hostaudit.ConfidenceRank(confidence) {
 			confidence = sure
 		}
 	}
 	line := strings.Join(parts, "; ")
-	if slices.ContainsFunc(e.hits[r.rule], func(h hit) bool { return h.evidence == oneLine(line) }) {
+	if slices.ContainsFunc(e.hits[r.rule], func(h hostaudit.Hit) bool { return h.Evidence == hostaudit.OneLine(line) }) {
 		return // root's settings, or two blocks alike
 	}
 	e.hit(r.rule, severity, confidence, "%s", line)
@@ -285,7 +286,7 @@ func weakIn(list string, weak []weakAlgorithm) (names []string, severity string)
 			continue
 		}
 		names = append(names, name)
-		if slices.Index(severities, weak[i].severity) > slices.Index(severities, severity) {
+		if slices.Index(hostaudit.Severities, weak[i].severity) > slices.Index(hostaudit.Severities, severity) {
 			severity = weak[i].severity
 		}
 	}

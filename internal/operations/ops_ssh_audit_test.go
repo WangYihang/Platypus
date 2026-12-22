@@ -53,8 +53,8 @@ func seedSSHAuditAt(t *testing.T, f *fixture, h *storage.Host, accounts int, at 
 	}
 	if err := f.db.SSHAudits().Save(context.Background(), &storage.HostSnapshot{
 		HostID: h.ID, ProjectID: h.ProjectID, CollectedAtUnix: at, UpdatedAtUnix: at, ContentHash: "h", Payload: payload,
-	}, keys, func(storage.SharedKeys) []*storage.SSHFinding {
-		return []*storage.SSHFinding{{SecurityFinding: storage.SecurityFinding{
+	}, keys, func(storage.SharedKeys) []*storage.AuditFinding {
+		return []*storage.AuditFinding{{SecurityFinding: storage.SecurityFinding{
 			FindingID: "ssh_audit.permit_tunnel", CheckID: "ssh_audit.permit_tunnel", Category: "ssh", Severity: "low", Title: "Tunnels", Evidence: "/etc/ssh/sshd_config:3",
 		}, Confidence: "high"}}
 	}); err != nil {

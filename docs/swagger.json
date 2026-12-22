@@ -3559,6 +3559,262 @@
                 }
             }
         },
+        "/api/v1/projects/{pid}/hosts/{hid}/autostart": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "What the last collection of what starts by itself on the host covers:\nthe number of entries by kind, the findings, the files and lines that\ncould not be read, and what was left out on purpose. incomplete and\nincomplete_reasons say what the collection did not cover.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Host autostart inventory",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostAutostart"
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:read",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/autostart/entries": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "One page of what starts by itself on the host (cron, at, systemd, init,\nshell startup files, SSH rc files, desktop autostart) and of the sudoers\nrules, as collected. Startup files and scripts come without their text:\nflags name the lines that look suspicious. Commands are masked unless\nthe caller holds inventory:secrets.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Host autostart entries",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "cron | at | systemd | init | shell | ssh | desktop | sudo; may be repeated",
+                        "name": "kind",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "system | user",
+                        "name": "scope",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Exact user it runs as; for sudo, who may use it",
+                        "name": "user",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only entries with this flag, e.g. reverse_shell",
+                        "name": "flag",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Only entries with any flag",
+                        "name": "flagged",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Substring of the user, name, path or schedule, and of the commands if they are not masked",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Entries per page (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostAutostartEntries"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid filter, limit or cursor",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:read",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/autostart/refresh": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Runs the autostart collector on the host, stores the result and answers\nwith the number of entries, the number of findings by severity and what\ncould not be read. Rate limited.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Collect the host autostart inventory now",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AutostartRefreshed"
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:refresh",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "collector missing, or collection disabled by policy",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/hosts/{hid}/command-history": {
             "get": {
                 "security": [
@@ -5129,6 +5385,342 @@
                 }
             }
         },
+        "/api/v1/projects/{pid}/inventory/compare": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "One section of 2 to 10 hosts of the project, from what is stored about\nthem, one row per item and one cell per host. A row is different, missing\n(a host is known not to have it), hidden (a value is masked, so nothing is\nsaid about it), unknown (the data does not say) or same;\nrows come in that order, then by kind, group and name. Hosts without data\nare listed with collected=false and do not count. Values are cut at 4 KiB\nand 20 a cell, and a page at about 4 MiB. Facts and tags need hosts:read as\nwell; packages, services and listeners need rpc:invoke.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Compare hosts side by side",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "Host IDs, 2 to 10 (repeatable)",
+                        "name": "host",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "facts | tags | environment | processes | ssh | packages | services | listeners",
+                        "name": "section",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "Only rows of these statuses: different | missing | hidden | unknown | same (repeatable)",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Substring of the row's group or name",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "The key of a row whose values are cut: only that row, with whole values",
+                        "name": "row",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Rows per page (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.Comparison"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid section, status, row, limit or cursor, or not 2 to 10 hosts",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:read, or what the section needs",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "a host is not in the project, or is archived",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "busy with other comparisons for 10 seconds; try again",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/inventory/compare/export": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The comparison as an attachment, with whole values. format=csv (default)\nhas a column per host; format=json has the shape of the comparison. At most\n10000 rows or about 32 MiB: X-Inventory-Truncated says whether there is more,\nand X-Inventory-Next-Cursor is then the cursor to go on with. Rate limited.",
+                "produces": [
+                    "application/json",
+                    "text/csv"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Export a host comparison",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "csv (default) | json",
+                        "name": "format",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "Host IDs, 2 to 10 (repeatable)",
+                        "name": "host",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "As for the comparison",
+                        "name": "section",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "Only rows of these statuses (repeatable)",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Substring of the row's group or name",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Max rows (default and cap 10000)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "X-Inventory-Next-Cursor of the previous export",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.Comparison"
+                        }
+                    },
+                    "400": {
+                        "description": "as for the comparison, or a format that is not csv or json",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:read, or what the section needs",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "a host is not in the project, or is archived",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "busy with other comparisons for 10 seconds; try again",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/inventory/compare/read": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Reads one of the lists that are not collected automatically from the agents\nof up to 10 hosts, and stores it in place of the host's last one. Answers\nwith the outcome of each host: one that is offline, lacks the plugin or has\ncollection disabled by its policy keeps what was stored. Rate limited.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Read packages, services or listening ports for a comparison",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Hosts and section",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.readHostListsBody"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostListsRead"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body or section, or more than 10 hosts",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing rpc:invoke",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "a host is not in the project, or is archived",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/inventory/env/export": {
             "get": {
                 "security": [
@@ -6263,6 +6855,53 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_autostart.Warning": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "line": {
+                    "type": "integer"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "path": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_inventory.CompareState": {
+            "type": "string",
+            "enum": [
+                "present",
+                "absent",
+                "unknown"
+            ],
+            "x-enum-varnames": [
+                "ComparePresent",
+                "CompareAbsent",
+                "CompareNotKnown"
+            ]
+        },
+        "github_com_WangYihang_Platypus_internal_inventory.CompareStatus": {
+            "type": "string",
+            "enum": [
+                "different",
+                "missing",
+                "hidden",
+                "unknown",
+                "same"
+            ],
+            "x-enum-varnames": [
+                "CompareDifferent",
+                "CompareMissing",
+                "CompareHidden",
+                "CompareUnknown",
+                "CompareSame"
+            ]
+        },
         "github_com_WangYihang_Platypus_internal_inventory.Redaction": {
             "type": "string",
             "enum": [
@@ -6953,6 +7592,44 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.AutostartRefreshed": {
+            "type": "object",
+            "properties": {
+                "collected": {
+                    "description": "Collected: something is stored. False before the first\ncollection; the rest is then empty.",
+                    "type": "boolean"
+                },
+                "collected_at_unix": {
+                    "type": "integer"
+                },
+                "entries": {
+                    "type": "integer"
+                },
+                "findings": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.SeverityCounts"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "incomplete": {
+                    "description": "Incomplete: the collection does not cover everything on the host;\nIncompleteReasons says what is missing.",
+                    "type": "boolean"
+                },
+                "incomplete_reasons": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "warnings": {
+                    "description": "Warnings: what the collection could not read or left out, as in\nthe collection status.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.BulkInstallReply": {
             "type": "object",
             "properties": {
@@ -7180,6 +7857,144 @@
                 },
                 "total": {
                     "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ComparedCell": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "description": "Count is how many processes of one name the values are from.",
+                    "type": "integer"
+                },
+                "incomplete": {
+                    "description": "Incomplete: the collection may have missed some of it.",
+                    "type": "boolean"
+                },
+                "masked": {
+                    "description": "Masked: a value, or a part of one, is hidden.",
+                    "type": "boolean"
+                },
+                "state": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_inventory.CompareState"
+                },
+                "value_truncated": {
+                    "type": "boolean"
+                },
+                "values": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "values_omitted": {
+                    "description": "ValuesOmitted is how many more values there are, ValueTruncated\nsays that a value is cut. Both only cut the answer: the whole\nvalues were compared.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ComparedHost": {
+            "type": "object",
+            "properties": {
+                "collected": {
+                    "description": "Collected: there is data of the section. A host without it does\nnot count in the rows' statuses.",
+                    "type": "boolean"
+                },
+                "collected_at_unix": {
+                    "type": "integer"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "hostname": {
+                    "type": "string"
+                },
+                "incomplete": {
+                    "description": "Incomplete: the data does not cover everything on the host; Notes\nsay what is missing.",
+                    "type": "boolean"
+                },
+                "notes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "os": {
+                    "type": "string"
+                },
+                "source": {
+                    "description": "Source is where the data is from, such as the package manager.",
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ComparedRow": {
+            "type": "object",
+            "properties": {
+                "cells": {
+                    "description": "Cells are in the order of Comparison.Hosts.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ComparedCell"
+                    }
+                },
+                "group": {
+                    "type": "string"
+                },
+                "key": {
+                    "description": "Key asks for the row with whole values; only where some are cut.",
+                    "type": "string"
+                },
+                "kind": {
+                    "description": "Kind and Group say where the item is: an environment variable is of\na \"process\" (Group is its name) or a \"file\" (its path).",
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "status": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_inventory.CompareStatus"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.Comparison": {
+            "type": "object",
+            "properties": {
+                "counts": {
+                    "description": "Counts are the rows of each status that match the query, on every\npage and whatever Status asks for.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer"
+                    }
+                },
+                "hosts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ComparedHost"
+                    }
+                },
+                "next_cursor": {
+                    "type": "string"
+                },
+                "redaction": {
+                    "description": "Redaction is the strongest applied to any host.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction"
+                        }
+                    ]
+                },
+                "rows": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ComparedRow"
+                    }
+                },
+                "section": {
+                    "type": "string"
+                },
+                "values_hidden_by_mcp": {
+                    "type": "boolean"
                 }
             }
         },
@@ -7532,6 +8347,133 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.HostAutostart": {
+            "type": "object",
+            "properties": {
+                "collected": {
+                    "description": "Collected: something is stored. False before the first\ncollection; the rest is then empty.",
+                    "type": "boolean"
+                },
+                "collected_at_unix": {
+                    "type": "integer"
+                },
+                "counts": {
+                    "description": "Counts is what was left out on purpose: systemd_units_not_started,\nsystemd_units_masked, init_scripts_replaced.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer",
+                        "format": "int64"
+                    }
+                },
+                "cut": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut"
+                },
+                "entries_total": {
+                    "type": "integer"
+                },
+                "findings": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryFinding"
+                    }
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "incomplete": {
+                    "description": "Incomplete: the collection does not cover everything on the host;\nIncompleteReasons says what is missing.",
+                    "type": "boolean"
+                },
+                "incomplete_reasons": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "kinds": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer"
+                    }
+                },
+                "owners_missing": {
+                    "description": "OwnersMissing: the agent is too old to report who owns a file.",
+                    "type": "boolean"
+                },
+                "policy_mode": {
+                    "type": "string"
+                },
+                "project_id": {
+                    "type": "string"
+                },
+                "users": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "warnings": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_autostart.Warning"
+                    }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.HostAutostartEntries": {
+            "type": "object",
+            "properties": {
+                "collected": {
+                    "description": "Collected: something is stored. False before the first\ncollection; the rest is then empty.",
+                    "type": "boolean"
+                },
+                "collected_at_unix": {
+                    "type": "integer"
+                },
+                "commands_searched": {
+                    "description": "CommandsSearched: the query looked into the commands too.",
+                    "type": "boolean"
+                },
+                "cut": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut"
+                },
+                "entries": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.AutostartEntry"
+                    }
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "incomplete": {
+                    "description": "Incomplete: the collection does not cover everything on the host;\nIncompleteReasons says what is missing.",
+                    "type": "boolean"
+                },
+                "incomplete_reasons": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "masked_values": {
+                    "type": "integer"
+                },
+                "next_cursor": {
+                    "type": "string"
+                },
+                "redaction": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction"
+                },
+                "total": {
+                    "description": "Total matches the filter, over all pages.",
+                    "type": "integer"
+                },
+                "values_hidden_by_mcp": {
+                    "type": "boolean"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.HostEnvironmentResult": {
             "type": "object",
             "properties": {
@@ -7646,6 +8588,29 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.HostListRead": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "description": "Error is empty when the list was read and stored.",
+                    "type": "string"
+                },
+                "host_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.HostListsRead": {
+            "type": "object",
+            "properties": {
+                "hosts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostListRead"
+                    }
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.HostNoteView": {
             "type": "object",
             "properties": {
@@ -7673,7 +8638,7 @@
                     "type": "integer"
                 },
                 "collected": {
-                    "description": "Collected: an audit is stored. False before the first\ncollection; the rest is then empty.",
+                    "description": "Collected: something is stored. False before the first\ncollection; the rest is then empty.",
                     "type": "boolean"
                 },
                 "collected_at_unix": {
@@ -7683,7 +8648,7 @@
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.Config"
                 },
                 "cut": {
-                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.SSHAuditCut"
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut"
                 },
                 "errors": {
                     "type": "array",
@@ -7694,14 +8659,14 @@
                 "findings": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.SSHAuditFinding"
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryFinding"
                     }
                 },
                 "host_id": {
                     "type": "string"
                 },
                 "incomplete": {
-                    "description": "Incomplete: the audit does not cover everything on the host;\nIncompleteReasons says what is missing.",
+                    "description": "Incomplete: the collection does not cover everything on the host;\nIncompleteReasons says what is missing.",
                     "type": "boolean"
                 },
                 "incomplete_reasons": {
@@ -7755,7 +8720,7 @@
             "type": "object",
             "properties": {
                 "collected": {
-                    "description": "Collected: an audit is stored. False before the first\ncollection; the rest is then empty.",
+                    "description": "Collected: something is stored. False before the first\ncollection; the rest is then empty.",
                     "type": "boolean"
                 },
                 "collected_at_unix": {
@@ -7765,7 +8730,7 @@
                     "type": "string"
                 },
                 "incomplete": {
-                    "description": "Incomplete: the audit does not cover everything on the host;\nIncompleteReasons says what is missing.",
+                    "description": "Incomplete: the collection does not cover everything on the host;\nIncompleteReasons says what is missing.",
                     "type": "boolean"
                 },
                 "incomplete_reasons": {
@@ -7895,6 +8860,48 @@
                     "type": "string"
                 },
                 "phase": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.InventoryCut": {
+            "type": "object",
+            "properties": {
+                "rows": {
+                    "description": "Rows left out, by list.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer"
+                    }
+                },
+                "values": {
+                    "description": "Values cut; each ends in \"...[cut]\".",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.InventoryFinding": {
+            "type": "object",
+            "properties": {
+                "check_id": {
+                    "type": "string"
+                },
+                "confidence": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "evidence": {
+                    "type": "string"
+                },
+                "remediation": {
+                    "type": "string"
+                },
+                "severity": {
+                    "type": "string"
+                },
+                "title": {
                     "type": "string"
                 }
             }
@@ -8262,48 +9269,6 @@
                 }
             }
         },
-        "github_com_WangYihang_Platypus_internal_operations.SSHAuditCut": {
-            "type": "object",
-            "properties": {
-                "rows": {
-                    "description": "Rows left out, by list.",
-                    "type": "object",
-                    "additionalProperties": {
-                        "type": "integer"
-                    }
-                },
-                "values": {
-                    "description": "Values cut; each ends in \"...[cut]\".",
-                    "type": "integer"
-                }
-            }
-        },
-        "github_com_WangYihang_Platypus_internal_operations.SSHAuditFinding": {
-            "type": "object",
-            "properties": {
-                "check_id": {
-                    "type": "string"
-                },
-                "confidence": {
-                    "type": "string"
-                },
-                "description": {
-                    "type": "string"
-                },
-                "evidence": {
-                    "type": "string"
-                },
-                "remediation": {
-                    "type": "string"
-                },
-                "severity": {
-                    "type": "string"
-                },
-                "title": {
-                    "type": "string"
-                }
-            }
-        },
         "github_com_WangYihang_Platypus_internal_operations.SSHAuditRefreshed": {
             "type": "object",
             "properties": {
@@ -8314,7 +9279,7 @@
                     "type": "integer"
                 },
                 "collected": {
-                    "description": "Collected: an audit is stored. False before the first\ncollection; the rest is then empty.",
+                    "description": "Collected: something is stored. False before the first\ncollection; the rest is then empty.",
                     "type": "boolean"
                 },
                 "collected_at_unix": {
@@ -8330,7 +9295,7 @@
                     "type": "integer"
                 },
                 "incomplete": {
-                    "description": "Incomplete: the audit does not cover everything on the host;\nIncompleteReasons says what is missing.",
+                    "description": "Incomplete: the collection does not cover everything on the host;\nIncompleteReasons says what is missing.",
                     "type": "boolean"
                 },
                 "incomplete_reasons": {
@@ -8531,7 +9496,7 @@
             "type": "object",
             "properties": {
                 "collect": {
-                    "description": "Collect switches automatic (connect-time and scheduled)\ncollection per inventory kind (\"environment\", \"command_history\",\n\"ssh_audit\", \"auth_events\"). An omitted kind is on for the first two (#461) and\nleft as it is for the others, which older clients do not know.",
+                    "description": "Collect switches automatic (connect-time and scheduled)\ncollection per inventory kind (\"environment\", \"command_history\",\n\"ssh_audit\", \"auth_events\", \"autostart\"). An omitted kind is on for\nthe first two (#461) and left as it is for the others, which older\nclients do not know.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "boolean"
@@ -9258,6 +10223,116 @@
                     "type": "string"
                 },
                 "tag": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_storage.AutostartCommand": {
+            "type": "object",
+            "properties": {
+                "command": {
+                    "type": "string"
+                },
+                "directive": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_storage.AutostartEntry": {
+            "type": "object",
+            "properties": {
+                "at_unix": {
+                    "type": "integer"
+                },
+                "commands": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.AutostartCommand"
+                    }
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "flags": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.AutostartFlag"
+                    }
+                },
+                "gid": {
+                    "type": "integer"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "line": {
+                    "type": "integer"
+                },
+                "mode": {
+                    "type": "integer"
+                },
+                "mtime_unix": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "other_files": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "path": {
+                    "type": "string"
+                },
+                "schedule": {
+                    "type": "string"
+                },
+                "scope": {
+                    "type": "string"
+                },
+                "seq": {
+                    "description": "Seq orders a host's entries as collected.",
+                    "type": "integer"
+                },
+                "size": {
+                    "type": "integer"
+                },
+                "trigger": {
+                    "type": "string"
+                },
+                "truncated": {
+                    "description": "Truncated: the collector cut the commands or left some out.",
+                    "type": "boolean"
+                },
+                "uid": {
+                    "description": "UID and GID are missing when the agent does not report owners.",
+                    "type": "integer"
+                },
+                "user": {
+                    "description": "User it runs as, empty for each user; for a sudoers rule, who may\nuse sudo.",
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_storage.AutostartFlag": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer"
+                },
+                "flag": {
+                    "type": "string"
+                },
+                "lines": {
+                    "description": "Lines of the file it was seen in, the first ones; Count is of all.",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "severity": {
                     "type": "string"
                 }
             }
@@ -10905,6 +11980,21 @@
                     "type": "string"
                 },
                 "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.readHostListsBody": {
+            "type": "object",
+            "properties": {
+                "host_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "section": {
+                    "description": "Section is packages, services or listeners.",
                     "type": "string"
                 }
             }

@@ -121,6 +121,8 @@ type Service struct {
 	upg     *AgentUpgrades
 	bulk    *BulkTasks
 	market  MarketplaceIndex
+	// comparing has a place for each comparison that may run.
+	comparing chan struct{}
 	// resumable and logs: see Deps.
 	resumable ResumableRunner
 	logs      HostLogSource
@@ -226,6 +228,10 @@ type Service struct {
 	ExportCommandHistory *Op[HistorySearchRequest, HistorySearchResult]
 	GetInventoryStatus   *Op[InventoryStatusRequest, InventoryStatusResult]
 
+	CompareHosts         *Op[CompareHostsRequest, Comparison]
+	ExportHostComparison *Op[CompareHostsRequest, Comparison]
+	ReadHostLists        *Op[ReadHostListsRequest, HostListsRead]
+
 	GetHostSSHAudit     *Op[HostSSHAuditRequest, HostSSHAudit]
 	ListHostSSHKeys     *Op[HostSSHKeysRequest, HostSSHKeys]
 	SearchSSHKeys       *Op[SSHKeySearchRequest, SSHKeySearchResult]
@@ -236,6 +242,10 @@ type Service struct {
 	SearchAuthEvents     *Op[AuthEventSearchRequest, AuthEventSearchResult]
 	ExportAuthEvents     *Op[AuthEventSearchRequest, AuthEventSearchResult]
 	RefreshAuthEvents    *Op[RefreshRequest, AuthEventsRefreshed]
+
+	GetHostAutostart     *Op[HostAutostartRequest, HostAutostart]
+	ListHostAutostart    *Op[AutostartListRequest, HostAutostartEntries]
+	RefreshHostAutostart *Op[RefreshRequest, AutostartRefreshed]
 
 	ListPlugins     *Op[PluginsRequest, PluginList]
 	PluginLogs      *Op[PluginLogsRequest, PluginLogs]
@@ -389,6 +399,7 @@ func New(d Deps) *Service {
 		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle,
 		enrollment: d.Enrollment, pki: d.PKI, agentHostAllowed: d.AgentHostAllowed,
 		settings: d.Settings, agentLinks: d.AgentLinks, now: time.Now,
+		comparing: make(chan struct{}, maxComparisons),
 	}
 	if s.bulk == nil {
 		s.bulk = NewBulkTasks(d.DB, d.Links)
