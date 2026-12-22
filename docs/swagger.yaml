@@ -242,6 +242,16 @@ definitions:
       version:
         type: string
     type: object
+  github_com_WangYihang_Platypus_internal_geoplace.Precision:
+    enum:
+    - city
+    - province
+    - country
+    type: string
+    x-enum-varnames:
+    - City
+    - Province
+    - Country
   github_com_WangYihang_Platypus_internal_hostaudit.Warning:
     properties:
       code:
@@ -1588,6 +1598,13 @@ definitions:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostaudit.Warning'
         type: array
     type: object
+  github_com_WangYihang_Platypus_internal_operations.HostCount:
+    properties:
+      hosts:
+        type: integer
+      online:
+        type: integer
+    type: object
   github_com_WangYihang_Platypus_internal_operations.HostEnvironmentResult:
     properties:
       collected_at_unix:
@@ -1696,6 +1713,51 @@ definitions:
         type: integer
       updated_by:
         type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.HostPlace:
+    properties:
+      city:
+        type: string
+      country:
+        type: string
+      country_code:
+        type: string
+      hosts:
+        type: integer
+      id:
+        description: ID is what ListHostsRequest.Place takes.
+        type: string
+      lat:
+        type: number
+      lon:
+        type: number
+      online:
+        type: integer
+      precision:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_geoplace.Precision'
+      province:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.HostPlacesResult:
+    properties:
+      database:
+        description: |-
+          Database is false when the server has no location database, and so
+          knows no places.
+        type: boolean
+      no_address:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostCount'
+        description: |-
+          NoAddress counts the hosts without a public address, Unknown those
+          whose address the database does not place.
+      places:
+        description: Places have the most hosts first.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostPlace'
+        type: array
+      unknown:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostCount'
     type: object
   github_com_WangYihang_Platypus_internal_operations.HostSSHAudit:
     properties:
@@ -6444,6 +6506,11 @@ paths:
         in: query
         name: agent
         type: string
+      - description: 'Keep the hosts at this place: an id of hosts/places, or no_address
+          or unknown'
+        in: query
+        name: place
+        type: string
       - description: Order by this column (default hostname)
         enum:
         - hostname
@@ -7866,6 +7933,44 @@ paths:
       security:
       - BearerAuth: []
       summary: List what a project's hosts can be filtered by
+      tags:
+      - hosts
+  /api/v1/projects/{pid}/hosts/places:
+    get:
+      description: |-
+        The places of the project's hosts by their public address, those with
+        the most hosts first, for a map. Hosts waiting for approval are left
+        out. A place comes from the ip2region database and is approximate:
+        precision says whether its city, province or only country is known, and
+        a host behind a proxy or VPN is at its exit. The hosts of a place are
+        listed by hosts?place=<id>. no_address counts the hosts without a
+        public address, unknown those with one the database does not place;
+        database is false when the server has no location database. Answers
+        304 when If-None-Match names the current ETag. Needs hosts:read.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostPlacesResult'
+        "304":
+          description: unchanged since the ETag in If-None-Match
+        "403":
+          description: missing hosts:read
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List where a project's hosts are
       tags:
       - hosts
   /api/v1/projects/{pid}/hosts/summary:

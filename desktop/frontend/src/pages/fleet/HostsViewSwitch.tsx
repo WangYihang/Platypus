@@ -7,9 +7,10 @@ import { projectHref } from "@/layout/nav";
 const VIEWS = [
     { value: "hosts", label: "List" },
     { value: "hosts/topology", label: "Topology" },
+    { value: "hosts/map", label: "Map" },
 ] as const;
 
-// HostsViewSwitch is the two ways to look at the hosts, each with its own
+// HostsViewSwitch is the three ways to look at the hosts, each with its own
 // address. The query goes along: it has the list's filters, for the way
 // back.
 export default function HostsViewSwitch({ value }: { value: (typeof VIEWS)[number]["value"] }) {

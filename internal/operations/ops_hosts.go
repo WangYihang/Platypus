@@ -89,8 +89,10 @@ type ListHostsRequest struct {
 	Platforms    []string `json:"-"`
 	MachineTypes []string `json:"-"`
 	Agent        string   `json:"-"`
-	Sort         string   `json:"-"`
-	Desc         bool     `json:"-"`
+	// Place keeps the hosts at a place of HostPlaces, by its id.
+	Place string `json:"-"`
+	Sort  string `json:"-"`
+	Desc  bool   `json:"-"`
 	// WithSecurity attaches each host's latest scan summary.
 	WithSecurity bool `json:"-"`
 }
@@ -228,6 +230,11 @@ func (s *Service) registerHosts() {
 		Action: authz.HostsRead,
 		Audit:  &AuditSpec{Category: storage.CategoryAgent, Action: "host.list", Reads: true},
 	}, s.hostFilters)
+	s.HostPlaces = define(s, Spec{
+		Name:   "host_places",
+		Action: authz.HostsRead,
+		Audit:  &AuditSpec{Category: storage.CategoryAgent, Action: "host.list", Reads: true},
+	}, s.hostPlaces)
 	s.GetHost = define(s, Spec{
 		Name:   "get_host",
 		Action: authz.HostsRead,
@@ -252,6 +259,11 @@ func (s *Service) listHosts(ctx context.Context, c *Call, req *ListHostsRequest)
 	}
 	if opts.NeedsUpgrade {
 		if opts.OldBuilds, err = s.oldBuilds(ctx, projects); err != nil {
+			return nil, err
+		}
+	}
+	if req.Place != "" {
+		if opts.IDs, err = s.hostsAt(ctx, opts, req.Place); err != nil {
 			return nil, err
 		}
 	}

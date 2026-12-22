@@ -27,6 +27,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/lionsoul2014/ip2region/binding/golang/xdb"
 
@@ -106,7 +107,12 @@ var (
 	dataDirMu sync.RWMutex
 	dataDir   string
 
-	cache = newLRU(1024)
+	// generation counts the reloads; see Generation.
+	generation atomic.Int64
+
+	// The host map looks up every host of a project at once; a cache
+	// that holds a large fleet makes the next time cheap.
+	cache = newLRU(8192)
 )
 
 // Filenames lists the xdb files, v4 first, as published in releases.
@@ -122,7 +128,12 @@ func SetDataDir(dir string) {
 	v4.reset()
 	v6.reset()
 	cache.clear()
+	generation.Add(1)
 }
+
+// Generation changes whenever lookups may answer differently than
+// before: when a database was installed.
+func Generation() int64 { return generation.Load() }
 
 // Available reports which datasets resolve to a file on disk.
 func Available() (haveV4, haveV6 bool) {
@@ -195,6 +206,20 @@ func fileExists(p string) bool {
 	return err == nil && !st.IsDir()
 }
 
+// Public is the address a host has on the internet, with its Info: the
+// first of the addresses known of it that is neither private nor loopback.
+// Callers give the ones its agent found out, IPv4 first, then the one its
+// link comes from. The web UI goes by the same rule (publicAddress in
+// desktop/frontend/src/lib/ipinfo.ts).
+func Public(addrs ...string) (addr string, info Info) {
+	for _, a := range addrs {
+		if i := Lookup(a); i.Version != 0 && !i.IsPrivate && !i.IsLoopback {
+			return a, i
+		}
+	}
+	return "", Info{}
+}
+
 // Lookup returns enrichment for an IP literal. host:port forms and
 // surrounding whitespace are tolerated. Results are LRU-cached so
 // repeated calls (e.g. listing the same sessions every poll) only
@@ -259,6 +284,12 @@ func lookupV6(ip string) (string, bool) { return v6.search(ip) }
 //	country|province|city|ISP|ISO code   now
 //	country|province|city|ISP            before
 //	country|area|province|city|ISP       until 2025; area is almost always 0
+//
+// A record tells its layout by itself: with a code at the end it is a
+// current one, unless the area is empty and the province is not. No
+// record of the pinned databases has a city without a province, which
+// that would misread (0 of 58,911 distinct regions for IPv4 and 0 of
+// 155,032 for IPv6).
 //
 // Missing values are "0" in the dataset and come back empty, as does the
 // whole of a reserved range.

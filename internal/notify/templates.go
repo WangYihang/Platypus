@@ -416,17 +416,11 @@ func hostPresenceSystem(h storage.HostPresence) string {
 	return base
 }
 
-// hostPresencePublicIP is the address h has on the internet: the one its
-// agent found out, IPv4 first, else the one its link comes from. A
-// private address is not one. The web UI goes by the same rule
-// (publicAddress in desktop/frontend/src/lib/ipinfo.ts).
+// hostPresencePublicIP is the address h has on the internet; see
+// ipinfo.Public.
 func hostPresencePublicIP(h storage.HostPresence) string {
-	for _, ip := range []string{h.PublicIPv4, h.PublicIPv6, h.PublicIP, h.EgressIP} {
-		if info := lookupIPInfo(ip); info.IP != "" && !info.IsPrivate && !info.IsLoopback {
-			return ip
-		}
-	}
-	return ""
+	addr, _ := ipinfo.Public(h.PublicIPv4, h.PublicIPv6, h.PublicIP, h.EgressIP)
+	return addr
 }
 
 func formatNotifyTime(t time.Time) string {

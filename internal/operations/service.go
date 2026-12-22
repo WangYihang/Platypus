@@ -147,6 +147,7 @@ type Service struct {
 	ListProjects  *Op[ListProjectsRequest, ListProjectsResult]
 	ListHosts     *Op[ListHostsRequest, ListHostsResult]
 	HostFilters   *Op[ProjectRequest, storage.HostFacets]
+	HostPlaces    *Op[ProjectRequest, HostPlacesResult]
 	HostsRevision *Op[HostsRevisionRequest, HostsRevisionResult]
 	GetHost       *Op[GetHostRequest, HostView]
 	ListProcesses *Op[ListProcessesRequest, ListProcessesResult]

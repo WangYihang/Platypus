@@ -288,6 +288,8 @@ export interface HostQuery {
     /** "outdated": what agent_upgrades/summary lists. */
     agent?: readonly string[];
     tag?: readonly string[];
+    /** The id of a HostPlace, "no_address" or "unknown". */
+    place?: string;
     sort?: string;
     desc?: boolean;
 }
@@ -321,6 +323,38 @@ function walkHosts(path: string, first: HostListPage): Promise<Host[]> {
         const p = await authJSON<HostListPage>(pagePath(path, { cursor }));
         return { items: p.hosts, next_cursor: p.next_cursor };
     });
+}
+
+export interface HostCount {
+    hosts: number;
+    online: number;
+}
+
+/** A place with hosts, as the location database names it. */
+export interface HostPlace extends HostCount {
+    id: string;
+    country: string;
+    country_code: string;
+    province?: string;
+    city?: string;
+    /** What is known of the place; its coordinates are of that. */
+    precision: "city" | "province" | "country";
+    lat: number;
+    lon: number;
+}
+
+export interface HostPlaces {
+    /** The places with the most hosts first. */
+    places: HostPlace[];
+    no_address: HostCount;
+    unknown: HostCount;
+    /** false: the server has no location database. */
+    database: boolean;
+}
+
+/** Where the project's hosts are, but those waiting for approval. */
+export function listHostPlaces(pid: string): Promise<HostPlaces> {
+    return authJSONRevalidated<HostPlaces>(`/api/v1/projects/${pid}/hosts/places`);
 }
 
 /** One value a host list can be filtered by. */

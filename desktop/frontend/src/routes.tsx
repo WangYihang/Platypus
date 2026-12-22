@@ -28,6 +28,7 @@ const InventoryShell = lazy(() => import("./pages/InventoryShell"));
 const InventorySearchPage = lazy(() => import("./pages/InventorySearchPage"));
 const HostComparePage = lazy(() => import("./pages/inventory/HostComparePage"));
 const HostsView = lazy(() => import("./pages/fleet/HostsView"));
+const MapPanel = lazy(() => import("./pages/fleet/MapPanel"));
 const TopologyPanel = lazy(() => import("./pages/fleet/TopologyPanel"));
 const ArchivedHostsPage = lazy(() => import("./pages/fleet/ArchivedHostsPage"));
 const HostViewRoute = lazy(() => import("./routes/HostViewRoute"));
@@ -198,6 +199,7 @@ export const routeTree: RouteObject[] = [
                                         ],
                                     },
                                     { path: "topology", element: withSuspense(<TopologyPanel />) },
+                                    { path: "map", element: withSuspense(<MapPanel />) },
                                     { path: "archived", element: withSuspense(<ArchivedHostsPage />) },
                                     {
                                         path: ":hostId",
