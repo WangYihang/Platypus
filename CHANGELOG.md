@@ -295,11 +295,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
-- (server) The location of an IP address reads the current ip2region
-  database again. Its fields had moved, so the province showed the city,
-  the city showed the ISP, and the ISP showed the country code, in the web
-  UI, the API and the notifications. Databases in the older layouts still
-  work. The API has the ISO code as `country_code`.
+- (server) IP locations are right again. With newer ip2region databases
+  every field was shown one place off: the city as the province, the ISP
+  as the city and the country code as the ISP, in the web UI, the API and
+  the host notifications. Databases in the older layouts still work, and
+  the API has the ISO code as `country_code`. Builds now take the
+  database from one pinned upstream commit and check its SHA-256, where
+  they took whatever upstream had that day.
 - (ui) A table's header now stays at the top of the page while its rows
   scroll. It hung below the top, with rows showing above it, on the views
   of a host and, by a few pixels, on every other page; in the file browser
