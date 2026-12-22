@@ -298,6 +298,9 @@ func (s *Service) RevokeEnrollmentToken(ctx context.Context, tokenID, actorUser,
 // and issues the cert itself from a CSR — CertPEM will be "" on that
 // path, which is fine.
 type RedeemResult struct {
+	// TokenID is the token that was used, "" if none was.
+	TokenID string
+
 	AgentID   string
 	ProjectID string
 	Outcome   string // "success" always on nil error; diagnostic string otherwise
@@ -335,6 +338,13 @@ type RedeemContext struct {
 	// attached, enrollment mints a leaf cert binding this key and
 	// returns it in CertPEM. Empty → no cert.
 	AgentPubKey []byte
+}
+
+// GiveBackToken returns the use of the token behind res: the server could
+// not enroll the agent, which has got nothing for it and tries again with
+// the same token.
+func (s *Service) GiveBackToken(ctx context.Context, res *RedeemResult) error {
+	return s.db.EnrollmentTokens().GiveBack(ctx, res.TokenID)
 }
 
 // RedeemEnrollmentToken verifies a PAT string, atomically consumes one use, mints
@@ -380,6 +390,7 @@ func (s *Service) RedeemEnrollmentToken(ctx context.Context, raw string, rctx Re
 	}
 
 	return &RedeemResult{
+		TokenID:     tok.TokenID,
 		AgentID:     agentID,
 		ProjectID:   tok.ProjectID,
 		Outcome:     "success",

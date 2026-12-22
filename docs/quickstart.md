@@ -54,15 +54,17 @@ config print` shows every effective setting.
 ## 3. Add hosts
 
 In the web UI, **Enroll agent** gives a one-line `curl … | sh` command.
+The host then waits under *Hosts* until you **Approve** it, unless you
+allowed it to skip that.
 Install links are single-use by default; raise **Max URL uses** and
 **Expires in** when generating the command to get a long-lived,
 reusable `curl … | sh` link for fleet bootstrap (each fetch still mints
 a fresh single-use enrollment token). The agent binaries it installs
 come from the same GitHub Release as the server (the container image has
 those for the common platforms in it): the server downloads the signed
-`agent-manifest.json` and each
-agent binary the first time it is asked for, verifies them against the
-release signing key baked into the server, and caches them under
+`agent-manifest.json` and each agent binary the first time it is asked
+for, verifies them against the release signing key baked into the server,
+and caches them under
 `./data/release-cache/<version>/`. Agents verify the manifest again
 with the same key before every self-upgrade.
 
@@ -118,7 +120,8 @@ The whole list, with TLS and network access, is in [hardening](hardening.md).
   data directory plus `ca.kek` decrypts every CA private key. A bare
   `platypus-server` keeps it in `./data/ca.kek` and warns about it
   (`ca_kek_in_data_dir`).
-- Back up `/var/lib/platypus` (or `./data`) and, separately, the KEK.
+- Back up `/var/lib/platypus` (or `./data`) while the server is stopped
+  and, separately, the KEK.
 - Behind a TLS-terminating proxy, see `--listen-plain` in the
   [configuration reference](configuration.md); for metrics and probes,
   [observability](observability.md).
