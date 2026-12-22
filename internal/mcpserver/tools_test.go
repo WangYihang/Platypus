@@ -58,7 +58,7 @@ func TestToolTable(t *testing.T) {
 		"get_host_network_security", "list_host_network_security", "refresh_host_network_security",
 		"compare_hosts", "read_host_lists",
 		"list_auth_events", "get_auth_events_summary", "search_auth_events", "refresh_auth_events",
-		"list_plugins", "plugin_updates",
+		"list_plugins", "plugin_updates", "host_metrics",
 		"list_alerts", "get_alert", "list_alert_rules",
 	} {
 		if !seen[want] {

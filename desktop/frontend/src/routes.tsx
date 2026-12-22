@@ -1,6 +1,5 @@
 import { ReactNode, Suspense, lazy } from "react";
 import {
-    Navigate,
     RouteObject,
     createBrowserRouter,
     useRouteError,
@@ -9,7 +8,7 @@ import {
 import { font, palette } from "./layout/theme";
 import RequireAuth from "./layout/RequireAuth";
 import ProjectShell from "./layout/ProjectShell";
-import Redirect from "./layout/Redirect";
+import Redirect, { Goto } from "./layout/Redirect";
 import { DEFAULT_HOST_VIEW, MOVED_PAGES } from "./layout/nav";
 import StateView from "@/components/StateView";
 import { Button } from "@/components/ui/button";
@@ -262,7 +261,7 @@ export const routeTree: RouteObject[] = [
                 ],
             },
             // Catch-all → projects landing.
-            { path: "*", element: <Navigate to="/projects" replace /> },
+            { path: "*", element: <Goto to="/projects" /> },
         ],
     },
 ];

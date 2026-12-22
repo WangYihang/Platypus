@@ -85,8 +85,7 @@ export async function updateRBACRole(
 }
 
 export async function deleteRBACRole(slug: string): Promise<void> {
-    const r = await authFetch(`/api/v1/admin/roles/${encodeURIComponent(slug)}`, {
+    await authFetch(`/api/v1/admin/roles/${encodeURIComponent(slug)}`, {
         method: "DELETE",
     });
-    if (!r.ok && r.status !== 404) throw new Error(`${r.status}: ${await r.text()}`);
 }

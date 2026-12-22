@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -35,16 +36,16 @@ func (s *Service) resolveHost(ctx context.Context, c *Call, t *HostTarget, proje
 	case t.Host != "":
 		return s.hostByName(ctx, c, t.Host, project)
 	}
-	return nil, Errorf(KindInvalidArgument, "host required")
+	return nil, Errorf(apierror.CodeInvalidArgument, "host required")
 }
 
 func (s *Service) hostByID(ctx context.Context, id, project string) (*storage.Host, error) {
 	h, err := s.db.Hosts().GetByID(ctx, id)
 	if errors.Is(err, storage.ErrNotFound) || (err == nil && project != "" && h.ProjectID != project) {
-		return nil, Errorf(KindNotFound, "host not found")
+		return nil, Errorf(apierror.CodeNotFound, "host not found")
 	}
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "lookup host", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "lookup host", Err: err}
 	}
 	return h, nil
 }
@@ -54,10 +55,10 @@ func (s *Service) hostByID(ctx context.Context, id, project string) (*storage.Ho
 func (s *Service) transferByID(ctx context.Context, id string) (*storage.FileTransfer, error) {
 	ft, err := s.db.FileTransfers().Get(ctx, id)
 	if errors.Is(err, storage.ErrNotFound) {
-		return nil, Errorf(KindNotFound, "transfer not found")
+		return nil, Errorf(apierror.CodeNotFound, "transfer not found")
 	}
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "transfer lookup", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "transfer lookup", Err: err}
 	}
 	return ft, nil
 }
@@ -70,12 +71,12 @@ func (s *Service) hostByAgentID(ctx context.Context, c *Call, agentID string) (*
 	h, err := s.db.Hosts().GetByAgentID(ctx, agentID)
 	if errors.Is(err, storage.ErrNotFound) {
 		if c.Caller.IsGlobalAdmin() {
-			return nil, Errorf(KindNotFound, "agent not found")
+			return nil, Errorf(apierror.CodeNotFound, "agent not found")
 		}
-		return nil, Errorf(KindForbidden, "agent not in project")
+		return nil, Errorf(apierror.CodeForbidden, "agent not in project")
 	}
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "agent lookup", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "agent lookup", Err: err}
 	}
 	return h, nil
 }
@@ -96,7 +97,7 @@ func (s *Service) hostByName(ctx context.Context, c *Call, ref, project string) 
 	if h, err := s.db.Hosts().GetByID(ctx, ref); err == nil && h.ArchivedAt == nil && slices.Contains(projects, h.ProjectID) {
 		return h, nil
 	} else if err != nil && !errors.Is(err, storage.ErrNotFound) {
-		return nil, &Error{Kind: KindInternal, Msg: "lookup host", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "lookup host", Err: err}
 	}
 	matches, err := s.hostsNamed(ctx, ref, projects)
 	if err != nil {
@@ -104,7 +105,7 @@ func (s *Service) hostByName(ctx context.Context, c *Call, ref, project string) 
 	}
 	switch len(matches) {
 	case 0:
-		return nil, Errorf(KindNotFound, "no host with id or hostname %q", ref)
+		return nil, Errorf(apierror.CodeNotFound, "no host with id or hostname %q", ref)
 	case 1:
 		return matches[0], nil
 	}
@@ -118,7 +119,7 @@ func (s *Service) hostsNamed(ctx context.Context, ref string, projects []string)
 	for _, pid := range projects {
 		hosts, err := s.db.Hosts().ListByProject(ctx, pid)
 		if err != nil {
-			return nil, &Error{Kind: KindInternal, Msg: "list hosts", Err: err}
+			return nil, &Error{Kind: apierror.CodeInternal, Msg: "list hosts", Err: err}
 		}
 		for _, h := range hosts {
 			if namedAs(h, ref) {
@@ -151,7 +152,7 @@ func ambiguous(ref string, matches []*storage.Host) error {
 		b.WriteString(h.ProjectID)
 		b.WriteString(")")
 	}
-	return Errorf(KindInvalidArgument, "%s", b.String())
+	return Errorf(apierror.CodeInvalidArgument, "%s", b.String())
 }
 
 // Object kinds Scope.Object can name. They are also the words of the
@@ -267,7 +268,7 @@ func (s *Service) enrollmentObjectByID(ctx context.Context, ref *ObjectRef) (str
 		}
 		return p.ProjectID, p, nil
 	}
-	return "", nil, Errorf(KindInternal, "unknown object kind %q", ref.Kind)
+	return "", nil, Errorf(apierror.CodeInternal, "unknown object kind %q", ref.Kind)
 }
 
 // personalByID looks up a personal object and returns its owner.
@@ -286,23 +287,23 @@ func (s *Service) personalByID(ctx context.Context, ref *ObjectRef) (string, any
 		}
 		return t.UserID, t, nil
 	}
-	return "", nil, Errorf(KindInternal, "unknown personal object kind %q", ref.Kind)
+	return "", nil, Errorf(apierror.CodeInternal, "unknown personal object kind %q", ref.Kind)
 }
 
 // lookupError is the error of a failed object lookup: "<kind> not
 // found" for a missing row, msg for anything else.
 func lookupError(err error, kind, msg string) error {
 	if errors.Is(err, storage.ErrNotFound) {
-		return Errorf(KindNotFound, "%s not found", kind)
+		return Errorf(apierror.CodeNotFound, "%s not found", kind)
 	}
-	return &Error{Kind: KindInternal, Msg: msg, Err: err}
+	return &Error{Kind: apierror.CodeInternal, Msg: msg, Err: err}
 }
 
 // ObjectMissing reports whether err says the object of kind the
 // request named does not exist (or is in another project), as opposed
 // to, say, the project.
 func ObjectMissing(err error, kind string) bool {
-	return KindOf(err) == KindNotFound && err.Error() == kind+" not found"
+	return KindOf(err) == apierror.CodeNotFound && err.Error() == kind+" not found"
 }
 
 // resolveGrants turns g into the permissions the caller must hold and
@@ -335,7 +336,7 @@ func (s *Service) projectGrants(ctx context.Context, perms []string, g *GrantRef
 	if g.EditedRole != "" {
 		ids, err := s.db.Projects().IDsUsingRole(ctx, g.EditedRole)
 		if err != nil {
-			return nil, &Error{Kind: KindInternal, Msg: "role lookup", Err: err}
+			return nil, &Error{Kind: apierror.CodeInternal, Msg: "role lookup", Err: err}
 		}
 		for _, pid := range ids {
 			out[pid] = perms
@@ -344,7 +345,7 @@ func (s *Service) projectGrants(ctx context.Context, perms []string, g *GrantRef
 	if g.UserProjects != "" {
 		roles, err := s.db.Projects().RolesOfUser(ctx, g.UserProjects)
 		if err != nil {
-			return nil, &Error{Kind: KindInternal, Msg: "member lookup", Err: err}
+			return nil, &Error{Kind: apierror.CodeInternal, Msg: "member lookup", Err: err}
 		}
 		for pid, role := range roles {
 			if out[pid], err = s.rolePermissions(ctx, string(role)); err != nil {
@@ -365,7 +366,7 @@ func (s *Service) rolePermissions(ctx context.Context, roles ...string) ([]strin
 			continue
 		}
 		if err != nil {
-			return nil, &Error{Kind: KindInternal, Msg: "role lookup", Err: err}
+			return nil, &Error{Kind: apierror.CodeInternal, Msg: "role lookup", Err: err}
 		}
 		out = append(out, r.Permissions...)
 	}
@@ -388,13 +389,13 @@ func (s *Service) assignableRole(ctx context.Context, name string, project bool)
 	r, err := s.db.Roles().Get(ctx, roleSlug(name))
 	switch {
 	case errors.Is(err, storage.ErrNotFound):
-		return "", Errorf(KindInvalidArgument, "invalid role")
+		return "", Errorf(apierror.CodeInvalidArgument, "invalid role")
 	case err != nil:
-		return "", &Error{Kind: KindInternal, Msg: "role lookup", Err: err}
+		return "", &Error{Kind: apierror.CodeInternal, Msg: "role lookup", Err: err}
 	case project && !r.IsProject:
-		return "", Errorf(KindInvalidArgument, "role %s cannot be given in a project", r.Slug)
+		return "", Errorf(apierror.CodeInvalidArgument, "role %s cannot be given in a project", r.Slug)
 	case !project && !r.IsGlobal:
-		return "", Errorf(KindInvalidArgument, "role %s cannot be a global role", r.Slug)
+		return "", Errorf(apierror.CodeInvalidArgument, "role %s cannot be a global role", r.Slug)
 	}
 	return user.Role(r.Slug), nil
 }
@@ -410,7 +411,7 @@ func (s *Service) grantRoles(ctx context.Context, projectID string, g *GrantRef)
 		case err == nil:
 			roles = append(roles, string(u.Role))
 		case !errors.Is(err, storage.ErrNotFound):
-			return nil, &Error{Kind: KindInternal, Msg: "user lookup", Err: err}
+			return nil, &Error{Kind: apierror.CodeInternal, Msg: "user lookup", Err: err}
 		}
 	}
 	if g.MemberRole != "" && projectID != "" {
@@ -419,7 +420,7 @@ func (s *Service) grantRoles(ctx context.Context, projectID string, g *GrantRef)
 		case err == nil:
 			roles = append(roles, string(r))
 		case !errors.Is(err, storage.ErrNotFound):
-			return nil, &Error{Kind: KindInternal, Msg: "member lookup", Err: err}
+			return nil, &Error{Kind: apierror.CodeInternal, Msg: "member lookup", Err: err}
 		}
 	}
 	return slices.DeleteFunc(roles, func(r string) bool { return r == "" }), nil

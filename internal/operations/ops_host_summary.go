@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -36,7 +37,7 @@ func (s *Service) hostSummary(ctx context.Context, _ *Call, req *ProjectRequest)
 		Names:       hostSummaryNames,
 	})
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "count hosts", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "count hosts", Err: err}
 	}
 	return &HostSummary{HostSummary: *sum, RecentlyOfflineDays: HostRecentlyOfflineDays}, nil
 }

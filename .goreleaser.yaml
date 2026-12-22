@@ -16,6 +16,7 @@
 #   platypus-cli_<os>_<arch>[.exe]      same matrix
 #   platypus-agent_<os>_<arch>[.exe]    every platform the agent supports
 #   ip2region_v4.xdb, ip2region_v6.xdb  geo databases the server downloads
+#   sbom.cdx.json                       bill of materials (scripts/sbom.sh)
 #   checksums.txt(.sig)                 sha256 of all of the above, signed
 #   agent-manifest.json(.sig)           signed agent manifest the server serves
 #   release-signing.pub, install.sh
@@ -33,10 +34,13 @@ env:
 
 before:
   hooks:
-    # The web UI bundle the server embeds (internal/webui/dist/), and the
-    # ip2region v4 + v6 databases published next to the binaries.
+    # The web UI bundle the server embeds (internal/webui/dist/), and what
+    # is published next to the binaries: the ip2region databases and the
+    # bill of materials.
     - scripts/task build -- ts
-    - scripts/task data -- v6
+    # Not over the placeholders of an offline snapshot (scripts/release.sh).
+    - sh -c '[ -n "$GEO_PLACEHOLDERS" ] || scripts/task data -- v6'
+    - scripts/sbom.sh build/release/sbom.cdx.json
 
 builds:
   - id: platypus-server
@@ -179,6 +183,7 @@ checksum:
   extra_files:
     - glob: internal/ipinfo/data/ip2region_v4.xdb
     - glob: internal/ipinfo/data/ip2region_v6.xdb
+    - glob: build/release/sbom.cdx.json
 
 # Signs checksums.txt and writes + signs agent-manifest.json.
 signs:
@@ -206,6 +211,7 @@ release:
     - glob: dist/agent-manifest.json.sig
     - glob: internal/ipinfo/data/ip2region_v4.xdb
     - glob: internal/ipinfo/data/ip2region_v6.xdb
+    - glob: build/release/sbom.cdx.json
     - glob: scripts/release-signing.pub
     - glob: scripts/install.sh
 

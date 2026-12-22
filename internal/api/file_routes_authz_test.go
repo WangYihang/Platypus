@@ -105,8 +105,10 @@ func TestFileRoutes_DenialsMatchMiddleware(t *testing.T) {
 		status                  int
 		body                    string
 	}{
-		{"viewer stats", "viewer", http.MethodGet, own("/fs/stat?path=/x"), 200, ""},
-		{"viewer lists", "viewer", http.MethodGet, own("/fs/list?path=/"), 200, ""},
+		{"viewer stats", "viewer", http.MethodGet, own("/fs/stat?path=/x"), 403, `{"error":"insufficient project role"}`},
+		{"viewer lists", "viewer", http.MethodGet, own("/fs/list?path=/"), 403, `{"error":"insufficient project role"}`},
+		{"operator stats", "operator", http.MethodGet, own("/fs/stat?path=/x"), 200, ""},
+		{"operator lists", "operator", http.MethodGet, own("/fs/list?path=/"), 200, ""},
 		{"viewer deletes", "viewer", http.MethodDelete, own("/fs/remove?path=/x"), 403, `{"error":"insufficient project role"}`},
 		{"viewer chmods", "viewer", http.MethodPatch, own("/fs/mode?path=/x&mode=420"), 403, `{"error":"insufficient project role"}`},
 		{"operator deletes", "operator", http.MethodDelete, own("/fs/remove?path=/x"), 200, ""},
@@ -116,10 +118,11 @@ func TestFileRoutes_DenialsMatchMiddleware(t *testing.T) {
 		{"global admin, unknown agent", "global-admin", http.MethodGet, e.agentURL(pid, "ghost", "/fs/stat?path=/x"), 404, `{"error":"agent not found"}`},
 		{"global admin, unknown project", "global-admin", http.MethodGet, e.agentURL("nope", e.fixture.AgentID, "/fs/stat?path=/x"), 404, `{"error":"project not found"}`},
 		{"operator, bad mode after authz", "operator", http.MethodPatch, own("/fs/mode?path=/x&mode=rw"), 400, "mode must be numeric"},
+		{"operator, setuid", "operator", http.MethodPatch, own("/fs/mode?path=/x&mode=2541"), 400, "mode 4755 (octal) has bits beyond 777; setuid, setgid and sticky cannot be set"},
 	}
 	for _, tc := range cases {
 		status, body := e.call(t, tc.role, tc.method, tc.url)
-		if status != tc.status || (tc.body != "" && body != tc.body) {
+		if status != tc.status || (tc.body != "" && !isAnswer(status, body, tc.body)) {
 			t.Errorf("%s: %d %s, want %d %s", tc.name, status, body, tc.status, tc.body)
 		}
 	}
@@ -208,7 +211,8 @@ func TestTransferRoutes_DenialsMatchMiddleware(t *testing.T) {
 		status             int
 		body               string
 	}{
-		{"viewer", http.MethodGet, proj + "/transfers", 200, ""},
+		{"viewer", http.MethodGet, proj + "/transfers", 403, `{"error":"insufficient project role"}`},
+		{"operator", http.MethodGet, proj + "/transfers", 200, ""},
 		{"viewer", http.MethodPost, proj + "/transfers/ft-1/cancel", 403, `{"error":"insufficient project role"}`},
 		{"operator", http.MethodGet, "/api/v1/transfers", 403, `{"error":"insufficient role"}`},
 		{"global-admin", http.MethodGet, "/api/v1/transfers", 200, ""},
@@ -217,7 +221,7 @@ func TestTransferRoutes_DenialsMatchMiddleware(t *testing.T) {
 	}
 	for _, tc := range cases {
 		status, body := do(tc.role, tc.method, tc.path)
-		if status != tc.status || (tc.body != "" && body != tc.body) {
+		if status != tc.status || (tc.body != "" && !isAnswer(status, body, tc.body)) {
 			t.Errorf("%s %s %s: %d %s, want %d %s", tc.role, tc.method, tc.path, status, body, tc.status, tc.body)
 		}
 	}
@@ -295,8 +299,12 @@ func TestFileStreamRoutes_DenialsMatchMiddleware(t *testing.T) {
 		status                     int
 		want                       string
 	}{
-		{"viewer", http.MethodGet, "/fs/read?path=/x", "", 200, "data"},
-		{"viewer", http.MethodPost, "/fs/preview-token", `{"path":"/x"}`, 200, ""},
+		{"viewer", http.MethodGet, "/fs/read?path=/x", "", 403, denied},
+		{"viewer", http.MethodPost, "/fs/scan", `{"paths":["/"]}`, 403, denied},
+		{"viewer", http.MethodPost, "/fs/archive", `{"paths":["/"]}`, 403, denied},
+		{"viewer", http.MethodPost, "/fs/preview-token", `{"path":"/x"}`, 403, denied},
+		{"operator", http.MethodGet, "/fs/read?path=/x", "", 200, "data"},
+		{"operator", http.MethodPost, "/fs/preview-token", `{"path":"/x"}`, 200, ""},
 		{"viewer", http.MethodPut, "/fs/upload?path=/x", "data", 403, denied},
 		{"non-member", http.MethodGet, "/fs/read?path=/x", "", 403, denied},
 		{"non-member", http.MethodPost, "/fs/scan", `{"paths":["/"]}`, 403, denied},
@@ -306,7 +314,7 @@ func TestFileStreamRoutes_DenialsMatchMiddleware(t *testing.T) {
 	}
 	for _, tc := range cases {
 		status, body := do(tc.role, tc.method, tc.suffix, tc.body)
-		if status != tc.status || (tc.want != "" && body != tc.want) {
+		if status != tc.status || (tc.want != "" && !isAnswer(status, body, tc.want)) {
 			t.Errorf("%s %s %s: %d %s, want %d %s", tc.role, tc.method, tc.suffix, status, body, tc.status, tc.want)
 		}
 	}

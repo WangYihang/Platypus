@@ -127,8 +127,18 @@ export default function AdminSettings() {
 
     // Seeded, not derived: the operator edits these, so they have to
     // be written once per arrival rather than recomputed each render.
-    useOnValueChange(settingsQuery.data, (rows) => {
-        if (rows) setDraft(Object.fromEntries(rows.map((d) => [d.key, formValueFor(d)])));
+    // What is typed and not saved yet stays.
+    useOnValueChange(settingsQuery.data, (rows, before) => {
+        if (!rows) return;
+        const was = new Map(before?.map((d) => [d.key, formValueFor(d)]));
+        setDraft((typed) =>
+            Object.fromEntries(
+                rows.map((d) => {
+                    const edited = d.key in typed && typed[d.key] !== was.get(d.key);
+                    return [d.key, edited ? typed[d.key] : formValueFor(d)];
+                }),
+            ),
+        );
     });
 
     const refresh = useCallback(async () => {
@@ -187,6 +197,7 @@ export default function AdminSettings() {
     async function handleReset(d: SettingDescriptor) {
         try {
             await resetSetting(d.key);
+            setDraft((prev) => ({ ...prev, [d.key]: formValueFor(d) }));
             toast.success(`Reset ${d.label}`);
             await refresh();
         } catch (e) {

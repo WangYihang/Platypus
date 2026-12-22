@@ -23,6 +23,11 @@ func TestMimeFromEntry(t *testing.T) {
 		// Symlinks (unresolved) reported as inode/symlink.
 		{"symlink", "link", uint32(os.ModeSymlink | 0o777), "/etc/hosts", "inode/symlink"},
 
+		// The same from sys-files-read, which sends st_mode.
+		{"st_mode dir", "foo.png", 0o040755, "", "inode/directory"},
+		{"st_mode symlink", "foo.png", 0o120777, "", "inode/symlink"},
+		{"st_mode file", "foo.png", 0o100644, "", "image/png"},
+
 		// Common image types.
 		{"png", "logo.png", 0o644, "", "image/png"},
 		{"jpeg", "photo.jpg", 0o644, "", "image/jpeg"},

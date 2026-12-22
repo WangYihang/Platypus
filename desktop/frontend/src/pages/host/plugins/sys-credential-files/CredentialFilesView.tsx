@@ -13,7 +13,7 @@ import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
 import { type TableState, useTableState } from "@/lib/useTableState";
 
-import { formatMode, formatModeOctal } from "../../files/paths";
+import { formatModeDetail } from "../../files/paths";
 import type { PluginUIProps } from "../registry";
 import AuditFindings, { AuditCoverage } from "../shared/AuditFindings";
 import AuditHead from "../shared/AuditHead";
@@ -126,7 +126,7 @@ function Details({ file: f }: { file: CredentialFile }) {
                 { label: "Owner", value: f.uid === undefined ? ownerOf(f) : `${ownerOf(f)} (${f.uid}:${f.gid ?? "?"})` },
                 {
                     label: "Mode",
-                    value: <span className="font-mono">{`${formatMode(f.mode, false, false)} (${formatModeOctal(f.mode)})`}</span>,
+                    value: <span className="font-mono">{formatModeDetail({ mode: f.mode, isDir: false, isSymlink: false })}</span>,
                 },
                 { label: "Others kept out by", value: closedBy(f) },
                 { label: "Changed", value: new Date(f.mtime_unix * 1000).toLocaleString() },

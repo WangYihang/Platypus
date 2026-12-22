@@ -7,6 +7,16 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Breaking changes
 
+- (server) **Reading files on hosts now needs the role operator** (#570). The
+  upgrade takes `files:read` from the built-in viewer role, so a viewer no
+  longer lists, previews or downloads files, or sees transfers: not in the
+  web UI, the API or MCP, and not with a token. Host details, alerts and
+  reports stay. Roles you made and tokens are not changed: a custom role
+  that names `files:read` still gives it, and a token that names it works
+  only as far as its owner's role allows. To undo it, give `files:read`
+  back to viewer under *Admin → Access control*. See
+  [reading files](docs/permissions.md#reading-files).
+
 - (agent) One agent per data directory. Two agents with one identity cut
   each other's link for ever, so terminals closed a few seconds after
   opening. **A second agent started with the same data directory now exits
@@ -16,6 +26,30 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   to move it to another server. An agent whose certificate expired can
   still be recovered with an install command alone. See
   [one agent per data directory](docs/agent-link.md#one-agent-per-data-directory).
+
+- (api) Every error of the REST API is now JSON of one shape,
+  `{"error": "text for people", "code": "stable_code"}` (#547); some
+  codes add fields. Read `code`: the text may change. The [guide](docs/api.md)
+  lists the codes and says what stays stable. What changes for a script:
+  - The file, transfer, command and bulk routes answered errors as plain
+    text, and a few 404s had no body.
+  - A feature that this server is not set up for is always 503 with the
+    code `not_configured`; some routes said 501. Do not retry it, though
+    many HTTP libraries retry every 503.
+  - An error that the plugin manager of an agent reports is 502, not
+    500. 424 is gone: a marketplace entry without a publisher key is 502,
+    a system bundle without one 503. A manifest that is too large to
+    inspect is 413, not 400.
+  - The text of a 500 no longer says what failed inside the server; its
+    log does.
+  - Changing a user that does not exist is 404 also when the request
+    changes nothing (was 500).
+  - A 429 says in `Retry-After` how many seconds to wait.
+  - A browser tab opened before the upgrade may show the JSON of a failed
+    upload, download or cancel until it is reloaded.
+  - The `events` of one enrollment token and of one install link (#546)
+    have names like all other answers: `client_ip`, not `ClientIP`. Those of
+    a token are activity entries as in the activity list.
 
 - (ui) The host list is one table (#530); the card view and its
   preference are gone. It searches, filters (status, tags, OS, agent
@@ -289,8 +323,70 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   Compose guides say to bind `--replica-listen` to a private
   interface.
 
+### Added
+
+- (terminal) `sz` and `rz` (package `lrzsz` on the host) move files between
+  a host and the browser from the web terminal (#488). `sz` needs the
+  permission `files:read`, `rz` needs `files:write`. Each file shows in
+  *Transfers* and in the activity log; a recording keeps its name and size,
+  not its content. Files must be smaller than 4 GiB. It does not work on
+  Windows hosts, nor inside `tmux` or `screen`. See
+  [sending files with rz and sz](docs/terminal.md#sending-files-with-rz-and-sz).
+
+### Changed
+
+- (ui) A refresh button in the top bar, on every page: it loads all that
+  the page shows again, says how old it is, and keeps filters, scroll
+  position, selection, unsaved input and terminals. On *Inventory* it
+  repeats the search, which is audited. It replaces the refresh buttons
+  of the lists, the overview, the host's menu, its live views and its
+  file browser (F5 still works there). The marketplace's button, which
+  fetches the index from its source, is now called **Sync index**. See
+  [refreshing a page](docs/hosts.md#refreshing-a-page).
+
 ### Fixed
 
+- (files) A download that is cut off because its server restarts for an
+  upgrade now says so in *Transfers*, as an upload does (#488).
+
+- (server) A start no longer deletes `cert.pem` and `key.pem` that you put in
+  the data directory. Before, they were removed and replaced by the server's
+  own certificate unless they also named `localhost`, `127.0.0.1` and `::1`,
+  which no public CA does. **If you installed your own certificate, check that
+  the server still uses it (`ingress_tls_cert_fingerprint` in the log); if
+  not, put both files back from your copy, or have the certificate issued
+  again.** Renewed files are now used within a minute, without a restart
+  (#558).
+
+- (server) The server renews its own TLS certificate, which lasts 30 days, 10
+  days before its end. Before, it expired, and agents could not reconnect.
+  Browsers ask to accept the new one; agents notice nothing (#558).
+
+- (server) The server also renews its mesh certificate while it runs. Before,
+  a server that ran for more than 30 days without a restart could not make new
+  mesh links; restarting it helped (#558).
+
+- (release) `task release:snapshot` works when the geo databases cannot be
+  downloaded (#558).
+
+- (agent) The output of commands on Windows hosts whose code page is not
+  UTF-8 is readable (#492).
+
+- (recordings) Terminal recordings keep characters that arrive in two parts
+  (#492).
+
+- (hosts) A host is offline as soon as its agent's last link closes, not
+  up to a minute later, and everything says so at once: the host's page,
+  whose badge read *Online* beside a banner saying *Offline*, the host
+  list and its filters, the overview, the topology, REST and MCP.
+  `online` has this meaning in every answer. Notifications, webhooks and
+  the offline alert keep their timing. See
+  [online or offline](docs/agent-link.md#online-or-offline).
+
+- (ui) A click right after opening *Activity*, *Alerts*, *Settings* or
+  another page that forwards to its first tab is no longer lost: when the
+  forwarding came late, on a slow computer, it took you back to the page
+  you had just left.
 - (terminal) A terminal that loses its host says why in a message, instead
   of its tab just vanishing: the connection was lost (close code 4003,
   `link_lost`), or the agent connected again and replaced it (4002,
@@ -495,11 +591,186 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (inventory) Network security: what can be reached on a Linux host, what
+  filters it, who answers its DNS questions, and its TLS certificates
+  (#477). You see which services other hosts may reach although they often
+  have no login, whether the firewall closes the rest over IPv4 and IPv6, and
+  which certificates are about to expire, without a scan of the network. The
+  new inventory kind `network_security` is collected on connect,
+  on schedule and on demand; the policy's `collect.network_security`
+  switches the automatic collection (on by default, and left as it is by a
+  client that does not send it). **The host looks nothing up and connects to
+  nothing.** Of a file with a certificate only the first certificate leaves
+  the host, never a private key; the server keeps its subject, names, issuer,
+  validity, key type and signature. Findings
+  ([rules](docs/host-inventory.md#network-security)) appear in the Security
+  findings as `network_security.<rule>`, and new ones of high severity open
+  alerts under the rule *New security finding*. The host page has a
+  **Network security** view under *Security & network*. Routes:
+  `GET /api/v1/projects/:pid/hosts/:hid/network-security`, `GET .../items`
+  (`inventory:read`, paged) and `POST .../refresh` (`inventory:refresh`). MCP
+  tools: `get_host_network_security`, `list_host_network_security`, and
+  `refresh_host_network_security` with `--mcp-allow-actions`. Activity:
+  `inventory.network_security.view`, `.list`, `.refresh`. Migration 000085.
+  **The collector `com.platypus.sys-net-security-linux` becomes a mandatory
+  system plugin**, installed on every Linux host without a confirmation. Its
+  signed bundle is not in the server yet; until then the view says that the
+  plugin is missing. Its only capability is `fs.read`:
+  - sockets and the programs that have them: `/proc/net/tcp`,
+    `/proc/net/tcp6`, `/proc/net/udp`, `/proc/net/udp6`,
+    `/proc/net/if_inet6`, `/pro?`, `/proc/*/fd`, `/proc/*/fd/*`,
+    `/proc/*/status`, `/proc/*/cgroup`, `/etc/passwd` (user names);
+  - the resolver: `/etc/resolv.conf`, `/run/systemd/resolve/resolv.conf`,
+    `/run/systemd/resolve/stub-resolv.conf`,
+    `/run/NetworkManager/resolv.conf`,
+    `/run/NetworkManager/no-stub-resolv.conf`,
+    `/run/resolvconf/resolv.conf`, `/run/netconfig/resolv.conf`,
+    `/etc/systemd/resolved.conf`, `/etc/systemd/resolved.conf.d`;
+  - certificates: `/etc/?sl`, `/etc/ssl/*.pem`, `/etc/ssl/*.crt`,
+    `/etc/ssl/*.cer`, `/etc/ssl/cert?`, `/etc/ssl/certs/*.pem`,
+    `/etc/ssl/certs/*.crt`, `/etc/ssl/certs/*.cer`, `/etc/pki/tls/cert?`,
+    `/etc/pki/tls/certs/*.pem`, `/etc/pki/tls/certs/*.crt`,
+    `/etc/pki/tls/certs/*.cer`, `/etc/nginx/ss?`, `/etc/nginx/ssl/*.pem`,
+    `/etc/nginx/ssl/*.crt`, `/etc/nginx/ssl/*.cer`, `/etc/nginx/cert?`,
+    `/etc/nginx/certs/*.pem`, `/etc/nginx/certs/*.crt`,
+    `/etc/nginx/certs/*.cer`, `/etc/apache2/ss?`,
+    `/etc/apache2/ssl/*.pem`, `/etc/apache2/ssl/*.crt`,
+    `/etc/apache2/ssl/*.cer`, `/etc/httpd/ss?`, `/etc/httpd/ssl/*.pem`,
+    `/etc/httpd/ssl/*.crt`, `/etc/httpd/ssl/*.cer`, `/etc/haproxy/cert?`,
+    `/etc/haproxy/certs/*.pem`, `/etc/haproxy/certs/*.crt`,
+    `/etc/haproxy/certs/*.cer`, `/etc/kubernetes/pk?`,
+    `/etc/kubernetes/pki/*.crt`, `/etc/kubernetes/pki/etc?`,
+    `/etc/kubernetes/pki/etcd/*.crt`, `/etc/letsencrypt/liv?`,
+    `/etc/letsencrypt/archive/*/cert*.pem`.
+
+  A `?` at the end stands for that directory without what is below it. A
+  `.pem` file may hold a private key as well, so this scope would allow
+  reading one; the collector does not report it.
+- (plugins) `sys-firewall-linux` 1.0.3 has a second method, `firewall_state`:
+  per address family, whether what no rule allows is dropped on its way in.
+  It runs the commands it ran before. Its signed bundle is not in the server
+  yet, which has 1.0.2; until then the state of the firewall is not known.
+  (#477)
+- (inventory) Credential files: who can get at the files that tools keep
+  credentials in, on a Linux host (#478). You see which keys, tokens and
+  passwords other users of a host could read or replace, and can close them
+  before someone does. The new inventory kind
+  `credential_files` stores path, kind, owner, mode, size and age of cloud,
+  cluster, registry, Git, database, GPG, mail, TLS and VPN credentials and
+  `.env` files on connect, on schedule and on demand; the policy's
+  `collect.credential_files` switches the automatic collection (on by
+  default, and left as it is by a client that does not send it). **No
+  credential file is opened**: nothing of the content is collected, not
+  even a hash. Findings ([rules](docs/host-inventory.md#credential-files))
+  appear in the Security findings as `credential_files.<rule>`. The host
+  page has a **Credential files** view under *Security & network*. Routes:
+  `GET /api/v1/projects/:pid/hosts/:hid/credential-files`, `GET .../files`
+  (`inventory:read`, paged) and `POST .../refresh` (`inventory:refresh`).
+  MCP tools: `get_host_credential_files`, `list_host_credential_files`, and
+  `refresh_host_credential_files` with `--mcp-allow-actions`. Activity:
+  `inventory.credential_files.view`, `.list`, `.refresh`. New ones of high severity open alerts
+  under the rule *New security finding*. Migration 000085.
+  **The collector `com.platypus.sys-credential-files-linux` becomes a
+  mandatory system plugin**, installed on every Linux host without a
+  confirmation. Its signed bundle is not in the server yet; until then the
+  view says that the plugin is missing. Its only capability is `fs.read`:
+  - `/etc/passwd`, the only file it opens;
+  - names and modes in `/home`, `/root`, `/srv`, `/opt` and `/var/www`,
+    without what is below (`/hom?`, `/home/*`, `/roo?`, `/sr?`, `/op?`,
+    `/var/ww?`);
+  - in homes, wherever they are, `.aws/credentials`,
+    `.azure/accessTokens.json`, `.azure/msal_token_cache.json`,
+    `.azure/service_principal_entries.json`,
+    `.config/gcloud/application_default_credentials.json`,
+    `.config/gcloud/credentials.db`, `.config/gcloud/access_tokens.db`,
+    `.aliyun/config.json`, `.config/doctl/config.yaml`, `.s3cfg`,
+    `.config/rclone/rclone.conf`, `.boto`, `.kube/config`, `.vault-token`,
+    `.terraform.d/credentials.tfrc.json`, `.terraformrc`,
+    `.config/containers/auth.json`, `.pypirc`, `.cargo/credentials`,
+    `.cargo/credentials.toml`, `.gem/credentials`, `.composer/auth.json`,
+    `.config/composer/auth.json`, `.docker/config.json`, `.npmrc`,
+    `.m2/settings.xml`, `.gradle/gradle.properties`, `.git-credentials`,
+    `.config/git/credentials`, `.netrc`, `.config/gh/hosts.yml`,
+    `.config/glab-cli/config.yml`, `.pgpass`, `.mylogin.cnf`, `.my.cnf`,
+    `.gnupg/private-keys-v1.d/*.key`, `.gnupg/secring.gpg`, `.msmtprc`,
+    and the directories on the way to them;
+  - `.env` and `.env.{local,prod,production,staging,dev,development,test}`
+    wherever they are (`/**/.env`);
+  - of the system `/etc/kubernetes/*.conf`, `/etc/kubernetes/pki/*.key`,
+    `/etc/kubernetes/pki/etcd/*.key`, `/etc/rancher/k3s/k3s.yaml`,
+    `/var/lib/kubelet/config.json`, `/etc/mysql/debian.cnf`,
+    `/etc/postfix/sasl_passwd`, `/etc/postfix/sasl_passwd.db`,
+    `/etc/exim4/passwd.client`, `/etc/ssl/private/*`,
+    `/etc/pki/tls/private/*`, `/etc/letsencrypt/archive/*/privkey*.pem`,
+    `/etc/wireguard/*.conf`, `/etc/openvpn/*.key`,
+    `/etc/openvpn/client/*.key`, `/etc/openvpn/server/*.key`,
+    `/etc/krb5.keytab`, `/etc/NetworkManager/system-connections/*`,
+    `/etc/ipsec.secrets`, `/etc/ppp/chap-secrets`, `/etc/ppp/pap-secrets`,
+    and the directories on the way.
+
+  The agent has no capability for owner and mode alone, so this scope would
+  allow reading these files; the collector never asks for it.
+- (plugins) `sys-autostart-linux` 1.0.1 shares how it pages and reads with
+  the credential file collector and behaves as before. Its signed bundle is
+  not in the server yet, which has 1.0.0. (#478)
+- (alerts) A sixth kind of rule, *High usage* (`usage_high`), opens an alert
+  when a disk, the memory or the CPU of a host is at a limit for some
+  minutes, and resolves it when that is over (#553). The built-in one, disks
+  at 90 % for 15 minutes, is off. See [alerts](docs/alerts.md#rules).
+
+- (hosts) The server records what each host uses, once a minute (#553):
+  CPU, memory, swap, load, network traffic and how full each file system
+  is, see [usage](docs/hosts.md#usage). Minutes are kept for 7 days, then
+  one average and maximum an hour for ever. `GET
+  /api/v1/projects/:pid/hosts/:hid/metrics` and the MCP tool
+  `host_metrics` return it. *Usage* on the host page has charts for the
+  last hour, 24 hours, 7 and 30 days, and the host list has columns for
+  CPU, memory and the fullest disk. **It is on by default**, for agents of this
+  version on; the settings `metrics.*` change the interval (0 = off) and
+  the retention, and *Settings → Data collection* switches it off for a
+  project. 1,000 hosts take about 1.2 GB for 7 days on SQLite and 3 GB
+  on PostgreSQL. `GET .../topology/machines/:hid/stats`, which never
+  returned anything, is gone.
+
+- (files) The file browser shows the real permissions of files and
+  directories, and links as links with their target (#566). Permissions a
+  host does not report are shown as a dash, and the dialog that changes them
+  then starts empty instead of with `000`. Opening a link opens what it
+  points to. The MCP tool `fs_list` reports directories as directories. Needs
+  an updated agent and sys-files-read 1.0.5.
+- (files) Changing permissions to a mode beyond 0777 is refused with 400
+  (#566). Setuid, setgid and sticky were dropped before while the change was
+  reported as done. The dialog says when saving removes them.
+- (ui) Transfers show their current speed and the time left in the drawer, on
+  the transfers page and in the detail. A transfer without bytes for
+  8 seconds reads "Stalled", and one of unknown size shows its speed only.
+  (#564)
+- (server) The progress of a slow download no longer jumps ahead by
+  megabytes and then stands still (servers on Linux). (#564)
+- (website) A registry for plugins that other people submit, with a check of
+  checksum, signature and permissions for each pull request
+  ([guide](docs/plugins/PUBLISHING.md)). It is empty, and submissions are not
+  open yet. (#552)
+- (docs) The table of what each system plugin does is written from the
+  plugins. (#551)
+- (docs) [Hardening a server](docs/hardening.md): what the defaults do and
+  what to do before the server faces an untrusted network (#558).
+
+- (api) The [API description](docs/swagger.yaml) covers the whole API
+  (#546): sign-in, tokens, users, roles, settings, hosts, files, recordings
+  and the rest were missing. Every operation has a stable `operationId` for
+  generated clients, its permission, its answers and its errors.
+
 - (build) `task vulns` looks for known vulnerabilities in the Go, npm and
   Rust dependencies (osv-scanner and govulncheck); a workflow runs it
   every week. It found css-what in the website's build
   (GHSA-2xp8-p559-r942, GHSA-4x64-245j-54h4, GHSA-9j36-46c5-8qff), now
   8.1.0: only the build used it, on this repository's own files (#558).
+
+- (build) A release carries `sbom.cdx.json`, the packages it is built from
+  (CycloneDX), covered by the signed `checksums.txt`. Base images and
+  GitHub Actions are pinned, and the binaries can be
+  [built again](docs/releasing.md#build-a-release-again) (#558).
 
 - (ui) Give a user access to chosen projects from one place (#563), see
   [permissions](docs/permissions.md#give-someone-one-project). *New user*
@@ -762,6 +1033,24 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   them. `reports.retention_days` limits how long reports are kept (default:
   forever). In the activity log as `host.report.*`. Migration 000079. See
   [host report](docs/host-report.md).
+- (inventory) The **Network** view says who listens (#447): the process,
+  user, systemd service and container behind each TCP and UDP port of a
+  Linux host, with links to Services and Containers. It is read live and
+  not stored; command lines follow the host's inventory policy. New:
+  `GET /api/v1/projects/:pid/hosts/:hid/listeners` (`rpc:invoke`; names of
+  containers need `inventory:read`) and the MCP tool `list_host_listeners`,
+  only with `--mcp-allow-actions`. macOS, Windows and hosts with an older
+  plugin list ports without processes. See [host
+  inventory](docs/host-inventory.md#network).
+
+- (plugins) `sys-net-linux` 1.1.0 lists UDP and the process of each socket
+  (#447). Its scope is now `fs.read` on `/proc/net/{tcp,tcp6,udp,udp6}`,
+  `/proc/sys/net/ipv4/ip_local_port_range`, `/pro?`, `/proc/*/fd`,
+  `/proc/*/fd/*`, `/proc/*/{status,cmdline,exe,cgroup}` and `/etc/passwd`,
+  and no longer all of `/proc/net`.
+  The autostart, containers, cron and SSH audit collectors get a patch
+  version: many reads in one collection no longer slow each other down.
+
 - (inventory) Autostart: what starts by itself on a Linux host, and what
   sudo allows (#443). The new inventory kind `autostart` stores cron and
   at jobs, systemd units, init scripts, shell, SSH and desktop startup

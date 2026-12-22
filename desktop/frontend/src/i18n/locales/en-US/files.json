@@ -13,7 +13,6 @@
         "pageSize": "Per page",
         "asOf": "as of {{time}}",
         "asOfHint": "The listing is a snapshot of the directory taken at this time. Refresh to read it again.",
-        "refresh": "Refresh",
         "tooLarge": "This directory is too large to sort, search or count. Showing it in filesystem order, page by page."
     },
     "incomplete": {

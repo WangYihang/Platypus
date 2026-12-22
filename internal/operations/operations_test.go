@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -173,10 +174,10 @@ func (f *fixture) call(name string, c *Caller, h *storage.Host) error {
 }
 
 // allowed: authorization passed. Without an agent link the agent
-// operations then fail as unsupported, which is not a denial.
+// operations then fail as not configured, which is not a denial.
 func allowed(err error) bool {
 	k := KindOf(err)
-	return err == nil || k == KindUnsupported
+	return err == nil || k == apierror.CodeNotConfigured
 }
 
 func TestAuthorizationMatrix(t *testing.T) {
@@ -184,7 +185,7 @@ func TestAuthorizationMatrix(t *testing.T) {
 	ops := []string{"list_projects", "list_hosts", "get_host", "list_processes", "fs_list", "fs_read", "exec"}
 	// role → operations allowed on a host of project A.
 	want := map[string][]string{
-		"viewer":       {"list_projects", "list_hosts", "get_host", "list_processes", "fs_list", "fs_read"},
+		"viewer":       {"list_projects", "list_hosts", "get_host", "list_processes"},
 		"operator":     ops,
 		"admin":        ops,
 		"global-admin": ops,
@@ -198,7 +199,7 @@ func TestAuthorizationMatrix(t *testing.T) {
 			}
 			if !allowed(err) {
 				k := KindOf(err)
-				if k != KindForbidden && k != KindNotFound {
+				if k != apierror.CodeForbidden && k != apierror.CodeNotFound {
 					t.Errorf("%s %s: denial kind %s (%v)", role, op, k, err)
 				}
 			}
@@ -214,7 +215,7 @@ func TestTokenScopesLimitOperations(t *testing.T) {
 		t.Fatalf("get_host with hosts:read: %v", err)
 	}
 	for _, op := range []string{"fs_list", "exec"} {
-		if err := f.call(op, &c, f.dbA); KindOf(err) != KindForbidden {
+		if err := f.call(op, &c, f.dbA); KindOf(err) != apierror.CodeForbidden {
 			t.Errorf("%s without scope: %v, want forbidden", op, err)
 		}
 	}
@@ -226,21 +227,21 @@ func TestHostInOtherProjectDenied(t *testing.T) {
 	viewer := f.callers["viewer"]
 	// Named by id: a host of B is invisible to a member of A only.
 	_, err := f.svc.GetHost.Do(ctx, viewer, &GetHostRequest{HostTarget: HostTarget{Host: f.dbB.ID}})
-	if KindOf(err) != KindNotFound {
+	if KindOf(err) != apierror.CodeNotFound {
 		t.Fatalf("host of B by id: %v, want not found", err)
 	}
 	// Project A in the request, host of B: refused.
 	_, err = f.svc.GetHost.Do(ctx, viewer, &GetHostRequest{HostTarget: HostTarget{Project: "A", HostID: f.dbB.ID}})
-	if KindOf(err) != KindNotFound {
+	if KindOf(err) != apierror.CodeNotFound {
 		t.Fatalf("A/hostB by id: %v, want not found", err)
 	}
 	_, err = f.svc.Exec.Do(ctx, f.callers["operator"], &ExecRequest{HostTarget: HostTarget{Project: "A", AgentID: f.dbB.AgentID}, Command: "id"})
-	if KindOf(err) != KindForbidden {
+	if KindOf(err) != apierror.CodeForbidden {
 		t.Fatalf("A/agent of B: %v, want forbidden", err)
 	}
 	// Project B named outright: not a member.
 	_, err = f.svc.GetHost.Do(ctx, viewer, &GetHostRequest{HostTarget: HostTarget{Project: "B", Host: "db-b"}})
-	if KindOf(err) != KindForbidden {
+	if KindOf(err) != apierror.CodeForbidden {
 		t.Fatalf("B/db-b: %v, want forbidden", err)
 	}
 }
@@ -254,7 +255,7 @@ func TestHostnameResolution(t *testing.T) {
 		t.Fatalf("db-b: %v %v", v, err)
 	}
 	_, err = f.svc.GetHost.Do(ctx, admin, &GetHostRequest{HostTarget: HostTarget{Host: "web"}})
-	if KindOf(err) != KindInvalidArgument || !strings.Contains(err.Error(), f.hostA.ID) || !strings.Contains(err.Error(), f.hostB.ID) {
+	if KindOf(err) != apierror.CodeInvalidArgument || !strings.Contains(err.Error(), f.hostA.ID) || !strings.Contains(err.Error(), f.hostB.ID) {
 		t.Fatalf("ambiguous web: %v", err)
 	}
 	v, err = f.svc.GetHost.Do(ctx, admin, &GetHostRequest{HostTarget: HostTarget{Project: "B", Host: "web"}})
@@ -267,7 +268,7 @@ func TestHostnameResolution(t *testing.T) {
 		t.Fatalf("viewer web: %v %v", v, err)
 	}
 	_, err = f.svc.GetHost.Do(ctx, f.callers["viewer"], &GetHostRequest{HostTarget: HostTarget{Host: "nope"}})
-	if KindOf(err) != KindNotFound {
+	if KindOf(err) != apierror.CodeNotFound {
 		t.Fatalf("nope: %v", err)
 	}
 }
@@ -304,7 +305,7 @@ func TestListHostsFiltersAndPages(t *testing.T) {
 	if err != nil || len(res.Hosts) != 1 || res.Hosts[0].ID != pending.ID || res.Hosts[0].Online {
 		t.Fatalf("pending host: %+v %v", res, err)
 	}
-	if _, err := f.svc.ListHosts.Do(ctx, admin, &ListHostsRequest{Cursor: "x"}); KindOf(err) != KindInvalidArgument {
+	if _, err := f.svc.ListHosts.Do(ctx, admin, &ListHostsRequest{Cursor: "x"}); KindOf(err) != apierror.CodeInvalidArgument {
 		t.Fatalf("bad cursor: %v", err)
 	}
 }
@@ -312,7 +313,7 @@ func TestListHostsFiltersAndPages(t *testing.T) {
 func TestDoWithoutCaller(t *testing.T) {
 	f := newFixture(t)
 	_, err := f.svc.ListProjects.Do(context.Background(), nil, nil)
-	if KindOf(err) != KindUnauthenticated {
+	if KindOf(err) != apierror.CodeUnauthenticated {
 		t.Fatalf("nil caller: %v", err)
 	}
 }
@@ -322,11 +323,11 @@ func TestRateLimitedOperationsDrawFromBudget(t *testing.T) {
 	lim := &countingLimiter{budget: 1}
 	f.svc = New(Deps{DB: f.db, Limiter: lim})
 	op := f.callers["operator"]
-	if err := f.call("exec", op, f.dbA); KindOf(err) == KindRateLimited {
+	if err := f.call("exec", op, f.dbA); KindOf(err) == apierror.CodeRateLimited {
 		t.Fatalf("first exec rate limited")
 	}
 	err := f.call("exec", op, f.dbA)
-	if KindOf(err) != KindRateLimited || !Refused(err) {
+	if KindOf(err) != apierror.CodeRateLimited || !Refused(err) {
 		t.Fatalf("second exec: %v, want a rate-limit refusal", err)
 	}
 	if err := f.call("get_host", op, f.dbA); err != nil {
@@ -342,7 +343,7 @@ func TestRESTCallsChargedOnceAfterAuthorization(t *testing.T) {
 	f.svc = New(Deps{DB: f.db, Limiter: lim})
 	rest := *f.callers["operator"]
 	rest.Origin = OriginREST
-	if err := f.call("exec", &rest, f.dbA); KindOf(err) == KindRateLimited {
+	if err := f.call("exec", &rest, f.dbA); KindOf(err) == apierror.CodeRateLimited {
 		t.Fatalf("REST exec rate limited")
 	}
 	if lim.calls != 1 {
@@ -350,7 +351,7 @@ func TestRESTCallsChargedOnceAfterAuthorization(t *testing.T) {
 	}
 	viewer := *f.callers["viewer"]
 	viewer.Origin = OriginREST
-	denied := func(err error) bool { return Refused(err) && KindOf(err) != KindRateLimited }
+	denied := func(err error) bool { return Refused(err) && KindOf(err) != apierror.CodeRateLimited }
 	for range 5 {
 		if err := f.call("exec", &viewer, f.dbA); !denied(err) {
 			t.Fatalf("viewer exec: %v, want a denial", err)
@@ -367,7 +368,7 @@ func TestRESTCallsChargedOnceAfterAuthorization(t *testing.T) {
 	if err := f.call("exec", &viewer, f.dbA); !denied(err) {
 		t.Fatalf("viewer exec, no budget: %v, want a denial", err)
 	}
-	if err := f.call("exec", &rest, f.dbA); KindOf(err) != KindRateLimited {
+	if err := f.call("exec", &rest, f.dbA); KindOf(err) != apierror.CodeRateLimited {
 		t.Fatalf("operator exec, no budget: %v, want rate limited", err)
 	}
 }
@@ -380,9 +381,16 @@ func (l *countingLimiter) Allow(string) bool {
 	return l.budget >= 0
 }
 
+func (l *countingLimiter) RetryAfter(string) time.Duration { return time.Second }
+
 func TestErrorsMapToHTTP(t *testing.T) {
-	cases := map[Kind]int{KindInvalidArgument: 400, KindForbidden: 403, KindNotFound: 404, KindOffline: 404,
-		KindUnsupported: 501, KindUpstream: 502, KindTimeout: 504, KindRateLimited: 429, KindInternal: 500}
+	for _, c := range apierror.Codes {
+		if got := HTTPStatus(Errorf(c.Code, "x")); got != c.Status {
+			t.Errorf("%s → %d, want %d", c.Code, got, c.Status)
+		}
+	}
+	cases := map[apierror.Code]int{apierror.CodeInvalidArgument: 400, apierror.CodeForbidden: 403, apierror.CodeNotFound: 404, apierror.CodeOffline: 404,
+		apierror.CodeUnsupported: 501, apierror.CodeUpstream: 502, apierror.CodeTimeout: 504, apierror.CodeRateLimited: 429, apierror.CodeInternal: 500}
 	for k, want := range cases {
 		if got := HTTPStatus(Errorf(k, "x")); got != want {
 			t.Errorf("%s → %d, want %d", k, got, want)

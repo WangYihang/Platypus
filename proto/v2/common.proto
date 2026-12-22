@@ -119,6 +119,16 @@ enum StreamType {
   // handler answers StreamReject, which decodes as a CertRenewResponse
   // carrying reject_code "unsupported_type".
   STREAM_TYPE_CERT_RENEW = 13;
+
+  // agent->server. Resource usage over time (host_metrics.proto).
+  // Opened by the agent once per link when it advertises the
+  // "host_metrics" feature; no header metadata. The server writes
+  // HostMetricsControl frames (the interval first, then again on every
+  // change), the agent writes one HostMetricsSample per interval. A
+  // server without a handler answers StreamReject, which decodes as a
+  // HostMetricsControl carrying reject_code, so the agent stops
+  // measuring until the next link.
+  STREAM_TYPE_HOST_METRICS = 14;
 }
 
 // LinkDrain is the StreamHeader.metadata of STREAM_TYPE_LINK_DRAIN.

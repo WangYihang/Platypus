@@ -57,6 +57,7 @@ groups:
       - { id: services, title: See and control services }
       - { id: scheduled, title: See scheduled jobs }
       - { id: firewall, title: See firewall rules }
+      - { id: hardware, title: See hardware and kernel health }
   - title: Audit a host
     features:
       - { id: security, title: Scan for security problems }

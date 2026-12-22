@@ -20,11 +20,11 @@ import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
 import { type TableState, useTableState } from "@/lib/useTableState";
 
-import { formatMode, formatModeOctal } from "../../files/paths";
+import { formatModeDetail } from "../../files/paths";
 import type { PluginUIProps } from "../registry";
 import AuditFindings, { AuditCoverage } from "../shared/AuditFindings";
 import AuditHead from "../shared/AuditHead";
-import FileLink, { linkClass } from "../shared/FileLink";
+import FileLink, { linkClass, useMayOpen } from "../shared/FileLink";
 import HiddenValue from "../shared/HiddenValue";
 import { RedactionNotice } from "../shared/InventoryNotice";
 import { ShowFlagged, flagLabel, flagQuery } from "../shared/flags";
@@ -154,6 +154,7 @@ function LiveViews() {
 // Details are what a row has no room for. The text of a script is not
 // collected, so its file is a click away.
 function Details({ entry: e }: { entry: AutostartEntry }) {
+    const mayOpen = useMayOpen();
     const flagged = (e.flags ?? []).filter((f) => f.lines?.length);
     const owner = e.uid === undefined ? "Not reported" : `${e.uid}:${e.gid ?? "?"}`;
     const live = liveView(e);
@@ -172,7 +173,7 @@ function Details({ entry: e }: { entry: AutostartEntry }) {
                             ))}
                         </ul>
                     ) : (
-                        "The text stays on the host. Open the file to see it."
+                        mayOpen ? "The text stays on the host. Open the file to see it." : "The text stays on the host."
                     ),
                 },
                 ...(e.truncated ? [{ label: "Cut", value: "The commands were too long or too many to collect in full." }] : []),
@@ -200,7 +201,7 @@ function Details({ entry: e }: { entry: AutostartEntry }) {
                 { label: "Owner (uid:gid)", value: owner },
                 {
                     label: "Mode",
-                    value: <span className="font-mono">{`${formatMode(e.mode, false, false)} (${formatModeOctal(e.mode)})`}</span>,
+                    value: <span className="font-mono">{formatModeDetail({ mode: e.mode, isDir: false, isSymlink: false })}</span>,
                 },
                 { label: "Changed", value: new Date(e.mtime_unix * 1000).toLocaleString() },
                 { label: "Size", value: formatBytes(e.size) },

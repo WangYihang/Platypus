@@ -27,13 +27,20 @@ interface Props {
 }
 
 // RequiresPlugins stands in front of a view: it shows the view when the host
-// can serve it, else why it cannot. A view of stored data stays when the
+// can serve it and the caller may open it, else why not. A view of stored data stays when the
 // host is offline; one that needs a plugin the host lacks makes way for the
 // guide that installs it.
 export default function RequiresPlugins({ projectID, agentID, view, children }: Props) {
-    const { host, live, installed } = useHostContext();
+    const { host, live, installed, access } = useHostContext();
     const missing = missingPlugins(view, host.os ?? "", installed);
 
+    if (view.needs && !access.can(view.needs)) {
+        return access.known ? (
+            <StateView state="denied" what={view.title} need={access.need(view.needs)} />
+        ) : (
+            <StateView state="loading" error={access.error} onRetry={access.refetch} />
+        );
+    }
     if (view.live && !live) {
         return (
             <StateView

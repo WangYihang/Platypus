@@ -16,6 +16,7 @@ import { qk } from "@/lib/queryKeys";
 import { shellName } from "@/lib/terminalShells";
 import { useAccess } from "@/lib/useAccess";
 import { useSeamDrag } from "@/lib/useSeamDrag";
+import { NOT_OF_PAGE } from "@/lib/refreshPage";
 import Terminal from "@/pages/Terminal";
 
 import NewTerminalButton from "./NewTerminalButton";
@@ -335,6 +336,7 @@ function RecordingNote({ shell }: { shell: ShellEntry }) {
         queryKey: qk.recordingPolicy(shell.projectID, shell.id),
         queryFn: () => listRecordings(shell.projectID, { limit: 1 }),
         staleTime: Infinity,
+        meta: NOT_OF_PAGE,
     });
     if (data?.recording_enabled === undefined) return null;
     return <>This session is {data.recording_enabled ? "" : "not "}recorded</>;

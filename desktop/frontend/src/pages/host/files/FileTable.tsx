@@ -130,7 +130,7 @@ const FileRow = memo(function FileRow({
             <TableCell>{entry.isDir ? "—" : humanize(entry.size)}</TableCell>
             <TableCell>
                 <span className="font-mono text-xs">
-                    {formatMode(entry.mode, entry.isDir, entry.isSymlink)}
+                    {formatMode(entry)}
                 </span>
             </TableCell>
             <TableCell>

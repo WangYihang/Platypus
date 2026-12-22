@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -93,7 +94,7 @@ func (s *Service) createHostReport(ctx context.Context, c *Call, req *CreateHost
 	c.setMeta("values", req.Values)
 	for _, name := range req.Sections {
 		if !slices.Contains(reportSectionNames(), name) {
-			return nil, Errorf(KindInvalidArgument, "section must be one of %s", strings.Join(reportSectionNames(), ", "))
+			return nil, Errorf(apierror.CodeInvalidArgument, "section must be one of %s", strings.Join(reportSectionNames(), ", "))
 		}
 	}
 	done, err := s.reporting.take(ctx)
@@ -115,7 +116,7 @@ func (s *Service) createHostReport(ctx context.Context, c *Call, req *CreateHost
 		Sections: included, Format: hostReportFormat, Payload: payload,
 	}
 	if err := s.db.HostReports().Create(ctx, stored); err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "store report", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "store report", Err: err}
 	}
 	c.setMeta("report_id", stored.ID)
 	c.setMeta("sections", included)
@@ -128,10 +129,10 @@ func (s *Service) createHostReport(ctx context.Context, c *Call, req *CreateHost
 func encodeHostReport(r *HostReport, limit int) ([]byte, error) {
 	payload, err := json.Marshal(r)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "encode report", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "encode report", Err: err}
 	}
 	if len(payload) > limit {
-		return nil, Errorf(KindInvalidArgument, "the report would be larger than %d MiB; leave out some sections", limit>>20)
+		return nil, Errorf(apierror.CodeInvalidArgument, "the report would be larger than %d MiB; leave out some sections", limit>>20)
 	}
 	return payload, nil
 }
@@ -193,10 +194,10 @@ func (s *Service) storedHostReport(ctx context.Context, c *Call, id string) (*st
 	c.setMeta("report_id", TruncateForAudit(id, 64))
 	r, err := s.db.HostReports().Get(ctx, c.Host.ID, id)
 	if errors.Is(err, storage.ErrNotFound) {
-		return nil, Errorf(KindNotFound, "report not found")
+		return nil, Errorf(apierror.CodeNotFound, "report not found")
 	}
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "load report", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load report", Err: err}
 	}
 	return r, nil
 }
@@ -212,7 +213,7 @@ func (s *Service) deleteHostReport(ctx context.Context, c *Call, req *StoredHost
 		}
 	}
 	if err := s.db.HostReports().Delete(ctx, c.Host.ID, r.ID); err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "delete report", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "delete report", Err: err}
 	}
 	return &Done{}, nil
 }
@@ -232,12 +233,12 @@ func (s *Service) getHostReport(ctx context.Context, c *Call, req *StoredHostRep
 // openHostReport reads a stored report as the caller may see it now.
 func (s *Service) openHostReport(ctx context.Context, c *Call, stored *storage.HostReport) (*HostReport, error) {
 	if stored.Format > hostReportFormat {
-		return nil, Errorf(KindUnsupported, "the report was made by a newer version of the server")
+		return nil, Errorf(apierror.CodeUnsupported, "the report was made by a newer version of the server")
 	}
 	var parts map[string]json.RawMessage
 	var sections []ReportSection
 	if err := errors.Join(json.Unmarshal(stored.Payload, &parts), json.Unmarshal(parts["sections"], &sections)); err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "read report", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read report", Err: err}
 	}
 	// What the caller may not see goes before anything is read from it.
 	for i := range sections {
@@ -258,7 +259,7 @@ func (s *Service) openHostReport(ctx context.Context, c *Call, stored *storage.H
 		err = json.Unmarshal(raw, out)
 	}
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "read report", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read report", Err: err}
 	}
 	out.Sections = sections
 	return out, s.hideReportRows(ctx, c, out)
@@ -269,7 +270,7 @@ func (s *Service) openHostReport(ctx context.Context, c *Call, stored *storage.H
 func (s *Service) reportSectionNeeds(ctx context.Context, c *Call, sec *ReportSection) (authz.Action, error) {
 	i := slices.IndexFunc(reportSections, func(kind reportSection) bool { return kind.name == sec.Section })
 	if i < 0 {
-		return "", &Error{Kind: KindInternal, Msg: "read report", Err: fmt.Errorf("unknown section %q", sec.Section)}
+		return "", &Error{Kind: apierror.CodeInternal, Msg: "read report", Err: fmt.Errorf("unknown section %q", sec.Section)}
 	}
 	if sec.State == ReportNotPermitted {
 		return sec.Needs, nil

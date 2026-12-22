@@ -180,6 +180,24 @@ func (r *Registry) ReportRetentionDays() int {
 	return r.intSetting(KeyReportRetentionDays)
 }
 
+// MetricsInterval is how often a host's resource usage is recorded
+// (#553), an hour at most: the hours are made of it. 0 = never.
+func (r *Registry) MetricsInterval() time.Duration {
+	return min(max(time.Duration(r.intSetting(KeyMetricsIntervalMinutes)), 0), 60) * time.Minute
+}
+
+// MetricsMinutesRetentionDays is how long a host's usage per minute is
+// kept once it is condensed into hours. 0 = keep forever.
+func (r *Registry) MetricsMinutesRetentionDays() int {
+	return r.intSetting(KeyMetricsMinutesRetentionDays)
+}
+
+// MetricsHoursRetentionDays is how long a host's usage per hour is kept.
+// 0 = keep forever.
+func (r *Registry) MetricsHoursRetentionDays() int {
+	return r.intSetting(KeyMetricsHoursRetentionDays)
+}
+
 // InventoryHistoryRetentionDays bounds how long a command history
 // entry is kept after it was last seen on its host (#465). 0 = keep
 // forever.

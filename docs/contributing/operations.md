@@ -21,7 +21,7 @@ and bulk agent RPCs (`agent_sysinfo`, `host_sysinfo`, `bulk_exec`,
 (`bulk_task_list`, `bulk_task_get`, `bulk_task_hosts`,
 `bulk_task_host`, `bulk_task_cancel`, `bulk_task_retry`), the host control proof
 (`get_control_proof`, `rotate_control_proof`), topology (`topology`,
-`link_history`, `machine_history`) and agent upgrades (`upgrade_agent`,
+`link_history`), the usage of a host over time (`host_metrics`) and agent upgrades (`upgrade_agent`,
 `upgrade_summary`, `start_upgrade_batch`, `get_upgrade_batch`), agent
 plugins (`list_plugins`, `plugin_logs`, `plugin_compat`,
 `install_plugin`, `uninstall_plugin`, `enable_plugin`), the plugin
@@ -144,7 +144,7 @@ func (s *Service) registerServices() {
 
 func (s *Service) restartService(ctx context.Context, c *Call, req *RestartServiceRequest) (*RestartServiceResult, error) {
 	// c.Host is the resolved, authorized host. Return *Error values
-	// (Errorf(KindInvalidArgument, ...), KindOffline, ...) so every
+	// (Errorf(apierror.CodeInvalidArgument, ...), apierror.CodeOffline, ...) so every
 	// adapter maps them the same way.
 	...
 }
@@ -178,17 +178,27 @@ operation returns for non-REST callers with `c.Caller.Origin.bounded()`.
 ### 3. Optionally, a REST route
 
 A handler parses HTTP input, builds the caller with `restCaller(c)`,
-calls `ops.RestartService.Do(ctx, caller, req)` and maps errors with
-`operations.HTTPStatus(err)` (see `writeOpJSONError` and
-`writeOpTextError` in `internal/api/operations_adapter.go`). The route
-carries `RequireAuth` only: the operation decides. A denial is a
-*refusal* (`operations.Refused(err)`) and is written as the JSON
-`{"error": ...}` body the removed permission middlewares wrote, whatever body
-the route uses for its other errors, so moving a route keeps its
-responses byte for byte. When the body does not parse, call the
-operation's `Check` (authorization only) first, so a caller without
-access still gets the refusal and not a 400 (`writeUnparsed`). Add swagger annotations and run
-`scripts/task gen -- swagger`.
+calls `ops.RestartService.Do(ctx, caller, req)` and gives any error to
+`writeError(c, err)` (`internal/api/errors.go`), which answers
+`{"error": ..., "code": ...}` with the status of the code. For input it
+refuses itself it calls `badRequest(c, "...")`. There is no other way to
+answer an error, and a test (`errors_guard_test.go`) holds that. The route
+carries `RequireAuth` only: the operation decides. When the body does not
+parse, call the operation's `Check` (authorization only) first, so a caller
+without access still gets the refusal and not a 400 (`writeUnparsed`). Add
+swagger annotations, with `errorJSON` for errors, `deniedJSON` for a 403 and the
+operation's name as `@ID`, and run `scripts/task gen -- swagger`. A test
+(`spec_test.go`) fails for a route that is not described; one that no client
+calls goes on its list `internalRoutes` with the reason.
+
+The codes and their statuses are the table in `internal/apierror`. Take the
+one that tells a client what to do: `not_configured` when only whoever runs
+the server can help, `unavailable` when trying again can, `unsupported` when
+the agent is too old. An `internal` error (`apierror.CodeInternal`) is shown to nobody:
+its text goes to the log, so never use it for something the caller should
+read. A new code is a constant, a row in that table and a line in the
+changelog; a code is never renamed. See
+[Stable error codes](../design/error-codes.md).
 
 Streaming routes (downloads, uploads, archives) keep their streaming
 in the handler. They call an operation that only authorizes and
@@ -271,8 +281,7 @@ trace → audit → authorize → rate limit → run
   `RateLimited` operations, from every transport. It runs after
   authorize, so a refused caller gets its 403 and is not charged, and
   once per call: REST routes carry no rate-limit middleware of their
-  own. Running out is a refusal (429, `{"error": "rpc rate limit
-  exceeded — slow down"}`).
+  own. Running out is a refusal (429, code `rate_limited`).
 
 Classify every check you move: permissions, ownership ("this host or
 transfer belongs to this project") and visibility go into

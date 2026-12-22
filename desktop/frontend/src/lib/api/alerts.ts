@@ -11,7 +11,8 @@ export type AlertKind =
     | "login_after_failures"
     | "finding_new"
     | "login_failures"
-    | "host_offline";
+    | "host_offline"
+    | "usage_high";
 
 export type AlertState = "open" | "acknowledged" | "resolved";
 
@@ -59,6 +60,9 @@ export interface AlertRuleParams {
     window_min?: number;
     min_severity?: Severity;
     offline_min?: number;
+    metric?: "disk" | "memory" | "cpu";
+    limit_percent?: number;
+    high_min?: number;
 }
 
 /** The hosts with tag, without those with not_tag: a key, or key=value. */

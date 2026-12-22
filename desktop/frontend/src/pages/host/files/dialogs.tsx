@@ -124,13 +124,34 @@ interface ChmodProps extends BaseProps {
     onConfirm: (octalMode: number) => Promise<void>;
 }
 
+// chmodNotes is what the dialog has to say about the permissions now
+// (null: not known) and the value entered.
+function chmodNotes(current: number | null, isLink: boolean, asksSpecial: boolean): string[] {
+    const notes: string[] = [];
+    if (current !== null && current > 0o777) {
+        notes.push(
+            `Setuid, setgid and sticky cannot be set here. Saving removes them (now ${formatModeOctal(current)}).`,
+        );
+    } else if (asksSpecial) {
+        notes.push("Setuid, setgid and sticky cannot be set here.");
+    }
+    if (isLink) notes.push("This changes the file the link points to. Its current permissions are not known.");
+    else if (current === null) notes.push("The current permissions are not known.");
+    return notes;
+}
+
 export function ChmodDialog({ open, onOpenChange, entry, onConfirm }: ChmodProps) {
-    const [mode, setMode] = useState("644");
+    const [mode, setMode] = useState("");
     const [error, setError] = useState<string | null>(null);
+    // chmod follows a link, and the link's own mode is not its target's.
+    const isLink = entry?.isSymlink ?? false;
+    const current = isLink ? null : (entry?.mode ?? null);
+    // The agent sets the nine rwx bits only.
+    const asksSpecial = /^[1-7][0-7]{3}$/.test(mode);
+    const unchanged = current !== null && parseInt(mode, 8) === current;
 
     useResetOnOpen(open, () => {
-        if (!entry) return;
-        setMode(formatModeOctal(entry.mode));
+        setMode(current === null ? "" : formatModeOctal(current));
         setError(null);
     });
 
@@ -143,7 +164,7 @@ export function ChmodDialog({ open, onOpenChange, entry, onConfirm }: ChmodProps
                 entry?.name ?? "—"
             } (e.g. 644 for rw-r--r--). On Windows only the owner-write bit is meaningful.`}
             submitLabel="Apply"
-            submitDisabled={!mode}
+            submitDisabled={!mode || asksSpecial || unchanged}
             onSubmit={async () => {
                 const parsed = parseInt(mode, 8);
                 if (!/^[0-7]{3,4}$/.test(mode) || Number.isNaN(parsed)) {
@@ -165,6 +186,11 @@ export function ChmodDialog({ open, onOpenChange, entry, onConfirm }: ChmodProps
                 onChange={(e) => setMode(e.target.value)}
                 placeholder="644"
             />
+            {chmodNotes(current, isLink, asksSpecial).map((note) => (
+                <p key={note} className="text-sm text-muted-foreground">
+                    {note}
+                </p>
+            ))}
             {error && <p className="text-sm text-danger">{error}</p>}
         </FormDialog>
     );

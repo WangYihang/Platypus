@@ -441,7 +441,7 @@ async function installSystemPlugin(
     },
 ): Promise<void> {
     const version = stagedSystemPluginVersion(spec.pluginID);
-    const r = await fetch(
+    const send = () => fetch(
         `${backendURL}/api/v1/projects/${projectID}/agents/${agentID}/plugins/install_system`,
         {
             method: "POST",
@@ -456,6 +456,13 @@ async function installSystemPlugin(
             }),
         },
     );
+    // The host is listed a moment before its agent's link is up; until
+    // then the answer is 404 (offline).
+    let r = await send();
+    for (let i = 0; r.status === 404 && i < 40; i++) {
+        await new Promise((res) => setTimeout(res, 250));
+        r = await send();
+    }
     if (!r.ok) {
         // Already-installed (409) is fine — globalSetup is idempotent
         // across runs that reuse the same temp data dir.

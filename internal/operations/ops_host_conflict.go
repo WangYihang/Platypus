@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -55,7 +56,7 @@ func (s *Service) registerHostConflicts() {
 // agent, and the revoked certificate cannot link again.
 func (s *Service) replaceHost(ctx context.Context, c *Call, req *ReplaceHostRequest) (*HostReplaced, error) {
 	if req.ReplaceHostID == "" {
-		return nil, Errorf(KindInvalidArgument, "replace_host_id is required")
+		return nil, Errorf(apierror.CodeInvalidArgument, "replace_host_id is required")
 	}
 	c.setMeta("reason", req.Reason)
 	c.setMeta("pending_host_id", c.Host.ID)
@@ -63,12 +64,12 @@ func (s *Service) replaceHost(ctx context.Context, c *Call, req *ReplaceHostRequ
 	res, err := s.db.Hosts().ReplaceWithConflicting(ctx, c.Host.ID, req.ReplaceHostID, c.Caller.UserID, req.Reason, time.Now().UTC())
 	switch {
 	case errors.Is(err, storage.ErrNotFound):
-		return nil, Errorf(KindNotFound, "host not found")
+		return nil, Errorf(apierror.CodeNotFound, "host not found")
 	case errors.Is(err, storage.ErrNoHostConflict):
-		return nil, Errorf(KindConflict, "host %s is not marked as conflicting with host %s", c.Host.ID, req.ReplaceHostID)
+		return nil, Errorf(apierror.CodeConflict, "host %s is not marked as conflicting with host %s", c.Host.ID, req.ReplaceHostID)
 	case err != nil:
 		log.Warn("hosts: replace %s with %s: %v", req.ReplaceHostID, c.Host.ID, err)
-		return nil, &Error{Kind: KindInternal, Msg: "replace host", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "replace host", Err: err}
 	}
 	c.setTarget("host", res.Host.ID, res.Host.Hostname)
 	c.setMeta("old_agent_id", res.OldAgentID)

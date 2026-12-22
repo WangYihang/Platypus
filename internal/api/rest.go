@@ -7,6 +7,7 @@ import (
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/metrics"
 	"github.com/WangYihang/Platypus/internal/ops"
 )
@@ -22,7 +23,10 @@ import (
 func CreateRESTfulAPIServer() *gin.Engine {
 	gin.SetMode(gin.ReleaseMode)
 	gin.DefaultWriter = io.Discard
-	engine := gin.Default()
+	engine := gin.New()
+	engine.Use(gin.CustomRecovery(func(c *gin.Context, _ any) {
+		apierror.Write(c, apierror.CodeInternal, "")
+	}))
 	// nil cannot fail: it only clears gin's trust-everyone default.
 	_ = engine.SetTrustedProxies(nil)
 
@@ -36,7 +40,7 @@ func CreateRESTfulAPIServer() *gin.Engine {
 		AllowOrigins:  []string{"*"},
 		AllowMethods:  []string{"GET", "POST", "DELETE", "PUT", "PATCH"},
 		AllowHeaders:  []string{"Origin", "Content-Type", "Authorization", "If-None-Match"},
-		ExposeHeaders: []string{"Content-Disposition", "Content-Length", "ETag"},
+		ExposeHeaders: []string{"Content-Disposition", "Content-Length", "ETag", "Retry-After"},
 		MaxAge:        12 * time.Hour,
 	}))
 

@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { ListDirBrowse, ListDirPage } from "@wails/go/app/App";
 import type { BrowsePage, BrowseSort, FileEntryDTO } from "@wails/go/app/App";
 import { useOnValueChange } from "../../../lib/useOnValueChange";
+import { useBeforeRefresh } from "@/lib/refreshPage";
 import { usePreference } from "../../../lib/preferences";
 
 // useDirectory wraps the file-listing RPC for a session. Remembers
@@ -158,6 +159,7 @@ export function useDirectory(
     view: DirectoryView,
     // Where to start instead of the directory last open.
     startAt?: string,
+    enabled = true,
 ) {
     const queryClient = useQueryClient();
     const [path, setPath] = useState<string>(() => startAt ?? readSavedPath(sessionHash));
@@ -229,6 +231,7 @@ export function useDirectory(
     const { data, isFetching, error } = useQuery({
         queryKey,
         queryFn: fetchPage,
+        enabled,
         // The directory contents are scoped to a live session — once
         // we leave, the cache value goes stale instantly. Keep the
         // entry around briefly so a quick "Up → re-cd same dir"
@@ -294,14 +297,18 @@ export function useDirectory(
     // reload re-reads the directory: the snapshot is dropped so the
     // agent builds a fresh one (a directory that was too large is
     // tried again), and every cached page of the path is refetched.
-    const reload = useCallback(() => {
+    const dropSnapshot = useCallback(() => {
         snapshotRef.current = { path: "", id: "" };
         if (mode === "fsorder") {
             setMode("snapshot");
             setPos(START);
         }
+    }, [mode]);
+    useBeforeRefresh(dropSnapshot);
+    const reload = useCallback(() => {
+        dropSnapshot();
         void queryClient.invalidateQueries({ queryKey: dirKey });
-    }, [mode, queryClient, dirKey]);
+    }, [dropSnapshot, queryClient, dirKey]);
 
     // Reset the path when the session changes — switching hosts
     // shouldn't carry a stale `/var/log` over from the previous one.

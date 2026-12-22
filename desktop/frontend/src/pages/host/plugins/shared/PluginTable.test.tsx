@@ -229,12 +229,9 @@ describe("<PluginTable> of a long list", () => {
 });
 
 describe("<PluginTable> refresh", () => {
-    it("says when the list was read, and reads it again", async () => {
+    it("says when the list was read", async () => {
         show();
-        const strip = screen.getByTestId("rpc-meta-strip");
-        await within(strip).findByText(/^Updated/);
-        await userEvent.click(within(strip).getByRole("button", { name: "Refresh now" }));
-        await waitFor(() => expect(rpc).toHaveBeenCalledTimes(2));
+        await within(screen.getByTestId("rpc-meta-strip")).findByText(/^Updated/);
     });
 
     it("keeps the chosen interval for the next visit", async () => {

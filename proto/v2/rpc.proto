@@ -88,10 +88,15 @@ message ExecResponse {
 // --- Filesystem metadata ---
 message FileEntry {
   string name = 1;
+  // mode is st_mode: S_IFMT type bits | permission bits.
   uint32 mode = 2;
   int64 size = 3;
   int64 mtime_unix_nano = 4;
   string symlink_target = 5;
+  // mode_known says that the permission bits of mode are the real ones.
+  // Agents and sys-files-read builds before #566 never set it: their
+  // permission bits are real when any is set, and unknown when all are 0.
+  bool mode_known = 6;
 }
 
 // ListDir pages through a directory in name order (#409). A request

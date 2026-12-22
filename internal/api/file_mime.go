@@ -1,10 +1,11 @@
 package api
 
 import (
-	"os"
+	"io/fs"
 	"path/filepath"
 	"strings"
 
+	"github.com/WangYihang/Platypus/internal/operations"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -12,8 +13,12 @@ import (
 // adds an extension-derived mime type. Field tags mirror the proto's
 // generated JSON tags so the frontend keeps consuming the same shape.
 type RestFileEntry struct {
-	Name          string `json:"name,omitempty"`
-	Mode          uint32 `json:"mode,omitempty"`
+	Name string `json:"name,omitempty"`
+	// Mode is st_mode: file type bits | permission bits.
+	Mode uint32 `json:"mode,omitempty"`
+	// ModeKnown is false when the host did not report permissions; the
+	// permission bits of Mode are then 0 and mean nothing.
+	ModeKnown     bool   `json:"mode_known,omitempty"`
 	Size          int64  `json:"size,omitempty"`
 	MtimeUnixNano int64  `json:"mtime_unix_nano,omitempty"`
 	SymlinkTarget string `json:"symlink_target,omitempty"`
@@ -30,6 +35,7 @@ func EnrichFileEntry(e *v2pb.FileEntry) *RestFileEntry {
 	return &RestFileEntry{
 		Name:          e.GetName(),
 		Mode:          e.GetMode(),
+		ModeKnown:     operations.ModeKnown(e),
 		Size:          e.GetSize(),
 		MtimeUnixNano: e.GetMtimeUnixNano(),
 		SymlinkTarget: e.GetSymlinkTarget(),
@@ -54,11 +60,11 @@ func EnrichFileEntries(entries []*v2pb.FileEntry) []*RestFileEntry {
 //
 // Unknown types fall back to application/octet-stream.
 func MimeFromEntry(name string, mode uint32, symlinkTarget string) string {
-	fm := os.FileMode(mode)
+	fm := operations.GoFileMode(mode)
 	if fm.IsDir() {
 		return "inode/directory"
 	}
-	if fm&os.ModeSymlink != 0 || symlinkTarget != "" {
+	if fm&fs.ModeSymlink != 0 || symlinkTarget != "" {
 		return "inode/symlink"
 	}
 

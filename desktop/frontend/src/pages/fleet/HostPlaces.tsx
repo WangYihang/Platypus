@@ -16,7 +16,7 @@ import { DECIDED, useHostPages, useHostPlaces } from "@/lib/queries/hosts";
 import { useShowMore } from "@/lib/queries/showMore";
 import { hostState } from "@/lib/time";
 
-import { useLiveHosts } from "./fleetPolling";
+import { useFleetPollMs } from "./fleetPolling";
 
 // The parts of the map of the hosts that its page (MapPanel) and the
 // Overview share; each lays them out itself.
@@ -42,7 +42,7 @@ export function PlacesLoaded({
     action?: ReactNode;
     children: (data: HostPlaces, pollMs: number) => ReactNode;
 }) {
-    const pollMs = useLiveHosts(projectID);
+    const pollMs = useFleetPollMs();
     const { data, error, refetch } = useHostPlaces(projectID, pollMs);
     if (!data) return <StateView state="loading" what="the map" error={error} onRetry={refetch} />;
     if (data.database) return children(data, pollMs);

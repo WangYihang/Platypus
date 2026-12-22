@@ -127,6 +127,5 @@ export async function exportProjectActivitiesBlob(
     const p = buildActivityParams(opts);
     p.set("format", opts.format ?? "jsonl");
     const r = await authFetch(`/api/v1/projects/${pid}/activities/export?${p.toString()}`);
-    if (!r.ok) throw new Error(`${r.status}: ${await r.text()}`);
     return r.blob();
 }

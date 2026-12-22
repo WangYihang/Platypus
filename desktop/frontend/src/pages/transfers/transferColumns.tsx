@@ -2,6 +2,7 @@ import { ArrowDownToLine, ArrowUpFromLine } from "lucide-react";
 
 import type { FilterLook, FilterValues, ServerColumn } from "@/components/DataTable";
 import RelativeTime from "@/components/RelativeTime";
+import TransferPace from "@/components/TransferPace";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
@@ -10,9 +11,7 @@ import {
     TERMINAL_STATUSES,
     type TransferItem,
     type TransferStatus,
-    formatBytesPerSec,
     formatCompressionRatio,
-    transferAverageSpeed,
     transferCompressionRatio,
     transferDirectionTone,
     transferDisplaySize,
@@ -125,20 +124,17 @@ function Path({ it }: { it: TransferItem }) {
     );
 }
 
-// Size and Took follow the clock while the transfer runs.
 function Size({ it }: { it: TransferItem }) {
-    const speed = formatBytesPerSec(transferAverageSpeed(it, useNow(running(it))));
     const ratio = formatCompressionRatio(transferCompressionRatio(it));
     return (
         <span className="flex flex-col tabular-nums">
             {transferDisplaySize(it)}
-            <span className="text-xs text-text-muted empty:hidden">
-                {[speed, ratio].filter((part) => part !== "—").join(" · ")}
-            </span>
+            {ratio !== "—" && <span className="text-xs text-text-muted">{ratio}</span>}
         </span>
     );
 }
 
+// Took follows the clock while the transfer runs.
 function Took({ it }: { it: TransferItem }) {
     return <span className="tabular-nums">{transferElapsed(it, useNow(running(it)))}</span>;
 }
@@ -147,20 +143,24 @@ function Progress({ it }: { it: TransferItem }) {
     const pct = transferProgressPct(it);
     const bar = cn("h-full rounded-full", BAR[it.status] ?? "bg-info");
     return (
-        <span className="flex items-center gap-2 text-xs text-text-secondary tabular-nums">
-            <span
-                role="progressbar"
-                aria-label="Progress"
-                aria-valuenow={pct ?? undefined}
-                className="relative h-1.5 w-24 overflow-hidden rounded-full bg-muted"
-            >
-                {pct === null ? (
-                    <span className={cn("transfers-indeterminate absolute inset-y-0 w-1/3", bar)} />
-                ) : (
-                    <span className={cn("block transition-[width]", bar)} style={{ width: `${pct}%` }} />
-                )}
+        // As wide as the longest pace, so that the table keeps its shape.
+        <span className="grid min-w-44 text-xs text-text-secondary tabular-nums">
+            <span className="flex items-center gap-2">
+                <span
+                    role="progressbar"
+                    aria-label="Progress"
+                    aria-valuenow={pct ?? undefined}
+                    className="relative h-1.5 w-24 overflow-hidden rounded-full bg-muted"
+                >
+                    {pct === null ? (
+                        <span className={cn("transfers-indeterminate absolute inset-y-0 w-1/3", bar)} />
+                    ) : (
+                        <span className={cn("block transition-[width]", bar)} style={{ width: `${pct}%` }} />
+                    )}
+                </span>
+                {pct === null ? "…" : `${pct}%`}
             </span>
-            {pct === null ? "…" : `${pct}%`}
+            <TransferPace it={it} />
         </span>
     );
 }

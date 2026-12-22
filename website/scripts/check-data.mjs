@@ -4,6 +4,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { load } from "js-yaml";
+import { docsMatrix } from "./docs-matrix.mjs";
 import { EMBEDDED, REPO, systemPlugins, verify } from "./plugins.mjs";
 
 const read = (f) => readFileSync(path.join(REPO, "website/data", f), "utf8");
@@ -61,5 +62,8 @@ for (const entry of list) {
     else wrong.push(`${name}: in mandatorySystemPlugins, but there is no such plugin`);
 }
 for (const p of plugins) if (!p.platforms.optional && !automatic.has(p.id)) wrong.push(`${p.id.replace("com.platypus.", "")}: not in mandatorySystemPlugins, so its platforms.yaml needs "optional: true"`);
+if (!docsMatrix()) wrong.push('docs/plugins/CROSS_PLATFORM.md is out of date: run "pnpm docs:matrix" in website/');
 if (wrong.length) { console.error(wrong.join("\n")); process.exit(1); }
+// No error, since the page says "not tested" there, but worth knowing.
+for (const p of plugins.filter((x) => x.platforms.probe && !Object.values(runs).some((r) => r.results[x.id]))) console.log(`${p.id} has a probe and no recorded test: run "pnpm test:platforms"`);
 console.log(`data: ${plugins.length} signed plugins, ${features.length} features, ${Object.keys(runs).length} test runs, all consistent`);

@@ -4,14 +4,10 @@ import { ArrowDownToLine, ArrowUpFromLine } from "lucide-react";
 import { font, palette, radius, space } from "../layout/theme";
 import { getSession, onSessionChange } from "../lib/auth";
 import {
-    type ThroughputSample,
+    TERMINAL_STATUSES,
     cancelTransfer,
-    computeInstantaneousRate,
     createTransfersStore,
-    formatBytesPerSec,
     formatCompressionRatio,
-    pruneSamplesOlderThan,
-    transferAverageSpeed,
     transferCompressionRatio,
     transferDirectionTone,
     transferDisplaySize,
@@ -19,6 +15,7 @@ import {
     type TransferItem,
     type TransferStatus,
 } from "../lib/transfers";
+import TransferPace, { TotalPace, TransferPaceProvider } from "./TransferPace";
 import { Button } from "./ui/button";
 import { Badge } from "@/components/ui/badge";
 
@@ -26,6 +23,8 @@ import { Badge } from "@/components/ui/badge";
 // transfers drawer, so the Files toolbar and the status bar can both open
 // it.
 interface TransfersDrawerContextValue {
+    // Whether the caller may see transfers.
+    allowed: boolean;
     open: boolean;
     setOpen: (v: boolean) => void;
     rows: TransferItem[];
@@ -34,7 +33,15 @@ interface TransfersDrawerContextValue {
 
 const TransfersDrawerContext = createContext<TransfersDrawerContextValue | null>(null);
 
-export function TransfersDrawerProvider({ projectID, children }: { projectID?: string; children: ReactNode }) {
+export function TransfersDrawerProvider({
+    projectID,
+    allowed = true,
+    children,
+}: {
+    projectID?: string;
+    allowed?: boolean;
+    children: ReactNode;
+}) {
     const [open, setOpen] = useState(false);
     const [rows, setRows] = useState<TransferItem[]>([]);
     const [sessionToken, setSessionToken] = useState<string | null>(
@@ -53,8 +60,8 @@ export function TransfersDrawerProvider({ projectID, children }: { projectID?: s
     const everywhere = getSession()?.user.role === "admin";
     const scope = everywhere ? "" : projectID;
     const store = useMemo(
-        () => (sessionToken && scope !== undefined ? createTransfersStore({ projectId: scope || undefined }) : null),
-        [sessionToken, scope],
+        () => (allowed && sessionToken && scope !== undefined ? createTransfersStore({ projectId: scope || undefined }) : null),
+        [allowed, sessionToken, scope],
     );
 
     useEffect(() => {
@@ -83,12 +90,12 @@ export function TransfersDrawerProvider({ projectID, children }: { projectID?: s
     const activeCount = rows.filter((r) => r.status === "running" || r.status === "pending").length;
 
     const value = useMemo<TransfersDrawerContextValue>(
-        () => ({ open, setOpen, rows, activeCount }),
-        [open, rows, activeCount],
+        () => ({ allowed, open: open && allowed, setOpen, rows, activeCount }),
+        [allowed, open, rows, activeCount],
     );
     return (
         <TransfersDrawerContext.Provider value={value}>
-            {children}
+            <TransferPaceProvider rows={rows}>{children}</TransferPaceProvider>
         </TransfersDrawerContext.Provider>
     );
 }
@@ -99,7 +106,7 @@ export function useTransfersDrawer(): TransfersDrawerContextValue {
         // Outside the provider (login screens, the projects landing
         // route) the drawer is meaningless. Returning a no-op shape
         // lets the button render conditionally without throwing.
-        return { open: false, setOpen: () => {}, rows: [], activeCount: 0 };
+        return { allowed: true, open: false, setOpen: () => {}, rows: [], activeCount: 0 };
     }
     return ctx;
 }
@@ -115,41 +122,17 @@ const STATUS_TONES: Record<
     canceled: "warning",
 };
 
-const TERMINAL: ReadonlySet<TransferStatus> = new Set([
-    "done",
-    "failed",
-    "canceled",
-]);
-
 function formatPaths(paths: string[]): string {
     if (paths.length === 0) return "";
     if (paths.length === 1) return paths[0];
     return `${paths[0]} (+${paths.length - 1} more)`;
 }
 
-// Short enough to follow a change, long enough not to jump on a stall.
-const RATE_WINDOW_MS = 5_000;
-
-// useTransferRate is the bytes per second of everything running, over the
-// last few seconds.
-function useTransferRate(rows: TransferItem[], active: boolean): number | null {
-    const [samples, setSamples] = useState<ThroughputSample[]>([]);
-    const bytes = rows.reduce((sum, r) => sum + r.bytes_transferred, 0);
-    useEffect(() => {
-        const ts = Date.now();
-        // A rolling window over the store's updates; it starts again once
-        // nothing runs.
-        // oxlint-disable-next-line react/set-state-in-effect
-        setSamples((prev) => (active ? pruneSamplesOlderThan([...prev, { ts, bytes }], ts, RATE_WINDOW_MS) : []));
-    }, [bytes, active]);
-    return computeInstantaneousRate(samples);
-}
-
 // TransfersButton opens the drawer from the status bar. It counts what
 // runs, with its speed.
 export function TransfersButton() {
-    const { rows, activeCount, open, setOpen } = useTransfersDrawer();
-    const rate = useTransferRate(rows, activeCount > 0);
+    const { allowed, rows, activeCount, open, setOpen } = useTransfersDrawer();
+    if (!allowed) return null;
     return (
         <Button
             variant="ghost"
@@ -161,8 +144,11 @@ export function TransfersButton() {
         >
             <ArrowDownToLine className="size-3.5!" />
             {activeCount > 0 ? `${activeCount} transfer${activeCount === 1 ? "" : "s"}` : "Transfers"}
-            {activeCount > 0 && rate !== null && (
-                <span className="tabular-nums max-md:hidden">{formatBytesPerSec(rate)}</span>
+            {activeCount > 0 && (
+                // Not part of the button's name, which would change every second.
+                <span aria-hidden className="min-w-16 text-right max-md:hidden">
+                    <TotalPace rows={rows} />
+                </span>
             )}
         </Button>
     );
@@ -256,7 +242,6 @@ function TransferRow({ item }: { item: TransferItem }) {
                     ? palette.success
                     : palette.info;
     const indeterminate = pct === null;
-    const speed = formatBytesPerSec(transferAverageSpeed(item));
     const compression = formatCompressionRatio(transferCompressionRatio(item));
     // Direction tone lights up the leading icon green for downloads
     // and blue for uploads — the only at-a-glance differentiator
@@ -351,13 +336,15 @@ function TransferRow({ item }: { item: TransferItem }) {
                     color: palette.textMuted,
                 }}
             >
-                <span data-testid="transfers-drawer-stats">
-                    {transferDisplaySize(item)}
-                    {pct !== null ? ` · ${pct}%` : ""}
-                    {speed !== "—" ? ` · ${speed}` : ""}
-                    {compression !== "—" ? ` · ${compression}` : ""}
+                <span className="flex flex-col tabular-nums" data-testid="transfers-drawer-stats">
+                    <span>
+                        {transferDisplaySize(item)}
+                        {pct !== null ? ` · ${pct}%` : ""}
+                        {compression !== "—" ? ` · ${compression}` : ""}
+                    </span>
+                    <TransferPace it={item} />
                 </span>
-                {!TERMINAL.has(item.status) ? (
+                {!TERMINAL_STATUSES.has(item.status) ? (
                     <Button
                         variant="ghost"
                         size="xs"

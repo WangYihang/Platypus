@@ -24,6 +24,7 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
+	"unicode/utf8"
 )
 
 // Header is the JSON document on the first line of a v2 cast file.
@@ -56,6 +57,9 @@ type Writer struct {
 	bytesWritten int64
 	frameCount   int64
 	closed       bool
+	// split holds the first bytes of a character whose rest is in the next
+	// read, per event kind: JSON has no place for half a character.
+	split map[string]string
 }
 
 // NewWriter creates a new cast file at path and writes the header
@@ -112,6 +116,7 @@ func NewWriter(path string, h Header) (*Writer, error) {
 		start:        time.Now(),
 		f:            f,
 		bytesWritten: int64(n),
+		split:        map[string]string{},
 	}, nil
 }
 
@@ -164,7 +169,31 @@ func (w *Writer) writeEvent(kind, payload string) error {
 	if w.closed {
 		return errors.New("recording: writer closed")
 	}
+	payload = w.split[kind] + payload
+	whole := wholeRunes(payload)
+	w.split[kind] = payload[whole:]
+	if whole == 0 {
+		return nil
+	}
+	return w.appendEvent(kind, payload[:whole])
+}
 
+// wholeRunes is the length of s without an incomplete UTF-8 character at
+// its end.
+func wholeRunes(s string) int {
+	for i := len(s) - 1; i >= 0 && i >= len(s)-utf8.UTFMax; i-- {
+		if utf8.RuneStart(s[i]) {
+			if utf8.FullRuneInString(s[i:]) {
+				break
+			}
+			return i
+		}
+	}
+	return len(s)
+}
+
+// appendEvent writes one event line; w.mu is held.
+func (w *Writer) appendEvent(kind, payload string) error {
 	delta := time.Since(w.start).Seconds()
 	if delta < 0 {
 		// Defensive: time.Since against a monotonic-bearing start
@@ -220,7 +249,13 @@ func (w *Writer) Close() error {
 	if w.f == nil {
 		return nil
 	}
-	err := w.f.Close()
+	var err error
+	for _, kind := range []string{"o", "i"} {
+		if rest := w.split[kind]; rest != "" {
+			err = errors.Join(err, w.appendEvent(kind, rest))
+		}
+	}
+	err = errors.Join(err, w.f.Close())
 	w.f = nil
 	return err
 }

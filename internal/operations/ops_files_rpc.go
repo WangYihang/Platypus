@@ -4,6 +4,7 @@ import (
 	"context"
 	"strconv"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -62,7 +63,7 @@ type FsChmodRequest struct {
 	Path string `json:"path" jsonschema:"Absolute path on the host."`
 	// Mode is the decimal permission bits, as text: the HTTP API
 	// passes its query value through and the operation validates it.
-	Mode string `json:"mode" jsonschema:"Permission bits in decimal, e.g. 420 for 0644."`
+	Mode string `json:"mode" jsonschema:"Permission bits in decimal, e.g. 420 for 0644. At most 511 (0777): setuid, setgid and sticky cannot be set."`
 }
 
 func (r *FsChmodRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
@@ -110,7 +111,7 @@ func agentFailed(msg string) error {
 	if msg == "" {
 		return nil
 	}
-	return Errorf(KindUpstream, "%s", msg)
+	return AgentError(msg)
 }
 
 func (s *Service) fsStat(ctx context.Context, c *Call, req *FsStatRequest) (*FsStatResult, error) {
@@ -168,7 +169,11 @@ func (s *Service) fsMkdir(ctx context.Context, c *Call, req *FsMkdirRequest) (*D
 func (s *Service) fsChmod(ctx context.Context, c *Call, req *FsChmodRequest) (*Done, error) {
 	mode, err := strconv.ParseUint(req.Mode, 10, 32)
 	if err != nil {
-		return nil, Errorf(KindInvalidArgument, "mode must be numeric")
+		return nil, Errorf(apierror.CodeInvalidArgument, "mode must be numeric")
+	}
+	if mode > 0o777 {
+		// The agent would drop the other bits and report success.
+		return nil, Errorf(apierror.CodeInvalidArgument, "mode %o (octal) has bits beyond 777; setuid, setgid and sticky cannot be set", mode)
 	}
 	c.setMeta("path", req.Path)
 	c.setMeta("mode", uint32(mode))
