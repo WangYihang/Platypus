@@ -22,7 +22,7 @@ func (k *kernels) restart() *Restart {
 	case k.Running == "":
 		r.State, r.Reason = NotKnown, "The running kernel could not be read."
 	case r.Newest != "" && compareVersions(r.Newest, k.Running) > 0:
-		r.State, r.Reason, r.guessed = Needed, "A newer kernel is installed than the one that runs.", true
+		r.State, r.Reason, r.Guessed = Needed, "A newer kernel is installed than the one that runs.", true
 	case slices.Contains(k.Installed, k.Running):
 		r.State, r.Reason = NotNeeded, "The newest installed kernel runs. Services may still use old libraries."
 	default:

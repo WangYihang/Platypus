@@ -7,6 +7,7 @@ interface Field {
     before?: string;
     after?: string;
     private?: boolean;
+    omitted?: boolean;
 }
 
 const minutes = (n: number) => Math.floor(Date.now() / 1000) - n * 60;
@@ -47,6 +48,13 @@ const CHANGES = () => [
     ], { user: "root", place: "/etc/systemd/system/metrics-push.service", severity: "high", after: 0 }),
     row("c5", "ssh_audit", "changed", "sshd setting permitrootlogin", 1500, [{ field: "value", before: "no", after: "yes" }], {
         place: "/etc/ssh/sshd_config", item: "setting",
+    }),
+    row("c7", "environment", "added", "Program /usr/bin/python3.12 running /opt/shop/worker.py", 1600, [
+        { field: "command", after: "/usr/bin/python3.12 -u /opt/shop/worker.py --queue mail", private: true },
+        { field: "working_directory", after: "/opt/shop" },
+    ], { user: "deploy", place: "/usr/bin/python3.12", item: "program", after: 1440 }),
+    row("c8", "environment", "changed", "Variable DATABASE_URL of program /usr/bin/node running /opt/shop/server.js", 1600, [{ field: "value", omitted: true }], {
+        user: "deploy", place: "/usr/bin/node", item: "variable", after: 1440,
     }),
     row("c6", "containers", "removed", "Container old-cache (docker)", 3000, [{ field: "image", before: "redis:6" }], { place: "old-cache", item: "container" }),
 ];

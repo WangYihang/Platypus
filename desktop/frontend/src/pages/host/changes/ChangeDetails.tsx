@@ -30,8 +30,9 @@ export default function ChangeDetails({ change: c, slug }: { change: InventoryCh
     );
 }
 
-function Difference({ detail: { before, after, cut }, both }: { detail: ChangeDetail; both: boolean }) {
+function Difference({ detail: { before, after, cut, omitted }, both }: { detail: ChangeDetail; both: boolean }) {
     const value = (v?: string) => (v ? <span className="whitespace-pre-wrap"><HiddenValue value={v} /></span> : <span className="text-text-muted">None</span>);
+    if (omitted) return <span className="text-text-secondary">Changed. The values are not kept.</span>;
     return (
         <>
             {both ? (

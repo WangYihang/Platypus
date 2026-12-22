@@ -13,6 +13,7 @@
 // The wasm build still reports real dead code.
 #![cfg_attr(not(target_arch = "wasm32"), allow(dead_code, unused_imports))]
 
+mod changed;
 mod pending;
 
 use pending::{Command, Runner};
@@ -145,6 +146,17 @@ mod entry_points {
         let found = detect_backend(&Host).map(|b| pending::pending(&Host, b));
         Ok(serde_json::to_string(&found.unwrap_or_else(|| {
             pending::Pending {
+                unknown: NO_MANAGER.to_string(),
+                ..Default::default()
+            }
+        }))?)
+    }
+
+    #[plugin_fn]
+    pub fn changed_files(_: String) -> FnResult<String> {
+        let found = detect_backend(&Host).map(|b| changed::changed(&Host, b));
+        Ok(serde_json::to_string(&found.unwrap_or_else(|| {
+            changed::Changed {
                 unknown: NO_MANAGER.to_string(),
                 ..Default::default()
             }

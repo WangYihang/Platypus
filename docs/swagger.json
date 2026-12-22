@@ -9155,7 +9155,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "What appeared, went or changed in the host's autostart, containers and SSH audit\nbetween two collections, the last seen first. It happened between after_at_unix\nand seen_at_unix; who did it is not known. The first collection of a kind is what\nlater ones are compared with (since_unix). Commands are masked without\ninventory:secrets. Needs inventory:read.",
+                "description": "What appeared, went or changed in the host's autostart, containers, environment and SSH audit\nbetween two collections, the last seen first. It happened between after_at_unix\nand seen_at_unix; who did it is not known. The first collection of a kind is what\nlater ones are compared with (since_unix). Commands are masked without\ninventory:secrets. Needs inventory:read.",
                 "produces": [
                     "application/json"
                 ],
@@ -11939,6 +11939,72 @@
                 }
             }
         },
+        "/api/v1/projects/{pid}/hosts/{hid}/package-audit/check-files": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Has the package manager read every installed file, which can take over a\nminute, and stores which programs and libraries differ, as items of the types\nfile_check and changed_file. They stay until the next check. A check that\nfails or takes too long stores nothing. Rate limited.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Compare the host's programs and libraries with their packages now",
+                "operationId": "check_host_package_files",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PackageFileCheck"
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:refresh",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "nothing collected yet, plugin missing or too old, or collection disabled by policy",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/hosts/{hid}/package-audit/items": {
             "get": {
                 "security": [
@@ -14096,7 +14162,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "The checks are ssh_logins, ssh_keys, ssh_server, sudo, persistence, containers,\ncredential_files, exposed_services, certificates, allowed_ports, disk, hardware, updates and package_sources. Each\ntakes max_age_hours (48): older data does not count as passed. Those on findings\ntake severity (medium), allowed_ports takes ports, disk takes percent (90).\nNeeds alerts:manage, and for each check the permission to read its source.",
+                "description": "The checks are ssh_logins, ssh_keys, ssh_server, sudo, persistence, containers,\ncredential_files, exposed_services, certificates, allowed_ports, disk, hardware, updates, package_sources\nand changed_files. Each takes max_age_hours (48, changed_files 720): older data does not count as passed. Those on findings\ntake severity (medium), allowed_ports takes ports, disk takes percent (90).\nNeeds alerts:manage, and for each check the permission to read its source.",
                 "consumes": [
                     "application/json"
                 ],
@@ -22749,6 +22815,13 @@
                 "host_id": {
                     "type": "string"
                 },
+                "limited": {
+                    "description": "Limited are the kinds of which the host has more than is compared.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "masked_values": {
                     "type": "integer"
                 },
@@ -23970,6 +24043,7 @@
                     "enum": [
                         "autostart",
                         "containers",
+                        "environment",
                         "ssh_audit"
                     ]
                 },
@@ -24256,6 +24330,23 @@
                 "service_limit": {
                     "description": "ServiceLimit: the service reached its own limit.",
                     "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.PackageFileCheck": {
+            "type": "object",
+            "properties": {
+                "changed_total": {
+                    "type": "integer"
+                },
+                "checked_at_unix": {
+                    "type": "integer"
+                },
+                "manager": {
+                    "type": "string"
+                },
+                "not_read": {
+                    "type": "integer"
                 }
             }
         },
@@ -26007,6 +26098,14 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_packageaudit.ChangedFile": {
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_packageaudit.File": {
             "type": "object",
             "properties": {
@@ -26027,14 +26126,37 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_packageaudit.FileCheck": {
+            "type": "object",
+            "properties": {
+                "changed_total": {
+                    "type": "integer"
+                },
+                "checked_at_unix": {
+                    "type": "integer"
+                },
+                "manager": {
+                    "type": "string"
+                },
+                "not_read": {
+                    "type": "integer"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_packageaudit.Item": {
             "type": "object",
             "properties": {
                 "automatic_updates": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_packageaudit.Automatic"
                 },
+                "changed_file": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_packageaudit.ChangedFile"
+                },
                 "file": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_packageaudit.File"
+                },
+                "file_check": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_packageaudit.FileCheck"
                 },
                 "flags": {
                     "type": "array",
@@ -26153,6 +26275,9 @@
         "github_com_WangYihang_Platypus_internal_packageaudit.Restart": {
             "type": "object",
             "properties": {
+                "guessed": {
+                    "type": "boolean"
+                },
                 "newest": {
                     "type": "string"
                 },
@@ -26900,6 +27025,10 @@
                 },
                 "field": {
                     "type": "string"
+                },
+                "omitted": {
+                    "description": "Omitted: the texts differ and are not kept, as those of environment\nvariables.",
+                    "type": "boolean"
                 },
                 "private": {
                     "type": "boolean"

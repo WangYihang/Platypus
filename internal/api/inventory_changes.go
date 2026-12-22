@@ -47,7 +47,7 @@ func changeFilter(c *gin.Context) (operations.InventoryChangeFilter, error) {
 // ListHostChanges handles GET /projects/:pid/hosts/:hid/changes.
 //
 // @Summary     Changes on a host
-// @Description What appeared, went or changed in the host's autostart, containers and SSH audit
+// @Description What appeared, went or changed in the host's autostart, containers, environment and SSH audit
 // @Description between two collections, the last seen first. It happened between after_at_unix
 // @Description and seen_at_unix; who did it is not known. The first collection of a kind is what
 // @Description later ones are compared with (since_unix). Commands are masked without

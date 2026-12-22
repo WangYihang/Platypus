@@ -16,8 +16,13 @@ test("the old address of Changes has the changes, with the filters it had", asyn
     await expect(details).toHaveCount(1);
     await expect(view.getByText("Changed: Cron job in /etc/cron.d/backup")).toBeVisible();
 
+    await page.goto(`${HOST}/changes?kind=environment&change=changed`);
+    await expect(details).toHaveCount(1);
+    await details.click();
+    await expect(view.getByText("The values are not kept.")).toBeVisible();
+
     await page.goto(`${HOST}/changes`);
-    await expect(details).toHaveCount(6);
+    await expect(details).toHaveCount(8);
     await view.getByRole("button", { name: "Filter", exact: true }).click();
     await page.getByRole("menuitemcheckbox", { name: "Removed" }).click();
     await page.keyboard.press("Escape");

@@ -24,7 +24,8 @@ func TestSysPkgAuditLinux_CollectedByServer(t *testing.T) {
 	db, host := serverWithHost(t, "agent-packages")
 	kind := storage.InventoryKindPackageAudit
 	started := time.Now()
-	audit, warnings, err := inventory.RefreshAudit(ctx, serveRegistry(t, reg, "agent-packages"), db, host, kind, storage.InventoryTriggerManual)
+	svc := serveRegistry(t, reg, "agent-packages")
+	audit, warnings, err := inventory.RefreshAudit(ctx, svc, db, host, kind, storage.InventoryTriggerManual)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,4 +65,20 @@ func TestSysPkgAuditLinux_CollectedByServer(t *testing.T) {
 		t.Logf("%s %s: %s", f.CheckID, f.Severity, f.Evidence)
 	}
 	t.Logf("%d items %v in %s, incomplete %q, warnings %q", audit.ItemsTotal, audit.Types, took.Round(time.Millisecond), audit.IncompleteReasons, warnings)
+
+	check, err := inventory.CheckPackageFiles(ctx, svc, db, host)
+	if err != nil {
+		if check == nil && audit.Types[packageaudit.TypeRepository] == 0 {
+			t.Skip(err) // no package manager
+		}
+		t.Fatal(err)
+	}
+	again, _, err := inventory.RefreshAudit(ctx, svc, db, host, kind, storage.InventoryTriggerManual)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.Types[packageaudit.TypeFileCheck] != 1 || again.Types[packageaudit.TypeChanged] != min(check.ChangedTotal, 200) {
+		t.Errorf("a collection did not carry the check over: %+v, %v", check, again.Types)
+	}
+	t.Logf("files: %+v", check)
 }

@@ -16,6 +16,9 @@ description: |
       security flaw where the package manager says so, the keys in the RPM
       database, and apt's settings for automatic updates and for repositories
       without a signature.
+    - changed_files(): programs and libraries whose content is not what their
+      package installed. It reads every installed file, which can take a
+      minute, so it is only done when asked for.
 
   It never refreshes package lists, connects or changes a package, so an
   answer is as old as the lists of the host. Without lists, or when the
@@ -38,11 +41,12 @@ rpc:
     request:  { proto: PkgListUpgradableRequest }
     response: { proto: PkgListUpgradableResponse }
   - name: pending_updates
+  - name: changed_files
 
 # /bin/sh only runs "command -v <package manager>", "readlink -f /usr/bin/dnf"
 # and "id -u". setpriv runs zypper as nobody, and nothing else: as root zypper
 # connects even with --no-refresh. The arguments of all commands are constant
-# (src/pending.rs).
+# (src/pending.rs, src/changed.rs).
 #
 # The agent checks the command, not its arguments. sh, setpriv and the package
 # managers can start any program, so granting this list trusts the plugin's
@@ -52,6 +56,7 @@ capabilities:
     commands:
       - "/bin/sh"
       - "/usr/bin/dpkg-query"
+      - "/usr/bin/dpkg"
       - "/usr/bin/apt"
       - "/usr/bin/apt-cache"
       - "/usr/bin/apt-config"

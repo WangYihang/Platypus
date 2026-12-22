@@ -785,6 +785,8 @@ rest is kept.
 | `repository` | name, addresses, whether it is in use, whether what comes from it must be signed, and the keys it is limited to. A login in an address stays on the host; only that there is one is reported |
 | `key` | a trusted public key: fingerprint, name, file, and whether it counts for every repository. The server computes the fingerprint and does not keep the key |
 | `file` | a repository or key file that others than root can change |
+| `file_check` | the last [check of installed files](#changed-programs-and-libraries): when, how many differ, how many could not be read |
+| `changed_file` | a program or library that differed then, the first 200 |
 
 **Not known is not none.** A number that is not known is absent from the API
 and the view says *Not known* with the reason:
@@ -804,10 +806,34 @@ and the view says *Not known* with the reason:
 | `lists_outdated` | low from 7 days; medium from 30 days |
 | `restart_needed` | medium |
 | `repository_over_http` (signed, but over plain HTTP) | low |
+| `files_changed` (programs or libraries differ from their package, as of the last check) | medium |
 
 No automatic updates and a key for every repository are shown, not judged.
 The findings are part of the *Security* findings by the same rules as those
 of the [SSH audit](#ssh-audit).
+
+### Changed programs and libraries
+
+**Check files** has the package manager compare every installed file with the
+checksum in its database (`dpkg --verify`, `rpm -Va`, `pacman -Qkk`,
+`apk audit --system`). That reads all of them, so it is not part of the
+collection: it runs only when someone asks. It took under 5 seconds on small
+hosts and 26 seconds on one with 838 packages.
+
+- Only changed **content** below `bin`, `sbin`, `lib*`, `opt` and `boot`
+  counts. Configuration, documentation, modes, times and missing files do not.
+- The usual cause is harmless: a customised image, or software that patches
+  files of packages. So the finding is medium and opens no alert.
+- The result stays, with its age, until the next check; a collection does not
+  change it. A check that fails or takes over 80 seconds stores nothing, so
+  only a check without changes ends the finding.
+- An agent that does not run as root cannot read every file. How many it could
+  not read is shown.
+- **No change is no proof**: whoever is root can change the package database
+  too. Files that no package installed are not looked at.
+
+It needs `sys-pkg-linux` 1.2.0 or later. An [inspection](inspections.md#checks)
+can judge the last check with `changed_files`.
 
 **Not covered**: what was published after the lists were refreshed; known
 vulnerabilities (CVE) by version; services that still run an old library;
@@ -819,6 +845,7 @@ updates; keys that were revoked or have expired.
 | `GET hosts/{hid}/package-audit` (findings, counts, warnings) | `inventory:read` |
 | `GET hosts/{hid}/package-audit/items` (`type`, `flag`, `flagged=true`, `q`, `limit`, `cursor`) | `inventory:read` |
 | `POST hosts/{hid}/package-audit/refresh` | `inventory:refresh` |
+| `POST hosts/{hid}/package-audit/check-files` | `inventory:refresh` |
 
 Pages hold 50 rows by default, at most 200. Limits per collection: 5 000
 items, 2 000 updates (all are counted), 500 repositories, 500 keys, 2 000
@@ -1013,15 +1040,19 @@ repositories, 500 in one home, 20 remotes of one repository.
 
 ## Changes
 
-The source *Changes* of the [timeline](host-timeline.md) on the host page lists what appeared, went or changed between
-two collections of [autostart](#autostart), [containers](#containers) and the
-[SSH audit](#ssh-audit), the last seen first (#453). Other kinds are not
-recorded yet.
+The source *Changes* of the [timeline](host-timeline.md) on the host page lists
+what appeared, went or changed between two collections of
+[autostart](#autostart), [containers](#containers), the
+[environment](#what-is-collected) and the [SSH audit](#ssh-audit), the last seen
+first (#453). Other kinds are not recorded yet.
 
 | Area | Item | A change of |
 |---|---|---|
 | Autostart | entry, by kind, path, name and user | command, schedule, enabled, mode, owner |
 | Containers | container, by runtime and pod or name | image and its ID, command, user, ports, mounts of host paths, privileges |
+| Environment | program, by executable and user; of an interpreter also by the script, module or class it runs | working directory |
+| Environment | file that sets variables, by path | |
+| Environment | variable of a program or file, by name | value: only **that** it changed |
 | SSH | key that may log in, by user and fingerprint | comment, options |
 | SSH | `sshd` setting, by keyword and `Match` block | value |
 
@@ -1030,10 +1061,28 @@ recorded yet.
   it happened is not known. **Who** made a change is not known; *Owner* is whose item it is.
 - **The first collection** of a kind is what later ones are compared with, so
   it brings no changes. The note below the list says since when changes are
-  recorded, and of which area nothing was collected. A new server version that reads an area in another way, or another
-  [KEK](configuration.md), leaves out one comparison.
+  recorded, and of which area nothing was collected. A new version of the plugin
+  that collects it, a new server version that reads it in another way, or another
+  [KEK](configuration.md) leaves out one comparison.
 - **Not read is not gone.** What could not be read keeps its last known state:
   a runtime that does not answer removes no containers.
+- **Programs come and go.** One is *removed* after two collections without it.
+  When it is back within 30 days it is not new, and it is not called removed
+  again until it stayed for 30 days. A variable of a program is treated alike.
+- A new program or file is one change, whatever variables it has. The command
+  line shown with it is that of one of its processes.
+- Several processes of a program are one item. While they differ in a variable
+  or in the working directory, that is not compared. Neither is the working
+  directory of what was started from a terminal.
+- Not compared are threads of the kernel, process IDs, and variables that differ
+  with each login or start, such as `PWD`, `TERM`, `SSH_CONNECTION`,
+  `INVOCATION_ID` and `HOSTNAME`.
+- Some programs, Chromium for one, write their title over their variables.
+  Those of such a process are not compared.
+- A startup file that the agent may no longer read looks like one that was
+  removed: the collector does not tell them apart.
+- At most 50,000 items of the environment are compared; the note below the list
+  says when a host has more.
 - What came and went between two collections is not seen. Not compared:
   container IDs and states, times, sizes, line numbers and volumes.
 - An edited cron line is one change. When several lines of a file change at
@@ -1045,7 +1094,8 @@ Commands, key options and settings that run commands are masked as in their
 own views (`inventory:secrets`, [policy](#policy)); the search looks at
 title, path and user only. The server keeps the last known state of each area
 beside the changes. Of a longer text it has a digest made with a key
-derived from the KEK, which is not in the database.
+derived from the KEK, which is not in the database. Of the value of a variable
+it has only such a digest: values are in no change, for nobody.
 
 | Route | MCP tool | Permission |
 |---|---|---|
@@ -1180,7 +1230,7 @@ containers (`inventory.containers.view`, `inventory.containers.list`,
 `inventory.containers.images`, `inventory.containers.refresh`), of
 credential files (`inventory.credential_files.view`, `.list`, `.refresh`), of
 network security (`inventory.network_security.view`, `.list`, `.refresh`), of
-updates (`inventory.package_audit.view`, `.list`, `.refresh`), of hardware
+updates (`inventory.package_audit.view`, `.list`, `.refresh`, `.check_files`), of hardware
 (`inventory.hardware.view`, `.list`, `.refresh`), of developer tools
 (`inventory.developer_tools.view`, `.list`, `.refresh`) and of Git repositories
 (`inventory.git_repositories.view`, `.list`, `.refresh`).

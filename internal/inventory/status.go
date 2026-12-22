@@ -118,7 +118,14 @@ const recordTries = 3
 func record(db *storage.DB, host *storage.Host, kind, trigger, msg string, warnings []string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	return db.InventoryStatuses().Record(ctx, host.ID, host.ProjectID, kind, trigger, time.Now().UTC().Unix(), msg, warnings)
+	version := ""
+	switch p, err := db.HostPlugins().Get(ctx, host.ID, PluginFor(kind, host.OS)); {
+	case err == nil:
+		version = p.Version
+	case !errors.Is(err, storage.ErrNotFound):
+		return err
+	}
+	return db.InventoryStatuses().RecordFrom(ctx, host.ID, host.ProjectID, kind, trigger, time.Now().UTC().Unix(), msg, warnings, version)
 }
 
 // NextRun is when the scheduler next collects kind on hostID given the

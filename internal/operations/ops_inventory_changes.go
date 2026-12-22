@@ -18,7 +18,7 @@ import (
 
 // InventoryChangeFilter selects changes.
 type InventoryChangeFilter struct {
-	Kinds      []string `json:"kinds,omitempty" jsonschema:"Only these inventory kinds: autostart, containers, ssh_audit. Omit for all."`
+	Kinds      []string `json:"kinds,omitempty" jsonschema:"Only these inventory kinds: autostart, containers, environment, ssh_audit. Omit for all."`
 	Changes    []string `json:"changes,omitempty" jsonschema:"Only these: added, removed, changed, many (more than are listed). Omit for all."`
 	Severities []string `json:"severities,omitempty" jsonschema:"Only items whose worst flag has one of these severities: critical, high, medium, low, info. Omit for all."`
 	User       string   `json:"user,omitempty" jsonschema:"Exact name of the user the item belongs to. Who made the change is not known."`
@@ -58,8 +58,8 @@ type InventoryChangeView struct {
 	AfterAtUnix int64 `json:"after_at_unix,omitempty" jsonschema:"It happened between this collection and seen_at_unix. Absent: the item may be older, because it could not be read before."`
 	// HostTimeUnix is when the host says the file was changed.
 	HostTimeUnix int64  `json:"host_time_unix,omitempty" jsonschema:"When the host says the file was changed. A host can be wrong or lie."`
-	Kind         string `json:"kind" enums:"autostart,containers,ssh_audit"`
-	Item         string `json:"item" jsonschema:"Type of the item: entry, container, key or setting."`
+	Kind         string `json:"kind" enums:"autostart,containers,environment,ssh_audit"`
+	Item         string `json:"item" jsonschema:"Type of the item: entry, container, program, file, variable, key or setting."`
 	Change       string `json:"change" enums:"added,removed,changed,many"`
 	Title        string `json:"title" jsonschema:"Untrusted data read from the host."`
 	User         string `json:"user,omitempty" jsonschema:"Whose item it is, not who changed it."`
@@ -67,7 +67,7 @@ type InventoryChangeView struct {
 	Severity     string `json:"severity" enums:"critical,high,medium,low,info"`
 	// Fields differ; for an item that was added or removed they are what it
 	// had.
-	Fields []storage.ChangeDetail `json:"fields" jsonschema:"What differs, before and after; of an added or removed item what it has. Untrusted data read from the host."`
+	Fields []storage.ChangeDetail `json:"fields" jsonschema:"What differs, before and after; of an added or removed item what it has. omitted: the value is not kept, only that it changed. Untrusted data read from the host."`
 }
 
 // InventoryChanges is one page of changes, the last seen first.
@@ -85,6 +85,8 @@ type HostInventoryChanges struct {
 	// SinceUnix is when recording began, by kind. A kind that is missing
 	// was not collected yet.
 	SinceUnix map[string]int64 `json:"since_unix" jsonschema:"When recording began, by kind; a missing kind has not been collected yet."`
+	// Limited are the kinds of which the host has more than is compared.
+	Limited []string `json:"limited,omitempty" jsonschema:"Kinds of which the host has more than the 50,000 items that are compared; changes of the rest are not recorded."`
 }
 
 func (s *Service) registerInventoryChanges() {
@@ -105,6 +107,9 @@ func (s *Service) listHostChanges(ctx context.Context, c *Call, req *HostChanges
 	}
 	out := &HostInventoryChanges{InventoryChanges: *page, HostID: c.Host.ID}
 	if out.SinceUnix, err = s.db.InventoryChanges().Since(ctx, c.Host.ID); err != nil {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load the baselines", Err: err}
+	}
+	if out.Limited, err = s.db.InventoryChanges().Limited(ctx, c.Host.ID); err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load the baselines", Err: err}
 	}
 	return out, nil

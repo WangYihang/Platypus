@@ -14,7 +14,7 @@ func (e *Engine) itemChanges(ctx context.Context, src storage.AlertSource, out *
 	if e.ItemKey == nil || !changes.Recorded(src.Source) {
 		return nil
 	}
-	hash, at, err := e.db.SnapshotStamp(ctx, src.Source, src.HostID)
+	stamp, err := e.stamp(ctx, src)
 	if errors.Is(err, storage.ErrNotFound) {
 		return nil
 	}
@@ -25,9 +25,8 @@ func (e *Engine) itemChanges(ctx context.Context, src storage.AlertSource, out *
 	if err != nil {
 		return err
 	}
-	next := &storage.SourceItems{Tag: e.ItemKey.Tag(hash), At: at}
-	if next.Tag == old.Tag {
-		out.Items = next
+	if stamp.Same(e.ItemKey, old) {
+		out.Items = &storage.SourceItems{Tag: old.Tag, At: stamp.At}
 		return nil
 	}
 	if old.State, err = e.db.Alerts().ItemsState(ctx, src); err != nil {
@@ -38,10 +37,24 @@ func (e *Engine) itemChanges(ctx context.Context, src storage.AlertSource, out *
 		return err
 	}
 	// As in readKind, everything has to be of one collection.
-	if again, _, err := e.db.SnapshotStamp(ctx, src.Source, src.HostID); err != nil || again != hash {
+	if again, err := e.stamp(ctx, src); err != nil || again != stamp {
 		return errors.Join(err, errRewritten)
 	}
-	next.State, out.Changed, err = changes.Compare(e.ItemKey, old, now, next.Tag)
-	out.Items = next
+	out.Items, out.Changed, err = changes.Compare(e.ItemKey, old, now, stamp)
 	return err
+}
+
+// stamp says what the last collection of src was made of. It is stored
+// before its status, which has the version of the collector: errRewritten
+// in between.
+func (e *Engine) stamp(ctx context.Context, src storage.AlertSource) (changes.Stamp, error) {
+	hash, at, err := e.db.SnapshotStamp(ctx, src.Source, src.HostID)
+	if err != nil {
+		return changes.Stamp{}, err
+	}
+	collector, done, err := e.db.InventoryStatuses().Collector(ctx, src.HostID, src.Source)
+	if err == nil && at > done {
+		err = errRewritten
+	}
+	return changes.Stamp{Collector: collector, Hash: hash, At: at}, err
 }

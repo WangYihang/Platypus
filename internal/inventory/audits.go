@@ -31,6 +31,10 @@ type auditKind struct {
 	evaluate func([]*storage.AuditItem) []*storage.AuditFinding
 	// complete, if not nil, turns what was collected into what is stored.
 	complete func(ctx context.Context, ask askHost, cover *hostaudit.Coverage, items []*storage.AuditItem) []*storage.AuditItem
+	// carried are the types that a collection does not collect and takes
+	// over from what is stored, which restore reads.
+	carried []string
+	restore func([]*storage.AuditItem) error
 }
 
 // askHost calls a method of another plugin on the host.
@@ -199,17 +203,32 @@ func (k *auditKind) collect(
 			return callPluginJSON(ctx, svc, host.AgentID, plugin, method, timeout, struct{}{}, out)
 		}, &s.audit.Coverage, s.list)
 	}
-	for _, it := range s.list {
-		s.audit.Types[it.Type]++
-	}
-	s.audit.ItemsTotal = len(s.list)
 	s.audit.Users = firstNames(s.perUser, auditMaxUsers)
-	s.audit.ItemsDigest = contentHash(s.list)
-	undated := *s.audit
+	return s.audit, db.HostAudits(k.kind).Rebuild(ctx, host.ID, k.carried,
+		func(_ *storage.HostSnapshot, carried []*storage.AuditItem) (*storage.AuditSave, error) {
+			if len(carried) == 0 {
+				return k.head(host, s.audit, s.list)
+			}
+			if err := k.restore(carried); err != nil {
+				return nil, err
+			}
+			return k.head(host, s.audit, append(s.list, carried...))
+		})
+}
+
+// head makes audit that of list.
+func (k *auditKind) head(host *storage.Host, audit *hostaudit.Audit, list []*storage.AuditItem) (*storage.AuditSave, error) {
+	audit.Types = map[string]int{}
+	for _, it := range list {
+		audit.Types[it.Type]++
+	}
+	audit.ItemsTotal = len(list)
+	audit.ItemsDigest = contentHash(list)
+	undated := *audit
 	undated.CollectedAtUnix = 0
-	snap, err := auditSnapshot(host, s.audit.CollectedAtUnix, s.audit, &undated)
+	snap, err := auditSnapshot(host, audit.CollectedAtUnix, audit, &undated)
 	if err != nil {
 		return nil, err
 	}
-	return s.audit, db.HostAudits(k.kind).Save(ctx, snap, s.list, k.evaluate(s.list))
+	return &storage.AuditSave{Snapshot: snap, Items: list, Findings: k.evaluate(list)}, nil
 }
