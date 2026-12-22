@@ -157,17 +157,10 @@ each replica.
 ### A terminal beside busy connections
 
 All streams of an agent share one connection, and a terminal waits behind
-what the others have under way. Without a limit that is up to 256 KiB for
-each. So the forwarded connections of a link share a budget of bytes under
-way, one for each direction (`internal/forward/budget.go`).
-
-Its constant is a time, not a size: these connections may add **50 ms** to
-the round trip. A size fits one line only: at 10 Mbit/s 512 KiB are 420 ms
-of waiting, while 128 KiB would hold a line of 40 ms to 3 MB/s, however fast
-it is. The receiver confirms each piece when it arrives; the sender compares
-the round trip with the shortest one of the last 30 s and lets the budget
-grow or shrink. A second confirmation says that a piece was passed on, so a
-connection with a slow reader holds its own window, never the budget.
+what the others have under way. The budget of the link keeps that short, for
+forwarded connections as for all else:
+[file-transfer-budget.md](file-transfer-budget.md). Forwarding adds only its
+own window for each connection and a confirmation that a piece was passed on.
 
 Measured over a real link (Noise, WebSocket, yamux) on a simulated line: the
 time a key press takes to come back (median), and what the connections move
@@ -189,13 +182,9 @@ together.
 
 - **The price:** one connection has a window of 112 KiB instead of 256, so
   that confirmations always fit into the window of yamux. Alone on a fast
-  line it is about a quarter slower. A fixed budget of 512 KiB would hold
-  all connections together to 2.6 MB/s at 200 ms.
-- **File transfers have no budget.** Beside one download a key press takes
-  230 ms at 10 Mbit/s, beside four 820 ms, with or without forwarding. With 16
-  connections and a download it takes 215 ms, and the connections give way
-  to the download (0.14 against 1.1 MB/s). See
-  [file-transfer-budget.md](file-transfer-budget.md).
+  line it is about a quarter slower.
+- **All share equally.** Beside 16 busy connections one download gets a tenth
+  of the line (1.1 and 0.13 MB/s at 10 Mbit/s).
 - Below about 5 Mbit/s two pieces of 16 KiB, the least that is under way,
   take longer than the 50 ms.
 

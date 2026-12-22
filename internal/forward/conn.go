@@ -25,29 +25,28 @@ type End interface {
 // errCut is a stream that ended without the end mark.
 var errCut = errors.New("the connection was cut")
 
+var errClosed = errors.New("the connection is closed")
+
 // errProtocol is a peer that does not keep to connect.proto.
 var errProtocol = errors.New("the peer sent an invalid piece")
 
-// The kinds of a piece, in the upper two bits of its length. The two
-// confirmations differ on purpose: a connection whose reader is slow must
-// not hold what all connections share.
+// The kinds of a piece, in the upper two bits of its length.
 const (
-	kindData    = 0 << 30 // n bytes follow; 0: the end mark
-	kindArrived = 1 << 30 // the peer's oldest unconfirmed piece, of n bytes
-	kindTaken   = 2 << 30 // n bytes were passed on; as many more may come
-	kindMask    = 3 << 30
+	kindData  = 0 << 30 // n bytes follow; 0: the end mark
+	kindTaken = 1 << 30 // n bytes were passed on; as many more may come
+	kindMask  = 3 << 30
 )
 
 const (
 	maxPiece = 16 << 10
-	// overhead is what a piece costs beside its bytes: its head, the two
-	// confirmations it causes, and what the layers below add.
+	// overhead is what a piece costs beside its bytes: its head, its
+	// confirmation, and what the layers below add.
 	overhead = 64
 	// streamWindow is how much a connection may have sent and not yet
 	// passed on. A yamux stream takes 256 KiB, but the receiver may keep
 	// half of that to itself before it says that there is room again. This
-	// and the confirmations of as much in the other direction (8 bytes for
-	// a piece, at most an eighth) fit into the rest. So a confirmation can
+	// and the confirmations of as much in the other direction fit into the
+	// rest. So a confirmation can
 	// always be sent, and the two sides never wait for each other.
 	streamWindow = 112 << 10
 )
@@ -58,7 +57,6 @@ const (
 // would look like the end of a file.
 type Conn struct {
 	stream io.ReadWriteCloser
-	budget *budget
 	// release drops what else ends the stream; may be nil.
 	release func() bool
 
@@ -67,26 +65,20 @@ type Conn struct {
 
 	done chan struct{} // closed when nothing more is received
 
-	mu       sync.Mutex
-	changed  chan struct{} // closed and replaced at each change below
-	pieces   [][]byte      // received, not yet read
-	stored   int           // their size with overhead, and what is untold
-	untold   int           // read, but not yet confirmed as taken
-	ended    bool          // the peer sent its end mark
-	sent     bool          // so did this side
-	credit   int           // what may still be sent
-	underway []sentPiece   // not yet confirmed
-	err      error         // after done: why, nil if both sides had ended
-}
-
-type sentPiece struct {
-	size int
-	at   time.Time
+	mu      sync.Mutex
+	changed chan struct{} // closed and replaced at each change below
+	pieces  [][]byte      // received, not yet read
+	stored  int           // their size with overhead, and what is untold
+	untold  int           // read, but not yet confirmed as taken
+	ended   bool          // the peer sent its end mark
+	sent    bool          // so did this side
+	credit  int           // what may still be sent
+	err     error         // after done: why, nil if both sides had ended
 }
 
 // newConn returns the Conn on a stream whose request was answered.
-func newConn(stream io.ReadWriteCloser, b *budget) *Conn {
-	c := &Conn{stream: stream, budget: b, credit: streamWindow, done: make(chan struct{}), changed: make(chan struct{})}
+func newConn(stream io.ReadWriteCloser) *Conn {
+	c := &Conn{stream: stream, credit: streamWindow, done: make(chan struct{}), changed: make(chan struct{})}
 	go c.receive()
 	return c
 }
@@ -111,10 +103,6 @@ func (c *Conn) receive() {
 		if !errors.Is(err, io.EOF) || !c.ended || !c.sent {
 			c.err = cut(err)
 		}
-		for _, p := range c.underway {
-			c.budget.drop(p.size)
-		}
-		c.underway = nil
 		close(c.done)
 	})
 }
@@ -127,8 +115,6 @@ func (c *Conn) receivePiece(r io.Reader) error {
 	v := binary.BigEndian.Uint32(head[:])
 	n := int(v &^ kindMask)
 	switch v & kindMask {
-	case kindArrived:
-		return c.confirmed(n)
 	case kindTaken:
 		if n > streamWindow {
 			return errProtocol
@@ -160,20 +146,6 @@ func (c *Conn) receiveData(r io.Reader, n int) error {
 		c.pieces = append(c.pieces, data)
 		c.stored += n + overhead
 	})
-	// If the stream broke, the next read says so.
-	_ = c.send(kindArrived, n, nil)
-	return nil
-}
-
-// confirmed is the arrival of the oldest piece under way.
-func (c *Conn) confirmed(n int) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if len(c.underway) == 0 || c.underway[0].size != n+overhead {
-		return errProtocol
-	}
-	c.budget.arrived(c.underway[0].size, c.underway[0].at, time.Now())
-	c.underway = c.underway[1:]
 	return nil
 }
 
@@ -244,21 +216,9 @@ func (c *Conn) Write(p []byte) (n int, err error) {
 }
 
 func (c *Conn) writePiece(data []byte) error {
-	size := len(data) + overhead
-	if err := c.reserve(size); err != nil {
+	if err := c.reserve(len(data) + overhead); err != nil {
 		return err
 	}
-	if err := c.budget.take(size, c.done); err != nil {
-		return err
-	}
-	c.mu.Lock()
-	if c.isDone() {
-		c.mu.Unlock()
-		c.budget.drop(size)
-		return errClosed
-	}
-	c.underway = append(c.underway, sentPiece{size, time.Now()})
-	c.mu.Unlock()
 	return c.send(kindData, len(data), data)
 }
 

@@ -10,9 +10,7 @@ option go_package = "github.com/WangYihang/Platypus/pkg/proto/v2;v2pb";
 //   0  data: n bytes follow, at most 16384. n = 0 says that the side has no
 //      more data, like the FIN of TCP; the other side may go on. A stream
 //      that closes before both sides said so was cut.
-//   1  the oldest data piece not yet confirmed, of n bytes, has arrived.
-//      Sent at once. From this the sender learns how long the line takes.
-//   2  data worth n has been passed on, so as much may be sent again.
+//   1  data worth n has been passed on, so as much may be sent again.
 //
 // A piece is worth its bytes and 64 more. A side may have sent pieces worth
 // 114688 at most that were not passed on.

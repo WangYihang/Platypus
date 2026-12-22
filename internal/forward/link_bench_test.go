@@ -146,6 +146,7 @@ func realLink(b *testing.B, rate int, delay time.Duration) *link.Session {
 		}
 	}()
 	server := <-sessions
+	go func() { _, _, _ = server.Accept() }() // answers the agent about arrivals
 	b.Cleanup(func() { _ = server.Close() })
 	return server
 }
@@ -239,9 +240,8 @@ func besideForward(b *testing.B, l load) {
 		}
 	}()
 	server := realLink(b, l.mbit*1e6/8, l.delay)
-	agent := NewAgent(server)
 	for range l.conns {
-		conn, _, err := agent.Open(b.Context(), "127.0.0.1", uint16(ln.Addr().(*net.TCPAddr).Port), Grant{ThisHost: true}, "")
+		conn, _, err := Open(b.Context(), server, "127.0.0.1", uint16(ln.Addr().(*net.TCPAddr).Port), Grant{ThisHost: true}, "")
 		if err != nil {
 			b.Fatal(err)
 		}
