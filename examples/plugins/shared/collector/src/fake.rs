@@ -66,6 +66,31 @@ impl FakeHost {
         self
     }
 
+    /// A process of www-data (33) in the service of its name, which has
+    /// sockets open.
+    pub fn process(self, pid: u32, ppid: u32, name: &str, sockets: &[u64]) -> Self {
+        let dir = format!("/proc/{pid}");
+        let mut host = self
+            .file(
+                &format!("{dir}/status"),
+                &format!("Name:\t{name}\nPPid:\t{ppid}\nUid:\t33\t0\t0\t0\n"),
+            )
+            .file(
+                &format!("{dir}/cmdline"),
+                &format!("/usr/sbin/{name}\0--token=x y\0"),
+            )
+            .file(
+                &format!("{dir}/cgroup"),
+                &format!("0::/system.slice/{name}.service\n"),
+            )
+            .link(&format!("{dir}/exe"), &format!("/usr/sbin/{name}"))
+            .link(&format!("{dir}/fd/0"), "/dev/null");
+        for (i, inode) in sockets.iter().enumerate() {
+            host = host.link(&format!("{dir}/fd/{}", i + 3), &format!("socket:[{inode}]"));
+        }
+        host
+    }
+
     /// Overrides what stat returns for a file or directory.
     pub fn stat_as(mut self, path: &str, f: impl Fn(&mut Stat)) -> Self {
         let mut stat = self.stat(path).unwrap_or_default();
@@ -176,6 +201,12 @@ impl Host for FakeHost {
         let start = (offset as usize).min(data.len());
         let end = (start + len).min(data.len());
         Ok((data[start..end].to_vec(), start + len > data.len()))
+    }
+
+    fn read_text(&self, path: &str) -> Result<String, HostError> {
+        let path = self.resolve(path)?;
+        let (_, data) = self.files.get(&path).ok_or(HostError::NotFound)?;
+        Ok(String::from_utf8_lossy(data).into_owned())
     }
 
     fn readlink(&self, path: &str) -> Result<String, HostError> {

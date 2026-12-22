@@ -9,6 +9,7 @@ use std::collections::HashMap;
 
 #[host_fn("platypus")]
 extern "ExtismHost" {
+    fn host_fs_read(path: String) -> Json<Envelope>;
     fn host_fs_read_range(req: String) -> Json<Envelope>;
     fn host_fs_listdir_page(req: String) -> Json<Envelope>;
     fn host_fs_stat(path: String) -> Json<Envelope>;
@@ -124,6 +125,10 @@ impl Host for WasmHost {
             .decode(range.data.unwrap_or_default())
             .map_err(|_| HostError::Other("bad host reply".into()))?;
         Ok((bytes, range.eof))
+    }
+
+    fn read_text(&self, path: &str) -> Result<String, HostError> {
+        call(host_fs_read, path.to_string())
     }
 
     fn readlink(&self, path: &str) -> Result<String, HostError> {
