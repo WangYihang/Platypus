@@ -73,6 +73,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   (`platypus.db-wal`) stays small (#561). With 1,000 new hosts it grew to
   7.7 GB before the server was stopped; now to 25 MB.
 
+- (agent) An agent whose server is away tries again at least every 20 seconds
+  instead of every minute (#561), so hosts are back sooner after an upgrade
+  that takes long. Agents of older versions stay as they are.
+- (server) Searching the environment variables of many hosts for something
+  that few have takes half the time (#561).
+- (server) With SQLite, a server opens at most 30 database connections, as
+  with PostgreSQL (#561). With 1,000 hosts it needs about 350 MB of memory
+  after a restart instead of 890 MB.
 - (server) With many hosts on SQLite, every request took about 2 s once every
   20 s after a restart of the server (#561): all hosts reported at the same
   moment. Their reports are now spread.

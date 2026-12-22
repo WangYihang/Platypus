@@ -86,6 +86,7 @@ func openWith(path string, files fs.FS) (*DB, error) {
 		return nil, fmt.Errorf("open sqlite %q: %w", path, err)
 	}
 	raw := otelsql.OpenDB(connector, dbTraceOptions(sqliteDialect{})...)
+	limitConns(raw, DefaultMaxConns)
 	if err := pingSQLite(raw); err != nil {
 		return nil, closeWith(raw, fmt.Errorf("ping sqlite %q: %w", path, err))
 	}
@@ -128,18 +129,15 @@ func openURLWith(url string, files fs.FS) (*DB, error) {
 	return &DB{DB: raw, Dialect: dialect, commonKeys: &commonSSHKeys{}}, nil
 }
 
-// DefaultMaxConns is how many PostgreSQL connections a server opens at
-// most: two replicas and a third during a rolling update fit in the 100
-// that PostgreSQL allows by default.
+// DefaultMaxConns is how many database connections a server opens at most:
+// two replicas and a third during a rolling update fit in the 100 that
+// PostgreSQL allows by default. SQLite has no limit of its own, but each
+// connection has a page cache, and many opened at once hold each other up.
 const DefaultMaxConns = 30
 
-// LimitConnections changes how many PostgreSQL connections are open at most.
-// Calls beyond that wait for one. SQLite has no limit to change.
-func (db *DB) LimitConnections(most int) {
-	if dialectOf(db) == dialectPostgres {
-		limitConns(db.DB, most)
-	}
-}
+// LimitConnections changes how many connections are open at most. Calls
+// beyond that wait for one.
+func (db *DB) LimitConnections(most int) { limitConns(db.DB, most) }
 
 func limitConns(raw *sql.DB, most int) {
 	raw.SetMaxOpenConns(most)
