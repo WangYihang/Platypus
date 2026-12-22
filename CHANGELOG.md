@@ -378,6 +378,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (terminal) Keys typed just before a file-transfer header appears in the
+  output are no longer lost (#488).
 - (ui) **Live updates stopped after a lost connection** until the page was
   loaded again: the state of hosts, alerts and transfers no longer changed by
   itself. The page now connects again.
