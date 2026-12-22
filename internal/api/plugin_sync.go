@@ -421,6 +421,9 @@ func installOneViaMgmt(
 	if err != nil {
 		return fmt.Errorf("read bundle: %w", err)
 	}
+	if err := operations.CheckBuildSize(manifestBytes, wasmBytes, sigBytes); err != nil {
+		return err
+	}
 	req := &v2pb.PluginMgmtRequest{
 		Op: &v2pb.PluginMgmtRequest_Install{Install: &v2pb.PluginInstallRequest{
 			PluginId:        info.ID,
@@ -450,16 +453,9 @@ func installOneViaMgmt(
 	if err != nil {
 		return fmt.Errorf("open install stream: %w", err)
 	}
-	defer func() { _ = stream.Close() }()
-
-	go operations.PushPluginInstall(stream, manifestBytes, wasmBytes, sigBytes)
-
-	progress, err := operations.DrainPluginInstall(ctx, stream)
+	progress, err := operations.InstallOverStream(ctx, stream, manifestBytes, wasmBytes, sigBytes)
 	if err != nil {
-		return fmt.Errorf("drain progress: %w", err)
-	}
-	if len(progress) == 0 {
-		return errors.New("no progress frames")
+		return err
 	}
 	last := progress[len(progress)-1]
 	if last.GetPhase() != v2pb.PluginInstallProgress_PHASE_INSTALLED {

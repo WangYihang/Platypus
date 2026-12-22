@@ -26,7 +26,7 @@ const BulkInstallConcurrency = 4
 const (
 	BulkInstallInstalled = "installed"
 	// BulkInstallFailed: the agent reported a failed install (Code is
-	// its error code), or the install could not be sent.
+	// its error code), or the build could not be sent whole.
 	BulkInstallFailed = "failed"
 	// BulkInstallUnknown: the progress stream ended before a terminal
 	// phase; how the install finished is not known.
@@ -202,7 +202,7 @@ func (s *Service) bulkPush(ctx context.Context, c *Call, req *bulkPush) (*BulkIn
 	}
 	hosts := taskHosts(c.Hosts)
 	c.setMeta("agents", len(hosts))
-	build, err := req.resolve(ctx)
+	build, err := resolveBuild(ctx, req.resolve)
 	if err != nil {
 		return nil, err
 	}
@@ -300,15 +300,15 @@ func (s *Service) installOnHost(ctx context.Context, h *storage.Host, actor stri
 	return r
 }
 
-// pushFailure is the outcome of an install whose stream did not open. The
-// request is in the stream's header: once that may have left, the agent
-// may have it.
+// pushFailure is the outcome of an install that ended without the agent's
+// word. The request is in the stream's header: once that may have left,
+// the agent may have it, but it installs only a build it got whole.
 func pushFailure(err error) (status, msg string) {
 	var unsent *link.NotSentError
 	switch {
 	case KindOf(err) == KindOffline:
 		return BulkInstallOffline, "agent not connected"
-	case KindOf(err) == KindUpstream && !errors.As(err, &unsent):
+	case KindOf(err) == KindUpstream && !errors.As(err, &unsent) && !errors.Is(err, errBuildCutShort):
 		return BulkInstallUnknown, err.Error()
 	}
 	return BulkInstallFailed, err.Error()

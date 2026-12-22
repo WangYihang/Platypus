@@ -2,7 +2,10 @@ package operations
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"io"
+	"time"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/link"
@@ -80,13 +83,10 @@ type PluginIncompatible struct {
 func (e *PluginIncompatible) Error() string { return e.PluginID + "@" + e.Version + ": " + e.Reason }
 
 func (s *Service) installPlugin(ctx context.Context, c *Call, req *InstallPluginRequest) (*PluginInstallOutcome, error) {
-	if req.Resolve == nil {
-		return nil, Errorf(KindInvalidArgument, "no plugin build to install")
-	}
 	if req.Source != "" {
 		c.setMeta("source", req.Source)
 	}
-	build, err := req.Resolve(ctx)
+	build, err := resolveBuild(ctx, req.Resolve)
 	if err != nil {
 		return nil, err
 	}
@@ -118,6 +118,38 @@ func (s *Service) installPlugin(ctx context.Context, c *Call, req *InstallPlugin
 	}
 	c.setMeta("status", out.Status)
 	return out, nil
+}
+
+// resolveBuild fetches a build and refuses one no agent would take.
+func resolveBuild(ctx context.Context, resolve func(context.Context) (*PluginBuild, error)) (*PluginBuild, error) {
+	if resolve == nil {
+		return nil, Errorf(KindInvalidArgument, "no plugin build to install")
+	}
+	build, err := resolve(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := CheckBuildSize(build.Manifest, build.Wasm, build.Signature); err != nil {
+		return nil, err
+	}
+	return build, nil
+}
+
+// CheckBuildSize refuses a build with a part larger than an agent takes.
+func CheckBuildSize(manifest, wasm, sig []byte) error {
+	for _, part := range []struct {
+		name      string
+		size, max int
+	}{
+		{"manifest", len(manifest), plugin.MaxManifestBytes},
+		{"wasm", len(wasm), plugin.MaxWasmBytes},
+		{"signature", len(sig), plugin.MaxSignatureBytes},
+	} {
+		if part.size > part.max {
+			return Errorf(KindInvalidArgument, "the plugin's %s is %d bytes; an agent takes at most %d (%.3g MiB)", part.name, part.size, part.max, float64(part.max)/(1<<20))
+		}
+	}
+	return nil
 }
 
 // pushPlan is a build on its way to hosts: who signed it, how its
@@ -225,7 +257,8 @@ func (s *Service) pushPlanned(ctx context.Context, h *storage.Host, actor string
 
 // pushPluginBuild streams build to agentID's plugin manager and drains
 // its progression. The drain is detached from ctx, so a closed browser
-// tab does not cut an install short half-way.
+// tab does not cut an install short half-way. A build that did not reach
+// the agent whole is an error: it was not installed.
 func (s *Service) pushPluginBuild(ctx context.Context, agentID, actor string, build *PluginBuild, source string) (*PluginInstallOutcome, error) {
 	stream, err := s.openPluginMgmtTo(agentID, &v2pb.PluginMgmtRequest{
 		Op: &v2pb.PluginMgmtRequest_Install{Install: &v2pb.PluginInstallRequest{
@@ -242,15 +275,15 @@ func (s *Service) pushPluginBuild(ctx context.Context, agentID, actor string, bu
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = stream.Close() }()
-	// Push concurrently with the drain so neither side deadlocks on a
-	// synchronous transport.
-	go PushPluginInstall(stream, build.Manifest, build.Wasm, build.Signature)
 	dctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), PluginInstallTimeout)
 	defer cancel()
-	progress, drainErr := DrainPluginInstall(dctx, stream)
+	progress, err := InstallOverStream(dctx, stream, build.Manifest, build.Wasm, build.Signature)
+	if errors.Is(err, errBuildCutShort) {
+		log.Warn("plugin install: %s@%s on %s: %v", build.PluginID, build.Version, agentID, err)
+		return nil, &Error{Kind: KindUpstream, Msg: err.Error(), Err: err}
+	}
 	out := &PluginInstallOutcome{PluginID: build.PluginID, Version: build.Version, Progress: progress, Status: installStatus(progress)}
-	out.Unknown = drainErr != nil && out.Status == "in_progress"
+	out.Unknown = err != nil
 	return out, nil
 }
 
@@ -300,11 +333,65 @@ func installStatus(progress []*v2pb.PluginInstallProgress) string {
 	return "in_progress"
 }
 
-// PushPluginInstall writes the three install segments in the agent's
-// order: manifest, wasm, signature. Write errors are dropped: an agent
-// gone mid-install shows in the progress drain.
-func PushPluginInstall(w io.Writer, manifest, wasm, sig []byte) {
-	for _, seg := range []struct {
+const (
+	// pluginChunkBytes is how much of a build one frame carries, well
+	// below the most a frame may hold (link.FrameMaxBytes).
+	pluginChunkBytes = 256 << 10
+	// installReasonWait is how long an agent has to say why once a write
+	// to it failed.
+	installReasonWait = 5 * time.Second
+)
+
+// errBuildCutShort: the agent did not get all of a build, so it cannot
+// have installed it.
+var errBuildCutShort = errors.New("the agent did not receive the whole plugin build, so it was not installed")
+
+// InstallOverStream sends a build over an open install stream and
+// returns the agent's progression, ending with its terminal phase, or an
+// error if there is none: one that wraps errBuildCutShort when the agent
+// certainly did not install, else the outcome is unknown. It closes
+// stream.
+//
+// The push runs beside the drain: the agent reports progress, or refuses
+// the build, while the push may be waiting for it to read.
+func InstallOverStream(ctx context.Context, stream io.ReadWriteCloser, manifest, wasm, sig []byte) ([]*v2pb.PluginInstallProgress, error) {
+	defer func() { _ = stream.Close() }()
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	pushed := make(chan error, 1)
+	go func() {
+		err := PushPluginInstall(stream, manifest, wasm, sig)
+		pushed <- err
+		if err != nil {
+			time.AfterFunc(installReasonWait, cancel)
+		}
+	}()
+	progress, err := DrainPluginInstall(ctx, stream)
+	if err == nil {
+		return progress, nil // the agent's word, also over a failed write
+	}
+	select {
+	case pushErr := <-pushed:
+		if pushErr != nil {
+			err = pushErr
+		}
+	default:
+		// Still sending: closing the stream ends that.
+		_ = stream.Close()
+		if errors.Is(<-pushed, errBuildCutShort) {
+			err = fmt.Errorf("%w: waiting for the agent: %w", errBuildCutShort, err)
+		}
+	}
+	return progress, err
+}
+
+// PushPluginInstall writes the three parts of a build in the agent's
+// order: manifest, wasm, signature, each in frames of at most
+// pluginChunkBytes with last set on its final one. Its error wraps
+// errBuildCutShort unless it was the very last frame that failed, which
+// may have arrived all the same.
+func PushPluginInstall(w io.Writer, manifest, wasm, sig []byte) error {
+	for _, part := range []struct {
 		kind v2pb.PluginInstallChunk_Kind
 		data []byte
 	}{
@@ -312,8 +399,20 @@ func PushPluginInstall(w io.Writer, manifest, wasm, sig []byte) {
 		{v2pb.PluginInstallChunk_KIND_WASM, wasm},
 		{v2pb.PluginInstallChunk_KIND_SIGNATURE, sig},
 	} {
-		_ = link.WriteFrame(w, &v2pb.PluginInstallChunk{Kind: seg.kind, Data: seg.data, Last: true})
+		for rest, last := part.data, false; !last; {
+			n := min(len(rest), pluginChunkBytes)
+			last = n == len(rest)
+			err := link.WriteFrame(w, &v2pb.PluginInstallChunk{Kind: part.kind, Data: rest[:n], Last: last})
+			switch {
+			case err != nil && last && part.kind == v2pb.PluginInstallChunk_KIND_SIGNATURE:
+				return fmt.Errorf("send plugin build: %w", err)
+			case err != nil:
+				return fmt.Errorf("%w: %w", errBuildCutShort, err)
+			}
+			rest = rest[n:]
+		}
 	}
+	return nil
 }
 
 // DrainPluginInstall reads PluginInstallProgress frames until a

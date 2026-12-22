@@ -492,6 +492,10 @@ Distribution paths:
   in the platypus-agent source tree. Every agent built from that
   source auto-installs the plugin on boot.
 
+A build may have a wasm of up to 64 MiB, a manifest of up to 1 MiB and a
+signature of up to 8 KiB; the server refuses a larger one before it
+sends it to an agent.
+
 ## 6. Iterate
 
 After install, the agent surfaces your plugin's stdout/stderr-style

@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"strings"
 
+	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/objstore"
 )
@@ -18,9 +19,6 @@ import (
 // The wasm hash is part of the key, so an entry is write-once: every
 // replica caching the same release writes the same bytes.
 const pluginArtefactPrefix = "plugin-artifacts/"
-
-// maxCachedArtefactBytes matches the fetcher's per-artefact cap.
-const maxCachedArtefactBytes = 64 << 20
 
 // WithArtefactCache caches marketplace artefacts in store once their
 // wasm matched the catalog's sha256, so later installs (from any
@@ -79,7 +77,7 @@ func (h *AgentPluginsHandler) loadArtefacts(ctx context.Context, row Marketplace
 func (h *AgentPluginsHandler) cachedArtefacts(ctx context.Context, dir, wantSHA string) ([]byte, []byte, []byte, bool) {
 	var out [3][]byte
 	for i, name := range artefactNames {
-		data, err := objstore.ReadAll(ctx, h.artefacts, dir+name, maxCachedArtefactBytes)
+		data, err := objstore.ReadAll(ctx, h.artefacts, dir+name, agentplugin.MaxWasmBytes)
 		if err != nil {
 			return nil, nil, nil, false
 		}

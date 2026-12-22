@@ -135,13 +135,10 @@ func resolveUpgrade(ctx context.Context, c *Call, pluginID, version string, reso
 	if pluginID == "" || version == "" {
 		return nil, Errorf(KindInvalidArgument, "plugin_id and version are required")
 	}
-	if resolve == nil {
-		return nil, Errorf(KindInvalidArgument, "no plugin build to install")
-	}
 	c.setMeta("source", "marketplace")
 	c.setMeta("plugin_id", pluginID)
 	c.setMeta("version", version)
-	build, err := resolve(ctx)
+	build, err := resolveBuild(ctx, resolve)
 	if err != nil {
 		return nil, err
 	}

@@ -43,14 +43,23 @@ func emptyList(req *v2pb.PluginMgmtRequest, stream io.Writer) bool {
 	return true
 }
 
-// installReply drains the three install chunks and answers with the
-// given terminal frame.
-func installReply(stream io.ReadWriteCloser, last *v2pb.PluginInstallProgress) {
-	for range 3 {
+// readBuild reads a whole build off an install stream.
+func readBuild(stream io.Reader) error {
+	for {
 		var c v2pb.PluginInstallChunk
-		if link.ReadFrame(stream, &c) != nil {
-			return
+		if err := link.ReadFrame(stream, &c); err != nil {
+			return err
 		}
+		if c.GetLast() && c.GetKind() == v2pb.PluginInstallChunk_KIND_SIGNATURE {
+			return nil
+		}
+	}
+}
+
+// installReply reads the build and answers with the given terminal frame.
+func installReply(stream io.ReadWriteCloser, last *v2pb.PluginInstallProgress) {
+	if readBuild(stream) != nil {
+		return
 	}
 	_ = link.WriteFrame(stream, &v2pb.PluginInstallProgress{Phase: v2pb.PluginInstallProgress_PHASE_VERIFY_SIG})
 	_ = link.WriteFrame(stream, last)

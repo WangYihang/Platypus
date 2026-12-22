@@ -41,6 +41,17 @@ func Module(imports ...FuncImport) []byte {
 	return out
 }
 
+// Pad returns module grown by a custom section with n bytes of content,
+// which every runtime ignores. The bytes differ from one another, so a
+// transfer that mixes up its parts shows.
+func Pad(module []byte, n int) []byte {
+	body := appendName(nil, "pad")
+	for i := range n {
+		body = append(body, byte(i^i>>8^i>>16))
+	}
+	return appendSection(append([]byte(nil), module...), 0, body)
+}
+
 // Funcs is shorthand for imports of `() -> ()` functions from one
 // module, enough for anything that only reads the import section.
 func Funcs(module string, names ...string) []FuncImport {

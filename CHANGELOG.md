@@ -232,6 +232,16 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (plugins) Plugins whose wasm is larger than about 1 MiB can now
+  be installed and upgraded, on one host, in bulk and by the automatic
+  system plugin sync; agents need no upgrade. The server sent the wasm in
+  one frame, which holds 1 MiB, and hid the error. A transfer that breaks
+  off now says so: the single routes answer 502, and in a bulk task the
+  host is `failed` (`not_sent`) instead of `unknown`, since an agent
+  installs only a complete build. A build above what an agent takes (wasm
+  64 MiB, manifest 1 MiB, signature 8 KiB) is refused with 400 and the
+  limit before anything is sent. (#534)
+
 - (terminal) A terminal whose agent link is cut while its server drains
   now always closes with code 1012 `connection_moved`. Sometimes the
   connection was dropped without a close frame instead, because the

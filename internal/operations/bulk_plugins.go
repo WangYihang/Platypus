@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/objstore"
@@ -37,9 +38,9 @@ const (
 const (
 	// BuildsPrefix is where the builds of tasks are in the object store.
 	BuildsPrefix = "bulk-builds/"
-	// maxBuildBytes bounds a stored build read back: three artefacts of
-	// at most 64 MiB each, in base64.
-	maxBuildBytes = 300 << 20
+	// maxBuildBytes bounds a stored build read back: the largest build
+	// CheckBuildSize lets through, in base64.
+	maxBuildBytes = 2 * plugin.MaxWasmBytes
 	// buildSweepEvery is how often builds without a task are removed.
 	buildSweepEvery = time.Hour
 	// buildMinAge spares a build stored a moment ago, whose task may not

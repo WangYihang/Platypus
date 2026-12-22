@@ -197,16 +197,14 @@ type httpArtefactFetcher struct {
 	maxBytes int64
 }
 
-// NewHTTPArtefactFetcher wires a default-tuned http.Client + a 64 MiB
-// per-fetch cap. A wasm plugin bigger than 64 MiB on disk is well
-// outside the design envelope; the cap can be re-tuned later if
-// real plugins push it.
+// NewHTTPArtefactFetcher wires a default-tuned http.Client. No artefact
+// may be larger than the wasm an agent takes.
 func NewHTTPArtefactFetcher() ArtefactFetcher {
 	return &httpArtefactFetcher{
 		client: &http.Client{
 			Timeout: 90 * time.Second,
 		},
-		maxBytes: 64 << 20,
+		maxBytes: agentplugin.MaxWasmBytes,
 	}
 }
 
@@ -226,7 +224,7 @@ func (f *httpArtefactFetcher) Fetch(ctx context.Context, url string) ([]byte, er
 			return nil, err
 		}
 		defer func() { _ = fh.Close() }()
-		return io.ReadAll(io.LimitReader(fh, f.maxBytes+1))
+		return f.read(fh)
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
@@ -240,5 +238,14 @@ func (f *httpArtefactFetcher) Fetch(ctx context.Context, url string) ([]byte, er
 	if resp.StatusCode/100 != 2 {
 		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
-	return io.ReadAll(io.LimitReader(resp.Body, f.maxBytes+1))
+	return f.read(resp.Body)
+}
+
+// read reads an artefact of at most maxBytes.
+func (f *httpArtefactFetcher) read(r io.Reader) ([]byte, error) {
+	b, err := io.ReadAll(io.LimitReader(r, f.maxBytes+1))
+	if err == nil && int64(len(b)) > f.maxBytes {
+		return nil, fmt.Errorf("larger than %d bytes, the most an agent takes", f.maxBytes)
+	}
+	return b, err
 }

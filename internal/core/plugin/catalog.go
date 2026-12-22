@@ -28,6 +28,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
 )
 
 // base64Std is a tiny alias kept readable at the call site —
@@ -260,8 +262,7 @@ func readURLBytes(ctx context.Context, client *http.Client, url string) ([]byte,
 }
 
 // readFileBounded reads a local file, capped at maxLocalArtefactBytes.
-// Cap matches the http fetch's implicit ceiling (LimitReader at 64 MiB
-// in api.NewHTTPArtefactFetcher) so the failure surface is the same
+// Cap matches the artefact fetch's (api.NewHTTPArtefactFetcher) so the failure surface is the same
 // regardless of whether the index points at HTTP or file://.
 func readFileBounded(path string) ([]byte, error) {
 	f, err := os.Open(path)
@@ -272,7 +273,7 @@ func readFileBounded(path string) ([]byte, error) {
 	return io.ReadAll(io.LimitReader(f, maxLocalArtefactBytes+1))
 }
 
-const maxLocalArtefactBytes = 64 << 20 // 64 MiB
+const maxLocalArtefactBytes = agentplugin.MaxWasmBytes
 
 // errorBucket maps low-level errors to the small set of buckets the
 // refresh row records. Coarse on purpose — the UI cares about
