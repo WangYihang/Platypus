@@ -23,7 +23,7 @@ interface Props {
 export default function Toolbar({ search, children, count, onRefresh, refreshing, refreshLabel, actions }: Props) {
     const placeholder = search?.placeholder ?? "Search…";
     return (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 max-md:items-start">
             <div className={cn("flex min-w-0 grow flex-wrap items-center gap-2", search && "max-md:basis-60")}>
                 {search && (
                     <div className="relative min-w-40 flex-1 md:w-70 md:flex-none">
