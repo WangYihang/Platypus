@@ -1,0 +1,413 @@
+package api
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+	"github.com/gin-gonic/gin"
+
+	"github.com/WangYihang/Platypus/internal/activity"
+	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/recording"
+	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/user"
+	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
+)
+
+// hostStep is what the host prints once it was typed something that
+// contains after.
+type hostStep struct{ after, print string }
+
+const zAbort = "\x18\x18\x18\x18\x18"
+
+// What sz 0.12.21 prints for "sz hello.txt" (hello\n).
+var (
+	szOffer = []hostStep{
+		{"", "$ rz\r**\x18B00000000000000\r\x8a\x11"},
+		{"**\x18B01", "*\x18C\x04\x00\x00\x00\x00\xddQ\xa23hello.txt\x006 0 100644 0 1 6\x00\x18k^\x8f\xb9\x8d\x11"},
+	}
+	szSends = append(szOffer[:2:2],
+		hostStep{"**\x18B09", "*\x18C\n\x00\x00\x00\x00\xbc\xef\x92\x8chello\n\x18h\x1f\x1c3\xaa*\x18C\x0b\x06\x00\x00\x00\xd0\x99\x99\x94"},
+		hostStep{"**\x18B01", "\r**\x18B0800000000022d\r\x8a"},
+		hostStep{"**\x18B08", "OO$ "})
+	// rz: waiting, free space, "send from 0", complete, goodbye.
+	rzWaits = []hostStep{
+		{"", "$ rz waiting to receive.**\x18B0100000023be50\r\x8a\x11"},
+		{"**\x18B11", "**\x18B03ffffffff771d\r\x8a"},
+	}
+	rzTakes = append(rzWaits[:2:2],
+		hostStep{"up.txt", "**\x18B0900000000a87c\r\x8a\x11"},
+		hostStep{"**\x18B0b", "**\x18B0100000023be50\r\x8a\x11"},
+		hostStep{"**\x18B08", "**\x18B0800000000022d\r\x8a$ "})
+)
+
+type transferTerminal struct {
+	*agentRouteFixture
+	ws       *websocket.Conn
+	recorder *FakeTransferRecorder
+	audit    *activity.Recorder
+	typed    chan string // all the host got, once the terminal closed
+	casts    string
+	shown    strings.Builder
+}
+
+// openTransferTerminal opens a terminal on a host that follows steps, as a
+// user with perms besides hosts:exec, or as an admin without any.
+func openTransferTerminal(t *testing.T, steps []hostStep, perms ...string) *transferTerminal {
+	t.Helper()
+	f := newAgentRouteFixture(t, "agent-zmodem")
+	tt := &transferTerminal{
+		agentRouteFixture: f, recorder: &FakeTransferRecorder{}, audit: activity.New(f.DB),
+		typed: make(chan string, 1), casts: t.TempDir(),
+	}
+	activity.SetRecorder(tt.audit)
+	t.Cleanup(func() { activity.SetRecorder(nil) })
+	token := f.Token
+	if len(perms) > 0 {
+		token = shellUserToken(t, f, perms)
+	}
+
+	links := core.NewAgentLinkService()
+	near, far := net.Pipe()
+	peerCh := make(chan *link.Session, 1)
+	go func() { s, _ := link.NewServerSession(far); peerCh <- s }()
+	sess, err := link.NewClientSession(near)
+	if err != nil {
+		t.Fatal(err)
+	}
+	peer := <-peerCh
+	links.Register(f.AgentID, sess)
+	t.Cleanup(func() { sess.Close(); peer.Close() })
+	go tt.host(peer, steps)
+
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	RegisterV2TerminalRoute(r, links, f.RBAC, recording.New(f.DB, tt.casts, true), WithTerminalTransfers(FileArchiveDeps{
+		Recorder: tt.recorder, Cancels: NewTransferCancelRegistry(), Activity: operations.NewTransferAudit(tt.audit),
+	}))
+	srv := httptest.NewServer(r)
+	t.Cleanup(srv.Close)
+	tt.ws, _, err = websocket.Dial(t.Context(), strings.Replace(srv.URL, "http", "ws", 1)+f.URL("/terminal/ws"),
+		&websocket.DialOptions{HTTPHeader: http.Header{"Authorization": {"Bearer " + token}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = tt.ws.CloseNow() })
+	tt.write(t, `1{"columns":80,"rows":24}`)
+	return tt
+}
+
+func shellUserToken(t *testing.T, f *agentRouteFixture, perms []string) string {
+	t.Helper()
+	ctx, now := context.Background(), time.Now().UTC()
+	if err := f.DB.Roles().Create(ctx, &storage.Role{Slug: "shell", Name: "Shell", IsProject: true, CreatedAt: now, UpdatedAt: now}, perms); err != nil {
+		t.Fatal(err)
+	}
+	u := seedUserForAPITest(t, f.DB, "shell-user", user.RoleViewer)
+	if err := f.DB.Projects().AddMember(ctx, f.ProjectID, u.ID, "shell"); err != nil {
+		t.Fatal(err)
+	}
+	return mintSessionForTest(t, f.DB, u)
+}
+
+// host plays the agent.
+func (tt *transferTerminal) host(peer *link.Session, steps []hostStep) {
+	_, stream, err := peer.Accept()
+	if err != nil {
+		return
+	}
+	defer func() { _ = stream.Close() }()
+	_ = link.WriteFrame(stream, &v2pb.ProcessOpenResponse{Pid: 1})
+	var typed, pending strings.Builder
+	defer func() { tt.typed <- typed.String() }()
+	for {
+		for len(steps) > 0 && strings.Contains(pending.String(), steps[0].after) {
+			_ = link.WriteFrame(stream, &v2pb.ProcessFrame{Payload: &v2pb.ProcessFrame_Stdout{Stdout: []byte(steps[0].print)}})
+			pending.Reset()
+			if steps = steps[1:]; len(steps) > 0 && steps[0].after != "" {
+				break
+			}
+		}
+		var f v2pb.ProcessFrame
+		if link.ReadFrame(stream, &f) != nil {
+			return
+		}
+		typed.Write(f.GetStdin())
+		pending.Write(f.GetStdin())
+	}
+}
+
+func (tt *transferTerminal) write(t *testing.T, frame string) {
+	t.Helper()
+	if err := tt.ws.Write(t.Context(), websocket.MessageBinary, []byte(frame)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// next returns the next transfer frame; output is kept in tt.shown.
+func (tt *transferTerminal) next(t *testing.T) (m transferMessage, data []byte) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	for {
+		_, p, err := tt.ws.Read(ctx)
+		if err != nil {
+			t.Fatalf("no transfer frame: %v; shown %q", err, tt.shown.String())
+		}
+		switch p[0] {
+		case termOpcodeInput:
+			tt.shown.Write(p[1:])
+		case termOpcodeFileData:
+			return m, p[1:]
+		case termOpcodeTransfer:
+			if err := json.Unmarshal(p[1:], &m); err != nil {
+				t.Fatal(err)
+			}
+			return m, nil
+		}
+	}
+}
+
+func (tt *transferTerminal) want(t *testing.T, want transferMessage) {
+	t.Helper()
+	if m, data := tt.next(t); data != nil || m.Type != want.Type || m.Name != want.Name || m.Size != want.Size || m.Error != want.Error {
+		t.Fatalf("frame = %+v, %d bytes; want %+v", m, len(data), want)
+	}
+}
+
+// end closes the terminal once it shows the prompt again, and returns what
+// the host was typed, the recording and the file rows of the activity log.
+func (tt *transferTerminal) end(t *testing.T) (typed, cast string, rows []*storage.Activity) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	for !strings.HasSuffix(tt.shown.String(), "$ ") {
+		_, p, err := tt.ws.Read(ctx)
+		if err != nil {
+			t.Fatalf("no prompt in %q: %v", tt.shown.String(), err)
+		}
+		if p[0] == termOpcodeInput {
+			tt.shown.Write(p[1:])
+		}
+	}
+	tt.write(t, "0echo ok\r") // the shell gets input again
+	time.Sleep(50 * time.Millisecond)
+	_ = tt.ws.Close(websocket.StatusNormalClosure, "")
+	typed = <-tt.typed
+	if !strings.HasSuffix(typed, "echo ok\r") {
+		t.Errorf("the shell got no input after the transfer: %q", typed)
+	}
+	if i := strings.IndexAny(strings.TrimSuffix(typed, "\r"), "\r\n"); i >= 0 {
+		t.Errorf("a transfer typed a line break: %q", typed)
+	}
+	for range 100 { // the cast is stored after the socket closed
+		if files, _ := filepath.Glob(filepath.Join(tt.casts, "*.cast")); len(files) == 1 {
+			b, _ := os.ReadFile(files[0])
+			cast = string(b)
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if cast == "" {
+		t.Error("no recording")
+	}
+	tt.audit.Close()
+	rows, _, err := tt.DB.Activities().List(context.Background(), storage.ActivityFilter{ProjectID: &tt.ProjectID, Categories: []string{storage.CategoryFile}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return typed, cast, rows
+}
+
+func TestTerminalTransfer_Download(t *testing.T) {
+	tt := openTransferTerminal(t, szSends)
+	tt.want(t, transferMessage{Type: "offer", Name: "hello.txt", Size: 6})
+	tt.write(t, "0ignored during a transfer\r")
+	tt.write(t, `2{"type":"accept"}`)
+	tt.want(t, transferMessage{Type: "file", Name: "hello.txt", Size: 6})
+	if _, data := tt.next(t); string(data) != "hello\n" {
+		t.Fatalf("data = %q", data)
+	}
+	tt.want(t, transferMessage{Type: "saved"})
+	tt.want(t, transferMessage{Type: "end"})
+	typed, cast, rows := tt.end(t)
+	if strings.Contains(typed, "ignored") {
+		t.Error("input reached the host during the transfer")
+	}
+	if strings.Contains(cast, `hello\n`) || strings.Contains(cast, `B0`) || !strings.Contains(cast, "[hello.txt, 6 B: downloaded]") {
+		t.Errorf("recording = %s", cast)
+	}
+	if len(rows) != 1 || rows[0].Action != "download.file" || rows[0].Outcome != storage.OutcomeSuccess ||
+		rows[0].TargetLabel != "hello.txt" || !strings.Contains(string(rows[0].Meta), `"origin":"terminal"`) {
+		t.Errorf("activity = %+v", rows)
+	}
+	if f := tt.recorder.waitFinals(t, 1); f[0].Status != storage.TransferStatusDone || f[0].Bytes != 6 {
+		t.Errorf("transfer row = %+v", f[0])
+	}
+}
+
+func TestTerminalTransfer_Upload(t *testing.T) {
+	tt := openTransferTerminal(t, rzTakes)
+	tt.want(t, transferMessage{Type: "pick"})
+	tt.write(t, `2{"type":"files","files":[{"name":"C:\\dir\\up.txt","size":3}]}`)
+	tt.want(t, transferMessage{Type: "read", Size: 3})
+	tt.write(t, "3a\nb")
+	tt.want(t, transferMessage{Type: "end"})
+	typed, cast, rows := tt.end(t)
+	if !strings.Contains(typed, "a\x18Jb") || strings.Contains(typed, "dir") {
+		t.Errorf("typed = %q", typed)
+	}
+	if strings.Contains(cast, `J`) || !strings.Contains(cast, "[up.txt, 3 B: uploaded]") {
+		t.Errorf("recording = %s", cast)
+	}
+	if len(rows) != 1 || rows[0].Action != "upload.file" || rows[0].Outcome != storage.OutcomeSuccess || rows[0].TargetLabel != "up.txt" {
+		t.Errorf("activity = %+v", rows)
+	}
+}
+
+// hosts:exec alone opens the terminal but moves no file. The browser is
+// never asked.
+func TestTerminalTransfer_NeedsFilePermission(t *testing.T) {
+	for name, c := range map[string]struct {
+		steps          []hostStep
+		perms          []string
+		action, reason string
+	}{
+		"sz": {szOffer, []string{"hosts:exec", "files:write"}, "download.file", "download refused: needs the permission files:read"},
+		"rz": {rzWaits, []string{"hosts:exec", "files:read"}, "upload.file", "upload refused: needs the permission files:write"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			tt := openTransferTerminal(t, append(c.steps[:2:2], hostStep{zAbort, "\r\n$ "}), c.perms...)
+			tt.want(t, transferMessage{Type: "end", Error: c.reason})
+			_, cast, rows := tt.end(t)
+			if !strings.Contains(cast, c.reason) {
+				t.Errorf("recording = %s", cast)
+			}
+			if len(rows) != 1 || rows[0].Action != c.action || rows[0].Outcome != storage.OutcomeDenied {
+				t.Errorf("activity = %+v", rows)
+			}
+			if n := len(tt.recorder.finals); n != 0 {
+				t.Errorf("%d transfer rows", n)
+			}
+		})
+	}
+}
+
+func TestTerminalTransfer_Cancel(t *testing.T) {
+	stops := hostStep{zAbort, "\r\n$ "}
+	for name, c := range map[string]struct {
+		steps  []hostStep
+		first  string
+		cancel string
+	}{
+		"offer refused":     {szOffer, "offer", `2{"type":"cancel"}`},
+		"picker closed":     {rzWaits, "pick", `2{"type":"cancel"}`},
+		"no file picked":    {rzWaits, "pick", `2{"type":"files"}`},
+		"Ctrl+C":            {szOffer, "offer", "0\x03"},
+		"damaged message":   {szOffer, "offer", "2{"},
+		"unasked file data": {szOffer, "offer", "3xx"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			tt := openTransferTerminal(t, append(c.steps[:2:2], stops))
+			if m, _ := tt.next(t); m.Type != c.first {
+				t.Fatalf("first frame %+v", m)
+			}
+			for range uploadAhead + 1 {
+				tt.write(t, c.cancel)
+				if c.cancel[0] != '3' {
+					break
+				}
+			}
+			tt.want(t, transferMessage{Type: "end", Error: "file transfer canceled"})
+			tt.end(t)
+		})
+	}
+}
+
+// A cancel in the middle of a file ends its row as canceled.
+func TestTerminalTransfer_CancelDuringUpload(t *testing.T) {
+	tt := openTransferTerminal(t, append(rzTakes[:3:3], hostStep{zAbort, "\r\n$ "}))
+	tt.want(t, transferMessage{Type: "pick"})
+	tt.write(t, `2{"type":"files","files":[{"name":"up.txt","size":300000}]}`)
+	tt.want(t, transferMessage{Type: "read", Size: uploadChunk})
+	tt.write(t, "3"+strings.Repeat("x", uploadChunk))
+	tt.write(t, `2{"type":"cancel"}`)
+	for {
+		if m, _ := tt.next(t); m.Type == "end" {
+			if m.Error != "file transfer canceled" {
+				t.Errorf("end = %+v", m)
+			}
+			break
+		}
+	}
+	_, _, rows := tt.end(t)
+	if f := tt.recorder.waitFinals(t, 1); f[0].Status != storage.TransferStatusCanceled {
+		t.Errorf("transfer row = %+v", f[0])
+	}
+	if len(rows) != 1 || rows[0].Action != "upload.file" {
+		t.Errorf("activity = %+v", rows)
+	}
+}
+
+// Without transfers, and for text that only looks like one, output passes
+// through as it is.
+func TestTerminalBridge_PassesOutput(t *testing.T) {
+	chunks := []string{"$ *", "**", "\x18", "B0", " text\r\n", "**\x18B0100000023be51 $ "}
+	pr, pw := io.Pipe()
+	go func() {
+		for _, c := range chunks {
+			_ = link.WriteFrame(pw, &v2pb.ProcessFrame{Payload: &v2pb.ProcessFrame_Stdout{Stdout: []byte(c)}})
+		}
+		_ = link.WriteFrame(pw, &v2pb.ProcessFrame{Payload: &v2pb.ProcessFrame_Stdout{Stdout: []byte("**\x18B")}})
+		time.Sleep(3 * heldOutput) // shown although nothing follows
+		_ = link.WriteFrame(pw, &v2pb.ProcessFrame{Payload: &v2pb.ProcessFrame_Exit{}})
+	}()
+	var out bytes.Buffer
+	b := &terminalBridge{ctx: t.Context(), deps: &FileArchiveDeps{}, toWS: func(_ byte, p []byte) error { out.Write(p); return nil }}
+	if err := b.run(pr); err != nil {
+		t.Fatal(err)
+	}
+	if want := strings.Join(chunks, "") + "**\x18B"; out.String() != want {
+		t.Errorf("output = %q, want %q", out.String(), want)
+	}
+}
+
+func TestSafeFileName(t *testing.T) {
+	long := strings.Repeat("ż", 200) + ".txt"
+	for in, want := range map[string]string{
+		"report.pdf":               "report.pdf",
+		"../../etc/passwd":         "passwd",
+		`..\..\boot.ini`:           "boot.ini",
+		"/":                        "file",
+		"..":                       "file",
+		"":                         "file",
+		".bashrc":                  ".bashrc",
+		"a\x1b]0;x\x07\nb":         "a_]0;x__b",
+		"invoice\u202efdp.exe":     "invoice_fdp.exe",
+		"a<b>:\"|?*.txt":           "a_b______.txt",
+		"\xff\xfe.txt":             "_.txt",
+		"zażółć 中文.txt":            "zażółć 中文.txt",
+		long:                       strings.Repeat("ż", 125) + ".txt",
+		strings.Repeat("a", 65000): strings.Repeat("a", 255),
+	} {
+		if got := safeFileName(in, `<>:"|?*`); got != want {
+			t.Errorf("safeFileName(%.40q) = %q, want %q", in, got, want)
+		}
+	}
+	if got := safeFileName("what?.txt", ""); got != "what?.txt" {
+		t.Errorf("upload name = %q", got)
+	}
+}

@@ -784,7 +784,6 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		log.L.Info("recording_spool_recovered", "uploaded", n)
 	}
 
-	api.RegisterV2TerminalRoute(rest, agentLinkSvc, rbac, recMgr)
 	api.RegisterV1RecordingRoutes(rest, api.NewRecordingsHandler(recMgr).WithPresignedDownloads(cfg.ObjectsPresignTTL), rbac)
 	api.RegisterV2FileRoutes(rest, agentLinkSvc, rbac)
 	// File-transfer archive + scan + transfers REST API. The cancel
@@ -806,7 +805,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		// server in that state, so fail loud.
 		panic(fmt.Errorf("init preview signer: %w", err))
 	}
-	api.RegisterV2FileArchiveRoutes(rest, withTransferAudit(api.FileArchiveDeps{
+	fileTransfers := withTransferAudit(api.FileArchiveDeps{
 		Service:       agentLinkSvc,
 		RBAC:          rbac,
 		Recorder:      transferRecorder,
@@ -814,7 +813,9 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		Cancels:       transferCancels,
 		PreviewSigner: previewSigner,
 		Drain:         cl.dr,
-	}, activityRec))
+	}, activityRec)
+	api.RegisterV2FileArchiveRoutes(rest, fileTransfers)
+	api.RegisterV2TerminalRoute(rest, agentLinkSvc, rbac, recMgr, api.WithTerminalTransfers(fileTransfers))
 	api.RegisterV1TransferRoutes(rest, api.TransferRoutesDeps{
 		DB:      db,
 		RBAC:    rbac,

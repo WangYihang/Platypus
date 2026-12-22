@@ -770,21 +770,9 @@ func v2FileDownloadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 	}
 }
 
-// finalizeFileDownload mirrors finalizeTransfer but emits a different
-// activity action so the unified audit log distinguishes single-file
-// downloads from archive downloads at a glance.
+// finalizeFileDownload ends the download of a file.
 func finalizeFileDownload(deps FileArchiveDeps, ft *storage.FileTransfer, status string, bytes int64, errMsg string, path string) {
-	at := time.Now().UTC()
-	ft.Status = status
-	ft.BytesTransferred = bytes
-	ft.WireBytes = bytes
-	ft.ErrorMessage = errMsg
-	ft.FinishedAt = &at
-	if err := deps.Recorder.Finish(context.Background(), ft.ID, status, bytes, bytes, errMsg, at); err != nil {
-		log.Warn("file_transfer finish (download): %v", err)
-	}
-	broadcastTransfer(deps, ft, []string{path})
-	deps.Activity.Finished(ft, "download.file", path, nil)
+	finalizeFile(deps, ft, "download.file", status, bytes, errMsg, path, nil)
 }
 
 // parseInt64Query reads an integer query param; missing / unparsable

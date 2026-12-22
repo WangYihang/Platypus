@@ -247,10 +247,15 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 	}
 }
 
-// finalizeUpload mirrors finalizeTransfer but emits a different
-// activity action so the unified audit log distinguishes uploads
-// from downloads at a glance.
+// finalizeUpload ends the upload of a file.
 func finalizeUpload(deps FileArchiveDeps, ft *storage.FileTransfer, status string, bytes int64, errMsg string, dst string) {
+	finalizeFile(deps, ft, "upload.file", status, bytes, errMsg, dst, nil)
+}
+
+// finalizeFile records the outcome of the transfer of one file: its row,
+// the event for open pages and the activity row, whose action says upload
+// or download; extra adds to that row's details.
+func finalizeFile(deps FileArchiveDeps, ft *storage.FileTransfer, action, status string, bytes int64, errMsg, path string, extra map[string]any) {
 	status, errMsg = movedOutcome(deps, status, errMsg)
 	at := time.Now().UTC()
 	ft.Status = status
@@ -259,10 +264,10 @@ func finalizeUpload(deps FileArchiveDeps, ft *storage.FileTransfer, status strin
 	ft.ErrorMessage = errMsg
 	ft.FinishedAt = &at
 	if err := deps.Recorder.Finish(context.Background(), ft.ID, status, bytes, bytes, errMsg, at); err != nil {
-		log.Warn("file_transfer finish (upload): %v", err)
+		log.Warn("file_transfer finish (%s): %v", action, err)
 	}
-	broadcastTransfer(deps, ft, []string{dst})
-	deps.Activity.Finished(ft, "upload.file", dst, nil)
+	broadcastTransfer(deps, ft, []string{path})
+	deps.Activity.Finished(ft, action, path, extra)
 }
 
 // pathsJSONOne marshals a single-element ["<p>"] JSON array without
