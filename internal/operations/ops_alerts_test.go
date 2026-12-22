@@ -299,3 +299,39 @@ func TestOwnAlertRules(t *testing.T) {
 		t.Fatalf("preview: %+v, %v", p, err)
 	}
 }
+
+// A project that had as many rules as it may before a release brings a new
+// built-in one gets that one on top; it can be changed, but none be added.
+func TestBuiltinRuleOverTheLimit(t *testing.T) {
+	f, _ := alertFixture(t)
+	ctx, admin := context.Background(), f.callers["admin"]
+	if _, err := f.db.ExecContext(ctx, `DELETE FROM alert_rules WHERE project_id = 'A' AND builtin = ?`, storage.AlertUsageHigh); err != nil {
+		t.Fatal(err)
+	}
+	k := alerts.KindOf(storage.AlertHostOffline)
+	for range MaxAlertRules - len(alerts.Kinds) + 1 {
+		r := alerts.NewRule("A", k, k.Params, storage.AlertScope{})
+		if err := f.db.Alerts().CreateRule(ctx, &r, nil, MaxAlertRules, admin.UserID, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 2 { // the second time there is nothing to add
+		if err := f.db.Alerts().EnsureBuiltinRules(ctx, "", alerts.BuiltinRules(), time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	page, err := f.svc.ListAlertRules.Do(ctx, admin, &ListAlertRulesRequest{Project: "A", ListPage: ListPage{Limit: "200"}})
+	if err != nil || len(page.Rules) != MaxAlertRules+1 {
+		t.Fatalf("%+v, %v", page, err)
+	}
+	added := page.Rules[MaxAlertRules]
+	if added.Kind != storage.AlertUsageHigh || !added.Builtin {
+		t.Fatalf("the last rule is %+v", added)
+	}
+	if v, err := f.svc.UpdateAlertRule.Do(ctx, admin, &UpdateAlertRuleRequest{Project: "A", ID: added.ID, AlertRuleFields: AlertRuleFields{Enabled: ptr(true)}}); err != nil || !v.Enabled {
+		t.Fatalf("turned on: %+v, %v", v, err)
+	}
+	if _, err := f.svc.CreateAlertRule.Do(ctx, admin, &CreateAlertRuleRequest{Project: "A", Kind: storage.AlertHostOffline}); KindOf(err) != KindConflict {
+		t.Fatalf("one rule more: %v", err)
+	}
+}
