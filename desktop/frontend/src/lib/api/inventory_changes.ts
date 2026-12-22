@@ -5,7 +5,7 @@ import { type Page, pagePath } from "./paging";
 
 // What appeared, went or changed on a host between two collections (#453).
 
-export type ChangeKind = "autostart" | "containers" | "ssh_audit";
+export type ChangeKind = "autostart" | "containers" | "environment" | "ssh_audit";
 export type ChangeType = "added" | "removed" | "changed" | "many";
 
 /** One field, before and after. Of an added item only after is set. */
@@ -15,6 +15,8 @@ export interface ChangeDetail {
     after?: string;
     // The text was longer.
     cut?: boolean;
+    // It changed, and the value is not kept: that of a variable.
+    omitted?: boolean;
 }
 
 export interface InventoryChange {
@@ -42,6 +44,8 @@ export interface InventoryChange {
 export interface HostChangesPage extends Page<InventoryChange>, ValueRedaction {
     // When recording began, by kind.
     since_unix: Partial<Record<ChangeKind, number>>;
+    // Kinds of which the host has more than is compared.
+    limited?: ChangeKind[];
 }
 
 export interface ChangeFilter {

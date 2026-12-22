@@ -23,13 +23,13 @@ import EnvActivity from "./EnvActivity";
 
 const openRow = async (n = 0) => fireEvent.click((await screen.findAllByRole("button", { name: "Details" }))[n]);
 
-function renderActivity() {
+function renderActivity(at = "/") {
     const client = new QueryClient({
         defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
     function Wrapper({ children }: { children: ReactNode }) {
         return (
-            <MemoryRouter>
+            <MemoryRouter initialEntries={[at]}>
                 <QueryClientProvider client={client}>{children}</QueryClientProvider>
             </MemoryRouter>
         );
@@ -90,6 +90,22 @@ describe("<EnvActivity>", () => {
         await openRow();
         expect((await screen.findAllByText("PATH")).length).toBeGreaterThan(0);
         expect((await screen.findAllByText("/usr/bin")).length).toBeGreaterThan(0);
+    });
+
+    it("opens the files for a link to one", async () => {
+        vi.mocked(getHostEnvironment).mockResolvedValue({
+            host_id: "hid-1",
+            project_id: "p1",
+            collected_at_unix: 1700000000,
+            snapshot: {
+                collected_at_unix: 1700000000,
+                processes: [{ pid: 42, name: "worker", environment: {} }],
+                files: [{ path: "/etc/environment", kind: "environment", variables: {} }],
+            },
+        } as unknown as Awaited<ReturnType<typeof getHostEnvironment>>);
+        renderActivity("/?q=%2Fetc%2Fenvironment");
+        expect(await screen.findByRole("tab", { name: /Files/ })).toHaveAttribute("data-state", "active");
+        expect(await screen.findByText("/etc/environment")).toBeInTheDocument();
     });
 
     it("has a dash for what Windows does not tell, not 0 or root", async () => {

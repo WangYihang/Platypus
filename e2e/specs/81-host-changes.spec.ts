@@ -11,7 +11,7 @@ test("Changes lists what differs, before and after, and leads to the item", asyn
     await page.goto(VIEW);
     const view = page.getByTestId("host-view-body-changes");
     const rows = view.getByTestId("host-changes-table").locator("tbody tr");
-    await expect(rows).toHaveCount(6);
+    await expect(rows).toHaveCount(8);
     await expect(rows.first()).toContainText("Command, Schedule");
     await expect(rows.first()).toContainText(/Between .+ and /);
     await expect(rows.nth(3)).toContainText("may be older");
@@ -21,8 +21,11 @@ test("Changes lists what differs, before and after, and leads to the item", asyn
     await page.getByRole("menuitemcheckbox", { name: "Changed" }).click();
     await page.keyboard.press("Escape");
     await expect(page).toHaveURL(/change=changed/);
-    await expect(rows).toHaveCount(3);
+    await expect(rows).toHaveCount(4);
 
+    await rows.last().click();
+    await expect(view).toContainText("The values are not kept.");
+    await rows.last().click();
     await rows.first().click();
     await expect(view).toContainText("0 3 * * *");
     await expect(view).toContainText("*/10 * * * *");

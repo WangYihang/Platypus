@@ -2993,6 +2993,11 @@ definitions:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut'
       host_id:
         type: string
+      limited:
+        description: Limited are the kinds of which the host has more than is compared.
+        items:
+          type: string
+        type: array
       masked_values:
         type: integer
       next_cursor:
@@ -3815,6 +3820,7 @@ definitions:
         enum:
         - autostart
         - containers
+        - environment
         - ssh_audit
         type: string
       place:
@@ -5824,6 +5830,11 @@ definitions:
         type: boolean
       field:
         type: string
+      omitted:
+        description: |-
+          Omitted: the texts differ and are not kept, as those of environment
+          variables.
+        type: boolean
       private:
         type: boolean
     type: object
@@ -15420,7 +15431,7 @@ paths:
   /api/v1/projects/{pid}/hosts/{hid}/changes:
     get:
       description: |-
-        What appeared, went or changed in the host's autostart, containers and SSH audit
+        What appeared, went or changed in the host's autostart, containers, environment and SSH audit
         between two collections, the last seen first. It happened between after_at_unix
         and seen_at_unix; who did it is not known. The first collection of a kind is what
         later ones are compared with (since_unix). Commands are masked without

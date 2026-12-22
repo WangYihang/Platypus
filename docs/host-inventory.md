@@ -1014,14 +1014,17 @@ repositories, 500 in one home, 20 remotes of one repository.
 ## Changes
 
 **Changes** on the host page lists what appeared, went or changed between
-two collections of [autostart](#autostart), [containers](#containers) and the
-[SSH audit](#ssh-audit), the last seen first (#453). Other kinds are not
-recorded yet.
+two collections of [autostart](#autostart), [containers](#containers), the
+[environment](#what-is-collected) and the [SSH audit](#ssh-audit), the last seen
+first (#453). Other kinds are not recorded yet.
 
 | Area | Item | A change of |
 |---|---|---|
 | Autostart | entry, by kind, path, name and user | command, schedule, enabled, mode, owner |
 | Containers | container, by runtime and pod or name | image and its ID, command, user, ports, mounts of host paths, privileges |
+| Environment | program, by executable and user; of an interpreter also by the script, module or class it runs | working directory |
+| Environment | file that sets variables, by path | |
+| Environment | variable of a program or file, by name | value: only **that** it changed |
 | SSH | key that may log in, by user and fingerprint | comment, options |
 | SSH | `sshd` setting, by keyword and `Match` block | value |
 
@@ -1030,10 +1033,26 @@ recorded yet.
   before. **Who** made a change is not known; *User* is whose item it is.
 - **The first collection** of a kind is what later ones are compared with, so
   it brings no changes. The note below the list says since when each area is
-  recorded. A new server version that reads an area in another way, or another
-  [KEK](configuration.md), leaves out one comparison.
+  recorded. A new version of the plugin that collects it, a new server version that
+  reads it in another way, or another [KEK](configuration.md) leaves out one
+  comparison.
 - **Not read is not gone.** What could not be read keeps its last known state:
   a runtime that does not answer removes no containers.
+- **Programs come and go.** One is *removed* after two collections without it.
+  When it is back within 30 days it is not new, and it is not called removed
+  again until it stayed for 30 days. A variable of a program is treated alike.
+- A new program or file is one change, whatever variables it has. The command
+  line shown with it is that of one of its processes.
+- Several processes of a program are one item. While they differ in a variable
+  or in the working directory, that is not compared. Neither is the working
+  directory of what was started from a terminal.
+- Not compared are threads of the kernel, process IDs, and variables that differ
+  with each login or start, such as `PWD`, `TERM`, `SSH_CONNECTION`,
+  `INVOCATION_ID` and `HOSTNAME`.
+- A startup file that the agent may no longer read looks like one that was
+  removed: the collector does not tell them apart.
+- At most 50,000 items of the environment are compared; the note below the list
+  says when a host has more.
 - What came and went between two collections is not seen. Not compared:
   container IDs and states, times, sizes, line numbers and volumes.
 - An edited cron line is one change. When several lines of a file change at
@@ -1045,7 +1064,8 @@ Commands, key options and settings that run commands are masked as in their
 own views (`inventory:secrets`, [policy](#policy)); the search looks at
 title, path and user only. The server keeps the last known state of each area
 beside the changes. Of a longer text it has a digest made with a key
-derived from the KEK, which is not in the database.
+derived from the KEK, which is not in the database. Of the value of a variable
+it has only such a digest: values are in no change, for nobody.
 
 | Route | MCP tool | Permission |
 |---|---|---|
