@@ -25,9 +25,7 @@ type FileCapsListRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Roots to walk. Empty = the plugin's default
 	// (/usr/bin, /usr/sbin, /usr/local/bin, /usr/local/sbin,
-	//
-	//	/bin, /sbin, /opt). Operator can narrow to /opt for a faster
-	//
+	//  /bin, /sbin, /opt). Operator can narrow to /opt for a faster
 	// scan, or expand to /home for a paranoid sweep.
 	Roots []string `protobuf:"bytes,1,rep,name=roots,proto3" json:"roots,omitempty"`
 	// Hard cap on binaries reported. 0 = no cap. The plugin always
