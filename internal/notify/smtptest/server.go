@@ -14,7 +14,7 @@ import (
 	"testing"
 )
 
-// Server takes mails. Set the fields before it is used; Mails is for after.
+// Server takes mails. Set the fields before Start; Mails is for after.
 type Server struct {
 	Address string
 	// Roots has the authority of the server's certificate, which is for
@@ -27,6 +27,7 @@ type Server struct {
 	// Refuse answers a command that starts with the key with the value.
 	Refuse map[string]string
 
+	l     net.Listener
 	cert  tls.Certificate
 	mu    sync.Mutex
 	mails []Mail
@@ -41,7 +42,8 @@ type Mail struct {
 	User string
 }
 
-// New starts a server that ends with the test.
+// New returns a server that has its address and ends with the test. It
+// answers from Start on.
 func New(t testing.TB) *Server {
 	t.Helper()
 	web := httptest.NewUnstartedServer(nil)
@@ -54,17 +56,21 @@ func New(t testing.TB) *Server {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = l.Close() })
-	s.Address = l.Addr().String()
+	s.l, s.Address = l, l.Addr().String()
+	return s
+}
+
+// Start begins to answer.
+func (s *Server) Start() {
 	go func() {
 		for {
-			conn, err := l.Accept()
+			conn, err := s.l.Accept()
 			if err != nil {
 				return
 			}
 			go s.serve(conn)
 		}
 	}()
-	return s
 }
 
 // Mails returns what arrived.
