@@ -5,14 +5,14 @@ import { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-vi.mock("../../../lib/api", async (importOriginal) => {
-    const real = await importOriginal<typeof import("../../../lib/api")>();
+vi.mock("../../lib/api", async (importOriginal) => {
+    const real = await importOriginal<typeof import("../../lib/api")>();
     return { ...real, getHost: vi.fn(), replaceHost: vi.fn() };
 });
 
-import { getHost, replaceHost } from "../../../lib/api";
-import type { Host } from "../../../lib/api";
-import HostCard from "./HostCard";
+import { getHost, replaceHost } from "../../lib/api";
+import type { Host } from "../../lib/api";
+import { ApproveButton, PendingConflict } from "./HostConflict";
 
 // A pending host whose agent claims another host's machine id is shown
 // as a conflict, and Approve makes the admin choose: a new host, or
@@ -44,7 +44,7 @@ const victim: Host = {
     approval_status: "approved",
 };
 
-function renderCard(h: Host, onApprove = vi.fn()) {
+function renderPending(h: Host, onApprove = vi.fn()) {
     const client = new QueryClient({
         defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
@@ -56,14 +56,10 @@ function renderCard(h: Host, onApprove = vi.fn()) {
         );
     }
     render(
-        <HostCard
-            host={h}
-            approving={false}
-            rejecting={false}
-            onApprove={onApprove}
-            onReject={vi.fn()}
-            onOpen={vi.fn()}
-        />,
+        <>
+            <PendingConflict host={h} />
+            <ApproveButton host={h} disabled={false} approving={false} onApprove={onApprove} data-testid="approve" />
+        </>,
         { wrapper: Wrapper },
     );
     return { onApprove };
@@ -77,7 +73,7 @@ beforeEach(() => {
 
 describe("host identity conflict", () => {
     it("shows which host the pending host conflicts with", async () => {
-        renderCard(host({ conflict_host_id: "h-victim", conflict_field: "machine_id" }));
+        renderPending(host({ conflict_host_id: "h-victim", conflict_field: "machine_id" }));
         const badge = await screen.findByTestId("host-conflict-badge");
         await waitFor(() => expect(badge).toHaveTextContent("machine id matches host db-01"));
         expect(getHost).toHaveBeenCalledWith("p1", "h-victim");
@@ -85,8 +81,8 @@ describe("host identity conflict", () => {
 
     it("asks before approving, and approves as a new host", async () => {
         const user = userEvent.setup();
-        const { onApprove } = renderCard(host({ conflict_host_id: "h-victim", conflict_field: "machine_id" }));
-        await user.click(screen.getByTestId("host-card-approve"));
+        const { onApprove } = renderPending(host({ conflict_host_id: "h-victim", conflict_field: "machine_id" }));
+        await user.click(screen.getByTestId("approve"));
         expect(onApprove).not.toHaveBeenCalled();
         await screen.findByTestId("host-conflict-dialog");
         await user.click(screen.getByTestId("host-conflict-approve-new"));
@@ -96,8 +92,8 @@ describe("host identity conflict", () => {
 
     it("replaces the existing host when chosen", async () => {
         const user = userEvent.setup();
-        const { onApprove } = renderCard(host({ conflict_host_id: "h-victim", conflict_field: "machine_id" }));
-        await user.click(screen.getByTestId("host-card-approve"));
+        const { onApprove } = renderPending(host({ conflict_host_id: "h-victim", conflict_field: "machine_id" }));
+        await user.click(screen.getByTestId("approve"));
         const replace = await screen.findByTestId("host-conflict-replace");
         await waitFor(() => expect(replace).toHaveTextContent("Replace db-01"));
         await user.click(replace);
@@ -107,9 +103,9 @@ describe("host identity conflict", () => {
 
     it("approves a host without a conflict directly", async () => {
         const user = userEvent.setup();
-        const { onApprove } = renderCard(host({ machine_id: "m-new" }));
+        const { onApprove } = renderPending(host({ machine_id: "m-new" }));
         expect(screen.queryByTestId("host-conflict-badge")).not.toBeInTheDocument();
-        await user.click(screen.getByTestId("host-card-approve"));
+        await user.click(screen.getByTestId("approve"));
         expect(onApprove).toHaveBeenCalledTimes(1);
         expect(screen.queryByTestId("host-conflict-dialog")).not.toBeInTheDocument();
         expect(getHost).not.toHaveBeenCalled();

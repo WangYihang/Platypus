@@ -76,5 +76,5 @@ export async function openBaselineHost(
         return;
     }
     await page.getByRole("link", { name: /^Hosts$/ }).click();
-    await page.getByTestId("fleet-panel-table").locator("table tbody tr").first().click();
+    await page.getByTestId("hosts-table").locator("table tbody tr").first().click();
 }

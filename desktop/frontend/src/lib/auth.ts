@@ -461,6 +461,8 @@ export async function authJSON<T>(path: string, init?: RequestInit): Promise<T> 
 // Bodies kept per server and path for authJSONRevalidated, with the
 // ETag the server sent them under.
 const revalidated = new Map<string, { etag: string; body: unknown }>();
+// Every search and filter of a list is a path of its own: keep the last ones.
+const REVALIDATED_MAX = 100;
 
 // authJSONRevalidated is authJSON for endpoints that send an ETag: it
 // sends If-None-Match with the last ETag for this path and, on 304,
@@ -474,8 +476,9 @@ export async function authJSONRevalidated<T>(path: string): Promise<T> {
     if (r.status === 304 && prev) return prev.body as T;
     const body = (await r.json()) as T;
     const etag = r.headers.get("ETag");
+    revalidated.delete(key);
     if (etag) revalidated.set(key, { etag, body });
-    else revalidated.delete(key);
+    if (revalidated.size > REVALIDATED_MAX) revalidated.delete(revalidated.keys().next().value!);
     return body;
 }
 

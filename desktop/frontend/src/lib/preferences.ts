@@ -22,7 +22,9 @@ const LOCAL_EVENT = "platypus.pref-change";
 export interface PreferenceDefs {
     // --- Display
     "ui.density": "comfortable" | "compact";
-    "ui.fleet.defaultView": "cards" | "table" | "timeline" | "graph";
+    // The columns a user showed or hid, by table and column id; a column
+    // that is not here is as the table defines it.
+    "ui.tables.columns": Record<string, Record<string, boolean>>;
     "ui.activities.defaultRange": "24h" | "7d" | "30d" | "all";
     "ui.files.viewMode": "list" | "grid";
     "ui.files.previewOpen": boolean;
@@ -76,7 +78,7 @@ const DEFAULTS: PreferenceDefs = {
     // rows, and operators almost always want max density. The
     // Preferences UI lets a user flip to "comfortable" once.
     "ui.density": "compact",
-    "ui.fleet.defaultView": "table",
+    "ui.tables.columns": {},
     "ui.activities.defaultRange": "7d",
     "ui.files.viewMode": "list",
     "ui.files.previewOpen": true,

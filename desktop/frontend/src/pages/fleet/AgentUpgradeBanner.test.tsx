@@ -205,20 +205,20 @@ describe("<AgentUpgradeBadge>", () => {
     it("marks a held-back host and lists the reasons on hover", () => {
         renderWithQueryClient(<AgentUpgradeBadge row={affected.hosts[1]} latest="1.6.0" />);
         const badge = screen.getByTestId("agent-upgrade-badge-h2");
-        expect(badge.textContent).toBe("upgrade agent · 1 held back");
+        expect(badge.textContent).toBe("Update available");
         expect(badge.getAttribute("title")).toBe(
             "agent 1.5.0 is older than 1.6.0\n" +
                 "com.x.fs@1.1.0 held back: needs agent upgrade: missing host_fs_listdir_page",
         );
     });
 
-    it("says outdated when nothing is held back, and nothing for unaffected hosts", () => {
+    it("says nothing for unaffected hosts", () => {
         const { container } = renderWithQueryClient(
             <>
                 <AgentUpgradeBadge row={affected.hosts[2]} latest="1.6.0" />
                 <AgentUpgradeBadge row={undefined} latest="1.6.0" />
             </>,
         );
-        expect(container.textContent).toBe("agent outdated");
+        expect(container.textContent).toBe("Update available");
     });
 });

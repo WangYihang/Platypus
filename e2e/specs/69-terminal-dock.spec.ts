@@ -36,12 +36,12 @@ test("Ctrl+` opens and closes it anywhere, and starts no shell", async ({ page }
     // Also where there is no host, and from a field.
     await page.goto("/projects/default/hosts");
     await expect(dock(page)).toHaveCount(0);
-    await page.getByPlaceholder("Search hostname, alias, OS", { exact: true }).focus();
+    await page.getByPlaceholder("Search name, OS or IP", { exact: true }).focus();
     await page.keyboard.press("Control+Backquote");
     await expect(dock(page).getByText("Pick a host to open a shell on it.")).toBeVisible();
     await page.keyboard.press("Control+Backquote");
     await expect(dock(page)).toHaveCount(0);
-    await expect(page.getByPlaceholder("Search hostname, alias, OS", { exact: true })).toBeFocused();
+    await expect(page.getByPlaceholder("Search name, OS or IP", { exact: true })).toBeFocused();
     expect(await shellsStarted()).toBe(before);
 });
 

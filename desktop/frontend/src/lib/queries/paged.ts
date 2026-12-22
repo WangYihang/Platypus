@@ -1,21 +1,42 @@
 import { useCallback, useMemo } from "react";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import type { Page } from "@/lib/api";
 import { humanizeError } from "@/lib/humanizeError";
+
+declare const partial: unique symbol;
+
+/**
+ * PartialRows are the rows of the pages fetched so far. The mark keeps
+ * them out of what needs a whole list, such as a DataTable in "complete"
+ * mode: sorting or filtering them in the browser would leave out the
+ * rows not loaded yet.
+ */
+export type PartialRows<T> = T[] & { readonly [partial]: true };
+
+/** Every row there is: any array but PartialRows. */
+export type CompleteRows<T> = readonly T[] & { readonly [partial]?: never };
+
+/** What a list takes from usePagedList to show it. */
+export type PagedList<T> = Pick<
+    ReturnType<typeof usePagedList<T>>,
+    "items" | "hasMore" | "loadMore" | "loadingMore" | "isPlaceholderData" | "error" | "refetch" | "isFetching"
+>;
 
 /**
  * usePagedList reads a server-paged list (#518) page by page: the
  * first page on mount, the next one on loadMore. items are the rows of
  * every page fetched so far; hasMore says the server has another page.
  * first is the first page, for what comes with it.
- * Invalidating queryKey refetches the pages already shown.
+ * Invalidating queryKey refetches the pages already shown. With
+ * keepPrevious the old rows stay (isPlaceholderData) until the first
+ * page of a new queryKey is there.
  */
 export function usePagedList<T, P extends Page<T> = Page<T>>(
     queryKey: readonly unknown[],
     fetchPage: (cursor?: string) => Promise<P & Page<T>>,
-    opts: { enabled?: boolean } = {},
+    opts: { enabled?: boolean; keepPrevious?: boolean; refetchInterval?: number } = {},
 ) {
     const query = useInfiniteQuery({
         queryKey,
@@ -23,9 +44,11 @@ export function usePagedList<T, P extends Page<T> = Page<T>>(
         initialPageParam: null as string | null,
         getNextPageParam: (last) => last.next_cursor || null,
         enabled: opts.enabled ?? true,
+        placeholderData: opts.keepPrevious ? keepPreviousData : undefined,
+        refetchInterval: opts.refetchInterval,
     });
-    const items = useMemo<T[] | null>(
-        () => (query.data ? query.data.pages.flatMap((p) => p.items) : null),
+    const items = useMemo(
+        () => (query.data ? (query.data.pages.flatMap((p) => p.items) as PartialRows<T>) : null),
         [query.data],
     );
     const { hasNextPage, fetchNextPage } = query;

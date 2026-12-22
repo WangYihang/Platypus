@@ -1,6 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { type Host, listHosts, pendingApprovalCount } from "../api";
+import {
+    type Host,
+    type HostQuery,
+    listHostFilters,
+    listHostPage,
+    listHosts,
+    listPendingApprovals,
+    pendingApprovalCount,
+} from "../api";
+import { usePagedList } from "./paged";
 import { qk } from "../queryKeys";
 import { hostPending } from "../time";
 
@@ -48,6 +57,33 @@ export function useProjectHostList(
     opts: { enabled?: boolean; refetchInterval?: number } = {},
 ): Host[] {
     return useProjectHosts(projectID, opts).data ?? [];
+}
+
+/** The hosts matching query, page by page. Unlike useProjectHosts this
+ *  never reads the whole list. */
+export function useHostPages(projectID: string, query: HostQuery, refetchInterval?: number) {
+    return usePagedList(qk.hostPages(projectID, query), (cursor) => listHostPage(projectID, query, cursor), {
+        keepPrevious: true,
+        refetchInterval,
+    });
+}
+
+/** What the host list can be filtered by, with counts. */
+export function useHostFilters(projectID: string, refetchInterval?: number) {
+    return useQuery({
+        queryKey: qk.hostFilters(projectID),
+        queryFn: () => listHostFilters(projectID),
+        refetchInterval,
+    });
+}
+
+/** The hosts waiting for approval, oldest first. */
+export function usePendingHosts(projectID: string, refetchInterval?: number) {
+    return useQuery({
+        queryKey: qk.pendingHosts(projectID),
+        queryFn: () => listPendingApprovals(projectID),
+        refetchInterval,
+    });
 }
 
 /** How many hosts wait for approval. Every role may read it. */

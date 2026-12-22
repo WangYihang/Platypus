@@ -8,10 +8,12 @@ import { BASELINE_HOST_ID } from "../fixtures/env";
 // Geist Sans for text, Geist Mono for machine values, muted text that
 // can be read. src/__tests__/designTokens.test.ts covers the tokens.
 const P = "/projects/default";
+// ready is text only the loaded page has. The host list has no muted text
+// once it is loaded.
 const PAGES = {
-    hosts: { url: `${P}/hosts`, ready: "Primary IP" },
-    "host info": { url: `${P}/hosts/${BASELINE_HOST_ID}/info`, ready: "Kernel" },
-    "admin settings": { url: "/admin/settings", ready: "Access token TTL" },
+    hosts: { url: `${P}/hosts`, ready: /^Online$/, muted: false },
+    "host info": { url: `${P}/hosts/${BASELINE_HOST_ID}/info`, ready: "Kernel", muted: true },
+    "admin settings": { url: "/admin/settings", ready: "Access token TTL", muted: true },
 };
 
 // audit reads every visible element once; colours go through a canvas,
@@ -69,14 +71,14 @@ async function audit(page: Page) {
     });
 }
 
-for (const [name, { url, ready }] of Object.entries(PAGES)) {
+for (const [name, { url, ready, muted }] of Object.entries(PAGES)) {
     test(`${name}: quiet borders and readable muted text`, async ({ page }) => {
         await loginAsAdmin(page);
         await page.goto(url);
         await expect(page.getByText(ready).first()).toBeVisible();
         const found = await audit(page);
         expect(found.borders).toBeGreaterThan(0);
-        expect(found.mutedTexts).toBeGreaterThan(0);
+        if (muted) expect(found.mutedTexts).toBeGreaterThan(0);
         expect(found.brightBorders).toEqual([]);
         expect(found.lowMuted).toEqual([]);
     });

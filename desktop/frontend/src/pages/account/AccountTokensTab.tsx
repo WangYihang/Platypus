@@ -5,7 +5,6 @@ import { toast } from "sonner";
 
 import Card from "../../components/Card";
 import Mono from "../../components/Mono";
-import RefreshButton from "../../components/RefreshButton";
 import Toolbar from "../../components/Toolbar";
 import { font, palette, space } from "../../layout/theme";
 import { MCP_DOCS_URL } from "../../lib/docsLinks";
@@ -86,21 +85,19 @@ export default function AccountTokensTab() {
                 .
             </p>
             <Toolbar
-                left={
-                    <CheckboxLabel checked={includeRevoked} onChange={setIncludeRevoked}>
-                        Show revoked
-                    </CheckboxLabel>
+                onRefresh={refresh}
+                refreshing={loading}
+                actions={
+                    <Button size="sm" onClick={() => setIssueOpen(true)}>
+                        <Plus className="size-3.5" />
+                        Issue token
+                    </Button>
                 }
-                right={
-                    <>
-                        <RefreshButton loading={loading} onClick={refresh} />
-                        <Button size="sm" onClick={() => setIssueOpen(true)}>
-                            <Plus className="size-3.5" />
-                            Issue token
-                        </Button>
-                    </>
-                }
-            />
+            >
+                <CheckboxLabel checked={includeRevoked} onChange={setIncludeRevoked}>
+                    Show revoked
+                </CheckboxLabel>
+            </Toolbar>
             {rows && <InlineError error={error} onRetry={refresh} />}
             <Card flush>
                 {rows === null ? (

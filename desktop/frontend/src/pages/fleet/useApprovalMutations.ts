@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
-import { approveHost, rejectHost } from "../../../lib/api";
-import { humanizeError } from "../../../lib/humanizeError";
-import { qk } from "../../../lib/queryKeys";
+import { approveHost, rejectHost } from "../../lib/api";
+import { humanizeError } from "../../lib/humanizeError";
+import { qk } from "../../lib/queryKeys";
 
 // useApprovalMutations approves and rejects pending hosts, and reloads
 // everything that shows them. RejectButton's dialog shows why a rejection

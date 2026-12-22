@@ -6,7 +6,7 @@ import { useNavigate } from "react-router-dom";
 import Card from "../../components/Card";
 import LoadMoreButton from "../../components/LoadMoreButton";
 import Mono from "../../components/Mono";
-import FilterToolbar from "../../components/FilterToolbar";
+import Toolbar from "../../components/Toolbar";
 import { useCurrentProject } from "../../layout/ProjectShell";
 import {
     Host,
@@ -78,35 +78,33 @@ export default function SessionsPanel() {
 
     return (
         <PageBody>
-            <FilterToolbar
+            <Toolbar
                 search={{
                     value: query,
                     onChange: setQuery,
                     placeholder: "Search session, host, user",
-                    minWidth: 280,
                 }}
-                filters={
-                    <ToggleGroup
-                        type="single"
-                        variant="outline"
-                        size="sm"
-                        value={filter}
-                        onValueChange={(v) => {
-                            if (v) setFilter(v as FilterMode);
-                        }}
-                    >
-                        <ToggleGroupItem value="live">Live</ToggleGroupItem>
-                        <ToggleGroupItem value="all">All</ToggleGroupItem>
-                    </ToggleGroup>
-                }
                 count={
                     sessions === null
                         ? ""
                         : `${sessions.length}${hasMore ? "+" : ""} ${q ? "matching" : filter === "live" ? "live" : "total"}`
                 }
-                refreshLoading={loading}
+                refreshing={loading}
                 onRefresh={refresh}
-            />
+            >
+                <ToggleGroup
+                    type="single"
+                    variant="outline"
+                    size="sm"
+                    value={filter}
+                    onValueChange={(v) => {
+                        if (v) setFilter(v as FilterMode);
+                    }}
+                >
+                    <ToggleGroupItem value="live">Live</ToggleGroupItem>
+                    <ToggleGroupItem value="all">All</ToggleGroupItem>
+                </ToggleGroup>
+            </Toolbar>
             {sessions && <InlineError error={error} onRetry={refresh} />}
             {!sessions && (
                 <StateView state="loading" what="sessions" error={error} onRetry={refresh} />

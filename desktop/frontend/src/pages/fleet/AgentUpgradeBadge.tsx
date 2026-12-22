@@ -1,12 +1,10 @@
 import type { AgentUpgradeHost } from "../../lib/api";
 
 import { upgradeReasons } from "./agentUpgrades";
-import { Badge } from "@/components/ui/badge";
 
-// AgentUpgradeBadge marks a host row whose agent needs an upgrade
-// (#408): plugin versions are held back from it, or its build trails
-// the current one. The reasons sit in the hover title so the dense
-// fleet table stays one line per host.
+// AgentUpgradeBadge marks a host whose agent needs an upgrade (#408): its
+// build trails the current one, or plugin versions are held back from it.
+// The reasons are in the hover title.
 export default function AgentUpgradeBadge({
     row,
     latest,
@@ -15,15 +13,13 @@ export default function AgentUpgradeBadge({
     latest: string | undefined;
 }) {
     if (!row) return null;
-    const held = row.blocks.filter((b) => b.reason.startsWith("needs agent upgrade")).length;
-    const label = held > 0 ? `upgrade agent · ${held} held back` : "agent outdated";
     return (
         <span
             data-testid={`agent-upgrade-badge-${row.host_id}`}
             title={upgradeReasons(row, latest).join("\n")}
-            style={{ display: "inline-flex" }}
+            className="text-xs text-info"
         >
-            <Badge tone="warning">{label}</Badge>
+            Update available
         </span>
     );
 }

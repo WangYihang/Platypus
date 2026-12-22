@@ -7,6 +7,27 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Breaking changes
 
+- (ui) The host list is one table (#530); the card view and its
+  preference are gone. It searches, filters (status, tags, OS, agent
+  version, machine type) and sorts on the server, keeps all of that in
+  the URL, lets you choose the columns (egress IP and machine ID are
+  hidden until chosen) and stacks its rows on phones. Hosts waiting for
+  approval are in a band above it, and a filtered list no longer hides
+  them. Ticked hosts get the bulk actions; "Select all N hosts" covers
+  every page. Install commands still waiting for an agent are listed
+  under *Enrollment* only.
+
+- (hosts) `GET /api/v1/projects/:pid/hosts` takes `q`, `status`, `os`,
+  `machine_type`, `agent` (`outdated`), `sort` (`hostname`, `os`,
+  `last_seen`, `cpu`, `memory`) and `desc` (#530). An unknown `status`,
+  `agent` or `sort` is a 400. **Cursors of the host list taken before the
+  upgrade are refused with 400**: start the walk again. New:
+  `GET /api/v1/projects/:pid/hosts/filters` (`hosts:read`), the filter
+  values in use with their counts, and
+  `POST /api/v1/projects/:pid/hosts/bulk/tags` (`hosts:annotate`), which
+  adds or removes one tag on up to 500 hosts, all or none (audit
+  `host.tag.bulk`). See [hosts](docs/hosts.md).
+
 - (plugins) Plugin upgrades and rollbacks (#475). New routes:
   `GET /api/v1/projects/:pid/plugins/updates` (`plugins:read`, paged:
   installed versions per plugin and key, the newest marketplace

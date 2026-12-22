@@ -3,9 +3,9 @@ import { AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import Mono from "../../../components/Mono";
-import { Host, getHost, replaceHost } from "../../../lib/api";
-import { qk } from "../../../lib/queryKeys";
+import Mono from "../../components/Mono";
+import { Host, getHost, replaceHost } from "../../lib/api";
+import { qk } from "../../lib/queryKeys";
 import {
     Dialog,
     DialogContent,
@@ -157,20 +157,22 @@ interface ApproveButtonProps {
     // onApprove approves the host (as a new host, for a conflicting one).
     onApprove: () => void;
     reason?: string;
-    style?: CSSProperties;
+    /** "outline" where the page has another main button. */
+    variant?: "default" | "outline";
     "data-testid"?: string;
 }
 
 // ApproveButton approves a pending host. For a host with an identity
 // conflict it opens ConflictDecisionDialog instead, so the admin
 // chooses between a new host and replacing the existing one.
-export function ApproveButton({ host, disabled, approving, onApprove, reason, style, ...rest }: ApproveButtonProps) {
+export function ApproveButton({ host, disabled, approving, onApprove, reason, variant, ...rest }: ApproveButtonProps) {
     const [choosing, setChoosing] = useState(false);
     const conflicting = Boolean(host.conflict_host_id);
     return (
         <>
             <Button
                 type="button"
+                variant={variant}
                 size="sm"
                 disabled={disabled} loading={approving}
                 onClick={() => (conflicting ? setChoosing(true) : onApprove())}
@@ -180,7 +182,6 @@ export function ApproveButton({ host, disabled, approving, onApprove, reason, st
                         : "Allow this host to open a link and run RPCs"
                 }
                 data-testid={rest["data-testid"]}
-                style={style}
             >
                 {conflicting ? "Approve…" : "Approve"}
             </Button>
@@ -203,12 +204,11 @@ interface RejectButtonProps {
     rejecting: boolean;
     onReject: () => unknown;
     reason?: string;
-    style?: CSSProperties;
     "data-testid"?: string;
 }
 
 // RejectButton refuses a pending host, after asking.
-export function RejectButton({ host, disabled, rejecting, onReject, reason, style, ...rest }: RejectButtonProps) {
+export function RejectButton({ host, disabled, rejecting, onReject, reason, ...rest }: RejectButtonProps) {
     const [asking, setAsking] = useState(false);
     return (
         <>
@@ -222,7 +222,6 @@ export function RejectButton({ host, disabled, rejecting, onReject, reason, styl
                 onClick={() => setAsking(true)}
                 title="Refuse this enrollment; the host must re-enroll with a fresh install token to try again"
                 data-testid={rest["data-testid"]}
-                style={style}
             >
                 Reject
             </Button>

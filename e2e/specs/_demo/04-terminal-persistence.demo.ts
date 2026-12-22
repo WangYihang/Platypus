@@ -15,7 +15,7 @@ test("walk: terminal survives route changes", async ({ page }) => {
     await page.getByRole("link", { name: /Hosts$/ }).click();
     await pause(page, 500);
     await page
-        .getByTestId("fleet-panel-table")
+        .getByTestId("hosts-table")
         .locator("table tbody tr")
         .first()
         .click();

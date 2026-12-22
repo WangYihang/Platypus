@@ -23,7 +23,7 @@ type Open = { update: PluginUpdate; hosts: Host[]; key: number };
 export default function PluginUpdatesPanel({ projectID }: { projectID: string }) {
     const list = usePagedList(["plugin-updates-paged", projectID], (cursor) => listPluginUpdates(projectID, cursor));
     const behind = useMemo(() => (list.items ?? []).filter((u) => u.hosts_behind > 0 && u.latest_version), [list.items]);
-    const hosts = useProjectHostList(projectID);
+    const hosts = useProjectHostList(projectID, { enabled: behind.length > 0 });
     const [open, setOpen] = useState<Open | null>(null);
 
     if (behind.length === 0 && !list.hasMore && !open) return null;

@@ -10,13 +10,9 @@ test.describe("host view", () => {
         await page.getByRole("link", { name: /Hosts$/ }).click();
         await expect(page).toHaveURL(/\/projects\/default\/hosts(?:\?.*)?$/);
 
-        // Click into the host row — Fleet Table view routes into the
-        // host's default tab (Files since 9748a49 made Files the
-        // landing tab). Scope the selector to the Table panel so the
-        // Timeline panel's hidden session table doesn't resolve
-        // first.
+        // A click anywhere on the row opens the host.
         const row = page
-            .getByTestId("fleet-panel-table")
+            .getByTestId("hosts-table")
             .locator("table tbody tr")
             .first();
         await expect(row).toBeVisible({ timeout: 10_000 });

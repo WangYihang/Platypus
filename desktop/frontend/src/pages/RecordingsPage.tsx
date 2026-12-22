@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Terminal } from "lucide-react";
 import { toast } from "sonner";
 
-import FilterToolbar from "../components/FilterToolbar";
+import Toolbar from "../components/Toolbar";
 import { useCurrentProject } from "../layout/ProjectShell";
 import { font, palette, space } from "../layout/theme";
 import {
@@ -168,27 +168,25 @@ export default function RecordingsPage() {
 
     return (
         <PageBody>
-            <FilterToolbar
+            <Toolbar
                 search={{
                     value: query,
                     onChange: setQuery,
                     placeholder: "Search title / shell / host",
-                    minWidth: 280,
                 }}
-                filters={
-                    <OptionSelect
-                        aria-label="Status"
-                        size="sm"
-                        className="min-w-[150px]"
-                        value={statusFilter}
-                        onChange={(v) => setStatusFilter(v as RecordingStatus | "")}
-                        options={[{ value: "", label: "All statuses" }, "completed", "recording", "failed"]}
-                    />
-                }
                 count={countLabel(items === null ? null : total, pageNumber)}
-                refreshLoading={loading}
+                refreshing={loading}
                 onRefresh={() => refresh()}
-            />
+            >
+                <OptionSelect
+                    aria-label="Status"
+                    size="sm"
+                    className="min-w-[150px]"
+                    value={statusFilter}
+                    onChange={(v) => setStatusFilter(v as RecordingStatus | "")}
+                    options={[{ value: "", label: "All statuses" }, "completed", "recording", "failed"]}
+                />
+            </Toolbar>
 
             <RecordingPolicyNotice policy={recordingsQuery.data} />
             {items && <InlineError error={error} onRetry={() => refresh()} />}

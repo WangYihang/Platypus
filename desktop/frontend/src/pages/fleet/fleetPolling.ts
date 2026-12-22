@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 
-import type { Host, InstallArtifactListItem } from "../../lib/api";
+import { qk } from "../../lib/queryKeys";
 import { getActiveServerId } from "../../lib/servers";
 import {
     type HostsChangedPayload,
@@ -10,36 +11,18 @@ import {
     onNotify,
 } from "../../lib/notify";
 
-// How often the Fleet cards poll hosts and install artifacts (#435).
-// While an enrollment or approval is pending the card moves through
-// states within seconds, so poll fast. Otherwise poll slowly: changes
-// are pushed over /notify when it is connected, and each poll of an
-// unchanged host list is a bodiless 304.
-export const FLEET_POLL_PENDING_MS = 4_000;
+// How often the host list polls (#435). Changes are pushed over /notify
+// when it is connected, so polling is then only a safety net; each poll
+// of an unchanged list is a bodiless 304.
 export const FLEET_POLL_PUSHED_MS = 30_000;
 export const FLEET_POLL_UNPUSHED_MS = 15_000;
 
-export function fleetPollInterval({ pending, pushed }: { pending: boolean; pushed: boolean }): number {
-    if (pending) return FLEET_POLL_PENDING_MS;
-    return pushed ? FLEET_POLL_PUSHED_MS : FLEET_POLL_UNPUSHED_MS;
-}
-
-// fleetHasPending: an install command is waiting for its agent to dial
-// in, or a host is waiting for approval.
-export function fleetHasPending(
-    hosts: Pick<Host, "approval_status">[] | undefined,
-    artifacts: Pick<InstallArtifactListItem, "status" | "consumed_at">[] | undefined,
-): boolean {
-    return (
-        (artifacts ?? []).some((a) => a.status === "pending" && !a.consumed_at) ||
-        (hosts ?? []).some((h) => h.approval_status === "pending")
-    );
-}
-
-// useHostsPush calls onChange whenever the server pushes a host-list
-// change for projectID, and returns whether the active server's
-// /notify socket is connected (so pushes can arrive at all).
-export function useHostsPush(projectID: string, onChange: () => void): boolean {
+// useLiveHosts reloads the project's host lists whenever the server
+// pushes a change, and returns the interval to poll them at: longer
+// while the active server's /notify socket is connected, so pushes can
+// arrive at all.
+export function useLiveHosts(projectID: string): number {
+    const queryClient = useQueryClient();
     const [connected, setConnected] = useState(
         () => connectionState(getActiveServerId() ?? "") === "connected",
     );
@@ -48,12 +31,14 @@ export function useHostsPush(projectID: string, onChange: () => void): boolean {
             if (serverId === getActiveServerId()) setConnected(state === "connected");
         });
         const unsubEvent = onNotify(NotifyEvent.HostsChanged, (data) => {
-            if ((data as HostsChangedPayload | null)?.project_id === projectID) onChange();
+            if ((data as HostsChangedPayload | null)?.project_id !== projectID) return;
+            void queryClient.invalidateQueries({ queryKey: qk.hosts(projectID) });
+            void queryClient.invalidateQueries({ queryKey: qk.pendingHosts(projectID) });
         });
         return () => {
             unsubState();
             unsubEvent();
         };
-    }, [projectID, onChange]);
-    return connected;
+    }, [projectID, queryClient]);
+    return connected ? FLEET_POLL_PUSHED_MS : FLEET_POLL_UNPUSHED_MS;
 }

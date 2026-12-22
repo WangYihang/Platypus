@@ -1,9 +1,9 @@
 import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { palette } from "../../../layout/theme";
-import type { SeverityCounts } from "../../../lib/api";
-import { fromNow } from "../../../lib/time";
+import { palette } from "../../layout/theme";
+import type { SeverityCounts } from "../../lib/api";
+import { fromNow } from "../../lib/time";
 import { severityTone } from "@/lib/severity";
 import { Badge } from "@/components/ui/badge";
 

@@ -53,7 +53,7 @@ test.skip("walk: Table → Timeline → Graph in the Fleet view", async ({ page 
 
     await caption(page, "Click any host row to open its detail page.", 1200);
     await page
-        .getByTestId("fleet-panel-table")
+        .getByTestId("hosts-table")
         .locator("table tbody tr")
         .first()
         .click();

@@ -102,9 +102,8 @@ export function hostHref(slug: string, hostID: string, view: string = DEFAULT_HO
     return projectHref(slug, `hosts/${hostID}/${view}`);
 }
 
-// hostsHref is the host list with these filters in its URL. The page reads
-// enroll today; status and agent are the names its filters are to have
-// (#530), and until then they open the whole list.
+// hostsHref is the host list with these filters in its URL, or with the
+// enroll dialog open.
 export function hostsHref(
     slug: string,
     query: { status?: "offline"; agent?: "outdated"; enroll?: "1" } = {},

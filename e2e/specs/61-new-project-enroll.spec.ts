@@ -27,7 +27,7 @@ test("an agent enrolls into a project just created in the UI", async ({ page }) 
         await page.goto(`/projects/${slug}/activity/sessions`);
         await expect(page.locator("tbody tr")).toHaveCount(1, { timeout: 15_000 });
         await page.goto(`/projects/${slug}/hosts`);
-        await expect(page.getByTestId("fleet-panel-table").locator("tbody tr")).toHaveCount(1);
+        await expect(page.getByTestId("hosts-table").locator("tbody tr")).toHaveCount(1);
     } finally {
         await agent.kill();
     }

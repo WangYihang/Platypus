@@ -38,9 +38,10 @@ test("a host waiting for approval is marked, not online, and on Overview", async
         agent = await spawnAgent({ projectID: project.id, labelForLogs: "pending" });
         await loginAsAdmin(page);
         await page.goto(`/projects/${slug}/hosts`);
-        const table = page.getByTestId("fleet-panel-table");
-        await expect(table.locator("tbody tr").first()).toContainText("Pending approval");
-        await expect(table.getByText("1 total · 0 online · 1 pending approval")).toBeVisible();
+        const table = page.getByTestId("hosts-table");
+        await expect(table.getByTestId("pending-host")).toContainText("Pending approval");
+        await expect(table.getByText("Online", { exact: true })).toHaveCount(0);
+        await expect(page.getByText("0 online")).toBeVisible();
 
         await page.goto(`/projects/${slug}/overview`);
         const row = page.getByTestId("attention-pending");

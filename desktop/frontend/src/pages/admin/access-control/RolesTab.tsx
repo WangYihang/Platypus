@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import Card from "../../../components/Card";
-import FilterToolbar from "../../../components/FilterToolbar";
+import Toolbar from "../../../components/Toolbar";
 import Mono from "../../../components/Mono";
 import { font, palette } from "../../../layout/theme";
 import { humanizeError } from "../../../lib/humanizeError";
@@ -77,10 +77,10 @@ export default function RolesTab() {
 
     return (
         <>
-            <FilterToolbar
+            <Toolbar
                 count={rows ? `${rows.length} role${rows.length === 1 ? "" : "s"}` : null}
                 onRefresh={() => refresh()}
-                refreshLoading={loading}
+                refreshing={loading}
                 actions={
                     <Button size="sm" onClick={() => setCreateOpen(true)}>
                         <Plus className="size-3.5" />

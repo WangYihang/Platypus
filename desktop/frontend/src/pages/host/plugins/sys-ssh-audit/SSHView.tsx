@@ -59,8 +59,7 @@ export default function SSHView({ projectID, hostID, active }: PluginUIProps) {
         <div className="grid grid-cols-[minmax(0,1fr)] gap-7">
             <div className="grid gap-3">
                 <Toolbar
-                    left={<CollectionStatus projectID={projectID} hostID={hostID} kind="ssh_audit" active={active} />}
-                    right={
+                    actions={
                         <CollectNow
                             projectID={projectID}
                             hostID={hostID}
@@ -72,7 +71,9 @@ export default function SSHView({ projectID, hostID, active }: PluginUIProps) {
                             }}
                         />
                     }
-                />
+                >
+                    <CollectionStatus projectID={projectID} hostID={hostID} kind="ssh_audit" active={active} />
+                </Toolbar>
                 <InlineError error={query.error} onRetry={query.refetch} />
                 <RedactionNotice
                     redaction={audit.redaction}

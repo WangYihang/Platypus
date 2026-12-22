@@ -478,8 +478,8 @@ Distribution paths:
   described in [USERS.md](USERS.md#installing-on-one-agent), which you
   can also call yourself.
 
-- **Bulk install** of the same four files on every host with a tag
-  (**Bulk actions → Install plugin…** on a tag-filtered host list):
+- **Bulk install** of the same four files on the hosts ticked in the host
+  list (**Install plugin…**), or on every host with a tag:
   see [USERS.md](USERS.md#installing-on-many-agents).
 
 - **Marketplace** (forthcoming): publish to the

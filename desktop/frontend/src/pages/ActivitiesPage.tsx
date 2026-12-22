@@ -1,10 +1,9 @@
 import { useCallback, useMemo, useState } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { Clock, Download, Search } from "lucide-react";
+import { Clock, Download } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import RefreshButton from "../components/RefreshButton";
 import Toolbar from "../components/Toolbar";
 import { useCurrentProject } from "../layout/ProjectShell";
 import { getSessionUser } from "../lib/auth";
@@ -221,89 +220,13 @@ export default function ActivitiesPage() {
                 </Button>
             </div>
             <Toolbar
-                left={
-                    // Wraps, so the actor and search boxes keep a usable
-                    // width: they are the only way to filter by them.
-                    <div className="flex flex-wrap items-center gap-2">
-                        <ToggleGroup
-                            type="single"
-                            value={sources[0] ?? "all"}
-                            variant="outline"
-                            size="sm"
-                            onValueChange={(v) => {
-                                if (!v || v === "all") setSources([]);
-                                else setSources([v as ActivitySource]);
-                            }}
-                        >
-                            <ToggleGroupItem value="all" title="All sources">
-                                All
-                            </ToggleGroupItem>
-                            <ToggleGroupItem value="human" title="Actions initiated by a user or API token">
-                                Users
-                            </ToggleGroupItem>
-                            <ToggleGroupItem value="agent" title="Agent link lifecycle events">
-                                Agents
-                            </ToggleGroupItem>
-                            <ToggleGroupItem value="system" title="Server-side background events">
-                                System
-                            </ToggleGroupItem>
-                        </ToggleGroup>
-
-                        <ToggleGroup
-                            type="single"
-                            value={range}
-                            variant="outline"
-                            size="sm"
-                            onValueChange={(v) => {
-                                if (v) setRange(v as TimeRange);
-                            }}
-                        >
-                            <ToggleGroupItem value="24h">24h</ToggleGroupItem>
-                            <ToggleGroupItem value="7d">7d</ToggleGroupItem>
-                            <ToggleGroupItem value="30d">30d</ToggleGroupItem>
-                            <ToggleGroupItem value="all">All</ToggleGroupItem>
-                        </ToggleGroup>
-
-                        <MultiSelectPopover
-                            label="Category"
-                            options={CATEGORY_OPTIONS}
-                            selected={categories}
-                            onChange={setCategories}
-                        />
-
-                        <OptionSelect
-                            aria-label="Outcome"
-                            size="sm"
-                            className="min-w-[140px]"
-                            value={outcome}
-                            onChange={(v) => setOutcome(v as ActivityOutcome | "")}
-                            options={[{ value: "", label: "All outcomes" }, "success", "denied", "error"]}
-                        />
-
-                        <Input
-                            placeholder="Actor (username)"
-                            value={actor}
-                            onChange={(e) => setActor(e.target.value)}
-                            className="h-8 w-[180px]"
-                        />
-
-                        <div className="relative w-[260px]">
-                            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-text-muted pointer-events-none" />
-                            <Input
-                                placeholder={t("search.placeholder")}
-                                value={query}
-                                onChange={(e) => setQuery(e.target.value)}
-                                className="h-8 pl-8"
-                            />
-                        </div>
-                    </div>
-                }
-                right={
-                    <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs text-text-secondary">
-                            {subtitle}
-                        </span>
-                        <label className="ml-2 flex min-h-6 items-center gap-2 text-xs text-text-secondary">
+                search={{ value: query, onChange: setQuery, placeholder: t("search.placeholder") }}
+                count={subtitle}
+                onRefresh={refresh}
+                refreshing={loading}
+                actions={
+                    <>
+                        <label className="flex min-h-6 items-center gap-2 text-xs text-text-secondary">
                             Include global
                             <Switch checked={includeGlobal} onCheckedChange={setIncludeGlobal} />
                         </label>
@@ -315,15 +238,71 @@ export default function ActivitiesPage() {
                             <Download className="size-3.5" />
                             CSV
                         </Button>
-                        <RefreshButton
-                            loading={loading}
-                            onClick={refresh}
-                            iconOnly
-                            aria-label="Refresh"
-                        />
-                    </div>
+                    </>
                 }
-            />
+            >
+                <ToggleGroup
+                    type="single"
+                    value={sources[0] ?? "all"}
+                    variant="outline"
+                    size="sm"
+                    onValueChange={(v) => {
+                        if (!v || v === "all") setSources([]);
+                        else setSources([v as ActivitySource]);
+                    }}
+                >
+                    <ToggleGroupItem value="all" title="All sources">
+                        All
+                    </ToggleGroupItem>
+                    <ToggleGroupItem value="human" title="Actions initiated by a user or API token">
+                        Users
+                    </ToggleGroupItem>
+                    <ToggleGroupItem value="agent" title="Agent link lifecycle events">
+                        Agents
+                    </ToggleGroupItem>
+                    <ToggleGroupItem value="system" title="Server-side background events">
+                        System
+                    </ToggleGroupItem>
+                </ToggleGroup>
+
+                <ToggleGroup
+                    type="single"
+                    value={range}
+                    variant="outline"
+                    size="sm"
+                    onValueChange={(v) => {
+                        if (v) setRange(v as TimeRange);
+                    }}
+                >
+                    <ToggleGroupItem value="24h">24h</ToggleGroupItem>
+                    <ToggleGroupItem value="7d">7d</ToggleGroupItem>
+                    <ToggleGroupItem value="30d">30d</ToggleGroupItem>
+                    <ToggleGroupItem value="all">All</ToggleGroupItem>
+                </ToggleGroup>
+
+                <MultiSelectPopover
+                    label="Category"
+                    options={CATEGORY_OPTIONS}
+                    selected={categories}
+                    onChange={setCategories}
+                />
+
+                <OptionSelect
+                    aria-label="Outcome"
+                    size="sm"
+                    className="min-w-[140px]"
+                    value={outcome}
+                    onChange={(v) => setOutcome(v as ActivityOutcome | "")}
+                    options={[{ value: "", label: "All outcomes" }, "success", "denied", "error"]}
+                />
+
+                <Input
+                    placeholder="Actor (username)"
+                    value={actor}
+                    onChange={(e) => setActor(e.target.value)}
+                    className="h-8 w-[180px]"
+                />
+            </Toolbar>
 
             {items && <InlineError error={error} onRetry={refresh} />}
             {!items && (

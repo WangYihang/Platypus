@@ -6,7 +6,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import LoadMoreButton from "@/components/LoadMoreButton";
 import { usePagedList } from "@/lib/queries/paged";
 import Mono from "../../components/Mono";
-import RefreshButton from "../../components/RefreshButton";
 import { useCurrentProject } from "../../layout/ProjectShell";
 import { palette } from "../../layout/theme";
 import { Host, listArchivedHosts, restoreHost } from "../../lib/api";
@@ -67,15 +66,12 @@ export default function ArchivedHostsPage() {
 
     return (
         <PageBody>
-            <Toolbar
-                left={
-                    <span className="text-xs text-text-muted" data-testid="archived-hosts-count">
-                        {hosts.length}
-                        {hasMore ? "+" : ""} archived {hosts.length === 1 && !hasMore ? "host" : "hosts"}
-                    </span>
-                }
-                right={                <RefreshButton loading={isFetching} onClick={() => void refetch()} />}
-            />
+            <Toolbar onRefresh={refetch} refreshing={isFetching}>
+                <span className="text-xs text-text-muted" data-testid="archived-hosts-count">
+                    {hosts.length}
+                    {hasMore ? "+" : ""} archived {hosts.length === 1 && !hasMore ? "host" : "hosts"}
+                </span>
+            </Toolbar>
             <InlineError error={error} onRetry={refetch} />
 
             {hosts.length === 0 ? (

@@ -19,7 +19,14 @@ const INSTALLED = sys(
     "net-linux", "firewall-linux", "file-caps-linux", "journald-linux", "command-history-linux",
 );
 
-type FakeHost = Record<string, unknown> & { id: string; approval_status: string; online: boolean };
+type FakeTag = { key: string; value?: string };
+type FakeHost = Record<string, unknown> & {
+    id: string;
+    hostname: string;
+    approval_status: string;
+    online: boolean;
+    tags?: FakeTag[];
+};
 
 function hosts(): FakeHost[] {
     const base = {
@@ -115,6 +122,74 @@ function hosts(): FakeHost[] {
             primary_ip: "203.0.113.51",
         },
     ];
+}
+
+// More hosts like the first, node-001 up, for lists longer than a page.
+function moreHosts(n: number): FakeHost[] {
+    const [web] = hosts();
+    return Array.from({ length: n }, (_, i) => ({
+        ...web,
+        id: `host-node-${i + 1}`,
+        agent_id: `agent-node-${i + 1}`,
+        hostname: `node-${String(i + 1).padStart(3, "0")}`,
+        primary_ip: `192.0.2.${(i % 200) + 20}`,
+        egress_ip: `192.0.2.${(i % 200) + 20}`,
+        num_cpu: 2 ** (1 + (i % 5)),
+        online: i % 3 !== 0,
+        last_seen_at: iso(i % 3 !== 0 ? 2 : (i + 1) * HOUR),
+        tags: [{ key: "env", value: i % 2 ? "dev" : "prod" }],
+    }));
+}
+
+const tagName = (t: FakeTag) => (t.value ? `${t.key}=${t.value}` : t.key);
+
+// What each filter of the host list compares, and each order sorts by.
+const FILTERS: Record<string, (h: FakeHost) => string[]> = {
+    status: (h) => [h.approval_status !== "approved" ? h.approval_status : h.online ? "online" : "offline"],
+    os: (h) => [String(h.platform)],
+    machine_type: (h) => [String(h.machine_type)],
+    agent: (h) => [h.build_version === "2.6.0" ? "current" : "outdated"],
+};
+const SORTS: Record<string, (h: FakeHost) => string | number> = {
+    hostname: (h) => h.hostname,
+    os: (h) => `${String(h.platform)} ${String(h.platform_version)}`,
+    last_seen: (h) => String(h.last_seen_at),
+    cpu: (h) => Number(h.num_cpu ?? 0),
+    memory: (h) => Number(h.mem_total_bytes ?? 0),
+};
+
+// hostPage answers GET /hosts as the server does: the matching hosts in
+// the order asked for, a page of them.
+function hostPage(fleet: FakeHost[], params: URLSearchParams) {
+    const q = (params.get("q") ?? "").toLowerCase();
+    const key = SORTS[params.get("sort") ?? "hostname"];
+    const matching = fleet
+        .filter((h) => [h.hostname, h.platform, h.primary_ip].some((v) => String(v).toLowerCase().includes(q)))
+        .filter((h) => Object.entries(FILTERS).every(([f, of]) => !params.has(f) || of(h).some((v) => params.getAll(f).includes(v))))
+        .filter((h) => params.getAll("tag").every((t) => h.tags?.some((x) => t === x.key || t === tagName(x))))
+        .sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : a.hostname.localeCompare(b.hostname)));
+    if (params.get("desc") === "true") matching.reverse();
+    const from = Number(params.get("cursor") ?? 0);
+    const to = from + Number(params.get("limit") ?? 50);
+    return {
+        hosts: matching.slice(from, to),
+        total: matching.length,
+        next_cursor: to < matching.length ? String(to) : undefined,
+    };
+}
+
+function hostFilters(fleet: FakeHost[]) {
+    const count = (of: (h: FakeHost) => string[], among = fleet.filter((h) => h.approval_status !== "pending")) => {
+        const n = new Map<string, number>();
+        for (const h of among) for (const v of of(h)) n.set(v, (n.get(v) ?? 0) + 1);
+        return [...n].sort().map(([value, count]) => ({ value, count }));
+    };
+    return {
+        status: count(FILTERS.status, fleet),
+        os: count(FILTERS.os),
+        machine_type: count(FILTERS.machine_type),
+        tag: count((h) => (h.tags ?? []).map(tagName)),
+    };
 }
 
 const SYSINFO = {
@@ -326,12 +401,16 @@ export interface FleetOptions {
     noCollectors?: boolean;
     // Nothing has been collected yet.
     empty?: boolean;
+    // How many approved hosts there are besides the four.
+    more?: number;
+    // The project has no hosts.
+    noHosts?: boolean;
 }
 
 // fakeFleet answers the host routes of every project on this page.
 export async function fakeFleet(page: Page, options: FleetOptions = {}) {
-    const { role = "admin", noCollectors = false, empty = false } = options;
-    const fleet = hosts();
+    const { role = "admin", noCollectors = false, empty = false, more = 0, noHosts = false } = options;
+    const fleet = noHosts ? [] : [...hosts(), ...moreHosts(more)];
     const calls: string[] = [];
     const hidden = role === "viewer";
     const reply = (route: Route, body: unknown, status = 200) =>
@@ -457,7 +536,6 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
             }
             return route.fallback();
         }
-        if (!id) return reply(route, { hosts: fleet.filter((h) => h.approval_status !== "rejected"), total: fleet.length });
         if (id === "summary") {
             const approved = fleet.filter((h) => h.approval_status === "approved");
             const offline = approved.filter((h) => !h.online);
@@ -471,6 +549,15 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 recently_offline_hosts: offline,
                 pending_hosts: pending,
             });
+        }
+        if (!id) return reply(route, hostPage(fleet, url.searchParams));
+        if (id === "filters") return reply(route, hostFilters(fleet));
+        if (id === "bulk" && rest === "/tags") {
+            const { host_ids, key, value, remove } = route.request().postDataJSON() as FakeTag & { host_ids: string[]; remove?: boolean };
+            for (const h of fleet.filter((x) => host_ids.includes(x.id))) {
+                h.tags = [...(h.tags ?? []).filter((t) => t.key !== key), ...(remove ? [] : [{ key, value }])];
+            }
+            return reply(route, { hosts: host_ids.length, changed: host_ids.length });
         }
         if (id === "pending") return reply(route, rest === "/count" ? { pending: pending.length } : { hosts: pending });
         const host = fleet.find((h) => h.id === id);

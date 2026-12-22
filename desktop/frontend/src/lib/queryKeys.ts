@@ -15,7 +15,11 @@ export const qk = {
     // --- Hosts / sessions / processes -----------------------------
     hosts: (projectId: string) =>
         ["hosts", projectId] as const,
-    // Below the host list: what reloads it reloads the counts.
+    // Below the host list: what reloads it reloads these too.
+    hostPages: (projectId: string, query: object) =>
+        ["hosts", projectId, "pages", query] as const,
+    hostFilters: (projectId: string) =>
+        ["hosts", projectId, "filters"] as const,
     hostSummary: (projectId: string) =>
         ["hosts", projectId, "summary"] as const,
     host: (projectId: string, hostId: string) =>

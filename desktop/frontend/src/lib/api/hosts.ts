@@ -270,6 +270,87 @@ interface HostListPage {
     total?: number;
 }
 
+/** What a host list can be narrowed to and ordered by, named as the
+ *  server's query parameters. Several values of a filter mean any of
+ *  them, several tags all of them. */
+export interface HostQuery {
+    q?: string;
+    status?: readonly string[];
+    os?: readonly string[];
+    machine_type?: readonly string[];
+    /** "outdated": what agent_upgrades/summary lists. */
+    agent?: readonly string[];
+    tag?: readonly string[];
+    sort?: string;
+    desc?: boolean;
+}
+
+function hostsPath(pid: string, query: HostQuery = {}): string {
+    const p = new URLSearchParams();
+    for (const [name, value] of Object.entries(query)) {
+        for (const v of Array.isArray(value) ? value : [value]) if (v) p.append(name, String(v));
+    }
+    const q = p.toString();
+    return `/api/v1/projects/${pid}/hosts${q && `?${q}`}`;
+}
+
+/** Rows a page of the host table holds. */
+const HOST_TABLE_PAGE = 100;
+
+/** One page of the hosts matching query. An unchanged page costs a 304. */
+export async function listHostPage(pid: string, query: HostQuery, cursor?: string): Promise<Page<Host> & { total: number }> {
+    const p = await authJSONRevalidated<HostListPage>(pagePath(hostsPath(pid, query), { limit: HOST_TABLE_PAGE, cursor }));
+    return { items: p.hosts, next_cursor: p.next_cursor, total: p.total ?? p.hosts.length };
+}
+
+/** Every host matching query, over all pages. */
+export async function listMatchingHosts(pid: string, query: HostQuery): Promise<Host[]> {
+    const path = pagePath(hostsPath(pid, query), { limit: MAX_PAGE_LIMIT });
+    return walkHosts(path, await authJSON<HostListPage>(path));
+}
+
+function walkHosts(path: string, first: HostListPage): Promise<Host[]> {
+    return fetchRest({ items: first.hosts, next_cursor: first.next_cursor }, async (cursor) => {
+        const p = await authJSON<HostListPage>(pagePath(path, { cursor }));
+        return { items: p.hosts, next_cursor: p.next_cursor };
+    });
+}
+
+/** One value a host list can be filtered by. */
+export interface HostFacet {
+    value: string;
+    count: number;
+}
+
+/** The values the filters of a project's host list can have. Hosts
+ *  waiting for approval count in status only. */
+export interface HostFilterValues {
+    status: HostFacet[];
+    os: HostFacet[];
+    machine_type: HostFacet[];
+    tag: HostFacet[];
+}
+
+export function listHostFilters(pid: string): Promise<HostFilterValues> {
+    return authJSONRevalidated(`/api/v1/projects/${pid}/hosts/filters`);
+}
+
+/** Adds one tag to every host of hostIDs, or removes it by key: all of
+ *  them or, on an error, none. */
+export function bulkTagHosts(
+    pid: string,
+    body: { host_ids: string[]; key: string; value?: string; remove?: boolean },
+): Promise<{ hosts: number; changed: number }> {
+    return authJSON(`/api/v1/projects/${pid}/hosts/bulk/tags`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+    });
+}
+
+/** The most hosts one bulkTagHosts takes. */
+export const MAX_BULK_TAG_HOSTS = 500;
+
 // The whole list read by the last listHosts of a path, with the first
 // page it was read under.
 const hostWalks = new Map<string, { first: HostListPage; hosts: Host[] }>();
@@ -280,16 +361,11 @@ const hostWalks = new Map<string, { first: HostListPage; hosts: Host[] }>();
 // of an unchanged list keeps its ETag, so an unchanged list costs one
 // 304 and comes back as the same array without being sent again.
 export async function listHosts(pid: string): Promise<Host[]> {
-    const path = pagePath(`/api/v1/projects/${pid}/hosts`, { limit: MAX_PAGE_LIMIT });
+    const path = pagePath(hostsPath(pid), { limit: MAX_PAGE_LIMIT });
     const first = await authJSONRevalidated<HostListPage>(path);
     const prev = hostWalks.get(path);
     if (prev && prev.first === first) return prev.hosts;
-    const hosts = first.next_cursor
-        ? await fetchRest({ items: first.hosts, next_cursor: first.next_cursor }, async (cursor) => {
-              const p = await authJSON<HostListPage>(pagePath(path, { cursor }));
-              return { items: p.hosts, next_cursor: p.next_cursor };
-          })
-        : first.hosts;
+    const hosts = await walkHosts(path, first);
     hostWalks.set(path, { first, hosts });
     return hosts;
 }

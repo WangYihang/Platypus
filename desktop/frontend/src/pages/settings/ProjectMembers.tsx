@@ -11,7 +11,6 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import FormDialog from "@/components/FormDialog";
 import InlineError from "@/components/InlineError";
 import OptionSelect from "@/components/OptionSelect";
-import RefreshButton from "@/components/RefreshButton";
 import RoleHelpIcon from "@/components/RoleHelpIcon";
 import StateView from "@/components/StateView";
 import Toolbar from "@/components/Toolbar";
@@ -127,19 +126,19 @@ export default function ProjectMembers() {
         <>
             <div className="grid gap-4">
                 <Toolbar
-                left={members && <RoleCounts members={members} />}
-                right={
-                    <>
-                        <RefreshButton loading={loading} onClick={() => void refetch()} />
-                        {canAdd && (
+                    onRefresh={refetch}
+                    refreshing={loading}
+                    actions={
+                        canAdd && (
                             <Button size="sm" onClick={() => setAddOpen(true)}>
                                 <Plus />
                                 Add member
                             </Button>
-                        )}
-                    </>
-                }
-                />
+                        )
+                    }
+                >
+                    {members && <RoleCounts members={members} />}
+                </Toolbar>
                 {members && <InlineError error={error} onRetry={refetch} />}
                 {members && !canAdd && <MembersNote canManage={canManage} />}
                 {!members ? (

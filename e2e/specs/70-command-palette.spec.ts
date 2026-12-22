@@ -71,7 +71,7 @@ test("offers a viewer nothing they cannot do", async ({ page }) => {
     await fakeFleet(page, { role: "viewer" });
     await loginAsMember(page, "viewer");
     await page.goto("/projects/default/hosts");
-    await expect(page.getByTestId("fleet-panel-table").getByText("web-fra-01")).toBeVisible();
+    await expect(page.getByTestId("hosts-table").getByText("web-fra-01")).toBeVisible();
     for (const query of ["open terminal", "enroll agent", "data collection", "admin"]) {
         await search(page, query);
         await expect(page.getByText("No matches.")).toBeVisible();

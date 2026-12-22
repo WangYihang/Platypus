@@ -243,6 +243,9 @@ The Cards / Table toggle is *inside* the Hosts tab (persisted via
 `usePreference("fleet.hostsView")`). Cards view replaces the body with
 the existing `HostsCardPanel` grid.
 
+> Replaced by #530: one table, without the card view. See
+> [the host list](hosts.md#searching-filtering-and-sorting).
+
 ---
 
 ## 5. Fleet — Hosts master-detail with VSCode HostView ★

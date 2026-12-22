@@ -1,52 +1,192 @@
-import { describe, expect, it, vi } from "vitest";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, useLocation } from "react-router-dom";
 
 vi.mock("../../layout/ProjectShell", () => ({
-    useCurrentProject: () => ({
-        id: "p1",
-        slug: "test-project",
-        name: "Test Project",
-    }),
+    useCurrentProject: () => ({ id: "p1", slug: "shop", name: "Shop" }),
+}));
+vi.mock("@/lib/useProjectRole", () => ({ useProjectRole: () => "admin" }));
+vi.mock("./PluginUpdatesPanel", () => ({ default: () => null }));
+vi.mock("../../lib/notify", async (original) => ({
+    ...(await original<typeof import("../../lib/notify")>()),
+    connectionState: () => "connected",
+    onConnectionStateChange: () => () => {},
+    onNotify: vi.fn(() => () => {}),
+}));
+vi.mock("@/lib/api", async (original) => ({
+    ...(await original<typeof import("@/lib/api")>()),
+    listHosts: vi.fn(),
+    listHostPage: vi.fn(),
+    listMatchingHosts: vi.fn(),
+    listHostFilters: vi.fn(),
+    listPendingApprovals: vi.fn(),
+    approveHost: vi.fn(),
+    getAgentUpgradeSummary: vi.fn(),
 }));
 
-vi.mock("./HostsCardPanel", () => ({ default: () => <div /> }));
-vi.mock("./HostsPanel", () => ({ default: () => <div /> }));
-
-vi.mock("../../lib/api", () => ({
-    listHosts: vi.fn().mockResolvedValue([]),
-    getAgentUpgradeSummary: vi.fn().mockResolvedValue({ affected_hosts: 0, hosts: [] }),
-}));
-
-import HostsView from "./HostsView";
-import { writePreference } from "../../lib/preferences";
+import {
+    approveHost,
+    getAgentUpgradeSummary,
+    type Host,
+    listHostFilters,
+    listHostPage,
+    listHosts,
+    listMatchingHosts,
+    listPendingApprovals,
+} from "@/lib/api";
+import { onNotify } from "../../lib/notify";
 import { renderWithQueryClient } from "../../testing/renderWithQueryClient";
+import HostsView from "./HostsView";
 
-// HostsView owns the Cards / Table view toggle that used to live in
-// FleetPage. The toggle is annotated with a title= attribute that
-// names the user's stored default-view preference and points at
-// /preferences as the place to change it. Without this hint, switching
-// projects could land on an unexpected default with no clue why.
+const host = (hostname: string, over: Partial<Host> = {}): Host => ({
+    id: `h-${hostname}`,
+    project_id: "p1",
+    agent_id: `a-${hostname}`,
+    fingerprint: hostname,
+    fingerprint_fallback: false,
+    hostname,
+    os: "linux",
+    platform: "ubuntu",
+    platform_version: "24.04",
+    arch: "amd64",
+    primary_ip: "192.0.2.1",
+    build_version: "2.6.0",
+    machine_id: `m-${hostname}`,
+    first_seen_at: new Date().toISOString(),
+    last_seen_at: new Date().toISOString(),
+    online: true,
+    approval_status: "approved",
+    ...over,
+});
+const alpha = host("alpha", {
+    tags: [{ key: "env", value: "prod" }, { key: "role", value: "web" }, { key: "team", value: "it" }],
+});
+const beta = host("beta", { online: false });
+
+function Url() {
+    const { pathname, search } = useLocation();
+    return <output data-testid="url">{pathname + search}</output>;
+}
+
+function show(url = "/projects/shop/hosts") {
+    renderWithQueryClient(
+        <MemoryRouter initialEntries={[url]}>
+            <HostsView />
+            <Url />
+        </MemoryRouter>,
+    );
+    return userEvent.setup();
+}
+
+const values = {
+    status: [{ value: "online", count: 1 }, { value: "offline", count: 1 }],
+    os: [{ value: "ubuntu", count: 2 }],
+    machine_type: [{ value: "vm", count: 1 }],
+    tag: [{ value: "env=prod", count: 1 }],
+};
+
+beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    vi.mocked(listHostPage).mockResolvedValue({ items: [alpha, beta], total: 2 });
+    vi.mocked(listHostFilters).mockResolvedValue(values);
+    vi.mocked(listPendingApprovals).mockResolvedValue([]);
+    vi.mocked(getAgentUpgradeSummary).mockResolvedValue({ affected_hosts: 0, hosts: [] } as never);
+});
+
+const lastQuery = () => vi.mocked(listHostPage).mock.lastCall![1];
 
 describe("<HostsView>", () => {
-    it("annotates the view toggle with the current default-view preference", () => {
-        writePreference("ui.fleet.defaultView", "cards");
-        const { container } = renderWithQueryClient(
-            <MemoryRouter initialEntries={["/projects/test-project/hosts"]}>
-                <Routes>
-                    <Route
-                        path="/projects/:projectSlug/hosts"
-                        element={<HostsView />}
-                    />
-                </Routes>
-            </MemoryRouter>,
-        );
-        const toggle = container.querySelector(
-            '[data-testid="fleet-view-toggle"]',
-        );
-        expect(toggle).not.toBeNull();
-        const title = toggle!.getAttribute("title") ?? "";
-        expect(title).toMatch(/default view/i);
-        expect(title).toMatch(/cards/i);
-        expect(title).toMatch(/preferences/i);
+    it("lists a page of hosts without reading all of them", async () => {
+        show();
+        const row = (await screen.findByRole("link", { name: "alpha" })).closest("tr")!;
+        for (const text of ["Online", "env=prod", "role=web", "+1", "Ubuntu 24.04 amd64", "192.0.2.1", "2.6.0", "just now"]) {
+            expect(within(row).getByText(text)).toBeInTheDocument();
+        }
+        expect(screen.getByText("Offline")).toBeInTheDocument();
+        expect(screen.getByText("2 hosts")).toBeInTheDocument();
+        expect(screen.queryByRole("columnheader", { name: "Machine ID" })).toBeNull();
+        expect(screen.queryByRole("columnheader", { name: "Egress IP" })).toBeNull();
+        expect(lastQuery()).toMatchObject({ status: ["online", "offline", "rejected"], sort: "hostname", desc: false });
+        expect(listHosts).not.toHaveBeenCalled();
+    });
+
+    it("asks the server for what the URL says", async () => {
+        show("/projects/shop/hosts?q=al&status=online&tag=env%3Dprod&os=ubuntu&sort=last_seen&desc=true");
+        await screen.findByRole("link", { name: "alpha" });
+        expect(lastQuery()).toEqual({
+            q: "al", status: ["online"], tag: ["env=prod"], os: ["ubuntu"], agent: [], machine_type: [],
+            sort: "last_seen", desc: true,
+        });
+        expect(screen.getByRole("columnheader", { name: "Last seen" })).toHaveAttribute("aria-sort", "descending");
+    });
+
+    it("lists every host the Overview counts as outdated", async () => {
+        show("/projects/shop/hosts?agent=outdated");
+        expect(await screen.findByRole("button", { name: "Remove filter Agent Update available" })).toBeInTheDocument();
+        expect(lastQuery()).toMatchObject({ agent: ["outdated"] });
+    });
+
+    it("filters by a tag clicked in a row", async () => {
+        const user = show();
+        await user.click(await screen.findByRole("button", { name: "env=prod" }));
+        expect(screen.getByTestId("url")).toHaveTextContent("/projects/shop/hosts?tag=env%3Dprod");
+        await waitFor(() => expect(lastQuery()).toMatchObject({ tag: ["env=prod"] }));
+        expect(await screen.findByTestId("bulk-actions")).toBeInTheDocument();
+    });
+
+    it("selects all matching hosts over all pages", async () => {
+        vi.mocked(listHostPage).mockResolvedValue({ items: [alpha, beta], total: 3, next_cursor: "c" });
+        vi.mocked(listMatchingHosts).mockResolvedValue([alpha, beta, host("gamma")]);
+        const user = show();
+        await user.click(await screen.findByRole("checkbox", { name: "Select all loaded rows" }));
+        await user.click(screen.getByRole("button", { name: "Select all 3 hosts" }));
+        const bar = screen.getByTestId("selection-bar");
+        await waitFor(() => expect(bar).toHaveTextContent("3 selected"));
+        await user.click(within(bar).getByRole("button", { name: "Tag…" }));
+        expect(await screen.findByRole("heading", { name: "Tag 3 hosts" })).toBeInTheDocument();
+    });
+
+    it("shows hosts waiting for approval above the list, whatever the filter", async () => {
+        const waiting = host("newcomer", { approval_status: "pending" });
+        vi.mocked(listPendingApprovals).mockResolvedValue([waiting]);
+        vi.mocked(listHostPage).mockResolvedValue({ items: [], total: 0 });
+        const user = show("/projects/shop/hosts?os=ubuntu");
+        const band = await screen.findByTestId("pending-host");
+        expect(band).toHaveTextContent("Pending approval");
+        expect(await screen.findByText("No hosts match")).toBeInTheDocument();
+        await user.click(within(band).getByRole("button", { name: "Approve" }));
+        await waitFor(() => expect(approveHost).toHaveBeenCalledWith("p1", waiting.id, ""));
+    });
+
+    it("says how to get a first host", async () => {
+        vi.mocked(listHostPage).mockResolvedValue({ items: [], total: 0 });
+        show();
+        expect(await screen.findByText("No hosts yet")).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "Enroll agent" })).toBeInTheDocument();
+        expect(screen.queryByRole("searchbox")).toBeNull();
+    });
+
+    it("marks an agent with an update", async () => {
+        vi.mocked(getAgentUpgradeSummary).mockResolvedValue({
+            affected_hosts: 1,
+            latest_agent_version: "2.7.0",
+            hosts: [{ host_id: beta.id, outdated: true, build_version: "2.6.0", blocks: [] }],
+        } as never);
+        show();
+        const mark = await screen.findByTestId(`agent-upgrade-badge-${beta.id}`);
+        expect(mark).toHaveTextContent("Update available");
+        expect(mark).toHaveAttribute("title", "agent 2.6.0 is older than 2.7.0");
+    });
+
+    it("reloads when the server says the list changed", async () => {
+        show();
+        await screen.findByRole("link", { name: "alpha" });
+        const push = vi.mocked(onNotify).mock.lastCall![1];
+        vi.mocked(listHostPage).mockResolvedValue({ items: [beta], total: 1 });
+        act(() => push({ project_id: "other" } as never));
+        act(() => push({ project_id: "p1" } as never));
+        await waitFor(() => expect(screen.queryByRole("link", { name: "alpha" })).toBeNull());
     });
 });

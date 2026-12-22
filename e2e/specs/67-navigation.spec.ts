@@ -109,7 +109,7 @@ for (const role of ["viewer", "operator"] as const) {
         await page.goto(`${P}/hosts/enrollment/tokens`);
         await expect(page.getByText("You need the admin role")).toBeVisible();
         await page.goto(`${P}/hosts`);
-        await expect(page.getByTestId("fleet-panel-table").locator("tbody tr").first()).toBeVisible();
+        await expect(page.getByTestId("hosts-table").locator("tbody tr").first()).toBeVisible();
         await expect(page.getByTestId("hosts-enroll-trigger")).toHaveCount(0);
     });
 }

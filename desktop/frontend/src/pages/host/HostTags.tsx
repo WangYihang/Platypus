@@ -4,10 +4,10 @@ import { type FormEvent, useState } from "react";
 import InlineError from "@/components/InlineError";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { HOST_TAG_KEY_MAX, HOST_TAG_VALUE_MAX, deleteHostTag, setHostTag } from "@/lib/api";
+import { deleteHostTag, setHostTag } from "@/lib/api";
 import { formatTag } from "@/pages/fleet/tags/hostTags";
+import TagFields, { type TagInput } from "@/pages/fleet/tags/TagFields";
 
 import { annotateError, useAnnotate, useHostAnnotations } from "./useHostAnnotations";
 
@@ -50,23 +50,23 @@ export default function HostTags({ projectID, hostID }: { projectID: string; hos
     );
 }
 
+const NO_TAG: TagInput = { key: "", value: "" };
+
 function AddTag({ projectID, hostID }: { projectID: string; hostID: string }) {
     const [open, setOpen] = useState(false);
-    const [key, setKey] = useState("");
-    const [value, setValue] = useState("");
+    const [tag, setTag] = useState(NO_TAG);
     const add = useAnnotate(
         projectID,
         hostID,
         (t: { key: string; value: string }) => setHostTag(projectID, hostID, t.key, t.value),
         () => {
             setOpen(false);
-            setKey("");
-            setValue("");
+            setTag(NO_TAG);
         },
     );
     const submit = (e: FormEvent) => {
         e.preventDefault();
-        if (key.trim()) add.mutate({ key: key.trim(), value });
+        if (tag.key.trim()) add.mutate({ key: tag.key.trim(), value: tag.value });
     };
     return (
         <Popover
@@ -84,29 +84,9 @@ function AddTag({ projectID, hostID }: { projectID: string; hostID: string }) {
             </PopoverTrigger>
             <PopoverContent align="start" className="w-80 max-w-[calc(100vw-2rem)] p-3">
                 <form onSubmit={submit} className="grid gap-3">
-                    <div className="flex items-center gap-2">
-                        <Input
-                            autoFocus
-                            aria-label="Tag key"
-                            placeholder="key"
-                            title="Letters, digits and - _ . : /"
-                            maxLength={HOST_TAG_KEY_MAX}
-                            value={key}
-                            onChange={(e) => setKey(e.target.value)}
-                            className="h-8 font-mono"
-                        />
-                        <span className="text-text-muted">=</span>
-                        <Input
-                            aria-label="Tag value"
-                            placeholder="value, if any"
-                            maxLength={HOST_TAG_VALUE_MAX}
-                            value={value}
-                            onChange={(e) => setValue(e.target.value)}
-                            className="h-8 font-mono"
-                        />
-                    </div>
+                    <TagFields tag={tag} onChange={setTag} />
                     <InlineError error={annotateError(add.error)} />
-                    <Button type="submit" size="sm" className="justify-self-end" disabled={!key.trim()} loading={add.isPending}>
+                    <Button type="submit" size="sm" className="justify-self-end" disabled={!tag.key.trim()} loading={add.isPending}>
                         Add
                     </Button>
                 </form>

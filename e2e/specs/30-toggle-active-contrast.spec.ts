@@ -8,12 +8,11 @@ import { loginAsAdmin } from "../fixtures/auth";
 // background — the active toggle vanished. Assert background and
 // foreground colours differ wherever a ToggleGroup is rendered active.
 test.describe("toggle-group active state contrast", () => {
-    test("Fleet view-switcher 'Table' toggle has visible text", async ({ page }) => {
+    test("the chosen sessions filter has visible text", async ({ page }) => {
         await loginAsAdmin(page);
-        await page.getByRole("button", { name: /Default created/i }).click();
-        await page.getByRole("link", { name: /Hosts$/ }).click();
+        await page.goto("/projects/default/activity/sessions");
 
-        const active = page.getByRole("radio", { name: /Table/ });
+        const active = page.getByRole("radio", { checked: true });
         await expect(active).toHaveAttribute("data-state", "on");
 
         const colors = await active.evaluate((el) => {

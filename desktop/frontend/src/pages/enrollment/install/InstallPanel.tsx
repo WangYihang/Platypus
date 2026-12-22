@@ -8,7 +8,6 @@ import Card from "../../../components/Card";
 import LoadMoreButton from "@/components/LoadMoreButton";
 import { usePagedList } from "@/lib/queries/paged";
 import Mono from "../../../components/Mono";
-import RefreshButton from "../../../components/RefreshButton";
 import Toolbar from "../../../components/Toolbar";
 import {
     InstallArtifactListItem,
@@ -80,32 +79,30 @@ export default function InstallPanel() {
     return (
         <>
             <Toolbar
-                left={
-                    <ToggleGroup
-                        type="single"
-                        variant="outline"
-                        size="sm"
-                        value={filter}
-                        onValueChange={(v) => {
-                            if (v) setFilter(v as "active" | "all");
-                        }}
-                    >
-                        <ToggleGroupItem value="active">Active</ToggleGroupItem>
-                        <ToggleGroupItem value="all">All</ToggleGroupItem>
-                    </ToggleGroup>
+                onRefresh={refresh}
+                refreshing={loading}
+                actions={
+                    !isForbidden(error) && (
+                        <Button size="sm" onClick={() => setIssueOpen(true)}>
+                            <Plus className="size-3.5" />
+                            Generate install command
+                        </Button>
+                    )
                 }
-                right={
-                    <>
-                        <RefreshButton loading={loading} onClick={refresh} />
-                        {!isForbidden(error) && (
-                            <Button size="sm" onClick={() => setIssueOpen(true)}>
-                                <Plus className="size-3.5" />
-                                Generate install command
-                            </Button>
-)}
-                    </>
-                }
-            />
+            >
+                <ToggleGroup
+                    type="single"
+                    variant="outline"
+                    size="sm"
+                    value={filter}
+                    onValueChange={(v) => {
+                        if (v) setFilter(v as "active" | "all");
+                    }}
+                >
+                    <ToggleGroupItem value="active">Active</ToggleGroupItem>
+                    <ToggleGroupItem value="all">All</ToggleGroupItem>
+                </ToggleGroup>
+            </Toolbar>
             {rows && <InlineError error={error} onRetry={refresh} />}
             <Card flush>
                 {rows === null ? (

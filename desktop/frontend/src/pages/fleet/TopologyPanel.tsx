@@ -81,8 +81,7 @@ export default function TopologyPanel() {
                                     </span>
                                     <span>
                                         Agents and the links between them appear here as the
-                                        mesh comes up. Check the Table view to see enrolled
-                                        hosts.
+                                        mesh comes up. Hosts lists every enrolled host.
                                     </span>
                                 </div>
                             )}

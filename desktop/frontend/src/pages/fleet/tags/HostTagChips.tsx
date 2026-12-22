@@ -1,14 +1,16 @@
 import type { HostTag } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
 import { formatTag } from "./hostTags";
 
-// HostTagChips shows a host's tags as small chips. Clicking one
-// toggles it as a host-list filter; the click does not reach the row
-// or card underneath (which would open the host). Tags are user
-// content and render as plain text.
+const SHOWN = 2;
+
+// HostTagChips shows a host's first tags, those the list is filtered by
+// before the others. Clicking one filters the list by it, or stops that.
+// Tags are user content and render as plain text.
 export default function HostTagChips({
-    tags,
+    tags = [],
     active,
     onToggle,
 }: {
@@ -16,30 +18,41 @@ export default function HostTagChips({
     active: readonly string[];
     onToggle: (tag: string) => void;
 }) {
-    if (!tags || tags.length === 0) return null;
+    if (tags.length === 0) return null;
+    const all = tags.map(formatTag);
+    const ordered = [...all.filter((t) => active.includes(t)), ...all.filter((t) => !active.includes(t))];
+    const rest = ordered.slice(SHOWN);
     return (
-        <span data-testid="host-tag-chips" className="flex flex-wrap gap-1">
-            {tags.map((t) => {
-                const tag = formatTag(t);
+        <span data-testid="host-tag-chips" className="flex min-w-0 items-center gap-1">
+            {ordered.slice(0, SHOWN).map((tag) => {
                 const on = active.includes(tag);
                 return (
-                    <button
-                        key={t.key}
-                        type="button"
+                    <Button
+                        key={tag}
+                        variant="ghost"
+                        size="xs"
                         aria-pressed={on}
                         title={on ? `Stop filtering by ${tag}` : `Show only hosts tagged ${tag}`}
-                        className="inline-flex min-h-6 cursor-pointer items-center"
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            onToggle(tag);
-                        }}
+                        className="min-w-0 shrink rounded-sm p-0"
+                        onClick={() => onToggle(tag)}
                     >
-                        <Badge tone={on ? "info" : "neutral"} className="font-mono">
-                            {tag}
+                        <Badge
+                            className={
+                                on
+                                    ? "shrink border-text-secondary font-mono font-normal text-text-primary"
+                                    : "shrink font-mono font-normal"
+                            }
+                        >
+                            <span className="max-w-40 truncate">{tag}</span>
                         </Badge>
-                    </button>
+                    </Button>
                 );
             })}
+            {rest.length > 0 && (
+                <span className="pl-1 text-xs text-text-secondary" title={rest.join("\n")}>
+                    +{rest.length}
+                </span>
+            )}
         </span>
     );
 }

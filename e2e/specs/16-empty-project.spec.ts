@@ -17,23 +17,11 @@ test.describe("empty project", () => {
         await page.getByRole("link", { name: /Hosts$/ }).click();
         await expect(page).toHaveURL(/\/projects\/staging\/hosts(?:\?.*)?$/);
 
-        // The Fleet view ships two panels (cards + table) in the same
-        // tree; both render the "No hosts yet" empty state when the
-        // project is empty. Scope to the table panel — it's the
-        // canonical surface this spec is screenshotting.
         await expect(
-            page.getByTestId("fleet-panel-table").getByText("No hosts yet"),
+            page.getByTestId("hosts-table").getByText("No hosts yet"),
         ).toBeVisible();
-        // Step 1 of the settings reorg renamed the empty-state CTA from
-        // "Manage enrollment" to "Enroll agent". The page header on
-        // Fleet now also surfaces an "Enroll agent" link, so the empty
-        // state may match more than one element — scope to the empty
-        // state's own action button.
-        await expect(
-            page
-                .getByRole("button", { name: /Enroll agent/i })
-                .first(),
-        ).toBeVisible();
+        // The one button is in the empty state, not also in the heading.
+        await expect(page.getByRole("link", { name: "Enroll agent" })).toHaveCount(1);
 
         await page.screenshot({
             path: shotPath("21-hosts-empty.png"),

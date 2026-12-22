@@ -15,7 +15,7 @@ test.describe("terminal dock", () => {
         await page.getByRole("button", { name: /Default created/i }).click();
         await page.getByRole("link", { name: /Hosts$/ }).click();
         await page
-            .getByTestId("fleet-panel-table")
+            .getByTestId("hosts-table")
             .locator("table tbody tr")
             .first()
             .click();

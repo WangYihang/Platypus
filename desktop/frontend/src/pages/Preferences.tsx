@@ -86,7 +86,6 @@ export default function Preferences() {
 
 function DisplayTab() {
     const [density, setDensity] = usePreference("ui.density");
-    const [fleetView, setFleetView] = usePreference("ui.fleet.defaultView");
     const [activitiesRange, setActivitiesRange] = usePreference(
         "ui.activities.defaultRange",
     );
@@ -114,26 +113,6 @@ function DisplayTab() {
             </SettingRow>
 
             <SettingRow
-                htmlFor="pref-2"
-                label="Default Fleet view"
-                description="Which view (cards, table, timeline, graph) Fleet opens to."
-            >
-                <OptionSelect
-                    id="pref-2"
-                    size="sm"
-                    className="w-45"
-                    value={fleetView}
-                    onChange={(v) => setFleetView(v as PreferenceDefs["ui.fleet.defaultView"])}
-                    options={[
-                        { value: "cards", label: "Cards" },
-                        { value: "table", label: "Table" },
-                        { value: "timeline", label: "Timeline" },
-                        { value: "graph", label: "Graph" },
-                    ]}
-                />
-            </SettingRow>
-
-            <SettingRow
                 htmlFor="pref-3"
                 label="Activities default range"
                 description="Time window applied when first opening Activities."
@@ -156,7 +135,7 @@ function DisplayTab() {
             <ResetRow
                 keys={[
                     "ui.density",
-                    "ui.fleet.defaultView",
+                    "ui.tables.columns",
                     "ui.activities.defaultRange",
                 ]}
             />

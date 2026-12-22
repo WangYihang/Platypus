@@ -1,22 +1,19 @@
 import { useState } from "react";
 import { CheckCircle2 } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
 
 import Mono from "../components/Mono";
 import RemoteAddr from "../components/RemoteAddr";
-import RefreshButton from "../components/RefreshButton";
 import { useCurrentProject } from "../layout/ProjectShell";
 import { font, palette, space } from "../layout/theme";
 import {
     Host,
-    listPendingApprovals,
+    
 } from "../lib/api";
-import { qk } from "../lib/queryKeys";
 import { hasRole } from "../lib/roles";
 import { useProjectRole } from "../lib/useProjectRole";
-import { useApprovalMutations } from "./fleet/cards/useApprovalMutations";
+import { useApprovalMutations } from "./fleet/useApprovalMutations";
 import { Input } from "@/components/ui/input";
-import { ApproveButton, PendingConflict, RejectButton } from "./fleet/cards/HostConflict";
+import { ApproveButton, PendingConflict, RejectButton } from "./fleet/HostConflict";
 import {
     Table,
     TableBody,
@@ -30,6 +27,7 @@ import InlineError from "@/components/InlineError";
 import { Badge } from "@/components/ui/badge";
 import Card from "@/components/Card";
 import Toolbar from "@/components/Toolbar";
+import { usePendingHosts } from "@/lib/queries/hosts";
 
 // ApprovalsPage is the queue of freshly enrolled agents that wait for an
 // admin. Every enrollment lands here unless its token approves by itself.
@@ -37,14 +35,8 @@ import Toolbar from "@/components/Toolbar";
 export default function ApprovalsPage() {
     const project = useCurrentProject();
 
-    const { data: hosts, error, isFetching, refetch } = useQuery({
-        queryKey: qk.pendingHosts(project.id),
-        queryFn: () => listPendingApprovals(project.id),
-        // Live polling so a host that just enrolled appears within a
-        // few seconds without the admin having to click Refresh.
-        refetchInterval: 5000,
-        refetchIntervalInBackground: false,
-    });
+    // Polled fast, so a host that just enrolled appears within seconds.
+    const { data: hosts, error, isFetching, refetch } = usePendingHosts(project.id, 5000);
 
     const canDecide = hasRole(useProjectRole(project.id), "admin");
     const { approveMu, rejectMu } = useApprovalMutations(project.id);
@@ -52,19 +44,14 @@ export default function ApprovalsPage() {
     return (
         <div className="grid gap-4">
             <Toolbar
-                left={
-                    <span className="text-xs text-text-muted">
-                        {hosts ? `${hosts.length} pending · ` : ""}auto-expire 24 h
-                    </span>
-                }
-                right={
-                    <RefreshButton
-                        onClick={() => void refetch()}
-                        loading={isFetching}
-                        aria-label="Refresh pending approvals"
-                    />
-                }
-            />
+                onRefresh={refetch}
+                refreshing={isFetching}
+                refreshLabel="Refresh pending approvals"
+            >
+                <span className="text-xs text-text-muted">
+                    {hosts ? `${hosts.length} pending · ` : ""}auto-expire 24 h
+                </span>
+            </Toolbar>
             {hosts && <InlineError error={error} onRetry={refetch} />}
             {!hosts ? (
                 <StateView state="loading" what="pending hosts" error={error} onRetry={refetch} />

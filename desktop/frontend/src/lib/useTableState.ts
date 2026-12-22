@@ -1,0 +1,104 @@
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+
+import { useOnValueChange } from "./useOnValueChange";
+
+export interface TableSort {
+    id: string;
+    desc: boolean;
+}
+
+export interface TableState<F extends string = string> {
+    /** What the search box shows. */
+    text: string;
+    setText: (text: string) => void;
+    /** The search in force: text, once typing pauses. */
+    q: string;
+    filters: Readonly<Record<F, readonly string[]>>;
+    toggleFilter(this: void, id: F, value: string): void;
+    /** Undefined: the order the rows come in. */
+    sort: TableSort | undefined;
+    setSort: (sort: TableSort) => void;
+    /** A search or filter is on. */
+    active: boolean;
+    /** Ends the search and every filter; the order stays. */
+    clear: () => void;
+    /** Changes with the search and the filters, not with the order. */
+    key: string;
+}
+
+const SEARCH_PAUSE_MS = 250;
+
+function changed(params: URLSearchParams, change: (p: URLSearchParams) => void): URLSearchParams {
+    const next = new URLSearchParams(params);
+    change(next);
+    return next;
+}
+
+/**
+ * useTableState keeps a table's search, filters and order in the URL, so
+ * a view can be linked and survives a reload: ?q=, one repeatable
+ * parameter per filter named after its column, ?sort= and ?desc=true, as
+ * the paged lists of the API take them. defaultSort is the order without
+ * ?sort=. filterIDs and defaultSort must be constants.
+ */
+export function useTableState<F extends string>(
+    filterIDs: readonly F[],
+    defaultSort?: TableSort,
+): TableState<F> {
+    const [params, setParams] = useSearchParams();
+    const q = params.get("q") ?? "";
+    const filters = useMemo(
+        () => Object.fromEntries(filterIDs.map((id) => [id, params.getAll(id)])) as Record<F, string[]>,
+        [params, filterIDs],
+    );
+
+    const [text, setText] = useState(q);
+    // The last text this box put in the URL. When it comes back, the user
+    // may have typed on; only another change of ?q= replaces the text.
+    const [sent, setSent] = useState(q);
+    useOnValueChange(q, (next) => next !== sent && setText(next));
+    useEffect(() => {
+        if (text === q) return;
+        const id = window.setTimeout(() => {
+            setSent(text);
+            const next = changed(params, (p) => (text ? p.set("q", text) : p.delete("q")));
+            setParams(next, { replace: true });
+        }, SEARCH_PAUSE_MS);
+        return () => window.clearTimeout(id);
+    }, [text, q, params, setParams]);
+
+    // Columns are built from these, so they change only with the URL.
+    const inURL = useMemo(() => {
+        const write = (change: (p: URLSearchParams) => void) => setParams(changed(params, change), { replace: true });
+        const sortID = params.get("sort");
+        return {
+            q,
+            filters,
+            sort: sortID ? { id: sortID, desc: params.get("desc") === "true" } : defaultSort,
+            active: q.trim() !== "" || filterIDs.some((id) => filters[id].length > 0),
+            key: JSON.stringify([q, ...filterIDs.map((id) => filters[id])]),
+            toggleFilter: (id: F, value: string) =>
+                write((p) => {
+                    const on = p.getAll(id);
+                    p.delete(id);
+                    for (const v of on) if (v !== value) p.append(id, v);
+                    if (!on.includes(value)) p.append(id, value);
+                }),
+            setSort: ({ id, desc }: TableSort) =>
+                write((p) => {
+                    p.delete("sort");
+                    p.delete("desc");
+                    if (id === defaultSort?.id && desc === defaultSort.desc) return;
+                    p.set("sort", id);
+                    if (desc) p.set("desc", "true");
+                }),
+            clear: () => {
+                setText("");
+                setSent("");
+                write((p) => ["q", ...filterIDs].forEach((id) => p.delete(id)));
+            },
+        };
+    }, [params, setParams, q, filters, filterIDs, defaultSort]);
+    return { ...inURL, text, setText };
+}

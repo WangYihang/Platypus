@@ -210,8 +210,9 @@ can't grant more than the plugin asked for, only less.
 
 ## Installing on many agents
 
-To install one build on a group of hosts, tag them, filter the host
-list by the tag and use **Bulk actions → Install plugin…**: pick a
+To install one build on a group of hosts, tick them in the host list and
+choose **Install plugin…**, or filter the list by a tag and use
+**Bulk actions → Install plugin…**: pick a
 marketplace version or the same four files as **Install from files**,
 untick hosts you want to leave out, grant the capabilities once for all
 of them and confirm. The server sends the build to four agents at a

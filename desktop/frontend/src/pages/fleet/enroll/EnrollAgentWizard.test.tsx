@@ -1,27 +1,9 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 
 import { renderWithQueryClient } from "../../../testing/renderWithQueryClient";
-
-// Radix Select uses Pointer Events APIs that jsdom doesn't implement
-// (hasPointerCapture / releasePointerCapture / scrollIntoView). The
-// downloader-picker test below opens the dropdown and clicks an
-// option, which exercises all three. Stubbing once at module load
-// time keeps the test ergonomic without dragging in a heavier
-// pointer-events polyfill.
-beforeAll(() => {
-    const proto = Element.prototype as unknown as Record<string, unknown>;
-    if (typeof proto.hasPointerCapture !== "function") {
-        proto.hasPointerCapture = () => false;
-        proto.releasePointerCapture = () => {};
-        proto.setPointerCapture = () => {};
-    }
-    if (typeof proto.scrollIntoView !== "function") {
-        proto.scrollIntoView = () => {};
-    }
-});
 
 // EnrollAgentWizard's open / closed state is driven by `?enroll=1`
 // on the URL. Mounting with that param therefore opens the wizard

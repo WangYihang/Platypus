@@ -20,8 +20,8 @@ import { hasRole } from "@/lib/roles";
 import { clockTime, hostLastSeen, hostOnline, hostPending } from "@/lib/time";
 import { useProjectRole } from "@/lib/useProjectRole";
 
-import { ApproveButton, PendingConflict, RejectButton } from "./fleet/cards/HostConflict";
-import { useApprovalMutations } from "./fleet/cards/useApprovalMutations";
+import { ApproveButton, PendingConflict, RejectButton } from "./fleet/HostConflict";
+import { useApprovalMutations } from "./fleet/useApprovalMutations";
 import { HostContextProvider } from "./host/HostContext";
 import HostHeader from "./host/HostHeader";
 import HostSidebar from "./host/HostSidebar";
