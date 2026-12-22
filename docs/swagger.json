@@ -7821,7 +7821,7 @@
                     "type": "string"
                 },
                 "settings": {
-                    "description": "Settings depend on the kind. All have url; webhook and feishu may have\nsigning_key: the key of the HMAC, and the bot's signing secret. In a\nchange \"\" removes one, and those that are absent stay.",
+                    "description": "Settings depend on the kind. All have url; json and feishu may have\nsigning_key: the key of the HMAC, and the bot's signing secret. In a\nchange \"\" removes one, and those that are absent stay.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "string"
@@ -11942,7 +11942,7 @@
                     "type": "string"
                 },
                 "settings": {
-                    "description": "Settings depend on the kind. All have url; webhook and feishu may have\nsigning_key: the key of the HMAC, and the bot's signing secret. In a\nchange \"\" removes one, and those that are absent stay.",
+                    "description": "Settings depend on the kind. All have url; json and feishu may have\nsigning_key: the key of the HMAC, and the bot's signing secret. In a\nchange \"\" removes one, and those that are absent stay.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "string"

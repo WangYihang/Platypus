@@ -1,0 +1,73 @@
+# The rows of the platform matrix, in order: what somebody wants to do. A
+# plugin joins a row with `feature: <id>` in its platforms.yaml; one that names
+# none is still listed, under its own name, in the group "Other plugins".
+# A row with `check` is a core feature: the test of that name in
+# scripts/test-platforms.mjs speaks for it, not a test of its plugins.
+groups:
+  - title: Core
+    features:
+      - id: install
+        title: Install with one command
+        os: [linux, darwin, windows]
+        reads: The script from an install link, POSIX sh or PowerShell. It checks the sha256 of the agent before it runs it.
+      - id: link
+        title: Connect and receive the plugins
+        os: [linux, darwin, windows]
+        check: core.link
+        reads: The agent enrolls, opens its encrypted link and gets every system plugin that is meant for it.
+      - id: terminal
+        title: Open a web terminal
+        os: [linux, darwin, windows]
+        check: core.terminal
+        reads: An interactive shell on a pseudo terminal, with resize.
+        limits:
+          - on: [windows]
+            text: Runs on ConPTY, which needs Windows 10 1809 or Server 2019.
+      - id: exec
+        title: Run a command
+        os: [linux, darwin, windows]
+        check: core.exec
+        reads: One command on one host or on many, with its exit code and output.
+      - id: files
+        title: Browse and move files
+        os: [linux, darwin, windows]
+        check: core.files
+        reads: List, read, write, upload, download, rename and delete as the user the agent runs as.
+      - id: reboot
+        title: Come back after a reboot
+        os: [linux]
+        needs: [cron, root]
+        reads: An @reboot job in /etc/cron.d starts the installed agent. Without a cron daemon it has no effect.
+      - id: upgrade
+        title: Upgrade itself
+        os: [linux, darwin, windows]
+        reads: The agent takes a newer build only after checking the signed release manifest and the sha256 of the build.
+  - title: Look at a host
+    features:
+      - { id: host-info, title: See system information }
+      - { id: processes, title: See processes }
+      - { id: disks, title: See disk usage }
+      - { id: mounts, title: See mounts and volumes }
+      - { id: network, title: See open ports and connections }
+      - { id: users, title: See local accounts }
+      - { id: packages, title: See packages and updates }
+      - { id: logs, title: Read system logs }
+  - title: Manage a host
+    features:
+      - { id: services, title: See and control services }
+      - { id: scheduled, title: See scheduled jobs }
+      - { id: firewall, title: See firewall rules }
+  - title: Audit a host
+    features:
+      - { id: security, title: Scan for security problems }
+      - { id: config-audit, title: Find secrets in configuration files }
+      - { id: ssh-audit, title: Audit SSH settings and keys }
+      - { id: logins, title: Follow logins and sudo }
+      - { id: autostart, title: See what starts by itself }
+      - { id: environment, title: Collect environment variables }
+      - { id: history, title: Collect command history }
+      - { id: file-caps, title: Find files with extra capabilities }
+      - { id: containers, title: See containers and their risks }
+  - title: Housekeeping
+    features:
+      - { id: home-proof, title: Prove control of a host }

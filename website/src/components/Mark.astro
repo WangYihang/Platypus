@@ -1,0 +1,9 @@
+---
+const { status } = Astro.props;
+---
+<svg class={`mark ${status}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+  {status === "tested" && <><circle cx="8" cy="8" r="7" fill="currentColor" stroke="none" /><path d="m4.8 8.2 2.2 2.2 4.2-4.6" stroke="#0a0a0a" stroke-width="1.8" /></>}
+  {status === "limited" && <><circle cx="8" cy="8" r="6.2" /><path d="M8 1.8a6.2 6.2 0 0 1 0 12.4z" fill="currentColor" stroke="none" /></>}
+  {status === "expected" && <circle cx="8" cy="8" r="6.2" />}
+  {status === "none" && <path d="M4 8h8" />}
+</svg>

@@ -84,7 +84,7 @@ func (r *ListAlertChannelsRequest) scope() Scope { return Scope{Project: r.Proje
 type AlertChannelFields struct {
 	Name    *string `json:"name,omitempty"`
 	Enabled *bool   `json:"enabled,omitempty"`
-	// Settings depend on the kind. All have url; webhook and feishu may have
+	// Settings depend on the kind. All have url; json and feishu may have
 	// signing_key: the key of the HMAC, and the bot's signing secret. In a
 	// change "" removes one, and those that are absent stay.
 	Settings map[string]string `json:"settings,omitempty"`

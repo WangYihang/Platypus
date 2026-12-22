@@ -1,0 +1,10 @@
+# See docs/design/website.md for the format.
+feature: packages
+reads: The package manager of the host, one of apt, dnf, yum, zypper or pacman.
+limits:
+  - on: [suse]
+    text: The list of installed packages stays empty. The plugin asks zypper for a table without versions, which it cannot read.
+  - on: [alpine]
+    status: unsupported
+    text: The package manager of Alpine, apk, is not read.
+probe: { method: list_installed, expect: packages }

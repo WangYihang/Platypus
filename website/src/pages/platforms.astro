@@ -1,0 +1,125 @@
+---
+import { pageOf } from "../lib/directory.mjs";
+import Base from "../layouts/Base.astro";
+import Mark from "../components/Mark.astro";
+import { OS, STATUS, architectures, count, groups, runs, short, targets } from "../lib/matrix.mjs";
+import { REPOSITORY } from "../../site.config.mjs";
+
+const { arch, os } = architectures();
+const NAMES = { ...OS, freebsd: "FreeBSD", openbsd: "OpenBSD", netbsd: "NetBSD", android: "Android" };
+// The same note on several systems is written once.
+const notes = (row) => {
+  const by = new Map();
+  for (const t of targets) for (const n of row.cells[t.id].notes) by.set(n, [...(by.get(n) ?? []), t]);
+  return [...by].map(([text, on]) => ({ text, on: on.length === targets.filter((t) => t.os === "linux").length && on.every((t) => t.os === "linux") ? "Linux" : on.map((t) => t.name).join(", ") }));
+};
+const tested = (row) => targets.filter((t) => row.cells[t.id].test);
+---
+<Base title="Platforms: what Platypus can do on your system" description="Every feature of Platypus on Linux distributions, macOS and Windows: tested, expected, limited or not supported." crumb="Platforms">
+  <div class="wrap page">
+    <div class="page-head">
+      <h1>What works on your system</h1>
+      <p class="lead">“Tested” means that a recorded test ran there and passed. Everything else says what it is. Open a row for what it reads, what it needs and what is missing.</p>
+      <ul class="legend">{Object.entries(STATUS).map(([k, v]) => <li><Mark status={k} />{v} <span class="soft">{count(k)}</span></li>)}</ul>
+    </div>
+
+    <table class="matrix" role="table">
+      <thead role="rowgroup">
+        <tr role="row"><td role="cell"></td><th role="columnheader" colspan={targets.filter((t) => t.os === "linux").length} scope="colgroup">Linux</th><td colspan="2" role="cell"></td></tr>
+        <tr role="row"><th role="columnheader" scope="col">Feature</th>{targets.map((t) => <th role="columnheader" scope="col">{t.name}</th>)}</tr>
+      </thead>
+      {groups.map((g) => (
+        <tbody role="rowgroup">
+          <tr class="group" role="row"><th role="rowheader" scope="rowgroup" colspan={targets.length + 1}>{g.title}</th></tr>
+          {g.rows.map((r) => (
+            <>
+              <tr class="row" role="row">
+                <th role="rowheader" scope="row"><button type="button" aria-expanded="true" aria-controls={`about-${r.id}`}><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m4 2.5 3.5 3.5L4 9.5" /></svg>{r.title}</button></th>
+                {targets.map((t) => <td role="cell" title={`${t.name}: ${STATUS[r.cells[t.id].status]}`}><span class="on">{t.name}</span><Mark status={r.cells[t.id].status} /><span class="vh">{STATUS[r.cells[t.id].status]}</span></td>)}
+              </tr>
+              <tr class="about" id={`about-${r.id}`} role="row"><td role="cell" colspan={targets.length + 1}>
+                <dl>
+                  {r.sources.filter((s) => s.reads).map((s) => <><dt>{s.os?.length ? s.os.map((o) => OS[o]).join(", ") : "How"}</dt><dd>{s.reads}{s.needs && <> Needs {s.needs.join(", ")}.</>}</dd></>)}
+                  {notes(r).map((n) => <><dt>{n.on}</dt><dd>{n.text}</dd></>)}
+                  {tested(r).length > 0 && <><dt>Tested on</dt><dd>{[...new Set(tested(r).map((t) => r.cells[t.id].test.release))].join(", ")}.</dd></>}
+                  {r.plugins.length > 0 && <><dt>Plugin</dt><dd>{r.plugins.map((p, i) => <>{i > 0 && ", "}<a class="mono" href={`${pageOf(p.id)}#${short(p.id)}`}>{short(p.id)}</a></>)}</dd></>}
+                </dl>
+              </td></tr>
+            </>
+          ))}
+        </tbody>
+      ))}
+    </table>
+
+    <section>
+      <h2>How this was tested</h2>
+      <p class="soft">A script starts a real server, connects a real agent in a container of each distribution, lets the server install its signed plugins, and calls each one. Before a call it puts something known on the host, such as a cron job or an SSH key, and looks for it in the answer. Containers are tested with Podman, not with Docker or containerd. A container has no systemd and does not reboot, and it shares the kernel of the machine it runs on, so services, the journal, reboots and upgrades stay untested until they run on a real machine (<a href={`${REPOSITORY}/issues/489`}>issue 489</a>).</p>
+      <div class="scroll" tabindex="0" role="region" aria-label="Test runs"><table class="plain">
+        <thead><tr><th scope="col">System</th><th scope="col">CPU</th><th scope="col">Where</th><th scope="col">Passed</th><th scope="col">Agent</th><th scope="col">Date</th></tr></thead>
+        <tbody>{targets.filter((t) => runs[t.id]).map((t) => { const r = runs[t.id], all = Object.values(r.results); return (
+          <tr><th scope="row">{r.release}</th><td>{r.arch}</td><td>{r.environment}</td><td>{all.filter((x) => x.result === "pass").length} of {all.filter((x) => x.result !== "skip").length}</td><td class="mono">{r.commit}</td><td>{r.date}</td></tr>
+        ); })}</tbody>
+      </table></div>
+    </section>
+
+    <section>
+      <h2>Processors</h2>
+      <p class="soft">What a release has an agent for. Being built is not being tested: the runs above were all on amd64. The server and the command line tool are built for Linux, macOS and Windows on amd64 and arm64.</p>
+      <div class="scroll" tabindex="0" role="region" aria-label="Agent builds by processor"><table class="plain arch">
+        <thead><tr><th scope="col">Agent for</th>{arch.map((a) => <th scope="col" class="mono">{a}</th>)}</tr></thead>
+        <tbody>{os.map((o) => <tr><th scope="row">{NAMES[o.goos] ?? o.goos}</th>{arch.map((a) => <td>{o.built.includes(a) ? "built" : <span aria-label="not built">–</span>}</td>)}</tr>)}</tbody>
+      </table></div>
+    </section>
+  </div>
+  <script>
+    // Rows are open without a script; with one they start closed.
+    for (const b of document.querySelectorAll<HTMLButtonElement>(".matrix button")) {
+      const about = document.getElementById(b.getAttribute("aria-controls")!)!;
+      const set = (open: boolean) => { b.setAttribute("aria-expanded", String(open)); about.hidden = !open; };
+      set(location.hash === `#${about.id}`);
+      b.addEventListener("click", () => set(about.hidden));
+    }
+  </script>
+</Base>
+<style>
+  .legend { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 14px; }
+  .legend li { display: flex; gap: 8px; align-items: center; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
+  th { text-align: left; font-weight: 500; }
+  .matrix thead th { padding: 6px 4px 10px; color: var(--color-text-secondary); font-size: 13px; text-align: center; }
+  .matrix thead tr:first-child th { border-bottom: 1px solid var(--color-border); padding-bottom: 4px; }
+  .matrix thead tr:last-child th:first-child { text-align: left; }
+  .matrix .group th { padding: 36px 0 10px; font-size: 16px; font-weight: 600; }
+  .row > * { border-top: 1px solid var(--color-border); }
+  .row td { text-align: center; width: 7.6%; padding: 0 4px; }
+  .row:hover > * { background: var(--color-surface); }
+  .row button { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px; cursor: pointer; }
+  .row button:focus-visible { outline: 2px solid var(--color-info); outline-offset: -2px; }
+  .row svg { flex: none; color: var(--color-text-secondary); }
+  .row button[aria-expanded="true"] > svg { transform: rotate(90deg); }
+  .on { display: none; }
+  .about td { padding: 4px 8px 20px 30px; }
+  dl { display: grid; grid-template-columns: 160px minmax(0, 72ch); gap: 8px 24px; }
+  dt { color: var(--color-text-secondary); }
+  section { margin-top: 88px; display: grid; gap: 16px; }
+  section p { max-width: 75ch; }
+  .scroll { overflow-x: auto; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+  .plain th, .plain td { padding: 10px 14px; border-top: 1px solid var(--color-border); white-space: nowrap; }
+  .plain thead th { border-top: 0; color: var(--color-text-secondary); font-size: 13px; }
+  .arch td { color: var(--color-text-secondary); }
+  @media (max-width: 800px) {
+    .matrix, .matrix tbody, .matrix tr, .matrix .row > *, .matrix .about td, .matrix .group th { display: block; width: auto; }
+    .matrix thead { display: none; }
+    .matrix .row { display: flex; flex-wrap: wrap; gap: 0 4px; border-top: 1px solid var(--color-border); padding-bottom: 12px; }
+    .matrix .row > * { border: 0; }
+    .matrix .row th { flex: 0 0 100%; font-size: 15px; }
+    .matrix .row td { display: flex; align-items: center; gap: 6px; padding: 3px 8px; font-size: 13px; color: var(--color-text-secondary); }
+    .matrix .row button { padding-inline: 8px 0; }
+    .matrix .row:hover > * { background: none; }
+    .on { display: inline; order: 2; }
+    .about td { padding-left: 8px; }
+    dl { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+    dd { margin-bottom: 10px; }
+    section { margin-top: 64px; }
+  }
+</style>
