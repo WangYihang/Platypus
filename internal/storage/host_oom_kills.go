@@ -53,9 +53,24 @@ func (r *OomKillsRepo) Insert(ctx context.Context, kills []OomKill) error {
 // List returns the kills of a host from since until before until, the
 // newest first, and at most limit.
 func (r *OomKillsRepo) List(ctx context.Context, hostID string, since, until time.Time, limit int) ([]OomKill, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT `+oomKillColumns+` FROM host_oom_kills
-		WHERE host_id = ? AND at >= ? AND at < ? ORDER BY at DESC, id DESC LIMIT ?`,
+	return r.query(ctx, `host_id = ? AND at >= ? AND at < ? ORDER BY at DESC, id DESC LIMIT ?`,
 		hostID, since.UnixMilli(), until.UnixMilli(), limit)
+}
+
+// Since returns the kills of some hosts since from, by host, the oldest
+// first.
+func (r *OomKillsRepo) Since(ctx context.Context, hostIDs []string, from time.Time) (map[string][]OomKill, error) {
+	in, args := inList(hostIDs)
+	kills, err := r.query(ctx, `host_id IN (`+in+`) AND at >= ? ORDER BY at, id`, append(args, from.UnixMilli())...)
+	out := map[string][]OomKill{}
+	for _, k := range kills {
+		out[k.HostID] = append(out[k.HostID], k)
+	}
+	return out, err
+}
+
+func (r *OomKillsRepo) query(ctx context.Context, where string, args ...any) ([]OomKill, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT `+oomKillColumns+` FROM host_oom_kills WHERE `+where, args...) //nolint:gosec // G202: where is one of the constants above, with placeholders
 	if err != nil {
 		return nil, fmt.Errorf("host_oom_kills: list: %w", err)
 	}

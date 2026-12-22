@@ -17,10 +17,13 @@ const (
 	MetricDisk   = "disk"
 	MetricMemory = "memory"
 	MetricCPU    = "cpu"
+	// MetricMemoryPressure is the share of the time in which something
+	// waited for memory (#450), on Linux.
+	MetricMemoryPressure = "memory_pressure"
 )
 
 // Metrics are the values of Params.Metric.
-var Metrics = []string{MetricDisk, MetricMemory, MetricCPU}
+var Metrics = []string{MetricDisk, MetricMemory, MetricCPU, MetricMemoryPressure}
 
 const (
 	// calmMargin is how many percentage points usage must fall below the
@@ -41,6 +44,8 @@ func (p Params) readings(u storage.HostUsage) map[string]float64 {
 		return u.Disks
 	case MetricMemory:
 		kind = storage.UsageMemory
+	case MetricMemoryPressure:
+		kind = storage.UsageMemoryPressure
 	}
 	if v := u.Values[kind]; v != nil {
 		return map[string]float64{"": v.Avg}
@@ -167,6 +172,8 @@ func (p Params) usageTitle(mount string, percent float64) string {
 		return fmt.Sprintf("Disk %s is %.0f%% full", mount, percent)
 	case MetricMemory:
 		return fmt.Sprintf("Memory is %.0f%% used", percent)
+	case MetricMemoryPressure:
+		return fmt.Sprintf("Waits for memory %.0f%% of the time", percent)
 	}
 	return fmt.Sprintf("CPU is %.0f%% busy", percent)
 }
@@ -248,6 +255,15 @@ func (e *Engine) usageEvery() time.Duration {
 		return storage.UsageMinutes.Step
 	}
 	return e.UsageEvery()
+}
+
+// usageLimit is the limit and the minutes of a rule that sets none. A
+// host with enough memory hardly ever waits for it.
+func (k *Kind) usageLimit(metric string) (percent, minutes int) {
+	if k.Params.Metric != "" && metric == MetricMemoryPressure {
+		return 10, 5
+	}
+	return k.Params.LimitPercent, k.Params.HighMin
 }
 
 // checkMetric returns the metric of a rule of kind k, the built-in rule's

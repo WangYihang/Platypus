@@ -24,6 +24,7 @@ const RULES = [
     ["host_offline", "Host offline", "medium", false, { offline_min: 15 }, 2 * DAY],
     ["usage_high", "High usage", "medium", false, { metric: "disk", limit_percent: 90, high_min: 15 }, undefined],
     ["host_health", "Host health", "high", false, { min_severity: "high" }, undefined],
+    ["oom_kill", "Out of memory", "medium", true, {}, 40 * MIN],
 ] as const;
 
 function rules() {

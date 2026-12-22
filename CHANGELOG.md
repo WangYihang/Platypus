@@ -644,6 +644,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (alerts) A new kind of rule, *Out of memory* (`oom_kill`), opens an
+  alert when the kernel of a Linux host ends a process for lack of memory
+  (#450). **It is on by default**: turn it off under *Alerts → Rules* if you
+  do not want it. *High usage* can also watch how much of the time a host
+  waits for memory (`memory_pressure`). Both need an updated agent.
+  Migration 000093. See [alerts](docs/alerts.md#rules).
 - (hosts) *Usage* of a Linux host also shows what it waits for (#450): the
   share of the time in which something waited for CPU, memory or disk, the
   services that used most in a busy minute, and the processes the kernel
