@@ -68,6 +68,7 @@ func (e *Engine) Run(ctx context.Context) {
 			e.report(ctx, "timer", e.Timer(ctx))
 		}
 		e.report(ctx, "poll", e.Poll(ctx))
+		e.report(ctx, "hosts", e.Hosts(ctx))
 		select {
 		case <-ctx.Done():
 			return

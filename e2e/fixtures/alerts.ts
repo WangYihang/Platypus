@@ -89,9 +89,9 @@ function alerts(): FakeAlert[] {
 }
 
 function channels() {
-    const channel = (id: string, name: string, kind: string, target: string, over: object) => ({ id, name, kind, target, enabled: true, settings: ["url"], ...over });
+    const channel = (id: string, name: string, kind: string, target: string, over: object) => ({ id, name, kind, target, enabled: true, host_events: false, settings: ["url"], ...over });
     return [
-        channel("w1", "On-call channel", "slack", "hooks.slack.example", { last_ok_at_ms: Date.now() - 14 * MIN }),
+        channel("w1", "On-call channel", "slack", "hooks.slack.example", { host_events: true, last_ok_at_ms: Date.now() - 14 * MIN }),
         channel("w2", "Ticket system", "json", "tickets.example.com:8443", {
             settings: ["signing_key", "url"],
             last_ok_at_ms: Date.now() - DAY,
@@ -115,6 +115,17 @@ const deliveries = () => [
         finished_at_ms: Date.now() - 3 * MIN,
     },
 ];
+
+const messages = () => {
+    const at = (min: number) => ({ created_at_ms: Date.now() - min * MIN, finished_at_ms: Date.now() - min * MIN });
+    const none = { opened: 0, resolved: 0, hosts_online: 0, hosts_offline: 0, attempts: 1 };
+    return [
+        { ...none, id: "m1", state: "sent", hosts_online: 2, ...at(4) },
+        { ...none, id: "m2", state: "failed", hosts_offline: 2, attempts: 8, error: "the receiver answered HTTP 503", ...at(9) },
+        { ...none, id: "m3", state: "sent", opened: 1, ...at(14) },
+        { ...none, id: "m4", state: "sent", opened: 3, resolved: 1, hosts_offline: 1, ...at(190) },
+    ];
+};
 
 const preview = () => ({
     found: 23,
@@ -177,6 +188,7 @@ export async function fakeAlerts(page: Page, { none = false, more = 0 }: AlertOp
             const alert = all.find((a) => path === `/alerts/${a.id}`);
             return route.fulfill({ json: { ...alert, deliveries: alert?.id === "a1" ? sent : undefined } });
         }
+        if (path === "/alert_deliveries/m2/retry") return route.fulfill({ json: { pending: true } });
         if (path === "/alert_deliveries/d2/retry") {
             Object.assign(sent[1], { state: "pending", attempts: 0, error: undefined, next_attempt_at_ms: Date.now() });
             return route.fulfill({ json: { pending: true } });
@@ -211,11 +223,12 @@ function channelRoute(route: Route, path: string, all: ReturnType<typeof channel
         const error = channel?.id === "w2" ? "the receiver answered HTTP 503" : undefined;
         return route.fulfill({ json: { ok: !error, error } });
     }
+    if (path.includes("/deliveries")) return route.fulfill({ json: { deliveries: channel?.id === "w1" ? messages() : [] } });
     if (channel && method === "DELETE") {
         all.splice(all.indexOf(channel), 1);
         return route.fulfill({ json: { deleted: true } });
     }
-    if (method === "GET") return route.fulfill({ json: { channels: all } });
+    if (method === "GET") return route.fulfill({ json: { channels: all, server_bot: false } });
     const { settings, ...fields } = route.request().postDataJSON() as { settings?: { url?: string } };
     const url = settings?.url;
     if (url?.startsWith("https://10.")) {

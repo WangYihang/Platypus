@@ -36,7 +36,7 @@ const (
 const maxSigningKey = 256
 
 // channelKind is a way to send alerts. What all share, such as retries,
-// is in Channels and storage.AlertsRepo.
+// is in Channels and storage.AlertsRepo. notify.ServiceHosts has its hosts.
 type channelKind struct {
 	// settings are the names of what the kind can be told and whether it
 	// must be.
@@ -87,7 +87,7 @@ func (w *Channels) CheckChange(ctx context.Context, kind string, changed storage
 			return "", fmt.Errorf("%s is required", name)
 		}
 	}
-	return k.check(ctx, w.client, changed)
+	return k.check(ctx, w.clientFor(kind), changed)
 }
 
 func checkURL(ctx context.Context, client *notify.WebhookClient, changed storage.ChannelSettings) (string, error) {
@@ -168,7 +168,8 @@ func (m message) slack(host string) string {
 	if host == "discord.com" || host == "discordapp.com" {
 		limit = discordText
 	}
-	return slackClean(m.title()) + "\n" + m.text(limit, slackClean) + "\n" + m.web + "/list"
+	href, _ := m.link()
+	return slackClean(m.title()) + "\n" + m.text(limit, slackClean) + "\n" + href
 }
 
 func sendFeishu(ctx context.Context, client *notify.WebhookClient, settings storage.ChannelSettings, m message) error {
@@ -184,9 +185,10 @@ func sendFeishu(ctx context.Context, client *notify.WebhookClient, settings stor
 }
 
 func (m message) feishu() notify.Notification {
+	href, label := m.link()
 	return notify.Notification{
 		Title: m.title(), Body: m.text(feishuText, func(s string) string { return s }), Plain: true,
-		URL: m.web + "/list", LinkText: "Open alerts",
+		URL: href, LinkText: label,
 	}
 }
 

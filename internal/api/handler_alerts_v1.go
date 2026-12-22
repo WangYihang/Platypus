@@ -61,6 +61,7 @@ func RegisterV1AlertRoutes(engine *gin.Engine, db *storage.DB, rbac *RBAC, chang
 	g.POST("/alert_channels", createAlertChannel(ops))
 	g.PATCH("/alert_channels/:id", updateAlertChannel(ops))
 	g.DELETE("/alert_channels/:id", deleteAlertChannel(ops))
+	g.GET("/alert_channels/:id/deliveries", listAlertChannelDeliveries(ops))
 	g.POST("/alert_channels/:id/test", testAlertChannel(ops))
 	g.POST("/alert_deliveries/:id/retry", retryAlertDelivery(ops))
 }

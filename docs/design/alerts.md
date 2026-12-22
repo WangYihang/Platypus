@@ -248,12 +248,10 @@ request leaves from the server's network. So:
   `--alert-channel-allow 10.0.5.0/24`, which also permits plain HTTP there.
   A project admin cannot.
 - `HTTPS_PROXY` is not used, because behind a proxy the server no longer
-  sees the address it connects to. A server that reaches the internet only
-  through a proxy cannot send webhooks in the first version.
+  sees the address it connects to. See
+  [Host events and a proxy](#host-events-and-a-proxy).
 
 ## Host events and a proxy
-
-Proposal for #541, not built yet.
 
 **Host events.** A channel has a switch *Host online and offline*, off by
 default. A rule still decides about alerts, so a channel gets alerts, host
@@ -269,6 +267,8 @@ events, or both.
   same spacing, attempts, failure display and limit of 50 listed with the
   total. A message says name, time and link. One that arrives late also says
   what the host is by then, so an old "offline" cannot mislead.
+- *Flapping.* A host has one waiting notice per channel, with its latest
+  state. After two notices within 10 minutes the next waits for 10 minutes.
 - *Failures.* Host events have no alert to show them on, so the channel gets
   a list of its messages with state, reason and *Send again*.
 - *The server-wide Feishu bot* (`--feishu-webhook`) stays the code it is, with
@@ -285,14 +285,16 @@ it channels connect directly, as now, and `HTTPS_PROXY` is still not used:
 whoever has it set would otherwise lose the address check unnoticed.
 
 A proxy resolves the name itself, so the server cannot check the address.
-It decides by name instead, for each request:
+It decides by name instead, for each request, in this order:
 
 | The receiver | With a proxy |
 |---|---|
-| Resolves only to addresses in `--alert-channel-allow` | Direct, and the dialler accepts only those addresses |
 | Is a fixed host of the channel's kind, such as `hooks.slack.com` | Through the proxy, `https` and port 443 only |
 | Is a host name in `--alert-channel-allow` (new: it takes names too) | Through the proxy, `https` only. The operator vouches for the name |
+| Resolves only to addresses in `--alert-channel-allow` | Direct, and the dialler accepts only those addresses |
 | Anything else, so every own JSON receiver not named by the operator | Refused, with the flag in the reason |
+
+There is no fallback: when the proxy fails, the message is tried again.
 
 An internal address stays out of reach even if the proxy resolves a fixed
 name wrongly: the certificate has to be valid for that name. Redirects are not
@@ -301,11 +303,13 @@ followed. The proxy's address and password are in no error, log or answer.
 **Fixed names are not resolved before the request.** Where a proxy is needed,
 public names often do not resolve, or resolve to false addresses because the
 service is blocked, and that check would refuse Telegram exactly there. It
-would add nothing to the certificate.
+would add nothing to the certificate. A proxy that opens TLS with an
+authority the server trusts sees everything; the docs say so.
 
 **Tables** (one migration): `alert_channels.host_events`; `host_presence`
-(host_id, online, changed_at), filled at the upgrade; `host_notices`
-(channel_id, host_id, hostname, event, at, delivery_id).
+(host_id, online, changed_at), which the first round after the upgrade fills
+while no channel has the switch on; `host_notices` (channel_id, host_id,
+hostname, online, at, noted_at, due_at, delivery_id).
 
 ## Permissions, audit, API
 

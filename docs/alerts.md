@@ -168,6 +168,33 @@ the alert does. They contain nothing the alert leaves out.
 - Turning a channel off gives up what was not sent yet. Deleting it also
   deletes the record of what was sent to it.
 
+### Hosts online and offline
+
+A channel can also be told when a host goes online or offline: turn on
+*Tell when a host goes online or offline* in it. It is off for every
+channel until then. No rule is needed, and it covers all approved hosts of
+the project.
+
+- Offline is told after a minute without contact, online within seconds.
+  If a rule for offline hosts sends to the same channel, an outage is told
+  twice: at once, and as an alert after the minutes of the rule.
+- These join the channel's messages about alerts, with the same limits and
+  attempts. A message lists up to 50 hosts and gives the total.
+- **A host that flaps does not flood a channel.** What waits for the next
+  message is replaced by the host's latest state, and after two messages
+  about a host within 10 minutes the next one waits for 10 minutes.
+- A message that arrives late says when the host's state is another one by
+  then.
+- A restart of the server repeats nothing. After it, hosts have 5 minutes
+  to reconnect before they are told as offline.
+- The clock symbol of a channel lists its messages, where a failed one can
+  be sent again.
+
+This is apart from the [server-wide bot](notifications.md), which reports
+the hosts of all projects. A channel with the same URL as that bot is
+refused these events, since they would arrive twice. Another bot in the
+same group cannot be recognised.
+
 ### Kinds
 
 | Kind | |
@@ -209,6 +236,25 @@ An alert may also have `detail`, and `resolved_at` and `resolved_reason`
 when it is over. A test has `"event": "test"` and no alerts. `total` can be
 larger than the list. The links use `--web-url`.
 
+A message about hosts has `hosts_online`, `hosts_offline` and `hosts`, next
+to alerts if there are any. Without alerts its `event` is `hosts`:
+
+```json
+"hosts_offline": 1,
+"hosts": [
+  {
+    "event": "offline",
+    "id": "...",
+    "name": "web-fra-01",
+    "since": "2026-12-22T05:11:02Z",
+    "url": "https://platypus.example.com/projects/production/hosts/..."
+  }
+]
+```
+
+`since` is the last contact of a host that is offline. `changed_at` is there
+when the host's state is another one by the time the message is sent.
+
 Every request has `X-Platypus-Timestamp` (Unix seconds), and
 `X-Platypus-Delivery` with the `delivery_id`, which stays the same when a
 message is tried again. With a signing key it also has
@@ -234,9 +280,38 @@ addresses only. Everyone who may manage alerts in any project can then
 have the server send requests there, so allow the receivers and not the
 whole network.
 
-The server connects directly: `HTTPS_PROXY` is not used, because behind a
-proxy it could not check the address. **A server that reaches the internet
-only through a proxy cannot send alerts.**
+### Through a proxy
+
+The server connects directly, and `HTTPS_PROXY` is not used: behind a proxy
+it does not see the address it connects to. If the server reaches the
+internet only through a proxy, its operator sets one for the channels:
+
+```bash
+# for all channels
+PLATYPUS_ALERT_CHANNEL_PROXY=socks5://10.0.0.5:1080
+# for one kind; several are separated by commas
+PLATYPUS_ALERT_CHANNEL_PROXY=slack=http://user:password@proxy.example.com:3128
+```
+
+`http://`, `https://` and `socks5://` work. The value can be read from a
+file with `--alert-channel-proxy-file`. For channels with a proxy:
+
+| The receiver | |
+|---|---|
+| A host of the channel's service: `hooks.slack.com`, `hooks.slack-gov.com`, `discord.com` (Slack), `open.feishu.cn`, `open.larksuite.com` (Feishu / Lark) | Through the proxy |
+| A host name in `--alert-channel-allow`, such as `chat.example.com`. It must be exact, without wildcards | Through the proxy |
+| An address in `--alert-channel-allow`, or a name that leads only there | Directly |
+| Anything else, so also a JSON receiver on the internet that the operator did not name | Refused |
+
+- Through the proxy only `https://` is used, and the certificate has to be
+  valid for the name. So a project admin cannot reach internal addresses
+  with it.
+- **A proxy that opens TLS with a certificate authority the server trusts
+  sees the messages and the secrets in the URLs.**
+- When the proxy fails, the message is tried again later. It is never sent
+  directly instead.
+- Without a proxy, a host name in `--alert-channel-allow` does nothing, and
+  the log says so at the start: allow the address.
 
 The settings of a channel, its URL and signing key, are stored encrypted.
 Nobody can read them again, and they are in no log; only the host of the
@@ -274,10 +349,11 @@ most 200, and `cursor`).
 | `PATCH /alert_rules/{id}` | The same fields but `kind`. `params` and `scope` are replaced as a whole. Turning a rule off resolves its alerts |
 | `DELETE /alert_rules/{id}` | Not for built-in rules. Resolves its alerts, which stay in the list |
 | `POST /alert_rules/preview` | `kind`, `params` and `scope`: what the rule finds now |
-| `GET /alert_channels` | With the names of the stored settings, not their values |
-| `POST /alert_channels` | `kind`, `name`, `settings` (`url`, and for some kinds `signing_key`), and optionally `enabled` |
+| `GET /alert_channels` | With the names of the stored settings, not their values. `server_bot` says whether there is a server-wide bot |
+| `POST /alert_channels` | `kind`, `name`, `settings` (`url`, and for some kinds `signing_key`), and optionally `enabled` and `host_events` |
 | `PATCH /alert_channels/{id}` | The same fields but `kind`. Settings that are left out stay; an empty one is removed |
 | `DELETE /alert_channels/{id}` | Also deletes the record of its messages |
+| `GET /alert_channels/{id}/deliveries` | The messages, the latest first, with how many alerts and hosts each told of and whether it arrived |
 | `POST /alert_channels/{id}/test` | Sends a test and waits for the answer: `ok`, `error` |
 | `POST /alert_deliveries/{id}/retry` | Sends a failed message again |
 

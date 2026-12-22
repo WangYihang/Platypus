@@ -355,6 +355,9 @@ func (o *Options) validateNotifications() error {
 	if _, err := notify.ParseAllowed(o.AlertChannelAllow); err != nil {
 		return fmt.Errorf("%s (PLATYPUS_ALERT_CHANNEL_ALLOW): %w", notify.AllowFlag, err)
 	}
+	if _, err := notify.ParseProxies(o.AlertChannelProxy); err != nil {
+		return fmt.Errorf("%s (PLATYPUS_ALERT_CHANNEL_PROXY): %w", notify.ProxyFlag, err)
+	}
 	webhook := strings.TrimSpace(o.FeishuWebhook)
 	if webhook == "" {
 		if strings.TrimSpace(o.FeishuWebhookSecret) != "" {

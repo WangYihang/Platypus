@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus, Trash2, Webhook } from "lucide-react";
+import { History, Pencil, Plus, Trash2, Webhook } from "lucide-react";
 import { toast } from "sonner";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -20,10 +20,11 @@ import { qk } from "@/lib/queryKeys";
 import { FIXED_TABLE } from "@/lib/useTableState";
 
 import AlertChannelDialog from "./AlertChannelDialog";
+import ChannelMessagesDialog from "./ChannelMessagesDialog";
 import { CHANNEL_KINDS } from "./kinds";
 
 // What is open over the page; a channel of null is a new one.
-type Dialog = { do: "edit"; channel: AlertChannel | null } | { do: "turn off" | "delete"; channel: AlertChannel };
+type Dialog = { do: "edit"; channel: AlertChannel | null } | { do: "turn off" | "delete" | "messages"; channel: AlertChannel };
 
 // AlertChannelsPage is where alerts can be sent, for admins.
 export default function AlertChannelsPage() {
@@ -52,10 +53,11 @@ export default function AlertChannelsPage() {
     );
     return (
         <PageBody>
-            <Alert title="How alerts are sent">
+            <Alert title="How messages are sent">
                 <ul className="list-disc pl-4">
                     <li>A rule sends its alerts to the channels chosen in it. Without one, alerts are only shown here.</li>
-                    <li>A channel gets at most one message in 30 seconds. It lists up to 50 alerts and always gives their number.</li>
+                    <li>A channel can also be told when a host goes online or offline.</li>
+                    <li>A channel gets at most one message in 30 seconds. It lists up to 50 alerts and 50 hosts and always gives their number.</li>
                     <li>That an alert is over is sent once it has been over for 10 minutes. One that comes back sooner sends nothing.</li>
                     <li>A message that does not arrive is tried 8 times over about 12 hours.</li>
                 </ul>
@@ -76,13 +78,22 @@ export default function AlertChannelsPage() {
                         state="empty"
                         icon={<Webhook />}
                         title="No channels"
-                        description="Add one to have alerts sent to Slack, Feishu or a service of your own."
+                        description="Add one to have alerts and host events sent to Slack, Feishu or a service of your own."
                         action={add}
                     />
                 }
             />
             {dialog?.do === "edit" && (
-                <AlertChannelDialog projectID={project.id} channel={dialog.channel} onClose={() => setDialog(null)} onSaved={reload} />
+                <AlertChannelDialog
+                    projectID={project.id}
+                    channel={dialog.channel}
+                    serverBot={data?.server_bot}
+                    onClose={() => setDialog(null)}
+                    onSaved={reload}
+                />
+            )}
+            {dialog?.do === "messages" && (
+                <ChannelMessagesDialog projectID={project.id} channel={dialog.channel} onClose={() => setDialog(null)} />
             )}
             <ConfirmDialog
                 open={dialog?.do === "turn off"}
@@ -150,6 +161,7 @@ function channelColumns({ testing, test, turn, open }: Actions): CompleteColumn<
             cell: (w) => (
                 <>
                     {CHANNEL_KINDS[w.kind]?.label ?? w.kind} at <Mono>{w.target}</Mono>
+                    {w.host_events && <span className="text-text-secondary"> · host events</span>}
                 </>
             ),
         },
@@ -175,6 +187,9 @@ function channelColumns({ testing, test, turn, open }: Actions): CompleteColumn<
                 <span className="flex justify-end gap-1">
                     <Button size="sm" variant="outline" aria-label={`Send a test to ${w.name}`} loading={testing === w.id} onClick={() => test(w)}>
                         Send test
+                    </Button>
+                    <Button size="sm" variant="ghost" aria-label={`Messages to ${w.name}`} onClick={() => open({ do: "messages", channel: w })}>
+                        <History />
                     </Button>
                     <Button size="sm" variant="ghost" aria-label={`Edit ${w.name}`} onClick={() => open({ do: "edit", channel: w })}>
                         <Pencil />

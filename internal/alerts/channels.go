@@ -17,8 +17,8 @@ const (
 	sendInterval = 5 * time.Second
 	// sendAtOnce is how many channels are sent to at the same time.
 	sendAtOnce = 8
-	// maxListed is how many alerts a message lists. It gives the number of
-	// all of them.
+	// maxListed is how many alerts, and how many hosts, a message lists. It
+	// gives the number of all of them.
 	maxListed = 50
 )
 
@@ -28,6 +28,11 @@ type Channels struct {
 	// OnChange, when set, is told of a project after a message of it was
 	// sent or failed. Set it before Run.
 	OnChange func(projectID string)
+	// Proxies are the proxies to send through. Set it before Run.
+	Proxies notify.Proxies
+	// ServerBot is the URL of the server-wide bot, which is told of the
+	// hosts of all projects, "" without one.
+	ServerBot string
 
 	db     *storage.DB
 	client *notify.WebhookClient
@@ -46,6 +51,29 @@ func NewChannels(db *storage.DB, client *notify.WebhookClient, webURL string, lo
 		db: db, client: client, webURL: strings.TrimRight(webURL, "/"),
 		logger: logger.With(slog.String("component", "alert-channels")), now: time.Now,
 	}
+}
+
+func (w *Channels) clientFor(kind string) *notify.WebhookClient {
+	return w.client.Through(w.Proxies.For(kind), kind)
+}
+
+// IsServerBot reports whether ch, with the settings in changed, sends to
+// where the server-wide bot does.
+func (w *Channels) IsServerBot(ctx context.Context, ch *storage.AlertChannel, changed storage.ChannelSettings) (bool, error) {
+	if w.ServerBot == "" {
+		return false, nil
+	}
+	to := changed[settingURL]
+	if to == "" && ch.ID != "" {
+		stored, err := w.db.Alerts().ChannelSettings(ctx, ch.ID)
+		if err != nil && !errors.Is(err, storage.ErrChannelSettings) {
+			return false, err
+		}
+		to = stored[settingURL]
+	}
+	a, errA := url.Parse(strings.TrimSpace(w.ServerBot))
+	b, errB := url.Parse(to)
+	return errA == nil && errB == nil && strings.EqualFold(a.Host, b.Host) && strings.Trim(a.Path, "/") == strings.Trim(b.Path, "/"), nil
 }
 
 // Run sends until ctx is cancelled.
@@ -102,7 +130,11 @@ func (w *Channels) sendNext(ctx context.Context, channelID string) error {
 	if err != nil {
 		return err
 	}
-	err = w.post(ctx, ch, message{delivery: delivery, listed: listed, total: total})
+	hosts, hostsAll, err := repo.DeliveryHosts(ctx, delivery, maxListed)
+	if err != nil {
+		return err
+	}
+	err = w.post(ctx, ch, message{delivery: delivery, listed: listed, total: total, hosts: hosts, hostsAll: hostsAll})
 	if ctx.Err() != nil {
 		return nil // the server stops: the next leader tries again
 	}
@@ -151,7 +183,7 @@ func (w *Channels) post(ctx context.Context, ch *storage.AlertChannel, m message
 	if err != nil {
 		return &notify.SendError{Reason: "the project could not be read", Retry: true}
 	}
-	m.web = w.webURL + "/projects/" + url.PathEscape(m.project.Slug) + "/alerts"
+	m.web = w.webURL + "/projects/" + url.PathEscape(m.project.Slug)
 	m.now = w.now()
-	return kind.send(ctx, w.client, settings, m)
+	return kind.send(ctx, w.clientFor(ch.Kind), settings, m)
 }

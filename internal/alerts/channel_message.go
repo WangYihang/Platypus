@@ -14,13 +14,16 @@ type message struct {
 	delivery string // "" for a test
 	test     bool
 	project  *storage.Project
-	web      string // the alerts of the project in the web UI
+	web      string // the project in the web UI
 	listed   []storage.NoticedAlert
 	total    map[string]int
+	hosts    []storage.NoticedHost
+	hostsAll storage.HostCounts
 	now      time.Time
 }
 
-func (m message) count() int {
+// alerts counts the alerts of the message, listed or not.
+func (m message) alerts() int {
 	n := 0
 	for _, c := range m.total {
 		n += c
@@ -28,38 +31,61 @@ func (m message) count() int {
 	return n
 }
 
-// title counts every alert of the message, listed or not.
+// count is alerts and the hosts beside them.
+func (m message) count() int { return m.alerts() + m.hostsAll.Online + m.hostsAll.Offline }
+
+// link is the page of the web UI that shows more, and its label.
+func (m message) link() (href, label string) {
+	if m.alerts() == 0 && m.count() > 0 {
+		return m.web + "/hosts", "Open hosts"
+	}
+	return m.web + "/alerts/list", "Open alerts"
+}
+
+// counted is "1 one", "2 many" or, for 0, nothing.
+func counted(parts []string, n int, one, many string) []string {
+	switch n {
+	case 0:
+		return parts
+	case 1:
+		return append(parts, "1 "+one)
+	}
+	return append(parts, fmt.Sprintf("%d %s", n, many))
+}
+
+// title counts everything in the message, listed or not.
 func (m message) title() string {
 	if m.test {
 		return "Test message for " + m.project.Name
 	}
 	var parts []string
-	if n := m.total[storage.AlertEventOpened]; n == 1 {
-		parts = append(parts, "1 new alert")
-	} else if n > 1 {
-		parts = append(parts, fmt.Sprintf("%d new alerts", n))
-	}
-	if n := m.total[storage.AlertEventResolved]; n == 1 {
-		parts = append(parts, "1 alert is over")
-	} else if n > 1 {
-		parts = append(parts, fmt.Sprintf("%d alerts are over", n))
-	}
+	parts = counted(parts, m.total[storage.AlertEventOpened], "new alert", "new alerts")
+	parts = counted(parts, m.total[storage.AlertEventResolved], "alert is over", "alerts are over")
+	parts = counted(parts, m.hostsAll.Offline, "host went offline", "hosts went offline")
+	parts = counted(parts, m.hostsAll.Online, "host came online", "hosts came online")
 	if len(parts) == 0 {
 		return "Alerts in " + m.project.Name + " that have been deleted since"
 	}
 	return strings.Join(parts, ", ") + " in " + m.project.Name
 }
 
-// text lists the alerts as lines, as many as limit has room for, and says
+// text lists the alerts and hosts as lines, as many as limit has room for, and says
 // how many it leaves out. clean makes a line safe for the format.
 func (m message) text(limit int, clean func(string) string) string {
 	if m.test {
-		return "Alerts of the rules that use this channel arrive here."
+		return "What this channel is told arrives here."
 	}
 	var b strings.Builder
-	listed := 0
+	lines := make([]string, 0, len(m.listed)+len(m.hosts))
 	for _, a := range m.listed {
-		line := clean(alertLine(a, m.count() <= 5))
+		lines = append(lines, alertLine(a, m.count() <= 5))
+	}
+	for _, h := range m.hosts {
+		lines = append(lines, hostLine(h))
+	}
+	listed := 0
+	for _, line := range lines {
+		line = clean(line)
 		if b.Len()+len(line) > limit {
 			break
 		}
@@ -86,7 +112,20 @@ func alertLine(a storage.NoticedAlert, detail bool) string {
 	}
 	// Told late, after an outage of the receiver.
 	if a.Event == storage.AlertEventOpened && a.State == storage.AlertResolved {
-		line += ". It is over since " + time.UnixMilli(a.FinishedAt).UTC().Format("2006-01-02 15:04 UTC") + "."
+		line += ". It is over since " + utc(time.UnixMilli(a.FinishedAt)) + "."
+	}
+	return line
+}
+
+func hostLine(h storage.NoticedHost) string {
+	line := fmt.Sprintf("[%s] %s", hostEvent(h), h.Name)
+	since, now := "since ", "offline"
+	if !h.Online {
+		since, now = "last seen ", "online"
+	}
+	line += ": " + since + utc(time.UnixMilli(h.At))
+	if h.ChangedAt > 0 { // told late
+		line += ". It is " + now + " since " + utc(time.UnixMilli(h.ChangedAt)) + "."
 	}
 	return line
 }
@@ -112,6 +151,18 @@ type jsonAlert struct {
 	URL            string     `json:"url"`
 }
 
+// jsonHost is a host that went online or offline.
+type jsonHost struct {
+	Event string `json:"event"` // "online" or "offline"
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	// Since is the last contact of a host that is offline.
+	Since time.Time `json:"since"`
+	// ChangedAt is set when its state is another one by now.
+	ChangedAt *time.Time `json:"changed_at,omitempty"`
+	URL       string     `json:"url"`
+}
+
 type jsonBody struct {
 	Event      string    `json:"event"`
 	DeliveryID string    `json:"delivery_id,omitempty"`
@@ -128,16 +179,33 @@ type jsonBody struct {
 	Opened   int         `json:"opened"`
 	Resolved int         `json:"resolved"`
 	Alerts   []jsonAlert `json:"alerts"`
+	// The same for hosts; absent without any.
+	HostsOnline  int        `json:"hosts_online,omitempty"`
+	HostsOffline int        `json:"hosts_offline,omitempty"`
+	Hosts        []jsonHost `json:"hosts,omitempty"`
 }
 
 func (m message) json() jsonBody {
+	href, _ := m.link()
 	b := jsonBody{
-		Event: "alerts", DeliveryID: m.delivery, SentAt: m.now.UTC().Truncate(time.Second), Text: m.title(), URL: m.web + "/list",
-		Total: m.count(), Opened: m.total[storage.AlertEventOpened], Resolved: m.total[storage.AlertEventResolved],
-		Alerts: make([]jsonAlert, len(m.listed)),
+		Event: "alerts", DeliveryID: m.delivery, SentAt: m.now.UTC().Truncate(time.Second), Text: m.title(), URL: href,
+		Total: m.alerts(), Opened: m.total[storage.AlertEventOpened], Resolved: m.total[storage.AlertEventResolved],
+		Alerts:      make([]jsonAlert, len(m.listed)),
+		HostsOnline: m.hostsAll.Online, HostsOffline: m.hostsAll.Offline,
 	}
-	if m.test {
+	switch {
+	case m.test:
 		b.Event = "test"
+	case m.alerts() == 0 && m.count() > 0:
+		b.Event = "hosts"
+	}
+	for _, h := range m.hosts {
+		v := jsonHost{Event: hostEvent(h), ID: h.ID, Name: h.Name, Since: time.UnixMilli(h.At).UTC(), URL: m.web + "/hosts/" + url.PathEscape(h.ID)}
+		if h.ChangedAt > 0 {
+			at := time.UnixMilli(h.ChangedAt).UTC()
+			v.ChangedAt = &at
+		}
+		b.Hosts = append(b.Hosts, v)
 	}
 	b.Project.ID, b.Project.Name = m.project.ID, m.project.Name
 	for i, a := range m.listed {
@@ -145,7 +213,7 @@ func (m message) json() jsonBody {
 		*v = jsonAlert{
 			ID: a.ID, Event: a.Event, Rule: a.RuleName, Kind: a.Kind, Severity: a.Severity, Title: a.Title, Detail: a.Detail,
 			Count: a.Count, OpenedAt: time.UnixMilli(a.OpenedAt).UTC(), LastSeenAt: time.UnixMilli(a.LastSeenAt).UTC(),
-			URL: m.web + "/list?host_id=" + url.QueryEscape(a.HostID),
+			URL: m.web + "/alerts/list?host_id=" + url.QueryEscape(a.HostID),
 		}
 		v.Host.ID, v.Host.Name = a.HostID, a.Hostname
 		if a.State == storage.AlertResolved {

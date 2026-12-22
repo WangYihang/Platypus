@@ -63,9 +63,10 @@ func contains(ranges []netip.Prefix, ip netip.Addr) bool {
 	return false
 }
 
-// ParseAllowed reads the values of AllowFlag: IP addresses and ranges.
-func ParseAllowed(list []string) ([]netip.Prefix, error) {
-	var out []netip.Prefix
+// ParseAllowed reads the values of AllowFlag: IP addresses, ranges and
+// host names.
+func ParseAllowed(list []string) (Allowed, error) {
+	var out Allowed
 	var errs []error
 	for _, s := range list {
 		if s = strings.TrimSpace(s); s == "" {
@@ -74,8 +75,12 @@ func ParseAllowed(list []string) ([]netip.Prefix, error) {
 		p, err := netip.ParsePrefix(s)
 		if err != nil {
 			ip, ipErr := netip.ParseAddr(s)
+			if name := cleanHost(s); ipErr != nil && hostName.MatchString(name) {
+				out.Names = append(out.Names, name)
+				continue
+			}
 			if ipErr != nil {
-				errs = append(errs, fmt.Errorf("%q is not an IP address or CIDR range; example: 10.0.5.0/24", s))
+				errs = append(errs, fmt.Errorf("%q is not an IP address, CIDR range or full host name without wildcards; examples: 10.0.5.0/24, chat.example.com", s))
 				continue
 			}
 			p = netip.PrefixFrom(ip, ip.BitLen())
@@ -84,7 +89,7 @@ func ParseAllowed(list []string) ([]netip.Prefix, error) {
 			errs = append(errs, fmt.Errorf("%q allows every address; name the receivers' range instead", s))
 			continue
 		}
-		out = append(out, p.Masked())
+		out.Ranges = append(out.Ranges, p.Masked())
 	}
 	return out, errors.Join(errs...)
 }
@@ -92,31 +97,35 @@ func ParseAllowed(list []string) ([]netip.Prefix, error) {
 // WebhookClient posts to addresses that users chose. It leaves from the
 // server's network, so it connects to public addresses only, and to the
 // ones the operator allowed. The address is checked when the connection
-// is made: a name may point elsewhere by then. It uses no proxy, behind
-// which it would not see the address.
+// is made: a name may point elsewhere by then. It ignores HTTPS_PROXY,
+// behind which it would not see the address; see Through.
 type WebhookClient struct {
-	allowed []netip.Prefix
+	allowed Allowed
+	proxy   *url.URL
+	fixed   []string
 	// roots replaces the system's certificate authorities in tests.
 	roots *x509.CertPool
 }
 
 // NewWebhookClient builds a client that may also reach allowed.
-func NewWebhookClient(allowed []netip.Prefix) *WebhookClient {
+func NewWebhookClient(allowed Allowed) *WebhookClient {
 	return &WebhookClient{allowed: allowed}
 }
 
-func (w *WebhookClient) permits(ip netip.Addr, plain bool) bool {
+// permits reports whether to connect to ip. Only what the operator
+// allowed passes when allowedOnly is set.
+func (w *WebhookClient) permits(ip netip.Addr, allowedOnly bool) bool {
 	ip = ip.Unmap().WithZone("")
 	switch {
-	case contains(w.allowed, ip):
+	case contains(w.allowed.Ranges, ip):
 		return true
-	case plain:
+	case allowedOnly:
 		return false
 	case ip.Is4():
 		return !contains(refused, ip)
 	case nat64.Contains(ip):
 		b := ip.As16()
-		return w.permits(netip.AddrFrom4([4]byte(b[12:])), plain)
+		return w.permits(netip.AddrFrom4([4]byte(b[12:])), allowedOnly)
 	}
 	return publicV6.Contains(ip) && !contains(refusedV6, ip)
 }
@@ -159,11 +168,17 @@ func (w *WebhookClient) CheckURL(ctx context.Context, raw string) (host string, 
 		return "", &SendError{Reason: "the URL must not contain a # part"}
 	}
 	plain := u.Scheme == "http"
-	if plain && len(w.allowed) == 0 {
+	if plain && len(w.allowed.Ranges) == 0 {
 		return "", refusedAddress(plain)
 	}
 	ctx, cancel := context.WithTimeout(ctx, webhookTimeout/2)
 	defer cancel()
+	if w.proxy != nil {
+		if _, err := w.route(ctx, u); err != nil {
+			return "", err
+		}
+		return u.Host, nil
+	}
 	ips, err := net.DefaultResolver.LookupNetIP(ctx, "ip", u.Hostname())
 	if err != nil {
 		return u.Host, nil
@@ -190,7 +205,11 @@ func (w *WebhookClient) Post(ctx context.Context, rawURL string, header http.Hea
 	}
 	req.Header.Set("Content-Type", "application/json; charset=utf-8")
 	req.Header.Set("User-Agent", "Platypus-Webhook")
-	resp, err := w.client(req.URL.Scheme != "https").Do(req)
+	way, err := w.route(ctx, req.URL)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := w.client(way).Do(req)
 	if err != nil {
 		return nil, connectError(err)
 	}
@@ -203,19 +222,23 @@ func (w *WebhookClient) Post(ctx context.Context, rawURL string, header http.Hea
 }
 
 // client is for one request: messages are too rare to keep connections.
-func (w *WebhookClient) client(plain bool) *http.Client {
+func (w *WebhookClient) client(way route) *http.Client {
 	dialer := &net.Dialer{Timeout: webhookTimeout, Control: func(_, address string, _ syscall.RawConn) error {
 		ap, err := netip.ParseAddrPort(address)
-		if err != nil || !w.permits(ap.Addr(), plain) {
-			return refusedAddress(plain)
+		if err != nil || !w.permits(ap.Addr(), way.allowedOnly) {
+			return way.refusal
 		}
 		return nil
 	}}
+	transport := &http.Transport{
+		DialContext: dialer.DialContext, DisableKeepAlives: true, ForceAttemptHTTP2: true,
+		TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: w.roots},
+	}
+	if way.proxy != nil {
+		transport.Proxy, transport.DialContext, transport.OnProxyConnectResponse = http.ProxyURL(way.proxy), dialProxy, proxyAnswered
+	}
 	return &http.Client{
-		Transport: &http.Transport{
-			DialContext: dialer.DialContext, DisableKeepAlives: true, ForceAttemptHTTP2: true,
-			TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: w.roots},
-		},
+		Transport:     transport,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 }
@@ -246,6 +269,8 @@ func connectError(err error) error {
 	var netErr net.Error
 	reason := "the connection failed"
 	switch {
+	case proxyFailed(err):
+		reason = "the server's proxy could not connect to the receiver"
 	case errors.As(err, &dns):
 		reason = "the host name could not be resolved"
 	case errors.As(err, &cert):

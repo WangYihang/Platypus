@@ -63,6 +63,8 @@ type AlertChannel struct {
 	// Target says where it sends to, without what is secret.
 	Target  string
 	Enabled bool
+	// HostEvents: it is told of hosts that go online or offline.
+	HostEvents bool
 	// Settings are the names of the settings that are stored, sorted.
 	Settings    []string
 	LastOKAt    int64
@@ -135,13 +137,13 @@ type AlertDelivery struct {
 	FinishedAt    int64
 }
 
-const alertChannelCols = `id, project_id, name, kind, target, enabled, setting_names, last_ok_at, last_error, last_error_at,
+const alertChannelCols = `id, project_id, name, kind, target, enabled, host_events, setting_names, last_ok_at, last_error, last_error_at,
 	created_by, created_at, updated_by, updated_at`
 
 func scanAlertChannel(s rowScanner) (*AlertChannel, error) {
 	w := &AlertChannel{}
 	var names string
-	err := s.Scan(&w.ID, &w.ProjectID, &w.Name, &w.Kind, &w.Target, &w.Enabled, &names, &w.LastOKAt, &w.LastError, &w.LastErrorAt,
+	err := s.Scan(&w.ID, &w.ProjectID, &w.Name, &w.Kind, &w.Target, &w.Enabled, &w.HostEvents, &names, &w.LastOKAt, &w.LastError, &w.LastErrorAt,
 		&w.CreatedBy, &w.CreatedAt, &w.UpdatedBy, &w.UpdatedAt)
 	if names != "" {
 		w.Settings = strings.Split(names, ",")
@@ -209,10 +211,10 @@ func (r *AlertsRepo) CreateChannel(ctx context.Context, w *AlertChannel, setting
 	}
 	ms := now.UnixMilli()
 	res, err := r.db.ExecContext(ctx, `INSERT INTO alert_channels
-		(id, project_id, name, kind, target, setting_names, settings, enabled, created_by, created_at, updated_by, updated_at)
-		SELECT ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM projects
+		(id, project_id, name, kind, target, setting_names, settings, enabled, host_events, created_by, created_at, updated_by, updated_at)
+		SELECT ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM projects
 		 WHERE id = ? AND (SELECT COUNT(*) FROM alert_channels WHERE project_id = ?) < ?`,
-		id.String(), w.Name, w.Kind, w.Target, names, sealed, boolInt(w.Enabled), by, ms, by, ms, w.ProjectID, w.ProjectID, most)
+		id.String(), w.Name, w.Kind, w.Target, names, sealed, boolInt(w.Enabled), boolInt(w.HostEvents), by, ms, by, ms, w.ProjectID, w.ProjectID, most)
 	if err != nil {
 		return fmt.Errorf("alert_channels: create: %w", err)
 	}
@@ -223,19 +225,27 @@ func (r *AlertsRepo) CreateChannel(ctx context.Context, w *AlertChannel, setting
 	return nil
 }
 
-// UpdateChannel stores the name, target and Enabled of w, and changes the
-// settings that change has: "" removes one. Turning it off gives up what
-// was not sent yet.
+// UpdateChannel stores the name, target, Enabled and HostEvents of w, and
+// changes the settings that change has: "" removes one. Turning it or
+// HostEvents off gives up what was not sent yet.
 func (r *AlertsRepo) UpdateChannel(ctx context.Context, w *AlertChannel, change ChannelSettings, by string, now time.Time) error {
 	return r.inTx(ctx, "update channel", func(tx *sql.Tx) error {
 		ms := now.UnixMilli()
 		// First, so its row lock makes two changes take turns.
-		if _, err := tx.ExecContext(ctx, `UPDATE alert_channels SET name = ?, target = ?, enabled = ?, updated_by = ?, updated_at = ? WHERE id = ?`,
-			w.Name, w.Target, boolInt(w.Enabled), by, ms, w.ID); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE alert_channels SET name = ?, target = ?, enabled = ?, host_events = ?, updated_by = ?, updated_at = ? WHERE id = ?`,
+			w.Name, w.Target, boolInt(w.Enabled), boolInt(w.HostEvents), by, ms, w.ID); err != nil {
 			return err
 		}
-		if err := changeSettings(ctx, tx, w.ID, change); err != nil || w.Enabled {
+		if err := changeSettings(ctx, tx, w.ID, change); err != nil {
 			return err
+		}
+		if !w.Enabled || !w.HostEvents {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM host_notices WHERE channel_id = ? AND delivery_id IS NULL`, w.ID); err != nil {
+				return err
+			}
+		}
+		if w.Enabled {
+			return nil
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM alert_notices WHERE channel_id = ? AND delivery_id IS NULL`, w.ID); err != nil {
 			return err
@@ -398,7 +408,8 @@ func noteReopened(ctx context.Context, tx *sql.Tx, alertID string, ms int64) err
 	in, args := inList(deliveries)
 	//nolint:gosec // G202: placeholders only
 	_, err = tx.ExecContext(ctx, `DELETE FROM alert_deliveries WHERE id IN (`+in+`) AND NOT EXISTS (
-		SELECT 1 FROM alert_notices n WHERE n.delivery_id = alert_deliveries.id)`, args...)
+		SELECT 1 FROM alert_notices n WHERE n.delivery_id = alert_deliveries.id) AND NOT EXISTS (
+		SELECT 1 FROM host_notices h WHERE h.delivery_id = alert_deliveries.id)`, args...)
 	return err
 }
 
@@ -409,8 +420,9 @@ func (r *AlertsRepo) DueChannels(ctx context.Context, now time.Time) ([]string, 
 	ms := now.UnixMilli()
 	rows, err := r.db.QueryContext(ctx, `SELECT id FROM alert_channels w WHERE enabled = 1 AND next_send_at <= ?
 		AND (EXISTS (SELECT 1 FROM alert_notices n WHERE n.channel_id = w.id AND n.delivery_id IS NULL AND n.due_at <= ?)
+		  OR EXISTS (SELECT 1 FROM host_notices h WHERE h.channel_id = w.id AND h.delivery_id IS NULL AND h.due_at <= ?)
 		  OR EXISTS (SELECT 1 FROM alert_deliveries d WHERE d.channel_id = w.id AND d.state = '`+DeliveryPending+`' AND d.next_attempt_at <= ?))`,
-		ms, ms, ms)
+		ms, ms, ms, ms)
 	if err != nil {
 		return nil, fmt.Errorf("alert_channels: due: %w", err)
 	}
@@ -460,15 +472,20 @@ func (r *AlertsRepo) ClaimDelivery(ctx context.Context, channelID string, spacin
 }
 
 func bundleNotices(ctx context.Context, tx *sql.Tx, channelID, deliveryID string, ms int64) error {
-	const due = ` FROM alert_notices WHERE channel_id = ? AND delivery_id IS NULL AND due_at <= ?`
+	const due = ` WHERE channel_id = ? AND delivery_id IS NULL AND due_at <= ?`
 	n, err := execCount(ctx, tx, `INSERT INTO alert_deliveries (id, channel_id, state, next_attempt_at, created_at)
-		SELECT ?, ?, '`+DeliveryPending+`', ?, ? WHERE EXISTS (SELECT 1`+due+`)`, deliveryID, channelID, ms, ms, channelID, ms)
+		SELECT ?, ?, '`+DeliveryPending+`', ?, ? WHERE EXISTS (SELECT 1 FROM alert_notices`+due+`) OR EXISTS (SELECT 1 FROM host_notices`+due+`)`,
+		deliveryID, channelID, ms, ms, channelID, ms, channelID, ms)
 	if err != nil || n == 0 {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `UPDATE alert_notices SET delivery_id = ? WHERE channel_id = ? AND delivery_id IS NULL AND due_at <= ?`,
-		deliveryID, channelID, ms)
-	return err
+	for _, table := range []string{"alert_notices", "host_notices"} {
+		//nolint:gosec // G202: constant names
+		if _, err := tx.ExecContext(ctx, `UPDATE `+table+` SET delivery_id = ?`+due, deliveryID, channelID, ms); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // NoticedAlert is an alert in a message.
@@ -622,7 +639,7 @@ func (r *AlertsRepo) AlertDeliveries(ctx context.Context, alertID string, limit 
 }
 
 // DeleteDeliveriesOlderThan deletes the messages that ended before cutoff
-// and whose alerts are all deleted.
+// and whose alerts are all deleted, so also those about hosts only.
 func (r *AlertsRepo) DeleteDeliveriesOlderThan(ctx context.Context, cutoff time.Time) (int64, error) {
 	return deleteWhere(ctx, r.db, "alert_deliveries",
 		`finished_at < ? AND NOT EXISTS (SELECT 1 FROM alert_notices n WHERE n.delivery_id = alert_deliveries.id)`, []any{cutoff.UnixMilli()}, 0)

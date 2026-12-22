@@ -17,11 +17,14 @@ const KIND_OPTIONS = Object.entries(CHANNEL_KINDS).map(([value, { label }]) => (
 export default function AlertChannelDialog({
     projectID,
     channel,
+    serverBot,
     onClose,
     onSaved,
 }: {
     projectID: string;
     channel: AlertChannel | null;
+    /** The server has a bot that is told of all hosts. */
+    serverBot?: boolean;
     onClose: () => void;
     onSaved: () => unknown;
 }) {
@@ -30,18 +33,20 @@ export default function AlertChannelDialog({
     const [url, setURL] = useState("");
     // null removes the stored key.
     const [key, setKey] = useState<string | null>("");
+    const [hostEvents, setHostEvents] = useState(channel?.host_events ?? false);
     const { signing, urlHint } = CHANNEL_KINDS[kind];
 
     async function save() {
         const fields: AlertChannelFields = {
             name: name.trim(),
+            host_events: hostEvents,
             settings: {
                 ...(url.trim() && { url: url.trim() }),
                 ...(signing && key !== "" && { signing_key: key?.trim() ?? "" }),
             },
         };
         await (channel ? updateAlertChannel(projectID, channel.id, fields) : createAlertChannel(projectID, { ...fields, kind }));
-        toast.success(channel ? "Channel saved" : "Channel added. Choose it in the rules that should send to it");
+        toast.success(channel ? "Channel saved" : "Channel added. Choose it in the rules that should send alerts to it");
         await onSaved();
         onClose();
     }
@@ -81,7 +86,21 @@ export default function AlertChannelDialog({
                 />
             </Field>
             {signing && <SigningKey stored={!!channel?.settings.includes("signing_key")} hint={signing} value={key} onChange={setKey} />}
+            <HostEvents checked={hostEvents} onChange={setHostEvents} serverBot={serverBot} />
         </FormDialog>
+    );
+}
+
+function HostEvents({ serverBot, ...box }: { checked: boolean; onChange: (checked: boolean) => void; serverBot?: boolean }) {
+    return (
+        <div className="grid gap-1">
+            <CheckboxLabel {...box}>Tell when a host goes online or offline</CheckboxLabel>
+            <p className="text-xs text-text-muted">
+                Offline is told after a minute without contact. If a rule for offline hosts sends here too, an outage is told twice: at once, and as an
+                alert after the minutes of the rule.
+                {serverBot && " This server also has its own bot, which is told of all hosts."}
+            </p>
+        </div>
     );
 }
 

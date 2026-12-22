@@ -54,6 +54,16 @@ export interface AlertDelivery {
     finished_at_ms?: number;
 }
 
+/** A message to a channel, with how much it told. */
+export interface ChannelDelivery extends Pick<AlertDelivery, "state" | "attempts" | "next_attempt_at_ms" | "error" | "finished_at_ms"> {
+    id: string;
+    created_at_ms: number;
+    opened: number;
+    resolved: number;
+    hosts_online: number;
+    hosts_offline: number;
+}
+
 export interface AlertRuleParams {
     failures?: number;
     window_min?: number;
@@ -90,6 +100,8 @@ export interface AlertChannel {
     /** Where it sends to, as it may be shown: the host of a URL. */
     target: string;
     enabled: boolean;
+    /** It is told of hosts that go online or offline. */
+    host_events: boolean;
     /** The names of the settings that are stored. */
     settings: string[];
     last_ok_at_ms?: number;
@@ -205,15 +217,21 @@ export function getAlert(pid: string, id: string): Promise<Alert> {
 }
 
 /** All channels: a project has at most 20. */
-export function listAlertChannels(pid: string): Promise<{ channels: AlertChannel[] }> {
+export function listAlertChannels(pid: string): Promise<{ channels: AlertChannel[]; server_bot: boolean }> {
     return authJSON(`${base(pid)}/alert_channels?limit=${MAX_PAGE_LIMIT}`);
 }
 
 const channelPath = (pid: string, id: string) => `${base(pid)}/alert_channels/${encodeURIComponent(id)}`;
 
+export async function listChannelDeliveries(pid: string, id: string, cursor?: string): Promise<Page<ChannelDelivery>> {
+    const j = await authJSON<{ deliveries: ChannelDelivery[]; next_cursor?: string }>(pagePath(`${channelPath(pid, id)}/deliveries`, { cursor }));
+    return { items: j.deliveries, next_cursor: j.next_cursor };
+}
+
 export interface AlertChannelFields {
     name?: string;
     enabled?: boolean;
+    host_events?: boolean;
     /**
      * url, and signing_key for some kinds. They are stored encrypted and
      * never come back; "" removes one, and those left out stay.

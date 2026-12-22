@@ -130,6 +130,25 @@ func TestAlertChannels(t *testing.T) {
 	if err := retry(); KindOf(err) != KindConflict {
 		t.Fatalf("retried a pending message: %v", err)
 	}
+	messages, err := f.svc.ListAlertChannelDeliveries.Do(ctx, admin, &ListAlertChannelDeliveriesRequest{Project: "A", ID: ch.ID})
+	if err != nil || len(messages.Deliveries) != 1 || messages.Deliveries[0].ID != a.Deliveries[0].ID || messages.Deliveries[0].Opened != 1 ||
+		messages.Deliveries[0].State != "pending" || messages.Deliveries[0].NextAttemptAtMs == 0 {
+		t.Fatalf("messages %+v, %v", messages, err)
+	}
+
+	// Host events are not for a channel to where the server's own bot sends.
+	f.svc.channels.ServerBot = good
+	hostEvents := AlertChannelFields{Name: ptr("Hosts"), HostEvents: ptr(true)}
+	if v, err := f.svc.UpdateAlertChannel.Do(ctx, admin, &UpdateAlertChannelRequest{Project: "A", ID: ch.ID, AlertChannelFields: hostEvents}); KindOf(err) != KindInvalidArgument || strings.Contains(err.Error(), "token") {
+		t.Fatalf("told twice: %+v, %v", v, err)
+	}
+	f.svc.channels.ServerBot = good + "-of-another-group"
+	if v := update(hostEvents); !v.HostEvents {
+		t.Fatalf("host events %+v", v)
+	}
+	if v := update(AlertChannelFields{Name: ptr("On call")}); !v.HostEvents {
+		t.Fatalf("renaming turned host events off: %+v", v)
+	}
 	test := func() *AlertChannelTest {
 		t.Helper()
 		v, err := f.svc.TestAlertChannel.Do(ctx, admin, &AlertChannelRequest{Project: "A", ID: ch.ID})

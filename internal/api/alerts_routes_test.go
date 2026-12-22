@@ -20,7 +20,7 @@ func TestAlertRoutes(t *testing.T) {
 	r := gin.New()
 	changed := 0
 	RegisterV1AlertRoutes(r, db, e.fixture.RBAC, func(string) { changed++ },
-		alerts.NewChannels(db, notify.NewWebhookClient(nil), "https://p.example", nil))
+		alerts.NewChannels(db, notify.NewWebhookClient(notify.Allowed{}), "https://p.example", nil))
 	e.srv = httptest.NewServer(r)
 	t.Cleanup(e.srv.Close)
 	base := "/api/v1/projects/" + e.fixture.ProjectID
@@ -90,12 +90,14 @@ func TestAlertRoutes(t *testing.T) {
 		routeCase{role: "operator", method: "DELETE", path: rule, status: 403},
 		routeCase{role: "admin", method: "DELETE", path: rule, status: 409},
 		routeCase{role: "operator", method: "GET", path: base + "/alert_channels", status: 403},
-		routeCase{role: "admin", method: "GET", path: base + "/alert_channels", status: 200, want: `{"channels":[]}`},
+		routeCase{role: "admin", method: "GET", path: base + "/alert_channels", status: 200, want: `{"channels":[],"server_bot":false}`},
 		routeCase{role: "operator", method: "POST", path: base + "/alert_channels", body: `{}`, status: 403},
 		routeCase{role: "admin", method: "POST", path: base + "/alert_channels", body: `{"kind":"slack","name":"x","settings":{"url":"https://169.254.169.254/"}}`, status: 400},
 		routeCase{role: "admin", method: "POST", path: base + "/alert_channels", body: `{"kind":"slack","name":"x","settings":{"url":"https://8.8.8.8/secret"}}`, status: 201},
 		routeCase{role: "admin", method: "PATCH", path: base + "/alert_channels/x", body: `{"enabled":false}`, status: 404},
 		routeCase{role: "admin", method: "POST", path: base + "/alert_channels/x/test", status: 404},
+		routeCase{role: "operator", method: "GET", path: base + "/alert_channels/x/deliveries", status: 403},
+		routeCase{role: "admin", method: "GET", path: base + "/alert_channels/x/deliveries", status: 404},
 		routeCase{role: "admin", method: "DELETE", path: base + "/alert_channels/x", status: 404},
 		routeCase{role: "admin", method: "POST", path: base + "/alert_deliveries/x/retry", status: 404},
 		routeCase{role: "admin", method: "PATCH", path: base + "/alert_rules/x", body: `{"enabled":false}`, status: 404},

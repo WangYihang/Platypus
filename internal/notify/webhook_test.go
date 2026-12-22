@@ -33,7 +33,7 @@ func TestWebhookAddresses(t *testing.T) {
 	if w.permits(netip.MustParseAddr("8.8.8.8"), true) || !w.permits(netip.MustParseAddr("10.0.5.9"), true) {
 		t.Error("plain HTTP is for the allowed addresses only")
 	}
-	for _, bad := range []string{"0.0.0.0/0", "::/0", "intranet", "10.0.0.0/33"} {
+	for _, bad := range []string{"0.0.0.0/0", "::/0", "intranet", "10.0.0.0/33", "*.example.com", "10.0.5", "https://example.com"} {
 		if _, err := ParseAllowed([]string{bad}); err == nil {
 			t.Errorf("ParseAllowed(%q) passed", bad)
 		}
@@ -44,23 +44,23 @@ func TestWebhookCheckURL(t *testing.T) {
 	open, _ := ParseAllowed([]string{"10.0.5.0/24"})
 	for _, c := range []struct {
 		url    string
-		allow  []netip.Prefix
+		allow  Allowed
 		host   string
 		reason string
 	}{
-		{"https://8.8.8.8/services/T0/secret", nil, "8.8.8.8", ""},
-		{"https://8.8.8.8:8443/x?token=secret", nil, "8.8.8.8:8443", ""},
+		{"https://8.8.8.8/services/T0/secret", Allowed{}, "8.8.8.8", ""},
+		{"https://8.8.8.8:8443/x?token=secret", Allowed{}, "8.8.8.8:8443", ""},
 		{"http://10.0.5.9:8080/secret", open, "10.0.5.9:8080", ""},
-		{"https://10.0.5.9/secret", nil, "", AllowFlag},
-		{"https://localhost/secret", nil, "", AllowFlag},
-		{"http://8.8.8.8/secret", nil, "", "https://"},
+		{"https://10.0.5.9/secret", Allowed{}, "", AllowFlag},
+		{"https://localhost/secret", Allowed{}, "", AllowFlag},
+		{"http://8.8.8.8/secret", Allowed{}, "", "https://"},
 		{"http://8.8.8.8/secret", open, "", AllowFlag},
-		{"https://user:secret@8.8.8.8/", nil, "", "user name"},
-		{"https://8.8.8.8/#secret", nil, "", "#"},
-		{"ftp://8.8.8.8/secret", nil, "", "https://"},
-		{"https:///secret", nil, "", "host"},
-		{"https://8.8.8.8/%zzsecret", nil, "", "https://"},
-		{"https://8.8.8.8/" + strings.Repeat("a", maxWebhookURL), nil, "", "longer"},
+		{"https://user:secret@8.8.8.8/", Allowed{}, "", "user name"},
+		{"https://8.8.8.8/#secret", Allowed{}, "", "#"},
+		{"ftp://8.8.8.8/secret", Allowed{}, "", "https://"},
+		{"https:///secret", Allowed{}, "", "host"},
+		{"https://8.8.8.8/%zzsecret", Allowed{}, "", "https://"},
+		{"https://8.8.8.8/" + strings.Repeat("a", maxWebhookURL), Allowed{}, "", "longer"},
 	} {
 		host, err := NewWebhookClient(c.allow).CheckURL(t.Context(), c.url)
 		if host != c.host || (err == nil) != (c.reason == "") || (err != nil && !strings.Contains(err.Error(), c.reason)) {
@@ -123,10 +123,10 @@ func TestWebhookPost(t *testing.T) {
 
 	// The address is checked when it connects, whatever was checked before.
 	before := calls
-	if err := post(NewWebhookClient(nil), srv.URL); err == nil || err.Retry || !strings.Contains(err.Reason, AllowFlag) {
+	if err := post(NewWebhookClient(Allowed{}), srv.URL); err == nil || err.Retry || !strings.Contains(err.Reason, AllowFlag) {
 		t.Errorf("a loopback address: %+v", err)
 	}
-	if err := post(NewWebhookClient(nil), strings.Replace(srv.URL, "127.0.0.1", "localhost", 1)); err == nil || !strings.Contains(err.Reason, AllowFlag) {
+	if err := post(NewWebhookClient(Allowed{}), strings.Replace(srv.URL, "127.0.0.1", "localhost", 1)); err == nil || !strings.Contains(err.Reason, AllowFlag) {
 		t.Errorf("a name that leads to loopback: %+v", err)
 	}
 	if calls != before {
@@ -143,7 +143,7 @@ func TestWebhookPost(t *testing.T) {
 
 func TestWebhookIgnoresProxy(t *testing.T) {
 	t.Setenv("HTTPS_PROXY", "http://127.0.0.1:1")
-	tr := NewWebhookClient(nil).client(false).Transport.(*http.Transport)
+	tr := NewWebhookClient(Allowed{}).client(route{}).Transport.(*http.Transport)
 	if tr.Proxy != nil {
 		t.Fatal("the client uses a proxy, behind which it cannot check addresses")
 	}
