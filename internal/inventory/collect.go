@@ -272,6 +272,8 @@ func callPluginJSON(
 			Method:    method,
 			Payload:   payload,
 			TimeoutMs: timeoutMS,
+
+			AcceptGzip: true,
 		}},
 	})
 	if err != nil {
@@ -287,7 +289,11 @@ func callPluginJSON(
 	if pc.GetError() != "" {
 		return errors.New(pc.GetError())
 	}
-	if err := json.Unmarshal(pc.GetPayload(), out); err != nil {
+	answer, err := pluginPayload(pc)
+	if err != nil {
+		return err
+	}
+	if err := json.Unmarshal(answer, out); err != nil {
 		return fmt.Errorf("decode plugin response: %w", err)
 	}
 	return nil

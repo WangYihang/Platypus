@@ -244,11 +244,13 @@ func (PluginStreamFrame_Kind) EnumDescriptor() ([]byte, []int) {
 // export named `method`. timeout_ms is enforced via context deadline;
 // 0 falls back to the manifest's max_invocation_ms, capped agent-side.
 type PluginCallRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	PluginId      string                 `protobuf:"bytes,1,opt,name=plugin_id,json=pluginId,proto3" json:"plugin_id,omitempty"`
-	Method        string                 `protobuf:"bytes,2,opt,name=method,proto3" json:"method,omitempty"`
-	Payload       []byte                 `protobuf:"bytes,3,opt,name=payload,proto3" json:"payload,omitempty"`
-	TimeoutMs     uint32                 `protobuf:"varint,4,opt,name=timeout_ms,json=timeoutMs,proto3" json:"timeout_ms,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	PluginId  string                 `protobuf:"bytes,1,opt,name=plugin_id,json=pluginId,proto3" json:"plugin_id,omitempty"`
+	Method    string                 `protobuf:"bytes,2,opt,name=method,proto3" json:"method,omitempty"`
+	Payload   []byte                 `protobuf:"bytes,3,opt,name=payload,proto3" json:"payload,omitempty"`
+	TimeoutMs uint32                 `protobuf:"varint,4,opt,name=timeout_ms,json=timeoutMs,proto3" json:"timeout_ms,omitempty"`
+	// The caller can read a payload compressed with gzip.
+	AcceptGzip    bool `protobuf:"varint,5,opt,name=accept_gzip,json=acceptGzip,proto3" json:"accept_gzip,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -311,6 +313,13 @@ func (x *PluginCallRequest) GetTimeoutMs() uint32 {
 	return 0
 }
 
+func (x *PluginCallRequest) GetAcceptGzip() bool {
+	if x != nil {
+		return x.AcceptGzip
+	}
+	return false
+}
+
 // PluginCallResponse mirrors the request. `payload` is the raw bytes
 // the plugin wrote to its output (schema is plugin-defined). `error`
 // is set when the wasm export returned a non-zero status, when the
@@ -323,11 +332,13 @@ func (x *PluginCallRequest) GetTimeoutMs() uint32 {
 // plugins (a plugin chewing through fuel on every call gets visibility
 // even if its caller doesn't notice).
 type PluginCallResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Payload       []byte                 `protobuf:"bytes,1,opt,name=payload,proto3" json:"payload,omitempty"`
-	Error         string                 `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
-	FuelUsed      uint64                 `protobuf:"varint,3,opt,name=fuel_used,json=fuelUsed,proto3" json:"fuel_used,omitempty"`
-	MemPeakBytes  uint64                 `protobuf:"varint,4,opt,name=mem_peak_bytes,json=memPeakBytes,proto3" json:"mem_peak_bytes,omitempty"`
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Payload      []byte                 `protobuf:"bytes,1,opt,name=payload,proto3" json:"payload,omitempty"`
+	Error        string                 `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
+	FuelUsed     uint64                 `protobuf:"varint,3,opt,name=fuel_used,json=fuelUsed,proto3" json:"fuel_used,omitempty"`
+	MemPeakBytes uint64                 `protobuf:"varint,4,opt,name=mem_peak_bytes,json=memPeakBytes,proto3" json:"mem_peak_bytes,omitempty"`
+	// payload is compressed with gzip. Only when the request accepts it.
+	PayloadGzip   bool `protobuf:"varint,5,opt,name=payload_gzip,json=payloadGzip,proto3" json:"payload_gzip,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -388,6 +399,13 @@ func (x *PluginCallResponse) GetMemPeakBytes() uint64 {
 		return x.MemPeakBytes
 	}
 	return 0
+}
+
+func (x *PluginCallResponse) GetPayloadGzip() bool {
+	if x != nil {
+		return x.PayloadGzip
+	}
+	return false
 }
 
 // --- Resumable (segmented) plugin work ---
@@ -2095,18 +2113,21 @@ var File_plugin_proto protoreflect.FileDescriptor
 
 const file_plugin_proto_rawDesc = "" +
 	"\n" +
-	"\fplugin.proto\x12\vplatypus.v2\"\x81\x01\n" +
+	"\fplugin.proto\x12\vplatypus.v2\"\xa2\x01\n" +
 	"\x11PluginCallRequest\x12\x1b\n" +
 	"\tplugin_id\x18\x01 \x01(\tR\bpluginId\x12\x16\n" +
 	"\x06method\x18\x02 \x01(\tR\x06method\x12\x18\n" +
 	"\apayload\x18\x03 \x01(\fR\apayload\x12\x1d\n" +
 	"\n" +
-	"timeout_ms\x18\x04 \x01(\rR\ttimeoutMs\"\x87\x01\n" +
+	"timeout_ms\x18\x04 \x01(\rR\ttimeoutMs\x12\x1f\n" +
+	"\vaccept_gzip\x18\x05 \x01(\bR\n" +
+	"acceptGzip\"\xaa\x01\n" +
 	"\x12PluginCallResponse\x12\x18\n" +
 	"\apayload\x18\x01 \x01(\fR\apayload\x12\x14\n" +
 	"\x05error\x18\x02 \x01(\tR\x05error\x12\x1b\n" +
 	"\tfuel_used\x18\x03 \x01(\x04R\bfuelUsed\x12$\n" +
-	"\x0emem_peak_bytes\x18\x04 \x01(\x04R\fmemPeakBytes\"c\n" +
+	"\x0emem_peak_bytes\x18\x04 \x01(\x04R\fmemPeakBytes\x12!\n" +
+	"\fpayload_gzip\x18\x05 \x01(\bR\vpayloadGzip\"c\n" +
 	"\x12PluginContinuation\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x127\n" +
 	"\bprogress\x18\x02 \x01(\v2\x1b.platypus.v2.PluginProgressR\bprogress\"N\n" +

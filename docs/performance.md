@@ -11,7 +11,7 @@ has begun (#561, #562).
 ## Measure it yourself
 
 ```sh
-scripts/task perf -- sqlite 1000     # or postgres 1000, or agent
+scripts/task perf -- sqlite 1000     # or postgres 1000, agent, or agent-busy
 scripts/task perf -- -compare build/perf/results/<run>/result.json sqlite 1000
 scripts/task perf -- -hang 20 sqlite 1000   # 20 of them answer nothing
 scripts/task perf -- -sooner 100 sqlite 200 # 100 have a suspicious login at once
@@ -110,21 +110,38 @@ This advice will change with #561.
 
 ### One agent
 
-The released agent in a container with few processes and logs. A real host
-costs more, above all when the server collects from it.
+The agent in a container with few processes and logs, and on a busy host:
+2,000 processes, 50 users with 10,000 commands each in their history,
+200,000 files in one home, 4 GB of logs and 1.2 million failed logins a day.
 
-| | Target | Measured |
-|---|---|---|
-| CPU, average of a day | 0.5% of a core | 0.07% |
-| Traffic in a day | 10 MB | 2.0 MB |
-| Memory, nobody works | | 32 MB |
-| Memory, highest | 100 MB | 83 MB |
-| First connect, with its plugins | | 6.9 s of CPU, 7.1 MB, 6.6 s |
-| Later connect, everything collected | | 2.5 s of CPU, 0.07 MB, 2.7 s |
-| A page, first time in 5 minutes | | 0.1 s longer, config audit 0.6 s |
+| | Target | Small | Busy |
+|---|---|---|---|
+| CPU, average of a day | 0.5% of a core | 0.09% | **0.96%** |
+| Traffic in a day | 10 MB | 1.8 MB | **178 MB** |
+| Memory, nobody works | | 32 MB | 33 MB |
+| Memory, highest | 100 MB | 87 to 91 MB | 99 MB |
+| First connect, with its plugins | | 5.3 s of CPU, 9.3 MB, 4.6 s | 86 s, 23 MB, 94 s |
+| Later connect, everything collected | | 4.0 s of CPU, 0.07 MB, 3.7 s | 60 s, 8.3 MB, 63 s |
+| A page, first time in 5 minutes | | 0.1 s longer, config audit 0.6 s | the same |
 
-Measured again after the agent learned to unload plugins that nobody uses
-([how](design/agent-memory.md)); before, it needed 100 MB and 168 MB.
+What the collections cost on the busy host, each alone. While one runs, the
+agent uses about one core:
+
+| | How often | CPU | Traffic | Took |
+|---|---|---|---|---|
+| Logins | hourly | 29 s | 7.0 MB | 36 s |
+| Shell history | daily | 19 s | 0.8 MB | 18 s |
+| Environment | daily | 7.6 s | 0.5 MB | 5.7 s |
+| Network security | daily | 2.6 s | 0 | 1.5 s |
+| Each of the other eight | daily, SSH hourly | under 1 s | under 0.01 MB | 0.1 to 0.5 s |
+
+Only the failed logins miss the targets: they are 0.8% of a core and 168 MB
+a day. A collection reads up to 50,000 events of a log and goes on in the
+next hour, so more failed logins do not cost more. The config audit, which
+only runs when somebody asks for it, takes 52 s on this host.
+
+[What was done](design/agent-memory.md) about memory. Numbers before
+December 2026 (83 MB) were measured without several collectors.
 
 ## The largest costs
 
@@ -166,4 +183,6 @@ runs above; the tables still show the numbers from before.
 7. **A metric counts all inventory rows once an hour.** That is 84% of the
    CPU in the quiet minute (SQLite, 1,000 hosts), over 11 s.
 
-For the agent (#562): its highest memory was 168 MB. *Fixed*: 83 MB.
+For the agent (#562): its highest memory was 168 MB, 200 MB on a busy host.
+*Fixed*: 91 and 99 MB. Running plugins is the largest cost left: two thirds
+of their CPU is a check for the time limit in every turn of every loop.
