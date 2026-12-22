@@ -834,6 +834,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   most 20,000 per host (`inventory.changes_retention_days`,
   `inventory.changes_max_per_host`). See
   [changes](docs/host-inventory.md#changes).
+- (inventory) **Network security is collected every hour**, no longer every 24:
+  listening ports, firewall, name servers and certificates (#453). This changes
+  the default of existing deployments. `inventory.access_interval_hours` now
+  applies to it, so a deployment that has it at `0` collects network security
+  only on connect and on demand; `inventory.schedule_interval_hours` no longer
+  sets how often. Finding the program of a port costs the host much less: about
+  0.4 s of CPU with 20 ports and 4,400 open files, up to 6 s before.
 - (alerts) A rule for what is new on a host (`item_new`): autostart entries,
   containers and ports, or programs too (#453). It is off by default.
 - (inventory) Hardware: what a Linux host is made of, its kernel modules, and
