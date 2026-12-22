@@ -1,0 +1,4 @@
+# See docs/design/website.md for the format.
+feature: users
+reads: /etc/passwd, /etc/group and the sudoers files.
+probe: { method: list_users, request: { include_system: true }, expect: users, contains: root }

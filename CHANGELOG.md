@@ -300,10 +300,27 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   the offline alert keep their timing. See
   [online or offline](docs/agent-link.md#online-or-offline).
 
+- (server) IP locations are right again. With newer ip2region databases
+  every field was shown one place off: the city as the province, the ISP
+  as the city and the country code as the ISP, in the web UI, the API and
+  the host notifications. Databases in the older layouts still work, and
+  the API has the ISO code as `country_code`. Builds now take the
+  database from one pinned upstream commit and check its SHA-256, where
+  they took whatever upstream had that day.
 - (ui) A table's header now stays at the top of the page while its rows
   scroll. It hung below the top, with rows showing above it, on the views
   of a host and, by a few pixels, on every other page; in the file browser
   it scrolled away.
+- (terminal) `clear`, `less` and editors work on hosts whose agent has no
+  `TERM`, such as an agent started by systemd or in a container: a new
+  terminal then gets `xterm-256color`. A `TERM` of the agent or of the
+  request is kept. (#493)
+
+- (hosts) *Processes* no longer shows its rows in the wrong order when a
+  process exits while a Linux agent reads the list. The agent had counted
+  it, so the page took the list for a cut one and did not sort, search or
+  filter it, for one refresh. `total_count` of `GET .../processes` and
+  `truncated` of the MCP tool `list_processes` are right too.
 - (ui) The host's **Packages** view says when its list is cut: it shows
   the first 5 000 packages, and looked complete on a host with more. The
   search then asks the host.
@@ -319,10 +336,21 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   64 MiB, manifest 1 MiB, signature 8 KiB) is refused with 400 and the
   limit before anything is sent. (#534)
 
+- (plugins) **Packages** shows the packages of an openSUSE or SLES host
+  (`sys-pkg-linux` 1.1.1). The list was empty, or an error without a
+  network. (#493)
+
 - (terminal) A terminal whose agent link is cut while its server drains
   now always closes with code 1012 `connection_moved`. Sometimes the
   connection was dropped without a close frame instead, because the
   server cancelled its own read before it sent the reason (#532).
+
+- (plugins) **Firewall** shows native nftables rules on a host that has
+  iptables too (`sys-firewall-linux` 1.0.2). They were hidden, and a rule
+  for some source addresses could look open to everybody. Rules that begin
+  with a counter are listed, and rules below a set keep their table. Rules
+  of iptables on top of nftables are now shown the way `nft` prints them.
+  (#493)
 
 - (projects) A new project now gets its certificate authority when it
   is created, in the same transaction, so agents can enroll into it
@@ -332,12 +360,18 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   already exists without a CA gets one, owned by the `system` user,
   with its first enrollment. (#523)
 
+- (ui) The permission `net.listen` has a name and an explanation in the
+  plugin permission dialog, and full access includes it. (#493)
+
 - (auth) A wrong current password on Account > Change password no longer
   signs you out: `PATCH /api/v1/auth/password` answers it with 403
   `current password is incorrect` (was 401 `invalid credentials`, which
   clients read as a lost session) and the form says so under the field.
   A wrong server secret when creating the first admin is reported under
   its field too, instead of "Session expired". (#531)
+
+- (build) `scripts/task build` makes static binaries, like the releases,
+  so an agent built from a checkout starts on Alpine too. (#493)
 
 - (ui) Opening a host's page no longer opens a terminal by itself. A
   terminal is a real shell on the host, recorded and audited, so it now
@@ -450,8 +484,44 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (docs) The old documentation site (`docs/platypus`), which described
+  version 1, is removed. How to choose a terminal's shell is now in
+  [docs/terminal.md](docs/terminal.md). A website for version 2 is in `website/`, not
+  published yet. The icon of the Helm chart is now the one of the website;
+  charts already released point to the removed file and show no icon. (#493)
+
+- (ui) The host list shows each host's public IP with its place and ISP:
+  what the agent found out for itself, else the address its link comes
+  from, never a private one. *Primary IP* is now off until chosen under
+  **Columns**; what you chose before stays. Host page, sessions,
+  approvals and notifications write place and ISP the same way, and the
+  `.PublicAddress` of a notification template is empty where a host has
+  only a private address. See [hosts](docs/hosts.md#searching-filtering-and-sorting).
+
+- (ui) An icon of the operating system stands before its name, in the host
+  list, on the host page, for hosts waiting for approval and in the
+  topology. A Mac reads **macOS**, not Darwin. The marks and their
+  licences are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+- (ui, api, mcp) The host list and the host page show each online host's
+  latency, the round trip between the server and the agent (`latency_ms`).
+  The server pings the agents on the links they have, with the heartbeat
+  every 20 seconds; agents need no upgrade. The list is at most about two
+  minutes behind. Migration 000078 adds the column `hosts.latency_ms`.
+  See [latency](docs/hosts.md#latency).
+
+- (ui, api) *Hosts → Map*, the third view of the hosts: where they are,
+  by their public addresses, on a flat map or a turning globe. Hosts in
+  one place share a marker with their number and how many are online; it
+  opens the list of them. Hosts without a public address or a known place
+  are counted beside the map. The map and the coordinates are part of
+  Platypus, so it works without internet access; places are as
+  approximate as IP locations are. For the API:
+  `GET /api/v1/projects/:pid/hosts/places`, and `place=` in the host list.
+  See [the host map](docs/hosts.md#the-host-map).
+
 - (ui) *Topology* is no longer a sub-tab of *Hosts* but the other view of
-  the host list: **List | Topology** at the start of its toolbar. Its
+  the host list: **List | Topology | Map** at the start of its toolbar. Its
   address, `/hosts/topology`, and the command palette entry stay, and the
   list keeps its filters while you look at the topology.
 
@@ -480,6 +550,15 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   inventory status has `interval_seconds` per kind. Saving an SSH audit no
   longer holds SQLite's write lock while it counts the hosts that share a
   key.
+
+- (ui, mcp) Connect an AI agent from the web UI (#550): *Account → AI
+  agents → Connect an AI agent* asks for the client (Claude Code, Codex,
+  Cursor, VS Code, the Claude app or another) and for what it may do,
+  makes the access token, and shows the configuration to copy. The page
+  says when the client has connected. The list shows each agent with its
+  access and last use, links to what it did, and revokes it; below is what
+  the server allows (`--mcp-*`), which is still set only when it starts.
+  See [MCP](docs/mcp.md).
 
 - (alerts) Alert rules can be changed and added (#467): admins set the
   name, limits, severity and hosts (by tag) of a rule under *Alerts →

@@ -21,6 +21,7 @@ export * from "./activities";
 export * from "./topology";
 export * from "./recordings";
 export * from "./marketplace";
+export * from "./mcp";
 export * from "./agent_upgrades";
 export * from "./bulk";
 export * from "./inventory_search";

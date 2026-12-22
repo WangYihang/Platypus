@@ -103,6 +103,7 @@ function PaletteContent({ close, onAddServer, onManageServers }: Omit<Props, "op
                 })),
             ...pageCommands(GLOBAL_NAV, "Server", getSessionUser()?.role, (p) => go(`/${p.path}`)),
             { id: "page-account", group: "Server", label: "Account", keywords: "password tokens", run: go("/account") },
+            { id: "page-ai-agents", group: "Server", label: "AI agents", keywords: "mcp connect claude codex cursor token", run: go("/account/ai-agents") },
             { id: "page-preferences", group: "Server", label: "Preferences", keywords: "density terminal font", run: go("/preferences") },
             ...servers
                 .filter((s) => s.id !== activeServer)

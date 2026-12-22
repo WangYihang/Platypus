@@ -1,0 +1,6 @@
+# See docs/design/website.md for the format.
+feature: packages
+reads: Get-Package and winget, through PowerShell.
+limits:
+  - on: [windows]
+    text: Available updates need winget.

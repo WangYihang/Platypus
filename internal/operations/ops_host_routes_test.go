@@ -344,3 +344,46 @@ func TestHostDecisionsAudited(t *testing.T) {
 		t.Errorf("denied restore rows = %+v", denied)
 	}
 }
+
+// A process that exits while the agent reads the list is counted and not
+// listed. Only a list as long as the limit was cut.
+func TestListProcesses_TotalIsMoreOnlyWhenCut(t *testing.T) {
+	f := newFixture(t)
+	var listed, counted int
+	links := fakeAgents(t, func(string, *v2pb.RpcRequest) *v2pb.RpcResponse {
+		pl := &v2pb.ProcessListResponse{TotalCount: uint32(counted)}
+		for pid := range listed {
+			pl.Processes = append(pl.Processes, &v2pb.ProcessInfo{Pid: uint32(pid + 1)})
+		}
+		return &v2pb.RpcResponse{Payload: &v2pb.RpcResponse_ProcessList{ProcessList: pl}}
+	}, f.hostA.AgentID)
+	f.svc = New(Deps{DB: f.db, Links: links})
+	caller := *f.callers["viewer"]
+	caller.Origin = OriginREST
+	for _, tc := range []struct {
+		name            string
+		limit           uint32
+		listed, counted int
+		total           uint32
+	}{
+		{"all", 500, 130, 130, 130},
+		{"two exited", 500, 128, 130, 128},
+		{"cut", 50, 50, 130, 130},
+		{"no limit, two exited", 0, 128, 130, 128},
+		{"no limit, cut by the agent", 0, 500, 812, 812},
+		{"more than an agent returns, cut", 1000, 500, 812, 812},
+		{"just above the most, two exited", 500, 499, 501, 499},
+	} {
+		listed, counted = tc.listed, tc.counted
+		got, err := f.svc.ListProcesses.Do(context.Background(), &caller,
+			&ListProcessesRequest{HostTarget: HostTarget{Host: f.hostA.ID}, Limit: tc.limit})
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		cut := tc.total > uint32(tc.listed)
+		if got.TotalCount != tc.total || got.Raw.TotalCount != tc.total || got.Truncated != cut {
+			t.Errorf("%s: total %d (raw %d), truncated %v; want %d, %v",
+				tc.name, got.TotalCount, got.Raw.TotalCount, got.Truncated, tc.total, cut)
+		}
+	}
+}

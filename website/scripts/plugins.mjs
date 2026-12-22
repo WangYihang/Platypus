@@ -1,0 +1,80 @@
+// Reads the system plugins: the signed bundles the server embeds, with the
+// platforms.yaml kept next to each plugin's source. Everything on the website
+// about a plugin comes through here.
+import { createHash, createPublicKey, verify as edVerify } from "node:crypto";
+import { readFileSync, readdirSync, existsSync } from "node:fs";
+import path from "node:path";
+import { load } from "js-yaml";
+
+// From the working directory (pnpm sets it): Astro moves this file when it bundles.
+export const REPO = path.resolve(process.cwd(), "..");
+export const EMBEDDED = path.join(REPO, "internal/server/sysplugins/embedded/system-plugins");
+const SOURCES = path.join(REPO, "examples/plugins/system");
+
+const yaml = (file) => load(readFileSync(file, "utf8")) ?? {};
+const byVersion = (a, b) => a.localeCompare(b, "en", { numeric: true });
+
+// readBundle reads one <id>/<version> directory: manifest, wasm, signature.
+export function readBundle(dir) {
+    const manifest = yaml(path.join(dir, "plugin.yaml"));
+    return { dir, id: manifest.id, version: manifest.version, os: manifest.runtime.os_targets ?? [], manifest };
+}
+
+// readTree returns the newest version of every plugin in <root>/<id>/<version>,
+// with the older ones in `versions`.
+export function readTree(root) {
+    if (!existsSync(root)) return [];
+    return readdirSync(root, { withFileTypes: true })
+        .filter((d) => d.isDirectory())
+        .map(({ name }) => {
+            const versions = readdirSync(path.join(root, name)).sort(byVersion).reverse();
+            return { ...readBundle(path.join(root, name, versions[0])), versions };
+        })
+        .sort((a, b) => a.id.localeCompare(b.id));
+}
+
+export function systemPlugins() {
+    return readTree(EMBEDDED).map((p) => {
+        const file = path.join(SOURCES, p.id.replace("com.platypus.", ""), "platforms.yaml");
+        return { ...p, builtin: true, platforms: existsSync(file) ? yaml(file) : {} };
+    });
+}
+
+// sourcePlugins lists the plugins in the source tree, whether the server ships
+// them or not.
+export function sourcePlugins() {
+    return readdirSync(SOURCES).filter((name) => existsSync(path.join(SOURCES, name, "plugin.yaml"))).map((name) => {
+        const file = path.join(SOURCES, name, "platforms.yaml");
+        return { name, ...(existsSync(file) ? yaml(file) : {}) };
+    });
+}
+
+// verify checks one bundle the way a server and an agent do: the wasm has the
+// publisher's minisign signature, and the manifest names that key. It throws
+// on the first thing wrong and returns what the index needs. The signature does
+// not cover plugin.yaml (docs/plugins/SECURITY.md), so its sha256 is returned too.
+export function verify({ dir, id, version, manifest }, pubFile) {
+    const fail = (why) => { throw new Error(`${id} ${version}: ${why}`); };
+    const pubText = readFileSync(pubFile, "utf8");
+    const line = (text, n) => Buffer.from(text.split("\n")[n], "base64");
+    const pub = line(pubText, 1);
+    const wasmName = manifest.runtime.entry;
+    const wasm = readFileSync(path.join(dir, wasmName));
+    const sigText = readFileSync(path.join(dir, manifest.signature.sig_file ?? `${wasmName}.minisig`), "utf8");
+    const sig = line(sigText, 1);
+    const keyID = Buffer.from(pub.subarray(2, 10)).reverse().toString("hex").toUpperCase();
+    const keyIDRaw = pub.subarray(2, 10).toString("hex").toUpperCase();
+    if (!sig.subarray(2, 10).equals(pub.subarray(2, 10))) fail("signed with another key than the publisher's");
+    if (![keyID, keyIDRaw].includes(String(manifest.signature.key_id).toUpperCase())) fail("the manifest names another key");
+    const key = createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), pub.subarray(10)]), format: "der", type: "spki" });
+    const signed = sig.subarray(0, 2).toString() === "ED" ? createHash("blake2b512").update(wasm).digest() : wasm;
+    if (!edVerify(null, signed, key, sig.subarray(10))) fail("the signature does not match the wasm");
+    const comment = Buffer.from(sigText.split("\n")[2].replace(/^trusted comment: /, ""));
+    if (!edVerify(null, Buffer.concat([sig.subarray(10), comment]), key, line(sigText, 3))) fail("the trusted comment was changed");
+    const sha256 = (b) => createHash("sha256").update(b).digest("hex");
+    return {
+        keyID, wasmName, sigName: manifest.signature.sig_file ?? `${wasmName}.minisig`,
+        wasmSHA256: sha256(wasm), manifestSHA256: sha256(readFileSync(path.join(dir, "plugin.yaml"))),
+        pubkeyB64: Buffer.from(pubText).toString("base64"),
+    };
+}

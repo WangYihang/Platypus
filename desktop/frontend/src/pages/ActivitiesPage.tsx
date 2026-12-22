@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Clock, Download } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -15,6 +16,7 @@ import {
     type ListActivitiesOpts,
     type ListActivitiesResponse,
     exportProjectActivitiesBlob,
+    listAccountPATs,
     listProjectActivities,
 } from "@/lib/api";
 import { getSessionUser } from "@/lib/auth";
@@ -35,7 +37,15 @@ export default function ActivitiesPage() {
     const state = useTableState(ACTIVITY_FILTERS);
     const { q, filters } = state;
     const me = getSessionUser()?.username;
-    const columns = useMemo(() => activityColumns(me), [me]);
+    // A link from one of the user's tokens or AI agents: its name.
+    const tokenID = filters.token[0];
+    const tokens = useQuery({
+        queryKey: qk.accountPATs(true),
+        queryFn: () => listAccountPATs(true),
+        enabled: !!tokenID,
+    });
+    const tokenName = tokens.data?.find((x) => x.token_id === tokenID)?.name;
+    const columns = useMemo(() => activityColumns(me, tokenID, tokenName), [me, tokenID, tokenName]);
 
     // "Last 24 hours" is measured when a page is asked for, so a refresh
     // moves on with the clock.
@@ -45,6 +55,7 @@ export default function ActivitiesPage() {
         sources: filters.source as ActivitySource[],
         actor: filters.actor[0],
         outcome: filters.outcome[0] as ActivityOutcome | undefined,
+        token: tokenID,
         q: q.trim(),
         includeGlobal: filters.scope.includes("all"),
     });

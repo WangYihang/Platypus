@@ -29,6 +29,8 @@ type HostListOpts struct {
 	// ProjectIDs are the projects whose hosts are listed; none lists
 	// nothing.
 	ProjectIDs []string
+	// IDs keeps these hosts, at most MaxHostListIDs; nil keeps all.
+	IDs []string
 	// Tags keeps the hosts carrying every tag (see TagFilter).
 	Tags []TagFilter
 	// Query keeps the hosts with this case-insensitive substring in
@@ -50,6 +52,10 @@ type HostListOpts struct {
 	Desc bool
 	PageOpts
 }
+
+// MaxHostListIDs caps HostListOpts.IDs: each takes a bound variable, of
+// which SQLite allows 32766.
+const MaxHostListIDs = 30_000
 
 // HostPage is one page of hosts, the cursor of the next page ("" on the
 // last) and the number of hosts matching the filter over all pages.
@@ -186,6 +192,28 @@ func (r *HostRepo) ListPage(ctx context.Context, o HostListOpts) (*HostPage, err
 	return out, nil
 }
 
+// ListAddresses returns the hosts matching o's filters, in no order and
+// not paged, with only what tells where they are and whether they are
+// online: ID, ApprovalStatus, LastSeenAt, Unlinked and the addresses.
+func (r *HostRepo) ListAddresses(ctx context.Context, o HostListOpts) ([]*Host, error) {
+	where, args := hostListWhere(o)
+	cols := `id, approval_status, last_seen_at, ` + hostUnlinkedSQL("hosts") + `, COALESCE(egress_ip, ''), COALESCE(public_ip, ''), COALESCE(public_ipv4, ''), COALESCE(public_ipv6, '')`
+	rows, err := r.db.QueryContext(ctx, `SELECT `+cols+` FROM hosts WHERE `+where, args...) //nolint:gosec // G202: hostListWhere emits constant fragments with ? placeholders
+	if err != nil {
+		return nil, fmt.Errorf("hosts: addresses: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := []*Host{}
+	for rows.Next() {
+		h := &Host{}
+		if err := rows.Scan(&h.ID, &h.ApprovalStatus, &h.LastSeenAt, &h.Unlinked, &h.EgressIP, &h.PublicIP, &h.PublicIPv4, &h.PublicIPv6); err != nil {
+			return nil, fmt.Errorf("hosts: addresses: %w", err)
+		}
+		out = append(out, h)
+	}
+	return out, rows.Err()
+}
+
 // order names the list's order in a cursor.
 func (o *HostListOpts) order() string {
 	if o.Desc {
@@ -223,6 +251,14 @@ func hostListWhere(o HostListOpts) (string, []any) {
 	var b strings.Builder
 	in, args := inList(o.ProjectIDs)
 	b.WriteString(`archived_at IS NULL AND project_id IN (` + in + `)`)
+	switch {
+	case len(o.IDs) > 0:
+		in, ids := inList(o.IDs)
+		b.WriteString(` AND id IN (` + in + `)`)
+		args = append(args, ids...)
+	case o.IDs != nil:
+		b.WriteString(` AND 1 = 0`)
+	}
 	if o.Query != "" {
 		pat := "%" + escapeLike(strings.ToLower(o.Query)) + "%"
 		ors := make([]string, len(hostSearchCols))

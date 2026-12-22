@@ -138,6 +138,11 @@ type Host struct {
 	// (ReplaceWithConflicting). ---
 	ConflictHostID string
 	ConflictField  string
+
+	// LatencyMS is the round trip to the agent in milliseconds, as the
+	// link's heartbeat last measured it (migration 000078). Nil until
+	// measured; it outlives the link, so show it only while online.
+	LatencyMS *int64
 }
 
 // Identifiers a conflicting enrollment can match on.
@@ -237,7 +242,8 @@ var hostAllCols = `id, project_id, machine_id, fingerprint, fingerprint_fallback
        plugin_specs,
        archived_at, archived_by_user, archived_reason,
        agent_support,
-       conflict_host_id, conflict_field, ` + hostUnlinkedSQL("hosts")
+       conflict_host_id, conflict_field,
+       latency_ms, ` + hostUnlinkedSQL("hosts")
 
 // Upsert merges the given identity into the hosts table. Matching order:
 //
@@ -726,11 +732,12 @@ func (r *HostRepo) GetByAgentID(ctx context.Context, agentID string) (*Host, err
 // last_seen_at) reflects long-lived links accurately. Returns
 // ErrNotFound when no row claims the agent_id yet — callers should
 // treat that as transient (the enroll-time Upsert may still be in
-// flight) and let the next tick try again.
-func (r *HostRepo) TouchLastSeen(ctx context.Context, agentID string, at time.Time) error {
+// flight) and let the next tick try again. latencyMS is the round trip
+// measured on the link; nil keeps the last one.
+func (r *HostRepo) TouchLastSeen(ctx context.Context, agentID string, at time.Time, latencyMS *int64) error {
 	res, err := r.db.ExecContext(ctx,
-		`UPDATE hosts SET last_seen_at = ? WHERE agent_id = ?`,
-		at.UTC(), agentID)
+		`UPDATE hosts SET last_seen_at = ?, latency_ms = COALESCE(?, latency_ms) WHERE agent_id = ?`,
+		at.UTC(), latencyMS, agentID)
 	if err != nil {
 		return err
 	}
@@ -830,7 +837,8 @@ func scanHostRow(s rowScanner) (*Host, error) {
 		&baselineCSV,
 		&archivedAt, &archivedBy, &archivedReason,
 		&agentSupport,
-		&conflictHostID, &conflictField, &h.Unlinked,
+		&conflictHostID, &conflictField,
+		&h.LatencyMS, &h.Unlinked,
 	)
 	if err != nil {
 		return nil, err

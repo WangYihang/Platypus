@@ -8,6 +8,7 @@ import {
     getHost,
     listHostFilters,
     listHostPage,
+    listHostPlaces,
     listPendingApprovals,
     pendingApprovalCount,
 } from "../api";
@@ -15,6 +16,10 @@ import { hostName } from "../hostName";
 import { usePagedList } from "./paged";
 import { qk } from "../queryKeys";
 import { useDebouncedValue } from "../useDebouncedValue";
+
+/** The states of the hosts that are listed: those waiting for approval
+ *  are in a band above the list. */
+export const DECIDED = ["online", "offline", "rejected"];
 
 /** The hosts matching query, page by page. */
 export function useHostPages(projectID: string, query: HostQuery, refetchInterval?: number) {
@@ -99,6 +104,15 @@ export function useHostFilters(projectID: string, refetchInterval?: number) {
     return useQuery({
         queryKey: qk.hostFilters(projectID),
         queryFn: () => listHostFilters(projectID),
+        refetchInterval,
+    });
+}
+
+/** Where the hosts are, for the map. */
+export function useHostPlaces(projectID: string, refetchInterval?: number) {
+    return useQuery({
+        queryKey: qk.hostPlaces(projectID),
+        queryFn: () => listHostPlaces(projectID),
         refetchInterval,
     });
 }

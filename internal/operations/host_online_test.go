@@ -35,8 +35,9 @@ func TestHostOnline_OneAnswer(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	latency := int64(12)
 	seen := func(ago time.Duration) {
-		if err := f.db.Hosts().TouchLastSeen(ctx, h.AgentID, time.Now().Add(-ago)); err != nil {
+		if err := f.db.Hosts().TouchLastSeen(ctx, h.AgentID, time.Now().Add(-ago), &latency); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -52,6 +53,7 @@ func TestHostOnline_OneAnswer(t *testing.T) {
 			t.Fatal(err)
 		}
 		got["get_host"] = one.Online
+		got["get_host, latency"] = one.LatencyMS != nil
 		for _, sort := range []string{"", "last_seen"} {
 			list, err := f.svc.ListHosts.Do(ctx, viewer, &ListHostsRequest{Project: "A", States: []string{"online"}, Sort: sort})
 			if err != nil {
@@ -76,6 +78,17 @@ func TestHostOnline_OneAnswer(t *testing.T) {
 		}
 		if !slices.Contains(facets.Status, storage.HostFacet{Value: "online", Count: n}) {
 			t.Errorf("%s: filters %v, want %d online", when, facets.Status, n)
+		}
+		places, err := f.svc.HostPlaces.Do(ctx, viewer, &ProjectRequest{Project: "A"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		mapped := places.NoAddress.Online + places.Unknown.Online
+		for _, p := range places.Places {
+			mapped += p.Online
+		}
+		if mapped != n {
+			t.Errorf("%s: %d online hosts on the map, want %d", when, mapped, n)
 		}
 		topo, err := f.svc.Topology.Do(ctx, viewer, &ProjectRequest{Project: "A"})
 		if err != nil {

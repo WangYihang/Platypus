@@ -4,6 +4,7 @@ import { CheckCircle2 } from "lucide-react";
 import DataTable, { type CompleteColumn } from "@/components/DataTable";
 import { field } from "@/components/tableField";
 import Mono from "@/components/Mono";
+import OsName from "@/components/OsName";
 import RelativeTime from "@/components/RelativeTime";
 import RemoteAddr from "@/components/RemoteAddr";
 import StateView from "@/components/StateView";
@@ -11,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { useCurrentProject } from "@/layout/ProjectShell";
 import type { Host } from "@/lib/api";
+import { osName } from "@/lib/os";
 import { usePendingHosts } from "@/lib/queries/hosts";
 import { hasRole } from "@/lib/roles";
 import { useProjectRole } from "@/lib/useProjectRole";
@@ -29,7 +31,7 @@ const COLUMNS: readonly CompleteColumn<Host>[] = [
             </>
         ),
     }),
-    field("os", "OS", { phone: "beside" }),
+    field("os", "OS", { phone: "beside", text: osName, cell: (h) => <OsName host={h} /> }),
     field("primary_ip", "Primary IP", {
         phone: "left",
         cell: (h) => (h.primary_ip ? <RemoteAddr addr={h.primary_ip} info={h.primary_ip_info} /> : "—"),

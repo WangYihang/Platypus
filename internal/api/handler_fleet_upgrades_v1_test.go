@@ -287,7 +287,7 @@ func TestFleetUpgradeSummary_Aggregates(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, away := range []string{"b", "c", "d", "e"} {
-		if err := e.db.Hosts().TouchLastSeen(ctx, away, time.Now().Add(-2*hostOnlineWindow)); err != nil {
+		if err := e.db.Hosts().TouchLastSeen(ctx, away, time.Now().Add(-2*hostOnlineWindow), nil); err != nil {
 			t.Fatal(err)
 		}
 	}

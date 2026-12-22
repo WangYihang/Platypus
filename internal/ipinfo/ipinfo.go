@@ -27,6 +27,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/lionsoul2014/ip2region/binding/golang/xdb"
 
@@ -49,9 +50,11 @@ type Info struct {
 	IsPrivate  bool   `json:"is_private,omitempty"`
 	IsLoopback bool   `json:"is_loopback,omitempty"`
 	Country    string `json:"country,omitempty"`
-	Province   string `json:"province,omitempty"`
-	City       string `json:"city,omitempty"`
-	ISP        string `json:"isp,omitempty"`
+	// CountryCode is the ISO 3166 code; older datasets have none.
+	CountryCode string `json:"country_code,omitempty"`
+	Province    string `json:"province,omitempty"`
+	City        string `json:"city,omitempty"`
+	ISP         string `json:"isp,omitempty"`
 }
 
 // dataset is one lazily opened xdb file. mu guards the load and every
@@ -104,7 +107,12 @@ var (
 	dataDirMu sync.RWMutex
 	dataDir   string
 
-	cache = newLRU(1024)
+	// generation counts the reloads; see Generation.
+	generation atomic.Int64
+
+	// The host map looks up every host of a project at once; a cache
+	// that holds a large fleet makes the next time cheap.
+	cache = newLRU(8192)
 )
 
 // Filenames lists the xdb files, v4 first, as published in releases.
@@ -120,7 +128,12 @@ func SetDataDir(dir string) {
 	v4.reset()
 	v6.reset()
 	cache.clear()
+	generation.Add(1)
 }
+
+// Generation changes whenever lookups may answer differently than
+// before: when a database was installed.
+func Generation() int64 { return generation.Load() }
 
 // Available reports which datasets resolve to a file on disk.
 func Available() (haveV4, haveV6 bool) {
@@ -193,6 +206,20 @@ func fileExists(p string) bool {
 	return err == nil && !st.IsDir()
 }
 
+// Public is the address a host has on the internet, with its Info: the
+// first of the addresses known of it that is neither private nor loopback.
+// Callers give the ones its agent found out, IPv4 first, then the one its
+// link comes from. The web UI goes by the same rule (publicAddress in
+// desktop/frontend/src/lib/ipinfo.ts).
+func Public(addrs ...string) (addr string, info Info) {
+	for _, a := range addrs {
+		if i := Lookup(a); i.Version != 0 && !i.IsPrivate && !i.IsLoopback {
+			return a, i
+		}
+	}
+	return "", Info{}
+}
+
 // Lookup returns enrichment for an IP literal. host:port forms and
 // surrounding whitespace are tolerated. Results are LRU-cached so
 // repeated calls (e.g. listing the same sessions every poll) only
@@ -237,7 +264,9 @@ func Lookup(raw string) Info {
 			region, ok = lookupV6(key)
 		}
 		if ok {
-			info.Country, info.Province, info.City, info.ISP = parseRegion(region)
+			geo := parseRegion(region)
+			geo.IP, geo.Version = info.IP, info.Version
+			info = geo
 		}
 	}
 
@@ -249,24 +278,43 @@ func lookupV4(ip string) (string, bool) { return v4.search(ip) }
 
 func lookupV6(ip string) (string, bool) { return v6.search(ip) }
 
-// parseRegion splits ip2region's "国家|区域|省份|城市|ISP" pipe-delimited
-// region string into named fields. Missing values appear as "0" in
-// the dataset and are normalised to empty.
-func parseRegion(region string) (country, province, city, isp string) {
+// parseRegion splits ip2region's pipe-delimited region string. Its layout
+// changed over time, and a server may still hold an older file:
+//
+//	country|province|city|ISP|ISO code   now
+//	country|province|city|ISP            before
+//	country|area|province|city|ISP       until 2025; area is almost always 0
+//
+// A record tells its layout by itself: with a code at the end it is a
+// current one, unless the area is empty and the province is not. No
+// record of the pinned databases has a city without a province, which
+// that would misread (0 of 58,911 distinct regions for IPv4 and 0 of
+// 155,032 for IPv6).
+//
+// Missing values are "0" in the dataset and come back empty, as does the
+// whole of a reserved range.
+func parseRegion(region string) (info Info) {
 	parts := strings.Split(region, "|")
-	get := func(i int) string {
-		if i >= len(parts) {
-			return ""
+	for i, v := range parts {
+		if v = strings.TrimSpace(v); v == "0" || v == "Reserved" {
+			v = ""
 		}
-		v := strings.TrimSpace(parts[i])
-		if v == "0" || v == "" {
-			return ""
-		}
-		return v
+		parts[i] = v
 	}
-	// Layout: 国家 | 区域 | 省份 | 城市 | ISP. The "区域" slot is almost
-	// always "0" for inland CN data, so we drop it from the surface.
-	return get(0), get(2), get(3), get(4)
+	switch {
+	case len(parts) == 5 && isCountryCode(parts[4]) && (parts[1] != "" || parts[2] == ""):
+		info.CountryCode = parts[4]
+	case len(parts) == 5:
+		parts = append(parts[:1], parts[2:]...)
+	case len(parts) != 4:
+		return info
+	}
+	info.Country, info.Province, info.City, info.ISP = parts[0], parts[1], parts[2], parts[3]
+	return info
+}
+
+func isCountryCode(s string) bool {
+	return len(s) == 2 && s[0] >= 'A' && s[0] <= 'Z' && s[1] >= 'A' && s[1] <= 'Z'
 }
 
 // isPrivateOrReserved covers the ranges net.IP.IsPrivate misses that

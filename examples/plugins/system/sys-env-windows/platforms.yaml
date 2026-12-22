@@ -1,0 +1,7 @@
+# See docs/design/website.md for the format.
+feature: environment
+optional: true
+reads: The machine and user environment, and PowerShell profiles.
+limits:
+  - on: [windows]
+    text: Of the running processes, only the agent itself.

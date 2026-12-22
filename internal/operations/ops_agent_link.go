@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"slices"
 	"strings"
 	"time"
 
@@ -132,16 +133,19 @@ func (l *AgentLink) startHostBookkeeping(ctx context.Context, sess *link.Session
 			inventory.CollectOnConnect(l.s.db, l.s.links, agentID, projectID)
 		}
 	}()
-	// Keep hosts.last_seen_at fresh for the whole of a quiet link.
+	// Keep hosts.last_seen_at and the latency fresh for the whole of a
+	// quiet link.
 	heartbeatCtx, stopHeartbeat := context.WithCancel(ctx)
 	sessionID := l.startLiveSession(ctx, peer)
 	stopped := make(chan struct{})
 	go func() {
 		defer close(stopped)
-		sessionID = l.heartbeat(heartbeatCtx, peer, sessionID)
+		sessionID = l.heartbeat(heartbeatCtx, sess, peer, sessionID)
 	}()
 	return func() {
 		stopHeartbeat()
+		// A ping that waits for its answer ends with the session.
+		_ = sess.Close()
 		<-stopped
 		if sessionID != "" {
 			l.endLiveSession(sessionID)
@@ -266,23 +270,51 @@ func (l *AgentLink) endLiveSession(sessionID string) {
 	l.recordAgentEvent(ctx, activity.Input{Action: "session.end", SessionID: sessionID, At: closedAt})
 }
 
-// heartbeat bumps hosts.last_seen_at every hostHeartbeatInterval until
-// ctx ends (the link drops), and records the link's session where that
-// has not worked yet. Returns the session id.
-func (l *AgentLink) heartbeat(ctx context.Context, peer AgentLinkPeer, sessionID string) string {
+// recentPings are the last round trips measured on a link, the newest
+// last, at most latencyPings of them.
+type recentPings []time.Duration
+
+const latencyPings = 5
+
+// add takes in a round trip and returns the host's latency in
+// milliseconds: the shortest one kept, which is the path without what
+// queued on the link just then (a file transfer, a plugin install).
+func (p *recentPings) add(rtt time.Duration) int64 {
+	*p = append(*p, rtt)
+	if len(*p) > latencyPings {
+		*p = (*p)[1:]
+	}
+	return slices.Min(*p).Round(time.Millisecond).Milliseconds()
+}
+
+// heartbeat measures the round trip to the agent and bumps
+// hosts.last_seen_at, at once and then every hostHeartbeatInterval until
+// ctx ends (the link drops). It also records the link's session where
+// that has not worked yet, and returns the session id.
+func (l *AgentLink) heartbeat(ctx context.Context, sess *link.Session, peer AgentLinkPeer, sessionID string) string {
 	t := time.NewTicker(hostHeartbeatInterval)
 	defer t.Stop()
+	var pings recentPings
 	for {
+		var latency *int64
+		// A failed ping says nothing: the link's keepalive ends a dead one.
+		if rtt, err := sess.Ping(); err == nil {
+			ms := pings.add(rtt)
+			latency = &ms
+		}
+		if ctx.Err() != nil {
+			return sessionID
+		}
+		err := l.s.db.Hosts().TouchLastSeen(ctx, l.agent.AgentID, time.Now(), latency)
+		// Not found: a fresh enrollment's upsert may still be in
+		// flight; the next tick tries again.
+		if err != nil && !errors.Is(err, storage.ErrNotFound) {
+			log.Debug("agent link: heartbeat last_seen for %s: %v", l.agent.AgentID, err)
+		}
 		select {
 		case <-ctx.Done():
 			return sessionID
-		case now := <-t.C:
-			err := l.s.db.Hosts().TouchLastSeen(ctx, l.agent.AgentID, now)
-			// Not found: a fresh enrollment's upsert may still be in
-			// flight; the next tick tries again.
-			if err != nil && !errors.Is(err, storage.ErrNotFound) {
-				log.Debug("agent link: heartbeat last_seen for %s: %v", l.agent.AgentID, err)
-			}
+		case <-t.C:
 			if sessionID == "" {
 				sessionID = l.startLiveSession(ctx, peer)
 			}

@@ -6,6 +6,7 @@ import DataList, { type DataListItem } from "@/components/DataList";
 import Disclosure from "@/components/Disclosure";
 import InlineError from "@/components/InlineError";
 import Mono from "@/components/Mono";
+import OsName from "@/components/OsName";
 import RemoteAddr from "@/components/RemoteAddr";
 import Section from "@/components/Section";
 import UsageBar from "@/components/UsageBar";
@@ -28,7 +29,7 @@ import { useHostContext } from "./HostContext";
 import HostNote from "./HostNote";
 import InfoMetrics from "./InfoMetrics";
 import { UpgradeAgentButton } from "./UpgradeAgentButton";
-import { formatBytes, osName } from "./format";
+import { formatBytes } from "./format";
 import { BuildVersionValue, MACHINE_TYPES } from "./pills";
 
 const mono = (v: ReactNode) => (v ? <Mono size="sm">{v}</Mono> : undefined);
@@ -83,11 +84,6 @@ export default function InfoTab() {
 
 const Facts = ({ items }: { items: DataListItem[] }) => <DataList className="border-t border-border" items={items} />;
 
-function platform(host: Host, info: HostSysInfo | null): string {
-    const known = reported(host, info);
-    return osName(known) + (known.platform_family ? ` (${known.platform_family})` : "");
-}
-
 function cpu(host: Host, info: HostSysInfo | null): string {
     const { cpu_model, num_cpu, num_cpu_physical } = reported(host, info);
     const cores = [num_cpu && `${num_cpu} logical`, num_cpu_physical && `${num_cpu_physical} physical`];
@@ -97,7 +93,7 @@ function cpu(host: Host, info: HostSysInfo | null): string {
 function systemFacts(host: Host, info: HostSysInfo | null): DataListItem[] {
     const known = reported(host, info);
     const facts: DataListItem[] = [
-        { label: "Platform", value: platform(host, info) },
+        { label: "Platform", value: <OsName host={known} more={known.platform_family && `(${known.platform_family})`} /> },
         { label: "Architecture", value: [known.os, known.arch].filter(Boolean).join(", ") || undefined },
         { label: "Kernel", value: mono(known.kernel_version) },
     ];

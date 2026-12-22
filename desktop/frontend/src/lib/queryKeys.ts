@@ -24,6 +24,8 @@ export const qk = {
         ["hosts", projectId, "suggestions", word] as const,
     hostFilters: (projectId: string) =>
         ["hosts", projectId, "filters"] as const,
+    hostPlaces: (projectId: string) =>
+        ["hosts", projectId, "places"] as const,
     hostSummary: (projectId: string) =>
         ["hosts", projectId, "summary"] as const,
     // The prefix of each of the project's hosts on its own.
@@ -110,6 +112,8 @@ export const qk = {
         ["bulkTaskHost", projectId, taskId, seq, state] as const,
     accountPATs: (includeRevoked: boolean) =>
         ["accountPATs", includeRevoked] as const,
+    accountPAT: (id: string) => ["accountPAT", id] as const,
+    mcpInfo: () => ["mcpInfo"] as const,
 
     // The prefix of all about a project's alerts and alert rules.
     alerts: (projectId: string) =>

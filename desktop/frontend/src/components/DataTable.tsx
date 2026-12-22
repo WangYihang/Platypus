@@ -609,7 +609,9 @@ function WideTable<T>(props: ListProps<T>) {
                                 {columns.map((c) => (
                                     <TableCell
                                         key={c.id}
-                                        className={cn(dense ? "h-10 py-0" : "h-12 py-1", pad, c.className)}
+                                        // Keeps two lines off the borders. More would
+                                        // make a row with a button higher than the rest.
+                                        className={cn(dense ? "h-10 py-[3px]" : "h-12 py-[7px]", pad, c.className)}
                                     >
                                         <Cell column={c} row={row} rowHref={rowHref} />
                                     </TableCell>

@@ -349,7 +349,9 @@ async function startBaselineAgent(
         ],
         {
             cwd: tmpdir,
-            stdio: ["ignore", "pipe", "pipe"],
+            // A pipe that is not read fills up, and then the agent
+            // blocks on its next log line and answers nothing more.
+            stdio: process.env.E2E_VERBOSE_AGENT ? ["ignore", "pipe", "pipe"] : "ignore",
             env: { ...process.env, ...trustEnv },
         },
     );

@@ -80,7 +80,7 @@ falls back to the bare IP address.
 | `.CurrentUser` | Last reported login user |
 | `.PrimaryIP`, `.EgressIP` | Raw primary and egress IPs |
 | `.PublicIP`, `.PublicIPv4`, `.PublicIPv6` | Raw public IP fields |
-| `.PublicAddress` | Best available public address (IPv4, IPv6, then egress) |
+| `.PublicAddress` | Best available public address (IPv4, IPv6, then egress); empty when all are private |
 | `.PrimaryIPLocation`, `.PrimaryIPISP` | Geo location (`国家 · 省份 · 城市`) and ISP of `.PrimaryIP` when it is a public address |
 | `.PublicAddressLocation`, `.PublicAddressISP` | Geo location and ISP of `.PublicAddress` |
 | `.Location`, `.ISP` | Location and ISP of the public address, falling back to the primary IP |

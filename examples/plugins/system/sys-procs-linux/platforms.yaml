@@ -1,0 +1,4 @@
+# See docs/design/website.md for the format.
+feature: processes
+reads: /proc.
+probe: { method: process_list, expect: processes }

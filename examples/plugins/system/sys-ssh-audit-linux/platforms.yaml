@@ -1,0 +1,12 @@
+# See docs/design/website.md for the format.
+feature: ssh-audit
+reads: The sshd configuration, host keys and authorized keys, and sshd -T.
+probe:
+  - method: collect_ssh_config
+    seed: ssh-keygen -A
+    expect: effective
+  - method: collect_ssh_keys
+    seed: |
+      mkdir -p /root/.ssh && ssh-keygen -q -t ed25519 -N '' -C matrix-key -f /tmp/k && cat /tmp/k.pub > /root/.ssh/authorized_keys
+    expect: items
+    contains: matrix-key

@@ -21,6 +21,7 @@ func activityWhere(f ActivityFilter, dialect string) ([]string, []any) {
 	}
 	w.eq("outcome", f.Outcome)
 	w.eq("session_id", f.SessionID)
+	w.eq("actor_token_id", f.ActorTokenID)
 	w.eq("target_type", f.TargetType)
 	w.eq("target_id", f.TargetID)
 	w.search(f.Search)
