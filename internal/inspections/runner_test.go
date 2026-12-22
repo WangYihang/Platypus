@@ -304,7 +304,7 @@ func TestComparison(t *testing.T) {
 	if r := all["4 sudo"]; r.Previous != "passed" {
 		t.Errorf("host 4 passed before too, not %q", r.Previous)
 	}
-	if n := second.Counts[Sudo]; n != (storage.InspectionCounts{Failed: 2, Unknown: 1, NewlyFailed: 1, Fixed: 1}) {
+	if n := second.Counts[Sudo]; n != (storage.InspectionCounts{Failed: 2, Unknown: 1, NewlyFailed: 1, StillFailing: 1, Fixed: 1}) {
 		t.Errorf("counts: %+v", n)
 	}
 	// The first run still has what it had, though the inspection changed.
@@ -521,4 +521,88 @@ func benchRun(b *testing.B, n int) {
 	begin := time.Now()
 	w.must(w.db.Inspections().Delete(b.Context(), i.ID))
 	b.ReportMetric(float64(time.Since(begin).Milliseconds())/2, "delete_run_ms")
+}
+
+func (w *world) runs(i *storage.Inspection) []*storage.InspectionRun {
+	w.Helper()
+	runs, _, err := w.db.Inspections().Runs(w.Context(), i.ID, storage.PageOpts{Limit: 50})
+	w.must(err)
+	return runs
+}
+
+func (w *world) again(i *storage.Inspection) *storage.Inspection {
+	w.Helper()
+	i, err := w.db.Inspections().Get(w.Context(), i.ID)
+	w.must(err)
+	return i
+}
+
+func TestSchedule(t *testing.T) {
+	w := newWorld(t, 1)
+	i := w.inspection(storage.InspectionCheck{Check: Sudo})
+	repo, changed := w.db.Inspections(), 0
+	r := w.runner()
+	r.OnChange = func(string) { changed++ }
+	set := func() {
+		t.Helper()
+		next, err := Next(i.Schedule, w.now)
+		w.must(err)
+		i.NextRunAt = next.UnixMilli()
+		w.must(repo.Update(t.Context(), i, "u-scale", w.now))
+	}
+	w.must(r.Sweep(t.Context()))
+	if len(w.runs(i)) != 0 {
+		t.Fatal("ran without a schedule")
+	}
+	i.Schedule = storage.InspectionSchedule{Every: storage.EveryDay, At: w.now.UTC().Add(time.Hour).Format(timeOfDay), TimeZone: "UTC"}
+	set()
+	w.must(r.Sweep(t.Context()))
+	if len(w.runs(i)) != 0 {
+		t.Fatal("ran before its time")
+	}
+
+	// Down for more than three days: one run, and the next one is ahead.
+	w.now = w.now.Add(80 * time.Hour)
+	stale := w.again(i)
+	w.must(r.Sweep(t.Context()))
+	w.must(r.Sweep(t.Context()))
+	runs := w.runs(i)
+	if len(runs) != 1 || runs[0].FinishedAt == 0 || runs[0].StartedBy != "" || changed != 2 {
+		t.Fatalf("after three days: %d runs, %d changes, %+v", len(runs), changed, runs)
+	}
+	moved := w.again(i)
+	if wait := time.UnixMilli(moved.NextRunAt).Sub(w.now); wait <= 0 || wait > 24*time.Hour {
+		t.Errorf("the next one is in %s", wait)
+	}
+
+	// Another server that saw it due as well, and a user who changes the
+	// name of what they read before.
+	if started, err := repo.StartDue(t.Context(), stale, w.now.Add(time.Hour), w.now); err != nil || started {
+		t.Errorf("started twice: %v, %v", started, err)
+	}
+	stale.Name = "renamed"
+	w.must(repo.Update(t.Context(), stale, "u-scale", w.now))
+	if got := w.again(i); got.NextRunAt != moved.NextRunAt || got.Name != "renamed" {
+		t.Errorf("renaming moved the next run: %+v", got)
+	}
+
+	// One that is not finished stands for the one that is due.
+	i = w.again(i)
+	w.now = time.UnixMilli(i.NextRunAt)
+	_, err := repo.StartRun(t.Context(), i, "u-scale", w.now)
+	w.must(err)
+	w.must(r.Sweep(t.Context()))
+	w.must(r.Sweep(t.Context()))
+	if got := w.runs(i); len(got) != 2 || w.again(i).NextRunAt <= w.now.UnixMilli() {
+		t.Errorf("while one ran: %d runs", len(got))
+	}
+
+	i.Schedule = storage.InspectionSchedule{}
+	i.NextRunAt = 0
+	w.must(repo.Update(t.Context(), i, "u-scale", w.now))
+	w.now = w.now.Add(80 * time.Hour)
+	w.must(r.Sweep(t.Context()))
+	if got := w.runs(i); len(got) != 2 {
+		t.Errorf("by hand only: %d runs", len(got))
+	}
 }

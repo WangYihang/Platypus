@@ -1,7 +1,7 @@
 # Scheduled inspections (#470)
 
-**Status: approved; storage, checks and API are built, the schedule, the
-channel event and the pages follow.** For users:
+**Status: approved; storage, checks, API, schedule and channel event
+are built, the pages follow.** For users:
 [inspections](../inspections.md). An inspection is a named set of checks for some hosts,
 on a schedule. Each run stores a result per host and check, to compare with
 the run before.
@@ -62,9 +62,9 @@ view has it, under that view's permission.
 ## Running
 
 - **Schedule:** daily or weekly at a time in a time zone, or by hand only.
-  The leader looks every minute, and moving `next_run_at` in the transaction
+  The leader looks every 2 seconds, and moving `next_run_at` in the transaction
   that creates the run lets one server win. After an outage one run is made
-  up for, not all.
+  up for, not all. A run that is still going stands for the one that is due.
 - **A run** takes the hosts in its scope at the start, approved and not
   archived, and evaluates 100 at a time in a transaction each. It reads only
   the database, also for offline hosts. After a restart it continues with the
@@ -86,7 +86,7 @@ of them failing and three a warning on every host, compared with a run before
 
 ## Storage (one migration)
 
-`inspections` (name, checks, scope, schedule, on or off), `inspection_runs`
+`inspections` (name, checks, scope, schedule or none), `inspection_runs`
 (definition as it was, times, counts, who started it), `inspection_hosts`
 (run, host, name, times of its data) and `inspection_results` (run, host, check, result,
 reason, findings). **Only results other than `passed` have a row**; passed is
@@ -107,7 +107,8 @@ longer known*. Hosts and checks that only one run has are named.
   (`inventory:read`); the page says how many are left out. Running by hand:
   `hosts:scan`. Changing: see decision 2. All in the activity log.
 - Channels get the event `inspection.ended` with counts, no host names;
-  optionally only when something newly failed.
+  the inspection can leave out runs in which nothing fails that did not fail
+  before. A host or check that is new counts as such.
 - **UI:** *Security → Inspections*: the list, a run with counts, changes and
   table, and one form. A template "Baseline" fills in all checks but Allowed
   ports; nothing is on by itself.

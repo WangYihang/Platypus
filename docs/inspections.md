@@ -5,8 +5,8 @@ Each run stores the result of every check on every host, so you can show how
 the hosts were in March, and see what got worse since the run before.
 [Alerts](alerts.md) tell of single things as they happen.
 
-For now inspections are managed over the [API](#api). A schedule and pages in
-the web UI follow.
+For now inspections are managed over the [API](#api). Pages in the web UI
+follow.
 
 A run judges what the server has stored already. It collects nothing and asks
 no host, so it also covers hosts that are offline, and takes seconds. It takes
@@ -61,6 +61,37 @@ that run had not this check or this host. The run names the checks and up to
 A run keeps the checks, parameters and hosts it had. Changing the inspection
 does not change old results.
 
+## Schedule
+
+`schedule` runs an inspection by itself; without one it runs only by hand.
+
+| Field | |
+|---|---|
+| `every` | `day` or `week` |
+| `weekday` | For `week`: `monday` to `sunday` |
+| `at` | The time of the day, such as `03:00` |
+| `time_zone` | A name such as `Europe/Berlin`; `UTC` when left out |
+
+- To turn it off, send `"schedule": {}`. `next_run_at_ms` says when the next
+  run is due.
+- If the server was down, one run makes up for all it missed.
+- If a run is still going when the next one is due, that one is left out.
+- When the clocks change, a time that does not exist that day moves by the
+  change, and one that comes twice counts once.
+- Hosts are not asked for new data: a run judges the last collection. The
+  best time is after the nightly collection, if you have one.
+
+## Telling channels
+
+A [channel](alerts.md#other-events) can be told when an inspection ends
+(`inspection.ended`): how many hosts were looked at and failed, and how many
+checks newly failed or were fixed, but no host names. With
+`"only_new_failures": true` channels hear of a run only if
+
+- something fails that did not fail in the run before, or that the run
+  before did not look at, or
+- the run was given up.
+
 ## Permissions
 
 | To | Needs |
@@ -88,8 +119,8 @@ Under `/api/v1/projects/{project_id}`, described in full in
 | Request | |
 |---|---|
 | `GET /inspections` | With the last run of each |
-| `POST /inspections` | `name`, `checks` and optionally `scope` (`tag`, `not_tag`) |
-| `PATCH /inspections/{id}` | The same fields. `checks` and `scope` are replaced as a whole |
+| `POST /inspections` | `name`, `checks` and optionally `scope` (`tag`, `not_tag`), `schedule` and `only_new_failures` |
+| `PATCH /inspections/{id}` | The same fields. `checks`, `scope` and `schedule` are replaced as a whole |
 | `DELETE /inspections/{id}` | With its runs |
 | `POST /inspections/{id}/run` | Starts a run. 409 while one is running |
 | `GET /inspections/{id}/runs` | The latest first, with the number of hosts by result |

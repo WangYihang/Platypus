@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"time"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
@@ -39,15 +40,21 @@ func (r *ListInspectionsRequest) scope() Scope { return Scope{Project: r.Project
 
 // InspectionView is an inspection as the API shows it.
 type InspectionView struct {
-	ID            string                    `json:"id"`
-	ProjectID     string                    `json:"project_id"`
-	Name          string                    `json:"name"`
-	Checks        []storage.InspectionCheck `json:"checks"`
-	Scope         storage.AlertScope        `json:"scope"`
-	CreatedAtMs   int64                     `json:"created_at_ms"`
-	UpdatedAtMs   int64                     `json:"updated_at_ms"`
-	UpdatedBy     string                    `json:"updated_by,omitempty"`
-	UpdatedByName string                    `json:"updated_by_name,omitempty"`
+	ID        string                    `json:"id"`
+	ProjectID string                    `json:"project_id"`
+	Name      string                    `json:"name"`
+	Checks    []storage.InspectionCheck `json:"checks"`
+	Scope     storage.AlertScope        `json:"scope"`
+	// Schedule and NextRunAtMs are absent when it runs only by hand.
+	Schedule    *storage.InspectionSchedule `json:"schedule,omitempty"`
+	NextRunAtMs int64                       `json:"next_run_at_ms,omitempty"`
+	// OnlyNewFailures: channels hear only of runs in which something fails
+	// that did not fail before.
+	OnlyNewFailures bool   `json:"only_new_failures"`
+	CreatedAtMs     int64  `json:"created_at_ms"`
+	UpdatedAtMs     int64  `json:"updated_at_ms"`
+	UpdatedBy       string `json:"updated_by,omitempty"`
+	UpdatedByName   string `json:"updated_by_name,omitempty"`
 	// LastRun is absent before the first.
 	LastRun *InspectionRunView `json:"last_run,omitempty"`
 }
@@ -67,10 +74,11 @@ type InspectionRunView struct {
 	Scope storage.AlertScope `json:"scope"`
 	// State is failed when the run was given up; Error then says why, and
 	// only some of the hosts have results.
-	State         string `json:"state" enums:"running,finished,failed" jsonschema:"running, finished, or failed: it was given up, see error, and not every host has results."`
-	Error         string `json:"error,omitempty"`
-	StartedAtMs   int64  `json:"started_at_ms"`
-	StartedBy     string `json:"started_by,omitempty"`
+	State       string `json:"state" enums:"running,finished,failed" jsonschema:"running, finished, or failed: it was given up, see error, and not every host has results."`
+	Error       string `json:"error,omitempty"`
+	StartedAtMs int64  `json:"started_at_ms"`
+	// StartedBy is absent when the schedule did.
+	StartedBy     string `json:"started_by,omitempty" jsonschema:"Who started it, absent when the schedule did."`
 	StartedByName string `json:"started_by_name,omitempty"`
 	FinishedAtMs  int64  `json:"finished_at_ms,omitempty"`
 	// Hosts it has looked at, so far while it runs.
@@ -127,11 +135,14 @@ func (r *InspectionRequest) scope() Scope {
 }
 
 // InspectionFields are what a user chooses of an inspection. In a change,
-// absent fields stay; Checks and Scope are replaced as a whole.
+// absent fields stay; Checks, Scope and Schedule are replaced as a whole.
 type InspectionFields struct {
 	Name   *string                    `json:"name,omitempty"`
 	Checks *[]storage.InspectionCheck `json:"checks,omitempty"`
 	Scope  *storage.AlertScope        `json:"scope,omitempty"`
+	// Schedule is {} to run it only by hand.
+	Schedule        *storage.InspectionSchedule `json:"schedule,omitempty"`
+	OnlyNewFailures *bool                       `json:"only_new_failures,omitempty"`
 }
 
 // CreateInspectionRequest adds an inspection.
@@ -247,8 +258,7 @@ func (s *Service) registerInspections() {
 	}, s.exportInspectionResults)
 }
 
-// apply checks the fields and sets them on i. Who may not read what a check
-// judges may not add it.
+// apply checks the fields and sets them on i.
 func (f *InspectionFields) apply(ctx context.Context, s *Service, c *Call, i *storage.Inspection) error {
 	if f.Name != nil {
 		name, err := checkName(*f.Name)
@@ -258,16 +268,9 @@ func (f *InspectionFields) apply(ctx context.Context, s *Service, c *Call, i *st
 		i.Name = name
 	}
 	if f.Checks != nil {
-		checks, err := inspections.Normalize(*f.Checks)
-		if err != nil {
-			return Errorf(apierror.CodeInvalidArgument, "%v", err)
+		if err := s.setChecks(ctx, c, i, *f.Checks); err != nil {
+			return err
 		}
-		for _, p := range checks {
-			if err := s.mayInProject(ctx, c.Caller, inspections.CheckOf(p.Check).Reads, c.Resource.ProjectID); err != nil {
-				return fromAuthz(err)
-			}
-		}
-		i.Checks = checks
 	}
 	if f.Scope != nil {
 		scope, err := checkAlertScope(*f.Scope)
@@ -275,6 +278,43 @@ func (f *InspectionFields) apply(ctx context.Context, s *Service, c *Call, i *st
 			return err
 		}
 		i.Scope = scope
+	}
+	if f.OnlyNewFailures != nil {
+		i.OnlyNewFailures = *f.OnlyNewFailures
+	}
+	if f.Schedule != nil {
+		return setSchedule(i, *f.Schedule, s.now())
+	}
+	return nil
+}
+
+// setChecks refuses a check from who may not read what it judges.
+func (s *Service) setChecks(ctx context.Context, c *Call, i *storage.Inspection, wanted []storage.InspectionCheck) error {
+	checks, err := inspections.Normalize(wanted)
+	if err != nil {
+		return Errorf(apierror.CodeInvalidArgument, "%v", err)
+	}
+	for _, p := range checks {
+		if err := s.mayInProject(ctx, c.Caller, inspections.CheckOf(p.Check).Reads, c.Resource.ProjectID); err != nil {
+			return fromAuthz(err)
+		}
+	}
+	i.Checks = checks
+	return nil
+}
+
+func setSchedule(i *storage.Inspection, wanted storage.InspectionSchedule, now time.Time) error {
+	schedule, err := inspections.NormalizeSchedule(wanted)
+	if err != nil {
+		return Errorf(apierror.CodeInvalidArgument, "%v", err)
+	}
+	next, err := inspections.Next(schedule, now)
+	if err != nil {
+		return Errorf(apierror.CodeInvalidArgument, "%v", err)
+	}
+	i.Schedule, i.NextRunAt = schedule, 0
+	if !next.IsZero() {
+		i.NextRunAt = next.UnixMilli()
 	}
 	return nil
 }
@@ -327,10 +367,14 @@ func (s *Service) listInspections(ctx context.Context, c *Call, req *ListInspect
 }
 
 func (s *Service) inspectionView(ctx context.Context, i *storage.Inspection, names map[string]string) *InspectionView {
-	return &InspectionView{
-		ID: i.ID, ProjectID: i.ProjectID, Name: i.Name, Checks: i.Checks, Scope: i.Scope,
+	v := &InspectionView{
+		ID: i.ID, ProjectID: i.ProjectID, Name: i.Name, Checks: i.Checks, Scope: i.Scope, NextRunAtMs: i.NextRunAt, OnlyNewFailures: i.OnlyNewFailures,
 		CreatedAtMs: i.CreatedAt, UpdatedAtMs: i.UpdatedAt, UpdatedBy: i.UpdatedBy, UpdatedByName: s.username(ctx, i.UpdatedBy, names),
 	}
+	if i.Schedule.Every != "" {
+		v.Schedule = &i.Schedule
+	}
+	return v
 }
 
 func (s *Service) inspectionRunView(ctx context.Context, c *Call, run *storage.InspectionRun, names map[string]string) (*InspectionRunView, error) {

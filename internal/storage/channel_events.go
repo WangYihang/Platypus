@@ -21,12 +21,13 @@ const (
 	EventPluginInstalled        = "plugin.installed"
 	EventPluginUpgraded         = "plugin.upgraded"
 	EventEnrollmentTokenCreated = "enrollment_token.created"
+	EventInspectionEnded        = "inspection.ended"
 )
 
 // ChannelEvents lists them.
 var ChannelEvents = []string{
 	EventHostPending, EventHostApproved, EventBulkTaskEnded, EventTerminalOpened,
-	EventPluginInstalled, EventPluginUpgraded, EventEnrollmentTokenCreated,
+	EventPluginInstalled, EventPluginUpgraded, EventEnrollmentTokenCreated, EventInspectionEnded,
 }
 
 // maxMessageEvents is how many events a message has. The next ones follow
@@ -54,6 +55,8 @@ type EventData struct {
 	Task      *EventTask   `json:"task,omitempty"`
 	Plugin    *EventPlugin `json:"plugin,omitempty"`
 	Token     *EventToken  `json:"token,omitempty"`
+
+	Inspection *EventInspection `json:"inspection,omitempty"`
 }
 
 // EventActor is who did it: a "user", also with an access token, an
@@ -91,6 +94,22 @@ type EventPlugin struct {
 type EventToken struct {
 	ID   string `json:"id"`
 	Type string `json:"type"`
+}
+
+// EventInspection is a run of an inspection that ended.
+type EventInspection struct {
+	ID    string `json:"id"`
+	RunID string `json:"run_id"`
+	Name  string `json:"name"`
+	// Result is failed when the run was given up; it then has not every
+	// host.
+	Result string `json:"result"` // finished or failed
+	Hosts  int    `json:"hosts"`
+	// HostsFailed have at least one check that failed.
+	HostsFailed int `json:"hosts_failed"`
+	// NewlyFailed and Fixed count checks on hosts against the run before.
+	NewlyFailed int `json:"newly_failed"`
+	Fixed       int `json:"fixed"`
 }
 
 // activityEvent returns the event that an activity row stands for, "" for
@@ -264,6 +283,42 @@ func noteApproved(ctx context.Context, tx *sql.Tx, id, byUser string, at time.Ti
 	return noteEvent(ctx, tx, project, EventHostApproved, at, func() (EventData, error) {
 		actor, err := userActor(ctx, tx, byUser)
 		return EventData{Actor: actor, Host: h}, err
+	})
+}
+
+// noteInspection tells that a run, just finished, ended.
+func noteInspection(ctx context.Context, tx *sql.Tx, runID string, at time.Time) error {
+	run, err := scanInspectionRun(tx.QueryRowContext(ctx, `SELECT `+inspectionRunCols+` FROM inspection_runs WHERE id = ?`, runID))
+	if err != nil {
+		return err
+	}
+	e := &EventInspection{
+		ID: run.InspectionID, RunID: run.ID, Name: run.Name, Result: "finished", Hosts: run.Hosts, HostsFailed: run.HostsFailed,
+	}
+	news := false
+	if run.Error != "" {
+		e.Result, news = "failed", true
+	}
+	for _, c := range run.Counts {
+		e.NewlyFailed += c.NewlyFailed
+		e.Fixed += c.Fixed
+		// Also what the run before had not, as in the first run.
+		news = news || c.Failed > c.StillFailing
+	}
+	var onlyNew bool
+	if err := tx.QueryRowContext(ctx, `SELECT only_new_failures FROM inspections WHERE id = ?`, run.InspectionID).Scan(&onlyNew); err != nil {
+		return err
+	}
+	if onlyNew && !news {
+		return nil
+	}
+	return noteEvent(ctx, tx, run.ProjectID, EventInspectionEnded, at, func() (EventData, error) {
+		data := EventData{Actor: EventActor{Type: "system"}, Inspection: e}
+		var err error
+		if run.StartedBy != "" {
+			data.Actor, err = userActor(ctx, tx, run.StartedBy)
+		}
+		return data, err
 	})
 }
 

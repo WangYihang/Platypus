@@ -101,6 +101,7 @@ export const CHANNEL_EVENTS: Readonly<Record<ChannelEvent, string>> = {
     "plugin.installed": "A plugin is installed",
     "plugin.upgraded": "A plugin is upgraded",
     "enrollment_token.created": "An enrollment token or install command is created",
+    "inspection.ended": "An inspection ends",
 };
 
 /** A setting of a channel, as the form asks for it. */
