@@ -14,6 +14,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/ipinfo"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -34,7 +35,8 @@ var hostListBootNonce = func() string {
 
 // hostListETag fingerprints everything GET /projects/:pid/hosts shows:
 // the project's host-list revision (any host row change and any latest
-// scan change) and which of its hosts are online now. A heartbeat that
+// scan change), which location database is loaded and which of its hosts
+// are online now. A heartbeat that
 // keeps a host online moves neither, so an idle fleet polls 304s.
 func hostListETag(rev int64, seen []storage.HostSeen, now time.Time) string {
 	online := make([]string, 0, len(seen))
@@ -45,7 +47,7 @@ func hostListETag(rev int64, seen []storage.HostSeen, now time.Time) string {
 	}
 	sort.Strings(online)
 	h := sha256.New()
-	h.Write([]byte(hostListBootNonce + "|" + strconv.FormatInt(rev, 10) + "|" + strings.Join(online, ",")))
+	h.Write([]byte(hostListBootNonce + "|" + strconv.FormatInt(rev, 10) + "|" + strconv.FormatInt(ipinfo.Generation(), 10) + "|" + strings.Join(online, ",")))
 	return `"hl-` + hex.EncodeToString(h.Sum(nil)[:12]) + `"`
 }
 

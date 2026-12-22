@@ -27,6 +27,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/lionsoul2014/ip2region/binding/golang/xdb"
 
@@ -106,7 +107,12 @@ var (
 	dataDirMu sync.RWMutex
 	dataDir   string
 
-	cache = newLRU(1024)
+	// generation counts the reloads; see Generation.
+	generation atomic.Int64
+
+	// The host map looks up every host of a project at once; a cache
+	// that holds a large fleet makes the next time cheap.
+	cache = newLRU(8192)
 )
 
 // Filenames lists the xdb files, v4 first, as published in releases.
@@ -122,7 +128,12 @@ func SetDataDir(dir string) {
 	v4.reset()
 	v6.reset()
 	cache.clear()
+	generation.Add(1)
 }
+
+// Generation changes whenever lookups may answer differently than
+// before: when a database was installed.
+func Generation() int64 { return generation.Load() }
 
 // Available reports which datasets resolve to a file on disk.
 func Available() (haveV4, haveV6 bool) {

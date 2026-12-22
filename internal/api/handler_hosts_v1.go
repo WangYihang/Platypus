@@ -276,6 +276,7 @@ func toHostResponse(h *storage.Host) hostResponse {
 // @Param       os            query []string false "Platform, or the OS of a host without one, such as ubuntu (repeatable)" collectionFormat(multi)
 // @Param       machine_type  query []string false "Machine type, such as vm (repeatable)" collectionFormat(multi)
 // @Param       agent         query string   false "outdated keeps the hosts agent_upgrades/summary lists; such a page has no ETag" Enums(outdated)
+// @Param       place         query string   false "Keep the hosts at this place: an id of hosts/places, or no_address or unknown"
 // @Param       sort          query string   false "Order by this column (default hostname)" Enums(hostname, os, first_seen, last_seen, cpu, memory)
 // @Param       desc          query bool     false "Reverse the order"
 // @Param       limit         query int      false "Page size (default 50, max 200)"
@@ -302,7 +303,7 @@ func (h *HostsHandler) List(c *gin.Context) {
 	res, err := h.ops.ListHosts.Do(c.Request.Context(), restCaller(c), &operations.ListHostsRequest{
 		Project: pid, Tags: c.QueryArray("tag"), Query: c.Query("q"),
 		States: c.QueryArray("status"), Platforms: c.QueryArray("os"),
-		MachineTypes: c.QueryArray("machine_type"), Agent: c.Query("agent"),
+		MachineTypes: c.QueryArray("machine_type"), Agent: c.Query("agent"), Place: c.Query("place"),
 		Sort: c.Query("sort"), Desc: queryBool(c, "desc"),
 		WithSecurity: true, Limit: limit, Cursor: page.Cursor,
 	})
@@ -362,6 +363,40 @@ func (h *HostsHandler) Filters(c *gin.Context) {
 		return
 	}
 	res, err := h.ops.HostFilters.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: pid})
+	if err != nil {
+		writeOpJSONError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}
+
+// Places handles GET /projects/:pid/hosts/places. It revalidates like
+// List.
+//
+// @Summary     List where a project's hosts are
+// @Description The places of the project's hosts by their public address, those with
+// @Description the most hosts first, for a map. Hosts waiting for approval are left
+// @Description out. A place comes from the ip2region database and is approximate:
+// @Description precision says whether its city, province or only country is known, and
+// @Description a host behind a proxy or VPN is at its exit. The hosts of a place are
+// @Description listed by hosts?place=<id>. no_address counts the hosts without a
+// @Description public address, unknown those with one the database does not place;
+// @Description database is false when the server has no location database. Answers
+// @Description 304 when If-None-Match names the current ETag. Needs hosts:read.
+// @Tags        hosts
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Success     200 {object} operations.HostPlacesResult
+// @Success     304 "unchanged since the ETag in If-None-Match"
+// @Failure     403 {object} map[string]string "missing hosts:read"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/places [get]
+func (h *HostsHandler) Places(c *gin.Context) {
+	pid := c.Param("pid")
+	if h.hostListUnchanged(c, pid) {
+		return
+	}
+	res, err := h.ops.HostPlaces.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: pid})
 	if err != nil {
 		writeOpJSONError(c, err)
 		return
@@ -672,6 +707,7 @@ func RegisterV1HostsRoutes(engine *gin.Engine, h *HostsHandler, rbac *RBAC) {
 		hosts.GET("", h.List)
 		hosts.GET("/summary", h.Summary)
 		hosts.GET("/filters", h.Filters)
+		hosts.GET("/places", h.Places)
 		hosts.GET("/pending", h.ListPendingApprovals)
 		hosts.GET("/pending/count", h.PendingApprovalCount)
 		// Literal segment before /:hid so gin matches it as a listing

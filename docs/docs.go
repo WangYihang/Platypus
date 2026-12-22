@@ -2743,6 +2743,12 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "type": "string",
+                        "description": "Keep the hosts at this place: an id of hosts/places, or no_address or unknown",
+                        "name": "place",
+                        "in": "query"
+                    },
+                    {
                         "enum": [
                             "hostname",
                             "os",
@@ -2973,6 +2979,52 @@ const docTemplate = `{
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.HostFacets"
+                        }
+                    },
+                    "304": {
+                        "description": "unchanged since the ETag in If-None-Match"
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/places": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The places of the project's hosts by their public address, those with\nthe most hosts first, for a map. Hosts waiting for approval are left\nout. A place comes from the ip2region database and is approximate:\nprecision says whether its city, province or only country is known, and\na host behind a proxy or VPN is at its exit. The hosts of a place are\nlisted by hosts?place=\u003cid\u003e. no_address counts the hosts without a\npublic address, unknown those with one the database does not place;\ndatabase is false when the server has no location database. Answers\n304 when If-None-Match names the current ETag. Needs hosts:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "hosts"
+                ],
+                "summary": "List where a project's hosts are",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostPlacesResult"
                         }
                     },
                     "304": {
@@ -6979,6 +7031,19 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_geoplace.Precision": {
+            "type": "string",
+            "enum": [
+                "city",
+                "province",
+                "country"
+            ],
+            "x-enum-varnames": [
+                "City",
+                "Province",
+                "Country"
+            ]
+        },
         "github_com_WangYihang_Platypus_internal_hostaudit.Warning": {
             "type": "object",
             "properties": {
@@ -8755,6 +8820,17 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.HostCount": {
+            "type": "object",
+            "properties": {
+                "hosts": {
+                    "type": "integer"
+                },
+                "online": {
+                    "type": "integer"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.HostEnvironmentResult": {
             "type": "object",
             "properties": {
@@ -8903,6 +8979,69 @@ const docTemplate = `{
                 },
                 "updated_by": {
                     "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.HostPlace": {
+            "type": "object",
+            "properties": {
+                "city": {
+                    "type": "string"
+                },
+                "country": {
+                    "type": "string"
+                },
+                "country_code": {
+                    "type": "string"
+                },
+                "hosts": {
+                    "type": "integer"
+                },
+                "id": {
+                    "description": "ID is what ListHostsRequest.Place takes.",
+                    "type": "string"
+                },
+                "lat": {
+                    "type": "number"
+                },
+                "lon": {
+                    "type": "number"
+                },
+                "online": {
+                    "type": "integer"
+                },
+                "precision": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_geoplace.Precision"
+                },
+                "province": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.HostPlacesResult": {
+            "type": "object",
+            "properties": {
+                "database": {
+                    "description": "Database is false when the server has no location database, and so\nknows no places.",
+                    "type": "boolean"
+                },
+                "no_address": {
+                    "description": "NoAddress counts the hosts without a public address, Unknown those\nwhose address the database does not place.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostCount"
+                        }
+                    ]
+                },
+                "places": {
+                    "description": "Places have the most hosts first.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostPlace"
+                    }
+                },
+                "unknown": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostCount"
                 }
             }
         },
