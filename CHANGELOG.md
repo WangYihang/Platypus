@@ -410,6 +410,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (inventory) A masked policy also masks secrets in PowerShell commands, and
+  in `--env NAME=value`.
 - (inventory) Letters beyond ASCII in zsh history were damaged. Stored
   commands are corrected at the next collection, with
   `sys-command-history-linux` 1.1.1 (#462).

@@ -81,11 +81,30 @@ var secretDetectors = []*regexp.Regexp{
 	regexp.MustCompile(`(?P<keep>[A-Za-z][A-Za-z0-9+.-]*://[^/\s:@]+:)[^/\s@]+@`),
 }
 
-// assignment finds NAME=value and --flag=value / --flag value pairs in
-// a command line, so a name pattern can mask the value. What follows a
-// space is no value if it is a flag itself.
-var assignment = regexp.MustCompile(`(?:\b([A-Za-z_][A-Za-z0-9_]*)=|--([A-Za-z][A-Za-z0-9_-]*)=)("[^"]*"|'[^']*'|[^\s;&|]+)` +
-	`|--([A-Za-z][A-Za-z0-9_-]*) ("[^"]*"|'[^']*'|[^\s;&|"'-][^\s;&|]*)`)
+// quoted is the start of a value that may have spaces: in quotes, or in
+// parentheses as PowerShell has it. argValue is a value in a command line,
+// up to the next space.
+const (
+	quoted   = `(?:"[^"]*"|'[^']*'|\([^)]*\))[^\s;&|]*`
+	argValue = `(` + quoted + `|[^\s;&|]+)`
+)
+
+// assignment finds a name with its value in a command line, so a name
+// pattern can mask the value, which every form has at its end. The groups
+// are a variable and its value, or a flag and its value.
+var assignment = regexp.MustCompile(strings.Join([]string{
+	// $NAME = value and $env:NAME = value of PowerShell.
+	`\$\{?(?:[A-Za-z]+:)?([A-Za-z_][A-Za-z0-9_]*)\}?[ \t]*\+?=+[ \t]*` + argValue,
+	`(?i:SetEnvironmentVariable)\(\s*["']?([A-Za-z_][A-Za-z0-9_]*)["']?\s*,\s*("[^"]*"|'[^']*'|[^\s;&|,)]+)`,
+	`\b([A-Za-z_][A-Za-z0-9_]*)=` + argValue,
+	`--([A-Za-z][A-Za-z0-9_-]*)=` + argValue,
+	// What follows a space is no value if it is a flag itself. One dash
+	// starts a flag only at the start of a word: Get-Token is a command.
+	`(?:--|(?:^|[\s;&|({])-)([A-Za-z][A-Za-z0-9_-]*)(?:[ \t]+|:[ \t]*)(` + quoted + `|[^\s;&|"'-][^\s;&|]*)`,
+}, "|"))
+
+// firstFlag is where the groups of the forms with a flag start.
+const firstFlag = 2 + 3*4
 
 // flagArgument is an argument that is a flag, with its value or without.
 var flagArgument = regexp.MustCompile(`^--?([A-Za-z][A-Za-z0-9_-]*)(=[\s\S]+)?$`)
@@ -201,15 +220,30 @@ func (r *Redactor) Command(cmd string) string {
 	if !r.policy {
 		return cmd
 	}
-	out := assignment.ReplaceAllStringFunc(cmd, func(m string) string {
-		sub := assignment.FindStringSubmatch(m)
-		if !r.nameMatches(sub[1]) && !r.flagMatches(sub[2]+sub[4]) {
-			return m
+	var out strings.Builder
+	for {
+		m := assignment.FindStringSubmatchIndex(cmd)
+		if m == nil {
+			break
 		}
-		r.masked++
-		return m[:len(m)-len(sub[3]+sub[5])] + Mask
-	})
-	return r.detect(out)
+		// Only the groups of one form are set: a name and its value.
+		g := 2
+		for m[g] < 0 {
+			g += 4
+		}
+		name, next := cmd[m[g]:m[g+1]], m[g+1]
+		if r.nameMatches(name) || g >= firstFlag && r.flagMatches(name) {
+			r.masked++
+			out.WriteString(cmd[:m[g+2]] + Mask)
+			next = m[g+3]
+		} else {
+			// Its value may have a name of its own: -e DB_PASSWORD=x.
+			out.WriteString(cmd[:next])
+		}
+		cmd = cmd[next:]
+	}
+	out.WriteString(cmd)
+	return r.detect(out.String())
 }
 
 // Cmdline masks a process command line, argument by argument, as Command
