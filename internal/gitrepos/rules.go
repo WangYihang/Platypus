@@ -15,7 +15,7 @@ const Category = "git_repositories"
 
 // Flags that are worked out here.
 const (
-	credentialInConfig = "credential_in_config"
+	credentialInConfig = "credential_in_config" //nolint:gosec // G101: a name of a flag
 	inWebRoot          = "in_web_root"
 )
 

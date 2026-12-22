@@ -22,7 +22,7 @@ var Traits = []string{"shallow", "submodules", "hooks", "runs_programs"}
 
 // Signs of the collector that a rule judges.
 const (
-	signCredentialHeader = "credential_header"
+	signCredentialHeader = "credential_header" //nolint:gosec // G101: a name of a flag
 	signWritable         = "writable_by_others"
 )
 
