@@ -196,6 +196,23 @@ func toInstallListItem(t *storage.InstallDownloadToken, now time.Time) installLi
 // Issue handles POST /projects/:pid/install-artifacts. Returns the
 // plaintext download token + a pasteable curl command. Both exist only
 // in this response; a follow-up GET returns the redacted list item.
+//
+// @Summary     Create an install link
+// @Description Answers commands to paste on a host: they download the agent, install it
+// @Description and enroll it. The link is shown only this once. Needs hosts:enroll.
+// @ID          issue_install_artifact
+// @Tags        enrollment
+// @Accept      json
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       body body issueInstallRequest true "Where the agents connect, and limits"
+// @Success     201 {object} issueInstallResponse
+// @Failure     400 {object} errorJSON "invalid body, or a server_endpoint this server does not answer agents on"
+// @Failure     403 {object} deniedJSON "missing hosts:enroll"
+// @Failure     404 {object} errorJSON "no such project"
+// @Failure     503 {object} errorJSON "not configured"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/install-artifacts [post]
 func (h *InstallTokensHandler) Issue(c *gin.Context) {
 	caller := restCaller(c)
 	var req issueInstallRequest
@@ -323,6 +340,22 @@ func (h *InstallTokensHandler) renderBundleCommands(
 // ?include_inactive=true to also show revoked rows. Paged (#518),
 // newest first: ?limit= (default 50, at most 200) and ?cursor=
 // (next_cursor of the previous page).
+//
+// @Summary     List install links
+// @Description Newest first, without the links themselves. Needs hosts:enroll.
+// @ID          list_install_artifacts
+// @Tags        enrollment
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       include_inactive query bool false "Also revoked ones"
+// @Param       limit query int false "Page size (default 50, max 200)"
+// @Param       cursor query string false "next_cursor of the previous page"
+// @Success     200 {object} object{install_artifacts=[]installListItem,next_cursor=string}
+// @Failure     400 {object} errorJSON "invalid limit or cursor"
+// @Failure     403 {object} deniedJSON "missing hosts:enroll"
+// @Failure     404 {object} errorJSON "no such project"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/install-artifacts [get]
 func (h *InstallTokensHandler) List(c *gin.Context) {
 	res, err := h.ops.ListInstallArtifacts.Do(c.Request.Context(), restCaller(c), &operations.ListIssuedRequest{
 		Project: c.Param("pid"), IncludeInactive: c.Query("include_inactive") == "true", ListPage: listPage(c),
@@ -341,6 +374,19 @@ func (h *InstallTokensHandler) List(c *gin.Context) {
 
 // Get handles GET /projects/:pid/install-artifacts/:did, with the
 // link's download history. Another project's link is "not found".
+//
+// @Summary     Get an install link and its downloads
+// @Description Needs hosts:enroll.
+// @ID          get_install_artifact
+// @Tags        enrollment
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       did path string true "Download ID of the link"
+// @Success     200 {object} object{install_artifact=installListItem,events=[]installDownloadEvent}
+// @Failure     403 {object} deniedJSON "missing hosts:enroll"
+// @Failure     404 {object} errorJSON "no such project or link"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/install-artifacts/{did} [get]
 func (h *InstallTokensHandler) Get(c *gin.Context) {
 	res, err := h.ops.GetInstallArtifact.Do(c.Request.Context(), restCaller(c), &operations.InstallArtifactRequest{
 		Project: c.Param("pid"), DownloadID: c.Param("did"),
@@ -360,6 +406,20 @@ func (h *InstallTokensHandler) Get(c *gin.Context) {
 }
 
 // Revoke handles DELETE /projects/:pid/install-artifacts/:did. Idempotent.
+//
+// @Summary     Revoke an install link
+// @Description Revoking it again changes nothing. Needs hosts:enroll.
+// @ID          revoke_install_artifact
+// @Tags        enrollment
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       did path string true "Download ID of the link"
+// @Param       reason query string false "Why, for the activity log"
+// @Success     204
+// @Failure     403 {object} deniedJSON "missing hosts:enroll"
+// @Failure     404 {object} errorJSON "no such project or link"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/install-artifacts/{did} [delete]
 func (h *InstallTokensHandler) Revoke(c *gin.Context) {
 	_, err := h.ops.RevokeInstallArtifact.Do(c.Request.Context(), restCaller(c), &operations.InstallArtifactRequest{
 		Project: c.Param("pid"), DownloadID: c.Param("did"), Reason: c.Query("reason"),

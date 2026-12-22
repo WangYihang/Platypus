@@ -76,6 +76,23 @@ func toProjectSecretItem(s storage.ProjectSecretRedacted) projectSecretItem {
 
 // Create handles POST /projects/:pid/secrets. Body carries plaintext;
 // response carries the redacted shape only.
+//
+// @Summary     Save a secret
+// @Description For the configuration of plugins. No route answers the value again. Needs
+// @Description projects:secrets.
+// @ID          create_project_secret
+// @Tags        secrets
+// @Accept      json
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       body body createProjectSecretRequest true "Name and value"
+// @Success     201 {object} projectSecretItem
+// @Failure     400 {object} errorJSON "invalid body, no name or no value"
+// @Failure     403 {object} deniedJSON "missing projects:secrets"
+// @Failure     404 {object} errorJSON "no such project"
+// @Failure     409 {object} errorJSON "an active secret has the name; revoke it first"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/secrets [post]
 func (h *ProjectSecretsHandler) Create(c *gin.Context) {
 	var req createProjectSecretRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -99,6 +116,19 @@ func (h *ProjectSecretsHandler) Create(c *gin.Context) {
 // List handles GET /projects/:pid/secrets. Returns redacted rows
 // newest-first, including revoked ones so the UI can render a
 // rotation history.
+//
+// @Summary     List secrets
+// @Description Newest first and with revoked ones, without the values. Needs
+// @Description projects:secrets.
+// @ID          list_project_secrets
+// @Tags        secrets
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Success     200 {object} object{secrets=[]projectSecretItem}
+// @Failure     403 {object} deniedJSON "missing projects:secrets"
+// @Failure     404 {object} errorJSON "no such project"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/secrets [get]
 func (h *ProjectSecretsHandler) List(c *gin.Context) {
 	res, err := h.ops.ListSecrets.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: c.Param("pid")})
 	if err != nil {
@@ -116,6 +146,20 @@ func (h *ProjectSecretsHandler) List(c *gin.Context) {
 // revoking an already-revoked secret returns 204 so operator scripts
 // that retry don't blow up. A secret that does not exist or is in
 // another project is a 404.
+//
+// @Summary     Revoke a secret
+// @Description Revoking it again changes nothing. Needs projects:secrets.
+// @ID          revoke_project_secret
+// @Tags        secrets
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       sid path string true "Secret ID"
+// @Param       reason query string false "Why, for the activity log"
+// @Success     204
+// @Failure     403 {object} deniedJSON "missing projects:secrets"
+// @Failure     404 {object} errorJSON "no such project or secret"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/secrets/{sid} [delete]
 func (h *ProjectSecretsHandler) Delete(c *gin.Context) {
 	_, err := h.ops.RevokeSecret.Do(c.Request.Context(), restCaller(c), &operations.RevokeSecretRequest{
 		Project: c.Param("pid"), SecretID: c.Param("sid"), Reason: c.Query("reason"),

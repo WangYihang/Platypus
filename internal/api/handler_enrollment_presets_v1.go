@@ -120,6 +120,22 @@ func writePresets(c *gin.Context, res *operations.Presets, err error) {
 }
 
 // Create handles POST /projects/:pid/enrollment-presets.
+//
+// @Summary     Create an enrollment preset
+// @Description Saved choices for the install links of the web UI. Needs hosts:enroll.
+// @ID          create_enrollment_preset
+// @Tags        enrollment
+// @Accept      json
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       body body upsertEnrollmentPresetRequest true "The preset"
+// @Success     201 {object} enrollmentPresetItem
+// @Failure     400 {object} errorJSON "invalid body or no name"
+// @Failure     403 {object} deniedJSON "missing hosts:enroll"
+// @Failure     404 {object} errorJSON "no such project"
+// @Failure     409 {object} errorJSON "the name is taken"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/enrollment-presets [post]
 func (h *EnrollmentPresetsHandler) Create(c *gin.Context) {
 	caller := restCaller(c)
 	pid := c.Param("pid")
@@ -134,6 +150,18 @@ func (h *EnrollmentPresetsHandler) Create(c *gin.Context) {
 }
 
 // List handles GET /projects/:pid/enrollment-presets.
+//
+// @Summary     List enrollment presets
+// @Description Needs hosts:enroll.
+// @ID          list_enrollment_presets
+// @Tags        enrollment
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Success     200 {object} object{presets=[]enrollmentPresetItem}
+// @Failure     403 {object} deniedJSON "missing hosts:enroll"
+// @Failure     404 {object} errorJSON "no such project"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/enrollment-presets [get]
 func (h *EnrollmentPresetsHandler) List(c *gin.Context) {
 	res, err := h.ops.ListPresets.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: c.Param("pid")})
 	writePresets(c, res, err)
@@ -141,6 +169,19 @@ func (h *EnrollmentPresetsHandler) List(c *gin.Context) {
 
 // Get handles GET /projects/:pid/enrollment-presets/:rid. Another
 // project's preset is "not found".
+//
+// @Summary     Get an enrollment preset
+// @Description Needs hosts:enroll.
+// @ID          get_enrollment_preset
+// @Tags        enrollment
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       rid path string true "Preset ID"
+// @Success     200 {object} enrollmentPresetItem
+// @Failure     403 {object} deniedJSON "missing hosts:enroll"
+// @Failure     404 {object} errorJSON "no such project or preset"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/enrollment-presets/{rid} [get]
 func (h *EnrollmentPresetsHandler) Get(c *gin.Context) {
 	p, err := h.ops.GetPreset.Do(c.Request.Context(), restCaller(c), &operations.PresetRequest{Project: c.Param("pid"), PresetID: c.Param("rid")})
 	writePreset(c, http.StatusOK, p, err)
@@ -148,6 +189,23 @@ func (h *EnrollmentPresetsHandler) Get(c *gin.Context) {
 
 // Update handles PUT /projects/:pid/enrollment-presets/:rid. Full-PUT
 // semantics: every mutable field on the body replaces what's stored.
+//
+// @Summary     Replace an enrollment preset
+// @Description A field that is not in the body is cleared. Needs hosts:enroll.
+// @ID          update_enrollment_preset
+// @Tags        enrollment
+// @Accept      json
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       rid path string true "Preset ID"
+// @Param       body body upsertEnrollmentPresetRequest true "The preset"
+// @Success     200 {object} enrollmentPresetItem
+// @Failure     400 {object} errorJSON "invalid body or no name"
+// @Failure     403 {object} deniedJSON "missing hosts:enroll"
+// @Failure     404 {object} errorJSON "no such project or preset"
+// @Failure     409 {object} errorJSON "the name is taken"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/enrollment-presets/{rid} [put]
 func (h *EnrollmentPresetsHandler) Update(c *gin.Context) {
 	caller := restCaller(c)
 	req := &operations.UpdatePresetRequest{Project: c.Param("pid"), PresetID: c.Param("rid")}
@@ -162,6 +220,19 @@ func (h *EnrollmentPresetsHandler) Update(c *gin.Context) {
 }
 
 // Delete handles DELETE /projects/:pid/enrollment-presets/:rid.
+//
+// @Summary     Delete an enrollment preset
+// @Description Needs hosts:enroll.
+// @ID          delete_enrollment_preset
+// @Tags        enrollment
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       rid path string true "Preset ID"
+// @Success     204
+// @Failure     403 {object} deniedJSON "missing hosts:enroll"
+// @Failure     404 {object} errorJSON "no such project or preset"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/enrollment-presets/{rid} [delete]
 func (h *EnrollmentPresetsHandler) Delete(c *gin.Context) {
 	_, err := h.ops.DeletePreset.Do(c.Request.Context(), restCaller(c), &operations.PresetRequest{Project: c.Param("pid"), PresetID: c.Param("rid")})
 	writeDone(c, err)
@@ -170,6 +241,18 @@ func (h *EnrollmentPresetsHandler) Delete(c *gin.Context) {
 // Seed handles POST /projects/:pid/enrollment-presets/seed. Idempotent:
 // inserts the system-default presets that don't already exist (filtered
 // against the live install manifest) and returns the resulting list.
+//
+// @Summary     Add the default enrollment presets
+// @Description Adds those that are missing and answers all presets. Needs hosts:enroll.
+// @ID          seed_enrollment_presets
+// @Tags        enrollment
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Success     200 {object} object{presets=[]enrollmentPresetItem}
+// @Failure     403 {object} deniedJSON "missing hosts:enroll"
+// @Failure     404 {object} errorJSON "no such project"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/enrollment-presets/seed [post]
 func (h *EnrollmentPresetsHandler) Seed(c *gin.Context) {
 	res, err := h.ops.SeedPresets.Do(c.Request.Context(), restCaller(c), &operations.SeedPresetsRequest{
 		Project: c.Param("pid"), Platforms: livePlatforms,

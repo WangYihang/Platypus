@@ -79,6 +79,23 @@ func toEnrollmentListItem(p *storage.EnrollmentToken, now time.Time) enrollmentT
 // Issue handles POST /projects/:pid/pat-tokens. Returns the plaintext
 // enrollment token exactly once. The body is optional: bad JSON falls
 // back to the defaults.
+//
+// @Summary     Create an enrollment token
+// @Description An agent enrolls in the project with it. The token is in the answer and is
+// @Description shown only this once. ttl_seconds and max_uses of 0 mean the defaults of
+// @Description the server; a body that is not valid counts as none. Needs hosts:enroll.
+// @ID          issue_enrollment_token
+// @Tags        enrollment
+// @Accept      json
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       body body operations.IssueEnrollmentTokenRequest false "What the token allows"
+// @Success     201 {object} issueEnrollmentTokenResponse
+// @Failure     403 {object} deniedJSON "missing hosts:enroll"
+// @Failure     404 {object} errorJSON "no such project"
+// @Failure     503 {object} errorJSON "not configured"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/pat-tokens [post]
 func (h *EnrollmentTokensHandler) Issue(c *gin.Context) {
 	var req operations.IssueEnrollmentTokenRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -104,6 +121,22 @@ func (h *EnrollmentTokensHandler) Issue(c *gin.Context) {
 // Query: ?include_inactive=true to include revoked / consumed / expired.
 // Paged (#518), newest first: ?limit= (default 50, at most 200) and
 // ?cursor= (next_cursor of the previous page).
+//
+// @Summary     List enrollment tokens
+// @Description Newest first, without the tokens themselves. Needs hosts:enroll.
+// @ID          list_enrollment_tokens
+// @Tags        enrollment
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       include_inactive query bool false "Also revoked, used up and expired ones"
+// @Param       limit query int false "Page size (default 50, max 200)"
+// @Param       cursor query string false "next_cursor of the previous page"
+// @Success     200 {object} object{tokens=[]enrollmentTokenListItem,next_cursor=string}
+// @Failure     400 {object} errorJSON "invalid limit or cursor"
+// @Failure     403 {object} deniedJSON "missing hosts:enroll"
+// @Failure     404 {object} errorJSON "no such project"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/pat-tokens [get]
 func (h *EnrollmentTokensHandler) List(c *gin.Context) {
 	res, err := h.ops.ListEnrollmentTokens.Do(c.Request.Context(), restCaller(c), &operations.ListIssuedRequest{
 		Project: c.Param("pid"), IncludeInactive: c.Query("include_inactive") == "true", ListPage: listPage(c),
@@ -122,6 +155,19 @@ func (h *EnrollmentTokensHandler) List(c *gin.Context) {
 
 // Get handles GET /projects/:pid/pat-tokens/:tid, with the token's
 // redemption history.
+//
+// @Summary     Get an enrollment token and its use
+// @Description events are the attempts to enroll with it. Needs hosts:enroll.
+// @ID          get_enrollment_token
+// @Tags        enrollment
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       tid path string true "Token ID"
+// @Success     200 {object} object{token=enrollmentTokenListItem,events=[]activityItem}
+// @Failure     403 {object} deniedJSON "missing hosts:enroll"
+// @Failure     404 {object} errorJSON "no such project or token"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/pat-tokens/{tid} [get]
 func (h *EnrollmentTokensHandler) Get(c *gin.Context) {
 	res, err := h.ops.GetEnrollmentToken.Do(c.Request.Context(), restCaller(c), &operations.EnrollmentTokenRequest{
 		Project: c.Param("pid"), TokenID: c.Param("tid"),
@@ -139,6 +185,20 @@ func (h *EnrollmentTokensHandler) Get(c *gin.Context) {
 // Revoke handles DELETE /projects/:pid/pat-tokens/:tid. Idempotent:
 // revoking an already-revoked token is a 204; an unknown one (or
 // another project's) is a bare 404.
+//
+// @Summary     Revoke an enrollment token
+// @Description Revoking it again changes nothing. Needs hosts:enroll.
+// @ID          revoke_enrollment_token
+// @Tags        enrollment
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       tid path string true "Token ID"
+// @Param       reason query string false "Why, for the activity log"
+// @Success     204
+// @Failure     403 {object} deniedJSON "missing hosts:enroll"
+// @Failure     404 {object} errorJSON "no such project or token"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/pat-tokens/{tid} [delete]
 func (h *EnrollmentTokensHandler) Revoke(c *gin.Context) {
 	_, err := h.ops.RevokeEnrollmentToken.Do(c.Request.Context(), restCaller(c), &operations.EnrollmentTokenRequest{
 		Project: c.Param("pid"), TokenID: c.Param("tid"), Reason: c.Query("reason"),
