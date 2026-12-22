@@ -765,7 +765,8 @@ is not counted as a failure.
 A server runs at most 8 collections on connect at once; the others wait
 for their turn. When many hosts come back together, as after a restart,
 this takes a while: two to four minutes for 1,000 hosts in our
-[measurements](performance.md).
+[measurements](performance.md). A host that does not answer holds up the
+others for 5 seconds at most each time it is asked.
 
 A policy can turn automatic collection (on connect and scheduled) off
 per kind, with the `collect` map in the policy body, keyed by kind:

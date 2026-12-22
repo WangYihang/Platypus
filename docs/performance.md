@@ -13,6 +13,7 @@ has begun (#561, #562).
 ```sh
 scripts/task perf -- sqlite 1000     # or postgres 1000, or agent
 scripts/task perf -- -compare build/perf/results/<run>/result.json sqlite 1000
+scripts/task perf -- -hang 20 sqlite 1000   # 20 of them answer nothing
 ```
 
 Linux only; PostgreSQL and the agent need Docker. The first run for a size
@@ -137,7 +138,8 @@ runs above; the tables still show the numbers from before.
    never asked, it waits for its usual turn, an hour or a day. *Fixed*: 8 at
    a time. Of all collections after a restart, 100% were stored on
    PostgreSQL in 190 s (67.5% before), and all but one of 6,000 on SQLite in
-   127 s (53.6% before).
+   127 s (53.6% before). Hosts that are connected but answer nothing do not
+   slow this down: with 200 such hosts, the other 800 took 135 s on SQLite.
 3. **SQLite's log (WAL) grows without a limit while many hosts write.** With
    1,000 new hosts, 8 at a time and nothing else on the disk, it reached
    7.7 GB in 5 minutes, beside a database of 1.9 GB. The file stays that
