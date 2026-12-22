@@ -51,8 +51,10 @@ function cell(t, { os, needs = [], limits = [], keys }) {
 }
 
 // Plugins that are written but not among the signed bundles of the server.
-const embedded = new Set(systemPlugins().map((p) => short(p.id)));
+const embedded = new Map(systemPlugins().map((p) => [short(p.id), p.version]));
 const unsigned = sourcePlugins().filter((p) => !embedded.has(p.name));
+// The texts describe the source; a server may still ship an older version.
+const newer = new Map(sourcePlugins().filter((p) => embedded.has(p.name) && p.version !== embedded.get(p.name)).map((p) => [p.name, p.version]));
 
 // A server puts every plugin on the hosts it is meant for, but the optional ones.
 const limitsOf = ({ os, platforms }) => [...(platforms.limits ?? []), ...(platforms.optional ? [{ on: os, text: "Not installed by default. Add it in the host's Plugins view." }] : [])];
@@ -72,6 +74,7 @@ function build() {
         }));
         return {
             ...f, group, cells, plugins: mine,
+            unsigned: mine.filter((p) => newer.has(short(p.id))).map((p) => `${short(p.id)} ${newer.get(short(p.id))}`),
             sources: f.reads ? [{ needs: f.needs, reads: f.reads }] : mine.map((p) => ({ os: p.os, reads: p.platforms.reads, needs: p.platforms.needs })),
         };
     };

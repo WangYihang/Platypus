@@ -10222,6 +10222,220 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/projects/{pid}/hosts/{hid}/developer-tools": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "What the last collection of the host's language runtimes and developer tools\ncovers: the number of versions by tool, the users they belong to, and what could\nnot be read. No tool was started; versions come from files. There are no findings.\nincomplete and incomplete_reasons say what the collection did not cover.\nNeeds inventory:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Host developer tools",
+                "operationId": "get_host_developer_tools",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostAudit"
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/developer-tools/items": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "One page of the versions of runtimes and tools, those of the system first: where\neach is, what installed it, whose home it is in, and whether its plain name leads\nto it. version is empty when no file says it. Needs inventory:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Versions of developer tools on a host",
+                "operationId": "list_host_developer_tools",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "Name of a tool: python | node | go | rust | java | dotnet | ruby | php | perl | git | docker | podman | kubectl | helm | terraform | gcc | clang | make | cmake | ninja; may be repeated",
+                        "name": "type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Exact name of the user whose home it is in",
+                        "name": "user",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Substring of the path, tool, version or user",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Versions per page (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditItems-devtools_Tool"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid filter, limit or cursor",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/developer-tools/refresh": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Runs the collector on the host, stores the result and answers with the number\nof versions and what could not be read. Rate limited. Needs inventory:refresh.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Look for the host's developer tools now",
+                "operationId": "refresh_host_developer_tools",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditRefreshed"
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:refresh",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "collector missing, or collection disabled by policy",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/hosts/{hid}/env": {
             "get": {
                 "security": [
@@ -10389,6 +10603,232 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/git-repositories": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "What the last collection of the host's Git repositories covers: their number by\ntype, the findings about credentials and permissions, and what could not be\nlooked at. Git was not run. incomplete and incomplete_reasons say what the\ncollection did not cover. Needs inventory:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Host Git repositories",
+                "operationId": "get_host_git_repositories",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostAudit"
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/git-repositories/items": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "One page of the repositories in homes, /srv, /opt and /var/www: path, owner,\nbranch, commit, upstream, remotes, and when HEAD last moved. Addresses of remotes\ncome without user name, password and query. Whether files are changed and who made\nthe last commit is not known. Needs inventory:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Git repositories on a host",
+                "operationId": "list_host_git_repositories",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "normal | bare | worktree; may be repeated",
+                        "name": "type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Exact name of the user whose home it is in",
+                        "name": "user",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only repositories with this flag, e.g. credential_in_config",
+                        "name": "flag",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Only repositories with any flag",
+                        "name": "flagged",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Substring of the path, branch, address of a remote, or user",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Repositories per page (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditItems-gitrepos_Repository"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid filter, limit or cursor",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/git-repositories/refresh": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Runs the collector on the host, stores the result and answers with the number\nof repositories, the number of findings by severity and what could not be looked\nat. Rate limited. Needs inventory:refresh.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Look for the host's Git repositories now",
+                "operationId": "refresh_host_git_repositories",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditRefreshed"
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:refresh",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "collector missing, or collection disabled by policy",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -18017,6 +18457,41 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_devtools.Tool": {
+            "type": "object",
+            "properties": {
+                "arch": {
+                    "type": "string"
+                },
+                "default": {
+                    "description": "Default: the plain name of the tool leads here, unless a shell\nchanges PATH.",
+                    "type": "boolean"
+                },
+                "package": {
+                    "description": "Package and PackageVersion are set for the source package.",
+                    "type": "string"
+                },
+                "package_version": {
+                    "type": "string"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "tool": {
+                    "type": "string"
+                },
+                "user": {
+                    "type": "string"
+                },
+                "version": {
+                    "description": "Version is empty when no file says it.",
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_geoplace.Precision": {
             "type": "string",
             "enum": [
@@ -18029,6 +18504,91 @@ const docTemplate = `{
                 "Province",
                 "Country"
             ]
+        },
+        "github_com_WangYihang_Platypus_internal_gitrepos.Remote": {
+            "type": "object",
+            "properties": {
+                "credential": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_gitrepos.Repository": {
+            "type": "object",
+            "properties": {
+                "branch": {
+                    "type": "string"
+                },
+                "changed_unix": {
+                    "description": "ChangedUnix is when HEAD last moved.",
+                    "type": "integer"
+                },
+                "commit": {
+                    "type": "string"
+                },
+                "fetched_unix": {
+                    "type": "integer"
+                },
+                "flags": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.AuditFlag"
+                    }
+                },
+                "in_sync": {
+                    "description": "InSync is missing when it is not known.",
+                    "type": "boolean"
+                },
+                "main": {
+                    "type": "string"
+                },
+                "mode": {
+                    "type": "integer"
+                },
+                "owner": {
+                    "description": "Owner is the account that owns it, empty when there is none.",
+                    "type": "string"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "remotes": {
+                    "description": "Remotes are at most 20.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_gitrepos.Remote"
+                    }
+                },
+                "state": {
+                    "type": "string"
+                },
+                "traits": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "type": {
+                    "type": "string"
+                },
+                "uid": {
+                    "description": "UID is missing when the agent does not report owners.",
+                    "type": "integer"
+                },
+                "upstream": {
+                    "description": "Upstream is what the branch follows, such as origin/main.",
+                    "type": "string"
+                },
+                "user": {
+                    "type": "string"
+                }
+            }
         },
         "github_com_WangYihang_Platypus_internal_hardware.Boot": {
             "type": "object",
@@ -19410,6 +19970,116 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_credentialfiles.File"
+                    }
+                },
+                "masked_values": {
+                    "type": "integer"
+                },
+                "next_cursor": {
+                    "type": "string"
+                },
+                "redaction": {
+                    "description": "As in ValueRedaction, for a kind whose items have private values. An\nembedded one would be required in the schema of the MCP tools.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction"
+                        }
+                    ]
+                },
+                "total": {
+                    "description": "Total matches the filter, over all pages.",
+                    "type": "integer"
+                },
+                "values_hidden_by_mcp": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.AuditItems-devtools_Tool": {
+            "type": "object",
+            "properties": {
+                "collected": {
+                    "description": "Collected: something is stored. False before the first\ncollection; the rest is then empty.",
+                    "type": "boolean"
+                },
+                "collected_at_unix": {
+                    "type": "integer"
+                },
+                "cut": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "incomplete": {
+                    "description": "Incomplete: the collection does not cover everything on the host;\nIncompleteReasons says what is missing.",
+                    "type": "boolean"
+                },
+                "incomplete_reasons": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_devtools.Tool"
+                    }
+                },
+                "masked_values": {
+                    "type": "integer"
+                },
+                "next_cursor": {
+                    "type": "string"
+                },
+                "redaction": {
+                    "description": "As in ValueRedaction, for a kind whose items have private values. An\nembedded one would be required in the schema of the MCP tools.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction"
+                        }
+                    ]
+                },
+                "total": {
+                    "description": "Total matches the filter, over all pages.",
+                    "type": "integer"
+                },
+                "values_hidden_by_mcp": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.AuditItems-gitrepos_Repository": {
+            "type": "object",
+            "properties": {
+                "collected": {
+                    "description": "Collected: something is stored. False before the first\ncollection; the rest is then empty.",
+                    "type": "boolean"
+                },
+                "collected_at_unix": {
+                    "type": "integer"
+                },
+                "cut": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "incomplete": {
+                    "description": "Incomplete: the collection does not cover everything on the host;\nIncompleteReasons says what is missing.",
+                    "type": "boolean"
+                },
+                "incomplete_reasons": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_gitrepos.Repository"
                     }
                 },
                 "masked_values": {
@@ -23912,7 +24582,7 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "collect": {
-                    "description": "Collect switches automatic (connect-time and scheduled)\ncollection per inventory kind (\"environment\", \"command_history\",\n\"ssh_audit\", \"auth_events\", \"autostart\", \"containers\",\n\"credential_files\", \"network_security\", \"hardware\") and of resource usage\n(\"metrics\", #553). An omitted kind is on for the first two (#461)\nand left as it is for the others, which older\nclients do not know.",
+                    "description": "Collect switches automatic (connect-time and scheduled)\ncollection per inventory kind (\"environment\", \"command_history\",\n\"ssh_audit\", \"auth_events\", \"autostart\", \"containers\",\n\"credential_files\", \"network_security\", \"hardware\", \"developer_tools\",\n\"git_repositories\") and of resource usage\n(\"metrics\", #553). An omitted kind is on for the first two (#461)\nand left as it is for the others, which older\nclients do not know.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "boolean"

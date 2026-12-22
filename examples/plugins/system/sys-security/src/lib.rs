@@ -3,7 +3,7 @@
 // agent-side host_security_scan + host_list_security_checks are no
 // longer in the path.
 //
-// v3 ships with six checks ported from internal/agent/security/:
+// The checks:
 //
 //   - kernel.version      parse /proc/sys/kernel/osrelease, compare
 //                         against the 5.10 LTS floor.
@@ -28,6 +28,7 @@
 //                         /sys/devices/system/cpu/vulnerabilities/,
 //                         flag any whose body does not start with
 //                         "Mitigation:" / "Not affected".
+//   - integrity.*         see integrity.rs.
 //
 // Capabilities: fs.read of /proc, /etc, /sys, /usr, /usr/local, /bin,
 // /sbin, /snap/bin, /opt.
@@ -36,6 +37,8 @@
 // native `cargo test` build sees everything they use as dead code.
 // The wasm build still reports real dead code.
 #![cfg_attr(not(target_arch = "wasm32"), allow(dead_code, unused_imports))]
+
+mod integrity;
 
 use extism_pdk::*;
 use serde::{Deserialize, Serialize};
@@ -245,6 +248,27 @@ const CHECKS: &[Check] = &[
         title: "Unexpected setuid/setgid binaries",
         description: "Lists /usr/bin, /usr/sbin, /usr/local/bin, /usr/local/sbin, /bin, /sbin, /opt and flags setuid/setgid binaries not on the allowlist of well-known distro helpers. Capped at 20,000 visited entries.",
         run: check_fs_suid_outliers,
+    },
+    Check {
+        id: "integrity.hidden_process",
+        category: "integrity",
+        title: "The process list is complete",
+        description: "Compares the processes of the control groups in /sys/fs/cgroup with the list of /proc that ps and top read. One that is left out of the list although it runs is reported. A kernel that hides a process in both places is not noticed.",
+        run: || integrity::run(integrity::hidden_process),
+    },
+    Check {
+        id: "integrity.hidden_module",
+        category: "integrity",
+        title: "The list of kernel modules is complete",
+        description: "Compares /proc/modules, which lsmod reads, with /sys/module. A module that is loaded according to only one of them is reported. One that hides from both is not noticed.",
+        run: || integrity::run(integrity::hidden_module),
+    },
+    Check {
+        id: "integrity.mount_over_process",
+        category: "integrity",
+        title: "No mount covers a process",
+        description: "Reads the mounts of the host and reports one on /proc/<pid> or below it: programs then see what is mounted there instead of the process.",
+        run: || integrity::run(integrity::mount_over_process),
     },
 ];
 
@@ -750,6 +774,35 @@ const SUID_ALLOWLIST: &[&str] = &[
     "doas",
 ];
 
+// SUID_PACKAGED is more programs that distributions install with such a
+// bit, and the modes they give them (seen on Debian, Ubuntu, Rocky Linux,
+// Fedora, openSUSE, Arch and Alpine). With another mode they are
+// reported. The package databases cannot say it: that of dpkg has no
+// modes.
+const SUID_PACKAGED: &[(&str, &[u32])] = &[
+    ("at", &[0o4755, 0o6755]),
+    ("dotlockfile", &[0o2755]),
+    ("ksu", &[0o4755]),
+    ("ksu.mit", &[0o4755]),
+    ("pam_extrausers_chkpwd", &[0o2755]),
+    ("postdrop", &[0o2555, 0o2755]),
+    ("postlog", &[0o2755]),
+    ("postqueue", &[0o2555, 0o2755]),
+    ("screen", &[0o2755]),
+    ("unix2_chkpwd", &[0o4755]),
+    ("userhelper", &[0o4711]),
+];
+
+// is_packaged: packages of a distribution install nothing in /usr/local
+// and /opt.
+fn is_packaged(path: &str, name: &str, mode: u32) -> bool {
+    !path.starts_with("/usr/local/")
+        && !path.starts_with("/opt/")
+        && SUID_PACKAGED
+            .iter()
+            .any(|(n, modes)| *n == name && modes.contains(&(mode & 0o7777)))
+}
+
 #[cfg(target_arch = "wasm32")]
 fn check_fs_suid_outliers() -> (Vec<SecurityFinding>, bool) {
     let mut findings = Vec::new();
@@ -809,7 +862,7 @@ fn suid_outlier_finding(path: &str, name: &str, mode: u32) -> Option<SecurityFin
     if !setuid && !setgid {
         return None;
     }
-    if SUID_ALLOWLIST.iter().any(|allowed| *allowed == name) {
+    if SUID_ALLOWLIST.iter().any(|allowed| *allowed == name) || is_packaged(path, name, mode) {
         return None;
     }
     let bit = if setuid { "setuid" } else { "setgid" };
@@ -1241,6 +1294,17 @@ PermitRootLogin no  # but this is fine
     fn suid_outlier_allowlisted_skipped() {
         assert!(suid_outlier_finding("/usr/bin/sudo", "sudo", 0o4755).is_none());
         assert!(suid_outlier_finding("/usr/bin/passwd", "passwd", 0o4755).is_none());
+    }
+
+    #[test]
+    fn suid_packaged_only_with_its_mode_and_place() {
+        let found = |path: &str, mode| suid_outlier_finding(path, path.rsplit('/').next().unwrap(), mode).is_some();
+        assert!(!found("/usr/bin/at", 0o6755));
+        assert!(!found("/usr/sbin/postdrop", 0o2555));
+        assert!(found("/usr/sbin/postdrop", 0o4755), "setuid instead of setgid");
+        assert!(found("/usr/bin/at", 0o4777), "everyone can write it");
+        assert!(found("/usr/local/bin/at", 0o4755));
+        assert!(found("/opt/x/at", 0o4755));
     }
 
     #[test]

@@ -519,7 +519,22 @@ func TestFileUploads_BrokenConnection(t *testing.T) {
 	code, a := e.call(0, http.MethodPut, partURL(st), bytes.NewReader(data[:testUploadPart]))
 	wantCode(t, "agent offline", code, a, http.StatusNotFound, "offline")
 	e.connect()
-	e.sendAll(st, data)
+	// The broken request may still be on its way, and takes the upload over
+	// when it reaches the agent. The page then sends the part again.
+	for range 2 {
+		code, a = e.call(0, http.MethodPut, partURL(st), bytes.NewReader(data[:testUploadPart]))
+		if code == http.StatusOK {
+			break
+		}
+		wantCode(t, "overtaken", code, a, http.StatusConflict, "upload_position")
+		if a.Upload == nil || a.Upload.Received != 0 {
+			t.Fatalf("overtaken: %+v", a.Upload)
+		}
+	}
+	if code != http.StatusOK {
+		t.Fatalf("overtaken twice by one request: %d %+v", code, a)
+	}
+	e.sendAll(a.UploadStatus, data)
 	e.finishDone(st.TransferID)
 	e.wantFile("f", data)
 	if rows := e.uploadRows(); len(rows) != 1 {
@@ -527,9 +542,42 @@ func TestFileUploads_BrokenConnection(t *testing.T) {
 	}
 }
 
+// The bytes of a part show while it is on its way, not only at its end:
+// on a slow line that is minutes.
+func TestFileUploads_ProgressInAPart(t *testing.T) {
+	e := newUploadEnv(t)
+	var most atomic.Int64
+	next := e.uploads[0].OnChange
+	e.uploads[0].OnChange = func(ft *storage.FileTransfer, u *storage.FileUpload) {
+		if u != nil && u.Received == 0 {
+			most.Store(max(most.Load(), ft.BytesTransferred))
+		}
+		next(ft, u)
+	}
+	data := uploadData(2 << 20)
+	st := e.mustStart("f", data)
+	pr, pw := io.Pipe()
+	go func() {
+		_, _ = pw.Write(data[:1<<20])
+		time.Sleep(700 * time.Millisecond)
+		_, _ = pw.Write(data[1<<20:])
+		_ = pw.Close()
+	}()
+	req, _ := http.NewRequest(http.MethodPut, e.servers[0].URL+e.URL(partURL(st)), pr)
+	req.Header.Set("Authorization", "Bearer "+e.Token)
+	req.ContentLength = int64(len(data))
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if n := most.Load(); resp.StatusCode != http.StatusOK || n < 1<<20 {
+		t.Fatalf("status %d, showed %d bytes", resp.StatusCode, n)
+	}
+}
+
 func TestFileUploads_SilentClient(t *testing.T) {
-	defer func(d time.Duration) { uploadIdle = d }(uploadIdle)
-	uploadIdle = 200 * time.Millisecond
+	setUploadIdle(t, 500*time.Millisecond)
 	e := newUploadEnv(t)
 	data := uploadData(1000)
 	st := e.mustStart("f", data)

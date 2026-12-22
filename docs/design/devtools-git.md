@@ -5,7 +5,7 @@ Two more Linux collectors in the shape of
 credential files of #478: a wasm plugin that pages bounded JSON
 over the `collector` crate, an inventory kind with a policy switch, rules in
 Go, a host view, one operation each behind REST and MCP. Only what differs is
-written here. The plugins come first; the server follows on its own.
+written here.
 
 | | Developer tools | Git repositories |
 |---|---|---|
@@ -123,7 +123,8 @@ reading. A test fails if the collector opens a file that is not in the table.
 `owner`, `uid`, `mode`, `branch`, `commit`, `upstream`, `in_sync` (absent when
 not known), `state`, `remotes` (`name`, `url`, `credential`; 20 at most),
 `flags` (`shallow`, `submodules`, `hooks`, `runs_programs`,
-`credential_header`, `writable_by_others`), `changed_unix`, `fetched_unix`. At most 500 repositories for each user.
+`credential_header`, `writable_by_others`; the server keeps the first four as
+`traits`, and as `flags` the rules that apply), `changed_unix`, `fetched_unix`. At most 500 repositories for each user.
 
 ### Rules (`git_repositories.<rule>`)
 

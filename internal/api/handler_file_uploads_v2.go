@@ -296,19 +296,26 @@ func (b *uploadBody) Read(p []byte) (int, error) {
 		b.mu.Unlock()
 		return 0, os.ErrDeadlineExceeded
 	}
-	_ = b.conn.SetReadDeadline(time.Now().Add(uploadIdle))
+	deadline := time.Now().Add(uploadIdle)
+	_ = b.conn.SetReadDeadline(deadline)
 	b.mu.Unlock()
 
 	n, err := b.r.Read(p)
 
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	if !b.stopped {
+		// HTTP/2 ends the body at the deadline even if nobody reads, as
+		// while the host is slow.
+		_ = b.conn.SetReadDeadline(time.Time{})
+	}
 	switch {
 	case errors.Is(err, io.EOF):
 		// The server now waits for the client to go away: a deadline
 		// would end that, and with it the request's context.
 		b.ended = true
-	case errors.Is(err, os.ErrDeadlineExceeded) && !b.stopped:
+	case errors.Is(err, os.ErrDeadlineExceeded) && !time.Now().Before(deadline):
+		// Even if stopped: the server cancels the request first.
 		err = operations.Errorf(apierror.CodeTimeout, "nothing was sent for %s", uploadIdle)
 	}
 	return n, err

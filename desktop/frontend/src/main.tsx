@@ -9,6 +9,7 @@ import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import "./style.css";
 import "./i18n";
 import { router } from "./routes";
+import UploadQuestions from "@/components/UploadQuestions";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { isForbidden } from "./lib/apiError";
@@ -47,6 +48,7 @@ root.render(
                 Toaster renders the sonner portal for toast.* calls. */}
             <TooltipProvider delayDuration={200}>
                 <RouterProvider router={router} />
+                <UploadQuestions />
                 {/* Sonner v2 measures `offset` from the viewport edge to
                     the toast container, but the rendered <li> picks up
                     additional internal padding/transforms that the

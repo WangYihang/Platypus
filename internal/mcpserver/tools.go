@@ -93,7 +93,7 @@ func tools(ops *operations.Service) []Tool {
 			fmt.Sprintf("Run a command on a host as the agent's user and return its exit code and output (each stream cut at %d bytes). No shell: to use pipes or globs run sh with args [\"-c\", \"...\"]. This changes the host and can destroy data; it is recorded in the activity log. The host must be online.", operations.MaxExecOutputBytes)+untrusted,
 			execSummary),
 			"--mcp-allow-exec", func(o Options) bool { return o.AllowExec }),
-	}, slices.Concat(inventoryTools(ops), pluginTools(ops), alertTools(ops), inspectionTools(ops))...)
+	}, slices.Concat(inventoryTools(ops), devtoolsGitTools(ops), pluginTools(ops), alertTools(ops), inspectionTools(ops))...)
 }
 
 // pluginTools are the read-only plugin tools (#475): what a host has
@@ -195,7 +195,7 @@ func inventoryTools(ops *operations.Service) []Tool {
 				return fmt.Sprintf("note of %d bytes, %d tags", len(r.Note.Note), len(r.Tags))
 			}),
 		toolFor(ops.GetInventoryStatus,
-			"Show whether a host's environment, command history, SSH audit, login events, autostart entries, containers, credential files and hardware are collected: per kind, automatic collection on or off, last attempt, last success, last error and next scheduled run, and any collector held back because the agent is too old or missing on the host.",
+			"Show whether a host's environment, command history, SSH audit, login events, autostart entries, containers, credential files, hardware, developer tools and Git repositories are collected: per kind, automatic collection on or off, last attempt, last success, last error and next scheduled run, and any collector held back because the agent is too old or missing on the host.",
 			func(_ *operations.InventoryStatusRequest, r *operations.InventoryStatusResult) string {
 				return fmt.Sprintf("inventory status of %s: policy %s, %d kinds", r.HostID, r.PolicyMode, len(r.Kinds))
 			}),
@@ -293,7 +293,7 @@ func inventoryTools(ops *operations.Service) []Tool {
 			}),
 			actionsGate, actionsEnabled),
 		toolFor(ops.GetHostAutostart,
-			"Show what the last collection of what starts by itself on a host covers: number of entries by kind (cron, at, systemd, init, shell startup files, ssh, desktop, and sudo rules), findings with severity, confidence and evidence, and the files and lines that could not be read. incomplete and incomplete_reasons say what is missing. Use list_host_autostart for the entries."+untrusted,
+			"Show what the last collection of what starts by itself on a host covers: number of entries by kind (cron, at, systemd, init, preloaded libraries, shell startup files, ssh, desktop, and sudo rules), findings with severity, confidence and evidence, and the files and lines that could not be read. incomplete and incomplete_reasons say what is missing. Use list_host_autostart for the entries."+untrusted,
 			func(_ *operations.HostAutostartRequest, r *operations.HostAutostart) string {
 				if !r.Collected {
 					return "no autostart inventory collected for " + r.HostID
