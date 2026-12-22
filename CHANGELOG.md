@@ -51,6 +51,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
     have names like all other answers: `client_ip`, not `ClientIP`. Those of
     a token are activity entries as in the activity list.
 
+- (server) A server opens at most 30 connections to PostgreSQL (#561); set
+  `--database-max-connections` to change it. Before, there was no limit, and
+  many hosts connecting at once could use up all that the database allows.
+
 - (ui) The host list is one table (#530); the card view and its
   preference are gone. It searches, filters (status, tags, OS, agent
   version, machine type) and sorts on the server, keeps all of that in
