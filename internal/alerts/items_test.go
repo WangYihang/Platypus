@@ -281,6 +281,15 @@ func TestItemKey(t *testing.T) {
 	if rows := w.changed(); len(rows) != 2 {
 		t.Errorf("%d rows", len(rows))
 	}
+	if _, err := w.db.ExecContext(t.Context(), `UPDATE alert_sources SET items = 'broken', items_encoding = ''`); err != nil {
+		t.Fatal(err)
+	}
+	w.autostart(hostaudit.Coverage{}, unit("c", 0o644))
+	w.wantChanged()
+	w.autostart(hostaudit.Coverage{}, unit("d", 0o644))
+	if rows := w.changed(); len(rows) != 2 {
+		t.Errorf("after a damaged baseline: %d rows", len(rows))
+	}
 	// Without a key nothing is recorded, and alerts go on.
 	w.e.ItemKey = nil
 	w.autostart(hostaudit.Coverage{})

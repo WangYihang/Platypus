@@ -106,15 +106,13 @@ func (k Key) Tag(contentHash string) string {
 }
 
 // Compare returns the baseline that c makes, and what changed since old.
-// There is no change without an old one that can be compared.
+// There is no change without an old one that can be compared: one that is
+// damaged is replaced, since failing would hold up the alerts of the source.
 func Compare(key Key, old storage.SourceItems, c *Collection, tag string) (state []byte, rows []storage.InventoryChange, err error) {
 	next := key.baseline(c)
 	// This version made the old one, with the same key.
-	if strings.HasPrefix(old.Tag, key.Tag("")) {
-		var was baseline
-		if err := json.Unmarshal(old.State, &was); err != nil {
-			return nil, nil, fmt.Errorf("changes: baseline: %w", err)
-		}
+	var was baseline
+	if strings.HasPrefix(old.Tag, key.Tag("")) && json.Unmarshal(old.State, &was) == nil {
 		rows = limit(diff(&was, next, c, old.At))
 	}
 	state, err = json.Marshal(next)
