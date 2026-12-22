@@ -14,7 +14,10 @@ API. AI agents have [MCP](mcp.md) instead.
 Every route is described in [swagger.yaml](swagger.yaml) (also
 [JSON](swagger.json)). A running server shows it at `/swagger/index.html`.
 
-For a generated client: each route has an `operationId`, such as `list_hosts`. It
+For Python there is a [client](../sdk/python/README.md) with paging, retries and
+errors by code.
+
+For a generated client in another language: each route has an `operationId`, such as `list_hosts`. It
 is the name of the operation, the same as that of its [MCP](mcp.md) tool if there
 is one, and is as [stable](#what-stays-stable) as the route.
 
