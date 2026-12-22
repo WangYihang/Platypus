@@ -217,6 +217,21 @@ type Principal struct {
 	Agent *Agent
 }
 
+// TokenScopeMode says where the scopes of a personal access token bind
+// (#441). Tokens issued since scopes bind on REST too are enforced;
+// older ones keep the behaviour they were issued with: scopes on MCP
+// only, the owner's access on REST. A token with no scopes recorded
+// keeps its owner's access everywhere.
+func TokenScopeMode(scopes []string, enforced bool) ScopeMode {
+	switch {
+	case len(scopes) == 0:
+		return ScopesNone
+	case !enforced:
+		return ScopesMCPOnly
+	}
+	return ScopesEverywhere
+}
+
 // BindScopes sets EnforceScopes for a call through REST (viaREST) or
 // another surface (MCP): a token's scopes bind unless its ScopeMode
 // exempts the surface. Not a token: nothing to bind.

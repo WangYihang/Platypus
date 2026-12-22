@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/resumable"
@@ -20,7 +21,7 @@ import (
 // disables the schedule. The refusal's audit row is the denied one the
 // operation writes.
 func (s *Service) ScheduledStart(ctx context.Context, sc *storage.ResumableJobSchedule, req resumable.StartRequest) (*storage.ResumableJob, error) {
-	caller, err := s.scheduleCaller(ctx, sc.CreatedBy)
+	caller, err := storedCaller(ctx, s.db, sc.CreatedBy, "", OriginSchedule)
 	if err != nil {
 		return nil, err
 	}
@@ -50,22 +51,38 @@ func denied(err error) bool {
 	return false
 }
 
-// scheduleCaller is the caller a schedule's creator would be: their
-// current global role, no token. A creator who no longer exists is a
-// principal without a role or membership, so authorization refuses it;
-// a schedule without a creator is unauthenticated.
-func (s *Service) scheduleCaller(ctx context.Context, userID string) (*Caller, error) {
-	c := &Caller{Principal: authz.Principal{UserID: userID}, Origin: OriginSchedule}
+// storedCaller is the caller the creator of stored work (a schedule, a
+// bulk task) would be if they called now: their current global role and,
+// when they used a personal access token, that token as it is now. A
+// creator who no longer exists is a principal without a role or
+// membership, so authorization refuses it; work without a creator is
+// unauthenticated; a token that is gone, revoked, expired or someone
+// else's is denied.
+func storedCaller(ctx context.Context, db *storage.DB, userID, tokenID string, origin Origin) (*Caller, error) {
+	c := &Caller{Principal: authz.Principal{UserID: userID}, Origin: origin}
 	if userID == "" {
 		return c, nil
 	}
-	u, err := s.db.Users().GetByID(ctx, userID)
+	u, err := db.Users().GetByID(ctx, userID)
 	switch {
 	case errors.Is(err, storage.ErrNotFound):
 		return c, nil
 	case err != nil:
-		return nil, fmt.Errorf("schedule creator lookup: %w", err)
+		return nil, fmt.Errorf("creator lookup: %w", err)
 	}
 	c.Username, c.Role = u.Username, u.Role
+	if tokenID == "" {
+		return c, nil
+	}
+	pat, err := db.AuthTokens().GetPAT(ctx, tokenID)
+	if err != nil && !errors.Is(err, storage.ErrNotFound) {
+		return nil, fmt.Errorf("creator token lookup: %w", err)
+	}
+	if err != nil || pat.Revoked || pat.UserID != userID || (!pat.ExpiresAt.IsZero() && !time.Now().Before(pat.ExpiresAt)) {
+		return nil, &authz.Denied{Kind: authz.ErrForbidden, Msg: "the access token is revoked or expired"}
+	}
+	c.Token, c.TokenID, c.Scopes = true, tokenID, pat.Scopes
+	c.ScopeMode = authz.TokenScopeMode(pat.Scopes, pat.ScopesEnforced)
+	c.BindScopes(origin == OriginREST)
 	return c, nil
 }

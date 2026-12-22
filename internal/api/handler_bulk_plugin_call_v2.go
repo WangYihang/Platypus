@@ -51,13 +51,19 @@ type BulkPluginCallResponse struct {
 // draws one token from the caller's RPC budget, after authorization
 // (single request → N agent calls, so the burst budget bites in bulk
 // too).
-func RegisterV2BulkRPCRoutes(engine *gin.Engine, svc *core.AgentLinkService, rbac *RBAC) {
-	ops := newRESTOperations(rbac, svc, nil)
+//
+// It returns the runner of the bulk tasks these routes create (#533).
+// The caller sets it up for its deployment and starts its Run before
+// serving requests.
+func RegisterV2BulkRPCRoutes(engine *gin.Engine, svc *core.AgentLinkService, rbac *RBAC) *operations.BulkTasks {
+	tasks := operations.NewBulkTasks(rbac.storage, svc)
+	ops := operations.New(operations.Deps{DB: rbac.storage, Links: svc, Limiter: rbac.RPCThrottle(), BulkTasks: tasks})
 	base := engine.Group("/api/v1/projects/:pid/agents/bulk")
 	base.Use(rbac.RequireAuth())
 	base.POST("/plugin_call", v2BulkPluginCall(ops))
 	base.POST("/exec", v2BulkExec(ops))
 	base.POST("/sys_info", v2BulkSysInfo(ops))
+	return tasks
 }
 
 // bulkTargets is the bulk request of a /projects/:pid/agents/bulk route.

@@ -106,6 +106,12 @@ func inList(vals []string) (string, []any) {
 // afterTimeID is the keyset predicate of a list ordered by (timeCol
 // DESC, idCol DESC) that resumes after cursor (no predicate for "").
 func afterTimeID(cursor, timeCol, idCol string) (string, []any, error) {
+	return afterKeyID(cursor, timeCol, idCol, keyTime)
+}
+
+// afterKeyID is afterTimeID for a column of any type; parse reads its
+// value from the cursor (keyInt for Unix milliseconds).
+func afterKeyID[K any](cursor, col, idCol string, parse func(string) (K, error)) (string, []any, error) {
 	if cursor == "" {
 		return "", nil, nil
 	}
@@ -113,14 +119,14 @@ func afterTimeID(cursor, timeCol, idCol string) (string, []any, error) {
 	if err != nil {
 		return "", nil, err
 	}
-	at, err := keyTime(key[0])
+	at, err := parse(key[0])
 	if err != nil {
 		return "", nil, err
 	}
-	// The leading timeCol <= ? is implied by the rest; it is a range
-	// the index on timeCol can seek to, where the OR alone makes the
+	// The leading col <= ? is implied by the rest; it is a range
+	// the index on col can seek to, where the OR alone makes the
 	// planner read the list from the top and filter (#518).
-	return timeCol + ` <= ? AND (` + timeCol + ` < ? OR (` + timeCol + ` = ? AND ` + idCol + ` < ?))`, []any{at, at, at, key[1]}, nil
+	return col + ` <= ? AND (` + col + ` < ? OR (` + col + ` = ? AND ` + idCol + ` < ?))`, []any{at, at, at, key[1]}, nil
 }
 
 // queryPage runs q, a SELECT ending in its ORDER BY, for one page of

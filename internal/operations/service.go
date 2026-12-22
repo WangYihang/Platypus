@@ -38,6 +38,9 @@ type Deps struct {
 	// Upgrades runs agent upgrades and keeps the batches. Nil builds
 	// one (without shared batches) for this Service.
 	Upgrades *AgentUpgrades
+	// BulkTasks runs stored bulk tasks. Nil builds one for this Service:
+	// its tasks run, but nothing resumes them after a restart.
+	BulkTasks *BulkTasks
 	// Marketplace is the plugin index cache. Nil disables the
 	// marketplace operations.
 	Marketplace MarketplaceIndex
@@ -112,6 +115,7 @@ type Service struct {
 	cancels TransferCanceler
 	jobs    HostJobCanceller
 	upg     *AgentUpgrades
+	bulk    *BulkTasks
 	market  MarketplaceIndex
 	// resumable and logs: see Deps.
 	resumable ResumableRunner
@@ -354,7 +358,7 @@ type Service struct {
 func New(d Deps) *Service {
 	s := &Service{
 		db: d.DB, links: d.Links, authz: authz.New(d.DB), limiter: d.Limiter,
-		cancels: d.Cancels, jobs: d.HostJobs, upg: d.Upgrades, market: d.Marketplace,
+		cancels: d.Cancels, jobs: d.HostJobs, upg: d.Upgrades, bulk: d.BulkTasks, market: d.Marketplace,
 		resumable: d.Resumable, logs: d.Logs, hooks: d.Hooks,
 		recordings: d.Recordings, presignTTL: d.PresignTTL,
 		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle,
@@ -363,6 +367,9 @@ func New(d Deps) *Service {
 	}
 	if s.upg == nil {
 		s.upg = NewAgentUpgrades(d.DB, d.Links)
+	}
+	if s.bulk == nil {
+		s.bulk = NewBulkTasks(d.DB, d.Links)
 	}
 	s.chain = s.defaultChain()
 	s.registerProjects()

@@ -1,0 +1,553 @@
+package operations
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/WangYihang/Platypus/internal/activity"
+	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/drain"
+	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/storage"
+)
+
+// Bulk runner timings.
+const (
+	// defaultBulkConcurrency is how many hosts a task runs at once when
+	// the request does not say.
+	defaultBulkConcurrency = 32
+	// bulkSettleGrace is how long past a host's own time limit its
+	// claim lasts, to store the answer.
+	bulkSettleGrace = 30 * time.Second
+	// bulkTick is how often each replica looks for lost hosts and for
+	// queued ones nobody runs.
+	bulkTick = 2 * time.Second
+	// bulkReconnectWait is how long hosts left queued by a stopped
+	// server may stay offline before they are reported so: their agents
+	// need a moment to reconnect.
+	bulkReconnectWait = time.Minute
+	// bulkPoll is how often a waiting call looks whether another
+	// replica finished its task.
+	bulkPoll = 250 * time.Millisecond
+	// bulkDBTimeout bounds one attempt to store something.
+	bulkDBTimeout = 10 * time.Second
+)
+
+// Codes of a host in a bulk task: what State alone does not say.
+const (
+	bulkCodeNotSent      = "not_sent"
+	bulkCodeNoReply      = "no_reply"
+	bulkCodeAgentError   = "agent_error"
+	bulkCodeExitNonzero  = "exit_nonzero"
+	bulkCodeForbidden    = "forbidden"
+	bulkCodeCancelled    = "cancelled"
+	bulkCodeDisconnected = "caller_disconnected"
+	bulkCodeUnreadable   = "request_unreadable"
+	bulkCodeHostGone     = "host_not_in_project"
+	bulkCodeHostArchived = "host_archived"
+	bulkCodeHostRejected = "host_rejected"
+)
+
+// bulkKind is what the runner knows about one kind of bulk task. A
+// replica runs only the kinds it knows, so a newer one can add kinds
+// during a rolling upgrade.
+type bulkKind struct {
+	// action is what the creator needs on a host when its turn comes,
+	// and what a user needs to read, cancel or retry the task.
+	action authz.Action
+	// category is the activity category of the task's rows.
+	category string
+	// prepare turns a stored request into the work to do on each host.
+	prepare func(request, secrets string) (*bulkWork, error)
+}
+
+// bulkWork runs one task on one host at a time.
+type bulkWork struct {
+	// timeout bounds run.
+	timeout time.Duration
+	// run does the work on h. It is called at most once per host and
+	// task, and must report BulkUnknown when it cannot tell whether the
+	// agent acted.
+	run func(ctx context.Context, h *storage.Host) bulkOutcome
+}
+
+// bulkOutcome is what became of one host (storage.BulkTaskHost).
+type bulkOutcome struct {
+	state, code, err string
+	result           string
+}
+
+// BulkTasks runs stored bulk tasks (#533): the server's one runner,
+// shared by the operations that create tasks. Set the exported fields
+// before the first task; Run picks up what a stopped server left.
+//
+// Nothing is sent to a host before a claim (storage.BulkTasksRepo.Claim)
+// has committed, and no path makes a claimed host claimable again, so
+// whatever stops at whatever point an operation reaches a host at most
+// once.
+type BulkTasks struct {
+	db    *storage.DB
+	links *core.AgentLinkService
+	authz *authz.Authorizer
+	kinds map[string]bulkKind
+
+	// Runner names this server process ("replica id/boot id"). It must
+	// change at every start: that is how the hosts of the previous
+	// process are recognised as lost.
+	Runner string
+	// LiveSince is the oldest heartbeat of a live replica. Nil: this
+	// server runs alone.
+	LiveSince func() time.Time
+	// Drain stops new claims when the server drains, and is held open
+	// for hosts that are running. Nil never drains.
+	Drain *drain.State
+
+	mu sync.Mutex
+	// pumps are the tasks being run here; the channel closes when the
+	// pump ends.
+	pumps map[string]chan struct{}
+	// probe, in tests, is called at each point the server could stop
+	// at; an error at bulkPointClaimed is a commit in doubt.
+	probe func(point string) error
+}
+
+// Points BulkTasks.probe is called at.
+const (
+	bulkPointClaim   = "claim"   // before a claim
+	bulkPointClaimed = "claimed" // a claim committed, nothing sent
+	bulkPointSend    = "send"    // about to send
+	bulkPointStore   = "store"   // answered, about to store the outcome
+)
+
+// NewBulkTasks builds the runner of one server process.
+func NewBulkTasks(db *storage.DB, links *core.AgentLinkService) *BulkTasks {
+	b := &BulkTasks{
+		db: db, links: links, authz: authz.New(db), Runner: "local/" + uuid.NewString(),
+		pumps: map[string]chan struct{}{},
+		probe: func(string) error { return nil },
+	}
+	b.kinds = map[string]bulkKind{bulkKindExec: execBulkKind(links)}
+	return b
+}
+
+// create stores t and its hosts.
+func (b *BulkTasks) create(ctx context.Context, t *storage.BulkTask, secrets string, hosts []*storage.BulkTaskHost) error {
+	err := b.db.BulkTasks().Create(ctx, t, secrets, hosts)
+	if err == nil {
+		b.changed(t)
+		return nil
+	}
+	// The commit may have gone through all the same. The caller is told
+	// it failed, so nothing of it should run.
+	_, _ = b.closeQueued(ctx, t, storage.BulkCancelled, bulkCodeNotSent, "the task could not be stored", "")
+	return err
+}
+
+// changed tells listeners that t changed.
+func (b *BulkTasks) changed(*storage.BulkTask) {}
+
+// start runs task id's queued hosts here, unless that already happens,
+// and returns a channel that closes when no host of it runs here any
+// more. A host whose agent is offline is reported so, or with
+// onlineOnly left alone. Cancelling ctx does not stop hosts.
+func (b *BulkTasks) start(ctx context.Context, id string, onlineOnly func(agentID string) bool) <-chan struct{} {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if done, ok := b.pumps[id]; ok {
+		return done
+	}
+	done := make(chan struct{})
+	b.pumps[id] = done
+	go func() {
+		defer func() {
+			b.mu.Lock()
+			delete(b.pumps, id)
+			b.mu.Unlock()
+			close(done)
+		}()
+		b.pump(context.WithoutCancel(ctx), id, onlineOnly)
+	}()
+	return done
+}
+
+func (b *BulkTasks) runsHere(id string) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	_, ok := b.pumps[id]
+	return ok
+}
+
+// pump claims and runs task id's queued hosts, as many at a time as the
+// task allows, until it can claim no more and those it claimed ended.
+func (b *BulkTasks) pump(ctx context.Context, id string, online func(string) bool) {
+	// Taken before the first claim, so a drain waits for what it claims.
+	defer b.Drain.Track()()
+	t, work, err := b.load(ctx, id)
+	if err != nil {
+		log.L.WarnContext(ctx, "bulk_task.load_failed", "task_id", id, "error", err.Error())
+		return
+	}
+	ended := make(chan struct{}, defaultBulkConcurrency)
+	running := 0
+	for {
+		n := b.claimAndRun(ctx, t, work, online, ended)
+		if running += n; running == 0 {
+			return
+		}
+		<-ended
+		running--
+		// Those that ended meanwhile free their slots in one claim.
+		for len(ended) > 0 {
+			<-ended
+			running--
+		}
+	}
+}
+
+// claimAndRun claims as many hosts as t may run now and runs each in the
+// background, reporting on ended. It returns how many.
+func (b *BulkTasks) claimAndRun(ctx context.Context, t *storage.BulkTask, work *bulkWork, online func(string) bool, ended chan<- struct{}) int {
+	hosts, err := b.claim(ctx, t, work, online)
+	if err != nil {
+		log.L.WarnContext(ctx, "bulk_task.claim_failed", "task_id", t.ID, "error", err.Error())
+	}
+	for _, h := range hosts {
+		go func() {
+			defer func() { ended <- struct{}{} }()
+			b.runHost(ctx, t, work, h)
+		}()
+	}
+	if len(hosts) > 0 {
+		b.changed(t)
+	}
+	return len(hosts)
+}
+
+// load reads task id and prepares its work. A request this server
+// cannot read ends the task's queued hosts as failed.
+func (b *BulkTasks) load(ctx context.Context, id string) (*storage.BulkTask, *bulkWork, error) {
+	t, err := b.db.BulkTasks().Get(ctx, id)
+	if t == nil {
+		return nil, nil, err
+	}
+	kind, ok := b.kinds[t.Kind]
+	if !ok {
+		return nil, nil, fmt.Errorf("unknown kind %q", t.Kind)
+	}
+	var (
+		secrets string
+		work    *bulkWork
+	)
+	if err == nil {
+		secrets, err = b.db.BulkTasks().Secrets(ctx, id)
+	}
+	if err != nil && !errors.Is(err, storage.ErrBulkTaskSealed) {
+		return nil, nil, err
+	}
+	if err == nil {
+		work, err = kind.prepare(t.Request, secrets)
+	}
+	if err != nil {
+		_, _ = b.closeQueued(ctx, t, storage.BulkFailed, bulkCodeUnreadable, "the stored request cannot be read; nothing was sent", "")
+		return nil, nil, err
+	}
+	return t, work, nil
+}
+
+// claim takes as many queued hosts as t may run now. Nothing may be
+// sent to a host unless claim returned it.
+func (b *BulkTasks) claim(ctx context.Context, t *storage.BulkTask, work *bulkWork, online func(string) bool) ([]*storage.BulkTaskHost, error) {
+	if b.Drain.Draining() {
+		return nil, nil
+	}
+	if err := b.probe(bulkPointClaim); err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, bulkDBTimeout)
+	defer cancel()
+	agents, err := b.db.BulkTasks().QueuedAgents(ctx, t.ID)
+	if err != nil {
+		return nil, err
+	}
+	if online != nil {
+		agents = slices.DeleteFunc(agents, func(id string) bool { return !online(id) })
+	}
+	if len(agents) == 0 {
+		return nil, nil
+	}
+	now := time.Now()
+	hosts, err := b.db.BulkTasks().Claim(ctx, t.ID, b.Runner, agents, now, now.Add(work.timeout+bulkSettleGrace))
+	if err == nil {
+		err = b.probe(bulkPointClaimed)
+	}
+	if err != nil {
+		// In doubt: the claim may be stored, but nothing was sent, and
+		// nothing will be.
+		return nil, err
+	}
+	return hosts, nil
+}
+
+// runHost does t's work on a claimed host and stores what became of it.
+func (b *BulkTasks) runHost(ctx context.Context, t *storage.BulkTask, work *bulkWork, h *storage.BulkTaskHost) {
+	out := b.execute(ctx, t, work, h)
+	h.State, h.Code, h.Error, h.Result = out.state, out.code, out.err, out.result
+	b.settle(ctx, t, h)
+}
+
+// execute admits the host and runs the work on it.
+func (b *BulkTasks) execute(ctx context.Context, t *storage.BulkTask, work *bulkWork, h *storage.BulkTaskHost) bulkOutcome {
+	// A third of the grace is kept for storing the outcome.
+	ctx, cancel := context.WithDeadline(ctx, time.UnixMilli(h.DeadlineAt).Add(-bulkSettleGrace/3))
+	defer cancel()
+	host, refused := b.admit(ctx, t, h)
+	if refused != nil {
+		return *refused
+	}
+	if ctx.Err() != nil || b.probe(bulkPointSend) != nil {
+		return notSent("the server was too slow to send it")
+	}
+	ctx, cancelRun := context.WithTimeout(ctx, work.timeout)
+	defer cancelRun()
+	return work.run(ctx, host)
+}
+
+func notSent(why string) bulkOutcome {
+	return bulkOutcome{state: storage.BulkFailed, code: bulkCodeNotSent, err: "not sent: " + why}
+}
+
+func bulkCancelled(code, why string) *bulkOutcome {
+	return &bulkOutcome{state: storage.BulkCancelled, code: code, err: why}
+}
+
+// admit checks, just before h's turn, what may have changed since the
+// task was created: that its creator may still do this in the project,
+// and that the host is still there. A creator who may not is refused
+// for every host left.
+func (b *BulkTasks) admit(ctx context.Context, t *storage.BulkTask, h *storage.BulkTaskHost) (*storage.Host, *bulkOutcome) {
+	action := b.kinds[t.Kind].action
+	caller, err := storedCaller(ctx, b.db, t.CreatedBy, t.TokenID, OriginREST)
+	if err == nil {
+		err = authz.CheckScope(&caller.Principal, action)
+	}
+	if err == nil {
+		err = b.authz.Authorize(ctx, &caller.Principal, action, authz.Resource{ProjectID: t.ProjectID})
+	}
+	if err != nil {
+		var no *authz.Denied
+		if !errors.As(err, &no) {
+			log.L.WarnContext(ctx, "bulk_task.authorize_failed", "task_id", t.ID, "agent_id", h.AgentID, "error", err.Error())
+			out := notSent("the creator's permission could not be checked")
+			return nil, &out
+		}
+		why := "the user who started this may no longer do it: " + no.Msg
+		_, _ = b.closeQueued(ctx, t, storage.BulkCancelled, bulkCodeForbidden, why, "")
+		return nil, bulkCancelled(bulkCodeForbidden, why)
+	}
+	host, err := b.db.Hosts().GetByID(ctx, h.HostID)
+	switch {
+	case err != nil && !errors.Is(err, storage.ErrNotFound):
+		log.L.WarnContext(ctx, "bulk_task.host_failed", "task_id", t.ID, "agent_id", h.AgentID, "error", err.Error())
+		out := notSent("the host could not be looked up")
+		return nil, &out
+	case err != nil || host.ProjectID != t.ProjectID || host.AgentID != h.AgentID:
+		return nil, bulkCancelled(bulkCodeHostGone, fmt.Sprintf("agent %s not in project %s", h.AgentID, t.ProjectID))
+	case host.ArchivedAt != nil:
+		return nil, bulkCancelled(bulkCodeHostArchived, "the host is archived")
+	case host.ApprovalStatus == storage.HostApprovalRejected:
+		return nil, bulkCancelled(bulkCodeHostRejected, "the host is rejected")
+	}
+	return host, nil
+}
+
+// settle stores what became of h, trying again until its claim runs
+// out; then the host is given up as unknown (SettleLost).
+func (b *BulkTasks) settle(ctx context.Context, t *storage.BulkTask, h *storage.BulkTaskHost) {
+	for wait := bulkPoll; ; wait = min(2*wait, 5*time.Second) {
+		err := b.probe(bulkPointStore)
+		var finished bool
+		if err == nil {
+			dbctx, cancel := context.WithTimeout(ctx, bulkDBTimeout)
+			_, finished, err = b.db.BulkTasks().Settle(dbctx, h, time.Now())
+			cancel()
+		}
+		if err == nil {
+			b.after(ctx, t, finished)
+			return
+		}
+		log.L.WarnContext(ctx, "bulk_task.settle_failed", "task_id", h.TaskID, "agent_id", h.AgentID, "state", h.State, "error", err.Error())
+		if time.Now().Add(wait).UnixMilli() > h.DeadlineAt {
+			return
+		}
+		time.Sleep(wait)
+	}
+}
+
+// closeQueued ends t's queued hosts without running them.
+func (b *BulkTasks) closeQueued(ctx context.Context, t *storage.BulkTask, state, code, why, by string) (int, error) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), bulkDBTimeout)
+	defer cancel()
+	n, finished, err := b.db.BulkTasks().CloseQueued(ctx, t.ID, state, code, why, by, time.Now())
+	if err != nil {
+		log.L.WarnContext(ctx, "bulk_task.close_failed", "task_id", t.ID, "error", err.Error())
+		return 0, err
+	}
+	if n > 0 {
+		b.after(ctx, t, finished)
+	}
+	return n, nil
+}
+
+// after follows a stored change of t: listeners are told, and the one
+// change that ended the task writes its activity row.
+func (b *BulkTasks) after(ctx context.Context, t *storage.BulkTask, finished bool) {
+	if finished {
+		if full, err := b.db.BulkTasks().Get(ctx, t.ID); full != nil {
+			activity.Record(b.endRow(full))
+		} else {
+			log.L.WarnContext(ctx, "bulk_task.end_audit_failed", "task_id", t.ID, "error", err.Error())
+		}
+	}
+	b.changed(t)
+}
+
+// endRow is the activity row of a task that ended: its counts, for its
+// creator. What it ran and answered stays in the task.
+func (b *BulkTasks) endRow(t *storage.BulkTask) activity.Input {
+	dur := t.FinishedAt - t.CreatedAt
+	category := b.kinds[t.Kind].category
+	if category == "" { // a kind only a newer server knows
+		category = storage.CategoryAgent
+	}
+	in := activity.Input{
+		Category: category, Action: "bulk_task.end",
+		ProjectID: &t.ProjectID, TargetType: "bulk_task", TargetID: t.ID,
+		Outcome: storage.OutcomeSuccess, DurationMs: &dur, At: time.UnixMilli(t.FinishedAt).UTC(),
+	}
+	setActor(&in, &Caller{Principal: authz.Principal{UserID: t.CreatedBy, TokenID: t.TokenID, Token: t.TokenID != ""}})
+	meta := map[string]any{"kind": t.Kind, "agents": t.Hosts()}
+	for state, n := range t.Counts {
+		meta[state] = n
+	}
+	if t.Counts[storage.BulkSucceeded] == 0 {
+		in.Outcome = storage.OutcomeError
+	}
+	in.Meta = meta
+	return in
+}
+
+// wait returns once task id ended, on whichever replica, or ctx is
+// done.
+func (b *BulkTasks) wait(ctx context.Context, id string) error {
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-b.start(ctx, id, nil):
+		}
+		t, err := b.db.BulkTasks().Get(ctx, id)
+		if err == nil && t.FinishedAt != 0 {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(bulkPoll):
+		}
+	}
+}
+
+// Run settles hosts whose server stopped and runs the queued ones
+// nobody runs, until ctx ends. Every replica does this; the database
+// decides who gets a host.
+func (b *BulkTasks) Run(ctx context.Context) {
+	tick := time.NewTicker(bulkTick)
+	defer tick.Stop()
+	waiting := map[string]time.Time{}
+	for {
+		b.sweep(ctx)
+		waiting = b.adopt(ctx, waiting)
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+	}
+}
+
+// sweep settles the hosts of stopped servers and passed deadlines.
+func (b *BulkTasks) sweep(ctx context.Context) {
+	var liveSince time.Time
+	if b.LiveSince != nil {
+		liveSince = b.LiveSince()
+	}
+	lost, err := b.db.BulkTasks().SettleLost(ctx, b.Runner, liveSince, time.Now())
+	if err != nil {
+		if ctx.Err() == nil {
+			log.L.WarnContext(ctx, "bulk_task.sweep_failed", "error", err.Error())
+		}
+		return
+	}
+	for id, finished := range lost {
+		if t, err := b.db.BulkTasks().Get(ctx, id); t != nil {
+			b.after(ctx, t, finished)
+		} else {
+			log.L.WarnContext(ctx, "bulk_task.sweep_failed", "task_id", id, "error", err.Error())
+		}
+	}
+}
+
+// online reports whether agentID has a link, to any replica.
+func (b *BulkTasks) online(agentID string) bool {
+	_, ok := b.links.Get(agentID)
+	return ok
+}
+
+// adopt runs the queued hosts nobody runs. waiting holds since when a
+// task has had only offline agents queued; past bulkReconnectWait they
+// run anyway, which reports them offline. It returns the new waiting.
+func (b *BulkTasks) adopt(ctx context.Context, waiting map[string]time.Time) map[string]time.Time {
+	still := map[string]time.Time{}
+	if b.Drain.Draining() {
+		return still
+	}
+	kinds := make([]string, 0, len(b.kinds))
+	for k := range b.kinds {
+		kinds = append(kinds, k)
+	}
+	ids, err := b.db.BulkTasks().Claimable(ctx, kinds)
+	if err != nil {
+		if ctx.Err() == nil {
+			log.L.WarnContext(ctx, "bulk_task.adopt_failed", "error", err.Error())
+		}
+		return waiting
+	}
+	for _, id := range ids {
+		if b.runsHere(id) {
+			continue
+		}
+		agents, err := b.db.BulkTasks().QueuedAgents(ctx, id)
+		if err != nil {
+			continue
+		}
+		since, ok := waiting[id]
+		switch {
+		case slices.ContainsFunc(agents, b.online):
+			b.start(ctx, id, b.online)
+		case !ok:
+			still[id] = time.Now()
+		case time.Since(since) < bulkReconnectWait:
+			still[id] = since
+		default:
+			b.start(ctx, id, nil)
+		}
+	}
+	return still
+}

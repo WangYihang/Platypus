@@ -33,6 +33,12 @@ func newFixture(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
+	return newFixtureOn(t, db)
+}
+
+// newFixtureOn seeds db, which the caller closes.
+func newFixtureOn(t *testing.T, db *storage.DB) *fixture {
+	t.Helper()
 	ctx := context.Background()
 	mkUser := func(name string, role user.Role) *Caller {
 		u := &user.User{ID: "u-" + name, Username: name, PasswordHash: "x", Role: role, CreatedAt: time.Now().UTC()}

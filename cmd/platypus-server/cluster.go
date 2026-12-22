@@ -11,6 +11,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/utils/config"
 	"github.com/WangYihang/Platypus/pkg/version"
@@ -28,7 +29,8 @@ type clusterRuntime struct {
 	links   *core.AgentLinkService
 	dr      *drain.State // this server's drain (#438), every mode
 	secret  []byte
-	batches cluster.BatchCloser // set by wire
+	batches cluster.BatchCloser   // set by wire
+	bulk    *operations.BulkTasks // set by wireBulkTasks
 }
 
 // drainSpread is how long a stopping replica takes to hand its agents
@@ -154,6 +156,18 @@ func (cl *clusterRuntime) wire(db *storage.DB, h clusterHooks) {
 	cl.batches = h.fleet
 }
 
+// wireBulkTasks makes b the runner of this process's bulk tasks (#533):
+// it stops claiming when the server drains and, with --cluster, runs
+// under the node's identity, whose heartbeat tells the other replicas
+// it is alive.
+func (cl *clusterRuntime) wireBulkTasks(b *operations.BulkTasks) {
+	b.Drain = cl.dr
+	if cl.node != nil {
+		b.Runner, b.LiveSince = cl.node.Holder(), cl.node.LiveSince
+	}
+	cl.bulk = b
+}
+
 // start joins the cluster (with --cluster) and starts the elector,
 // which runs the singleton work on one replica at a time. rest serves
 // the requests other replicas forward here. Call after every elector
@@ -168,6 +182,8 @@ func (cl *clusterRuntime) start(ctx context.Context, rest http.Handler) {
 		cl.elector.Add("cluster-janitor", cl.node.Janitor(cl.batches))
 	}
 	go cl.elector.Run(ctx)
+	// On every replica, after the first heartbeat.
+	go cl.bulk.Run(ctx)
 }
 
 // shutdown drains the server (#438, internal/drain): /readyz fails

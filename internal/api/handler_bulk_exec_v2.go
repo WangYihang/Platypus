@@ -105,7 +105,6 @@ func v2BulkExec(ops *operations.Service) gin.HandlerFunc {
 		}
 		log.L.Info("http.rpc.bulk.exec",
 			"project_id", c.Param("pid"),
-			"command", req.Command,
 			"agents", len(req.AgentIDs),
 		)
 		c.JSON(http.StatusOK, out)

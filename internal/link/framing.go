@@ -37,13 +37,28 @@ const frameHeaderSize = 4
 // WriteFrame marshals m and writes it to w with a 4-byte big-endian
 // length prefix. Nothing is written on size-limit violation.
 func WriteFrame(w io.Writer, m proto.Message) error {
+	payload, err := encodeFrame(m)
+	if err != nil {
+		return err
+	}
+	return writeFramePayload(w, payload)
+}
+
+// encodeFrame marshals m into the payload of one frame, within the
+// size limit.
+func encodeFrame(m proto.Message) ([]byte, error) {
 	payload, err := proto.Marshal(m)
 	if err != nil {
-		return fmt.Errorf("v2pb: WriteFrame marshal: %w", err)
+		return nil, fmt.Errorf("v2pb: WriteFrame marshal: %w", err)
 	}
 	if len(payload) > FrameMaxBytes {
-		return fmt.Errorf("%w: %d > %d", ErrFrameTooLarge, len(payload), FrameMaxBytes)
+		return nil, fmt.Errorf("%w: %d > %d", ErrFrameTooLarge, len(payload), FrameMaxBytes)
 	}
+	return payload, nil
+}
+
+// writeFramePayload writes an encoded payload with its length prefix.
+func writeFramePayload(w io.Writer, payload []byte) error {
 	header := make([]byte, frameHeaderSize)
 	binary.BigEndian.PutUint32(header, uint32(len(payload)))
 	if _, err := w.Write(header); err != nil {

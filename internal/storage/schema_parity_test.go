@@ -58,7 +58,7 @@ func TestPostgresSchemaMatchesSQLite(t *testing.T) {
 const sqliteColumnsSQL = `
 SELECT m.name || '.' || c.name || ' ' ||
        CASE
-         WHEN upper(c.type) IN ('INTEGER', 'BOOLEAN') THEN 'int'
+         WHEN upper(c.type) IN ('INTEGER', 'BIGINT', 'BOOLEAN') THEN 'int'
          WHEN upper(c.type) = 'DATETIME' THEN 'time'
          WHEN upper(c.type) = 'REAL' THEN 'float'
          WHEN upper(c.type) = 'BLOB' THEN 'bytes'
