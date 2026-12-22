@@ -41,11 +41,15 @@ test.afterEach(() => {
     rmSync(dir, { recursive: true, force: true });
 });
 
-async function upload(page: Page) {
+async function choose(page: Page, button: string, file: string) {
     const chooser = page.waitForEvent("filechooser");
-    await page.getByRole("button", { name: "Upload", exact: true }).click();
-    await (await chooser).setFiles(src);
+    await page.getByRole("button", { name: button, exact: true }).click();
+    await (await chooser).setFiles(file);
 }
+
+const upload = (page: Page) => choose(page, "Upload", src);
+
+const rowOf = (page: Page) => page.getByTestId("transfers-drawer-row").filter({ hasText: target });
 
 const untilSent = (from: number, bytes: number) =>
     expect.poll(() => line.sent() - from, { timeout: 30_000, intervals: [50] }).toBeGreaterThan(bytes);
@@ -58,7 +62,7 @@ async function expectArrived(page: Page) {
     expect(sha256(target)).toBe(sha256(src));
     expect(readdirSync(path.dirname(target))).toEqual(["big.bin"]);
     // One transfer, whatever happened to it.
-    const row = page.getByTestId("transfers-drawer-row").filter({ hasText: target });
+    const row = rowOf(page);
     await expect(row).toHaveCount(1);
     await expect(row).toContainText("done");
 }
@@ -87,6 +91,66 @@ test("an upload goes on after the server was killed and started again", async ({
     await restartBackend();
     await expectArrived(page);
     expect(line.sent() - before).toBeLessThan(SIZE + PART + 2 * MiB);
+});
+
+for (const [where, size] of [["a desktop", { width: 1440, height: 900 }], ["a phone", { width: 390, height: 844 }]] as const) {
+    test(`on ${where} an upload goes on after a reload, with the same file only`, async ({ page }) => {
+        test.setTimeout(120_000);
+        const before = line.sent();
+        await upload(page);
+        await untilSent(before, 30 * MiB);
+        await page.setViewportSize(size);
+        const asked = page.waitForEvent("dialog");
+        const reloaded = page.reload();
+        const dialog = await asked;
+        expect(dialog.type()).toBe("beforeunload");
+        await dialog.accept();
+        await reloaded;
+
+        await page.getByTestId("transfers-button").click();
+        await expect(rowOf(page)).toContainText(/Choose the file again to continue · kept until \d/);
+        await expect(rowOf(page)).toContainText("waiting");
+        if (size.width < 500) {
+            for (const name of ["Choose file", "Cancel"]) {
+                expect((await rowOf(page).getByRole("button", { name }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+            }
+            expect((await page.getByTestId("transfers-drawer").boundingBox())!.width).toBe(size.width);
+        }
+        const other = path.join(dir, "other.bin");
+        writeFileSync(other, randomBytes(SIZE));
+        await choose(page, "Choose file", other);
+        await expect(page.getByText(/not the same file/)).toBeVisible();
+
+        const again = line.sent();
+        await choose(page, "Choose file", src);
+        await expectArrived(page);
+        expect(line.sent() - again).toBeLessThan(SIZE - 2 * PART);
+    });
+}
+
+test("a paused upload sends nothing until it is continued", async ({ page }) => {
+    test.setTimeout(120_000);
+    const before = line.sent();
+    await upload(page);
+    await untilSent(before, 10 * MiB);
+    await rowOf(page).getByRole("button", { name: "Pause" }).click();
+    await expect(rowOf(page)).toContainText("Paused");
+    const paused = line.sent();
+    await page.waitForTimeout(2_000);
+    expect(line.sent() - paused).toBeLessThan(64 * 1024); // the page's own requests
+    await rowOf(page).getByRole("button", { name: "Continue" }).click();
+    await expectArrived(page);
+});
+
+test("a paused upload can be canceled, and leaves nothing", async ({ page }) => {
+    const before = line.sent();
+    await upload(page);
+    await untilSent(before, 10 * MiB);
+    await rowOf(page).getByRole("button", { name: "Pause" }).click();
+    await expect(rowOf(page)).toContainText("Paused");
+    await rowOf(page).getByRole("button", { name: "Cancel" }).click();
+    await expect(rowOf(page)).toContainText("canceled");
+    await expect.poll(() => readdirSync(path.dirname(target))).toEqual([]);
 });
 
 test("a file that changes meanwhile ends the upload, and says so", async ({ page }) => {

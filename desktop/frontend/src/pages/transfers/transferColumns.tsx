@@ -2,9 +2,7 @@ import { ArrowDownToLine, ArrowUpFromLine } from "lucide-react";
 
 import type { FilterLook, FilterValues, ServerColumn } from "@/components/DataTable";
 import RelativeTime from "@/components/RelativeTime";
-import TransferPace from "@/components/TransferPace";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { TransferActions, TransferBadge, TransferNow } from "@/components/TransferControls";
 import { cn } from "@/lib/cn";
 import { hostName } from "@/lib/hostName";
 import {
@@ -24,14 +22,7 @@ export const TRANSFER_FILTERS = ["status", "direction", "host_id"] as const;
 
 const secondary = "text-text-secondary";
 
-// canceled is "warning", so that it looks different from a failure.
-const STATUS_TONES: Record<TransferStatus, "neutral" | "success" | "warning" | "danger" | "info"> = {
-    pending: "neutral",
-    running: "info",
-    done: "success",
-    failed: "danger",
-    canceled: "warning",
-};
+const STATUSES: TransferStatus[] = ["pending", "running", "done", "failed", "canceled"];
 const BAR: Partial<Record<TransferStatus, string>> = {
     done: "bg-success",
     failed: "bg-danger",
@@ -40,11 +31,8 @@ const BAR: Partial<Record<TransferStatus, string>> = {
 
 const running = (it: TransferItem) => !TERMINAL_STATUSES.has(it.status);
 
-/** The columns of the transfer table; onCancel stops one in flight. */
-export const transferColumns = (
-    host: FilterLook & FilterValues,
-    onCancel: (it: TransferItem) => void,
-): ServerColumn<TransferItem>[] => [
+/** The columns of the transfer table. */
+export const transferColumns = (host: FilterLook & FilterValues): ServerColumn<TransferItem>[] => [
     {
         id: "path",
         header: "Path",
@@ -55,8 +43,8 @@ export const transferColumns = (
         id: "status",
         header: "Status",
         phone: "beside",
-        cell: (it) => <Badge tone={STATUS_TONES[it.status]}>{it.status}</Badge>,
-        filter: { single: true, options: Object.keys(STATUS_TONES).map((value) => ({ value })) },
+        cell: (it) => <TransferBadge it={it} />,
+        filter: { single: true, options: STATUSES.map((value) => ({ value })) },
     },
     {
         id: "host_id",
@@ -94,12 +82,7 @@ export const transferColumns = (
         header: "Actions",
         actions: true,
         phone: "below",
-        cell: (it) =>
-            running(it) && (
-                <Button size="sm" variant="outline" onClick={() => onCancel(it)}>
-                    Cancel
-                </Button>
-            ),
+        cell: (it) => <TransferActions it={it} />,
     },
 ];
 
@@ -160,7 +143,7 @@ function Progress({ it }: { it: TransferItem }) {
                 </span>
                 {pct === null ? "…" : `${pct}%`}
             </span>
-            <TransferPace it={it} />
+            <TransferNow it={it} />
         </span>
     );
 }

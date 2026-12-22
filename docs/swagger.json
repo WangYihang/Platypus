@@ -3941,13 +3941,13 @@
                         }
                     },
                     "404": {
-                        "description": "no such agent in the project, or it is offline",
+                        "description": "no such file; or no such agent in the project, or it is offline",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "502": {
-                        "description": "the agent failed, for example because there is no such file",
+                        "description": "the agent failed",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
