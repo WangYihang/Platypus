@@ -292,3 +292,30 @@ func (c *crowd) bulk(ctx context.Context) (time.Duration, error) {
 	}
 	return time.Since(begin), nil
 }
+
+// typeDuringBulk has everyone type in a terminal while bulk commands run
+// on all hosts. It returns the times of the commands and of the keys, and
+// what failed.
+func (c *crowd) typeDuringBulk(ctx context.Context, length time.Duration) (commands, keys []time.Duration, failed []string) {
+	typing := &crowd{people: c.people, project: c.project}
+	keysCtx, stop := context.WithCancel(ctx)
+	var wg sync.WaitGroup
+	for i, p := range c.people {
+		wg.Go(func() {
+			if err := typing.typeInTerminal(keysCtx, p, c.agents[i%len(c.agents)]); err != nil && keysCtx.Err() == nil {
+				typing.seen.add("", "", 0, fmt.Errorf("terminal: %w", err))
+			}
+		})
+	}
+	for begin := time.Now(); time.Since(begin) < length && ctx.Err() == nil; {
+		took, err := c.bulk(ctx)
+		if err != nil {
+			failed = append(failed, err.Error())
+			continue
+		}
+		commands = append(commands, took)
+	}
+	stop()
+	wg.Wait()
+	return commands, typing.seen.group(groupTerminal), append(failed, typing.seen.failed...)
+}

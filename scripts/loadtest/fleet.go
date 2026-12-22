@@ -94,8 +94,8 @@ func (f *fleet) enrol(ctx context.Context, n int, token string) error {
 }
 
 // start connects every agent, and keeps it connected until halt. Unless
-// ahead is 0, no more than that many agents are ahead of the collections:
-// a fleet that grows, not one that comes back all at once.
+// ahead is 0, no more than that many are connected, and each leaves when
+// the server has collected from it: the quickest way to visit all.
 func (f *fleet) start(ahead int) {
 	ctx, cancel := context.WithCancel(context.Background())
 	f.stop = cancel
@@ -109,6 +109,8 @@ func (f *fleet) start(ahead int) {
 					return
 				}
 			}
+			ctx, leave := context.WithCancel(ctx)
+			defer leave()
 			backoff := agent.NewBackoff()
 			var up, collected sync.Once
 			err := agent.ReconnectLoop(ctx, backoff, func() (time.Duration, error) {
@@ -118,9 +120,17 @@ func (f *fleet) start(ahead int) {
 						f.upAfter = append(f.upAfter, time.Since(begin))
 						f.mu.Unlock()
 					})
-				}, func() { collected.Do(func() { f.collected.Add(1) }) })
+				}, func() {
+					collected.Do(func() {
+						f.collected.Add(1)
+						if ahead > 0 {
+							// The answer is still on its way.
+							time.AfterFunc(5*time.Second, leave)
+						}
+					})
+				})
 			}, func(err error, _ time.Duration) { f.lastError.Store(err.Error()) })
-			if err != nil {
+			if err != nil && ctx.Err() == nil {
 				f.lastError.Store(err.Error())
 			}
 		}()
@@ -161,20 +171,20 @@ func (f *fleet) connect(ctx context.Context, h host, backoff *agent.Backoff, up,
 	return time.Since(begin), err
 }
 
-// settled waits until all agents are online and the server has asked
-// each for everything it collects on connect.
+// settled waits until all agents have been online and the server has
+// asked each for everything it collects on connect.
 func (f *fleet) settled(ctx context.Context, progress func(online, collected int)) error {
 	want := int64(len(f.identities))
 	for tick := time.NewTicker(time.Second); ; {
 		progress(int(f.online.Load()), int(f.collected.Load()))
-		if f.online.Load() == want && f.collected.Load() >= want {
+		if f.collected.Load() >= want {
 			tick.Stop()
 			return nil
 		}
 		select {
 		case <-ctx.Done():
 			tick.Stop()
-			return fmt.Errorf("%d of %d agents online, %d collected, last error: %v", f.online.Load(), want, f.collected.Load(), f.lastError.Load())
+			return fmt.Errorf("%w: %d of %d agents online, %d collected, last error: %v", ctx.Err(), f.online.Load(), want, f.collected.Load(), f.lastError.Load())
 		case <-tick.C:
 		}
 	}

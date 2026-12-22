@@ -236,7 +236,14 @@ func enrolFleet(ctx context.Context, c config, p place, st *state) error {
 	say("%d hosts enrolled in %.0f s; the server collects from them for the first time", c.hosts, st.Enrolled)
 	f.start(8)
 	defer f.halt()
-	return f.settled(ctx, progress())
+	if err := f.settled(ctx, progress()); err != nil {
+		return err
+	}
+	// The last collections are still being stored.
+	if !pause(ctx, settle) {
+		return ctx.Err()
+	}
+	return nil
 }
 
 // progress says how far a fleet is, every 30 seconds.

@@ -13,13 +13,16 @@ import (
 )
 
 const (
-	// connectMost is how long the agents and the first collections may take.
-	connectMost = 30 * time.Minute
+	// connectMost is how long the first collections may take before the run
+	// goes on without the rest.
+	connectMost = 10 * time.Minute
 	// settle is a pause before the quiet phase, for what the collections
 	// started.
 	settle  = 15 * time.Second
 	hostDay = 24 * 60 * 60
-	mega    = 1e6
+	// bulkLength is how long bulk commands run while people type.
+	bulkLength = 20 * time.Second
+	mega       = 1e6
 )
 
 // scenario is one measured run.
@@ -123,15 +126,13 @@ func (s *scenario) restart(ctx context.Context) error {
 	if s.srv, err = startServer(s.server, s.place.data(), s.place.dsn, filepath.Join(s.out, "server.log")); err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(ctx, connectMost)
-	defer cancel()
 	s.fleet.start(0)
 	end, err := s.phase()
 	if err == nil {
 		if err = s.srv.ready(ctx); err == nil {
 			s.res.add("server answers after its start", "s", time.Since(s.srv.started).Seconds(), 0)
 			defer s.profileCPU("restart", 20*time.Second)()
-			err = s.fleet.settled(ctx, progress())
+			err = s.settled(ctx)
 		}
 	}
 	if err != nil {
@@ -141,7 +142,6 @@ func (s *scenario) restart(ctx context.Context) error {
 	u, memory, err := end()
 	s.res.add("half of the hosts online", "s", s.fleet.onlineAfter(0.5).Seconds(), 0)
 	s.res.add("all hosts online", "s", s.fleet.onlineAfter(1).Seconds(), s.online)
-	s.res.add("everything collected", "s", time.Since(s.srv.started).Seconds(), 0)
 	s.usage("restart", u, memory, 0)
 	failures, logErr := countLines(filepath.Join(s.out, "server.log"), "collection failed", "database is locked")
 	s.res.add("restart: collections that failed", "", float64(failures[0]), 0)
@@ -152,6 +152,22 @@ func (s *scenario) restart(ctx context.Context) error {
 	s.res.add("restart: server CPU time", "s", u.server.Seconds(), 0)
 	s.res.add("restart: traffic of one host", "MB", float64(u.traffic)/mega/float64(s.hosts), 0)
 	return errors.Join(err, logErr, s.srv.profile("heap", filepath.Join(s.out, "restart-heap.pprof")))
+}
+
+// settled waits for the first collections, but not for ever.
+func (s *scenario) settled(ctx context.Context) error {
+	limited, cancel := context.WithTimeout(ctx, connectMost)
+	defer cancel()
+	err := s.fleet.settled(limited, progress())
+	took := time.Since(s.srv.started).Seconds()
+	if err != nil && ctx.Err() == nil && errors.Is(err, context.DeadlineExceeded) {
+		missing := s.hosts - int(s.fleet.collected.Load())
+		s.res.Notes = append(s.res.Notes, fmt.Sprintf("The first collections did not end within %s: %d hosts were left, and the later phases ran beside them.", connectMost, missing))
+		s.res.add("hosts not collected from in time", "", float64(missing), 0)
+		return nil
+	}
+	s.res.add("everything collected", "s", took, 0)
+	return err
 }
 
 // countLines counts the lines of a file with each of the texts.
@@ -230,32 +246,37 @@ func (s *scenario) workPhase(ctx context.Context) error {
 	say("every request alone")
 	alone := c.alone(ctx)
 	s.res.each(alone)
-	failed := slices.Concat(c.seen.failed, alone.failed)
+	say("one command on every host, again and again for %s", bulkLength)
+	took, keys, bulkFailed := c.typeDuringBulk(ctx, bulkLength)
+	s.res.latency("one command on every host", took, 0, 0)
+	s.res.latency("terminal, one key, during it", keys, 0, s.key)
+	failed := slices.Concat(c.seen.failed, alone.failed, bulkFailed)
 	s.res.add("requests that failed", "", float64(len(failed)), 0)
 	if len(failed) > 0 {
 		s.res.Notes = append(s.res.Notes, "First failed request: "+failed[0])
 	}
-	say("one command on every host")
-	took, bulkErr := c.bulk(ctx)
-	s.res.add("one command on every host", "s", took.Seconds(), 0)
-	return errors.Join(err, bulkErr, s.srv.profile("heap", filepath.Join(s.out, "work-heap.pprof")), s.saveStatements(ctx))
+	return errors.Join(err, s.srv.profile("heap", filepath.Join(s.out, "work-heap.pprof")), s.saveStatements(ctx))
 }
 
 // database reports the size after a year, calculated when the data covers
 // less.
 func (s *scenario) database(context.Context) error {
-	// These grow with every day; the others hold what a host has now.
+	// These grow with every day; the others hold what a host has now. The
+	// metrics of #553 belong here, in history.write (data.go) and, as one
+	// call for each host and minute, in the answers of the agents.
 	growing := map[string]bool{
 		"host_auth_events": true, "activities": true, "terminal_recordings": true, "alerts": true, "bulk_tasks": true, "bulk_task_hosts": true,
 		"host_reports": true, "file_transfers": true,
 	}
 	var now, year float64
 	var largest []string
+	var growth []metric
 	for i, t := range s.st.Tables {
 		size := float64(t.Bytes)
 		now += size
 		if growing[t.Name] {
 			size *= yearDays / float64(s.days)
+			growth = append(growth, metric{Name: "growth, host and year: " + t.Name, Unit: "MB", Value: size / mega / float64(s.hosts)})
 		}
 		year += size
 		if i < 8 {
@@ -267,6 +288,7 @@ func (s *scenario) database(context.Context) error {
 		s.res.add("database as measured", "GB", now/1e9, 0)
 		s.res.Notes = append(s.res.Notes, fmt.Sprintf("The data covers %d days; the size after a year is calculated from it.", s.days))
 	}
+	s.res.Metrics = append(s.res.Metrics, growth...)
 	s.res.Notes = append(s.res.Notes, "Largest tables, with indexes: "+strings.Join(largest, ", ")+".")
 	return nil
 }

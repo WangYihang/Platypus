@@ -41,8 +41,8 @@ release builds.
    online and until what the server collects on connect is done.
 3. **Quiet**, 60 s: CPU, memory and traffic with nobody working.
 4. **Work**, 90 s: the people of the table open pages, search, ask hosts
-   and type in terminals. Then every request 20 times alone, and one bulk
-   command on every host.
+   and type in terminals. Then every request 20 times alone, and bulk
+   commands on every host while people type in terminals.
 5. **Report**: a table and JSON; `-compare old.json` shows the change.
    CPU and heap profiles are kept beside it, and PostgreSQL's most
    expensive statements.
