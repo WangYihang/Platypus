@@ -298,8 +298,16 @@ func TestHostTimelineKnowsSinceWhenNothingChanged(t *testing.T) {
 	seedChanges(t, f, f.dbA)
 	res, err := f.svc.ListHostTimeline.Do(context.Background(), f.callers["viewer"], &HostTimelineRequest{HostTarget: HostTarget{Host: f.dbA.ID}})
 	if err != nil || len(res.Events) != 0 || res.Sources[0].Source != storage.TimelineChanges || res.Sources[0].SinceUs != 100_000_000 ||
-		!slices.Equal(res.Sources[0].NotCollected, []string{"containers", "ssh_audit"}) {
+		!slices.Equal(res.Sources[0].NotCollected, []string{"containers", "environment", "ssh_audit"}) ||
+		len(res.Sources[0].Limited) != 0 {
 		t.Errorf("%+v, %v", res, err)
+	}
+	if _, err := f.db.ExecContext(context.Background(), `UPDATE alert_sources SET items_tag = ? WHERE host_id = ?`, "t"+storage.ItemsFull, f.dbA.ID); err != nil {
+		t.Fatal(err)
+	}
+	res, err = f.svc.ListHostTimeline.Do(context.Background(), f.callers["viewer"], &HostTimelineRequest{HostTarget: HostTarget{Host: f.dbA.ID}})
+	if err != nil || !slices.Equal(res.Sources[0].Limited, []string{storage.InventoryKindAutostart}) {
+		t.Errorf("limited: %+v, %v", res, err)
 	}
 }
 

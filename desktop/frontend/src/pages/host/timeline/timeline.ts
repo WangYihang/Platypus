@@ -172,11 +172,13 @@ export function reach(sources: readonly TimelineSource[]): string {
     const shown = sources.filter((s) => s.shown && s.source !== "failed_logins");
     const known = shown.flatMap((s) => (s.since_us ? [`${inWords(s)} ${dayjs(s.since_us / 1000).format("D MMM YYYY")}`] : []));
     const nothing = shown.filter((s) => !s.since_us).map(inWords);
-    const kinds = sources.flatMap((s) => (s.shown && s.not_collected?.map((k) => KIND_LABEL[k] ?? k)) || []);
+    const kinds = (of: "not_collected" | "limited") => shown.flatMap((s) => s[of]?.map((k) => KIND_LABEL[k] ?? k) ?? []).join(", ");
+    const [notCollected, limited] = [kinds("not_collected"), kinds("limited")];
     return [
         known.length > 0 && `Goes back to: ${known.join(", ")}.`,
         nothing.length > 0 && `Nothing recorded: ${nothing.join(", ")}.`,
-        kinds.length > 0 && `Changes not collected yet: ${kinds.join(", ")}.`,
+        notCollected && `Changes not collected yet: ${notCollected}.`,
+        limited && `${limited}: the host has more than is compared, so some changes are missing.`,
     ]
         .filter(Boolean)
         .join(" ");

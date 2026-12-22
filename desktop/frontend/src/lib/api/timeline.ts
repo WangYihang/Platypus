@@ -48,6 +48,8 @@ export interface TimelineSource {
     since_us?: number;
     // Of changes: the inventory kinds nothing was collected of.
     not_collected?: ChangeKind[];
+    // Those of which the host has more than is compared.
+    limited?: ChangeKind[];
 }
 
 export interface TimelinePage extends Page<TimelineEvent>, ValueRedaction {

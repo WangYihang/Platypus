@@ -5291,6 +5291,11 @@ definitions:
         items:
           type: string
         type: array
+      limited:
+        description: Limited are those of which the host has more than is compared.
+        items:
+          type: string
+        type: array
       needs:
         description: |-
           Needs is the permission it takes. AlsoNeeds are those of alerts that
@@ -18788,8 +18793,8 @@ paths:
         name: severity
         type: array
       - collectionFormat: multi
-        description: autostart | containers | ssh_audit; may be repeated. Leaves only
-          changes
+        description: autostart | containers | environment | ssh_audit; may be repeated.
+          Leaves only changes
         in: query
         items:
           type: string

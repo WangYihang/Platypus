@@ -13673,7 +13673,7 @@ const docTemplate = `{
                             "type": "string"
                         },
                         "collectionFormat": "multi",
-                        "description": "autostart | containers | ssh_audit; may be repeated. Leaves only changes",
+                        "description": "autostart | containers | environment | ssh_audit; may be repeated. Leaves only changes",
                         "name": "kind",
                         "in": "query"
                     },
@@ -25823,6 +25823,13 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "also_needs": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "limited": {
+                    "description": "Limited are those of which the host has more than is compared.",
                     "type": "array",
                     "items": {
                         "type": "string"

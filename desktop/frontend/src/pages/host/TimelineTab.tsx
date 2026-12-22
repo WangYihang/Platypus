@@ -296,6 +296,9 @@ function Footer({ page, filter, state, history }: { page: TimelinePage; filter: 
         );
     }
     lines.push(reach(page.sources));
+    if (page.sources.some((s) => s.shown && s.source === "changes")) {
+        lines.push("Who made a change is not known, and what came and went between two collections is not seen.");
+    }
     return (
         <ul className="grid gap-1 text-xs text-text-secondary">
             {lines.map((line, i) => line && <li key={i}>{line}</li>)}

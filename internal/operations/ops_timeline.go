@@ -51,7 +51,7 @@ type HostTimelineRequest struct {
 	HostTarget
 	Sources    []string `json:"sources,omitempty" jsonschema:"Only these: changes, logins, failed_logins, commands, connections, alerts, platypus (what people did through Platypus). Default: all you may read but failed_logins."`
 	Severities []string `json:"severities,omitempty" jsonschema:"critical, high, medium, low or info. Leaves only changes and alerts."`
-	Kinds      []string `json:"change_kinds,omitempty" jsonschema:"Only changes of these inventory kinds: autostart, containers, ssh_audit."`
+	Kinds      []string `json:"change_kinds,omitempty" jsonschema:"Only changes of these inventory kinds: autostart, containers, environment, ssh_audit."`
 	Changes    []string `json:"changes,omitempty" jsonschema:"Only changes of these: added, removed, changed, many (more than are listed)."`
 	User       string   `json:"user,omitempty" jsonschema:"Exact name: the account of a login or command, the owner of a changed item, or a Platypus user. Leaves out connections and alerts."`
 	Query      string   `json:"query,omitempty" jsonschema:"Case-insensitive substring. Looks at the 30 days before until unless since_unix is given."`
@@ -104,6 +104,8 @@ type TimelineSource struct {
 	// NotCollected are the inventory kinds of changes that nothing was
 	// collected of, so that their changes are not known.
 	NotCollected []string `json:"not_collected,omitempty" jsonschema:"Of changes: the inventory kinds that were not collected yet. Only on the first page."`
+	// Limited are those of which the host has more than is compared.
+	Limited []string `json:"limited,omitempty" jsonschema:"Of changes: the inventory kinds of which the host has more than the 50,000 items that are compared; changes of the rest are not recorded. Only on the first page."`
 }
 
 // HostTimeline is one page of a host's timeline, newest first.
@@ -286,6 +288,9 @@ func (s *Service) timelineReach(ctx context.Context, req *HostTimelineRequest, f
 		}
 		at := slices.IndexFunc(out.Sources, func(src TimelineSource) bool { return src.Source == storage.TimelineChanges })
 		out.Sources[at].NotCollected = slices.DeleteFunc(changes.Kinds(), func(kind string) bool { return since[kind] != 0 })
+		if out.Sources[at].Limited, err = s.db.InventoryChanges().Limited(ctx, f.HostID); err != nil {
+			return err
+		}
 	}
 	for i := range out.Sources {
 		out.Sources[i].SinceUs = oldest[out.Sources[i].Source]
