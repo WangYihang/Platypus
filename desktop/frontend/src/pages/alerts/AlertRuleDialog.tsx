@@ -24,7 +24,7 @@ import { useAlertChannels } from "@/lib/queries/alerts";
 import { useHostFilters } from "@/lib/queries/hosts";
 
 import AlertRulePreview from "./AlertRulePreview";
-import { ALERT_KINDS, SEVERITIES, kindOf } from "./kinds";
+import { ALERT_KINDS, METRICS, SEVERITIES, kindOf } from "./kinds";
 
 type Draft = Pick<AlertRule, "kind" | "name" | "severity" | "params" | "scope" | "channels">;
 
@@ -111,15 +111,11 @@ const NUMBERS = [
     { key: "failures", label: "Failed logins, at least", min: 1, max: 10_000 },
     { key: "window_min", label: "Within minutes", min: 1, max: 1440 },
     { key: "offline_min", label: "Not seen for minutes", min: 2, max: 43_200 },
-    { key: "limit_percent", label: "Used, at least %", min: 5, max: 100 },
+    { key: "limit_percent", label: "At least %", min: 5, max: 100 },
     { key: "high_min", label: "For minutes", min: 1, max: 1440 },
 ] as const;
 
-const METRICS = [
-    { value: "disk", label: "Each disk" },
-    { value: "memory", label: "Memory" },
-    { value: "cpu", label: "CPU" },
-];
+const METRIC_OPTIONS = Object.entries(METRICS).map(([value, { label }]) => ({ value, label }));
 
 // Params are the limits this kind of rule has.
 function Params({ params, onChange }: { params: AlertRuleParams; onChange: (change: AlertRuleParams) => void }) {
@@ -131,8 +127,11 @@ function Params({ params, onChange }: { params: AlertRuleParams; onChange: (chan
                     <OptionSelect
                         aria-label="Usage of"
                         value={params.metric}
-                        onChange={(m) => onChange({ metric: m as AlertRuleParams["metric"] })}
-                        options={METRICS}
+                        onChange={(m) => {
+                            const metric = m as keyof typeof METRICS;
+                            onChange({ metric, ...METRICS[metric].limits });
+                        }}
+                        options={METRIC_OPTIONS}
                     />
                 </Field>
             )}

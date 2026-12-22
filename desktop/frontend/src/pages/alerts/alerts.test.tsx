@@ -28,6 +28,7 @@ import { useLiveAlerts } from "@/lib/queries/alerts";
 import AlertRulePreview from "./AlertRulePreview";
 import AlertRulesPage from "./AlertRulesPage";
 import AlertsPage from "./AlertsPage";
+import { ALERT_KINDS, METRICS } from "./kinds";
 
 const send = vi.mocked(authJSON);
 const alert = (id: string, over: Partial<Alert> = {}): Alert => ({
@@ -144,10 +145,21 @@ describe("<AlertRulePreview>", () => {
         ["finding_new", { found: 4, hosts: 2 }, "4 findings of that severity now on 2 hosts"],
         ["ssh_key_added", { found: 0, hosts: 0 }, "0 SSH keys known now"],
         ["login_failures", {}, "1 alert in the last 7 days on 1 host"],
+        ["oom_kill", {}, "1 alert in the last 7 days on 1 host"],
     ] as const)("says what %s counts", (kind, over, title) => {
         renderWithQueryClient(<AlertRulePreview kind={kind} preview={preview(over)} />);
         expect(screen.getByText(title)).toBeInTheDocument();
         expect(screen.queryByText(/too many/)).toBeNull();
+    });
+});
+
+describe("a rule on usage", () => {
+    const when = ALERT_KINDS.usage_high.when;
+    it("says what it watches", () => {
+        expect(when({ metric: "memory", limit_percent: 95, high_min: 1 })).toBe("The memory of a host is 95% used or more for a minute. The alert ends below 93%.");
+        expect(when({ metric: "memory_pressure", ...METRICS.memory_pressure.limits })).toBe(
+            "A Linux host waits for memory 10% of the time or more for 5 minutes. The alert ends below 8%.",
+        );
     });
 });
 

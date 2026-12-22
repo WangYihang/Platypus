@@ -32,6 +32,7 @@ type world struct {
 	now   time.Time
 	fleet *storagetest.Fleet
 	host  *storage.Host
+	kills int // stored so far
 }
 
 func newWorld(t *testing.T, hosts int) *world {

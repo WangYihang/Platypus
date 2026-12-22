@@ -5948,7 +5948,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high",
+                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, oom_kill",
                         "name": "kind",
                         "in": "query"
                     },
@@ -15922,7 +15922,8 @@ const docTemplate = `{
                     "enum": [
                         "disk",
                         "memory",
-                        "cpu"
+                        "cpu",
+                        "memory_pressure"
                     ]
                 },
                 "min_severity": {
@@ -15949,11 +15950,11 @@ const docTemplate = `{
                     }
                 },
                 "found": {
-                    "description": "Found counts the alerts a login rule would have opened since\nFromMs, the hosts that are offline that long now, what is above\nthe limit that long now, the findings that are severe enough now, or the SSH keys that are known now. The last\ntwo are the baseline: only later ones open alerts.",
+                    "description": "Found counts the alerts a login rule would have opened since\nFromMs, the services that ran out of memory since then, the hosts that are offline that long now, what is above\nthe limit that long now, the findings that are severe enough now, or the SSH keys that are known now. The last\ntwo are the baseline: only later ones open alerts.",
                     "type": "integer"
                 },
                 "from_ms": {
-                    "description": "FromMs is set for the login kinds.",
+                    "description": "FromMs is set for the login kinds and oom_kill.",
                     "type": "integer"
                 },
                 "hosts": {
@@ -16652,7 +16653,8 @@ const docTemplate = `{
                         "finding_new",
                         "login_failures",
                         "host_offline",
-                        "usage_high"
+                        "usage_high",
+                        "oom_kill"
                     ]
                 },
                 "last_alert_at_ms": {
@@ -16757,7 +16759,8 @@ const docTemplate = `{
                         "finding_new",
                         "login_failures",
                         "host_offline",
-                        "usage_high"
+                        "usage_high",
+                        "oom_kill"
                     ]
                 },
                 "last_seen_at_ms": {
@@ -22514,7 +22517,8 @@ const docTemplate = `{
                         "finding_new",
                         "login_failures",
                         "host_offline",
-                        "usage_high"
+                        "usage_high",
+                        "oom_kill"
                     ]
                 },
                 "name": {
@@ -22555,7 +22559,8 @@ const docTemplate = `{
                         "finding_new",
                         "login_failures",
                         "host_offline",
-                        "usage_high"
+                        "usage_high",
+                        "oom_kill"
                     ]
                 },
                 "params": {

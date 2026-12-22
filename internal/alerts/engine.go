@@ -239,6 +239,8 @@ func (e *Engine) evaluate(ctx context.Context, src storage.AlertSource, rules []
 		updated, err = evaluateWith(ctx, e, in, old, &changes, e.securityScan)
 	case src.Source == storage.AlertSourceAuthEvents:
 		updated, err = evaluateWith(ctx, e, in, old, &changes, e.logins)
+	case src.Source == storage.AlertSourceOomKills:
+		updated, err = evaluateWith(ctx, e, in, old, &changes, e.oomKills)
 	case storage.HasFindings(src.Source):
 		updated, err = evaluateWith(ctx, e, in, old, &changes, e.kindFindings(src.Source))
 	default:
@@ -308,7 +310,7 @@ func (e *Engine) inScope(ctx context.Context, host *storage.Host, rules []rule) 
 
 // Timer does what no write of a source starts: the built-in rules of new
 // projects, hosts that went offline or came back, usage above a limit,
-// and the alerts of archived hosts.
+// memory that did not run out again, and the alerts of archived hosts.
 func (e *Engine) Timer(ctx context.Context) error {
 	repo := e.db.Alerts()
 	if err := repo.EnsureBuiltinRules(ctx, "", BuiltinRules(), e.now()); err != nil {
@@ -333,6 +335,8 @@ func (e *Engine) Timer(ctx context.Context) error {
 				err = errors.Join(e.returned(ctx, r), e.offline(ctx, r))
 			case storage.AlertUsageHigh:
 				err = e.usage(ctx, r)
+			case storage.AlertOomKill:
+				err = e.oomOver(ctx, r)
 			}
 			if err != nil {
 				return err
