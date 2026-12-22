@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/autostart"
 	"github.com/WangYihang/Platypus/internal/hostaudit"
 	"github.com/WangYihang/Platypus/internal/inventory"
@@ -121,7 +122,7 @@ func TestAutostartViews(t *testing.T) {
 		"kind": {Kinds: []string{"cron", "nope"}}, "scope": {Scope: "nope"}, "cursor": {ListPage: ListPage{Cursor: "nope"}},
 	} {
 		req.HostTarget = target
-		if _, err := f.svc.ListHostAutostart.Do(ctx, &rest, &req); KindOf(err) != KindInvalidArgument {
+		if _, err := f.svc.ListHostAutostart.Do(ctx, &rest, &req); KindOf(err) != apierror.CodeInvalidArgument {
 			t.Errorf("bad %s: %v", name, err)
 		}
 	}

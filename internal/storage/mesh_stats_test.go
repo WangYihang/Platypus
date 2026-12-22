@@ -88,7 +88,7 @@ func TestMeshStatsDownsample(t *testing.T) {
 	}
 }
 
-// TestMeshStatsGC deletes rows older than cutoff across both tables.
+// TestMeshStatsGC deletes rows older than cutoff.
 func TestMeshStatsGC(t *testing.T) {
 	db := newMeshStatsDB(t)
 	ctx := context.Background()
@@ -102,19 +102,13 @@ func TestMeshStatsGC(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("insert link: %v", err)
 	}
-	cpu := 40.0
-	if err := db.MeshStats().InsertMachineStats(ctx, []MachineStat{
-		{At: start, HostID: "h1", ProjectID: "p", CPUPercent: &cpu},
-	}); err != nil {
-		t.Fatalf("insert machine: %v", err)
-	}
 
 	n, err := db.MeshStats().GCOlderThan(ctx, start.Add(30*time.Minute))
 	if err != nil {
 		t.Fatalf("gc: %v", err)
 	}
-	if n != 3 { // 2 link + 1 machine
-		t.Fatalf("gc removed %d rows, want 3", n)
+	if n != 2 {
+		t.Fatalf("gc removed %d rows, want 2", n)
 	}
 	got, _ := db.MeshStats().ListLinkHistory(ctx, "p", "a", "b",
 		LinkHistoryOpts{Since: start.Add(-time.Hour), Until: start.Add(2 * time.Hour)})

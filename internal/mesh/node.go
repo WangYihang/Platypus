@@ -26,6 +26,7 @@ type PayloadHandler func(peer string, env *v2pb.MeshEnvelope)
 // platypus-server instance owns exactly one.
 type Node struct {
 	identity   *Identity
+	certPEM    atomic.Pointer[[]byte] // identity.CertPEM, or its renewal
 	trustedCAs *x509.CertPool
 	cfg        Config
 	logger     *slog.Logger
@@ -87,12 +88,19 @@ func NewNode(cfg Config, logger *slog.Logger) (*Node, error) {
 		peerFloods: map[string]uint64{},
 		stopped:    make(chan struct{}),
 	}
+	cert := append([]byte(nil), cfg.Identity.CertPEM...)
+	n.certPEM.Store(&cert)
 	n.streams = newStreamManager(n)
 	if n.cfg.ProjectID == "" {
 		n.cfg.ProjectID = "default"
 	}
 	// Seed the registry with ourselves so other nodes can learn our
 	// public key when they ask for our peer list.
+	n.registerSelf()
+	return n, nil
+}
+
+func (n *Node) registerSelf() {
 	n.registry.Upsert(&PeerRecord{
 		NodeID:           n.identity.NodeID,
 		PublicKey:        n.identity.PublicKey,
@@ -100,9 +108,26 @@ func NewNode(cfg Config, logger *slog.Logger) (*Node, error) {
 		LastSeen:         time.Now(),
 		Role:             n.cfg.Role,
 		BootstrapService: n.cfg.BootstrapEnabled,
-		CertPEM:          append([]byte(nil), n.identity.CertPEM...),
+		CertPEM:          n.CertPEM(),
 	})
-	return n, nil
+}
+
+// CertPEM returns the certificate this node presents.
+func (n *Node) CertPEM() []byte { return append([]byte(nil), *n.certPEM.Load()...) }
+
+// SetCertificate replaces the node's certificate by a renewed one for
+// the same node id and key, and tells the peers. Links that are up stay
+// up; new ones present the new certificate.
+func (n *Node) SetCertificate(certPEM []byte) error {
+	if err := verifyCertIdentityLocal(certPEM, n.identity.PublicKey, n.identity.NodeID); err != nil {
+		return fmt.Errorf("mesh: renewed certificate: %w", err)
+	}
+	cert := append([]byte(nil), certPEM...)
+	n.certPEM.Store(&cert)
+	n.registerSelf()
+	n.floodToAll(nil, n.peerAnnounce())
+	n.publishLocalLSA()
+	return nil
 }
 
 // Identity returns the node's identity (pubkey + NodeID).
@@ -250,20 +275,26 @@ func (n *Node) onLinkUp(l *Link) {
 	// known peers right away. Signed so the neighbour can still trust
 	// the nodes list if the Announce gets relayed end-to-end instead
 	// of staying link-local (future optimisation).
+	_ = l.Send(n.peerAnnounce())
+	// And re-broadcast our LSA to incorporate the new neighbour.
+	n.publishLocalLSA()
+}
+
+// peerAnnounce is the signed list of the peers this node knows, itself
+// included.
+func (n *Node) peerAnnounce() *v2pb.MeshEnvelope {
 	announce := &v2pb.MeshPeerAnnounce{
 		Nodes:         n.registry.ToNodeInfos(),
 		OriginNodeId:  n.identity.NodeID,
 		Pubkey:        n.identity.PublicKey,
-		OriginCertPem: append([]byte(nil), n.identity.CertPEM...),
+		OriginCertPem: n.CertPEM(),
 	}
 	signPeerAnnounce(n.identity.PrivateKey, announce)
-	_ = l.Send(&v2pb.MeshEnvelope{
+	return &v2pb.MeshEnvelope{
 		Version:   meshProtocolVersion,
 		Timestamp: time.Now().UnixNano(),
 		Payload:   &v2pb.MeshEnvelope_PeerAnnounce{PeerAnnounce: announce},
-	})
-	// And re-broadcast our LSA to incorporate the new neighbour.
-	n.publishLocalLSA()
+	}
 }
 
 func (n *Node) onLinkDown(l *Link) {
@@ -581,7 +612,7 @@ func (n *Node) publishLocalLSA() {
 		Links:         links,
 		Pubkey:        n.identity.PublicKey,
 		FloodTtl:      maxFloodTTL,
-		OriginCertPem: append([]byte(nil), n.identity.CertPEM...),
+		OriginCertPem: n.CertPEM(),
 	}
 	// Sign over the canonical wire form without the sig or flood_ttl.
 	canonCopy := proto.Clone(lsa).(*v2pb.MeshLSA)
@@ -626,7 +657,7 @@ func (n *Node) registryLoop(ctx context.Context) {
 				Seq:           n.lastPeerDelta.Add(1),
 				Ttl:           maxFloodTTL,
 				Pubkey:        n.identity.PublicKey,
-				OriginCertPem: append([]byte(nil), n.identity.CertPEM...),
+				OriginCertPem: n.CertPEM(),
 			}
 			switch ev.Kind {
 			case EventAdded, EventUpdated:

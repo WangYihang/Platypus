@@ -1,3 +1,4 @@
+import { ApiError } from "@/lib/apiError";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { renderHook, waitFor, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -131,7 +132,7 @@ describe("useAgentUpgradeMutation", () => {
     });
 
     it("routes a thrown error through onError (e.g. agent-not-connected 404)", async () => {
-        triggerMock.mockRejectedValueOnce(new Error("404: agent not connected"));
+        triggerMock.mockRejectedValueOnce(new ApiError(404, "agent not connected"));
         const client = makeClient();
         const { result } = renderHook(() => useAgentUpgradeMutation("p1", "h1"), {
             wrapper: wrapWithClient(client),

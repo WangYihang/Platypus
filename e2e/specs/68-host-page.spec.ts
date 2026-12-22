@@ -20,7 +20,7 @@ test("the sidebar lists the views in groups that fold, with their marks", async 
         "Security & network",
         "Logs & plugins",
     ]);
-    await expect(nav.getByRole("link")).toHaveCount(24);
+    await expect(nav.getByRole("link")).toHaveCount(25);
     await expect(nav.getByRole("link", { name: /^Findings/ }).getByRole("img", { name: "3 open findings" })).toBeVisible();
     await expect(nav.getByRole("link", { name: /^Sessions/ }).getByRole("img", { name: "2 live sessions" })).toBeVisible();
     await expect(nav.getByRole("link", { name: /^Config audit/ })).toHaveText("Config auditNeeds plugin");
@@ -128,6 +128,13 @@ test("a viewer looks and changes nothing", async ({ page }) => {
     await expect(page.getByText("Your role lets you look but not change anything.")).toBeVisible();
     await expect(page.getByRole("button", { name: /Open terminal|More actions|Add tag|Edit note/ })).toHaveCount(0);
     await expect(page.getByTestId("terminal-dock")).toHaveCount(0);
+
+    // Reading files starts at operator (#570).
+    await expect(page.getByTestId("host-view-processes")).toBeVisible();
+    await expect(page.getByTestId("host-view-files")).toHaveCount(0);
+    await expect(page.getByTestId("transfers-button")).toHaveCount(0);
+    await page.goto(`${H}/host-web/files`);
+    await expect(page.getByText("You need permission to read files on managed hosts")).toBeVisible();
 });
 
 test.describe("on a phone", () => {

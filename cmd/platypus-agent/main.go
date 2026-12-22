@@ -24,6 +24,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/agent/androiddns"
 	pluginrt "github.com/WangYihang/Platypus/internal/agent/plugin"
 	pluginbridge "github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
+	"github.com/WangYihang/Platypus/internal/agent/usage"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/mesh"
@@ -50,6 +51,8 @@ func main() {
 	_ = os.Unsetenv(options.EnvInstallToken)
 	hostname, _ := os.Hostname()
 	logger, logShipper := setupLogging(opts.LogFormat, hostname)
+	// One agent per data dir, before anything there is written.
+	lock := lockInstance(logger, opts)
 	// Persist (and, for a bootstrap temp binary, install a local copy
 	// of) the agent before --self-delete unlinks the temp file.
 	installedBin := persistRebootCommand(logger, opts)
@@ -158,6 +161,10 @@ func main() {
 	// agents of a stopping replica do not stampede the others.
 	reconnect := agent.NewBackoff()
 
+	// Usage is measured across links, so a reconnect leaves no hole.
+	meter := usage.New(agent.FileSystemUsage())
+	go meter.Run(ctx)
+
 	// Extra CA for the outer HTTPS hop: the one given on the command
 	// line, else the one persisted at enrollment. System roots are
 	// always trusted; server identity rests on the pinned link key.
@@ -191,7 +198,7 @@ func main() {
 	}
 
 	var connectAttempt int
-	expiry := newExpiryGuard(identityDir, logger, endpoint)
+	expiry := newExpiryGuard(identityDir, logger, endpoint, lock)
 	connect := func() (time.Duration, error) {
 		if err := expiry.stopped(ctx); err != nil {
 			return 0, agent.Permanent(err)
@@ -257,6 +264,8 @@ func main() {
 		defer stopLogShipping()
 		stopCertRenewal := startCertRenewal(ctx, sess, identityDir)
 		defer stopCertRenewal()
+		stopUsage := startUsage(ctx, sess, meter)
+		defer stopUsage()
 
 		linkStart := time.Now()
 		logger.Info("v2 link established; serving streams",
@@ -336,13 +345,25 @@ func main() {
 // startCertRenewal renews the agent's certificate over link while it
 // is up (agent.CertRenewer); call the returned func when the link ends.
 func startCertRenewal(ctx context.Context, sess agent.LinkOpener, identityDir string) func() {
+	r := &agent.CertRenewer{Root: identityDir}
+	return whileLinked(ctx, "certificate renewal", func(ctx context.Context) error { return r.Serve(ctx, sess) })
+}
+
+// startUsage sends what meter measures over link until the returned
+// func is called.
+func startUsage(ctx context.Context, sess usage.Opener, meter *usage.Meter) func() {
+	return whileLinked(ctx, "usage reporting", func(ctx context.Context) error { return meter.Serve(ctx, sess) })
+}
+
+// whileLinked runs serve in the background; the returned func ends it and
+// waits for it.
+func whileLinked(ctx context.Context, what string, serve func(ctx context.Context) error) func() {
 	ctx, cancel := context.WithCancel(ctx)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		r := &agent.CertRenewer{Root: identityDir}
-		if err := r.Serve(ctx, sess); err != nil {
-			log.L.Debug("certificate renewal stopped on this link", slog.String("error", err.Error()))
+		if err := serve(ctx); err != nil {
+			log.L.Debug(what+" stopped on this link", slog.String("error", err.Error()))
 		}
 	}()
 	return func() {
@@ -358,7 +379,8 @@ func startCertRenewal(ctx context.Context, sess agent.LinkOpener, identityDir st
 // process without that chance stays (and its @reboot job with it) and
 // looks again every hour, until another agent process re-enrolls the
 // host: the identity on disk then has a new key and this process stops
-// instead of competing for the new identity's link.
+// instead of competing for the new identity's link. It gives the
+// instance lock up while it waits, so that the other process can start.
 type expiryGuard struct {
 	root     string
 	logger   *slog.Logger
@@ -369,14 +391,15 @@ type expiryGuard struct {
 	// reenroll lets the next connect enroll an expired identity again
 	// with the install token (BootstrapV2Options.ReenrollExpired).
 	reenroll bool
+	lock     *instanceLock
 }
 
-func newExpiryGuard(root string, logger *slog.Logger, endpoint string) *expiryGuard {
-	return &expiryGuard{root: root, logger: logger, endpoint: endpoint, reenroll: true}
+func newExpiryGuard(root string, logger *slog.Logger, endpoint string, lock *instanceLock) *expiryGuard {
+	return &expiryGuard{root: root, logger: logger, endpoint: endpoint, reenroll: true, lock: lock}
 }
 
 // stopped returns why the connect loop must stop before dialing: ctx
-// ended, or the expired identity was replaced by another process.
+// ended, or another process replaced the expired identity or is about to.
 func (g *expiryGuard) stopped(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -385,7 +408,8 @@ func (g *expiryGuard) stopped(ctx context.Context) error {
 		g.logger.Info("this host was enrolled again by another agent process; this one stops")
 		return errors.New("agent: identity replaced by a re-enrollment")
 	}
-	return nil
+	// Held already, unless this process waited with an expired identity.
+	return g.lock.acquire(0)
 }
 
 // enrolled records that this process wrote a fresh identity: a key
@@ -429,6 +453,7 @@ func (g *expiryGuard) refused(err error) error {
 			slog.String("endpoint", g.endpoint),
 			slog.String("error", err.Error()),
 		)
+		g.lock.release()
 		return agent.RetryAfter(err, time.Hour)
 	}
 	g.logger.Error("agent cannot link to the server; obtain a fresh install command and re-enroll",

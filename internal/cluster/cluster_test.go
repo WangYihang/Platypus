@@ -116,7 +116,7 @@ func TestForwardedAgentStream(t *testing.T) {
 	_ = st.Close()
 
 	// The agent moves to b: a's presence is gone, b serves it locally.
-	a.links.CloseIfConnectedBefore("agent-1", time.Now().Add(time.Second))
+	a.links.CloseIfConnectedBefore("agent-1", time.Now().Add(time.Second), core.LinkPeer{})
 	a.links.Unregister("agent-1", mustLocal(t, a.links, "agent-1"))
 	b.node.invalidateRemote()
 	if _, ok := b.links.Get("agent-1"); ok {

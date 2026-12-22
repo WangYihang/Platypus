@@ -4,6 +4,7 @@
 // route. The API client is mocked; the server's manifest reading is
 // its own Go test.
 
+import { ApiError } from "@/lib/apiError";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -161,9 +162,7 @@ describe("<InstallFromFilesDialog>", () => {
     it("explains a 409 needs_agent_upgrade refusal", async () => {
         mocked.inspect.mockResolvedValue(info);
         mocked.install.mockRejectedValue(
-            new Error(
-                '409: {"error":"x","code":"needs_agent_upgrade","plugin_id":"com.example.hello","version":"0.1.0","missing":["host_fs_readlink"]}',
-            ),
+            new ApiError(409, '{"error":"x","code":"needs_agent_upgrade","plugin_id":"com.example.hello","version":"0.1.0","missing":["host_fs_readlink"]}'),
         );
         renderOpen();
         pickAll();

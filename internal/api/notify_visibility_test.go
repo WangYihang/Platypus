@@ -21,6 +21,10 @@ func TestNotifyVisibility(t *testing.T) {
 	if err := db.Projects().AddMember(ctx, proj.ID, vera.ID, user.RoleViewer); err != nil {
 		t.Fatal(err)
 	}
+	oscar := seedUserForAPITest(t, db, "oscar", user.RoleViewer)
+	if err := db.Projects().AddMember(ctx, proj.ID, oscar.ID, user.RoleOperator); err != nil {
+		t.Fatal(err)
+	}
 	visible := NotifyVisibility(db)
 	member := &Principal{UserID: vera.ID, Role: user.RoleViewer}
 	hostsOnlyToken := &Principal{UserID: vera.ID, Role: user.RoleViewer, Kind: PrincipalPATKind,
@@ -34,7 +38,8 @@ func TestNotifyVisibility(t *testing.T) {
 	}{
 		{"nil principal", nil, proj.ID, authz.HostsRead, false},
 		{"member, host events", member, proj.ID, authz.HostsRead, true},
-		{"member, transfer events", member, proj.ID, authz.FilesRead, true},
+		{"viewer, transfer events", member, proj.ID, authz.FilesRead, false},
+		{"operator, transfer events", &Principal{UserID: oscar.ID, Role: user.RoleViewer}, proj.ID, authz.FilesRead, true},
 		{"non-member", member, other.ID, authz.HostsRead, false},
 		{"global admin", &Principal{UserID: admin.ID, Role: user.RoleAdmin}, other.ID, authz.HostsRead, true},
 		{"bound to another project", &Principal{UserID: admin.ID, Role: user.RoleAdmin, ProjectID: proj.ID}, other.ID, authz.HostsRead, false},

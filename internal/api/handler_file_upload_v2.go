@@ -12,8 +12,10 @@ import (
 	"github.com/gin-gonic/gin"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -32,6 +34,29 @@ import (
 // total_bytes query param sizes the progress bar before the body
 // starts flowing. When 0 the progress bar stays indeterminate; the
 // final row still records the actual bytes received.
+//
+// @Summary     Upload a file
+// @Description Listed as a transfer while it runs and afterwards. The transfer ID is also
+// @Description in the header X-Transfer-Id. Needs files:write.
+// @ID          fs_upload
+// @Tags        files
+// @Accept      octet-stream
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       agent_id path string true "Agent ID"
+// @Param       path query string true "Absolute path on the host"
+// @Param       append query bool false "Add to the end of the file instead of replacing it"
+// @Param       mkdirs query bool false "Create missing directories"
+// @Param       total_bytes query int false "Size of the file, for the progress"
+// @Param       body body string true "The bytes of the file"
+// @Success     200 {object} object{bytes_written=int,transfer_id=string}
+// @Failure     400 {object} errorJSON "no path"
+// @Failure     403 {object} deniedJSON "missing files:write"
+// @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
+// @Failure     408 {object} errorJSON "canceled with cancel_transfer"
+// @Failure     502 {object} errorJSON "the agent failed, for example because there is no such file"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/agents/{agent_id}/fs/upload [put]
 func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		files, ok := openHostFiles(c, deps.ops.FsUpload, restCaller(c), "")
@@ -40,7 +65,7 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 		}
 		dstPath := c.Query("path")
 		if dstPath == "" {
-			c.String(http.StatusBadRequest, "path query param required")
+			badRequest(c, "path query param required")
 			return
 		}
 		appendMode := c.Query("append") == "true"
@@ -97,7 +122,7 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 			"fs-upload-"+transferID)
 		if err != nil {
 			finalizeUpload(deps, ft, storage.TransferStatusFailed, 0, err.Error(), dstPath)
-			c.String(http.StatusBadGateway, "open stream: %s", err)
+			upstreamError(c, "open stream", err)
 			return
 		}
 		// Mirror the archive-download cancel pattern. Three things on
@@ -124,12 +149,12 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 		if err := link.ReadFrame(stream, &ack); err != nil {
 			finalizeUpload(deps, ft, statusFromCtx(streamCtx, storage.TransferStatusFailed),
 				0, err.Error(), dstPath)
-			c.String(http.StatusBadGateway, "read ack: %s", err)
+			upstreamError(c, "read ack", err)
 			return
 		}
 		if ack.Error != "" {
 			finalizeUpload(deps, ft, storage.TransferStatusFailed, 0, ack.Error, dstPath)
-			c.String(http.StatusBadGateway, "agent: %s", ack.Error)
+			writeError(c, operations.AgentError(ack.Error))
 			return
 		}
 
@@ -181,7 +206,7 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 				// blocks on Do() because the server can't free the
 				// connection until the body is fully consumed.
 				c.Header("Connection", "close")
-				c.String(http.StatusRequestTimeout, "canceled")
+				writeCode(c, apierror.CodeCanceled, "canceled")
 				if hj, ok := c.Writer.(http.Hijacker); ok {
 					if conn, _, hjerr := hj.Hijack(); hjerr == nil {
 						_ = conn.Close()
@@ -193,7 +218,7 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 					if werr := link.WriteFrame(stream, &v2pb.FileChunk{Data: res.data}); werr != nil {
 						finalizeUpload(deps, ft, statusFromCtx(streamCtx, storage.TransferStatusFailed),
 							bytesIn, werr.Error(), dstPath)
-						c.String(http.StatusBadGateway, "write chunk: %s", werr)
+						upstreamError(c, "write chunk", werr)
 						return
 					}
 					bytesIn += int64(len(res.data))
@@ -212,7 +237,7 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 					if !errors.Is(res.err, io.EOF) {
 						finalizeUpload(deps, ft, statusFromCtx(streamCtx, storage.TransferStatusCanceled),
 							bytesIn, res.err.Error(), dstPath)
-						c.String(http.StatusBadRequest, "body read: %s", res.err)
+						badRequest(c, "body read: %s", res.err)
 						return
 					}
 					break UPLOAD
@@ -223,7 +248,7 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 		if err := link.WriteFrame(stream, &v2pb.FileChunk{Eof: true}); err != nil {
 			finalizeUpload(deps, ft, statusFromCtx(streamCtx, storage.TransferStatusFailed),
 				bytesIn, err.Error(), dstPath)
-			c.String(http.StatusBadGateway, "write eof: %s", err)
+			upstreamError(c, "write eof", err)
 			return
 		}
 
@@ -231,12 +256,12 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 		if err := link.ReadFrame(stream, &res); err != nil {
 			finalizeUpload(deps, ft, statusFromCtx(streamCtx, storage.TransferStatusFailed),
 				bytesIn, err.Error(), dstPath)
-			c.String(http.StatusBadGateway, "read result: %s", err)
+			upstreamError(c, "read result", err)
 			return
 		}
 		if res.Error != "" {
 			finalizeUpload(deps, ft, storage.TransferStatusFailed, bytesIn, res.Error, dstPath)
-			c.String(http.StatusBadGateway, "agent: %s", res.Error)
+			writeError(c, operations.AgentError(res.Error))
 			return
 		}
 		finalizeUpload(deps, ft, storage.TransferStatusDone, res.BytesWritten, "", dstPath)
@@ -247,10 +272,15 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 	}
 }
 
-// finalizeUpload mirrors finalizeTransfer but emits a different
-// activity action so the unified audit log distinguishes uploads
-// from downloads at a glance.
+// finalizeUpload ends the upload of a file.
 func finalizeUpload(deps FileArchiveDeps, ft *storage.FileTransfer, status string, bytes int64, errMsg string, dst string) {
+	finalizeFile(deps, ft, "upload.file", status, bytes, errMsg, dst, nil)
+}
+
+// finalizeFile records the outcome of the transfer of one file: its row,
+// the event for open pages and the activity row, whose action says upload
+// or download; extra adds to that row's details.
+func finalizeFile(deps FileArchiveDeps, ft *storage.FileTransfer, action, status string, bytes int64, errMsg, path string, extra map[string]any) {
 	status, errMsg = movedOutcome(deps, status, errMsg)
 	at := time.Now().UTC()
 	ft.Status = status
@@ -259,10 +289,10 @@ func finalizeUpload(deps FileArchiveDeps, ft *storage.FileTransfer, status strin
 	ft.ErrorMessage = errMsg
 	ft.FinishedAt = &at
 	if err := deps.Recorder.Finish(context.Background(), ft.ID, status, bytes, bytes, errMsg, at); err != nil {
-		log.Warn("file_transfer finish (upload): %v", err)
+		log.Warn("file_transfer finish (%s): %v", action, err)
 	}
-	broadcastTransfer(deps, ft, []string{dst})
-	deps.Activity.Finished(ft, "upload.file", dst, nil)
+	broadcastTransfer(deps, ft, []string{path})
+	deps.Activity.Finished(ft, action, path, extra)
 }
 
 // pathsJSONOne marshals a single-element ["<p>"] JSON array without

@@ -1,8 +1,9 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { Globe, Locate, Map as MapIcon, Minus, Plus } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Globe, Map as MapIcon } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import ZoomButtons, { ZOOM_STEP } from "@/components/ZoomButtons";
+import { cn } from "@/lib/cn";
 import { usePreference } from "@/lib/preferences";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 
@@ -12,21 +13,23 @@ import PlaceMarker from "./PlaceMarker";
 import { fit, focus, zoom } from "./projection";
 import { useGestures } from "./useGestures";
 
-const ZOOM_STEP = 1.8;
-
 /**
  * HostMap shows places on a flat map or a globe. selected are the ids of
  * the places that are open: the map moves to them. onOpen gets the places
- * of the marker that was pressed.
+ * of the marker that was pressed. With pageScrolls the map is part of a page
+ * that scrolls: the wheel zooms it only with ctrl or cmd, and a finger moves
+ * it only sideways.
  */
 export default function HostMap({
     places,
     selected,
     onOpen,
+    pageScrolls = false,
 }: {
     places: readonly PlacedHosts[];
     selected: readonly string[];
     onOpen: (places: PlacedHosts[]) => void;
+    pageScrolls?: boolean;
 }) {
     const [kind, setKind] = usePreference("ui.hosts.map");
     const globe = kind === "globe";
@@ -60,7 +63,7 @@ export default function HostMap({
             e.destroy();
         };
     }, [still]);
-    useGestures(frame, engine);
+    useGestures(frame, engine, pageScrolls);
 
     const open = selected.join("\n");
     const shown = useRef({ open, globe });
@@ -85,7 +88,10 @@ export default function HostMap({
                 role="group"
                 tabIndex={0}
                 aria-label="Map of the hosts. Arrow keys move it, plus and minus zoom, 0 shows all hosts."
-                className="absolute inset-0 cursor-grab touch-none select-none focus-visible:-outline-offset-2 active:cursor-grabbing"
+                className={cn(
+                    "absolute inset-0 cursor-grab select-none focus-visible:-outline-offset-2 active:cursor-grabbing",
+                    pageScrolls ? "touch-pan-y" : "touch-none",
+                )}
                 onKeyDown={(e) => {
                     if (!engine || e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey) return;
                     const step = PAN_KEYS[e.key];
@@ -127,15 +133,11 @@ export default function HostMap({
                     Globe
                 </ToggleGroupItem>
             </ToggleGroup>
-            <div className="absolute top-3 right-3 flex flex-col gap-1 [&>*]:bg-main">
-                <MapButton label="Zoom in" onClick={() => zoomBy(ZOOM_STEP)} icon={<Plus />} />
-                <MapButton label="Zoom out" onClick={() => zoomBy(1 / ZOOM_STEP)} icon={<Minus />} />
-                <MapButton
-                    label="Show all hosts"
-                    onClick={() => engine?.flyTo(fit(weighted(places), engine.size, globe))}
-                    icon={<Locate />}
-                />
-            </div>
+            <ZoomButtons
+                all="Show all hosts"
+                onZoom={zoomBy}
+                onAll={() => engine?.flyTo(fit(weighted(places), engine.size, globe))}
+            />
         </div>
     );
 }
@@ -148,11 +150,3 @@ const PAN_KEYS: Record<string, [dx: number, dy: number]> = {
 };
 
 const weighted = (places: readonly PlacedHosts[]) => places.map((p) => ({ at: p.at, weight: p.hosts }));
-
-function MapButton({ label, icon, onClick }: { label: string; icon: ReactNode; onClick: () => void }) {
-    return (
-        <Button variant="outline" size="icon-sm" aria-label={label} title={label} onClick={onClick}>
-            {icon}
-        </Button>
-    );
-}

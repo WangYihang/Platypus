@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/activity"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/logingest"
 	"github.com/WangYihang/Platypus/internal/resumable"
@@ -149,7 +150,7 @@ func TestJobActivityOperationsAuthorizationMatrix(t *testing.T) {
 			if got, exp := authorized(err), slices.Contains(ok, op); got != exp {
 				t.Errorf("%s %s: authorized=%v want %v (err %v)", role, op, got, exp, err)
 			}
-			if !authorized(err) && KindOf(err) != KindForbidden {
+			if !authorized(err) && KindOf(err) != apierror.CodeForbidden {
 				t.Errorf("%s %s: refusal kind %s (%v)", role, op, KindOf(err), err)
 			}
 			if authorized(err) && err != nil {
@@ -217,7 +218,7 @@ func TestJobActivityOperationsCrossProject(t *testing.T) {
 		}
 	}
 	f := newJobFixture(t)
-	if _, err := f.svc.ListResumableJobs.Do(context.Background(), f.callers["admin"], &ListResumableJobsRequest{Project: "B"}); KindOf(err) != KindForbidden {
+	if _, err := f.svc.ListResumableJobs.Do(context.Background(), f.callers["admin"], &ListResumableJobsRequest{Project: "B"}); KindOf(err) != apierror.CodeForbidden {
 		t.Errorf("jobs of B by an admin of A: %v, want forbidden", err)
 	}
 }
@@ -337,11 +338,11 @@ func TestActivityVisibility(t *testing.T) {
 			t.Errorf("%s project A alone: %v %v", role, actions(page.Items), err)
 		}
 	}
-	if _, err := f.svc.ListActivities.Do(ctx, f.callers["non-member"], &ListActivitiesRequest{Project: "A", IncludeGlobal: true}); KindOf(err) != KindForbidden {
+	if _, err := f.svc.ListActivities.Do(ctx, f.callers["non-member"], &ListActivitiesRequest{Project: "A", IncludeGlobal: true}); KindOf(err) != apierror.CodeForbidden {
 		t.Errorf("non-member: %v, want forbidden", err)
 	}
 	for _, role := range []string{"viewer", "admin", "non-member"} {
-		if _, err := f.svc.ListAllActivities.Do(ctx, f.callers[role], &ListAllActivitiesRequest{}); KindOf(err) != KindForbidden {
+		if _, err := f.svc.ListAllActivities.Do(ctx, f.callers[role], &ListAllActivitiesRequest{}); KindOf(err) != apierror.CodeForbidden {
 			t.Errorf("%s global log: %v, want forbidden", role, err)
 		}
 	}
@@ -450,7 +451,7 @@ func TestExportActivitiesAudits(t *testing.T) {
 	if _, err := f.svc.ExportAllActivities.Do(ctx, f.callers["global-admin"], &ExportAllActivitiesRequest{Format: "jsonl"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.svc.ExportActivities.Do(ctx, f.callers["viewer"], &ExportActivitiesRequest{Project: "A", Format: "xml"}); KindOf(err) != KindInvalidArgument {
+	if _, err := f.svc.ExportActivities.Do(ctx, f.callers["viewer"], &ExportActivitiesRequest{Project: "A", Format: "xml"}); KindOf(err) != apierror.CodeInvalidArgument {
 		t.Fatalf("xml export: %v", err)
 	}
 	rec.Close()

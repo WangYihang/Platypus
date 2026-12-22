@@ -118,12 +118,12 @@ func testRecordingDownloads(t *testing.T, store objstore.Store) {
 		t.Errorf("download_url with presigning off = %d, want 404", resp.StatusCode)
 	}
 	if resp, body := fetch(t, http.MethodGet, recordingURL(srv, "p1", "gone", "/cast"), auth); resp.StatusCode != http.StatusGone ||
-		body != `{"error":"recording file removed"}` {
+		!isAnswer(resp.StatusCode, body, "recording file removed") {
 		t.Errorf("removed cast = %d %s", resp.StatusCode, body)
 	}
 	// A recording is reached only through its own project.
 	if resp, body := fetch(t, http.MethodGet, recordingURL(srv, "other", "r1", "/cast"), auth); resp.StatusCode != http.StatusNotFound ||
-		body != `{"error":"recording not found"}` {
+		!isAnswer(resp.StatusCode, body, "recording not found") {
 		t.Errorf("cross-project cast = %d %s", resp.StatusCode, body)
 	}
 	if resp, _ := fetch(t, http.MethodDelete, recordingURL(srv, "other", "r1", ""), auth); resp.StatusCode != http.StatusNotFound {
@@ -167,5 +167,28 @@ func TestRecordingPresignedDownloadURL(t *testing.T) {
 	if resp.StatusCode != http.StatusOK || cast != testCast ||
 		!strings.Contains(resp.Header.Get("Content-Disposition"), "recording-r1.cast") {
 		t.Fatalf("presigned GET = %d %q %q", resp.StatusCode, cast, resp.Header.Get("Content-Disposition"))
+	}
+}
+
+// presigningLocal is a local store that says it can presign.
+type presigningLocal struct{ *objstore.Local }
+
+func (presigningLocal) PresignGet(_ context.Context, key string, _ time.Duration, _ string) (string, error) {
+	return "https://bucket.example.com/" + key, nil
+}
+
+func TestRecordingDownloadURLOfRemovedFile(t *testing.T) {
+	l, err := objstore.NewLocal(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv, tok := recordingsServer(t, presigningLocal{l}, 5*time.Minute)
+	auth := map[string]string{"Authorization": "Bearer " + tok}
+	if resp, body := fetch(t, http.MethodGet, recordingURL(srv, "p1", "r1", "/download_url"), auth); resp.StatusCode != http.StatusOK {
+		t.Errorf("download_url = %d %s", resp.StatusCode, body)
+	}
+	if resp, body := fetch(t, http.MethodGet, recordingURL(srv, "p1", "gone", "/download_url"), auth); resp.StatusCode != http.StatusGone ||
+		!isAnswer(resp.StatusCode, body, "recording file removed") {
+		t.Errorf("download_url of a removed file = %d %s, want 410", resp.StatusCode, body)
 	}
 }

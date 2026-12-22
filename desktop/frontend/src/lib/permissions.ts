@@ -9,6 +9,7 @@ export type Permission =
     | "alerts:ack"
     | "alerts:manage"
     | "files:delete"
+    | "files:read"
     | "files:write"
     | "hosts:annotate"
     | "hosts:enroll"

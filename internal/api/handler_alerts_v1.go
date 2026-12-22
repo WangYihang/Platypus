@@ -7,6 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/alerts"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -19,13 +20,13 @@ type AlertAcknowledgeRequest struct {
 
 // AlertRuleCreateRequest is the body of POST .../alert_rules.
 type AlertRuleCreateRequest struct {
-	Kind string `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline"`
+	Kind string `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline,usage_high"`
 	operations.AlertRuleFields
 }
 
 // AlertRulePreviewRequest is the body of POST .../alert_rules/preview.
 type AlertRulePreviewRequest struct {
-	Kind   string              `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline"`
+	Kind   string              `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline,usage_high"`
 	Params *alerts.Params      `json:"params,omitempty"`
 	Scope  *storage.AlertScope `json:"scope,omitempty"`
 }
@@ -74,7 +75,7 @@ func queryMs(c *gin.Context, name string) (int64, error) {
 	}
 	ms, err := strconv.ParseInt(s, 10, 64)
 	if err != nil || ms < 0 {
-		return 0, operations.Errorf(operations.KindInvalidArgument, "%s must be a time in Unix milliseconds", name)
+		return 0, operations.Errorf(apierror.CodeInvalidArgument, "%s must be a time in Unix milliseconds", name)
 	}
 	return ms, nil
 }
@@ -85,12 +86,13 @@ func queryMs(c *gin.Context, name string) (int64, error) {
 // @Description The last seen first. Alerts on SSH keys are listed for callers with
 // @Description inventory:read, those on logins for callers with inventory:history; others
 // @Description are left out.
+// @ID          list_alerts
 // @Tags        alerts
 // @Produce     json
 // @Param       pid            path  string true  "Project ID"
 // @Param       state          query string false "only these states, separated by commas: open, acknowledged, resolved"
 // @Param       severity       query string false "only these severities, separated by commas: critical, high, medium, low, info"
-// @Param       kind           query string false "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline"
+// @Param       kind           query string false "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high"
 // @Param       host_id        query string false "only alerts about this host"
 // @Param       rule_id        query string false "only alerts of this rule"
 // @Param       seen_from_ms   query int    false "last seen at this time or later, Unix milliseconds"
@@ -98,20 +100,21 @@ func queryMs(c *gin.Context, name string) (int64, error) {
 // @Param       limit          query int    false "page size (default 50, max 200)"
 // @Param       cursor         query string false "next_cursor of the previous page"
 // @Success     200 {object} operations.AlertsPage
-// @Failure     400 {object} map[string]string "bad filter, limit or cursor"
-// @Failure     403 {object} map[string]string
+// @Failure     400 {object} errorJSON "bad filter, limit or cursor"
+// @Failure     403 {object} deniedJSON
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/alerts [get]
 func listAlerts(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		from, err := queryMs(c, "seen_from_ms")
 		if err != nil {
-			writeOpJSONError(c, err)
+			writeError(c, err)
 			return
 		}
 		before, err := queryMs(c, "seen_before_ms")
 		if err != nil {
-			writeOpJSONError(c, err)
+			writeError(c, err)
 			return
 		}
 		res, err := ops.ListAlerts.Do(c.Request.Context(), restCaller(c), &operations.ListAlertsRequest{
@@ -125,13 +128,14 @@ func listAlerts(ops *operations.Service) gin.HandlerFunc {
 // getAlert returns one alert.
 //
 // @Summary     Get an alert
+// @ID          get_alert
 // @Tags        alerts
 // @Produce     json
 // @Param       pid path string true "Project ID"
 // @Param       id  path string true "Alert ID"
 // @Success     200 {object} operations.AlertView
-// @Failure     403 {object} map[string]string
-// @Failure     404 {object} map[string]string "no such alert, or one of a kind the caller may not read"
+// @Failure     403 {object} deniedJSON
+// @Failure     404 {object} errorJSON "no such alert, or one of a kind the caller may not read"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/alerts/{id} [get]
 func getAlert(ops *operations.Service) gin.HandlerFunc {
@@ -145,11 +149,13 @@ func getAlert(ops *operations.Service) gin.HandlerFunc {
 //
 // @Summary     Count open alerts
 // @Description By severity, over the kinds the caller may read.
+// @ID          alerts_summary
 // @Tags        alerts
 // @Produce     json
 // @Param       pid path string true "Project ID"
 // @Success     200 {object} operations.AlertsSummary
-// @Failure     403 {object} map[string]string
+// @Failure     403 {object} deniedJSON
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/alerts/summary [get]
 func alertsSummary(ops *operations.Service) gin.HandlerFunc {
@@ -167,22 +173,23 @@ func alertsSummary(ops *operations.Service) gin.HandlerFunc {
 // @Description stay as they are and are not counted. Acknowledging finishes an alert about
 // @Description something that happened (an SSH key, a login); one about a finding or an
 // @Description offline host stays acknowledged until that ends.
+// @ID          acknowledge_alerts
 // @Tags        alerts
 // @Accept      json
 // @Produce     json
 // @Param       pid  path string                  true "Project ID"
 // @Param       body body AlertAcknowledgeRequest true "1 to 200 alert ids"
 // @Success     200 {object} operations.AcknowledgedAlerts
-// @Failure     400 {object} map[string]string
-// @Failure     403 {object} map[string]string
-// @Failure     404 {object} map[string]string
+// @Failure     400 {object} errorJSON
+// @Failure     403 {object} deniedJSON
+// @Failure     404 {object} errorJSON "no such alert"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/alerts/acknowledge [post]
 func acknowledgeAlerts(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var body AlertAcknowledgeRequest
 		if err := c.ShouldBindJSON(&body); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid body: " + err.Error()})
+			badRequest(c, "invalid body: %s", err)
 			return
 		}
 		res, err := ops.AcknowledgeAlerts.Do(c.Request.Context(), restCaller(c), &operations.AcknowledgeAlertsRequest{
@@ -198,14 +205,16 @@ func acknowledgeAlerts(ops *operations.Service) gin.HandlerFunc {
 // @Description The built-in rules first, one per kind, then the others by age. Rules on
 // @Description SSH keys are listed for callers with inventory:read, those on logins for
 // @Description callers with inventory:history.
+// @ID          list_alert_rules
 // @Tags        alerts
 // @Produce     json
 // @Param       pid    path  string true  "Project ID"
 // @Param       limit  query int    false "page size (default 50, max 200)"
 // @Param       cursor query string false "next_cursor of the previous page"
 // @Success     200 {object} operations.AlertRulesPage
-// @Failure     400 {object} map[string]string
-// @Failure     403 {object} map[string]string
+// @Failure     400 {object} errorJSON
+// @Failure     403 {object} deniedJSON
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/alert_rules [get]
 func listAlertRules(ops *operations.Service) gin.HandlerFunc {
@@ -223,6 +232,7 @@ func listAlertRules(ops *operations.Service) gin.HandlerFunc {
 // @Description Needs alerts:manage. Absent fields stay; params and scope are replaced as a
 // @Description whole. Turning a rule on never reports what happened before; turning it off
 // @Description resolves its active alerts. Other changes leave them as they are.
+// @ID          update_alert_rule
 // @Tags        alerts
 // @Accept      json
 // @Produce     json
@@ -230,16 +240,16 @@ func listAlertRules(ops *operations.Service) gin.HandlerFunc {
 // @Param       id   path string                 true "Alert rule ID"
 // @Param       body body operations.AlertRuleFields true "What to change"
 // @Success     200 {object} operations.AlertRuleView
-// @Failure     400 {object} map[string]string
-// @Failure     403 {object} map[string]string
-// @Failure     404 {object} map[string]string
+// @Failure     400 {object} errorJSON
+// @Failure     403 {object} deniedJSON
+// @Failure     404 {object} errorJSON "no such rule"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/alert_rules/{id} [patch]
 func updateAlertRule(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var body operations.AlertRuleFields
 		if err := c.ShouldBindJSON(&body); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid body: " + err.Error()})
+			badRequest(c, "invalid body: %s", err)
 			return
 		}
 		res, err := ops.UpdateAlertRule.Do(c.Request.Context(), restCaller(c), &operations.UpdateAlertRuleRequest{
@@ -255,22 +265,24 @@ func updateAlertRule(ops *operations.Service) gin.HandlerFunc {
 // @Description Needs alerts:manage and the permission to read what the kind watches. What is
 // @Description absent is as in the built-in rule of the kind, so a kind whose built-in rule is
 // @Description off starts off. A project may have 50 rules.
+// @ID          create_alert_rule
 // @Tags        alerts
 // @Accept      json
 // @Produce     json
 // @Param       pid  path string                 true "Project ID"
 // @Param       body body AlertRuleCreateRequest true "The rule"
 // @Success     201 {object} operations.AlertRuleView
-// @Failure     400 {object} map[string]string
-// @Failure     403 {object} map[string]string
-// @Failure     409 {object} map[string]string "the project has as many rules as it may have"
+// @Failure     400 {object} errorJSON
+// @Failure     403 {object} deniedJSON
+// @Failure     404 {object} errorJSON "no such project"
+// @Failure     409 {object} errorJSON "the project has as many rules as it may have"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/alert_rules [post]
 func createAlertRule(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var body AlertRuleCreateRequest
 		if err := c.ShouldBindJSON(&body); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid body: " + err.Error()})
+			badRequest(c, "invalid body: %s", err)
 			return
 		}
 		res, err := ops.CreateAlertRule.Do(c.Request.Context(), restCaller(c), &operations.CreateAlertRuleRequest{
@@ -287,21 +299,23 @@ func createAlertRule(ops *operations.Service) gin.HandlerFunc {
 // @Description nothing. Login rules are run on the last 7 days, over at most 200,000 login
 // @Description records (truncated says that there were more). For findings and SSH keys it
 // @Description counts what is there now, which is the baseline and opens no alerts.
+// @ID          preview_alert_rule
 // @Tags        alerts
 // @Accept      json
 // @Produce     json
 // @Param       pid  path string                  true "Project ID"
 // @Param       body body AlertRulePreviewRequest true "The rule"
 // @Success     200 {object} alerts.Preview
-// @Failure     400 {object} map[string]string
-// @Failure     403 {object} map[string]string
+// @Failure     400 {object} errorJSON
+// @Failure     403 {object} deniedJSON
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/alert_rules/preview [post]
 func previewAlertRule(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var body AlertRulePreviewRequest
 		if err := c.ShouldBindJSON(&body); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid body: " + err.Error()})
+			badRequest(c, "invalid body: %s", err)
 			return
 		}
 		res, err := ops.PreviewAlertRule.Do(c.Request.Context(), restCaller(c), &operations.PreviewAlertRuleRequest{
@@ -316,14 +330,15 @@ func previewAlertRule(ops *operations.Service) gin.HandlerFunc {
 // @Summary     Delete an alert rule
 // @Description Needs alerts:manage. Its active alerts are resolved; its alerts stay in the
 // @Description list. A built-in rule cannot be deleted, only turned off.
+// @ID          delete_alert_rule
 // @Tags        alerts
 // @Produce     json
 // @Param       pid path string true "Project ID"
 // @Param       id  path string true "Alert rule ID"
 // @Success     200 {object} operations.DeletedAlertRule
-// @Failure     403 {object} map[string]string
-// @Failure     404 {object} map[string]string
-// @Failure     409 {object} map[string]string "a built-in rule"
+// @Failure     403 {object} deniedJSON
+// @Failure     404 {object} errorJSON "no such rule"
+// @Failure     409 {object} errorJSON "a built-in rule"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/alert_rules/{id} [delete]
 func deleteAlertRule(ops *operations.Service) gin.HandlerFunc {

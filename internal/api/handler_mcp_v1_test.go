@@ -82,7 +82,7 @@ func setupMCP(t *testing.T, opts mcpserver.Options, rpc func(*v2pb.RpcRequest) *
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	RegisterV2AgentRPCRoutes(r, svc, fixture.RBAC)
-	RegisterMCPRoutes(r, svc, fixture.RBAC, opts)
+	RegisterMCPRoutes(r, svc, fixture.RBAC, nil, opts)
 	srv := httptest.NewServer(r)
 	t.Cleanup(srv.Close)
 	return &mcpEnv{srv: srv, fixture: fixture}
@@ -403,6 +403,11 @@ func TestMCP_RBACDenied(t *testing.T) {
 	res := call(t, cs, "exec", map[string]any{"host": "host-mcp-agent", "command": "id"}, nil)
 	if !res.IsError || !strings.Contains(toolText(res), "forbidden") {
 		t.Fatalf("viewer exec: %s", toolText(res))
+	}
+	// Nor read files, though the token names them.
+	res = call(t, cs, "fs_list", map[string]any{"project": env.fixture.ProjectID, "host": "host-mcp-agent", "path": "/"}, nil)
+	if !res.IsError || !strings.Contains(toolText(res), "forbidden") {
+		t.Fatalf("viewer fs_list: %s", toolText(res))
 	}
 	// An outsider does not see the host at all.
 	cs = env.connect(t, mintSessionForTest(t, env.fixture.DB, outsider))

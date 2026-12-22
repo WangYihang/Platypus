@@ -5,7 +5,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import type { FileEntryDTO } from "../../../platform/App.web";
 import { humanize } from "../../../lib/format";
 import { fromNow } from "../../../lib/time";
-import { formatMode, formatModeOctal } from "./paths";
+import { formatModeDetail } from "./paths";
 import { extKeyOf } from "./fileIcons";
 
 interface Props {
@@ -57,10 +57,7 @@ export default function EntryTooltip({ entry, fullPath, children, side = "right"
                 )}
                 <div>
                     <span className="opacity-60">Mode:</span>{" "}
-                    <span className="font-mono">
-                        {formatMode(entry.mode, entry.isDir, entry.isSymlink)} ·{" "}
-                        {formatModeOctal(entry.mode)}
-                    </span>
+                    <span className="font-mono">{formatModeDetail(entry)}</span>
                 </div>
                 {mtime && (
                     <div>

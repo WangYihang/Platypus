@@ -125,7 +125,7 @@
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-22",
-      "commit": "777e60a9d4c9",
+      "commit": "8bfb708b06d8",
       "by": "website/scripts/test-platforms.mjs"
     },
     "alpine": {
@@ -253,7 +253,7 @@
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-22",
-      "commit": "777e60a9d4c9",
+      "commit": "8bfb708b06d8",
       "by": "website/scripts/test-platforms.mjs"
     },
     "rhel": {
@@ -381,7 +381,7 @@
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-22",
-      "commit": "777e60a9d4c9",
+      "commit": "8bfb708b06d8",
       "by": "website/scripts/test-platforms.mjs"
     },
     "fedora": {
@@ -509,7 +509,7 @@
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-22",
-      "commit": "777e60a9d4c9",
+      "commit": "8bfb708b06d8",
       "by": "website/scripts/test-platforms.mjs"
     },
     "suse": {
@@ -637,7 +637,7 @@
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-22",
-      "commit": "777e60a9d4c9",
+      "commit": "8bfb708b06d8",
       "by": "website/scripts/test-platforms.mjs"
     },
     "ubuntu": {
@@ -765,7 +765,7 @@
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-22",
-      "commit": "777e60a9d4c9",
+      "commit": "8bfb708b06d8",
       "by": "website/scripts/test-platforms.mjs"
     },
     "arch": {
@@ -893,7 +893,7 @@
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-22",
-      "commit": "777e60a9d4c9",
+      "commit": "8bfb708b06d8",
       "by": "website/scripts/test-platforms.mjs"
     }
   }

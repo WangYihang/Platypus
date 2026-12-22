@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -43,7 +44,7 @@ func TestStoredHostReportGivesNoMoreThanTheViews(t *testing.T) {
 			t.Errorf("viewer sees more than the name of %+v", sec)
 		}
 	}
-	if len(viewer.Alerts.Items) != 3 || viewer.Alerts.Total != 3 || !strings.Contains(asJSON(viewer.Sections), "Not permitted: alerts of the kinds login_after_failures, login_failures.") {
+	if len(viewer.Alerts.Items) != 4 || viewer.Alerts.Total != 4 || !strings.Contains(asJSON(viewer.Sections), "Not permitted: alerts of the kinds login_after_failures, login_failures.") {
 		t.Errorf("viewer's alerts: %s", asJSON(viewer.Alerts))
 	}
 
@@ -56,7 +57,7 @@ func TestStoredHostReportGivesNoMoreThanTheViews(t *testing.T) {
 	// What the author could not see stays missing.
 	limited := f.makeReport(t, f.callers["viewer"], CreateHostReportRequest{Commands: true})
 	r := f.readReport(t, admin, limited.ID)
-	if r.state("logins") != ReportNotPermitted || r.Logins != nil || r.state("ssh") != ReportIncluded || len(r.Alerts.Items) != 3 ||
+	if r.state("logins") != ReportNotPermitted || r.Logins != nil || r.state("ssh") != ReportIncluded || len(r.Alerts.Items) != 4 ||
 		strings.Count(asJSON(r.Sections), "alerts of the kinds") != 1 {
 		t.Errorf("a viewer's report read by an admin: %s", asJSON(r.Sections))
 	}
@@ -109,7 +110,7 @@ func TestListAndDeleteHostReports(t *testing.T) {
 		_, err := f.svc.DeleteHostReport.Do(ctx, c, &StoredHostReportRequest{HostTarget: target, ID: id})
 		return err
 	}
-	if err := del(f.callers["viewer"], byAdmin.ID); KindOf(err) != KindForbidden {
+	if err := del(f.callers["viewer"], byAdmin.ID); KindOf(err) != apierror.CodeForbidden {
 		t.Errorf("someone else's: %v", err)
 	}
 	for _, tc := range []struct {
@@ -119,7 +120,7 @@ func TestListAndDeleteHostReports(t *testing.T) {
 			t.Errorf("%s: %v", tc.caller, err)
 		}
 	}
-	if err := del(f.callers["admin"], byAdmin.ID); KindOf(err) != KindNotFound {
+	if err := del(f.callers["admin"], byAdmin.ID); KindOf(err) != apierror.CodeNotFound {
 		t.Errorf("deleted twice: %v", err)
 	}
 	if res := list(f.callers["admin"], ListPage{}); res.Total != 0 || len(res.Reports) != 0 {
@@ -204,14 +205,14 @@ func TestHostReportFormat1StillOpens(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.svc.GetHostReport.Do(context.Background(), admin, &StoredHostReportRequest{HostTarget: HostTarget{Host: f.hostA.ID}, ID: "new"}); KindOf(err) != KindUnsupported {
+	if _, err := f.svc.GetHostReport.Do(context.Background(), admin, &StoredHostReportRequest{HostTarget: HostTarget{Host: f.hostA.ID}, ID: "new"}); KindOf(err) != apierror.CodeUnsupported {
 		t.Errorf("a newer format: %v", err)
 	}
 }
 
 func TestHostReportHasASizeLimit(t *testing.T) {
 	r := &HostReport{GeneratedBy: strings.Repeat("x", 1<<20)}
-	if _, err := encodeHostReport(r, 1<<20); KindOf(err) != KindInvalidArgument || !strings.Contains(err.Error(), "larger than 1 MiB") {
+	if _, err := encodeHostReport(r, 1<<20); KindOf(err) != apierror.CodeInvalidArgument || !strings.Contains(err.Error(), "larger than 1 MiB") {
 		t.Errorf("too large: %v", err)
 	}
 	if _, err := encodeHostReport(r, 2<<20); err != nil {

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/core"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -36,7 +37,7 @@ func TestHeartbeatStoresLatency(t *testing.T) {
 	l := &AgentLink{s: New(Deps{DB: f.db}), agent: authz.Agent{AgentID: f.hostA.AgentID, ProjectID: "A"}}
 	sess := fakeAgentSession(t, func(*v2pb.RpcRequest) *v2pb.RpcResponse { return nil })
 	done := make(chan struct{})
-	go func() { l.heartbeat(ctx, sess); close(done) }()
+	go func() { l.heartbeat(ctx, sess, AgentLinkPeer{}, "s1"); close(done) }()
 
 	deadline := time.Now().Add(5 * time.Second)
 	for {
@@ -65,4 +66,24 @@ func TestHeartbeatStoresLatency(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("the heartbeat outlived its link")
 	}
+}
+
+// The host says so while two agents compete for its link.
+func TestGetHostShowsDuplicateAgent(t *testing.T) {
+	f := newFixture(t)
+	links := core.NewAgentLinkService()
+	svc := New(Deps{DB: f.db, Links: links})
+	want := func(dup bool) {
+		t.Helper()
+		v, err := svc.GetHost.Do(context.Background(), f.callers["viewer"],
+			&GetHostRequest{HostTarget: HostTarget{Project: "A", HostID: f.hostA.ID}})
+		if err != nil || v.DuplicateAgent != dup {
+			t.Fatalf("duplicate_agent = %+v, %v; want %v", v, err, dup)
+		}
+	}
+	want(false)
+	for _, id := range []string{"1", "2", "3", "4"} {
+		links.NoteDisplaced(core.LinkDisplaced{AgentID: f.hostA.AgentID, LinkSessionID: id, Young: true})
+	}
+	want(true)
 }

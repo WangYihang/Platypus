@@ -26,8 +26,11 @@ import { Project, createProject, listProjects } from "../lib/api";
 import { type SessionUser, getSessionUser, getSession } from "../lib/auth";
 import { startHostOnlineNotifications } from "../lib/hostNotifications";
 import { useLiveAlerts } from "../lib/queries/alerts";
+import { useLiveHosts } from "@/pages/fleet/fleetPolling";
 import { useLiveBulkTasks } from "../lib/queries/bulkTasks";
 import { listServers, setActiveServerId } from "../lib/servers";
+import { NOT_OF_PAGE } from "@/lib/refreshPage";
+import { useAccess } from "@/lib/useAccess";
 // CommandPalette + AddServerDialog mount but don't render contents
 // until their `open` prop flips true — Cmd+K / "add server" click.
 // Code-split them so the always-on shell bundle drops cmdk + the
@@ -70,6 +73,12 @@ export function useCurrentProject(): Project {
     return project;
 }
 
+// A global admin passes every project check, also on the server's pages.
+function useSeesTransfers(user: SessionUser | null, projectID?: string): boolean {
+    const mayReadFiles = useAccess(projectID).can("files:read");
+    return user?.role === "admin" || mayReadFiles;
+}
+
 // ProjectShell is the frame of every signed-in page: the header, the page,
 // the terminal dock and the status bar. It owns the project list (one fetch
 // for every page) and resolves :projectSlug, so a page inside a project can
@@ -86,6 +95,8 @@ export default function ProjectShell() {
     const projectsQuery = useQuery({
         queryKey: qk.projects(),
         queryFn: listProjects,
+        // Inside a project they are only the switcher's.
+        meta: slug ? NOT_OF_PAGE : undefined,
         refetchOnWindowFocus: false,
     });
     // Errors still fall back to an empty list so the shell stays
@@ -104,6 +115,8 @@ export default function ProjectShell() {
     const projectID = projects?.find((p) => p.slug === slug)?.id;
     useLiveBulkTasks(projectID);
     useLiveAlerts(projectID);
+    useLiveHosts(projectID);
+    const seesTransfers = useSeesTransfers(user, projectID);
 
     if (!user) return null;
 
@@ -118,7 +131,7 @@ export default function ProjectShell() {
         <ProjectShellContext.Provider
             value={{ projects: projectList, project, refresh, loading }}
         >
-            <TransfersDrawerProvider projectID={project?.id}>
+            <TransfersDrawerProvider projectID={project?.id} allowed={seesTransfers}>
                 <ShellChrome user={user} serverURL={serverURL} refresh={refresh}>
                     <ShellContent projectsQuery={projectsQuery} slug={slug} found={project !== null} />
                 </ShellChrome>

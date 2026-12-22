@@ -1,4 +1,4 @@
-import { Archive, FileText, Info, MoreHorizontal, RotateCw, TerminalSquare } from "lucide-react";
+import { Archive, FileText, Info, MoreHorizontal, TerminalSquare } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -48,13 +48,11 @@ interface Props {
     host: Host;
     access: Access;
     live: boolean;
-    refreshing: boolean;
-    onRefresh: () => void;
 }
 
 // HostHeader is the heading of a host's page: what it is, how it is doing,
 // its tags, and what can be done with it.
-export default function HostHeader({ host, access, live, refreshing, onRefresh }: Props) {
+export default function HostHeader({ host, access, live }: Props) {
     const state = hostState(host);
     const pending = host.approval_status === "pending";
     const latency = latencyText(host);
@@ -104,9 +102,7 @@ export default function HostHeader({ host, access, live, refreshing, onRefresh }
                     </p>
                 )}
                 <ReportButton host={host} access={access} live={live} />
-                {!readOnly && (
-                    <Actions host={host} access={access} live={live} refreshing={refreshing} onRefresh={onRefresh} />
-                )}
+                {!readOnly && <Actions host={host} access={access} live={live} />}
             </div>
         </div>
     );
@@ -125,7 +121,7 @@ function ReportButton({ host, access, live }: Pick<Props, "host" | "access" | "l
     );
 }
 
-function Actions({ host, access, live, refreshing, onRefresh }: Props) {
+function Actions({ host, access, live }: Props) {
     const { openShell } = useTerminals();
     const why = whyNoTerminal(host, access);
     const open = (shell?: string) => openShell({ projectID: host.project_id, host, shell });
@@ -147,12 +143,13 @@ function Actions({ host, access, live, refreshing, onRefresh }: Props) {
                     <ShellPickerButton os={host.os} hostId={host.id} onOpen={open} />
                 </span>
             )}
-            <MoreMenu host={host} access={access} live={live} refreshing={refreshing} onRefresh={onRefresh} />
+            {access.can("hosts:manage") && !host.archived_at && <MoreMenu host={host} />}
         </div>
     );
 }
 
-function MoreMenu({ host, access, live, refreshing, onRefresh }: Props) {
+// MoreMenu has what only those who manage the hosts may do.
+function MoreMenu({ host }: { host: Host }) {
     const project = useCurrentProject();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
@@ -176,21 +173,15 @@ function MoreMenu({ host, access, live, refreshing, onRefresh }: Props) {
         <>
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                    <Button size="icon-sm" variant="outline" aria-label="More actions" loading={refreshing}>
+                    <Button size="icon-sm" variant="outline" aria-label="More actions">
                         <MoreHorizontal />
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="min-w-50">
-                    <DropdownMenuItem disabled={!live} onSelect={onRefresh}>
-                        <RotateCw />
-                        Refresh now
+                    <DropdownMenuItem onSelect={() => setArchiving(true)}>
+                        <Archive />
+                        Archive host…
                     </DropdownMenuItem>
-                    {access.can("hosts:manage") && !host.archived_at && (
-                        <DropdownMenuItem onSelect={() => setArchiving(true)}>
-                            <Archive />
-                            Archive host…
-                        </DropdownMenuItem>
-                    )}
                 </DropdownMenuContent>
             </DropdownMenu>
             <ConfirmDialog

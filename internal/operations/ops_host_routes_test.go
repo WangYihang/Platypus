@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/activity"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -23,7 +24,7 @@ import (
 // usable (archive before restore).
 var hostOps = []string{
 	"agent_sysinfo", "host_sysinfo", "list_pending_hosts", "count_pending_hosts", "list_archived_hosts", "host_summary",
-	"get_control_proof", "topology", "link_history", "machine_history", "upgrade_summary",
+	"get_control_proof", "topology", "link_history", "host_metrics", "upgrade_summary",
 	"rotate_control_proof", "bulk_exec", "bulk_sysinfo", "bulk_plugin_call",
 	"approve_host", "reject_host", "archive_host", "restore_host", "replace_host",
 	"upgrade_agent", "start_upgrade_batch", "get_upgrade_batch",
@@ -58,8 +59,8 @@ func (f *fixture) callHostOp(name string, c *Caller, h *storage.Host) error {
 		_, err = f.svc.Topology.Do(ctx, c, &ProjectRequest{Project: "A"})
 	case "link_history":
 		_, err = f.svc.LinkHistory.Do(ctx, c, &LinkHistoryRequest{Project: "A", A: "server", B: "agent:" + h.AgentID})
-	case "machine_history":
-		_, err = f.svc.MachineHistory.Do(ctx, c, &MachineHistoryRequest{HostTarget: byID})
+	case "host_metrics":
+		_, err = f.svc.HostMetrics.Do(ctx, c, &HostMetricsRequest{HostTarget: byID})
 	case "upgrade_summary":
 		_, err = f.svc.UpgradeSummary.Do(ctx, c, &ProjectRequest{Project: "A"})
 	case "bulk_exec":
@@ -109,7 +110,7 @@ func TestHostOperationsAuthorizationMatrix(t *testing.T) {
 	f := newFixture(t)
 	reads := []string{
 		"agent_sysinfo", "host_sysinfo", "list_pending_hosts", "count_pending_hosts", "list_archived_hosts", "host_summary",
-		"get_control_proof", "topology", "link_history", "machine_history", "upgrade_summary",
+		"get_control_proof", "topology", "link_history", "host_metrics", "upgrade_summary",
 	}
 	operator := append(slices.Clone(reads), "rotate_control_proof", "bulk_exec", "bulk_sysinfo", "bulk_plugin_call")
 	want := map[string][]string{
@@ -125,7 +126,7 @@ func TestHostOperationsAuthorizationMatrix(t *testing.T) {
 			if got, exp := authorized(err), slices.Contains(ok, op); got != exp {
 				t.Errorf("%s %s: authorized=%v want %v (err %v)", role, op, got, exp, err)
 			}
-			if !authorized(err) && KindOf(err) != KindForbidden {
+			if !authorized(err) && KindOf(err) != apierror.CodeForbidden {
 				t.Errorf("%s %s: refusal kind %s (%v)", role, op, KindOf(err), err)
 			}
 		}
@@ -174,25 +175,25 @@ func TestHostOperationsCrossProject(t *testing.T) {
 	for name, op := range map[string]*Op[HostDecisionRequest, Done]{
 		"approve": f.svc.ApproveHost, "reject": f.svc.RejectHost, "archive": f.svc.ArchiveHost, "restore": f.svc.RestoreHost,
 	} {
-		if _, err := op.Do(ctx, admin, &HostDecisionRequest{HostTarget: foreign}); KindOf(err) != KindNotFound || err.Error() != "host not found" {
+		if _, err := op.Do(ctx, admin, &HostDecisionRequest{HostTarget: foreign}); KindOf(err) != apierror.CodeNotFound || err.Error() != "host not found" {
 			t.Errorf("%s host of B under A: %v, want host not found", name, err)
 		}
 	}
-	if _, err := f.svc.ReplaceHost.Do(ctx, admin, &ReplaceHostRequest{HostTarget: foreign, ReplaceHostID: f.hostA.ID}); KindOf(err) != KindNotFound {
+	if _, err := f.svc.ReplaceHost.Do(ctx, admin, &ReplaceHostRequest{HostTarget: foreign, ReplaceHostID: f.hostA.ID}); KindOf(err) != apierror.CodeNotFound {
 		t.Errorf("replace with a host of B under A: %v, want not found", err)
 	}
 	if h, _ := f.db.Hosts().GetByID(ctx, f.dbB.ID); h.ArchivedAt != nil {
 		t.Fatal("host of B archived through project A")
 	}
-	if _, err := f.svc.MachineHistory.Do(ctx, admin, &MachineHistoryRequest{HostTarget: foreign}); KindOf(err) != KindNotFound {
+	if _, err := f.svc.HostMetrics.Do(ctx, admin, &HostMetricsRequest{HostTarget: foreign}); KindOf(err) != apierror.CodeNotFound {
 		t.Errorf("machine history of a host of B under A: %v, want not found", err)
 	}
 	_, err := f.svc.UpgradeAgent.Do(ctx, admin, &UpgradeAgentRequest{HostTarget: HostTarget{Project: "A", AgentID: f.dbB.AgentID}})
-	if KindOf(err) != KindForbidden || err.Error() != "agent not in project" {
+	if KindOf(err) != apierror.CodeForbidden || err.Error() != "agent not in project" {
 		t.Errorf("upgrade agent of B under A: %v, want agent not in project", err)
 	}
 	_, err = f.svc.UpgradeAgent.Do(ctx, admin, &UpgradeAgentRequest{HostTarget: HostTarget{Project: "A", AgentID: "ghost"}})
-	if KindOf(err) != KindForbidden {
+	if KindOf(err) != apierror.CodeForbidden {
 		t.Errorf("upgrade unknown agent: %v, want forbidden", err)
 	}
 }
@@ -225,14 +226,14 @@ func TestBulkOperationsAuthorizeEveryAgent(t *testing.T) {
 		{[]string{f.dbA.AgentID, "ghost", f.dbB.AgentID}, "agent ghost not in project A"},
 	} {
 		_, err := exec(tc.agents...)
-		if !Refused(err) || KindOf(err) != KindForbidden || err.Error() != tc.msg {
+		if !Refused(err) || KindOf(err) != apierror.CodeForbidden || err.Error() != tc.msg {
 			t.Errorf("%v: %v, want refusal %q", tc.agents, err, tc.msg)
 		}
 	}
-	if _, err := exec(f.dbA.AgentID, ""); !Refused(err) || KindOf(err) != KindInvalidArgument || err.Error() != "agent_ids contains empty entry" {
+	if _, err := exec(f.dbA.AgentID, ""); !Refused(err) || KindOf(err) != apierror.CodeInvalidArgument || err.Error() != "agent_ids contains empty entry" {
 		t.Errorf("empty entry: %v", err)
 	}
-	if _, err := exec(); Refused(err) || KindOf(err) != KindInvalidArgument || err.Error() != "agent_ids must be non-empty" {
+	if _, err := exec(); Refused(err) || KindOf(err) != apierror.CodeInvalidArgument || err.Error() != "agent_ids must be non-empty" {
 		t.Errorf("no agents: %v", err)
 	}
 	mu.Lock()
@@ -245,7 +246,7 @@ func TestBulkOperationsAuthorizeEveryAgent(t *testing.T) {
 	// that project.
 	if _, err := f.svc.BulkExec.Do(ctx, f.callers["global-admin"], &BulkExecRequest{
 		BulkRequest: BulkRequest{Project: "A", Agents: []string{f.dbB.AgentID}}, Command: "id",
-	}); KindOf(err) != KindForbidden {
+	}); KindOf(err) != apierror.CodeForbidden {
 		t.Errorf("global admin, agent of B under A: %v, want forbidden", err)
 	}
 
@@ -273,12 +274,12 @@ func TestBulkRateLimitAfterAuthorization(t *testing.T) {
 	req := func(agents ...string) *BulkSysInfoRequest {
 		return &BulkSysInfoRequest{BulkRequest: BulkRequest{Project: "A", Agents: agents}}
 	}
-	if _, err := f.svc.BulkSysInfo.Do(ctx, &op, req(f.dbA.AgentID, f.dbB.AgentID)); KindOf(err) != KindForbidden {
+	if _, err := f.svc.BulkSysInfo.Do(ctx, &op, req(f.dbA.AgentID, f.dbB.AgentID)); KindOf(err) != apierror.CodeForbidden {
 		t.Fatalf("bulk with a foreign agent: %v", err)
 	}
 	viewer := *f.callers["viewer"]
 	viewer.Origin = OriginREST
-	if _, err := f.svc.BulkSysInfo.Do(ctx, &viewer, req(f.dbA.AgentID)); KindOf(err) != KindForbidden {
+	if _, err := f.svc.BulkSysInfo.Do(ctx, &viewer, req(f.dbA.AgentID)); KindOf(err) != apierror.CodeForbidden {
 		t.Fatalf("viewer bulk: %v", err)
 	}
 	if lim.calls != 0 {
@@ -290,7 +291,7 @@ func TestBulkRateLimitAfterAuthorization(t *testing.T) {
 	if lim.calls != 1 {
 		t.Fatalf("one bulk call over two agents drew %d tokens, want 1", lim.calls)
 	}
-	if _, err := f.svc.StartUpgradeBatch.Do(ctx, &op, &StartUpgradeBatchRequest{Project: "A", AgentIDs: []string{f.dbA.AgentID}}); KindOf(err) != KindForbidden {
+	if _, err := f.svc.StartUpgradeBatch.Do(ctx, &op, &StartUpgradeBatchRequest{Project: "A", AgentIDs: []string{f.dbA.AgentID}}); KindOf(err) != apierror.CodeForbidden {
 		t.Fatalf("operator upgrade batch: %v", err)
 	}
 	if lim.calls != 1 {
@@ -315,7 +316,7 @@ func TestHostDecisionsAudited(t *testing.T) {
 	if _, err := f.svc.ArchiveHost.Do(ctx, f.callers["admin"], &HostDecisionRequest{HostTarget: target}); err != nil {
 		t.Fatalf("archive twice: %v", err)
 	}
-	if _, err := f.svc.RestoreHost.Do(ctx, f.callers["operator"], &HostDecisionRequest{HostTarget: target}); KindOf(err) != KindForbidden {
+	if _, err := f.svc.RestoreHost.Do(ctx, f.callers["operator"], &HostDecisionRequest{HostTarget: target}); KindOf(err) != apierror.CodeForbidden {
 		t.Fatalf("operator restore: %v", err)
 	}
 	rec.Close()

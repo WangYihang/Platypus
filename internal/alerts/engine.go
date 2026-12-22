@@ -34,6 +34,9 @@ type Engine struct {
 	// OnChange, when set, is told after a round which projects' alerts
 	// changed. Set it before Run.
 	OnChange func(projectID string)
+	// UsageEvery, when set, is how often the usage of hosts is recorded, 0
+	// for never; else it is once a minute. Set it before Run.
+	UsageEvery func() time.Duration
 
 	db     *storage.DB
 	logger *slog.Logger
@@ -305,8 +308,8 @@ func (e *Engine) inScope(ctx context.Context, host *storage.Host, rules []rule) 
 }
 
 // Timer does what no write of a source starts: the built-in rules of new
-// projects, hosts that went offline or came back, and the alerts of
-// archived hosts.
+// projects, hosts that went offline or came back, usage above a limit,
+// and the alerts of archived hosts.
 func (e *Engine) Timer(ctx context.Context) error {
 	repo := e.db.Alerts()
 	if err := repo.EnsureBuiltinRules(ctx, "", BuiltinRules(), e.now()); err != nil {
@@ -325,10 +328,14 @@ func (e *Engine) Timer(ctx context.Context) error {
 	}
 	for _, rules := range byProject {
 		for _, r := range rules {
-			if r.Kind != storage.AlertHostOffline {
-				continue
+			var err error
+			switch r.Kind {
+			case storage.AlertHostOffline:
+				err = errors.Join(e.returned(ctx, r), e.offline(ctx, r))
+			case storage.AlertUsageHigh:
+				err = e.usage(ctx, r)
 			}
-			if err := errors.Join(e.returned(ctx, r), e.offline(ctx, r)); err != nil {
+			if err != nil {
 				return err
 			}
 		}

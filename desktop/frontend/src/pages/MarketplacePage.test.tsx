@@ -30,5 +30,5 @@ it.each<[string, MarketplaceStatus, string, boolean]>([
         </QueryClientProvider>,
     );
     expect(await screen.findByText(text)).toBeInTheDocument();
-    expect(screen.queryAllByRole("button", { name: "Refresh" })).toHaveLength(refresh ? 1 : 0);
+    expect(screen.queryAllByRole("button", { name: "Sync index" })).toHaveLength(refresh ? 1 : 0);
 });

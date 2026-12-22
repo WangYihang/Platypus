@@ -256,7 +256,7 @@ func (t *dirStreamTable) nextPageLocked(s *dirStream, limit int) (fsListdirPage,
 		t.entriesRead += uint64(len(batch))
 		entries = append(entries, batch...)
 		if errors.Is(err, io.EOF) || (err == nil && len(batch) == 0) {
-			return fsListdirPage{Entries: dirEntriesToList(entries)}, true, nil
+			return fsListdirPage{Entries: dirEntriesToList(s.f.Name(), entries)}, true, nil
 		}
 		if err != nil {
 			return fsListdirPage{}, true, err
@@ -268,5 +268,5 @@ func (t *dirStreamTable) nextPageLocked(s *dirStream, limit int) (fsListdirPage,
 		return fsListdirPage{}, true, err
 	}
 	s.peek = peek
-	return fsListdirPage{Entries: dirEntriesToList(entries)}, len(peek) == 0, nil
+	return fsListdirPage{Entries: dirEntriesToList(s.f.Name(), entries)}, len(peek) == 0, nil
 }

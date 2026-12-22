@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/objstore"
 	"github.com/WangYihang/Platypus/internal/objstore/objstoretest"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
@@ -139,11 +140,11 @@ func TestBulkPluginTaskApproveAndRetry(t *testing.T) {
 		return f.svc.RetryBulkTask.Do(ctx, admin, &r)
 	}
 	for _, bad := range []RetryBulkTaskRequest{{ScopeApproval: ScopeApproval{Confirm: true}}, {States: []string{storage.BulkSucceeded}}, {States: []string{"succeeded:up_to_date"}}, {States: []string{"failed:!"}}} {
-		if _, err := retry(bad); KindOf(err) != KindInvalidArgument {
+		if _, err := retry(bad); KindOf(err) != apierror.CodeInvalidArgument {
 			t.Errorf("retry %+v: %v, want invalid argument", bad, err)
 		}
 	}
-	if _, err := retry(RetryBulkTaskRequest{ScopeApproval: ScopeApproval{Confirm: true, Digest: "00"}}); KindOf(err) != KindConflict {
+	if _, err := retry(RetryBulkTaskRequest{ScopeApproval: ScopeApproval{Confirm: true, Digest: "00"}}); KindOf(err) != apierror.CodeConflict {
 		t.Errorf("approval of a change no host waits for: %v, want conflict", err)
 	}
 	approved, err := retry(RetryBulkTaskRequest{ScopeApproval: ScopeApproval{Confirm: true, Digest: wide.ScopeChange.Digest}})
@@ -447,7 +448,7 @@ func TestBulkKindPermissions(t *testing.T) {
 		ended(t, f.db, id)
 		req := &BulkTaskRequest{Project: "A", ID: id}
 		_, err := s.svc.GetBulkTask.Do(ctx, f.callers["operator"], req)
-		if kind == bulkKindExec && err != nil || kind != bulkKindExec && KindOf(err) != KindForbidden {
+		if kind == bulkKindExec && err != nil || kind != bulkKindExec && KindOf(err) != apierror.CodeForbidden {
 			t.Errorf("operator reads %s: %v", kind, err)
 		}
 		if _, err := s.svc.GetBulkTask.Do(ctx, f.callers["admin"], req); err != nil {

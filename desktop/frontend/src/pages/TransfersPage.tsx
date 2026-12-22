@@ -51,7 +51,6 @@ export default function TransfersPage() {
                 rowID={(it) => it.id}
                 detail={(it) => <TransferDetail it={it} />}
                 search="Search paths"
-                refreshable
                 empty={
                     <StateView
                         state="empty"

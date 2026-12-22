@@ -11,6 +11,12 @@ export const INVENTORY_KINDS = [
     { kind: "containers", label: "Containers" },
 ] as const;
 
+// POLICY_KINDS are what the inventory policy has a switch for: the kinds,
+// and the usage agents send.
+export const POLICY_KINDS = [...INVENTORY_KINDS, { kind: "metrics", label: "Usage (CPU, memory, disks, network)" }] as const;
+
+export type PolicyKind = (typeof POLICY_KINDS)[number]["kind"];
+
 export type InventoryKind = (typeof INVENTORY_KINDS)[number]["kind"];
 
 export const inventoryLabel = (kind: InventoryKind): string =>

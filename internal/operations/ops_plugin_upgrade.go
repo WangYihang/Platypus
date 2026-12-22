@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -133,7 +134,7 @@ func (s *Service) registerPluginUpgrades() {
 // build, which must be the one asked for.
 func resolveUpgrade(ctx context.Context, c *Call, pluginID, version string, resolve func(context.Context) (*PluginBuild, error)) (*PluginBuild, error) {
 	if pluginID == "" || version == "" {
-		return nil, Errorf(KindInvalidArgument, "plugin_id and version are required")
+		return nil, Errorf(apierror.CodeInvalidArgument, "plugin_id and version are required")
 	}
 	c.setMeta("source", "marketplace")
 	c.setMeta("plugin_id", pluginID)
@@ -143,7 +144,7 @@ func resolveUpgrade(ctx context.Context, c *Call, pluginID, version string, reso
 		return nil, err
 	}
 	if build.PluginID != pluginID || build.Version != version {
-		return nil, Errorf(KindInvalidArgument, "resolved %s@%s, not %s@%s", build.PluginID, build.Version, pluginID, version)
+		return nil, Errorf(apierror.CodeInvalidArgument, "resolved %s@%s, not %s@%s", build.PluginID, build.Version, pluginID, version)
 	}
 	return build, nil
 }
@@ -251,7 +252,7 @@ func (s *Service) bulkUpgradePlugin(ctx context.Context, c *Call, req *BulkUpgra
 		return resolveUpgrade(ctx, c, req.PluginID, req.Version, req.Resolve)
 	}
 	if req.PluginID == "" || req.Version == "" {
-		return nil, Errorf(KindInvalidArgument, "plugin_id and version are required")
+		return nil, Errorf(apierror.CodeInvalidArgument, "plugin_id and version are required")
 	}
 	if len(req.GrantedCapabilities) > 0 {
 		c.setMeta("granted_capabilities", req.GrantedCapabilities)

@@ -19,6 +19,7 @@ roles apply, and every call is recorded in the activity log.
 | `list_projects` | Projects you can access. | signed in |
 | `list_hosts` | Hosts of one project or all of yours, with their tags and, while online, their [latency](hosts.md#latency) (`latency_ms`); filter by online state, text or tags (`tags`: `key` or `key=value`, all must match, see [hosts](hosts.md#filtering-by-tag)); paginated. | `hosts:read` |
 | `get_host` | One host: OS, platform, architecture, agent version, online, last seen. | `hosts:read` |
+| `host_metrics` | What a host used over time ([usage](hosts.md#usage)): CPU, memory, swap, load, network and disks, average and maximum per step; `since`, `until` (an hour by default), at most `max` points (500, up to 2000). Times without a record have no point. | `hosts:read` |
 | `list_processes` | Processes on a host, busiest first (at most 500). | `hosts:read` |
 | `fs_list` | A directory on a host, paginated (at most 1000 entries a page). | `files:read` |
 | `fs_read` | Part of a file: at most 64 KiB a call from an offset. Text in `content`, binary data base64 in `content_base64`; `truncated` and `next_offset` say whether it continues. | `files:read` |
@@ -53,6 +54,7 @@ roles apply, and every call is recorded in the activity log.
 | `refresh_auth_events` | Reads what is new in the host's login logs now; answers with the number of new events, `coverage` and `warnings`. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
 | `refresh_host_containers` | Collects containers and images now; answers with their numbers, findings by severity, and `warnings`. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
 | `refresh_host_autostart` | Collects autostart now; answers with the number of entries and findings by severity, and `warnings`. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
+| `list_host_listeners` | What a host [listens on](host-inventory.md#network) now, TCP and UDP, with the processes behind each port, their user, systemd service and container, filter by `port` and `exposure`; at most 200. Commands masked under the host's policy and cut at 256 bytes. Rate limited. The host must be online. **Only with `--mcp-allow-actions`.** | `rpc:invoke` (names of containers: `inventory:read` too) |
 | `read_host_lists` | Reads the packages, services or listening ports of up to 10 hosts now, for `compare_hosts`; answers with the outcome of each host. Rate limited. **Only with `--mcp-allow-actions`.** | `rpc:invoke` |
 
 The alert tools only read: acknowledging and changing rules is for

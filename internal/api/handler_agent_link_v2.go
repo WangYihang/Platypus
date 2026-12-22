@@ -4,15 +4,16 @@ import (
 	"context"
 	"errors"
 	"io/fs"
-	"net/http"
 	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authn"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/hostmetrics"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/logingest"
@@ -63,6 +64,8 @@ type AgentLinkHandler struct {
 	// logs, when set, serves the agents' log forwarding streams.
 	// Nil refuses them, and agents stop forwarding on that link.
 	logs *logingest.Hub
+	// metrics, when set, takes in the agents' usage samples (#553).
+	metrics *hostmetrics.Hub
 	// pki, when set, renews agent certificates over the link
 	// (STREAM_TYPE_CERT_RENEW). Nil answers renewals unavailable.
 	pki *pki.Service
@@ -141,6 +144,13 @@ func (h *AgentLinkHandler) WithLogHub(hub *logingest.Hub) *AgentLinkHandler {
 	return h
 }
 
+// WithMetricsHub takes agents' usage samples (STREAM_TYPE_HOST_METRICS)
+// into hub.
+func (h *AgentLinkHandler) WithMetricsHub(hub *hostmetrics.Hub) *AgentLinkHandler {
+	h.metrics = hub
+	return h
+}
+
 // WithPKI lets agents renew their certificates over the link
 // (STREAM_TYPE_CERT_RENEW) with svc.
 func (h *AgentLinkHandler) WithPKI(svc *pki.Service) *AgentLinkHandler {
@@ -163,7 +173,7 @@ func (h *AgentLinkHandler) operations() *operations.Service {
 	h.opsOnce.Do(func() {
 		deps := operations.Deps{
 			DB: h.db, Links: h.svc, PKI: h.pki,
-			AgentLinks: operations.AgentLinkDeps{Logs: h.logs, OnConnect: h.onAgentConnect},
+			AgentLinks: operations.AgentLinkDeps{Logs: h.logs, Metrics: h.metrics, OnConnect: h.onAgentConnect},
 		}
 		if h.systemBundle != nil {
 			deps.AgentLinks.SystemPlugins = h.reconcilePlugins
@@ -185,7 +195,7 @@ func (h *AgentLinkHandler) Handle(c *gin.Context) {
 	linkStart := time.Now()
 	if h.draining != nil && h.draining() {
 		c.Header("Retry-After", "1")
-		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "server replica is draining; reconnect"})
+		writeCode(c, apierror.CodeUnavailable, "server replica is draining; reconnect")
 		return
 	}
 	peer, err := link.Accept(c.Writer, c.Request, link.ServerConfig{Keys: h.keys, AllowHost: h.allowHost})

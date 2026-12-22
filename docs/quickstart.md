@@ -108,6 +108,8 @@ is in `/var/lib/platypus/bootstrap.secret`.
 
 ## Going to production
 
+The whole list, with TLS and network access, is in [hardening](hardening.md).
+
 - Set `--external-addr` to the DNS name agents use; it is in the TLS
   certificate and in every install link.
 - Keep the KEK off the data volume (`install` does this): a copy of the

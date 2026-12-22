@@ -3,7 +3,8 @@
 // @title           Platypus API
 // @version         1.0
 // @description     REST API for managing agent sessions, file transfer, and tunnels.
-// @description     Authenticated endpoints take a Bearer token: a session from POST /api/v1/auth/login, or a personal access token.
+// @description     Authenticated endpoints take a Bearer token: a session from POST /api/v1/auth/login, or a personal access token. Without a valid one they answer 401 unauthenticated.
+// @description     Errors are JSON with error (text for people) and code (stable, for programs); docs/api.md lists the codes. Any route can also answer 500 internal.
 // @BasePath        /
 // @securityDefinitions.apikey BearerAuth
 // @in   header
@@ -525,7 +526,7 @@ func newAlertChannels(cfg *config.Options, db *storage.DB) *alerts.Channels {
 
 // registerMCP mounts /api/v1/mcp unless --mcp-enabled=false (#440), and
 // what the page that connects AI agents asks for (#550).
-func registerMCP(rest *gin.Engine, cfg *config.Options, links *core.AgentLinkService, rbac *api.RBAC) {
+func registerMCP(rest *gin.Engine, cfg *config.Options, links *core.AgentLinkService, reg *settings.Registry, rbac *api.RBAC) {
 	opts := mcpserver.Options{
 		AllowExec: cfg.MCPAllowExec, AllowActions: cfg.MCPAllowActions, AllowSecretValues: cfg.MCPAllowSecretValues,
 		Version: version.Version,
@@ -538,7 +539,7 @@ func registerMCP(rest *gin.Engine, cfg *config.Options, links *core.AgentLinkSer
 	}
 	api.RegisterMCPInfoRoute(rest, rbac, offer)
 	if cfg.MCPEnabled {
-		api.RegisterMCPRoutes(rest, links, rbac, opts)
+		api.RegisterMCPRoutes(rest, links, rbac, reg, opts)
 	}
 }
 
@@ -578,7 +579,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	// downstream handler that needs to reach an agent (sessionsH's
 	// dispatch, terminal, file REST, RPC REST) looks it up here.
 	agentLinkSvc := cl.links
-	hostsH := api.NewHostsHandler(db).WithAgentLinks(agentLinkSvc)
+	hostsH := api.NewHostsHandler(db).WithAgentLinks(agentLinkSvc).WithSettings(settingsReg)
 	sessionsH := api.NewSessionsV2Handler(agentLinkSvc)
 
 	enrollSvc := enrollment.New(db).WithPKI(pkiSvc).WithSettings(settingsReg)
@@ -630,10 +631,11 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		WithDB(db).
 		WithSystemBundle(systemBundle).
 		WithLogHub(logHub).
+		WithMetricsHub(cl.wireMetrics(ctx, db, settingsReg)).
 		WithPKI(pkiSvc)
 	activitiesH := api.NewActivitiesHandler(db)
 	caH := api.NewCAHandler(db, pkiSvc).WithAgentLinks(agentLinkSvc)
-	topologyH := api.NewTopologyHandler(db).WithAgentLinks(agentLinkSvc)
+	topologyH := api.NewTopologyHandler(db)
 	rbac := api.NewRBAC(db, tokenVerifier)
 
 	activityRec := activity.New(db)
@@ -695,6 +697,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	api.RegisterV1AlertRoutes(rest, db, rbac, alertsChanged, channels)
 	alertEngine := alerts.NewEngine(db, log.L)
 	alertEngine.OnChange = alertsChanged
+	alertEngine.UsageEvery = settingsReg.MetricsInterval
 	cl.elector.Add("alerts", alertEngine.Run)
 	api.RegisterV1ProjectSessionsRoutes(rest, sessionsH, rbac)
 	api.RegisterV1EnrollmentTokenRoutes(rest, enrollTokensH, rbac)
@@ -807,7 +810,6 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		log.L.Info("recording_spool_recovered", "uploaded", n)
 	}
 
-	api.RegisterV2TerminalRoute(rest, agentLinkSvc, rbac, recMgr)
 	api.RegisterV1RecordingRoutes(rest, api.NewRecordingsHandler(recMgr).WithPresignedDownloads(cfg.ObjectsPresignTTL), rbac)
 	api.RegisterV2FileRoutes(rest, agentLinkSvc, rbac)
 	// File-transfer archive + scan + transfers REST API. The cancel
@@ -829,7 +831,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		// server in that state, so fail loud.
 		panic(fmt.Errorf("init preview signer: %w", err))
 	}
-	api.RegisterV2FileArchiveRoutes(rest, withTransferAudit(api.FileArchiveDeps{
+	fileTransfers := withTransferAudit(api.FileArchiveDeps{
 		Service:       agentLinkSvc,
 		RBAC:          rbac,
 		Recorder:      transferRecorder,
@@ -837,7 +839,9 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		Cancels:       transferCancels,
 		PreviewSigner: previewSigner,
 		Drain:         cl.dr,
-	}, activityRec))
+	}, activityRec)
+	api.RegisterV2FileArchiveRoutes(rest, fileTransfers)
+	api.RegisterV2TerminalRoute(rest, agentLinkSvc, rbac, recMgr, api.WithTerminalTransfers(fileTransfers))
 	api.RegisterV1TransferRoutes(rest, api.TransferRoutesDeps{
 		DB:      db,
 		RBAC:    rbac,
@@ -851,7 +855,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		hostLogs: hostLogsH, agentLink: agentLinkH,
 	})
 	api.RegisterV2AgentRPCRoutes(rest, agentLinkSvc, rbac)
-	registerMCP(rest, cfg, agentLinkSvc, rbac)
+	registerMCP(rest, cfg, agentLinkSvc, settingsReg, rbac)
 	api.RegisterV1ActivitiesRoutes(rest, activitiesH, rbac)
 	api.RegisterV1CARoutes(rest, caH, rbac)
 	api.RegisterV1TopologyRoutes(rest, topologyH, rbac)
@@ -1038,23 +1042,25 @@ func certCoversHosts(certPath string, wants []string) bool {
 }
 
 // persistAutoIssuedLeaf writes the freshly-minted leaf to disk so the
-// next startup reuses it. Best-effort: if the data dir is read-only we
-// log and carry on with the in-memory copy, accepting the regression
-// to "new fingerprint every restart" rather than aborting startup.
+// next startup reuses it, each file replaced as a whole and the key
+// first. Best-effort: if the data dir is read-only we log and carry on
+// with the in-memory copy. A pair that does not match, after a crash in
+// between, is replaced by the next start.
 func persistAutoIssuedLeaf(certPath, keyPath, certPEM, keyPEM string) {
-	// The cert is public; the key below is 0600.
-	if err := os.WriteFile(certPath, []byte(certPEM), 0o644); err != nil { //nolint:gosec // G306: X.509 cert is public
-		log.L.Warn("ingress_tls_persist_cert_failed",
-			"path", certPath, "error", err.Error())
-		return
-	}
-	if err := os.WriteFile(keyPath, []byte(keyPEM), 0o600); err != nil {
-		log.L.Warn("ingress_tls_persist_key_failed",
-			"path", keyPath, "error", err.Error())
-		// Roll back the cert too so we don't end up with a half-pair on
-		// disk that the next startup would mistake for a complete one.
-		_ = os.Remove(certPath)
-		return
+	for _, f := range []struct {
+		path, body string
+		mode       os.FileMode
+	}{{keyPath, keyPEM, 0o600}, {certPath, certPEM, 0o644}} { // the cert is public
+		tmp := f.path + ".tmp"
+		err := os.WriteFile(tmp, []byte(f.body), f.mode)
+		if err == nil {
+			err = os.Rename(tmp, f.path)
+		}
+		if err != nil {
+			_ = os.Remove(tmp)
+			log.L.Warn("ingress_tls_persist_failed", "path", f.path, "error", err.Error())
+			return
+		}
 	}
 	log.L.Info("ingress_tls_cert_persisted",
 		"cert_path", certPath, "key_path", keyPath)
@@ -1063,18 +1069,11 @@ func persistAutoIssuedLeaf(certPath, keyPath, certPEM, keyPEM string) {
 // logIngressCertFingerprint emits a one-line SHA-256 fingerprint of
 // the active leaf so operators can cross-check it against the
 // "thumbprint" their browser shows on the cert warning page.
-func logIngressCertFingerprint(tlsCfg *tls.Config) {
-	if tlsCfg == nil || len(tlsCfg.Certificates) == 0 {
-		return
-	}
-	leaf := tlsCfg.Certificates[0]
-	if len(leaf.Certificate) == 0 {
-		return
-	}
+func logIngressCertFingerprint(leaf *tls.Certificate, source string) {
 	sum := sha256.Sum256(leaf.Certificate[0])
 	parsed, _ := x509.ParseCertificate(leaf.Certificate[0])
 	fields := []any{
-		"sha256", fmt.Sprintf("%X", sum),
+		"sha256", fmt.Sprintf("%X", sum), "source", source,
 	}
 	if parsed != nil {
 		fields = append(fields,
@@ -1098,7 +1097,8 @@ func meshPeerVerifier(db *storage.DB, projectID string) mesh.PeerVerifier {
 
 // issueServerMeshLeaf self-issues the server's mesh leaf for pub
 // (SAN platypus://agent/server). It lasts pki.ServerCertTTL, minted
-// afresh at every start, whatever --agent-cert-ttl says.
+// afresh at every start and before it ends (renewMeshCert), whatever
+// --agent-cert-ttl says.
 func issueServerMeshLeaf(ctx context.Context, pkiSvc *pki.Service, projectID string, pub ed25519.PublicKey) (*pki.IssueResult, error) {
 	return pkiSvc.IssueAgentCert(ctx, pki.IssueInput{
 		ProjectID: projectID, AgentID: "server", AgentPubKey: pub, Reason: "admin", TTL: pki.ServerCertTTL,
@@ -1188,6 +1188,15 @@ func tryStartServerMesh(ctx context.Context, db *storage.DB, pkiSvc *pki.Service
 		log.Error("mesh: start: %v", err)
 		return nil
 	}
+	go keepCert(ctx, "mesh", func(ctx context.Context) error {
+		return renewMeshCert(ctx, node, time.Now(), func(ctx context.Context) (string, error) {
+			leaf, err := issueServerMeshLeaf(ctx, pkiSvc, projectID, pub)
+			if err != nil {
+				return "", err
+			}
+			return leaf.CertPEM, nil
+		})
+	})
 	log.Success("Mesh enabled: node_id=%s advertise=%v", node.NodeID(), advertise)
 	return node
 }

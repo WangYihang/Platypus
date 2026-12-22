@@ -62,7 +62,6 @@ export default function ArchivedHostsPage() {
                 state={FIXED_TABLE}
                 columns={columns}
                 page={page}
-                refreshable
                 rowID={(h) => h.id}
                 empty={
                     <StateView

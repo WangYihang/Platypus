@@ -219,7 +219,7 @@ To list your own plugins there, publish an index and start the server
 with `PLATYPUS_PLUGIN_INDEX` (or `--plugin-index`) set to its
 `https://`, `http://` or `file://` address. The server fetches it on
 start and then every `PLATYPUS_PLUGIN_INDEX_REFRESH_INTERVAL` (15
-minutes); **Refresh** on the page, for server admins, fetches it at once.
+minutes); **Sync index** on the page, for server admins, fetches it at once.
 The index is one JSON file with an entry per plugin version:
 
 ```json

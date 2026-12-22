@@ -7,10 +7,6 @@ import type { Tone } from "@/layout/theme";
 
 dayjs.extend(relativeTime);
 
-// A host is "online" if its newest session's last_seen_at falls within
-// this window. Matches the 60s cadence the agent keepalive runs at.
-export const ONLINE_WINDOW_MS = 60_000;
-
 // fromNow renders an ISO-8601 timestamp (or Date) as "3 minutes ago".
 // Returns "—" for missing input so callers can always splice the result
 // into a UI cell.
@@ -59,14 +55,6 @@ export function absoluteTimestamp(value: string | Date | null | undefined): stri
     return `${d.toLocaleString()} (local) · ${d.toISOString()} (UTC)`;
 }
 
-// isOnline decides the green/grey presence dot. Accepts a loosely-typed
-// timestamp for ergonomic use directly with response bodies.
-export function isOnline(lastSeenAt: string | Date | null | undefined): boolean {
-    if (!lastSeenAt) return false;
-    const t = new Date(lastSeenAt).getTime();
-    return Number.isFinite(t) && Date.now() - t < ONLINE_WINDOW_MS;
-}
-
 // HostPresence is the slice of a host row presence needs.
 export interface HostPresence {
     online?: boolean;
@@ -74,13 +62,11 @@ export interface HostPresence {
     approval_status?: string;
 }
 
-// hostOnline prefers the server's online flag: the host list is
-// revalidated by ETag, so its last_seen_at may be older than the host's
-// latest heartbeat while the host stays online. A host waiting for
-// approval is never online.
+// hostOnline is the server's answer, the same everywhere. It cannot be
+// told from last_seen_at: a host whose link just closed was seen just now,
+// and a list that did not change keeps the old time of one that is there.
 export function hostOnline(h: HostPresence): boolean {
-    if (hostPending(h)) return false;
-    return h.online ?? isOnline(h.last_seen_at);
+    return h.online === true;
 }
 
 // hostPending says a host waits for an admin's approval: its agent has

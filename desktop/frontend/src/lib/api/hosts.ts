@@ -1,5 +1,6 @@
+import { statusOf } from "../apiError";
 import { authFetch, authJSON, authJSONRevalidated } from "../auth";
-import type { InventoryKind } from "../inventoryKinds";
+import type { InventoryKind, PolicyKind } from "../inventoryKinds";
 import { fetchRest, MAX_PAGE_LIMIT, type Page, pagePath } from "./paging";
 
 export interface Host {
@@ -13,13 +14,18 @@ export interface Host {
     os?: string;
     first_seen_at: string;
     last_seen_at: string;
-    // Server-computed presence (approved and seen within the online
-    // window when the list was made). Prefer it via hostOnline(): a 304 from the list
-    // keeps last_seen_at as it was while the host stays online.
+    // Whether the host is online, as the server decides it. Only the host
+    // itself has it, so ask with hostOnline().
     online?: boolean;
     // Round trip between the server and the agent. Absent while the host
     // is offline or not measured yet; in the list up to two minutes old.
     latency_ms?: number;
+    // What the host used in the last minute recorded, in percent. Absent
+    // while the host is offline or its usage is not recorded.
+    usage?: { at: number; cpu?: number; memory?: number; disk?: number; disk_mount?: string };
+    // Two running agents share this host's identity and have kept cutting
+    // each other's link in the last minutes. Single host only.
+    duplicate_agent?: boolean;
 
     // Rich agent-reported system info. All fields optional — older
     // agents or minimal hosts may leave most of them unset.
@@ -621,7 +627,7 @@ export interface InventoryPolicy {
     updated_by?: string;
     default_redact_patterns: string[];
     /** Automatic (connect-time and scheduled) collection per kind (#461). Older servers omit it. */
-    collect?: Partial<Record<InventoryKind, boolean>>;
+    collect?: Partial<Record<PolicyKind, boolean>>;
     /** The older spelling of collect.environment / collect.command_history. */
     collect_env?: boolean;
     collect_history?: boolean;
@@ -632,7 +638,7 @@ export interface InventoryPolicyUpdate {
     redact_patterns?: string[];
     /** Drop this level's policy (a host falls back to its project's). */
     inherit?: boolean;
-    collect?: Partial<Record<InventoryKind, boolean>>;
+    collect?: Partial<Record<PolicyKind, boolean>>;
     /** Sent too, for servers that predate `collect`. */
     collect_env?: boolean;
     collect_history?: boolean;
@@ -1024,7 +1030,7 @@ export async function listAvailableChecks(
         );
         return j.checks ?? [];
     } catch (err) {
-        if (err instanceof Error && err.message.startsWith("404:")) return null;
+        if (statusOf(err) === 404) return null;
         throw err;
     }
 }
@@ -1066,7 +1072,7 @@ export async function getHostSecurityScan(
             `/api/v1/projects/${pid}/hosts/${hid}/security-scan${qs}`,
         );
     } catch (err) {
-        if (err instanceof Error && err.message.startsWith("404:")) return null;
+        if (statusOf(err) === 404) return null;
         throw err;
     }
 }
@@ -1138,4 +1144,42 @@ export async function listProjectFindings(
     const url = `/api/v1/projects/${pid}/security-findings${qs ? "?" + qs : ""}`;
     const { findings, ...page } = await authJSON<Omit<ProjectFindingsPage, "items"> & { findings: SecurityFinding[] }>(url);
     return { items: findings, ...page };
+}
+
+// --- Usage over time (#553) ---------------------------------------
+
+export interface MetricsValue {
+    avg: number;
+    max: number;
+}
+
+/** One step. What the host did not report is absent. */
+export interface HostMetricsPoint {
+    /** Unix time the step begins at. */
+    at: number;
+    cpu?: MetricsValue;
+    memory?: MetricsValue;
+    swap?: MetricsValue;
+    load?: MetricsValue;
+    receive?: MetricsValue;
+    transmit?: MetricsValue;
+    /** Percent used at most, by mount point. */
+    disks?: Record<string, number>;
+}
+
+export interface HostMetrics {
+    since: number;
+    until: number;
+    /** Points further apart have a gap between them. */
+    step_seconds: number;
+    /** The agent can measure usage. */
+    supported: boolean;
+    /** Recording is on for this host. */
+    recording: boolean;
+    points: HostMetricsPoint[];
+}
+
+export async function getHostMetrics(pid: string, hid: string, seconds: number): Promise<HostMetrics> {
+    const until = Math.floor(Date.now() / 1000);
+    return authJSON<HostMetrics>(`/api/v1/projects/${pid}/hosts/${hid}/metrics?since=${until - seconds}&until=${until}`);
 }

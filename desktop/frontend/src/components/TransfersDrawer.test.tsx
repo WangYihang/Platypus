@@ -1,5 +1,5 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 // Stub the transfers store so we can drive the rows + status flowing
@@ -33,25 +33,14 @@ const fakeStore = {
     dispose: vi.fn(),
 };
 
-vi.mock("../lib/transfers", async () => {
-    return {
-        createTransfersStore: () => fakeStore,
-        cancelTransfer: vi.fn(),
-        // Re-export helpers; button + drawer rows render via these.
-        transferProgressPct: () => null,
-        transferDisplaySize: () => "",
-        transferAverageSpeed: () => null,
-        transferCompressionRatio: () => null,
-        formatBytesPerSec: () => "—",
-        computeInstantaneousRate: () => null,
-        pruneSamplesOlderThan: (s: unknown[]) => s,
-        formatCompressionRatio: () => "—",
-        transferDirectionTone: (it: { direction: string }) =>
-            it.direction === "upload" ? "info" : "success",
-    };
-});
+vi.mock("../lib/transfers", async (orig) => ({
+    ...(await orig<typeof import("../lib/transfers")>()),
+    createTransfersStore: () => fakeStore,
+    cancelTransfer: vi.fn(),
+}));
 
-vi.mock("../lib/auth", () => ({
+vi.mock("../lib/auth", async (orig) => ({
+    ...(await orig<typeof import("../lib/auth")>()),
     getSession: () => ({ sessionToken: "tok", user: { role: "admin" } }),
     onSessionChange: () => () => {},
 }));
@@ -89,6 +78,15 @@ describe("<TransfersButton>", () => {
         fakeStore.rows = [{ id: "ft-1", status: "done", bytes_transferred: 5 }];
         renderButton();
         expect(await screen.findByRole("button", { name: "Transfers" })).toBeInTheDocument();
+    });
+
+    it("is not there for who may not read files", () => {
+        render(
+            <TransfersDrawerProvider allowed={false}>
+                <TransfersButton />
+            </TransfersDrawerProvider>,
+        );
+        expect(screen.queryByRole("button")).toBeNull();
     });
 
     it("counts what runs", async () => {
@@ -146,5 +144,44 @@ describe("<TransfersDrawer> direction tone", () => {
             .map((el) => el.getAttribute("data-direction-tone"));
         expect(tones).toContain("success"); // download
         expect(tones).toContain("info"); // upload
+    });
+});
+
+describe("<TransfersDrawer> pace", () => {
+    afterEach(() => vi.useRealTimers());
+
+    it("shows the current speed and time left, then that it stalled, in the drawer and the total", async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: false });
+        const MB = 1024 * 1024;
+        const show = (mb: number, total = 100) => {
+            fakeStore.rows = [
+                {
+                    id: "ft-1",
+                    direction: "download",
+                    status: "running",
+                    paths: ["/big"],
+                    bytes_transferred: mb * MB,
+                    wire_bytes: mb * MB,
+                    total_bytes: total * MB,
+                    started_at: new Date(0).toISOString(),
+                },
+            ];
+            act(() => fakeStore.subscribers.forEach((fn) => fn(fakeStore.rows)));
+        };
+        renderWithDrawer();
+        show(0);
+        act(() => screen.getByTestId("transfers-button").click());
+        for (let mb = 1; mb <= 30; mb++) {
+            show(mb);
+            act(() => void vi.advanceTimersByTime(1000));
+        }
+        const inDrawer = () => within(screen.getByTestId("transfers-drawer-row")).getByTestId("transfer-pace");
+        const button = screen.getByTestId("transfers-button");
+        expect(inDrawer()).toHaveTextContent("1.0 MB/s · 1m 10s left");
+        expect(button).toHaveTextContent("1 transfer1.0 MB/s");
+        expect(button).toHaveAccessibleName("1 transfer");
+        act(() => void vi.advanceTimersByTime(8000));
+        expect(inDrawer()).toHaveTextContent(/^Stalled$/);
+        expect(button).toHaveTextContent("Stalled");
     });
 });

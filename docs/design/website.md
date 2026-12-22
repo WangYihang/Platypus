@@ -17,7 +17,7 @@ The address is in one place, `website/site.config.mjs`. It has the path of GitHu
 | --- | --- | --- |
 | `/` | What Platypus is, how to install it, what it cannot do yet | Written by hand; the grid of squares comes from the test results; the pictures from `docs/screenshots` |
 | `/platforms/` | What works on which system | Manifests, `platforms.yaml`, `results.json`, `.goreleaser.yaml` |
-| `/plugins/`, `/plugins/<function>/` | Find a plugin, see what it may do before installing it | The signed bundles the server embeds, and the packages in the index |
+| `/plugins/`, `/plugins/<function>/` | Find a plugin, see what it may do before installing it | The signed bundles the server embeds, and the packages in the registry |
 | `/plugins/index.json` | The marketplace index a server reads. Written only when there are packages, so not published yet | The same packages |
 | `/docs/…`, `/docs/v2.0.0-rc.1/…` | The guides, for main and for each release | `docs/`, in the tree and at the tag. Nothing is copied into the repository |
 | `/v1/`, 404 | Where people with old links end up | Written by hand |
@@ -68,9 +68,9 @@ probe:                       # how to test it; may be a list
   contains: something        # must be in the answer
 ```
 
-Rows are in `website/data/features.yaml`, columns in `website/data/platforms.yaml`. A plugin whose feature is not a row still appears, under "Other plugins". `pnpm check` fails when a plugin has no `platforms.yaml`, a limit names an unknown platform, a result is older than the plugin's version, the plugins marked `optional: true` are not those the server leaves out by default, or a failed test has no written reason.
+Rows are in `website/data/features.yaml`, columns in `website/data/platforms.yaml`. A plugin whose feature is not a row still appears, under "Other plugins". The table in [CROSS_PLATFORM.md](../plugins/CROSS_PLATFORM.md) is written from the same files by `pnpm docs:matrix`. `pnpm check` fails when that table is out of date, a plugin has no `platforms.yaml`, a limit names an unknown platform, a result is older than the plugin's version, the plugins marked `optional: true` are not those the server leaves out by default, or a failed test has no written reason.
 
-**Tests.** `pnpm test:platforms [target …]` starts a real server and a real agent in one container per distribution and calls every plugin that has a probe. The run in the draft (2026-12-22, amd64, seven distributions) recorded 153 passed checks, 7 failed and 15 skipped. The skipped ones are systemd and the journal, which a container does not run, and containers on Arch, whose Podman does not start on the test machine. The failed ones are the packages of openSUSE and Alpine, and the firewall on hosts that have iptables as well. openSUSE and the firewall are fixed in the source of the plugins; the tests pass only once the new versions are signed and staged. The tests on real machines ([#489](https://github.com/WangYihang/Platypus/issues/489)) can write the same file with `"environment": "vm"`; they are what can fill macOS, Windows, services, reboots and upgrades.
+**Tests.** `pnpm test:platforms [target …]` starts a real server and a real agent in one container per distribution and calls every plugin that has a probe. The last run (2026-12-22, amd64, seven distributions) recorded 153 passed checks, 7 failed and 15 skipped. The skipped ones are systemd and the journal, which a container does not run, and containers on Arch, whose Podman does not start on the test machine. The failed ones are the packages of openSUSE and Alpine, and the firewall on hosts that have iptables as well. openSUSE and the firewall are fixed in the source of the plugins; the tests pass only once the new versions are signed and staged. The tests on real machines ([#489](https://github.com/WangYihang/Platypus/issues/489)) can write the same file with `"environment": "vm"`; they are what can fill macOS, Windows, services, reboots and upgrades.
 
 ## The plugin directory
 
@@ -84,11 +84,24 @@ A real server was pointed at the draft's index and installed the Echo example th
 
 **The signature covers the wasm, not the manifest** ([SECURITY.md](../plugins/SECURITY.md)). So an author could change the permission list after a review, and "permissions from the signed manifest" (#552) is not true today. Before outside plugins are listed:
 
-1. The site keeps its own copy of every reviewed package, instead of linking to the author's files.
+1. Done: the site keeps its own copy of every reviewed package, instead of linking to the author's files.
 2. The server checks `manifest_sha256_hex`.
 3. The index is signed with a key of its own, and the server verifies it. The index carries publishers' keys, so whoever can change it can make a server trust a new publisher.
 
-**Submitting a plugin.** A pull request adds `website/registry/<id>.yaml` with the package's URLs, their sha256 and the publisher's public key. A check downloads the files, compares them, verifies the signature and prints the permissions for the reviewer. After the merge the build copies the package. This part is not in the draft.
+**Submitting a plugin** is a pull request that adds a file to `website/registry`; [PUBLISHING.md](../plugins/PUBLISHING.md) is the guide for authors and reviewers. The registry is empty, and submissions stay closed until points 2 and 3 are done.
+
+| Part | What it does |
+| --- | --- |
+| `registry/<id>.yaml`, `registry/schema.json` | The addresses and sha256 of the three files of each version, the publisher's key, the category |
+| `scripts/registry.mjs` | Reads the entries, downloads, compares and verifies; used by the build and by the check |
+| `scripts/download.mjs` | https only, public addresses only, also after a redirect; limits for size and time |
+| `scripts/check-registry.mjs` | The report for the reviewer, with the difference to the version before; refuses a changed old version |
+| `scripts/inspect-plugin` | A small Go program: the agent's own code reads the manifest, verifies the signature and looks at the imports of the wasm |
+| `scripts/registry.test.mjs` | Tests with packages signed by keys made for the test, `pnpm test` |
+
+The reviewed copies are not in git. The sha256 of all three files is, so it does not matter who serves them: the build takes the copy of the published website first and the author's file only when that is missing. A plugin whose author has gone stays installable. A copy exists from the first publishing on; before that, only the author has the files.
+
+The website reads a manifest in JavaScript, the agent in Go. A manifest that means one thing here and another there could hide a permission, so the check compares what both have read and refuses a difference.
 
 ## Hosting
 
@@ -136,5 +149,5 @@ Made by the owner on 2026-12-22.
 2. Publish, when the owner has seen the pages. Then the domain.
 3. Matrix results from real machines, with #489.
 4. Manifest checksum and index signature in the server.
-5. Registry, its check and the first outside plugins. Then reconsider the default.
+5. Done: the registry and its check. Open: the first outside plugins, after 4. Then reconsider the default.
 6. When 2.0.0 is out, `/docs/` shows the newest release and main moves to `/docs/next/`.

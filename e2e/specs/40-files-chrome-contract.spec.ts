@@ -2,15 +2,14 @@ import { expect, test } from "../fixtures/test";
 
 import { loginAsAdmin, openBaselineHost } from "../fixtures/auth";
 
-// The Files chrome shrank to a single breadcrumb row: ↑ + ⟳ + path
+// The Files chrome shrank to a single breadcrumb row: ↑ + path
 // crumbs + QuickPaths chips. Every other action moved into the
 // right-click context menu (operators reported the previous toolbar
 // duplicated the menu's items). This spec pins the new contract:
 //
-//   1. Refresh stays as a one-click icon next to the up-arrow.
-//   2. Right-clicking an empty area of the file pane surfaces
-//      New file / New folder / Upload here / Refresh.
-//   3. Right-clicking a row surfaces Open + Copy path + Delete (the
+//   1. Right-clicking an empty area of the file pane surfaces
+//      New file / New folder / Upload here.
+//   2. Right-clicking a row surfaces Open + Copy path + Delete (the
 //      menu's load-bearing items that exist regardless of what's
 //      selected).
 //
@@ -34,15 +33,7 @@ test.describe("host files chrome + right-click menu contract", () => {
         });
     });
 
-    test("breadcrumb chrome exposes a Refresh icon button", async ({ page }) => {
-        const refresh = page.getByTestId("files-refresh");
-        await expect(refresh).toBeVisible();
-        await expect(refresh).toBeEnabled();
-        // The icon-only button has its name via aria-label.
-        await expect(refresh).toHaveAttribute("aria-label", "Refresh");
-    });
-
-    test("right-click on empty area opens the new/upload/refresh menu", async ({
+    test("right-click on empty area opens the new/upload menu", async ({
         page,
     }) => {
         // Click the breadcrumb row to clear any incidental row
@@ -69,7 +60,7 @@ test.describe("host files chrome + right-click menu contract", () => {
         // Some menu items render an inline shortcut suffix (e.g.
         // "New file Ctrl+N"); match the prefix so the assertion
         // doesn't depend on the keyboard hint copy.
-        for (const item of ["New file", "New folder", "Upload here", "Refresh"]) {
+        for (const item of ["New file", "New folder", "Upload here"]) {
             await expect(
                 page.getByRole("menuitem", { name: new RegExp(`^${item}\\b`) }),
             ).toBeVisible();

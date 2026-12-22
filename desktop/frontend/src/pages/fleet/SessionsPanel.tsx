@@ -53,7 +53,6 @@ export default function SessionsPanel() {
                 page={page}
                 rowID={(s) => s.id}
                 search="Search session, host, user"
-                refreshable
                 empty={
                     <StateView
                         state="empty"

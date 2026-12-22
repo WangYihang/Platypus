@@ -60,7 +60,7 @@ export default function AIAgentsTab() {
                 </a>
             </p>
             <InlineError error={info.error} what="Could not load what the server allows" onRetry={info.refetch} />
-            <Toolbar onRefresh={() => void tokens.refetch()} refreshing={tokens.isFetching} actions={connect}>
+            <Toolbar actions={connect}>
                 <CheckboxLabel checked={includeRevoked} onChange={setIncludeRevoked}>
                     Show revoked
                 </CheckboxLabel>

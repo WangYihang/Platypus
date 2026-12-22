@@ -77,6 +77,7 @@ type serverInfoResponse struct {
 //
 // @Summary     Get server info
 // @Description Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts. Intended for 1 Hz status-bar polling.
+// @ID          get_server_info
 // @Tags        info
 // @Produce     json
 // @Security    BearerAuth
@@ -140,6 +141,7 @@ type versionResponse struct {
 //
 // @Summary     Get server version
 // @Description Returns the server's build version, commit, and date. Public — no auth required. Strict subset of /api/v1/info; safe to expose to unauthenticated callers.
+// @ID          get_version
 // @Tags        info
 // @Produce     json
 // @Success     200 {object} versionResponse

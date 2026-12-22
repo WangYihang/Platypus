@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/autostart"
 	"github.com/WangYihang/Platypus/internal/hostaudit"
@@ -133,7 +134,7 @@ func (s *Service) getHostAutostart(ctx context.Context, c *Call, _ *HostAutostar
 	}
 	findings, err := s.db.Autostart().Findings(ctx, c.Host.ID)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "load autostart findings", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load autostart findings", Err: err}
 	}
 	out.Findings = inventoryFindings(findings)
 	out.EntriesTotal, out.Kinds, out.Users = audit.EntriesTotal, audit.Kinds, audit.Users
@@ -154,11 +155,11 @@ func (s *Service) getHostAutostart(ctx context.Context, c *Call, _ *HostAutostar
 func (r *AutostartListRequest) check() error {
 	for _, k := range r.Kinds {
 		if !slices.Contains(storage.AutostartKinds, k) {
-			return Errorf(KindInvalidArgument, "unknown kind; use %s", strings.Join(storage.AutostartKinds, ", "))
+			return Errorf(apierror.CodeInvalidArgument, "unknown kind; use %s", strings.Join(storage.AutostartKinds, ", "))
 		}
 	}
 	if r.Scope != "" && r.Scope != "system" && r.Scope != "user" {
-		return Errorf(KindInvalidArgument, "scope must be system or user")
+		return Errorf(apierror.CodeInvalidArgument, "scope must be system or user")
 	}
 	return nil
 }
@@ -228,7 +229,7 @@ func (s *Service) refreshHostAutostart(ctx context.Context, c *Call, _ *RefreshR
 	}
 	findings, err := s.db.Autostart().Findings(ctx, c.Host.ID)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "load autostart findings", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load autostart findings", Err: err}
 	}
 	c.setMeta("entries", audit.EntriesTotal)
 	c.setMeta("incomplete", audit.Incomplete)

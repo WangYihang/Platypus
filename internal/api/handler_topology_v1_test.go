@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"encoding/json"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -11,8 +10,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/WangYihang/Platypus/internal/core"
-	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 )
@@ -75,30 +72,9 @@ func TestTopologyV1_EmptyProjectStillEmitsServerNode(t *testing.T) {
 func TestTopologyV1_LiveAgentAddsMeshNodeAndLink(t *testing.T) {
 	a := newAgentRouteFixture(t, "topology-live-agent")
 
-	// Stand up a real link.Session pair so the live registry has
-	// something genuine to return Get(agentID) for.
-	svc := core.NewAgentLinkService()
-	clientConn, serverConn := net.Pipe()
-	serverCh := make(chan *link.Session, 1)
-	go func() {
-		s, err := link.NewServerSession(serverConn)
-		if err != nil {
-			t.Errorf("server session: %v", err)
-			return
-		}
-		serverCh <- s
-	}()
-	agentSess, err := link.NewClientSession(clientConn)
-	if err != nil {
-		t.Fatalf("client session: %v", err)
-	}
-	peer := <-serverCh
-	t.Cleanup(func() { agentSess.Close(); peer.Close() })
-	svc.Register(a.AgentID, agentSess)
-
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	h := NewTopologyHandler(a.DB).WithAgentLinks(svc)
+	h := NewTopologyHandler(a.DB)
 	RegisterV1TopologyRoutes(r, h, a.RBAC)
 	srv := httptest.NewServer(r)
 	defer srv.Close()
@@ -109,6 +85,9 @@ func TestTopologyV1_LiveAgentAddsMeshNodeAndLink(t *testing.T) {
 	host, err := a.DB.Hosts().GetByAgentID(context.Background(), a.AgentID)
 	if err != nil {
 		t.Fatalf("lookup host: %v", err)
+	}
+	if err := a.DB.Hosts().Approve(context.Background(), host.ID, "", "", time.Now()); err != nil {
+		t.Fatalf("approve host: %v", err)
 	}
 	if err := a.DB.Sessions().Insert(context.Background(), &storage.Session{
 		ID:          "s-topology-live",

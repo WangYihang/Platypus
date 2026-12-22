@@ -40,10 +40,10 @@ test("walk: open the marketplace tab and refresh the catalog", async ({ page }) 
 
     await caption(
         page,
-        "Refresh hits the index URL and rebuilds the cache (admin only).",
+        "Sync index hits the index URL and rebuilds the cache (admin only).",
         1500,
     );
-    await page.getByRole("button", { name: /^Refresh$/ }).click();
+    await page.getByRole("button", { name: /^Sync index$/ }).click();
     await pause(page, 1500);
 
     await caption(

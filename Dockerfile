@@ -5,23 +5,27 @@
 # under internal/webui/dist/ before `go build`. Doing it in a separate
 # stage keeps the Go image free of Node and lets pnpm install cache on
 # the lockfile alone.
+# Base images are pinned by digest, so that a release can be built again;
+# Dependabot moves them. The golang tag names the toolchain of go.mod: the
+# image sets GOTOOLCHAIN=local, so its own Go is the one that is used.
+#
 # The build stages run on the build machine's platform ($BUILDPLATFORM)
 # and cross-compile, so `docker buildx build --platform linux/amd64,linux/arm64`
 # (the release images, scripts/release.sh) needs no emulation.
-FROM --platform=$BUILDPLATFORM node:26-alpine AS frontend-builder
+FROM --platform=$BUILDPLATFORM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS frontend-builder
 WORKDIR /fe
-# pnpm via corepack — matches CI's pnpm/action-setup@v6 (version: 10).
+# pnpm via corepack, at the version package.json names.
 # desktop/frontend/pnpm-lock.yaml is lockfileVersion 9.0, the format
 # pnpm 10 writes natively, so --frozen-lockfile stays strict. Node 25+
 # no longer bundles corepack, so install it from npm first.
-RUN npm install -g corepack && corepack enable
+RUN npm install -g corepack@0.37.0 && corepack enable
 COPY desktop/frontend/package.json desktop/frontend/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY desktop/frontend/ ./
 RUN pnpm run build:web
 
 # Stage 1: Build the binaries
-FROM --platform=$BUILDPLATFORM golang:1.27 AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5@sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a AS builder
 
 WORKDIR /app
 
@@ -144,7 +148,7 @@ RUN --mount=type=secret,id=release_signing_key \
 RUN mkdir -p /out/data
 
 # Stage 2: Server runtime
-FROM gcr.io/distroless/static-debian13:nonroot AS server
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5 AS server
 LABEL org.opencontainers.image.source="https://github.com/WangYihang/Platypus"
 WORKDIR /app
 COPY --from=builder /out/platypus-server /usr/local/bin/platypus-server
@@ -162,7 +166,7 @@ EXPOSE 9443
 ENTRYPOINT ["/usr/local/bin/platypus-server"]
 
 # Stage 3: Agent runtime
-FROM gcr.io/distroless/static-debian13:nonroot AS agent
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5 AS agent
 LABEL org.opencontainers.image.source="https://github.com/WangYihang/Platypus"
 WORKDIR /app
 COPY --from=builder /out/platypus-agent /usr/local/bin/platypus-agent
@@ -181,7 +185,7 @@ ENTRYPOINT ["/usr/local/bin/platypus-agent"]
 # production releases run scripts/release-publish.sh from CI with a
 # vault-stored signing key, then rsync the resulting tree onto the
 # server's data volume.
-FROM golang:1.27 AS publisher
+FROM golang:1.27.5@sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a AS publisher
 WORKDIR /workspace
 # python3 + pyyaml are for the marketplace index.json generator the
 # publisher entrypoint runs after building the example plugins. They

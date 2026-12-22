@@ -69,7 +69,6 @@ export default function AlertsPage() {
                           }
                         : undefined
                 }
-                refreshable
                 empty={
                     <StateView
                         state="empty"

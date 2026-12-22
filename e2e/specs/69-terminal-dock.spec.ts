@@ -77,6 +77,8 @@ test("a shell outlives navigation and collapsing, and closing it asks", async ({
     const ask = page.getByRole("alertdialog");
     await expect(ask).toContainText("Its shell ends");
     await ask.getByRole("button", { name: "Cancel" }).click();
+    // Its button has the name of the tab's while it fades out.
+    await expect(ask).toHaveCount(0);
     await expect(page.locator(".xterm")).toHaveCount(1);
     await page.getByRole("button", { name: /^Close terminal/ }).click();
     await ask.getByRole("button", { name: "Close terminal" }).click();

@@ -2,6 +2,7 @@ import type { Extension } from "@codemirror/state";
 import { useQuery } from "@tanstack/react-query";
 
 import { inferLanguage } from "./paths";
+import { NOT_OF_PAGE } from "@/lib/refreshPage";
 
 /**
  * Lazily loads the CodeMirror grammar for a file, keyed on the
@@ -54,6 +55,7 @@ export function useLanguageExtension(path: string): Extension | null {
         // A grammar module does not change under us.
         staleTime: Infinity,
         gcTime: Infinity,
+        meta: NOT_OF_PAGE,
         refetchOnWindowFocus: false,
     });
     return data ?? null;
