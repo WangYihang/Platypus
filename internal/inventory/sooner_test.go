@@ -71,6 +71,27 @@ func (s *soonerScheduler) after(d time.Duration) []string {
 	return s.ran
 }
 
+// rested moves the time on until the last collection is longer ago than the
+// pause. The daily turn of a host depends on its random ID, so it may come
+// just before a login, and what the login causes then has to wait.
+func (s *soonerScheduler) rested(t *testing.T) {
+	t.Helper()
+	for {
+		agents, err := s.db.InventoryStatuses().ByAgent(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		last := int64(0)
+		for _, st := range agents["agent-a"].Statuses {
+			last = max(last, st.LastAttemptUnix)
+		}
+		if s.at.Unix()-last >= int64(soonerPause.Seconds()) {
+			return
+		}
+		s.after(time.Minute)
+	}
+}
+
 func (s *soonerScheduler) want(t *testing.T, what string, d time.Duration, each int) {
 	t.Helper()
 	count := map[string]int{}
@@ -95,6 +116,7 @@ func TestSoonerAfterALogin(t *testing.T) {
 	s := newSoonerScheduler(db, start, "agent-a")
 	s.want(t, "no alert", 3*time.Hour, 0)
 
+	s.rested(t)
 	raiseLogin(t, db, s.at, "203.0.113.9", host)
 	s.want(t, "at once", time.Minute, 1)
 	s.want(t, "not again at once", 2*time.Minute, 0)
@@ -110,6 +132,7 @@ func TestSoonerAfterALogin(t *testing.T) {
 	s.want(t, "a day later", 3*time.Hour, 0)
 
 	// The same address again: the alert is still open and begins anew.
+	s.rested(t)
 	raiseLogin(t, db, s.at, "203.0.113.9", host)
 	s.want(t, "again", time.Minute, 1)
 	page, _, err := db.Alerts().List(context.Background(), storage.AlertFilter{ProjectID: host.ProjectID, Kinds: []string{storage.AlertLoginAfterFailures}, PageOpts: storage.PageOpts{Limit: 10}})
