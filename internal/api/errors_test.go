@@ -4,11 +4,12 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -140,8 +141,9 @@ func TestErrorsHaveOneShape(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	param := regexp.MustCompile(`[:*]\w+`)
-	mounted, codes := map[string]bool{}, map[apierror.Code]int{}
+	param, pathParam := regexp.MustCompile(`[:*](\w+)`), regexp.MustCompile(`\{\w+\}`)
+	spec := specOperations(t)
+	mounted, codes, undescribed := map[string]bool{}, map[apierror.Code]int{}, map[string]bool{}
 	for _, route := range r.Routes() {
 		mounted[route.Method+" "+param.ReplaceAllString(route.Path, "{}")] = true
 		inProject := strings.Replace(route.Path, ":pid", f.ProjectID, 1)
@@ -169,6 +171,15 @@ func TestErrorsHaveOneShape(t *testing.T) {
 			case b.Code == apierror.CodeInternal:
 				t.Errorf("%s %s, %s: internal error", route.Method, route.Path, c.name)
 			}
+			if op, ok := spec[route.Method+" "+param.ReplaceAllString(route.Path, "{$1}")]; ok && c.token == "" && (status == http.StatusUnauthorized) != (len(op.Security) > 0) {
+				t.Errorf("%s %s answers %d without a token; its description says otherwise (@Security)", route.Method, route.Path, status)
+			}
+			// 401 is described once, for all; the alerts follow after #467.
+			if op, ok := spec[route.Method+" "+param.ReplaceAllString(route.Path, "{$1}")]; ok && status != http.StatusUnauthorized && !strings.Contains(route.Path, "/alert") {
+				if _, ok := op.Responses[strconv.Itoa(status)]; !ok {
+					undescribed[fmt.Sprintf("%s %s answers %d (%s), which its description lacks", route.Method, route.Path, status, body)] = true
+				}
+			}
 		}
 	}
 	for _, c := range []apierror.Code{apierror.CodeUnauthenticated, apierror.CodeInvalidArgument, apierror.CodeNotFound, apierror.CodeOffline, apierror.CodeNotConfigured} {
@@ -177,22 +188,12 @@ func TestErrorsHaveOneShape(t *testing.T) {
 		}
 	}
 
-	raw, err := os.ReadFile("../../docs/swagger.json")
-	if err != nil {
-		t.Fatal(err)
+	for problem := range undescribed {
+		t.Error(problem)
 	}
-	var spec struct {
-		Paths map[string]map[string]json.RawMessage `json:"paths"`
-	}
-	if err := json.Unmarshal(raw, &spec); err != nil {
-		t.Fatal(err)
-	}
-	for path, methods := range spec.Paths {
-		for method := range methods {
-			key := strings.ToUpper(method) + " " + regexp.MustCompile(`\{\w+\}`).ReplaceAllString(path, "{}")
-			if !mounted[key] {
-				t.Errorf("%s is documented but not tested here: mount it in mountAPI", key)
-			}
+	for route := range spec {
+		if !mounted[pathParam.ReplaceAllString(route, "{}")] {
+			t.Errorf("%s is documented but not tested here: mount it in mountAPI", route)
 		}
 	}
 }

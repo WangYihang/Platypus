@@ -14,6 +14,10 @@ API. AI agents have [MCP](mcp.md) instead.
 Every route is described in [swagger.yaml](swagger.yaml) (also
 [JSON](swagger.json)). A running server shows it at `/swagger/index.html`.
 
+For a generated client: each route has an `operationId`, such as `list_hosts`. It
+is the name of the operation, the same as that of its [MCP](mcp.md) tool if there
+is one, and is as [stable](#what-stays-stable) as the route.
+
 ## First calls
 
 Make a token in the web UI under **Account → Tokens**, with the permissions
@@ -54,7 +58,8 @@ Send a token as `Authorization: Bearer <token>`. For a script, use a
 * You can revoke it at any time under **Account → Tokens**.
 
 It can also be made with the API: `POST /api/v1/account/pat` with `name`,
-`scopes` and `ttl_seconds`.
+`scopes` and `ttl_seconds`. That takes the session of a signed-in user: a token
+cannot make another one.
 
 ## Errors
 
@@ -189,8 +194,8 @@ long on one host is a *resumable job* (`resumable-jobs`): poll it the same way.
 The API has the version of the server, which follows
 [semantic versioning](https://semver.org). Within a major version (2.x):
 
-* A route, a field, a query parameter or an error code is not removed, renamed
-  or given another meaning, and a code keeps its status.
+* A route, its `operationId`, a field, a query parameter or an error code is not
+  removed, renamed or given another meaning, and a code keeps its status.
 * A request that works keeps working: a new parameter is optional.
 * There may be **more** at any time: routes, fields, error codes, values of a
   field such as `state`. Ignore what you do not know.

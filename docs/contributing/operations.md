@@ -186,8 +186,10 @@ answer an error, and a test (`errors_guard_test.go`) holds that. The route
 carries `RequireAuth` only: the operation decides. When the body does not
 parse, call the operation's `Check` (authorization only) first, so a caller
 without access still gets the refusal and not a 400 (`writeUnparsed`). Add
-swagger annotations, with `errorJSON` for errors and `deniedJSON` for a 403,
-and run `scripts/task gen -- swagger`.
+swagger annotations, with `errorJSON` for errors, `deniedJSON` for a 403 and the
+operation's name as `@ID`, and run `scripts/task gen -- swagger`. A test
+(`spec_test.go`) fails for a route that is not described; one that no client
+calls goes on its list `internalRoutes` with the reason.
 
 The codes and their statuses are the table in `internal/apierror`. Take the
 one that tells a client what to do: `not_configured` when only whoever runs

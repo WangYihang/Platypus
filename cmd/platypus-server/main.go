@@ -3,7 +3,8 @@
 // @title           Platypus API
 // @version         1.0
 // @description     REST API for managing agent sessions, file transfer, and tunnels.
-// @description     Authenticated endpoints take a Bearer token: a session from POST /api/v1/auth/login, or a personal access token.
+// @description     Authenticated endpoints take a Bearer token: a session from POST /api/v1/auth/login, or a personal access token. Without a valid one they answer 401 unauthenticated.
+// @description     Errors are JSON with error (text for people) and code (stable, for programs); docs/api.md lists the codes. Any route can also answer 500 internal.
 // @BasePath        /
 // @securityDefinitions.apikey BearerAuth
 // @in   header
