@@ -184,7 +184,7 @@ func containerItem(c *storage.Container) Item {
 			{Name: "image", Value: c.Image},
 			{Name: "image_id", Value: c.ImageID},
 			{Name: "command", Value: c.Command, Private: true},
-			{Name: "user", Value: c.ContainerDetails.User},
+			{Name: "user", Value: c.User},
 			{Name: "ports", Value: joined(c.Ports, func(p storage.ContainerPort) string {
 				return fmt.Sprintf("%s:%d->%d/%s", p.HostIP, p.HostPort, p.ContainerPort, p.Protocol)
 			})},

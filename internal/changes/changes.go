@@ -160,79 +160,112 @@ func cutText(s string, n int) (string, bool) {
 	return s[:n], true
 }
 
+// differ finds what changed from was to next.
+type differ struct {
+	was, next *baseline
+	at        int64 // when was was collected
+	rows      []storage.InventoryChange
+	// What is only in one of the two, by group.
+	added map[group][]*Item
+	gone  map[group][]string // keys
+}
+
+// group is what an item without a key that lasts may be the edited form of
+// another in; of every other item it is the key.
+type group struct{ typ, name string }
+
 // diff compares was with next, to which it adds what may only not have been
 // read. at is when was was collected.
 func diff(was, next *baseline, c *Collection, at int64) []storage.InventoryChange {
-	var out []storage.InventoryChange
-	added := map[string][]*Item{} // by type and group
-	seen := map[string]bool{}
-	for i := range c.Items {
-		it := &c.Items[i]
-		id := it.Type + "\x00" + it.Key
-		if seen[id] {
-			continue
-		}
-		seen[id] = true
-		if old, ok := was.Items[it.Type][it.Key]; ok {
-			if row, changed := changedRow(it, old.Fields, next.Items[it.Type][it.Key].Fields, at); changed {
-				out = append(out, row)
-			}
-			continue
-		}
-		group := it.Type + "\x00" + cmp.Or(it.Group, it.Key)
-		added[group] = append(added[group], it)
-	}
-	gone := map[string][]string{} // keys, by type and group
+	d := &differ{was: was, next: next, at: at, added: map[group][]*Item{}, gone: map[group][]string{}}
+	d.match(c.Items)
 	for typ, items := range was.Items {
-		for key, old := range items {
-			if _, ok := next.Items[typ][key]; ok {
-				continue
-			}
-			if c.Unread.hides(old.Source, old.Place) {
-				if next.Items[typ] == nil {
-					next.Items[typ] = map[string]known{}
-				}
-				next.Items[typ][key] = old
-				continue
-			}
-			group := typ + "\x00" + cmp.Or(old.Group, key)
-			gone[group] = append(gone[group], key)
-		}
+		d.missing(typ, items, c.Unread)
 	}
-	for group, items := range added {
-		if len(items) == 1 && len(gone[group]) == 1 && items[0].Group != "" {
-			it := items[0]
-			old := was.Items[it.Type][gone[group][0]]
-			if row, changed := changedRow(it, old.Fields, next.Items[it.Type][it.Key].Fields, at); changed {
-				out = append(out, row)
-			}
-			delete(gone, group)
-			continue
-		}
-		for _, it := range items {
-			row := rowOf(it, storage.ChangeAdded, at)
-			if was.Unread.hides(it.Source, it.Place) {
-				row.AfterAt = 0
-			}
-			row.Details = details(nil, next.Items[it.Type][it.Key].Fields)
-			out = append(out, row)
-		}
+	for g, items := range d.added {
+		d.add(g, items)
 	}
-	for group, keys := range gone {
-		typ, _, _ := strings.Cut(group, "\x00")
-		for _, key := range keys {
-			old := was.Items[typ][key]
-			out = append(out, storage.InventoryChange{
-				Item: typ, Change: storage.ChangeRemoved, ItemKey: key, Title: old.Title, User: old.User, Place: old.Place,
-				Severity: storage.SeverityInfo, AfterAt: at, Details: details(old.Fields, nil),
-			})
-		}
+	for g, keys := range d.gone {
+		d.remove(g.typ, keys)
 	}
-	slices.SortFunc(out, func(a, b storage.InventoryChange) int {
+	slices.SortFunc(d.rows, func(a, b storage.InventoryChange) int {
 		return cmp.Or(cmp.Compare(a.Item, b.Item), storage.CompareSeverity(b.Severity, a.Severity),
 			cmp.Compare(a.Title, b.Title), cmp.Compare(a.Change, b.Change), cmp.Compare(a.ItemKey, b.ItemKey))
 	})
-	return out
+	return d.rows
+}
+
+// match compares the items that were there before and finds the new ones.
+func (d *differ) match(items []Item) {
+	type id struct{ typ, key string }
+	seen := map[id]bool{}
+	for i := range items {
+		it := &items[i]
+		if seen[id{it.Type, it.Key}] {
+			continue
+		}
+		seen[id{it.Type, it.Key}] = true
+		if old, ok := d.was.Items[it.Type][it.Key]; ok {
+			d.compare(it, old)
+			continue
+		}
+		g := group{it.Type, cmp.Or(it.Group, it.Key)}
+		d.added[g] = append(d.added[g], it)
+	}
+}
+
+// missing finds the items that are gone, and keeps those that may only not
+// have been read.
+func (d *differ) missing(typ string, items map[string]known, unread Unread) {
+	for key, old := range items {
+		if _, ok := d.next.Items[typ][key]; ok {
+			continue
+		}
+		if unread.hides(old.Source, old.Place) {
+			if d.next.Items[typ] == nil {
+				d.next.Items[typ] = map[string]known{}
+			}
+			d.next.Items[typ][key] = old
+			continue
+		}
+		g := group{typ, cmp.Or(old.Group, key)}
+		d.gone[g] = append(d.gone[g], key)
+	}
+}
+
+func (d *differ) add(g group, items []*Item) {
+	// One new and one gone in a place is one that was edited.
+	if gone := d.gone[g]; len(items) == 1 && len(gone) == 1 && items[0].Group != "" {
+		d.compare(items[0], d.was.Items[g.typ][gone[0]])
+		delete(d.gone, g)
+		return
+	}
+	for _, it := range items {
+		row := rowOf(it, storage.ChangeAdded, d.at)
+		if d.was.Unread.hides(it.Source, it.Place) {
+			row.AfterAt = 0
+		}
+		row.Details = details(nil, d.next.Items[it.Type][it.Key].Fields)
+		d.rows = append(d.rows, row)
+	}
+}
+
+func (d *differ) remove(typ string, keys []string) {
+	for _, key := range keys {
+		old := d.was.Items[typ][key]
+		d.rows = append(d.rows, storage.InventoryChange{
+			Item: typ, Change: storage.ChangeRemoved, ItemKey: key, Title: old.Title, User: old.User, Place: old.Place,
+			Severity: storage.SeverityInfo, AfterAt: d.at, Details: details(old.Fields, nil),
+		})
+	}
+}
+
+// compare adds a row when a field of it differs from old.
+func (d *differ) compare(it *Item, old known) {
+	row := rowOf(it, storage.ChangeChanged, d.at)
+	if row.Details = details(old.Fields, d.next.Items[it.Type][it.Key].Fields); len(row.Details) > 0 {
+		d.rows = append(d.rows, row)
+	}
 }
 
 func rowOf(it *Item, change string, at int64) storage.InventoryChange {
@@ -240,12 +273,6 @@ func rowOf(it *Item, change string, at int64) storage.InventoryChange {
 		Item: it.Type, Change: change, ItemKey: it.Key, Title: it.Title, User: it.User, Place: it.Place,
 		Severity: cmp.Or(it.Severity, storage.SeverityInfo), HostTime: it.HostTime, AfterAt: at,
 	}
-}
-
-func changedRow(it *Item, before, after map[string]value, at int64) (storage.InventoryChange, bool) {
-	row := rowOf(it, storage.ChangeChanged, at)
-	row.Details = details(before, after)
-	return row, len(row.Details) > 0
 }
 
 // details lists the fields that differ. One that only one of two items has

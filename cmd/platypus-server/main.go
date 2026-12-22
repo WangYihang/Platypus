@@ -546,6 +546,16 @@ func registerMCP(rest *gin.Engine, cfg *config.Options, links *core.AgentLinkSer
 	}
 }
 
+// changesKey is the key for what is known of the inventory (#453); without
+// one no changes are recorded.
+func changesKey() changes.Key {
+	key, err := changes.NewKey()
+	if err != nil {
+		log.L.Warn("inventory_changes_off", "error", err.Error())
+	}
+	return key
+}
+
 func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc *pki.Service, settingsReg *settings.Registry, meshNode *mesh.Node, linkKeys *linkkey.Store, objects objstore.Store, cl *clusterRuntime) (*gin.Engine, *core.AgentLinkService, *recording.Manager) {
 	rest := api.CreateRESTfulAPIServer()
 	if err := api.SetTrustedProxies(rest, cfg.TrustedProxies); err != nil {
@@ -701,9 +711,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	alertEngine := alerts.NewEngine(db, log.L)
 	alertEngine.OnChange = alertsChanged
 	alertEngine.UsageEvery = settingsReg.MetricsInterval
-	if alertEngine.ItemKey, err = changes.NewKey(); err != nil {
-		log.L.Warn("inventory_changes_off", "error", err.Error())
-	}
+	alertEngine.ItemKey = changesKey()
 	cl.elector.Add("alerts", alertEngine.Run)
 	api.RegisterV1ProjectSessionsRoutes(rest, sessionsH, rbac)
 	api.RegisterV1EnrollmentTokenRoutes(rest, enrollTokensH, rbac)
