@@ -311,6 +311,43 @@ authority the server trusts sees everything; the docs say so.
 while no channel has the switch on; `host_notices` (channel_id, host_id,
 hostname, online, at, noted_at, due_at, delivery_id).
 
+## Email
+
+**The operator sets the server**, with flags of its own: `--smtp-address`
+(host and port), `--smtp-tls` (`starttls`, the default, `implicit`, or
+`none`), `--smtp-username`, `--smtp-password` or `--smtp-password-file`, and
+`--smtp-from`. Certificates are always checked. With `starttls` a server that
+does not offer it is an error, never a reason to go on without. `none` is for
+a relay on the same machine or network and is refused together with an
+account. The server is reached directly: not through
+`--alert-channel-proxy`, and also at an internal address.
+
+**A project admin sets recipients only**: at most 10 addresses, without
+display names. Without an SMTP server the kind is listed as not available,
+with the reason, and a channel from before says the same as its failure.
+
+**One mail** goes to all recipients of a channel, who see each other. It has
+plain text and simple HTML with the same content and says at its end which
+channel of which project it comes from. Headers are encoded, and an address
+with a line break or a second address in it is refused, so that a name from a
+host adds neither a header nor a recipient. When the server refuses some
+recipients, the others get the mail and the channel shows who did not; it is
+not sent again, as the others would get it twice.
+
+**Limits.** A channel sends a mail at most every 5 minutes, which also
+groups the alerts: the first is told at once, what follows within 5 minutes
+comes in the next one. A project may send 200 mails an hour
+(`--smtp-hourly-limit`), where a mail to 5 people counts as 5 and a test
+counts too. It is counted in the database, so that neither a restart, a
+second server nor a new channel starts it afresh. At the limit a channel
+waits; its alerts are collected and no attempt is used up. A test is refused
+with the time to wait.
+
+**Threads.** A mail that tells that alerts are over refers to the mails that
+told of them (`References`, `In-Reply-To`). Programs that follow these
+headers show them as one thread. Gmail asks for the same subject as well, and
+the subject says what happened, so there they stay apart.
+
 ## Permissions, audit, API
 
 | Who | May |
