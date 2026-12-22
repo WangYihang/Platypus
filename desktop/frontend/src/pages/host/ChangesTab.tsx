@@ -1,26 +1,23 @@
 import { GitCompareArrows } from "lucide-react";
-import { Link } from "react-router-dom";
 
-import DataList from "@/components/DataList";
 import DataTable, { type ServerColumn } from "@/components/DataTable";
 import DayField from "@/components/DayField";
 import RelativeTime from "@/components/RelativeTime";
 import StateView from "@/components/StateView";
 import { Badge } from "@/components/ui/badge";
 import { useCurrentProject } from "@/layout/ProjectShell";
-import { hostHref } from "@/layout/nav";
-import { type ChangeDetail, type HostChangesPage, type InventoryChange, listHostChanges } from "@/lib/api";
+import { type HostChangesPage, type InventoryChange, listHostChanges } from "@/lib/api";
 import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
 import { severityTone } from "@/lib/severity";
 import { dayToUnix } from "@/lib/time";
 import { useTableState } from "@/lib/useTableState";
 
-import { CHANGE_LABEL, KIND_LABEL, fieldLabel, happened, recordedSince, viewOf } from "./changes/changes";
+import { CHANGE_LABEL, KIND_LABEL, fieldLabel, happened, recordedSince } from "./changes/changes";
+import ChangeDetails from "./changes/ChangeDetails";
+import AroundLink from "./timeline/AroundLink";
 import type { PluginUIProps } from "./plugins/registry";
-import { text } from "./plugins/shared/details";
 import { filterOptions } from "./plugins/shared/flags";
-import HiddenValue from "./plugins/shared/HiddenValue";
 import { RedactionNotice } from "./plugins/shared/InventoryNotice";
 
 const FILTERS = ["change", "kind", "severity", "user", "since", "until"] as const;
@@ -132,7 +129,14 @@ export default function ChangesTab({ projectID, hostID, active }: Pick<PluginUIP
                         {day("until", "Until")}
                     </>
                 }
-                detail={(c) => <Details change={c} slug={project.slug} />}
+                detail={(c) => (
+                    <div className="grid gap-4">
+                        <ChangeDetails change={c} slug={project.slug} />
+                        <div>
+                            <AroundLink slug={project.slug} hostID={hostID} at={c.seen_at_unix} />
+                        </div>
+                    </div>
+                )}
                 empty={
                     <StateView
                         state="empty"
@@ -148,44 +152,5 @@ export default function ChangesTab({ projectID, hostID, active }: Pick<PluginUIP
                 </p>
             )}
         </div>
-    );
-}
-
-function Details({ change: c, slug }: { change: InventoryChange; slug: string }) {
-    return (
-        <DataList
-            items={[
-                ...c.fields.map((f) => ({ label: fieldLabel(f.field), value: <Difference detail={f} both={c.change === "changed"} /> })),
-                ...text("Path or name", c.place && <span className="font-mono wrap-anywhere">{c.place}</span>),
-                ...text("File changed", c.host_time_unix && `${new Date(c.host_time_unix * 1000).toLocaleString()}, by the host's clock`),
-                {
-                    label: "Now",
-                    value: (
-                        <Link className="text-info hover:underline" to={hostHref(slug, c.host_id, viewOf(c))}>
-                            Open {KIND_LABEL[c.kind]}
-                        </Link>
-                    ),
-                },
-            ]}
-        />
-    );
-}
-
-function Difference({ detail: { before, after, cut }, both }: { detail: ChangeDetail; both: boolean }) {
-    const value = (v?: string) => (v ? <span className="whitespace-pre-wrap"><HiddenValue value={v} /></span> : <span className="text-text-muted">None</span>);
-    return (
-        <>
-            {both ? (
-                <div className="grid grid-cols-[minmax(0,1fr)] gap-x-3 gap-y-1 md:grid-cols-[auto_minmax(0,1fr)]">
-                    <span className="text-text-secondary">Before</span>
-                    {value(before)}
-                    <span className="text-text-secondary">After</span>
-                    {value(after)}
-                </div>
-            ) : (
-                value(after || before)
-            )}
-            {cut && <div className="text-xs text-text-secondary">Only the start is kept.</div>}
-        </>
     );
 }

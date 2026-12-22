@@ -11,6 +11,7 @@ import ReportsTab from "../ReportsTab";
 import UsageTab from "../UsageTab";
 import SecurityTab from "../SecurityTab";
 import SessionsTab from "../SessionsTab";
+import TimelineTab from "../TimelineTab";
 import type { HostViewKey } from "../views";
 import AutostartView from "./sys-autostart/AutostartView";
 import ContainersView from "./sys-containers/ContainersView";
@@ -53,6 +54,7 @@ export interface PluginUIProps {
 // HOST_VIEW_COMPONENTS renders the views listed in ../views.
 export const HOST_VIEW_COMPONENTS: Record<HostViewKey, ComponentType<PluginUIProps>> = {
     info: InfoTab,
+    timeline: TimelineTab,
     usage: UsageTab,
     reports: ReportsTab,
     changes: ChangesTab,

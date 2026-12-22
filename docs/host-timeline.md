@@ -5,7 +5,21 @@ that time (#468)? It lists by time what the server has from several sources,
 the newest first. It keeps nothing of its own: what a source no longer has, the
 timeline does not show.
 
-The page of the host does not show it yet; it is in the API and for AI agents.
+![Timeline of a host: today's logins, commands, changes and alerts under each other, with a row of failed logins open](screenshots/host-timeline.png)
+
+## On the host page
+
+**Timeline** lists the events by day. A row opens the details, and has links to
+the page of its source and to *What happened around this time*: one hour before
+to one hour after. Alerts, *Logins* and *Changes* have that link too.
+
+- **Failed logins** are left out until you tick them.
+- Repeated events share a row: failed logins from one address, the same command
+  again, an agent that reconnected. The row opens to list them.
+- Days and times are those of your browser.
+- Below the list it says how far back each source goes, and what you do not see
+  because you lack a permission.
+- A search looks at 30 days; *Search 30 days more* goes further back.
 
 ## Sources
 

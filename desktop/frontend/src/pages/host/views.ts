@@ -45,6 +45,7 @@ const onEachOS = (name: string) => ({
 
 export const HOST_VIEWS = [
     { key: "info", title: "Info", group: "Overview", plugins: sys("info"), explainsMissing: true },
+    { key: "timeline", title: "Timeline", group: "Overview", plugins: [] },
     { key: "usage", title: "Usage", group: "Overview", plugins: [] },
     { key: "reports", title: "Reports", group: "Overview", plugins: [] },
     { key: "changes", title: "Changes", group: "Overview", plugins: [] },
