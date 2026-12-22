@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -13,6 +14,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/pki"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -212,6 +214,10 @@ func (h *EnrollV2Handler) enrollRequest(c *gin.Context, req *v2pb.EnrollRequest)
 	}
 	out, err := h.ops.EnrollAgent.Do(c.Request.Context(), caller, &operations.EnrollAgentRequest{Redeemed: redeemed, Enroll: req})
 	if err != nil {
+		// Also when the agent has gone meanwhile.
+		if err := h.enroll.GiveBackToken(context.WithoutCancel(c.Request.Context()), redeemed); err != nil {
+			log.Warn("enroll: give back token: agent=%s err=%v", redeemed.AgentID, err)
+		}
 		return nil, enrollFail(operations.HTTPStatus(err), "%s", err.Error())
 	}
 	return &v2pb.EnrollResponse{

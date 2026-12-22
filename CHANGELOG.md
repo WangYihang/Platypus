@@ -484,6 +484,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   within 30 days of their enrolment; most cannot upgrade themselves. The
   upgrade dialogs and [upgrading](docs/upgrading.md#agents-of-v200-rc1) name
   it.
+- (server) An enrollment that failed on the server used up the install
+  token, so that the host could not try again. The token stays valid now.
 - (inventory) A masked policy also masks secrets in PowerShell commands, and
   in `--env NAME=value`.
 - (inventory) Letters beyond ASCII in zsh history were damaged. Stored
