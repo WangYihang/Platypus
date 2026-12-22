@@ -10,8 +10,8 @@ import (
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
-// Migrations 73 and 78 (#467) make what is stored at the upgrade due for its
-// first evaluation, the baseline, and 73 gives the alert permissions to the
+// The migrations alerts and alert_finding_kinds (#467) make what is stored at the upgrade due for its
+// first evaluation, the baseline, and the first gives the alert permissions to the
 // roles that hold all of the operator's or the admin's.
 func TestMigrationAlerts(t *testing.T) {
 	raw, err := sql.Open("sqlite", buildDSN(t.TempDir()+"/upgrade.db"))

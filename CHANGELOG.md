@@ -446,7 +446,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   under the existing rule *New security finding*. What is stored at the
   upgrade is the baseline and opens none. They are collected once a day by
   default, so such an alert can be a day late. After an incomplete
-  collection no finding counts as gone. Migration 000078.
+  collection no finding counts as gone.
 
 - (alerts) Alerts can be sent to channels (#467): Slack, Feishu / Lark or a
   webhook that gets JSON with an optional signature. Admins add them under
@@ -456,7 +456,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   the alert shows what became of it. That an alert is over is sent once it
   has stayed so for 10 minutes. Internal addresses are refused unless the
   server runs with the new `--alert-channel-allow`, and `HTTPS_PROXY` is not
-  used. Migration 000077. See [alerts](docs/alerts.md#channels).
+  used. See [alerts](docs/alerts.md#channels).
 
 - (alerts) Alert rules can be changed and added (#467): admins set the
   name, limits, severity and hosts (by tag) of a rule under *Alerts →

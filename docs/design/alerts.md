@@ -279,8 +279,8 @@ A `/notify` event `alerts_changed` carries only the project id. It needs
 
 ## Tables
 
-Migration 000073, or the next free number at merge, has the first three;
-000077 has the channel tables, 000078 the triggers for the other kinds with
+The migration `alerts` has the first three, `alert_channels` the channel
+tables and `alert_finding_kinds` the triggers for the other kinds with
 findings.
 The triggers need a PostgreSQL version of the file.
 

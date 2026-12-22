@@ -1,5 +1,5 @@
--- PostgreSQL body of 000078_alert_finding_kinds.sql (trigger function). See
--- that file for what it does.
+-- PostgreSQL body of alert_finding_kinds (trigger function). See the shared
+-- file for what it does.
 
 INSERT INTO alert_sources (host_id, source, project_id, rev)
     SELECT host_id, kind, project_id, 1 FROM host_inventory_status
