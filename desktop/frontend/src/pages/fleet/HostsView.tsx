@@ -28,20 +28,15 @@ import { BulkActionButtons, TagBulkMenu, useBulkActions } from "./bulk/bulkActio
 import EnrollAgentButton from "./enroll/EnrollAgentButton";
 import { useLiveHosts } from "./fleetPolling";
 import { HOST_FILTERS, hostColumns } from "./hostColumns";
+import HostsViewSwitch from "./HostsViewSwitch";
 import PendingHosts from "./PendingHosts";
 import PluginUpdatesPanel from "./PluginUpdatesPanel";
 
-// HostsView is the host list, with what needs an admin's attention above it.
+// HostsView is the host list, with what needs an admin's attention in it.
 export default function HostsView() {
     const project = useCurrentProject();
-    const role = useProjectRole(project.id);
     return (
         <PageBody>
-            {/* Agents too old for the current plugins (#408). Renders
-                nothing when no host is affected. */}
-            <AgentUpgradeBanner projectID={project.id} />
-            {/* Plugins with a newer marketplace version (#475). */}
-            {hasRole(role, "admin") && <PluginUpdatesPanel projectID={project.id} />}
             {/* The key: one project's rows never stand in for another's. */}
             <HostsTable key={project.id} />
         </PageBody>
@@ -54,6 +49,7 @@ const DECIDED = ["online", "offline", "rejected"];
 
 function HostsTable() {
     const project = useCurrentProject();
+    const admin = hasRole(useProjectRole(project.id), "admin");
     const pollMs = useLiveHosts(project.id);
     const state = useTableState(HOST_FILTERS, BY_NAME);
     const { q, filters, toggleFilter } = state;
@@ -110,6 +106,16 @@ function HostsTable() {
                         actions={bulk.actions}
                         start={bulk.start}
                     />
+                }
+                leading={<HostsViewSwitch value="hosts" />}
+                notice={
+                    <>
+                        {/* Agents too old for the current plugins (#408).
+                            Renders nothing when no host is affected. */}
+                        <AgentUpgradeBanner projectID={project.id} />
+                        {/* Plugins with a newer marketplace version (#475). */}
+                        {admin && <PluginUpdatesPanel projectID={project.id} />}
+                    </>
                 }
                 banner={pending.length > 0 && <PendingHosts hosts={pending} />}
                 empty={<NoHosts projectID={project.id} pending={pending.length > 0} />}

@@ -1,18 +1,22 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
+import { CircleAlert, Store } from "lucide-react";
 import { toast } from "sonner";
 
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 import { font, palette, radius, space } from "../layout/theme";
 import {
     MarketplacePlugin,
     MarketplaceRefreshStatus,
+    MarketplaceStatus,
+    marketplaceStatus,
     refreshCatalog,
-    refreshStatus,
     searchPlugins,
 } from "../lib/api/marketplace";
+import { MARKETPLACE_DOCS_URL } from "../lib/docsLinks";
 import { humanizeError } from "../lib/humanizeError";
 import { MARKETPLACE_SEARCH_PLACEHOLDER, TagChips, useTagFilter } from "./host/plugins/MarketplacePicker";
 import Mono from "@/components/Mono";
@@ -21,14 +25,13 @@ import PageShell from "@/components/PageShell";
 import RefreshButton from "@/components/RefreshButton";
 
 // /marketplace — global page (not project-scoped) listing plugins
-// from the server's cached marketplace catalog. The cache is a SQLite
+// from the server's cached marketplace catalog. The cache is a
 // mirror of the platypus-plugins index repo (see
 // internal/core/plugin/catalog.go); a refresh hits the index URL
-// configured via PLATYPUS_PLUGIN_INDEX server env.
+// configured via PLATYPUS_PLUGIN_INDEX server env. Without one there is
+// nothing to refresh, and the page says what to do instead.
 //
-// Per-agent install + capability-confirm dialog deliberately not in
-// this page yet — operator picks a plugin from here, then navigates
-// to the per-host page (forthcoming) to install on a target.
+// Installing starts from a host's Plugins view.
 export default function MarketplacePage() {
     const [query, setQuery] = useState("");
     const queryClient = useQueryClient();
@@ -38,9 +41,9 @@ export default function MarketplacePage() {
         queryFn: () => searchPlugins(query),
     });
 
-    const status = useQuery<MarketplaceRefreshStatus | "never_synced">({
+    const status = useQuery({
         queryKey: ["marketplace", "status"],
-        queryFn: refreshStatus,
+        queryFn: marketplaceStatus,
         // Cheap; refresh status changes only on operator-triggered
         // refresh or the periodic worker. 30s background refetch is
         // plenty.
@@ -49,58 +52,109 @@ export default function MarketplacePage() {
 
     const refresh = useMutation({
         mutationFn: refreshCatalog,
-        onSuccess: (count) => {
-            toast.success(`Marketplace synced: ${count} plugin versions`);
-            void queryClient.invalidateQueries({ queryKey: ["marketplace"] });
-        },
+        onSuccess: (count) => toast.success(`Marketplace synced: ${count} plugin versions`),
         onError: (err) => toast.error(humanizeError(err)),
+        // A failed sync is recorded too.
+        onSettled: () => queryClient.invalidateQueries({ queryKey: ["marketplace"] }),
     });
 
+    const listed = plugins.data && plugins.data.length > 0;
     return (
         <PageShell
             title="Marketplace"
-            subtitle="Community plugins cached from the platypus-plugins index. Pick one to install on a host."
-            actions={<RefreshButton onClick={() => refresh.mutate()} loading={refresh.isPending} />}
+            subtitle={status.data?.configured && "Community plugins from the plugin index. Install them from a host's Plugins view."}
+            actions={status.data?.configured && <RefreshButton onClick={() => refresh.mutate()} loading={refresh.isPending} />}
         >
+            {listed && status.data && <RefreshStatusLine status={status.data.status} />}
 
-            {status.isSuccess && <RefreshStatusLine status={status.data} />}
+            {(listed || query) && (
+                <Input
+                    placeholder={MARKETPLACE_SEARCH_PLACEHOLDER}
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                />
+            )}
 
-            <Input
-                placeholder={MARKETPLACE_SEARCH_PLACEHOLDER}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-            />
-
-            {!plugins.data ? (
-                <StateView state="loading" what="the marketplace" error={plugins.error} onRetry={plugins.refetch} />
-            ) : plugins.data.length > 0 ? (
+            {!plugins.data || !status.data ? (
+                <StateView
+                    state="loading"
+                    what="the marketplace"
+                    error={plugins.error ?? status.error}
+                    onRetry={() => queryClient.invalidateQueries({ queryKey: ["marketplace"] })}
+                />
+            ) : listed ? (
                 <PluginList plugins={plugins.data} />
             ) : query ? (
                 <StateView state="no-match" what="plugins" onClear={() => setQuery("")} />
             ) : (
-                <StateView
-                    state="empty"
-                    title="No plugins yet"
-                    description="The marketplace catalog is empty. Configure PLATYPUS_PLUGIN_INDEX on the server and click Refresh."
-                />
+                <NoPlugins {...status.data} />
             )}
         </PageShell>
     );
 }
 
-function RefreshStatusLine({
-    status,
-}: {
-    status?: MarketplaceRefreshStatus | "never_synced";
-}) {
-    if (!status || status === "never_synced") {
+// NoPlugins says why the marketplace is empty.
+function NoPlugins({ configured, status }: MarketplaceStatus) {
+    if (!configured) {
         return (
-            <div style={{ fontSize: font.size.xs, color: palette.textMuted }}>
-                Catalog has never been synced.
-            </div>
+            <StateView
+                state="empty"
+                icon={<Store />}
+                title="No plugin marketplace is set up"
+                description={
+                    <div className="grid gap-2">
+                        <p>
+                            You do not need one for the built-in plugins: they are installed on hosts automatically. Find them
+                            under Plugins on a host’s page. A plugin you built is installed there too, with Install from files.
+                        </p>
+                        <p>
+                            To list plugins here, a server admin sets the address of a plugin index with PLATYPUS_PLUGIN_INDEX.
+                        </p>
+                    </div>
+                }
+                action={
+                    <Button asChild size="sm" variant="outline">
+                        <a href={MARKETPLACE_DOCS_URL} target="_blank" rel="noopener noreferrer">
+                            How to set one up
+                        </a>
+                    </Button>
+                }
+            />
         );
     }
-    const when = new Date(status.last_fetched_unix * 1000).toLocaleString();
+    if (status === "never_synced") {
+        return (
+            <StateView
+                state="empty"
+                title="Not synced yet"
+                description="The server has not fetched the plugin index yet. Press Refresh to fetch it now."
+            />
+        );
+    }
+    if (status.last_status !== "ok") {
+        return (
+            // The server's words: which address it asked, and what was wrong.
+            <StateView
+                state="empty"
+                icon={<CircleAlert className="text-danger" />}
+                title="Could not fetch the plugin index"
+                description={<span className="wrap-anywhere">{status.last_error || status.last_status}</span>}
+            />
+        );
+    }
+    return (
+        <StateView
+            state="empty"
+            title="No plugins yet"
+            description={`The plugin index lists none. Last synced ${syncedAt(status)}.`}
+        />
+    );
+}
+
+const syncedAt = (status: MarketplaceRefreshStatus) => new Date(status.last_fetched_unix * 1000).toLocaleString();
+
+function RefreshStatusLine({ status }: Pick<MarketplaceStatus, "status">) {
+    if (status === "never_synced") return null;
     const ok = status.last_status === "ok";
     return (
         <div
@@ -111,7 +165,7 @@ function RefreshStatusLine({
                 gap: space[1],
             }}
         >
-            <span>Last sync: {when}</span>
+            <span>Last sync: {syncedAt(status)}</span>
             <span>•</span>
             <span>{status.plugin_count} plugin versions</span>
             {!ok && (

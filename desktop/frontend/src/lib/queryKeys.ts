@@ -117,7 +117,7 @@ export const qk = {
         ["activities", projectId, query] as const,
     recordings: (projectId: string, query?: object) =>
         ["recordings", projectId, ...(query ? [query] : [])] as const,
-    inventorySearch: (projectId: string, kind: string, asked: object | null) =>
+    inventorySearch: (projectId: string, kind: string, asked: object) =>
         ["inventorySearch", projectId, kind, asked] as const,
     inventoryCompare: (projectId: string, query?: object) =>
         ["inventoryCompare", projectId, ...(query ? [query] : [])] as const,

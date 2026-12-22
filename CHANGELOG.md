@@ -295,6 +295,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (ui) A table's header now stays at the top of the page while its rows
+  scroll. It hung below the top, with rows showing above it, on the views
+  of a host and, by a few pixels, on every other page; in the file browser
+  it scrolled away.
 - (ui) The host's **Packages** view says when its list is cut: it shows
   the first 5 000 packages, and looked complete on a host with more. The
   search then asks the host.
@@ -441,6 +445,26 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (ui) *Topology* is no longer a sub-tab of *Hosts* but the other view of
+  the host list: **List | Topology** at the start of its toolbar. Its
+  address, `/hosts/topology`, and the command palette entry stay, and the
+  list keeps its filters while you look at the topology.
+
+- (ui) An empty *Marketplace* says why: no plugin index is set up (the
+  default, and there is no public one yet), with what to do instead, or
+  the index could not be fetched, with the error, or it lists nothing.
+  **Refresh** is offered only when there is an index. `GET
+  /api/v1/marketplace/status` also answers `configured`. See
+  [setting up a marketplace](docs/plugins/USERS.md#setting-up-a-marketplace).
+
+- (ui) *Inventory* opens on what there is: Environment, Command history,
+  SSH keys and Logins list their first page at once instead of waiting
+  for **Search**. A list or a host chosen narrows it down at once; what is
+  typed, dates and *Exact* still wait for **Search**. Opening a tab is one
+  search in the activity log. `GET .../inventory/ssh-keys/search` and the
+  MCP tool `search_ssh_keys` list every key of the project when neither
+  `fingerprint` nor `comment` is given; they answered 400.
+
 - (ui, api, mcp) Compare 2 to 10 hosts side by side (#473): tick them in
   the host list and press **Compare**, or open *Inventory → Compare*.
   Facts, tags, environment, processes, sshd settings, packages, services
@@ -566,9 +590,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   need `--mcp-allow-secret-values` too. Activity:
   `inventory.autostart.view`, `.list`, `.refresh`. Migration 000074.
   **The collector `com.platypus.sys-autostart-linux` becomes a mandatory
-  system plugin**, installed on every Linux host without a confirmation,
-  once its signed bundle is in the server. **It is not yet**, so nothing
-  is collected until then. Its only capability is `fs.read`, on the files
+  system plugin**, installed on every Linux host without a confirmation.
+  Its only capability is `fs.read`, on the files
   listed in `examples/plugins/system/sys-autostart-linux/plugin.yaml`:
   accounts and the homes' own modes, cron and at, systemd units, init
   scripts, sudoers, and the startup files of every home by name (such as
@@ -594,9 +617,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `--mcp-allow-secret-values` too. Activity: `inventory.containers.view`,
   `.list`, `.images`, `.refresh`. Migration 000076.
   **The collector `com.platypus.sys-containers-linux` becomes a mandatory
-  system plugin**, installed on every Linux host without a confirmation,
-  once its signed bundle is in the server. **It is not yet**, so nothing
-  is collected until then. Its capabilities are `exec` and a narrow `fs.read`,
+  system plugin**, installed on every Linux host without a confirmation.
+  Its capabilities are `exec` and a narrow `fs.read`,
   and **it may run `docker`, `podman` and `crictl`**. It runs them only to
   read, with arguments that are constants in its code, followed at most by
   checked IDs. It does not start a stopped Docker, which merely connecting
@@ -605,11 +627,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   or is in the `docker` group, so the capability is worth as much
   ([details](docs/host-inventory.md#what-the-collector-may-run)).
 - (plugins) `sys-ssh-audit-linux` 1.0.1 shares how it runs a command with
-  the containers collector and behaves as before; the server has 1.0.0
-  until the next staging. (#446)
+  the containers collector and behaves as before. (#446)
 - (plugins) `sys-cron-linux` 1.0.5 shares its crontab parser with the
-  autostart collector, so the two cannot disagree about a line; the
-  server has 1.0.4 until the next staging. (#443)
+  autostart collector, so the two cannot disagree about a line. (#443)
 - (ui) *Files* opens at a file with `?file=<path>` in the URL: in its
   directory, selected, with the preview open. (#443)
 - (ui) SSH and Logins views on the host page. (#444, #445) **SSH** shows

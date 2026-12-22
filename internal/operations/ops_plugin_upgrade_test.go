@@ -499,6 +499,7 @@ func (m fakeMarket) Versions(_ context.Context, id string) ([]corepkg.PluginRow,
 func (fakeMarket) LastRefresh(context.Context) (corepkg.RefreshStatus, bool, error) {
 	return corepkg.RefreshStatus{}, false, nil
 }
+func (fakeMarket) Configured() bool                     { return true }
 func (fakeMarket) Refresh(context.Context) (int, error) { return 0, nil }
 
 // Available updates compare versions by semver and offer only versions

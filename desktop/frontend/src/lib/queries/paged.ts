@@ -31,12 +31,13 @@ export type PagedList<T> = Pick<
  * first is the first page, for what comes with it.
  * Invalidating queryKey refetches the pages already shown. With
  * keepPrevious the old rows stay (isPlaceholderData) until the first
- * page of a new queryKey is there.
+ * page of a new queryKey is there. With once, only a new queryKey, more
+ * pages or refetch ask the server: for lists whose every read is audited.
  */
 export function usePagedList<T, P extends Page<T> = Page<T>>(
     queryKey: readonly unknown[],
     fetchPage: (cursor?: string) => Promise<P & Page<T>>,
-    opts: { enabled?: boolean; keepPrevious?: boolean; refetchInterval?: number } = {},
+    opts: { enabled?: boolean; keepPrevious?: boolean; refetchInterval?: number; once?: boolean } = {},
 ) {
     const query = useInfiniteQuery({
         queryKey,
@@ -46,6 +47,7 @@ export function usePagedList<T, P extends Page<T> = Page<T>>(
         enabled: opts.enabled ?? true,
         placeholderData: opts.keepPrevious ? keepPreviousData : undefined,
         refetchInterval: opts.refetchInterval,
+        ...(opts.once && { staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false }),
     });
     const items = useMemo(
         () => (query.data ? (query.data.pages.flatMap((p) => p.items) as PartialRows<T>) : null),

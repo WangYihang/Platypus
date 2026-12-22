@@ -208,6 +208,44 @@ The agent rejects an install whose `granted_capabilities` includes
 an entry the manifest doesn't request (`capability_overgrant`) — you
 can't grant more than the plugin asked for, only less.
 
+## Setting up a marketplace
+
+There is no public plugin index yet, and a new server has none
+configured: its **Marketplace** page says so. You do not need one for
+the built-in plugins, which hosts get automatically, nor for a plugin
+you [install from files](#web-ui).
+
+To list your own plugins there, publish an index and start the server
+with `PLATYPUS_PLUGIN_INDEX` (or `--plugin-index`) set to its
+`https://`, `http://` or `file://` address. The server fetches it on
+start and then every `PLATYPUS_PLUGIN_INDEX_REFRESH_INTERVAL` (15
+minutes); **Refresh** on the page, for server admins, fetches it at once.
+The index is one JSON file with an entry per plugin version:
+
+```json
+{
+  "plugins": [
+    {
+      "plugin_id": "com.example.hello",
+      "version": "1.0.0",
+      "latest_version": "1.0.0",
+      "name": "Hello",
+      "publisher_key_id": "<key id>",
+      "publisher_pubkey_b64": "<base64 of the .pub file>",
+      "manifest_url": "https://plugins.example.com/hello/1.0.0/plugin.yaml",
+      "wasm_url": "https://plugins.example.com/hello/1.0.0/hello.wasm",
+      "signature_url": "https://plugins.example.com/hello/1.0.0/hello.wasm.minisig",
+      "wasm_sha256_hex": "<sha256>",
+      "capabilities": ["fs.read"]
+    }
+  ]
+}
+```
+
+The keys an index lists are trusted for its plugins
+([publisher trust](SECURITY.md#server-publisher-trust)), so use one you
+control.
+
 ## Installing on many agents
 
 To install one build on a group of hosts, tick them in the host list and

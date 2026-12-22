@@ -158,7 +158,6 @@ func TestSSHAuditPagesAndBounds(t *testing.T) {
 		"account cursor": second(f.svc.GetHostSSHAudit.Do(ctx, c, &HostSSHAuditRequest{HostTarget: target, ListPage: ListPage{Cursor: "nope"}})),
 		"key cursor":     second(f.svc.ListHostSSHKeys.Do(ctx, c, &HostSSHKeysRequest{HostTarget: target, ListPage: ListPage{Cursor: "nope"}})),
 		"kind":           second(f.svc.ListHostSSHKeys.Do(ctx, c, &HostSSHKeysRequest{HostTarget: target, Kind: "nope"})),
-		"no query":       second(f.svc.SearchSSHKeys.Do(ctx, c, &SSHKeySearchRequest{Project: "A"})),
 	} {
 		if KindOf(err) != KindInvalidArgument {
 			t.Errorf("%s: %v", name, err)
