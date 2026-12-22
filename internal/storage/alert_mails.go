@@ -8,27 +8,38 @@ import (
 	"time"
 )
 
-// ReserveMails counts n mails of a project towards limit, the most it may
-// send in an hour of the clock. When they are too many it counts nothing
-// and returns when the next hour starts. The first ones of an hour always
-// fit, so that a limit below n does not stop a channel for good.
-func (r *AlertsRepo) ReserveMails(ctx context.Context, projectID string, n, limit int, now time.Time) (until time.Time, err error) {
+// Mails are N mails that a project wants to send. Limit is the most it may
+// send in an hour of the clock.
+type Mails struct {
+	ProjectID string
+	N, Limit  int
+}
+
+// MailLimitError says that a project may send no more mails before Until.
+type MailLimitError struct{ Until time.Time }
+
+func (e *MailLimitError) Error() string {
+	return "alert_mails: limit reached until " + e.Until.UTC().Format(time.RFC3339)
+}
+
+// ReserveMails counts mails. When they are too many it counts none and
+// returns a MailLimitError.
+func (r *AlertsRepo) ReserveMails(ctx context.Context, mails Mails, now time.Time) error {
+	return r.inTx(ctx, "reserve mails", func(tx *sql.Tx) error { return reserveMails(ctx, tx, mails, now) })
+}
+
+// reserveMails always lets the first mails of an hour through, so that a
+// limit below N does not stop a channel for good.
+func reserveMails(ctx context.Context, tx *sql.Tx, m Mails, now time.Time) error {
 	hour := now.Unix() / 3600
-	var counted int64
-	err = r.inTx(ctx, "reserve mails", func(tx *sql.Tx) (err error) {
-		counted, err = execCount(ctx, tx, `INSERT INTO alert_mails (project_id, hour, mails) VALUES (?, ?, ?)
+	n, err := execCount(ctx, tx, `INSERT INTO alert_mails (project_id, hour, mails) VALUES (?, ?, ?)
 		ON CONFLICT (project_id) DO UPDATE SET hour = excluded.hour,
 			mails = CASE WHEN alert_mails.hour = excluded.hour THEN alert_mails.mails ELSE 0 END + excluded.mails
-		WHERE alert_mails.hour <> excluded.hour OR alert_mails.mails + excluded.mails <= ?`, projectID, hour, n, limit)
-		return err
-	})
-	if err != nil {
-		return time.Time{}, fmt.Errorf("alert_mails: reserve: %w", err)
+		WHERE alert_mails.hour <> excluded.hour OR alert_mails.mails + excluded.mails <= ?`, m.ProjectID, hour, m.N, m.Limit)
+	if err == nil && n == 0 {
+		return &MailLimitError{Until: time.Unix((hour+1)*3600, 0)}
 	}
-	if counted == 0 {
-		return time.Unix((hour+1)*3600, 0), nil
-	}
-	return time.Time{}, nil
+	return err
 }
 
 // HoldChannel sends nothing to a channel before until and stores why, and

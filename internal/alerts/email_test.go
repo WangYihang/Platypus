@@ -7,6 +7,7 @@ import (
 	"mime/multipart"
 	"net/mail"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -188,6 +189,49 @@ func TestEmailHourlyLimit(t *testing.T) {
 	r.sent(time.Hour)
 	if n := len(srv.Mails()); n != 4 {
 		t.Fatalf("%d mails", n)
+	}
+}
+
+// Only what is sent is counted: not when another server was faster, the 5
+// minutes are not over, or the alerts have been deleted.
+func TestEmailCountsWhatIsSent(t *testing.T) {
+	r := newReceiver(newWorld(t, 1))
+	r.now = r.now.Truncate(time.Hour).Add(time.Hour)
+	rule := r.rule(storage.AlertFindingNew)
+	ch, srv := r.email("a@example.com, b@example.com", rule)
+	counted := func() (n int) {
+		t.Helper()
+		r.must(r.db.QueryRowContext(t.Context(), `SELECT COALESCE(SUM(mails), 0) FROM alert_mails`).Scan(&n))
+		return n
+	}
+	other := r.server()
+	other.SMTP = r.sender.SMTP
+	r.raise(rule, "one")
+	r.now = r.now.Add(time.Minute)
+	// Both servers have found the channel due.
+	var wg sync.WaitGroup
+	for _, s := range []*Channels{r.sender, other} {
+		wg.Go(func() {
+			if err := s.sendNext(t.Context(), ch.ID); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	if len(srv.Mails()) != 1 || counted() != 2 {
+		t.Fatalf("two servers: %d mails, %d counted", len(srv.Mails()), counted())
+	}
+	r.raise(rule, "two")
+	r.now = r.now.Add(time.Minute)
+	r.must(r.sender.sendNext(t.Context(), ch.ID))
+	if len(srv.Mails()) != 1 || counted() != 2 {
+		t.Fatalf("within 5 minutes: %d mails, %d counted", len(srv.Mails()), counted())
+	}
+	r.exec(`DELETE FROM alerts`)
+	r.now = r.now.Add(10 * time.Minute)
+	r.must(r.sender.sendNext(t.Context(), ch.ID))
+	if len(srv.Mails()) != 1 || counted() != 2 {
+		t.Fatalf("deleted alerts: %d mails, %d counted", len(srv.Mails()), counted())
 	}
 }
 

@@ -434,8 +434,9 @@ func (r *AlertsRepo) DueChannels(ctx context.Context, now time.Time) ([]string, 
 // first, so that news does not wait for what failed before. The attempt
 // counts from here on, so a server that stops while it sends does not try
 // for ever, and a second server finds nothing to do. The next message
-// follows after spacing at the earliest.
-func (r *AlertsRepo) ClaimDelivery(ctx context.Context, channelID string, spacing time.Duration, now time.Time) (string, error) {
+// follows after spacing at the earliest. With mails it counts them, and
+// claims nothing when they are too many: the error is a MailLimitError.
+func (r *AlertsRepo) ClaimDelivery(ctx context.Context, channelID string, spacing time.Duration, mails *Mails, now time.Time) (string, error) {
 	id, err := uuid.NewV7()
 	if err != nil {
 		return "", err
@@ -462,8 +463,10 @@ func (r *AlertsRepo) ClaimDelivery(ctx context.Context, channelID string, spacin
 			return err
 		}
 		next := now.Add(deliveryRetries[min(attempts, len(deliveryRetries)-1)])
-		_, err = tx.ExecContext(ctx, `UPDATE alert_deliveries SET attempts = attempts + 1, next_attempt_at = ? WHERE id = ?`, next.UnixMilli(), claimed)
-		return err
+		if _, err = tx.ExecContext(ctx, `UPDATE alert_deliveries SET attempts = attempts + 1, next_attempt_at = ? WHERE id = ?`, next.UnixMilli(), claimed); err != nil || mails == nil {
+			return err
+		}
+		return reserveMails(ctx, tx, *mails, now)
 	})
 	if err != nil {
 		return "", err

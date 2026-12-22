@@ -129,18 +129,12 @@ func (w *Channels) sendNext(ctx context.Context, channelID string) error {
 	if err != nil {
 		return err
 	}
-	until, err := w.reserveMails(ctx, ch)
-	if err != nil {
-		return err
+	delivery, err := repo.ClaimDelivery(ctx, channelID, channelKinds[ch.Kind].spacing, w.mails(ch), w.now())
+	var limit *storage.MailLimitError
+	if errors.As(err, &limit) {
+		defer w.changed(ch.ProjectID)
+		return w.holdMails(ctx, ch, limit.Until)
 	}
-	if !until.IsZero() {
-		if err := w.holdMails(ctx, ch, until); err != nil {
-			return err
-		}
-		w.changed(ch.ProjectID)
-		return nil
-	}
-	delivery, err := repo.ClaimDelivery(ctx, channelID, channelKinds[ch.Kind].spacing, w.now())
 	if err != nil || delivery == "" {
 		return err
 	}
@@ -180,12 +174,15 @@ func (w *Channels) changed(projectID string) {
 // Test sends a message without alerts and stores how it went. The error
 // says why it did not arrive.
 func (w *Channels) Test(ctx context.Context, ch *storage.AlertChannel) error {
-	until, err := w.reserveMails(ctx, ch)
-	if err != nil {
-		return err
-	}
-	if !until.IsZero() {
-		return &notify.SendError{Reason: w.mailLimitReached(until)}
+	if mails := w.mails(ch); mails != nil {
+		err := w.db.Alerts().ReserveMails(ctx, *mails, w.now())
+		var limit *storage.MailLimitError
+		if errors.As(err, &limit) {
+			return &notify.SendError{Reason: w.mailLimitReached(limit.Until)}
+		}
+		if err != nil {
+			return err
+		}
 	}
 	sent := w.post(ctx, ch, message{test: true})
 	reason := ""

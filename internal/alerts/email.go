@@ -177,14 +177,12 @@ func (m message) emailHTML() string {
 		"</a></p>\n<p style=\"color:#666;font-size:12px\">" + html.EscapeString(m.why()) + "</p>\n</body></html>\n"
 }
 
-// reserveMails counts the mails of ch's next message towards what its
-// project may send in an hour. until is when it may, zero for now.
-func (w *Channels) reserveMails(ctx context.Context, ch *storage.AlertChannel) (until time.Time, err error) {
+// mails are those of a message to ch, nil when it sends none.
+func (w *Channels) mails(ch *storage.AlertChannel) *storage.Mails {
 	if ch.Kind != ChannelEmail || w.SMTP == nil {
-		return time.Time{}, nil
+		return nil
 	}
-	n := len(Recipients(ch.Target))
-	return w.db.Alerts().ReserveMails(ctx, ch.ProjectID, n, w.MailsPerHour, w.now())
+	return &storage.Mails{ProjectID: ch.ProjectID, N: len(Recipients(ch.Target)), Limit: w.MailsPerHour}
 }
 
 const mailLimit = "the hourly limit of mails of the project is reached"
