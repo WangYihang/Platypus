@@ -150,4 +150,4 @@ And for every host:
 - [Give someone one project](permissions.md#give-someone-one-project), with a
   role in it, from one dialog.
 - [Performance](performance.md): what a server needs for 100 and 1,000 hosts,
-  as first measured, and how to measure it yourself.
+  and how to measure it yourself.
