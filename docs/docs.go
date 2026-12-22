@@ -13668,6 +13668,26 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "autostart | containers | environment | ssh_audit; may be repeated. Leaves only changes",
+                        "name": "kind",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "added | removed | changed | many; may be repeated. Leaves only changes",
+                        "name": "change",
+                        "in": "query"
+                    },
+                    {
                         "type": "string",
                         "description": "Exact name: the account of a login or command, the owner of a changed item, or a Platypus user. Leaves out connections and alerts",
                         "name": "user",
@@ -25808,9 +25828,23 @@ const docTemplate = `{
                         "type": "string"
                     }
                 },
+                "limited": {
+                    "description": "Limited are those of which the host has more than is compared.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "needs": {
                     "description": "Needs is the permission it takes. AlsoNeeds are those of alerts that\nthe caller lacks; alerts of these kinds are not shown.",
                     "type": "string"
+                },
+                "not_collected": {
+                    "description": "NotCollected are the inventory kinds of changes that nothing was\ncollected of, so that their changes are not known.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "shown": {
                     "type": "boolean"

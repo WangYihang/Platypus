@@ -1,6 +1,6 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import Disclosure from "@/components/Disclosure";
 import RelativeTime from "@/components/RelativeTime";
@@ -8,7 +8,7 @@ import StateView from "@/components/StateView";
 import StatusDot from "@/components/StatusDot";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import Redirect from "@/layout/Redirect";
+import Redirect, { Goto } from "@/layout/Redirect";
 import { useCurrentProject } from "@/layout/ProjectShell";
 import { hostHref } from "@/layout/nav";
 import { type Host, getHost, getHostSysInfo, listHostSessions } from "@/lib/api";
@@ -56,13 +56,13 @@ export default function HostView({ projectID, hostID, view: segment }: Props) {
     // view that lacks one says so when it asks the host.
     const canList = live && access.can("plugins:read");
     const { ids: installed } = useInstalledPluginIDs(projectID, canList ? (host?.agent_id ?? "") : "");
-    const { view, moved } = findView(segment);
+    const { view, moved, source } = findView(segment);
     const scroll = useScrollPerView(segment);
 
     if (!host) {
         return <StateView state="loading" what="the host" error={hostQuery.error} onRetry={hostQuery.refetch} />;
     }
-    if (view && moved) return <Redirect to={hostHref(project.slug, hostID, view.key)} />;
+    if (view && moved) return <Moved to={hostHref(project.slug, hostID, view.key)} source={source} />;
 
     const os = host.os ?? "";
     const pending = hostPending(host);
@@ -88,7 +88,6 @@ export default function HostView({ projectID, hostID, view: segment }: Props) {
                 access,
                 live,
                 installed,
-                sessions,
                 sysInfo: sysInfo.data ?? null,
                 sysInfoError: sysInfo.error,
                 sysInfoAt: sysInfo.dataUpdatedAt,
@@ -132,6 +131,16 @@ export default function HostView({ projectID, hostID, view: segment }: Props) {
             </div>
         </HostContextProvider>
     );
+}
+
+// Moved leads an old address of a view to the new one. Of the list of
+// sessions only the search goes on: the timeline has no other filter of it.
+function Moved({ to, source }: { to: string; source?: string }) {
+    const [params] = useSearchParams();
+    if (!source) return <Redirect to={to} />;
+    const next = new URLSearchParams(source === "changes" ? params : [["q", params.get("q") ?? ""]].filter(([, q]) => q));
+    next.set("source", source);
+    return <Goto to={`${to}?${next}`} />;
 }
 
 // useScrollPerView keeps where each view was scrolled to: they share one

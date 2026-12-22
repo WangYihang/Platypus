@@ -2,7 +2,7 @@
 
 **Status: accepted for now**: the coordinator took the
 [decisions](#decisions-for-the-owner) as recommended, the owner can change
-them. Step 1 is built, see [Host timeline](../host-timeline.md). One list
+them. Built, see [Host timeline](../host-timeline.md). One list
 per host of what happened on it and to it, by time: logins, commands, changes,
 connections, alerts, and what people did through Platypus.
 
@@ -135,7 +135,7 @@ each source.
 
 1. Indexes, merge, API, MCP. Built.
 2. Page, links, documentation; the two merged views as a change of their own, so
-   that it can be taken back.
+   that it can be taken back. Built.
 
 #466 needs nothing here when it writes to `host_inventory_changes`.
 

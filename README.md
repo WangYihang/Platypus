@@ -280,6 +280,7 @@ terminal, files and what the plugins collect.
 * [Permissions and roles](./docs/permissions.md)
 * [Host notes, tags and bulk actions](./docs/hosts.md): label hosts, filter by tag, run a command, upgrade agents or install a plugin on a tagged group
 * [Host report](./docs/host-report.md): one document about a host, kept to look at later, hand over or print
+* [Host timeline](./docs/host-timeline.md): logins, commands, changes, alerts and what was done through Platypus, by time
 * [Host inventory](./docs/host-inventory.md): environment variables and command history, permissions, policy, retention
 * [Alerts](./docs/alerts.md): new SSH keys, suspicious logins, new security findings, offline hosts; [act on them with a webhook](./docs/alert-webhook.md)
 * [Inspections](./docs/inspections.md): a set of checks for all hosts, with a result kept for each run
