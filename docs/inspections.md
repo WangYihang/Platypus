@@ -47,7 +47,8 @@ there are; evidence and remediation are on the page of the host.
 `max_age_hours`, default 48.
 
 **Not covered:** pending package updates, a change in what starts by itself
-that no rule objects to, kernel settings and SUID files.
+that no rule objects to, kernel settings, SUID files, and findings on
+hardware and the kernel.
 
 ## Compared with the run before
 
