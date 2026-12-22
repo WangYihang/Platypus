@@ -8,6 +8,7 @@
 // server only spoke the legacy single-secret /auth/token flow).
 
 import { authFetch, authJSON, getSession } from "../lib/auth";
+import { foreignPage } from "../lib/liveConnections";
 import type { SendTransfer } from "../terminal/transfer";
 import { emitEvent } from "./runtime.web";
 
@@ -769,7 +770,7 @@ export async function OpenTerminal(projectID: string, sessionHash: string, shell
     // OpenTerminal's Promise resolves when the session is ready.
     await new Promise<void>((resolve, reject) => {
         ws.addEventListener("open", () => resolve(), { once: true });
-        ws.addEventListener("error", () => reject(new Error("terminal ws failed to open")), {
+        ws.addEventListener("error", () => reject(new Error(foreignPage(session.serverURL) ?? "terminal ws failed to open")), {
             once: true,
         });
     });
