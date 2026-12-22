@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 
 import Mono from "@/components/Mono";
+import OsName from "@/components/OsName";
 import RelativeTime from "@/components/RelativeTime";
 import StatusDot from "@/components/StatusDot";
 import { Button } from "@/components/ui/button";
@@ -9,7 +10,6 @@ import { hostHref, projectHref } from "@/layout/nav";
 import type { Host } from "@/lib/api";
 import { hostName } from "@/lib/hostName";
 import { useAccess } from "@/lib/useAccess";
-import { osName } from "@/pages/host/format";
 
 import { ApproveButton, PendingConflict, RejectButton } from "./HostConflict";
 import { useApprovalMutations } from "./useApprovalMutations";
@@ -39,7 +39,7 @@ export default function PendingHosts({ hosts }: { hosts: readonly Host[] }) {
                     <Link to={hostHref(project.slug, h.id)} className="font-medium text-text-primary hover:underline">
                         {hostName(h)}
                     </Link>
-                    <span>{osName(h)}</span>
+                    <OsName host={h} />
                     {h.primary_ip && <Mono>{h.primary_ip}</Mono>}
                     <span>
                         Enrolled <RelativeTime value={h.first_seen_at} />

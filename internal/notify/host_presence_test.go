@@ -102,7 +102,7 @@ func TestHostPresenceMonitor_OnlineOfflineTransitions(t *testing.T) {
 		t.Fatalf("baseline emitted %+v", got)
 	}
 
-	if err := db.Hosts().TouchLastSeen(ctx, "agent-1", now); err != nil {
+	if err := db.Hosts().TouchLastSeen(ctx, "agent-1", now, nil); err != nil {
 		t.Fatal(err)
 	}
 	got := poll()
@@ -130,7 +130,7 @@ func TestHostPresenceMonitor_OnlineOfflineTransitions(t *testing.T) {
 		t.Fatalf("steady state repeated %+v", got)
 	}
 
-	if err := db.Hosts().TouchLastSeen(ctx, "agent-1", now.Add(-2*window)); err != nil {
+	if err := db.Hosts().TouchLastSeen(ctx, "agent-1", now.Add(-2*window), nil); err != nil {
 		t.Fatal(err)
 	}
 	got = poll()
@@ -145,7 +145,7 @@ func TestHostPresenceMonitor_OnlineOfflineTransitions(t *testing.T) {
 	}
 
 	// Pending hosts never produce presence notifications.
-	if err := db.Hosts().TouchLastSeen(ctx, "agent-pending", now); err != nil {
+	if err := db.Hosts().TouchLastSeen(ctx, "agent-pending", now, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := poll(); len(got) != 0 {
@@ -228,5 +228,27 @@ func TestUsageBar(t *testing.T) {
 	}
 	if got := usagePercentText(72.34); got != "<font color='red'>72.3%</font>" {
 		t.Errorf("usagePercentText = %q", got)
+	}
+}
+
+// The address called public is the agent's own finding, IPv4 first, then
+// the link's; never a private one.
+func TestHostPresencePublicIP(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		host storage.HostPresence
+		want string
+	}{
+		{"none", storage.HostPresence{PrimaryIP: "203.0.113.1"}, ""},
+		{"IPv4 first", storage.HostPresence{PublicIPv4: "203.0.113.8", PublicIPv6: "2001:db8::8", EgressIP: "198.51.100.1"}, "203.0.113.8"},
+		{"IPv6 before egress", storage.HostPresence{PublicIPv6: "2001:db8::8", EgressIP: "198.51.100.1"}, "2001:db8::8"},
+		{"older agent", storage.HostPresence{PublicIP: "203.0.113.9", EgressIP: "198.51.100.1"}, "203.0.113.9"},
+		{"egress", storage.HostPresence{EgressIP: "198.51.100.1"}, "198.51.100.1"},
+		{"private egress", storage.HostPresence{EgressIP: "10.0.0.1"}, ""},
+		{"loopback egress", storage.HostPresence{EgressIP: "127.0.0.1"}, ""},
+	} {
+		if got := hostPresencePublicIP(tc.host); got != tc.want {
+			t.Errorf("%s: %q; want %q", tc.name, got, tc.want)
+		}
 	}
 }
