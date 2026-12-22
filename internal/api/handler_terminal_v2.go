@@ -225,14 +225,13 @@ func closeIfMoved(ws *websocket.Conn, dr *drain.State, term *operations.Terminal
 //     closes with shell_failed). Send the started shell (opcode '4').
 //  4. Open a recording session (no-op when recMgr is disabled).
 //  5. Run two pumps: WS → stream, stream → WS.
+//
+// It returns with the WebSocket still open and its input pump still
+// reading, so that the caller can close it with a reason: cancelling a
+// read drops the connection without a close frame (#532). The pump ends
+// when the caller closes ws or ctx ends.
 func runV2Terminal(ctx context.Context, ws *websocket.Conn, term *operations.Terminal, recMgr *recording.Manager, recMeta recording.BeginInput) error {
 	agentID := term.Host.AgentID
-	// Child context so closeDone (below) can cancel the WS-read pump
-	// when the stream-side pump is the one that exits first. The
-	// parent ctx still propagates cancellation in the other direction.
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-
 	firstType, firstData, err := ws.Read(ctx)
 	if err != nil {
 		return err
@@ -281,23 +280,11 @@ func runV2Terminal(ctx context.Context, ws *websocket.Conn, term *operations.Ter
 		return ws.Write(ctx, websocket.MessageBinary, buf)
 	}
 
-	// WS → stream pump. closeDone tears down both pumps: closing the
-	// stream unblocks link.ReadFrame on the main pump (so a silent
-	// browser disconnect can no longer leak the goroutine + the
-	// agent-side PTY); cancelling ctx unblocks ws.Read on this pump
-	// when the main pump is the one that exits first.
-	done := make(chan struct{})
-	var once sync.Once
-	closeDone := func() {
-		once.Do(func() {
-			close(done)
-			_ = stream.Close()
-			cancel()
-		})
-	}
-
+	// WS → stream pump. Closing the stream unblocks link.ReadFrame on the
+	// main pump, so a silent browser disconnect does not leak the
+	// goroutine and the agent-side PTY.
 	go func() {
-		defer closeDone()
+		defer func() { _ = stream.Close() }()
 		pumpTerminalInput(ctx, ws, stream, recSess)
 	}()
 
@@ -306,30 +293,25 @@ func runV2Terminal(ctx context.Context, ws *websocket.Conn, term *operations.Ter
 		var f v2pb.ProcessFrame
 		if err := link.ReadFrame(stream, &f); err != nil {
 			if errors.Is(err, io.EOF) {
-				closeDone()
 				return nil
 			}
-			closeDone()
 			return err
 		}
 		switch p := f.Payload.(type) {
 		case *v2pb.ProcessFrame_Stdout:
 			recSess.WriteOutput(p.Stdout)
 			if err := writeWS(termOpcodeInput, p.Stdout); err != nil {
-				closeDone()
 				return nil
 			}
 		case *v2pb.ProcessFrame_Stderr:
 			recSess.WriteOutput(p.Stderr)
 			if err := writeWS(termOpcodeInput, p.Stderr); err != nil {
-				closeDone()
 				return nil
 			}
 		case *v2pb.ProcessFrame_Exit:
 			// Agent-side exit ends the session. Propagate an empty
 			// input frame so xterm shows the usual "process exited"
 			// beat and close the WS.
-			closeDone()
 			return nil
 		}
 	}

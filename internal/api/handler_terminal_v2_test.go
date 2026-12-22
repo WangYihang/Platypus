@@ -16,6 +16,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/link"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -469,5 +470,57 @@ func TestTruncateCloseReason(t *testing.T) {
 	got := truncateCloseReason(long)
 	if len(got) > maxCloseReason || !utf8.ValidString(got) {
 		t.Errorf("truncated to %d bytes (valid=%v), want <= %d and valid UTF-8", len(got), utf8.ValidString(got), maxCloseReason)
+	}
+}
+
+// The agent's link is cut while its server drains, before the grace is
+// seen to end: the browser still gets connection_moved, not a dropped
+// connection (#532).
+func TestTerminalV2_LinkCutByDrainSaysMoved(t *testing.T) {
+	const agentID = "agent-term-moved"
+	fixture := newAgentRouteFixture(t, agentID)
+	svc := core.NewAgentLinkService()
+	clientConn, serverConn := net.Pipe()
+	peerCh := make(chan *link.Session, 1)
+	go func() {
+		s, _ := link.NewServerSession(serverConn)
+		peerCh <- s
+	}()
+	agentSess, err := link.NewClientSession(clientConn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	peer := <-peerCh
+	t.Cleanup(func() { _ = agentSess.Close(); _ = peer.Close() })
+	svc.Register(agentID, agentSess)
+	go func() {
+		for {
+			_, stream, err := peer.Accept()
+			if err != nil {
+				return
+			}
+			_ = link.WriteFrame(stream, &v2pb.ProcessOpenResponse{Pid: 1}) // then a silent shell
+		}
+	}()
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	RegisterV2TerminalRoute(r, svc, fixture.RBAC, nil)
+	dr := drain.New()
+	srv := httptest.NewServer(dr.Handler(r))
+	t.Cleanup(srv.Close)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	c := dialTerminalV2(t, ctx, &terminalTestEnv{srv: srv, fixture: fixture}, "")
+	if _, _, err := c.Read(ctx); err != nil { // the shell started
+		t.Fatal(err)
+	}
+	dr.Begin()
+	agentSess.BeginMove()
+	_ = agentSess.Close()
+	_, _, err = c.Read(ctx)
+	var ce websocket.CloseError
+	if !errors.As(err, &ce) || ce.Code != drain.CloseCode || ce.Reason != drain.CloseReason {
+		t.Fatalf("closed with %v, want %d %s", err, drain.CloseCode, drain.CloseReason)
 	}
 }

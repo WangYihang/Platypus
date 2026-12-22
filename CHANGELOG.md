@@ -232,6 +232,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (terminal) A terminal whose agent link is cut while its server drains
+  now always closes with code 1012 `connection_moved`. Sometimes the
+  connection was dropped without a close frame instead, because the
+  server cancelled its own read before it sent the reason (#532).
+
 - (projects) A new project now gets its certificate authority when it
   is created, in the same transaction, so agents can enroll into it
   straight away; enrolling used to fail with 500 "project CA not
