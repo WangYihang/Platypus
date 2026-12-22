@@ -230,14 +230,14 @@ test("Overview with map and topology", async ({ page }) => {
     };
     await probe.slowMachine();
     await page.goto(PROJECT, { waitUntil: "commit" });
-    await add("Map of 150 places, processor 4x slower", Math.round(await shownAt(page, MAP)));
-    await probe.slowMachine(false);
-    for (const hosts of [100, 300, HOSTS]) {
+    await add("Map of 150 places", Math.round(await shownAt(page, MAP)));
+    for (const hosts of [50, 100, 300, HOSTS]) {
         show.hosts = hosts;
         await page.goto(PROJECT, { waitUntil: "commit" });
         await shownAt(page, MAP);
         await probe.reset();
         const tab = page.getByTestId("overview-hosts-switch").getByText("Topology");
+        const from = Date.now();
         const Step = `Topology of ${hosts} hosts`;
         try {
             await add(Step, await within(FROZEN_MS, after(page, () => tab.click(), GRAPH)));
@@ -246,9 +246,12 @@ test("Overview with map and topology", async ({ page }) => {
             rows.push({ Step, "Until shown (ms)": `over ${FROZEN_MS}` });
             break;
         }
+        // The browser slows the page only, not the worker that arranges them.
+        await expect(page.getByText(/^Arranging/)).toHaveCount(0, { timeout: FROZEN_MS });
+        Object.assign(rows.at(-1)!, { "Arranged (ms, worker not slowed)": Date.now() - from });
         await page.getByTestId("overview-hosts-switch").getByText("Map").click();
     }
-    report("overview", "Overview", rows);
+    report("overview", "Overview, processor 4x slower", rows);
 });
 
 test(`table of ${ROWS} rows`, async ({ page }) => {

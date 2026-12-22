@@ -25,6 +25,20 @@ An agent, whatever the fleet: at most 0.5% of one core on average while
 nobody uses the host, 100 MB of memory, and 10 MB of traffic a day (at
 5,000 hosts about 5 Mbit/s at the server).
 
+The web UI, on a slow line ("Fast 3G": 1.4 Mbit/s, 0.56 s for an answer)
+and with a processor four times slower than the measuring machine (#562):
+
+| | Target | Why |
+|---|---|---|
+| A page usable, first visit | 5 s | the code comes over the line once, then from the cache |
+| A page usable, again | 3 s | |
+| Answer to a click or key, 1,000 hosts in the table | 200 ms | above that it feels late |
+| The page answers nothing for, with 1,000 hosts | 1 s at most | |
+| Memory an hour of events adds | 10 MB | a tab stays open for days |
+
+The build of the web UI fails when the first load or a page grows past its
+limit in `desktop/frontend/vite/sizeLimits.json`.
+
 ## The measurement
 
 `scripts/task perf -- sqlite 1000` starts the server binary as a user
@@ -47,6 +61,10 @@ release builds.
 5. **Report**: a table and JSON; `-compare old.json` shows the change.
    CPU and heap profiles are kept beside it, and PostgreSQL's most
    expensive statements.
+
+`scripts/task perf:web` measures the web UI that the server embeds, in
+Chromium (`e2e/perf`): the real server with one host over the slow line,
+and made-up answers for 1,000 hosts, which come without a line.
 
 **Simulated:** `internal/agent` (enrolment, reconnect with its delays,
 `ServeLink`) and `internal/link` as they are, with made-up answers in
