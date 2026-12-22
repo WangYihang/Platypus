@@ -56,7 +56,7 @@ func installSysFilesReadBytes(t *testing.T, version string, wasm, manifestBytes 
 		t.Fatal(err)
 	}
 	manifestStr := rewriteManifestKeyID(string(manifestBytes), plugin.HumanKeyID(pk))
-	sig, err := plugin.Sign(sk, wasm, plugin.DefaultTrustedComment("sys_files_read.wasm"))
+	sig, err := plugin.SignPackage(sk, []byte(manifestStr), wasm)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func installSysFilesReadBytes(t *testing.T, version string, wasm, manifestBytes 
 		PublisherPubkey:     []byte(plugin.EncodePublicKey(pk, "")),
 		Manifest:            []byte(manifestStr),
 		Wasm:                wasm,
-		Signature:           []byte(plugin.EncodeSignature(sig)),
+		Signature:           sig,
 		Actor:               "test",
 		GrantedCapabilities: []plugin.CapabilityID{"fs.read"},
 	}, nil); err != nil {

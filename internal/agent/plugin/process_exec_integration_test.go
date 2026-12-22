@@ -37,7 +37,7 @@ func installSysProcess(t *testing.T, granted []plugin.CapabilityID) *plugin.Regi
 		t.Fatal(err)
 	}
 	manifestStr := rewriteManifestKeyID(string(manifestBytes), plugin.HumanKeyID(pk))
-	sig, err := plugin.Sign(sk, wasm, plugin.DefaultTrustedComment("sys_process.wasm"))
+	sig, err := plugin.SignPackage(sk, []byte(manifestStr), wasm)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func installSysProcess(t *testing.T, granted []plugin.CapabilityID) *plugin.Regi
 		PublisherPubkey:     []byte(plugin.EncodePublicKey(pk, "")),
 		Manifest:            []byte(manifestStr),
 		Wasm:                wasm,
-		Signature:           []byte(plugin.EncodeSignature(sig)),
+		Signature:           sig,
 		Actor:               "test",
 		GrantedCapabilities: granted,
 	}, nil); err != nil {

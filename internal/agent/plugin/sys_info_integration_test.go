@@ -45,7 +45,7 @@ func installSysInfo(t *testing.T) *plugin.Registry {
 	// so swap whatever's there for this test's freshly-minted key
 	// to keep the manifest internally consistent.
 	manifestStr := rewriteManifestKeyID(string(manifestBytes), plugin.HumanKeyID(pk))
-	sig, err := plugin.Sign(sk, wasm, plugin.DefaultTrustedComment("sys_info_plugin.wasm"))
+	sig, err := plugin.SignPackage(sk, []byte(manifestStr), wasm)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func installSysInfo(t *testing.T) *plugin.Registry {
 		PublisherPubkey:     []byte(plugin.EncodePublicKey(pk, "")),
 		Manifest:            []byte(manifestStr),
 		Wasm:                wasm,
-		Signature:           []byte(plugin.EncodeSignature(sig)),
+		Signature:           sig,
 		Actor:               "test",
 		GrantedCapabilities: []plugin.CapabilityID{"sysinfo", "fs.read"},
 	}, nil); err != nil {

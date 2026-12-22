@@ -77,11 +77,10 @@ func TestEndToEnd_InstallAndInvoke(t *testing.T) {
 	}
 
 	manifestBytes := []byte(strings.Replace(noopManifestTmpl, "PLACEHOLDER", HumanKeyID(pk), 1))
-	sig, err := Sign(sk, noopWasm, DefaultTrustedComment("noop.wasm"))
+	sig, err := SignPackage(sk, manifestBytes, noopWasm)
 	if err != nil {
 		t.Fatalf("sign: %v", err)
 	}
-	sigBytes := []byte(EncodeSignature(sig))
 	pubBytes := []byte(EncodePublicKey(pk, ""))
 
 	reg, err := New(Options{Paths: paths})
@@ -109,7 +108,7 @@ func TestEndToEnd_InstallAndInvoke(t *testing.T) {
 	go func() { progressCh <- drainProgress(stream.client) }()
 
 	// Goroutine 2: feed the three install chunks.
-	go writeInstallChunks(stream.client, manifestBytes, noopWasm, sigBytes)
+	go writeInstallChunks(stream.client, manifestBytes, noopWasm, sig)
 
 	if err := reg.handleInstall(context.Background(), stream.server, req); err != nil {
 		t.Fatalf("handleInstall: %v", err)
@@ -178,8 +177,7 @@ func TestEndToEnd_BadSignatureRejected(t *testing.T) {
 
 	manifestBytes := []byte(strings.Replace(noopManifestTmpl, "PLACEHOLDER", HumanKeyID(pk), 1))
 	// Sign one body; ship a different one.
-	sig, _ := Sign(sk, []byte("not the wasm we ship"), DefaultTrustedComment("noop.wasm"))
-	sigBytes := []byte(EncodeSignature(sig))
+	sig, _ := SignPackage(sk, manifestBytes, []byte("not the wasm we ship"))
 	pubBytes := []byte(EncodePublicKey(pk, ""))
 
 	reg, _ := New(Options{Paths: paths})
@@ -197,7 +195,7 @@ func TestEndToEnd_BadSignatureRejected(t *testing.T) {
 		},
 	}
 	go drainProgress(stream.client) // discard
-	go writeInstallChunks(stream.client, manifestBytes, noopWasm, sigBytes)
+	go writeInstallChunks(stream.client, manifestBytes, noopWasm, sig)
 
 	err := reg.handleInstall(context.Background(), stream.server, req)
 	if err == nil || !strings.Contains(err.Error(), "signature_mismatch") {

@@ -55,7 +55,7 @@ func TestEchoStream_RustExamplePluginRoundTrip(t *testing.T) {
 
 	manifestStr := strings.Replace(string(manifestBytes), "REPLACE_WITH_YOUR_KEY_ID", HumanKeyID(pk), 1)
 
-	sig, err := Sign(sk, wasm, DefaultTrustedComment("echo_stream.wasm"))
+	sig, err := SignPackage(sk, []byte(manifestStr), wasm)
 	if err != nil {
 		t.Fatalf("sign: %v", err)
 	}
@@ -76,7 +76,7 @@ func TestEchoStream_RustExamplePluginRoundTrip(t *testing.T) {
 		PublisherPubkey: []byte(EncodePublicKey(pk, "")),
 		Manifest:        []byte(manifestStr),
 		Wasm:            wasm,
-		Signature:       []byte(EncodeSignature(sig)),
+		Signature:       sig,
 		Actor:           "test",
 	}, nil); err != nil {
 		t.Fatalf("install: %v", err)
