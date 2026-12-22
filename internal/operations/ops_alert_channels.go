@@ -31,7 +31,7 @@ type AlertChannelView struct {
 	ID        string `json:"id"`
 	ProjectID string `json:"project_id"`
 	Name      string `json:"name"`
-	Kind      string `json:"kind" enums:"webhook,slack,feishu"`
+	Kind      string `json:"kind" enums:"json,slack,feishu"`
 	// Target says where it sends to: the host of a URL.
 	Target  string `json:"target"`
 	Enabled bool   `json:"enabled"`

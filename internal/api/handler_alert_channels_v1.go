@@ -10,7 +10,7 @@ import (
 
 // AlertChannelCreateRequest is the body of POST .../alert_channels.
 type AlertChannelCreateRequest struct {
-	Kind string `json:"kind" enums:"webhook,slack,feishu"`
+	Kind string `json:"kind" enums:"json,slack,feishu"`
 	operations.AlertChannelFields
 }
 

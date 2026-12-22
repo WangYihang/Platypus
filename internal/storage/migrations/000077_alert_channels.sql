@@ -73,3 +73,5 @@ CREATE TABLE alert_notices (
 
 CREATE INDEX idx_alert_notices_delivery ON alert_notices(delivery_id);
 CREATE INDEX idx_alert_notices_waiting ON alert_notices(channel_id, due_at) WHERE delivery_id IS NULL;
+
+UPDATE permissions SET description = 'Change alert rules and channels.' WHERE slug = 'alerts:manage';

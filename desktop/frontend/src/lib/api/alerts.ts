@@ -81,7 +81,7 @@ export interface AlertRule {
     channels: { id: string; name: string }[];
 }
 
-export type ChannelKind = "webhook" | "slack" | "feishu";
+export type ChannelKind = "json" | "slack" | "feishu";
 
 export interface AlertChannel {
     id: string;

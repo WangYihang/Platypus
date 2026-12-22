@@ -7817,7 +7817,7 @@ const docTemplate = `{
                 "kind": {
                     "type": "string",
                     "enum": [
-                        "webhook",
+                        "json",
                         "slack",
                         "feishu"
                     ]
@@ -11894,7 +11894,7 @@ const docTemplate = `{
                 "kind": {
                     "type": "string",
                     "enum": [
-                        "webhook",
+                        "json",
                         "slack",
                         "feishu"
                     ]

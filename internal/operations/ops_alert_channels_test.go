@@ -49,7 +49,7 @@ func TestAlertChannels(t *testing.T) {
 			t.Errorf("%s: %+v, %v", name, v, err)
 		}
 	}
-	ch, err := create("webhook", AlertChannelFields{Name: ptr(" Pager "), Settings: map[string]string{"url": " " + good, "signing_key": "the-signing-key"}})
+	ch, err := create("json", AlertChannelFields{Name: ptr(" Pager "), Settings: map[string]string{"url": " " + good, "signing_key": "the-signing-key"}})
 	if err != nil || ch.Name != "Pager" || !ch.Enabled || strings.Join(ch.Settings, " ") != "signing_key url" || ch.Target != strings.TrimPrefix(srv.URL, "http://") || ch.UpdatedByName != "a-admin" {
 		t.Fatalf("created %+v, %v", ch, err)
 	}

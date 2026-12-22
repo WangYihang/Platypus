@@ -7810,7 +7810,7 @@
                 "kind": {
                     "type": "string",
                     "enum": [
-                        "webhook",
+                        "json",
                         "slack",
                         "feishu"
                     ]
@@ -11887,7 +11887,7 @@
                 "kind": {
                     "type": "string",
                     "enum": [
-                        "webhook",
+                        "json",
                         "slack",
                         "feishu"
                     ]

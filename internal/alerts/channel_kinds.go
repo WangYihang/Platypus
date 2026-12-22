@@ -22,9 +22,9 @@ import (
 
 // Kinds of channels.
 const (
-	ChannelWebhook = "webhook"
-	ChannelSlack   = "slack"
-	ChannelFeishu  = "feishu"
+	ChannelJSON   = "json"
+	ChannelSlack  = "slack"
+	ChannelFeishu = "feishu"
 )
 
 // Settings of the kinds.
@@ -51,9 +51,9 @@ type channelKind struct {
 }
 
 var channelKinds = map[string]channelKind{
-	ChannelWebhook: {map[string]bool{settingURL: true, settingSigningKey: false}, 30 * time.Second, checkURL, sendWebhook},
-	ChannelSlack:   {map[string]bool{settingURL: true}, 30 * time.Second, checkURL, sendSlack},
-	ChannelFeishu:  {map[string]bool{settingURL: true, settingSigningKey: false}, 30 * time.Second, checkURL, sendFeishu},
+	ChannelJSON:   {map[string]bool{settingURL: true, settingSigningKey: false}, 30 * time.Second, checkURL, sendJSON},
+	ChannelSlack:  {map[string]bool{settingURL: true}, 30 * time.Second, checkURL, sendSlack},
+	ChannelFeishu: {map[string]bool{settingURL: true, settingSigningKey: false}, 30 * time.Second, checkURL, sendFeishu},
 }
 
 // ChannelKinds returns the kinds, sorted.
@@ -109,7 +109,7 @@ const (
 	HeaderSignature = "X-Platypus-Signature"
 )
 
-func sendWebhook(ctx context.Context, client *notify.WebhookClient, settings storage.ChannelSettings, m message) error {
+func sendJSON(ctx context.Context, client *notify.WebhookClient, settings storage.ChannelSettings, m message) error {
 	body, err := json.Marshal(m.json())
 	if err != nil {
 		return errUnwritten

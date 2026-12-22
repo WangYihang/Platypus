@@ -92,7 +92,7 @@ function channels() {
     const channel = (id: string, name: string, kind: string, target: string, over: object) => ({ id, name, kind, target, enabled: true, settings: ["url"], ...over });
     return [
         channel("w1", "On-call channel", "slack", "hooks.slack.example", { last_ok_at_ms: Date.now() - 14 * MIN }),
-        channel("w2", "Ticket system", "webhook", "tickets.example.com:8443", {
+        channel("w2", "Ticket system", "json", "tickets.example.com:8443", {
             settings: ["signing_key", "url"],
             last_ok_at_ms: Date.now() - DAY,
             last_error: "the receiver answered HTTP 503",

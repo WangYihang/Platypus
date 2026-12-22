@@ -68,8 +68,8 @@ export const CHANNEL_KINDS: Record<ChannelKind, ChannelKindInfo> = {
         urlHint: "The webhook URL of a custom bot.",
         signing: "Only for a bot with signature verification: its secret.",
     },
-    webhook: {
-        label: "Webhook (JSON)",
+    json: {
+        label: "JSON",
         urlHint: "Gets a POST with JSON.",
         signing: "Optional. Lets the receiver check that a message is from this server.",
     },

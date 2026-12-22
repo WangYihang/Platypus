@@ -147,7 +147,7 @@ the alert does. They contain nothing the alert leaves out.
   hours. Other answers, redirects among them, fail at once. An alert shows
   what became of its messages; there an admin can send a failed one again.
 - If the server stops at the wrong moment, a message may arrive twice. A
-  webhook message has an id to tell.
+  JSON message has an id to tell.
 - Turning a channel off gives up what was not sent yet. Deleting it also
   deletes the record of what was sent to it.
 
@@ -157,7 +157,7 @@ the alert does. They contain nothing the alert leaves out.
 |---|---|
 | Slack (`slack`) | `{"text": "..."}` for an incoming webhook. Discord takes it too, at its webhook URL with `/slack` at the end |
 | Feishu / Lark (`feishu`) | A card for a custom bot, with the bot's secret as signing key if it verifies signatures. This is separate from the [server-wide bot](notifications.md) |
-| Webhook (`webhook`) | A POST with the JSON below |
+| JSON (`json`) | A POST with the JSON below |
 
 ```json
 {

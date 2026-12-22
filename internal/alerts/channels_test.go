@@ -129,7 +129,7 @@ func TestChannelMessages(t *testing.T) {
 	r := newReceiver(newWorld(t, 1))
 	rule := r.rule(storage.AlertFindingNew)
 	r.raise(rule, "before") // no channel yet: never sent
-	r.ch(ChannelWebhook, "key", rule)
+	r.ch(ChannelJSON, "key", rule)
 	if got := r.sent(time.Minute); len(got) != 0 {
 		t.Fatalf("sent an alert from before the channel: %s", got[0].raw)
 	}
@@ -176,7 +176,7 @@ func events(got []request) string {
 func TestChannelResolved(t *testing.T) {
 	r := newReceiver(newWorld(t, 1))
 	rule := r.rule(storage.AlertFindingNew)
-	r.ch(ChannelWebhook, "", rule)
+	r.ch(ChannelJSON, "", rule)
 	want := func(d time.Duration, told string) []request {
 		t.Helper()
 		got := r.sent(d)
@@ -220,7 +220,7 @@ func TestChannelResolved(t *testing.T) {
 	own := NewRule(r.host.ProjectID, KindOf(storage.AlertHostOffline), Params{OfflineMin: 5}, storage.AlertScope{})
 	own.Enabled = true
 	r.must(r.db.Alerts().CreateRule(t.Context(), &own, nil, 10, "u-scale", r.now))
-	r.ch(ChannelWebhook, "", &own)
+	r.ch(ChannelJSON, "", &own)
 	r.raise(&own, "h")
 	want(time.Minute, "opened")
 	r.ack(r.alerts(storage.AlertOpen))
@@ -236,7 +236,7 @@ func TestChannelResolved(t *testing.T) {
 func TestChannelLateMessages(t *testing.T) {
 	r := newReceiver(newWorld(t, 1))
 	rule := r.rule(storage.AlertFindingNew)
-	r.ch(ChannelWebhook, "", rule)
+	r.ch(ChannelJSON, "", rule)
 
 	// "resolved" may have arrived or not when the alert opens again.
 	r.raise(rule, "a")
@@ -288,7 +288,7 @@ func TestChannelAddedBeforeReopening(t *testing.T) {
 	r := newReceiver(newWorld(t, 1))
 	rule := r.rule(storage.AlertFindingNew)
 	r.raise(rule, "a")
-	r.ch(ChannelWebhook, "", rule)
+	r.ch(ChannelJSON, "", rule)
 	r.resolve(rule, "a")
 	if got := r.sent(20 * time.Minute); len(got) != 0 {
 		t.Fatalf("told the end of an alert it never heard of: %s", got[0].raw)
@@ -303,7 +303,7 @@ func TestChannelAddedBeforeReopening(t *testing.T) {
 // bring all of them, or a signing key would vanish unnoticed.
 func TestChannelSettingsWithAnotherKey(t *testing.T) {
 	r := newReceiver(newWorld(t, 1))
-	ch := r.ch(ChannelWebhook, "key")
+	ch := r.ch(ChannelJSON, "key")
 	repo := r.db.Alerts()
 	change := func(s storage.ChannelSettings) error { return repo.UpdateChannel(t.Context(), ch, s, "u-scale", r.now) }
 	r.must(change(storage.ChannelSettings{settingURL: "https://new.example"}))
@@ -324,7 +324,7 @@ func TestChannelSettingsWithAnotherKey(t *testing.T) {
 func TestChannelListsFiftyOfMore(t *testing.T) {
 	r := newReceiver(newWorld(t, 1))
 	rule := r.rule(storage.AlertFindingNew)
-	generic := r.ch(ChannelWebhook, "")
+	generic := r.ch(ChannelJSON, "")
 	slack := r.ch(ChannelSlack, "")
 	feishu := r.ch(ChannelFeishu, "secret")
 	r.must(r.db.Alerts().UpdateRule(t.Context(), rule, &[]string{generic.ID, slack.ID, feishu.ID}, "u-scale", r.now))
@@ -373,7 +373,7 @@ func many(n int) []storage.NoticedAlert {
 func TestChannelRetries(t *testing.T) {
 	r := newReceiver(newWorld(t, 1))
 	rule := r.rule(storage.AlertFindingNew)
-	ch := r.ch(ChannelWebhook, "", rule)
+	ch := r.ch(ChannelJSON, "", rule)
 	repo := r.db.Alerts()
 	r.raise(rule, "a")
 	r.status = http.StatusServiceUnavailable
@@ -437,7 +437,7 @@ func TestChannelRetries(t *testing.T) {
 func TestChannelTurnedOff(t *testing.T) {
 	r := newReceiver(newWorld(t, 1))
 	rule := r.rule(storage.AlertFindingNew)
-	ch := r.ch(ChannelWebhook, "", rule)
+	ch := r.ch(ChannelJSON, "", rule)
 	r.status = http.StatusBadGateway
 	r.raise(rule, "a")
 	r.sent(time.Second)
@@ -464,7 +464,7 @@ func TestChannelTurnedOff(t *testing.T) {
 func TestChannelTwoSenders(t *testing.T) {
 	r := newReceiver(newWorld(t, 1))
 	rule := r.rule(storage.AlertFindingNew)
-	r.ch(ChannelWebhook, "", rule)
+	r.ch(ChannelJSON, "", rule)
 	other := r.server()
 	for i := range 10 {
 		r.raise(rule, fmt.Sprint("s", i))
@@ -505,7 +505,7 @@ func TestChannelTest(t *testing.T) {
 		}
 	}
 	// With another key the stored URL cannot be read.
-	h := r.ch(ChannelWebhook, "")
+	h := r.ch(ChannelJSON, "")
 	t.Setenv(cryptobox.EnvVar, strings.Repeat("6b", 32))
 	r.sender.logger = slog.New(slog.DiscardHandler)
 	if err := r.sender.Test(t.Context(), h); err == nil || !strings.Contains(err.Error(), "enter them again") {
