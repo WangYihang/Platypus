@@ -102,7 +102,8 @@ func (t *tailCapture) Write(p []byte) (int, error) {
 
 func (t *tailCapture) truncated() bool { return t.total > int64(t.limit) }
 
-func (t *tailCapture) String() string { return string(t.buf) }
+// String is what was kept, as UTF-8.
+func (t *tailCapture) String() string { return outputText(t.buf) }
 
 func (pctx *pluginCtx) hostExec(ctx context.Context, p *extism.CurrentPlugin, stack []uint64) {
 	if !pctx.granted[CapExec] {
