@@ -1,6 +1,6 @@
 # Signing the manifest with the code
 
-**Status: proposed** (2026-12-22). [#568](https://github.com/WangYihang/Platypus/issues/568), step 4 of [the website](website.md). No code yet.
+**Status: accepted** (2026-12-22). [#568](https://github.com/WangYihang/Platypus/issues/568), step 4 of [the website](website.md). Step A is built, step B waits for the signing batch.
 
 The signature of a plugin covers its wasm. It must also cover `plugin.yaml`: the id, the version and the permissions.
 
@@ -30,7 +30,7 @@ The hash is over the bytes of `plugin.yaml`. Id and version are there for people
 | A second signature, `plugin.yaml.minisig` | Two signatures say nothing about belonging together. A new part in the protocol, database, API, upload dialog, cache and registry |
 | One signature over both hashes | Agents of rc.1 refuse it: they expect the signature of the wasm |
 
-Tried with the code of `v2.0.0-rc.1`: it accepts such a signature, and refuses it when the comment is changed. `minisign(1)` can set this comment too (`-t`), so an author should not need our CLI; not tried yet.
+Tried with the code of `v2.0.0-rc.1`: it accepts such a signature, and refuses it when the comment is changed. `minisign(1)` can set this comment too (`-t`), so an author does not need our CLI; a test signs and verifies with it both ways.
 
 ## One check
 
@@ -38,7 +38,7 @@ Tried with the code of `v2.0.0-rc.1`: it accepts such a signature, and refuses i
 
 1. The signature is right for the wasm and the comment.
 2. The comment starts with `platypus-plugin:` and is **exactly** the one computed from this manifest. Any other text after that prefix is refused, also a later format.
-3. The manifest is valid and names this key.
+3. The manifest is valid and names this key. The key is not asked of the old way: agents never checked it, and what is installed must keep loading.
 
 A comment without the prefix is the **old way** and gives its own error, `ErrManifestNotSigned`, so that each caller says what it does with it.
 
@@ -63,7 +63,7 @@ The website's build also verifies in JavaScript; it gets the same comparison, an
 | | Signed the old way | Signed the new way |
 |---|---|---|
 | **rc.1 agent** | As today | Installs and runs; the agent does not compare the hash, the server has done it |
-| **New agent, already installed** | Keeps running, also after a restart; one warning per load in the agent's log | Compared at every load |
+| **New agent, already installed** | Keeps running, also after a restart; one warning at start in the agent's log with the number and the ids | Compared at every load |
 | **New agent, install or upgrade** | Refused, `manifest_not_signed` | Compared |
 | **New server, install or upgrade** | Refused, `manifest_not_signed`, before anything is sent | Compared |
 
@@ -87,19 +87,20 @@ The system plugins on main are signed the old way until the owner signs them. Re
 
 ## Signing
 
-- `task plugins:stage` stays the one command. It signs the manifest it writes, after it put in the key id.
-- `platypus-cli plugin sign --key … --manifest plugin.yaml --wasm x.wasm`. `--manifest` becomes required, and the command refuses a manifest that names another key or another wasm. `--comment` goes away, as the comment now has a meaning.
+- `task plugins:stage` stays the one command. It signs the manifest it writes, after it put in the key id. At the end it verifies every staged package with `VerifyPackage`, says how many are signed the new way and fails if one is not.
+- It stops when it does not find the system key, or finds another one, and says which key it looked for and where. `-- --new-key` makes one, for a rotation; it never replaces a key that is there.
+- `platypus-cli plugin sign --key … --manifest plugin.yaml --wasm x.wasm`. `--manifest` becomes required, and the command refuses a manifest that names another key or another wasm; `--set-key-id` writes the key id into it first. `plugin verify` takes `--manifest` too. `--comment` goes away, as the comment now has a meaning.
 - A changed manifest always needs a new signature. [SECURITY.md](../plugins/SECURITY.md) calls the opposite an advantage today; that goes.
 
 ## What changes
 
-`signing.go`, `signature.go`, `install.go` and `loader.go` in `internal/agent/plugin`; `checkPublisher` and the reading of the system bundle; the CLI's `sign`, `verify` and `install`; the staging, re-signing and dev scripts; one error code with its text in CLI and web UI; the website's check. No migration, no change of the protocol, nothing in `host_*.go`.
+`signing.go`, `signature.go`, `install.go` and `loader.go` in `internal/agent/plugin`; `checkPublisher` and the reading of the system bundle; the CLI's `sign`, `verify` and `install`; the staging, re-signing and dev scripts; the error codes `manifest_changed` (A) and `manifest_not_signed` (B) with their texts in CLI and web UI; the website's check. No migration, no change of the protocol, nothing in `host_*.go`.
 
 Tests: a changed permission, id, version or key id is refused by each of the four; a comment that is cut, doubled or of another format; an old package at install, upgrade and load; a plugin installed by rc.1 that survives the upgrade of its agent.
 
 Docs: SECURITY, AUTHORS, PUBLISHING, and the texts on the website that say the manifest is not signed.
 
-## Open
+## Decided in review
 
-1. Is it right to refuse the old way in the next release, without a release that only warns?
-2. `stage_system_plugins` makes a new key when it finds none, and replaces `publisher.pub`. Should it stop instead, unless told `--new-key`? A few lines. A test catches the wrong key today, but only after the whole batch is signed.
+1. The next release refuses the old way, without a release that only warns. It is a breaking change for people who sign their own plugins.
+2. `plugins:stage` does not make a key by itself any more.

@@ -23,17 +23,20 @@ import (
 
 // testPublisher is a publisher key for the trust tests (#475).
 type testPublisher struct {
+	sk   plugin.SecretKey
 	pk   minisign.PublicKey
 	file string // the .pub file
 	id   string
 }
 
 func newTestPublisher() testPublisher {
-	_, pk, err := plugin.GenerateKeyPair()
+	sk, pk, err := plugin.GenerateKeyPair()
 	if err != nil {
 		panic(err)
 	}
-	return publisherOf(pk)
+	p := publisherOf(pk)
+	p.sk = sk
+	return p
 }
 
 func publisherOf(pk minisign.PublicKey) testPublisher {
@@ -43,12 +46,22 @@ func publisherOf(pk minisign.PublicKey) testPublisher {
 // bulkTestPublisher signs testBuild.
 var bulkTestPublisher = newTestPublisher()
 
-// systemTestPublisher is the compiled-in system key.
+// systemTestPublisher is the compiled-in system key. Its secret half is
+// not here, so while the test runs its builds pass without a signature.
 func systemTestPublisher(t *testing.T) testPublisher {
+	t.Helper()
 	pk, _, err := plugin.LoadPublicKeyFromBytes([]byte(plugin.SystemPublisherKey))
 	if err != nil {
 		t.Fatal(err)
 	}
+	verify := verifyPackage
+	verifyPackage = func(by minisign.PublicKey, manifest, wasm, sig []byte) (*plugin.Manifest, error) {
+		if plugin.IsSystemPublisherKey(by) {
+			return plugin.ParseManifest(manifest)
+		}
+		return verify(by, manifest, wasm, sig)
+	}
+	t.Cleanup(func() { verifyPackage = verify })
 	return publisherOf(pk)
 }
 
@@ -87,10 +100,20 @@ signature:
 func (p testPublisher) manifest(id, version string) []byte { return manifestNaming(id, version, p.id) }
 
 func (p testPublisher) build() *PluginBuild {
-	return &PluginBuild{
-		PluginID: "com.example.trust", Version: "1.0.0", PublisherPubkey: []byte(p.file),
-		Manifest: p.manifest("com.example.trust", "1.0.0"), Wasm: []byte("w"), Signature: []byte("s"),
+	return p.sign("com.example.trust", "1.0.0", p.manifest("com.example.trust", "1.0.0"), []byte("w"))
+}
+
+// sign is a build of id@version with these files, signed by p; without
+// a secret key (the system's, an impostor's) the signature is a fake.
+func (p testPublisher) sign(id, version string, manifest, wasm []byte) *PluginBuild {
+	sig := []byte("s")
+	if p.sk.Ed25519 != nil {
+		var err error
+		if sig, err = plugin.SignPackage(p.sk, manifest, wasm); err != nil {
+			panic(err)
+		}
 	}
+	return &PluginBuild{PluginID: id, Version: version, PublisherPubkey: []byte(p.file), Manifest: manifest, Wasm: wasm, Signature: sig}
 }
 
 func (p testPublisher) trust(t *testing.T, db *storage.DB) {
@@ -434,5 +457,59 @@ func TestPluginPublisherOperations(t *testing.T) {
 	}
 	if ok != 2 {
 		t.Errorf("successful trust/untrust rows = %d, want 2: %+v", ok, rows)
+	}
+}
+
+// The server verifies a build itself, before any agent gets it (#568):
+// agents built before that do not compare the manifest.
+func TestInstallVerifiesPackage(t *testing.T) {
+	p := newTestPublisher()
+	const id = "com.example.trust"
+	change := func(from, to string) func(*PluginBuild) {
+		return func(b *PluginBuild) { b.Manifest = []byte(strings.Replace(string(b.Manifest), from, to, 1)) }
+	}
+	cases := map[string]struct {
+		change func(*PluginBuild)
+		want   string // in the error; empty: installed
+	}{
+		"as signed":         {change: func(*PluginBuild) {}},
+		"new permission":    {change("resources:", "capabilities:\n  sysinfo: true\nresources:"), "another plugin.yaml"},
+		"new version":       {func(b *PluginBuild) { change("version: 1.0.0", "version: 9.0.0")(b); b.Version = "9.0.0" }, "another plugin.yaml"},
+		"offered as newer":  {func(b *PluginBuild) { b.Version = "9.0.0" }, "plugin.yaml is com.example.trust@1.0.0, not com.example.trust@9.0.0"},
+		"offered as other":  {func(b *PluginBuild) { b.PluginID = "com.example.other" }, "not com.example.other@1.0.0"},
+		"other wasm":        {func(b *PluginBuild) { b.Wasm = []byte("x") }, "does not match the wasm"},
+		"not a signature":   {func(b *PluginBuild) { b.Signature = []byte("s") }, "not a minisign signature"},
+		"signature removed": {func(b *PluginBuild) { b.Signature = nil }, "not a minisign signature"},
+		"hash removed": {func(b *PluginBuild) {
+			lines := strings.Split(string(b.Signature), "\n")
+			lines[2] = "trusted comment: " + id + "@1.0.0"
+			b.Signature = []byte(strings.Join(lines, "\n"))
+		}, "does not match the wasm"},
+		"signed the old way": {change: func(b *PluginBuild) {
+			sig, err := plugin.Sign(p.sk, b.Wasm, id+"@1.0.0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			b.Signature = []byte(plugin.EncodeSignature(sig))
+		}},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			f, rec, pushed := publisherFixture(t)
+			defer rec.Close()
+			p.trust(t, f.db)
+			b := p.build()
+			tc.change(b)
+			_, err := installBuild(f, b, "inline")
+			if tc.want == "" {
+				if err != nil || pushed.Load() != 1 {
+					t.Fatalf("err = %v, pushed %d", err, pushed.Load())
+				}
+				return
+			}
+			if KindOf(err) != apierror.CodeInvalidArgument || !strings.Contains(err.Error(), tc.want) || pushed.Load() != 0 {
+				t.Fatalf("err = %v (pushed %d), want %q", err, pushed.Load(), tc.want)
+			}
+		})
 	}
 }

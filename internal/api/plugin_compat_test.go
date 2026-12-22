@@ -92,9 +92,7 @@ func TestReconcile_HoldsBackIncompatibleVersionUntilAgentAdvertises(t *testing.T
 	root := filepath.Join(t.TempDir(), "system-plugins")
 	stagePublisherKey(t, root)
 	stageBundle(t, root, pluginID, "1.1.0", nil)
-	if err := os.WriteFile(filepath.Join(root, pluginID, "1.1.0", "plugin.wasm"), pagingWasm(), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	stageWasm(t, root, pluginID, "1.1.0", pagingWasm())
 	bundle := os.DirFS(root)
 	specs := specsOf(pluginID)
 	logs := &logCapture{}
@@ -160,15 +158,17 @@ func TestReconcile_IncompatibleFreshInstallAndCache(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "system-plugins")
 	stagePublisherKey(t, root)
 	stageBundle(t, root, pluginID, "2.0.0", nil)
-	wasmPath := filepath.Join(root, pluginID, "2.0.0", "plugin.wasm")
-	if err := os.WriteFile(wasmPath, pagingWasm(), 0o644); err != nil {
+	stageWasm(t, root, pluginID, "2.0.0", pagingWasm())
+	// Read and verified once, as the agent link does at boot.
+	catalog, err := loadSystemPluginCatalog(os.DirFS(root))
+	if err != nil {
 		t.Fatal(err)
 	}
 	logs := &logCapture{}
 	cache := plugincompat.NewCache()
 	run := func() *fakeSession {
 		g := newPluginGate(ctx, db, agentID)
-		g.warnf, g.reqs = logs.warnf, cache
+		g.warnf, g.reqs, g.catalog = logs.warnf, cache, catalog
 		sess := &fakeSession{}
 		if err := reconcileSystemPlugins(ctx, sess, agentID, specsOf(pluginID), "linux", "amd64", os.DirFS(root), g); err != nil {
 			t.Fatal(err)
@@ -180,7 +180,7 @@ func TestReconcile_IncompatibleFreshInstallAndCache(t *testing.T) {
 	}
 	// Cached per (plugin, version): a broken file on disk is not read
 	// again, so the verdict stands.
-	if err := os.WriteFile(wasmPath, []byte("garbage"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, pluginID, "2.0.0", "plugin.wasm"), []byte("garbage"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if s := run(); len(s.calls) != 1 {
@@ -221,7 +221,7 @@ func TestAgentPluginsV1_InstallRefusesIncompatibleBuild(t *testing.T) {
 	body := `{"plugin_id":"com.example.paged","version":"1.0.3",` +
 		`"publisher_pubkey":` + jsonString(pub.Pubkey) + `,"manifest_b64":"` + b64(string(pub.manifest("com.example.paged", "1.0.3"))) + `",` +
 		`"wasm_b64":"` + base64.StdEncoding.EncodeToString(pagingWasm()) + `",` +
-		`"signature_b64":"` + b64("sig") + `"}`
+		`"signature_b64":"` + b64(string(pub.sign(t, pub.manifest("com.example.paged", "1.0.3"), pagingWasm()))) + `"}`
 
 	resp := a.authed(t, http.MethodPost, srv.URL, "/plugins", body)
 	raw, _ := io.ReadAll(resp.Body)
@@ -264,9 +264,8 @@ func TestAgentPluginsV1_InstallSystemRefusesIncompatibleBuild(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "system-plugins")
 	stagePublisherKey(t, root)
 	stageBundle(t, root, "com.example.sys-paged", "3.0.0", nil)
-	if err := os.WriteFile(filepath.Join(root, "com.example.sys-paged", "3.0.0", "plugin.wasm"), pagingWasm(), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	stageWasm(t, root, "com.example.sys-paged", "3.0.0", pagingWasm())
+	bundlePublisher(t).trust(t, a.fixture.DB)
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	h := NewAgentPluginsHandler(a.svc).WithSystemBundle(os.DirFS(root))
@@ -339,7 +338,7 @@ func TestInstallFromMarketplace_RefusesIncompatibleBuild(t *testing.T) {
 	r := gin.New()
 	h := NewAgentPluginsHandler(a.svc).WithMarketplace(
 		CatalogFunc(func(context.Context, string, string) (MarketplaceRow, bool, error) { return row, true, nil }),
-		stubFetcher{row.ManifestURL: pub.manifest("com.example.mkt", "1.2.0"), row.WasmURL: wasm, row.SignatureURL: []byte("s")},
+		stubFetcher{row.ManifestURL: pub.manifest("com.example.mkt", "1.2.0"), row.WasmURL: wasm, row.SignatureURL: pub.sign(t, pub.manifest("com.example.mkt", "1.2.0"), wasm)},
 	)
 	RegisterV1AgentPluginRoutes(r, h, a.fixture.RBAC)
 	srv := httptest.NewServer(r)

@@ -29,19 +29,8 @@ const bigWasm = 5 << 20
 // and the publisher that signed it.
 func signedBuild(t *testing.T, pad int) (testPublisher, *PluginBuild) {
 	t.Helper()
-	sk, pk, err := plugin.GenerateKeyPair()
-	if err != nil {
-		t.Fatal(err)
-	}
-	p := publisherOf(pk)
-	b := p.build()
-	b.Wasm = wasmtest.Pad(wasmtest.Module(), pad)
-	sig, err := plugin.Sign(sk, b.Wasm, plugin.DefaultTrustedComment("x.wasm"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	b.Signature = []byte(plugin.EncodeSignature(sig))
-	return p, b
+	p := newTestPublisher()
+	return p, p.sign("com.example.trust", "1.0.0", p.manifest("com.example.trust", "1.0.0"), wasmtest.Pad(wasmtest.Module(), pad))
 }
 
 func newRegistry(t *testing.T) *plugin.Registry {

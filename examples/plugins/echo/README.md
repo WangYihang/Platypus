@@ -41,7 +41,8 @@ Then sign the build:
 
 ```
 platypus-cli plugin sign \
-    --key  ~/.platypus/keys/me.secret \
+    --key  ~/.platypus/keys/me.secret --set-key-id \
+    --manifest plugin.yaml \
     --wasm target/wasm32-unknown-unknown/release/echo.wasm
 ```
 
