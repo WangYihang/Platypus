@@ -46,7 +46,7 @@ history ([host inventory](host-inventory.md#permissions)).
 | `inventory:refresh` | Collect the inventory on demand | | ✓ | ✓ |
 | `hosts:annotate` | **Edit host notes and tags** | | | ✓ |
 | `hosts:manage` | Approve, reject, archive, restore and replace hosts | | | ✓ |
-| `hosts:upgrade` | **Upgrade agents**, one or in a batch | | | ✓ |
+| `hosts:upgrade` | **Upgrade agents**, one or in a batch; read every upgrade batch of the project, whoever started it, cancel and retry it | | | ✓ |
 | `hosts:enroll` | Issue and revoke enrollment tokens and install links; enrollment presets | | | ✓ |
 | `hosts:logs` | Read the agent and plugin logs a host forwards | | | ✓ |
 | `plugins:read` | List a host's plugins, their logs, its plugin compatibility | | | ✓ |

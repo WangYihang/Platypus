@@ -66,8 +66,8 @@ type bulkKind struct {
 	action authz.Action
 	// category is the activity category of the task's rows.
 	category string
-	// prepare turns a stored request into the work to do on each host.
-	prepare func(request, secrets string) (*bulkWork, error)
+	// prepare turns a stored task into the work to do on each host.
+	prepare func(ctx context.Context, t *storage.BulkTask, secrets string) (*bulkWork, error)
 }
 
 // bulkWork runs one task on one host at a time.
@@ -76,8 +76,9 @@ type bulkWork struct {
 	timeout time.Duration
 	// run does the work on h. It is called at most once per host and
 	// task, and must report BulkUnknown when it cannot tell whether the
-	// agent acted.
-	run func(ctx context.Context, h *storage.Host) bulkOutcome
+	// agent acted. progress stores how far it got, as the host's result
+	// so far.
+	run func(ctx context.Context, h *storage.Host, progress func(result string)) bulkOutcome
 }
 
 // bulkOutcome is what became of one host (storage.BulkTaskHost).
@@ -113,6 +114,8 @@ type BulkTasks struct {
 	// Notify tells listeners that a task changed, at most once per
 	// bulkNotifyEvery and task. Nil tells nobody.
 	Notify func(projectID, taskID, kind string)
+	// Upgrades runs the agent upgrades.
+	Upgrades *AgentUpgrades
 
 	mu sync.Mutex
 	// pumps are the tasks being run here; the channel closes when the
@@ -138,10 +141,14 @@ const (
 func NewBulkTasks(db *storage.DB, links *core.AgentLinkService) *BulkTasks {
 	b := &BulkTasks{
 		db: db, links: links, authz: authz.New(db), Runner: "local/" + uuid.NewString(),
-		pumps: map[string]chan struct{}{}, notices: map[string]bool{},
+		Upgrades: NewAgentUpgrades(db, links),
+		pumps:    map[string]chan struct{}{}, notices: map[string]bool{},
 		probe: func(string) error { return nil },
 	}
-	b.kinds = map[string]bulkKind{bulkKindExec: execBulkKind(links)}
+	b.kinds = map[string]bulkKind{
+		bulkKindExec:         execBulkKind(links),
+		bulkKindAgentUpgrade: b.Upgrades.bulkKind(),
+	}
 	return b
 }
 
@@ -149,7 +156,7 @@ func NewBulkTasks(db *storage.DB, links *core.AgentLinkService) *BulkTasks {
 func (b *BulkTasks) create(ctx context.Context, t *storage.BulkTask, secrets string, hosts []*storage.BulkTaskHost) error {
 	err := b.db.BulkTasks().Create(ctx, t, secrets, hosts)
 	if err == nil {
-		b.changed(t)
+		b.after(ctx, t, t.FinishedAt != 0)
 		return nil
 	}
 	// The commit may have gone through all the same. The caller is told
@@ -289,7 +296,7 @@ func (b *BulkTasks) load(ctx context.Context, id string) (*storage.BulkTask, *bu
 		return nil, nil, err
 	}
 	if err == nil {
-		work, err = kind.prepare(t.Request, secrets)
+		work, err = kind.prepare(ctx, t, secrets)
 	}
 	if err != nil {
 		_, _ = b.closeQueued(ctx, t, storage.BulkFailed, bulkCodeUnreadable, "the stored request cannot be read; nothing was sent", "")
@@ -353,7 +360,13 @@ func (b *BulkTasks) execute(ctx context.Context, t *storage.BulkTask, work *bulk
 	}
 	ctx, cancelRun := context.WithTimeout(ctx, work.timeout)
 	defer cancelRun()
-	return work.run(ctx, host)
+	return work.run(ctx, host, func(result string) {
+		if err := b.db.BulkTasks().SaveProgress(ctx, h, result); err != nil {
+			log.L.WarnContext(ctx, "bulk_task.progress_failed", "task_id", t.ID, "agent_id", h.AgentID, "error", err.Error())
+			return
+		}
+		b.changed(t)
+	})
 }
 
 func notSent(why string) bulkOutcome {
@@ -468,16 +481,22 @@ func (b *BulkTasks) endRow(t *storage.BulkTask) activity.Input {
 		ProjectID: &t.ProjectID, TargetType: "bulk_task", TargetID: t.ID,
 		Outcome: storage.OutcomeSuccess, DurationMs: &dur, At: time.UnixMilli(t.FinishedAt).UTC(),
 	}
-	setActor(&in, &Caller{Principal: authz.Principal{UserID: t.CreatedBy, TokenID: t.TokenID, Token: t.TokenID != ""}})
+	setActor(&in, taskCreator(t))
 	meta := map[string]any{"kind": t.Kind, "agents": t.Hosts()}
 	for state, n := range t.Counts {
 		meta[state] = n
 	}
-	if t.Counts[storage.BulkSucceeded] == 0 {
+	if t.Counts[storage.BulkSucceeded] == 0 && t.Hosts() > 0 {
 		in.Outcome = storage.OutcomeError
 	}
 	in.Meta = meta
 	return in
+}
+
+// taskCreator is who created t, for activity rows: it says nothing of
+// what they may do now (storedCaller does).
+func taskCreator(t *storage.BulkTask) *Caller {
+	return &Caller{Principal: authz.Principal{UserID: t.CreatedBy, TokenID: t.TokenID, Token: t.TokenID != ""}}
 }
 
 // wait returns once task id ended, on whichever replica, or ctx is

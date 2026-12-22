@@ -195,59 +195,67 @@ arguments, the working directory, the agent count, the timeout, the
 
 ### Bulk tasks
 
-Every bulk command is stored as a **bulk task**, one row per host, and
-stays readable after the call, the browser or the server that started
-it is gone. Agent upgrades and plugin installs are not bulk tasks yet.
+Every bulk command and agent upgrade batch is stored as a **bulk task**,
+one row per host. It goes on, and stays readable, after the call, the
+browser or the server that started it is gone. Bulk plugin installs are
+not bulk tasks yet.
+
+| `kind` | Started by | Permission | `request` |
+|---|---|---|---|
+| `exec` | [`agents/bulk/exec`](#run-a-command) | `hosts:exec` | The command, `args`, `cwd`, `timeout_ms`, `env_names` |
+| `agent_upgrade` | [`agent_upgrades`](#upgrade-agents) | `hosts:upgrade` | `target_version`, `channel` |
 
 | Route, under `/api/v1/projects/{pid}/bulk_tasks` | Answers |
 |---|---|
 | `GET /` | The project's tasks, newest first (`kind=exec`, `active=true` for unfinished ones; paged with `limit` and `cursor`) |
-| `GET /{id}` | One task: `state` (`running` or `finished`), `counts` per host state, and the `request` |
-| `GET /{id}/hosts` | Its hosts in request order, without output (`state=failed,unknown`; paged) |
-| `GET /{id}/hosts/{seq}` | One host; `result` is the row the bulk call returns, output included |
+| `GET /{id}` | One task: `state` (`running` or `finished`), `counts` per host state, `codes` per host code, and the `request` |
+| `GET /{id}/hosts` | Its hosts in request order (`state=failed,unknown`, `code=busy`; paged). `upgrade` is how far an agent upgrade got; a command's output is left out |
+| `GET /{id}/hosts/{seq}` | One host; for a command, `result` is the row the bulk call returns, output included |
 | `POST /{id}/cancel` | Cancels the hosts not started yet; running ones finish |
-| `POST /{id}/retry` | 202 with a new task for the hosts in `{"states": [...]}` |
+| `POST /{id}/retry` | 202 with a new task for the hosts in `{"states": [...], "codes": [...]}` |
 
-All of them need the permission of what the task does: `hosts:exec` for
-a command, whoever started it. The list needs `hosts:read` and leaves
-out what the caller may not see. `/notify` pushes `bulk_task_updated`
+All of them need the permission of what the task does (the table above),
+whoever started it. The list needs `hosts:read` and leaves out what the
+caller may not see. `/notify` pushes `bulk_task_updated`
 (`project_id`, `task_id`, `kind`, nothing else) to `hosts:read` when a
 task changes, about once a second at most; read the task again then.
 
 | Host state | Meaning |
 |---|---|
 | `queued`, `running` | Not started yet; started |
-| `succeeded` | The command exited 0 |
-| `failed` | A non-zero exit (`exit_nonzero`), an error from the agent (`agent_error`), or nothing was sent (`not_sent`) |
+| `succeeded` | The command exited 0; the agent installed the new build and restarts |
+| `failed` | A non-zero exit (`exit_nonzero`) or an error from the agent (`agent_error`). With any other code nothing was sent: `not_sent`, `request_unreadable` (another [KEK](configuration.md#the-ca-key-encryption-key)) or `busy` (another batch is upgrading the agent) |
 | `offline` | The agent was not connected; nothing was sent |
 | `cancelled` | Nothing was sent: the task was cancelled, its creator lost the permission (`forbidden`), or the host was archived, rejected or moved |
-| `unknown` | The server stopped, or the connection broke, after the command may have been sent. **It may have run.** |
+| `unknown` | The server stopped (`server_stopped`), or the connection broke or timed out (`no_reply`), after the request may have been sent. **The command may have run; the upgrade may still finish.** |
 
-- **At most once.** The server never sends a command to the same host
+- **At most once.** The server never sends a request to the same host
   twice for one task, whatever stops or restarts. Hosts a stopped
   server had not started carry on when it, or another replica, runs.
 - **Before each host** the server checks again that the creator still
-  holds `hosts:exec` in the project, that the token used is still valid
+  holds the permission in the project, that the token used is still valid
   and in scope, and that the host is still in the project and neither
   archived nor rejected.
 - **Retry** starts a new task (`retry_of`), as the caller. It repeats
   `failed` and `offline` hosts; name `unknown` or `cancelled` to repeat
-  those. A command that had environment values cannot be retried, since
-  the values are gone: send it again.
-- **What is stored.** The command, its arguments and the working
-  directory, sealed with the [KEK](configuration.md#the-ca-key-encryption-key).
+  those, and `codes` to narrow it to, say, `busy`. A command that had
+  environment values cannot be retried, since the values are gone: send
+  it again.
+- **What is stored.** The request, such as the command, its arguments and
+  the working directory, sealed with the [KEK](configuration.md#the-ca-key-encryption-key).
   Values of `env` are sealed too, never returned (only their names are,
-  as `env_names`), and deleted when the task ends. Without a KEK a bulk
-  command is refused with 503. **Output is stored as the host sent it,
+  as `env_names`), and deleted when the task ends. Without a KEK a
+  bulk call is refused with 503. **Output is stored as the host sent it,
   not masked and not sealed**, up to 16 KiB per stream; do not print
   secrets.
 - **Kept forever** by default. *Admin → Settings*,
   `bulk_tasks.retention_days`, deletes finished tasks and their output
   that many days after they ended (0 = never); the sweep runs hourly.
-- **Activity rows**: `command.exec.bulk` when a command is started,
+- **Activity rows**: that of the bulk call (`command.exec.bulk`,
+  `agent.upgrade.bulk`) with the `task_id`,
   `bulk_task.end` once when a task ended, `bulk_task.cancel` and
   `bulk_task.retry`. None has output, environment names or values.
-- AI agents have no tool for bulk tasks or bulk commands
+- AI agents have no tool for bulk tasks, or for what they do
   ([MCP](mcp.md)).
 
 ### Upgrade agents
@@ -265,7 +273,11 @@ curl -H "$H" "$API/agent_upgrades/$BATCH_ID"     # progress
 upgrade summary (`GET .../agent_upgrades/summary`) lists; the 500-agent
 limit applies to that list too (more is a 400). `target_version` and
 `channel` (default `stable`) pick the build; `max_concurrency` can lower
-the default of 4 upgrades at a time. Agents only upgrade to a strictly
+the default of 4 upgrades at a time. The batch is a
+[bulk task](#bulk-tasks) with the same id: it survives a restart of the
+server. An agent whose link breaks before it reports the end shows
+`in_progress`, because it may still finish. An agent already in an
+unfinished batch is `skipped_busy`. Agents only upgrade to a strictly
 newer version ([agent link](agent-link.md#reboot-persistence-and-self-upgrade)).
 
 ### Install a plugin

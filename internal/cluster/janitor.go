@@ -5,27 +5,19 @@ import (
 	"time"
 )
 
-// BatchCloser closes the bulk upgrade batches a dead replica was
-// running (api.FleetUpgradesHandler in production).
-type BatchCloser interface {
-	CloseOrphanedBatches(ctx context.Context, liveSince time.Time) (int, error)
-}
-
 // Janitor is leader-only cleanup after replicas that died without
 // leaving cleanly: their agent presence rows, open terminal recordings
-// and session audit rows, orphaned upgrade batches, and finally their
-// heartbeat rows. Register it with the elector.
-func (n *Node) Janitor(batches BatchCloser) func(ctx context.Context) {
-	return func(ctx context.Context) {
-		t := time.NewTicker(n.cfg.Liveness)
-		defer t.Stop()
-		for {
-			n.sweep(ctx, batches)
-			select {
-			case <-ctx.Done():
-				return
-			case <-t.C:
-			}
+// and session audit rows, and finally their heartbeat rows. Register it
+// with the elector.
+func (n *Node) Janitor(ctx context.Context) {
+	t := time.NewTicker(n.cfg.Liveness)
+	defer t.Stop()
+	for {
+		n.sweep(ctx)
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
 		}
 	}
 }
@@ -34,7 +26,7 @@ func (n *Node) Janitor(batches BatchCloser) func(ctx context.Context) {
 // (for the operator to see) once its other rows were cleaned up.
 const deadRowRetention = time.Hour
 
-func (n *Node) sweep(ctx context.Context, batches BatchCloser) {
+func (n *Node) sweep(ctx context.Context) {
 	live := n.LiveSince()
 	now := time.Now().UTC()
 	log := func(what string, k int64, err error) {
@@ -51,10 +43,6 @@ func (n *Node) sweep(ctx context.Context, batches BatchCloser) {
 	log("closed recordings of dead replicas", k, err)
 	k, err = n.db.Sessions().StampDeadReplicaRowsClosed(ctx, live)
 	log("closed session audit rows of dead replicas", k, err)
-	if batches != nil {
-		c, err := batches.CloseOrphanedBatches(ctx, live)
-		log("closed upgrade batches of dead replicas", int64(c), err)
-	}
 	if err := n.db.WSTickets().DeleteExpired(ctx, now); err != nil && ctx.Err() == nil {
 		n.logger.Warn("cluster: janitor ws tickets", "error", err.Error())
 	}

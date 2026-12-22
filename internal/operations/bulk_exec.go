@@ -39,9 +39,16 @@ type BulkExecRequest struct {
 	Cwd       string            `json:"cwd,omitempty"`
 	Env       map[string]string `json:"env,omitempty"`
 	TimeoutMs uint32            `json:"timeout_ms,omitempty"`
-	// Async returns as soon as the task is stored (BulkResult.Task).
+	BulkTaskOptions
+}
+
+// BulkTaskOptions are what every bulk call that is stored as a task
+// takes besides its own request.
+type BulkTaskOptions struct {
+	// Async returns as soon as the task is stored, with the task in
+	// place of the replies.
 	Async bool `json:"-"`
-	// RetryOf is the task this call repeats (retry_bulk_task).
+	// RetryOf is the task this call repeats (bulk_task_retry).
 	RetryOf string `json:"-"`
 }
 
@@ -77,12 +84,12 @@ type execAnswer struct {
 func execBulkKind(links *core.AgentLinkService) bulkKind {
 	return bulkKind{
 		action: authz.HostsExec, category: storage.CategoryCommand,
-		prepare: func(request, secrets string) (*bulkWork, error) {
+		prepare: func(_ context.Context, task *storage.BulkTask, secrets string) (*bulkWork, error) {
 			var (
 				t   execTask
 				env map[string]string
 			)
-			if err := json.Unmarshal([]byte(request), &t); err != nil {
+			if err := json.Unmarshal([]byte(task.Request), &t); err != nil {
 				return nil, errors.New("bad command request")
 			}
 			if secrets != "" {
@@ -92,7 +99,7 @@ func execBulkKind(links *core.AgentLinkService) bulkKind {
 			}
 			return &bulkWork{
 				timeout: time.Duration(t.TimeoutMs)*time.Millisecond + execReplyGrace,
-				run: func(ctx context.Context, h *storage.Host) bulkOutcome {
+				run: func(ctx context.Context, h *storage.Host, _ func(string)) bulkOutcome {
 					resp, err := core.CallAgentRPC(ctx, links, h.AgentID, &v2pb.RpcRequest{
 						Payload: &v2pb.RpcRequest_Exec{Exec: &v2pb.ExecRequest{
 							Command: t.Command, Args: t.Args, Cwd: t.Cwd, Env: env, TimeoutMs: t.TimeoutMs,
@@ -168,9 +175,6 @@ func (s *Service) bulkExec(ctx context.Context, c *Call, req *BulkExecRequest) (
 	c.setMeta("cwd", req.Cwd)
 	c.setMeta("agents", len(req.Agents))
 	c.setMeta("timeout_ms", timeout)
-	if req.RetryOf != "" {
-		c.setMeta("retry_of", req.RetryOf)
-	}
 	if s.links == nil {
 		return nil, Errorf(KindUnsupported, "agent links not configured")
 	}
@@ -178,7 +182,6 @@ func (s *Service) bulkExec(ctx context.Context, c *Call, req *BulkExecRequest) (
 	if err != nil {
 		return nil, err
 	}
-	c.setMeta("task_id", t.ID)
 	if req.Async {
 		v := s.bulkTaskView(ctx, t, map[string]string{})
 		s.bulk.start(ctx, t.ID, nil)
@@ -218,12 +221,24 @@ func (s *Service) createBulkExec(ctx context.Context, c *Call, req *BulkExecRequ
 		Title:   TruncateForAudit(strings.Join(append([]string{req.Command}, req.Args...), " "), 256),
 		Request: string(request),
 		RetryOf: req.RetryOf,
-	}, string(secrets))
+	}, string(secrets), taskHosts(c.Hosts))
 }
 
-// createBulkTask stores t for the hosts of an authorized bulk request,
-// each once, in request order.
-func (s *Service) createBulkTask(ctx context.Context, c *Call, req *BulkRequest, t *storage.BulkTask, secrets string) (*storage.BulkTask, error) {
+// taskHosts is hosts as a task stores them, each once, in order.
+func taskHosts(hosts []*storage.Host) []*storage.BulkTaskHost {
+	var out []*storage.BulkTaskHost
+	seen := map[string]bool{}
+	for _, h := range hosts {
+		if !seen[h.AgentID] {
+			seen[h.AgentID] = true
+			out = append(out, &storage.BulkTaskHost{HostID: h.ID, AgentID: h.AgentID, Hostname: h.Hostname})
+		}
+	}
+	return out
+}
+
+// createBulkTask stores t for hosts, as an authorized bulk request asks.
+func (s *Service) createBulkTask(ctx context.Context, c *Call, req *BulkRequest, t *storage.BulkTask, secrets string, hosts []*storage.BulkTaskHost) (*storage.BulkTask, error) {
 	t.ID, t.ProjectID, t.Selector = uuid.NewString(), c.Resource.ProjectID, req.Selector
 	t.CreatedBy, t.CreatedAt = c.Caller.UserID, time.Now().UnixMilli()
 	if c.Caller.Token {
@@ -233,13 +248,8 @@ func (s *Service) createBulkTask(ctx context.Context, c *Call, req *BulkRequest,
 	if t.MaxConcurrency <= 0 {
 		t.MaxConcurrency = defaultBulkConcurrency
 	}
-	var hosts []*storage.BulkTaskHost
-	seen := map[string]bool{}
-	for _, h := range c.Hosts {
-		if !seen[h.AgentID] {
-			seen[h.AgentID] = true
-			hosts = append(hosts, &storage.BulkTaskHost{HostID: h.ID, AgentID: h.AgentID, Hostname: h.Hostname})
-		}
+	if t.RetryOf != "" {
+		c.setMeta("retry_of", t.RetryOf)
 	}
 	err := s.bulk.create(ctx, t, secrets, hosts)
 	switch {
@@ -250,7 +260,14 @@ func (s *Service) createBulkTask(ctx context.Context, c *Call, req *BulkRequest,
 	case err != nil:
 		return nil, &Error{Kind: KindInternal, Msg: "store bulk task", Err: err}
 	}
-	t.Counts = map[string]int{storage.BulkQueued: len(hosts)}
+	c.setMeta("task_id", t.ID)
+	t.Counts, t.Codes = map[string]int{}, map[string]int{}
+	for _, h := range hosts {
+		t.Counts[h.State]++
+		if h.Code != "" {
+			t.Codes[h.Code]++
+		}
+	}
 	return t, nil
 }
 

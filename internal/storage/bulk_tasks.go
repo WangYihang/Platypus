@@ -35,6 +35,10 @@ var BulkStates = []string{BulkQueued, BulkRunning, BulkSucceeded, BulkFailed, Bu
 // matches the partial index idx_bulk_task_hosts_active.
 const activeBulkStates = `'queued', 'running'`
 
+// BulkCodeBusy is the code of a host whose agent had unfinished work in
+// another task of an exclusive kind.
+const BulkCodeBusy = "busy"
+
 var (
 	// ErrBulkTaskSealed: a stored request cannot be opened with the
 	// server's key-encryption key.
@@ -48,16 +52,22 @@ var (
 type BulkTask struct {
 	ID        string
 	ProjectID string
-	// Kind names the operation ("exec").
+	// Kind names the operation, such as "exec".
 	Kind string
 	// Title is one line saying what the task does. Sealed at rest, as
 	// Request is; "" when it cannot be opened.
 	Title string
 	// Request is the operation's request as JSON, without its secrets.
 	// Only Get fills it.
-	Request        string
+	Request string
+	// BuildKey is the object holding the plugin build the task installs.
+	BuildKey       string
 	Selector       string
 	MaxConcurrency int
+	// Exclusive, when set, is why a host with unfinished work in another
+	// task of this kind may not run (that task's id is added): Create
+	// stores such a host as failed, code BulkCodeBusy. Not stored.
+	Exclusive string
 	// RetryOf is the task this one repeats for some of its hosts.
 	RetryOf   string
 	CreatedBy string
@@ -67,9 +77,10 @@ type BulkTask struct {
 	CancelledAt int64
 	CancelledBy string
 	FinishedAt  int64
-	// Counts is the number of hosts in each state (absent: none). Get
-	// and List fill it.
+	// Counts is the number of hosts in each state, Codes that of each
+	// code (absent: none). Get and List fill them.
 	Counts map[string]int
+	Codes  map[string]int
 }
 
 // Hosts is the number of hosts of the task.
@@ -93,7 +104,8 @@ type BulkTaskHost struct {
 	// for people.
 	Code  string
 	Error string
-	// Result is the operation's answer as JSON. HostsPage leaves it out.
+	// Result is the operation's answer as JSON, or how far it got while
+	// the host is running. HostsPage reads it only when asked to.
 	Result string
 	// Runner is the server process that claimed the host.
 	Runner     string
@@ -108,14 +120,13 @@ type BulkTasksRepo struct{ db *sql.DB }
 // BulkTasks returns the bulk task repository.
 func (db *DB) BulkTasks() *BulkTasksRepo { return &BulkTasksRepo{db: db.DB} }
 
-// Create stores t with its hosts, all queued, in the order given.
-// secrets is what the task needs and must never show again; it is
-// dropped when the task ends. A retry is refused with
-// ErrBulkTaskRetrying while another retry of the same task runs.
+// Create stores t with its hosts in the order given: queued, or as State
+// says for a host that will not run. It sets t.FinishedAt when no host is
+// left to run, and what it stored of each host. secrets is what the task
+// needs and must never show again; it is dropped when the task ends. A
+// retry is refused with ErrBulkTaskRetrying while another retry of the
+// same task runs.
 func (r *BulkTasksRepo) Create(ctx context.Context, t *BulkTask, secrets string, hosts []*BulkTaskHost) error {
-	if len(hosts) == 0 {
-		return errors.New("bulk_tasks: a task needs hosts")
-	}
 	sealed := [3]string{t.Title, t.Request, secrets}
 	for i, text := range sealed {
 		var err error
@@ -123,44 +134,110 @@ func (r *BulkTasksRepo) Create(ctx context.Context, t *BulkTask, secrets string,
 			return err
 		}
 	}
-	args := make([]any, 0, len(hosts)*6)
-	for i, h := range hosts {
-		args = append(args, t.ID, i, h.HostID, h.AgentID, plainText(h.Hostname), BulkQueued)
-	}
-	return r.inTx(ctx, "create", func(tx *sql.Tx) error {
-		if t.RetryOf != "" {
-			var busy int
-			if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM bulk_tasks
-				WHERE finished_at IS NULL AND retry_of = ?`, t.RetryOf).Scan(&busy); err != nil {
-				return err
-			}
-			if busy > 0 {
-				return ErrBulkTaskRetrying
-			}
+	finished := false
+	err := r.inTx(ctx, "create", func(tx *sql.Tx) error {
+		if err := checkOneRetry(ctx, tx, t.RetryOf); err != nil {
+			return err
+		}
+		if err := skipBusyHosts(ctx, tx, t, hosts); err != nil {
+			return err
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO bulk_tasks
-			(id, project_id, kind, title, request, secrets, selector, max_concurrency, retry_of, created_by, token_id, created_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			t.ID, t.ProjectID, t.Kind, sealed[0], sealed[1], sealed[2], plainText(t.Selector), t.MaxConcurrency,
+			(id, project_id, kind, title, request, secrets, build_key, selector, max_concurrency, retry_of, created_by, token_id, created_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			t.ID, t.ProjectID, t.Kind, sealed[0], sealed[1], sealed[2], t.BuildKey, plainText(t.Selector), t.MaxConcurrency,
 			t.RetryOf, t.CreatedBy, t.TokenID, t.CreatedAt); err != nil {
 			return err
 		}
-		//nolint:gosec // G202: only placeholders are repeated
-		_, err := tx.ExecContext(ctx, `INSERT INTO bulk_task_hosts (task_id, seq, host_id, agent_id, hostname, state)
-			VALUES `+strings.Repeat(`, (?, ?, ?, ?, ?, ?)`, len(hosts))[2:], args...)
+		if err := insertBulkHosts(ctx, tx, t, hosts); err != nil {
+			return err
+		}
+		var err error
+		finished, err = finishBulkTask(ctx, tx, t.ID, time.UnixMilli(t.CreatedAt))
 		return err
 	})
+	if finished && err == nil {
+		t.FinishedAt = t.CreatedAt
+	}
+	return err
 }
 
-const bulkTaskCols = `id, project_id, kind, title, selector, max_concurrency, retry_of, created_by, token_id,
+// checkOneRetry refuses a second retry of task id while one runs.
+func checkOneRetry(ctx context.Context, tx *sql.Tx, id string) error {
+	if id == "" {
+		return nil
+	}
+	var busy int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM bulk_tasks
+		WHERE finished_at IS NULL AND retry_of = ?`, id).Scan(&busy); err != nil {
+		return err
+	}
+	if busy > 0 {
+		return ErrBulkTaskRetrying
+	}
+	return nil
+}
+
+func insertBulkHosts(ctx context.Context, tx *sql.Tx, t *BulkTask, hosts []*BulkTaskHost) error {
+	if len(hosts) == 0 {
+		return nil
+	}
+	args := make([]any, 0, len(hosts)*9)
+	for i, h := range hosts {
+		var ended *int64
+		if h.State == "" {
+			h.State = BulkQueued
+		} else {
+			h.FinishedAt, ended = t.CreatedAt, &t.CreatedAt
+		}
+		args = append(args, t.ID, i, h.HostID, h.AgentID, plainText(h.Hostname), h.State, h.Code, plainText(h.Error), ended)
+	}
+	//nolint:gosec // G202: only placeholders are repeated
+	_, err := tx.ExecContext(ctx, `INSERT INTO bulk_task_hosts
+		(task_id, seq, host_id, agent_id, hostname, state, code, error, finished_at)
+		VALUES `+strings.Repeat(`, (?, ?, ?, ?, ?, ?, ?, ?, ?)`, len(hosts))[2:], args...)
+	return err
+}
+
+// skipBusyHosts fails the hosts whose agent has unfinished work in
+// another task of t's kind, if t is exclusive. Write transactions are serialised, so of two tasks created at
+// once the second sees the first.
+func skipBusyHosts(ctx context.Context, tx *sql.Tx, t *BulkTask, hosts []*BulkTaskHost) error {
+	if t.Exclusive == "" {
+		return nil
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT h.agent_id, h.task_id FROM bulk_task_hosts h
+		JOIN bulk_tasks t ON t.id = h.task_id
+		WHERE h.state IN (`+activeBulkStates+`) AND t.kind = ?`, t.Kind)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rows.Close() }()
+	busy := map[string]string{}
+	for rows.Next() {
+		var agent, task string
+		if err := rows.Scan(&agent, &task); err != nil {
+			return err
+		}
+		busy[agent] = task
+	}
+	for _, h := range hosts {
+		if task := busy[h.AgentID]; task != "" && h.State == "" {
+			h.State, h.Code, h.Error = BulkFailed, BulkCodeBusy, t.Exclusive+" "+task
+		}
+	}
+	return rows.Err()
+}
+
+const bulkTaskCols = `id, project_id, kind, title, build_key, selector, max_concurrency, retry_of, created_by, token_id,
 	created_at, COALESCE(cancelled_at, 0), cancelled_by, COALESCE(finished_at, 0)`
 
 // scanBulkTask reads bulkTaskCols, then extra.
 func scanBulkTask(s rowScanner, extra ...any) (*BulkTask, error) {
-	t := &BulkTask{Counts: map[string]int{}}
+	t := &BulkTask{Counts: map[string]int{}, Codes: map[string]int{}}
 	var title string
 	if err := s.Scan(append([]any{
-		&t.ID, &t.ProjectID, &t.Kind, &title, &t.Selector, &t.MaxConcurrency, &t.RetryOf,
+		&t.ID, &t.ProjectID, &t.Kind, &title, &t.BuildKey, &t.Selector, &t.MaxConcurrency, &t.RetryOf,
 		&t.CreatedBy, &t.TokenID, &t.CreatedAt, &t.CancelledAt, &t.CancelledBy, &t.FinishedAt,
 	}, extra...)...); err != nil {
 		return nil, err
@@ -254,21 +331,24 @@ func (r *BulkTasksRepo) count(ctx context.Context, tasks []*BulkTask) error {
 	}
 	in, args := inList(ids)
 	//nolint:gosec // G202: only placeholders are repeated
-	rows, err := r.db.QueryContext(ctx, `SELECT task_id, state, COUNT(*) FROM bulk_task_hosts
-		WHERE task_id IN (`+in+`) GROUP BY task_id, state`, args...)
+	rows, err := r.db.QueryContext(ctx, `SELECT task_id, state, code, COUNT(*) FROM bulk_task_hosts
+		WHERE task_id IN (`+in+`) GROUP BY task_id, state, code`, args...)
 	if err != nil {
 		return fmt.Errorf("bulk_tasks: count: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var (
-			id, state string
-			n         int
+			id, state, code string
+			n               int
 		)
-		if err := rows.Scan(&id, &state, &n); err != nil {
+		if err := rows.Scan(&id, &state, &code, &n); err != nil {
 			return err
 		}
-		byID[id].Counts[state] = n
+		byID[id].Counts[state] += n
+		if code != "" {
+			byID[id].Codes[code] += n
+		}
 	}
 	return rows.Err()
 }
@@ -299,18 +379,33 @@ func scanBulkHostResult(s rowScanner) (*BulkTaskHost, error) {
 	return h, err
 }
 
-// HostsPage returns one page of a task's hosts in request order,
-// without their results, and the next cursor. states, when given,
-// limits it to hosts in those states.
-func (r *BulkTasksRepo) HostsPage(ctx context.Context, taskID string, states []string, p PageOpts) ([]*BulkTaskHost, string, error) {
-	q, args := `SELECT `+bulkHostCols+` FROM bulk_task_hosts WHERE task_id = ?`, []any{taskID}
-	if len(states) > 0 {
-		in, vals := inList(states)
-		q += ` AND state IN (` + in + `)`
-		args = append(args, vals...)
+// BulkHostFilter selects hosts of a bulk task; what is empty selects all.
+type BulkHostFilter struct {
+	States []string
+	Codes  []string
+	// Results reads the hosts' results too, which for a command are its
+	// output.
+	Results bool
+	PageOpts
+}
+
+// HostsPage returns one page of f's hosts of a task in request order and
+// the next cursor.
+func (r *BulkTasksRepo) HostsPage(ctx context.Context, taskID string, f BulkHostFilter) ([]*BulkTaskHost, string, error) {
+	cols, scan := bulkHostCols, scanBulkHostRow
+	if f.Results {
+		cols, scan = bulkHostCols+`, result`, scanBulkHostResult
 	}
-	if p.Cursor != "" {
-		key, err := decodeCursor(p.Cursor, 1)
+	q, args := `SELECT `+cols+` FROM bulk_task_hosts WHERE task_id = ?`, []any{taskID}
+	for col, vals := range map[string][]string{"state": f.States, "code": f.Codes} {
+		if len(vals) > 0 {
+			in, a := inList(vals)
+			q += ` AND ` + col + ` IN (` + in + `)`
+			args = append(args, a...)
+		}
+	}
+	if f.Cursor != "" {
+		key, err := decodeCursor(f.Cursor, 1)
 		if err != nil {
 			return nil, "", err
 		}
@@ -321,7 +416,7 @@ func (r *BulkTasksRepo) HostsPage(ctx context.Context, taskID string, states []s
 		q += ` AND seq > ?`
 		args = append(args, seq)
 	}
-	hosts, next, err := queryPage(ctx, r.db, q+` ORDER BY seq`, args, p.Size(), scanBulkHostRow,
+	hosts, next, err := queryPage(ctx, r.db, q+` ORDER BY seq`, args, f.Size(), scan,
 		func(h *BulkTaskHost) []string { return []string{intKey(int64(h.Seq))} })
 	if err != nil {
 		return nil, "", fmt.Errorf("bulk_task_hosts: list: %w", err)
@@ -441,6 +536,25 @@ func (r *BulkTasksRepo) Claim(ctx context.Context, taskID, runner string, agents
 		return nil, err
 	}
 	return out, nil
+}
+
+// SaveProgress stores how far a running host h.Runner claimed got, as its
+// Result. A host that is no longer running stays as it is.
+func (r *BulkTasksRepo) SaveProgress(ctx context.Context, h *BulkTaskHost, result string) error {
+	if _, err := r.db.ExecContext(ctx, `UPDATE bulk_task_hosts SET result = ?
+		WHERE task_id = ? AND seq = ? AND runner = ? AND state = 'running'`, result, h.TaskID, h.Seq, h.Runner); err != nil {
+		return fmt.Errorf("bulk_task_hosts: progress: %w", err)
+	}
+	return nil
+}
+
+// UsesBuild reports whether a task needs the plugin build stored as key.
+func (r *BulkTasksRepo) UsesBuild(ctx context.Context, key string) (bool, error) {
+	var n int
+	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM bulk_tasks WHERE build_key = ?`, key).Scan(&n); err != nil {
+		return false, fmt.Errorf("bulk_tasks: build in use: %w", err)
+	}
+	return n > 0, nil
 }
 
 // Settle stores what became of a host h.Runner claimed: State, Code,

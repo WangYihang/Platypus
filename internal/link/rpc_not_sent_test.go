@@ -3,6 +3,7 @@ package link
 import (
 	"context"
 	"errors"
+	"io"
 	"strings"
 	"testing"
 
@@ -46,3 +47,27 @@ func TestCallRPC_NotSent(t *testing.T) {
 		t.Errorf("closed session: %v, want NotSentError", err)
 	}
 }
+
+// So does opening a stream whose header carries the request.
+func TestOpen_NotSent(t *testing.T) {
+	var notSent *NotSentError
+	client, _ := pairedSessions(t)
+	if _, err := client.Open(v2pb.StreamType_STREAM_TYPE_AGENT_UPGRADE, make([]byte, FrameMaxBytes+1), ""); !errors.As(err, &notSent) || !errors.Is(err, ErrFrameTooLarge) {
+		t.Errorf("oversized header: %v, want NotSentError", err)
+	}
+	_ = client.Close()
+	if _, err := client.Open(v2pb.StreamType_STREAM_TYPE_AGENT_UPGRADE, nil, ""); !errors.As(err, &notSent) {
+		t.Errorf("closed session: %v, want NotSentError", err)
+	}
+	broken := NewRemoteSession(func(context.Context) (io.ReadWriteCloser, error) { return brokenStream{}, nil }, "")
+	if _, err := broken.Open(v2pb.StreamType_STREAM_TYPE_AGENT_UPGRADE, nil, ""); err == nil || errors.As(err, &notSent) {
+		t.Errorf("header write failed: %v, want an error that is not NotSentError", err)
+	}
+}
+
+// brokenStream fails every write, as a session does that shuts down with
+// data on its way.
+type brokenStream struct{ io.ReadWriteCloser }
+
+func (brokenStream) Write([]byte) (int, error) { return 0, io.ErrClosedPipe }
+func (brokenStream) Close() error              { return nil }

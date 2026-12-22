@@ -221,14 +221,6 @@ func (r *PresenceRepo) LiveRemote(ctx context.Context, liveSince time.Time, exce
 	return out, rows.Err()
 }
 
-// DeadOwned lists the unfinished batches whose owner replica has no
-// heartbeat after liveSince.
-func (r *UpgradeBatchesRepo) DeadOwned(ctx context.Context, liveSince time.Time) ([]UpgradeBatch, error) {
-	return r.list(ctx, `WHERE status <> ? AND owner_replica <> ''
-		AND owner_replica NOT IN (SELECT id FROM server_replicas WHERE heartbeat_at > ?)`,
-		UpgradeBatchDone, liveSince.UTC())
-}
-
 // Lease is one cluster_leases row.
 type Lease struct {
 	Name       string
@@ -383,51 +375,32 @@ func (r *WSTicketsRepo) DeleteExpired(ctx context.Context, now time.Time) error 
 	return err
 }
 
-// Upgrade batch statuses.
-const (
-	UpgradeBatchQueued  = "queued"
-	UpgradeBatchRunning = "running"
-	UpgradeBatchDone    = "done"
-)
-
-// UpgradeBatch is one agent_upgrade_batches row; State is the batch's
-// API JSON.
+// UpgradeBatch is one agent_upgrade_batches row: an agent upgrade batch
+// of a replica from before bulk tasks (#533), which mirrored its batches
+// there. State is the batch's API JSON.
+//
+// Nothing writes these rows any more. They are read for one release, so
+// that a rolling upgrade finds the batches still running on old replicas.
+// The release after it drops the table and everything that uses this
+// type (#533 step 6).
 type UpgradeBatch struct {
-	ID           string
-	ProjectID    string
-	OwnerReplica string
-	Status       string
-	State        string
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	ProjectID string
+	State     string
+	UpdatedAt time.Time
+	// Running: the process that started the batch still runs it.
+	Running bool
 }
 
-// UpgradeBatchesRepo reads and writes agent_upgrade_batches.
+// UpgradeBatchesRepo reads agent_upgrade_batches.
 type UpgradeBatchesRepo struct{ db *sql.DB }
 
-// UpgradeBatches returns the bulk upgrade batch repository.
+// UpgradeBatches returns the repository of old agent upgrade batches.
 func (db *DB) UpgradeBatches() *UpgradeBatchesRepo { return &UpgradeBatchesRepo{db: db.DB} }
 
-// Create inserts a batch.
-func (r *UpgradeBatchesRepo) Create(ctx context.Context, b UpgradeBatch) error {
-	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO agent_upgrade_batches (id, project_id, owner_replica, status, state, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		b.ID, b.ProjectID, b.OwnerReplica, b.Status, b.State, b.CreatedAt.UTC(), b.UpdatedAt.UTC())
-	return err
-}
-
-// Update replaces a batch's status and state.
-func (r *UpgradeBatchesRepo) Update(ctx context.Context, id, status, state string, at time.Time) error {
-	_, err := r.db.ExecContext(ctx, `
-		UPDATE agent_upgrade_batches SET status = ?, state = ?, updated_at = ? WHERE id = ?`,
-		status, state, at.UTC(), id)
-	return err
-}
-
-// Get returns one batch, or ErrNotFound.
-func (r *UpgradeBatchesRepo) Get(ctx context.Context, id string) (*UpgradeBatch, error) {
-	rows, err := r.list(ctx, `WHERE id = ?`, id)
+// Get returns one batch, or ErrNotFound. liveSince is the oldest
+// heartbeat of a live replica.
+func (r *UpgradeBatchesRepo) Get(ctx context.Context, id string, liveSince time.Time) (*UpgradeBatch, error) {
+	rows, err := r.list(ctx, liveSince, `WHERE id = ?`, id)
 	if err != nil {
 		return nil, err
 	}
@@ -437,22 +410,21 @@ func (r *UpgradeBatchesRepo) Get(ctx context.Context, id string) (*UpgradeBatch,
 	return &rows[0], nil
 }
 
-// Unfinished lists queued and running batches, oldest first.
-func (r *UpgradeBatchesRepo) Unfinished(ctx context.Context) ([]UpgradeBatch, error) {
-	return r.list(ctx, `WHERE status <> ? ORDER BY created_at`, UpgradeBatchDone)
+// Unfinished lists the batches that did not end, those whose process is
+// gone included.
+func (r *UpgradeBatchesRepo) Unfinished(ctx context.Context, liveSince time.Time) ([]UpgradeBatch, error) {
+	return r.list(ctx, liveSince, `WHERE status <> 'done'`)
 }
 
-// DeleteFinishedBefore drops finished batches last updated before t.
-func (r *UpgradeBatchesRepo) DeleteFinishedBefore(ctx context.Context, t time.Time) error {
-	_, err := r.db.ExecContext(ctx, `
-		DELETE FROM agent_upgrade_batches WHERE status = ? AND updated_at < ?`, UpgradeBatchDone, t.UTC())
-	return err
-}
-
-func (r *UpgradeBatchesRepo) list(ctx context.Context, where string, args ...any) ([]UpgradeBatch, error) {
-	// where is a literal clause from this file; values are bound via args.
-	q := `SELECT id, project_id, owner_replica, status, state, created_at, updated_at FROM agent_upgrade_batches ` + where //nolint:gosec // G202: literal clause
-	rows, err := r.db.QueryContext(ctx, q, args...)
+func (r *UpgradeBatchesRepo) list(ctx context.Context, liveSince time.Time, where string, args ...any) ([]UpgradeBatch, error) {
+	// A replica restarted under the same id is another process: it
+	// started after the batch.
+	//nolint:gosec // G202: where is a literal clause from this file
+	q := `SELECT project_id, state, updated_at, CASE WHEN status <> 'done' AND EXISTS (
+			SELECT 1 FROM server_replicas s WHERE s.id = owner_replica AND s.heartbeat_at > ? AND s.started_at <= b.created_at
+		) THEN 1 ELSE 0 END
+		FROM agent_upgrade_batches b ` + where
+	rows, err := r.db.QueryContext(ctx, q, append([]any{liveSince.UTC()}, args...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -460,7 +432,7 @@ func (r *UpgradeBatchesRepo) list(ctx context.Context, where string, args ...any
 	var out []UpgradeBatch
 	for rows.Next() {
 		var b UpgradeBatch
-		if err := rows.Scan(&b.ID, &b.ProjectID, &b.OwnerReplica, &b.Status, &b.State, &b.CreatedAt, &b.UpdatedAt); err != nil {
+		if err := rows.Scan(&b.ProjectID, &b.State, &b.UpdatedAt, &b.Running); err != nil {
 			return nil, err
 		}
 		out = append(out, b)

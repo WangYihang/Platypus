@@ -167,16 +167,41 @@ func TestDeadReplicaCleanup(t *testing.T) {
 	if err != nil || n != 1 {
 		t.Fatalf("marked %d, %v (want only the dead replica's)", n, err)
 	}
-	b := db.UpgradeBatches()
-	must(t, b.Create(ctx, UpgradeBatch{ID: "b1", ProjectID: pid, OwnerReplica: "dead", Status: UpgradeBatchRunning, State: "{}", CreatedAt: now, UpdatedAt: now}))
-	must(t, b.Create(ctx, UpgradeBatch{ID: "b2", ProjectID: pid, OwnerReplica: "live", Status: UpgradeBatchRunning, State: "{}", CreatedAt: now, UpdatedAt: now}))
-	dead, err := b.DeadOwned(ctx, now.Add(-time.Minute))
-	if err != nil || len(dead) != 1 || dead[0].ID != "b1" {
-		t.Fatalf("dead-owned = %+v, %v", dead, err)
+}
+
+// The batches of replicas from before bulk tasks are still found, and
+// count as running only while the process that started them does.
+func TestOldUpgradeBatches(t *testing.T) {
+	db := openTestDB(t, ":memory:")
+	ctx := context.Background()
+	now := time.Now().UTC()
+	pid := seedProjectForCluster(t, db)
+	for id, r := range map[string]Replica{
+		"live":      {StartedAt: now.Add(-time.Hour), HeartbeatAt: now},
+		"dead":      {StartedAt: now.Add(-2 * time.Hour), HeartbeatAt: now.Add(-time.Hour)},
+		"restarted": {StartedAt: now, HeartbeatAt: now},
+	} {
+		r.ID, r.BootID = id, "1"
+		must(t, db.Replicas().Heartbeat(ctx, r))
 	}
-	must(t, b.Update(ctx, "b1", UpgradeBatchDone, `{"done":true}`, now))
-	got, err := b.Get(ctx, "b1")
-	if err != nil || got.Status != UpgradeBatchDone || got.State != `{"done":true}` {
-		t.Fatalf("get = %+v, %v", got, err)
+	at := now.Add(-time.Minute)
+	for _, b := range [][3]string{{"b-live", "live", "running"}, {"b-dead", "dead", "running"}, {"b-restarted", "restarted", "queued"}, {"b-done", "live", "done"}} {
+		_, err := db.ExecContext(ctx, `INSERT INTO agent_upgrade_batches (id, project_id, owner_replica, status, state, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?)`, b[0], pid, b[1], b[2], b[0], at, at)
+		must(t, err)
+	}
+	since := now.Add(-time.Second)
+	for id, running := range map[string]bool{"b-live": true, "b-dead": false, "b-restarted": false, "b-done": false} {
+		b, err := db.UpgradeBatches().Get(ctx, id, since)
+		if err != nil || b.State != id || b.ProjectID != pid || b.Running != running {
+			t.Errorf("%s = %+v, %v; want running %v", id, b, err, running)
+		}
+	}
+	if _, err := db.UpgradeBatches().Get(ctx, "nope", since); !errors.Is(err, ErrNotFound) {
+		t.Errorf("unknown batch: %v", err)
+	}
+	open, err := db.UpgradeBatches().Unfinished(ctx, since)
+	if err != nil || len(open) != 3 {
+		t.Errorf("unfinished = %+v, %v", open, err)
 	}
 }

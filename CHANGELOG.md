@@ -430,6 +430,20 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `/var/log/auth.log-*`, `/var/log/secure`, `/var/log/secure.*` and
   `/var/log/secure-*`; `exec` of `/usr/bin/journalctl` and
   `/bin/journalctl` only. (#445)
+- (fleet) Agent upgrade batches are stored as bulk tasks (#533; no UI
+  yet). `POST /api/v1/projects/:pid/agent_upgrades` and
+  `GET .../agent_upgrades/:batch_id` answer as before; the batch id is
+  the id of a bulk task of kind `agent_upgrade`, which can be listed,
+  cancelled and retried like a bulk command, by anyone with
+  `hosts:upgrade`. A batch now survives a restart of the server and the
+  loss of a replica: agents not started carry on, and one whose upgrade
+  was cut off reads `unknown` (`error` or `in_progress` in the upgrade
+  routes) and is not upgraded again unless retried. Batches are no longer
+  forgotten after an hour. An upgrade whose agent goes silent now really
+  ends after 5 minutes. **A batch without a KEK is refused with 503.**
+  Nothing writes `agent_upgrade_batches` any more; it is still read, for
+  one release, for batches of replicas not upgraded yet. Such a replica
+  does not see the batches of a new one: start none during the rollout.
 - (fleet) Bulk commands are stored as bulk tasks (#533; no UI yet).
   `POST /api/v1/projects/:pid/agents/bulk/exec` answers as before, and
   each command, its hosts and their output (16 KiB per stream, **stored

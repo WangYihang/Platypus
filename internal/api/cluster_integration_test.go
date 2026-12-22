@@ -143,7 +143,7 @@ func (c *itCluster) start(id string) *itReplica {
 		<-ctx.Done()
 		c.leaders.Store(id, false)
 	})
-	el.Add("janitor", r.node.Janitor(nil))
+	el.Add("janitor", r.node.Janitor)
 	if r.runner != nil {
 		el.Add("resumable-runner", r.runner.Run)
 	}

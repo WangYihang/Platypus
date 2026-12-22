@@ -35,11 +35,10 @@ type Deps struct {
 	// HostJobs cancels an archived host's background jobs. Nil skips
 	// that step of archive_host.
 	HostJobs HostJobCanceller
-	// Upgrades runs agent upgrades and keeps the batches. Nil builds
-	// one (without shared batches) for this Service.
-	Upgrades *AgentUpgrades
-	// BulkTasks runs stored bulk tasks. Nil builds one for this Service:
-	// its tasks run, but nothing resumes them after a restart.
+	// BulkTasks runs stored bulk tasks and agent upgrades. Every Service
+	// of a server that creates tasks must share one. Nil builds one for
+	// this Service: its tasks run, but nothing resumes them after a
+	// restart.
 	BulkTasks *BulkTasks
 	// Marketplace is the plugin index cache. Nil disables the
 	// marketplace operations.
@@ -365,19 +364,17 @@ type Service struct {
 func New(d Deps) *Service {
 	s := &Service{
 		db: d.DB, links: d.Links, authz: authz.New(d.DB), limiter: d.Limiter,
-		cancels: d.Cancels, jobs: d.HostJobs, upg: d.Upgrades, bulk: d.BulkTasks, market: d.Marketplace,
+		cancels: d.Cancels, jobs: d.HostJobs, bulk: d.BulkTasks, market: d.Marketplace,
 		resumable: d.Resumable, logs: d.Logs, hooks: d.Hooks,
 		recordings: d.Recordings, presignTTL: d.PresignTTL,
 		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle,
 		enrollment: d.Enrollment, pki: d.PKI, agentHostAllowed: d.AgentHostAllowed,
 		settings: d.Settings, agentLinks: d.AgentLinks, now: time.Now,
 	}
-	if s.upg == nil {
-		s.upg = NewAgentUpgrades(d.DB, d.Links)
-	}
 	if s.bulk == nil {
 		s.bulk = NewBulkTasks(d.DB, d.Links)
 	}
+	s.upg = s.bulk.Upgrades
 	s.chain = s.defaultChain()
 	s.registerProjects()
 	s.registerHosts()

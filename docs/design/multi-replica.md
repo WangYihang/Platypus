@@ -56,7 +56,7 @@ and `sessions`.
 | `agent_link_presence` | One per connected agent: the replica holding the link, the link session id and `connected_at`. Written when an agent registers and removed when it disconnects. |
 | `cluster_leases` | Named leases: holder (`replica-id/boot-id`), epoch and expiry. |
 | `ws_tickets` | WebSocket tickets (SHA-256 of the ticket), so a ticket minted on one replica opens a socket on another. |
-| `agent_upgrade_batches` | Fleet upgrade batches mirrored from the replica running them. |
+| `agent_upgrade_batches` | Agent upgrade batches of replicas from before [bulk tasks](#bulk-tasks-533). Read only; dropped one release later. |
 
 `core.AgentLinkService` is still the in-memory registry of the links
 this replica holds. With `--cluster` it also asks the node:
@@ -210,19 +210,10 @@ on another replica is written to the database. The `resumable.wake` or
 `resumable.cancel` event then makes the leader act at once instead of
 on its next tick.
 
-Agent upgrade batches (#408) are the exception: they are not moved to
-the leader. A batch runs on the replica that accepted it, because
-re-running a half-finished binary swap on another replica is not safe.
-The batch is mirrored to `agent_upgrade_batches` (throttled to one write
-per second, plus a final write). `GET` works on any replica. The "agent
-is already being upgraded" check covers batches on every replica. When
-the owning replica dies, the janitor marks its unfinished items as
-failed ("server replica stopped during the upgrade").
-
 ## Bulk tasks (#533)
 
-A bulk command is stored in `bulk_tasks` with a row per host in
-`bulk_task_hosts` (migration 000071;
+A bulk command and an agent upgrade batch are stored in `bulk_tasks` with a row per host in
+`bulk_task_hosts` (migration 000072;
 [what users see](../hosts.md#bulk-tasks)). There is no leader for them:
 every replica runs hosts of any task (`operations.BulkTasks`), and the
 database decides who gets a host.
@@ -231,7 +222,7 @@ database decides who gets a host.
   transaction, up to the task's `max_concurrency` over all replicas,
   marking them `running` with its `replica-id/boot-id` and a deadline.
   Only after that commit does it send. No statement moves a host back to
-  `queued`, so a command reaches a host at most once per task.
+  `queued`, so a request reaches a host at most once per task.
 * **Who runs.** The replica that took the request claims first. Every
   2 s each replica also claims queued hosts whose agent is online; hosts
   still offline a minute after a replica found them left over are
@@ -241,8 +232,12 @@ database decides who gets a host.
   itself, or let the deadline pass (the time limit plus 40 s at most).
   An outcome stored later by a runner that was only slow replaces
   `unknown`.
+* **Agent upgrades.** An agent is in one unfinished upgrade batch at a
+  time: the transaction that stores a batch marks the agents queued or
+  running in another one `busy`. Their progress is stored on each new
+  phase and at most once a second, so any replica shows it.
 
-| The server stops | The host | Command runs |
+| The server stops | The host | The request arrives |
 |---|---|---|
 | before the claim commits | stays queued, runs later | once |
 | after the commit, before sending | `unknown` | never |
@@ -253,11 +248,17 @@ database decides who gets a host.
 * **Drain.** A draining replica claims nothing more, finishes the hosts
   it runs within the grace, and leaves the queued ones to the others. A
   synchronous caller on it keeps waiting for them. On a single server
-  that call ends with the grace, which cancels its queued hosts; those
-  of an `async` task run after the restart.
+  that call ends with the grace, which cancels the queued hosts of a
+  command; those of an upgrade or an `async` command run
+  after the restart.
 * **Events.** `bulk_task_updated` goes out at most once a second per
   task and replica.
-* **Rolling upgrades.** A replica without bulk tasks answers 404 for
+* **Rolling upgrades.** Batches still running on a replica from before
+  this keep running there; for one release the new replicas find them in
+  `agent_upgrade_batches` (`GET /agent_upgrades/{id}` and the busy check).
+  The old replica does not find batches started on a new one, and may
+  upgrade the same agent a second time.
+  A replica without bulk tasks answers 404 for
   `/bulk_tasks`, and ignores `async`: it runs the command as before and
   answers 200 with the results. A replica leaves tasks of a kind it does
   not know alone. Agents need no upgrade.
@@ -282,7 +283,6 @@ The janitor runs on the leader once every liveness period (10 s). It:
   resolving and reconnect elsewhere;
 * fails the recordings and closes the session audit rows of dead
   replicas;
-* closes upgrade batches orphaned by dead replicas;
 * deletes expired ws tickets, and the heartbeat rows of replicas dead
   for more than an hour.
 
@@ -435,9 +435,10 @@ Kubernetes.
 * `internal/storage/cluster_test.go`: every new repository, on SQLite and
   Postgres.
 * `internal/operations/bulk_runner_test.go`: bulk tasks with fake agents
-  that count executions, the server stopped at every point of the table
-  above, on SQLite and Postgres, and two replicas claiming from one
-  Postgres database.
+  that count executions, for commands and agent upgrades:
+  the server stopped at every point of the table above, on
+  SQLite and Postgres, and two replicas claiming from one Postgres
+  database.
 * `internal/api/cluster_integration_test.go`
   (`TestMultiReplicaCluster`): three in-process replicas on one Postgres
   database and one MinIO bucket, each with its own pool, token cache,

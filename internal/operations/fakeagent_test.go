@@ -26,6 +26,20 @@ func fakeAgents(t *testing.T, handle func(agentID string, req *v2pb.RpcRequest) 
 // answered by handle; the returned session is the server's end.
 func fakeAgentSession(t *testing.T, handle func(req *v2pb.RpcRequest) *v2pb.RpcResponse) *link.Session {
 	t.Helper()
+	return fakeStreamSession(t, func(_ *v2pb.StreamHeader, stream io.ReadWriteCloser) { answerRPC(stream, handle) })
+}
+
+func answerRPC(stream io.ReadWriter, handle func(req *v2pb.RpcRequest) *v2pb.RpcResponse) {
+	var req v2pb.RpcRequest
+	if link.ReadFrame(stream, &req) == nil {
+		_ = link.WriteFrame(stream, handle(&req))
+	}
+}
+
+// fakeStreamSession is the agent end of a link whose streams are served
+// by serve; the returned session is the server's end.
+func fakeStreamSession(t *testing.T, serve func(*v2pb.StreamHeader, io.ReadWriteCloser)) *link.Session {
+	t.Helper()
 	clientConn, serverConn := net.Pipe()
 	serverCh := make(chan *link.Session, 1)
 	go func() {
@@ -47,18 +61,14 @@ func fakeAgentSession(t *testing.T, handle func(req *v2pb.RpcRequest) *v2pb.RpcR
 	})
 	go func() {
 		for {
-			_, stream, err := agentSess.Accept()
+			hdr, stream, err := agentSess.Accept()
 			if err != nil {
 				return
 			}
-			go func(stream io.ReadWriteCloser) {
+			go func() {
 				defer stream.Close()
-				var req v2pb.RpcRequest
-				if err := link.ReadFrame(stream, &req); err != nil {
-					return
-				}
-				_ = link.WriteFrame(stream, handle(&req))
-			}(stream)
+				serve(hdr, stream)
+			}()
 		}
 	}()
 	return clientSess

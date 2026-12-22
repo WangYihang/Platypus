@@ -383,9 +383,9 @@ func TestBulkTaskPaging(t *testing.T) {
 	}
 
 	var seqs []int
-	p := PageOpts{Limit: 2}
+	p := BulkHostFilter{States: []string{BulkQueued}, PageOpts: PageOpts{Limit: 2}}
 	for {
-		page, next, err := repo.HostsPage(ctx, "t1", []string{BulkQueued}, p)
+		page, next, err := repo.HostsPage(ctx, "t1", p)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -399,7 +399,7 @@ func TestBulkTaskPaging(t *testing.T) {
 	if !slices.Equal(seqs, []int{0, 1, 2, 3, 4}) {
 		t.Errorf("hosts = %v", seqs)
 	}
-	if page, _, err := repo.HostsPage(ctx, "t1", []string{BulkFailed}, PageOpts{}); err != nil || len(page) != 0 {
+	if page, _, err := repo.HostsPage(ctx, "t1", BulkHostFilter{States: []string{BulkFailed}}); err != nil || len(page) != 0 {
 		t.Errorf("failed hosts = %v, %v", page, err)
 	}
 }
@@ -431,5 +431,96 @@ func TestBulkTaskRetention(t *testing.T) {
 		if _, err := repo.Get(ctx, id); err != nil {
 			t.Errorf("%s: %v", id, err)
 		}
+	}
+}
+
+// A host that will not run is stored so at once, and one with unfinished
+// work in another task of an exclusive kind is busy; when none is left to
+// run the task is born finished.
+func TestBulkTaskCreateSkipsHosts(t *testing.T) {
+	db, pid := openBulkDB(t)
+	ctx, repo := context.Background(), db.BulkTasks()
+	create := func(id, kind string, hosts ...*BulkTaskHost) *BulkTask {
+		t.Helper()
+		task := &BulkTask{
+			ID: id, ProjectID: pid, Kind: kind, Title: "x", Request: "{}", BuildKey: "build-" + id, MaxConcurrency: 9,
+			CreatedBy: "u", CreatedAt: 1000, Exclusive: "already in",
+		}
+		if err := repo.Create(ctx, task, "s3cret", hosts); err != nil {
+			t.Fatal(err)
+		}
+		return task
+	}
+	host := func(agent, state string) *BulkTaskHost {
+		return &BulkTaskHost{HostID: "h-" + agent, AgentID: agent, State: state}
+	}
+	if first := create("t1", "agent_upgrade", host("a", ""), host("b", BulkOffline), host("c", "")); first.FinishedAt != 0 {
+		t.Errorf("a task with queued hosts is finished: %+v", first)
+	}
+	claimAll(t, db, "t1", "r/1", "c")
+	create("other", "exec", host("d", ""))
+
+	hosts := []*BulkTaskHost{host("a", ""), host("c", ""), host("b", ""), host("d", "")}
+	create("t2", "agent_upgrade", hosts...)
+	for i, want := range []string{BulkFailed, BulkFailed, BulkQueued, BulkQueued} {
+		h, err := repo.Host(ctx, "t2", i)
+		if err != nil || h.State != want || hosts[i].State != want {
+			t.Errorf("host %d = %+v, %v; want %s", i, h, err, want)
+		}
+		if want == BulkFailed && (h.Code != BulkCodeBusy || h.Error != "already in t1" || h.FinishedAt != 1000) {
+			t.Errorf("busy host = %+v", h)
+		}
+	}
+
+	if born := create("t3", "agent_upgrade", host("a", ""), host("z", BulkOffline)); born.FinishedAt != 1000 {
+		t.Errorf("no host left to run, finished at %d", born.FinishedAt)
+	}
+	got, err := repo.Get(ctx, "t3")
+	if err != nil || got.FinishedAt != 1000 || got.BuildKey != "build-t3" || got.Counts[BulkFailed] != 1 || got.Counts[BulkOffline] != 1 || got.Codes[BulkCodeBusy] != 1 {
+		t.Errorf("task = %+v, %v", got, err)
+	}
+	if page, _, err := repo.HostsPage(ctx, "t3", BulkHostFilter{States: []string{BulkFailed}, Codes: []string{BulkCodeBusy}}); err != nil || len(page) != 1 || page[0].AgentID != "a" {
+		t.Errorf("busy hosts = %+v, %v", page, err)
+	}
+	if s, err := repo.Secrets(ctx, "t3"); err != nil || s != "" {
+		t.Errorf("secrets of a task born finished = %q, %v", s, err)
+	}
+	for key, want := range map[string]bool{"build-t3": true, "build-x": false} {
+		if used, err := repo.UsesBuild(ctx, key); err != nil || used != want {
+			t.Errorf("%s in use = %v, %v", key, used, err)
+		}
+	}
+}
+
+// Progress is stored while its runner's host runs, and not after.
+func TestBulkSaveProgress(t *testing.T) {
+	db, pid := openBulkDB(t)
+	ctx, repo := context.Background(), db.BulkTasks()
+	mkBulkTask(t, db, pid, "t1", 1, 1)
+	h := claimAll(t, db, "t1", "r/1", "a0")[0]
+	save := func(runner, result string) {
+		t.Helper()
+		other := *h
+		other.Runner = runner
+		if err := repo.SaveProgress(ctx, &other, result); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save("r/1", "half")
+	save("r/2", "not mine")
+	page, _, err := repo.HostsPage(ctx, "t1", BulkHostFilter{Results: true})
+	if err != nil || page[0].Result != "half" {
+		t.Errorf("hosts = %+v, %v", page[0], err)
+	}
+	h.State, h.Result = BulkSucceeded, "done"
+	if _, _, err := repo.Settle(ctx, h, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	save("r/1", "late")
+	if got, err := repo.Host(ctx, "t1", 0); err != nil || got.Result != "done" {
+		t.Errorf("host = %+v, %v", got, err)
+	}
+	if page, _, _ := repo.HostsPage(ctx, "t1", BulkHostFilter{}); page[0].Result != "" {
+		t.Errorf("result read without asking: %+v", page[0])
 	}
 }

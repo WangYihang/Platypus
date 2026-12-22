@@ -41,8 +41,11 @@ type BulkTaskView struct {
 	// State is running until every host has an outcome, then finished.
 	State string `json:"state" enums:"running,finished"`
 	// Hosts is the number of hosts, Counts how many are in each state.
-	Hosts          int            `json:"hosts"`
-	Counts         map[string]int `json:"counts"`
+	Hosts  int            `json:"hosts"`
+	Counts map[string]int `json:"counts"`
+	// Codes is how many hosts have each code (BulkTaskHostView.code),
+	// such as busy; absent when none has one.
+	Codes          map[string]int `json:"codes,omitempty"`
 	Selector       string         `json:"selector,omitempty"`
 	MaxConcurrency int            `json:"max_concurrency"`
 	// RetryOf is the task this one repeats for some of its hosts.
@@ -55,7 +58,8 @@ type BulkTaskView struct {
 	FinishedAtMs  int64  `json:"finished_at_ms,omitempty"`
 	// Request is what was asked for, on a single task only. For a
 	// command: command, args, cwd, timeout_ms and env_names (the names
-	// of its environment variables; their values are not kept).
+	// of its environment variables; their values are not kept). For an
+	// agent upgrade: target_version and channel.
 	Request json.RawMessage `json:"request,omitempty" swaggertype:"object"`
 }
 
@@ -82,8 +86,10 @@ func (r *BulkTaskRequest) scope() Scope { return Scope{Project: r.Project, BulkT
 // ListBulkTaskHostsRequest lists a bulk task's hosts in request order.
 type ListBulkTaskHostsRequest struct {
 	BulkTaskRequest
-	// State limits the list to these states, separated by commas.
+	// State and Code limit the list to these states or codes, separated
+	// by commas.
 	State string
+	Code  string
 	ListPage
 }
 
@@ -101,7 +107,8 @@ type BulkTaskHostView struct {
 	Hostname string `json:"hostname"`
 	State    string `json:"state" enums:"queued,running,succeeded,failed,offline,cancelled,unknown"`
 	// Code refines state for programs, such as exit_nonzero, not_sent,
-	// no_reply, server_stopped, forbidden or host_archived.
+	// no_reply, server_stopped, forbidden, host_archived or busy
+	// (another batch is upgrading the agent).
 	Code         string `json:"code,omitempty"`
 	Error        string `json:"error,omitempty"`
 	StartedAtMs  int64  `json:"started_at_ms,omitempty"`
@@ -109,6 +116,9 @@ type BulkTaskHostView struct {
 	// Reply is the answer of a host that ran a command, on a single
 	// host only.
 	Reply *BulkReply `json:"-"`
+	// Upgrade is how far the host's agent upgrade got, or how it ended;
+	// absent before the agent said anything.
+	Upgrade *UpgradeOutcome `json:"upgrade,omitempty"`
 }
 
 // BulkTaskHostsPage is one page of a bulk task's hosts.
@@ -118,10 +128,18 @@ type BulkTaskHostsPage struct {
 }
 
 // RetryBulkTaskRequest repeats a finished task on the hosts whose state
-// is one of States: failed and offline when empty.
+// is one of States (failed and offline when empty) and, when Codes are
+// given, whose code is one of them.
 type RetryBulkTaskRequest struct {
 	BulkTaskRequest
 	States []string
+	Codes  []string
+}
+
+// wants reports whether a host in one of the states has the code that r
+// asks for.
+func (r *RetryBulkTaskRequest) wants(h *storage.BulkTaskHost) bool {
+	return len(r.Codes) == 0 || slices.Contains(r.Codes, h.Code)
 }
 
 func (s *Service) registerBulkTasks() {
@@ -202,6 +220,9 @@ func (s *Service) bulkTaskView(ctx context.Context, t *storage.BulkTask, names m
 	for _, state := range storage.BulkStates {
 		v.Counts[state] = t.Counts[state]
 	}
+	if len(t.Codes) > 0 {
+		v.Codes = t.Codes
+	}
 	if t.FinishedAt != 0 {
 		v.State = bulkTaskFinished
 	}
@@ -240,20 +261,25 @@ func (s *Service) listBulkTaskHosts(ctx context.Context, c *Call, req *ListBulkT
 	if err != nil {
 		return nil, err
 	}
-	var states []string
+	t := c.Object.(*storage.BulkTask)
+	// Only the output of commands is too long for a list.
+	f := storage.BulkHostFilter{Results: t.Kind != bulkKindExec, PageOpts: page}
 	if req.State != "" {
-		states = strings.Split(req.State, ",")
-		if err := checkBulkStates(states, storage.BulkStates); err != nil {
+		f.States = strings.Split(req.State, ",")
+		if err := checkBulkStates(f.States, storage.BulkStates); err != nil {
 			return nil, err
 		}
 	}
-	hosts, next, err := s.db.BulkTasks().HostsPage(ctx, c.Object.(*storage.BulkTask).ID, states, page)
+	if req.Code != "" {
+		f.Codes = strings.Split(req.Code, ",")
+	}
+	hosts, next, err := s.db.BulkTasks().HostsPage(ctx, t.ID, f)
 	if err != nil {
 		return nil, listError("list bulk task hosts", err)
 	}
 	out := &BulkTaskHostsPage{Hosts: make([]BulkTaskHostView, len(hosts)), NextCursor: next}
 	for i, h := range hosts {
-		out.Hosts[i] = bulkTaskHostView(h)
+		out.Hosts[i] = bulkTaskHostView(t.Kind, h)
 	}
 	return out, nil
 }
@@ -267,11 +293,21 @@ func checkBulkStates(states, allowed []string) error {
 	return nil
 }
 
-func bulkTaskHostView(h *storage.BulkTaskHost) BulkTaskHostView {
-	return BulkTaskHostView{
+func bulkTaskHostView(kind string, h *storage.BulkTaskHost) BulkTaskHostView {
+	v := BulkTaskHostView{
 		Seq: h.Seq, HostID: h.HostID, AgentID: h.AgentID, Hostname: h.Hostname,
 		State: h.State, Code: h.Code, Error: h.Error, StartedAtMs: h.StartedAt, FinishedAtMs: h.FinishedAt,
 	}
+	switch kind {
+	case bulkKindExec:
+		if h.Result != "" {
+			r := bulkExecReply(h)
+			v.Reply = &r
+		}
+	case bulkKindAgentUpgrade:
+		v.Upgrade = upgradeOutcomeOf(h)
+	}
+	return v
 }
 
 func (s *Service) getBulkTaskHost(ctx context.Context, c *Call, req *BulkTaskHostRequest) (*BulkTaskHostView, error) {
@@ -279,23 +315,21 @@ func (s *Service) getBulkTaskHost(ctx context.Context, c *Call, req *BulkTaskHos
 	if err != nil || seq < 0 {
 		return nil, Errorf(KindInvalidArgument, "seq must be a non-negative integer")
 	}
-	h, err := s.db.BulkTasks().Host(ctx, c.Object.(*storage.BulkTask).ID, int(seq))
+	t := c.Object.(*storage.BulkTask)
+	h, err := s.db.BulkTasks().Host(ctx, t.ID, int(seq))
 	if errors.Is(err, storage.ErrNotFound) {
 		return nil, Errorf(KindNotFound, "the task has no host %d", seq)
 	}
 	if err != nil {
 		return nil, &Error{Kind: KindInternal, Msg: "read bulk task host", Err: err}
 	}
-	v := bulkTaskHostView(h)
-	if h.Result != "" {
-		r := bulkExecReply(h)
-		v.Reply = &r
-	}
+	v := bulkTaskHostView(t.Kind, h)
 	return &v, nil
 }
 
 // cancelBulkTask cancels the hosts not started yet. An agent reads one
-// request and never looks at the stream again, so running hosts finish.
+// request and never looks at the stream again, so running hosts finish,
+// and so do upgrades under way.
 // Cancelling twice, or a finished task, changes nothing.
 func (s *Service) cancelBulkTask(ctx context.Context, c *Call, _ *BulkTaskRequest) (*BulkTaskView, error) {
 	t := c.Object.(*storage.BulkTask)
@@ -310,7 +344,7 @@ func (s *Service) cancelBulkTask(ctx context.Context, c *Call, _ *BulkTaskReques
 }
 
 // retryableBulkStates are the outcomes a retry may repeat. unknown is
-// one the caller has to ask for: the command may have run.
+// one the caller has to ask for: the operation may have run.
 var retryableBulkStates = []string{storage.BulkFailed, storage.BulkOffline, storage.BulkUnknown, storage.BulkCancelled}
 
 // retryBulkTask repeats a finished task on some of its hosts, as a new
@@ -329,17 +363,22 @@ func (s *Service) retryBulkTask(ctx context.Context, c *Call, req *RetryBulkTask
 	if t.FinishedAt == 0 {
 		return nil, Errorf(KindConflict, "the task is still running")
 	}
-	agents, err := s.bulkAgentsIn(ctx, t, states)
+	c.setMeta("kind", t.Kind)
+	c.setMeta("states", states)
+	if len(req.Codes) > 0 {
+		c.setMeta("codes", req.Codes)
+	}
+	agents, err := s.bulkAgents(ctx, t, func(h *storage.BulkTaskHost) bool { return slices.Contains(states, h.State) && req.wants(h) })
 	if err != nil {
 		return nil, err
 	}
-	c.setMeta("kind", t.Kind)
-	c.setMeta("states", states)
 	c.setMeta("agents", len(agents))
-	if t.Kind != bulkKindExec {
-		return nil, Errorf(KindUnsupported, "tasks of kind %s cannot be retried", t.Kind)
+	var next *BulkTaskView
+	if t.Kind == bulkKindAgentUpgrade {
+		next, err = s.retryUpgradeBatch(ctx, c.Caller, t, agents)
+	} else {
+		next, err = s.retryBulkExec(ctx, c.Caller, t, agents)
 	}
-	next, err := s.retryBulkExec(ctx, c.Caller, t, agents)
 	if err != nil {
 		return nil, err
 	}
@@ -347,16 +386,16 @@ func (s *Service) retryBulkTask(ctx context.Context, c *Call, req *RetryBulkTask
 	return next, nil
 }
 
-// bulkAgentsIn lists the agents of t's hosts in one of states that are
+// bulkAgents lists the agents of t's hosts that want accepts and that are
 // still in its project.
-func (s *Service) bulkAgentsIn(ctx context.Context, t *storage.BulkTask, states []string) ([]string, error) {
+func (s *Service) bulkAgents(ctx context.Context, t *storage.BulkTask, want func(*storage.BulkTaskHost) bool) ([]string, error) {
 	hosts, err := s.db.BulkTasks().Hosts(ctx, t.ID)
 	if err != nil {
 		return nil, &Error{Kind: KindInternal, Msg: "read bulk task", Err: err}
 	}
 	var agents []string
 	for _, h := range hosts {
-		if !slices.Contains(states, h.State) {
+		if !want(h) {
 			continue
 		}
 		now, err := s.db.Hosts().GetByAgentID(ctx, h.AgentID)
@@ -368,7 +407,7 @@ func (s *Service) bulkAgentsIn(ctx context.Context, t *storage.BulkTask, states 
 		}
 	}
 	if len(agents) == 0 {
-		return nil, Errorf(KindConflict, "no host of this task in the project is %s", strings.Join(states, " or "))
+		return nil, Errorf(KindConflict, "no host of this task in the project is one to retry")
 	}
 	return agents, nil
 }
@@ -384,10 +423,25 @@ func (s *Service) retryBulkExec(ctx context.Context, caller *Caller, t *storage.
 	res, err := s.BulkExec.Do(ctx, caller, &BulkExecRequest{
 		BulkRequest: BulkRequest{Project: t.ProjectID, Agents: agents, MaxConcurrency: t.MaxConcurrency, Selector: t.Selector},
 		Command:     cmd.Command, Args: cmd.Args, Cwd: cmd.Cwd, TimeoutMs: cmd.TimeoutMs,
-		Async: true, RetryOf: t.ID,
+		BulkTaskOptions: BulkTaskOptions{Async: true, RetryOf: t.ID},
 	})
 	if err != nil {
 		return nil, err
 	}
 	return res.Task, nil
+}
+
+func (s *Service) retryUpgradeBatch(ctx context.Context, caller *Caller, t *storage.BulkTask, agents []string) (*BulkTaskView, error) {
+	var target UpgradeTarget
+	if t.Request == "" || json.Unmarshal([]byte(t.Request), &target) != nil {
+		return nil, Errorf(KindConflict, "the stored request cannot be read; send it again")
+	}
+	b, err := s.StartUpgradeBatch.Do(ctx, caller, &StartUpgradeBatchRequest{
+		Project: t.ProjectID, AgentIDs: agents, TargetVersion: target.TargetVersion, Channel: target.Channel,
+		MaxConcurrency: t.MaxConcurrency, Selector: t.Selector, RetryOf: t.ID,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.bulkTaskNow(ctx, b.ID)
 }

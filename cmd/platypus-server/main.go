@@ -670,8 +670,9 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	api.RegisterV2AgentEnrollRoute(rest, enrollV2H)
 	api.RegisterV2AgentLinkRoute(rest, agentLinkH)
 	api.RegisterV1AgentUpgradeRoutes(rest, api.NewAgentUpgradeHandler(agentLinkSvc), rbac)
-	fleetH := api.NewFleetUpgradesHandler(db, agentLinkSvc)
-	api.RegisterV1FleetUpgradeRoutes(rest, fleetH, rbac)
+	// Bulk commands and agent upgrades share one runner (#533).
+	bulkTasks := cl.wireBulkTasks(api.RegisterV2BulkRPCRoutes(rest, agentLinkSvc, rbac), notifyHub)
+	api.RegisterV1FleetUpgradeRoutes(rest, api.NewFleetUpgradesHandler(db, agentLinkSvc).WithBulkTasks(bulkTasks), rbac)
 
 	// Marketplace catalog: server-side mirror of the platypus-plugins
 	// git index repo. --plugin-index / PLATYPUS_PLUGIN_INDEX names the
@@ -803,16 +804,15 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		RBAC:    rbac,
 		Cancels: transferCancels,
 	})
-	cl.wire(db, clusterHooks{
+	cl.wire(clusterHooks{
 		relay: api.ClusterRelay{
 			Verifier: tokenVerifier, Notify: notifyHub, Settings: settingsReg,
 			Transfers: transferCancels, Runner: resumableRunner, LogLevel: logHub.SetProjectLevel,
 		},
-		hostLogs: hostLogsH, agentLink: agentLinkH, fleet: fleetH,
+		hostLogs: hostLogsH, agentLink: agentLinkH,
 	})
 	api.RegisterV2AgentRPCRoutes(rest, agentLinkSvc, rbac)
 	registerMCP(rest, cfg, agentLinkSvc, rbac)
-	cl.wireBulkTasks(api.RegisterV2BulkRPCRoutes(rest, agentLinkSvc, rbac), notifyHub)
 	api.RegisterV1ActivitiesRoutes(rest, activitiesH, rbac)
 	api.RegisterV1CARoutes(rest, caH, rbac)
 	api.RegisterV1TopologyRoutes(rest, topologyH, rbac)

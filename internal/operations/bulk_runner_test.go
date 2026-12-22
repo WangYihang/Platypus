@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"runtime"
 	"strings"
@@ -17,6 +18,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/cluster"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/drain"
+	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -24,7 +26,7 @@ import (
 )
 
 // execCounter is a fleet of fake agents that counts how often each one
-// runs a command.
+// runs what it is sent: a command or an agent upgrade.
 type execCounter struct {
 	mu      sync.Mutex
 	runs    map[string]int
@@ -32,7 +34,7 @@ type execCounter struct {
 	highest int
 	// hold, when set for an agent, keeps its answer back until closed.
 	hold map[string]chan struct{}
-	// started gets the agent id of each command that starts.
+	// started gets the agent id of each run that starts.
 	started chan string
 }
 
@@ -41,6 +43,22 @@ func newExecCounter() *execCounter {
 }
 
 func (e *execCounter) handle(agentID string, req *v2pb.RpcRequest) *v2pb.RpcResponse {
+	e.run(agentID)
+	return execReply(0, "ran "+req.GetExec().GetCommand())
+}
+
+// serve answers one stream of either kind.
+func (e *execCounter) serve(agentID string, hdr *v2pb.StreamHeader, stream io.ReadWriteCloser) {
+	if hdr.GetType() == v2pb.StreamType_STREAM_TYPE_AGENT_UPGRADE {
+		_ = link.WriteFrame(stream, &v2pb.UpgradeProgress{Phase: v2pb.UpgradeProgress_PHASE_DOWNLOAD, BytesDone: 1, BytesTotal: 2})
+		e.run(agentID)
+		_ = link.WriteFrame(stream, &v2pb.UpgradeProgress{Phase: v2pb.UpgradeProgress_PHASE_EXITING, ResolvedVersion: "2.0.0"})
+		return
+	}
+	answerRPC(stream, func(req *v2pb.RpcRequest) *v2pb.RpcResponse { return e.handle(agentID, req) })
+}
+
+func (e *execCounter) run(agentID string) {
 	e.mu.Lock()
 	e.runs[agentID]++
 	e.running++
@@ -56,7 +74,6 @@ func (e *execCounter) handle(agentID string, req *v2pb.RpcRequest) *v2pb.RpcResp
 	e.mu.Lock()
 	e.running--
 	e.mu.Unlock()
-	return execReply(0, "ran "+req.GetExec().GetCommand())
 }
 
 func execReply(code int32, stdout string) *v2pb.RpcResponse {
@@ -73,7 +90,7 @@ func (e *execCounter) count(agentID string) int {
 func (e *execCounter) connect(t *testing.T, svc *core.AgentLinkService, agentIDs ...string) {
 	t.Helper()
 	for _, id := range agentIDs {
-		svc.Register(id, fakeAgentSession(t, func(req *v2pb.RpcRequest) *v2pb.RpcResponse { return e.handle(id, req) }))
+		svc.Register(id, fakeStreamSession(t, func(hdr *v2pb.StreamHeader, stream io.ReadWriteCloser) { e.serve(id, hdr, stream) }))
 	}
 }
 
@@ -132,6 +149,27 @@ func (s *bulkServer) submit(t *testing.T, caller *Caller, concurrency int, env m
 		t.Fatal(err)
 	}
 	s.svc.bulk.start(context.Background(), task.ID, nil)
+	return task
+}
+
+// submitKind is submit for any kind: hosts run as the kind's operation
+// would run them, by a user who may.
+func (s *bulkServer) submitKind(t *testing.T, f *fixture, kind string, concurrency int, hosts ...*storage.Host) *storage.BulkTask {
+	t.Helper()
+	ctx := context.Background()
+	c := &Call{Caller: f.callers["admin"], Hosts: hosts, Resource: authz.Resource{ProjectID: "A"}}
+	if kind == bulkKindExec {
+		return s.submit(t, c.Caller, concurrency, nil, hosts...)
+	}
+	s.svc.upg.MaxConcurrency = concurrency
+	b, err := s.svc.StartUpgradeBatch.Do(ctx, c.Caller, &StartUpgradeBatchRequest{Project: "A", AgentIDs: agentsOf(hosts)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	task, err := f.db.BulkTasks().Get(ctx, b.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
 	return task
 }
 
@@ -215,11 +253,18 @@ func agentsOf(hosts []*storage.Host) []string {
 	return out
 }
 
-// The crash table of #533: the server stops at each point of running a
-// host, another process takes over, and the command reaches every host
-// at most once. The host it stopped at reads unknown whenever the
-// command may have been sent; the ones not started yet carry on.
+// The crash table of #533, for every kind: the server stops at each point
+// of running a host, another process takes over, and the operation
+// reaches every host at most once. The host it stopped at reads unknown
+// whenever the request may have been sent, and one retry runs it again;
+// the ones not started yet carry on.
 func TestBulkCrashPoints(t *testing.T) {
+	for _, kind := range []string{bulkKindExec, bulkKindAgentUpgrade} {
+		t.Run(kind, func(t *testing.T) { testBulkCrashPoints(t, kind) })
+	}
+}
+
+func testBulkCrashPoints(t *testing.T, kind string) {
 	for _, tc := range []struct {
 		name, killAt string
 		noReply      bool // the server stops while the agent runs
@@ -244,7 +289,7 @@ func TestBulkCrashPoints(t *testing.T) {
 			first := hosts[0].AgentID
 			if tc.noReply {
 				agents.hold[first] = make(chan struct{})
-				defer close(agents.hold[first])
+				defer close(agents.hold[first]) // ends the first server's call
 			}
 
 			a := newBulkServer(f.db, links, "s/1", tc.killAt)
@@ -257,7 +302,7 @@ func TestBulkCrashPoints(t *testing.T) {
 				}
 			}
 			a.run(t)
-			task := a.submit(t, f.callers["operator"], 1, nil, hosts...)
+			task := a.submitKind(t, f, kind, 1, hosts...)
 			switch {
 			case tc.noReply:
 				<-agents.started
@@ -282,6 +327,22 @@ func TestBulkCrashPoints(t *testing.T) {
 			}
 			if n := len(rows("bulk_task.end", 1)); n != 1 {
 				t.Errorf("%d end rows, want 1", n)
+			}
+			if tc.wantState != storage.BulkUnknown {
+				return
+			}
+			agents.mu.Lock()
+			delete(agents.hold, first)
+			agents.mu.Unlock()
+			again, err := b.svc.RetryBulkTask.Do(context.Background(), f.callers["admin"], &RetryBulkTaskRequest{
+				BulkTaskRequest: BulkTaskRequest{Project: "A", ID: task.ID}, States: []string{storage.BulkUnknown},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			got = ended(t, f.db, again.ID)
+			if h := got[first]; len(got) != 1 || h.State != storage.BulkSucceeded || agents.count(first) != tc.wantRuns+1 {
+				t.Errorf("retried = %+v, run %d times", h, agents.count(first))
 			}
 		})
 	}
@@ -349,6 +410,12 @@ func startBulkNode(t *testing.T, db *storage.DB, id string) *bulkNode {
 // runs the queued ones; nothing runs twice. The dead one's late answer
 // still counts.
 func TestBulkTwoReplicas(t *testing.T) {
+	for _, kind := range []string{bulkKindExec, bulkKindAgentUpgrade} {
+		t.Run(kind, func(t *testing.T) { testBulkTwoReplicas(t, kind) })
+	}
+}
+
+func testBulkTwoReplicas(t *testing.T, kind string) {
 	db := storagetest.OpenDB(t)
 	f := newFixtureOn(t, db)
 	agents := newExecCounter()
@@ -362,7 +429,7 @@ func TestBulkTwoReplicas(t *testing.T) {
 	}
 
 	// Both replicas run the same task at once.
-	task := a.submit(t, f.callers["operator"], 3, nil, hosts...)
+	task := a.submitKind(t, f, kind, 3, hosts...)
 	b.svc.bulk.start(context.Background(), task.ID, nil)
 	for id, h := range ended(t, db, task.ID) {
 		if h.State != storage.BulkSucceeded || agents.count(id) != 1 {
@@ -385,7 +452,7 @@ func TestBulkTwoReplicas(t *testing.T) {
 	}
 	// b must not take part before a is dead.
 	b.stop()
-	task = a.submit(t, f.callers["operator"], 1, nil, slow, hosts[3], hosts[5])
+	task = a.submitKind(t, f, kind, 1, slow, hosts[3], hosts[5])
 	if got := <-agents.started; got != slow.AgentID {
 		t.Fatalf("%s ran first", got)
 	}

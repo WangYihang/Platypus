@@ -656,7 +656,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Starts the single-host agent upgrade on each listed agent (or every\naffected host), a bounded number at a time. Offline agents are skipped and\nreported. Returns the batch at once (202); poll GET .../agent_upgrades/{batch_id}.\nA batch holds at most 500 agents (after removing duplicates), else 400.\nselector (e.g. \"tag:env=prod\") is recorded in the activity log only.",
+                "description": "Starts the single-host agent upgrade on each listed agent (or every\naffected host), a bounded number at a time. Offline agents are skipped and\nreported. Returns the batch at once (202); poll GET .../agent_upgrades/{batch_id}.\nA batch holds at most 500 agents (after removing duplicates), else 400.\nselector (e.g. \"tag:env=prod\") is recorded in the activity log only.\nThe batch is a stored bulk task of kind agent_upgrade with the same id,\nsee /projects/{pid}/bulk_tasks: it goes on when the server stops.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1777,7 +1777,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Newest first. Lists only the kinds of task the caller may run\n(a bulk command needs hosts:exec); others are left out.",
+                "description": "Newest first. Lists only the kinds of task the caller may run\n(exec needs hosts:exec, agent_upgrade hosts:upgrade); others are left out.",
                 "produces": [
                     "application/json"
                 ],
@@ -1795,7 +1795,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "one kind only: exec",
+                        "description": "one kind only: exec or agent_upgrade",
                         "name": "kind",
                         "in": "query"
                     },
@@ -1853,7 +1853,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "With its counts per host state and what was asked for: for a\ncommand, the command, args, cwd, timeout_ms and the names of its\nenvironment variables (never their values).",
+                "description": "With its counts per host state and code, and what was asked for: for a\ncommand, the command, args, cwd, timeout_ms and the names of its\nenvironment variables (never their values); for an agent upgrade, the\ntarget.",
                 "produces": [
                     "application/json"
                 ],
@@ -1912,7 +1912,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Hosts not started yet are cancelled. Running hosts finish: a command\nalready sent to an agent cannot be stopped. Cancelling a finished\ntask changes nothing.",
+                "description": "Hosts not started yet are cancelled. Running hosts finish: what was\nalready sent to an agent cannot be stopped. Cancelling a finished\ntask changes nothing.",
                 "produces": [
                     "application/json"
                 ],
@@ -1971,7 +1971,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "In request order, without what they answered. Host states: queued,\nrunning, succeeded, failed, offline (nothing was sent), cancelled\n(nothing was sent), unknown (the server stopped or lost the agent\nafter it may have sent the command, which may have run).",
+                "description": "In request order. A command's output is left out; an agent upgrade has\nits progress (upgrade).\nHost states: queued, running, succeeded, failed, offline (nothing was\nsent), cancelled (nothing was sent), unknown (the server stopped or lost\nthe agent after it may have sent the request, which may have taken effect).",
                 "produces": [
                     "application/json"
                 ],
@@ -1998,6 +1998,12 @@ const docTemplate = `{
                         "type": "string",
                         "description": "only these states, separated by commas",
                         "name": "state",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "only these codes, separated by commas",
+                        "name": "code",
                         "in": "query"
                     },
                     {
@@ -2057,7 +2063,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "result is the row a bulk exec call returns for the host: exit_code,\nand stdout and stderr (base64, each cut to 16 KiB), as the host sent\nthem, unmasked.",
+                "description": "As in the list. A command adds result, the row a bulk exec call returns\nfor the host: exit_code,\nand stdout and stderr (base64, each cut to 16 KiB), as the host sent\nthem, unmasked.",
                 "produces": [
                     "application/json"
                 ],
@@ -2132,7 +2138,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Starts a new task (retry_of names the old one) on the hosts in the\ngiven states: failed and offline by default. unknown hosts may have\nrun the command already, so they are repeated only when named.",
+                "description": "Starts a new task (retry_of names the old one) on the hosts in the\ngiven states: failed and offline by default. On unknown hosts it may\nhave taken effect already, so they are repeated only when named. codes\nnarrows it further.",
                 "consumes": [
                     "application/json"
                 ],
@@ -5735,7 +5741,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "code": {
-                    "description": "Code refines state for programs, such as exit_nonzero, not_sent,\nno_reply, server_stopped, forbidden or host_archived.",
+                    "description": "Code refines state for programs, such as exit_nonzero, not_sent,\nno_reply, server_stopped, forbidden, host_archived or busy\n(another batch is upgrading the agent).",
                     "type": "string"
                 },
                 "error": {
@@ -5767,6 +5773,14 @@ const docTemplate = `{
                         "cancelled",
                         "unknown"
                     ]
+                },
+                "upgrade": {
+                    "description": "Upgrade is how far the host's agent upgrade got, or how it ended;\nabsent before the agent said anything.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.UpgradeOutcome"
+                        }
+                    ]
                 }
             }
         },
@@ -5778,6 +5792,13 @@ const docTemplate = `{
                 },
                 "cancelled_by": {
                     "type": "string"
+                },
+                "codes": {
+                    "description": "Codes is how many hosts have each code (BulkTaskHostView.code),\nsuch as busy; absent when none has one.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer"
+                    }
                 },
                 "counts": {
                     "type": "object",
@@ -5814,7 +5835,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "request": {
-                    "description": "Request is what was asked for, on a single task only. For a\ncommand: command, args, cwd, timeout_ms and env_names (the names\nof its environment variables; their values are not kept).",
+                    "description": "Request is what was asked for, on a single task only. For a\ncommand: command, args, cwd, timeout_ms and env_names (the names\nof its environment variables; their values are not kept). For an\nagent upgrade: target_version and channel.",
                     "type": "object"
                 },
                 "retry_of": {
@@ -7282,6 +7303,34 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.UpgradeOutcome": {
+            "type": "object",
+            "properties": {
+                "bytes_done": {
+                    "type": "integer"
+                },
+                "bytes_total": {
+                    "type": "integer"
+                },
+                "error_code": {
+                    "type": "string"
+                },
+                "error_message": {
+                    "type": "string"
+                },
+                "phase": {
+                    "description": "last phase observed",
+                    "type": "string"
+                },
+                "resolved_version": {
+                    "type": "string"
+                },
+                "status": {
+                    "description": "\"exited\" | \"failed\" | \"in_progress\" | \"unknown\"",
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.UpgradeSummary": {
             "type": "object",
             "properties": {
@@ -8105,7 +8154,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "code": {
-                    "description": "Code refines state for programs, such as exit_nonzero, not_sent,\nno_reply, server_stopped, forbidden or host_archived.",
+                    "description": "Code refines state for programs, such as exit_nonzero, not_sent,\nno_reply, server_stopped, forbidden, host_archived or busy\n(another batch is upgrading the agent).",
                     "type": "string"
                 },
                 "error": {
@@ -8121,7 +8170,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "result": {
-                    "description": "Result is what the host answered, in the shape of a bulk exec\nrow; absent for a host that did not run the command.",
+                    "description": "Result is what the host answered, in the shape of a bulk exec\nrow; absent for other kinds and for a host that did not run the\ncommand.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/internal_api.BulkExecResult"
@@ -8145,6 +8194,14 @@ const docTemplate = `{
                         "cancelled",
                         "unknown"
                     ]
+                },
+                "upgrade": {
+                    "description": "Upgrade is how far the host's agent upgrade got, or how it ended;\nabsent before the agent said anything.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.UpgradeOutcome"
+                        }
+                    ]
                 }
             }
         },
@@ -8165,6 +8222,13 @@ const docTemplate = `{
         "internal_api.BulkTaskRetryRequest": {
             "type": "object",
             "properties": {
+                "codes": {
+                    "description": "Codes, when given, are the codes a host must have one of, such as\nbusy.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "states": {
                     "description": "States are the host states to repeat: failed, offline, unknown,\ncancelled. Default: failed and offline.",
                     "type": "array",

@@ -29,7 +29,6 @@ type clusterRuntime struct {
 	links   *core.AgentLinkService
 	dr      *drain.State // this server's drain (#438), every mode
 	secret  []byte
-	batches cluster.BatchCloser   // set by wire
 	bulk    *operations.BulkTasks // set by wireBulkTasks
 }
 
@@ -122,7 +121,6 @@ type clusterHooks struct {
 	relay     api.ClusterRelay
 	hostLogs  *api.HostLogsHandler
 	agentLink *api.AgentLinkHandler
-	fleet     *api.FleetUpgradesHandler
 }
 
 // previewSigner returns the file-preview URL signer: per process on a
@@ -145,27 +143,26 @@ func (cl *clusterRuntime) sharedTickets(auth *api.Auth, db *storage.DB) {
 
 // wire relays the in-process events between replicas and, with
 // --cluster, attaches the node to the handlers that forward or drain.
-func (cl *clusterRuntime) wire(db *storage.DB, h clusterHooks) {
+func (cl *clusterRuntime) wire(h clusterHooks) {
 	api.WireClusterBus(cl.bus, h.relay)
 	h.agentLink.WithDraining(cl.dr.Draining)
 	if cl.node == nil {
 		return
 	}
 	h.hostLogs.WithForwarder(cl.node)
-	h.fleet.WithSharedBatches(db, cl.node.ReplicaID())
-	cl.batches = h.fleet
 }
 
 // wireBulkTasks makes b the runner of this process's bulk tasks (#533):
 // it stops claiming when the server drains and, with --cluster, runs
 // under the node's identity, whose heartbeat tells the other replicas
 // it is alive.
-func (cl *clusterRuntime) wireBulkTasks(b *operations.BulkTasks, hub *api.NotifyHub) {
+func (cl *clusterRuntime) wireBulkTasks(b *operations.BulkTasks, hub *api.NotifyHub) *operations.BulkTasks {
 	b.Drain, b.Notify = cl.dr, api.BulkTaskNotifier(hub)
 	if cl.node != nil {
 		b.Runner, b.LiveSince = cl.node.Holder(), cl.node.LiveSince
 	}
 	cl.bulk = b
+	return b
 }
 
 // start joins the cluster (with --cluster) and starts the elector,
@@ -179,7 +176,7 @@ func (cl *clusterRuntime) start(ctx context.Context, rest http.Handler) {
 			log.Error("cluster: %v", err)
 			os.Exit(1)
 		}
-		cl.elector.Add("cluster-janitor", cl.node.Janitor(cl.batches))
+		cl.elector.Add("cluster-janitor", cl.node.Janitor)
 	}
 	go cl.elector.Run(ctx)
 	// On every replica, after the first heartbeat.

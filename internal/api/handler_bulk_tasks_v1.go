@@ -39,7 +39,8 @@ type BulkTaskHostsResponse struct {
 type BulkTaskHostResponse struct {
 	operations.BulkTaskHostView
 	// Result is what the host answered, in the shape of a bulk exec
-	// row; absent for a host that did not run the command.
+	// row; absent for other kinds and for a host that did not run the
+	// command.
 	Result *BulkExecResult `json:"result,omitempty"`
 }
 
@@ -48,6 +49,9 @@ type BulkTaskRetryRequest struct {
 	// States are the host states to repeat: failed, offline, unknown,
 	// cancelled. Default: failed and offline.
 	States []string `json:"states,omitempty"`
+	// Codes, when given, are the codes a host must have one of, such as
+	// busy.
+	Codes []string `json:"codes,omitempty"`
 }
 
 // registerV1BulkTaskRoutes mounts the stored bulk tasks (#533). The
@@ -80,11 +84,11 @@ func writeOpResult(c *gin.Context, status int, body any, err error) {
 //
 // @Summary     List bulk tasks
 // @Description Newest first. Lists only the kinds of task the caller may run
-// @Description (a bulk command needs hosts:exec); others are left out.
+// @Description (exec needs hosts:exec, agent_upgrade hosts:upgrade); others are left out.
 // @Tags        bulk-tasks
 // @Produce     json
 // @Param       pid    path  string true  "Project ID"
-// @Param       kind   query string false "one kind only: exec"
+// @Param       kind   query string false "one kind only: exec or agent_upgrade"
 // @Param       active query bool   false "unfinished tasks only"
 // @Param       limit  query int    false "page size (default 50, max 200)"
 // @Param       cursor query string false "next_cursor of the previous page"
@@ -109,9 +113,10 @@ func listBulkTasks(ops *operations.Service) gin.HandlerFunc {
 // getBulkTask returns one bulk task.
 //
 // @Summary     Get a bulk task
-// @Description With its counts per host state and what was asked for: for a
+// @Description With its counts per host state and code, and what was asked for: for a
 // @Description command, the command, args, cwd, timeout_ms and the names of its
-// @Description environment variables (never their values).
+// @Description environment variables (never their values); for an agent upgrade, the
+// @Description target.
 // @Tags        bulk-tasks
 // @Produce     json
 // @Param       pid path string true "Project ID"
@@ -132,15 +137,17 @@ func getBulkTask(ops *operations.Service) gin.HandlerFunc {
 // listBulkTaskHosts lists the hosts of a bulk task.
 //
 // @Summary     List a bulk task's hosts
-// @Description In request order, without what they answered. Host states: queued,
-// @Description running, succeeded, failed, offline (nothing was sent), cancelled
-// @Description (nothing was sent), unknown (the server stopped or lost the agent
-// @Description after it may have sent the command, which may have run).
+// @Description In request order. A command's output is left out; an agent upgrade has
+// @Description its progress (upgrade).
+// @Description Host states: queued, running, succeeded, failed, offline (nothing was
+// @Description sent), cancelled (nothing was sent), unknown (the server stopped or lost
+// @Description the agent after it may have sent the request, which may have taken effect).
 // @Tags        bulk-tasks
 // @Produce     json
 // @Param       pid    path  string true  "Project ID"
 // @Param       id     path  string true  "Bulk task ID"
 // @Param       state  query string false "only these states, separated by commas"
+// @Param       code   query string false "only these codes, separated by commas"
 // @Param       limit  query int    false "page size (default 50, max 200)"
 // @Param       cursor query string false "next_cursor of the previous page"
 // @Success     200 {object} BulkTaskHostsResponse
@@ -152,7 +159,7 @@ func getBulkTask(ops *operations.Service) gin.HandlerFunc {
 func listBulkTaskHosts(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		res, err := ops.ListBulkTaskHosts.Do(c.Request.Context(), restCaller(c), &operations.ListBulkTaskHostsRequest{
-			BulkTaskRequest: bulkTaskTarget(c), State: c.Query("state"), ListPage: listPage(c),
+			BulkTaskRequest: bulkTaskTarget(c), State: c.Query("state"), Code: c.Query("code"), ListPage: listPage(c),
 		})
 		if err != nil {
 			writeOpJSONError(c, err)
@@ -165,7 +172,8 @@ func listBulkTaskHosts(ops *operations.Service) gin.HandlerFunc {
 // getBulkTaskHost returns one host of a bulk task with its answer.
 //
 // @Summary     Get one host of a bulk task
-// @Description result is the row a bulk exec call returns for the host: exit_code,
+// @Description As in the list. A command adds result, the row a bulk exec call returns
+// @Description for the host: exit_code,
 // @Description and stdout and stderr (base64, each cut to 16 KiB), as the host sent
 // @Description them, unmasked.
 // @Tags        bulk-tasks
@@ -200,7 +208,7 @@ func getBulkTaskHost(ops *operations.Service) gin.HandlerFunc {
 // cancelBulkTask cancels the hosts of a bulk task not started yet.
 //
 // @Summary     Cancel a bulk task
-// @Description Hosts not started yet are cancelled. Running hosts finish: a command
+// @Description Hosts not started yet are cancelled. Running hosts finish: what was
 // @Description already sent to an agent cannot be stopped. Cancelling a finished
 // @Description task changes nothing.
 // @Tags        bulk-tasks
@@ -224,8 +232,9 @@ func cancelBulkTask(ops *operations.Service) gin.HandlerFunc {
 //
 // @Summary     Retry a bulk task
 // @Description Starts a new task (retry_of names the old one) on the hosts in the
-// @Description given states: failed and offline by default. unknown hosts may have
-// @Description run the command already, so they are repeated only when named.
+// @Description given states: failed and offline by default. On unknown hosts it may
+// @Description have taken effect already, so they are repeated only when named. codes
+// @Description narrows it further.
 // @Tags        bulk-tasks
 // @Accept      json
 // @Produce     json
@@ -250,7 +259,7 @@ func retryBulkTask(ops *operations.Service) gin.HandlerFunc {
 				writeUnparsed(c, check, http.StatusBadRequest, gin.H{"error": "invalid body: " + err.Error()})
 				return
 			}
-			req.States = body.States
+			req.States, req.Codes = body.States, body.Codes
 		}
 		res, err := ops.RetryBulkTask.Do(c.Request.Context(), restCaller(c), &req)
 		writeOpResult(c, http.StatusAccepted, res, err)

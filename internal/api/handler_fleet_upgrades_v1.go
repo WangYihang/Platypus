@@ -1,9 +1,7 @@
 package api
 
 import (
-	"context"
 	"net/http"
-	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -28,30 +26,22 @@ import (
 type FleetUpgradesHandler struct {
 	db  *storage.DB
 	svc *core.AgentLinkService
-	// upg runs the upgrades and keeps the batches; one per server, so
-	// every route sees the same batches.
-	upg *operations.AgentUpgrades
+	// tasks runs the batches, upg (tasks.Upgrades) each agent's upgrade.
+	tasks *operations.BulkTasks
+	upg   *operations.AgentUpgrades
 }
 
 // NewFleetUpgradesHandler binds the handler to the database and the
 // live link registry. The current agent build comes from the
 // distributor's active channel manifest.
 func NewFleetUpgradesHandler(db *storage.DB, svc *core.AgentLinkService) *FleetUpgradesHandler {
-	return &FleetUpgradesHandler{db: db, svc: svc, upg: operations.NewAgentUpgrades(db, svc)}
+	return (&FleetUpgradesHandler{db: db, svc: svc}).WithBulkTasks(operations.NewBulkTasks(db, svc))
 }
 
-// WithSharedBatches mirrors batches into the database for the other
-// replicas (#425).
-func (h *FleetUpgradesHandler) WithSharedBatches(db *storage.DB, replicaID string) *FleetUpgradesHandler {
-	h.upg.WithSharedBatches(db, replicaID)
+// WithBulkTasks runs the batches on tasks, the server's shared runner.
+func (h *FleetUpgradesHandler) WithBulkTasks(tasks *operations.BulkTasks) *FleetUpgradesHandler {
+	h.tasks, h.upg = tasks, tasks.Upgrades
 	return h
-}
-
-// CloseOrphanedBatches finishes the batches of replicas without a
-// heartbeat after liveSince. The cluster janitor calls it on the
-// leader.
-func (h *FleetUpgradesHandler) CloseOrphanedBatches(ctx context.Context, liveSince time.Time) (int, error) {
-	return h.upg.CloseOrphanedBatches(ctx, liveSince)
 }
 
 // summary handles GET /api/v1/projects/:pid/agent_upgrades/summary.
@@ -89,6 +79,8 @@ func (h *FleetUpgradesHandler) summary(ops *operations.Service) gin.HandlerFunc 
 // @Description reported. Returns the batch at once (202); poll GET .../agent_upgrades/{batch_id}.
 // @Description A batch holds at most 500 agents (after removing duplicates), else 400.
 // @Description selector (e.g. "tag:env=prod") is recorded in the activity log only.
+// @Description The batch is a stored bulk task of kind agent_upgrade with the same id,
+// @Description see /projects/{pid}/bulk_tasks: it goes on when the server stops.
 // @Tags        agents
 // @Accept      json
 // @Produce     json
@@ -152,7 +144,7 @@ func getBatch(ops *operations.Service) gin.HandlerFunc {
 // principal's RPC rate-limit budget, after authorization.
 func RegisterV1FleetUpgradeRoutes(engine *gin.Engine, h *FleetUpgradesHandler, rbac *RBAC) {
 	ops := operations.New(operations.Deps{
-		DB: rbac.storage, Links: h.svc, Limiter: rbac.RPCThrottle(), Upgrades: h.upg,
+		DB: rbac.storage, Links: h.svc, Limiter: rbac.RPCThrottle(), BulkTasks: h.tasks,
 	})
 	g := engine.Group("/api/v1/projects/:pid/agent_upgrades")
 	g.Use(rbac.RequireAuth())

@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -10,7 +11,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/google/uuid"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/activity"
@@ -22,10 +22,13 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// Agent self-upgrade (#408): one agent, or a batch of them run in the
-// background. Whether the caller may upgrade a project's agents is
-// authz's (hosts:upgrade); the batch bookkeeping (concurrency, busy
-// agents, retention, the shared copy for other replicas) is here.
+// Agent self-upgrade (#408): one agent, or a batch of them, which is a
+// stored bulk task of kind "agent_upgrade" (#533). Whether the caller may
+// upgrade a project's agents is authz's (hosts:upgrade).
+
+// bulkKindAgentUpgrade is the kind of an agent upgrade batch's task. Its
+// stored request is an UpgradeTarget, a host's result an UpgradeOutcome.
+const bulkKindAgentUpgrade = "agent_upgrade"
 
 // UpgradeTarget is the build an upgrade installs. Both fields are
 // optional: "" means the channel head / "stable".
@@ -75,6 +78,8 @@ type StartUpgradeBatchRequest struct {
 	// Selector is how the caller chose the agents, such as
 	// "tag:env=prod"; recorded in the activity log only.
 	Selector string `json:"selector,omitempty"`
+	// RetryOf is the task this call repeats (bulk_task_retry).
+	RetryOf string `json:"-"`
 }
 
 // The listed agents are authorized one by one; all_affected takes the
@@ -158,7 +163,7 @@ const (
 	UpgradeItemInProgress     = "in_progress" // timed out waiting; may still finish
 	UpgradeItemSkippedOffline = "skipped_offline"
 	UpgradeItemSkippedBusy    = "skipped_busy" // another batch is upgrading it
-	UpgradeItemError          = "error"        // unexpected outcome
+	UpgradeItemError          = "error"        // cancelled, or the server stopped during the upgrade
 )
 
 // UpgradeBatchItem is one agent of a batch.
@@ -205,12 +210,14 @@ func (s *Service) registerUpgrades() {
 	s.GetUpgradeBatch = define(s, Spec{Name: "get_upgrade_batch", Action: authz.HostsUpgrade}, s.getUpgradeBatch)
 }
 
-func (s *Service) upgradeAgent(_ context.Context, c *Call, req *UpgradeAgentRequest) (*UpgradeOutcome, error) {
+func (s *Service) upgradeAgent(ctx context.Context, c *Call, req *UpgradeAgentRequest) (*UpgradeOutcome, error) {
 	agentID, err := needAgent(c)
 	if err != nil {
 		return nil, err
 	}
-	out, err := s.upg.run(c.Resource.ProjectID, agentID, req.UpgradeTarget, c.Caller, s.upg.recorder(c.Caller, nil), nil)
+	// Detached from the request: the upgrade must not abort because the
+	// caller went away.
+	out, err := s.upg.run(context.WithoutCancel(ctx), c.Resource.ProjectID, agentID, req.UpgradeTarget, c.Caller, s.upg.recorder(c.Caller, nil), nil)
 	switch {
 	case errors.Is(err, errUpgradeOffline):
 		return nil, Errorf(KindOffline, "agent not connected")
@@ -230,85 +237,166 @@ func (s *Service) upgradeSummary(ctx context.Context, _ *Call, req *ProjectReque
 }
 
 func (s *Service) getUpgradeBatch(ctx context.Context, _ *Call, req *GetUpgradeBatchRequest) (*UpgradeBatch, error) {
-	b, ok := s.upg.batch(ctx, req.BatchID)
-	if !ok || b.ProjectID != req.Project {
+	t, err := s.db.BulkTasks().Get(ctx, req.BatchID)
+	switch {
+	case t == nil && !errors.Is(err, storage.ErrNotFound):
+		return nil, &Error{Kind: KindInternal, Msg: "read upgrade batch", Err: err}
+	case t == nil:
+		return s.bulk.oldUpgradeBatch(ctx, req.Project, req.BatchID)
+	case t.Kind != bulkKindAgentUpgrade || t.ProjectID != req.Project:
 		return nil, Errorf(KindNotFound, "batch not found")
 	}
-	return &b, nil
+	return s.upgradeBatch(ctx, t)
 }
 
 func (s *Service) startUpgradeBatch(ctx context.Context, c *Call, req *StartUpgradeBatchRequest) (*UpgradeBatch, error) {
-	agentIDs, err := s.upgradeBatchAgents(ctx, req)
+	hosts, err := s.upgradeBatchHosts(ctx, c, req)
 	if err != nil {
 		return nil, err
 	}
-	u := s.upg
-	limit := u.MaxConcurrency
+	busy, err := s.bulk.oldUpgradesRunning(ctx)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "read upgrade batches", Err: err}
+	}
+	const busyWhy = "already being upgraded by batch"
+	for _, h := range hosts {
+		switch old := busy[h.AgentID]; {
+		case !s.upg.online(h.AgentID):
+			h.State, h.Error = storage.BulkOffline, "agent not connected"
+		case old != "":
+			h.State, h.Code, h.Error = storage.BulkFailed, storage.BulkCodeBusy, busyWhy+" "+old
+		}
+	}
+	target := UpgradeTarget{TargetVersion: req.TargetVersion, Channel: req.Channel}
+	target.Channel = target.channel()
+	request, err := json.Marshal(target)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "store bulk task", Err: err}
+	}
+	limit := s.upg.MaxConcurrency
 	if req.MaxConcurrency > 0 && req.MaxConcurrency < limit {
 		limit = req.MaxConcurrency
 	}
-	target := UpgradeTarget{TargetVersion: req.TargetVersion, Channel: req.Channel}
-	b := u.newBatch(ctx, req.Project, target, limit, agentIDs)
-	queued, skippedOffline, snapshot := u.admit(ctx, b)
+	t, err := s.createBulkTask(ctx, c, &BulkRequest{Selector: req.Selector, MaxConcurrency: limit}, &storage.BulkTask{
+		Kind: bulkKindAgentUpgrade, Title: target.title(), Request: string(request), RetryOf: req.RetryOf, Exclusive: busyWhy,
+	}, "", hosts)
+	if err != nil {
+		return nil, err
+	}
 
-	c.setMeta("batch_id", b.json.ID)
-	c.setMeta("requested", strconv.Itoa(len(agentIDs)))
-	c.setMeta("queued", strconv.Itoa(len(queued)))
-	c.setMeta("skipped_offline", strconv.Itoa(skippedOffline))
-	c.setMeta("target_version", req.TargetVersion)
-	c.setMeta("channel", target.channel())
+	c.setMeta("batch_id", t.ID)
+	c.setMeta("requested", strconv.Itoa(len(hosts)))
+	c.setMeta("queued", strconv.Itoa(t.Counts[storage.BulkQueued]))
+	c.setMeta("skipped_offline", strconv.Itoa(t.Counts[storage.BulkOffline]))
+	c.setMeta("target_version", target.TargetVersion)
+	c.setMeta("channel", target.Channel)
 	c.setMeta("max_concurrency", strconv.Itoa(limit))
 	c.setMeta("all_affected", strconv.FormatBool(req.AllAffected))
 	setSelectorMeta(c, req.Selector)
 
-	if len(queued) > 0 {
-		record := u.recorder(c.Caller, map[string]string{"batch_id": b.json.ID})
-		go u.runBatch(b, queued, limit, target, c.Caller, record)
-	}
-	return &snapshot, nil
+	b, err := s.upgradeBatch(ctx, t)
+	s.bulk.start(ctx, t.ID, nil)
+	return b, err
 }
 
-// upgradeBatchAgents is the batch's agents, deduplicated in order:
-// the listed ones, or every host the summary lists. Either way a batch
-// holds at most MaxBulkAgents agents.
-func (s *Service) upgradeBatchAgents(ctx context.Context, req *StartUpgradeBatchRequest) ([]string, error) {
+// title says in one line what an upgrade to t installs.
+func (t UpgradeTarget) title() string {
+	version := t.TargetVersion
+	if version == "" {
+		version = "latest"
+	}
+	return TruncateForAudit(version+" ("+t.channel()+")", 256)
+}
+
+// upgradeBatchHosts is the batch's hosts, each once, in order: the listed
+// ones, or every host the summary lists. Either way a batch holds at most
+// MaxBulkAgents hosts.
+func (s *Service) upgradeBatchHosts(ctx context.Context, c *Call, req *StartUpgradeBatchRequest) ([]*storage.BulkTaskHost, error) {
 	if !req.AllAffected {
 		if len(req.AgentIDs) == 0 {
 			return nil, Errorf(KindInvalidArgument, "agent_ids must be non-empty, or set all_affected")
 		}
-		ids := dedupe(req.AgentIDs)
-		if len(ids) > MaxBulkAgents {
-			return nil, tooManyAgents(len(ids))
-		}
-		return ids, nil
+		return taskHosts(c.Hosts), nil
 	}
 	sum, err := s.upg.summary(ctx, req.Project, s.upg.LatestVersion(ctx))
 	if err != nil {
 		return nil, &Error{Kind: KindInternal, Msg: "build upgrade summary", Err: err}
 	}
-	ids := make([]string, 0, len(sum.Hosts))
-	for _, row := range sum.Hosts {
-		ids = append(ids, row.AgentID)
+	if len(sum.Hosts) > MaxBulkAgents {
+		return nil, tooManyAgents(len(sum.Hosts))
 	}
-	ids = dedupe(ids)
-	if len(ids) > MaxBulkAgents {
-		return nil, tooManyAgents(len(ids))
+	hosts := make([]*storage.BulkTaskHost, len(sum.Hosts))
+	for i, h := range sum.Hosts {
+		hosts[i] = &storage.BulkTaskHost{HostID: h.HostID, AgentID: h.AgentID, Hostname: h.Hostname}
 	}
-	return ids, nil
+	return hosts, nil
 }
 
-// dedupe drops empty and repeated ids, keeping the first occurrence.
-func dedupe(ids []string) []string {
-	seen := make(map[string]bool, len(ids))
-	out := []string{}
-	for _, id := range ids {
-		if id == "" || seen[id] {
-			continue
-		}
-		seen[id] = true
-		out = append(out, id)
+// upgradeBatch is t, an agent upgrade task, as the upgrade routes show
+// it.
+func (s *Service) upgradeBatch(ctx context.Context, t *storage.BulkTask) (*UpgradeBatch, error) {
+	hosts, err := s.db.BulkTasks().Hosts(ctx, t.ID)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "read upgrade batch", Err: err}
 	}
-	return out
+	// A request sealed with another key leaves the target empty.
+	var target UpgradeTarget
+	_ = json.Unmarshal([]byte(t.Request), &target)
+	b := &UpgradeBatch{
+		ID: t.ID, ProjectID: t.ProjectID, TargetVersion: target.TargetVersion, Channel: target.Channel,
+		MaxConcurrency: t.MaxConcurrency, CreatedAtMs: t.CreatedAt, FinishedAtMs: t.FinishedAt, Done: t.FinishedAt != 0,
+		Items: make([]UpgradeBatchItem, len(hosts)),
+	}
+	for i, h := range hosts {
+		b.Items[i] = upgradeBatchItem(h)
+	}
+	return b, nil
+}
+
+func upgradeBatchItem(h *storage.BulkTaskHost) UpgradeBatchItem {
+	it := UpgradeBatchItem{
+		AgentID: h.AgentID, HostID: h.HostID, Hostname: h.Hostname, State: upgradeItemState(h),
+		StartedAtMs: h.StartedAt, FinishedAtMs: h.FinishedAt,
+	}
+	if out := upgradeOutcomeOf(h); out != nil {
+		it.Phase, it.ResolvedVersion, it.BytesDone, it.BytesTotal = out.Phase, out.ResolvedVer, out.BytesDone, out.BytesTotal
+		it.ErrorCode, it.ErrorMessage = out.ErrorCode, out.ErrorMessage
+	}
+	if it.ErrorMessage == "" && it.State != UpgradeItemInProgress {
+		it.ErrorMessage = h.Error
+	}
+	return it
+}
+
+// upgradeOutcomeOf is what h's agent reported of its upgrade so far, nil
+// before it did.
+func upgradeOutcomeOf(h *storage.BulkTaskHost) *UpgradeOutcome {
+	var out UpgradeOutcome
+	if h.Result == "" || json.Unmarshal([]byte(h.Result), &out) != nil {
+		return nil
+	}
+	return &out
+}
+
+// upgradeItemState is the state of h in the words of the upgrade routes.
+func upgradeItemState(h *storage.BulkTaskHost) string {
+	switch {
+	case h.State == storage.BulkQueued:
+		return UpgradeItemQueued
+	case h.State == storage.BulkRunning:
+		return UpgradeItemRunning
+	case h.State == storage.BulkSucceeded:
+		return UpgradeItemExited
+	case h.State == storage.BulkOffline:
+		return UpgradeItemSkippedOffline
+	case h.State == storage.BulkFailed && h.Code == storage.BulkCodeBusy:
+		return UpgradeItemSkippedBusy
+	case h.State == storage.BulkFailed:
+		return UpgradeItemFailed
+	case h.State == storage.BulkUnknown && h.Code == bulkCodeNoReply:
+		return UpgradeItemInProgress
+	}
+	return UpgradeItemError
 }
 
 // ---- the upgrade manager ---------------------------------------------
@@ -332,17 +420,14 @@ const upgradeStreamTimeout = 5 * time.Minute
 // network round trip. A newly published release shows within this.
 const latestVersionTTL = 30 * time.Second
 
-// sharedSaveInterval throttles progress writes of one batch; state
-// changes of an item (start, finish) and the batch's end always write.
-const sharedSaveInterval = time.Second
+// upgradeSaveInterval throttles the progress stored of one agent; a new
+// phase is always stored.
+const upgradeSaveInterval = time.Second
 
 // errUpgradeOffline: the agent has no live link; nothing is audited.
 var errUpgradeOffline = errors.New("agent not connected")
 
-// AgentUpgrades runs agent upgrades and keeps the bulk batches. Batches
-// live in memory (the activity log is the durable record); with
-// WithSharedBatches they are mirrored into the database so every
-// replica answers for them (#425).
+// AgentUpgrades runs agent upgrades.
 //
 // The exported fields are the knobs tests turn.
 type AgentUpgrades struct {
@@ -356,27 +441,8 @@ type AgentUpgrades struct {
 	MaxConcurrency int
 	// Record writes one activity row.
 	Record func(activity.Input)
-	// Retention is how long a finished batch stays pollable.
-	Retention time.Duration
-	Now       func() time.Time
 
 	cache *versionCache
-
-	mu      sync.Mutex
-	batches map[string]*upgradeBatch
-	// busy maps agent_id → batch id of the upgrade running or queued
-	// for it, so two batches never upgrade one agent at once.
-	busy map[string]string
-
-	shared    *storage.UpgradeBatchesRepo
-	replicaID string
-}
-
-// upgradeBatch is the in-memory state of one batch, guarded by mu.
-type upgradeBatch struct {
-	json UpgradeBatch
-	// savedAt is when the shared copy was last written (#425).
-	savedAt time.Time
 }
 
 // NewAgentUpgrades binds the upgrade manager to the database and the
@@ -389,21 +455,8 @@ func NewAgentUpgrades(db *storage.DB, links *core.AgentLinkService) *AgentUpgrad
 		LatestVersion:  distributorAgentVersion,
 		MaxConcurrency: DefaultUpgradeConcurrency,
 		Record:         activity.Record,
-		Retention:      time.Hour,
-		Now:            time.Now,
 		cache:          newVersionCache(latestVersionTTL),
-		batches:        map[string]*upgradeBatch{},
-		busy:           map[string]string{},
 	}
-}
-
-// WithSharedBatches mirrors batches into the database for the other
-// replicas (#425): any replica answers for a batch, a batch on another
-// replica counts for busy, and the leader closes the batches of a
-// replica that died. replicaID owns the batches this replica runs.
-func (u *AgentUpgrades) WithSharedBatches(db *storage.DB, replicaID string) *AgentUpgrades {
-	u.shared, u.replicaID = db.UpgradeBatches(), replicaID
-	return u
 }
 
 // ResetVersionCache forgets the cached agent version.
@@ -450,8 +503,84 @@ func (u *AgentUpgrades) recorder(caller *Caller, extra map[string]string) func(a
 	}
 }
 
-// run is the one upgrade flow shared by upgrade_agent and the batch
-// runner. It audits "agent.upgrade.start", opens a
+// bulkKind is agent upgrades as bulk tasks.
+func (u *AgentUpgrades) bulkKind() bulkKind {
+	return bulkKind{
+		action: authz.HostsUpgrade, category: storage.CategoryAdmin,
+		prepare: func(_ context.Context, t *storage.BulkTask, _ string) (*bulkWork, error) {
+			var target UpgradeTarget
+			if err := json.Unmarshal([]byte(t.Request), &target); err != nil {
+				return nil, errors.New("bad upgrade request")
+			}
+			by := taskCreator(t)
+			record := u.recorder(by, map[string]string{"batch_id": t.ID})
+			return &bulkWork{
+				timeout: upgradeStreamTimeout,
+				run: func(ctx context.Context, h *storage.Host, progress func(string)) bulkOutcome {
+					out, err := u.run(ctx, t.ProjectID, h.AgentID, target, by, record, saveUpgradeProgress(progress))
+					return out.bulkOutcome(err)
+				},
+			}, nil
+		},
+	}
+}
+
+// saveUpgradeProgress passes the frames of one upgrade on to save.
+func saveUpgradeProgress(save func(string)) func(*v2pb.UpgradeProgress) {
+	var (
+		saved time.Time
+		phase v2pb.UpgradeProgress_Phase
+	)
+	return func(p *v2pb.UpgradeProgress) {
+		if upgradeTerminal(p.GetPhase()) || (p.GetPhase() == phase && time.Since(saved) < upgradeSaveInterval) {
+			return // the outcome is stored next, or this one with a later frame
+		}
+		saved, phase = time.Now(), p.GetPhase()
+		save(outcomeSoFar(p).json())
+	}
+}
+
+// outcomeSoFar is p as an outcome that is not known yet.
+func outcomeSoFar(p *v2pb.UpgradeProgress) UpgradeOutcome {
+	return UpgradeOutcome{
+		Status: "in_progress", Phase: p.GetPhase().String(), ResolvedVer: p.GetResolvedVersion(),
+		BytesDone: p.GetBytesDone(), BytesTotal: p.GetBytesTotal(),
+		ErrorCode: p.GetErrorCode(), ErrorMessage: p.GetErrorMessage(),
+	}
+}
+
+func (o UpgradeOutcome) json() string {
+	raw, _ := json.Marshal(o) // strings and numbers always marshal
+	return string(raw)
+}
+
+// bulkOutcome is an upgrade's outcome in a bulk task. An agent that
+// installed the build exits, which is success; one whose stream ended
+// before it said so may still finish, which is unknown.
+func (o UpgradeOutcome) bulkOutcome(err error) bulkOutcome {
+	out := bulkOutcome{result: o.json()}
+	var unsent *link.NotSentError
+	switch {
+	case errors.Is(err, errUpgradeOffline):
+		// Dropped off between the request and its turn.
+		return bulkOutcome{state: storage.BulkOffline, err: "agent not connected"}
+	case errors.As(err, &unsent):
+		out.state, out.code, out.err = storage.BulkFailed, bulkCodeNotSent, err.Error()
+	case err != nil:
+		out.state, out.code, out.err = storage.BulkUnknown, bulkCodeNoReply, err.Error()
+	case o.Status == "exited":
+		out.state = storage.BulkSucceeded
+	case o.Status == "failed":
+		out.state, out.code, out.err = storage.BulkFailed, bulkCodeAgentError, o.ErrorMessage
+	default:
+		out.state, out.code = storage.BulkUnknown, bulkCodeNoReply
+		out.err = "the agent did not say how the upgrade ended; it may still finish"
+	}
+	return out
+}
+
+// run is the one upgrade flow shared by upgrade_agent and the bulk
+// tasks. It audits "agent.upgrade.start", opens a
 // STREAM_TYPE_AGENT_UPGRADE stream on the agent's live link, drains
 // progress until a terminal phase (or upgradeStreamTimeout), and audits
 // "agent.upgrade.end". onFrame, when non-nil, sees every progress
@@ -459,11 +588,8 @@ func (u *AgentUpgrades) recorder(caller *Caller, extra map[string]string) func(a
 // (nothing is audited), or the stream-open failure (audited as
 // failed). Otherwise the outcome's Status is exited | failed |
 // in_progress | unknown.
-//
-// The flow runs on a context detached from any request: the upgrade
-// must not abort mid-flight because the caller went away.
 func (u *AgentUpgrades) run(
-	projectID, agentID string, target UpgradeTarget, caller *Caller,
+	ctx context.Context, projectID, agentID string, target UpgradeTarget, caller *Caller,
 	record func(activity.Input), onFrame func(*v2pb.UpgradeProgress),
 ) (UpgradeOutcome, error) {
 	if u.links == nil {
@@ -480,7 +606,7 @@ func (u *AgentUpgrades) run(
 		Actor:         "user:" + caller.UserID,
 	})
 	if err != nil {
-		return UpgradeOutcome{}, fmt.Errorf("marshal upgrade request: %w", err)
+		return UpgradeOutcome{Status: "failed"}, &link.NotSentError{Err: fmt.Errorf("marshal upgrade request: %w", err)}
 	}
 
 	// Audit the start up-front so a caller who goes away still leaves
@@ -502,7 +628,7 @@ func (u *AgentUpgrades) run(
 		At: end.startedAt,
 	})
 
-	ctx, cancel := context.WithTimeout(context.Background(), upgradeStreamTimeout)
+	ctx, cancel := context.WithTimeout(ctx, upgradeStreamTimeout)
 	defer cancel()
 	stream, err := sess.Open(v2pb.StreamType_STREAM_TYPE_AGENT_UPGRADE, metaBytes, "upgrade-"+agentID+"-"+sessionID)
 	if err != nil {
@@ -525,21 +651,13 @@ type upgradeEnd struct {
 
 // finish classifies the last frame and records the outcome.
 func (e upgradeEnd) finish(final *v2pb.UpgradeProgress, drainErr error) UpgradeOutcome {
-	out := UpgradeOutcome{
-		Phase:        final.GetPhase().String(),
-		ResolvedVer:  final.GetResolvedVersion(),
-		BytesDone:    final.GetBytesDone(),
-		BytesTotal:   final.GetBytesTotal(),
-		ErrorCode:    final.GetErrorCode(),
-		ErrorMessage: final.GetErrorMessage(),
-	}
+	out := outcomeSoFar(final)
 	switch {
 	case drainErr != nil:
 		// Timeout or link drop while still waiting. Most likely the
 		// agent is mid-download on a slow link; the upgrade may yet
 		// complete. A separate "timeout" outcome tells it apart from a
 		// hard fail in the audit log.
-		out.Status = "in_progress"
 		log.Info("agent.upgrade: drain timeout agent=%s err=%v", e.agentID, drainErr)
 		e.write("in_progress", "drain_timeout", drainErr.Error())
 	case final.GetPhase() == v2pb.UpgradeProgress_PHASE_EXITING:
@@ -595,19 +713,20 @@ func (e upgradeEnd) write(status, errCode, errMsg string) {
 // reports a terminal phase or the context expires. Returns the most
 // recent frame seen plus any drain error (typically a deadline).
 func drainUpgradeProgress(ctx context.Context, stream io.ReadWriteCloser, onFrame func(*v2pb.UpgradeProgress)) (*v2pb.UpgradeProgress, error) {
+	// A read does not look at ctx: closing the stream ends it.
+	stop := context.AfterFunc(ctx, func() { _ = stream.Close() })
+	defer stop()
 	last := &v2pb.UpgradeProgress{}
 	for {
-		select {
-		case <-ctx.Done():
-			return last, ctx.Err()
-		default:
-		}
 		var p v2pb.UpgradeProgress
 		if err := link.ReadFrame(stream, &p); err != nil {
 			// A read error after a terminal frame is a clean close;
 			// before one (link drop, EOF) it is a drain error.
 			if upgradeTerminal(last.GetPhase()) {
 				return last, nil
+			}
+			if ctx.Err() != nil {
+				err = ctx.Err()
 			}
 			return last, err
 		}
@@ -629,181 +748,6 @@ func drainUpgradeProgress(ctx context.Context, stream io.ReadWriteCloser, onFram
 
 func upgradeTerminal(p v2pb.UpgradeProgress_Phase) bool {
 	return p == v2pb.UpgradeProgress_PHASE_EXITING || p == v2pb.UpgradeProgress_PHASE_FAILED
-}
-
-// ---- batches ------------------------------------------------------------
-
-// newBatch builds a batch of agentIDs, offline agents already skipped.
-func (u *AgentUpgrades) newBatch(ctx context.Context, projectID string, target UpgradeTarget, limit int, agentIDs []string) *upgradeBatch {
-	b := &upgradeBatch{json: UpgradeBatch{
-		ID: uuid.NewString(), ProjectID: projectID, TargetVersion: target.TargetVersion,
-		Channel: target.channel(), MaxConcurrency: limit, CreatedAtMs: u.Now().UnixMilli(),
-		Items: make([]UpgradeBatchItem, 0, len(agentIDs)),
-	}}
-	for _, id := range agentIDs {
-		item := UpgradeBatchItem{AgentID: id, State: UpgradeItemQueued}
-		if host, err := u.db.Hosts().GetByAgentID(ctx, id); err == nil {
-			item.HostID, item.Hostname = host.ID, host.Hostname
-		}
-		if !u.online(id) {
-			item.State = UpgradeItemSkippedOffline
-			item.ErrorMessage = "agent not connected"
-		}
-		b.json.Items = append(b.json.Items, item)
-	}
-	return b
-}
-
-// admit marks the batch's agents busy, skipping those another batch is
-// upgrading, stores the batch and returns the queued items, the
-// number skipped offline and a snapshot.
-func (u *AgentUpgrades) admit(ctx context.Context, b *upgradeBatch) ([]int, int, UpgradeBatch) {
-	remoteBusy := u.sharedBusy(ctx)
-	now := u.Now()
-	u.mu.Lock()
-	u.pruneLocked(now)
-	var queued []int
-	skippedOffline := 0
-	for i := range b.json.Items {
-		it := &b.json.Items[i]
-		switch {
-		case it.State == UpgradeItemSkippedOffline:
-			skippedOffline++
-		case u.busy[it.AgentID] != "":
-			it.State = UpgradeItemSkippedBusy
-			it.ErrorMessage = "already being upgraded by batch " + u.busy[it.AgentID]
-		case remoteBusy[it.AgentID] != "":
-			it.State = UpgradeItemSkippedBusy
-			it.ErrorMessage = "already being upgraded by batch " + remoteBusy[it.AgentID]
-		default:
-			u.busy[it.AgentID] = b.json.ID
-			queued = append(queued, i)
-		}
-	}
-	if len(queued) == 0 {
-		b.json.Done = true
-		b.json.FinishedAtMs = now.UnixMilli()
-	}
-	u.batches[b.json.ID] = b
-	snapshot := cloneBatch(b.json)
-	u.mu.Unlock()
-	u.createShared(ctx, snapshot)
-	return queued, skippedOffline, snapshot
-}
-
-// runBatch upgrades the queued items, at most limit at a time.
-func (u *AgentUpgrades) runBatch(
-	b *upgradeBatch, queued []int, limit int, target UpgradeTarget,
-	caller *Caller, record func(activity.Input),
-) {
-	sem := make(chan struct{}, limit)
-	var wg sync.WaitGroup
-	for _, i := range queued {
-		sem <- struct{}{}
-		wg.Add(1)
-		go func(i int) {
-			defer func() { <-sem; wg.Done() }()
-			u.runItem(b, i, target, caller, record)
-		}(i)
-	}
-	wg.Wait()
-	u.mu.Lock()
-	b.json.Done = true
-	b.json.FinishedAtMs = u.Now().UnixMilli()
-	u.mu.Unlock()
-	u.saveShared(b, true)
-}
-
-func (u *AgentUpgrades) runItem(b *upgradeBatch, i int, target UpgradeTarget, caller *Caller, record func(activity.Input)) {
-	update := func(fn func(it *UpgradeBatchItem)) {
-		u.mu.Lock()
-		fn(&b.json.Items[i])
-		u.mu.Unlock()
-		u.saveShared(b, false)
-	}
-	agentID := b.json.Items[i].AgentID // immutable after creation
-	update(func(it *UpgradeBatchItem) {
-		it.State = UpgradeItemRunning
-		it.StartedAtMs = u.Now().UnixMilli()
-	})
-	out, err := u.run(b.json.ProjectID, agentID, target, caller, record, func(p *v2pb.UpgradeProgress) {
-		update(func(it *UpgradeBatchItem) {
-			it.Phase = p.GetPhase().String()
-			it.ResolvedVersion = p.GetResolvedVersion()
-			it.BytesDone, it.BytesTotal = p.GetBytesDone(), p.GetBytesTotal()
-		})
-	})
-	update(func(it *UpgradeBatchItem) {
-		it.FinishedAtMs = u.Now().UnixMilli()
-		settleItem(it, out, err)
-	})
-	u.mu.Lock()
-	if u.busy[agentID] == b.json.ID {
-		delete(u.busy, agentID)
-	}
-	u.mu.Unlock()
-}
-
-// settleItem records an upgrade's outcome on its batch item.
-func settleItem(it *UpgradeBatchItem, out UpgradeOutcome, err error) {
-	switch {
-	case errors.Is(err, errUpgradeOffline):
-		// Dropped off between the request and its turn.
-		it.State = UpgradeItemSkippedOffline
-		it.ErrorMessage = "agent not connected"
-		return
-	case err != nil:
-		it.State = UpgradeItemFailed
-		it.ErrorCode, it.ErrorMessage = out.ErrorCode, out.ErrorMessage
-		return
-	}
-	if out.Phase != "" {
-		it.Phase = out.Phase
-	}
-	if out.ResolvedVer != "" {
-		it.ResolvedVersion = out.ResolvedVer
-	}
-	it.ErrorCode, it.ErrorMessage = out.ErrorCode, out.ErrorMessage
-	switch out.Status {
-	case "exited":
-		it.State = UpgradeItemExited
-	case "failed":
-		it.State = UpgradeItemFailed
-	case "in_progress":
-		it.State = UpgradeItemInProgress
-	default:
-		it.State = UpgradeItemError
-	}
-}
-
-// batch returns a snapshot of batch id, from memory or the shared copy.
-func (u *AgentUpgrades) batch(ctx context.Context, id string) (UpgradeBatch, bool) {
-	u.mu.Lock()
-	b, ok := u.batches[id]
-	var snapshot UpgradeBatch
-	if ok {
-		snapshot = cloneBatch(b.json)
-	}
-	u.mu.Unlock()
-	if ok {
-		return snapshot, true
-	}
-	return u.loadShared(ctx, id)
-}
-
-// pruneLocked drops batches finished longer than Retention ago.
-func (u *AgentUpgrades) pruneLocked(now time.Time) {
-	cutoff := now.Add(-u.Retention).UnixMilli()
-	for id, b := range u.batches {
-		if b.json.Done && b.json.FinishedAtMs < cutoff {
-			delete(u.batches, id)
-		}
-	}
-}
-
-func cloneBatch(b UpgradeBatch) UpgradeBatch {
-	b.Items = append([]UpgradeBatchItem{}, b.Items...)
-	return b
 }
 
 // ---- version cache --------------------------------------------------------

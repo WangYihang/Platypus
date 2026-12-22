@@ -97,13 +97,13 @@ func v2BulkExec(ops *operations.Service) gin.HandlerFunc {
 			return
 		}
 		res, err := ops.BulkExec.Do(c.Request.Context(), restCaller(c), &operations.BulkExecRequest{
-			BulkRequest: bulkTargets(c, req.AgentIDs, req.MaxConcurrency, req.Selector),
-			Command:     req.Command,
-			Args:        req.Args,
-			Cwd:         req.CWD,
-			Env:         req.Env,
-			TimeoutMs:   req.TimeoutMS,
-			Async:       req.Async,
+			BulkRequest:     bulkTargets(c, req.AgentIDs, req.MaxConcurrency, req.Selector),
+			Command:         req.Command,
+			Args:            req.Args,
+			Cwd:             req.CWD,
+			Env:             req.Env,
+			TimeoutMs:       req.TimeoutMS,
+			BulkTaskOptions: operations.BulkTaskOptions{Async: req.Async},
 		})
 		if err != nil {
 			writeOpTextError(c, err)

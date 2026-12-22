@@ -57,9 +57,11 @@ once:
    continue." Reopening it reaches the agent wherever it reconnected.
    A file transfer cut this way is marked failed with a "connection
    moved" message; start it again.
-   Hosts of a [bulk command](hosts.md#bulk-tasks) still running then
-   read `unknown`; those not started run on another replica, or after
-   the restart if the command was started with `async`.
+   Hosts of a [bulk task](hosts.md#bulk-tasks) (a command, an agent
+   upgrade) still running then read `unknown`, and a
+   retry of the task repeats them; those not started run on another
+   replica, or after the restart (a command only if it was started with
+   `async`).
 6. It waits for recording summaries, leaves the cluster and exits.
 
 Drain and clean-up take at most `--shutdown-grace` plus about 15 s.
@@ -232,6 +234,10 @@ connected. What each side promises:
 Agents upgrade themselves from the server's distributor, one from its
 host page or many with a batch
 ([Bulk actions → Upgrade agents](hosts.md#upgrade-agents)), and only to
-a strictly newer version. Agents enrolled with v2.0.0-rc.1 cannot renew
+a strictly newer version. A batch survives a restart of the server
+([bulk tasks](hosts.md#bulk-tasks)). Do not start one while servers are
+being rolled out from a release that keeps batches in memory: an old
+replica does not see the batches of a new one and may upgrade the same
+agent twice. Agents enrolled with v2.0.0-rc.1 cannot renew
 their 30-day certificates: upgrade them before those expire
 ([agent link](agent-link.md#agents-enrolled-by-v200-rc1)).

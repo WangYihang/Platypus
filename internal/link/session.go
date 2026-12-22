@@ -214,7 +214,8 @@ func (s *Session) Open(t v2pb.StreamType, metadata []byte, correlationID string)
 // OpenContext is Open that also stamps the W3C trace context of the
 // span in ctx on the StreamHeader, so the peer's spans for this
 // stream join the caller's trace (nothing is added when tracing is
-// off).
+// off). An error wrapping *NotSentError means the header, and with it
+// metadata, never left; after another one the peer may have it.
 func (s *Session) OpenContext(ctx context.Context, t v2pb.StreamType, metadata []byte, correlationID string) (io.ReadWriteCloser, error) {
 	var (
 		stream io.ReadWriteCloser
@@ -226,7 +227,7 @@ func (s *Session) OpenContext(ctx context.Context, t v2pb.StreamType, metadata [
 		stream, err = s.openTracked()
 	}
 	if err != nil {
-		return nil, fmt.Errorf("link: open stream: %w", err)
+		return nil, &NotSentError{Err: fmt.Errorf("link: open stream: %w", err)}
 	}
 	hdr := &v2pb.StreamHeader{
 		Type:          t,
@@ -235,7 +236,12 @@ func (s *Session) OpenContext(ctx context.Context, t v2pb.StreamType, metadata [
 		LinkSessionId: s.LinkSessionID(),
 		TraceContext:  injectTraceContext(ctx),
 	}
-	if err := WriteFrame(stream, hdr); err != nil {
+	payload, err := encodeFrame(hdr)
+	if err != nil {
+		_ = stream.Close()
+		return nil, &NotSentError{Err: fmt.Errorf("link: write header: %w", err)}
+	}
+	if err := writeFramePayload(stream, payload); err != nil {
 		_ = stream.Close()
 		return nil, fmt.Errorf("link: write header: %w", err)
 	}

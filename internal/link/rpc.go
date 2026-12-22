@@ -8,10 +8,10 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// NotSentError is a CallRPC failure from before the request left: the
-// peer never saw it, so the call certainly had no effect. After any
-// other CallRPC error the peer may have received the request and acted
-// on it.
+// NotSentError is a CallRPC or OpenContext failure from before the
+// request left: the peer never saw it, so the call certainly had no
+// effect. After any other error the peer may have received the request
+// and acted on it.
 type NotSentError struct{ Err error }
 
 func (e *NotSentError) Error() string { return e.Err.Error() }
