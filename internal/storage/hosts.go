@@ -28,6 +28,9 @@ type Host struct {
 	OS                  string
 	FirstSeenAt         time.Time
 	LastSeenAt          time.Time
+	// Unlinked: the links of the agent are all closed, so the host is
+	// offline however recently it was seen (see hostUnlinkedSQL).
+	Unlinked bool
 
 	// --- Rich agent-reported system info (all optional). Populated
 	// on enroll and refreshed on every agent reconnect. The UI uses
@@ -220,7 +223,7 @@ type HostRepo struct {
 // hostAllCols is the canonical ordered projection used by every
 // scanHost* helper. Change it in one place and every query that
 // feeds into scanHostRow keeps working.
-const hostAllCols = `id, project_id, machine_id, fingerprint, fingerprint_fallback,
+var hostAllCols = `id, project_id, machine_id, fingerprint, fingerprint_fallback,
        hostname, primary_alias, os, first_seen_at, last_seen_at,
        agent_id, arch, platform, platform_family, platform_version,
        kernel_version, cpu_model, num_cpu, mem_total_bytes,
@@ -234,7 +237,7 @@ const hostAllCols = `id, project_id, machine_id, fingerprint, fingerprint_fallba
        plugin_specs,
        archived_at, archived_by_user, archived_reason,
        agent_support,
-       conflict_host_id, conflict_field`
+       conflict_host_id, conflict_field, ` + hostUnlinkedSQL("hosts")
 
 // Upsert merges the given identity into the hosts table. Matching order:
 //
@@ -827,7 +830,7 @@ func scanHostRow(s rowScanner) (*Host, error) {
 		&baselineCSV,
 		&archivedAt, &archivedBy, &archivedReason,
 		&agentSupport,
-		&conflictHostID, &conflictField,
+		&conflictHostID, &conflictField, &h.Unlinked,
 	)
 	if err != nil {
 		return nil, err
@@ -1081,12 +1084,12 @@ func (r *HostRepo) Reject(ctx context.Context, id, byUser, reason string, at tim
 // queue in arrival order. Drives the per-project approval drawer
 // + the badge count on the top-bar.
 func (r *HostRepo) ListPendingByProject(ctx context.Context, projectID string) ([]*Host, error) {
-	rows, err := r.db.QueryContext(ctx, `
-		SELECT `+hostAllCols+`
+	const pending = `
 		  FROM hosts
 		 WHERE project_id = ? AND approval_status = 'pending'
 		   AND archived_at IS NULL
-		 ORDER BY first_seen_at ASC`, projectID)
+		 ORDER BY first_seen_at ASC`
+	rows, err := r.db.QueryContext(ctx, `SELECT `+hostAllCols+pending, projectID) //nolint:gosec // G202: fixed columns
 	if err != nil {
 		return nil, err
 	}

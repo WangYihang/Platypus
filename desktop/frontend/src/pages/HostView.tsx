@@ -13,7 +13,6 @@ import { hostHref } from "@/layout/nav";
 import { type Host, getHost, getHostSysInfo, listHostSessions } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { useInstalledPluginIDs } from "@/lib/installedPlugins";
-import { NotifyEvent, type SessionEventPayload, onNotify } from "@/lib/notify";
 import { qk } from "@/lib/queryKeys";
 import { hasRole } from "@/lib/roles";
 import { clockTime, hostLastSeen, hostOnline, hostPending } from "@/lib/time";
@@ -52,7 +51,7 @@ export default function HostView({ projectID, hostID, view: segment }: Props) {
     const { sessions, sysInfo, refresh, refreshing } = useHostData(projectID, hostID, !!host && hostOnline(host));
 
     const liveSessions = sessions.filter((s) => !s.disconnected_at).length;
-    const live = !!host?.agent_id && hostOnline(host) && liveSessions > 0;
+    const live = !!host?.agent_id && hostOnline(host);
     // Only an admin may list the plugins. For others nothing is marked, and a
     // view that lacks one says so when it asks the host.
     const canList = live && hasRole(role, "admin");
@@ -150,7 +149,7 @@ function useScrollPerView(view: string) {
     };
 }
 
-// useHostData is what the views share, kept current by session events.
+// useHostData is what the views share.
 function useHostData(projectID: string, hostID: string, online: boolean) {
     const queryClient = useQueryClient();
     const sessions = useQuery({
@@ -173,14 +172,6 @@ function useHostData(projectID: string, hostID: string, online: boolean) {
             void queryClient.invalidateQueries({ queryKey });
         }
     }, [queryClient, projectID, hostID]);
-    useEffect(() => {
-        const onSession = (data: unknown) => {
-            const p = data as SessionEventPayload;
-            if (p?.host_id === hostID && p.project_id === projectID) reload();
-        };
-        const off = [NotifyEvent.SessionOpened, NotifyEvent.SessionClosed].map((e) => onNotify(e, onSession));
-        return () => off.forEach((f) => f());
-    }, [projectID, hostID, reload]);
     return { sessions: sessions.data ?? [], sysInfo, refresh: reload, refreshing: sysInfo.isFetching };
 }
 

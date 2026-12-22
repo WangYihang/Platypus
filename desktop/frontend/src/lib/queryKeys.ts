@@ -26,6 +26,9 @@ export const qk = {
         ["hosts", projectId, "filters"] as const,
     hostSummary: (projectId: string) =>
         ["hosts", projectId, "summary"] as const,
+    // The prefix of each of the project's hosts on its own.
+    hostsOf: (projectId: string) =>
+        ["host", projectId] as const,
     host: (projectId: string, hostId: string) =>
         ["host", projectId, hostId] as const,
     hostSysInfo: (projectId: string, hostId: string) =>
@@ -34,6 +37,8 @@ export const qk = {
         ["projectSessions", projectId, ...(query ? [query] : [])] as const,
     sessionStats: (projectId: string) =>
         ["projectSessions", projectId, "stats"] as const,
+    hostSessionsOf: (projectId: string) =>
+        ["hostSessions", projectId] as const,
     hostSessions: (projectId: string, hostId: string) =>
         ["hostSessions", projectId, hostId] as const,
     hostProcesses: (projectId: string, hostId: string) =>

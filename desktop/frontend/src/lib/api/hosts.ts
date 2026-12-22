@@ -13,9 +13,8 @@ export interface Host {
     os?: string;
     first_seen_at: string;
     last_seen_at: string;
-    // Server-computed presence (approved and seen within the online
-    // window when the list was made). Prefer it via hostOnline(): a 304 from the list
-    // keeps last_seen_at as it was while the host stays online.
+    // Whether the host is online, as the server decides it. Only the host
+    // itself has it, so ask with hostOnline().
     online?: boolean;
 
     // Rich agent-reported system info. All fields optional — older

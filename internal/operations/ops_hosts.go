@@ -12,18 +12,20 @@ import (
 )
 
 // HostOnlineWindow is how recently a host must have been seen to
-// count as online.
+// count as online, while a link of its agent is open.
 const HostOnlineWindow = 60 * time.Second
 
 // HostOnline reports whether h is online at now. A host waiting for
 // approval, or rejected, is not: its agent has been heard from but may
-// not connect.
+// not connect. Lists and counts have the same rule in SQL (storage,
+// hostOnlineSQL).
 func HostOnline(h *storage.Host, now time.Time) bool {
-	return h.ApprovalStatus == storage.HostApprovalApproved && SeenRecently(h.LastSeenAt, now)
+	return h.ApprovalStatus == storage.HostApprovalApproved && !h.Unlinked && SeenRecently(h.LastSeenAt, now)
 }
 
 // SeenRecently reports whether lastSeen is within HostOnlineWindow of
-// now, which makes an approved host online.
+// now. Alone it decides what is announced: a host that was away for less
+// is not news.
 func SeenRecently(lastSeen, now time.Time) bool {
 	return now.Sub(lastSeen) < HostOnlineWindow
 }

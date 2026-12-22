@@ -7,20 +7,18 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/ipinfo"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
 // TopologyHandler serves the per-project mesh + machine topology
-// snapshot used by the Topology page, over the topology operations:
-// live snapshots join the persistent hosts table with the in-memory
-// live-link registry (AgentLinkService); historical stats come from
-// the time-series tables populated by core.StartTopologyStream.
+// snapshot used by the Topology page, over the topology operations: the
+// hosts with their open sessions and which of them are online, and the
+// history from the time-series tables populated by
+// core.StartTopologyStream.
 type TopologyHandler struct {
-	db    *storage.DB
-	links *core.AgentLinkService
+	db *storage.DB
 	// ops is nil without persistence.
 	ops *operations.Service
 }
@@ -30,23 +28,10 @@ type TopologyHandler struct {
 // endpoints then degrade to empty responses.
 func NewTopologyHandler(db *storage.DB) *TopologyHandler {
 	h := &TopologyHandler{db: db}
-	h.buildOps()
-	return h
-}
-
-// WithAgentLinks attaches the live-link registry so Get can flag
-// hosts whose agent currently has an open yamux session. Optional —
-// snapshots without it still render the persistent state.
-func (h *TopologyHandler) WithAgentLinks(svc *core.AgentLinkService) *TopologyHandler {
-	h.links = svc
-	h.buildOps()
-	return h
-}
-
-func (h *TopologyHandler) buildOps() {
-	if h.db != nil {
-		h.ops = operations.New(operations.Deps{DB: h.db, Links: h.links})
+	if db != nil {
+		h.ops = operations.New(operations.Deps{DB: db})
 	}
+	return h
 }
 
 // topologySnapshot is the JSON payload the Fleet graph view consumes.
@@ -128,8 +113,7 @@ type topologyLink struct {
 //   - one "self" mesh node for the server (always present so the
 //     graph isn't empty before any agent enrolls);
 //   - one machine per host row in the project, plus an "agent" mesh
-//     node per host whose agent is currently registered in
-//     AgentLinkService;
+//     node per host that is online;
 //   - each live agent gets a link from "self" to its mesh node, so
 //     the graph at least shows reachability;
 //   - sessions for each host pulled from the persistent sessions
@@ -186,7 +170,7 @@ func (h *TopologyHandler) Get(c *gin.Context) {
 	}
 
 	// 3. Live agent mesh nodes + reachability links. Only hosts that
-	//    are currently in AgentLinkService get a node + edge — that's
+	//    are online get a node + edge — that's
 	//    the thing the graph is uniquely positioned to surface vs. a
 	//    flat table.
 	for _, host := range res.Hosts {

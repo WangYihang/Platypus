@@ -281,6 +281,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (hosts) A host is offline as soon as its agent's last link closes, not
+  up to a minute later, and everything says so at once: the host's page,
+  whose badge read *Online* beside a banner saying *Offline*, the host
+  list and its filters, the overview, the topology, REST and MCP.
+  `online` has this meaning in every answer. Notifications, webhooks and
+  the offline alert keep their timing. See
+  [online or offline](docs/agent-link.md#online-or-offline).
+
 - (ui) A table's header now stays at the top of the page while its rows
   scroll. It hung below the top, with rows showing above it, on the views
   of a host and, by a few pixels, on every other page; in the file browser

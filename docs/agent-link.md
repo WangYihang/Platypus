@@ -210,6 +210,20 @@ is not required.
 A waiting host is never shown or counted as online:
 its agent has enrolled but may not connect.
 
+### Online or offline
+
+The server decides whether a host is online, and the web UI, REST and
+MCP all show that answer. A host is online while it is approved, a link
+of its agent is open on any replica, and the agent was heard from within
+the last minute. So it is offline as soon as its last link closes, and
+within a minute when the agent goes silent or the server that held the
+link was killed. Open pages follow within about 3 seconds.
+
+[Notifications](notifications.md) and the offline [alert](alerts.md) go
+by the last minute alone: an agent that reconnects at once, after an
+upgrade or a restart of the server, is offline for a moment on the pages
+and announced nowhere.
+
 The machine id and fingerprint an agent sends are its own claim, and any
 holder of an enrollment token for the project can enroll an agent, so
 they never move a host from one agent to another:

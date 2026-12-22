@@ -12,8 +12,8 @@ import (
 // HostState is a host's presence, as host lists show and filter it.
 type HostState string
 
-// Host states: online is approved and seen after OnlineAfter, offline is
-// approved and not, pending waits for an admin's approval.
+// Host states: online is as hostOnlineSQL has it, offline is approved and
+// not, pending waits for an admin's approval.
 const (
 	HostStateOnline   HostState = "online"
 	HostStateOffline  HostState = "offline"
@@ -169,7 +169,7 @@ func (r *HostRepo) ListPage(ctx context.Context, o HostListOpts) (*HostPage, err
 	for i := range sortArgs {
 		sortArgs[i] = o.OnlineAfter
 	}
-	q := `SELECT ` + hostAllCols + ` FROM (SELECT hosts.*, ` + by.expr + ` AS sort_key FROM hosts WHERE ` + where + `) AS listed` //nolint:gosec // G202: constant fragments, values bound via args
+	q := `SELECT ` + hostAllCols + ` FROM (SELECT hosts.*, ` + by.expr + ` AS sort_key FROM hosts WHERE ` + where + `) AS hosts` //nolint:gosec // G202: constant fragments, values bound via args
 	if from != nil {
 		// The leading comparison is implied by the rest; an index can seek to it (#518).
 		q += ` WHERE sort_key ` + after + `= ? AND (sort_key ` + after + ` ? OR (sort_key = ? AND (` +
@@ -267,8 +267,8 @@ func hostListWhere(o HostListOpts) (string, []any) {
 }
 
 // hostStateExpr is a host's HostState; its ? is OnlineAfter.
-const hostStateExpr = `CASE WHEN approval_status = 'pending' THEN 'pending'
-	WHEN approval_status = 'rejected' THEN 'rejected' WHEN last_seen_at > ? THEN 'online' ELSE 'offline' END`
+var hostStateExpr = `CASE WHEN approval_status = 'pending' THEN 'pending'
+	WHEN approval_status = 'rejected' THEN 'rejected' WHEN ` + hostOnlineSQL("hosts") + ` THEN 'online' ELSE 'offline' END`
 
 // MaxHostFacetValues caps each list of values in a HostFacets, the
 // most common first.

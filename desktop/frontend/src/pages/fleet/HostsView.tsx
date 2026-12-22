@@ -26,7 +26,7 @@ import AgentUpgradeBanner from "./AgentUpgradeBanner";
 import { useAgentUpgradeSummary } from "./agentUpgrades";
 import { BulkActionButtons, TagBulkMenu, useBulkActions } from "./bulk/bulkActions";
 import EnrollAgentButton from "./enroll/EnrollAgentButton";
-import { useLiveHosts } from "./fleetPolling";
+import { useFleetPollMs } from "./fleetPolling";
 import { HOST_FILTERS, hostColumns } from "./hostColumns";
 import HostsViewSwitch from "./HostsViewSwitch";
 import PendingHosts from "./PendingHosts";
@@ -50,7 +50,7 @@ const DECIDED = ["online", "offline", "rejected"];
 function HostsTable() {
     const project = useCurrentProject();
     const admin = hasRole(useProjectRole(project.id), "admin");
-    const pollMs = useLiveHosts(project.id);
+    const pollMs = useFleetPollMs();
     const state = useTableState(HOST_FILTERS, BY_NAME);
     const { q, filters, toggleFilter } = state;
     const { data: values } = useHostFilters(project.id, pollMs);

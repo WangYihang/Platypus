@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
 
@@ -35,7 +35,6 @@ import {
     listMatchingHosts,
     listPendingApprovals,
 } from "@/lib/api";
-import { onNotify } from "../../lib/notify";
 import { renderWithQueryClient } from "../../testing/renderWithQueryClient";
 import HostsView from "./HostsView";
 
@@ -190,15 +189,5 @@ describe("<HostsView>", () => {
         const mark = await screen.findByTestId(`agent-upgrade-badge-${beta.id}`);
         expect(mark).toHaveTextContent("Update available");
         expect(mark).toHaveAttribute("title", "agent 2.6.0 is older than 2.7.0");
-    });
-
-    it("reloads when the server says the list changed", async () => {
-        show();
-        await screen.findByRole("link", { name: "alpha" });
-        const push = vi.mocked(onNotify).mock.lastCall![1];
-        vi.mocked(listHostPage).mockResolvedValue({ items: [beta], total: 1 });
-        act(() => push({ project_id: "other" } as never));
-        act(() => push({ project_id: "p1" } as never));
-        await waitFor(() => expect(screen.queryByRole("link", { name: "alpha" })).toBeNull());
     });
 });

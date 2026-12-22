@@ -3811,7 +3811,8 @@ definitions:
         type: integer
       online:
         description: |-
-          Online: approved and seen within hostOnlineWindow when the
+          Online: approved, seen within hostOnlineWindow and with a link of
+          its agent open (operations.HostOnline), when the
           response was made.
           Clients use it rather than recomputing from LastSeenAt, which a
           304 from the list endpoint can leave stale while the host stays

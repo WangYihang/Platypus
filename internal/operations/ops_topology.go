@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"time"
 
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -16,7 +17,7 @@ type TopologyResult struct {
 	Hosts []*storage.Host
 	// LiveSessions are the project's open sessions by host id.
 	LiveSessions map[string][]*storage.Session
-	// Linked holds the agent ids with a live link here.
+	// Linked holds the agent ids of the hosts that are online.
 	Linked map[string]bool
 }
 
@@ -65,14 +66,10 @@ func (s *Service) topology(ctx context.Context, _ *Call, req *ProjectRequest) (*
 	for _, sess := range live {
 		out.LiveSessions[sess.HostID] = append(out.LiveSessions[sess.HostID], sess)
 	}
-	if s.links != nil {
-		for _, h := range hosts {
-			if h.AgentID == "" {
-				continue
-			}
-			if _, ok := s.links.Get(h.AgentID); ok {
-				out.Linked[h.AgentID] = true
-			}
+	now := time.Now()
+	for _, h := range hosts {
+		if h.AgentID != "" && HostOnline(h, now) {
+			out.Linked[h.AgentID] = true
 		}
 	}
 	return out, nil

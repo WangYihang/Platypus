@@ -77,7 +77,8 @@ type hostResponse struct {
 	OS                  string    `json:"os,omitempty"`
 	FirstSeenAt         time.Time `json:"first_seen_at"`
 	LastSeenAt          time.Time `json:"last_seen_at"`
-	// Online: approved and seen within hostOnlineWindow when the
+	// Online: approved, seen within hostOnlineWindow and with a link of
+	// its agent open (operations.HostOnline), when the
 	// response was made.
 	// Clients use it rather than recomputing from LastSeenAt, which a
 	// 304 from the list endpoint can leave stale while the host stays

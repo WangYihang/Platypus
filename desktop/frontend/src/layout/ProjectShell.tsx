@@ -26,6 +26,7 @@ import { Project, createProject, listProjects } from "../lib/api";
 import { type SessionUser, getSessionUser, getSession } from "../lib/auth";
 import { startHostOnlineNotifications } from "../lib/hostNotifications";
 import { useLiveAlerts } from "../lib/queries/alerts";
+import { useLiveHosts } from "@/pages/fleet/fleetPolling";
 import { useLiveBulkTasks } from "../lib/queries/bulkTasks";
 import { listServers, setActiveServerId } from "../lib/servers";
 // CommandPalette + AddServerDialog mount but don't render contents
@@ -104,6 +105,7 @@ export default function ProjectShell() {
     const projectID = projects?.find((p) => p.slug === slug)?.id;
     useLiveBulkTasks(projectID);
     useLiveAlerts(projectID);
+    useLiveHosts(projectID);
 
     if (!user) return null;
 

@@ -190,7 +190,7 @@ one thing to do about it.
 |---|---|---|
 | Security findings | Critical and high findings of each host's current results | everyone |
 | Awaiting approval | Hosts an admin has not approved or rejected | admins |
-| Offline | Approved hosts away for more than a minute and at most 7 days | everyone |
+| Offline | Approved hosts that are [not online](agent-link.md#online-or-offline) and were seen within 7 days | everyone |
 | Agents | Online agents older than the current release or too old for a plugin version | admins |
 | Plugins | Plugins with a newer version by the same publisher that at least one online host is behind | admins |
 

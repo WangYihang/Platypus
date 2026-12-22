@@ -5,6 +5,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -97,7 +98,7 @@ func (u *AgentUpgrades) summaryRow(host *storage.Host, latest string, blocks []s
 		HostID:       host.ID,
 		AgentID:      host.AgentID,
 		Hostname:     host.Hostname,
-		Online:       u.online(host.AgentID),
+		Online:       HostOnline(host, time.Now()),
 		BuildVersion: host.BuildVersion,
 		LegacyAgent:  host.AgentSupport == nil,
 		Outdated:     AgentVersionOlder(host.BuildVersion, latest),

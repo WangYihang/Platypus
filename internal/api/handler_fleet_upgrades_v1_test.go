@@ -286,7 +286,11 @@ func TestFleetUpgradeSummary_Aggregates(t *testing.T) {
 	if err := e.db.Hosts().SetAgentSupport(ctx, "b", currentAdvertisement()); err != nil {
 		t.Fatal(err)
 	}
-	e.connect(t, "a", exitingUpgrade("1.6.0"))
+	for _, away := range []string{"b", "c", "d", "e"} {
+		if err := e.db.Hosts().TouchLastSeen(ctx, away, time.Now().Add(-2*hostOnlineWindow)); err != nil {
+			t.Fatal(err)
+		}
+	}
 
 	s := e.summary(t)
 	if s.LatestAgentVersion != "1.6.0" || s.AffectedHosts != 3 || s.OnlineAffectedHosts != 1 ||
