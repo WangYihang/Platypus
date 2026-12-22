@@ -1,9 +1,11 @@
 package operations
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -250,6 +252,22 @@ func (m envMatcher) match(name, value string) bool {
 		(m.value == "" || strings.Contains(strings.ToLower(value), m.value))
 }
 
+// unescaped is ASCII text that is the same in JSON.
+var unescaped = regexp.MustCompile(`^[ !#-%'-;=?-\[\]-~]+$`)
+
+// in reports whether a stored snapshot can have a match: false when the
+// name or value is nowhere in its text. Decoding it takes longer than all
+// the rest.
+func (m envMatcher) in(payload []byte) bool {
+	lower := bytes.ToLower(payload)
+	for _, part := range []string{m.name, m.value} {
+		if unescaped.MatchString(part) && !bytes.Contains(lower, []byte(strings.ToLower(part))) {
+			return false
+		}
+	}
+	return true
+}
+
 func validSource(source string) error {
 	switch source {
 	case "", "process", "file":
@@ -400,13 +418,18 @@ func (s *Service) scanHostEnv(
 	if err != nil {
 		return false, 0, &Error{Kind: apierror.CodeInternal, Msg: "load environment snapshot", Err: err}
 	}
-	var decoded inventory.Snapshot
-	if json.Unmarshal(snap.Payload, &decoded) != nil {
-		return false, 0, nil
-	}
 	red, err := reds.get(ctx, h)
 	if err != nil {
 		return false, 0, err
+	}
+	// Only for who may see the values: the text has them, and the time a
+	// search takes would tell others what is in them.
+	if red.Level() == inventory.RedactNone && !m.in(snap.Payload) {
+		return true, snap.CollectedAtUnix, nil
+	}
+	var decoded inventory.Snapshot
+	if json.Unmarshal(snap.Payload, &decoded) != nil {
+		return false, 0, nil
 	}
 	view := red.Snapshot(&decoded)
 	base := EnvMatch{HostID: h.ID, Hostname: h.Hostname, CollectedAtUnix: snap.CollectedAtUnix}
