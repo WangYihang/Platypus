@@ -729,6 +729,16 @@ tasks:
       - task: _e2e
         vars: { SCRIPT: screenshots }
 
+  perf:web:
+    desc: How fast the web UI is, on a slow line and with 1,000 hosts
+    summary: |
+      Boots the same stack as e2e:run and measures the web UI that the
+      server embeds, with made-up hosts (e2e/perf), in about 15 minutes.
+      Prints tables and keeps them as JSON in build/perf/web.
+    cmds:
+      - task: _e2e
+        vars: { SCRIPT: perf }
+
   _e2e:
     internal: true
     cmds:

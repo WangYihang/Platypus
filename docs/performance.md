@@ -18,6 +18,12 @@ scripts/task perf -- -hang 20 sqlite 1000   # 20 of them answer nothing
 scripts/task perf -- -sooner 100 sqlite 200 # 100 have a suspicious login at once
 ```
 
+The web UI has a measurement of its own, 15 minutes:
+
+```sh
+scripts/task perf:web                # tables, and JSON in build/perf/web
+```
+
 Linux only; PostgreSQL and the agent need Docker. The first run for a size
 makes the data: 2 minutes for 100 hosts, more than an hour for 1,000, which
 also takes 10 GB for each database and as much again while it runs. After
@@ -156,6 +162,42 @@ only runs when somebody asks for it, takes 52 s on this host.
 
 [What was done](design/agent-memory.md) about memory. Numbers before
 December 2026 (83 MB) were measured without several collectors.
+
+### The web UI
+
+On a slow line (1.4 Mbit/s, 0.56 s for an answer) and with a processor four
+times slower than the machine above, before and after #562. Targets: 5 s for
+a first visit, 3 s after that.
+
+| Until usable | First visit | | Again | | Code sent | |
+|---|---|---|---|---|---|---|
+| | before | now | before | now | before | now |
+| Log in | 10.3 s | 4.2 s | 1.4 s | 1.3 s | 1,441 kB | 319 kB |
+| Overview | 11.1 s | 4.4 s | 2.1 s | 2.2 s | 1,532 kB | 288 kB |
+| Host list | 14.3 s | 5.4 s, over | 3.2 s | 3.3 s, over | 1,785 kB | 393 kB |
+| One host | 17.5 s | 5.9 s, over | 2.7 s | 2.6 s | 2,501 kB | 500 kB |
+| Files of a host | 18.0 s | 6.9 s, over | 3.0 s | 3.4 s, over | 2,501 kB | 500 kB |
+| Alerts | 12.1 s | 4.9 s | 2.5 s | 2.2 s | 1,612 kB | 318 kB |
+
+Opening the first terminal takes 2.6 s there, and a text file of 300 kB
+4.1 s. The browser does not slow down the terminal's own connection, so what
+the line adds to each key is not in these numbers.
+
+With 1,000 hosts and the slow processor, without a line:
+
+| | Target | Before | Now |
+|---|---|---|---|
+| Tick a host, all 1,000 shown | 0.2 s | 1.9 s | 0.3 to 0.5 s, over |
+| A key in the search box, all 1,000 shown | 0.2 s | 2.5 s | 0.3 to 0.5 s, over |
+| The page answers nothing while the first search result replaces them | 1 s | | 1.4 to 1.9 s, over |
+| Topology, until it shows | | froze for minutes | 1.6 s |
+| 1,000 hosts back within a minute: work of the host list | | 10 s | 3.5 to 4.5 s |
+| The same with all 1,000 shown | | 51 s | 13 to 15 s |
+| Its longest pause | 1 s | 2.9 s | 0.2 s |
+| Memory an hour of events adds | 10 MB | 4.3 MB | 2.1 MB |
+
+The host list loads 100 hosts at a time, so all 1,000 show only after ten
+steps. What is left there is the browser's own work on 34,000 elements.
 
 ## The largest costs
 

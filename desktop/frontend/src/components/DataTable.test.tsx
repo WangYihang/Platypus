@@ -209,6 +209,23 @@ describe("columns", () => {
     });
 });
 
+describe("drawing", () => {
+    it("draws again only the row that changed", async () => {
+        const cell = vi.spyOn(completeColumns[0], "cell");
+        const drawn = () => cell.mock.calls.splice(0).map(([p]) => p.name);
+        const { user, again } = show(complete, { bar: vi.fn() });
+        drawn();
+        await user.click(screen.getByRole("checkbox", { name: "Select Tom" }));
+        expect(drawn()).toEqual(["Tom"]);
+        // The row's button does what the latest render says.
+        await user.click(screen.getByRole("checkbox", { name: "Select Rex" }));
+        expect(screen.getByTestId("selection-bar")).toHaveTextContent("2 selected");
+        drawn();
+        again({ mode: "complete", rows: [PETS[0], PETS[1], { ...PETS[2], name: "Ada" }] });
+        expect(drawn()).toEqual(["Ada"]);
+    });
+});
+
 describe("selection", () => {
     it("shows the bar in place of the toolbar and hands over the rows", async () => {
         const feed = vi.fn();

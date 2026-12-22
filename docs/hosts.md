@@ -370,6 +370,12 @@ the wheel, or with two fingers. When no host has a known place, the card
 says why and offers the topology. A project without hosts does not have
 the card.
 
+With more than 50 hosts the topology draws one dot for each: green while
+its agent is connected, its border by the CPU load. The dots first show in
+rings around the server and move once the browser has arranged them by their
+links; a line below says so meanwhile. More than 1,500 hosts stay in rings,
+those with the fewest links between them and the server innermost.
+
 The page reads these besides the upgrade summaries, all with `hosts:read`:
 
 | Route (`/api/v1/projects/{pid}/…`) | |
