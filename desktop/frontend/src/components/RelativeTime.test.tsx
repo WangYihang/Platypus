@@ -31,7 +31,9 @@ describe("RelativeTime", () => {
         try {
             const { unmount } = render(<RelativeTime value={new Date(Date.now() - 60_000)} />);
             expect(screen.getByText("1m ago")).toBeInTheDocument();
-            act(() => vi.advanceTimersByTime(60_000));
+            act(() => {
+                vi.advanceTimersByTime(60_000);
+            });
             expect(screen.getByText("2m ago")).toBeInTheDocument();
             unmount();
             expect(vi.getTimerCount()).toBe(0);
