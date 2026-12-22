@@ -42,6 +42,14 @@ func (h *AuthHandler) OnBootstrapped(fn func()) *AuthHandler {
 	return h
 }
 
+// UseSharedLoginThrottle moves the failed-login throttle into the shared
+// database with --cluster, so every replica counts the same attempts (#505).
+func (h *AuthHandler) UseSharedLoginThrottle(db *storage.DB) *AuthHandler {
+	h.deps.LoginThrottle = newSharedLoginThrottle(db)
+	h.ops = operations.New(h.deps)
+	return h
+}
+
 // tokenRevokedHook is the verifier's Invalidate, or nil without one.
 func tokenRevokedHook(verifier *TokenVerifier) func(string) {
 	if verifier == nil {
