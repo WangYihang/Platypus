@@ -7,19 +7,22 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::HashMap;
 
-#[host_fn("platypus")]
-extern "ExtismHost" {
-    fn host_fs_read(path: String) -> Json<Envelope>;
-    fn host_fs_read_range(req: String) -> Json<Envelope>;
-    fn host_fs_listdir_page(req: String) -> Json<Envelope>;
-    fn host_fs_stat(path: String) -> Json<Envelope>;
-    fn host_fs_readlink(path: String) -> Json<Envelope>;
-    fn host_exec(req: String) -> Json<Envelope>;
+// Plain imports, not #[host_fn]: that one never frees what the host returns,
+// and extism goes through all blocks on each call, so many calls would take
+// quadratic time.
+#[link(wasm_import_module = "platypus")]
+extern "C" {
+    fn host_fs_read(path: u64) -> u64;
+    fn host_fs_read_range(req: u64) -> u64;
+    fn host_fs_listdir_page(req: u64) -> u64;
+    fn host_fs_stat(path: u64) -> u64;
+    fn host_fs_readlink(path: u64) -> u64;
+    fn host_exec(req: u64) -> u64;
 }
 
 /// What every host function answers with.
-#[derive(Deserialize, Default)]
-pub struct Envelope {
+#[derive(Deserialize)]
+struct Envelope {
     ok: bool,
     #[serde(default)]
     data: serde_json::Value,
@@ -55,15 +58,22 @@ struct ListRequest<'a> {
     limit: usize,
 }
 
-type HostFn = unsafe fn(String) -> Result<Json<Envelope>, Error>;
+type HostFn = unsafe extern "C" fn(u64) -> u64;
 
 /// call runs a host function and decodes its answer.
-pub fn call<T: for<'de> Deserialize<'de>>(f: HostFn, arg: String) -> Result<T, HostError> {
-    let env = unsafe { f(arg) }.map_err(|e| HostError::Other(e.to_string()))?;
-    if !env.0.ok {
-        return Err(HostError::classify(&env.0.error));
+fn call<T: for<'de> Deserialize<'de>>(f: HostFn, arg: String) -> Result<T, HostError> {
+    let arg = Memory::new(&arg).map_err(|e| HostError::Other(e.to_string()))?;
+    let arg = ManagedMemory::new(arg);
+    let reply = ManagedMemory::new(Memory::from(unsafe { f(arg.offset()) }));
+    let env: Envelope = serde_json::from_slice(&reply.0.to_vec()).map_err(bad_reply)?;
+    if !env.ok {
+        return Err(HostError::classify(&env.error));
     }
-    serde_json::from_value(env.0.data).map_err(|_| HostError::Other("bad host reply".into()))
+    serde_json::from_value(env.data).map_err(bad_reply)
+}
+
+fn bad_reply(_: serde_json::Error) -> HostError {
+    HostError::Other("bad host reply".into())
 }
 
 /// exec runs a command of the manifest's allowlist. It gets the variables in
