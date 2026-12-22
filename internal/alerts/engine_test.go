@@ -350,7 +350,7 @@ func (w *world) collect(kind string, head kindHead, findings map[string]string) 
 	switch kind {
 	case storage.InventoryKindAutostart:
 		audit = autostart.Audit{Coverage: cover, RulesVersion: head.RulesVersion, OwnersMissing: head.OwnersMissing}
-	case storage.InventoryKindCredentialFiles, storage.InventoryKindHardware:
+	case storage.InventoryKindCredentialFiles, storage.InventoryKindHardware, storage.InventoryKindGitRepositories:
 		audit = hostaudit.Audit{Coverage: cover, RulesVersion: head.RulesVersion, OwnersMissing: head.OwnersMissing}
 	}
 	payload, err := json.Marshal(audit)
@@ -365,7 +365,7 @@ func (w *world) collect(kind string, head kindHead, findings map[string]string) 
 	switch kind {
 	case storage.InventoryKindAutostart:
 		w.must(w.db.Autostart().Save(w.Context(), snap, nil, rows))
-	case storage.InventoryKindCredentialFiles, storage.InventoryKindHardware:
+	case storage.InventoryKindCredentialFiles, storage.InventoryKindHardware, storage.InventoryKindGitRepositories:
 		w.must(w.db.HostAudits(kind).Save(w.Context(), snap, nil, rows))
 	default:
 		w.must(w.db.Containers().Save(w.Context(), snap, nil, nil, rows))
@@ -377,7 +377,7 @@ func (w *world) collect(kind string, head kindHead, findings map[string]string) 
 func TestKindFindings(t *testing.T) {
 	v1 := kindHead{RulesVersion: 1}
 	partial := kindHead{RulesVersion: 1, IncompleteReasons: []string{"entries left out"}}
-	for _, kind := range []string{storage.InventoryKindAutostart, storage.InventoryKindContainers, storage.InventoryKindCredentialFiles} {
+	for _, kind := range []string{storage.InventoryKindAutostart, storage.InventoryKindContainers, storage.InventoryKindCredentialFiles, storage.InventoryKindGitRepositories} {
 		t.Run(kind, func(t *testing.T) {
 			w := newWorld(t, 1)
 			w.collect(kind, v1, map[string]string{"old": "critical"})

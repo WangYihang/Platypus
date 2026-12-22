@@ -665,6 +665,26 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
     and `.refresh`. Migration 000092.
   - `sys-journald-linux` 1.1.0 returns the kernel's log on its own; with an
     older one the browser filters it.
+- (inventory) Developer tools and Git repositories of Linux hosts (#452, #448),
+  from the new plugins `sys-devtools-linux` and `sys-git-repos-linux`. Both
+  are installed on every Linux host and collected with the environment, as the
+  new kinds `developer_tools` and `git_repositories`, each with a switch in
+  the policy. No tool is started and git is not run: they read files.
+  - *System → Developer tools* lists every version of language runtimes and
+    tools, from packages, own directories and version managers, whose it is and
+    which one is used, and copies the list as text. A version that no file says
+    is unknown. See [developer tools](docs/host-inventory.md#developer-tools).
+  - *System → Repositories* shows path, branch, remote and last change. No
+    credential in the address of a remote leaves the host.
+    [Checks](docs/host-inventory.md#git-repositories) for a credential in the
+    configuration, a `.git` that everyone can write to and a repository in
+    `/var/www` are security findings and open alerts. Changed files, commits
+    ahead and authors are not known.
+  - `GET /api/v1/projects/{pid}/hosts/{hid}/developer-tools` and
+    `.../git-repositories`, each with `/items` (`inventory:read`, paged) and
+    `POST .../refresh` (`inventory:refresh`); MCP tools
+    `get_`, `list_` and `refresh_host_developer_tools` and
+    `_host_git_repositories`. Migration 000093.
 - (hosts) *Usage* of a Linux host also shows what it waits for (#450): the
   share of the time in which something waited for CPU, memory or disk, the
   services that used most in a busy minute, and the processes the kernel

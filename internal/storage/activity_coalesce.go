@@ -44,6 +44,10 @@ var coalescibleActions = map[string]struct{}{
 	"inventory.network_security.list": {},
 	"inventory.hardware.view":         {},
 	"inventory.hardware.list":         {},
+	"inventory.developer_tools.view":  {},
+	"inventory.developer_tools.list":  {},
+	"inventory.git_repositories.view": {},
+	"inventory.git_repositories.list": {},
 }
 
 // IsCoalescibleAction reports whether action is on the allow-list.
