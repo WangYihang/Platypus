@@ -200,6 +200,21 @@ type ListProcessesResult struct {
 
 var processPages = pageBounds{def: 50, max: 500}
 
+// fixProcessTotal makes TotalCount larger than the list only when the
+// limit cut the list. sys-procs on Linux counts the PIDs before it reads
+// them, so a process that exits in between is counted and not listed; a
+// caller would take the list for a part of a longer one. No limit is the
+// most an agent returns.
+func fixProcessTotal(pl *v2pb.ProcessListResponse, limit uint32) {
+	most := uint32(processPages.max)
+	if limit > 0 {
+		most = min(limit, most)
+	}
+	if n := uint32(len(pl.Processes)); n < most {
+		pl.TotalCount = n
+	}
+}
+
 func (s *Service) registerHosts() {
 	s.ListHosts = define(s, Spec{
 		Name:   "list_hosts",
@@ -354,6 +369,7 @@ func (s *Service) listProcesses(ctx context.Context, c *Call, req *ListProcesses
 	if pl == nil {
 		return out, nil
 	}
+	fixProcessTotal(pl, top)
 	out.TotalCount = pl.TotalCount
 	out.Truncated = uint32(len(pl.Processes)) < pl.TotalCount
 	for _, p := range pl.Processes {
