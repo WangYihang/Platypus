@@ -1782,6 +1782,355 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/projects/{pid}/alert_channels": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs alerts:manage. The oldest first, without the values of the settings.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "List alert channels",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "page size (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelsPage"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs alerts:manage. Rules send to it once they name it (channel_ids). kind, name and the\nsettings of the kind are required; it starts on. The settings are stored encrypted and never\nreturned. A URL must be https:// and lead to a public address, or to one that the\nserver's operator allowed with --alert-channel-allow. A project may have 20.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Create an alert channel",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The channel",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.AlertChannelCreateRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelView"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "the project has as many channels as it may have",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "no key to encrypt with",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/alert_channels/{id}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs alerts:manage. Its messages are deleted too, also those not sent yet.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Delete an alert channel",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Channel ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DeletedAlertChannel"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs alerts:manage. Absent fields and settings stay; an empty setting is removed. Turning a\nchannel off gives up the messages that were not sent yet.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Change an alert channel",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Channel ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "What to change",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelFields"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelView"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "the stored settings cannot be read: send all of them",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/alert_channels/{id}/test": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs alerts:manage. Sends one message without alerts and waits for the answer, at most\n10 seconds. A message that did not arrive is a 200 with ok false and the reason.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Test an alert channel",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Channel ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelTest"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/alert_deliveries/{id}/retry": {
             "post": {
                 "security": [
@@ -1839,7 +2188,7 @@ const docTemplate = `{
                         }
                     },
                     "409": {
-                        "description": "it has not failed, or its webhook is off",
+                        "description": "it has not failed, or its channel is off",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -2172,346 +2521,6 @@ const docTemplate = `{
                             "additionalProperties": {
                                 "type": "string"
                             }
-                        }
-                    },
-                    "403": {
-                        "description": "Forbidden",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/api/v1/projects/{pid}/alert_webhooks": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Needs alerts:manage. The oldest first. Only the host of a URL is shown.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "alerts"
-                ],
-                "summary": "List alert webhooks",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Project ID",
-                        "name": "pid",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "integer",
-                        "description": "page size (default 50, max 200)",
-                        "name": "limit",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "next_cursor of the previous page",
-                        "name": "cursor",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertWebhooksPage"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    },
-                    "403": {
-                        "description": "Forbidden",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    }
-                }
-            },
-            "post": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Needs alerts:manage. Rules send to it once they name it (webhook_ids). name and url are\nrequired; it starts on. The URL and the signing key are stored encrypted and never\nreturned. The URL must be https:// and lead to a public address, or to one that the\nserver's operator allowed with --alert-webhook-allow. A project may have 20.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "alerts"
-                ],
-                "summary": "Create an alert webhook",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Project ID",
-                        "name": "pid",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "The webhook",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.AlertWebhookCreateRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "201": {
-                        "description": "Created",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertWebhookView"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    },
-                    "403": {
-                        "description": "Forbidden",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    },
-                    "409": {
-                        "description": "the project has as many webhooks as it may have",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    },
-                    "503": {
-                        "description": "no key to encrypt with",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/api/v1/projects/{pid}/alert_webhooks/{id}": {
-            "delete": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Needs alerts:manage. Its messages are deleted too, also those not sent yet.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "alerts"
-                ],
-                "summary": "Delete an alert webhook",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Project ID",
-                        "name": "pid",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "Webhook ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DeletedAlertWebhook"
-                        }
-                    },
-                    "403": {
-                        "description": "Forbidden",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    }
-                }
-            },
-            "patch": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Needs alerts:manage. Absent fields stay; an empty signing_key removes it. Turning a\nwebhook off gives up the messages that were not sent yet.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "alerts"
-                ],
-                "summary": "Change an alert webhook",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Project ID",
-                        "name": "pid",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "Webhook ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "What to change",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertWebhookFields"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertWebhookView"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    },
-                    "403": {
-                        "description": "Forbidden",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/api/v1/projects/{pid}/alert_webhooks/{id}/test": {
-            "post": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Needs alerts:manage. Sends one message without alerts and waits for the answer, at most\n10 seconds. A message that did not arrive is a 200 with ok false and the reason.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "alerts"
-                ],
-                "summary": "Test an alert webhook",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Project ID",
-                        "name": "pid",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "Webhook ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertWebhookTest"
                         }
                     },
                     "403": {
@@ -7394,11 +7403,119 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.AlertChannelFields": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "settings": {
+                    "description": "Settings depend on the kind. All have url; webhook and feishu may have\nsigning_key: the key of the HMAC, and the bot's signing secret. In a\nchange \"\" removes one, and those that are absent stay.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.AlertChannelTest": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "description": "Error is why it did not arrive.",
+                    "type": "string"
+                },
+                "ok": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.AlertChannelView": {
+            "type": "object",
+            "properties": {
+                "created_at_ms": {
+                    "type": "integer"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "webhook",
+                        "slack",
+                        "feishu"
+                    ]
+                },
+                "last_error": {
+                    "description": "LastError is why the last message did not arrive, absent once one\narrived again.",
+                    "type": "string"
+                },
+                "last_error_at_ms": {
+                    "type": "integer"
+                },
+                "last_ok_at_ms": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "project_id": {
+                    "type": "string"
+                },
+                "settings": {
+                    "description": "Settings are the names of the settings that are stored. Their values\nare never returned.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "target": {
+                    "description": "Target says where it sends to: the host of a URL.",
+                    "type": "string"
+                },
+                "updated_at_ms": {
+                    "type": "integer"
+                },
+                "updated_by": {
+                    "type": "string"
+                },
+                "updated_by_name": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.AlertChannelsPage": {
+            "type": "object",
+            "properties": {
+                "channels": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelView"
+                    }
+                },
+                "next_cursor": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.AlertDeliveryView": {
             "type": "object",
             "properties": {
                 "attempts": {
                     "type": "integer"
+                },
+                "channel_id": {
+                    "type": "string"
+                },
+                "channel_name": {
+                    "type": "string"
                 },
                 "error": {
                     "type": "string"
@@ -7428,11 +7545,16 @@ const docTemplate = `{
                         "sent",
                         "failed"
                     ]
-                },
-                "webhook_id": {
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.AlertRuleChannel": {
+            "type": "object",
+            "properties": {
+                "id": {
                     "type": "string"
                 },
-                "webhook_name": {
+                "name": {
                     "type": "string"
                 }
             }
@@ -7440,6 +7562,13 @@ const docTemplate = `{
         "github_com_WangYihang_Platypus_internal_operations.AlertRuleFields": {
             "type": "object",
             "properties": {
+                "channel_ids": {
+                    "description": "ChannelIDs are where the rule sends its alerts, replaced as a\nwhole.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "enabled": {
                     "description": "Enabled turns the rule on, for what happens from now on, or off,\nwhich resolves its active alerts.",
                     "type": "boolean"
@@ -7468,13 +7597,6 @@ const docTemplate = `{
                         "low",
                         "info"
                     ]
-                },
-                "webhook_ids": {
-                    "description": "WebhookIDs are where the rule sends its alerts, replaced as a\nwhole.",
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
                 }
             }
         },
@@ -7488,6 +7610,13 @@ const docTemplate = `{
                 "builtin": {
                     "description": "Builtin rules cannot be deleted.",
                     "type": "boolean"
+                },
+                "channels": {
+                    "description": "Channels are where it sends its alerts.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertRuleChannel"
+                    }
                 },
                 "cooldown_sec": {
                     "description": "CooldownSec: what comes back this soon after its alert finished\nopens the same alert again.",
@@ -7544,24 +7673,6 @@ const docTemplate = `{
                 },
                 "updated_by_name": {
                     "type": "string"
-                },
-                "webhooks": {
-                    "description": "Webhooks are where it sends its alerts.",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertRuleWebhook"
-                    }
-                }
-            }
-        },
-        "github_com_WangYihang_Platypus_internal_operations.AlertRuleWebhook": {
-            "type": "object",
-            "properties": {
-                "id": {
-                    "type": "string"
-                },
-                "name": {
-                    "type": "string"
                 }
             }
         },
@@ -7600,11 +7711,14 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "deliveries": {
-                    "description": "Deliveries are what webhooks were told about it, or will be. A list\nof alerts leaves them out.",
+                    "description": "Deliveries are what channels were told about it, or will be: the last\n50, the latest first. DeliveriesTotal counts all. A list of alerts\nleaves them out.",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertDeliveryView"
                     }
+                },
+                "deliveries_total": {
+                    "type": "integer"
                 },
                 "detail": {
                     "type": "string"
@@ -7674,105 +7788,6 @@ const docTemplate = `{
                 }
             }
         },
-        "github_com_WangYihang_Platypus_internal_operations.AlertWebhookFields": {
-            "type": "object",
-            "properties": {
-                "enabled": {
-                    "type": "boolean"
-                },
-                "name": {
-                    "type": "string"
-                },
-                "signing_key": {
-                    "description": "SigningKey signs the messages: the key of the HMAC in the generic\nformat, the bot's signing secret in Feishu's. \"\" removes it.",
-                    "type": "string"
-                },
-                "url": {
-                    "type": "string"
-                }
-            }
-        },
-        "github_com_WangYihang_Platypus_internal_operations.AlertWebhookTest": {
-            "type": "object",
-            "properties": {
-                "error": {
-                    "description": "Error is why it did not arrive.",
-                    "type": "string"
-                },
-                "ok": {
-                    "type": "boolean"
-                }
-            }
-        },
-        "github_com_WangYihang_Platypus_internal_operations.AlertWebhookView": {
-            "type": "object",
-            "properties": {
-                "created_at_ms": {
-                    "type": "integer"
-                },
-                "enabled": {
-                    "type": "boolean"
-                },
-                "format": {
-                    "type": "string",
-                    "enum": [
-                        "generic",
-                        "slack",
-                        "feishu"
-                    ]
-                },
-                "host": {
-                    "description": "Host is the part of the URL that is shown.",
-                    "type": "string"
-                },
-                "id": {
-                    "type": "string"
-                },
-                "last_error": {
-                    "description": "LastError is why the last message did not arrive, absent once one\narrived again.",
-                    "type": "string"
-                },
-                "last_error_at_ms": {
-                    "type": "integer"
-                },
-                "last_ok_at_ms": {
-                    "type": "integer"
-                },
-                "name": {
-                    "type": "string"
-                },
-                "project_id": {
-                    "type": "string"
-                },
-                "signed": {
-                    "description": "Signed: its messages are signed.",
-                    "type": "boolean"
-                },
-                "updated_at_ms": {
-                    "type": "integer"
-                },
-                "updated_by": {
-                    "type": "string"
-                },
-                "updated_by_name": {
-                    "type": "string"
-                }
-            }
-        },
-        "github_com_WangYihang_Platypus_internal_operations.AlertWebhooksPage": {
-            "type": "object",
-            "properties": {
-                "next_cursor": {
-                    "type": "string"
-                },
-                "webhooks": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertWebhookView"
-                    }
-                }
-            }
-        },
         "github_com_WangYihang_Platypus_internal_operations.AlertsPage": {
             "type": "object",
             "properties": {
@@ -7797,8 +7812,8 @@ const docTemplate = `{
                         "type": "integer"
                     }
                 },
-                "failing_webhooks": {
-                    "description": "FailingWebhooks counts the webhooks that are on and whose last\nmessage did not arrive.",
+                "failing_channels": {
+                    "description": "FailingChannels counts the channels that are on and whose last\nmessage did not arrive.",
                     "type": "integer"
                 },
                 "open": {
@@ -8599,7 +8614,7 @@ const docTemplate = `{
                 }
             }
         },
-        "github_com_WangYihang_Platypus_internal_operations.DeletedAlertRule": {
+        "github_com_WangYihang_Platypus_internal_operations.DeletedAlertChannel": {
             "type": "object",
             "properties": {
                 "deleted": {
@@ -8607,7 +8622,7 @@ const docTemplate = `{
                 }
             }
         },
-        "github_com_WangYihang_Platypus_internal_operations.DeletedAlertWebhook": {
+        "github_com_WangYihang_Platypus_internal_operations.DeletedAlertRule": {
             "type": "object",
             "properties": {
                 "deleted": {
@@ -11086,9 +11101,42 @@ const docTemplate = `{
                 }
             }
         },
+        "internal_api.AlertChannelCreateRequest": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "webhook",
+                        "slack",
+                        "feishu"
+                    ]
+                },
+                "name": {
+                    "type": "string"
+                },
+                "settings": {
+                    "description": "Settings depend on the kind. All have url; webhook and feishu may have\nsigning_key: the key of the HMAC, and the bot's signing secret. In a\nchange \"\" removes one, and those that are absent stay.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
         "internal_api.AlertRuleCreateRequest": {
             "type": "object",
             "properties": {
+                "channel_ids": {
+                    "description": "ChannelIDs are where the rule sends its alerts, replaced as a\nwhole.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "enabled": {
                     "description": "Enabled turns the rule on, for what happens from now on, or off,\nwhich resolves its active alerts.",
                     "type": "boolean"
@@ -11127,13 +11175,6 @@ const docTemplate = `{
                         "low",
                         "info"
                     ]
-                },
-                "webhook_ids": {
-                    "description": "WebhookIDs are where the rule sends its alerts, replaced as a\nwhole.",
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
                 }
             }
         },
@@ -11155,32 +11196,6 @@ const docTemplate = `{
                 },
                 "scope": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertScope"
-                }
-            }
-        },
-        "internal_api.AlertWebhookCreateRequest": {
-            "type": "object",
-            "properties": {
-                "enabled": {
-                    "type": "boolean"
-                },
-                "format": {
-                    "type": "string",
-                    "enum": [
-                        "generic",
-                        "slack",
-                        "feishu"
-                    ]
-                },
-                "name": {
-                    "type": "string"
-                },
-                "signing_key": {
-                    "description": "SigningKey signs the messages: the key of the HMAC in the generic\nformat, the bot's signing secret in Feishu's. \"\" removes it.",
-                    "type": "string"
-                },
-                "url": {
-                    "type": "string"
                 }
             }
         },

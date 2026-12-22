@@ -35,7 +35,7 @@ function rules() {
         params,
         scope: {} as object,
         cooldown_sec: 3600,
-        webhooks: kind === "ssh_key_added" ? [{ id: "w1", name: "On-call channel" }] : ([] as object[]),
+        channels: kind === "ssh_key_added" ? [{ id: "w1", name: "On-call channel" }] : ([] as object[]),
         last_alert_at_ms: ago && Date.now() - ago,
     }));
 }
@@ -88,26 +88,26 @@ function alerts(): FakeAlert[] {
     ];
 }
 
-function webhooks() {
-    const hook = (id: string, name: string, format: string, host: string, over: object) => ({ id, name, format, host, enabled: true, signed: false, ...over });
+function channels() {
+    const channel = (id: string, name: string, kind: string, target: string, over: object) => ({ id, name, kind, target, enabled: true, settings: ["url"], ...over });
     return [
-        hook("w1", "On-call channel", "slack", "hooks.slack.example", { last_ok_at_ms: Date.now() - 14 * MIN }),
-        hook("w2", "Ticket system", "generic", "tickets.example.com:8443", {
-            signed: true,
+        channel("w1", "On-call channel", "slack", "hooks.slack.example", { last_ok_at_ms: Date.now() - 14 * MIN }),
+        channel("w2", "Ticket system", "webhook", "tickets.example.com:8443", {
+            settings: ["signing_key", "url"],
             last_ok_at_ms: Date.now() - DAY,
             last_error: "the receiver answered HTTP 503",
             last_error_at_ms: Date.now() - 3 * MIN,
         }),
-        hook("w3", "Old bot", "feishu", "open.feishu.example", { enabled: false }),
+        channel("w3", "Old bot", "feishu", "open.feishu.example", { enabled: false }),
     ];
 }
 
 const deliveries = () => [
-    { id: "d1", webhook_id: "w1", webhook_name: "On-call channel", event: "opened", state: "sent", attempts: 1, finished_at_ms: Date.now() - 14 * MIN },
+    { id: "d1", channel_id: "w1", channel_name: "On-call channel", event: "opened", state: "sent", attempts: 1, finished_at_ms: Date.now() - 14 * MIN },
     {
         id: "d2",
-        webhook_id: "w2",
-        webhook_name: "Ticket system",
+        channel_id: "w2",
+        channel_name: "Ticket system",
         event: "opened",
         state: "failed",
         attempts: 8,
@@ -145,10 +145,10 @@ export async function fakeAlerts(page: Page, { none = false, more = 0 }: AlertOp
         all.push({ ...all[0], id: `more-${i}`, title: `New SSH key for user-${i}` });
     }
     const allRules = rules();
-    const allWebhooks = none ? [] : webhooks();
+    const allChannels = none ? [] : channels();
     const sent = deliveries();
     const calls: string[] = [];
-    await page.route(/\/api\/v1\/projects\/[^/]+\/(alerts|alert_rules|alert_webhooks|alert_deliveries)(\/|\?|$)/, (route) => {
+    await page.route(/\/api\/v1\/projects\/[^/]+\/(alerts|alert_rules|alert_channels|alert_deliveries)(\/|\?|$)/, (route) => {
         const url = new URL(route.request().url());
         const path = url.pathname.replace(/.*\/projects\/[^/]+/, "");
         if (route.request().method() !== "GET") calls.push(`${route.request().method()} ${path} ${route.request().postData()}`);
@@ -156,7 +156,7 @@ export async function fakeAlerts(page: Page, { none = false, more = 0 }: AlertOp
             const open = all.filter((a) => a.state === "open");
             const by_severity: Record<string, number> = {};
             for (const a of open) by_severity[a.severity] = (by_severity[a.severity] ?? 0) + 1;
-            return route.fulfill({ json: { open: open.length, by_severity, failing_webhooks: allWebhooks.filter((w) => w.enabled && "last_error" in w && w.last_error).length } });
+            return route.fulfill({ json: { open: open.length, by_severity, failing_channels: allChannels.filter((w) => w.enabled && "last_error" in w && w.last_error).length } });
         }
         if (path === "/alerts/acknowledge") {
             const { ids } = route.request().postDataJSON() as { ids: string[] };
@@ -181,7 +181,7 @@ export async function fakeAlerts(page: Page, { none = false, more = 0 }: AlertOp
             Object.assign(sent[1], { state: "pending", attempts: 0, error: undefined, next_attempt_at_ms: Date.now() });
             return route.fulfill({ json: { pending: true } });
         }
-        if (path.startsWith("/alert_webhooks")) return webhookRoute(route, path, allWebhooks);
+        if (path.startsWith("/alert_channels")) return channelRoute(route, path, allChannels);
         if (path === "/alert_rules/preview") return route.fulfill({ json: preview() });
         const rule = allRules.find((r) => path === `/alert_rules/${r.id}`);
         if (rule && route.request().method() === "DELETE") {
@@ -189,9 +189,9 @@ export async function fakeAlerts(page: Page, { none = false, more = 0 }: AlertOp
             return route.fulfill({ json: { deleted: true } });
         }
         if (rule) {
-            const { webhook_ids, ...change } = route.request().postDataJSON() as { webhook_ids?: string[] };
+            const { channel_ids, ...change } = route.request().postDataJSON() as { channel_ids?: string[] };
             Object.assign(rule, change);
-            if (webhook_ids) rule.webhooks = allWebhooks.filter((w) => webhook_ids.includes(w.id));
+            if (channel_ids) rule.channels = allChannels.filter((w) => channel_ids.includes(w.id));
             return route.fulfill({ json: rule });
         }
         if (route.request().method() === "POST") {
@@ -204,27 +204,28 @@ export async function fakeAlerts(page: Page, { none = false, more = 0 }: AlertOp
     return { calls };
 }
 
-function webhookRoute(route: Route, path: string, all: ReturnType<typeof webhooks>) {
+function channelRoute(route: Route, path: string, all: ReturnType<typeof channels>) {
     const method = route.request().method();
-    const hook = all.find((w) => path.startsWith(`/alert_webhooks/${w.id}`));
+    const channel = all.find((w) => path.startsWith(`/alert_channels/${w.id}`));
     if (path.endsWith("/test")) {
-        const error = hook?.id === "w2" ? "the receiver answered HTTP 503" : undefined;
+        const error = channel?.id === "w2" ? "the receiver answered HTTP 503" : undefined;
         return route.fulfill({ json: { ok: !error, error } });
     }
-    if (hook && method === "DELETE") {
-        all.splice(all.indexOf(hook), 1);
+    if (channel && method === "DELETE") {
+        all.splice(all.indexOf(channel), 1);
         return route.fulfill({ json: { deleted: true } });
     }
-    if (method === "GET") return route.fulfill({ json: { webhooks: all } });
-    const { url, signing_key, ...fields } = route.request().postDataJSON() as { url?: string; signing_key?: string };
+    if (method === "GET") return route.fulfill({ json: { channels: all } });
+    const { settings, ...fields } = route.request().postDataJSON() as { settings?: { url?: string } };
+    const url = settings?.url;
     if (url?.startsWith("https://10.")) {
         return route.fulfill({
             status: 400,
-            json: { error: "the address is internal or reserved. The server's operator can allow it with --alert-webhook-allow <address or CIDR range>" },
+            json: { error: "the address is internal or reserved. The server's operator can allow it with --alert-channel-allow <address or CIDR range>" },
         });
     }
-    const target = hook ?? { ...all[2], id: "w-new", enabled: true };
-    Object.assign(target, fields, url && { host: new URL(url).host }, signing_key && { signed: true });
-    if (!hook) all.push(target);
-    return route.fulfill({ status: hook ? 200 : 201, json: target });
+    const target = channel ?? { ...all[2], id: "w-new", enabled: true };
+    Object.assign(target, fields, url && { target: new URL(url).host });
+    if (!channel) all.push(target);
+    return route.fulfill({ status: channel ? 200 : 201, json: target });
 }

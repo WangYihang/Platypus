@@ -20,19 +20,19 @@ import {
     previewAlertRule,
     updateAlertRule,
 } from "@/lib/api";
-import { useAlertWebhooks } from "@/lib/queries/alerts";
+import { useAlertChannels } from "@/lib/queries/alerts";
 import { useHostFilters } from "@/lib/queries/hosts";
 
 import AlertRulePreview from "./AlertRulePreview";
 import { ALERT_KINDS, SEVERITIES, kindOf } from "./kinds";
 
-type Draft = Pick<AlertRule, "kind" | "name" | "severity" | "params" | "scope" | "webhooks">;
+type Draft = Pick<AlertRule, "kind" | "name" | "severity" | "params" | "scope" | "channels">;
 
 const KIND_OPTIONS = Object.entries(ALERT_KINDS).map(([value, { label }]) => ({ value, label }));
 
 const newDraft = (kind: AlertKind): Draft => {
     const { label, severity, params } = ALERT_KINDS[kind];
-    return { kind, name: label, severity, params, scope: {}, webhooks: [] };
+    return { kind, name: label, severity, params, scope: {}, channels: [] };
 };
 
 // AlertRuleDialog adds a rule, or edits one: its name, limits, severity
@@ -50,13 +50,13 @@ export default function AlertRuleDialog({
 }) {
     const [draft, setDraft] = useState<Draft>(() => rule ?? newDraft("host_offline"));
     const set = (change: Partial<Draft>) => setDraft({ ...draft, ...change });
-    const { kind, name, severity, params, scope, webhooks } = draft;
+    const { kind, name, severity, params, scope, channels } = draft;
     const incomplete = !name.trim() || Object.keys(kindOf(kind)?.params ?? {}).some((p) => !params[p as keyof AlertRuleParams]);
     // Its alerts have the severity of their finding.
     const ownSeverity = kind !== "finding_new";
 
     async function save() {
-        const fields = { name: name.trim(), params, scope, webhook_ids: webhooks.map((w) => w.id), ...(ownSeverity && { severity }) };
+        const fields = { name: name.trim(), params, scope, channel_ids: channels.map((w) => w.id), ...(ownSeverity && { severity }) };
         await (rule ? updateAlertRule(projectID, rule.id, fields) : createAlertRule(projectID, { ...fields, kind, enabled: true }));
         toast.success(rule ? "Rule saved" : "Rule added. It is on, for what happens from now on");
         await onSaved();
@@ -79,7 +79,7 @@ export default function AlertRuleDialog({
                     <OptionSelect
                         aria-label="Watch for"
                         value={kind}
-                        onChange={(k) => setDraft({ ...newDraft(k as AlertKind), scope, webhooks })}
+                        onChange={(k) => setDraft({ ...newDraft(k as AlertKind), scope, channels })}
                         options={KIND_OPTIONS}
                     />
                 </Field>
@@ -93,7 +93,7 @@ export default function AlertRuleDialog({
                 <SeverityField label="Severity of its alerts" value={severity} onChange={(s) => set({ severity: s })} />
             )}
             <ScopeFields projectID={projectID} scope={scope} onChange={(s) => set({ scope: { ...scope, ...s } })} />
-            <WebhookFields projectID={projectID} chosen={webhooks} onChange={(w) => set({ webhooks: w })} />
+            <ChannelFields projectID={projectID} chosen={channels} onChange={(w) => set({ channels: w })} />
             <Preview projectID={projectID} draft={draft} disabled={incomplete} />
         </FormDialog>
     );
@@ -166,21 +166,21 @@ function ScopeFields({
     );
 }
 
-function WebhookFields({
+function ChannelFields({
     projectID,
     chosen,
     onChange,
 }: {
     projectID: string;
-    chosen: AlertRule["webhooks"];
-    onChange: (webhooks: AlertRule["webhooks"]) => void;
+    chosen: AlertRule["channels"];
+    onChange: (channels: AlertRule["channels"]) => void;
 }) {
-    const { data, error } = useAlertWebhooks(projectID);
+    const { data, error } = useAlertChannels(projectID);
     return (
         <fieldset className="grid gap-2 text-sm">
             <legend className="mb-1.5 font-medium">Send alerts to</legend>
-            <InlineError error={error} what="Could not load the webhooks" />
-            {data?.webhooks.map((w) => (
+            <InlineError error={error} what="Could not load the channels" />
+            {data?.channels.map((w) => (
                 <CheckboxLabel
                     key={w.id}
                     checked={chosen.some((c) => c.id === w.id)}
@@ -190,8 +190,8 @@ function WebhookFields({
                     {!w.enabled && " (off)"}
                 </CheckboxLabel>
             ))}
-            {data?.webhooks.length === 0 && (
-                <p className="text-text-secondary">No webhooks yet. Add one under Alerts → Webhooks to have alerts sent.</p>
+            {data?.channels.length === 0 && (
+                <p className="text-text-secondary">No channels yet. Add one under Alerts → Channels to have alerts sent.</p>
             )}
         </fieldset>
     );

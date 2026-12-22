@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { type AlertsSummary, getAlertsSummary, listAlertWebhooks } from "@/lib/api";
+import { type AlertsSummary, getAlertsSummary, listAlertChannels } from "@/lib/api";
 import { type AlertsChangedPayload, NotifyEvent, onNotify } from "@/lib/notify";
 import { qk } from "@/lib/queryKeys";
 import { severityTone, worstSeverity } from "@/lib/severity";
@@ -30,9 +30,9 @@ export function useAlertsSummary(projectID: string | undefined) {
     });
 }
 
-/** The webhooks of a project, which only its admins may list. */
-export function useAlertWebhooks(projectID: string) {
-    return useQuery({ queryKey: qk.alertWebhooks(projectID), queryFn: () => listAlertWebhooks(projectID) });
+/** The channels of a project, which only its admins may list. */
+export function useAlertChannels(projectID: string) {
+    return useQuery({ queryKey: qk.alertChannels(projectID), queryFn: () => listAlertChannels(projectID) });
 }
 
 /** alertsTone is the tone of open alerts: red only from high upwards. */

@@ -90,14 +90,14 @@ func TestWebhookPost(t *testing.T) {
 	trusting := NewWebhookClient(loopback)
 	trusting.roots = x509.NewCertPool()
 	trusting.roots.AddCert(srv.Certificate())
-	post := func(w *WebhookClient, url string) *WebhookError {
+	post := func(w *WebhookClient, url string) *SendError {
 		_, err := w.Post(t.Context(), url+"/secret", nil, []byte(`{}`))
 		if err == nil {
 			return nil
 		}
-		var failed *WebhookError
+		var failed *SendError
 		if !errors.As(err, &failed) {
-			t.Fatalf("not a WebhookError: %v", err)
+			t.Fatalf("not a SendError: %v", err)
 		}
 		for _, private := range []string{"secret", "127.0.0.1", "private"} {
 			if strings.Contains(err.Error(), private) {

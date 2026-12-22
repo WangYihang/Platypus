@@ -171,6 +171,14 @@ the evaluated revision is still the one that was read.
 
 ## Webhooks
 
+Built as **channels**: a webhook is one kind of channel, Slack and Feishu
+are others, and more kinds may follow. A kind has its own settings, checks,
+message format, length limit and least time between messages
+(`internal/alerts/channel_kinds.go`). Notices, deliveries, retries, sealing
+and the address check are shared. The tables and the API know a channel's
+`settings`, an object, and its `target`, which may be shown; they do not
+assume a URL. "Webhook" below means any channel.
+
 A webhook belongs to a project. A rule names the webhooks it sends to;
 built-in rules name none, so nothing leaves the server until an admin sets
 it up.
@@ -186,10 +194,15 @@ typed in failed logins.
 
 - The alert's own transaction writes one notice per alert, event and
   webhook. When a webhook is due, its waiting notices join one message.
-- `resolved` waits for the rule's cooldown (an hour), because an alert that
-  opens again until then sends nothing: a receiver told "over" would not
-  hear that it is open. Only webhooks that were told `opened` hear it.
-  Acknowledging sends nothing.
+- A receiver must never believe that an alert is over while it is open.
+  `resolved` is sent once the alert has stayed resolved for 10 minutes. If
+  it opens again before that, nothing is sent; if later, `opened` is sent
+  again, also within the cooldown. A `resolved` in a message that has not
+  arrived is taken out of it when the alert opens again, so a late retry
+  cannot contradict the newer message. An `opened` that arrives late says
+  that the alert is over, if it is.
+- Only webhooks that were told `opened` hear `resolved`. Acknowledging
+  sends nothing.
 - One message per webhook and 30 s at most. It lists up to 50 alerts and
   gives the total, so an outage of 3,000 hosts is a few
   messages. All the alerts are in the UI.
@@ -199,7 +212,7 @@ typed in failed logins.
   and a message that arrives brings the waiting ones forward. *Send again*
   repeats a failed message.
 - Two leaders cannot send the same message at once: the webhook's row is
-  locked while one takes a message, and holds the time of the last attempt.
+  locked while one takes a message, and holds when the next may follow.
 - Turning a webhook off gives up what was not sent.
 - A server that stops between sending and storing the result sends the
   message a second time. Each message has a delivery id, so a receiver can
@@ -223,7 +236,7 @@ request leaves from the server's network. So:
   link-local (cloud metadata), CGNAT, multicast and reserved ranges are
   refused, also inside IPv6 forms of IPv4 addresses.
 - The operator can allow internal receivers with
-  `--alert-webhook-allow 10.0.5.0/24`, which also permits plain HTTP there.
+  `--alert-channel-allow 10.0.5.0/24`, which also permits plain HTTP there.
   A project admin cannot.
 - `HTTPS_PROXY` is not used, because behind a proxy the server no longer
   sees the address it connects to. A server that reaches the internet only
@@ -249,8 +262,8 @@ REST, under `/projects/{pid}`, lists paged as usual:
 | `POST /alerts/acknowledge` | Up to 200 ids |
 | `GET`, `POST /alert_rules`; `PATCH`, `DELETE /alert_rules/{id}` | |
 | `POST /alert_rules/preview` | What a rule would have found |
-| `GET`, `POST /alert_webhooks`; `PATCH`, `DELETE /alert_webhooks/{id}` | |
-| `POST /alert_webhooks/{id}/test`, `POST /alert_deliveries/{id}/retry` | |
+| `GET`, `POST /alert_channels`; `PATCH`, `DELETE /alert_channels/{id}` | |
+| `POST /alert_channels/{id}/test`, `POST /alert_deliveries/{id}/retry` | |
 
 MCP: `list_alerts`, `get_alert` and `list_alert_rules`. Webhooks are not
 exposed.
@@ -261,7 +274,7 @@ A `/notify` event `alerts_changed` carries only the project id. It needs
 ## Tables
 
 Migration 000073, or the next free number at merge, has the first three;
-000076 has the webhook tables.
+000076 has the channel tables.
 The triggers need a PostgreSQL version of the file.
 
 | Table | Columns |
@@ -269,10 +282,10 @@ The triggers need a PostgreSQL version of the file.
 | `alert_rules` | id, project_id, kind, builtin, name, enabled, active_from, severity, params, scope, cooldown_sec, created_by, created_at, updated_by, updated_at. Unique (project_id, builtin) |
 | `alerts` | id, project_id, rule_id, rule_name, kind, host_id, hostname, subject, active_key, state, severity, title, detail, count, opened_at, last_seen_at, acknowledged_at, acknowledged_by, finished_at, resolved_reason. Unique (rule_id, active_key); indexes for the list, a host and open alerts |
 | `alert_sources` | host_id, source, project_id, rev, evaluated_rev, baseline. Primary key (host_id, source); partial index on `rev <> evaluated_rev` |
-| `alert_webhooks` | id, project_id, name, format, host, url (sealed), signing_key (sealed), enabled, last_attempt_at, last_ok_at, last_error, last_error_at, created_by, created_at, updated_by, updated_at |
-| `alert_rule_webhooks` | rule_id, webhook_id: where a rule sends |
-| `alert_deliveries` | id, webhook_id, state, attempts, next_attempt_at, status_code, error, created_at, finished_at |
-| `alert_notices` | alert_id, event, webhook_id, due_at, delivery_id. Primary key (alert_id, event, webhook_id), so each is told once |
+| `alert_channels` | id, project_id, name, kind, target, setting_names, settings (sealed JSON), enabled, next_send_at, last_ok_at, last_error, last_error_at, created_by, created_at, updated_by, updated_at |
+| `alert_rule_channels` | rule_id, channel_id: where a rule sends |
+| `alert_deliveries` | id, channel_id, state, attempts, next_attempt_at, error, created_at, finished_at |
+| `alert_notices` | alert_id, event, channel_id, round, due_at, delivery_id. Primary key (alert_id, channel_id, event, round): a round is one `opened` and its `resolved` |
 
 `alerts` copies the rule's and the host's name and has no foreign key to
 either, so the history outlives both. Deleting the project deletes

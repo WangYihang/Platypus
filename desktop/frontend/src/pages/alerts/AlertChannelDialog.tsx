@@ -6,40 +6,42 @@ import Field from "@/components/Field";
 import FormDialog from "@/components/FormDialog";
 import OptionSelect from "@/components/OptionSelect";
 import { Input } from "@/components/ui/input";
-import { type AlertWebhook, type AlertWebhookFields, type WebhookFormat, createAlertWebhook, updateAlertWebhook } from "@/lib/api";
+import { type AlertChannel, type AlertChannelFields, type ChannelKind, createAlertChannel, updateAlertChannel } from "@/lib/api";
 
-import { WEBHOOK_FORMATS } from "./kinds";
+import { CHANNEL_KINDS } from "./kinds";
 
-const FORMAT_OPTIONS = Object.entries(WEBHOOK_FORMATS).map(([value, { label }]) => ({ value, label }));
+const KIND_OPTIONS = Object.entries(CHANNEL_KINDS).map(([value, { label }]) => ({ value, label }));
 
-// AlertWebhookDialog adds a webhook or edits one. What is stored of the
+// AlertChannelDialog adds a channel or edits one. What is stored of the
 // URL and the key never comes back, so an empty field keeps it.
-export default function AlertWebhookDialog({
+export default function AlertChannelDialog({
     projectID,
-    webhook,
+    channel,
     onClose,
     onSaved,
 }: {
     projectID: string;
-    webhook: AlertWebhook | null;
+    channel: AlertChannel | null;
     onClose: () => void;
     onSaved: () => unknown;
 }) {
-    const [format, setFormat] = useState<WebhookFormat>(webhook?.format ?? "slack");
-    const [name, setName] = useState(webhook?.name ?? "");
+    const [kind, setKind] = useState<ChannelKind>(channel?.kind ?? "slack");
+    const [name, setName] = useState(channel?.name ?? "");
     const [url, setURL] = useState("");
     // null removes the stored key.
     const [key, setKey] = useState<string | null>("");
-    const { signing, urlHint } = WEBHOOK_FORMATS[format];
+    const { signing, urlHint } = CHANNEL_KINDS[kind];
 
     async function save() {
-        const fields: AlertWebhookFields = {
+        const fields: AlertChannelFields = {
             name: name.trim(),
-            ...(url.trim() && { url: url.trim() }),
-            ...(signing && key !== "" && { signing_key: key?.trim() ?? "" }),
+            settings: {
+                ...(url.trim() && { url: url.trim() }),
+                ...(signing && key !== "" && { signing_key: key?.trim() ?? "" }),
+            },
         };
-        await (webhook ? updateAlertWebhook(projectID, webhook.id, fields) : createAlertWebhook(projectID, { ...fields, format }));
-        toast.success(webhook ? "Webhook saved" : "Webhook added. Choose it in the rules that should send to it");
+        await (channel ? updateAlertChannel(projectID, channel.id, fields) : createAlertChannel(projectID, { ...fields, kind }));
+        toast.success(channel ? "Channel saved" : "Channel added. Choose it in the rules that should send to it");
         await onSaved();
         onClose();
     }
@@ -48,25 +50,25 @@ export default function AlertWebhookDialog({
         <FormDialog
             open
             onOpenChange={(open) => !open && onClose()}
-            title={webhook ? "Edit webhook" : "Add webhook"}
+            title={channel ? "Edit channel" : "Add channel"}
             description="Messages name hosts, accounts, IP addresses and key fingerprints. The receiver should be one you trust with these."
-            submitLabel={webhook ? "Save" : "Add webhook"}
-            submitDisabled={!name.trim() || (!webhook && !url.trim())}
+            submitLabel={channel ? "Save" : "Add channel"}
+            submitDisabled={!name.trim() || (!channel && !url.trim())}
             onSubmit={save}
-            data-testid="alert-webhook-dialog"
+            data-testid="alert-channel-dialog"
         >
-            {!webhook && (
-                <Field label="Format">
-                    <OptionSelect aria-label="Format" value={format} onChange={(f) => setFormat(f as WebhookFormat)} options={FORMAT_OPTIONS} />
+            {!channel && (
+                <Field label="Kind">
+                    <OptionSelect aria-label="Kind" value={kind} onChange={(k) => setKind(k as ChannelKind)} options={KIND_OPTIONS} />
                 </Field>
             )}
             <Field label="Name" required>
-                <Input value={name} maxLength={100} placeholder="On-call channel" onChange={(e) => setName(e.target.value)} />
+                <Input value={name} maxLength={100} placeholder="On call" onChange={(e) => setName(e.target.value)} />
             </Field>
             <Field
                 label="URL"
-                required={!webhook}
-                hint={webhook ? `Leave empty to keep the one at ${webhook.host}.` : `${urlHint} It is stored encrypted; later only its host is shown.`}
+                required={!channel}
+                hint={channel ? `Leave empty to keep the one at ${channel.target}.` : `${urlHint} It is stored encrypted; later only its host is shown.`}
             >
                 <Input
                     className="font-mono"
@@ -78,7 +80,7 @@ export default function AlertWebhookDialog({
                     onChange={(e) => setURL(e.target.value)}
                 />
             </Field>
-            {signing && <SigningKey stored={!!webhook?.signed} hint={signing} value={key} onChange={setKey} />}
+            {signing && <SigningKey stored={!!channel?.settings.includes("signing_key")} hint={signing} value={key} onChange={setKey} />}
         </FormDialog>
     );
 }

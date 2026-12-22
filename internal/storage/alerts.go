@@ -338,9 +338,9 @@ func (r *AlertsRepo) EnabledRules(ctx context.Context) ([]*AlertRule, error) {
 var ErrTooManyAlertRules = errors.New("alert_rules: too many")
 
 // CreateRule stores a new rule, active from now on, and sets its id. The
-// project may have most rules in all. It is ErrUnknownWebhook when one of
-// webhooks is not the project's.
-func (r *AlertsRepo) CreateRule(ctx context.Context, rule *AlertRule, webhooks []string, most int, by string, now time.Time) error {
+// project may have most rules in all. It is ErrUnknownChannel when one of
+// channels is not the project's.
+func (r *AlertsRepo) CreateRule(ctx context.Context, rule *AlertRule, channels []string, most int, by string, now time.Time) error {
 	id, err := uuid.NewV7()
 	if err != nil {
 		return err
@@ -361,15 +361,15 @@ func (r *AlertsRepo) CreateRule(ctx context.Context, rule *AlertRule, webhooks [
 		if err != nil || n == 0 {
 			return cmp.Or(err, ErrTooManyAlertRules)
 		}
-		return setRuleWebhooks(ctx, tx, rule, webhooks)
+		return setRuleChannels(ctx, tx, rule, channels)
 	})
 }
 
 // UpdateRule stores the name, severity, parameters, scope and Enabled of
 // rule. Turning it on is for what happens from now on; turning it off
 // resolves its active alerts. Other changes leave them as they are.
-// webhooks replaces where it sends its alerts, unless it is nil.
-func (r *AlertsRepo) UpdateRule(ctx context.Context, rule *AlertRule, webhooks *[]string, by string, now time.Time) error {
+// channels replaces where it sends its alerts, unless it is nil.
+func (r *AlertsRepo) UpdateRule(ctx context.Context, rule *AlertRule, channels *[]string, by string, now time.Time) error {
 	scope, err := json.Marshal(rule.Scope)
 	if err != nil {
 		return err
@@ -381,8 +381,8 @@ func (r *AlertsRepo) UpdateRule(ctx context.Context, rule *AlertRule, webhooks *
 			rule.Name, rule.Severity, rule.Params, string(scope), by, ms, on, ms, on, rule.ID); err != nil {
 			return err
 		}
-		if webhooks != nil {
-			if err := setRuleWebhooks(ctx, tx, rule, *webhooks); err != nil {
+		if channels != nil {
+			if err := setRuleChannels(ctx, tx, rule, *channels); err != nil {
 				return err
 			}
 		}
@@ -756,7 +756,7 @@ func continueAlert(ctx context.Context, tx *sql.Tx, k *knownAlert, c AlertRaise,
 		state, c.Severity, plainText(c.Title), plainText(c.Detail), max(c.Count, 1), ms, k.id); err != nil || k.active {
 		return err
 	}
-	return forgetResolved(ctx, tx, k.id)
+	return noteReopened(ctx, tx, k.id, ms)
 }
 
 type knownAlert struct {

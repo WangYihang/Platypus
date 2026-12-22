@@ -65,10 +65,15 @@ type AlertView struct {
 	AcknowledgedByName string `json:"acknowledged_by_name,omitempty"`
 	ResolvedAtMs       int64  `json:"resolved_at_ms,omitempty"`
 	ResolvedReason     string `json:"resolved_reason,omitempty"`
-	// Deliveries are what webhooks were told about it, or will be. A list
-	// of alerts leaves them out.
-	Deliveries []AlertDeliveryView `json:"deliveries,omitempty"`
+	// Deliveries are what channels were told about it, or will be: the last
+	// 50, the latest first. DeliveriesTotal counts all. A list of alerts
+	// leaves them out.
+	Deliveries      []AlertDeliveryView `json:"deliveries,omitempty"`
+	DeliveriesTotal int                 `json:"deliveries_total,omitempty"`
 }
+
+// maxAlertDeliveries is how many deliveries come with an alert.
+const maxAlertDeliveries = 50
 
 // AlertsPage is one page of alerts.
 type AlertsPage struct {
@@ -91,9 +96,9 @@ type AlertsSummary struct {
 	Open int `json:"open"`
 	// BySeverity has only the severities that occur.
 	BySeverity map[string]int `json:"by_severity"`
-	// FailingWebhooks counts the webhooks that are on and whose last
+	// FailingChannels counts the channels that are on and whose last
 	// message did not arrive.
-	FailingWebhooks int `json:"failing_webhooks"`
+	FailingChannels int `json:"failing_channels"`
 }
 
 // AcknowledgeAlertsRequest acknowledges alerts by id. Those that are not
@@ -143,12 +148,12 @@ type AlertRuleView struct {
 	// LastAlertAtMs is when its latest alert was last seen; absent
 	// without one.
 	LastAlertAtMs int64 `json:"last_alert_at_ms,omitempty"`
-	// Webhooks are where it sends its alerts.
-	Webhooks []AlertRuleWebhook `json:"webhooks"`
+	// Channels are where it sends its alerts.
+	Channels []AlertRuleChannel `json:"channels"`
 }
 
-// AlertRuleWebhook names a webhook of a rule.
-type AlertRuleWebhook struct {
+// AlertRuleChannel names a channel of a rule.
+type AlertRuleChannel struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 }
@@ -182,9 +187,9 @@ type AlertRuleFields struct {
 	// Params and Scope are replaced as a whole.
 	Params *alerts.Params      `json:"params,omitempty"`
 	Scope  *storage.AlertScope `json:"scope,omitempty"`
-	// WebhookIDs are where the rule sends its alerts, replaced as a
+	// ChannelIDs are where the rule sends its alerts, replaced as a
 	// whole.
-	WebhookIDs *[]string `json:"webhook_ids,omitempty"`
+	ChannelIDs *[]string `json:"channel_ids,omitempty"`
 }
 
 // apply checks the fields and sets them on r, a rule of kind k.
@@ -218,8 +223,8 @@ func (f *AlertRuleFields) apply(k *alerts.Kind, r *storage.AlertRule) error {
 		}
 		r.Scope = scope
 	}
-	if f.WebhookIDs != nil {
-		*f.WebhookIDs = distinct(*f.WebhookIDs, func(id string) string { return id })
+	if f.ChannelIDs != nil {
+		*f.ChannelIDs = distinct(*f.ChannelIDs, func(id string) string { return id })
 	}
 	return nil
 }
@@ -436,13 +441,14 @@ func (s *Service) getAlert(ctx context.Context, c *Call, _ *AlertRequest) (*Aler
 		return nil, err
 	}
 	v := s.alertView(ctx, a, map[string]string{})
-	rows, err := s.db.Alerts().AlertDeliveries(ctx, a.ID)
+	rows, total, err := s.db.Alerts().AlertDeliveries(ctx, a.ID, maxAlertDeliveries)
 	if err != nil {
 		return nil, &Error{Kind: KindInternal, Msg: "list deliveries", Err: err}
 	}
 	for _, d := range rows {
 		v.Deliveries = append(v.Deliveries, alertDeliveryView(d))
 	}
+	v.DeliveriesTotal = total
 	return &v, nil
 }
 
@@ -458,8 +464,8 @@ func (s *Service) alertsSummary(ctx context.Context, c *Call, _ *ProjectRequest)
 	for _, n := range out.BySeverity {
 		out.Open += n
 	}
-	if out.FailingWebhooks, err = s.db.Alerts().FailingWebhooks(ctx, c.Resource.ProjectID); err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "count webhooks", Err: err}
+	if out.FailingChannels, err = s.db.Alerts().FailingChannels(ctx, c.Resource.ProjectID); err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "count channels", Err: err}
 	}
 	return out, nil
 }
@@ -510,15 +516,15 @@ func (s *Service) listAlertRules(ctx context.Context, c *Call, req *ListAlertRul
 	if err != nil {
 		return nil, listError("list alert rules", err)
 	}
-	hooks, err := s.db.Alerts().RuleWebhooks(ctx, distinct(rows, func(r *storage.AlertRule) string { return r.ID }))
+	views, err := s.db.Alerts().RuleChannels(ctx, distinct(rows, func(r *storage.AlertRule) string { return r.ID }))
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list the webhooks of alert rules", Err: err}
+		return nil, &Error{Kind: KindInternal, Msg: "list the channels of alert rules", Err: err}
 	}
 	names := map[string]string{}
 	every := inventory.Interval(settings.New(s.db, nil), storage.InventoryKindSSHAudit)
 	out := &AlertRulesPage{Rules: make([]AlertRuleView, len(rows)), NextCursor: next, CollectionIntervalSec: int64(every.Seconds())}
 	for i, r := range rows {
-		v, err := s.alertRuleView(ctx, r, hooks[r.ID], names)
+		v, err := s.alertRuleView(ctx, r, views[r.ID], names)
 		if err != nil {
 			return nil, err
 		}
@@ -527,20 +533,20 @@ func (s *Service) listAlertRules(ctx context.Context, c *Call, req *ListAlertRul
 	return out, nil
 }
 
-func (s *Service) alertRuleView(ctx context.Context, r *storage.AlertRule, hooks []storage.AlertWebhook, names map[string]string) (*AlertRuleView, error) {
+func (s *Service) alertRuleView(ctx context.Context, r *storage.AlertRule, views []storage.AlertChannel, names map[string]string) (*AlertRuleView, error) {
 	params, err := alerts.RuleParams(r)
 	if err != nil {
 		return nil, &Error{Kind: KindInternal, Msg: "read alert rule", Err: err}
 	}
-	webhooks := make([]AlertRuleWebhook, len(hooks))
-	for i, w := range hooks {
-		webhooks[i] = AlertRuleWebhook{ID: w.ID, Name: w.Name}
+	channels := make([]AlertRuleChannel, len(views))
+	for i, w := range views {
+		channels[i] = AlertRuleChannel{ID: w.ID, Name: w.Name}
 	}
 	return &AlertRuleView{
 		ID: r.ID, ProjectID: r.ProjectID, Kind: r.Kind, Builtin: r.Builtin, Name: r.Name, Enabled: r.Enabled,
 		ActiveFromMs: r.ActiveFrom, Severity: r.Severity, Params: params, Scope: r.Scope, CooldownSec: r.CooldownSec,
 		UpdatedAtMs: r.UpdatedAt, UpdatedBy: r.UpdatedBy, UpdatedByName: s.username(ctx, r.UpdatedBy, names),
-		LastAlertAtMs: r.LastAlertAt, Webhooks: webhooks,
+		LastAlertAtMs: r.LastAlertAt, Channels: channels,
 	}, nil
 }
 
@@ -557,9 +563,9 @@ func (s *Service) updateAlertRule(ctx context.Context, c *Call, req *UpdateAlert
 		return nil, err
 	}
 	c.setMeta("changed", req.AlertRuleFields)
-	err := s.db.Alerts().UpdateRule(ctx, r, req.WebhookIDs, c.Caller.UserID, s.now())
-	if errors.Is(err, storage.ErrUnknownWebhook) {
-		return nil, unknownWebhook()
+	err := s.db.Alerts().UpdateRule(ctx, r, req.ChannelIDs, c.Caller.UserID, s.now())
+	if errors.Is(err, storage.ErrUnknownChannel) {
+		return nil, unknownChannel()
 	}
 	if err != nil {
 		return nil, &Error{Kind: KindInternal, Msg: "update alert rule", Err: err}
@@ -574,11 +580,11 @@ func (s *Service) changedAlertRule(ctx context.Context, c *Call, id string) (*Al
 	if err != nil {
 		return nil, lookupError(err, ObjectAlertRule, "read alert rule")
 	}
-	hooks, err := s.db.Alerts().RuleWebhooks(ctx, []string{id})
+	views, err := s.db.Alerts().RuleChannels(ctx, []string{id})
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list the webhooks of the alert rule", Err: err}
+		return nil, &Error{Kind: KindInternal, Msg: "list the channels of the alert rule", Err: err}
 	}
-	return s.alertRuleView(ctx, r, hooks[id], map[string]string{})
+	return s.alertRuleView(ctx, r, views[id], map[string]string{})
 }
 
 // newAlertRule is a rule of the project that is not stored, of a kind
@@ -600,17 +606,17 @@ func (s *Service) createAlertRule(ctx context.Context, c *Call, req *CreateAlert
 	if err != nil {
 		return nil, err
 	}
-	var webhooks []string
-	if req.WebhookIDs != nil {
-		webhooks = *req.WebhookIDs
+	var channels []string
+	if req.ChannelIDs != nil {
+		channels = *req.ChannelIDs
 	}
 	// The built-in ones come first, in age too.
 	if err := s.db.Alerts().EnsureBuiltinRules(ctx, c.Resource.ProjectID, alerts.BuiltinRules(), s.now()); err != nil {
 		return nil, &Error{Kind: KindInternal, Msg: "create the built-in alert rules", Err: err}
 	}
-	err = s.db.Alerts().CreateRule(ctx, r, webhooks, MaxAlertRules, c.Caller.UserID, s.now())
-	if errors.Is(err, storage.ErrUnknownWebhook) {
-		return nil, unknownWebhook()
+	err = s.db.Alerts().CreateRule(ctx, r, channels, MaxAlertRules, c.Caller.UserID, s.now())
+	if errors.Is(err, storage.ErrUnknownChannel) {
+		return nil, unknownChannel()
 	}
 	if errors.Is(err, storage.ErrTooManyAlertRules) {
 		return nil, Errorf(KindConflict, "the project has %d alert rules, which is the most it may have: delete one first", MaxAlertRules)

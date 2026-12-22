@@ -35,15 +35,17 @@ export interface Alert {
     acknowledged_by_name?: string;
     resolved_at_ms?: number;
     resolved_reason?: string;
-    /** What webhooks were told about it, or will be. Lists leave it out. */
+    /** What channels were told about it, or will be. Lists leave it out. */
     deliveries?: AlertDelivery[];
+    /** Of which deliveries has the last 50. */
+    deliveries_total?: number;
 }
 
 export interface AlertDelivery {
     /** Absent while it waits to join a message. */
     id?: string;
-    webhook_id: string;
-    webhook_name: string;
+    channel_id: string;
+    channel_name: string;
     event: "opened" | "resolved";
     state: "pending" | "sent" | "failed";
     attempts: number;
@@ -76,19 +78,20 @@ export interface AlertRule {
     scope: AlertRuleScope;
     last_alert_at_ms?: number;
     /** Where it sends its alerts. */
-    webhooks: { id: string; name: string }[];
+    channels: { id: string; name: string }[];
 }
 
-export type WebhookFormat = "generic" | "slack" | "feishu";
+export type ChannelKind = "webhook" | "slack" | "feishu";
 
-export interface AlertWebhook {
+export interface AlertChannel {
     id: string;
     name: string;
-    format: WebhookFormat;
-    /** The part of the URL that is shown. */
-    host: string;
+    kind: ChannelKind;
+    /** Where it sends to, as it may be shown: the host of a URL. */
+    target: string;
     enabled: boolean;
-    signed: boolean;
+    /** The names of the settings that are stored. */
+    settings: string[];
     last_ok_at_ms?: number;
     /** Why the last message did not arrive; absent once one did again. */
     last_error?: string;
@@ -98,7 +101,7 @@ export interface AlertWebhook {
 export interface AlertsSummary {
     open: number;
     by_severity: Partial<Record<Severity, number>>;
-    failing_webhooks: number;
+    failing_channels: number;
 }
 
 export interface AlertQuery {
@@ -159,7 +162,7 @@ const rulePath = (pid: string, id: string) => `${base(pid)}/alert_rules/${encode
 export function updateAlertRule(
     pid: string,
     id: string,
-    change: Partial<Pick<AlertRule, "name" | "enabled" | "severity" | "params" | "scope">> & { webhook_ids?: string[] },
+    change: Partial<Pick<AlertRule, "name" | "enabled" | "severity" | "params" | "scope">> & { channel_ids?: string[] },
 ): Promise<AlertRule> {
     return authJSON(rulePath(pid, id), {
         method: "PATCH",
@@ -170,7 +173,7 @@ export function updateAlertRule(
 
 export function createAlertRule(
     pid: string,
-    rule: Pick<AlertRule, "kind" | "name" | "enabled" | "params" | "scope"> & { severity?: Severity; webhook_ids?: string[] },
+    rule: Pick<AlertRule, "kind" | "name" | "enabled" | "params" | "scope"> & { severity?: Severity; channel_ids?: string[] },
 ): Promise<AlertRule> {
     return postJSON(`${base(pid)}/alert_rules`, rule);
 }
@@ -201,41 +204,42 @@ export function getAlert(pid: string, id: string): Promise<Alert> {
     return authJSON(`${base(pid)}/alerts/${encodeURIComponent(id)}`);
 }
 
-/** All webhooks: a project has at most 20. */
-export function listAlertWebhooks(pid: string): Promise<{ webhooks: AlertWebhook[] }> {
-    return authJSON(`${base(pid)}/alert_webhooks?limit=${MAX_PAGE_LIMIT}`);
+/** All channels: a project has at most 20. */
+export function listAlertChannels(pid: string): Promise<{ channels: AlertChannel[] }> {
+    return authJSON(`${base(pid)}/alert_channels?limit=${MAX_PAGE_LIMIT}`);
 }
 
-const webhookPath = (pid: string, id: string) => `${base(pid)}/alert_webhooks/${encodeURIComponent(id)}`;
+const channelPath = (pid: string, id: string) => `${base(pid)}/alert_channels/${encodeURIComponent(id)}`;
 
-/** The URL and the signing key are stored encrypted and never come back. */
-export interface AlertWebhookFields {
+export interface AlertChannelFields {
     name?: string;
     enabled?: boolean;
-    url?: string;
-    /** "" removes it. */
-    signing_key?: string;
+    /**
+     * url, and signing_key for some kinds. They are stored encrypted and
+     * never come back; "" removes one, and those left out stay.
+     */
+    settings?: Record<string, string>;
 }
 
-export function createAlertWebhook(pid: string, webhook: AlertWebhookFields & { format: WebhookFormat }): Promise<AlertWebhook> {
-    return postJSON(`${base(pid)}/alert_webhooks`, webhook);
+export function createAlertChannel(pid: string, channel: AlertChannelFields & { kind: ChannelKind }): Promise<AlertChannel> {
+    return postJSON(`${base(pid)}/alert_channels`, channel);
 }
 
-export function updateAlertWebhook(pid: string, id: string, change: AlertWebhookFields): Promise<AlertWebhook> {
-    return authJSON(webhookPath(pid, id), {
+export function updateAlertChannel(pid: string, id: string, change: AlertChannelFields): Promise<AlertChannel> {
+    return authJSON(channelPath(pid, id), {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(change),
     });
 }
 
-export function deleteAlertWebhook(pid: string, id: string): Promise<{ deleted: boolean }> {
-    return authJSON(webhookPath(pid, id), { method: "DELETE" });
+export function deleteAlertChannel(pid: string, id: string): Promise<{ deleted: boolean }> {
+    return authJSON(channelPath(pid, id), { method: "DELETE" });
 }
 
 /** Sends a message without alerts and waits for the answer. */
-export function testAlertWebhook(pid: string, id: string): Promise<{ ok: boolean; error?: string }> {
-    return postJSON(`${webhookPath(pid, id)}/test`, {});
+export function testAlertChannel(pid: string, id: string): Promise<{ ok: boolean; error?: string }> {
+    return postJSON(`${channelPath(pid, id)}/test`, {});
 }
 
 export function retryAlertDelivery(pid: string, id: string): Promise<{ pending: boolean }> {

@@ -17,9 +17,9 @@ import (
 	"time"
 )
 
-// AllowFlag is the server flag that lets webhooks of projects reach
+// AllowFlag is the server flag that lets alert channels of projects reach
 // internal addresses.
-const AllowFlag = "--alert-webhook-allow"
+const AllowFlag = "--alert-channel-allow"
 
 const (
 	webhookTimeout = 10 * time.Second
@@ -121,10 +121,10 @@ func (w *WebhookClient) permits(ip netip.Addr, plain bool) bool {
 	return publicV6.Contains(ip) && !contains(refusedV6, ip)
 }
 
-// WebhookError is why a webhook was not accepted or a message not
+// SendError is why an address was not accepted or a message not
 // delivered. It never contains the URL, which often is the credential,
 // nor what the receiver answered.
-type WebhookError struct {
+type SendError struct {
 	Reason string
 	// Status is the HTTP status, 0 without an answer.
 	Status int
@@ -132,31 +132,31 @@ type WebhookError struct {
 	Retry bool
 }
 
-func (e *WebhookError) Error() string { return e.Reason }
+func (e *SendError) Error() string { return e.Reason }
 
-func refusedAddress(plain bool) *WebhookError {
+func refusedAddress(plain bool) *SendError {
 	if plain {
-		return &WebhookError{Reason: "http:// is only for addresses that the server's operator allowed with " + AllowFlag + "; use https://"}
+		return &SendError{Reason: "http:// is only for addresses that the server's operator allowed with " + AllowFlag + "; use https://"}
 	}
-	return &WebhookError{Reason: "the address is internal or reserved. The server's operator can allow it with " + AllowFlag + " <address or CIDR range>"}
+	return &SendError{Reason: "the address is internal or reserved. The server's operator can allow it with " + AllowFlag + " <address or CIDR range>"}
 }
 
-// CheckURL returns the URL's host as it may be shown, or a WebhookError.
+// CheckURL returns the URL's host as it may be shown, or a SendError.
 // A name that cannot be resolved now passes: it is checked again with
 // every connection.
 func (w *WebhookClient) CheckURL(ctx context.Context, raw string) (host string, err error) {
 	if len(raw) > maxWebhookURL {
-		return "", &WebhookError{Reason: fmt.Sprintf("the URL is longer than %d characters", maxWebhookURL)}
+		return "", &SendError{Reason: fmt.Sprintf("the URL is longer than %d characters", maxWebhookURL)}
 	}
 	u, err := url.Parse(raw)
 	if err != nil || u.Hostname() == "" || (u.Scheme != "https" && u.Scheme != "http") {
-		return "", &WebhookError{Reason: "the URL must start with https:// and name a host"}
+		return "", &SendError{Reason: "the URL must start with https:// and name a host"}
 	}
 	if u.User != nil {
-		return "", &WebhookError{Reason: "the URL must not contain a user name or password"}
+		return "", &SendError{Reason: "the URL must not contain a user name or password"}
 	}
 	if u.Fragment != "" {
-		return "", &WebhookError{Reason: "the URL must not contain a # part"}
+		return "", &SendError{Reason: "the URL must not contain a # part"}
 	}
 	plain := u.Scheme == "http"
 	if plain && len(w.allowed) == 0 {
@@ -177,13 +177,13 @@ func (w *WebhookClient) CheckURL(ctx context.Context, raw string) (host string, 
 }
 
 // Post sends body as JSON and returns the start of the answer of a
-// receiver that accepted it. Any error is a WebhookError.
+// receiver that accepted it. Any error is a SendError.
 func (w *WebhookClient) Post(ctx context.Context, rawURL string, header http.Header, body []byte) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, webhookTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, rawURL, bytes.NewReader(body))
 	if err != nil {
-		return nil, &WebhookError{Reason: "the URL is not valid"}
+		return nil, &SendError{Reason: "the URL is not valid"}
 	}
 	if header != nil {
 		req.Header = header.Clone()
@@ -224,7 +224,7 @@ func statusError(status int) error {
 	if status >= 200 && status <= 299 {
 		return nil
 	}
-	e := &WebhookError{Reason: fmt.Sprintf("the receiver answered HTTP %d", status), Status: status}
+	e := &SendError{Reason: fmt.Sprintf("the receiver answered HTTP %d", status), Status: status}
 	switch {
 	case status >= 300 && status <= 399:
 		e.Reason += ", a redirect, which is not followed"
@@ -237,7 +237,7 @@ func statusError(status int) error {
 // connectError names the kind of failure only: the error itself has the
 // URL in it.
 func connectError(err error) error {
-	var own *WebhookError
+	var own *SendError
 	if errors.As(err, &own) {
 		return own
 	}
@@ -255,5 +255,5 @@ func connectError(err error) error {
 	case errors.As(err, &netErr) && netErr.Timeout(), errors.Is(err, context.DeadlineExceeded):
 		reason = fmt.Sprintf("no answer within %d seconds", int(webhookTimeout.Seconds()))
 	}
-	return &WebhookError{Reason: reason, Retry: true}
+	return &SendError{Reason: reason, Retry: true}
 }

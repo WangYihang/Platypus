@@ -204,10 +204,90 @@ definitions:
       acknowledged:
         type: integer
     type: object
+  github_com_WangYihang_Platypus_internal_operations.AlertChannelFields:
+    properties:
+      enabled:
+        type: boolean
+      name:
+        type: string
+      settings:
+        additionalProperties:
+          type: string
+        description: |-
+          Settings depend on the kind. All have url; webhook and feishu may have
+          signing_key: the key of the HMAC, and the bot's signing secret. In a
+          change "" removes one, and those that are absent stay.
+        type: object
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.AlertChannelTest:
+    properties:
+      error:
+        description: Error is why it did not arrive.
+        type: string
+      ok:
+        type: boolean
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.AlertChannelView:
+    properties:
+      created_at_ms:
+        type: integer
+      enabled:
+        type: boolean
+      id:
+        type: string
+      kind:
+        enum:
+        - webhook
+        - slack
+        - feishu
+        type: string
+      last_error:
+        description: |-
+          LastError is why the last message did not arrive, absent once one
+          arrived again.
+        type: string
+      last_error_at_ms:
+        type: integer
+      last_ok_at_ms:
+        type: integer
+      name:
+        type: string
+      project_id:
+        type: string
+      settings:
+        description: |-
+          Settings are the names of the settings that are stored. Their values
+          are never returned.
+        items:
+          type: string
+        type: array
+      target:
+        description: 'Target says where it sends to: the host of a URL.'
+        type: string
+      updated_at_ms:
+        type: integer
+      updated_by:
+        type: string
+      updated_by_name:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.AlertChannelsPage:
+    properties:
+      channels:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelView'
+        type: array
+      next_cursor:
+        type: string
+    type: object
   github_com_WangYihang_Platypus_internal_operations.AlertDeliveryView:
     properties:
       attempts:
         type: integer
+      channel_id:
+        type: string
+      channel_name:
+        type: string
       error:
         type: string
       event:
@@ -229,13 +309,23 @@ definitions:
         - sent
         - failed
         type: string
-      webhook_id:
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.AlertRuleChannel:
+    properties:
+      id:
         type: string
-      webhook_name:
+      name:
         type: string
     type: object
   github_com_WangYihang_Platypus_internal_operations.AlertRuleFields:
     properties:
+      channel_ids:
+        description: |-
+          ChannelIDs are where the rule sends its alerts, replaced as a
+          whole.
+        items:
+          type: string
+        type: array
       enabled:
         description: |-
           Enabled turns the rule on, for what happens from now on, or off,
@@ -260,13 +350,6 @@ definitions:
         - low
         - info
         type: string
-      webhook_ids:
-        description: |-
-          WebhookIDs are where the rule sends its alerts, replaced as a
-          whole.
-        items:
-          type: string
-        type: array
     type: object
   github_com_WangYihang_Platypus_internal_operations.AlertRuleView:
     properties:
@@ -276,6 +359,11 @@ definitions:
       builtin:
         description: Builtin rules cannot be deleted.
         type: boolean
+      channels:
+        description: Channels are where it sends its alerts.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertRuleChannel'
+        type: array
       cooldown_sec:
         description: |-
           CooldownSec: what comes back this soon after its alert finished
@@ -323,18 +411,6 @@ definitions:
         type: string
       updated_by_name:
         type: string
-      webhooks:
-        description: Webhooks are where it sends its alerts.
-        items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertRuleWebhook'
-        type: array
-    type: object
-  github_com_WangYihang_Platypus_internal_operations.AlertRuleWebhook:
-    properties:
-      id:
-        type: string
-      name:
-        type: string
     type: object
   github_com_WangYihang_Platypus_internal_operations.AlertRulesPage:
     properties:
@@ -363,11 +439,14 @@ definitions:
         type: integer
       deliveries:
         description: |-
-          Deliveries are what webhooks were told about it, or will be. A list
-          of alerts leaves them out.
+          Deliveries are what channels were told about it, or will be: the last
+          50, the latest first. DeliveriesTotal counts all. A list of alerts
+          leaves them out.
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertDeliveryView'
         type: array
+      deliveries_total:
+        type: integer
       detail:
         type: string
       host_id:
@@ -419,77 +498,6 @@ definitions:
       title:
         type: string
     type: object
-  github_com_WangYihang_Platypus_internal_operations.AlertWebhookFields:
-    properties:
-      enabled:
-        type: boolean
-      name:
-        type: string
-      signing_key:
-        description: |-
-          SigningKey signs the messages: the key of the HMAC in the generic
-          format, the bot's signing secret in Feishu's. "" removes it.
-        type: string
-      url:
-        type: string
-    type: object
-  github_com_WangYihang_Platypus_internal_operations.AlertWebhookTest:
-    properties:
-      error:
-        description: Error is why it did not arrive.
-        type: string
-      ok:
-        type: boolean
-    type: object
-  github_com_WangYihang_Platypus_internal_operations.AlertWebhookView:
-    properties:
-      created_at_ms:
-        type: integer
-      enabled:
-        type: boolean
-      format:
-        enum:
-        - generic
-        - slack
-        - feishu
-        type: string
-      host:
-        description: Host is the part of the URL that is shown.
-        type: string
-      id:
-        type: string
-      last_error:
-        description: |-
-          LastError is why the last message did not arrive, absent once one
-          arrived again.
-        type: string
-      last_error_at_ms:
-        type: integer
-      last_ok_at_ms:
-        type: integer
-      name:
-        type: string
-      project_id:
-        type: string
-      signed:
-        description: 'Signed: its messages are signed.'
-        type: boolean
-      updated_at_ms:
-        type: integer
-      updated_by:
-        type: string
-      updated_by_name:
-        type: string
-    type: object
-  github_com_WangYihang_Platypus_internal_operations.AlertWebhooksPage:
-    properties:
-      next_cursor:
-        type: string
-      webhooks:
-        items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertWebhookView'
-        type: array
-    type: object
   github_com_WangYihang_Platypus_internal_operations.AlertsPage:
     properties:
       alerts:
@@ -506,9 +514,9 @@ definitions:
           type: integer
         description: BySeverity has only the severities that occur.
         type: object
-      failing_webhooks:
+      failing_channels:
         description: |-
-          FailingWebhooks counts the webhooks that are on and whose last
+          FailingChannels counts the channels that are on and whose last
           message did not arrive.
         type: integer
       open:
@@ -1118,12 +1126,12 @@ definitions:
       removed:
         type: boolean
     type: object
-  github_com_WangYihang_Platypus_internal_operations.DeletedAlertRule:
+  github_com_WangYihang_Platypus_internal_operations.DeletedAlertChannel:
     properties:
       deleted:
         type: boolean
     type: object
-  github_com_WangYihang_Platypus_internal_operations.DeletedAlertWebhook:
+  github_com_WangYihang_Platypus_internal_operations.DeletedAlertRule:
     properties:
       deleted:
         type: boolean
@@ -2903,8 +2911,36 @@ definitions:
           type: string
         type: array
     type: object
+  internal_api.AlertChannelCreateRequest:
+    properties:
+      enabled:
+        type: boolean
+      kind:
+        enum:
+        - webhook
+        - slack
+        - feishu
+        type: string
+      name:
+        type: string
+      settings:
+        additionalProperties:
+          type: string
+        description: |-
+          Settings depend on the kind. All have url; webhook and feishu may have
+          signing_key: the key of the HMAC, and the bot's signing secret. In a
+          change "" removes one, and those that are absent stay.
+        type: object
+    type: object
   internal_api.AlertRuleCreateRequest:
     properties:
+      channel_ids:
+        description: |-
+          ChannelIDs are where the rule sends its alerts, replaced as a
+          whole.
+        items:
+          type: string
+        type: array
       enabled:
         description: |-
           Enabled turns the rule on, for what happens from now on, or off,
@@ -2937,13 +2973,6 @@ definitions:
         - low
         - info
         type: string
-      webhook_ids:
-        description: |-
-          WebhookIDs are where the rule sends its alerts, replaced as a
-          whole.
-        items:
-          type: string
-        type: array
     type: object
   internal_api.AlertRulePreviewRequest:
     properties:
@@ -2959,26 +2988,6 @@ definitions:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_alerts.Params'
       scope:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertScope'
-    type: object
-  internal_api.AlertWebhookCreateRequest:
-    properties:
-      enabled:
-        type: boolean
-      format:
-        enum:
-        - generic
-        - slack
-        - feishu
-        type: string
-      name:
-        type: string
-      signing_key:
-        description: |-
-          SigningKey signs the messages: the key of the HMAC in the generic
-          format, the bot's signing secret in Feishu's. "" removes it.
-        type: string
-      url:
-        type: string
     type: object
   internal_api.BulkExecRequest:
     properties:
@@ -5428,6 +5437,242 @@ paths:
       summary: Upgrade one plugin on many agents
       tags:
       - plugins
+  /api/v1/projects/{pid}/alert_channels:
+    get:
+      description: Needs alerts:manage. The oldest first, without the values of the
+        settings.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: page size (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelsPage'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List alert channels
+      tags:
+      - alerts
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Needs alerts:manage. Rules send to it once they name it (channel_ids). kind, name and the
+        settings of the kind are required; it starts on. The settings are stored encrypted and never
+        returned. A URL must be https:// and lead to a public address, or to one that the
+        server's operator allowed with --alert-channel-allow. A project may have 20.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: The channel
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.AlertChannelCreateRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelView'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: the project has as many channels as it may have
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "503":
+          description: no key to encrypt with
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create an alert channel
+      tags:
+      - alerts
+  /api/v1/projects/{pid}/alert_channels/{id}:
+    delete:
+      description: Needs alerts:manage. Its messages are deleted too, also those not
+        sent yet.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Channel ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DeletedAlertChannel'
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Delete an alert channel
+      tags:
+      - alerts
+    patch:
+      consumes:
+      - application/json
+      description: |-
+        Needs alerts:manage. Absent fields and settings stay; an empty setting is removed. Turning a
+        channel off gives up the messages that were not sent yet.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Channel ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: What to change
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelFields'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelView'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: 'the stored settings cannot be read: send all of them'
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Change an alert channel
+      tags:
+      - alerts
+  /api/v1/projects/{pid}/alert_channels/{id}/test:
+    post:
+      description: |-
+        Needs alerts:manage. Sends one message without alerts and waits for the answer, at most
+        10 seconds. A message that did not arrive is a 200 with ok false and the reason.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Channel ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelTest'
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Test an alert channel
+      tags:
+      - alerts
   /api/v1/projects/{pid}/alert_deliveries/{id}/retry:
     post:
       description: |-
@@ -5464,7 +5709,7 @@ paths:
               type: string
             type: object
         "409":
-          description: it has not failed, or its webhook is off
+          description: it has not failed, or its channel is off
           schema:
             additionalProperties:
               type: string
@@ -5710,236 +5955,6 @@ paths:
       security:
       - BearerAuth: []
       summary: Preview an alert rule
-      tags:
-      - alerts
-  /api/v1/projects/{pid}/alert_webhooks:
-    get:
-      description: Needs alerts:manage. The oldest first. Only the host of a URL is
-        shown.
-      parameters:
-      - description: Project ID
-        in: path
-        name: pid
-        required: true
-        type: string
-      - description: page size (default 50, max 200)
-        in: query
-        name: limit
-        type: integer
-      - description: next_cursor of the previous page
-        in: query
-        name: cursor
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertWebhooksPage'
-        "400":
-          description: Bad Request
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-        "403":
-          description: Forbidden
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: List alert webhooks
-      tags:
-      - alerts
-    post:
-      consumes:
-      - application/json
-      description: |-
-        Needs alerts:manage. Rules send to it once they name it (webhook_ids). name and url are
-        required; it starts on. The URL and the signing key are stored encrypted and never
-        returned. The URL must be https:// and lead to a public address, or to one that the
-        server's operator allowed with --alert-webhook-allow. A project may have 20.
-      parameters:
-      - description: Project ID
-        in: path
-        name: pid
-        required: true
-        type: string
-      - description: The webhook
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/internal_api.AlertWebhookCreateRequest'
-      produces:
-      - application/json
-      responses:
-        "201":
-          description: Created
-          schema:
-            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertWebhookView'
-        "400":
-          description: Bad Request
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-        "403":
-          description: Forbidden
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-        "409":
-          description: the project has as many webhooks as it may have
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-        "503":
-          description: no key to encrypt with
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: Create an alert webhook
-      tags:
-      - alerts
-  /api/v1/projects/{pid}/alert_webhooks/{id}:
-    delete:
-      description: Needs alerts:manage. Its messages are deleted too, also those not
-        sent yet.
-      parameters:
-      - description: Project ID
-        in: path
-        name: pid
-        required: true
-        type: string
-      - description: Webhook ID
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DeletedAlertWebhook'
-        "403":
-          description: Forbidden
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-        "404":
-          description: Not Found
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: Delete an alert webhook
-      tags:
-      - alerts
-    patch:
-      consumes:
-      - application/json
-      description: |-
-        Needs alerts:manage. Absent fields stay; an empty signing_key removes it. Turning a
-        webhook off gives up the messages that were not sent yet.
-      parameters:
-      - description: Project ID
-        in: path
-        name: pid
-        required: true
-        type: string
-      - description: Webhook ID
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: What to change
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertWebhookFields'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertWebhookView'
-        "400":
-          description: Bad Request
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-        "403":
-          description: Forbidden
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-        "404":
-          description: Not Found
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: Change an alert webhook
-      tags:
-      - alerts
-  /api/v1/projects/{pid}/alert_webhooks/{id}/test:
-    post:
-      description: |-
-        Needs alerts:manage. Sends one message without alerts and waits for the answer, at most
-        10 seconds. A message that did not arrive is a 200 with ok false and the reason.
-      parameters:
-      - description: Project ID
-        in: path
-        name: pid
-        required: true
-        type: string
-      - description: Webhook ID
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertWebhookTest'
-        "403":
-          description: Forbidden
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-        "404":
-          description: Not Found
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: Test an alert webhook
       tags:
       - alerts
   /api/v1/projects/{pid}/alerts:

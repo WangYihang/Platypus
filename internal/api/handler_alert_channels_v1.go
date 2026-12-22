@@ -8,138 +8,139 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// AlertWebhookCreateRequest is the body of POST .../alert_webhooks.
-type AlertWebhookCreateRequest struct {
-	Format string `json:"format" enums:"generic,slack,feishu"`
-	operations.AlertWebhookFields
+// AlertChannelCreateRequest is the body of POST .../alert_channels.
+type AlertChannelCreateRequest struct {
+	Kind string `json:"kind" enums:"webhook,slack,feishu"`
+	operations.AlertChannelFields
 }
 
-// listAlertWebhooks lists a project's webhooks.
+// listAlertChannels lists a project's channels.
 //
-// @Summary     List alert webhooks
-// @Description Needs alerts:manage. The oldest first. Only the host of a URL is shown.
+// @Summary     List alert channels
+// @Description Needs alerts:manage. The oldest first, without the values of the settings.
 // @Tags        alerts
 // @Produce     json
 // @Param       pid path string true "Project ID"
 // @Param       limit  query int    false "page size (default 50, max 200)"
 // @Param       cursor query string false "next_cursor of the previous page"
-// @Success     200 {object} operations.AlertWebhooksPage
+// @Success     200 {object} operations.AlertChannelsPage
 // @Failure     400 {object} map[string]string
 // @Failure     403 {object} map[string]string
 // @Security    BearerAuth
-// @Router      /api/v1/projects/{pid}/alert_webhooks [get]
-func listAlertWebhooks(ops *operations.Service) gin.HandlerFunc {
+// @Router      /api/v1/projects/{pid}/alert_channels [get]
+func listAlertChannels(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		res, err := ops.ListAlertWebhooks.Do(c.Request.Context(), restCaller(c), &operations.ListAlertWebhooksRequest{
+		res, err := ops.ListAlertChannels.Do(c.Request.Context(), restCaller(c), &operations.ListAlertChannelsRequest{
 			Project: c.Param("pid"), ListPage: listPage(c),
 		})
 		writeOpResult(c, http.StatusOK, res, err)
 	}
 }
 
-// createAlertWebhook adds a webhook.
+// createAlertChannel adds a channel.
 //
-// @Summary     Create an alert webhook
-// @Description Needs alerts:manage. Rules send to it once they name it (webhook_ids). name and url are
-// @Description required; it starts on. The URL and the signing key are stored encrypted and never
-// @Description returned. The URL must be https:// and lead to a public address, or to one that the
-// @Description server's operator allowed with --alert-webhook-allow. A project may have 20.
+// @Summary     Create an alert channel
+// @Description Needs alerts:manage. Rules send to it once they name it (channel_ids). kind, name and the
+// @Description settings of the kind are required; it starts on. The settings are stored encrypted and never
+// @Description returned. A URL must be https:// and lead to a public address, or to one that the
+// @Description server's operator allowed with --alert-channel-allow. A project may have 20.
 // @Tags        alerts
 // @Accept      json
 // @Produce     json
 // @Param       pid path string true "Project ID"
-// @Param       body body AlertWebhookCreateRequest true "The webhook"
-// @Success     201 {object} operations.AlertWebhookView
+// @Param       body body AlertChannelCreateRequest true "The channel"
+// @Success     201 {object} operations.AlertChannelView
 // @Failure     400 {object} map[string]string
 // @Failure     403 {object} map[string]string
-// @Failure     409 {object} map[string]string "the project has as many webhooks as it may have"
+// @Failure     409 {object} map[string]string "the project has as many channels as it may have"
 // @Failure     503 {object} map[string]string "no key to encrypt with"
 // @Security    BearerAuth
-// @Router      /api/v1/projects/{pid}/alert_webhooks [post]
-func createAlertWebhook(ops *operations.Service) gin.HandlerFunc {
+// @Router      /api/v1/projects/{pid}/alert_channels [post]
+func createAlertChannel(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		var body AlertWebhookCreateRequest
+		var body AlertChannelCreateRequest
 		if err := c.ShouldBindJSON(&body); err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid body: " + err.Error()})
 			return
 		}
-		res, err := ops.CreateAlertWebhook.Do(c.Request.Context(), restCaller(c), &operations.CreateAlertWebhookRequest{
-			Project: c.Param("pid"), Format: body.Format, AlertWebhookFields: body.AlertWebhookFields,
+		res, err := ops.CreateAlertChannel.Do(c.Request.Context(), restCaller(c), &operations.CreateAlertChannelRequest{
+			Project: c.Param("pid"), Kind: body.Kind, AlertChannelFields: body.AlertChannelFields,
 		})
 		writeOpResult(c, http.StatusCreated, res, err)
 	}
 }
 
-// updateAlertWebhook changes a webhook.
+// updateAlertChannel changes a channel.
 //
-// @Summary     Change an alert webhook
-// @Description Needs alerts:manage. Absent fields stay; an empty signing_key removes it. Turning a
-// @Description webhook off gives up the messages that were not sent yet.
+// @Summary     Change an alert channel
+// @Description Needs alerts:manage. Absent fields and settings stay; an empty setting is removed. Turning a
+// @Description channel off gives up the messages that were not sent yet.
 // @Tags        alerts
 // @Accept      json
 // @Produce     json
 // @Param       pid path string true "Project ID"
-// @Param       id  path string true "Webhook ID"
-// @Param       body body operations.AlertWebhookFields true "What to change"
-// @Success     200 {object} operations.AlertWebhookView
+// @Param       id  path string true "Channel ID"
+// @Param       body body operations.AlertChannelFields true "What to change"
+// @Success     200 {object} operations.AlertChannelView
 // @Failure     400 {object} map[string]string
 // @Failure     403 {object} map[string]string
 // @Failure     404 {object} map[string]string
+// @Failure     409 {object} map[string]string "the stored settings cannot be read: send all of them"
 // @Security    BearerAuth
-// @Router      /api/v1/projects/{pid}/alert_webhooks/{id} [patch]
-func updateAlertWebhook(ops *operations.Service) gin.HandlerFunc {
+// @Router      /api/v1/projects/{pid}/alert_channels/{id} [patch]
+func updateAlertChannel(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		var body operations.AlertWebhookFields
+		var body operations.AlertChannelFields
 		if err := c.ShouldBindJSON(&body); err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid body: " + err.Error()})
 			return
 		}
-		res, err := ops.UpdateAlertWebhook.Do(c.Request.Context(), restCaller(c), &operations.UpdateAlertWebhookRequest{
-			Project: c.Param("pid"), ID: c.Param("id"), AlertWebhookFields: body,
+		res, err := ops.UpdateAlertChannel.Do(c.Request.Context(), restCaller(c), &operations.UpdateAlertChannelRequest{
+			Project: c.Param("pid"), ID: c.Param("id"), AlertChannelFields: body,
 		})
 		writeOpResult(c, http.StatusOK, res, err)
 	}
 }
 
-// deleteAlertWebhook deletes a webhook.
+// deleteAlertChannel deletes a channel.
 //
-// @Summary     Delete an alert webhook
+// @Summary     Delete an alert channel
 // @Description Needs alerts:manage. Its messages are deleted too, also those not sent yet.
 // @Tags        alerts
 // @Produce     json
 // @Param       pid path string true "Project ID"
-// @Param       id  path string true "Webhook ID"
-// @Success     200 {object} operations.DeletedAlertWebhook
+// @Param       id  path string true "Channel ID"
+// @Success     200 {object} operations.DeletedAlertChannel
 // @Failure     403 {object} map[string]string
 // @Failure     404 {object} map[string]string
 // @Security    BearerAuth
-// @Router      /api/v1/projects/{pid}/alert_webhooks/{id} [delete]
-func deleteAlertWebhook(ops *operations.Service) gin.HandlerFunc {
+// @Router      /api/v1/projects/{pid}/alert_channels/{id} [delete]
+func deleteAlertChannel(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		res, err := ops.DeleteAlertWebhook.Do(c.Request.Context(), restCaller(c), &operations.AlertWebhookRequest{
+		res, err := ops.DeleteAlertChannel.Do(c.Request.Context(), restCaller(c), &operations.AlertChannelRequest{
 			Project: c.Param("pid"), ID: c.Param("id"),
 		})
 		writeOpResult(c, http.StatusOK, res, err)
 	}
 }
 
-// testAlertWebhook sends a test message.
+// testAlertChannel sends a test message.
 //
-// @Summary     Test an alert webhook
+// @Summary     Test an alert channel
 // @Description Needs alerts:manage. Sends one message without alerts and waits for the answer, at most
 // @Description 10 seconds. A message that did not arrive is a 200 with ok false and the reason.
 // @Tags        alerts
 // @Produce     json
 // @Param       pid path string true "Project ID"
-// @Param       id  path string true "Webhook ID"
-// @Success     200 {object} operations.AlertWebhookTest
+// @Param       id  path string true "Channel ID"
+// @Success     200 {object} operations.AlertChannelTest
 // @Failure     403 {object} map[string]string
 // @Failure     404 {object} map[string]string
 // @Security    BearerAuth
-// @Router      /api/v1/projects/{pid}/alert_webhooks/{id}/test [post]
-func testAlertWebhook(ops *operations.Service) gin.HandlerFunc {
+// @Router      /api/v1/projects/{pid}/alert_channels/{id}/test [post]
+func testAlertChannel(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		res, err := ops.TestAlertWebhook.Do(c.Request.Context(), restCaller(c), &operations.AlertWebhookRequest{
+		res, err := ops.TestAlertChannel.Do(c.Request.Context(), restCaller(c), &operations.AlertChannelRequest{
 			Project: c.Param("pid"), ID: c.Param("id"),
 		})
 		writeOpResult(c, http.StatusOK, res, err)
@@ -158,7 +159,7 @@ func testAlertWebhook(ops *operations.Service) gin.HandlerFunc {
 // @Success     200 {object} operations.RetriedAlertDelivery
 // @Failure     403 {object} map[string]string
 // @Failure     404 {object} map[string]string
-// @Failure     409 {object} map[string]string "it has not failed, or its webhook is off"
+// @Failure     409 {object} map[string]string "it has not failed, or its channel is off"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/alert_deliveries/{id}/retry [post]
 func retryAlertDelivery(ops *operations.Service) gin.HandlerFunc {

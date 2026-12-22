@@ -34,7 +34,7 @@ const HostViewRoute = lazy(() => import("./routes/HostViewRoute"));
 const AlertsShell = lazy(() => import("./pages/alerts/AlertsShell"));
 const AlertsPage = lazy(() => import("./pages/alerts/AlertsPage"));
 const AlertRulesPage = lazy(() => import("./pages/alerts/AlertRulesPage"));
-const AlertWebhooksPage = lazy(() => import("./pages/alerts/AlertWebhooksPage"));
+const AlertChannelsPage = lazy(() => import("./pages/alerts/AlertChannelsPage"));
 const ActivityShell = lazy(() => import("./pages/ActivityShell"));
 const SessionsPanel = lazy(() => import("./pages/fleet/SessionsPanel"));
 const ActivitiesPage = lazy(() => import("./pages/ActivitiesPage"));
@@ -214,7 +214,7 @@ export const routeTree: RouteObject[] = [
                                     { index: true, element: <Redirect to={`${PROJECT}/alerts/list`} query="state=open" /> },
                                     { path: "list", element: withSuspense(<AlertsPage />) },
                                     { path: "rules", element: withSuspense(<AlertRulesPage />) },
-                                    { path: "webhooks", element: withSuspense(<AlertWebhooksPage />) },
+                                    { path: "channels", element: withSuspense(<AlertChannelsPage />) },
                                 ],
                             },
                             {

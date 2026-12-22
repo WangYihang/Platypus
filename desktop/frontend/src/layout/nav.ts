@@ -50,7 +50,7 @@ export const PROJECT_NAV: readonly NavPage[] = [
         children: [
             { path: "alerts", label: "Alerts", count: "alerts" },
             { path: "alerts/rules", label: "Rules", keywords: "alert rules" },
-            { path: "alerts/webhooks", label: "Webhooks", minRole: "admin", keywords: "slack feishu lark notifications send" },
+            { path: "alerts/channels", label: "Channels", minRole: "admin", keywords: "slack feishu lark notifications send" },
         ],
     },
     {

@@ -13,60 +13,60 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { useCurrentProject } from "@/layout/ProjectShell";
-import { type AlertWebhook, deleteAlertWebhook, testAlertWebhook, updateAlertWebhook } from "@/lib/api";
+import { type AlertChannel, deleteAlertChannel, testAlertChannel, updateAlertChannel } from "@/lib/api";
 import { humanizeError } from "@/lib/humanizeError";
-import { useAlertWebhooks } from "@/lib/queries/alerts";
+import { useAlertChannels } from "@/lib/queries/alerts";
 import { qk } from "@/lib/queryKeys";
 import { FIXED_TABLE } from "@/lib/useTableState";
 
-import AlertWebhookDialog from "./AlertWebhookDialog";
-import { WEBHOOK_FORMATS } from "./kinds";
+import AlertChannelDialog from "./AlertChannelDialog";
+import { CHANNEL_KINDS } from "./kinds";
 
-// What is open over the page; a webhook of null is a new one.
-type Dialog = { do: "edit"; webhook: AlertWebhook | null } | { do: "turn off" | "delete"; webhook: AlertWebhook };
+// What is open over the page; a channel of null is a new one.
+type Dialog = { do: "edit"; channel: AlertChannel | null } | { do: "turn off" | "delete"; channel: AlertChannel };
 
-// AlertWebhooksPage is where alerts can be sent, for admins.
-export default function AlertWebhooksPage() {
+// AlertChannelsPage is where alerts can be sent, for admins.
+export default function AlertChannelsPage() {
     const project = useCurrentProject();
-    const { data, error, refetch } = useAlertWebhooks(project.id);
+    const { data, error, refetch } = useAlertChannels(project.id);
     const [dialog, setDialog] = useState<Dialog | null>(null);
-    const { reload, turn, remove, test } = useWebhookActions(project.id);
+    const { reload, turn, remove, test } = useChannelActions(project.id);
     const { mutate: turnOn } = turn;
     const { mutate: send } = test;
     const testing = test.isPending ? test.variables.id : undefined;
     const columns = useMemo(
         () =>
-            webhookColumns({
+            channelColumns({
                 testing,
                 test: send,
-                turn: (webhook, on) => (on ? turnOn({ webhook, on }) : setDialog({ do: "turn off", webhook })),
+                turn: (channel, on) => (on ? turnOn({ channel, on }) : setDialog({ do: "turn off", channel })),
                 open: setDialog,
             }),
         [testing, send, turnOn],
     );
     const add = (
-        <Button size="sm" onClick={() => setDialog({ do: "edit", webhook: null })}>
+        <Button size="sm" onClick={() => setDialog({ do: "edit", channel: null })}>
             <Plus />
-            Add webhook
+            Add channel
         </Button>
     );
     return (
         <PageBody>
             <Alert title="How alerts are sent">
                 <ul className="list-disc pl-4">
-                    <li>A rule sends its alerts to the webhooks chosen in it. Without one, alerts are only shown here.</li>
-                    <li>A webhook gets at most one message in 30 seconds. It lists up to 50 alerts and always gives their number.</li>
-                    <li>That an alert is over is sent an hour later, because until then the same alert may open again without a message.</li>
+                    <li>A rule sends its alerts to the channels chosen in it. Without one, alerts are only shown here.</li>
+                    <li>A channel gets at most one message in 30 seconds. It lists up to 50 alerts and always gives their number.</li>
+                    <li>That an alert is over is sent once it has been over for 10 minutes. One that comes back sooner sends nothing.</li>
                     <li>A message that does not arrive is tried 8 times over about 12 hours.</li>
                 </ul>
             </Alert>
-            <DataTable<AlertWebhook>
+            <DataTable<AlertChannel>
                 mode="complete"
-                id="alert-webhooks"
-                noun="webhook"
+                id="alert-channels"
+                noun="channel"
                 state={FIXED_TABLE}
                 columns={columns}
-                rows={data?.webhooks}
+                rows={data?.channels}
                 error={error}
                 refetch={refetch}
                 rowID={(w) => w.id}
@@ -75,57 +75,57 @@ export default function AlertWebhooksPage() {
                     <StateView
                         state="empty"
                         icon={<Webhook />}
-                        title="No webhooks"
+                        title="No channels"
                         description="Add one to have alerts sent to Slack, Feishu or a service of your own."
                         action={add}
                     />
                 }
             />
             {dialog?.do === "edit" && (
-                <AlertWebhookDialog projectID={project.id} webhook={dialog.webhook} onClose={() => setDialog(null)} onSaved={reload} />
+                <AlertChannelDialog projectID={project.id} channel={dialog.channel} onClose={() => setDialog(null)} onSaved={reload} />
             )}
             <ConfirmDialog
                 open={dialog?.do === "turn off"}
                 onOpenChange={(open) => !open && setDialog(null)}
-                title={`Turn off “${dialog?.webhook?.name}”?`}
+                title={`Turn off “${dialog?.channel?.name}”?`}
                 description="Messages that were not sent yet are given up, and what happens while it is off is not sent later. The alerts stay in the list."
                 confirmLabel="Turn off"
                 destructive
-                onConfirm={() => dialog?.webhook && turn.mutateAsync({ webhook: dialog.webhook, on: false })}
+                onConfirm={() => dialog?.channel && turn.mutateAsync({ channel: dialog.channel, on: false })}
             />
             <ConfirmDialog
                 open={dialog?.do === "delete"}
                 onOpenChange={(open) => !open && setDialog(null)}
-                title={`Delete “${dialog?.webhook?.name}”?`}
+                title={`Delete “${dialog?.channel?.name}”?`}
                 description="Its rules stop sending to it, and the record of what was sent to it is deleted. The alerts stay in the list."
-                confirmLabel="Delete webhook"
+                confirmLabel="Delete channel"
                 destructive
-                onConfirm={() => dialog?.webhook && remove.mutateAsync(dialog.webhook)}
+                onConfirm={() => dialog?.channel && remove.mutateAsync(dialog.channel)}
             />
         </PageBody>
     );
 }
 
-function useWebhookActions(projectID: string) {
+function useChannelActions(projectID: string) {
     const client = useQueryClient();
     const reload = () => client.invalidateQueries({ queryKey: qk.alerts(projectID) });
     const turn = useMutation({
-        mutationFn: ({ webhook, on }: { webhook: AlertWebhook; on: boolean }) =>
-            updateAlertWebhook(projectID, webhook.id, { enabled: on }),
-        onSuccess: (_, { webhook, on }) => toast.success(`“${webhook.name}” is ${on ? "on" : "off"}`),
+        mutationFn: ({ channel, on }: { channel: AlertChannel; on: boolean }) =>
+            updateAlertChannel(projectID, channel.id, { enabled: on }),
+        onSuccess: (_, { channel, on }) => toast.success(`“${channel.name}” is ${on ? "on" : "off"}`),
         // The dialog shows its own error.
         onError: (e, { on }) => on && toast.error(`Could not turn it on: ${humanizeError(e)}`),
         onSettled: reload,
     });
     const remove = useMutation({
-        mutationFn: (webhook: AlertWebhook) => deleteAlertWebhook(projectID, webhook.id),
-        onSuccess: (_, webhook) => toast.success(`“${webhook.name}” is deleted`),
+        mutationFn: (channel: AlertChannel) => deleteAlertChannel(projectID, channel.id),
+        onSuccess: (_, channel) => toast.success(`“${channel.name}” is deleted`),
         onSettled: reload,
     });
     const test = useMutation({
-        mutationFn: (webhook: AlertWebhook) => testAlertWebhook(projectID, webhook.id),
-        onSuccess: ({ ok, error }, webhook) =>
-            ok ? toast.success(`“${webhook.name}” took the test message`) : toast.error(`The test message did not arrive: ${error}`),
+        mutationFn: (channel: AlertChannel) => testAlertChannel(projectID, channel.id),
+        onSuccess: ({ ok, error }, channel) =>
+            ok ? toast.success(`“${channel.name}” took the test message`) : toast.error(`The test message did not arrive: ${error}`),
         onError: (e) => toast.error(`Could not send a test message: ${humanizeError(e)}`),
         onSettled: reload,
     });
@@ -133,23 +133,23 @@ function useWebhookActions(projectID: string) {
 }
 
 interface Actions {
-    /** The webhook a test message is on its way to. */
+    /** The channel a test message is on its way to. */
     testing?: string;
-    test: (webhook: AlertWebhook) => void;
-    turn: (webhook: AlertWebhook, on: boolean) => void;
+    test: (channel: AlertChannel) => void;
+    turn: (channel: AlertChannel, on: boolean) => void;
     open: (dialog: Dialog) => void;
 }
 
-function webhookColumns({ testing, test, turn, open }: Actions): CompleteColumn<AlertWebhook>[] {
+function channelColumns({ testing, test, turn, open }: Actions): CompleteColumn<AlertChannel>[] {
     return [
         { id: "name", header: "Name", primary: true, cell: (w) => w.name },
         {
-            id: "host",
+            id: "target",
             header: "Sends to",
             phone: "left",
             cell: (w) => (
                 <>
-                    {WEBHOOK_FORMATS[w.format]?.label ?? w.format} at <Mono>{w.host}</Mono>
+                    {CHANNEL_KINDS[w.kind]?.label ?? w.kind} at <Mono>{w.target}</Mono>
                 </>
             ),
         },
@@ -158,7 +158,7 @@ function webhookColumns({ testing, test, turn, open }: Actions): CompleteColumn<
             header: "Last message",
             phone: "below",
             className: "whitespace-normal",
-            cell: (w) => <LastMessage webhook={w} />,
+            cell: (w) => <LastMessage channel={w} />,
         },
         {
             id: "enabled",
@@ -176,10 +176,10 @@ function webhookColumns({ testing, test, turn, open }: Actions): CompleteColumn<
                     <Button size="sm" variant="outline" aria-label={`Send a test to ${w.name}`} loading={testing === w.id} onClick={() => test(w)}>
                         Send test
                     </Button>
-                    <Button size="sm" variant="ghost" aria-label={`Edit ${w.name}`} onClick={() => open({ do: "edit", webhook: w })}>
+                    <Button size="sm" variant="ghost" aria-label={`Edit ${w.name}`} onClick={() => open({ do: "edit", channel: w })}>
                         <Pencil />
                     </Button>
-                    <Button size="sm" variant="ghost" aria-label={`Delete ${w.name}`} onClick={() => open({ do: "delete", webhook: w })}>
+                    <Button size="sm" variant="ghost" aria-label={`Delete ${w.name}`} onClick={() => open({ do: "delete", channel: w })}>
                         <Trash2 />
                     </Button>
                 </span>
@@ -188,7 +188,7 @@ function webhookColumns({ testing, test, turn, open }: Actions): CompleteColumn<
     ];
 }
 
-function LastMessage({ webhook: w }: { webhook: AlertWebhook }) {
+function LastMessage({ channel: w }: { channel: AlertChannel }) {
     if (w.last_error && w.last_error_at_ms) {
         return (
             <span className="text-danger">

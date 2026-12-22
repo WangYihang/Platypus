@@ -166,7 +166,7 @@ const (
 	ObjectPreset          = "preset"
 	ObjectAlert           = "alert"
 	ObjectAlertRule       = "alert rule"
-	ObjectAlertWebhook    = "webhook"
+	ObjectAlertChannel    = "channel"
 	ObjectAlertDelivery   = "delivery"
 )
 
@@ -207,13 +207,13 @@ func (s *Service) objectByID(ctx context.Context, ref *ObjectRef) (string, any, 
 		return rec.ProjectID, rec, nil
 	}
 	switch ref.Kind {
-	case ObjectAlert, ObjectAlertRule, ObjectAlertWebhook, ObjectAlertDelivery:
+	case ObjectAlert, ObjectAlertRule, ObjectAlertChannel, ObjectAlertDelivery:
 		return s.alertObjectByID(ctx, ref)
 	}
 	return s.enrollmentObjectByID(ctx, ref)
 }
 
-// alertObjectByID is objectByID for alerts, their rules, webhooks and
+// alertObjectByID is objectByID for alerts, their rules, channels and
 // deliveries.
 func (s *Service) alertObjectByID(ctx context.Context, ref *ObjectRef) (string, any, error) {
 	switch ref.Kind {
@@ -223,10 +223,10 @@ func (s *Service) alertObjectByID(ctx context.Context, ref *ObjectRef) (string, 
 			return "", nil, lookupError(err, ref.Kind, "load alert rule")
 		}
 		return r.ProjectID, r, nil
-	case ObjectAlertWebhook:
-		w, err := s.db.Alerts().Webhook(ctx, ref.ID)
+	case ObjectAlertChannel:
+		w, err := s.db.Alerts().Channel(ctx, ref.ID)
 		if err != nil {
-			return "", nil, lookupError(err, ref.Kind, "load webhook")
+			return "", nil, lookupError(err, ref.Kind, "load channel")
 		}
 		return w.ProjectID, w, nil
 	case ObjectAlertDelivery:

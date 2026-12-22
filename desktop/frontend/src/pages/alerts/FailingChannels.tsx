@@ -9,21 +9,21 @@ import { hasRole } from "@/lib/roles";
 import { useProjectRole } from "@/lib/useProjectRole";
 import { plural } from "@/pages/fleet/agentUpgrades";
 
-// FailingWebhooks warns over the alerts that somebody who waits for a
+// FailingChannels warns over the alerts that somebody who waits for a
 // message about them gets none.
-export default function FailingWebhooks() {
+export default function FailingChannels() {
     const project = useCurrentProject();
     const admin = hasRole(useProjectRole(project.id), "admin");
-    const failing = useAlertsSummary(project.id).data?.failing_webhooks ?? 0;
+    const failing = useAlertsSummary(project.id).data?.failing_channels ?? 0;
     if (failing === 0) return null;
     return (
         <Alert
             tone="danger"
-            title={`Messages to ${plural(failing, "webhook")} do not arrive`}
+            title={`Messages to ${plural(failing, "channel")} do not arrive`}
             action={
                 admin && (
                     <Button asChild size="sm" variant="outline">
-                        <Link to={projectHref(project.slug, "alerts/webhooks")}>Open webhooks</Link>
+                        <Link to={projectHref(project.slug, "alerts/channels")}>Open channels</Link>
                     </Button>
                 )
             }

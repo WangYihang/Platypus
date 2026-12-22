@@ -21,7 +21,7 @@ function when(d: AlertDelivery) {
     return d.finished_at_ms ? clockTime(d.finished_at_ms) : undefined;
 }
 
-// AlertDeliveries is what the webhooks were told about an alert. It shows
+// AlertDeliveries is what the channels were told about an alert. It shows
 // nothing for an alert that was sent nowhere.
 export default function AlertDeliveries({ alertID }: { alertID: string }) {
     const project = useCurrentProject();
@@ -36,13 +36,14 @@ export default function AlertDeliveries({ alertID }: { alertID: string }) {
     });
     if (error) return <InlineError error={error} what="Could not load what was sent" />;
     if (!data?.deliveries) return null;
+    const total = data.deliveries_total ?? 0;
     return (
-        <ul className="grid gap-1.5 text-sm" aria-label="Sent to webhooks">
+        <ul className="grid gap-1.5 text-sm" aria-label="Sent to channels">
             {data.deliveries.map((d) => (
-                <li key={`${d.webhook_id} ${d.event}`} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <li key={`${d.id} ${d.channel_id} ${d.event}`} className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <Badge tone={TONES[d.state]}>{d.state}</Badge>
                     <span>
-                        {d.event === "opened" ? "Alert" : "End of the alert"} to {d.webhook_name}
+                        {d.event === "opened" ? "Alert" : "End of the alert"} to {d.channel_name}
                     </span>
                     <span className="text-text-secondary">{when(d)}</span>
                     {d.error && (
@@ -57,6 +58,11 @@ export default function AlertDeliveries({ alertID }: { alertID: string }) {
                     )}
                 </li>
             ))}
+            {total > data.deliveries.length && (
+                <li className="text-text-secondary">
+                    The last {data.deliveries.length} of {total}.
+                </li>
+            )}
         </ul>
     );
 }

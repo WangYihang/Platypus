@@ -438,15 +438,15 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   longer holds SQLite's write lock while it counts the hosts that share a
   key.
 
-- (alerts) Alerts can be sent to webhooks (#467): Slack, Feishu / Lark or
-  JSON with an optional signature. Admins add them under *Alerts →
-  Webhooks* and choose them in rules; nothing is sent before that.
-  Messages name hosts, accounts, IP addresses and key fingerprints. A
+- (alerts) Alerts can be sent to channels (#467): Slack, Feishu / Lark or a
+  webhook that gets JSON with an optional signature. Admins add them under
+  *Alerts → Channels* and choose them in rules; nothing is sent before
+  that. Messages name hosts, accounts, IP addresses and key fingerprints. A
   message that does not arrive is tried 8 times over about 12 hours, and
-  the alert shows what became of it. The end of an alert is sent an hour
-  later, when it can no longer open again. Internal addresses are refused
-  unless the server runs with the new `--alert-webhook-allow`, and
-  `HTTPS_PROXY` is not used. See [alerts](docs/alerts.md#webhooks).
+  the alert shows what became of it. That an alert is over is sent once it
+  has stayed so for 10 minutes. Internal addresses are refused unless the
+  server runs with the new `--alert-channel-allow`, and `HTTPS_PROXY` is not
+  used. Migration 000076. See [alerts](docs/alerts.md#channels).
 
 - (alerts) Alert rules can be changed and added (#467): admins set the
   name, limits, severity and hosts (by tag) of a rule under *Alerts →

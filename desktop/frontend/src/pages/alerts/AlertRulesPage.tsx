@@ -177,11 +177,11 @@ function ruleColumns(
                 ),
         },
         {
-            id: "webhooks",
+            id: "channels",
             header: "Sent to",
             phone: "below",
             className: `${secondary} whitespace-normal`,
-            cell: (r) => r.webhooks.map((w) => w.name).join(", ") || "Not sent",
+            cell: (r) => r.channels.map((w) => w.name).join(", ") || "Not sent",
         },
         {
             id: "last_alert",
