@@ -281,6 +281,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (users) Resetting a user's password or deleting a user now also checks
+  the user's role in each of their projects, and editing a role checks
+  each project where a member has it. Only a global admin makes or
+  changes a global admin.
 - (ui) A table's header now stays at the top of the page while its rows
   scroll. It hung below the top, with rows showing above it, on the views
   of a host and, by a few pixels, on every other page; in the file browser

@@ -12,6 +12,10 @@ role's permissions under *Admin → Access control*.
 - **Server permissions** (`admin:*`, `projects:create`,
   `projects:delete`) are checked against the user's own (global) role,
   not a project role.
+- Nobody gives, changes or removes **more than they hold**: a role, the
+  password of a user or a user needs every permission of the roles
+  involved, in each project concerned. Only a global admin makes or
+  changes a global admin.
 - A **personal access token** can do only what its scopes list, and
   only where its owner's role allows it.
 - A refused call answers 403. The host inventory, note and tag routes
