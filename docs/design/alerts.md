@@ -14,6 +14,7 @@ UI, stay in a history, and can be sent to a webhook.
 * [Alerts](#alerts)
 * [Evaluation](#evaluation)
 * [Webhooks](#webhooks)
+* [Host events and a proxy](#host-events-and-a-proxy)
 * [Permissions, audit, API](#permissions-audit-api)
 * [Tables](#tables)
 * [Load](#load)
@@ -249,6 +250,62 @@ request leaves from the server's network. So:
 - `HTTPS_PROXY` is not used, because behind a proxy the server no longer
   sees the address it connects to. A server that reaches the internet only
   through a proxy cannot send webhooks in the first version.
+
+## Host events and a proxy
+
+Proposal for #541, not built yet.
+
+**Host events.** A channel has a switch *Host online and offline*, off by
+default. A rule still decides about alerts, so a channel gets alerts, host
+events, or both.
+
+- *Noticing.* The leader compares every 10 s who is online (seen in the last
+  60 s, as in the host list) with a new table `host_presence`, the state that
+  was last told. One transaction updates the state, if it is still the one
+  that was read, and writes a notice for each channel with the switch on. So
+  a restart or a second leader neither repeats nor loses a change. After a
+  start, "offline" waits 5 minutes for the agents, as `host_offline` does.
+- *Sending.* The notices join the channel's next message, next to alerts:
+  same spacing, attempts, failure display and limit of 50 listed with the
+  total. A message says name, time and link. One that arrives late also says
+  what the host is by then, so an old "offline" cannot mislead.
+- *Failures.* Host events have no alert to show them on, so the channel gets
+  a list of its messages with state, reason and *Send again*.
+- *The server-wide Feishu bot* (`--feishu-webhook`) stays the code it is, with
+  its templates, its leader job and `HTTPS_PROXY`. It reports all projects
+  and is not a channel. **Nothing is sent twice after an upgrade, because no
+  channel has the switch on.** Later, a project that turns it on for a
+  channel with the same URL as the bot is refused with that reason; two bots
+  in one group cannot be recognised, so the form says when the server has
+  such a bot.
+
+**Proxy.** `--alert-channel-proxy` (or its `-file`), for the operator only:
+`socks5://proxy:1080` for every kind, `telegram=socks5://...` for one. Without
+it channels connect directly, as now, and `HTTPS_PROXY` is still not used:
+whoever has it set would otherwise lose the address check unnoticed.
+
+A proxy resolves the name itself, so the server cannot check the address.
+It decides by name instead, for each request:
+
+| The receiver | With a proxy |
+|---|---|
+| Resolves only to addresses in `--alert-channel-allow` | Direct, and the dialler accepts only those addresses |
+| Is a fixed host of the channel's kind, such as `hooks.slack.com` | Through the proxy, `https` and port 443 only |
+| Is a host name in `--alert-channel-allow` (new: it takes names too) | Through the proxy, `https` only. The operator vouches for the name |
+| Anything else, so every own JSON receiver not named by the operator | Refused, with the flag in the reason |
+
+An internal address stays out of reach even if the proxy resolves a fixed
+name wrongly: the certificate has to be valid for that name. Redirects are not
+followed. The proxy's address and password are in no error, log or answer.
+
+**Fixed names are not resolved before the request.** Where a proxy is needed,
+public names often do not resolve, or resolve to false addresses because the
+service is blocked, and that check would refuse Telegram exactly there. It
+would add nothing to the certificate.
+
+**Tables** (one migration): `alert_channels.host_events`; `host_presence`
+(host_id, online, changed_at), filled at the upgrade; `host_notices`
+(channel_id, host_id, hostname, event, at, delivery_id).
 
 ## Permissions, audit, API
 
