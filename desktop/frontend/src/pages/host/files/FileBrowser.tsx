@@ -279,7 +279,7 @@ export default function FileBrowser({
         const name = basename(src);
         setTransfersDrawerOpen(true);
         try {
-            await UploadFile(projectID, sessionHash, joinPath(dir.path, name), src);
+            if ((await UploadFile(projectID, sessionHash, joinPath(dir.path, name), src)) === false) return;
             toast.success(`Uploaded ${name}`);
             dir.reload();
         } catch (err) {

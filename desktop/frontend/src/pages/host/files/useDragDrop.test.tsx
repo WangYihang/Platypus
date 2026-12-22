@@ -35,12 +35,14 @@ beforeEach(() => {
 // Test harness: a tiny component that wires the hook's drop handlers
 // onto a div the test can fireEvent against.
 function Harness({
+    path = "/tmp",
     enabled = true,
     onStart,
     onFinished,
     onError,
     onProgress,
 }: {
+    path?: string;
     enabled?: boolean;
     onStart?: () => void;
     onFinished?: () => void;
@@ -50,7 +52,7 @@ function Harness({
     const { dropHandlers } = useDragDrop({
         projectID: "p1",
         sessionHash: "h1",
-        currentPath: "/tmp",
+        currentPath: path,
         enabled,
         onStart,
         onFinished,
@@ -97,6 +99,30 @@ describe("useDragDrop onStart hook", () => {
 
         await waitFor(() => expect(uploadBrowserFileMock).toHaveBeenCalledTimes(3));
         expect(onStart).toHaveBeenCalledTimes(1);
+    });
+
+    it("sends all to the folder they were dropped on, also if the user opens another", async () => {
+        let first = (_sent: boolean) => {};
+        uploadBrowserFileMock.mockImplementationOnce(() => new Promise((r) => (first = r)));
+        const { getByTestId, rerender } = render(<Harness path="/a" />);
+        fireEvent.drop(getByTestId("zone"), { dataTransfer: { files: [new File([""], "1"), new File([""], "2")] } });
+        rerender(<Harness path="/b" />);
+        first(true);
+        await waitFor(() => expect(uploadBrowserFileMock).toHaveBeenCalledTimes(2));
+        expect(uploadBrowserFileMock.mock.calls.map((c) => c[2])).toEqual(["/a/1", "/a/2"]);
+    });
+
+    it.each([
+        [[false, false], 0],
+        [[false, true], 1],
+    ])("is finished only if a file was sent: %j", async (answers, times) => {
+        for (const a of answers) uploadBrowserFileMock.mockResolvedValueOnce(a);
+        const onFinished = vi.fn();
+        const onProgress = vi.fn();
+        const { getByTestId } = render(<Harness onFinished={onFinished} onProgress={onProgress} />);
+        fireEvent.drop(getByTestId("zone"), { dataTransfer: { files: [new File([""], "1"), new File([""], "2")] } });
+        await waitFor(() => expect(onProgress).toHaveBeenLastCalledWith({ filename: "", done: 2, total: 2 }));
+        expect(onFinished).toHaveBeenCalledTimes(times);
     });
 
     it("does NOT call onStart when the drop carries no files (web)", async () => {

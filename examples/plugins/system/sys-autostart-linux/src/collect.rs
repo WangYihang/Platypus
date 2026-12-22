@@ -30,6 +30,7 @@ const SYSTEM_SOURCES: &[(&str, Read)] = &[
         startup::desktop(s, "/etc/xdg/autostart", None)
     }),
     ("init", startup::init),
+    ("preload", startup::preload),
     ("shell", startup::shell),
     ("ssh", startup::ssh),
     ("sudo", |s| sudoers::collect(s, "/etc/sudoers")),

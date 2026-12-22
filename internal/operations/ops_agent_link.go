@@ -8,6 +8,7 @@ import (
 	"net"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -116,10 +117,13 @@ func (l *AgentLink) Serve(ctx context.Context, conn net.Conn, peer AgentLinkPeer
 
 // maxConnectWork is how many connecting agents are refreshed, and how many
 // collected from, at once. More are not faster, as the database has one
-// writer, and with 16 some writes gave up on SQLite. Fewer would let
-// hosts that do not answer, which hold a turn until the timeout, hold up
-// the others.
+// writer.
 const maxConnectWork = 8
+
+// turnMost is how long a turn lasts. A step usually takes well under a
+// second. One that takes longer than this mostly waits for a host that
+// does not answer, for minutes: it goes on, but no longer holds up others.
+const turnMost = 5 * time.Second
 
 // turns lets a limited number of callers work at once, first come, first
 // served.
@@ -133,10 +137,12 @@ func (t turns) take(ctx context.Context, do func()) bool {
 	case <-ctx.Done():
 		return false
 	}
-	defer func() { <-t }()
+	giveBack := sync.OnceFunc(func() { <-t })
+	defer giveBack()
 	if ctx.Err() != nil {
 		return false
 	}
+	defer time.AfterFunc(turnMost, giveBack).Stop()
 	do()
 	return true
 }
@@ -149,8 +155,8 @@ func (l *AgentLink) startHostBookkeeping(ctx context.Context, sess *link.Session
 	// stores the agent's runtime advertisement (#406), which the
 	// plugin reconciler must judge, not last connect's.
 	// Every step waits for its turn: after a restart all agents come at
-	// once. One turn for one step, so a host that does not answer holds
-	// up the others only that long. A link that ends stops waiting; the
+	// once. One turn for one step, so slow hosts do not hold up the
+	// others for all their steps. A link that ends stops waiting; the
 	// next connect queues again.
 	linkCtx, endLink := context.WithCancel(ctx)
 	go func() {

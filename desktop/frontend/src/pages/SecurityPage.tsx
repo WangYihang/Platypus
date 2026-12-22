@@ -25,7 +25,7 @@ import FindingText from "./host/FindingText";
 
 const FILTERS = ["severity", "category", "host_id"] as const;
 const SEVERITIES: Severity[] = ["critical", "high", "medium", "low", "info"];
-const CATEGORIES = ["kernel", "sysctl", "ssh", "filesystem", "accounts", "cron", "network", "audit", "system"];
+const CATEGORIES = ["integrity", "kernel", "sysctl", "ssh", "filesystem", "accounts", "cron", "network", "audit", "system"];
 
 // SecurityPage is the open findings of every host, from the last scan of
 // each, worst first. A host's own are on its Security view.

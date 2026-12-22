@@ -52,11 +52,16 @@ func measureServer(ctx context.Context, c config, out string, res *result) error
 	if s.fleet, err = newFleet(serverAddr, s.st.Trust, s.st.Identities); err != nil {
 		return err
 	}
+	s.fleet.hang = s.hang
 	if err := s.restart(ctx); err != nil {
 		return err
 	}
 	defer func() { _ = s.srv.stop() }()
 	defer s.fleet.halt()
+	if s.hang > 0 {
+		s.res.Notes = append(s.res.Notes, fmt.Sprintf("%d hosts answered nothing; only the restart was measured.", s.hang))
+		return nil
+	}
 	return errors.Join(s.quietPhase(ctx), s.workPhase(ctx), s.database(ctx))
 }
 
@@ -168,16 +173,20 @@ func (s *scenario) settled(ctx context.Context) error {
 		if still++; collected != last || online < s.hosts {
 			last, still = collected, 0
 		}
-		if still > int(standstill.Seconds()) {
+		// Hosts that hang can hold up the others for longer than that.
+		if s.hang == 0 && still > int(standstill.Seconds()) {
 			giveUp()
 		}
 	})
 	took := time.Since(s.srv.started)
 	if err != nil && ctx.Err() == nil && limited.Err() != nil {
-		missing := s.hosts - int(s.fleet.collected.Load())
+		missing := s.hosts - s.hang - int(s.fleet.collected.Load())
 		s.res.Notes = append(s.res.Notes, fmt.Sprintf("The server stopped asking after some time: %d hosts were never asked for everything.", missing))
 		s.res.add("restart: hosts not asked for everything", "", float64(missing), 0)
-		took, err = took-standstill, nil
+		err = nil
+		if s.hang == 0 {
+			took -= standstill
+		}
 	}
 	s.res.add("restart: collections end", "s", took.Seconds(), 0)
 	return err

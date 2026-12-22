@@ -287,6 +287,14 @@ type Service struct {
 	ListHostHardwareItems *Op[AuditItemsRequest, HostHardwareItems]
 	RefreshHostHardware   *Op[RefreshRequest, AuditRefreshed]
 
+	// Developer tools (#452) and Git repositories (#448).
+	GetHostDeveloperTools      *Op[HostAuditRequest, HostAudit]
+	ListHostDeveloperTools     *Op[AuditItemsRequest, HostDeveloperTools]
+	RefreshHostDeveloperTools  *Op[RefreshRequest, AuditRefreshed]
+	GetHostGitRepositories     *Op[HostAuditRequest, HostAudit]
+	ListHostGitRepositories    *Op[AuditItemsRequest, HostGitRepositories]
+	RefreshHostGitRepositories *Op[RefreshRequest, AuditRefreshed]
+
 	ListPlugins     *Op[PluginsRequest, PluginList]
 	PluginLogs      *Op[PluginLogsRequest, PluginLogs]
 	PluginCompat    *Op[PluginsRequest, PluginCompat]

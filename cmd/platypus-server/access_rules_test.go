@@ -247,8 +247,12 @@ inventory:read
 	GET /api/v1/projects/:pid/hosts/:hid/containers/list
 	GET /api/v1/projects/:pid/hosts/:hid/credential-files
 	GET /api/v1/projects/:pid/hosts/:hid/credential-files/files
+	GET /api/v1/projects/:pid/hosts/:hid/developer-tools
+	GET /api/v1/projects/:pid/hosts/:hid/developer-tools/items
 	GET /api/v1/projects/:pid/hosts/:hid/env
 	GET /api/v1/projects/:pid/hosts/:hid/env/summary
+	GET /api/v1/projects/:pid/hosts/:hid/git-repositories
+	GET /api/v1/projects/:pid/hosts/:hid/git-repositories/items
 	GET /api/v1/projects/:pid/hosts/:hid/hardware
 	GET /api/v1/projects/:pid/hosts/:hid/hardware/items
 	GET /api/v1/projects/:pid/hosts/:hid/inventory/policy
@@ -269,7 +273,9 @@ inventory:refresh
 	POST /api/v1/projects/:pid/hosts/:hid/command-history/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/containers/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/credential-files/refresh
+	POST /api/v1/projects/:pid/hosts/:hid/developer-tools/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/env/refresh
+	POST /api/v1/projects/:pid/hosts/:hid/git-repositories/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/hardware/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/network-security/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/ssh-audit/refresh
@@ -355,7 +361,9 @@ inventory:read
 	get_host_autostart
 	get_host_containers
 	get_host_credential_files
+	get_host_developer_tools
 	get_host_environment_summary
+	get_host_git_repositories
 	get_host_hardware
 	get_host_network_security
 	get_host_ssh_audit
@@ -364,7 +372,9 @@ inventory:read
 	list_host_container_images
 	list_host_containers
 	list_host_credential_files
+	list_host_developer_tools
 	list_host_env_variables
+	list_host_git_repositories
 	list_host_hardware
 	list_host_network_security
 	list_host_ssh_keys
@@ -382,7 +392,9 @@ inventory:refresh
 	refresh_host_autostart
 	refresh_host_containers
 	refresh_host_credential_files
+	refresh_host_developer_tools
 	refresh_host_environment
+	refresh_host_git_repositories
 	refresh_host_hardware
 	refresh_host_network_security
 	refresh_host_ssh_audit

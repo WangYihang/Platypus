@@ -5,6 +5,7 @@
 use crate::entry::Entry;
 use crate::entry::Source;
 use crate::flags;
+use crate::shell::base;
 use collector::accounts::Account;
 use std::collections::BTreeSet;
 
@@ -90,6 +91,34 @@ pub fn ssh(src: &mut Source) {
             trigger: "ssh_login",
             ..e
         });
+    }
+}
+
+/// preload lists the libraries that glibc loads into every program.
+pub fn preload(src: &mut Source) {
+    let path = "/etc/ld.so.preload";
+    let Some(st) = src.file(path) else {
+        return;
+    };
+    let text = src.text(path, &st).unwrap_or_default();
+    for (i, line) in text.lines().enumerate() {
+        // Separated by spaces or colons; "#" starts a comment.
+        let line = line.split('#').next().unwrap_or_default();
+        let names = line.split(|c: char| c == ':' || c.is_whitespace());
+        for library in names.filter(|n| !n.is_empty()) {
+            let mut e = Entry::new("preload", path, &st)
+                .commands([("library", library)])
+                .check_commands()
+                .check_file(&st, None);
+            flags::add(&mut e.flags, flags::PRELOAD, i + 1);
+            src.push(Entry {
+                user: String::new(),
+                line: i + 1,
+                name: base(library).to_string(),
+                trigger: "program_start",
+                ..e
+            });
+        }
     }
 }
 
@@ -268,6 +297,28 @@ mod tests {
             raw.contains(r#""init_scripts_replaced","value":1"#),
             "{raw}"
         );
+    }
+
+    #[test]
+    fn preloaded_libraries() {
+        assert!(run(&FakeHost::new(|_| true), preload).0.is_empty());
+        let host = FakeHost::new(|_| true)
+            .file(
+                "/etc/ld.so.preload",
+                "# monitoring\n/usr/lib/a.so:/usr/lib/b.so # x\n\n/tmp/.c.so\n",
+            )
+            .stat_as("/etc/ld.so.preload", |st| st.mode = 0o646);
+        let (got, _) = run(&host, preload);
+        let rows: Vec<_> = got
+            .iter()
+            .map(|e| (e.name.as_str(), e.line, e.flags.len()))
+            .collect();
+        assert_eq!(rows, [("a.so", 2, 2), ("b.so", 2, 2), (".c.so", 4, 4)]);
+        let has = |e: &Entry, flag| e.flags.iter().any(|f| f.flag == flag);
+        assert!(got.iter().all(|e| has(e, flags::PRELOAD)));
+        assert!(got.iter().all(|e| has(e, flags::WRITABLE_BY_EVERYONE)));
+        assert!(has(&got[2], flags::RUNS_FROM_TEMP) && has(&got[2], flags::HIDDEN_PATH));
+        assert_eq!(got[0].commands[0].command, "/usr/lib/a.so");
     }
 
     #[test]
