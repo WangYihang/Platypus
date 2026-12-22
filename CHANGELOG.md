@@ -360,7 +360,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   that are not signed, use plain HTTP or can be changed by others, and a
   needed restart. New: three routes under `hosts/{hid}/package-audit`, the MCP
   tools `get_`, `list_` and `refresh_host_package_audit`, and the switch
-  `package_audit` in the collection policy, on by default. Migration 000095.
+  `package_audit` in the collection policy, on by default. Migration 000096.
   See [updates and package trust](docs/host-inventory.md#updates-and-package-trust).
 - (docs) [What is new since 2.0.0-rc.1](docs/whats-new.md): what to know
   before an upgrade, and the new features with links to their guides. The
