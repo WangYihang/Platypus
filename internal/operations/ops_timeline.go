@@ -180,13 +180,7 @@ func (s *Service) timelineFilter(ctx context.Context, c *Call, req *HostTimeline
 	if err := allIn("source", req.Sources, names); err != nil {
 		return nil, err
 	}
-	if err := allIn("severity", req.Severities, severityNames); err != nil {
-		return nil, err
-	}
-	if err := allIn("kind", req.Kinds, changes.Kinds()); err != nil {
-		return nil, err
-	}
-	if err := allIn("change", req.Changes, storage.ChangeTypes); err != nil {
+	if err := checkChangeFilter(req.Kinds, req.Changes, req.Severities); err != nil {
 		return nil, err
 	}
 	since, until := req.SinceUnix, req.UntilUnix
