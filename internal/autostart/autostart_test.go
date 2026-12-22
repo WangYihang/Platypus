@@ -61,13 +61,13 @@ func TestRules_CoverTheCollector(t *testing.T) {
 	for _, m := range regexp.MustCompile(`(?m)^pub const [A-Z_]+: &str = "([a-z_]+)";`).FindAllStringSubmatch(string(src), -1) {
 		flags = append(flags, m[1])
 	}
-	known := Flags()
+	known := rules.Flags()
 	slices.Sort(flags)
 	slices.Sort(known)
 	if !slices.Equal(flags, known) {
 		t.Errorf("collector: %v\nserver: %v", flags, known)
 	}
-	for _, r := range rules {
+	for _, r := range rules.Rules {
 		if r.Title == "" || r.Description == "" || r.Remediation == "" || strings.HasSuffix(r.Title, ".") {
 			t.Errorf("%s: %+v", r.ID, r)
 		}

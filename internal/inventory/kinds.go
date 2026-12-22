@@ -16,7 +16,8 @@ import (
 //   - a storage.InventoryKind* constant;
 //   - its policy switch: a collect_<kind> column in inventory_policies
 //     (migration) and an entry in storage's inventoryPolicyColumns;
-//   - an entry in registry below.
+//   - an entry in registry below, and one in auditKinds for a kind that
+//     has its items in host_audit_items.
 type KindSpec struct {
 	// Kind is the storage.InventoryKind* name, as stored in
 	// host_inventory_status and keyed in the policy.
@@ -86,6 +87,8 @@ var registry = []KindSpec{
 			return containersStatusWarnings(audit), err
 		},
 	},
+	credentialFiles.spec(),
+	networkSecurity.spec(),
 }
 
 // Kinds lists the inventory kinds in collection order.

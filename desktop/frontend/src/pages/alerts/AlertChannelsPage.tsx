@@ -20,6 +20,7 @@ import { qk } from "@/lib/queryKeys";
 import { FIXED_TABLE } from "@/lib/useTableState";
 
 import AlertChannelDialog from "./AlertChannelDialog";
+import ChannelMessages from "./ChannelMessages";
 import { CHANNEL_KINDS } from "./kinds";
 
 // What is open over the page; a channel of null is a new one.
@@ -34,6 +35,8 @@ export default function AlertChannelsPage() {
     const { mutate: turnOn } = turn;
     const { mutate: send } = test;
     const testing = test.isPending ? test.variables.id : undefined;
+    // Its messages are not asked for any more, also while the row is still there.
+    const removing = remove.isPending || remove.isSuccess ? remove.variables.id : undefined;
     const columns = useMemo(
         () =>
             channelColumns({
@@ -52,10 +55,11 @@ export default function AlertChannelsPage() {
     );
     return (
         <PageBody>
-            <Alert title="How alerts are sent">
+            <Alert title="How messages are sent">
                 <ul className="list-disc pl-4">
                     <li>A rule sends its alerts to the channels chosen in it. Without one, alerts are only shown here.</li>
-                    <li>A channel gets at most one message in 30 seconds. It lists up to 50 alerts and always gives their number.</li>
+                    <li>A channel can also be told when a host goes online or offline.</li>
+                    <li>A channel gets at most one message in 30 seconds, by email one in 5 minutes. It lists up to 50 alerts and 50 hosts and always gives their number.</li>
                     <li>That an alert is over is sent once it has been over for 10 minutes. One that comes back sooner sends nothing.</li>
                     <li>A message that does not arrive is tried 8 times over about 12 hours.</li>
                 </ul>
@@ -70,19 +74,27 @@ export default function AlertChannelsPage() {
                 error={error}
                 refetch={refetch}
                 rowID={(w) => w.id}
+                detail={(w) => w.id !== removing && <ChannelMessages projectID={project.id} channelID={w.id} />}
                 toolbar={add}
                 empty={
                     <StateView
                         state="empty"
                         icon={<Webhook />}
                         title="No channels"
-                        description="Add one to have alerts sent to Slack, Feishu or a service of your own."
+                        description="Add one to have alerts and host events sent to a chat such as Slack or Telegram, by email, to a phone or to a service of your own."
                         action={add}
                     />
                 }
             />
             {dialog?.do === "edit" && (
-                <AlertChannelDialog projectID={project.id} channel={dialog.channel} onClose={() => setDialog(null)} onSaved={reload} />
+                <AlertChannelDialog
+                    projectID={project.id}
+                    channel={dialog.channel}
+                    serverBot={data?.server_bot}
+                    unavailableKinds={data?.unavailable}
+                    onClose={() => setDialog(null)}
+                    onSaved={reload}
+                />
             )}
             <ConfirmDialog
                 open={dialog?.do === "turn off"}
@@ -147,9 +159,11 @@ function channelColumns({ testing, test, turn, open }: Actions): CompleteColumn<
             id: "target",
             header: "Sends to",
             phone: "left",
+            className: "whitespace-normal",
             cell: (w) => (
                 <>
-                    {CHANNEL_KINDS[w.kind]?.label ?? w.kind} at <Mono>{w.target}</Mono>
+                    {CHANNEL_KINDS[w.kind]?.label ?? w.kind} · <Mono>{w.target}</Mono>
+                    {w.host_events && <span className="text-text-secondary"> · host events</span>}
                 </>
             ),
         },

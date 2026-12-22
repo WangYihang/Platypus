@@ -13,6 +13,8 @@ import SessionsTab from "../SessionsTab";
 import type { HostViewKey } from "../views";
 import AutostartView from "./sys-autostart/AutostartView";
 import ContainersView from "./sys-containers/ContainersView";
+import CredentialFilesView from "./sys-credential-files/CredentialFilesView";
+import NetworkSecurityView from "./sys-net-security/NetworkSecurityView";
 import HistoryActivity from "./sys-command-history/HistoryActivity";
 import { CronJobs } from "./sys-cron-linux/CronJobs";
 import { Filesystems } from "./sys-disk/Filesystems";
@@ -63,6 +65,8 @@ export const HOST_VIEW_COMPONENTS: Record<HostViewKey, ComponentType<PluginUIPro
     logins: LoginsView,
     autostart: AutostartView,
     containers: ContainersView,
+    "credential-files": CredentialFilesView,
+    "network-security": NetworkSecurityView,
     network: Network,
     firewall: Firewall,
     "file-caps": FileCaps,

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/WangYihang/Platypus/internal/containers"
 	"github.com/WangYihang/Platypus/internal/sshaudit"
@@ -326,7 +327,7 @@ func (e *Engine) kindFindings(kind string) func(context.Context, *input, *kindBa
 		was, wasOther := base.silent()
 		silent, other := head.silent()
 		next := in.auditFindings(base.Findings, findings, auditDiff{
-			from:       "the collection of " + kind,
+			from:       "the collection of " + strings.ReplaceAll(kind, "_", " "),
 			otherRules: head.RulesVersion != base.RulesVersion || base.OwnersMissing && !head.OwnersMissing,
 			unsure:     wasOther || lacks(silent, was),
 			hidden:     func(id string) bool { return other || lacks(base.Silent[id], silent) },

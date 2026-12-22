@@ -5,11 +5,11 @@ versions:
   - { id: v2.0.0-rc.1, path: docs/v2.0.0-rc.1, tag: v2.0.0-rc.1, label: 2.0.0-rc.1 }
 sidebar:
   - title: Start
-    pages: [quickstart.md, configuration.md, upgrading.md]
+    pages: [quickstart.md, whats-new.md, configuration.md, upgrading.md]
   - title: Deploy
     pages: [deploy-compose.md, deploy-kubernetes.md, database.md, object-storage.md, observability.md]
   - title: Use
-    pages: [hosts.md, terminal.md, host-inventory.md, alerts.md, notifications.md, mcp.md]
+    pages: [hosts.md, terminal.md, host-inventory.md, host-report.md, alerts.md, notifications.md, mcp.md, api.md]
   - title: Security
     pages: [hardening.md, agent-link.md, permissions.md]
   - title: Plugins

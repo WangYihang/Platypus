@@ -59,6 +59,9 @@ const (
 	KeyAlertRetentionDays = "alerts.retention_days"
 	// Host report retention (#471).
 	KeyReportRetentionDays = "reports.retention_days"
+	// Uploads in parts (#565).
+	KeyUploadKeepDays  = "uploads.keep_days"
+	KeyUploadMaxSizeMB = "uploads.max_size_mb"
 	// Resource usage of hosts over time (#553).
 	KeyMetricsIntervalMinutes      = "metrics.interval_minutes"
 	KeyMetricsMinutesRetentionDays = "metrics.minutes_retention_days"
@@ -102,6 +105,10 @@ const (
 	// Host reports are kept until an admin sets a limit. 0 = keep
 	// forever.
 	DefaultReportRetentionDays = 0
+	// An upload that does not go on is given up after this many days.
+	DefaultUploadKeepDays = 7
+	// Only the free space of the host limits an upload. 0 = no limit.
+	DefaultUploadMaxSizeMB = 0
 	// Usage is measured each minute. Minutes are condensed into hours,
 	// and only the hours are kept until an admin sets a limit.
 	DefaultMetricsIntervalMinutes      = 1

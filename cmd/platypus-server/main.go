@@ -505,6 +505,26 @@ func startHostPresenceNotifications(cfg *config.Options, db *storage.DB, cl *clu
 		"web_url", cfg.WebURL)
 }
 
+// newAlertChannels builds the sender of alert channels. config.Options.Check
+// has checked the settings.
+func newAlertChannels(cfg *config.Options, db *storage.DB) *alerts.Channels {
+	allowed, _ := notify.ParseAllowed(cfg.AlertChannelAllow)
+	proxies, _ := notify.ParseProxies(cfg.AlertChannelProxy)
+	channels := alerts.NewChannels(db, notify.NewWebhookClient(allowed), cfg.WebURL, log.L)
+	channels.Proxies, channels.ServerBot, channels.TelegramAPI = proxies, cfg.FeishuWebhook, cfg.TelegramAPIURL
+	channels.SMTP, channels.MailsPerHour = cfg.SMTP(), cfg.SMTPHourlyLimit
+	if channels.SMTP != nil && channels.SMTP.TLS == notify.SMTPNoTLS {
+		log.L.Warn("smtp_without_tls", "address", channels.SMTP.Address, "hint", "mails can be read on the way to the mail server; --smtp-tls=starttls or implicit encrypts them")
+	}
+	if len(proxies) > 0 {
+		log.L.Info("alert_channel_proxy_enabled", "channels", proxies.String())
+	} else if len(allowed.Names) > 0 {
+		log.L.Warn("alert_channel_allow_names_unused", "names", allowed.Names,
+			"hint", "a host name in "+notify.AllowFlag+" does nothing without "+notify.ProxyFlag+"; allow the address instead")
+	}
+	return channels
+}
+
 // registerMCP mounts /api/v1/mcp unless --mcp-enabled=false (#440), and
 // what the page that connects AI agents asks for (#550).
 func registerMCP(rest *gin.Engine, cfg *config.Options, links *core.AgentLinkService, reg *settings.Registry, rbac *api.RBAC) {
@@ -673,8 +693,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	api.RegisterV1ResumableJobRoutes(rest, api.NewResumableJobsHandler(db, resumableRunner), rbac)
 	api.RegisterV1SecurityFindingsRoutes(rest, api.NewSecurityFindingsHandler(db), rbac)
 	alertsChanged := api.AlertsNotifier(notifyHub)
-	allowed, _ := notify.ParseAllowed(cfg.AlertChannelAllow) // checked by config.Options.Check
-	channels := alerts.NewChannels(db, notify.NewWebhookClient(allowed), cfg.WebURL, log.L)
+	channels := newAlertChannels(cfg, db)
 	channels.OnChange = alertsChanged
 	cl.elector.Add("alert-channels", channels.Run)
 	api.RegisterV1AlertRoutes(rest, db, rbac, alertsChanged, channels)
@@ -814,12 +833,15 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		// server in that state, so fail loud.
 		panic(fmt.Errorf("init preview signer: %w", err))
 	}
+	uploads := operations.NewFileUploads(db, agentLinkSvc, settingsReg, operations.NewTransferAudit(activityRec))
+	cl.elector.Add("file-uploads", uploads.Run)
 	fileTransfers := withTransferAudit(api.FileArchiveDeps{
 		Service:       agentLinkSvc,
 		RBAC:          rbac,
 		Recorder:      transferRecorder,
 		Broadcaster:   notifyHub,
 		Cancels:       transferCancels,
+		Uploads:       uploads,
 		PreviewSigner: previewSigner,
 		Drain:         cl.dr,
 	}, activityRec)
@@ -829,6 +851,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		DB:      db,
 		RBAC:    rbac,
 		Cancels: transferCancels,
+		Uploads: uploads,
 	})
 	cl.wire(clusterHooks{
 		relay: api.ClusterRelay{

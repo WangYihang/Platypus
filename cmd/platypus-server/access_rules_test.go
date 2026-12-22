@@ -111,6 +111,7 @@ alerts:manage
 	POST /api/v1/projects/:pid/alert_channels
 	DELETE /api/v1/projects/:pid/alert_channels/:id
 	PATCH /api/v1/projects/:pid/alert_channels/:id
+	GET /api/v1/projects/:pid/alert_channels/:id/deliveries
 	POST /api/v1/projects/:pid/alert_channels/:id/test
 	POST /api/v1/projects/:pid/alert_deliveries/:id/retry
 	POST /api/v1/projects/:pid/alert_rules
@@ -133,6 +134,10 @@ files:write
 	PATCH /api/v1/projects/:pid/agents/:agent_id/fs/mode
 	POST /api/v1/projects/:pid/agents/:agent_id/fs/rename
 	PUT /api/v1/projects/:pid/agents/:agent_id/fs/upload
+	POST /api/v1/projects/:pid/agents/:agent_id/fs/uploads
+	GET /api/v1/projects/:pid/agents/:agent_id/fs/uploads/:id
+	PUT /api/v1/projects/:pid/agents/:agent_id/fs/uploads/:id
+	POST /api/v1/projects/:pid/agents/:agent_id/fs/uploads/:id/finish
 	PUT /api/v1/projects/:pid/agents/:agent_id/fs/write
 	POST /api/v1/projects/:pid/transfers/:id/cancel
 hosts:annotate
@@ -240,10 +245,14 @@ inventory:read
 	GET /api/v1/projects/:pid/hosts/:hid/containers
 	GET /api/v1/projects/:pid/hosts/:hid/containers/images
 	GET /api/v1/projects/:pid/hosts/:hid/containers/list
+	GET /api/v1/projects/:pid/hosts/:hid/credential-files
+	GET /api/v1/projects/:pid/hosts/:hid/credential-files/files
 	GET /api/v1/projects/:pid/hosts/:hid/env
 	GET /api/v1/projects/:pid/hosts/:hid/env/summary
 	GET /api/v1/projects/:pid/hosts/:hid/inventory/policy
 	GET /api/v1/projects/:pid/hosts/:hid/inventory/status
+	GET /api/v1/projects/:pid/hosts/:hid/network-security
+	GET /api/v1/projects/:pid/hosts/:hid/network-security/items
 	GET /api/v1/projects/:pid/hosts/:hid/ssh-audit
 	GET /api/v1/projects/:pid/hosts/:hid/ssh-keys
 	GET /api/v1/projects/:pid/inventory/compare
@@ -257,7 +266,9 @@ inventory:refresh
 	POST /api/v1/projects/:pid/hosts/:hid/autostart/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/command-history/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/containers/refresh
+	POST /api/v1/projects/:pid/hosts/:hid/credential-files/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/env/refresh
+	POST /api/v1/projects/:pid/hosts/:hid/network-security/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/ssh-audit/refresh
 plugins:manage
 	POST /api/v1/projects/:pid/agents/:agent_id/plugins
@@ -340,13 +351,17 @@ inventory:read
 	compare_hosts
 	get_host_autostart
 	get_host_containers
+	get_host_credential_files
 	get_host_environment_summary
+	get_host_network_security
 	get_host_ssh_audit
 	get_inventory_status
 	list_host_autostart
 	list_host_container_images
 	list_host_containers
+	list_host_credential_files
 	list_host_env_variables
+	list_host_network_security
 	list_host_ssh_keys
 	search_environment
 	search_ssh_keys
@@ -361,7 +376,9 @@ inventory:refresh
 	refresh_command_history
 	refresh_host_autostart
 	refresh_host_containers
+	refresh_host_credential_files
 	refresh_host_environment
+	refresh_host_network_security
 	refresh_host_ssh_audit
 rpc:invoke
 	list_host_listeners

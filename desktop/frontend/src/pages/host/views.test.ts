@@ -10,14 +10,14 @@ describe("host views", () => {
             ["Info", "Usage", "Reports"],
             ["Files", "Processes", "Sessions"],
             ["Services", "Packages", "Scheduled tasks", "Users", "Disks", "Mounts", "Containers", "Environment"],
-            ["Findings", "SSH", "Logins", "Autostart", "Network", "Firewall", "File capabilities", "Config audit"],
+            ["Findings", "SSH", "Logins", "Autostart", "Credential files", "Network security", "Network", "Firewall", "File capabilities", "Config audit"],
             ["Logs", "Command history", "Plugins"],
         ]);
     });
 
     it("leave out what the OS does not have", () => {
         expect(titles("linux")).toHaveLength(HOST_VIEWS.length);
-        for (const t of ["SSH", "Logins", "Autostart", "Containers", "Environment", "Command history", "File capabilities"]) {
+        for (const t of ["SSH", "Logins", "Autostart", "Credential files", "Network security", "Containers", "Environment", "Command history", "File capabilities"]) {
             expect(titles("windows")).not.toContain(t);
             expect(titles("darwin")).not.toContain(t);
         }

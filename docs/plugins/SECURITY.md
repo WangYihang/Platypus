@@ -126,6 +126,16 @@ path P is allowed iff:
   files of every home, wherever it is, and nothing beside them.
   `/proc/*/comm` gives the containers collector the name of a process, to
   see whether Docker runs, but not its command line or environment.
+  The credential file collector has the files it looks for by name
+  (`/**/.aws/credentials`), and each directory on the way to one.
+  `/proc/*/fd/*` tells the network security collector which process has a
+  socket. It does not open what other links there lead to: the resolved path
+  is outside the allowlist.
+
+There is no capability for a file's owner and mode alone: `fs.read` allows
+`host_fs_stat` and reading. The credential file collector only asks for the
+former, which is a promise of its code, checked by its tests, and not
+something the agent enforces.
 
 Symlink follow-through is the subtle one. A plugin manifest with
 `fs.read.paths: [/etc/nginx]` and an operator-installed

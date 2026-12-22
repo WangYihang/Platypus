@@ -155,6 +155,8 @@ definitions:
     - publisher_key_conflict
     - scope_change_needs_approval
     - plugin_not_installed
+    - upload_position
+    - no_space
     type: string
     x-enum-comments:
       CodeAlreadyExists: The name is taken.
@@ -166,6 +168,7 @@ definitions:
       CodeInternal: The server failed. Its log says why.
       CodeInvalidArgument: The request is malformed or a value is not allowed.
       CodeNeedsAgentUpgrade: The agent is too old for this plugin or job (missing).
+      CodeNoSpace: The host's disk has no room for it.
       CodeNotConfigured: The server is not set up for this.
       CodeNotFound: It does not exist, or the caller may not know that it does.
       CodeOffline: The host's agent is not connected.
@@ -181,6 +184,7 @@ definitions:
       CodeUnavailable: The server is too busy or is stopping.
       CodeUnsupported: The agent is too old for this, or its system cannot do it.
       CodeUnsupportedPlugin: No agent can run this plugin (missing).
+      CodeUploadPosition: The upload is at another place (upload).
       CodeUpstream: The agent or another service failed or reported an error.
     x-enum-descriptions:
     - The server failed. Its log says why.
@@ -208,6 +212,8 @@ definitions:
     - The server knows this key id with another key (key_id).
     - The plugin asks for more than before (scope_change).
     - The host lacks the plugin that does this (plugin_id).
+    - The upload is at another place (upload).
+    - The host's disk has no room for it.
     x-enum-varnames:
     - CodeInternal
     - CodeInvalidArgument
@@ -234,6 +240,8 @@ definitions:
     - CodePublisherKeyConflict
     - CodeScopeChangeNeedsApproval
     - CodePluginNotInstalled
+    - CodeUploadPosition
+    - CodeNoSpace
   github_com_WangYihang_Platypus_internal_containers.Runtime:
     properties:
       message:
@@ -316,6 +324,45 @@ definitions:
       wasm_sha256_hex:
         type: string
       wasm_url:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_credentialfiles.File:
+    properties:
+      certain:
+        description: 'Certain: the name says it holds a credential; else it only may.'
+        type: boolean
+      closed_by:
+        description: ClosedBy is the directory that lets no other user in.
+        type: string
+      dirs_unknown:
+        description: |-
+          DirsUnknown: the mode of a directory above is not known, so it may
+          be closed.
+        type: boolean
+      flags:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AuditFlag'
+        type: array
+      gid:
+        type: integer
+      kind:
+        type: string
+      mode:
+        type: integer
+      mtime_unix:
+        type: integer
+      owner:
+        description: Owner is the account that owns it, empty when there is none.
+        type: string
+      path:
+        type: string
+      size:
+        type: integer
+      uid:
+        description: UID and GID are missing when the agent does not report owners.
+        type: integer
+      user:
+        description: User is whose home it is in, empty for the files of the system.
         type: string
     type: object
   github_com_WangYihang_Platypus_internal_geoplace.Precision:
@@ -461,14 +508,188 @@ definitions:
       time:
         type: string
     type: object
+  github_com_WangYihang_Platypus_internal_networksecurity.Certificate:
+    properties:
+      ca:
+        type: boolean
+      error:
+        description: Error says why it could not be read; then nothing else is set.
+        type: string
+      issuer:
+        type: string
+      key:
+        type: string
+      more:
+        description: More certificates are after it in the file.
+        type: integer
+      names:
+        items:
+          type: string
+        type: array
+      names_total:
+        type: integer
+      not_after_unix:
+        type: integer
+      not_before_unix:
+        type: integer
+      path:
+        type: string
+      self_signed:
+        type: boolean
+      signature:
+        type: string
+      subject:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_networksecurity.Firewall:
+    properties:
+      backend:
+        type: string
+      family:
+        type: string
+      reason:
+        type: string
+      rules:
+        type: integer
+      state:
+        description: 'State: DefaultDeny, Partial, Open, NoTool or Unknown.'
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_networksecurity.Item:
+    properties:
+      certificate:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_networksecurity.Certificate'
+      firewall:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_networksecurity.Firewall'
+      flags:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AuditFlag'
+        type: array
+      listener:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_networksecurity.Listener'
+      resolver:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_networksecurity.Resolver'
+      resolver_file:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_networksecurity.ResolverFile'
+      setting:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_networksecurity.Setting'
+      type:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_networksecurity.Listener:
+    properties:
+      address:
+        type: string
+      port:
+        type: integer
+      programs:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_networksecurity.Program'
+        type: array
+      proto:
+        type: string
+      scope:
+        type: string
+      service:
+        description: Service is what usually has the port.
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_networksecurity.Program:
+    properties:
+      name:
+        type: string
+      unit:
+        type: string
+      user:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_networksecurity.Resolver:
+    properties:
+      address:
+        type: string
+      line:
+        type: integer
+      operator:
+        description: Operator is known for the big public ones.
+        type: string
+      path:
+        type: string
+      scope:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_networksecurity.ResolverFile:
+    properties:
+      mode:
+        type: integer
+      path:
+        type: string
+      target:
+        type: string
+      uid:
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_networksecurity.Setting:
+    properties:
+      line:
+        type: integer
+      name:
+        type: string
+      path:
+        type: string
+      value:
+        type: string
+    type: object
   github_com_WangYihang_Platypus_internal_operations.AcknowledgedAlerts:
     properties:
       acknowledged:
         type: integer
     type: object
+  github_com_WangYihang_Platypus_internal_operations.AlertChannelDeliveriesPage:
+    properties:
+      deliveries:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelDelivery'
+        type: array
+      next_cursor:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.AlertChannelDelivery:
+    properties:
+      attempts:
+        type: integer
+      created_at_ms:
+        type: integer
+      error:
+        type: string
+      finished_at_ms:
+        type: integer
+      hosts_offline:
+        type: integer
+      hosts_online:
+        type: integer
+      id:
+        type: string
+      next_attempt_at_ms:
+        description: NextAttemptAtMs is when a pending one is sent, at the earliest.
+        type: integer
+      opened:
+        description: Opened and Resolved count alerts, without those deleted since.
+        type: integer
+      resolved:
+        type: integer
+      state:
+        enum:
+        - pending
+        - sent
+        - failed
+        type: string
+    type: object
   github_com_WangYihang_Platypus_internal_operations.AlertChannelFields:
     properties:
       enabled:
+        type: boolean
+      host_events:
+        description: HostEvents has the channel told of hosts that go online or offline.
         type: boolean
       name:
         type: string
@@ -476,8 +697,11 @@ definitions:
         additionalProperties:
           type: string
         description: |-
-          Settings depend on the kind. All have url; json and feishu may have
-          signing_key: the key of the HMAC, and the bot's signing secret. In a
+          Settings depend on the kind. All but telegram and email have url;
+          json, feishu and dingtalk may have signing_key: the key of the HMAC,
+          and the bot's signing secret. telegram has bot_token, chat_id and
+          optionally topic_id, ntfy topic and optionally token, gotify token,
+          bark device_key, and email recipients, separated by commas. In a
           change "" removes one, and those that are absent stay.
         type: object
     type: object
@@ -495,6 +719,9 @@ definitions:
         type: integer
       enabled:
         type: boolean
+      host_events:
+        description: 'HostEvents: it is told of hosts that go online or offline.'
+        type: boolean
       id:
         type: string
       kind:
@@ -502,6 +729,14 @@ definitions:
         - json
         - slack
         - feishu
+        - telegram
+        - wecom
+        - dingtalk
+        - email
+        - ntfy
+        - gotify
+        - bark
+        - discord
         type: string
       last_error:
         description: |-
@@ -524,7 +759,9 @@ definitions:
           type: string
         type: array
       target:
-        description: 'Target says where it sends to: the host of a URL.'
+        description: |-
+          Target says where it sends to: the host of a URL, a chat id,
+          or the recipients of mails.
         type: string
       updated_at_ms:
         type: integer
@@ -541,6 +778,17 @@ definitions:
         type: array
       next_cursor:
         type: string
+      server_bot:
+        description: |-
+          ServerBot: the server has a bot of its own that is told of the hosts
+          of all projects.
+        type: boolean
+      unavailable:
+        additionalProperties:
+          type: string
+        description: Unavailable are the kinds this server cannot send to, with the
+          reason.
+        type: object
     type: object
   github_com_WangYihang_Platypus_internal_operations.AlertDeliveryView:
     properties:
@@ -785,6 +1033,102 @@ definitions:
         type: integer
       open:
         type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.AuditItems-credentialfiles_File:
+    properties:
+      collected:
+        description: |-
+          Collected: something is stored. False before the first
+          collection; the rest is then empty.
+        type: boolean
+      collected_at_unix:
+        type: integer
+      cut:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut'
+      host_id:
+        type: string
+      incomplete:
+        description: |-
+          Incomplete: the collection does not cover everything on the host;
+          IncompleteReasons says what is missing.
+        type: boolean
+      incomplete_reasons:
+        items:
+          type: string
+        type: array
+      items:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_credentialfiles.File'
+        type: array
+      next_cursor:
+        type: string
+      total:
+        description: Total matches the filter, over all pages.
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.AuditItems-networksecurity_Item:
+    properties:
+      collected:
+        description: |-
+          Collected: something is stored. False before the first
+          collection; the rest is then empty.
+        type: boolean
+      collected_at_unix:
+        type: integer
+      cut:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut'
+      host_id:
+        type: string
+      incomplete:
+        description: |-
+          Incomplete: the collection does not cover everything on the host;
+          IncompleteReasons says what is missing.
+        type: boolean
+      incomplete_reasons:
+        items:
+          type: string
+        type: array
+      items:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_networksecurity.Item'
+        type: array
+      next_cursor:
+        type: string
+      total:
+        description: Total matches the filter, over all pages.
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.AuditRefreshed:
+    properties:
+      collected:
+        description: |-
+          Collected: something is stored. False before the first
+          collection; the rest is then empty.
+        type: boolean
+      collected_at_unix:
+        type: integer
+      findings:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.SeverityCounts'
+      host_id:
+        type: string
+      incomplete:
+        description: |-
+          Incomplete: the collection does not cover everything on the host;
+          IncompleteReasons says what is missing.
+        type: boolean
+      incomplete_reasons:
+        items:
+          type: string
+        type: array
+      items:
+        type: integer
+      warnings:
+        description: |-
+          Warnings: what the collection could not read or left out, as in
+          the collection status.
+        items:
+          type: string
+        type: array
     type: object
   github_com_WangYihang_Platypus_internal_operations.AuthCoverageView:
     properties:
@@ -1658,6 +2002,63 @@ definitions:
       tags:
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostTagView'
+        type: array
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.HostAudit:
+    properties:
+      collected:
+        description: |-
+          Collected: something is stored. False before the first
+          collection; the rest is then empty.
+        type: boolean
+      collected_at_unix:
+        type: integer
+      counts:
+        additionalProperties:
+          format: int64
+          type: integer
+        description: |-
+          Counts is what was left out on purpose: for credential files,
+          empty_files; for network security, trusted_authorities and
+          binary_certificates.
+        type: object
+      cut:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut'
+      findings:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryFinding'
+        type: array
+      host_id:
+        type: string
+      incomplete:
+        description: |-
+          Incomplete: the collection does not cover everything on the host;
+          IncompleteReasons says what is missing.
+        type: boolean
+      incomplete_reasons:
+        items:
+          type: string
+        type: array
+      items_total:
+        type: integer
+      owners_missing:
+        description: 'OwnersMissing: the agent is too old to report who owns a file.'
+        type: boolean
+      policy_mode:
+        type: string
+      project_id:
+        type: string
+      types:
+        additionalProperties:
+          type: integer
+        type: object
+      users:
+        items:
+          type: string
+        type: array
+      warnings:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostaudit.Warning'
         type: array
     type: object
   github_com_WangYihang_Platypus_internal_operations.HostAuthEvents:
@@ -3592,9 +3993,10 @@ definitions:
         description: |-
           Collect switches automatic (connect-time and scheduled)
           collection per inventory kind ("environment", "command_history",
-          "ssh_audit", "auth_events", "autostart", "containers") and of
-          resource usage ("metrics", #553). An omitted kind is on for
-          the first two (#461) and left as it is for the others, which older
+          "ssh_audit", "auth_events", "autostart", "containers",
+          "credential_files", "network_security") and of resource usage
+          ("metrics", #553). An omitted kind is on for the first two (#461)
+          and left as it is for the others, which older
           clients do not know.
         type: object
       collect_env:
@@ -3769,6 +4171,45 @@ definitions:
       outdated:
         description: 'Outdated: build_version is older than LatestAgentVersion.'
         type: boolean
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.UploadStatus:
+    properties:
+      chain:
+        description: |-
+          Chain is the checksum of what was received, in hex: 32 zero bytes,
+          then for each part SHA-256(chain before + SHA-256(part)).
+        type: string
+      error:
+        description: Error is why the last finish, or the whole upload, failed.
+        type: string
+      expires_at:
+        type: string
+      part_size:
+        type: integer
+      received:
+        description: Received bytes are on the host; the next part starts there.
+        type: integer
+      size:
+        type: integer
+      state:
+        description: |-
+          State of a running upload: open, finishing, or target_changed
+          (finish again with replace, or cancel).
+        type: string
+      status:
+        description: 'Status is the transfer''s: running until the upload has ended.'
+        type: string
+      target:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.UploadTarget'
+      transfer_id:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.UploadTarget:
+    properties:
+      modified_at:
+        type: string
+      size:
+        type: integer
     type: object
   github_com_WangYihang_Platypus_internal_settings.SettingDescriptor:
     properties:
@@ -4113,6 +4554,13 @@ definitions:
       tag:
         type: string
     type: object
+  github_com_WangYihang_Platypus_internal_storage.AuditFlag:
+    properties:
+      flag:
+        type: string
+      severity:
+        type: string
+    type: object
   github_com_WangYihang_Platypus_internal_storage.AutostartCommand:
     properties:
       command:
@@ -4226,7 +4674,7 @@ definitions:
         type: string
       flags:
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.ContainerFlag'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AuditFlag'
         type: array
       host_namespaces:
         items:
@@ -4283,13 +4731,6 @@ definitions:
         type: boolean
       user:
         description: User is empty for the image's default.
-        type: string
-    type: object
-  github_com_WangYihang_Platypus_internal_storage.ContainerFlag:
-    properties:
-      flag:
-        type: string
-      severity:
         type: string
     type: object
   github_com_WangYihang_Platypus_internal_storage.ContainerImage:
@@ -4854,11 +5295,22 @@ definitions:
     properties:
       enabled:
         type: boolean
+      host_events:
+        description: HostEvents has the channel told of hosts that go online or offline.
+        type: boolean
       kind:
         enum:
         - json
         - slack
         - feishu
+        - telegram
+        - wecom
+        - dingtalk
+        - email
+        - ntfy
+        - gotify
+        - bark
+        - discord
         type: string
       name:
         type: string
@@ -4866,8 +5318,11 @@ definitions:
         additionalProperties:
           type: string
         description: |-
-          Settings depend on the kind. All have url; json and feishu may have
-          signing_key: the key of the HMAC, and the bot's signing secret. In a
+          Settings depend on the kind. All but telegram and email have url;
+          json, feishu and dingtalk may have signing_key: the key of the HMAC,
+          and the bot's signing secret. telegram has bot_token, chat_id and
+          optionally topic_id, ntfy topic and optionally token, gotify token,
+          bark device_key, and email recipients, separated by commas. In a
           change "" removes one, and those that are absent stay.
         type: object
     type: object
@@ -7298,6 +7753,18 @@ definitions:
           $ref: '#/definitions/internal_api.systemPluginInfo'
         type: array
     type: object
+  internal_api.targetExistsJSON:
+    properties:
+      code:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_apierror.Code'
+        description: Code says it for programs, and is stable.
+      error:
+        description: Error says what went wrong, for people. It may change.
+        type: string
+      target:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.UploadTarget'
+    type: object
   internal_api.tokenRequest:
     properties:
       secret:
@@ -7469,6 +7936,10 @@ definitions:
         type: string
       total_bytes:
         type: integer
+      upload:
+        allOf:
+        - $ref: '#/definitions/internal_api.transferUpload'
+        description: Upload is set for an upload in parts that has not ended.
       user_id:
         type: string
       wire_bytes:
@@ -7482,6 +7953,26 @@ definitions:
         type: array
       next_cursor:
         description: NextCursor is the cursor of the next page; absent on the last.
+        type: string
+    type: object
+  internal_api.transferUpload:
+    properties:
+      error:
+        type: string
+      expires_at:
+        type: string
+      file_name:
+        description: Name of the file on the side of who uploads it.
+        type: string
+      last_active_at:
+        description: When the last part came.
+        type: string
+      part_size:
+        type: integer
+      received:
+        type: integer
+      state:
+        description: open, finishing or target_changed.
         type: string
     type: object
   internal_api.trustPublisherRequest:
@@ -7561,6 +8052,42 @@ definitions:
       status:
         description: '"exited" | "failed" | "in_progress" | "unknown"'
         type: string
+    type: object
+  internal_api.uploadFinishBody:
+    properties:
+      replace:
+        description: Replace the target although it appeared or changed meanwhile.
+        type: boolean
+    type: object
+  internal_api.uploadPositionJSON:
+    properties:
+      code:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_apierror.Code'
+        description: Code says it for programs, and is stable.
+      error:
+        description: Error says what went wrong, for people. It may change.
+        type: string
+      upload:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.UploadStatus'
+    type: object
+  internal_api.uploadStartBody:
+    properties:
+      file_name:
+        description: Name of the file on your side, to recognise it when you go on.
+        type: string
+      mkdirs:
+        description: Create missing directories.
+        type: boolean
+      path:
+        description: Absolute path on the host.
+        type: string
+      replace:
+        description: Replace the file if there is one.
+        type: boolean
+      size:
+        description: Size of the file in bytes.
+        type: integer
     type: object
   internal_api.upsertEnrollmentPresetRequest:
     properties:
@@ -10178,6 +10705,264 @@ paths:
       summary: Upload a file
       tags:
       - files
+  /api/v1/projects/{pid}/agents/{agent_id}/fs/uploads:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        It survives a broken connection and a restart of the server. Send the parts
+        one after another with fs_upload_part, then fs_upload_finish. The file appears
+        on the host at the end, complete, or not at all. Needs files:write.
+      operationId: fs_upload_start
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Agent ID
+        in: path
+        name: agent_id
+        required: true
+        type: string
+      - description: The file
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.uploadStartBody'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.UploadStatus'
+        "400":
+          description: invalid body, no path or a negative size
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing files:write
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such agent in the project, or it is offline
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the file exists (code already_exists); the agent is too old
+            (needs_agent_upgrade); too many of your uploads are open, or the target
+            is not a file (conflict)
+          schema:
+            $ref: '#/definitions/internal_api.targetExistsJSON'
+        "413":
+          description: larger than this server allows
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "502":
+          description: the agent failed, or may not write there
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "507":
+          description: no room on the host
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Start an upload in parts
+      tags:
+      - files
+  /api/v1/projects/{pid}/agents/{agent_id}/fs/uploads/{id}:
+    get:
+      description: |-
+        Also after its end: status is then done, failed or canceled. Only who started
+        it may ask. Needs files:write.
+      operationId: fs_upload_status
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Agent ID
+        in: path
+        name: agent_id
+        required: true
+        type: string
+      - description: Transfer ID of the upload
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.UploadStatus'
+        "403":
+          description: missing files:write, or somebody else's upload
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such upload to this host, or the agent is offline
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Get the position of an upload in parts
+      tags:
+      - files
+    put:
+      consumes:
+      - application/octet-stream
+      description: |-
+        Every part has part_size bytes, the last one what is left. A Content-Digest
+        header with sha-256 is checked. Only who started the upload may send. Needs
+        files:write.
+      operationId: fs_upload_part
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Agent ID
+        in: path
+        name: agent_id
+        required: true
+        type: string
+      - description: Transfer ID of the upload
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 'Where the part starts: received of the last answer'
+        in: query
+        name: offset
+        required: true
+        type: integer
+      - description: chain of the last answer, or your own over the same bytes
+        in: query
+        name: chain
+        required: true
+        type: string
+      - description: 'sha-256=:<base64>:'
+        in: header
+        name: Content-Digest
+        type: string
+      - description: The bytes of the part
+        in: body
+        name: body
+        required: true
+        schema:
+          type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.UploadStatus'
+        "400":
+          description: wrong length, or the bytes do not match Content-Digest
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing files:write, or somebody else's upload
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such upload to this host, or the agent is offline
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the upload is at another position, or was given other bytes
+            (code upload_position)
+          schema:
+            $ref: '#/definitions/internal_api.uploadPositionJSON'
+        "410":
+          description: the upload has ended
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "502":
+          description: the agent failed
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "504":
+          description: nothing was sent for a minute
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "507":
+          description: no room on the host; make room and send the part again
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Send the next part of an upload
+      tags:
+      - files
+  /api/v1/projects/{pid}/agents/{agent_id}/fs/uploads/{id}/finish:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        The agent checks the whole file and gives it its name, which can take minutes:
+        ask fs_upload_status until status is not running. State open with an error, or
+        target_changed, means it did not work, and it may be sent again. Needs
+        files:write.
+      operationId: fs_upload_finish
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Agent ID
+        in: path
+        name: agent_id
+        required: true
+        type: string
+      - description: Transfer ID of the upload
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Whether to replace a file that changed
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/internal_api.uploadFinishBody'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.UploadStatus'
+        "403":
+          description: missing files:write, or somebody else's upload
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such upload to this host, or the agent is offline
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: parts are missing (code upload_position)
+          schema:
+            $ref: '#/definitions/internal_api.uploadPositionJSON'
+        "410":
+          description: the upload failed or was canceled
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Finish an upload in parts
+      tags:
+      - files
   /api/v1/projects/{pid}/agents/{agent_id}/fs/write:
     put:
       consumes:
@@ -11417,6 +12202,55 @@ paths:
       security:
       - BearerAuth: []
       summary: Change an alert channel
+      tags:
+      - alerts
+  /api/v1/projects/{pid}/alert_channels/{id}/deliveries:
+    get:
+      description: |-
+        Needs alerts:manage. The latest first, with how many alerts and hosts each told of and
+        whether it arrived. What waits to join a message is not in the list.
+      operationId: list_alert_channel_deliveries
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Channel ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: page size (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelDeliveriesPage'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing alerts:manage
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such channel
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: List the messages of an alert channel
       tags:
       - alerts
   /api/v1/projects/{pid}/alert_channels/{id}/test:
@@ -13914,6 +14748,165 @@ paths:
       summary: Make a new control proof
       tags:
       - hosts
+  /api/v1/projects/{pid}/hosts/{hid}/credential-files:
+    get:
+      description: |-
+        What the last collection of the host's credential files covers: the number
+        of files by kind, the findings about who can read or change them, and what
+        could not be looked at. Files are recognised by their path and never opened.
+        incomplete and incomplete_reasons say what the collection did not cover.
+      operationId: get_host_credential_files
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostAudit'
+        "403":
+          description: missing inventory:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Host credential files
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/credential-files/files:
+    get:
+      description: |-
+        One page of the files that tools keep credentials in, in the homes and in the
+        system: path, owner, mode, size, time and flags for who can get at them. The
+        server has no content of them.
+      operationId: list_host_credential_files
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - collectionFormat: multi
+        description: cloud | cluster | registry | git | database | gpg | mail | tls_key
+          | network | env_file; may be repeated
+        in: query
+        items:
+          type: string
+        name: type
+        type: array
+      - description: Exact name of the user whose home it is in
+        in: query
+        name: user
+        type: string
+      - description: Only files with this flag, e.g. readable_by_everyone
+        in: query
+        name: flag
+        type: string
+      - description: Only files with any flag
+        in: query
+        name: flagged
+        type: boolean
+      - description: Substring of the path or the user
+        in: query
+        name: q
+        type: string
+      - description: Files per page (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditItems-credentialfiles_File'
+        "400":
+          description: invalid filter, limit or cursor
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing inventory:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Files that hold credentials
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/credential-files/refresh:
+    post:
+      description: |-
+        Runs the collector on the host, stores the result and answers with the number
+        of files, the number of findings by severity and what could not be looked at.
+        Rate limited.
+      operationId: refresh_host_credential_files
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditRefreshed'
+        "403":
+          description: missing inventory:refresh
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: collector missing, or collection disabled by policy
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Look for the host's credential files now
+      tags:
+      - inventory
   /api/v1/projects/{pid}/hosts/{hid}/env:
     get:
       description: |-
@@ -14330,6 +15323,162 @@ paths:
       summary: Get what a host used over time
       tags:
       - hosts
+  /api/v1/projects/{pid}/hosts/{hid}/network-security:
+    get:
+      description: |-
+        What the last collection of the host's network security covers: the number of
+        items by type, the findings about them, and what could not be looked at. It is
+        read from files and the kernel: the host looks nothing up and connects to nothing.
+        incomplete and incomplete_reasons say what the collection did not cover.
+      operationId: get_host_network_security
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostAudit'
+        "403":
+          description: missing inventory:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Host network security
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/network-security/items:
+    get:
+      description: |-
+        One page of what listens for others, what the firewall does with the rest, who
+        answers DNS questions, and the TLS certificates in the usual places of servers.
+        Each item has a type and the field of that name.
+      operationId: list_host_network_security
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - collectionFormat: multi
+        description: firewall | listener | resolver | resolver_file | setting | certificate;
+          may be repeated
+        in: query
+        items:
+          type: string
+        name: type
+        type: array
+      - description: Only items with this flag, e.g. no_firewall
+        in: query
+        name: flag
+        type: string
+      - description: Only items with any flag
+        in: query
+        name: flagged
+        type: boolean
+      - description: Substring of an address and port, a program, a path or a name
+          in a certificate
+        in: query
+        name: q
+        type: string
+      - description: Items per page (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditItems-networksecurity_Item'
+        "400":
+          description: invalid filter, limit or cursor
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing inventory:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Listeners, firewall, resolvers and certificates
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/network-security/refresh:
+    post:
+      description: |-
+        Runs the collector on the host, stores the result and answers with the number
+        of items, the number of findings by severity and what could not be looked at.
+        Rate limited.
+      operationId: refresh_host_network_security
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditRefreshed'
+        "403":
+          description: missing inventory:refresh
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: collector missing, or collection disabled by policy
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Collect the host's network security now
+      tags:
+      - inventory
   /api/v1/projects/{pid}/hosts/{hid}/note:
     put:
       consumes:
