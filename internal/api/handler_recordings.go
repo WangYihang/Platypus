@@ -59,17 +59,18 @@ func recordingReq(c *gin.Context) operations.RecordingRequest {
 }
 
 // List handles GET /projects/:pid/recordings. Cursor-based pagination:
-// next_cursor is the started_at of the last item; pass it back as
-// ?cursor= to fetch the next page.
+// pass next_cursor back as ?cursor= to fetch the next page.
 //
 // Optional query params: ?host_id=, ?user_id=, ?agent_id=, ?status=,
-// ?q= (free text), ?limit= (default 24, capped at 200).
+// ?q= (free text), ?sort=started_at|duration|size with ?desc=true
+// (newest first without it), ?limit= (default 24, capped at 200).
 func (h *RecordingsHandler) List(c *gin.Context) {
 	res, err := h.ops.ListRecordings.Do(c.Request.Context(), restCaller(c), &operations.ListRecordingsRequest{
 		Project: c.Param("pid"),
 		HostID:  c.Query("host_id"), UserID: c.Query("user_id"), AgentID: c.Query("agent_id"),
 		Status: c.Query("status"), Q: c.Query("q"),
 		Limit: c.Query("limit"), Cursor: c.Query("cursor"),
+		SortBy: sortBy(c),
 	})
 	if err != nil {
 		writeRecordingOpError(c, err)

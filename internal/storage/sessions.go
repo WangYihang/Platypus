@@ -3,9 +3,7 @@ package storage
 import (
 	"context"
 	"database/sql"
-	"encoding/base64"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 )
@@ -58,15 +56,9 @@ func (r *SessionRepo) Get(ctx context.Context, id string) (*Session, error) {
 	return r.queryOne(ctx, `WHERE id = ?`, id)
 }
 
-// DefaultSessionListLimit is applied when SessionListOpts.Limit <= 0.
-const DefaultSessionListLimit = DefaultPageLimit
-
-// MaxSessionListLimit caps a single page.
-const MaxSessionListLimit = MaxPageLimit
-
 // ListForHost returns a page of the host's sessions (live + historical)
-// newest first, plus an opaque keyset cursor for the next page ("" when
-// exhausted). Use opts.Limit / opts.Cursor to page.
+// newest first unless opts.Sort says otherwise, plus the cursor of the next
+// page ("" on the last).
 func (r *SessionRepo) ListForHost(ctx context.Context, hostID string, opts SessionListOpts) ([]*Session, string, error) {
 	return r.listPaged(ctx, []string{"host_id = ?"}, []any{hostID}, opts)
 }
@@ -91,12 +83,12 @@ type SessionListOpts struct {
 	// their id, user, addresses or alias, or in their host's hostname or
 	// alias.
 	Query string
-	// Limit caps the page size; <= 0 means DefaultSessionListLimit.
-	// Capped at MaxSessionListLimit.
-	Limit int
-	// Cursor is an opaque keyset cursor from a prior page's next
-	// cursor. "" starts at the newest row.
-	Cursor string
+	// HostID and User, when set, keep one host's sessions and those of
+	// one user name.
+	HostID, User string
+	// Sort is "" (newest first) or "connected_at".
+	SortOpts
+	PageOpts
 }
 
 // ListForProject returns a page of the project's sessions, newest
@@ -117,6 +109,14 @@ func (r *SessionRepo) ListForProject(ctx context.Context, projectID string, opts
 		where = append(where, "connected_at >= ?")
 		args = append(args, opts.Since.UTC())
 	}
+	if opts.HostID != "" {
+		where = append(where, "host_id = ?")
+		args = append(args, opts.HostID)
+	}
+	if opts.User != "" {
+		where = append(where, `"user" = ?`)
+		args = append(args, opts.User)
+	}
 	if opts.Query != "" {
 		pat := "%" + escapeLike(strings.ToLower(opts.Query)) + "%"
 		where = append(where, sessionSearch)
@@ -136,35 +136,22 @@ const sessionSearch = `(LOWER(id) LIKE ? ESCAPE '!'
 	OR host_id IN (SELECT id FROM hosts WHERE LOWER(COALESCE(hostname, '')) LIKE ? ESCAPE '!'
 		OR LOWER(COALESCE(primary_alias, '')) LIKE ? ESCAPE '!'))`
 
-// listPaged runs a keyset-paginated session query. where/args are the
-// base predicates; it appends the cursor predicate, orders by
-// (connected_at DESC, id DESC) and over-fetches one row to compute the
-// next cursor. The ordering tiebreaker on id makes the keyset stable
-// when two sessions share a connected_at.
+// listPaged is one page of the sessions matching where.
 func (r *SessionRepo) listPaged(ctx context.Context, where []string, args []any, opts SessionListOpts) ([]*Session, string, error) {
-	limit := PageOpts{Limit: opts.Limit}.Size()
-	if opts.Cursor != "" {
-		curAt, curID, err := decodeSessionCursor(opts.Cursor)
-		if err != nil {
-			return nil, "", fmt.Errorf("%w: %v", ErrInvalidCursor, err)
-		}
-		where = append(where, "(connected_at < ? OR (connected_at = ? AND id < ?))")
-		args = append(args, curAt, curAt, curID)
-	}
-	q := " WHERE " + strings.Join(where, " AND ") + " ORDER BY connected_at DESC, id DESC LIMIT ?"
-	args = append(args, limit+1) // over-fetch one to detect "more"
-
-	out, err := r.queryMany(ctx, q, args...)
+	by, err := pickOrder(opts.SortOpts, newestFirst("connected_at", "connected_at"))
 	if err != nil {
 		return nil, "", err
 	}
-	var cursor string
-	if len(out) > limit {
-		last := out[limit-1]
-		cursor = encodeSessionCursor(last.ConnectedAt, last.ID)
-		out = out[:limit]
+	after, afterArgs, err := by.after(opts.Cursor)
+	if err != nil {
+		return nil, "", err
 	}
-	return out, cursor, nil
+	if after != "" {
+		where, args = append(where, after), append(args, afterArgs...)
+	}
+	q := sessionSelect + " WHERE " + strings.Join(where, " AND ") + by.sql()
+	return queryPage(ctx, r.db, q, args, opts.Size(), scanSession,
+		func(s *Session) []string { return by.cursor(timeKey(s.ConnectedAt), s.ID) })
 }
 
 // DeleteClosedOlderThan removes closed (disconnected_at set) session
@@ -179,29 +166,6 @@ func (r *SessionRepo) DeleteClosedOlderThan(ctx context.Context, cutoff time.Tim
 		return 0, err
 	}
 	return res.RowsAffected()
-}
-
-// encodeSessionCursor packs (connected_at, id) into a URL-safe opaque
-// string. Clients treat it as opaque.
-func encodeSessionCursor(at time.Time, id string) string {
-	raw := fmt.Sprintf("%d|%s", at.UTC().UnixNano(), id)
-	return base64.RawURLEncoding.EncodeToString([]byte(raw))
-}
-
-func decodeSessionCursor(s string) (time.Time, string, error) {
-	raw, err := base64.RawURLEncoding.DecodeString(s)
-	if err != nil {
-		return time.Time{}, "", err
-	}
-	parts := strings.SplitN(string(raw), "|", 2)
-	if len(parts) != 2 {
-		return time.Time{}, "", errors.New("cursor format")
-	}
-	var ns int64
-	if _, err := fmt.Sscanf(parts[0], "%d", &ns); err != nil {
-		return time.Time{}, "", err
-	}
-	return time.Unix(0, ns).UTC(), parts[1], nil
 }
 
 // MarkDisconnected stamps disconnected_at on the row if it's currently

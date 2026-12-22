@@ -59,6 +59,7 @@ type transferItem struct {
 	ID               string   `json:"id"`
 	ProjectID        string   `json:"project_id"`
 	HostID           string   `json:"host_id"`
+	HostName         string   `json:"host_name,omitempty"`
 	UserID           string   `json:"user_id"`
 	Direction        string   `json:"direction"`
 	Kind             string   `json:"kind"`
@@ -97,10 +98,14 @@ func toTransferItem(ft *storage.FileTransfer) transferItem {
 }
 
 // transferFilter parses the list query: ?host_id= (or the :hid of a
-// per-host route), ?status=, and the page: ?limit= (default 50, at
+// per-host route), ?status=, ?direction=upload|download, ?q= (a
+// substring of the paths), and the page: ?limit= (default 50, at
 // most 200) and ?cursor= (next_cursor of the previous page).
 func transferFilter(c *gin.Context, perHost bool) operations.TransferFilter {
-	f := operations.TransferFilter{HostID: c.Query("host_id"), Status: c.Query("status"), ListPage: listPage(c)}
+	f := operations.TransferFilter{
+		HostID: c.Query("host_id"), Status: c.Query("status"),
+		Direction: c.Query("direction"), Query: c.Query("q"), ListPage: listPage(c),
+	}
 	if perHost {
 		f.HostID = c.Param("hid")
 	}
@@ -140,7 +145,9 @@ func writeTransfers(c *gin.Context, res *operations.ListTransfersResult, err err
 	}
 	out := make([]transferItem, 0, len(res.Transfers))
 	for _, ft := range res.Transfers {
-		out = append(out, toTransferItem(ft))
+		it := toTransferItem(ft)
+		it.HostName = res.HostNames[ft.HostID]
+		out = append(out, it)
 	}
 	c.JSON(http.StatusOK, transferListResponse{Items: out, NextCursor: res.NextCursor})
 }

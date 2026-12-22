@@ -1250,3 +1250,29 @@ func (r *HostRepo) ListArchivedByProject(ctx context.Context, projectID string, 
 	return queryPage(ctx, r.db, q+` ORDER BY archived_at DESC, id DESC`, args, page.Size(), scanHostRow,
 		func(h *Host) []string { return []string{timeKey(*h.ArchivedAt), h.ID} })
 }
+
+// Names are what the given hosts are called, by id: the alias, else the
+// hostname. Hosts with neither, and unknown ids, are left out; archived
+// hosts are not.
+func (r *HostRepo) Names(ctx context.Context, ids []string) (map[string]string, error) {
+	out := map[string]string{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	in, args := inList(ids)
+	rows, err := r.db.QueryContext(ctx, `SELECT id, COALESCE(NULLIF(primary_alias, ''), hostname, '') FROM hosts WHERE id IN (`+in+`)`, args...) //nolint:gosec // G202: placeholders
+	if err != nil {
+		return nil, fmt.Errorf("hosts: names: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var id, name string
+		if err := rows.Scan(&id, &name); err != nil {
+			return nil, fmt.Errorf("hosts: names: %w", err)
+		}
+		if name != "" {
+			out[id] = name
+		}
+	}
+	return out, rows.Err()
+}

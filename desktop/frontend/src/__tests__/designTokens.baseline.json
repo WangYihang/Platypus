@@ -47,7 +47,6 @@
         "pages/security/FindingsPagination.tsx": 1
     },
     "rawTable": {
-        "components/TransferTaskList.tsx": 1,
         "components/ui/table.tsx": 1,
         "pages/fleet/bulk/BulkExecDialog.tsx": 1,
         "pages/fleet/bulk/BulkInstallPluginDialog.tsx": 1,

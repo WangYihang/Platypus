@@ -22,14 +22,14 @@ export default function CoalescedBadge({ item }: { item: ActivityItem }) {
     );
 }
 
-// Extra detail-sheet rows for a coalesced item: how many calls and the
+// Extra detail rows for a coalesced item: how many calls and the
 // time range they span. Empty for an ordinary row.
 export function useCoalescedDetailRows(
-    item: ActivityItem | null,
+    item: ActivityItem,
 ): Array<{ label: string; value: string }> {
     const { t } = useTranslation("activities");
-    const r = item ? coalescedRange(item) : null;
-    if (!item || !r) return [];
+    const r = coalescedRange(item);
+    if (!r) return [];
     return [
         { label: t("coalesced.count"), value: r.count.toLocaleString() },
         {

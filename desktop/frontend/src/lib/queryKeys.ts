@@ -9,7 +9,7 @@
 // give react-query proper structural-equality matching without
 // hand-rolling a comparator.
 
-import type { ListActivitiesOpts, ListProjectFindingsOpts } from "./api";
+import type { ListProjectFindingsOpts } from "./api";
 
 export const qk = {
     // --- Hosts / sessions / processes -----------------------------
@@ -18,6 +18,8 @@ export const qk = {
     // Below the host list: what reloads it reloads these too.
     hostPages: (projectId: string, query: object) =>
         ["hosts", projectId, "pages", query] as const,
+    hostsNamed: (projectId: string, text: string) =>
+        ["hosts", projectId, "named", text] as const,
     hostFilters: (projectId: string) =>
         ["hosts", projectId, "filters"] as const,
     hostSummary: (projectId: string) =>
@@ -26,8 +28,8 @@ export const qk = {
         ["host", projectId, hostId] as const,
     hostSysInfo: (projectId: string, hostId: string) =>
         ["hostSysInfo", projectId, hostId] as const,
-    projectSessions: (projectId: string) =>
-        ["projectSessions", projectId] as const,
+    projectSessions: (projectId: string, query?: object) =>
+        ["projectSessions", projectId, ...(query ? [query] : [])] as const,
     sessionStats: (projectId: string) =>
         ["projectSessions", projectId, "stats"] as const,
     hostSessions: (projectId: string, hostId: string) =>
@@ -89,8 +91,12 @@ export const qk = {
         ["accountPATs", includeRevoked] as const,
 
     // --- Project-scoped lists -------------------------------------
-    activities: (projectId: string, opts: ListActivitiesOpts) =>
-        ["activities", projectId, opts] as const,
+    activities: (projectId: string, query: object) =>
+        ["activities", projectId, query] as const,
+    recordings: (projectId: string, query?: object) =>
+        ["recordings", projectId, ...(query ? [query] : [])] as const,
+    transfers: (projectId: string, query: object) =>
+        ["transfers", projectId, query] as const,
     recordingPolicy: (projectId: string, shellId: string) =>
         ["recordingPolicy", projectId, shellId] as const,
     members: (projectId: string) => ["members", projectId] as const,

@@ -24,11 +24,9 @@ import (
 // object is gone from the store (HTTP: 410).
 var ErrRecordingFileRemoved = errors.New("recording file removed")
 
-// Recording page bounds: the default and the largest page.
-const (
-	recordingPageDefault = 24
-	recordingPageMax     = 200
-)
+// recordingPageDefault is the size of a page of recordings when the
+// caller names none.
+const recordingPageDefault = 24
 
 // ListRecordingsRequest lists a project's recordings, newest first,
 // with optional filters. Limit and Cursor are as the query string
@@ -43,9 +41,10 @@ type ListRecordingsRequest struct {
 	// Limit is the page size (default 24, at most 200); a value that
 	// is not a positive integer means the default.
 	Limit string `json:"limit,omitempty"`
-	// Cursor is next_cursor of the previous page (RFC 3339 with
-	// nanoseconds).
+	// Cursor is next_cursor of the previous page.
 	Cursor string `json:"cursor,omitempty"`
+	// Sort is "" (newest first), started_at, duration or size.
+	SortBy
 }
 
 func (r *ListRecordingsRequest) scope() Scope { return Scope{Project: r.Project} }
@@ -170,43 +169,27 @@ func recordingOf(c *Call) *storage.TerminalRecording {
 	return rec
 }
 
-// recordingFilter validates req into a storage filter, fetching one
-// row more than the page to tell whether there is a next one.
-func recordingFilter(pid string, req *ListRecordingsRequest) (storage.RecordingFilter, int, error) {
+func recordingFilter(pid string, req *ListRecordingsRequest) storage.RecordingFilter {
 	limit := recordingPageDefault
 	if n, err := strconv.Atoi(req.Limit); err == nil && n > 0 {
-		limit = min(n, recordingPageMax)
+		limit = n
 	}
-	f := storage.RecordingFilter{
+	return storage.RecordingFilter{
 		ProjectID: pid, HostID: req.HostID, UserID: req.UserID, AgentID: req.AgentID,
-		Status: req.Status, Q: req.Q, Limit: limit + 1,
+		Status: req.Status, Q: req.Q,
+		SortOpts: req.opts(), PageOpts: storage.PageOpts{Limit: limit, Cursor: req.Cursor},
 	}
-	if req.Cursor != "" {
-		t, err := time.Parse(time.RFC3339Nano, req.Cursor)
-		if err != nil {
-			return f, 0, Errorf(KindInvalidArgument, "cursor must be RFC3339Nano")
-		}
-		f.Cursor = &t
-	}
-	return f, limit, nil
 }
 
 func (s *Service) listRecordings(ctx context.Context, c *Call, req *ListRecordingsRequest) (*RecordingPage, error) {
-	f, limit, err := recordingFilter(c.Resource.ProjectID, req)
+	f := recordingFilter(c.Resource.ProjectID, req)
+	rows, next, err := s.db.TerminalRecordings().List(ctx, f)
 	if err != nil {
-		return nil, err
+		return nil, listError("list recordings", err)
 	}
-	rows, err := s.db.TerminalRecordings().List(ctx, f)
-	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list recordings", Err: err}
-	}
-	page := &RecordingPage{}
+	page := &RecordingPage{NextCursor: next}
 	if s.recordings != nil {
 		page.RecordingEnabled, page.RetentionDays = s.recordings.Enabled(), s.recordings.RetentionDays()
-	}
-	if len(rows) > limit {
-		page.NextCursor = rows[limit-1].StartedAt.UTC().Format(time.RFC3339Nano)
-		rows = rows[:limit]
 	}
 	names := s.newRecordingNames()
 	page.Items = make([]RecordingView, 0, len(rows))
@@ -215,7 +198,6 @@ func (s *Service) listRecordings(ctx context.Context, c *Call, req *ListRecordin
 	}
 	// Total ignores the cursor, so the UI can show "X recordings"
 	// without paging through. A failed count reads as 0.
-	f.Cursor, f.Limit = nil, -1
 	page.Total, _ = s.db.TerminalRecordings().Count(ctx, f)
 	return page, nil
 }

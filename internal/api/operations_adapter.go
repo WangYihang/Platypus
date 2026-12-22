@@ -59,6 +59,11 @@ func listPage(c *gin.Context) operations.ListPage {
 	return operations.ListPage{Limit: c.Query("limit"), Cursor: c.Query("cursor")}
 }
 
+// sortBy reads ?sort= and ?desc=true.
+func sortBy(c *gin.Context) operations.SortBy {
+	return operations.SortBy{Sort: c.Query("sort"), Desc: c.Query("desc") == "true"}
+}
+
 // paged adds a page's next_cursor to a list body; the last page has
 // none.
 func paged(body gin.H, next string) gin.H {

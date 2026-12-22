@@ -254,6 +254,8 @@ export interface SessionRow {
     project_id: string;
     ingress_addr: string;
     host_id: string;
+    /** Absent from a host's own list. */
+    host_name?: string;
     alias?: string;
     user?: string;
     remote_addr?: string;
@@ -794,6 +796,11 @@ export interface SessionListOpts {
     since?: Date;
     /** Matches the session's id, user and addresses and its host's names. */
     q?: string;
+    host_id?: string;
+    user?: string;
+    /** "connected_at"; without it the newest are first. */
+    sort?: string;
+    desc?: boolean;
     limit?: number;
     cursor?: string;
 }
@@ -806,7 +813,11 @@ export async function listProjectSessions(
     const params = new URLSearchParams();
     if (opts.live !== undefined) params.set("live", String(opts.live));
     if (opts.since) params.set("since", opts.since.toISOString());
-    if (opts.q) params.set("q", opts.q);
+    for (const name of ["q", "host_id", "user", "sort"] as const) {
+        const value = opts[name];
+        if (value) params.set(name, value);
+    }
+    if (opts.desc) params.set("desc", "true");
     const qs = params.toString();
     const path = `/api/v1/projects/${pid}/sessions${qs ? "?" + qs : ""}`;
     const j = await authJSON<{ sessions: SessionRow[]; next_cursor?: string }>(pagePath(path, opts));

@@ -1,14 +1,19 @@
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
+
+import type { FilterLook, FilterValues } from "@/components/DataTable";
 
 import {
     type Host,
     type HostQuery,
+    getHost,
     listHostFilters,
     listHostPage,
     listHosts,
     listPendingApprovals,
     pendingApprovalCount,
 } from "../api";
+import { hostName } from "../hostName";
 import { usePagedList } from "./paged";
 import { qk } from "../queryKeys";
 import { hostPending } from "../time";
@@ -66,6 +71,38 @@ export function useHostPages(projectID: string, query: HostQuery, refetchInterva
         keepPrevious: true,
         refetchInterval,
     });
+}
+
+/** One host; nothing is asked for while hostID is "". */
+export function useHost(projectID: string, hostID: string) {
+    return useQuery({
+        queryKey: qk.host(projectID, hostID),
+        queryFn: () => getHost(projectID, hostID),
+        enabled: projectID !== "" && hostID !== "",
+    });
+}
+
+/**
+ * useHostFilter filters a list by one of the project's hosts, which the
+ * server finds as the user types. on is what the filter is set to.
+ */
+export function useHostFilter(projectID: string, on: readonly string[]): FilterLook & FilterValues {
+    const chosen = on.at(0) ?? "";
+    const { data } = useHost(projectID, chosen);
+    return useMemo(
+        () => ({
+            single: true,
+            options: data ? [{ value: chosen, label: hostName(data) }] : [],
+            find: (q: string) => ({
+                queryKey: qk.hostsNamed(projectID, q),
+                queryFn: async () => {
+                    const { items } = await listHostPage(projectID, { q, sort: "hostname" });
+                    return items.map((h) => ({ value: h.id, label: hostName(h) }));
+                },
+            }),
+        }),
+        [projectID, chosen, data],
+    );
 }
 
 /** What the host list can be filtered by, with counts. */

@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/activity"
@@ -24,6 +25,10 @@ type TransferCanceler interface {
 type TransferFilter struct {
 	HostID string `json:"host_id,omitempty"`
 	Status string `json:"status,omitempty"`
+	// Direction is upload or download; Query a case-insensitive
+	// substring of the paths.
+	Direction string `json:"direction,omitempty"`
+	Query     string `json:"query,omitempty"`
 	ListPage
 }
 
@@ -47,6 +52,8 @@ func (r *ListAllTransfersRequest) scope() Scope { return Scope{Global: true} }
 type ListTransfersResult struct {
 	Transfers  []*storage.FileTransfer `json:"transfers"`
 	NextCursor string                  `json:"next_cursor,omitempty"`
+	// HostNames has the names of the transfers' hosts by id.
+	HostNames map[string]string `json:"-"`
 }
 
 // CancelTransferRequest cancels one in-flight transfer of a project.
@@ -87,12 +94,16 @@ func (s *Service) transfers(ctx context.Context, project string, f TransferFilte
 		return nil, err
 	}
 	rows, next, err := s.db.FileTransfers().List(ctx, storage.FileTransferFilter{
-		ProjectID: project, HostID: f.HostID, Status: f.Status, PageOpts: page,
+		ProjectID: project, HostID: f.HostID, Status: f.Status, Direction: f.Direction, Query: strings.TrimSpace(f.Query), PageOpts: page,
 	})
 	if err != nil {
 		return nil, listError("list transfers", err)
 	}
-	return &ListTransfersResult{Transfers: rows, NextCursor: next}, nil
+	names, err := hostNames(ctx, s, rows, func(ft *storage.FileTransfer) string { return ft.HostID })
+	if err != nil {
+		return nil, err
+	}
+	return &ListTransfersResult{Transfers: rows, NextCursor: next, HostNames: names}, nil
 }
 
 func (s *Service) cancelTransfer(_ context.Context, c *Call, _ *CancelTransferRequest) (*Done, error) {

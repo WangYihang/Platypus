@@ -146,6 +146,20 @@ func TestTransfers_ListProject(t *testing.T) {
 	if len(got.Items) != 2 {
 		t.Errorf("len(items) = %d; want 2 (ft-1, ft-2)", len(got.Items))
 	}
+
+	for query, want := range map[string]int{
+		"direction=download": 2, "direction=upload": 0, "q=%2FETC": 2, "q=home": 0, "status=done&q=etc": 1,
+	} {
+		resp := f.authedGet(t, srv, "/api/v1/projects/"+f.ProjectID+"/transfers?"+query)
+		got.Items = nil
+		if err := json.NewDecoder(resp.Body).Decode(&got); err != nil {
+			t.Fatalf("decode: %v", err)
+		}
+		_ = resp.Body.Close()
+		if len(got.Items) != want {
+			t.Errorf("%s: %d items; want %d", query, len(got.Items), want)
+		}
+	}
 }
 
 // Per-host list further filters to a single host.
