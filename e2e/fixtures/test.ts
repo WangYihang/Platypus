@@ -64,7 +64,7 @@ function isUnknownMember(m: Capture): boolean {
 // Whether an upload would replace a file; asking is how the page finds out.
 function isUploadQuestion(m: Capture): boolean {
     return (
-        (/status of 502/.test(m.text) && /\/fs\/stat\?/.test(m.location ?? "")) ||
+        (/status of 404/.test(m.text) && /\/fs\/stat\?/.test(m.location ?? "")) ||
         (/status of 409/.test(m.text) && !!m.location?.endsWith("/fs/uploads"))
     );
 }
