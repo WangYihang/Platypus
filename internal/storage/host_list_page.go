@@ -16,8 +16,8 @@ type HostListOpts struct {
 	// Query keeps the hosts with this case-insensitive substring in
 	// their hostname, alias, id, agent id, primary IP, OS or platform.
 	Query string
-	// Online, when set, keeps the hosts seen after (true) or not after
-	// (false) OnlineAfter.
+	// Online, when set, keeps the approved hosts seen after OnlineAfter
+	// (true) or every other host (false).
 	Online      *bool
 	OnlineAfter time.Time
 	PageOpts
@@ -89,11 +89,11 @@ func hostListWhere(o HostListOpts) (string, []any) {
 	}
 	if o.Online != nil {
 		if *o.Online {
-			b.WriteString(` AND last_seen_at > ?`)
+			b.WriteString(` AND approval_status = ? AND last_seen_at > ?`)
 		} else {
-			b.WriteString(` AND last_seen_at <= ?`)
+			b.WriteString(` AND (approval_status <> ? OR last_seen_at <= ?)`)
 		}
-		args = append(args, o.OnlineAfter.UTC())
+		args = append(args, string(HostApprovalApproved), o.OnlineAfter.UTC())
 	}
 	tagWhere, tagArgs := tagFilterSQL(o.Tags)
 	b.WriteString(tagWhere)

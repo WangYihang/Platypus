@@ -164,6 +164,9 @@ func TestRenewAgentCert_AdmissionRules(t *testing.T) {
 	t.Run("pending host", func(t *testing.T) {
 		f := newRenewFixture(t)
 		f.at(0.7)
+		if _, err := f.db.ExecContext(ctx, `UPDATE hosts SET approval_status = 'pending' WHERE id = ?`, f.dbA.ID); err != nil {
+			t.Fatal(err)
+		}
 		pub, _, _ := ed25519.GenerateKey(rand.Reader)
 		cert, err := f.pki.IssueAgentCert(ctx, pki.IssueInput{ProjectID: "A", AgentID: "ag-db-a", AgentPubKey: pub})
 		if err != nil {

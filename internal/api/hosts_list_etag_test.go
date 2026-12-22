@@ -72,6 +72,7 @@ func TestHosts_ListETag(t *testing.T) {
 	ident := &storage.HostIdentity{
 		ProjectID: proj.ID, MachineID: "m1", Fingerprint: "fp1", Hostname: "alpha",
 		AgentID: "agent-1", BuildVersion: "v2.0.0", SeenAt: time.Now().UTC(),
+		InitialApproval: storage.HostApprovalApproved,
 	}
 	host, err := db.Hosts().Upsert(ctx, ident)
 	if err != nil {
@@ -185,11 +186,11 @@ func TestHostListNotifier_PublishesChangedProjects(t *testing.T) {
 	admin := seedUserForAPITest(t, db, "admin", user.RoleAdmin)
 	a := seedProjectForAPITest(t, db, "a", admin)
 	b := seedProjectForAPITest(t, db, "b", admin)
-	hostA, err := db.Hosts().Upsert(ctx, &storage.HostIdentity{ProjectID: a.ID, MachineID: "ma", Fingerprint: "fa", AgentID: "ag-a", SeenAt: time.Now().UTC()})
+	hostA, err := db.Hosts().Upsert(ctx, &storage.HostIdentity{ProjectID: a.ID, MachineID: "ma", Fingerprint: "fa", AgentID: "ag-a", SeenAt: time.Now().UTC(), InitialApproval: storage.HostApprovalApproved})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Hosts().Upsert(ctx, &storage.HostIdentity{ProjectID: b.ID, MachineID: "mb", Fingerprint: "fb", AgentID: "ag-b", SeenAt: time.Now().UTC()}); err != nil {
+	if _, err := db.Hosts().Upsert(ctx, &storage.HostIdentity{ProjectID: b.ID, MachineID: "mb", Fingerprint: "fb", AgentID: "ag-b", SeenAt: time.Now().UTC(), InitialApproval: storage.HostApprovalApproved}); err != nil {
 		t.Fatal(err)
 	}
 

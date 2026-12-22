@@ -124,17 +124,19 @@ func (h *SessionsV2Handler) Dispatch(c *gin.Context) {
 //	?live=true    only currently-connected sessions
 //	?live=false   only closed sessions
 //	?since=ISO    only sessions whose connected_at is >= the timestamp
+//	?q=text       only sessions with text in their id, user, address or
+//	              alias, or in their host's hostname or alias
 //	?limit=N      page size (default 50, max 200)
 //	?cursor=…     opaque keyset cursor from a prior page's next_cursor
 //
 // The response carries next_cursor ("" when the last page was
-// returned). Backs SessionsPage and the dashboard time-series chart.
+// returned). Backs SessionsPage.
 // A live listing keeps only sessions whose agent link is registered
 // right now (the operation checks it).
 func (h *SessionsV2Handler) ListForProject(c *gin.Context) {
 	res, err := h.ops.ListSessions.Do(c.Request.Context(), restCaller(c), &operations.ListSessionsRequest{
 		Project: c.Param("pid"), ListPage: listPage(c),
-		Live: c.Query("live"), Since: c.Query("since"),
+		Live: c.Query("live"), Since: c.Query("since"), Query: c.Query("q"),
 	})
 	if err != nil {
 		writeSessionsOpError(c, err)
@@ -143,12 +145,25 @@ func (h *SessionsV2Handler) ListForProject(c *gin.Context) {
 	sessionsResponse(c, res)
 }
 
+// Stats handles GET /projects/:pid/sessions/stats: the sessions of the
+// last 24 hours counted per hour, the hosts that opened the most, and
+// how many sessions are live now. Backs the dashboard.
+func (h *SessionsV2Handler) Stats(c *gin.Context) {
+	res, err := h.ops.SessionStats.Do(c.Request.Context(), restCaller(c), &operations.SessionStatsRequest{Project: c.Param("pid")})
+	if err != nil {
+		writeSessionsOpError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}
+
 // RegisterV1ProjectSessionsRoutes mounts the per-project session routes.
 // They carry authentication only: listing needs hosts:read in :pid,
 // dispatch hosts:exec, which the operations check (#441).
 func RegisterV1ProjectSessionsRoutes(engine *gin.Engine, h *SessionsV2Handler, rbac *RBAC) {
 	h.ops = newRESTOperations(rbac, h.links, nil)
 	engine.GET("/api/v1/projects/:pid/sessions", rbac.RequireAuth(), h.ListForProject)
+	engine.GET("/api/v1/projects/:pid/sessions/stats", rbac.RequireAuth(), h.Stats)
 	engine.GET("/api/v1/projects/:pid/hosts/:hid/sessions", rbac.RequireAuth(), h.ListForHost)
 	engine.POST("/api/v1/projects/:pid/dispatch", rbac.RequireAuth(), h.Dispatch)
 }

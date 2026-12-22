@@ -3,6 +3,7 @@ package operations
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/authz"
@@ -30,6 +31,9 @@ type ListSessionsRequest struct {
 	Live string `json:"live,omitempty" jsonschema:"true: only connected sessions; false: only closed ones."`
 	// Since keeps sessions connected at or after this RFC 3339 time.
 	Since string `json:"since,omitempty" jsonschema:"Only sessions connected at or after this RFC 3339 time."`
+	// Query searches the session id, user, addresses and alias, and the
+	// host's hostname and alias.
+	Query string `json:"query,omitempty" jsonschema:"Case-insensitive substring of the session id, user, address or alias, or of the host's hostname or alias."`
 }
 
 func (r *ListSessionsRequest) scope() Scope { return Scope{Project: r.Project} }
@@ -47,6 +51,35 @@ func (r *ListHostSessionsRequest) scope() Scope { return Scope{Host: &r.HostTarg
 type Sessions struct {
 	Sessions   []*storage.Session `json:"sessions"`
 	NextCursor string             `json:"next_cursor"`
+}
+
+// SessionStatsHours is how many hourly buckets SessionStats covers: the
+// current hour and the 23 before it.
+const SessionStatsHours = 24
+
+// sessionStatsTopHosts is how many hosts SessionStats names.
+const sessionStatsTopHosts = 5
+
+// SessionStatsRequest summarises a project's sessions.
+type SessionStatsRequest struct {
+	Project string `json:"project"`
+}
+
+func (r *SessionStatsRequest) scope() Scope { return Scope{Project: r.Project} }
+
+// SessionStats counts every session of a project opened since Since,
+// however many there are.
+type SessionStats struct {
+	Since time.Time `json:"since"`
+	// Total is the number of sessions opened since Since.
+	Total int `json:"total"`
+	// Live is the number of sessions connected now, whenever they were
+	// opened, by the rule of a live session list.
+	Live int `json:"live"`
+	// Hourly has one entry per hour, oldest first.
+	Hourly []storage.SessionHour `json:"hourly"`
+	// TopHosts opened the most sessions since Since, most first.
+	TopHosts []storage.SessionHost `json:"top_hosts"`
 }
 
 // DispatchRequest runs one command on every live session of a project
@@ -80,13 +113,16 @@ func (s *Service) registerSessions() {
 	s.ListHostSessions = define(s, Spec{
 		Name: "list_host_sessions", Action: authz.HostsRead,
 	}, s.listHostSessions)
+	s.SessionStats = define(s, Spec{
+		Name: "session_stats", Action: authz.HostsRead,
+	}, s.sessionStats)
 	s.Dispatch = define(s, Spec{
 		Name: "dispatch", Action: authz.HostsExec, SideEffect: Destructive,
 		Audit: &AuditSpec{Category: storage.CategoryCommand, Action: "command.dispatch", Target: TargetProject},
 	}, s.dispatch)
 }
 
-// liveOpts adds the live and since filters of req to opts.
+// liveOpts adds the live, since and search filters of req to opts.
 func liveOpts(req *ListSessionsRequest, opts *storage.SessionListOpts) error {
 	switch req.Live {
 	case "":
@@ -106,6 +142,7 @@ func liveOpts(req *ListSessionsRequest, opts *storage.SessionListOpts) error {
 		}
 		opts.Since = &t
 	}
+	opts.Query = strings.TrimSpace(req.Query)
 	return nil
 }
 
@@ -140,6 +177,37 @@ func (s *Service) listSessions(ctx context.Context, c *Call, req *ListSessionsRe
 		sessions = filtered
 	}
 	return &Sessions{Sessions: sessions, NextCursor: next}, nil
+}
+
+func (s *Service) sessionStats(ctx context.Context, c *Call, _ *SessionStatsRequest) (*SessionStats, error) {
+	pid := c.Resource.ProjectID
+	since := time.Now().UTC().Truncate(time.Hour).Add(-(SessionStatsHours - 1) * time.Hour)
+	out := &SessionStats{Since: since}
+	repo := s.db.Sessions()
+	var err error
+	if out.Hourly, err = repo.HourlyCounts(ctx, pid, since, SessionStatsHours); err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "count sessions", Err: err}
+	}
+	for _, h := range out.Hourly {
+		out.Total += h.Count
+	}
+	if out.TopHosts, err = repo.TopHosts(ctx, pid, since, sessionStatsTopHosts); err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "count sessions", Err: err}
+	}
+	open, err := repo.OpenByHost(ctx, pid)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "count sessions", Err: err}
+	}
+	live, err := s.liveAgentByHost(ctx, pid)
+	if err != nil {
+		return nil, err
+	}
+	for hostID, n := range open {
+		if _, ok := live[hostID]; ok {
+			out.Live += n
+		}
+	}
+	return out, nil
 }
 
 func (s *Service) listHostSessions(ctx context.Context, c *Call, req *ListHostSessionsRequest) (*Sessions, error) {

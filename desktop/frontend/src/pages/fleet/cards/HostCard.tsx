@@ -4,11 +4,11 @@ import Mono from "@/components/Mono";
 import RelativeTime from "@/components/RelativeTime";
 import RemoteAddr from "@/components/RemoteAddr";
 import StatusDot from "@/components/StatusDot";
-import StatusPill from "@/components/StatusPill";
 import { palette, radius, space } from "@/layout/theme";
 import type { AgentUpgradeHost, Host } from "@/lib/api";
 import AgentUpgradeBadge from "@/pages/fleet/AgentUpgradeBadge";
-import { hostOnline } from "@/lib/time";
+import { ApprovalStatusPill } from "@/pages/host/pills";
+import { hostDot, hostOnline } from "@/lib/time";
 
 import HostTagChips from "@/pages/fleet/tags/HostTagChips";
 
@@ -70,7 +70,6 @@ export default function HostCard({
         host.machine_id?.slice(0, 8) ||
         "unknown";
     const pending = host.approval_status === "pending";
-    const rejected = host.approval_status === "rejected";
 
     return (
         <div
@@ -104,7 +103,7 @@ export default function HostCard({
                 <span style={{ flexShrink: 0 }}>
                     <MachineTypeIcon type={host.machine_type} />
                 </span>
-                <StatusDot status={online ? "online" : "offline"} />
+                <StatusDot status={hostDot(host)} />
                 <button
                     type="button"
                     data-testid="fleet-card-open"
@@ -122,8 +121,7 @@ export default function HostCard({
                 >
                     {primary}
                 </button>
-                {pending && <StatusPill tone="warning">pending</StatusPill>}
-                {rejected && <StatusPill tone="neutral">rejected</StatusPill>}
+                {host.approval_status !== "approved" && <ApprovalStatusPill status={host.approval_status} />}
                 <AgentUpgradeBadge row={upgrade} latest={latestAgentVersion} />
                 <SecurityBadge
                     counts={host.security_severity_counts ?? null}

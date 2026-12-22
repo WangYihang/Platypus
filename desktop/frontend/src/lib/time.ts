@@ -65,13 +65,40 @@ export function isOnline(lastSeenAt: string | Date | null | undefined): boolean 
 export interface HostPresence {
     online?: boolean;
     last_seen_at?: string | null;
+    approval_status?: string;
 }
 
 // hostOnline prefers the server's online flag: the host list is
 // revalidated by ETag, so its last_seen_at may be older than the host's
-// latest heartbeat while the host stays online.
+// latest heartbeat while the host stays online. A host waiting for
+// approval is never online.
 export function hostOnline(h: HostPresence): boolean {
+    if (hostPending(h)) return false;
     return h.online ?? isOnline(h.last_seen_at);
+}
+
+// hostPending says a host waits for an admin's approval: its agent has
+// enrolled but may not connect.
+export function hostPending(h: HostPresence): boolean {
+    return h.approval_status === "pending";
+}
+
+// hostDot is the StatusDot status of a host.
+export function hostDot(h: HostPresence): "online" | "offline" | "warning" {
+    if (hostPending(h)) return "warning";
+    return hostOnline(h) ? "online" : "offline";
+}
+
+// hostCounts splits a host list by presence; pending hosts are neither
+// online nor offline.
+export function hostCounts(hosts: readonly HostPresence[]) {
+    let online = 0;
+    let pending = 0;
+    for (const h of hosts) {
+        if (hostPending(h)) pending++;
+        else if (hostOnline(h)) online++;
+    }
+    return { online, pending, offline: hosts.length - online - pending };
 }
 
 // hostLastSeen renders "last seen" for a host: just now while it is

@@ -14,6 +14,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog";
+import WrongLogin from "@/components/WrongLogin";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -33,6 +34,7 @@ import {
     login,
     probeServer,
     switchServer,
+    InvalidCredentialsError,
 } from "../lib/auth";
 import { showAdminCreatedToast } from "../lib/bootstrapToast";
 
@@ -64,6 +66,7 @@ export default function AddServerDialog({ open, onOpenChange, onAdded }: Props) 
     // Login
     const [username, setUsername] = useState("");
     const [password, setPassword] = useState("");
+    const [wrongLogin, setWrongLogin] = useState(false);
 
     // Bootstrap
     const [secret, setSecret] = useState("");
@@ -78,6 +81,7 @@ export default function AddServerDialog({ open, onOpenChange, onAdded }: Props) 
         setProbeError(null);
         setUsername("");
         setPassword("");
+        setWrongLogin(false);
         setSecret("");
         setBootstrapPassword("");
         setBootstrapUsername("admin");
@@ -112,12 +116,14 @@ export default function AddServerDialog({ open, onOpenChange, onAdded }: Props) 
 
     async function doLogin() {
         setBusy(true);
+        setWrongLogin(false);
         const profile = addServer({ name: displayName, url });
         try {
             await login(profile, username, password);
             await finish(profile);
         } catch (err) {
-            toast.error(`login: ${humanizeError(err)}`);
+            if (err instanceof InvalidCredentialsError) setWrongLogin(true);
+            else toast.error(`login: ${humanizeError(err)}`);
             forgetAndRemoveServer(profile.id);
         } finally {
             setBusy(false);
@@ -224,7 +230,9 @@ export default function AddServerDialog({ open, onOpenChange, onAdded }: Props) 
                                 type="password"
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
+                                aria-invalid={wrongLogin}
                             />
+                            <WrongLogin show={wrongLogin} />
                         </Field>
                     </div>
                 )}

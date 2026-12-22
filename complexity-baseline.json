@@ -530,13 +530,6 @@
     {
       "lang": "ts",
       "metric": "cyclomatic",
-      "file": "desktop/frontend/src/pages/ProjectOverview.tsx",
-      "func": "ProjectOverview",
-      "score": 26
-    },
-    {
-      "lang": "ts",
-      "metric": "cyclomatic",
       "file": "desktop/frontend/src/pages/RecordingsPage.tsx",
       "func": "RecordingsPage",
       "score": 22
@@ -561,13 +554,6 @@
       "file": "desktop/frontend/src/pages/fleet/AgentUpgradeBanner.tsx",
       "func": "AgentUpgradeBanner",
       "score": 22
-    },
-    {
-      "lang": "ts",
-      "metric": "cyclomatic",
-      "file": "desktop/frontend/src/pages/fleet/SessionsPanel.tsx",
-      "func": "SessionsPanel",
-      "score": 19
     },
     {
       "lang": "ts",

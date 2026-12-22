@@ -16,7 +16,7 @@ import (
 type Counts struct {
 	// Hosts is the total host row count across every project.
 	Hosts int
-	// LiveHosts is the count of hosts whose last_seen_at falls
+	// LiveHosts is the count of approved hosts whose last_seen_at falls
 	// within `onlineWindow` of now (UTC).
 	LiveHosts int
 	// Sessions is the historical session row count — live + closed.
@@ -37,12 +37,12 @@ func (db *DB) Counts(ctx context.Context, onlineWindow time.Duration) (Counts, e
 	rows, err := db.QueryContext(ctx, `
 		SELECT 'hosts',         COUNT(*) FROM hosts
 		UNION ALL
-		SELECT 'live_hosts',    COUNT(*) FROM hosts WHERE last_seen_at > ?
+		SELECT 'live_hosts',    COUNT(*) FROM hosts WHERE approval_status = ? AND last_seen_at > ?
 		UNION ALL
 		SELECT 'sessions',      COUNT(*) FROM sessions
 		UNION ALL
 		SELECT 'live_sessions', COUNT(*) FROM sessions WHERE disconnected_at IS NULL
-	`, cutoff)
+	`, string(HostApprovalApproved), cutoff)
 	if err != nil {
 		return Counts{}, err
 	}

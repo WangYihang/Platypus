@@ -92,7 +92,7 @@ func (s *Service) getInventoryStatus(ctx context.Context, c *Call, _ *InventoryS
 	now := time.Now().UTC()
 	interval := settings.New(s.db, nil).InventoryScheduleInterval()
 	out := &InventoryStatusResult{
-		HostID: c.Host.ID, Online: HostOnline(c.Host.LastSeenAt, now),
+		HostID: c.Host.ID, Online: HostOnline(c.Host, now),
 		ScheduleIntervalSeconds: int64(interval.Seconds()), PolicyMode: policyMode(pol),
 		Kinds: make([]InventoryKindStatus, 0, len(inventory.Kinds)),
 	}

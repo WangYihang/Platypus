@@ -251,6 +251,27 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   screen each setting is stacked in one column. The plugin publishers
   page had the same fault. (#525)
 
+- (ui) Several screens showed partial or wrong data as if it were
+  complete. (#526)
+  - Overview's session figures and charts are counted by the server:
+    new `GET /api/v1/projects/:pid/sessions/stats` (`hosts:read`) with
+    sessions per hour for the last 24 hours, the total, the top hosts
+    and the number live now. They used to stop at the newest 200.
+  - The session list loads further pages and searches on the server:
+    `GET /api/v1/projects/:pid/sessions` takes `q` (session id, user,
+    addresses, alias, and the host's hostname and alias).
+  - Searching a host's processes asks the agent for everything it
+    returns (500) instead of the shown rows, and says so when the host
+    runs more.
+  - Events no longer shows facet counts taken from the loaded rows; the
+    Actor and Outcome filters already ask the server.
+  - A host waiting for approval is marked "Pending approval", listed
+    first and shown on Overview. It is no longer online: `online` in the
+    host APIs, `list_hosts` filters, the online count of the server
+    status and the host-online notice now need an approved host.
+  - A wrong password says "Wrong username or password" next to the
+    field instead of "Session expired".
+
 - (inventory) One process whose command line alone did not fit a
   collection page (over ~400 KB) no longer stops environment
   collection: `sys-env-linux` returned an empty page at the same pid, so

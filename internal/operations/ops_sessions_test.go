@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -20,7 +21,7 @@ import (
 // addressed the way the REST routes address them, in project A.
 
 var sessionOps = []string{
-	"list_sessions", "list_host_sessions", "dispatch", "open_terminal",
+	"list_sessions", "session_stats", "list_host_sessions", "dispatch", "open_terminal",
 	"list_recordings", "get_recording", "open_recording_cast", "recording_download_url",
 	"update_recording", "delete_recording",
 }
@@ -81,6 +82,8 @@ func (f *sessionFixture) call(name string, c *Caller, h *storage.Host) error {
 	switch name {
 	case "list_sessions":
 		_, err = f.svc.ListSessions.Do(ctx, c, &ListSessionsRequest{Project: "A"})
+	case "session_stats":
+		_, err = f.svc.SessionStats.Do(ctx, c, &SessionStatsRequest{Project: "A"})
 	case "list_host_sessions":
 		_, err = f.svc.ListHostSessions.Do(ctx, c, &ListHostSessionsRequest{HostTarget: HostTarget{Project: "A", HostID: h.ID}})
 	case "dispatch":
@@ -113,7 +116,7 @@ func presignOff(op string, err error) bool {
 }
 
 func TestSessionOperationsAuthorizationMatrix(t *testing.T) {
-	reads := []string{"list_sessions", "list_host_sessions", "list_recordings", "get_recording", "open_recording_cast", "recording_download_url"}
+	reads := []string{"list_sessions", "session_stats", "list_host_sessions", "list_recordings", "get_recording", "open_recording_cast", "recording_download_url"}
 	operator := append(slices.Clone(reads), "dispatch", "open_terminal", "update_recording", "delete_recording")
 	want := map[string][]string{
 		"viewer":       reads,
@@ -305,5 +308,63 @@ func TestTerminalActivityRows(t *testing.T) {
 		if got[k] != 1 {
 			t.Errorf("%s rows = %d (all: %v)", k, got[k], got)
 		}
+	}
+}
+
+// The statistics count every session, not a page of them; live follows
+// the rule of a live list: the agent is registered now (#526).
+func TestSessionStatsAndSearch(t *testing.T) {
+	f := newSessionFixture(t)
+	ctx := context.Background()
+	viewer := f.callers["viewer"]
+	now := time.Now().UTC()
+	const extra = storage.MaxPageLimit + 5
+	for i := range extra {
+		id := fmt.Sprintf("many-%d", i)
+		if err := f.db.Sessions().Insert(ctx, &storage.Session{
+			ID: id, ProjectID: "A", HostID: f.hostA.ID, RemoteAddr: "203.0.113.7:1", ConnectedAt: now,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if i > 0 {
+			if err := f.db.Sessions().MarkDisconnected(ctx, id); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	// Open since before the window: live, but not opened in it.
+	if err := f.db.Sessions().Insert(ctx, &storage.Session{
+		ID: "old", ProjectID: "A", HostID: f.dbA.ID, ConnectedAt: now.Add(-72 * time.Hour),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// Open in the database, but its agent is not registered.
+	gone, err := f.db.Hosts().Upsert(ctx, &storage.HostIdentity{
+		ProjectID: "A", MachineID: "m-gone", Fingerprint: "fp-gone", Hostname: "gone", AgentID: "ag-gone", SeenAt: now,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.db.Sessions().Insert(ctx, &storage.Session{
+		ID: "stale", ProjectID: "A", HostID: gone.ID, ConnectedAt: now,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	st, err := f.svc.SessionStats.Do(ctx, viewer, &SessionStatsRequest{Project: "A"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// extra, the fixture's own and the stale one.
+	if st.Total != extra+2 || st.Live != 3 || len(st.Hourly) != SessionStatsHours {
+		t.Fatalf("total %d live %d hours %d", st.Total, st.Live, len(st.Hourly))
+	}
+	if len(st.TopHosts) != 3 || st.TopHosts[0].HostID != f.hostA.ID || st.TopHosts[0].Count != extra || st.TopHosts[0].Hostname != "web" {
+		t.Fatalf("top hosts: %+v", st.TopHosts)
+	}
+
+	// A search reaches rows past the first page.
+	res, err := f.svc.ListSessions.Do(ctx, viewer, &ListSessionsRequest{Project: "A", Query: " OLD "})
+	if err != nil || len(res.Sessions) != 1 || res.Sessions[0].ID != "old" {
+		t.Fatalf("search by id: %+v %v", res, err)
 	}
 }

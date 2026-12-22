@@ -168,6 +168,37 @@ func TestSessionsV2_ListForProject_FiltersLiveAndSince(t *testing.T) {
 		t.Fatalf("since filter: %+v", recent.Sessions)
 	}
 
+	// q searches the server's rows.
+	w = probeReqWithPath(r, "GET", "/api/v1/projects/"+proj.ID+"/sessions?q=OLD-", tok, nil)
+	var found struct {
+		Sessions []sessionResponse `json:"sessions"`
+	}
+	_ = json.NewDecoder(w.Body).Decode(&found)
+	if len(found.Sessions) != 1 || found.Sessions[0].ID != "old-closed" {
+		t.Fatalf("q filter: %+v", found.Sessions)
+	}
+
+	// The statistics count both windows the dashboard shows.
+	w = probeReqWithPath(r, "GET", "/api/v1/projects/"+proj.ID+"/sessions/stats", tok, nil)
+	var stats struct {
+		Total  int `json:"total"`
+		Live   int `json:"live"`
+		Hourly []struct {
+			Start time.Time `json:"start"`
+			Count int       `json:"count"`
+		} `json:"hourly"`
+		TopHosts []struct {
+			HostID string `json:"host_id"`
+			Count  int    `json:"count"`
+		} `json:"top_hosts"`
+	}
+	if err := json.NewDecoder(w.Body).Decode(&stats); err != nil || w.Code != http.StatusOK {
+		t.Fatalf("stats status=%d err=%v", w.Code, err)
+	}
+	if stats.Total != 1 || stats.Live != 1 || len(stats.Hourly) != 24 || len(stats.TopHosts) != 1 || stats.TopHosts[0].HostID != host.ID {
+		t.Fatalf("stats: %+v", stats)
+	}
+
 	// Bogus live value → 400.
 	w = probeReqWithPath(r, "GET", "/api/v1/projects/"+proj.ID+"/sessions?live=maybe", tok, nil)
 	if w.Code != http.StatusBadRequest {

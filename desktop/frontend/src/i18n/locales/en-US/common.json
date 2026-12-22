@@ -20,6 +20,7 @@
     "errors": {
         "required": "Required",
         "minChars": "Min {{count}} chars",
-        "invalidUrl": "Must be a valid URL"
+        "invalidUrl": "Must be a valid URL",
+        "wrongCredentials": "Wrong username or password"
     }
 }

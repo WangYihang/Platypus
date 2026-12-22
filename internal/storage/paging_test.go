@@ -165,13 +165,18 @@ func TestPaging_HostFilters(t *testing.T) {
 	db, admin, proj := pagingProject(t)
 	ctx := context.Background()
 	now := time.Now().UTC()
-	for i, name := range []string{"web-1", "web-2", "db-1", "Web-3"} {
+	for i, name := range []string{"web-1", "web-2", "db-1", "Web-3", "pending"} {
 		seen := now
 		if i%2 == 1 {
 			seen = now.Add(-time.Hour)
 		}
+		approval := storage.HostApprovalApproved
+		if name == "pending" {
+			approval = storage.HostApprovalPending
+		}
 		h, err := db.Hosts().Upsert(ctx, &storage.HostIdentity{
 			ProjectID: proj.ID, MachineID: name, Fingerprint: "fp-" + name, Hostname: name, SeenAt: seen,
+			InitialApproval: approval,
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -208,7 +213,7 @@ func TestPaging_HostFilters(t *testing.T) {
 		{"query is case-insensitive", storage.HostListOpts{Query: "WEB"}, []string{"Web-3", "web-1", "web-2"}},
 		{"query escapes LIKE", storage.HostListOpts{Query: "web_"}, nil},
 		{"online", storage.HostListOpts{Online: &on, OnlineAfter: after}, []string{"db-1", "web-1"}},
-		{"offline", storage.HostListOpts{Online: &off, OnlineAfter: after}, []string{"Web-3", "web-2"}},
+		{"offline", storage.HostListOpts{Online: &off, OnlineAfter: after}, []string{"Web-3", "pending", "web-2"}},
 		{"tag", storage.HostListOpts{Tags: []storage.TagFilter{{Key: "env", Value: "prod"}}}, []string{"db-1"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

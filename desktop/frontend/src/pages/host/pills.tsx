@@ -30,7 +30,7 @@ export function ApprovalStatusPill({
     if (status === "rejected") {
         return <StatusPill tone="danger">rejected</StatusPill>;
     }
-    return <StatusPill tone="warning">pending approval</StatusPill>;
+    return <StatusPill tone="warning">Pending approval</StatusPill>;
 }
 
 // BuildVersionValue renders the host's running agent build_version

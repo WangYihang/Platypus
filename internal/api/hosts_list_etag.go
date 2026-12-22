@@ -29,10 +29,6 @@ var hostListBootNonce = func() string {
 	return hex.EncodeToString(b)
 }()
 
-func hostOnline(lastSeen, now time.Time) bool {
-	return operations.HostOnline(lastSeen, now)
-}
-
 // hostListETag fingerprints everything GET /projects/:pid/hosts shows:
 // the project's host-list revision (any host row change and any latest
 // scan change) and which of its hosts are online now. A heartbeat that
@@ -40,7 +36,7 @@ func hostOnline(lastSeen, now time.Time) bool {
 func hostListETag(rev int64, seen []storage.HostSeen, now time.Time) string {
 	online := make([]string, 0, len(seen))
 	for _, s := range seen {
-		if hostOnline(s.LastSeenAt, now) {
+		if operations.SeenRecently(s.LastSeenAt, now) {
 			online = append(online, s.ID)
 		}
 	}
@@ -209,7 +205,7 @@ func hostListState(
 		cur[pid] = hostListETag(revs[pid], seen, now)
 		online := make(map[string]bool)
 		for _, h := range seen {
-			if hostOnline(h.LastSeenAt, now) {
+			if operations.SeenRecently(h.LastSeenAt, now) {
 				online[h.ID] = true
 			}
 		}

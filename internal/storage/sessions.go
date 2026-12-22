@@ -87,6 +87,10 @@ type SessionListOpts struct {
 	// or after the given timestamp. Used by the dashboard for "last 24h"
 	// time-series.
 	Since *time.Time
+	// Query keeps the sessions with this case-insensitive substring in
+	// their id, user, addresses or alias, or in their host's hostname or
+	// alias.
+	Query string
 	// Limit caps the page size; <= 0 means DefaultSessionListLimit.
 	// Capped at MaxSessionListLimit.
 	Limit int
@@ -96,7 +100,7 @@ type SessionListOpts struct {
 }
 
 // ListForProject returns a page of the project's sessions, newest
-// first, with optional live + since filters, plus an opaque keyset
+// first, with optional live, since and search filters, plus an opaque keyset
 // cursor for the next page ("" when exhausted). Powers the SessionsPage
 // list view and the dashboard time-series chart.
 func (r *SessionRepo) ListForProject(ctx context.Context, projectID string, opts SessionListOpts) ([]*Session, string, error) {
@@ -113,8 +117,24 @@ func (r *SessionRepo) ListForProject(ctx context.Context, projectID string, opts
 		where = append(where, "connected_at >= ?")
 		args = append(args, opts.Since.UTC())
 	}
+	if opts.Query != "" {
+		pat := "%" + escapeLike(strings.ToLower(opts.Query)) + "%"
+		where = append(where, sessionSearch)
+		for range strings.Count(sessionSearch, "?") {
+			args = append(args, pat)
+		}
+	}
 	return r.listPaged(ctx, where, args, opts)
 }
+
+// sessionSearch is the predicate of SessionListOpts.Query.
+const sessionSearch = `(LOWER(id) LIKE ? ESCAPE '!'
+	OR LOWER(COALESCE("user", '')) LIKE ? ESCAPE '!'
+	OR LOWER(COALESCE(remote_addr, '')) LIKE ? ESCAPE '!'
+	OR LOWER(ingress_addr) LIKE ? ESCAPE '!'
+	OR LOWER(COALESCE(alias, '')) LIKE ? ESCAPE '!'
+	OR host_id IN (SELECT id FROM hosts WHERE LOWER(COALESCE(hostname, '')) LIKE ? ESCAPE '!'
+		OR LOWER(COALESCE(primary_alias, '')) LIKE ? ESCAPE '!'))`
 
 // listPaged runs a keyset-paginated session query. where/args are the
 // base predicates; it appends the cursor predicate, orders by

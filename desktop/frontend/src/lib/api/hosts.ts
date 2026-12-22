@@ -12,8 +12,8 @@ export interface Host {
     os?: string;
     first_seen_at: string;
     last_seen_at: string;
-    // Server-computed presence (seen within the online window when the
-    // list was made). Prefer it via hostOnline(): a 304 from the list
+    // Server-computed presence (approved and seen within the online
+    // window when the list was made). Prefer it via hostOnline(): a 304 from the list
     // keeps last_seen_at as it was while the host stays online.
     online?: boolean;
 
@@ -690,21 +690,42 @@ export async function listHostSessions(pid: string, hid: string): Promise<Sessio
 export interface SessionListOpts {
     live?: boolean;
     since?: Date;
+    /** Matches the session's id, user and addresses and its host's names. */
+    q?: string;
     limit?: number;
+    cursor?: string;
 }
 
+/** One page of the project's sessions, newest first. */
 export async function listProjectSessions(
     pid: string,
     opts: SessionListOpts = {},
-): Promise<SessionRow[]> {
+): Promise<Page<SessionRow>> {
     const params = new URLSearchParams();
     if (opts.live !== undefined) params.set("live", String(opts.live));
     if (opts.since) params.set("since", opts.since.toISOString());
-    if (opts.limit && opts.limit > 0) params.set("limit", String(opts.limit));
+    if (opts.q) params.set("q", opts.q);
     const qs = params.toString();
     const path = `/api/v1/projects/${pid}/sessions${qs ? "?" + qs : ""}`;
-    const j = await authJSON<{ sessions: SessionRow[] }>(path);
-    return j.sessions;
+    const j = await authJSON<{ sessions: SessionRow[]; next_cursor?: string }>(pagePath(path, opts));
+    return { items: j.sessions, next_cursor: j.next_cursor };
+}
+
+/** The project's sessions of the last 24 hours, counted by the server. */
+export interface SessionStats {
+    since: string;
+    /** Sessions opened since `since`. */
+    total: number;
+    /** Sessions connected now, whenever they were opened. */
+    live: number;
+    /** One entry per hour, oldest first. */
+    hourly: { start: string; count: number }[];
+    /** The hosts that opened the most sessions, most first. */
+    top_hosts: { host_id: string; hostname: string; alias: string; count: number }[];
+}
+
+export async function getSessionStats(pid: string): Promise<SessionStats> {
+    return authJSON<SessionStats>(`/api/v1/projects/${pid}/sessions/stats`);
 }
 
 // AgentUpgradeRequest is the body the trigger endpoint accepts. Both

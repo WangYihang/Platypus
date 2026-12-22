@@ -207,6 +207,8 @@ is recorded on a host row. The link gate (`pending` above) is the row's
 approval: a host waits in the approval queue (Fleet, Approvals) until an
 admin approves it, unless the enrollment token auto-approves or approval
 is not required.
+A waiting host is never shown or counted as online:
+its agent has enrolled but may not connect.
 
 The machine id and fingerprint an agent sends are its own claim, and any
 holder of an enrollment token for the project can enroll an agent, so

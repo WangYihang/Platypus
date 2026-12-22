@@ -117,3 +117,16 @@ describe("<HostsPanel> large fleet", () => {
         expect(screen.queryByTestId("load-more")).toBeNull();
     });
 });
+
+describe("<HostsPanel> pending hosts (#526)", () => {
+    it("lists them first, marked, and out of the online count", async () => {
+        const { listHosts } = await import("../../lib/api");
+        vi.mocked(listHosts).mockResolvedValueOnce([hosts[0], { ...hosts[1], approval_status: "pending" }]);
+        renderPanel("/");
+        await waitFor(() => expect(screen.getByText("2 total · 1 online · 1 pending approval")).toBeInTheDocument());
+        const rows = screen.getAllByRole("row").slice(1);
+        expect(rows[0]).toHaveTextContent(/beta.*Pending approval/);
+        expect(rows[1]).toHaveTextContent("alpha");
+        expect(rows[1]).not.toHaveTextContent("Pending approval");
+    });
+});

@@ -42,8 +42,14 @@ function formatMsg(msg: ConsoleMessage): Capture {
     };
 }
 
+// Chromium also logs the 401 a login with a wrong password gets. Only
+// that route: a 401 anywhere else is a lost session.
+function isRefusedLogin(m: Capture): boolean {
+    return /status of 401/.test(m.text) && !!m.location?.endsWith("/api/v1/auth/login");
+}
+
 function isIgnored(m: Capture): boolean {
-    return IGNORE_PATTERNS.some((re) => re.test(m.text));
+    return isRefusedLogin(m) || IGNORE_PATTERNS.some((re) => re.test(m.text));
 }
 
 export const test = base.extend<{ quietConsole: void }>({

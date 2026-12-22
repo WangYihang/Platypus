@@ -24,7 +24,8 @@ import { palette, space } from "@/layout/theme";
 import { Host } from "@/lib/api";
 import { qk } from "@/lib/queryKeys";
 import { useProjectHosts } from "@/lib/queries/hosts";
-import { hostOnline } from "@/lib/time";
+import { ApprovalStatusPill } from "@/pages/host/pills";
+import { hostDot, hostOnline } from "@/lib/time";
 
 import AgentUpgradeBadge from "./AgentUpgradeBadge";
 import { upgradeRowsByHostID, useAgentUpgradeSummary } from "./agentUpgrades";
@@ -166,16 +167,13 @@ export default function HostsPanel() {
                                             <TableCell>
                                                 <div className="flex flex-col gap-1">
                                                     <div className="flex items-center gap-2">
-                                                        <StatusDot
-                                                            status={
-                                                                hostOnline(h)
-                                                                    ? "online"
-                                                                    : "offline"
-                                                            }
-                                                        />
+                                                        <StatusDot status={hostDot(h)} />
                                                         <span className="font-medium text-text-primary">
                                                             {primary}
                                                         </span>
+                                                        {h.approval_status !== "approved" && (
+                                                            <ApprovalStatusPill status={h.approval_status} />
+                                                        )}
                                                         <AgentUpgradeBadge
                                                             row={upgradeByHost.get(h.id)}
                                                             latest={

@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
     absoluteTimestamp,
     fromNowPrecise,
+    hostCounts,
+    hostDot,
     hostLastSeen,
 } from "./time";
 
@@ -70,5 +72,17 @@ describe("hostLastSeen", () => {
         const out = hostLastSeen({ online: false, last_seen_at: ago(2 * D + 3 * H) });
         expect(out.endsWith("ago")).toBe(true);
         expect(out.startsWith("2d")).toBe(true);
+    });
+});
+
+describe("host presence", () => {
+    it("counts a host waiting for approval as neither online nor offline", () => {
+        const hosts = [
+            { approval_status: "approved", online: true },
+            { approval_status: "approved", online: false },
+            { approval_status: "pending", online: true },
+        ];
+        expect(hostCounts(hosts)).toEqual({ online: 1, offline: 1, pending: 1 });
+        expect(hosts.map(hostDot)).toEqual(["online", "offline", "warning"]);
     });
 });

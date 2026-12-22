@@ -20,6 +20,7 @@ import {
     forgetAndRemoveServer,
     login,
     probeServer,
+    InvalidCredentialsError,
 } from "../lib/auth";
 import { showAdminCreatedToast } from "../lib/bootstrapToast";
 
@@ -57,6 +58,7 @@ export default function Onboarding() {
 
     const [username, setUsername] = useState("");
     const [password, setPassword] = useState("");
+    const [wrongLogin, setWrongLogin] = useState(false);
     const [secret, setSecret] = useState("");
     const [bootstrapUsername, setBootstrapUsername] = useState("admin");
     const [bootstrapPassword, setBootstrapPassword] = useState("");
@@ -108,12 +110,14 @@ export default function Onboarding() {
 
     async function doLogin() {
         setBusy(true);
+        setWrongLogin(false);
         const profile = addServer({ name: displayName, url });
         try {
             await login(profile, username, password);
             await finish(profile);
         } catch (err) {
-            toast.error(`login: ${humanizeError(err)}`);
+            if (err instanceof InvalidCredentialsError) setWrongLogin(true);
+            else toast.error(`login: ${humanizeError(err)}`);
             forgetAndRemoveServer(profile.id);
         } finally {
             setBusy(false);
@@ -167,6 +171,7 @@ export default function Onboarding() {
                         busy={busy}
                         onUsername={setUsername}
                         onPassword={setPassword}
+                        wrongLogin={wrongLogin}
                         onBack={() => setStep("probe")}
                         onSubmit={doLogin}
                     />

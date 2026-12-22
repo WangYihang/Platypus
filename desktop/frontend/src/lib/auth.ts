@@ -257,6 +257,15 @@ function findOrCreateProfile(url: string): ServerProfile {
     return addServer({ url: norm });
 }
 
+// InvalidCredentialsError is a login refused for its username or
+// password. Everywhere else a 401 means the session is gone.
+export class InvalidCredentialsError extends Error {
+    constructor() {
+        super("Wrong username or password");
+        this.name = "InvalidCredentialsError";
+    }
+}
+
 export interface LoginOpts {
     profile?: ServerProfile;
 }
@@ -273,7 +282,10 @@ export async function login(
     const resp = await postJSON<LoginResponse>(
         profile.url + "/api/v1/auth/login",
         { username, password },
-    );
+    ).catch((err: unknown) => {
+        if (err instanceof Error && err.message.startsWith("401:")) throw new InvalidCredentialsError();
+        throw err;
+    });
     storeSession(profile, resp);
     setActiveServerId(profile.id);
     return profile;

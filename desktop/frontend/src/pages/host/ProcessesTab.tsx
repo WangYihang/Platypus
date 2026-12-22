@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import Mono from "../../components/Mono";
 import { palette, space } from "../../layout/theme";
@@ -42,6 +42,11 @@ interface Props {
 // host switch.
 const PROCESSES_REFRESH_KEY = "builtin-processes";
 
+// The most processes an agent returns at once. A search asks for all of
+// them, whatever the "top" choice, so it covers the whole host unless
+// it runs more than this; the tab says so when it does.
+export const MAX_PROCESSES = 500;
+
 type SortKey = NonNullable<ListHostProcessesOpts["sort"]>;
 
 // ProcessesTab renders a live, sortable process list from the agent.
@@ -67,14 +72,18 @@ export default function ProcessesTab({
         5000,
     );
 
+    const needle = search.trim().toLowerCase();
+    const fetched = needle ? MAX_PROCESSES : top;
+
     // react-query handles the abort-on-unmount, dedup, and retry
     // wiring we used to spell out by hand. `enabled: active` pauses
     // the query while the Processes tab is dormant. The polling
     // cadence is now operator-tunable (`effectiveMs`); active=false
     // or "Off" both park the timer.
     const query = useQuery({
-        queryKey: [...qk.hostProcesses(projectID, hostID), { top, sort }] as const,
-        queryFn: () => listHostProcesses(projectID, hostID, { top, sort }),
+        queryKey: [...qk.hostProcesses(projectID, hostID), { top: fetched, sort }] as const,
+        queryFn: () => listHostProcesses(projectID, hostID, { top: fetched, sort }),
+        placeholderData: keepPreviousData,
         enabled: active,
         refetchInterval:
             active && effectiveMs > 0 ? effectiveMs : false,
@@ -88,7 +97,6 @@ export default function ProcessesTab({
     // memoisation entirely and re-runs the effects on every render.
     const procs = useMemo(() => data?.processes ?? [], [data?.processes]);
     const filtered = useMemo(() => {
-        const needle = search.trim().toLowerCase();
         if (!needle) return procs;
         return procs.filter((p) => {
             return (
@@ -98,7 +106,7 @@ export default function ProcessesTab({
                 String(p.pid).includes(needle)
             );
         });
-    }, [procs, search]);
+    }, [procs, needle]);
 
     const headerLabel = (key: SortKey, label: string) => {
         const isActive = sort === key;
@@ -163,6 +171,8 @@ export default function ProcessesTab({
                     top
                     <select
                         value={top}
+                        disabled={!!needle}
+                        title={needle ? "A search covers every process the agent returns" : undefined}
                         onChange={(e) => setTop(Number(e.target.value))}
                         style={{
                             padding: `${space[1]}px ${space[2]}px`,
@@ -203,6 +213,10 @@ export default function ProcessesTab({
                 </div>
             )}
 
+            {needle && data && !query.isPlaceholderData && (
+                <SearchCoverage searched={procs.length} total={data.total_count ?? 0} sort={sort} />
+            )}
+
             <Table>
                 <TableHeader>
                     <TableRow>
@@ -222,6 +236,18 @@ export default function ProcessesTab({
                     ))}
                 </TableBody>
             </Table>
+        </div>
+    );
+}
+
+// SearchCoverage says which processes a search did not see. Nothing
+// when it saw them all.
+function SearchCoverage({ searched, total, sort }: { searched: number; total: number; sort: SortKey }) {
+    if (searched >= total) return null;
+    return (
+        <div role="status" style={{ fontSize: 12, color: palette.warning }}>
+            {`Searched the first ${searched} of ${total} processes, sorted by ${sort}. ` +
+                `The agent returns at most ${MAX_PROCESSES}, so a process in the other ${total - searched} is not found here.`}
         </div>
     );
 }

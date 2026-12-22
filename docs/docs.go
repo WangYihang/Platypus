@@ -6016,7 +6016,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "online": {
-                    "description": "Online: seen within hostOnlineWindow when the response was made.\nClients use it rather than recomputing from LastSeenAt, which a\n304 from the list endpoint can leave stale while the host stays\nonline.",
+                    "description": "Online: approved and seen within hostOnlineWindow when the\nresponse was made.\nClients use it rather than recomputing from LastSeenAt, which a\n304 from the list endpoint can leave stale while the host stays\nonline.",
                     "type": "boolean"
                 },
                 "os": {

@@ -77,7 +77,8 @@ type hostResponse struct {
 	OS                  string    `json:"os,omitempty"`
 	FirstSeenAt         time.Time `json:"first_seen_at"`
 	LastSeenAt          time.Time `json:"last_seen_at"`
-	// Online: seen within hostOnlineWindow when the response was made.
+	// Online: approved and seen within hostOnlineWindow when the
+	// response was made.
 	// Clients use it rather than recomputing from LastSeenAt, which a
 	// 304 from the list endpoint can leave stale while the host stays
 	// online.
@@ -188,7 +189,7 @@ func toHostResponse(h *storage.Host) hostResponse {
 		OS:                  h.OS,
 		FirstSeenAt:         h.FirstSeenAt,
 		LastSeenAt:          h.LastSeenAt,
-		Online:              hostOnline(h.LastSeenAt, time.Now()),
+		Online:              operations.HostOnline(h, time.Now()),
 		AgentID:             h.AgentID,
 		Arch:                h.Arch,
 		Platform:            h.Platform,
@@ -320,7 +321,7 @@ func (h *HostsHandler) List(c *gin.Context) {
 	out := make([]hostResponse, 0, len(res.Hosts))
 	for _, v := range res.Hosts {
 		row := toHostResponse(v.Row)
-		row.Online = hostOnline(v.Row.LastSeenAt, now)
+		row.Online = v.Online
 		row.Tags = v.Tags
 		if v.Security != nil {
 			counts := v.Security.Counts

@@ -60,6 +60,7 @@ func newFixture(t *testing.T) *fixture {
 		h, err := db.Hosts().Upsert(ctx, &storage.HostIdentity{
 			ProjectID: pid, MachineID: "m-" + agent, Fingerprint: "fp-" + agent,
 			Hostname: name, OS: "linux", SeenAt: time.Now().UTC(), AgentID: agent,
+			InitialApproval: storage.HostApprovalApproved,
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -285,6 +286,17 @@ func TestListHostsFiltersAndPages(t *testing.T) {
 	res, err = f.svc.ListHosts.Do(ctx, admin, &ListHostsRequest{Online: &offline})
 	if err != nil || len(res.Hosts) != 0 {
 		t.Fatalf("offline filter: %+v %v", res, err)
+	}
+	// A host waiting for approval is not online, however recently seen.
+	pending, err := f.db.Hosts().Upsert(ctx, &storage.HostIdentity{
+		ProjectID: "A", MachineID: "m-new", Fingerprint: "fp-new", Hostname: "new", SeenAt: time.Now().UTC(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err = f.svc.ListHosts.Do(ctx, admin, &ListHostsRequest{Online: &offline})
+	if err != nil || len(res.Hosts) != 1 || res.Hosts[0].ID != pending.ID || res.Hosts[0].Online {
+		t.Fatalf("pending host: %+v %v", res, err)
 	}
 	if _, err := f.svc.ListHosts.Do(ctx, admin, &ListHostsRequest{Cursor: "x"}); KindOf(err) != KindInvalidArgument {
 		t.Fatalf("bad cursor: %v", err)

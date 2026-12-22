@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Monitor, Users } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
@@ -21,12 +21,16 @@ import {
     Project,
     SessionRow,
     getServerInfo,
+    getSessionStats,
     listProjectSessions,
 } from "../lib/api";
 import { humanizeError } from "../lib/humanizeError";
 import { qk } from "../lib/queryKeys";
 import { useProjectHosts } from "../lib/queries/hosts";
-import { fromNow, hostOnline } from "../lib/time";
+import { fromNow, hostCounts } from "../lib/time";
+
+// RECENT_SESSIONS is how many sessions the activity feed shows.
+const RECENT_SESSIONS = 10;
 
 interface Props {
     project: Project;
@@ -41,81 +45,26 @@ interface Props {
 // been retired.
 export default function ProjectOverview({ project, onOpenMembers }: Props) {
     const navigate = useNavigate();
-    const queryClient = useQueryClient();
+    const { publicAddr, hosts, stats, recent, loading, error, refresh } = useOverviewData(project.id);
 
-    const serverInfoQuery = useQuery({
-        queryKey: qk.serverInfo(),
-        queryFn: () => getServerInfo(),
-    });
-    const hostsQuery = useProjectHosts(project.id);
-    // 24h sessions feed for the chart + activity list. The cache key
-    // pins `since=24h` symbolically so a refetch always resolves the
-    // same window even though the timestamp moves; an exact-second
-    // key would defeat caching across the page's three readers.
-    const sessions24hQuery = useQuery({
-        queryKey: ["projectSessions", project.id, "since-24h"] as const,
-        queryFn: () => {
-            const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-            return listProjectSessions(project.id, { since, limit: 1000 });
-        },
-    });
+    const linePoints = useMemo<LinePoint[]>(() => (stats?.hourly ?? []).map(hourPoint), [stats]);
 
-    const publicAddr = serverInfoQuery.data?.public_addr || "";
-    const hosts: Host[] | null = hostsQuery.data ?? null;
-    const sessions24h: SessionRow[] | null = sessions24hQuery.data ?? null;
-    const loading =
-        serverInfoQuery.isFetching ||
-        hostsQuery.isFetching ||
-        sessions24hQuery.isFetching;
-    const error =
-        serverInfoQuery.error ?? hostsQuery.error ?? sessions24hQuery.error ?? null;
-
-    function refresh() {
-        void queryClient.invalidateQueries({ queryKey: qk.serverInfo() });
-        void queryClient.invalidateQueries({ queryKey: qk.hosts(project.id) });
-        void queryClient.invalidateQueries({
-            queryKey: ["projectSessions", project.id, "since-24h"],
-        });
-    }
-
-    const onlineCount = hosts?.filter((h) => hostOnline(h)).length ?? 0;
-    const liveSessionsCount = sessions24h?.filter((s) => !s.disconnected_at).length ?? 0;
-
-    const linePoints = useMemo<LinePoint[]>(
-        () => bucketSessionsByHour(sessions24h ?? []),
-        [sessions24h],
+    const barPoints = useMemo<BarPoint[]>(
+        () =>
+            (stats?.top_hosts ?? []).map((h) => ({
+                label: h.alias || h.hostname || h.host_id.slice(0, 8),
+                value: h.count,
+            })),
+        [stats],
     );
 
-    const barPoints = useMemo<BarPoint[]>(() => {
-        if (!sessions24h || !hosts) return [];
-        const counts: Record<string, number> = {};
-        for (const s of sessions24h) {
-            counts[s.host_id] = (counts[s.host_id] || 0) + 1;
-        }
-        const labelOf = (id: string) => {
-            const h = hosts.find((x) => x.id === id);
-            return (
-                h?.primary_alias ||
-                h?.hostname ||
-                h?.machine_id?.slice(0, 8) ||
-                id.slice(0, 8)
-            );
-        };
-        return Object.entries(counts)
-            .map(([id, n]) => ({ label: labelOf(id), value: n }))
-            .sort((a, b) => b.value - a.value)
-            .slice(0, 5);
-    }, [sessions24h, hosts]);
-
     const activity = useMemo<ActivityItem[]>(() => {
-        if (!sessions24h || !hosts) return [];
+        if (!recent || !hosts) return [];
         const hostLabel = (id: string) => {
             const h = hosts.find((x) => x.id === id);
             return h?.primary_alias || h?.hostname || h?.machine_id?.slice(0, 8) || id.slice(0, 8);
         };
-        return sessions24h
-            .slice(0, 10)
-            .map((s) => ({
+        return recent.map((s) => ({
                 id: s.id,
                 when: fromNow(s.connected_at),
                 status: s.disconnected_at
@@ -127,7 +76,7 @@ export default function ProjectOverview({ project, onOpenMembers }: Props) {
                 onClick: () =>
                     navigate(`/projects/${project.slug}/hosts/${s.host_id}/files`),
             }));
-    }, [sessions24h, hosts, navigate, project.slug]);
+    }, [recent, hosts, navigate, project.slug]);
 
     return (
         <PageShell
@@ -168,32 +117,11 @@ export default function ProjectOverview({ project, onOpenMembers }: Props) {
                     </div>
                 )}
 
-                {hosts === null || sessions24h === null ? (
+                {hosts === null || stats === null || recent === null ? (
                     <ProjectOverviewSkeleton />
                 ) : (
                 <>
-                <AutoGrid minSize={220} gap={3} style={{ marginBottom: space[6] }}>
-                    <MetricCard label="Hosts" value={hosts?.length ?? "—"} />
-                    <MetricCard
-                        label="Online now"
-                        value={onlineCount}
-                        accent={onlineCount > 0 ? "success" : "default"}
-                        hint={
-                            hosts && hosts.length > 0
-                                ? `${onlineCount} of ${hosts.length} hosts reachable`
-                                : undefined
-                        }
-                    />
-                    {/* Ingress is an address, not a stat — surfaced in
-                        the dedicated "Ingress" Card below the chart row
-                        instead of a KPI tile. Mixing host:port into the
-                        same big-number slot wrecked the grid rhythm. */}
-                    <MetricCard
-                        label="Live sessions"
-                        value={liveSessionsCount}
-                        accent={liveSessionsCount > 0 ? "success" : "default"}
-                    />
-                </AutoGrid>
+                <OverviewTiles slug={project.slug} hosts={hosts} live={stats.live} />
 
                 <div
                     style={{
@@ -272,6 +200,98 @@ export default function ProjectOverview({ project, onOpenMembers }: Props) {
                 </>
                 )}
         </PageShell>
+    );
+}
+
+// useOverviewData reads what the dashboard shows. hosts, stats and
+// recent are null until their first answer.
+function useOverviewData(projectID: string) {
+    const queryClient = useQueryClient();
+
+    const serverInfoQuery = useQuery({
+        queryKey: qk.serverInfo(),
+        queryFn: () => getServerInfo(),
+    });
+    const hostsQuery = useProjectHosts(projectID);
+    // The figures and charts are counted by the server (#526); the
+    // activity feed only needs the newest few sessions. Both refresh
+    // with qk.projectSessions.
+    const statsQuery = useQuery({
+        queryKey: qk.sessionStats(projectID),
+        queryFn: () => getSessionStats(projectID),
+    });
+    const recentQuery = useQuery({
+        queryKey: [...qk.projectSessions(projectID), "recent"] as const,
+        queryFn: () => {
+            const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+            return listProjectSessions(projectID, { since, limit: RECENT_SESSIONS });
+        },
+    });
+
+    const publicAddr = serverInfoQuery.data?.public_addr || "";
+    const hosts: Host[] | null = hostsQuery.data ?? null;
+    const stats = statsQuery.data ?? null;
+    const recent: SessionRow[] | null = recentQuery.data?.items ?? null;
+    const loading =
+        serverInfoQuery.isFetching ||
+        hostsQuery.isFetching ||
+        statsQuery.isFetching ||
+        recentQuery.isFetching;
+    const error =
+        serverInfoQuery.error ?? hostsQuery.error ?? statsQuery.error ?? recentQuery.error ?? null;
+
+    function refresh() {
+        void queryClient.invalidateQueries({ queryKey: qk.serverInfo() });
+        void queryClient.invalidateQueries({ queryKey: qk.hosts(projectID) });
+        void queryClient.invalidateQueries({ queryKey: qk.projectSessions(projectID) });
+    }
+
+    return { publicAddr, hosts, stats, recent, loading, error, refresh };
+}
+
+// OverviewTiles is the row of headline figures. Hosts waiting for
+// approval get a tile of their own, and only while there are any.
+function OverviewTiles({ slug, hosts, live }: { slug: string; hosts: Host[]; live: number }) {
+    const { online, pending } = hostCounts(hosts);
+    const approved = hosts.length - pending;
+    return (
+        <AutoGrid minSize={220} gap={3} style={{ marginBottom: space[6] }}>
+            <MetricCard label="Hosts" value={hosts.length} />
+            <MetricCard
+                label="Online now"
+                value={online}
+                accent={online > 0 ? "success" : "default"}
+                hint={
+                    approved > 0
+                        ? `${online} of ${approved} hosts reachable`
+                        : undefined
+                }
+            />
+            {/* Ingress is an address, not a stat — surfaced in
+                the dedicated "Ingress" Card below the chart row
+                instead of a KPI tile. Mixing host:port into the
+                same big-number slot wrecked the grid rhythm. */}
+            <MetricCard
+                label="Live sessions"
+                value={live}
+                accent={live > 0 ? "success" : "default"}
+            />
+            {pending > 0 && (
+                <MetricCard
+                    label="Pending approval"
+                    value={pending}
+                    accent="warning"
+                    hint={
+                        <Link
+                            to={`/projects/${slug}/enrollment/approvals`}
+                            className="underline underline-offset-2"
+                        >
+                            Review waiting hosts
+                        </Link>
+                    }
+                />
+            )}
+        </AutoGrid>
     );
 }
 
@@ -386,22 +406,9 @@ function QuickAction({
     );
 }
 
-// bucketSessionsByHour groups sessions into 24 one-hour buckets, ending
-// at "now". Each bucket counts new sessions whose connected_at falls in
-// that hour. Drives the time-series line chart on Overview.
-function bucketSessionsByHour(sessions: SessionRow[]): LinePoint[] {
-    const buckets: LinePoint[] = [];
-    const now = new Date();
-    now.setMinutes(0, 0, 0);
-    for (let i = 23; i >= 0; i--) {
-        const hour = new Date(now.getTime() - i * 60 * 60 * 1000);
-        const label = `${String(hour.getHours()).padStart(2, "0")}:00`;
-        buckets.push({ label, value: 0, ts: hour.getTime() });
-    }
-    for (const s of sessions) {
-        const t = new Date(s.connected_at).getTime();
-        const idx = Math.floor((t - buckets[0].ts!) / (60 * 60 * 1000));
-        if (idx >= 0 && idx < buckets.length) buckets[idx].value += 1;
-    }
-    return buckets;
+// hourPoint labels an hourly count with the local time it starts at.
+function hourPoint({ start, count }: { start: string; count: number }): LinePoint {
+    const at = new Date(start);
+    const label = at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    return { label, value: count, ts: at.getTime() };
 }

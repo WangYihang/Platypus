@@ -5,7 +5,6 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import EmptyState from "../components/EmptyState";
-import FacetSidebar from "../components/FacetSidebar";
 import RefreshButton from "../components/RefreshButton";
 import Toolbar from "../components/Toolbar";
 import { useCurrentProject } from "../layout/ProjectShell";
@@ -165,46 +164,6 @@ export default function ActivitiesPage() {
         if (error) toast.error(`load activities: ${humanizeError(error)}`);
     }, [error]);
 
-    // Facet sidebar — counts derived from currently-loaded items.
-    const userFacetOptions = useMemo(() => {
-        const counts = new Map<string, number>();
-        for (const it of items ?? []) {
-            const u = it.actor_user || "";
-            if (!u) continue;
-            counts.set(u, (counts.get(u) ?? 0) + 1);
-        }
-        return Array.from(counts.entries())
-            .sort((a, b) => b[1] - a[1])
-            .slice(0, 8)
-            .map(([u, c]) => ({
-                value: u,
-                count: c,
-                selected: actor.trim() === u,
-            }));
-    }, [items, actor]);
-    const outcomeFacetOptions = useMemo(() => {
-        const counts: Record<string, number> = {};
-        for (const it of items ?? []) {
-            counts[it.outcome] = (counts[it.outcome] ?? 0) + 1;
-        }
-        return (["success", "denied", "error"] as const)
-            .filter((v) => (counts[v] ?? 0) > 0)
-            .map((v) => ({
-                value: v,
-                count: counts[v] ?? 0,
-                selected: outcome === v,
-            }));
-    }, [items, outcome]);
-    const onFacetToggle = useCallback((key: string, value: string) => {
-        if (key === "user") {
-            setActor((prev) => (prev.trim() === value ? "" : value));
-        } else if (key === "outcome") {
-            setOutcome((prev) =>
-                prev === value ? "" : (value as ActivityOutcome),
-            );
-        }
-    }, []);
-
     const handleExport = useCallback(
         async (format: "jsonl" | "csv") => {
             try {
@@ -233,13 +192,6 @@ export default function ActivitiesPage() {
 
     return (
         <div style={{ display: "flex", flex: 1, minHeight: 0 }}>
-            <FacetSidebar
-                facets={[
-                    { key: "user", title: "User", options: userFacetOptions },
-                    { key: "outcome", title: "Outcome", options: outcomeFacetOptions },
-                ]}
-                onToggle={onFacetToggle}
-            />
             <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
                 <div
                     data-testid="activities-quick-filters"
@@ -275,7 +227,9 @@ export default function ActivitiesPage() {
                 </div>
                 <Toolbar
                     left={
-                        <>
+                        // Wraps, so the actor and search boxes keep a usable
+                        // width: they are the only way to filter by them.
+                        <div className="flex flex-wrap items-center gap-2">
                             <ToggleGroup
                                 type="single"
                                 value={sources[0] ?? "all"}
@@ -343,10 +297,10 @@ export default function ActivitiesPage() {
                                 placeholder="Actor (username)"
                                 value={actor}
                                 onChange={(e) => setActor(e.target.value)}
-                                className="h-8 max-w-[200px]"
+                                className="h-8 w-[180px]"
                             />
 
-                            <div className="relative max-w-[280px] w-full">
+                            <div className="relative w-[260px]">
                                 <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-text-muted pointer-events-none" />
                                 <Input
                                     placeholder={t("search.placeholder")}
@@ -355,7 +309,7 @@ export default function ActivitiesPage() {
                                     className="h-8 pl-8"
                                 />
                             </div>
-                        </>
+                        </div>
                     }
                     right={
                         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>

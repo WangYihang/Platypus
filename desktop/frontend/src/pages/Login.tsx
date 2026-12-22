@@ -11,7 +11,7 @@ import { useNavigate } from "react-router-dom";
 import Card from "../components/Card";
 import Mono from "../components/Mono";
 import WizardCard from "../components/WizardCard";
-import { bootstrap, login } from "../lib/auth";
+import { bootstrap, InvalidCredentialsError, login } from "../lib/auth";
 import { initialBootstrapSecret } from "../lib/bootstrapLink";
 import { showAdminCreatedToast } from "../lib/bootstrapToast";
 import { defaultServerURL, getServer, listServers } from "../lib/servers";
@@ -91,6 +91,10 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
             await login(pinnedProfile ?? v.url, v.username, v.password);
             onLoggedIn();
         } catch (err) {
+            if (err instanceof InvalidCredentialsError) {
+                loginForm.setError("password", { message: tc("errors.wrongCredentials") });
+                return;
+            }
             toast.error(`login: ${humanizeError(err)}`);
         } finally {
             setBusy(false);

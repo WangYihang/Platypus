@@ -1564,7 +1564,8 @@ definitions:
         type: integer
       online:
         description: |-
-          Online: seen within hostOnlineWindow when the response was made.
+          Online: approved and seen within hostOnlineWindow when the
+          response was made.
           Clients use it rather than recomputing from LastSeenAt, which a
           304 from the list endpoint can leave stale while the host stays
           online.

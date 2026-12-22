@@ -10,7 +10,7 @@ import { palette, space } from "@/layout/theme";
 import { Host } from "@/lib/api";
 import { useProjectHostList } from "@/lib/queries/hosts";
 import { useShowMore } from "@/lib/queries/showMore";
-import { hostOnline } from "@/lib/time";
+import { hostDot, hostOnline, hostPending } from "@/lib/time";
 import { usePreference } from "@/lib/preferences";
 
 import { Input } from "@/components/ui/input";
@@ -239,7 +239,6 @@ function RailRow({
         host.hostname ||
         host.machine_id?.slice(0, 8) ||
         "unknown";
-    const status = hostOnline(host) ? "online" : "offline";
 
     return (
         <button
@@ -263,7 +262,7 @@ function RailRow({
                 textAlign: "left",
             }}
         >
-            <StatusDot status={status} />
+            <StatusDot status={hostDot(host)} />
             <span
                 style={{
                     flex: 1,
@@ -293,7 +292,11 @@ function RailRow({
                         textOverflow: "ellipsis",
                     }}
                 >
-                    <RelativeTime value={host.last_seen_at} online={hostOnline(host)} />
+                    {hostPending(host) ? (
+                        "Pending approval"
+                    ) : (
+                        <RelativeTime value={host.last_seen_at} online={hostOnline(host)} />
+                    )}
                 </span>
             </span>
         </button>

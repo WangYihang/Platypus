@@ -142,7 +142,8 @@ func TestHostListRevs_BumpsOnChangesNotHeartbeats(t *testing.T) {
 	step("archive", true, func() error { return hosts.Archive(ctx, hostID, "u1", "", time.Now().UTC()) })
 	step("restore", true, func() error { return hosts.Restore(ctx, hostID) })
 	step("other project's host", false, func() error {
-		_, err := hosts.Upsert(ctx, &HostIdentity{ProjectID: "p2", MachineID: "m2", Fingerprint: "fp2", SeenAt: time.Now().UTC()})
+		_, err := hosts.Upsert(ctx, &HostIdentity{ProjectID: "p2", MachineID: "m2", Fingerprint: "fp2", SeenAt: time.Now().UTC(),
+			InitialApproval: HostApprovalApproved})
 		return err
 	})
 	step("delete", true, func() error {

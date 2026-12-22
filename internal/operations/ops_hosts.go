@@ -14,9 +14,16 @@ import (
 // count as online.
 const HostOnlineWindow = 60 * time.Second
 
-// HostOnline reports whether a host last seen at lastSeen is online
-// at now.
-func HostOnline(lastSeen, now time.Time) bool {
+// HostOnline reports whether h is online at now. A host waiting for
+// approval, or rejected, is not: its agent has been heard from but may
+// not connect.
+func HostOnline(h *storage.Host, now time.Time) bool {
+	return h.ApprovalStatus == storage.HostApprovalApproved && SeenRecently(h.LastSeenAt, now)
+}
+
+// SeenRecently reports whether lastSeen is within HostOnlineWindow of
+// now, which makes an approved host online.
+func SeenRecently(lastSeen, now time.Time) bool {
 	return now.Sub(lastSeen) < HostOnlineWindow
 }
 
@@ -53,7 +60,7 @@ func hostView(h *storage.Host, now time.Time) HostView {
 		OS: h.OS, Platform: h.Platform, PlatformVersion: h.PlatformVersion, Arch: h.Arch,
 		KernelVersion: h.KernelVersion, PrimaryIP: h.PrimaryIP, AgentID: h.AgentID,
 		AgentVersion: h.BuildVersion, ApprovalStatus: string(h.ApprovalStatus),
-		Online: HostOnline(h.LastSeenAt, now), LastSeenAt: h.LastSeenAt, FirstSeenAt: h.FirstSeenAt,
+		Online: HostOnline(h, now), LastSeenAt: h.LastSeenAt, FirstSeenAt: h.FirstSeenAt,
 		Row: h,
 	}
 }

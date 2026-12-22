@@ -2,9 +2,18 @@ import { useQuery } from "@tanstack/react-query";
 
 import { type Host, listHosts } from "../api";
 import { qk } from "../queryKeys";
+import { hostPending } from "../time";
+
+// pendingFirst puts the hosts waiting for approval at the top, the
+// server's order otherwise. Module scope, so react-query reuses the
+// result while the list is unchanged.
+function pendingFirst(hosts: Host[]): Host[] {
+    if (!hosts.some(hostPending)) return hosts;
+    return [...hosts.filter(hostPending), ...hosts.filter((h) => !hostPending(h))];
+}
 
 /**
- * The project's host list.
+ * The project's host list, hosts waiting for approval first.
  *
  * This exact query — `qk.hosts(id)` paired with `() => listHosts(id)` —
  * was written out in seven components, and two more (CommandPalette,
@@ -28,6 +37,7 @@ export function useProjectHosts(
         // stays stable, but `enabled` keeps the fetch from running.
         queryKey: qk.hosts(projectID ?? ""),
         queryFn: () => listHosts(projectID as string),
+        select: pendingFirst,
         enabled: enabled && !!projectID,
         refetchInterval,
     });

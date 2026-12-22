@@ -25,16 +25,23 @@ func TestDB_Counts_HostsAndSessions(t *testing.T) {
 
 	now := time.Now().UTC()
 
-	// 3 hosts: 2 just-pinged (live), 1 stale (>2 min ago, offline).
+	// 3 approved hosts: 2 just-pinged (live), 1 stale (>2 min ago, offline).
 	mustUpsertHost(t, db, &storage.HostIdentity{
 		ProjectID: prod.ID, MachineID: "m-1", Fingerprint: "fp-1", SeenAt: now,
+		InitialApproval: storage.HostApprovalApproved,
 	})
 	mustUpsertHost(t, db, &storage.HostIdentity{
 		ProjectID: stage.ID, MachineID: "m-2", Fingerprint: "fp-2", SeenAt: now,
+		InitialApproval: storage.HostApprovalApproved,
 	})
 	mustUpsertHost(t, db, &storage.HostIdentity{
 		ProjectID: prod.ID, MachineID: "m-3", Fingerprint: "fp-3",
-		SeenAt: now.Add(-5 * time.Minute),
+		SeenAt: now.Add(-5 * time.Minute), InitialApproval: storage.HostApprovalApproved,
+	})
+
+	// Waiting for approval: not live, however recently seen.
+	mustUpsertHost(t, db, &storage.HostIdentity{
+		ProjectID: prod.ID, MachineID: "m-4", Fingerprint: "fp-4", SeenAt: now,
 	})
 
 	// 4 sessions: 2 live (no disconnected_at), 2 closed.
@@ -71,8 +78,8 @@ func TestDB_Counts_HostsAndSessions(t *testing.T) {
 		t.Fatalf("Counts: %v", err)
 	}
 
-	if got.Hosts != 3 {
-		t.Errorf("Hosts = %d, want 3", got.Hosts)
+	if got.Hosts != 4 {
+		t.Errorf("Hosts = %d, want 4", got.Hosts)
 	}
 	if got.LiveHosts != 2 {
 		t.Errorf("LiveHosts = %d, want 2", got.LiveHosts)

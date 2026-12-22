@@ -5,7 +5,8 @@ import { Link } from "react-router-dom";
 import StatusDot from "../../components/StatusDot";
 import { palette, space } from "../../layout/theme";
 import { Host } from "../../lib/api";
-import { hostOnline } from "../../lib/time";
+import { hostDot } from "../../lib/time";
+import { ApprovalStatusPill } from "./pills";
 
 interface Props {
     project: { slug: string };
@@ -25,7 +26,6 @@ const HEADER_PX = 40;
 export default function HostHeaderBar({ project, host, actions }: Props) {
     const primary =
         host.primary_alias || host.hostname || host.machine_id?.slice(0, 8) || "unknown";
-    const online = hostOnline(host);
 
     return (
         <div
@@ -65,7 +65,7 @@ export default function HostHeaderBar({ project, host, actions }: Props) {
                 style={{ width: 1, height: 16, background: palette.border, flexShrink: 0 }}
             />
             <span style={{ display: "inline-flex", alignItems: "center", gap: space[2], minWidth: 0 }}>
-                <StatusDot status={online ? "online" : "offline"} />
+                <StatusDot status={hostDot(host)} />
                 <span
                     style={{
                         fontWeight: 600,
@@ -79,6 +79,7 @@ export default function HostHeaderBar({ project, host, actions }: Props) {
                     {primary}
                 </span>
             </span>
+            {host.approval_status !== "approved" && <ApprovalStatusPill status={host.approval_status} />}
             {host.os && (
                 <span style={pillStyle} title="Reported OS">
                     {host.os}

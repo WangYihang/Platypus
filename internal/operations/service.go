@@ -283,6 +283,7 @@ type Service struct {
 	UpdateRole       *Op[UpdateRoleRequest, RoleRow]
 	DeleteRole       *Op[DeleteRoleRequest, Done]
 	ListSessions     *Op[ListSessionsRequest, Sessions]
+	SessionStats     *Op[SessionStatsRequest, SessionStats]
 	ListHostSessions *Op[ListHostSessionsRequest, Sessions]
 	Dispatch         *Op[DispatchRequest, DispatchResult]
 	OpenTerminal     *Op[TerminalRequest, Terminal]

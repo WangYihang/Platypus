@@ -2,6 +2,7 @@ import { Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { palette, space } from "../../layout/theme";
+import WrongLogin from "@/components/WrongLogin";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -12,6 +13,8 @@ interface Props {
     username: string;
     password: string;
     busy: boolean;
+    /** The last attempt was refused for its username or password. */
+    wrongLogin: boolean;
     onUsername: (v: string) => void;
     onPassword: (v: string) => void;
     onBack: () => void;
@@ -23,6 +26,7 @@ export default function LoginStep({
     username,
     password,
     busy,
+    wrongLogin,
     onUsername,
     onPassword,
     onBack,
@@ -61,7 +65,9 @@ export default function LoginStep({
                     value={password}
                     onChange={(e) => onPassword(e.target.value)}
                     data-testid="onboarding-password"
+                    aria-invalid={wrongLogin}
                 />
+                <WrongLogin show={wrongLogin} />
             </Field>
             <div style={{ display: "flex", gap: space[2] }}>
                 <Button variant="outline" onClick={onBack}>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Loader2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { humanizeError } from "../../lib/humanizeError";
@@ -7,6 +7,7 @@ import { useNavigate } from "react-router-dom";
 
 import Card from "../../components/Card";
 import EmptyState from "../../components/EmptyState";
+import LoadMoreButton from "../../components/LoadMoreButton";
 import Mono from "../../components/Mono";
 import StatusPill from "../../components/StatusPill";
 import FilterToolbar from "../../components/FilterToolbar";
@@ -14,12 +15,13 @@ import { useCurrentProject } from "../../layout/ProjectShell";
 import { palette, space } from "../../layout/theme";
 import {
     Host,
-    SessionRow,
     listProjectSessions,
 } from "../../lib/api";
 import { qk } from "../../lib/queryKeys";
 import { useProjectHosts } from "../../lib/queries/hosts";
+import { usePagedList } from "../../lib/queries/paged";
 import { fromNow } from "../../lib/time";
+import { useDebouncedValue } from "../../lib/useDebouncedValue";
 
 import {
     Table,
@@ -33,6 +35,12 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 type FilterMode = "live" | "all";
 
+// SESSION_SEARCH_DEBOUNCE_MS is how long the search box waits after the
+// last keystroke before asking the server; clearing it is immediate.
+export const SESSION_SEARCH_DEBOUNCE_MS = 300;
+
+const isBlank = (s: string) => s === "";
+
 // SessionsPanel is the Fleet page's timeline view. Lives under
 // FleetPage along with HostsPanel and TopologyPanel; Fleet toggles
 // visibility with display:none so re-opening Timeline is instant and
@@ -44,15 +52,17 @@ export default function SessionsPanel() {
     const [filter, setFilter] = useState<FilterMode>("live");
     const [query, setQuery] = useState("");
 
-    const sessionsKey = ["projectSessions", project.id, { live: filter === "live" }] as const;
-    const sessionsQuery = useQuery({
-        queryKey: sessionsKey,
-        queryFn: () =>
-            listProjectSessions(project.id, filter === "live" ? { live: true } : {}),
-    });
+    const q = useDebouncedValue(query.trim(), SESSION_SEARCH_DEBOUNCE_MS, isBlank);
+
+    // Paged and searched on the server (#518, #526), so a search covers
+    // every session and not only the rows loaded so far.
+    const sessionsKey = [...qk.projectSessions(project.id), { live: filter === "live", q }] as const;
+    const sessionsQuery = usePagedList(sessionsKey, (cursor) =>
+        listProjectSessions(project.id, { live: filter === "live" || undefined, q, cursor }),
+    );
     const hostsQuery = useProjectHosts(project.id);
 
-    const sessions: SessionRow[] | null = sessionsQuery.data ?? null;
+    const { items: sessions, hasMore, loadingMore, loadMore } = sessionsQuery;
     const hostsByID = useMemo(() => {
         const m: Record<string, Host> = {};
         for (const x of hostsQuery.data ?? []) m[x.id] = x;
@@ -68,27 +78,6 @@ export default function SessionsPanel() {
     useEffect(() => {
         if (error) toast.error(`load sessions: ${humanizeError(error)}`);
     }, [error]);
-
-    const filtered = useMemo(() => {
-        if (!sessions) return null;
-        const q = query.trim().toLowerCase();
-        if (!q) return sessions;
-        return sessions.filter((s) => {
-            const host = hostsByID[s.host_id];
-            const hay = [
-                s.id,
-                s.user,
-                s.remote_addr,
-                host?.hostname,
-                host?.primary_alias,
-                s.ingress_addr,
-            ]
-                .filter(Boolean)
-                .join(" ")
-                .toLowerCase();
-            return hay.includes(q);
-        });
-    }, [sessions, query, hostsByID]);
 
     return (
         <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
@@ -116,7 +105,7 @@ export default function SessionsPanel() {
                 count={
                     sessions === null
                         ? "Loading…"
-                        : `${sessions.length} ${filter === "live" ? "live" : "total"}`
+                        : `${sessions.length}${hasMore ? "+" : ""} ${q ? "matching" : filter === "live" ? "live" : "total"}`
                 }
                 refreshLoading={loading}
                 onRefresh={refresh}
@@ -141,24 +130,8 @@ export default function SessionsPanel() {
                         <Loader2 className="size-5 animate-spin text-text-muted" />
                     </div>
                 )}
-                {sessions && sessions.length === 0 && (
-                    <EmptyState
-                        icon={<ShieldCheck className="size-5" />}
-                        title={filter === "live" ? "No live sessions" : "No sessions yet"}
-                        description={
-                            filter === "live"
-                                ? "Switch to All to see closed sessions, or wait for an agent to connect."
-                                : "Sessions appear here when an enrolled agent opens a connection."
-                        }
-                    />
-                )}
-                {filtered && filtered.length === 0 && sessions && sessions.length > 0 && (
-                    <EmptyState
-                        title="No matches"
-                        description={`No session matches "${query}".`}
-                    />
-                )}
-                {filtered && filtered.length > 0 && (
+                {sessions?.length === 0 && <NoSessions live={filter === "live"} q={q} />}
+                {sessions && sessions.length > 0 && (
                     <Card padding={0}>
                         <Table>
                             <TableHeader>
@@ -172,7 +145,7 @@ export default function SessionsPanel() {
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {filtered.map((s) => {
+                                {sessions.map((s) => {
                                     const host = hostsByID[s.host_id];
                                     const primary =
                                         host?.primary_alias ||
@@ -238,7 +211,25 @@ export default function SessionsPanel() {
                         </Table>
                     </Card>
                 )}
+                {hasMore && <LoadMoreButton loading={loadingMore} onClick={loadMore} />}
             </div>
         </div>
+    );
+}
+
+// NoSessions says why the list is empty: nothing matches the search q,
+// or there is nothing to list.
+function NoSessions({ live, q }: { live: boolean; q: string }) {
+    if (q) return <EmptyState title="No matches" description={`No session matches "${q}".`} />;
+    return (
+        <EmptyState
+            icon={<ShieldCheck className="size-5" />}
+            title={live ? "No live sessions" : "No sessions yet"}
+            description={
+                live
+                    ? "Switch to All to see closed sessions, or wait for an agent to connect."
+                    : "Sessions appear here when an enrolled agent opens a connection."
+            }
+        />
     );
 }

@@ -1,6 +1,6 @@
 import FilterToolbar from "@/components/FilterToolbar";
 import type { Host } from "@/lib/api";
-import { hostOnline } from "@/lib/time";
+import { hostCounts } from "@/lib/time";
 
 import BulkActionsMenu from "./bulk/BulkActionsMenu";
 import TagFilterMenu from "./tags/TagFilterMenu";
@@ -48,7 +48,7 @@ export default function HostsFilterToolbar({ projectID, hosts, filter, placehold
 
 function hostCountLabel(hosts: Host[] | null, filtered: Host[] | null, tags: readonly string[]): string {
     if (hosts === null) return "Loading…";
-    const onlineCount = hosts.filter((h) => hostOnline(h)).length;
+    const { online, pending } = hostCounts(hosts);
     const shown = tags.length > 0 ? `${filtered?.length ?? 0} of ` : "";
-    return `${shown}${hosts.length} total · ${onlineCount} online`;
+    return `${shown}${hosts.length} total · ${online} online${pending > 0 ? ` · ${pending} pending approval` : ""}`;
 }

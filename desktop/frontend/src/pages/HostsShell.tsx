@@ -18,7 +18,7 @@ import { pendingApprovalCount } from "../lib/api";
 import { HOST_SUBVIEWS } from "../lib/hostRoutes";
 import { qk } from "../lib/queryKeys";
 import { useProjectHosts } from "../lib/queries/hosts";
-import { hostOnline } from "../lib/time";
+import { hostCounts } from "../lib/time";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -76,14 +76,7 @@ export default function HostsShell() {
         refetchInterval: 10_000,
     });
 
-    const counts = useMemo(() => {
-        const list = hosts ?? [];
-        let online = 0;
-        for (const h of list) {
-            if (hostOnline(h)) online++;
-        }
-        return { online, offline: list.length - online };
-    }, [hosts]);
+    const counts = useMemo(() => hostCounts(hosts ?? []), [hosts]);
 
     const EnrollIcon = icons.enrollment;
     const actions = (
