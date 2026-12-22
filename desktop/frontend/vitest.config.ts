@@ -37,7 +37,7 @@ export default defineConfig({
         environment: "jsdom",
         globals: false,
         setupFiles: ["./src/test/setup.ts"],
-        include: ["src/**/*.{test,spec}.{ts,tsx}"],
+        include: ["src/**/*.{test,spec}.{ts,tsx}", "vite/**/*.test.ts"],
         // Vitest blanks CSS by default; designTokens.test.ts reads it.
         css: { include: /\/src\/.*\.css/ },
     },

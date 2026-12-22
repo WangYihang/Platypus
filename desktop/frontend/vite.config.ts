@@ -3,6 +3,9 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "path";
 
+import limits from "./vite/sizeLimits.json" with { type: "json" };
+import { sizeLimits } from "./vite/sizeLimits.ts";
+
 // Two build modes share one source tree:
 //
 //  - default (Wails)          → @wails/* resolves to the bindings
@@ -44,7 +47,7 @@ export default defineConfig(({ mode }) => {
           ];
 
     return {
-        plugins: [react(), tailwindcss()],
+        plugins: [react(), tailwindcss(), isWeb && sizeLimits(limits)],
         resolve: {
             alias: [
                 ...platformAliases,
