@@ -218,7 +218,7 @@ test.describe("roles", () => {
         await expect(page.getByRole("link", { name: "Events", exact: true })).toBeVisible();
         await expect(page.getByRole("link", { name: "Tasks", exact: true })).toHaveCount(0);
         await page.goto(`${TASKS}/task-command`);
-        await expect(page.getByText("You need the operator role")).toBeVisible();
+        await expect(page.getByText("You need permission to run shell commands and interactive sessions on hosts")).toBeVisible();
         expect(asked).toEqual([]);
     });
 

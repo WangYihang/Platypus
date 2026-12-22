@@ -5,9 +5,12 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Project } from "@/lib/api";
-import type { Role } from "@/lib/roles";
 
 const api = vi.hoisted(() => ({ role: "viewer" as string, authJSON: vi.fn(), failing: "" }));
+vi.mock("@/lib/useAccess", async () => {
+    const { accessAs } = await import("@/testing/access");
+    return { useAccess: () => accessAs(api.role) };
+});
 vi.mock("@/lib/auth", async (orig) => ({
     ...(await orig<typeof import("@/lib/auth")>()),
     authJSON: api.authJSON,
@@ -36,7 +39,7 @@ const ANSWERS: Record<string, () => unknown> = {
     }),
 };
 
-function open(role: Role, failing = "") {
+function open(role: string, failing = "") {
     api.role = role;
     api.failing = failing;
     render(

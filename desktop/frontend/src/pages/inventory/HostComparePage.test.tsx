@@ -7,7 +7,10 @@ let role = "operator";
 vi.mock("@/layout/ProjectShell", () => ({
     useCurrentProject: () => ({ id: "p1", slug: "shop", name: "Shop" }),
 }));
-vi.mock("@/lib/useProjectRole", () => ({ useProjectRole: () => role }));
+vi.mock("@/lib/useAccess", async () => {
+    const { accessAs } = await import("@/testing/access");
+    return { useAccess: () => accessAs(role) };
+});
 vi.mock("@/lib/api", async (original) => ({
     ...(await original<typeof import("@/lib/api")>()),
     getHost: vi.fn(),
@@ -153,7 +156,7 @@ describe("<HostComparePage>", () => {
     it("does not ask for what a viewer may not see", async () => {
         role = "viewer";
         const user = show(`${THREE}&section=packages`);
-        expect(await screen.findByText("You need the operator role")).toBeInTheDocument();
+        expect(await screen.findByText("You need permission to use rpc:invoke")).toBeInTheDocument();
         expect(compareHosts).not.toHaveBeenCalled();
         await user.click(screen.getByRole("tab", { name: "Tags" }));
         await waitFor(() => expect(screen.getByTestId("url")).toHaveTextContent("section=tags"));

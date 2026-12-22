@@ -8,23 +8,25 @@ import StateView from "@/components/StateView";
 import { Badge } from "@/components/ui/badge";
 import { useCurrentProject } from "@/layout/ProjectShell";
 import { taskHref } from "@/layout/nav";
-import type { BulkTask } from "@/lib/api";
+import type { BulkTask, BulkTaskKind } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { useBulkTaskPages } from "@/lib/queries/bulkTasks";
-import { hasRole } from "@/lib/roles";
-import { useProjectRole } from "@/lib/useProjectRole";
+import { listWords } from "@/lib/listWords";
+import { useAccess } from "@/lib/useAccess";
 import { useTableState } from "@/lib/useTableState";
 
 import TaskProgress, { TaskCounts, progressText } from "./TaskProgress";
-import { TASK_KINDS, taskState, taskTitle } from "./tasks";
+import { TASK_KINDS, TASK_NEEDS, taskState, taskTitle } from "./tasks";
+
+const TASK_KIND_LIST = Object.keys(TASK_KINDS) as BulkTaskKind[];
 
 const FILTERS = ["kind", "state"] as const;
 
-const KIND_OPTIONS = Object.entries(TASK_KINDS).map(([value, label]) => ({ value, label }));
+type Kinds = readonly { value: string; label: string }[];
 
 const secondary = "text-text-secondary";
 
-function taskColumns(everyKind: boolean): ServerColumn<BulkTask>[] {
+function taskColumns(kinds: Kinds): ServerColumn<BulkTask>[] {
     return [
         {
             id: "title",
@@ -55,8 +57,7 @@ function taskColumns(everyKind: boolean): ServerColumn<BulkTask>[] {
             header: "Kind",
             className: secondary,
             cell: (t) => TASK_KINDS[t.kind],
-            // An operator sees one kind only: commands.
-            filter: everyKind ? { options: KIND_OPTIONS } : undefined,
+            filter: kinds.length > 1 ? { options: kinds } : undefined,
         },
         {
             id: "progress",
@@ -91,11 +92,19 @@ function taskColumns(everyKind: boolean): ServerColumn<BulkTask>[] {
 // server leaves out the kinds the caller may not see.
 export default function TasksPage() {
     const project = useCurrentProject();
-    const admin = hasRole(useProjectRole(project.id), "admin");
+    const { can } = useAccess(project.id);
     const state = useTableState(FILTERS);
     const { kind, state: status } = state.filters;
     const page = useBulkTaskPages(project.id, { kinds: kind, active: status.includes("running") });
-    const columns = useMemo(() => taskColumns(admin), [admin]);
+    const columns = useMemo(
+        () => taskColumns(TASK_KIND_LIST.filter((k) => can(TASK_NEEDS[k])).map((value) => ({ value, label: TASK_KINDS[value] }))),
+        [can],
+    );
+    const ways = [
+        can(TASK_NEEDS.exec) && "run a command on them",
+        can(TASK_NEEDS.agent_upgrade) && "upgrade their agents",
+        can(TASK_NEEDS.plugin_install) && "install a plugin",
+    ].filter((w) => w !== false);
     return (
         <PageBody>
             <DataTable<BulkTask>
@@ -113,9 +122,7 @@ export default function TasksPage() {
                         state="empty"
                         icon={<ListChecks />}
                         title="No tasks yet"
-                        description={`Select hosts under Hosts to run a command on them${
-                            admin ? ", upgrade their agents or install a plugin" : ""
-                        }. What becomes of it on each host is kept here.`}
+                        description={`Select hosts under Hosts to ${listWords(ways, "or")}. What becomes of it on each host is kept here.`}
                     />
                 }
             />

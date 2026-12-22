@@ -20,6 +20,10 @@ vi.mock("@/lib/auth", async (original) => ({
     ...(await original<typeof import("@/lib/auth")>()),
     getSessionUser: () => ({ id: "u1", username: "ada", role: user.role }),
 }));
+vi.mock("@/lib/useAccess", async () => {
+    const { accessAs } = await import("@/testing/access");
+    return { useAccess: () => accessAs(user.role) };
+});
 vi.mock("@/lib/api", async (original) => ({
     ...(await original<typeof import("@/lib/api")>()),
     listHosts: vi.fn().mockResolvedValue([]),
@@ -90,7 +94,7 @@ describe("enrollment", () => {
     it("offers an operator what they may use", async () => {
         user.role = "operator";
         renderAt("/projects/x/hosts/enrollment/tokens");
-        expect(await screen.findByText("You need the admin role", undefined, patient)).toBeInTheDocument();
+        expect(await screen.findByText("You need permission to use hosts:enroll", undefined, patient)).toBeInTheDocument();
         expect(screen.getByRole("link", { name: /Approvals/ })).toBeInTheDocument();
         expect(screen.queryByRole("link", { name: "Enrollment tokens" })).toBeNull();
     });

@@ -165,6 +165,7 @@ export default function ControlProof({ projectID, hostID }: Props) {
                 To verify, read the file on the host and compare its token with the one above.
             </p>
             <HostActionButton
+                needs="hosts:exec"
                 size="sm"
                 variant="outline"
                 className="mt-3"

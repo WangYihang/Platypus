@@ -143,6 +143,8 @@ export const qk = {
         ["transfers", projectId, query] as const,
     recordingPolicy: (projectId: string, shellId: string) =>
         ["recordingPolicy", projectId, shellId] as const,
+    access: (userId: string | undefined, projectId: string | undefined) => ["access", userId, projectId] as const,
+    projectRoles: (userId: string | undefined, projectId: string) => ["projectRoles", userId, projectId] as const,
     members: (projectId: string) => ["members", projectId] as const,
     enrollment: (projectId: string) =>
         ["enrollment", projectId] as const,
@@ -158,6 +160,7 @@ export const qk = {
 
     // --- Admin (server-wide) -------------------------------------
     adminUsers: () => ["adminUsers"] as const,
+    globalRoles: (userId: string | undefined) => ["globalRoles", userId] as const,
     adminRoles: () => ["adminRoles"] as const,
     adminPermissions: () => ["adminPermissions"] as const,
     adminSettings: () => ["adminSettings"] as const,

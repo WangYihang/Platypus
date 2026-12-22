@@ -169,7 +169,7 @@ test("a viewer reads, and is told who may change", async ({ page }) => {
     await expect(page.getByRole("button", { name: "Acknowledge" })).toHaveCount(0);
     await expect(page.getByRole("checkbox")).toHaveCount(0);
     await page.getByRole("link", { name: "Rules", exact: true }).click();
-    await expect(page.getByText("Only an admin can change rules.")).toBeVisible();
+    await expect(page.getByText("You need permission to change alert rules and channels.")).toBeVisible();
     await expect(page.getByRole("switch", { name: "New SSH key" })).toBeDisabled();
 });
 

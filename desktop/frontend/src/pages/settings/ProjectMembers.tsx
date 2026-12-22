@@ -1,72 +1,46 @@
 import { useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { useQueryClient, useQuery } from "@tanstack/react-query";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
+import { useQuery } from "@tanstack/react-query";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
 import DataTable, { type CompleteColumn } from "@/components/DataTable";
 import { field } from "@/components/tableField";
-import FormDialog from "@/components/FormDialog";
-import InlineError from "@/components/InlineError";
-import OptionSelect from "@/components/OptionSelect";
 import RoleHelpIcon from "@/components/RoleHelpIcon";
+import RoleSelect from "@/components/RoleSelect";
 import StateView from "@/components/StateView";
 import Toolbar from "@/components/Toolbar";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Form, FormRow } from "@/components/ui/form";
 import {
     type ProjectMember,
+    type RoleChoice,
     addProjectMember,
     listProjectMembers,
-    listUsers,
     removeProjectMember,
 } from "@/lib/api";
 import { useCurrentProject } from "@/layout/ProjectShell";
-import { getSessionUser } from "@/lib/auth";
 import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
-import { useProjectRole } from "@/lib/useProjectRole";
+import { useAccess } from "@/lib/useAccess";
+import { roleName, useMemberChange, useProjectRoles } from "@/lib/useRoles";
 import { useTableState } from "@/lib/useTableState";
 
+import AddMemberDialog from "./AddMemberDialog";
 import { memberRemovalWarning } from "./memberWarnings";
-
-const ROLES = ["admin", "operator", "viewer"] as const;
 
 const FILTERS = ["role"] as const;
 const BY_NAME = { id: "username", desc: false };
 
-const addMemberSchema = z.object({
-    user_id: z.string().min(1, "pick a user"),
-    role: z.enum(ROLES),
-});
-type AddMemberValues = z.infer<typeof addMemberSchema>;
-
-// ProjectMembers is who may use the project, and with which role. Global admins can add
-// anyone; project-admins can change roles and remove members but not
-// add new ones — the backend's /users list is admin-only.
+// ProjectMembers is who may use the project, and with which role. Whoever
+// may change the project's settings adds, changes and removes members.
 export default function ProjectMembers() {
     const project = useCurrentProject();
-    const queryClient = useQueryClient();
+    const memberChange = useMemberChange();
+    const { data: roles } = useProjectRoles(project.id);
     const [addOpen, setAddOpen] = useState(false);
     const [pendingRemove, setPendingRemove] = useState<ProjectMember | null>(null);
-
-    const me = getSessionUser();
-    const canAdd = me?.role === "admin";
-    // Whether the next successful submit closes the dialog.
-    // "Add" → true (close); "Add another" → false (keep open and
-    // reset form). Tracked as state rather than a closure variable
-    // because the value has to live across the async submit.
-    const [closeAfterAdd, setCloseAfterAdd] = useState(true);
-
-    const addForm = useForm<AddMemberValues>({
-        resolver: zodResolver(addMemberSchema),
-        defaultValues: { user_id: "", role: "operator" },
-    });
 
     const {
         data: members,
@@ -78,38 +52,20 @@ export default function ProjectMembers() {
         queryFn: () => listProjectMembers(project.id),
     });
 
-    function invalidateMembers() {
-        return queryClient.invalidateQueries({ queryKey: qk.members(project.id) });
-    }
-
-    const usersQuery = useQuery({
-        queryKey: qk.adminUsers(),
-        queryFn: () => listUsers(),
-        enabled: addOpen,
-    });
-
-    async function handleAdd(v: AddMemberValues) {
-        await addProjectMember(project.id, v.user_id, v.role);
-        toast.success("Member added");
-        addForm.reset();
-        if (closeAfterAdd) setAddOpen(false);
-        void invalidateMembers();
-    }
-
     async function confirmRemove() {
         if (!pendingRemove) return;
-        await removeProjectMember(project.id, pendingRemove.user_id);
-        toast.success(`${pendingRemove.username} removed`);
-        void invalidateMembers();
+        await memberChange(
+            project.id,
+            removeProjectMember(project.id, pendingRemove.user_id),
+            `${pendingRemove.username} removed`,
+        );
     }
 
-    const existingIds = new Set(members?.map((m) => m.user_id));
-    const candidates = (usersQuery.data ?? []).filter((u) => !existingIds.has(u.id));
-    // Changing members takes a project admin; global admins count as one.
-    const canManage = useProjectRole(project.id) === "admin";
+    const access = useAccess(project.id);
+    const canManage = access.can("projects:settings");
     const columns = useMemo(
-        () => (canManage ? managedColumns(project.id, setPendingRemove) : MEMBER_COLUMNS),
-        [canManage, project.id],
+        () => (canManage ? managedColumns(project.id, roles, setPendingRemove) : memberColumns(roles)),
+        [canManage, project.id, roles],
     );
     const state = useTableState(FILTERS, BY_NAME);
 
@@ -118,7 +74,7 @@ export default function ProjectMembers() {
             <div className="grid gap-4">
                 <Toolbar
                     actions={
-                        canAdd && (
+                        canManage && (
                             <Button size="sm" onClick={() => setAddOpen(true)}>
                                 <Plus />
                                 Add member
@@ -126,9 +82,9 @@ export default function ProjectMembers() {
                         )
                     }
                 >
-                    {members && <RoleCounts members={members} />}
+                    {members && <RoleCounts members={members} roles={roles} />}
                 </Toolbar>
-                {members && !canAdd && <MembersNote canManage={canManage} />}
+                {members && access.known && !canManage && <Alert>{access.need("projects:settings")}.</Alert>}
                 <DataTable<ProjectMember>
                     mode="complete"
                     id="members"
@@ -142,51 +98,12 @@ export default function ProjectMembers() {
                     refreshable
                     rowID={(m) => m.user_id}
                     search="Search members"
-                    toolbar={<RoleHelpIcon />}
-                    empty={<NoMembers canAdd={canAdd} />}
+                    toolbar={<RoleHelpIcon roles={roles} />}
+                    empty={<NoMembers canAdd={canManage} />}
                 />
             </div>
 
-            <Form {...addForm}>
-                <FormDialog
-                    open={addOpen}
-                    onOpenChange={(o) => {
-                        setAddOpen(o);
-                        if (!o) addForm.reset();
-                    }}
-                    title="Add project member"
-                    description="Grant a global user access to this project."
-                    submitLabel="Add"
-                    onSubmit={addForm.handleSubmit(handleAdd)}
-                    extraActions={
-                        <Button
-                            type="submit"
-                            variant="outline"
-                            onClick={() => setCloseAfterAdd(false)}
-                            title="Add this member and keep the dialog open"
-                        >
-                            Add another
-                        </Button>
-                    }
-                >
-                    <InlineError error={usersQuery.error} what="Could not load users" />
-                    <FormRow control={addForm.control} name="user_id" label="User">
-                        {(field) => (
-                            <OptionSelect
-                                placeholder="Select a user"
-                                options={candidates.map((u) => ({
-                                    value: u.id,
-                                    label: `${u.username} (${u.role})`,
-                                }))}
-                                {...field}
-                            />
-                        )}
-                    </FormRow>
-                    <FormRow control={addForm.control} name="role" label="Project role">
-                        {(field) => <OptionSelect options={ROLES} {...field} />}
-                    </FormRow>
-                </FormDialog>
-            </Form>
+            {addOpen && <AddMemberDialog project={project} members={members} roles={roles} onClose={() => setAddOpen(false)} />}
 
             <RemoveMemberDialog
                 member={pendingRemove}
@@ -199,17 +116,22 @@ export default function ProjectMembers() {
     );
 }
 
-const MEMBER_COLUMNS: readonly CompleteColumn<ProjectMember>[] = [
-    field("username", "User", { primary: true }),
-    field("role", "Role", { filter: true, phone: "beside", cell: (m) => <Badge>{m.role}</Badge> }),
+const NAME_COLUMN: CompleteColumn<ProjectMember> = field("username", "User", { primary: true });
+const roleColumn = (roles: readonly RoleChoice[] | undefined): CompleteColumn<ProjectMember> =>
+    field("role", "Role", { filter: true, phone: "beside", cell: (m) => <Badge>{roleName(roles, m.role)}</Badge> });
+
+const memberColumns = (roles: readonly RoleChoice[] | undefined): readonly CompleteColumn<ProjectMember>[] => [
+    NAME_COLUMN,
+    roleColumn(roles),
 ];
 
 const managedColumns = (
     projectID: string,
+    roles: readonly RoleChoice[] | undefined,
     remove: (member: ProjectMember) => void,
 ): readonly CompleteColumn<ProjectMember>[] => [
-    MEMBER_COLUMNS[0],
-    { ...MEMBER_COLUMNS[1], cell: (m) => <MemberRole projectID={projectID} member={m} /> },
+    NAME_COLUMN,
+    { ...roleColumn(roles), cell: (m) => <MemberRole projectID={projectID} member={m} roles={roles} /> },
     {
         id: "actions",
         header: "Actions",
@@ -224,25 +146,36 @@ const managedColumns = (
     },
 ];
 
-function MemberRole({ projectID, member }: { projectID: string; member: ProjectMember }) {
-    const queryClient = useQueryClient();
-    const change = async (role: ProjectMember["role"]) => {
+function MemberRole({
+    projectID,
+    member,
+    roles,
+}: {
+    projectID: string;
+    member: ProjectMember;
+    roles: readonly RoleChoice[] | undefined;
+}) {
+    const memberChange = useMemberChange();
+    const change = async (role: string) => {
         try {
-            await addProjectMember(projectID, member.user_id, role);
-            toast.success(`${member.username} → ${role}`);
-            void queryClient.invalidateQueries({ queryKey: qk.members(projectID) });
+            await memberChange(
+                projectID,
+                addProjectMember(projectID, { user_id: member.user_id }, role),
+                `${member.username} → ${roleName(roles, role)}`,
+            );
         } catch (e) {
             toast.error(`role: ${humanizeError(e)}`);
         }
     };
     return (
-        <OptionSelect
+        <RoleSelect
+            held
             size="sm"
             className="min-w-32"
             aria-label={`Role of ${member.username}`}
             value={member.role}
-            options={ROLES}
-            onChange={(v) => void change(v as ProjectMember["role"])}
+            roles={roles}
+            onChange={(v) => void change(v)}
         />
     );
 }
@@ -280,9 +213,9 @@ function RemoveMemberDialog({
     );
 }
 
-function RoleCounts({ members }: { members: readonly ProjectMember[] }) {
-    if (members.length === 0) return null;
-    const counts = ROLES.map((r) => [members.filter((m) => m.role === r).length, r] as const);
+function RoleCounts({ members, roles = [] }: { members: readonly ProjectMember[]; roles?: readonly RoleChoice[] }) {
+    if (members.length === 0 || roles.length === 0) return null;
+    const counts = roles.map((r) => [members.filter((m) => m.role === r.slug).length, r.name] as const);
     return (
         <Badge>
             {counts
@@ -304,15 +237,5 @@ function NoMembers({ canAdd }: { canAdd: boolean }) {
                     : "No members on this project yet. Global admins still have access; ask one to add a user if other operators or viewers need it."
             }
         />
-    );
-}
-
-function MembersNote({ canManage }: { canManage: boolean }) {
-    return (
-        <Alert>
-            {canManage
-                ? "Adding new members requires global admin. Ask one to add the user, then you can adjust their project role from this table."
-                : "You need the admin role in this project to change its members."}
-        </Alert>
     );
 }

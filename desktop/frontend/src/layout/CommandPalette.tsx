@@ -3,18 +3,18 @@ import { Monitor, Plus, Server, Settings2, TerminalSquare } from "lucide-react";
 import { useDeferredValue, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { getSessionUser, switchServer } from "@/lib/auth";
+import { switchServer } from "@/lib/auth";
 import type { Host } from "@/lib/api";
 import { hostName } from "@/lib/hostName";
 import { useHostSuggestions } from "@/lib/queries/hosts";
-import { type Role, hasRole } from "@/lib/roles";
-import { useProjectRole } from "@/lib/useProjectRole";
+import type { Access } from "@/lib/permissions";
+import { useAccess } from "@/lib/useAccess";
 import { hostViews } from "@/pages/host/views";
 import { useTerminals, whyNoTerminal } from "@/terminal/terminals";
 
 import CommandMenu from "./CommandMenu";
 import { type Command, rankCommands } from "./commandRank";
-import { GLOBAL_NAV, type NavPage, PROJECT_NAV, allPages, hostHref, hostsHref, projectHref, sameSectionHref } from "./nav";
+import { GLOBAL_NAV, type NavPage, PROJECT_NAV, allPages, hostHref, hostsHref, mayOpen, projectHref, sameSectionHref } from "./nav";
 import { useShell } from "./ProjectShell";
 import { useActiveServerId, useServerList } from "./server-switcher/hooks";
 import { hostCommand } from "./TopBar";
@@ -51,7 +51,7 @@ function PaletteContent({ close, onAddServer, onManageServers }: Omit<Props, "op
     const navigate = useNavigate();
     const go = (href: string) => () => void navigate(href);
     const { project, projects } = useShell();
-    const role = useProjectRole(project?.id);
+    const access = useAccess(project?.id);
     const { hostID } = useRouteHost();
     const { openShell } = useTerminals();
     const servers = useServerList();
@@ -67,8 +67,8 @@ function PaletteContent({ close, onAddServer, onManageServers }: Omit<Props, "op
         const near = hosts.filter((h) => h.id === hostID || (query && mentions(h, query))).slice(0, HOSTS_WITH_VIEWS);
         return [
             ...(slug ? near.flatMap((h) => hostViewCommands(h, h.id === hostID, (view) => go(hostHref(slug, h.id, view)))) : []),
-            ...(slug ? pageCommands(PROJECT_NAV, "Pages", role, (p) => go(projectHref(slug, p.path))) : []),
-            ...(slug && hasRole(role, "admin")
+            ...(slug ? pageCommands(PROJECT_NAV, "Pages", access, (p) => go(projectHref(slug, p.path))) : []),
+            ...(slug && access.can("hosts:enroll")
                 ? [
                       {
                           id: "enroll",
@@ -81,7 +81,7 @@ function PaletteContent({ close, onAddServer, onManageServers }: Omit<Props, "op
                   ]
                 : []),
             ...hosts
-                .filter((h) => !whyNoTerminal(h, role))
+                .filter((h) => !whyNoTerminal(h, access))
                 .map((h) => ({
                     id: `terminal-${h.id}`,
                     group: "Actions",
@@ -101,7 +101,7 @@ function PaletteContent({ close, onAddServer, onManageServers }: Omit<Props, "op
                     keywords: p.slug,
                     run: go(sameSectionHref(p.slug, at)),
                 })),
-            ...pageCommands(GLOBAL_NAV, "Server", getSessionUser()?.role, (p) => go(`/${p.path}`)),
+            ...pageCommands(GLOBAL_NAV, "Server", access, (p) => go(`/${p.path}`)),
             { id: "page-account", group: "Server", label: "Account", keywords: "password tokens", run: go("/account") },
             { id: "page-ai-agents", group: "Server", label: "AI agents", keywords: "mcp connect claude codex cursor token", run: go("/account/ai-agents") },
             { id: "page-preferences", group: "Server", label: "Preferences", keywords: "density terminal font", run: go("/preferences") },
@@ -133,7 +133,7 @@ function PaletteContent({ close, onAddServer, onManageServers }: Omit<Props, "op
         ];
         // The callbacks only change with the shell around them.
         // oxlint-disable-next-line react/exhaustive-deps
-    }, [project, projects, role, hosts, hostID, servers, activeServer, query]);
+    }, [project, projects, access, hosts, hostID, servers, activeServer, query]);
 
     return (
         <CommandMenu
@@ -155,12 +155,12 @@ function PaletteContent({ close, onAddServer, onManageServers }: Omit<Props, "op
 function pageCommands(
     nav: readonly NavPage[],
     group: string,
-    role: Role | undefined,
+    access: Access,
     run: (p: NavPage) => () => void,
 ): Command[] {
     const parent = new Map(allPages(nav).flatMap((p) => (p.children ?? []).map((c) => [c.path, p.label] as const)));
     return allPages(nav)
-        .filter((p) => hasRole(role, p.minRole))
+        .filter((p) => mayOpen(access, p))
         .map((p) => ({
             id: `page-${p.path}`,
             group,

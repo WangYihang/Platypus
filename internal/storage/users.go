@@ -20,16 +20,29 @@ type UserRepo struct {
 	db *sql.DB
 }
 
-func (r *UserRepo) Create(ctx context.Context, u *user.User) error {
+// Create inserts u together with their memberships, all or none.
+func (r *UserRepo) Create(ctx context.Context, u *user.User, memberships ...Membership) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
 	var lastLogin any
 	if u.LastLoginAt != nil {
 		lastLogin = u.LastLoginAt.UTC()
 	}
-	_, err := r.db.ExecContext(ctx, `
+	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO users (id, username, password_hash, role, created_at, last_login_at)
 		VALUES (?, ?, ?, ?, ?, ?)`,
-		u.ID, u.Username, u.PasswordHash, string(u.Role), u.CreatedAt.UTC(), lastLogin)
-	return err
+		u.ID, u.Username, u.PasswordHash, string(u.Role), u.CreatedAt.UTC(), lastLogin); err != nil {
+		return err
+	}
+	for _, m := range memberships {
+		if err := insertMember(ctx, tx, u.ID, m); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // ErrUsersExist is CreateFirst's answer when a human user already

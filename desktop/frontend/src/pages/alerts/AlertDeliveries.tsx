@@ -8,9 +8,8 @@ import { useCurrentProject } from "@/layout/ProjectShell";
 import { type AlertDelivery, getAlert, retryAlertDelivery } from "@/lib/api";
 import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
-import { hasRole } from "@/lib/roles";
 import { clockTime } from "@/lib/time";
-import { useProjectRole } from "@/lib/useProjectRole";
+import { useAccess } from "@/lib/useAccess";
 
 const TONES = { pending: "neutral", sent: "success", failed: "danger" } as const;
 
@@ -25,7 +24,7 @@ function when(d: AlertDelivery) {
 // nothing for an alert that was sent nowhere.
 export default function AlertDeliveries({ alertID }: { alertID: string }) {
     const project = useCurrentProject();
-    const admin = hasRole(useProjectRole(project.id), "admin");
+    const mayManage = useAccess(project.id).can("alerts:manage");
     const client = useQueryClient();
     const { data, error } = useQuery({ queryKey: qk.alert(project.id, alertID), queryFn: () => getAlert(project.id, alertID) });
     const retry = useMutation({
@@ -51,7 +50,7 @@ export default function AlertDeliveries({ alertID }: { alertID: string }) {
                             {d.error} ({d.attempts} {d.attempts === 1 ? "attempt" : "attempts"})
                         </span>
                     )}
-                    {admin && d.state === "failed" && (
+                    {mayManage && d.state === "failed" && (
                         <Button size="sm" variant="outline" loading={retry.isPending} onClick={() => d.id && retry.mutate(d.id)}>
                             Send again
                         </Button>

@@ -38,6 +38,28 @@ type createUserRequest struct {
 	Username string `json:"username" binding:"required"`
 	Password string `json:"password" binding:"required"`
 	Role     string `json:"role" binding:"required"`
+	// Projects are the user's roles in single projects. The user is
+	// created with all of them or not at all.
+	Projects []userProjectRole `json:"projects"`
+}
+
+type userProjectRole struct {
+	ProjectID string `json:"project_id" binding:"required"`
+	Role      string `json:"role" binding:"required"`
+}
+
+// userListing is a user in GET /users.
+type userListing struct {
+	userBody
+	Projects []userProject `json:"projects"`
+	// OtherProjects counts the user's projects the caller cannot see.
+	OtherProjects int `json:"other_projects"`
+}
+
+type userProject struct {
+	ID   string    `json:"id"`
+	Name string    `json:"name"`
+	Role user.Role `json:"role"`
 }
 
 type updateUserRequest struct {
@@ -55,9 +77,13 @@ func (h *UsersHandler) List(c *gin.Context) {
 		writeOpJSONError(c, err)
 		return
 	}
-	out := make([]userBody, 0, len(res.Users))
+	out := make([]userListing, 0, len(res.Users))
 	for _, u := range res.Users {
-		out = append(out, toUserBody(u))
+		row := userListing{userBody: toUserBody(u.User), Projects: make([]userProject, 0, len(u.Projects)), OtherProjects: u.OtherProjects}
+		for _, p := range u.Projects {
+			row.Projects = append(row.Projects, userProject{ID: p.ProjectID, Name: p.ProjectName, Role: p.Role})
+		}
+		out = append(out, row)
 	}
 	c.JSON(http.StatusOK, gin.H{"users": out})
 }
@@ -69,8 +95,12 @@ func (h *UsersHandler) Create(c *gin.Context) {
 			http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+	projects := make([]operations.ProjectRole, 0, len(req.Projects))
+	for _, p := range req.Projects {
+		projects = append(projects, operations.ProjectRole{Project: p.ProjectID, Role: p.Role})
+	}
 	res, err := h.ops.CreateUser.Do(c.Request.Context(), restCaller(c), &operations.CreateUserRequest{
-		Username: req.Username, Password: req.Password, Role: req.Role,
+		Username: req.Username, Password: req.Password, Role: req.Role, Projects: projects,
 	})
 	if err != nil {
 		writeOpJSONError(c, err)
@@ -117,6 +147,13 @@ func (h *UsersHandler) Delete(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 
+// ListRoles handles GET /users/roles: the global roles, each with
+// whether the caller may give it. admin:users.
+func (h *UsersHandler) ListRoles(c *gin.Context) {
+	res, err := h.ops.ListGlobalRoles.Do(c.Request.Context(), restCaller(c), &operations.ListUsersRequest{})
+	writeRoleChoices(c, res, err)
+}
+
 // RegisterV1UsersRoutes mounts /api/v1/users. The routes carry
 // authentication only.
 func RegisterV1UsersRoutes(engine *gin.Engine, h *UsersHandler, rbac *RBAC) {
@@ -125,6 +162,7 @@ func RegisterV1UsersRoutes(engine *gin.Engine, h *UsersHandler, rbac *RBAC) {
 	{
 		g.GET("", h.List)
 		g.POST("", h.Create)
+		g.GET("/roles", h.ListRoles)
 		g.GET("/:id", h.Get)
 		g.PATCH("/:id", h.Update)
 		g.DELETE("/:id", h.Delete)

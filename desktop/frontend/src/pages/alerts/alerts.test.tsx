@@ -9,7 +9,10 @@ const as = vi.hoisted(() => ({ role: "operator", listeners: new Set<(data: unkno
 vi.mock("@/layout/ProjectShell", () => ({
     useCurrentProject: () => ({ id: "p1", slug: "proj", name: "Proj" }),
 }));
-vi.mock("@/lib/useProjectRole", () => ({ useProjectRole: () => as.role }));
+vi.mock("@/lib/useAccess", async () => {
+    const { accessAs } = await import("@/testing/access");
+    return { useAccess: () => accessAs(as.role) };
+});
 vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<typeof import("@/lib/auth")>()), authJSON: vi.fn() }));
 vi.mock("@/lib/notify", () => ({
     NotifyEvent: { AlertsChanged: "alerts_changed" },

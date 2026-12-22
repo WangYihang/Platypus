@@ -19,10 +19,9 @@ import { alertsHref } from "@/layout/nav";
 import { type AlertRule, deleteAlertRule, listAlertRules, updateAlertRule } from "@/lib/api";
 import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
-import { hasRole } from "@/lib/roles";
 import { severityTone } from "@/lib/severity";
 import { formatSeconds } from "@/lib/time";
-import { useProjectRole } from "@/lib/useProjectRole";
+import { useAccess } from "@/lib/useAccess";
 import { FIXED_TABLE } from "@/lib/useTableState";
 
 import AlertRuleDialog from "./AlertRuleDialog";
@@ -35,7 +34,8 @@ type Dialog = { do: "edit"; rule: AlertRule | null } | { do: "turn off" | "delet
 // is. Admins add, change and delete rules, and turn them on and off.
 export default function AlertRulesPage() {
     const project = useCurrentProject();
-    const mayChange = hasRole(useProjectRole(project.id), "admin");
+    const access = useAccess(project.id);
+    const mayChange = access.can("alerts:manage");
     const { data, error, refetch } = useQuery({
         queryKey: qk.alertRules(project.id),
         queryFn: () => listAlertRules(project.id),
@@ -78,7 +78,7 @@ export default function AlertRulesPage() {
                     />
                 }
             />
-            {!mayChange && <p className="text-xs text-text-muted">Only an admin can change rules.</p>}
+            {access.known && !mayChange && <p className="text-xs text-text-muted">{access.need("alerts:manage")}.</p>}
             {dialog?.do === "edit" && (
                 <AlertRuleDialog projectID={project.id} rule={dialog.rule} onClose={() => setDialog(null)} onSaved={reload} />
             )}

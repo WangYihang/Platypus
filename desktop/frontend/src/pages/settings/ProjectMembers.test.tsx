@@ -1,65 +1,104 @@
-import { describe, expect, it, vi } from "vitest";
-import { screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 
-import { renderWithQueryClient } from "../../testing/renderWithQueryClient";
+import type { Permission } from "@/lib/permissions";
+import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 
-vi.mock("../../lib/api", () => ({
-    listProjectMembers: vi.fn().mockResolvedValue([
-        { user_id: "u1", username: "ada", role: "admin" },
-    ]),
-    listUsers: vi.fn().mockResolvedValue([
-        { id: "u2", username: "bob", role: "operator" },
-    ]),
-    addProjectMember: vi.fn().mockResolvedValue(undefined),
-    removeProjectMember: vi.fn().mockResolvedValue(undefined),
+const as = vi.hoisted(() => ({ role: "admin" as string | string[] }));
+const api = vi.hoisted(() => ({
+    listProjectMembers: vi.fn(),
+    listProjectRoles: vi.fn(),
+    listUsers: vi.fn(),
+    addProjectMember: vi.fn(),
+    removeProjectMember: vi.fn(),
 }));
 
-vi.mock("../../lib/auth", () => ({
-    getSessionUser: () => ({
-        id: "u-admin",
-        username: "ada",
-        role: "admin" as const,
-    }),
-}));
-
-vi.mock("../../layout/ProjectShell", () => ({
+vi.mock("@/lib/api", () => api);
+vi.mock("@/lib/auth", () => ({ getSessionUser: () => ({ id: "u-me", username: "me", role: "viewer" }) }));
+vi.mock("@/layout/ProjectShell", () => ({
     useCurrentProject: () => ({ id: "p1", slug: "test", name: "Test" }),
 }));
+vi.mock("@/lib/useAccess", async () => {
+    const { accessAs } = await import("@/testing/access");
+    return { useAccess: () => accessAs(as.role as string | Permission[]) };
+});
+
+import { ROLE_CHOICES } from "@/testing/roles";
 
 import ProjectMembers from "./ProjectMembers";
 
+const PROJECT_ADMIN: Permission[] = ["projects:settings"];
 
-// The Add member dialog used to have a single "Add" button that
-// always closed the dialog. Onboarding a fresh project (5 people)
-// turned into 5 round-trips through the trigger button + dropdown.
-// "Add another" submits the same form but keeps the dialog open and
-// resets the fields so chained adds are one-handed.
+function open() {
+    renderWithQueryClient(
+        <MemoryRouter>
+            <ProjectMembers />
+        </MemoryRouter>,
+    );
+    return userEvent.setup();
+}
 
-describe("<ProjectMembers> add-member dialog", () => {
-    it("exposes both 'Add' and 'Add another' submit buttons", async () => {
-        const user = userEvent.setup();
-        renderWithQueryClient(
-            <MemoryRouter>
-                <ProjectMembers />
-            </MemoryRouter>,
-        );
+describe("<ProjectMembers>", () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        as.role = "admin";
+        api.listProjectMembers.mockResolvedValue([
+            { user_id: "u1", username: "ada", role: "ops" },
+            { user_id: "u3", username: "eve", role: "boss" },
+        ]);
+        api.listProjectRoles.mockResolvedValue(ROLE_CHOICES);
+        api.listUsers.mockResolvedValue([
+            { id: "u1", username: "ada", role: "viewer" },
+            { id: "u2", username: "bob", role: "viewer" },
+        ]);
+        api.addProjectMember.mockResolvedValue(undefined);
+    });
 
-        // Wait for the initial load and click the "Add member"
-        // trigger; jsdom resolves the async members fetch in a
-        // microtask so the button is reachable on the next tick.
-        const trigger = await screen.findByRole("button", { name: /add member/i });
-        await user.click(trigger);
+    it("adds from the list for those who may see the users, and can stay open for another", async () => {
+        const user = open();
+        await user.click(await screen.findByRole("button", { name: /add member/i }));
+        await user.click(await screen.findByRole("combobox", { name: "User" }));
+        // Members are not offered again.
+        expect(screen.queryByRole("option", { name: "ada" })).toBeNull();
+        await user.click(await screen.findByRole("option", { name: "bob" }));
+        await user.click(screen.getByRole("combobox", { name: "Project role" }));
+        // A role the caller may not give is not offered.
+        expect(screen.queryByRole("option", { name: "Boss" })).toBeNull();
+        await user.click(screen.getByRole("option", { name: "On call" }));
+        expect(screen.getByText("About On call.")).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Add another" }));
+        await waitFor(() => expect(api.addProjectMember).toHaveBeenCalledWith("p1", { user_id: "u2" }, "ops"));
+        expect(screen.getByRole("dialog")).toBeInTheDocument();
+    });
 
-        // Both submit buttons live inside the dialog. Match exact
-        // labels so the trigger button doesn't collide with the
-        // dialog's "Add" submit.
-        expect(
-            await screen.findByRole("button", { name: /^add$/i }),
-        ).toBeInTheDocument();
-        expect(
-            screen.getByRole("button", { name: /^add another$/i }),
-        ).toBeInTheDocument();
+    it("lets a project's admin add by name, without asking for the users", async () => {
+        as.role = PROJECT_ADMIN;
+        api.addProjectMember.mockRejectedValueOnce(new Error('400: {"error":"No user was added. Check the name with a server admin."}'));
+        const user = open();
+        await user.click(await screen.findByRole("button", { name: /add member/i }));
+        await user.type(screen.getByRole("textbox", { name: "User name" }), "bob");
+        await user.click(screen.getByRole("button", { name: "Add" }));
+        expect(await screen.findByText(/No user was added/)).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Add" }));
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        expect(api.addProjectMember).toHaveBeenLastCalledWith("p1", { username: "bob" }, "viewer");
+        expect(api.listUsers).not.toHaveBeenCalled();
+    });
+
+    it("shows custom roles by name, and fixes one the caller may not take away", async () => {
+        open();
+        expect(await screen.findByRole("combobox", { name: "Role of ada" })).toHaveTextContent("On call");
+        await waitFor(() => expect(screen.getByRole("combobox", { name: "Role of ada" })).toBeEnabled());
+        expect(screen.getByRole("combobox", { name: "Role of eve" })).toBeDisabled();
+    });
+
+    it("offers others nothing to change", async () => {
+        as.role = "viewer";
+        open();
+        expect(await screen.findByText("On call")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /add member|remove/i })).toBeNull();
+        expect(screen.queryByRole("combobox")).toBeNull();
     });
 });
