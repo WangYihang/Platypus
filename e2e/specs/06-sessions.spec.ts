@@ -1,6 +1,6 @@
 import { expect, test } from "../fixtures/test";
 
-import { loginAsAdmin, shotPath } from "../fixtures/auth";
+import { loginAsAdmin } from "../fixtures/auth";
 
 // Sessions used to be the Fleet's Timeline view; the Fleet → Hosts IA
 // move promoted the project-wide rollups (Sessions / Events /
@@ -22,10 +22,5 @@ test.describe("activity · sessions", () => {
         await expect(page).toHaveURL(/\?state=live$/);
         await expect(rows.first()).toContainText("live");
         await expect(rows.filter({ hasText: "closed" })).toHaveCount(0);
-
-        await page.screenshot({
-            path: shotPath("09-sessions-list.png"),
-            fullPage: false,
-        });
     });
 });

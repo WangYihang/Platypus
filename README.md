@@ -13,12 +13,13 @@ central control plane.
 
 ## Screenshots
 
-A Vercel-style flat-nav UI with a project dashboard, a host/listener/session
-browser, a multi-host dispatch console, and an admin user manager. See the
-full gallery at [`docs/screenshots/`](docs/screenshots/README.md). Re-run
-`scripts/task e2e:screenshots` to regenerate them from the live app.
+A project opens on what needs attention, next to the state of its fleet:
 
-[![Project overview dashboard](docs/screenshots/04-project-overview.png)](docs/screenshots/README.md)
+![Project overview: security findings, a host awaiting approval, offline hosts and pending updates, with the fleet's figures, sessions by hour and recent activity](docs/screenshots/project-overview.png)
+
+More pictures are where the feature is described: the
+[host list, host page and bulk tasks](docs/hosts.md) and the
+[environment, command history, SSH and logins of a host](docs/host-inventory.md).
 
 ## Architecture
 

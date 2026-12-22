@@ -5,16 +5,19 @@ the host list, and a filtered list is the target of the **bulk
 actions**: run a command, upgrade the agents, or install a plugin on
 every matching host at once.
 
+![Host list filtered to online hosts tagged env=prod, with a host waiting for approval above the table](screenshots/hosts-list.png)
+
 The permissions named below, and which built-in roles hold them, are
 listed in [permissions](permissions.md).
 
 ## Notes and tags
 
-The host page's **Info** tab has a **Notes & tags** card: the note as
-plain text (line breaks kept) and the tags as `key=value` chips.
-Callers with `hosts:annotate` on the host get **Add note** / **Edit
-note**, a form to add a tag and a remove button on each tag; everyone
-else with `hosts:read` sees the card marked *Read-only*. Of the built-in roles only admin holds
+![Host page: the sidebar with its views in groups, and Info with the tags, the current load, the note and the system details](screenshots/host-info.png)
+
+The host page has the tags as `key=value` chips under the host's name
+and the note, as plain text with its line breaks, on **Info**. Callers
+with `hosts:annotate` on the host can edit the note and add and remove
+tags; everyone else with `hosts:read` only sees them. Of the built-in roles only admin holds
 `hosts:annotate`; give it to another role under *Admin → Access
 control* to let it label hosts without also approving or archiving them
 (`hosts:manage`).
@@ -315,6 +318,8 @@ was done, by whom, when, and how many hosts ended how; it filters by
 kind and by **Running**. A task's page follows it live and lists the
 hosts with their outcome: filter them, copy the names of the failed ones
 (or of those the filter matches), and open one for its whole output.
+
+![Page of a finished bulk command: how many hosts succeeded, failed, were offline or are unknown, and each host's exit code and output](screenshots/bulk-task.png)
 
 - **Cancel task…** stops the hosts that have not started. What is running
   cannot be stopped.
