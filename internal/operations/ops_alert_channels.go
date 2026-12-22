@@ -10,6 +10,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/WangYihang/Platypus/internal/alerts"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/cryptobox"
 	"github.com/WangYihang/Platypus/internal/notify"
@@ -31,8 +32,9 @@ type AlertChannelView struct {
 	ID        string `json:"id"`
 	ProjectID string `json:"project_id"`
 	Name      string `json:"name"`
-	Kind      string `json:"kind" enums:"json,slack,feishu,telegram,wecom,dingtalk"`
-	// Target says where it sends to: the host of a URL, or a chat id.
+	Kind      string `json:"kind" enums:"json,slack,feishu,telegram,wecom,dingtalk,email"`
+	// Target says where it sends to: the host of a URL, a chat id,
+	// or the recipients of mails.
 	Target  string `json:"target"`
 	Enabled bool   `json:"enabled"`
 	// HostEvents: it is told of hosts that go online or offline.
@@ -58,6 +60,8 @@ type AlertChannelsPage struct {
 	// ServerBot: the server has a bot of its own that is told of the hosts
 	// of all projects.
 	ServerBot bool `json:"server_bot"`
+	// Unavailable are the kinds this server cannot send to, with the reason.
+	Unavailable map[string]string `json:"unavailable"`
 }
 
 // AlertChannelDelivery is a message to a channel and how much it told.
@@ -126,10 +130,11 @@ type AlertChannelFields struct {
 	Enabled *bool   `json:"enabled,omitempty"`
 	// HostEvents has the channel told of hosts that go online or offline.
 	HostEvents *bool `json:"host_events,omitempty"`
-	// Settings depend on the kind. All but telegram have url; json, feishu
+	// Settings depend on the kind. All but telegram and email have url; json, feishu
 	// and dingtalk may have signing_key: the key of the HMAC, and the bot's
 	// signing secret. telegram has bot_token, chat_id and optionally
-	// topic_id. In a change "" removes one, and those that are absent stay.
+	// topic_id. email has recipients, separated by commas. In a change ""
+	// removes one, and those that are absent stay.
 	Settings map[string]string `json:"settings,omitempty"`
 }
 
@@ -248,7 +253,10 @@ func (s *Service) listAlertChannels(ctx context.Context, c *Call, req *ListAlert
 		return nil, listError("list channels", err)
 	}
 	names := map[string]string{}
-	out := &AlertChannelsPage{Channels: make([]AlertChannelView, len(rows)), NextCursor: next, ServerBot: s.channels != nil && s.channels.ServerBot != ""}
+	out := &AlertChannelsPage{Channels: make([]AlertChannelView, len(rows)), NextCursor: next, Unavailable: map[string]string{}}
+	if s.channels != nil {
+		out.ServerBot, out.Unavailable = s.channels.ServerBot != "", s.channels.Unavailable()
+	}
 	for i, w := range rows {
 		out.Channels[i] = s.alertChannelView(ctx, w, names)
 	}
@@ -314,14 +322,25 @@ func (s *Service) applyChannel(ctx context.Context, f *AlertChannelFields, w *st
 	return nil
 }
 
-// auditChannel records what of a channel may be recorded.
-func auditChannel(c *Call, w *storage.AlertChannel, f *AlertChannelFields) {
+// auditChannel records what of a channel may be recorded. before is its
+// target until now.
+func auditChannel(c *Call, w *storage.AlertChannel, before string, f *AlertChannelFields) {
+	if w.Kind == alerts.ChannelEmail {
+		had, has := alerts.Recipients(before), alerts.Recipients(w.Target)
+		c.setMeta("recipients_added", without(has, had))
+		c.setMeta("recipients_removed", without(had, has))
+	}
 	c.setTarget("alert_channel", w.ID, w.Name)
 	c.setMeta("kind", w.Kind)
 	c.setMeta("target", w.Target)
 	c.setMeta("enabled", w.Enabled)
 	c.setMeta("host_events", w.HostEvents)
 	c.setMeta("settings_changed", slices.Sorted(maps.Keys(f.Settings)))
+}
+
+// without returns what of list is not in other.
+func without(list, other []string) []string {
+	return slices.DeleteFunc(slices.Clone(list), func(v string) bool { return slices.Contains(other, v) })
 }
 
 func channelStoreError(err error, msg string) error {
@@ -344,7 +363,7 @@ func (s *Service) createAlertChannel(ctx context.Context, c *Call, req *CreateAl
 	if err := s.db.Alerts().CreateChannel(ctx, w, req.Settings, MaxAlertChannels, c.Caller.UserID, s.now()); err != nil {
 		return nil, channelStoreError(err, "create channel")
 	}
-	auditChannel(c, w, &req.AlertChannelFields)
+	auditChannel(c, w, "", &req.AlertChannelFields)
 	return s.changedAlertChannel(ctx, c, w.ID)
 }
 
@@ -365,13 +384,14 @@ func (s *Service) updateAlertChannel(ctx context.Context, c *Call, req *UpdateAl
 	if req.Name == nil && req.Enabled == nil && req.HostEvents == nil && len(req.Settings) == 0 {
 		return nil, Errorf(KindInvalidArgument, "nothing to change")
 	}
+	before := w.Target
 	if err := s.applyChannel(ctx, &req.AlertChannelFields, w); err != nil {
 		return nil, err
 	}
 	if err := s.db.Alerts().UpdateChannel(ctx, w, req.Settings, c.Caller.UserID, s.now()); err != nil {
 		return nil, channelStoreError(err, "update channel")
 	}
-	auditChannel(c, w, &req.AlertChannelFields)
+	auditChannel(c, w, before, &req.AlertChannelFields)
 	return s.changedAlertChannel(ctx, c, w.ID)
 }
 

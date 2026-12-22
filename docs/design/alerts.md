@@ -340,8 +340,9 @@ comes in the next one. A project may send 200 mails an hour
 (`--smtp-hourly-limit`), where a mail to 5 people counts as 5 and a test
 counts too. It is counted in the database, so that neither a restart, a
 second server nor a new channel starts it afresh. At the limit a channel
-waits; its alerts are collected and no attempt is used up. A test is refused
-with the time to wait.
+waits and shows since when; its alerts are collected, no attempt is used up,
+and the next mail says that it is late. A test is refused with the time to
+wait.
 
 **Threads.** A mail that tells that alerts are over refers to the mails that
 told of them (`References`, `In-Reply-To`). Programs that follow these

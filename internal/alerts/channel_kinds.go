@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"net/http"
@@ -28,6 +29,7 @@ const (
 	ChannelTelegram = "telegram"
 	ChannelWeCom    = "wecom"
 	ChannelDingTalk = "dingtalk"
+	ChannelEmail    = "email"
 )
 
 // Settings of the kinds.
@@ -39,7 +41,8 @@ const (
 const maxSigningKey = 256
 
 // channelKind is a way to send alerts. What all share, such as retries,
-// is in Channels and storage.AlertsRepo. notify.ServiceHosts has its hosts.
+// is in Channels and storage.AlertsRepo. notify.ServiceHosts has its hosts,
+// but for email, which goes to the mail server.
 type channelKind struct {
 	// settings are the names of what the kind can be told and whether it
 	// must be.
@@ -60,14 +63,26 @@ var channelKinds = map[string]channelKind{
 	ChannelTelegram: {map[string]bool{settingBotToken: true, settingChatID: true, settingTopicID: false}, 30 * time.Second, checkTelegram, sendTelegram},
 	ChannelWeCom:    {map[string]bool{settingURL: true}, 30 * time.Second, checkURL(ChannelWeCom), sendWeCom},
 	ChannelDingTalk: {map[string]bool{settingURL: true, settingSigningKey: false}, 30 * time.Second, checkURL(ChannelDingTalk), sendDingTalk},
+	ChannelEmail:    {map[string]bool{settingRecipients: true}, emailSpacing, checkEmail, sendEmail},
 }
 
 // ChannelKinds returns the kinds, sorted.
 func ChannelKinds() []string { return slices.Sorted(maps.Keys(channelKinds)) }
 
+// Unavailable returns the kinds that this server cannot send to, and why.
+func (w *Channels) Unavailable() map[string]string {
+	if w.SMTP == nil {
+		return map[string]string{ChannelEmail: noMailServer}
+	}
+	return map[string]string{}
+}
+
 // CheckNew trims and checks the settings of a new channel and returns its
 // target. The error is for the user.
 func (w *Channels) CheckNew(ctx context.Context, kind string, settings storage.ChannelSettings) (target string, err error) {
+	if reason := w.Unavailable()[kind]; reason != "" {
+		return "", errors.New(reason)
+	}
 	for _, name := range slices.Sorted(maps.Keys(channelKinds[kind].settings)) {
 		if channelKinds[kind].settings[name] && settings[name] == "" {
 			return "", fmt.Errorf("%s is required", name)

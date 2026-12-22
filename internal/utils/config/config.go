@@ -101,6 +101,20 @@ type Options struct {
 
 	TelegramAPIURL string `name:"telegram-api-url" env:"PLATYPUS_TELEGRAM_API_URL" placeholder:"URL" help:"Self-hosted Telegram Bot API server for Telegram alert channels, e.g. http://telegram-bot-api:8081. It is reached directly, also at an internal address and with --alert-channel-proxy set, and gets the bot tokens of all projects. Empty uses https://api.telegram.org."`
 
+	SMTPAddress string `name:"smtp-address" env:"PLATYPUS_SMTP_ADDRESS" placeholder:"HOST:PORT" help:"Mail server that the email channels of projects send through, e.g. mail.example.com:587. Project admins choose the recipients only. It is reached directly, also at an internal address. Empty: no email. See docs/alerts.md."`
+
+	SMTPTLS string `name:"smtp-tls" env:"PLATYPUS_SMTP_TLS" default:"starttls" placeholder:"MODE" help:"How the connection to --smtp-address is encrypted: starttls (usually port 587) or implicit (port 465), both with the certificate checked, or none, for a relay in the same network that needs no account."`
+
+	SMTPUsername string `name:"smtp-username" env:"PLATYPUS_SMTP_USERNAME" placeholder:"NAME" help:"Account at the mail server. Empty sends without one."`
+
+	SMTPPassword string `name:"smtp-password" env:"PLATYPUS_SMTP_PASSWORD" secret:"true" placeholder:"PASSWORD" help:"Password of --smtp-username."`
+
+	SMTPPasswordFile string `name:"smtp-password-file" env:"PLATYPUS_SMTP_PASSWORD_FILE" placeholder:"PATH" help:"Read --smtp-password from this file (trailing newline trimmed), e.g. a Docker or Kubernetes secret. Mutually exclusive with --smtp-password."`
+
+	SMTPFrom string `name:"smtp-from" env:"PLATYPUS_SMTP_FROM" placeholder:"ADDRESS" help:"Sender of the mails, e.g. Platypus <alerts@example.com>. Required with --smtp-address."`
+
+	SMTPHourlyLimit int `name:"smtp-hourly-limit" env:"PLATYPUS_SMTP_HOURLY_LIMIT" default:"200" placeholder:"N" help:"How many mails each project may send in an hour, so that the server cannot be used for spam. A mail to 5 recipients counts as 5. At the limit alerts wait and are sent later."`
+
 	NotifyTitleTemplate string `name:"notify-title-template" env:"PLATYPUS_NOTIFY_TITLE_TEMPLATE" placeholder:"TEMPLATE" help:"Go text/template for external host online/offline notification titles. Empty uses the built-in Chinese title. Available fields and examples: docs/notifications.md."`
 
 	NotifyBodyTemplate string `name:"notify-body-template" env:"PLATYPUS_NOTIFY_BODY_TEMPLATE" placeholder:"TEMPLATE" help:"Go text/template for external host online/offline notification bodies. Empty uses the built-in Chinese body with host, project, system, user, IP and time lines. Available fields and examples: docs/notifications.md."`

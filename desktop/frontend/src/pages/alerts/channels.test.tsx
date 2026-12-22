@@ -50,6 +50,30 @@ describe("<AlertChannelDialog>", () => {
         expect(sentBody()).toEqual({ name: "Ops", host_events: false, settings: { bot_token: "1:a", chat_id: "@ops" }, kind: "telegram" });
     });
 
+    it("says why a kind is not available, and adds none", async () => {
+        const reason = "this server has no mail server set";
+        renderWithQueryClient(<AlertChannelDialog projectID="p1" channel={null} unavailableKinds={{ email: reason }} onClose={vi.fn()} onSaved={vi.fn()} />);
+        await userEvent.type(screen.getByLabelText(/Name/), "Ops");
+        await userEvent.click(screen.getByRole("combobox", { name: "Kind" }));
+        await userEvent.click(await screen.findByRole("option", { name: "Email" }));
+        await userEvent.type(screen.getByLabelText(/Recipients/), "a@example.com");
+        expect(screen.getByText(new RegExp(reason))).toBeVisible();
+        expect(screen.getByRole("button", { name: "Add channel" })).toBeDisabled();
+    });
+
+    it("edits the recipients of mails in place", async () => {
+        const mail = { ...stored, kind: "email" as const, target: "a@example.com, b@example.com", settings: ["recipients"] };
+        renderWithQueryClient(<AlertChannelDialog projectID="p1" channel={mail} onClose={vi.fn()} onSaved={vi.fn()} />);
+        const field = screen.getByLabelText(/Recipients/);
+        expect(field).toHaveValue("a@example.com, b@example.com");
+        await userEvent.clear(field);
+        expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+        await userEvent.type(field, "b@example.com");
+        await userEvent.click(screen.getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(send).toHaveBeenCalled());
+        expect(sentBody()).toMatchObject({ settings: { recipients: "b@example.com" } });
+    });
+
     it("asks for a URL of a new one, and for no key for Slack", async () => {
         renderWithQueryClient(<AlertChannelDialog projectID="p1" channel={null} onClose={vi.fn()} onSaved={vi.fn()} />);
         const add = screen.getByRole("button", { name: "Add channel" });

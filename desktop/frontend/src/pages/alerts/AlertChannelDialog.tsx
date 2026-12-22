@@ -7,13 +7,19 @@ import FormDialog from "@/components/FormDialog";
 import OptionSelect from "@/components/OptionSelect";
 import { Alert } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
-import { type AlertChannel, type AlertChannelFields, type ChannelKind, createAlertChannel, updateAlertChannel } from "@/lib/api";
+import { type AlertChannel, type AlertChannelFields, type AlertChannels, type ChannelKind, createAlertChannel, updateAlertChannel } from "@/lib/api";
 
 import { CHANNEL_KINDS, type ChannelSetting } from "./kinds";
 
 const KIND_OPTIONS = Object.entries(CHANNEL_KINDS).map(([value, { label }]) => ({ value, label }));
 
 type Values = Record<string, string | null>;
+
+// known are the values that can be edited in place.
+function known(channel: AlertChannel | null): Values {
+    const shown = channel ? CHANNEL_KINDS[channel.kind].settings.filter((s) => s.shown) : [];
+    return Object.fromEntries(shown.map((s) => [s.name, channel?.target ?? ""]));
+}
 
 // given is what to send of the settings of a kind: what was typed, and ""
 // for one to remove.
@@ -27,12 +33,18 @@ function given(settings: readonly ChannelSetting[], values: Values): Record<stri
     return out;
 }
 
+// isMissing: an empty field keeps what is stored, unless it showed it.
+function isMissing(settings: readonly ChannelSetting[], values: Values, isNew: boolean): boolean {
+    return settings.some((s) => (isNew || s.shown) && !s.optional && !values[s.name]?.trim());
+}
+
 // AlertChannelDialog adds a channel or edits one. The stored settings
 // never come back, so an empty field keeps its one.
 export default function AlertChannelDialog({
     projectID,
     channel,
     serverBot,
+    unavailableKinds,
     onClose,
     onSaved,
 }: {
@@ -40,16 +52,18 @@ export default function AlertChannelDialog({
     channel: AlertChannel | null;
     /** The server has a bot that is told of all hosts. */
     serverBot?: boolean;
+    /** Kinds the server cannot send to, with the reason. */
+    unavailableKinds?: AlertChannels["unavailable"];
     onClose: () => void;
     onSaved: () => unknown;
 }) {
     const [kind, setKind] = useState<ChannelKind>(channel?.kind ?? "slack");
     const [name, setName] = useState(channel?.name ?? "");
     // By name; null removes a stored one.
-    const [values, setValues] = useState<Values>({});
+    const [values, setValues] = useState<Values>(() => known(channel));
     const [hostEvents, setHostEvents] = useState(channel?.host_events ?? false);
-    const { settings, help } = CHANNEL_KINDS[kind];
-    const missing = !channel && settings.some((s) => !s.optional && !values[s.name]?.trim());
+    const { settings } = CHANNEL_KINDS[kind];
+    const unavailable = (!channel && unavailableKinds?.[kind]) || undefined;
 
     async function save() {
         const fields: AlertChannelFields = {
@@ -70,27 +84,21 @@ export default function AlertChannelDialog({
             title={channel ? "Edit channel" : "Add channel"}
             description="Messages name hosts, accounts, IP addresses and key fingerprints. The receiver should be one you trust with these."
             submitLabel={channel ? "Save" : "Add channel"}
-            submitDisabled={!name.trim() || missing}
+            submitDisabled={!name.trim() || isMissing(settings, values, !channel) || !!unavailable}
             onSubmit={save}
             data-testid="alert-channel-dialog"
         >
             {!channel && (
-                <Field label="Kind">
-                    <OptionSelect aria-label="Kind" value={kind} onChange={(k) => setKind(k as ChannelKind)} options={KIND_OPTIONS} />
-                </Field>
+                <>
+                    <Field label="Kind">
+                        <OptionSelect aria-label="Kind" value={kind} onChange={(k) => setKind(k as ChannelKind)} options={KIND_OPTIONS} />
+                    </Field>
+                    <KindNotes kind={kind} unavailable={unavailable} />
+                </>
             )}
             <Field label="Name" required>
                 <Input value={name} maxLength={100} placeholder="On call" onChange={(e) => setName(e.target.value)} />
             </Field>
-            {help && !channel && (
-                <Alert title="How to set it up">
-                    <ol className="list-decimal pl-4 [overflow-wrap:anywhere]">
-                        {help.map((step) => (
-                            <li key={step}>{step}</li>
-                        ))}
-                    </ol>
-                </Alert>
-            )}
             {settings.map((s) => (
                 <Setting
                     key={s.name}
@@ -102,6 +110,21 @@ export default function AlertChannelDialog({
             ))}
             <HostEvents checked={hostEvents} onChange={setHostEvents} serverBot={serverBot} />
         </FormDialog>
+    );
+}
+
+function KindNotes({ kind, unavailable }: { kind: ChannelKind; unavailable?: string }) {
+    const { label, help } = CHANNEL_KINDS[kind];
+    if (unavailable) return <Alert title={`${label} is not available`}>The reason: {unavailable}.</Alert>;
+    if (!help) return null;
+    return (
+        <Alert title="How to set it up">
+            <ol className="list-decimal pl-4 [overflow-wrap:anywhere]">
+                {help.map((step) => (
+                    <li key={step}>{step}</li>
+                ))}
+            </ol>
+        </Alert>
     );
 }
 
@@ -129,11 +152,11 @@ function Setting({
     value?: string | null;
     onChange: (value: string | null) => void;
 }) {
-    const stored = !!channel?.settings.includes(s.name);
+    const stored = !s.shown && !!channel?.settings.includes(s.name);
     const keep = s.target ? `Leave empty to keep ${channel?.target}.` : "Leave empty to keep the one that is stored.";
     return (
         <>
-            <Field label={s.label} required={!channel && !s.optional} hint={stored ? keep : s.hint}>
+            <Field label={s.label} required={(!channel || s.shown) && !s.optional} hint={stored ? keep : s.hint}>
                 <Input
                     className={s.secret ? undefined : "font-mono"}
                     type={s.secret ? "password" : "text"}

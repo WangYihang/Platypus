@@ -496,6 +496,9 @@ func TestChannelTwoSenders(t *testing.T) {
 func TestChannelTest(t *testing.T) {
 	r := newReceiver(newWorld(t, 1))
 	for _, kind := range ChannelKinds() {
+		if kind == ChannelEmail { // TestEmailTest
+			continue
+		}
 		r.answer = `{"errcode":0,"errmsg":"ok"}`
 		if kind == ChannelFeishu {
 			r.answer = ""

@@ -65,6 +65,8 @@ export interface ChannelSetting {
     secret?: boolean;
     /** The channel's target shows it, or a part of it. */
     target?: boolean;
+    /** The channel's target is its whole value, so it can be edited. */
+    shown?: boolean;
 }
 
 interface ChannelKindInfo {
@@ -116,6 +118,18 @@ export const CHANNEL_KINDS: Record<ChannelKind, ChannelKindInfo> = {
             "With a keyword (自定义关键词) instead, enter Platypus there: each message starts with it, and DingTalk refuses messages without a keyword. With an IP address (IP地址), enter the public one of the server.",
         ],
         settings: [url("The webhook URL of the bot."), signingKey("The secret of a bot with signing. It starts with SEC.")],
+    },
+    email: {
+        label: "Email",
+        settings: [
+            {
+                name: "recipients",
+                label: "Recipients",
+                hint: "Up to 10 addresses, separated by commas. They see each other. Mails are at least 5 minutes apart, so an alert can come up to 5 minutes after the one before.",
+                placeholder: "ops@example.com, oncall@example.com",
+                shown: true,
+            },
+        ],
     },
     json: {
         label: "JSON",

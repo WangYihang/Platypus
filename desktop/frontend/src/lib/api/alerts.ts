@@ -91,13 +91,13 @@ export interface AlertRule {
     channels: { id: string; name: string }[];
 }
 
-export type ChannelKind = "json" | "slack" | "feishu" | "telegram" | "wecom" | "dingtalk";
+export type ChannelKind = "json" | "slack" | "feishu" | "telegram" | "wecom" | "dingtalk" | "email";
 
 export interface AlertChannel {
     id: string;
     name: string;
     kind: ChannelKind;
-    /** Where it sends to, as it may be shown: the host of a URL, or a chat id. */
+    /** Where it sends to, as it may be shown: the host of a URL, a chat id, or the recipients of mails. */
     target: string;
     enabled: boolean;
     /** It is told of hosts that go online or offline. */
@@ -216,8 +216,15 @@ export function getAlert(pid: string, id: string): Promise<Alert> {
     return authJSON(`${base(pid)}/alerts/${encodeURIComponent(id)}`);
 }
 
+export interface AlertChannels {
+    channels: AlertChannel[];
+    server_bot: boolean;
+    /** The kinds this server cannot send to, with the reason. */
+    unavailable: Partial<Record<ChannelKind, string>>;
+}
+
 /** All channels: a project has at most 20. */
-export function listAlertChannels(pid: string): Promise<{ channels: AlertChannel[]; server_bot: boolean }> {
+export function listAlertChannels(pid: string): Promise<AlertChannels> {
     return authJSON(`${base(pid)}/alert_channels?limit=${MAX_PAGE_LIMIT}`);
 }
 

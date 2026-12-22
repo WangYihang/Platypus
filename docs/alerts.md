@@ -133,7 +133,7 @@ them the record of the messages about them.
 ## Channels
 
 An admin can have alerts sent to Slack, Feishu / Lark, Telegram,
-WeCom, DingTalk or a service of their own. Add a channel under *Alerts → Channels*, send a test, then
+WeCom, DingTalk, by email or to a service of their own. Add a channel under *Alerts → Channels*, send a test, then
 choose it in the rules that should use it. **No rule sends anything until
 a channel is chosen in it**, and alerts that opened before that are not
 sent later, unless they open again. A project can have 20 channels.
@@ -204,6 +204,7 @@ same group cannot be recognised.
 | Telegram (`telegram`) | A message from your own bot, see [Telegram](#telegram) |
 | WeCom (`wecom`) | A text from a group bot, by its webhook URL. WeCom takes 2 KB, so a long list is cut and the message says how many it leaves out |
 | DingTalk (`dingtalk`) | A text from a group bot, by its webhook URL, see [DingTalk](#dingtalk) |
+| Email (`email`) | A mail to up to 10 people, see [Email](#email) |
 | JSON (`json`) | A POST with the JSON below |
 
 ```json
@@ -312,6 +313,40 @@ at most two, so up to ten channels can share a bot. Beyond the limit
 DingTalk takes nothing for ten minutes; the channel waits and sends the
 alerts afterwards. An error shows the code of the service.
 
+### Email
+
+The operator sets the mail server; without one the kind is not available.
+Admins of a project enter the recipients only.
+
+| Setting | Meaning |
+|---|---|
+| `--smtp-address` | Host and port, such as `mail.example.com:587` |
+| `--smtp-tls` | `starttls` (default), `implicit` for TLS from the start (usually port 465), or `none` |
+| `--smtp-username`, `--smtp-password` or `--smtp-password-file` | The account, if the server asks for one |
+| `--smtp-from` | The sender, such as `Platypus <alerts@example.com>` |
+| `--smtp-hourly-limit` | Mails a project may send in an hour, 200 by default |
+
+The certificate of the mail server is always checked, and a server without
+STARTTLS gets no mail with `starttls`. `none` is for a relay in the same
+network: the mails can be read on the way, so it is refused together with an
+account, and the server log warns at the start. The mail server is reached
+directly, also with `--alert-channel-proxy` set.
+
+- **Delay.** A channel sends a mail at most every 5 minutes, so an alert can
+  come up to 5 minutes after the one before. What happens in between comes
+  in one mail.
+- **Hourly limit.** Each recipient counts as one mail, tests count too, and
+  an hour is one of the clock. At the limit the channel shows since when and
+  until when it waits. No alert is lost: they come in the next mail, which
+  says that it is late.
+- **Recipients** see each other and are not asked to confirm. The end of each
+  mail names the channel and project it comes from, and the activity log
+  names the addresses that were added and removed. If the server refuses
+  some, the others get the mail and the channel shows who did not.
+- **Threads.** A mail that says that alerts are over refers to the mails that
+  told of them, so mail programs show them together. Gmail may show them
+  apart, because their subjects differ.
+
 ### Addresses
 
 Project admins choose the URL, and the request leaves from the server's
@@ -361,7 +396,7 @@ file with `--alert-channel-proxy-file`. For channels with a proxy:
 
 The settings of a channel, such as its URL and signing key, are stored
 encrypted. Nobody can read them again, and they are in no log; only the
-host of the URL, or the chat id, is shown.
+host of the URL, the chat id or the recipients of mails are shown.
 
 ## Permissions
 
@@ -395,8 +430,8 @@ most 200, and `cursor`).
 | `PATCH /alert_rules/{id}` | The same fields but `kind`. `params` and `scope` are replaced as a whole. Turning a rule off resolves its alerts |
 | `DELETE /alert_rules/{id}` | Not for built-in rules. Resolves its alerts, which stay in the list |
 | `POST /alert_rules/preview` | `kind`, `params` and `scope`: what the rule finds now |
-| `GET /alert_channels` | With the names of the stored settings, not their values. `server_bot` says whether there is a server-wide bot |
-| `POST /alert_channels` | `kind`, `name`, `settings` (`url`, and for some kinds `signing_key`; for Telegram `bot_token`, `chat_id` and optionally `topic_id`), and optionally `enabled` and `host_events` |
+| `GET /alert_channels` | With the names of the stored settings, not their values. `server_bot` says whether there is a server-wide bot, `unavailable` which kinds the server cannot send to and why |
+| `POST /alert_channels` | `kind`, `name`, `settings` (`url`, and for some kinds `signing_key`; for Telegram `bot_token`, `chat_id` and optionally `topic_id`; for email `recipients`), and optionally `enabled` and `host_events` |
 | `PATCH /alert_channels/{id}` | The same fields but `kind`. Settings that are left out stay; an empty one is removed |
 | `DELETE /alert_channels/{id}` | Also deletes the record of its messages |
 | `GET /alert_channels/{id}/deliveries` | The messages, the latest first, with how many alerts and hosts each told of and whether it arrived |

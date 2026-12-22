@@ -212,3 +212,47 @@ func TestAlertChannels(t *testing.T) {
 		}
 	}
 }
+
+func TestEmailChannels(t *testing.T) {
+	f, _ := alertFixture(t)
+	ctx, admin := context.Background(), f.callers["admin"]
+	rec := activity.New(f.db)
+	activity.SetRecorder(rec)
+	t.Cleanup(func() { activity.SetRecorder(nil) })
+	f.svc.channels = alerts.NewChannels(f.db, notify.NewWebhookClient(notify.Allowed{}), "https://p.example", nil)
+	to := func(list string) map[string]string { return map[string]string{"recipients": list} }
+	create := func() (*AlertChannelView, error) {
+		return f.svc.CreateAlertChannel.Do(ctx, admin, &CreateAlertChannelRequest{Project: "A", Kind: "email", AlertChannelFields: AlertChannelFields{Name: ptr("Mail"), Settings: to("a@example.com b@example.com")}})
+	}
+	unavailable := func() string {
+		page, err := f.svc.ListAlertChannels.Do(ctx, admin, &ListAlertChannelsRequest{Project: "A"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return page.Unavailable["email"]
+	}
+	if _, err := create(); KindOf(err) != KindInvalidArgument || !strings.Contains(unavailable(), "no mail server") {
+		t.Fatalf("without a mail server: %v, %q", err, unavailable())
+	}
+	f.svc.channels.SMTP = &notify.SMTP{}
+	ch, err := create()
+	if err != nil || ch.Target != "a@example.com, b@example.com" || unavailable() != "" {
+		t.Fatalf("%+v, %v", ch, err)
+	}
+	if _, err := f.svc.UpdateAlertChannel.Do(ctx, admin, &UpdateAlertChannelRequest{Project: "A", ID: ch.ID, AlertChannelFields: AlertChannelFields{Settings: to("b@example.com, c@example.com")}}); err != nil {
+		t.Fatal(err)
+	}
+	rec.Close()
+	rows, _, err := f.db.Activities().List(ctx, storage.ActivityFilter{Limit: 200})
+	if err != nil {
+		t.Fatal(err)
+	}
+	log, err := json.Marshal(rows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	meta := strings.ReplaceAll(string(log), `\`, "")
+	if !strings.Contains(meta, `"recipients_added":["c@example.com"]`) || !strings.Contains(meta, `"recipients_removed":["a@example.com"]`) {
+		t.Fatalf("audit %s", meta)
+	}
+}

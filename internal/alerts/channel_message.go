@@ -14,6 +14,8 @@ type message struct {
 	delivery string // "" for a test
 	test     bool
 	project  *storage.Project
+	channel  string // its name
+	late     string // a mail says so when it is
 	web      string // the project in the web UI
 	listed   []storage.NoticedAlert
 	total    map[string]int

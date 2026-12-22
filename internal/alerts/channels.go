@@ -36,6 +36,10 @@ type Channels struct {
 	// TelegramAPI is a Bot API server the operator chose instead of
 	// DefaultTelegramAPI, "" for none.
 	TelegramAPI string
+	// SMTP is the mail server, nil without one: then there is no email.
+	SMTP *notify.SMTP
+	// MailsPerHour is how many mails a project may send.
+	MailsPerHour int
 
 	db     *storage.DB
 	client *notify.WebhookClient
@@ -51,7 +55,7 @@ func NewChannels(db *storage.DB, client *notify.WebhookClient, webURL string, lo
 		logger = slog.Default()
 	}
 	return &Channels{
-		db: db, client: client, webURL: strings.TrimRight(webURL, "/"),
+		db: db, client: client, MailsPerHour: DefaultMailsPerHour, webURL: strings.TrimRight(webURL, "/"),
 		logger: logger.With(slog.String("component", "alert-channels")), now: time.Now,
 	}
 }
@@ -125,6 +129,17 @@ func (w *Channels) sendNext(ctx context.Context, channelID string) error {
 	if err != nil {
 		return err
 	}
+	until, err := w.reserveMails(ctx, ch)
+	if err != nil {
+		return err
+	}
+	if !until.IsZero() {
+		if err := w.holdMails(ctx, ch, until); err != nil {
+			return err
+		}
+		w.changed(ch.ProjectID)
+		return nil
+	}
 	delivery, err := repo.ClaimDelivery(ctx, channelID, channelKinds[ch.Kind].spacing, w.now())
 	if err != nil || delivery == "" {
 		return err
@@ -152,15 +167,26 @@ func (w *Channels) sendNext(ctx context.Context, channelID string) error {
 	if err := repo.FinishAttempt(ctx, channelID, delivery, res, w.now()); err != nil {
 		return err
 	}
-	if w.OnChange != nil {
-		w.OnChange(ch.ProjectID)
-	}
+	w.changed(ch.ProjectID)
 	return nil
+}
+
+func (w *Channels) changed(projectID string) {
+	if w.OnChange != nil {
+		w.OnChange(projectID)
+	}
 }
 
 // Test sends a message without alerts and stores how it went. The error
 // says why it did not arrive.
 func (w *Channels) Test(ctx context.Context, ch *storage.AlertChannel) error {
+	until, err := w.reserveMails(ctx, ch)
+	if err != nil {
+		return err
+	}
+	if !until.IsZero() {
+		return &notify.SendError{Reason: w.mailLimitReached(until)}
+	}
 	sent := w.post(ctx, ch, message{test: true})
 	reason := ""
 	if sent != nil {
@@ -189,6 +215,6 @@ func (w *Channels) post(ctx context.Context, ch *storage.AlertChannel, m message
 		return &notify.SendError{Reason: "the project could not be read", Retry: true}
 	}
 	m.web = w.webURL + "/projects/" + url.PathEscape(m.project.Slug)
-	m.now = w.now()
+	m.now, m.channel = w.now(), ch.Name
 	return kind.send(ctx, w, settings, m)
 }

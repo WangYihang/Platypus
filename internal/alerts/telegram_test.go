@@ -29,7 +29,8 @@ func (r *receiver) telegram(rules ...*storage.AlertRule) *storage.AlertChannel {
 }
 
 func TestChannelKindsHaveTheirHosts(t *testing.T) {
-	if hosts := slices.Sorted(maps.Keys(notify.ServiceHosts)); !slices.Equal(hosts, ChannelKinds()) {
+	kinds := slices.DeleteFunc(ChannelKinds(), func(k string) bool { return k == ChannelEmail }) // goes to the mail server
+	if hosts := slices.Sorted(maps.Keys(notify.ServiceHosts)); !slices.Equal(hosts, kinds) {
 		t.Fatalf("notify.ServiceHosts has %v, the kinds are %v", hosts, ChannelKinds())
 	}
 }
