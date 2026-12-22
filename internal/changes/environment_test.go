@@ -51,6 +51,7 @@ func TestEnvironmentItems(t *testing.T) {
 			proc(3, "/bin/web", "/srv", map[string]string{"A": "1", "B": "1", "INVOCATION_ID": "x", "PWD": "/"}),
 			proc(4, "/bin/web (deleted)", "/srv", map[string]string{"A": "1", "B": "2"}),
 			unread,
+			proc(7, "/bin/chrome", "/", map[string]string{"al-token": "x", "eatures": "y"}),
 			proc(6, "/bin/vim", "/home/www", map[string]string{"TERM": "xterm"}),
 		},
 		Files: []inventory.EnvFile{{Path: "/etc/environment", Variables: map[string]string{"TOKEN": "s3cret"}}},
@@ -66,14 +67,14 @@ func TestEnvironmentItems(t *testing.T) {
 		got = append(got, s)
 	}
 	want := []string{
-		"Program /bin/web working_directory=/srv", "Program /bin/db working_directory=/", "Program /bin/vim", "File /etc/environment",
+		"Program /bin/web working_directory=/srv", "Program /bin/db working_directory=/", "Program /bin/chrome working_directory=/", "Program /bin/vim", "File /etc/environment",
 		"Variable TOKEN of file /etc/environment value=s3cret", "Variable A of program /bin/web value=1",
 		"Variable B of program /bin/web", // the two processes do not agree
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("items = %q\nwant %q", got, want)
 	}
-	if c.Unread.All || !slices.Equal(c.Unread.Sources, []string{"program|/bin/db||www"}) {
+	if c.Unread.All || !slices.Equal(c.Unread.Sources, []string{"program|/bin/db||www", "program|/bin/chrome||www"}) {
 		t.Errorf("unread = %+v", c.Unread)
 	}
 }

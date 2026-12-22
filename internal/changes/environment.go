@@ -136,8 +136,12 @@ func programsOf(processes []inventory.EnvProcess) []*program {
 }
 
 func (p *program) add(proc *inventory.EnvProcess) {
+	environment := proc.Environment
+	if overwritten(environment) {
+		environment, p.unread = nil, true
+	}
 	p.unread = p.unread || proc.EnvironmentError != "" || proc.EnvironmentTruncated
-	for name, value := range proc.Environment {
+	for name, value := range environment {
 		if !passing[strings.ToUpper(name)] {
 			p.variables[name] = with(p.variables[name], value)
 		}
@@ -146,6 +150,20 @@ func (p *program) add(proc *inventory.EnvProcess) {
 	if _, terminal := proc.Environment["TERM"]; !terminal && proc.Cwd != "" {
 		p.directories = with(p.directories, proc.Cwd)
 	}
+}
+
+// variableName leaves room for ProgramFiles(x86) and BASH_FUNC_x%%.
+var variableName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_.()%]*$`)
+
+// overwritten: the process wrote its title over its environment, as Chromium
+// does, so that pieces of its arguments look like variables.
+func overwritten(environment map[string]string) bool {
+	for name := range environment {
+		if !variableName.MatchString(name) {
+			return true
+		}
+	}
+	return false
 }
 
 func first(args []string) string {

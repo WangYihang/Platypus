@@ -1049,6 +1049,8 @@ first (#453). Other kinds are not recorded yet.
 - Not compared are threads of the kernel, process IDs, and variables that differ
   with each login or start, such as `PWD`, `TERM`, `SSH_CONNECTION`,
   `INVOCATION_ID` and `HOSTNAME`.
+- Some programs, Chromium for one, write their title over their variables.
+  Those of such a process are not compared.
 - A startup file that the agent may no longer read looks like one that was
   removed: the collector does not tell them apart.
 - At most 50,000 items of the environment are compared; the note below the list
