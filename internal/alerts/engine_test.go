@@ -351,7 +351,7 @@ func (w *world) collect(kind string, head kindHead, findings map[string]string) 
 	switch kind {
 	case storage.InventoryKindAutostart:
 		audit = autostart.Audit{Coverage: cover, RulesVersion: head.RulesVersion, OwnersMissing: head.OwnersMissing}
-	case storage.InventoryKindCredentialFiles, storage.InventoryKindHardware, storage.InventoryKindGitRepositories:
+	case storage.InventoryKindCredentialFiles, storage.InventoryKindHardware, storage.InventoryKindGitRepositories, storage.InventoryKindNetworkSecurity:
 		audit = hostaudit.Audit{Coverage: cover, RulesVersion: head.RulesVersion, OwnersMissing: head.OwnersMissing}
 	}
 	payload, err := json.Marshal(audit)
@@ -366,7 +366,7 @@ func (w *world) collect(kind string, head kindHead, findings map[string]string) 
 	switch kind {
 	case storage.InventoryKindAutostart:
 		w.must(w.db.Autostart().Save(w.Context(), snap, nil, rows))
-	case storage.InventoryKindCredentialFiles, storage.InventoryKindHardware, storage.InventoryKindGitRepositories:
+	case storage.InventoryKindCredentialFiles, storage.InventoryKindHardware, storage.InventoryKindGitRepositories, storage.InventoryKindNetworkSecurity:
 		w.must(w.db.HostAudits(kind).Save(w.Context(), snap, nil, rows))
 	default:
 		w.must(w.db.Containers().Save(w.Context(), snap, nil, nil, rows))
@@ -507,6 +507,21 @@ func TestKindsApart(t *testing.T) {
 	w.collect(storage.InventoryKindContainers, kindHead{}, nil)
 	w.want(w.titles(storage.AlertOpen), "autostart.a", "ssh_audit.a")
 	w.want(w.titles(storage.AlertResolved), "containers.a")
+}
+
+// The kinds of host_audits share a table.
+func TestAuditKindsApart(t *testing.T) {
+	w := newWorld(t, 1)
+	kinds := []string{storage.InventoryKindNetworkSecurity, storage.InventoryKindGitRepositories, storage.InventoryKindCredentialFiles}
+	for _, kind := range kinds {
+		w.collect(kind, kindHead{}, map[string]string{kind + ".old": "high"})
+	}
+	want := []string{}
+	for _, kind := range kinds {
+		w.collect(kind, kindHead{}, map[string]string{kind + ".old": "high", kind + ".new": "high"})
+		want = append(want, kind+".new")
+	}
+	w.want(w.titles(storage.AlertOpen), want...)
 }
 
 type attempt struct {
