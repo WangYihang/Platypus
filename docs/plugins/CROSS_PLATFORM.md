@@ -76,7 +76,7 @@ tested where, and the limits, are on the website's platform page
 Rules of iptables-legacy are missing where `iptables-save` is the nftables
 variant.
 
-The environment, history, SSH audit, logins, autostart, containers, credential files and network security rows are the [host inventory](../host-inventory.md)
+The environment, history, SSH audit, logins, autostart, containers, credential files, network security and updates rows are the [host inventory](../host-inventory.md)
 collectors; their paging pattern is described in [COLLECTORS.md](COLLECTORS.md).
 
 ## Bulk RPC interaction

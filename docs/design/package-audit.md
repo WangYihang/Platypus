@@ -142,7 +142,8 @@ The two tables of #478. Migration 000088 for the switch
 `.../hosts/{hid}/package-audit`, `/items`, `/refresh`; MCP
 `get_/list_/refresh_host_package_audit`. The view **Updates & trust** is
 under *System* next to Packages, which keeps the list of what is installed and
-links to it. Also a section of the host report.
+links to it. The findings are in the host report, as those of the other
+audits; there is no section of its own.
 
 ## Not covered, and said in the view
 

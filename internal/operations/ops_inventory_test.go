@@ -28,6 +28,7 @@ var inventoryOps = []string{
 	"get_host_containers", "list_host_containers", "list_host_container_images", "refresh_host_containers",
 	"get_host_credential_files", "list_host_credential_files", "refresh_host_credential_files",
 	"get_host_network_security", "list_host_network_security", "refresh_host_network_security",
+	"get_host_package_audit", "list_host_package_audit", "refresh_host_package_audit",
 	"compare_hosts", "export_host_comparison", "read_host_lists",
 }
 
@@ -109,6 +110,12 @@ func (f *fixture) callInventory(name string, c *Caller, h *storage.Host) error {
 		_, err = f.svc.ListHostNetworkSecurity.Do(ctx, c, &AuditItemsRequest{HostTarget: target})
 	case "refresh_host_network_security":
 		_, err = f.svc.RefreshHostNetworkSecurity.Do(ctx, c, &RefreshRequest{HostTarget: target})
+	case "get_host_package_audit":
+		_, err = f.svc.GetHostPackageAudit.Do(ctx, c, &HostAuditRequest{HostTarget: target})
+	case "list_host_package_audit":
+		_, err = f.svc.ListHostPackageAudit.Do(ctx, c, &AuditItemsRequest{HostTarget: target})
+	case "refresh_host_package_audit":
+		_, err = f.svc.RefreshHostPackageAudit.Do(ctx, c, &RefreshRequest{HostTarget: target})
 	case "compare_hosts":
 		_, err = f.svc.CompareHosts.Do(ctx, c, &CompareHostsRequest{Project: h.ProjectID, Section: "environment", HostIDs: f.hostIDs(h.ProjectID)})
 	case "export_host_comparison":
@@ -131,6 +138,7 @@ func TestInventoryAuthorizationMatrix(t *testing.T) {
 			"get_host_containers", "list_host_containers", "list_host_container_images",
 			"get_host_credential_files", "list_host_credential_files",
 			"get_host_network_security", "list_host_network_security",
+			"get_host_package_audit", "list_host_package_audit",
 			"compare_hosts", "export_host_comparison",
 		},
 		"operator": {
@@ -143,6 +151,7 @@ func TestInventoryAuthorizationMatrix(t *testing.T) {
 			"get_host_containers", "list_host_containers", "list_host_container_images", "refresh_host_containers",
 			"get_host_credential_files", "list_host_credential_files", "refresh_host_credential_files",
 			"get_host_network_security", "list_host_network_security", "refresh_host_network_security",
+			"get_host_package_audit", "list_host_package_audit", "refresh_host_package_audit",
 			"compare_hosts", "export_host_comparison", "read_host_lists",
 		},
 		"admin":        inventoryOps,
@@ -297,6 +306,7 @@ func TestInventoryRefreshRespectsPolicyAndAgent(t *testing.T) {
 		"containers":  func() error { _, err := svc.RefreshHostContainers.Do(ctx, op, target); return err },
 		"credentials": func() error { _, err := svc.RefreshHostCredentialFiles.Do(ctx, op, target); return err },
 		"network":     func() error { _, err := svc.RefreshHostNetworkSecurity.Do(ctx, op, target); return err },
+		"packages":    func() error { _, err := svc.RefreshHostPackageAudit.Do(ctx, op, target); return err },
 	} {
 		if err := do(); KindOf(err) != apierror.CodeConflict || !strings.Contains(err.Error(), "disabled by policy") {
 			t.Errorf("%s refresh under disabled policy: %v", name, err)

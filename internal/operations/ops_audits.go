@@ -12,12 +12,13 @@ import (
 	"github.com/WangYihang/Platypus/internal/hostaudit"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/networksecurity"
+	"github.com/WangYihang/Platypus/internal/packageaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
 // Operations of the kinds that have their items in host_audit_items:
-// credential files (#478) and network security (#477). Nothing in them is a secret, so inventory:read
-// shows all of it.
+// credential files (#478), network security (#477) and the package audit (#451).
+// Nothing in them is a secret, so inventory:read shows all of it.
 
 // MaxAuditRows cuts each list of a head for bounded origins (MCP).
 const MaxAuditRows = 100
@@ -78,6 +79,9 @@ type HostCredentialFiles = AuditItems[credentialfiles.File]
 // HostNetworkSecurity is one page of what makes up a host's network security.
 type HostNetworkSecurity = AuditItems[networksecurity.Item]
 
+// HostPackageAudit is one page of a host's updates, repositories and keys.
+type HostPackageAudit = AuditItems[packageaudit.Item]
+
 // AuditRefreshed sums up a collection.
 type AuditRefreshed struct {
 	InventoryHead
@@ -102,6 +106,14 @@ func (s *Service) registerNetworkSecurity() {
 	s.ListHostNetworkSecurity = define(s, auditSpec(kind, "list", "list"),
 		listAuditItems(s, kind, networksecurity.Types, (*networksecurity.Item).Texts))
 	s.RefreshHostNetworkSecurity = define(s, auditRefreshSpec(kind), s.refreshHostAudit(kind))
+}
+
+func (s *Service) registerPackageAudit() {
+	kind := storage.InventoryKindPackageAudit
+	s.GetHostPackageAudit = define(s, auditSpec(kind, "get", "view"), s.getHostAudit(kind))
+	s.ListHostPackageAudit = define(s, auditSpec(kind, "list", "list"),
+		listAuditItems(s, kind, packageaudit.Types, (*packageaudit.Item).Texts))
+	s.RefreshHostPackageAudit = define(s, auditRefreshSpec(kind), s.refreshHostAudit(kind))
 }
 
 func auditSpec(kind, verb, action string) Spec {

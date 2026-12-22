@@ -26,6 +26,9 @@ const (
 	// InventoryKindNetworkSecurity: listeners, firewall, resolvers and
 	// certificates (#477).
 	InventoryKindNetworkSecurity = "network_security"
+	// InventoryKindPackageAudit: pending updates, repositories and the
+	// keys the package manager trusts (#451).
+	InventoryKindPackageAudit = "package_audit"
 )
 
 // Collection triggers recorded in host_inventory_status.last_trigger.

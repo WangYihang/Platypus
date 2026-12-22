@@ -277,6 +277,10 @@ type Service struct {
 	ListHostNetworkSecurity    *Op[AuditItemsRequest, HostNetworkSecurity]
 	RefreshHostNetworkSecurity *Op[RefreshRequest, AuditRefreshed]
 
+	GetHostPackageAudit     *Op[HostAuditRequest, HostAudit]
+	ListHostPackageAudit    *Op[AuditItemsRequest, HostPackageAudit]
+	RefreshHostPackageAudit *Op[RefreshRequest, AuditRefreshed]
+
 	ListPlugins     *Op[PluginsRequest, PluginList]
 	PluginLogs      *Op[PluginLogsRequest, PluginLogs]
 	PluginCompat    *Op[PluginsRequest, PluginCompat]

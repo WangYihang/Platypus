@@ -48,7 +48,7 @@ func record(t *testing.T, db *storage.DB, e *storage.Activity) {
 // The allow-list is the security boundary of coalescing: changing it
 // must be a deliberate, reviewed edit to this test.
 func TestCoalescibleActions_AllowList(t *testing.T) {
-	want := []string{"agent.sysinfo", "file.list", "file.stat", "inventory.auth.summary", "inventory.auth.view", "inventory.autostart.list", "inventory.autostart.view", "inventory.containers.images", "inventory.containers.list", "inventory.containers.view", "inventory.credential_files.list", "inventory.credential_files.view", "inventory.env.view", "inventory.history.view", "inventory.network_security.list", "inventory.network_security.view", "inventory.ssh.keys", "inventory.ssh.view"}
+	want := []string{"agent.sysinfo", "file.list", "file.stat", "inventory.auth.summary", "inventory.auth.view", "inventory.autostart.list", "inventory.autostart.view", "inventory.containers.images", "inventory.containers.list", "inventory.containers.view", "inventory.credential_files.list", "inventory.credential_files.view", "inventory.env.view", "inventory.history.view", "inventory.network_security.list", "inventory.network_security.view", "inventory.package_audit.list", "inventory.package_audit.view", "inventory.ssh.keys", "inventory.ssh.view"}
 	if got := storage.CoalescibleActions(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("CoalescibleActions = %v; want %v", got, want)
 	}

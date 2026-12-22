@@ -66,6 +66,7 @@ groups:
       - { id: logins, title: Follow logins and sudo }
       - { id: autostart, title: See what starts by itself }
       - { id: credential-files, title: See who can read credential files }
+      - { id: package-audit, title: See missing updates and trusted package sources }
       - { id: network-security, title: See what can be reached and which certificates expire }
       - { id: environment, title: Collect environment variables }
       - { id: history, title: Collect command history }

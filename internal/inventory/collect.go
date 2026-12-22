@@ -250,6 +250,16 @@ func CallPluginJSON(
 	agentID, pluginID, method string,
 	req, out any,
 ) error {
+	return callPluginJSON(ctx, svc, agentID, pluginID, method, pluginCallTimeoutMS, req, out)
+}
+
+func callPluginJSON(
+	ctx context.Context,
+	svc *core.AgentLinkService,
+	agentID, pluginID, method string,
+	timeoutMS uint32,
+	req, out any,
+) error {
 	payload, err := json.Marshal(req)
 	if err != nil {
 		return fmt.Errorf("marshal plugin request: %w", err)
@@ -259,7 +269,7 @@ func CallPluginJSON(
 			PluginId:  pluginID,
 			Method:    method,
 			Payload:   payload,
-			TimeoutMs: pluginCallTimeoutMS,
+			TimeoutMs: timeoutMS,
 		}},
 	})
 	if err != nil {

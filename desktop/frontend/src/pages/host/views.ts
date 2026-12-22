@@ -73,6 +73,13 @@ export const HOST_VIEWS = [
     },
     { key: "packages", title: "Packages", group: "System", plugins: onEachOS("pkg"), live: true },
     {
+        key: "package-audit",
+        title: "Updates & trust",
+        group: "System",
+        plugins: { linux: sys("pkg-audit-linux") },
+        explainsMissing: true,
+    },
+    {
         // On macOS launchd runs them: see Services.
         key: "tasks",
         title: "Scheduled tasks",

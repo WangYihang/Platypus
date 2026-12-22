@@ -32,8 +32,9 @@ its logins, failed logins, sudo and su; a fifth, [autostart](#autostart),
 what starts by itself; a sixth, [containers](#containers), the containers
 and images; a seventh, [credential files](#credential-files), who can get
 at the files that tools keep credentials in; an eighth, [network
-security](#network-security), what can be reached on it. **Containers** is under
-*System*, the others are under *Security & network*. **SSH** shows the findings, the settings sshd
+security](#network-security), what can be reached on it; a ninth, [updates and
+package trust](#updates-and-package-trust), how far behind its packages are.
+**Containers** and **Updates & trust** are under *System*, the others are under *Security & network*. **SSH** shows the findings, the settings sshd
 runs with, the host keys, and who can log in with which key, each with its
 last login. **Logins** shows a summary, what the timeline does not cover,
 and the timeline itself, filtered by user, source, address, kind, result and
@@ -686,6 +687,71 @@ items, 2 000 listeners, 50 resolvers of one file, 1 000 entries of one
 directory, 50 000 open files looked at for the programs, files of 256 KiB,
 2 000 warnings, 32 MiB, 400 pages, and no new page after 75 seconds.
 
+## Updates and package trust
+
+`com.platypus.sys-pkg-audit-linux` (#451) collects, as the kind
+`package_audit`, how far behind a host's packages are, how old that answer is,
+and whom its package manager trusts. It is installed on every Linux host and
+knows apt, dnf, yum, zypper, pacman and apk.
+
+**Nothing is refreshed, installed or connected to.** So the numbers are as old
+as the package lists of the host, and the view says how old. The collector
+reads files; every path is in its
+[manifest](../examples/plugins/system/sys-pkg-audit-linux/plugin.yaml). What
+the package manager says comes from the method `pending_updates` of
+`sys-pkg-linux` 1.2.0 or later. Without it the updates are *not known* and the
+rest is kept.
+
+| Type | What |
+|---|---|
+| `updates` | how many updates and security updates are pending, and when the lists were refreshed, by the oldest one in use |
+| `automatic_updates` | whether the host installs updates by itself (`on`), only looks for them (`lists_only`), neither (`off`) or `not_known`, with the settings that say so |
+| `restart` | `needed` if the system asks for it or a newer kernel is installed than the one that runs, `not_needed`, or `not_known` as in a container |
+| `update` | package, installed and available version, repository, whether it fixes a security flaw (`yes`, `no`, `not_marked`), severity and advisory where the distribution says so |
+| `patch` | with zypper, the security patches |
+| `repository` | name, addresses, whether it is in use, whether what comes from it must be signed, and the keys it is limited to. A login in an address stays on the host; only that there is one is reported |
+| `key` | a trusted public key: fingerprint, name, file, and whether it counts for every repository. The server computes the fingerprint and does not keep the key |
+| `file` | a repository or key file that others than root can change |
+
+**Not known is not none.** A number that is not known is absent from the API
+and the view says *Not known* with the reason:
+
+| | Security updates |
+|---|---|
+| apt | those from a suite that ends in `-security`; updates of other vendors' repositories are *not marked* |
+| dnf, yum | from the advisories; a repository without any is *not marked*. yum on RHEL 7 does not say |
+| zypper | the patches of the category `security` |
+| pacman, apk | never known, as they do not mark them, unless no update is pending |
+
+| Check (`package_audit.…`) | Severity |
+|---|---|
+| `repository_writable` (others than root can change a repository or key file) | high |
+| `repository_not_signed` (a repository in use whose packages are not checked) | high over plain HTTP; medium otherwise |
+| `security_updates_pending` | medium |
+| `lists_outdated` | low from 7 days; medium from 30 days |
+| `restart_needed` | medium |
+| `repository_over_http` (signed, but over plain HTTP) | low |
+
+No automatic updates and a key for every repository are shown, not judged.
+The findings are part of the *Security* findings by the same rules as those
+of the [SSH audit](#ssh-audit).
+
+**Not covered**: what was published after the lists were refreshed; known
+vulnerabilities (CVE) by version; services that still run an old library;
+Snap, Flatpak, pip, npm and container images; whether the release still gets
+updates; keys that were revoked or have expired.
+
+| Route (`/api/v1/projects/{pid}/…`) | Permission |
+|---|---|
+| `GET hosts/{hid}/package-audit` (findings, counts, warnings) | `inventory:read` |
+| `GET hosts/{hid}/package-audit/items` (`type`, `flag`, `flagged=true`, `q`, `limit`, `cursor`) | `inventory:read` |
+| `POST hosts/{hid}/package-audit/refresh` | `inventory:refresh` |
+
+Pages hold 50 rows by default, at most 200. Limits per collection: 5 000
+items, 2 000 updates (all are counted), 500 repositories, 500 keys, 2 000
+warnings, 32 MiB, and no new page after 75 seconds. The package manager has
+until 10 seconds before the end of the collection, at most 90 seconds.
+
 ## Network
 
 The Network view shows what a host listens on **now**, and on Linux the
@@ -750,10 +816,10 @@ without `userland-proxy`, Kubernetes NodePort); Unix and raw sockets.
 
 | Permission | Allows | Builtin roles |
 |---|---|---|
-| `inventory:read` | Open the Environment view: variable names, values masked; open the SSH view and search SSH keys, the Autostart and Containers views, commands masked, and the Credential files and Network security views | viewer, operator, admin |
+| `inventory:read` | Open the Environment view: variable names, values masked; open the SSH view and search SSH keys, the Autostart and Containers views, commands masked, and the Credential files, Network security and Updates & trust views | viewer, operator, admin |
 | `inventory:secrets` | See environment values, commands in the SSH audit, in autostart entries and of containers, and names in failed logins that may be passwords (subject to the policy below) | operator, admin |
 | `inventory:history` | Read the command history and the login timeline | operator, admin |
-| `inventory:refresh` | Collect environment, history, the SSH audit, login events, autostart, containers, credential files and network security on demand | operator, admin |
+| `inventory:refresh` | Collect environment, history, the SSH audit, login events, autostart, containers, credential files, network security and updates on demand | operator, admin |
 | `inventory:policy` | Change the inventory policy of the project or a host | admin |
 
 They are ordinary RBAC permissions: an admin can add or remove them from
@@ -843,7 +909,8 @@ And those of autostart (`inventory.autostart.view`,
 containers (`inventory.containers.view`, `inventory.containers.list`,
 `inventory.containers.images`, `inventory.containers.refresh`), of
 credential files (`inventory.credential_files.view`, `.list`, `.refresh`), and of
-network security (`inventory.network_security.view`, `.list`, `.refresh`).
+network security (`inventory.network_security.view`, `.list`, `.refresh`) and
+updates (`inventory.package_audit.view`, `.list`, `.refresh`).
 Fleet searches (`inventory.env.search`, `inventory.ssh.search`,
 `inventory.history.search`, `inventory.auth.search`) and exports
 (`inventory.env.export`, `inventory.history.export`,
@@ -868,6 +935,7 @@ The MCP server offers the inventory as bounded, paginated tools
 `get_host_containers`, `list_host_containers`, `list_host_container_images`,
 `get_host_credential_files`, `list_host_credential_files`,
 `get_host_network_security`, `list_host_network_security`,
+`get_host_package_audit`, `list_host_package_audit`,
 `get_inventory_status`, `compare_hosts`), under the same permissions and policy. Over MCP
 environment values, and login names that may be passwords, are masked for every caller unless the server runs
 with `--mcp-allow-secret-values`, and the refresh tools and `read_host_lists` exist only with
@@ -875,7 +943,7 @@ with `--mcp-allow-secret-values`, and the refresh tools and `read_host_lists` ex
 
 ## Scheduled collection
 
-The environment, command history, SSH audit, login events, autostart, containers, credential files and network security are
+The environment, command history, SSH audit, login events, autostart, containers, credential files, network security and updates are
 collected when an agent connects, on demand (*Collect now*, `inventory:refresh`) and on a
 schedule, on which the leader replica re-collects every connected host:
 
@@ -899,9 +967,9 @@ is not counted as a failure.
 
 A policy can turn automatic collection (on connect and scheduled) off
 per kind, with the `collect` map in the policy body, keyed by kind:
-`"collect": {"environment": true, "command_history": false, "ssh_audit": true, "auth_events": true, "autostart": true, "containers": true, "credential_files": true, "network_security": true}`.
+`"collect": {"environment": true, "command_history": false, "ssh_audit": true, "auth_events": true, "autostart": true, "containers": true, "credential_files": true, "network_security": true, "package_audit": true}`.
 Environment or command history left out is on; `ssh_audit`,
-`auth_events`, `autostart`, `containers`, `credential_files` or `network_security` left out keeps its switch, so clients that do not know it change nothing. `metrics` is the switch of the host's [usage](hosts.md#usage), which agents send
+`auth_events`, `autostart`, `containers`, `credential_files`, `network_security` or `package_audit` left out keeps its switch, so clients that do not know it change nothing. `metrics` is the switch of the host's [usage](hosts.md#usage), which agents send
 all the time, and works like the latter. An unknown kind is refused. The older
 `"collect_env"` / `"collect_history"` fields still work and are used
 when `collect` leaves that kind out. *Collect now* still works; mode
@@ -965,7 +1033,7 @@ All under `/api/v1/projects/{pid}`, `{hid}` being the host id:
 
 Those of the [SSH audit](#ssh-audit), the
 [login timeline](#login-timeline), [autostart](#autostart),
-[containers](#containers), [credential files](#credential-files), [network security](#network-security) and the [network](#network) are in their sections. All
+[containers](#containers), [credential files](#credential-files), [network security](#network-security), [updates](#updates-and-package-trust) and the [network](#network) are in their sections. All
 are described with their parameters and response shapes in the
 OpenAPI spec (`docs/swagger.yaml`). The data lives in the tables
 `host_env_snapshots`, `host_ssh_audits`, `host_autostart` and `host_containers` (one row per host), `host_audits`
@@ -1121,7 +1189,7 @@ changes.
 
 Every stage is bounded, and the bounds are tested (#480). Those of the
 [SSH audit](#ssh-audit), the [login timeline](#login-timeline),
-[autostart](#autostart), [containers](#containers), [credential files](#credential-files) and [network security](#network-security) are above, and stored login events have none by default:
+[autostart](#autostart), [containers](#containers), [credential files](#credential-files), [network security](#network-security) and [updates](#updates-and-package-trust) are above, and stored login events have none by default:
 
 | Stage | Bound | When reached |
 |---|---|---|
