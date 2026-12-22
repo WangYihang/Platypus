@@ -12,6 +12,7 @@ flags.
 
 * [Requirements](#requirements)
 * [Replica identity and presence](#replica-identity-and-presence)
+* [Failed sign-ins](#failed-sign-ins-505)
 * [Routing requests to an agent's replica](#routing-requests-to-an-agents-replica)
 * [The replica channel](#the-replica-channel)
 * [Cross-replica events](#cross-replica-events)
@@ -75,6 +76,27 @@ reaches the replica that held it before. That replica closes its old
 link if that link was established before the new one
 (`CloseIfConnectedBefore`). The time check stops a late event from
 closing a newer link.
+
+## Failed sign-ins (#505)
+
+With `--cluster` the replicas count failed sign-ins together, in the
+table `login_throttle`: the [limits](../api.md#limits) apply to the
+deployment, not to each replica. A failed sign-in is one small
+transaction; a successful one ends the count of the user name.
+
+* A row's id is an HMAC with a key derived from the replica secret, so
+  the table shows neither user names nor addresses. With a new secret the
+  count starts again.
+* Each replica counts in memory too. It goes by that count while the
+  database does not answer, and also by that count for a day after a
+  failure was not stored.
+* The table holds about 100,000 rows at most. When it is full, user names
+  and addresses that have no row yet count per replica, and the log says
+  `login_throttle_full`, at most once an hour.
+* During a rolling upgrade, replicas of the older version still count
+  for themselves.
+
+A single server counts in memory only.
 
 ## Routing requests to an agent's replica
 
@@ -293,8 +315,8 @@ The janitor runs on the leader once every liveness period (10 s). It:
   resolving and reconnect elsewhere;
 * fails the recordings and closes the session audit rows of dead
   replicas;
-* deletes expired ws tickets, and the heartbeat rows of replicas dead
-  for more than an hour.
+* deletes expired ws tickets and failed sign-ins that no longer count,
+  and the heartbeat rows of replicas dead for more than an hour.
 
 Rows with a NULL `replica_id` are written by a single server or a build
 from before this change. The janitor never touches them; the startup
@@ -422,9 +444,11 @@ Kubernetes.
 
 ## Limits and caveats
 
-* **Rate limits are per replica.** The agent RPC rate limiter
-  (`rpc_rate.go`) keeps its counters in memory, so N replicas allow up
-  to N times the configured rate.
+* **Rate limits are per replica**, except
+  [failed sign-ins](#failed-sign-ins-505). The agent RPC rate limiter and
+  the one for adding project members by name (`rpc_rate.go`) keep their
+  counters in memory, so N replicas allow up to N times the configured
+  rate.
 * **The legacy server-secret token and the bootstrap secret are per
   process.** The desktop client's single-secret token is accepted only
   by the replica that printed it. Create the first admin through one

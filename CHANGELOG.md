@@ -359,6 +359,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   fetches the index from its source, is now called **Sync index**. See
   [refreshing a page](docs/hosts.md#refreshing-a-page).
 
+- (auth) With `--cluster` the replicas count failed sign-ins together, in
+  the database, so the limits hold for the whole deployment. A single
+  server counts in memory as before (#505). See
+  [failed sign-ins](docs/design/multi-replica.md#failed-sign-ins-505).
+
 ### Fixed
 
 - (files) **Uploading a file over 256 KiB with the Upload button, or saving
