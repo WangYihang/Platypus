@@ -48,8 +48,6 @@ const (
 	AlertSourceAuthEvents   = InventoryKindAuthEvents
 	AlertSourceSecurityScan = "security_scan"
 	AlertSourceOomKills     = "oom_kills"
-	// AlertSourceEnv has no rules; what changes in it is recorded.
-	AlertSourceEnv = InventoryKindEnv
 )
 
 // ErrAlertSourceMoved: another server has evaluated the source since it
