@@ -1,0 +1,4 @@
+# See docs/design/website.md for the format.
+feature: disks
+reads: The output of df.
+probe: { method: list_filesystems, expect: filesystems }

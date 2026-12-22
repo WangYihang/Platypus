@@ -1,0 +1,3 @@
+# See docs/design/website.md for the format.
+feature: firewall
+reads: Get-NetFirewallRule, through PowerShell.

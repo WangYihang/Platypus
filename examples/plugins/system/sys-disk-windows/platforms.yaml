@@ -1,0 +1,6 @@
+# See docs/design/website.md for the format.
+feature: disks
+reads: Get-PSDrive, through PowerShell.
+limits:
+  - on: [windows]
+    text: Every drive is reported as NTFS.

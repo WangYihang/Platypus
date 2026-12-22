@@ -1,0 +1,14 @@
+# See docs/design/website.md for the format.
+feature: config-audit
+reads: Homes, /etc, /srv, /opt, /var/www and the directories of running programs.
+limits:
+  - on: [darwin]
+    text: Homes under /Users are not read.
+  - on: [windows]
+    status: unsupported
+    text: Every place it looks in is a Linux path.
+probe:
+  seed: mkdir -p /srv/matrix && echo 'DB_PASSWORD=matrix-not-a-secret' > /srv/matrix/.env
+  method: config_audit
+  expect: leaks
+  contains: /srv/matrix/.env

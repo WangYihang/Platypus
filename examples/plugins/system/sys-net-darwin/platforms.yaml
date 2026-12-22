@@ -1,0 +1,6 @@
+# See docs/design/website.md for the format.
+feature: network
+reads: The output of netstat. TCP only.
+limits:
+  - on: [darwin]
+    text: Does not name the process behind a connection.

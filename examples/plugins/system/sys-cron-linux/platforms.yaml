@@ -1,0 +1,8 @@
+# See docs/design/website.md for the format.
+feature: scheduled
+reads: The crontab files of the system and of each user.
+probe:
+  seed: mkdir -p /etc/cron.d && echo '5 4 * * * root /bin/matrix-cron' > /etc/cron.d/matrix
+  method: list_cron_jobs
+  expect: jobs
+  contains: matrix-cron

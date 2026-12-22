@@ -1,0 +1,6 @@
+# See docs/design/website.md for the format.
+feature: history
+reads: The history files of shells, databases and language prompts in each home.
+limits:
+  - on: [darwin]
+    text: Not installed by default. Add it in the host's Plugins view.
