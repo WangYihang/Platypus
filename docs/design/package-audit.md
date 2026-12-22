@@ -50,6 +50,10 @@ network, lists refreshed before; "user" is uid 65534.
   (30 attempts a command). As another user it does not, with the same answer.
   So root runs it through `setpriv --reuid=65534 --regid=65534
   --clear-groups`. Without `setpriv` the updates are "not known".
+  `setpriv` is used for zypper only. The agent checks commands and not their
+  arguments, so in the list `setpriv` could start any program. `/bin/sh` and
+  the package managers, which were there before, can do that too: whoever
+  grants `exec` to this plugin trusts its signed code, not the list.
 
 - Without the two `Dir::Cache` options apt writes 110 MB of cache as root.
   `apt-get -s dist-upgrade` is not used: on Ubuntu 24.04 it replaces a log.

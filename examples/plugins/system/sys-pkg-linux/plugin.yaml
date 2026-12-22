@@ -40,8 +40,13 @@ rpc:
   - name: pending_updates
 
 # /bin/sh only runs "command -v <package manager>", "readlink -f /usr/bin/dnf"
-# and "id -u". setpriv runs zypper as nobody: as root zypper connects even with
-# --no-refresh. The arguments of all commands are constant (src/pending.rs).
+# and "id -u". setpriv runs zypper as nobody, and nothing else: as root zypper
+# connects even with --no-refresh. The arguments of all commands are constant
+# (src/pending.rs).
+#
+# The agent checks the command, not its arguments. sh, setpriv and the package
+# managers can start any program, so granting this list trusts the plugin's
+# code with all that the agent's user may do.
 capabilities:
   exec:
     commands:
