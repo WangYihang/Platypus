@@ -64,7 +64,8 @@ history ([host inventory](host-inventory.md#permissions)).
 | `admin:settings` | Server-wide settings (server permission) | | | ✓ |
 
 `inventory:refresh` makes the containers collector run `docker`, `podman`
-and `crictl` on the host, with fixed arguments that only read. The caller
+and `crictl` on the host, with fixed arguments that only read. It does not start a
+stopped Docker. The caller
 cannot choose any of them. What that plugin's capability is worth when the
 agent runs as root or is in the `docker` group is in
 [Host inventory](host-inventory.md#what-the-collector-may-run).

@@ -5,6 +5,7 @@
 //! in the order of the IDs, so what comes and goes in between moves nothing
 //! else.
 
+use crate::awake::Asker;
 use crate::item::{too_large, Found, Item};
 use crate::runtime::{gone, valid_id, Ask, Commands, Failure, Runtime, Status, RUNTIMES};
 use crate::{cri, engine};
@@ -67,7 +68,8 @@ pub fn collect(
         at = serde_json::from_str(&req.cursor).map_err(|e| format!("bad cursor: {e}"))?;
     }
     let page = Page::new(host, req.max_items, req.max_bytes, too_large);
-    let mut c = Collector { commands, page };
+    let asker = Asker { host, commands };
+    let mut c = Collector { asker, page };
     let next = c.fill(at);
     let next_cursor = next.as_ref().and_then(|c| serde_json::to_string(c).ok());
     Ok(Response {
@@ -79,7 +81,7 @@ pub fn collect(
 }
 
 struct Collector<'a> {
-    commands: &'a dyn Commands,
+    asker: Asker<'a>,
     page: Page<'a, Item>,
 }
 
@@ -121,7 +123,7 @@ impl Collector<'_> {
 
     /// containers starts with what became of asking the runtime.
     fn containers(&mut self, runtime: Runtime, after: &str) -> Result<(), Stop> {
-        let ids = version(runtime, self.commands)
+        let ids = version(runtime, &self.asker)
             .and_then(|found| Ok((found, self.ids(runtime, Ask::Containers)?)));
         let mut after = after;
         let ids = match ids {
@@ -173,7 +175,7 @@ impl Collector<'_> {
     /// cri_images: crictl says all about the images when it lists them.
     fn cri_images(&mut self, after: &str) -> Result<(), Stop> {
         let listed =
-            ask(Runtime::Cri, self.commands, Ask::Images, &[]).map(|out| documents(&out.stdout));
+            ask(Runtime::Cri, &self.asker, Ask::Images, &[]).map(|out| documents(&out.stdout));
         let mut images = match listed {
             Ok(docs) => docs
                 .iter()
@@ -194,7 +196,7 @@ impl Collector<'_> {
 
     /// ids are sorted and without repetitions.
     fn ids(&mut self, runtime: Runtime, what: Ask) -> Result<Vec<String>, Failure> {
-        let out = ask(runtime, self.commands, what, &[])?;
+        let out = ask(runtime, &self.asker, what, &[])?;
         let mut ids: Vec<String> = out.stdout.split_whitespace().map(engine::bare_id).collect();
         ids.sort();
         ids.dedup();
@@ -236,7 +238,7 @@ impl Collector<'_> {
         let good: Vec<&str> = ids.iter().copied().filter(|id| valid_id(id)).collect();
         let all = match good.is_empty() {
             true => Ok(ExecOutput::default()),
-            false => runtime.run(self.commands, what, &good),
+            false => runtime.run(&self.asker, what, &good),
         };
         let mut hung = matches!(&all, Ok(out) if out.exit_code == -1);
         let docs = all.map(|out| documents(&out.stdout)).unwrap_or_default();
@@ -264,7 +266,7 @@ impl Collector<'_> {
 
     fn inspect_one(&self, runtime: Runtime, what: Ask, id: &str, hung: &mut bool) -> Option<Item> {
         let failed = |msg: &str| Some(warning(runtime, id, &format!("not inspected: {msg}")));
-        let out = match runtime.run(self.commands, what, &[id]) {
+        let out = match runtime.run(&self.asker, what, &[id]) {
             Ok(out) => out,
             Err(f) => return failed(&f.message),
         };
@@ -291,13 +293,8 @@ impl Collector<'_> {
 }
 
 /// ask runs a command that must succeed and be read whole.
-fn ask(
-    runtime: Runtime,
-    commands: &dyn Commands,
-    what: Ask,
-    ids: &[&str],
-) -> Result<ExecOutput, Failure> {
-    let out = runtime.run(commands, what, ids)?;
+fn ask(runtime: Runtime, asker: &Asker, what: Ask, ids: &[&str]) -> Result<ExecOutput, Failure> {
+    let out = runtime.run(asker, what, ids)?;
     if out.exit_code != 0 {
         return Err(Failure::of(&out));
     }
@@ -312,8 +309,8 @@ fn ask(
     Ok(out)
 }
 
-fn version(runtime: Runtime, commands: &dyn Commands) -> Result<Found, Failure> {
-    let out = ask(runtime, commands, Ask::Version, &[])?;
+fn version(runtime: Runtime, asker: &Asker) -> Result<Found, Failure> {
+    let out = ask(runtime, asker, Ask::Version, &[])?;
     let docs = documents(&out.stdout);
     let text = match runtime {
         Runtime::Cri => cri_version(&out.stdout),

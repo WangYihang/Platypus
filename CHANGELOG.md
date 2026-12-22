@@ -584,10 +584,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   **The collector `com.platypus.sys-containers-linux` becomes a mandatory
   system plugin**, installed on every Linux host without a confirmation,
   once its signed bundle is in the server. **It is not yet**, so nothing
-  is collected until then. Its only capability is `exec`, and **it may run
-  `docker`, `podman` and `crictl`**. It runs them only to read, with
-  arguments that are constants in its code, followed at most by checked
-  IDs. The agent, however, checks the command and not its arguments:
+  is collected until then. Its capabilities are `exec` and a narrow `fs.read`,
+  and **it may run `docker`, `podman` and `crictl`**. It runs them only to
+  read, with arguments that are constants in its code, followed at most by
+  checked IDs. It does not start a stopped Docker, which merely connecting
+  to it can do: it reads Docker's PID file and that process's name first. The agent, however, checks the command and not its arguments:
   whoever controls a runtime is root on the host if the agent runs as root
   or is in the `docker` group, so the capability is worth as much
   ([details](docs/host-inventory.md#what-the-collector-may-run)).

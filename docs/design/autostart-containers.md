@@ -113,6 +113,10 @@ Each runtime is reported as `ok`, `missing`, `stopped`, `denied` or
 `error`, with the reason. `podman-docker` and cri-dockerd are reported as
 missing, so nothing is listed twice.
 
+Collecting starts nothing: `docker` runs only while `dockerd` does, by its
+PID file and the name of that process, and `crictl` only where it does not
+lead to cri-dockerd.
+
 ### Item
 
 Container: `runtime`, `id`, `name`, `image`, `image_id`, `state`,

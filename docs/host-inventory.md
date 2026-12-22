@@ -459,7 +459,8 @@ says the plugin is missing.
 | containerd and CRI-O in Kubernetes | `crictl` | containerd 2.4; CRI-O not |
 
 Each runtime has a `status`: `ok`, `missing` (its command is not
-installed), `stopped` (nothing answers), `denied` (the agent's user may
+installed, or leads to another in this list), `stopped` (nothing answers,
+or it is not asked because that could start it), `denied` (the agent's user may
 not ask) or `error`, with a `message`. All but `ok` and `missing` make the
 collection `incomplete`, so an empty list is never taken for a host
 without containers. The rows are those of the last collection: when a
@@ -476,14 +477,35 @@ Podman), containerd outside Kubernetes (`nerdctl`), LXC, and a `crictl`
 outside `/usr/bin` and `/usr/local/bin` such as that of RKE2. `crictl`
 finds a socket in an unusual place only through `/etc/crictl.yaml`; a host
 that has `crictl` but no container service is reported as `stopped`.
-`podman` creates its storage directories where it was never used, and
-asking Docker starts it where systemd's `docker.socket` waits for a
-connection.
+`podman` creates its storage directories where it was never used.
+
+### Collecting starts nothing
+
+After `systemctl stop docker`, systemd usually still listens on Docker's
+socket and starts Docker for whoever connects, and with it every container
+that restarts always. So the collector looks first, before every command:
+
+| Command | Runs when |
+|---|---|
+| `docker` | `/run/docker.pid`, or `/var/snap/docker/current/run/docker.pid`, names a running process called `dockerd` |
+| `podman` | always: it asks no service, so `podman.socket` does not matter |
+| `crictl` | `/etc/crictl.yaml` has a `runtime-endpoint` other than cri-dockerd's, or there is no `/run/cri-dockerd.sock` |
+
+Otherwise only `--version` runs, which connects to nothing. A Docker that
+is not asked is `stopped`, and the message says which files were looked at
+and what was wrong with each. **A Docker that runs with another
+`--pidfile` is reported so too**: its containers are not listed. `crictl`
+is held back because without a configured endpoint it tries containerd,
+CRI-O and then cri-dockerd, whose `cri-docker.socket` works like Docker's
+and which asks Docker; it is `missing` then, as Docker's own list has those
+containers. containerd and CRI-O come without such a socket. The place of
+the snap's PID file is not verified on a real host.
 
 ### What the collector may run
 
-Its capability is `exec` on `docker`, `podman` and `crictl`. It runs them
-only to read (`info`, `version`, `ps`, `inspect`, `image ls`,
+It may read the files above and nothing else, and has `exec` on `docker`,
+`podman` and `crictl`. It runs them
+only to read (`--version`, `info`, `version`, `ps`, `inspect`, `image ls`,
 `image inspect`, `images`); the arguments are constants in the plugin,
 followed at most by IDs, which must be 64 hex digits. Neither a caller nor
 anything collected can become another argument.

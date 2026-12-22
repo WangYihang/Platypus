@@ -114,8 +114,8 @@ export default function ContainersView({ projectID, hostID, active }: PluginUIPr
 
 const STATUS: Record<RuntimeStatus["status"], { label: string; tone: Tone }> = {
     ok: { label: "Read", tone: "success" },
-    missing: { label: "Not installed", tone: "neutral" },
-    stopped: { label: "Does not answer", tone: "warning" },
+    missing: { label: "Not here", tone: "neutral" },
+    stopped: { label: "Stopped", tone: "warning" },
     denied: { label: "No access", tone: "warning" },
     error: { label: "Failed", tone: "danger" },
 };
@@ -136,7 +136,7 @@ function Runtimes({ runtimes }: { runtimes: RuntimeStatus[] }) {
                                     {label}
                                 </Badge>
                                 {r.version && <span>{r.version}</span>}
-                                {r.status !== "missing" && r.message && (
+                                {r.message && (
                                     <span className="min-w-0 text-xs wrap-anywhere text-text-secondary">{r.message}</span>
                                 )}
                             </div>

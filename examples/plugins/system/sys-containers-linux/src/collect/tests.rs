@@ -53,6 +53,24 @@ fn run(
     answer: impl Fn(&str, &[String]) -> Answer,
     max_items: usize,
 ) -> (Vec<Value>, usize, Vec<String>) {
+    run_on(&docker_runs(), answer, max_items)
+}
+
+fn empty_host() -> FakeHost {
+    FakeHost::new(|_| true)
+}
+
+fn docker_runs() -> FakeHost {
+    empty_host()
+        .file("/run/docker.pid", "7")
+        .file("/proc/7/comm", "dockerd\n")
+}
+
+fn run_on(
+    host: &FakeHost,
+    answer: impl Fn(&str, &[String]) -> Answer,
+    max_items: usize,
+) -> (Vec<Value>, usize, Vec<String>) {
     let commands = Fake {
         answer,
         asked: RefCell::default(),
@@ -63,7 +81,7 @@ fn run(
     };
     let (mut items, mut pages) = (Vec::new(), 0);
     loop {
-        let page = collect(&FakeHost::new(|_| false), &commands, &req).unwrap();
+        let page = collect(host, &commands, &req).unwrap();
         pages += 1;
         items.extend(page.items.iter().map(|i| serde_json::to_value(i).unwrap()));
         if page.done {
@@ -418,7 +436,7 @@ fn a_cursor_never_becomes_an_argument() {
     for after in ["--rm", "../x", "$(id)"] {
         let cursor = json!({"runtime": 0, "phase": "Containers", "after": after}).to_string();
         let page = collect(
-            &FakeHost::new(|_| false),
+            &docker_runs(),
             &commands,
             &Request {
                 cursor,
@@ -438,8 +456,165 @@ fn a_cursor_never_becomes_an_argument() {
         ..Default::default()
     };
     assert!(
-        collect(&FakeHost::new(|_| false), &commands, &out_of_range)
+        collect(&docker_runs(), &commands, &out_of_range)
             .unwrap()
             .done
     );
+}
+
+/// asked_docker collects on a host, whose docker command has this version,
+/// and returns what became of Docker and the commands that ran.
+fn asked_docker(host: &FakeHost, version: &str) -> (Value, Vec<String>) {
+    let (items, _, asked) = run_on(
+        host,
+        |cmd, args| match (cmd, args[0].as_str()) {
+            ("/usr/bin/docker", "--version") => ok(version),
+            ("/usr/bin/docker", "info") => ok("\"1\" null"),
+            ("/usr/bin/docker", _) => ok(""),
+            _ => Err(HostError::NotFound),
+        },
+        0,
+    );
+    let docker = asked.into_iter().filter(|a| a.contains("/usr/bin/docker"));
+    (items[0].clone(), docker.collect())
+}
+
+const DOCKER_VERSION: &str = "Docker version 29.10.1, build abc\n";
+
+// systemd starts Docker for whoever connects, so nothing may.
+#[test]
+fn docker_is_not_started() {
+    let none = "/run/docker.pid: no such file; ";
+    for (host, why) in [
+        (empty_host(), none),
+        (
+            empty_host().file("/run/docker.pid", "7"),
+            "/run/docker.pid: process 7 does not run; ",
+        ),
+        (
+            docker_runs().file("/proc/7/comm", "nginx\n"),
+            "/run/docker.pid: process 7 is another program; ",
+        ),
+        (
+            empty_host().file("/run/docker.pid", "../1"),
+            "/run/docker.pid: no process ID in it; ",
+        ),
+        (
+            empty_host().error("/run/docker.pid", HostError::PermissionDenied),
+            "/run/docker.pid: permission denied; ",
+        ),
+    ] {
+        let (docker, asked) = asked_docker(&host, DOCKER_VERSION);
+        assert_eq!(docker["status"], "stopped");
+        let want = format!("not asked, as that could start it: no running dockerd found ({why}/var/snap/docker/current/run/docker.pid: no such file)");
+        assert_eq!(docker["message"], want);
+        assert_eq!(asked, ["/usr/bin/docker --version"]);
+    }
+
+    let snap = empty_host()
+        .file("/var/snap/docker/current/run/docker.pid", "7\n")
+        .file("/proc/7/comm", "dockerd\n");
+    assert_eq!(asked_docker(&snap, DOCKER_VERSION).0["status"], "ok");
+
+    // podman-docker has no dockerd, and is not Docker stopped.
+    let (docker, _) = asked_docker(&empty_host(), "podman version 4.9.3\n");
+    assert_eq!(
+        (&docker["status"], &docker["message"]),
+        (
+            &json!("missing"),
+            &json!("the docker command here runs podman")
+        )
+    );
+}
+
+#[test]
+fn docker_that_stops_meanwhile_is_not_started() {
+    let host = docker_runs();
+    let stopped = RefCell::new(false);
+    struct Stopping<'a>(&'a FakeHost, &'a RefCell<bool>);
+    impl Host for Stopping<'_> {
+        fn stat(&self, p: &str) -> Result<collector::host::Stat, HostError> {
+            self.0.stat(p)
+        }
+        fn list(
+            &self,
+            p: &str,
+            max: usize,
+        ) -> Result<(Vec<collector::host::DirEntry>, bool), HostError> {
+            self.0.list(p, max)
+        }
+        fn read_range(&self, p: &str, at: u64, n: usize) -> Result<(Vec<u8>, bool), HostError> {
+            match *self.1.borrow() {
+                true => Err(HostError::NotFound),
+                false => self.0.read_range(p, at, n),
+            }
+        }
+        fn readlink(&self, p: &str) -> Result<String, HostError> {
+            self.0.readlink(p)
+        }
+    }
+    let commands = Fake {
+        answer: |cmd: &str, args: &[String]| match (cmd, args[0].as_str()) {
+            ("/usr/bin/docker", "info") => ok("\"1\" null"),
+            ("/usr/bin/docker", "ps") => {
+                *stopped.borrow_mut() = true;
+                ok(T1)
+            }
+            ("/usr/bin/docker", "--version") => ok(DOCKER_VERSION),
+            ("/usr/bin/docker", _) => panic!("{args:?} would start Docker"),
+            _ => Err(HostError::NotFound),
+        },
+        asked: RefCell::default(),
+    };
+    let page = collect(&Stopping(&host, &stopped), &commands, &Request::default()).unwrap();
+    let items = serde_json::to_value(&page.items).unwrap();
+    let warnings: Vec<_> = items
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|i| i["item"] == "warning")
+        .map(|w| w["message"].as_str().unwrap())
+        .collect();
+    assert!(warnings[0].starts_with("not inspected: not asked, as that could start it"));
+    assert!(warnings[1].starts_with("the images could not be listed: not asked"));
+}
+
+// cri-dockerd asks Docker, and systemd starts it for whoever connects.
+#[test]
+fn crictl_does_not_reach_docker() {
+    let config = |text: &str| empty_host().file("/etc/crictl.yaml", text);
+    let sock = "/run/cri-dockerd.sock";
+    let containerd = "runtime-endpoint: unix:///run/containerd/containerd.sock\n";
+    for (host, asks) in [
+        (empty_host(), true),
+        (empty_host().file(sock, "x"), false),
+        (config(containerd).file(sock, "x"), true),
+        (config("runtime-endpoint: \"\"\n").file(sock, "x"), false),
+        (config("# docker\ntimeout: 2\n"), true),
+        (
+            config("runtime-endpoint: unix:///run/cri-dockerd.sock\n"),
+            false,
+        ),
+        (
+            config(&format!(
+                "{containerd}image-endpoint: \"unix:///var/run/cri-dockerd.sock\"\n"
+            )),
+            false,
+        ),
+    ] {
+        let (items, _, asked) = run_on(
+            &host,
+            |cmd, args| match (cmd, args[0].as_str()) {
+                ("/usr/bin/crictl", "version") => ok("RuntimeName:  containerd\n"),
+                ("/usr/bin/crictl", _) => ok(""),
+                _ => Err(HostError::NotFound),
+            },
+            0,
+        );
+        assert_eq!(items[2]["status"], if asks { "ok" } else { "missing" });
+        let connects = asked
+            .iter()
+            .any(|a| a.starts_with("/usr/bin/crictl") && !a.ends_with("--version"));
+        assert_eq!(connects, asks, "{asked:?}");
+    }
 }

@@ -2,6 +2,7 @@
 //! arguments are constants below, but for the IDs of containers and images,
 //! which valid_id checks.
 
+use crate::awake::Asker;
 use collector::host::{ExecOutput, HostError};
 use collector::text::clean;
 use serde::Serialize;
@@ -36,6 +37,8 @@ pub const RUNTIMES: [Runtime; 3] = [Runtime::Docker, Runtime::Podman, Runtime::C
 /// What is asked of a runtime.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Ask {
+    /// The version of the command itself, which connects to nothing.
+    Command,
     Version,
     /// The ID of every container, stopped ones too.
     Containers,
@@ -78,6 +81,7 @@ impl Runtime {
 
     fn args(self, ask: Ask) -> &'static [&'static str] {
         match (self, ask) {
+            (_, Ask::Command) => &["--version"],
             (Self::Docker, Ask::Version) => &[
                 "info",
                 "--format",
@@ -104,12 +108,19 @@ impl Runtime {
     }
 
     /// run asks the runtime. ids are for the two Inspect questions.
-    pub fn run(
-        self,
-        commands: &dyn Commands,
-        ask: Ask,
-        ids: &[&str],
-    ) -> Result<ExecOutput, Failure> {
+    pub fn run(self, asker: &Asker, ask: Ask, ids: &[&str]) -> Result<ExecOutput, Failure> {
+        if let Err(asleep) = asker.may_ask(self) {
+            // It may not even be installed.
+            let out = self.exec(asker.commands, Ask::Command, &[])?;
+            return Err(match out.stdout.starts_with("podman") {
+                true => Failure::new(Status::Missing, RUNS_PODMAN),
+                false => asleep,
+            });
+        }
+        self.exec(asker.commands, ask, ids)
+    }
+
+    fn exec(self, commands: &dyn Commands, ask: Ask, ids: &[&str]) -> Result<ExecOutput, Failure> {
         let mut args: Vec<String> = self.args(ask).iter().map(|a| a.to_string()).collect();
         args.extend(
             ids.iter()
@@ -145,6 +156,9 @@ pub fn valid_id(id: &str) -> bool {
     hex.len() == 64 && hex.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
+/// podman-docker installs a docker command that runs podman.
+const RUNS_PODMAN: &str = "the docker command here runs podman";
+
 #[derive(Serialize, Clone, Copy, PartialEq, Debug)]
 #[serde(rename_all = "snake_case")]
 pub enum Status {
@@ -166,7 +180,7 @@ pub struct Failure {
 }
 
 impl Failure {
-    fn new(status: Status, message: &str) -> Self {
+    pub fn new(status: Status, message: &str) -> Self {
         Failure {
             status,
             message: clean(message.trim(), 300),
@@ -190,9 +204,8 @@ impl Failure {
         };
         let all = out.stderr.to_ascii_lowercase();
         let has = |texts: &[&str]| texts.iter().any(|t| all.contains(t));
-        // podman-docker installs a docker command that runs podman.
         if has(&["emulate docker cli using podman", "can't evaluate field"]) {
-            return Self::new(Status::Missing, "the docker command here runs podman");
+            return Self::new(Status::Missing, RUNS_PODMAN);
         }
         let status = if has(&["permission denied"]) {
             Status::Denied
@@ -252,9 +265,18 @@ mod tests {
 
     #[test]
     fn nothing_but_reading() {
-        let reads = ["info", "version", "ps", "inspect", "image", "images"];
+        let reads = [
+            "--version",
+            "info",
+            "version",
+            "ps",
+            "inspect",
+            "image",
+            "images",
+        ];
         for r in RUNTIMES {
             for ask in [
+                Ask::Command,
                 Ask::Version,
                 Ask::Containers,
                 Ask::InspectContainers,

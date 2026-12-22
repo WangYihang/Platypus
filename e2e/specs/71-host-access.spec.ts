@@ -111,7 +111,7 @@ test("Containers shows runtimes, containers and images, each list with its own s
 
     // A runtime that tells only a part is not taken for the whole.
     await expect(view.getByRole("alert")).toContainText("the containers and images of podman");
-    await expect(view.getByText("Not installed")).toBeVisible();
+    await expect(view.getByText("Not here")).toBeVisible();
     await expect(rows).toHaveCount(4);
     await expect(rows.nth(1)).toContainText("Runtime socket");
     await expect(images).toHaveCount(3);

@@ -5,11 +5,13 @@ package plugin_test
 import (
 	"context"
 	"encoding/json"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
@@ -18,7 +20,7 @@ import (
 )
 
 // TestSysContainersLinux_Scope: the collector may run the three runtimes'
-// commands at their usual places, and has no other capability.
+// commands at their usual places, and read what tells whether Docker runs.
 func TestSysContainersLinux_Scope(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "examples", "plugins", "system", "sys-containers-linux", "plugin.yaml"))
 	if err != nil {
@@ -28,8 +30,8 @@ func TestSysContainersLinux_Scope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := m.DeclaredCapabilities(); !slices.Equal(got, []plugin.CapabilityID{"log", "exec"}) {
-		t.Errorf("capabilities = %v; want exec only, and log, which all have", got)
+	if got := m.DeclaredCapabilities(); !slices.Equal(got, []plugin.CapabilityID{"log", "exec", "fs.read"}) {
+		t.Errorf("capabilities = %v; want exec, fs.read, and log, which all have", got)
 	}
 	want := []string{
 		"/usr/bin/docker", "/usr/local/bin/docker", "/snap/bin/docker", "/usr/bin/podman", "/usr/local/bin/podman",
@@ -40,11 +42,66 @@ func TestSysContainersLinux_Scope(t *testing.T) {
 	}
 }
 
+// TestSysContainersLinux_StartsNothing listens where systemd does for a
+// stopped Docker, cri-dockerd and Podman, and collects: a connection would
+// start the service.
+func TestSysContainersLinux_StartsNothing(t *testing.T) {
+	if _, err := exec.LookPath("docker"); err != nil || os.Geteuid() != 0 {
+		t.Skip("needs the docker command, and root for sockets in /run")
+	}
+	reg := installSourceInventoryPluginCaps(t, "sys-containers-linux", inventory.ContainersPluginID, "sys_containers_linux.wasm", []plugin.CapabilityID{"exec", "fs.read"})
+	var connected atomic.Int32
+	for _, path := range []string{"/run/docker.sock", "/run/cri-dockerd.sock", "/run/podman/podman.sock"} {
+		if _, err := os.Lstat(path); err == nil {
+			t.Skipf("%s is in use", path)
+		}
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		l, err := net.Listen("unix", path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = l.Close() })
+		go func() {
+			for {
+				c, err := l.Accept()
+				if err != nil {
+					return
+				}
+				connected.Add(1)
+				_ = c.Close()
+			}
+		}()
+	}
+
+	ctx := context.Background()
+	db, host := serverWithHost(t, "agent-containers")
+	audit, err := inventory.CollectContainers(ctx, serveRegistry(t, reg, "agent-containers"), db, host)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range audit.Runtimes {
+		t.Logf("%s: %s %s", r.Runtime, r.Status, r.Message)
+	}
+	if n := connected.Load(); n != 0 {
+		t.Errorf("%d connections; each would start a service", n)
+	}
+	if r := audit.Runtimes[0]; r.Status != "stopped" || !strings.Contains(r.Message, "/run/docker.pid") || !audit.Incomplete {
+		t.Errorf("docker = %+v, incomplete %v; want stopped with what was looked for", r, audit.Incomplete)
+	}
+	// The listener does notice.
+	_ = exec.Command("docker", "-H", "unix:///run/docker.sock", "ps").Run()
+	if connected.Load() == 0 {
+		t.Error("docker ps did not connect either: this test shows nothing")
+	}
+}
+
 // TestSysContainersLinux_CollectedByServer runs the server's collection
 // against the real plugin and compares it with what Docker on this
 // machine says, if there is one.
 func TestSysContainersLinux_CollectedByServer(t *testing.T) {
-	reg := installSourceInventoryPluginCaps(t, "sys-containers-linux", inventory.ContainersPluginID, "sys_containers_linux.wasm", []plugin.CapabilityID{"exec"})
+	reg := installSourceInventoryPluginCaps(t, "sys-containers-linux", inventory.ContainersPluginID, "sys_containers_linux.wasm", []plugin.CapabilityID{"exec", "fs.read"})
 	ctx := context.Background()
 	db, host := serverWithHost(t, "agent-containers")
 	audit, err := inventory.CollectContainers(ctx, serveRegistry(t, reg, "agent-containers"), db, host)
@@ -65,9 +122,12 @@ func TestSysContainersLinux_CollectedByServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Logf("%d containers %v, %d images, %d warnings, %d findings, missing %q", audit.ContainersTotal, audit.States, audit.ImagesTotal, len(audit.Warnings), len(findings), audit.IncompleteReasons)
+	if audit.Runtimes[0].Status != "ok" {
+		t.Skipf("no Docker to compare with: %s", audit.Runtimes[0].Message)
+	}
 	out, err := exec.Command("docker", "ps", "--all", "--quiet", "--no-trunc").Output()
-	if err != nil || audit.Runtimes[0].Status != "ok" {
-		t.Skipf("no Docker to compare with: %v, %s", err, audit.Runtimes[0].Message)
+	if err != nil {
+		t.Skipf("no docker command to compare with: %v", err)
 	}
 	want := strings.Fields(string(out))
 	var got []string
