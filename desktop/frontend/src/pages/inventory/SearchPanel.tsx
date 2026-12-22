@@ -92,7 +92,7 @@ export default function SearchPanel<D extends object, R extends OnHost, P extend
                         Search
                     </Button>
                 </form>
-                {props.export && <ExportButtons {...props.export} asked={asked} />}
+                {props.export && <ExportButtons kind={props.export.kind} params={asked && props.export.params(asked)} />}
             </div>
             {page.first && <RedactionNotice redaction={page.first.redaction} masked={page.first.masked_values} />}
             {said && (
@@ -167,26 +167,19 @@ export function HostField({ value, onChange }: { value: readonly string[]; onCha
     );
 }
 
-/** The results of the search that ran, over more pages than are shown;
- *  there is nothing to export before. */
-function ExportButtons<D>({
-    kind,
-    params,
-    asked,
-}: {
-    kind: InventoryExport;
-    params: (draft: D) => URLSearchParams;
-    asked: D | null;
-}) {
+/** The results that params ask for, over more pages than are shown; null
+ *  while there is nothing to export. */
+export function ExportButtons({ kind, params }: { kind: InventoryExport; params: URLSearchParams | null }) {
     const project = useCurrentProject();
     const [busy, setBusy] = useState(false);
     const run = async (format: "csv" | "json") => {
-        if (!asked) return;
+        if (!params) return;
         setBusy(true);
         try {
-            const blob = await exportInventoryBlob(project.id, kind, params(asked), format);
+            const { blob, truncated } = await exportInventoryBlob(project.id, kind, params, format);
             saveBlob(blob, `inventory-${kind}-${project.slug}.${format}`);
-            toast.success(`Exported as ${format.toUpperCase()}`);
+            if (truncated) toast.warning("The export is not complete: there are more rows than one file takes. Narrow it down.");
+            else toast.success(`Exported as ${format.toUpperCase()}`);
         } catch (e) {
             toast.error(`export: ${humanizeError(e)}`);
         } finally {
@@ -196,7 +189,7 @@ function ExportButtons<D>({
     return (
         <div className="flex gap-2">
             {(["csv", "json"] as const).map((f) => (
-                <Button key={f} size="sm" variant="outline" disabled={!asked || busy} onClick={() => void run(f)}>
+                <Button key={f} size="sm" variant="outline" disabled={!params || busy} onClick={() => void run(f)}>
                     Export {f.toUpperCase()}
                 </Button>
             ))}

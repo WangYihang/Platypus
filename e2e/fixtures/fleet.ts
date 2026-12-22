@@ -1,5 +1,7 @@
 import type { Page, Route } from "@playwright/test";
 
+import { fakeCompare } from "./compare";
+
 // A made-up fleet, answered in the browser: hosts in every state (online,
 // offline, waiting for approval) with complete data. The real baseline agent
 // has one state, no sshd and no login logs, and its figures change all the
@@ -686,6 +688,14 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
             (k) => (!fingerprint || k.fingerprint === fingerprint) && (!comment || ("comment" in k && String(k.comment).includes(comment))),
         );
         return reply(route, { redaction, keys: found.map((k) => ({ ...k, ...at })) });
+    });
+    const compare = fakeCompare();
+    await page.route(/\/api\/v1\/projects\/[^/]+\/inventory\/compare(\/|\?|$)/, (route) => {
+        const { pathname, searchParams } = new URL(route.request().url());
+        if (pathname.endsWith("/export")) return route.fulfill({ contentType: "text/csv", body: "kind,group,name,status\n" });
+        if (!pathname.endsWith("/read")) return reply(route, compare.page(searchParams));
+        const { section, host_ids } = route.request().postDataJSON() as { section: string; host_ids: string[] };
+        return reply(route, compare.read(section, host_ids));
     });
     // No look-ups of the documentation addresses above.
     await page.route(/\/api\/v1\/ipinfo/, (route) => reply(route, { ip: new URL(route.request().url()).searchParams.get("ip") }));

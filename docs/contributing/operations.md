@@ -37,7 +37,9 @@ marketplace (`search_marketplace`, `marketplace_versions`,
 log (`list_activities`, `list_all_activities`, `export_activities`,
 `export_all_activities`), a host's forwarded logs (`host_logs`), the host inventory operations (`get_host_environment`,
 `list_command_history`, their refreshes, the inventory policy,
-collection status and the fleet search and export, see
+collection status, the fleet search and export, and the host
+comparison `compare_hosts`, `export_host_comparison` and
+`read_host_lists`, see
 docs/host-inventory.md), project administration (`create_project`,
 `get_project`, `delete_project`, `set_project_ai_summaries`,
 `set_project_log_forward_level`, `list_project_members`,

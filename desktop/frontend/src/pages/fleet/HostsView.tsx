@@ -1,12 +1,21 @@
 import { useMemo } from "react";
-import { Monitor } from "lucide-react";
+import { Columns3, Monitor } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 import DataTable from "@/components/DataTable";
 import { PageBody } from "@/components/PageShell";
 import StateView from "@/components/StateView";
-import { hostHref } from "@/layout/nav";
+import { Button } from "@/components/ui/button";
+import { compareHref, hostHref } from "@/layout/nav";
 import { useCurrentProject } from "@/layout/ProjectShell";
-import { type Host, type HostFacet, type HostQuery, listMatchingHosts } from "@/lib/api";
+import {
+    type Host,
+    type HostFacet,
+    type HostQuery,
+    MAX_COMPARE_HOSTS,
+    MIN_COMPARE_HOSTS,
+    listMatchingHosts,
+} from "@/lib/api";
 import { hostName } from "@/lib/hostName";
 import { useHostPages, useHostFilters, usePendingHosts } from "@/lib/queries/hosts";
 import { hasRole } from "@/lib/roles";
@@ -84,14 +93,15 @@ function HostsTable() {
                 rowID={hostID}
                 rowHref={(h) => hostHref(project.slug, h.id)}
                 search="Search name, OS or IP"
-                selection={
-                    bulk.actions.length > 0
-                        ? {
-                              label: hostName,
-                              actions: (hosts) => <BulkActionButtons hosts={hosts} actions={bulk.actions} start={bulk.start} />,
-                          }
-                        : undefined
-                }
+                selection={{
+                    label: hostName,
+                    actions: (hosts) => (
+                        <>
+                            <CompareButton slug={project.slug} hosts={hosts} />
+                            <BulkActionButtons hosts={hosts} actions={bulk.actions} start={bulk.start} />
+                        </>
+                    ),
+                }}
                 toolbar={
                     <TagBulkMenu
                         tags={filters.tag}
@@ -106,6 +116,24 @@ function HostsTable() {
             />
             {bulk.dialog}
         </>
+    );
+}
+
+// CompareButton opens the selected hosts side by side.
+function CompareButton({ slug, hosts }: { slug: string; hosts: readonly Host[] }) {
+    const navigate = useNavigate();
+    const fits = hosts.length >= MIN_COMPARE_HOSTS && hosts.length <= MAX_COMPARE_HOSTS;
+    return (
+        <Button
+            size="sm"
+            variant="outline"
+            disabled={!fits}
+            title={fits ? undefined : `Select ${MIN_COMPARE_HOSTS} to ${MAX_COMPARE_HOSTS} hosts to compare them`}
+            onClick={() => void navigate(compareHref(slug, hosts.map(hostID)))}
+        >
+            <Columns3 />
+            Compare
+        </Button>
     );
 }
 

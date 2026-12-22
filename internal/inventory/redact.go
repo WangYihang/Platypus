@@ -194,6 +194,19 @@ func (r *Redactor) Command(cmd string) string {
 	return r.detect(out)
 }
 
+// Cmdline masks a process command line, argument by argument, as Command
+// does.
+func (r *Redactor) Cmdline(args []string) []string {
+	if !r.policy || len(args) == 0 {
+		return args
+	}
+	out := make([]string, len(args))
+	for i, a := range args {
+		out[i] = r.Command(a)
+	}
+	return out
+}
+
 func (r *Redactor) vars(in map[string]string) map[string]string {
 	if in == nil {
 		return nil
@@ -214,13 +227,7 @@ func (r *Redactor) Snapshot(snap *Snapshot) *Snapshot {
 	out.Processes = make([]EnvProcess, len(snap.Processes))
 	for i, p := range snap.Processes {
 		p.Environment = r.vars(p.Environment)
-		if r.policy && len(p.Cmdline) > 0 {
-			args := make([]string, len(p.Cmdline))
-			for j, a := range p.Cmdline {
-				args[j] = r.Command(a)
-			}
-			p.Cmdline = args
-		}
+		p.Cmdline = r.Cmdline(p.Cmdline)
 		out.Processes[i] = p
 	}
 	out.Files = make([]EnvFile, len(snap.Files))

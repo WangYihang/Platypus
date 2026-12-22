@@ -562,7 +562,9 @@ And those of autostart (`inventory.autostart.view`,
 Fleet searches (`inventory.env.search`, `inventory.ssh.search`,
 `inventory.history.search`, `inventory.auth.search`) and exports
 (`inventory.env.export`, `inventory.history.export`,
-`inventory.auth.export`) are recorded with their filters, except an
+`inventory.auth.export`), and [comparisons](#comparing-hosts)
+(`inventory.compare`, `inventory.compare.export`,
+`inventory.compare.read`), are recorded with their filters, except an
 environment value searched for, recorded only as `value_query`, and the
 user of a login event, recorded only as `user_query`.
 Repeated identical views within five minutes share one row with a count.
@@ -577,9 +579,9 @@ The MCP server offers the inventory as bounded, paginated tools
 `get_host_ssh_audit`, `list_host_ssh_keys`, `search_ssh_keys`,
 `list_auth_events`, `get_auth_events_summary`, `search_auth_events`,
 `get_host_autostart`, `list_host_autostart`,
-`get_inventory_status`), under the same permissions and policy. Over MCP
+`get_inventory_status`, `compare_hosts`), under the same permissions and policy. Over MCP
 environment values, and login names that may be passwords, are masked for every caller unless the server runs
-with `--mcp-allow-secret-values`, and the refresh tools exist only with
+with `--mcp-allow-secret-values`, and the refresh tools and `read_host_lists` exist only with
 `--mcp-allow-actions`; see [MCP](mcp.md#environment-values-and-secrets).
 
 ## Scheduled collection
@@ -700,6 +702,71 @@ values against the mask only, and a `masked` policy hides secrets from
 value searches. A history entry that the query matched only inside a
 masked part is left out of the page and counted in `withheld`.
 
+## Comparing hosts
+
+*Inventory → Compare* shows 2 to 10 hosts of a project side by side
+(#473): tick them in the host list and press **Compare**, or choose them
+on the page. The hosts, the section and the filters are in the URL, so a
+comparison can be linked. It uses what the server has stored, so hosts
+may be offline.
+
+| Section | A row is | From | Needs besides `inventory:read` |
+|---|---|---|---|
+| `facts` | a fact of the host page, without name, addresses and boot time; memory to 0.1 GiB | what the agent last reported | `hosts:read` |
+| `tags` | a tag key | the host's tags | `hosts:read` |
+| `environment` | a variable of a process, matched by the process's name, or of a file, matched by its path | the environment snapshot | |
+| `processes` | a process name, with the users and command lines it runs as; kernel threads are left out | the environment snapshot | |
+| `ssh` | an sshd setting in effect, for any user and for root, and the sshd version | the [SSH audit](#ssh-audit) | |
+| `packages`, `services`, `listeners` | a package and its version, a service and its state, a listening port | the last **Read now** | `rpc:invoke` |
+
+Packages, services and listening ports are not collected automatically.
+**Read now** reads them from the hosts' agents, through the plugins behind
+the host page's views, and stores the last list of each host; a host that
+cannot be read keeps the one before and says why. A `disabled`
+[policy](#policy) blocks it. A list stops at 5 000 packages, or
+20 000 services or ports, and then says that it is incomplete. A package's
+architecture and a service's description are not compared.
+
+Each row has a status:
+
+| Status | Means |
+|---|---|
+| `different` | the values that could be compared differ |
+| `missing` | at least one host is known not to have it |
+| `hidden` (*Not compared*) | a value is masked for the caller on at least one host. Nothing more is said about the row, also when other hosts differ or do not have it: that would let a caller test guesses |
+| `unknown` | fewer than two hosts have data on it, or the data may not be complete |
+| `same` | the same on every host with data |
+
+A host without data of a section does not count, and what a snapshot does
+not cover is *Not known*, never *Missing*: a variable of a process that
+does not run on a host, a file the agent may not read, a list that was
+cut. The page says of each host when its data was collected and what is
+incomplete in it, and warns when the times are more than a day apart.
+Values are masked as in the host's own views, before anything is compared,
+counted or searched; `q` looks at names only, never at values. Processes
+of one name are one row, with all their distinct values, and the cell says
+how many processes it stands for.
+
+| Route (`/api/v1/projects/{pid}/inventory/…`) | Parameters |
+|---|---|
+| `GET compare` | `host` (repeatable), `section`, `status` (repeatable), `q` (part of the name or group), `row` (the `key` of a row that is cut: only that row, with whole values), `limit` (50, at most 200), `cursor` |
+| `GET compare/export` | the same with `format=csv\|json`: at most 10 000 rows or about 32 MiB, with whole values; `X-Inventory-Truncated` and `X-Inventory-Next-Cursor` say when there is more |
+| `POST compare/read` | `{"section", "host_ids"}`: **Read now**, for `rpc:invoke`, rate limited; answers with the outcome of each host |
+
+Rows come by status, in the order of the table above, so differences are
+first; within a status by kind, group and name. `counts` has the rows of
+each status that match `q`, on every page. A page cuts values at 4 KiB
+and 20 a cell, and ends early at about 4 MiB; what is cut is marked
+(`value_truncated`, `values_omitted`), was still compared whole, and
+**Show whole values** in the row's details fetches it. Every page is
+computed from the hosts' whole snapshots, read one after another, so it
+costs one environment view per host
+([measured](#limits-and-scaling)). A server runs 2 comparisons at a time,
+exports included. Another one waits up to 10 seconds for its turn, and is
+then refused with `503` and *try again*. The lists are in the tables
+`host_package_lists`, `host_service_lists` and `host_listener_lists`,
+one row per host, deleted with the host.
+
 ## Storage lifecycle
 
 The server keeps one environment snapshot per host, the latest. A
@@ -776,6 +843,7 @@ Measured with `scripts/task bench:inventory` on a 4-core VM (SQLite file
 | Store an unchanged snapshot (timestamps only) | 15 MiB | 0.04 ms | 0.3 ms |
 | Environment summary, or one page of variables (MCP) | 15 MiB snapshot | 128 / 100 ms | 144 / 110 ms |
 | Environment search with no match | 1000 hosts, 30 KB snapshots | 0.36 s | 1.1 s |
+| Compare 10 hosts: a page of environment / of processes | 15 MiB snapshot each (131 000 variables) | 2.5 / 1.1 s | 2.1 / 0.9 s |
 | Collect a 16 MiB snapshot / 50 000 history entries | fake agent, SQLite | 0.6 s / 1.1 s | — |
 | Open an empty database (every migration) | — | 66 ms | 116 ms |
 | Inventory migrations over existing data (000053 on) / 000065 alone | 1000 hosts, 200 000 entries | 0.65 / 0.34 s | 0.52 / 0.29 s |
@@ -801,6 +869,10 @@ analysed a table that was just filled, a page of the search takes about 150 ms.
 
 What grows with the data:
 
+- A page of a comparison grows the server's memory by up to 290 MiB for
+  the environment of 10 hosts at the snapshot limit, and by 85 MiB for
+  their processes, while it is computed. Usual snapshots are far smaller.
+  At most 2 are computed at a time per server, so under 600 MiB.
 - Every environment view decodes the host's whole snapshot, about five
   times its size in memory (a 15 MiB snapshot: 73 to 86 MB per call),
   and every page of `list_host_env_variables` decodes it again. Paging
