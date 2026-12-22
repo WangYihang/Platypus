@@ -1,0 +1,297 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/x509"
+	"encoding/json"
+	"encoding/pem"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/WangYihang/Platypus/internal/activity"
+	"github.com/WangYihang/Platypus/internal/api"
+	"github.com/WangYihang/Platypus/internal/app"
+	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/cryptobox"
+	"github.com/WangYihang/Platypus/internal/linkkey"
+	"github.com/WangYihang/Platypus/internal/mesh"
+	"github.com/WangYihang/Platypus/internal/objstore"
+	"github.com/WangYihang/Platypus/internal/optoken"
+	"github.com/WangYihang/Platypus/internal/pki"
+	"github.com/WangYihang/Platypus/internal/settings"
+	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/storage/storagetest"
+	"github.com/WangYihang/Platypus/internal/user"
+	"github.com/WangYihang/Platypus/internal/utils/config"
+)
+
+// accessServer is the REST engine as main builds it, every route and MCP
+// tool included, over a database with two projects of one host each.
+// Nothing runs in the background and no agent is connected.
+type accessServer struct {
+	db     *storage.DB
+	engine *gin.Engine
+	root   *user.User
+	// here is the project the callers of a test have a role in; there is
+	// the other one. Both hold one object of each kind.
+	here, there *accessProject
+}
+
+// accessProject is a project and the objects in it.
+type accessProject struct {
+	id   string
+	host *storage.Host
+	// objects are the ids of its objects, by the part of the route that
+	// names them: "alerts/:id".
+	objects map[string]string
+}
+
+func newAccessServer(t *testing.T) *accessServer {
+	t.Helper()
+	gin.SetMode(gin.TestMode)
+	user.SetPasswordHashCostForTest(t, 4)
+	dir := t.TempDir()
+	oldKEK := cryptobox.FilePath
+	cryptobox.FilePath = filepath.Join(dir, "ca.kek")
+	t.Cleanup(func() { cryptobox.FilePath = oldKEK })
+	db := storagetest.OpenDB(t)
+	ctx := t.Context()
+	system, err := storage.EnsureSystemUser(ctx, db)
+	must(t, err)
+	_, err = storage.EnsureDefaultProject(ctx, db, system)
+	must(t, err)
+
+	s := &accessServer{db: db, root: &user.User{ID: "u-root", Username: "root", Role: user.RoleAdmin, PasswordHash: "x", CreatedAt: time.Now().UTC()}}
+	must(t, db.Users().Create(ctx, s.root))
+	s.here, s.there = s.newProject(t, "here"), s.newProject(t, "there")
+
+	cfg := &config.Options{DataDir: dir, MCPEnabled: true, MCPAllowExec: true, MCPAllowActions: true, ObjectsPresignTTL: time.Minute}
+	objects, err := objstore.NewLocal(filepath.Join(dir, "objects"))
+	must(t, err)
+	oldCtx := core.Ctx
+	core.Ctx = app.New(cfg)
+	core.Ctx.Storage = db
+	t.Cleanup(func() { core.Ctx = oldCtx; activity.SetRecorder(nil) })
+	certs := pki.New(db)
+	engine, links, _ := buildRESTEngine(ctx, cfg, db, certs, settings.New(db, cfg), idleMeshNode(t, db, certs), linkkey.New(db), objects, setupCluster(cfg, db))
+	_, err = setupObservability(ctx, cfg, db, engine, links, objects)
+	must(t, err)
+	s.engine = engine
+	s.addObjects(t, certs, s.here)
+	s.addObjects(t, certs, s.there)
+	return s
+}
+
+// idleMeshNode is a mesh node that was not started: it is there so that
+// the mesh route is.
+func idleMeshNode(t *testing.T, db *storage.DB, certs *pki.Service) *mesh.Node {
+	t.Helper()
+	ctx := t.Context()
+	_, err := certs.EnsureCA(ctx, storage.DefaultProjectID, storage.SystemUserID)
+	must(t, err)
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	must(t, err)
+	leaf, err := issueServerMeshLeaf(ctx, certs, storage.DefaultProjectID, pub)
+	must(t, err)
+	der, err := x509.MarshalPKCS8PrivateKey(priv)
+	must(t, err)
+	id, err := mesh.LoadIdentityFromCert([]byte(leaf.CertPEM), pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}))
+	must(t, err)
+	pool := x509.NewCertPool()
+	pool.AppendCertsFromPEM([]byte(leaf.CAPem))
+	node, err := mesh.NewNode(mesh.Config{Identity: id, TrustedCAs: pool, Role: "server", ProjectID: storage.DefaultProjectID, VerifyPeer: meshPeerVerifier(db, storage.DefaultProjectID)}, nil)
+	must(t, err)
+	return node
+}
+
+func must(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (s *accessServer) newProject(t *testing.T, slug string) *accessProject {
+	t.Helper()
+	ctx := t.Context()
+	p := &storage.Project{ID: "p-" + slug, Slug: slug, Name: slug, CreatedBy: s.root.ID, CreatedAt: time.Now().UTC()}
+	must(t, s.db.Projects().Create(ctx, p))
+	h, err := s.db.Hosts().Upsert(ctx, &storage.HostIdentity{
+		ProjectID: p.ID, MachineID: "m-" + slug, Hostname: "host-" + slug, OS: "linux", AgentID: "agent-" + slug, SeenAt: time.Now().UTC(),
+	})
+	must(t, err)
+	return &accessProject{id: p.ID, host: h, objects: map[string]string{}}
+}
+
+// addObjects gives p one object of each kind that a route can name.
+func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessProject) {
+	t.Helper()
+	ctx, now := t.Context(), time.Now().UTC()
+	agent, ms, future := p.host.AgentID, now.UnixMilli(), now.Add(time.Hour)
+	o := p.objects
+	id := func(route string) string {
+		o[route] = strings.ReplaceAll(strings.Split(route, "/")[0], "_", "-") + "-of-" + p.id
+		return o[route]
+	}
+	o["agents/:agent_id"], o["hosts/:hid"], o["machines/:hid"] = agent, p.host.ID, p.host.ID
+	o["plugins/:plugin_id"] = "org.example.plugin"
+
+	member := &user.User{ID: id("members/:uid"), Username: "member-" + p.id, Role: user.RoleViewer, PasswordHash: "x", CreatedAt: now}
+	must(t, s.db.Users().Create(ctx, member))
+	must(t, s.db.Projects().AddMember(ctx, p.id, member.ID, user.RoleViewer))
+
+	must(t, s.db.TerminalRecordings().Create(ctx, &storage.TerminalRecording{
+		ID: id("recordings/:id"), ProjectID: p.id, HostID: p.host.ID, AgentID: agent, UserID: s.root.ID, Title: "secret title",
+		Status: storage.RecordingStatusCompleted, StartedAt: now,
+	}))
+	must(t, s.db.FileTransfers().Create(ctx, &storage.FileTransfer{
+		ID: id("transfers/:id"), ProjectID: p.id, HostID: p.host.ID, UserID: s.root.ID, Direction: "download", Kind: "file",
+		PathsJSON: "[]", Status: storage.TransferStatusRunning, StartedAt: now,
+	}))
+	must(t, s.db.ResumableJobs().Create(ctx, &storage.ResumableJob{
+		ID: id("resumable-jobs/:jid"), ProjectID: p.id, HostID: p.host.ID, AgentID: agent, PluginID: "org.example.plugin", Method: "scan",
+		RequestJSON: "{}", State: storage.ResumableStateWaiting, CreatedBy: s.root.ID, CreatedAt: ms, UpdatedAt: ms,
+	}))
+	must(t, s.db.ResumableJobs().CreateSchedule(ctx, &storage.ResumableJobSchedule{
+		ID: id("resumable-job-schedules/:sid"), ProjectID: p.id, AgentID: agent, PluginID: "org.example.plugin", Method: "scan",
+		RequestJSON: "{}", Every: "daily", Enabled: true, NextRunAt: future.UnixMilli(), CreatedBy: s.root.ID, CreatedAt: ms,
+	}))
+	task := &storage.BulkTask{ID: id("bulk_tasks/:id"), ProjectID: p.id, Kind: "exec", Title: "id", Request: `{"command":"id"}`, MaxConcurrency: 1, CreatedBy: s.root.ID, CreatedAt: ms}
+	must(t, s.db.BulkTasks().Create(ctx, task, "", []*storage.BulkTaskHost{{HostID: p.host.ID, AgentID: agent, Hostname: p.host.Hostname, State: storage.BulkQueued}}))
+	o["hosts/:seq"] = "0"
+	upgrade := *task
+	upgrade.ID, upgrade.Kind, upgrade.Request = id("agent_upgrades/:batch_id"), "agent_upgrade", "{}"
+	must(t, s.db.BulkTasks().Create(ctx, &upgrade, "", []*storage.BulkTaskHost{{HostID: p.host.ID, AgentID: agent, Hostname: p.host.Hostname, State: storage.BulkQueued}}))
+
+	rule := &storage.AlertRule{ID: id("alert_rules/:id"), ProjectID: p.id, Kind: "host_offline", Name: "own rule", Enabled: true, Severity: "low", Params: "{}"}
+	must(t, s.db.Alerts().CreateRule(ctx, rule, 100, s.root.ID, now))
+	must(t, s.db.Alerts().Apply(ctx, storage.AlertChanges{Raise: []storage.AlertRaise{{
+		Rule: rule, HostID: p.host.ID, Hostname: p.host.Hostname, Subject: "x", Severity: "low", Title: "gone",
+	}}}, now))
+	raised, _, err := s.db.Alerts().List(ctx, storage.AlertFilter{ProjectID: p.id, Kinds: []string{rule.Kind}})
+	must(t, err)
+	o["alerts/:id"] = raised[0].ID
+
+	sum := sha256.Sum256([]byte("secret"))
+	must(t, s.db.EnrollmentTokens().Create(ctx, &storage.EnrollmentToken{
+		TokenID: id("pat-tokens/:tid"), SecretHash: sum[:], ProjectID: p.id, IssuedByUser: s.root.ID, IssuedAt: now, ExpiresAt: &future,
+	}))
+	must(t, s.db.InstallDownloadTokens().Create(ctx, &storage.InstallDownloadToken{
+		DownloadID: id("install-artifacts/:did"), SecretHash: sum[:], ProjectID: p.id, IssuedByUser: s.root.ID, IssuedAt: now, ExpiresAt: future, MaxUses: 1, PATTTLSeconds: 60, PATMaxUses: 1, ServerEndpoint: "server.example:443",
+	}))
+	must(t, s.db.EnrollmentPresets().Create(ctx, &storage.EnrollmentPreset{
+		PresetID: id("enrollment-presets/:rid"), ProjectID: p.id, Name: "own preset", CreatedByUser: s.root.ID, CreatedAt: now, UpdatedAt: now,
+	}))
+	secret, err := s.db.ProjectSecrets().Create(ctx, p.id, "own-secret", "", s.root.ID, []byte("hidden"))
+	must(t, err)
+	o["secrets/:sid"] = secret.SecretID
+
+	_, err = certs.EnsureCA(ctx, p.id, s.root.ID)
+	must(t, err)
+	issued := 1
+	if p == s.there {
+		issued = 2 // serials count per project: this one is not in here
+	}
+	for range issued {
+		pub, _, err := ed25519.GenerateKey(rand.Reader)
+		must(t, err)
+		cert, err := certs.IssueAgentCert(ctx, pki.IssueInput{ProjectID: p.id, AgentID: agent, AgentPubKey: pub})
+		must(t, err)
+		o["certs/:serial"] = strconv.FormatInt(cert.Serial, 10)
+	}
+
+	cpu := 12.5
+	must(t, s.db.MeshStats().InsertMachineStats(ctx, []storage.MachineStat{{At: now, HostID: p.host.ID, ProjectID: p.id, CPUPercent: &cpu}}))
+	must(t, s.db.MeshStats().InsertLinkStats(ctx, []storage.MeshLinkStat{{At: now, ProjectID: p.id, NodeA: agent, NodeB: "server", BytesIn: 7}}))
+	o["links/:a"], o[":a/:b"] = agent, "server"
+
+	// Its author may delete a report, so that is nobody who calls.
+	w := s.do(http.MethodPost, "/api/v1/projects/"+p.id+"/hosts/"+p.host.ID+"/reports", s.session(t, "author-"+p.id, "admin", p.id, "admin"), "{}")
+	var report struct{ ID string }
+	if err := json.Unmarshal(w.Body.Bytes(), &report); err != nil || report.ID == "" {
+		t.Fatalf("report: %d %s", w.Code, w.Body)
+	}
+	o["reports/:rid"] = report.ID
+}
+
+// role makes a role that may be given anywhere.
+func (s *accessServer) role(t *testing.T, slug string, perms ...string) {
+	t.Helper()
+	now := time.Now().UTC()
+	must(t, s.db.Roles().Create(t.Context(), &storage.Role{Slug: slug, Name: slug, IsGlobal: true, IsProject: true, CreatedAt: now, UpdatedAt: now}, perms))
+}
+
+// session makes a user with a role on the server and, when project is
+// set, one in that project, and signs them in.
+func (s *accessServer) session(t *testing.T, name, global, project, role string) string {
+	t.Helper()
+	ctx := t.Context()
+	u := &user.User{ID: "u-" + name, Username: name, Role: user.Role(global), PasswordHash: "x", CreatedAt: time.Now().UTC()}
+	must(t, s.db.Users().Create(ctx, u))
+	if project != "" {
+		must(t, s.db.Projects().AddMember(ctx, project, u.ID, user.Role(role)))
+	}
+	return s.sessionOf(t, u.ID)
+}
+
+func (s *accessServer) sessionOf(t *testing.T, userID string) string {
+	t.Helper()
+	id, _, hash, token, err := optoken.Generate(optoken.UserSessionPrefix)
+	must(t, err)
+	now := time.Now().UTC()
+	must(t, s.db.AuthTokens().CreateSession(t.Context(), &storage.UserSession{
+		TokenID: id, SecretHash: hash, UserID: userID, CreatedAt: now,
+		ExpiresAt: now.Add(api.SessionHardTTL), IdleExpiresAt: now.Add(api.SessionIdleWindow),
+	}))
+	return token
+}
+
+// token makes a personal access token of userID with scopes.
+func (s *accessServer) token(t *testing.T, userID string, scopes ...string) string {
+	t.Helper()
+	id, _, hash, token, err := optoken.Generate(optoken.PATPrefix)
+	must(t, err)
+	now := time.Now().UTC()
+	must(t, s.db.AuthTokens().CreatePAT(t.Context(), &storage.PAT{
+		TokenID: id, SecretHash: hash, UserID: userID, Name: strings.Join(scopes, " "), Scopes: scopes, ScopesEnforced: true,
+		CreatedAt: now, ExpiresAt: now.Add(time.Hour),
+	}))
+	return token
+}
+
+// do sends a request; body is JSON, "" for none.
+func (s *accessServer) do(method, path, token, body string) *httptest.ResponseRecorder {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	r := httptest.NewRequestWithContext(ctx, method, path, bytes.NewBufferString(body))
+	if body != "" {
+		r.Header.Set("Content-Type", "application/json")
+	}
+	r.Header.Set("Accept", "application/json, text/event-stream")
+	if token != "" {
+		r.Header.Set("Authorization", "Bearer "+token)
+	}
+	w := httptest.NewRecorder()
+	s.engine.ServeHTTP(w, r)
+	return w
+}
+
+func (s *accessServer) get(t *testing.T, path, token string, out any) {
+	t.Helper()
+	w := s.do(http.MethodGet, path, token, "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("GET %s: %d %s", path, w.Code, w.Body)
+	}
+	must(t, json.Unmarshal(w.Body.Bytes(), out))
+}
