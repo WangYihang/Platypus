@@ -189,7 +189,8 @@ func (s snapshotStore) get(ctx context.Context, hostID string) (*HostSnapshot, e
 // ErrNotFound.
 func (s snapshotStore) contentHash(ctx context.Context, hostID string) (string, error) {
 	var hash string
-	err := s.db.QueryRowContext(ctx, `SELECT content_hash FROM `+s.table+` WHERE host_id = ?`, hostID).Scan(&hash) //nolint:gosec // G202: constant table name
+	query, args := equal(`SELECT content_hash FROM `+s.table+` WHERE host_id = ?`, []any{hostID}, "kind", s.kind) //nolint:gosec // G202: constant table name, values bound
+	err := s.db.QueryRowContext(ctx, query, args...).Scan(&hash)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", ErrNotFound
 	}

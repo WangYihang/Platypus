@@ -1,6 +1,6 @@
 # See docs/design/website.md for the format.
 feature: autostart
-reads: cron, at, systemd units, init scripts, shell startup files, desktop autostart and sudoers.
+reads: cron, at, systemd units, init scripts, /etc/ld.so.preload, shell startup files, desktop autostart and sudoers.
 probe:
   seed: mkdir -p /etc/cron.d && echo '@reboot root /bin/matrix-boot' > /etc/cron.d/matrix-boot
   method: collect_autostart

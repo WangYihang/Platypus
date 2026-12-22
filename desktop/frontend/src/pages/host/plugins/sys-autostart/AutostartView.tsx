@@ -249,7 +249,7 @@ function Coverage({ audit }: { audit: HostAutostart }) {
             none="Every file that was looked at could be read."
         >
             Looked at: cron, at, systemd, init scripts, shell startup files, SSH rc files, desktop autostart and sudoers.
-            Not looked at: PAM, udev rules, kernel modules, ld.so.preload, inittab, transient systemd units, and the hooks of
+            Not looked at: PAM, udev rules, kernel modules, inittab, transient systemd units, and the hooks of
             package managers, network managers and git.
         </AuditCoverage>
     );

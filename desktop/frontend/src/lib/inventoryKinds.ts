@@ -12,6 +12,8 @@ export const INVENTORY_KINDS = [
     { kind: "credential_files", label: "Credential files" },
     { kind: "network_security", label: "Network security" },
     { kind: "hardware", label: "Hardware" },
+    { kind: "developer_tools", label: "Developer tools" },
+    { kind: "git_repositories", label: "Git repositories" },
 ] as const;
 
 // POLICY_KINDS are what the inventory policy has a switch for: the kinds,

@@ -81,6 +81,8 @@ var inventoryPolicyColumns = []struct{ kind, column string }{
 	{InventoryKindNetworkSecurity, "collect_network_security"},
 	{PolicyKindMetrics, "collect_metrics"},
 	{InventoryKindHardware, "collect_hardware"},
+	{InventoryKindDeveloperTools, "collect_developer_tools"},
+	{InventoryKindGitRepositories, "collect_git_repositories"},
 }
 
 // InventoryPolicyKinds lists the kinds the policy has a switch for.

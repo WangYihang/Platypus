@@ -179,3 +179,25 @@ func checkIDs(checks []*v2pb.AvailableSecurityCheck) []string {
 	}
 	return out
 }
+
+// TestSecurity_IntegrityQuiet: the built plugin compares the kernel's lists
+// on this machine and finds no difference. "skipped" is a place that the
+// machine does not have, such as /proc/modules.
+func TestSecurity_IntegrityQuiet(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("reads /proc and /sys")
+	}
+	reg := installSourceInventoryPlugin(t, "sys-security", "com.platypus.sys-security", "sys_security.wasm")
+	resp := bridge.SecurityScan(reg)(context.Background(), &v2pb.SecurityScanRequest{Categories: []string{"integrity"}})
+	if resp.GetError() != "" || len(resp.GetChecks()) != 3 {
+		t.Fatalf("scan = %v", resp)
+	}
+	for _, c := range resp.GetChecks() {
+		if s := c.GetStatus(); s != "ok" && s != "skipped" {
+			t.Errorf("%s = %s %s", c.GetId(), s, c.GetError())
+		}
+	}
+	for _, f := range resp.GetFindings() {
+		t.Errorf("%s: %s", f.GetId(), f.GetEvidence())
+	}
+}

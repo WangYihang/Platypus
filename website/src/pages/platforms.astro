@@ -43,6 +43,7 @@ const tested = (row) => targets.filter((t) => row.cells[t.id].test);
                   {notes(r).map((n) => <><dt>{n.on}</dt><dd>{n.text}</dd></>)}
                   {tested(r).length > 0 && <><dt>Tested on</dt><dd>{[...new Set(tested(r).map((t) => r.cells[t.id].test.release))].join(", ")}.</dd></>}
                   {r.plugins.length > 0 && <><dt>Plugin</dt><dd>{r.plugins.map((p, i) => <>{i > 0 && ", "}<a class="mono" href={`${pageOf(p.id)}#${short(p.id)}`}>{short(p.id)}</a></>)}</dd></>}
+                  {r.unsigned.length > 0 && <><dt>To come</dt><dd>{r.unsigned.join(", ")}: written, but not signed yet, so the server still has the version before it.</dd></>}
                 </dl>
               </td></tr>
             </>

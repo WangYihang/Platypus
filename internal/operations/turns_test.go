@@ -49,3 +49,25 @@ func TestTurnsLeaveWithTheLink(t *testing.T) {
 		t.Error("take reported a turn after the link had ended")
 	}
 }
+
+// A host that does not answer keeps its step going, not its turn.
+func TestTurnsPassHostsThatHang(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		q := make(turns, 1)
+		start := time.Now()
+		go q.take(t.Context(), func() { time.Sleep(5 * time.Minute) })
+		synctest.Wait()
+		for range 2 {
+			if !q.take(t.Context(), func() {}) {
+				t.Fatal("no turn")
+			}
+		}
+		if waited := time.Since(start); waited != turnMost {
+			t.Errorf("the next hosts waited %v, want %v", waited, turnMost)
+		}
+		time.Sleep(5 * time.Minute) // the slow step ends and gives back nothing
+		if len(q) != 0 {
+			t.Errorf("%d turns taken at the end", len(q))
+		}
+	})
+}

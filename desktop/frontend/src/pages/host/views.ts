@@ -98,6 +98,20 @@ export const HOST_VIEWS = [
         explainsMissing: true,
     },
     {
+        key: "developer-tools",
+        title: "Developer tools",
+        group: "System",
+        plugins: { linux: sys("devtools-linux") },
+        explainsMissing: true,
+    },
+    {
+        key: "repositories",
+        title: "Repositories",
+        group: "System",
+        plugins: { linux: sys("git-repos-linux") },
+        explainsMissing: true,
+    },
+    {
         key: "environment",
         title: "Environment",
         group: "System",
