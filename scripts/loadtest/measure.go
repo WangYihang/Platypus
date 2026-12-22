@@ -16,6 +16,8 @@ const (
 	// connectMost is how long the first collections may take before the run
 	// goes on without the rest.
 	connectMost = 10 * time.Minute
+	// standstill is how long nothing may be collected before it is over.
+	standstill = 45 * time.Second
 	// settle is a pause before the quiet phase, for what the collections
 	// started.
 	settle  = 15 * time.Second
@@ -151,23 +153,51 @@ func (s *scenario) restart(ctx context.Context) error {
 	}
 	s.res.add("restart: server CPU time", "s", u.server.Seconds(), 0)
 	s.res.add("restart: traffic of one host", "MB", float64(u.traffic)/mega/float64(s.hosts), 0)
-	return errors.Join(err, logErr, s.srv.profile("heap", filepath.Join(s.out, "restart-heap.pprof")))
+	return errors.Join(err, logErr, s.stored(ctx), s.srv.profile("heap", filepath.Join(s.out, "restart-heap.pprof")))
 }
 
-// settled waits for the first collections, but not for ever.
+// settled waits until the server has asked every host for all it collects
+// on connect, or gives up on the rest: it does not ask again.
 func (s *scenario) settled(ctx context.Context) error {
-	limited, cancel := context.WithTimeout(ctx, connectMost)
-	defer cancel()
-	err := s.fleet.settled(limited, progress())
-	took := time.Since(s.srv.started).Seconds()
-	if err != nil && ctx.Err() == nil && errors.Is(err, context.DeadlineExceeded) {
+	limited, giveUp := context.WithTimeout(ctx, connectMost)
+	defer giveUp()
+	show := progress()
+	var last, still int
+	err := s.fleet.settled(limited, func(online, collected int) {
+		show(online, collected)
+		if still++; collected != last || online < s.hosts {
+			last, still = collected, 0
+		}
+		if still > int(standstill.Seconds()) {
+			giveUp()
+		}
+	})
+	took := time.Since(s.srv.started)
+	if err != nil && ctx.Err() == nil && limited.Err() != nil {
 		missing := s.hosts - int(s.fleet.collected.Load())
-		s.res.Notes = append(s.res.Notes, fmt.Sprintf("The first collections did not end within %s: %d hosts were left, and the later phases ran beside them.", connectMost, missing))
-		s.res.add("hosts not collected from in time", "", float64(missing), 0)
-		return nil
+		s.res.Notes = append(s.res.Notes, fmt.Sprintf("The server stopped asking after some time: %d hosts were never asked for everything.", missing))
+		s.res.add("restart: hosts not asked for everything", "", float64(missing), 0)
+		took, err = took-standstill, nil
 	}
-	s.res.add("everything collected", "s", took, 0)
+	s.res.add("restart: collections end", "s", took.Seconds(), 0)
 	return err
+}
+
+// stored adds how much of what the server collects on connect it has
+// stored since its start.
+func (s *scenario) stored(ctx context.Context) error {
+	db, err := s.place.open()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = db.Close() }()
+	var share float64
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(CASE WHEN last_success_unix >= ? THEN 1 END) * 100.0 / COUNT(*) FROM host_inventory_status`,
+		s.srv.started.Unix()).Scan(&share); err != nil {
+		return err
+	}
+	s.res.add("restart: collections stored", "%", share, 0)
+	return nil
 }
 
 // countLines counts the lines of a file with each of the texts.
@@ -195,7 +225,7 @@ func (s *scenario) usage(phase string, u usage, memory, cpuTarget float64) {
 }
 
 func (s *scenario) quietPhase(ctx context.Context) error {
-	say("everything is collected; nobody works for %s", s.quiet)
+	say("the first collections are over; nobody works for %s", s.quiet)
 	if !pause(ctx, settle) {
 		return ctx.Err()
 	}
