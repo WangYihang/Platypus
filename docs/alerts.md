@@ -187,8 +187,8 @@ the project.
   then.
 - A restart of the server repeats nothing. After it, hosts have 5 minutes
   to reconnect before they are told as offline.
-- The clock symbol of a channel lists its messages, where a failed one can
-  be sent again.
+- The details of a channel list its messages, where a failed one can be
+  sent again.
 
 This is apart from the [server-wide bot](notifications.md), which reports
 the hosts of all projects. A channel with the same URL as that bot is

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { History, Pencil, Plus, Trash2, Webhook } from "lucide-react";
+import { Pencil, Plus, Trash2, Webhook } from "lucide-react";
 import { toast } from "sonner";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -20,11 +20,11 @@ import { qk } from "@/lib/queryKeys";
 import { FIXED_TABLE } from "@/lib/useTableState";
 
 import AlertChannelDialog from "./AlertChannelDialog";
-import ChannelMessagesDialog from "./ChannelMessagesDialog";
+import ChannelMessages from "./ChannelMessages";
 import { CHANNEL_KINDS } from "./kinds";
 
 // What is open over the page; a channel of null is a new one.
-type Dialog = { do: "edit"; channel: AlertChannel | null } | { do: "turn off" | "delete" | "messages"; channel: AlertChannel };
+type Dialog = { do: "edit"; channel: AlertChannel | null } | { do: "turn off" | "delete"; channel: AlertChannel };
 
 // AlertChannelsPage is where alerts can be sent, for admins.
 export default function AlertChannelsPage() {
@@ -35,6 +35,8 @@ export default function AlertChannelsPage() {
     const { mutate: turnOn } = turn;
     const { mutate: send } = test;
     const testing = test.isPending ? test.variables.id : undefined;
+    // Its messages are not asked for any more, also while the row is still there.
+    const removing = remove.isPending || remove.isSuccess ? remove.variables.id : undefined;
     const columns = useMemo(
         () =>
             channelColumns({
@@ -72,6 +74,7 @@ export default function AlertChannelsPage() {
                 error={error}
                 refetch={refetch}
                 rowID={(w) => w.id}
+                detail={(w) => w.id !== removing && <ChannelMessages projectID={project.id} channelID={w.id} />}
                 toolbar={add}
                 empty={
                     <StateView
@@ -91,9 +94,6 @@ export default function AlertChannelsPage() {
                     onClose={() => setDialog(null)}
                     onSaved={reload}
                 />
-            )}
-            {dialog?.do === "messages" && (
-                <ChannelMessagesDialog projectID={project.id} channel={dialog.channel} onClose={() => setDialog(null)} />
             )}
             <ConfirmDialog
                 open={dialog?.do === "turn off"}
@@ -187,9 +187,6 @@ function channelColumns({ testing, test, turn, open }: Actions): CompleteColumn<
                 <span className="flex justify-end gap-1">
                     <Button size="sm" variant="outline" aria-label={`Send a test to ${w.name}`} loading={testing === w.id} onClick={() => test(w)}>
                         Send test
-                    </Button>
-                    <Button size="sm" variant="ghost" aria-label={`Messages to ${w.name}`} onClick={() => open({ do: "messages", channel: w })}>
-                        <History />
                     </Button>
                     <Button size="sm" variant="ghost" aria-label={`Edit ${w.name}`} onClick={() => open({ do: "edit", channel: w })}>
                         <Pencil />
