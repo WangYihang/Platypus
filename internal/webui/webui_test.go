@@ -152,7 +152,15 @@ func TestServeFile_Compresses(t *testing.T) {
 			t.Errorf("%s with %q: headers %v", path, accept, w.Header())
 		}
 	}
-	if w := get("/assets/b.js", "gzip"); w.Code != http.StatusNotFound || w.Header().Get("Content-Encoding") != "" {
+	if w := get("/assets/b.js", "gzip"); w.Code != http.StatusNotFound || w.Header().Get("Content-Encoding") != "" || w.Header().Get("Cache-Control") != "no-store" {
 		t.Errorf("missing file: %d %v", w.Code, w.Header())
+	}
+}
+
+func TestRegisterRoutes_AssetsAnswerHead(t *testing.T) {
+	w := httptest.NewRecorder()
+	newTestEngine(t).ServeHTTP(w, httptest.NewRequest(http.MethodHead, "/assets/gone.js", nil))
+	if w.Code != http.StatusNotFound {
+		t.Errorf("HEAD of a missing asset: status %d, want 404 as for GET", w.Code)
 	}
 }

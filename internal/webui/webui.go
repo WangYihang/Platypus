@@ -83,7 +83,7 @@ func RegisterRoutes(engine *gin.Engine) {
 	// immutable cache is safe — a new build produces new hashes and
 	// the index.html (which references them, served with no-cache)
 	// updates the manifest in lockstep.
-	engine.GET("/assets/*filepath", func(c *gin.Context) {
+	engine.Match([]string{http.MethodGet, http.MethodHead}, "/assets/*filepath", func(c *gin.Context) {
 		c.Header("Cache-Control", "public, max-age=31536000, immutable")
 		serveFile(c, sub, "assets"+c.Param("filepath"))
 	})
@@ -137,6 +137,8 @@ func serveFile(c *gin.Context, sub fs.FS, p string) {
 	p = strings.TrimPrefix(p, "/")
 	data, err := fs.ReadFile(sub, p)
 	if err != nil {
+		// A file of another version of the server, which may come back.
+		c.Header("Cache-Control", "no-store")
 		c.Status(http.StatusNotFound)
 		return
 	}
