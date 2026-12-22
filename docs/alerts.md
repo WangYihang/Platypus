@@ -13,7 +13,7 @@ Every project has five built-in rules:
 |---|---|---|---|
 | New SSH key (`ssh_key_added`) | an account accepts an SSH key it did not accept before | high | yes |
 | Login after failed attempts (`login_after_failures`) | a login succeeds from an address that failed 10 times or more on that host in the 60 minutes before | critical | yes |
-| New security finding (`finding_new`) | a security scan, the SSH audit or the collection of [autostart](host-inventory.md#autostart), [containers](host-inventory.md#containers) or [credential files](host-inventory.md#credential-files) finds a critical or high problem that was not there before, or one becomes that severe | the finding's | yes |
+| New security finding (`finding_new`) | a security scan, the SSH audit or the collection of [autostart](host-inventory.md#autostart), [containers](host-inventory.md#containers), [credential files](host-inventory.md#credential-files) or [network security](host-inventory.md#network-security) finds a critical or high problem that was not there before, or one becomes that severe | the finding's | yes |
 | Many failed logins (`login_failures`) | 50 logins or more fail on a host within 10 minutes, over all addresses | medium | no |
 | Host offline (`host_offline`) | an approved host has not been seen for 15 minutes | medium | no |
 
@@ -81,8 +81,8 @@ An alert opens within about 10 seconds of the data reaching the server
 its [collection](host-inventory.md#scheduled-collection): logins and the
 SSH audit are collected when an agent connects, on demand and every hour
 (`inventory.access_interval_hours`), so an alert on them can be an hour
-late, and a few minutes more on a large fleet. Autostart, containers
-and credential files are collected with the environment, once a day
+late, and a few minutes more on a large fleet. Autostart, containers,
+credential files and network security are collected with the environment, once a day
 (`inventory.schedule_interval_hours`), so an alert on them can be a day
 late. A full security scan runs only when someone starts it.
 

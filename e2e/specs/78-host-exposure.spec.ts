@@ -2,7 +2,7 @@ import { expect, test } from "../fixtures/test";
 import { loginAsAdmin } from "../fixtures/auth";
 import { fakeFleet } from "../fixtures/fleet";
 
-// The Credential files view (#478).
+// The Credential files (#478) and Network security (#477) views.
 const H = "/projects/default/hosts";
 
 test("Credential files shows who can get at them, and never what is in them", async ({ page }) => {
@@ -44,4 +44,46 @@ test("Credential files shows who can get at them, and never what is in them", as
 
     await view.getByRole("link", { name: "/root/.pgpass" }).click();
     await expect(page).toHaveURL(/\/files\?file=/);
+});
+
+test("Network security shows what can be reached and what filters it", async ({ page }) => {
+    const fleet = await fakeFleet(page);
+    await loginAsAdmin(page);
+    await page.goto(`${H}/host-web/network-security`);
+    const view = page.getByTestId("host-view-body-network-security");
+    const listeners = view.getByTestId("listeners-table").locator("tbody tr");
+    const certificates = view.getByTestId("certificates-table").locator("tbody tr");
+
+    const firewall = view.getByRole("region", { name: "Firewall" });
+    await expect(firewall).toContainText("Blocks what no rule allows");
+    await expect(firewall).toContainText("Lets everything in");
+    const dns = view.getByRole("region", { name: "DNS" });
+    await expect(dns).toContainText("Cloudflare");
+    await expect(dns).toContainText("example.com");
+    await expect(listeners).toHaveCount(7);
+    await expect(listeners.nth(2)).toContainText("Usually Redis");
+    await expect(listeners.nth(3)).toContainText("Not known");
+    await expect(certificates).toHaveCount(3);
+    await expect(certificates.nth(0)).toContainText("Example Internal CA");
+    await expect(certificates.nth(1)).toContainText("example.com and 2 more");
+    const coverage = view.getByRole("region", { name: "Coverage" });
+    await expect(coverage).toContainText("a firewall outside the host");
+    await expect(coverage).toContainText("Not listed: 146 files of trusted authorities");
+
+    // From a finding to its rows; each table has filters of its own.
+    await view.getByRole("button", { name: /often has no login/ }).click();
+    await view.getByRole("button", { name: "Show the listeners" }).click();
+    await expect(listeners).toHaveCount(1);
+    await view.getByRole("button", { name: /A certificate has expired/ }).click();
+    await view.getByRole("button", { name: "Show the certificates" }).click();
+    await expect(certificates).toHaveCount(1);
+    await expect(listeners).toHaveCount(1);
+    await certificates.first().click();
+    await expect(view.getByText("CN=intranet.example.com", { exact: true })).toBeVisible();
+
+    await view.getByRole("button", { name: "Collect now" }).click();
+    await expect(page.getByText("Collected 18 items, 5 findings")).toBeVisible();
+    expect(fleet.calls).toEqual(["POST /hosts/host-web/network-security/refresh"]);
+    await coverage.getByRole("link", { name: "Firewall" }).click();
+    await expect(page).toHaveURL(/host-web\/firewall/);
 });

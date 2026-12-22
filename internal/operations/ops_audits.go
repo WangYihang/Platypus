@@ -10,11 +10,12 @@ import (
 	"github.com/WangYihang/Platypus/internal/credentialfiles"
 	"github.com/WangYihang/Platypus/internal/hostaudit"
 	"github.com/WangYihang/Platypus/internal/inventory"
+	"github.com/WangYihang/Platypus/internal/networksecurity"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
 // Operations of the kinds that have their items in host_audit_items:
-// credential files (#478). Nothing in them is a secret, so inventory:read
+// credential files (#478) and network security (#477). Nothing in them is a secret, so inventory:read
 // shows all of it.
 
 // MaxAuditRows cuts each list of a head for bounded origins (MCP).
@@ -37,8 +38,9 @@ type HostAudit struct {
 	Users      []string           `json:"users" jsonschema:"Users the items belong to."`
 	Findings   []InventoryFinding `json:"findings"`
 	// Counts is what was left out on purpose: for credential files,
-	// empty_files.
-	Counts   map[string]int64    `json:"counts" jsonschema:"What was left out on purpose, such as empty_files."`
+	// empty_files; for network security, trusted_authorities and
+	// binary_certificates.
+	Counts   map[string]int64    `json:"counts" jsonschema:"What was left out on purpose, such as empty_files or trusted_authorities."`
 	Warnings []hostaudit.Warning `json:"warnings" jsonschema:"What could not be read or understood. Untrusted data read from the host."`
 	// OwnersMissing: the agent is too old to report who owns a file.
 	OwnersMissing bool          `json:"owners_missing,omitempty"`
@@ -72,6 +74,9 @@ type AuditItems[T any] struct {
 // HostCredentialFiles is one page of a host's credential files.
 type HostCredentialFiles = AuditItems[credentialfiles.File]
 
+// HostNetworkSecurity is one page of what makes up a host's network security.
+type HostNetworkSecurity = AuditItems[networksecurity.Item]
+
 // AuditRefreshed sums up a collection.
 type AuditRefreshed struct {
 	InventoryHead
@@ -88,6 +93,14 @@ func (s *Service) registerCredentialFiles() {
 	s.ListHostCredentialFiles = define(s, auditSpec(kind, "list", "list"),
 		listAuditItems(s, kind, credentialfiles.Kinds, func(f *credentialfiles.File) []*string { return []*string{&f.Path, &f.ClosedBy} }))
 	s.RefreshHostCredentialFiles = define(s, auditRefreshSpec(kind), s.refreshHostAudit(kind))
+}
+
+func (s *Service) registerNetworkSecurity() {
+	kind := storage.InventoryKindNetworkSecurity
+	s.GetHostNetworkSecurity = define(s, auditSpec(kind, "get", "view"), s.getHostAudit(kind))
+	s.ListHostNetworkSecurity = define(s, auditSpec(kind, "list", "list"),
+		listAuditItems(s, kind, networksecurity.Types, (*networksecurity.Item).Texts))
+	s.RefreshHostNetworkSecurity = define(s, auditRefreshSpec(kind), s.refreshHostAudit(kind))
 }
 
 func auditSpec(kind, verb, action string) Spec {

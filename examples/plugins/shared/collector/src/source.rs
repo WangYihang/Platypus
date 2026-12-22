@@ -94,16 +94,32 @@ impl<'a, I: Serialize + From<Warning> + From<Count>> Source<'a, I> {
     }
 
     pub fn is_link(&self, path: &str) -> bool {
-        self.page.readlink(path).is_ok()
+        self.link(path).is_some()
+    }
+
+    /// link is what a symlink says, None for anything else.
+    pub fn link(&self, path: &str) -> Option<String> {
+        self.page.readlink(path).ok()
     }
 
     pub fn link_target(&self, path: &str, entry: &DirEntry) -> Option<String> {
-        entry.may_be_link().then(|| self.page.readlink(path).ok())?
+        entry.may_be_link().then(|| self.link(path))?
     }
 
-    /// text reads a file, None when it is empty. A file of size 0 is not
-    /// opened: it may be a FIFO, which would block the agent.
+    /// text reads a configuration, None when it is empty or holds a private
+    /// key.
     pub fn text(&mut self, path: &str, st: &Stat) -> Option<String> {
+        let data = self.bytes(path, st)?;
+        if holds_private_key(&data) {
+            self.warn("private_key", path, 0, "not parsed: it holds a private key");
+            return None;
+        }
+        Some(String::from_utf8_lossy(&data).into_owned())
+    }
+
+    /// bytes reads a file, None when it is empty. A file of size 0 is not
+    /// opened: it may be a FIFO, which would block the agent.
+    pub fn bytes(&mut self, path: &str, st: &Stat) -> Option<Vec<u8>> {
         if st.size == 0 {
             return None;
         }
@@ -122,10 +138,6 @@ impl<'a, I: Serialize + From<Warning> + From<Count>> Source<'a, I> {
         if more {
             self.warn("file_too_large", path, 0, "only the first 1 MiB was read");
         }
-        if holds_private_key(&data) {
-            self.warn("private_key", path, 0, "not parsed: it holds a private key");
-            return None;
-        }
-        Some(String::from_utf8_lossy(&data).into_owned())
+        Some(data)
     }
 }

@@ -3,7 +3,8 @@ import type { InventoryPolicyMode, Severity, SeverityCounts } from "./hosts";
 import type { InventoryFinding, InventoryHead, InventoryWarning } from "./inventory_views";
 import { type Page, pagePath } from "./paging";
 
-// The audits of a host that share their shape: credential files (#478).
+// The audits of a host that share their shape: credential files (#478) and
+// network security (#477).
 // Collected by an agent plugin and stored.
 
 export interface HostAudit extends InventoryHead {
@@ -30,6 +31,7 @@ export interface AuditFilter {
     flag?: string;
     flagged?: boolean;
     q?: string;
+    limit?: number;
 }
 
 export interface AuditRefreshed {
@@ -72,7 +74,62 @@ export interface CredentialFile {
     closed_by?: string;
     // The mode of a directory above is not known.
     dirs_unknown?: boolean;
-    flags: { flag: string; severity: Severity }[];
+    flags: ItemFlags;
 }
 
 export const credentialFiles = auditAPI<CredentialFile>("credential-files", "files");
+
+type ItemFlags = { flag: string; severity: Severity }[];
+type AddressScope = "all" | "public" | "private" | "link_local" | "loopback";
+
+/** What the kernel does with what comes in over a family. */
+export interface HostFirewall {
+    family: "ipv4" | "ipv6";
+    state: "default_deny" | "partial" | "open" | "no_tool" | "unknown";
+    backend?: string;
+    rules: number;
+    reason?: string;
+}
+
+/** A socket that waits for others. */
+export interface HostListener {
+    proto: string;
+    address: string;
+    port: number;
+    scope: AddressScope;
+    programs: string[];
+    // What usually has the port; nobody asked it.
+    service?: string;
+}
+
+/** The first certificate of a file. The server does not keep it. */
+export interface HostCertificate {
+    path: string;
+    // Why it could not be read; then nothing else is set.
+    error?: string;
+    subject?: string;
+    issuer?: string;
+    names: string[];
+    names_total: number;
+    not_before_unix?: number;
+    not_after_unix?: number;
+    key?: string;
+    signature?: string;
+    self_signed: boolean;
+    ca: boolean;
+    more: number;
+}
+
+/** One thing of a host's network security; the field its type names is set. */
+export interface NetworkSecurityItem {
+    type: "firewall" | "listener" | "resolver" | "resolver_file" | "setting" | "certificate";
+    firewall?: HostFirewall;
+    listener?: HostListener;
+    resolver?: { address: string; scope?: AddressScope; operator?: string; path: string; line: number };
+    resolver_file?: { path: string; target?: string; mode: number; uid?: number };
+    setting?: { name: string; value: string; path: string; line: number };
+    certificate?: HostCertificate;
+    flags: ItemFlags;
+}
+
+export const networkSecurity = auditAPI<NetworkSecurityItem>("network-security", "items");

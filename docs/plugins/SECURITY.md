@@ -128,6 +128,9 @@ path P is allowed iff:
   see whether Docker runs, but not its command line or environment.
   The credential file collector has the files it looks for by name
   (`/**/.aws/credentials`), and each directory on the way to one.
+  `/proc/*/fd/*` tells the network security collector which process has a
+  socket. It does not open what other links there lead to: the resolved path
+  is outside the allowlist.
 
 There is no capability for a file's owner and mode alone: `fs.read` allows
 `host_fs_stat` and reading. The credential file collector only asks for the

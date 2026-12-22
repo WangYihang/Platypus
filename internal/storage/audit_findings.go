@@ -107,6 +107,7 @@ var findingStores = map[string]snapshotStore{
 	InventoryKindAutostart:       {table: autostartTable},
 	InventoryKindContainers:      {table: containersTable},
 	InventoryKindCredentialFiles: auditStore(InventoryKindCredentialFiles),
+	InventoryKindNetworkSecurity: auditStore(InventoryKindNetworkSecurity),
 }
 
 // HasFindings says whether an inventory kind keeps its findings in

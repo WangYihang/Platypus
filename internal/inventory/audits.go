@@ -29,7 +29,12 @@ type auditKind struct {
 	// items reads an item by its "item", for each that the kind has.
 	items    map[string]func(json.RawMessage) (*storage.AuditItem, error)
 	evaluate func([]*storage.AuditItem) []*storage.AuditFinding
+	// complete, if not nil, turns what was collected into what is stored.
+	complete func(ctx context.Context, ask askHost, cover *hostaudit.Coverage, items []*storage.AuditItem) []*storage.AuditItem
 }
+
+// askHost calls a method of another plugin on the host.
+type askHost func(ctx context.Context, plugin, method string, out any) error
 
 // auditLimits bound one collection.
 type auditLimits struct {
@@ -53,7 +58,7 @@ var credentialFiles = &auditKind{
 }
 
 // auditKinds has each such kind.
-var auditKinds = map[string]*auditKind{credentialFiles.kind: credentialFiles}
+var auditKinds = map[string]*auditKind{credentialFiles.kind: credentialFiles, networkSecurity.kind: networkSecurity}
 
 // spec is the kind's entry in the registry.
 func (k *auditKind) spec() KindSpec {
@@ -122,7 +127,6 @@ func (s *auditState) addItem(item string, raw json.RawMessage) error {
 		return nil
 	}
 	s.perUser[it.User]++
-	s.audit.Types[it.Type]++
 	s.list = append(s.list, it)
 	s.last = it.Name
 	return nil
@@ -176,6 +180,14 @@ func (k *auditKind) collect(
 	})
 	if err != nil {
 		return nil, err
+	}
+	if k.complete != nil {
+		s.list = k.complete(ctx, func(ctx context.Context, plugin, method string, out any) error {
+			return CallPluginJSON(ctx, svc, host.AgentID, plugin, method, struct{}{}, out)
+		}, &s.audit.Coverage, s.list)
+	}
+	for _, it := range s.list {
+		s.audit.Types[it.Type]++
 	}
 	s.audit.ItemsTotal = len(s.list)
 	s.audit.Users = firstNames(s.perUser, auditMaxUsers)

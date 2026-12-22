@@ -144,7 +144,9 @@ credential still works.
   `/proc/*/fd/*`, `/proc/*/comm`. The agent follows a link before it checks
   the path, so a descriptor's file cannot be opened through these.
 - `/etc/resolv.conf`, `/run/systemd/resolve/{resolv,stub-resolv}.conf`,
-  `/run/NetworkManager/resolv.conf`, `/etc/systemd/resolved.conf`,
+  `/run/NetworkManager/{resolv,no-stub-resolv}.conf`,
+  `/run/{resolvconf,netconfig}/resolv.conf` (where `/etc/resolv.conf` leads
+  on some distributions), `/etc/systemd/resolved.conf`,
   `/etc/systemd/resolved.conf.d`.
 - Certificates, each directory by name and in it `*.crt`, `*.cer`, `*.pem`:
   `/etc/ssl`, `/etc/ssl/certs`, `/etc/pki/tls/certs`, `/etc/nginx/{ssl,certs}`,
@@ -159,13 +161,14 @@ files) is counted, not listed.
 
 ### Items
 
-- Head: firewall state per family with backend and number of input rules;
-  search domains, DNSSEC and DNS over TLS as configured, where
-  `resolv.conf` leads.
+- `firewall`: the state per family with backend and number of input rules.
+  An item like the others, so the head stays the same for all kinds.
+- `setting`: search domains, DNSSEC and DNS over TLS as configured;
+  `resolver_file`: mode, owner and where a link leads.
 - `listener`: `proto`, `address`, `port`, `scope` (`all`, `public`,
-  `private`, `link_local`, `loopback`), `program`, `service` (by port).
-- `resolver`: `address`, `scope`, `source`, `operator` when well known.
-- `certificate`: as above, with `path`, `self_signed`, `days_left`.
+  `private`, `link_local`, `loopback`), `programs`, `service` (by port).
+- `resolver`: `address`, `scope`, `path`, `line`, `operator` when well known.
+- `certificate`: as above, with `path`, `self_signed`.
 
 ### Rules (`network_security.<rule>`)
 
@@ -174,13 +177,13 @@ link-local.
 
 | Severity | Rule | When |
 |---|---|---|
-| high; medium behind `default_deny` | `data_service_exposed` | an exposed port of a service that often runs without a login: Docker API, Redis, Memcached, MongoDB, Elasticsearch, etcd, CouchDB, kubelet read-only |
+| high; medium behind `default_deny` | `data_service_exposed` | an exposed port of a service that often runs without a login: Docker API, Redis, Memcached, MongoDB, Elasticsearch, etcd, CouchDB, ZooKeeper, kubelet read-only |
 | medium; low behind `default_deny` | `database_exposed` | MySQL, PostgreSQL, SQL Server, Oracle and the like |
-| medium | `cleartext_service_exposed` | Telnet, FTP, TFTP, rsh, rlogin, rexec |
+| medium; low behind `default_deny` | `cleartext_service_exposed` | Telnet, FTP, TFTP, rsh, rlogin, rexec |
 | medium | `no_firewall` | nothing is dropped, and something is exposed |
 | medium | `ipv6_not_filtered` | IPv4 is `default_deny`, IPv6 is not, and the host has a global IPv6 address |
 | low | `firewall_allows_the_rest` | `partial`, and something is exposed |
-| medium | `certificate_expired`, `certificate_expires_soon` | past, or within 14 days (low within 30) |
+| medium | `certificate_expired`, `certificate_expires_soon` | past, or within 14 days (low within 30), but not before three quarters of its lifetime are over: a certificate for six days is not always about to expire |
 | medium | `weak_certificate` | RSA under 2048 bits, or signed with MD5 or SHA-1 and not self-signed |
 | high | `resolver_file_writable` | others can write `resolv.conf` or `resolved.conf` |
 | low | `resolver_unknown` | a public resolver that is not a well-known one: check who runs it |
@@ -194,7 +197,8 @@ certificate or a well-known public resolver is shown, not judged.
 
 Firewalls outside the host (cloud security groups, routers) and so whether a
 port can really be reached; whether a rule allows one port; listeners in
-other network namespaces (Containers has the published ports); certificates
+other network namespaces (Containers has the published ports); rules
+of iptables-legacy where `iptables-save` is the nftables variant; certificates
 in other places, in Java or PKCS #12 stores or served from memory; whether a
 certificate is in use; `/etc/hosts`. Proxies are in Environment, SSH port
 forwarding is in SSH.
@@ -203,7 +207,7 @@ forwarding is in SSH.
 
 | | Credential files | Network security |
 |---|---|---|
-| Items | 20 000, 500 an account | 2 000 listeners, 2 000 certificates, 50 resolvers |
+| Items | 20 000, 500 an account | 5 000, of them 2 000 listeners, 50 resolvers of a file |
 | One directory | 1 000 entries | 1 000 entries |
 | One file | – | 256 KiB; `/proc/net/*` 8 MiB |
 | Descriptors looked at for the program | – | 100 000 |

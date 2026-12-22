@@ -99,3 +99,41 @@ func TestCollectCredentialFiles(t *testing.T) {
 		t.Errorf("status = %q", w)
 	}
 }
+
+// The firewall comes from another plugin; without it the rest is kept.
+func TestCollectNetworkSecurity(t *testing.T) {
+	ctx := context.Background()
+	db, host := newInventoryTestDB(t)
+	host.AgentID = "agent-network"
+	page := item{"items": []item{
+		{"item": "listener", "proto": "tcp", "address": "0.0.0.0", "port": 22, "programs": []string{"sshd"}}, {"item": "count", "name": "trusted_authorities", "value": 7},
+	}}
+	for name, c := range map[string]struct {
+		firewall *v2pb.PluginCallResponse
+		types    int
+		missing  []string
+		finding  string
+	}{
+		"known":   {pluginResp(item{"families": []item{{"family": "ipv4", "state": "open"}, {"family": "ipv6", "state": "open"}}}), 2, nil, "network_security.no_firewall"},
+		"too old": {&v2pb.PluginCallResponse{Error: "no such method"}, 0, []string{"the state of the firewall is not known: no such method"}, ""},
+	} {
+		answer := auditAgent(networkSecurity, page)
+		svc := fakePluginAgent(t, host.AgentID, func(pc *v2pb.PluginCallRequest) *v2pb.PluginCallResponse {
+			if pc.GetPluginId() == firewallPluginID && pc.GetMethod() == "firewall_state" {
+				return c.firewall
+			}
+			return answer(pc)
+		})
+		audit, _, err := RefreshAudit(ctx, svc, db, host, storage.InventoryKindNetworkSecurity, storage.InventoryTriggerManual)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if audit.Types["firewall"] != c.types || audit.Types["listener"] != 1 || audit.ItemsTotal != c.types+1 || !slices.Equal(audit.IncompleteReasons, c.missing) {
+			t.Errorf("%s: %+v", name, audit)
+		}
+		found, err := db.HostAudits(storage.InventoryKindNetworkSecurity).Findings(ctx, host.ID)
+		if err != nil || len(found) > 1 || (len(found) == 1) != (c.finding != "") || c.finding != "" && found[0].CheckID != c.finding {
+			t.Errorf("%s: findings %v, %v", name, found, err)
+		}
+	}
+}

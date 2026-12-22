@@ -23,11 +23,15 @@ func credentialFilesAgent(pc *v2pb.PluginCallRequest) *v2pb.PluginCallResponse {
 		{"item":"file","kind":"tls_key","user":"","path":"/etc/ssl/private/a.key","certain":true,"owner":"root","uid":0,"gid":0,"mode":384,"size":9,"mtime_unix":5,"flags":[]}]}`)}
 }
 
-func TestREST_CredentialFiles(t *testing.T) {
+// auditHost has a host whose agent answers with agent, and two users.
+func auditHost(t *testing.T, agent func(*v2pb.PluginCallRequest) *v2pb.PluginCallResponse) (
+	admin, viewer *user.User, do func(who *user.User, method, path string, want int, out any) string,
+) {
+	t.Helper()
 	_, db := hostsTestSetup(t)
 	ctx := context.Background()
-	admin := seedUserForAPITest(t, db, "admin", user.RoleAdmin)
-	viewer := seedUserForAPITest(t, db, "viewer", user.RoleViewer)
+	admin = seedUserForAPITest(t, db, "admin", user.RoleAdmin)
+	viewer = seedUserForAPITest(t, db, "viewer", user.RoleViewer)
 	proj := seedProjectForAPITest(t, db, "prod", admin)
 	if err := db.Projects().AddMember(ctx, proj.ID, viewer.ID, user.RoleViewer); err != nil {
 		t.Fatal(err)
@@ -36,9 +40,9 @@ func TestREST_CredentialFiles(t *testing.T) {
 	if _, err := db.ExecContext(ctx, `UPDATE hosts SET agent_id = ? WHERE id = ?`, "agent-a", host.ID); err != nil {
 		t.Fatal(err)
 	}
-	r := hostsRouterWithHandler(t, db, NewHostsHandler(db).WithAgentLinks(fakePluginAgent(t, "agent-a", credentialFilesAgent)))
+	r := hostsRouterWithHandler(t, db, NewHostsHandler(db).WithAgentLinks(fakePluginAgent(t, "agent-a", agent)))
 	base := "/api/v1/projects/" + proj.ID + "/hosts/" + host.ID
-	do := func(who *user.User, method, path string, want int, out any) string {
+	do = func(who *user.User, method, path string, want int, out any) string {
 		t.Helper()
 		w := probeReqWithPath(r, method, base+path, mintSessionForTest(t, db, who), nil)
 		if w.Code != want {
@@ -51,7 +55,11 @@ func TestREST_CredentialFiles(t *testing.T) {
 		}
 		return w.Body.String()
 	}
+	return admin, viewer, do
+}
 
+func TestREST_CredentialFiles(t *testing.T) {
+	admin, viewer, do := auditHost(t, credentialFilesAgent)
 	do(viewer, "POST", "/credential-files/refresh", 403, nil)
 	var refreshed operations.AuditRefreshed
 	if do(admin, "POST", "/credential-files/refresh", 200, &refreshed); refreshed.Items != 2 || refreshed.Findings.High != 1 {

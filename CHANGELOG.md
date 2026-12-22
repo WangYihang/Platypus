@@ -784,6 +784,64 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   whoever controls a runtime is root on the host if the agent runs as root
   or is in the `docker` group, so the capability is worth as much
   ([details](docs/host-inventory.md#what-the-collector-may-run)).
+- (inventory) Network security: what can be reached on a Linux host, what
+  filters it, who answers its DNS questions, and its TLS certificates
+  (#477). The new inventory kind `network_security` is collected on connect,
+  on schedule and on demand; the policy's `collect.network_security`
+  switches the automatic collection (on by default, and left as it is by a
+  client that does not send it). **The host looks nothing up and connects to
+  nothing.** Of a file with a certificate only the first certificate leaves
+  the host, never a private key; the server keeps its subject, names, issuer,
+  validity, key type and signature. Findings
+  ([rules](docs/host-inventory.md#network-security)) appear in the Security
+  findings as `network_security.<rule>`, and new ones of high severity open
+  alerts under the rule *New security finding*. The host page has a
+  **Network security** view under *Security & network*. Routes:
+  `GET /api/v1/projects/:pid/hosts/:hid/network-security`, `GET .../items`
+  (`inventory:read`, paged) and `POST .../refresh` (`inventory:refresh`). MCP
+  tools: `get_host_network_security`, `list_host_network_security`, and
+  `refresh_host_network_security` with `--mcp-allow-actions`. Activity:
+  `inventory.network_security.view`, `.list`, `.refresh`. Migration 000083.
+  **The collector `com.platypus.sys-net-security-linux` becomes a mandatory
+  system plugin**, installed on every Linux host without a confirmation. Its
+  signed bundle is not in the server yet; until then the view says that the
+  plugin is missing. Its only capability is `fs.read`:
+  - sockets and the programs that have them: `/proc/net/tcp`,
+    `/proc/net/tcp6`, `/proc/net/udp`, `/proc/net/udp6`,
+    `/proc/net/if_inet6`, `/pro?`, `/proc/*/fd`, `/proc/*/fd/*`,
+    `/proc/*/comm`;
+  - the resolver: `/etc/resolv.conf`, `/run/systemd/resolve/resolv.conf`,
+    `/run/systemd/resolve/stub-resolv.conf`,
+    `/run/NetworkManager/resolv.conf`,
+    `/run/NetworkManager/no-stub-resolv.conf`,
+    `/run/resolvconf/resolv.conf`, `/run/netconfig/resolv.conf`,
+    `/etc/systemd/resolved.conf`, `/etc/systemd/resolved.conf.d`;
+  - certificates: `/etc/?sl`, `/etc/ssl/*.pem`, `/etc/ssl/*.crt`,
+    `/etc/ssl/*.cer`, `/etc/ssl/cert?`, `/etc/ssl/certs/*.pem`,
+    `/etc/ssl/certs/*.crt`, `/etc/ssl/certs/*.cer`, `/etc/pki/tls/cert?`,
+    `/etc/pki/tls/certs/*.pem`, `/etc/pki/tls/certs/*.crt`,
+    `/etc/pki/tls/certs/*.cer`, `/etc/nginx/ss?`, `/etc/nginx/ssl/*.pem`,
+    `/etc/nginx/ssl/*.crt`, `/etc/nginx/ssl/*.cer`, `/etc/nginx/cert?`,
+    `/etc/nginx/certs/*.pem`, `/etc/nginx/certs/*.crt`,
+    `/etc/nginx/certs/*.cer`, `/etc/apache2/ss?`,
+    `/etc/apache2/ssl/*.pem`, `/etc/apache2/ssl/*.crt`,
+    `/etc/apache2/ssl/*.cer`, `/etc/httpd/ss?`, `/etc/httpd/ssl/*.pem`,
+    `/etc/httpd/ssl/*.crt`, `/etc/httpd/ssl/*.cer`, `/etc/haproxy/cert?`,
+    `/etc/haproxy/certs/*.pem`, `/etc/haproxy/certs/*.crt`,
+    `/etc/haproxy/certs/*.cer`, `/etc/kubernetes/pk?`,
+    `/etc/kubernetes/pki/*.crt`, `/etc/kubernetes/pki/etc?`,
+    `/etc/kubernetes/pki/etcd/*.crt`, `/etc/letsencrypt/liv?`,
+    `/etc/letsencrypt/archive/*/cert*.pem`.
+
+  A `?` at the end stands for that directory without what is below it. A
+  `.pem` file may hold a private key as well, so this scope would allow
+  reading one; the collector does not report it.
+- (plugins) `sys-firewall-linux` 1.0.3 has a second method, `firewall_state`:
+  per address family, whether what no rule allows is dropped on its way in.
+  It runs the commands it ran before. `sys-net-linux` 1.0.2 shares its parser
+  of `/proc/net` with the network security collector and behaves as before.
+  Their signed bundles are not in the server yet, which has 1.0.2 and 1.0.1;
+  until then the state of the firewall is not known. (#477)
 - (inventory) Credential files: who can get at the files that tools keep
   credentials in, on a Linux host (#478). The new inventory kind
   `credential_files` stores path, kind, owner, mode, size and age of cloud,

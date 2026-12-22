@@ -59,9 +59,10 @@ plugin reads from.
 | **Autostart** (`collect_autostart`) | `sys-autostart-linux` cron, at, systemd, init, shell, SSH, desktop and sudoers files | — | — |
 | **Containers** (`collect_containers`) | `sys-containers-linux` `docker`, `podman`, `crictl` | — | — |
 | **Credential files** (`collect_credential_files`) | `sys-credential-files-linux` owner and mode of known files | — | — |
+| **Network security** (`collect_network_security`) | `sys-net-security-linux` /proc/net, resolver files, certificates; `sys-firewall-linux` `firewall_state` | — | — |
 | **Home proof** (`write_proof`) | `sys-home-proof` writes `~/.platypus/proof.json` for the agent user | same | same |
 
-The environment, history, SSH audit, logins, autostart, containers and credential files rows are the [host inventory](../host-inventory.md)
+The environment, history, SSH audit, logins, autostart, containers, credential files and network security rows are the [host inventory](../host-inventory.md)
 collectors; their paging pattern is described in [COLLECTORS.md](COLLECTORS.md).
 
 ## Bulk RPC interaction

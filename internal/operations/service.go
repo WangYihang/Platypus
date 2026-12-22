@@ -270,6 +270,9 @@ type Service struct {
 	GetHostCredentialFiles     *Op[HostAuditRequest, HostAudit]
 	ListHostCredentialFiles    *Op[AuditItemsRequest, HostCredentialFiles]
 	RefreshHostCredentialFiles *Op[RefreshRequest, AuditRefreshed]
+	GetHostNetworkSecurity     *Op[HostAuditRequest, HostAudit]
+	ListHostNetworkSecurity    *Op[AuditItemsRequest, HostNetworkSecurity]
+	RefreshHostNetworkSecurity *Op[RefreshRequest, AuditRefreshed]
 
 	ListPlugins     *Op[PluginsRequest, PluginList]
 	PluginLogs      *Op[PluginLogsRequest, PluginLogs]

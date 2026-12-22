@@ -31,7 +31,8 @@ configuration and SSH keys; a fourth, the [login timeline](#login-timeline),
 its logins, failed logins, sudo and su; a fifth, [autostart](#autostart),
 what starts by itself; a sixth, [containers](#containers), the containers
 and images; a seventh, [credential files](#credential-files), who can get
-at the files that tools keep credentials in. **Containers** is under
+at the files that tools keep credentials in; an eighth, [network
+security](#network-security), what can be reached on it. **Containers** is under
 *System*, the others are under *Security & network*. **SSH** shows the findings, the settings sshd
 runs with, the host keys, and who can log in with which key, each with its
 last login. **Logins** shows a summary, what the timeline does not cover,
@@ -623,6 +624,68 @@ no secret in it. Limits per collection: 20 000 files, 500 of one account,
 1 000 entries of one directory, 2 000 warnings, 32 MiB, 400 pages, and no
 new page after 75 seconds.
 
+## Network security
+
+`com.platypus.sys-net-security-linux` (#477) collects, as the kind
+`network_security`, what can be reached on a host, what filters it, who
+answers its DNS questions, and its TLS certificates. It is installed on every
+Linux host.
+
+**Nothing is scanned, looked up or connected to.** The collector reads files
+and `/proc`; every path is in its
+[manifest](../examples/plugins/system/sys-net-security-linux/plugin.yaml).
+
+| Type | What | From |
+|---|---|---|
+| `listener` | TCP sockets that listen and UDP sockets without a peer: address, port, who reaches the address (`scope`), programs, and what usually has the port | `/proc/net`, `/proc/<pid>/fd` |
+| `firewall` | per address family, what happens to what comes in and no rule allows: `default_deny`, `partial`, `open`, `no_tool` or `unknown` | `nft` and `iptables-save`, through the method `firewall_state` of `sys-firewall-linux` |
+| `resolver`, `resolver_file`, `setting` | the servers asked, the files that say so and who can write to them, search domains, DNSSEC and DNS over TLS; what systemd-resolved asks when `resolv.conf` leads to it | `/etc/resolv.conf`, `/run/systemd/resolve/resolv.conf`, `/etc/systemd/resolved.conf` and `.d` |
+| `certificate` | subject, names, issuer, validity, key and signature | the first certificate of each `.pem`, `.crt` and `.cer` file in `/etc/ssl`, `/etc/ssl/certs`, `/etc/pki/tls/certs`, `/etc/nginx/{ssl,certs}`, `/etc/{apache2,httpd}/ssl` and `/etc/haproxy/certs`, of each `.crt` in `/etc/kubernetes/pki`, and of each name in `/etc/letsencrypt/live` |
+
+A `.pem` file may hold a private key next to the certificate. The collector
+reads such a file but sends only the first certificate; the server keeps
+what the table says, not the certificate. The system's list of trusted
+authorities is counted, not listed.
+
+| Check (`network_security.…`) | Severity |
+|---|---|
+| `data_service_exposed` (the port of the Docker API, Redis, Memcached, MongoDB, Elasticsearch, etcd, CouchDB, ZooKeeper or the read-only kubelet) | high; medium behind `default_deny` |
+| `database_exposed` (MySQL, PostgreSQL, SQL Server, Oracle, Cassandra) | medium; low behind `default_deny` |
+| `cleartext_service_exposed` (Telnet, FTP, TFTP, rsh, rlogin, rexec) | medium; low behind `default_deny` |
+| `no_firewall` (nothing is dropped, and something listens for others) | medium |
+| `ipv6_not_filtered` (`default_deny` for IPv4 only, with a public IPv6 address) | medium |
+| `firewall_allows_the_rest` (`partial`, and something listens for others) | low |
+| `certificate_expired` | medium |
+| `certificate_expires_soon` (under a quarter of its lifetime left, and at most 30 days) | low; medium from 14 days |
+| `weak_certificate` (RSA under 2048 bits, or signed with MD5 or SHA-1 by another) | medium |
+| `resolver_file_writable` (by every user) | high |
+| `resolver_unknown` (a public server that is not a well-known one) | low |
+
+*Exposed* is a listener on every address, a public or a private one. A port
+says what usually runs there, so these have confidence medium. What Docker
+publishes does not pass the rules for what comes in, so `default_deny` does
+not lower it. The expiry is judged at each collection. The findings are part
+of the *Security* findings by the same rules as those of the
+[SSH audit](#ssh-audit).
+
+**Not covered**: a firewall outside the host, such as a security group;
+whether a rule allows one port; other network namespaces, so what runs in a
+container without a published port; rules of iptables-legacy where
+`iptables-save` is the nftables variant; certificates in other places, in
+binary form or in Java and PKCS #12 stores, and whether one is in use.
+Without root the programs are not known, and neither is the firewall.
+
+| Route (`/api/v1/projects/{pid}/…`) | Permission |
+|---|---|
+| `GET hosts/{hid}/network-security` (findings, counts, warnings) | `inventory:read` |
+| `GET hosts/{hid}/network-security/items` (`type`, `flag`, `flagged=true`, `q`, `limit`, `cursor`) | `inventory:read` |
+| `POST hosts/{hid}/network-security/refresh` | `inventory:refresh` |
+
+Pages hold 50 rows by default, at most 200. Limits per collection: 5 000
+items, 2 000 listeners, 50 resolvers of one file, 1 000 entries of one
+directory, 100 000 open files looked at for the programs, files of 256 KiB,
+2 000 warnings, 32 MiB, 400 pages, and no new page after 75 seconds.
+
 ## Requirements
 
 - **Linux.** Only the Linux collectors are installed by default. On
@@ -649,10 +712,10 @@ new page after 75 seconds.
 
 | Permission | Allows | Builtin roles |
 |---|---|---|
-| `inventory:read` | Open the Environment view: variable names, values masked; open the SSH view and search SSH keys, the Autostart and Containers views, commands masked, and the Credential files view | viewer, operator, admin |
+| `inventory:read` | Open the Environment view: variable names, values masked; open the SSH view and search SSH keys, the Autostart and Containers views, commands masked, and the Credential files and Network security views | viewer, operator, admin |
 | `inventory:secrets` | See environment values, commands in the SSH audit, in autostart entries and of containers, and names in failed logins that may be passwords (subject to the policy below) | operator, admin |
 | `inventory:history` | Read the command history and the login timeline | operator, admin |
-| `inventory:refresh` | Collect environment, history, the SSH audit, login events, autostart, containers and credential files on demand | operator, admin |
+| `inventory:refresh` | Collect environment, history, the SSH audit, login events, autostart, containers, credential files and network security on demand | operator, admin |
 | `inventory:policy` | Change the inventory policy of the project or a host | admin |
 
 They are ordinary RBAC permissions: an admin can add or remove them from
@@ -740,8 +803,9 @@ So are those of login events (`inventory.auth.view`,
 And those of autostart (`inventory.autostart.view`,
 `inventory.autostart.list`, `inventory.autostart.refresh`) and of
 containers (`inventory.containers.view`, `inventory.containers.list`,
-`inventory.containers.images`, `inventory.containers.refresh`), and of
-credential files (`inventory.credential_files.view`, `.list`, `.refresh`).
+`inventory.containers.images`, `inventory.containers.refresh`), of
+credential files (`inventory.credential_files.view`, `.list`, `.refresh`), and of
+network security (`inventory.network_security.view`, `.list`, `.refresh`).
 Fleet searches (`inventory.env.search`, `inventory.ssh.search`,
 `inventory.history.search`, `inventory.auth.search`) and exports
 (`inventory.env.export`, `inventory.history.export`,
@@ -765,6 +829,7 @@ The MCP server offers the inventory as bounded, paginated tools
 `get_host_autostart`, `list_host_autostart`,
 `get_host_containers`, `list_host_containers`, `list_host_container_images`,
 `get_host_credential_files`, `list_host_credential_files`,
+`get_host_network_security`, `list_host_network_security`,
 `get_inventory_status`, `compare_hosts`), under the same permissions and policy. Over MCP
 environment values, and login names that may be passwords, are masked for every caller unless the server runs
 with `--mcp-allow-secret-values`, and the refresh tools and `read_host_lists` exist only with
@@ -772,7 +837,7 @@ with `--mcp-allow-secret-values`, and the refresh tools and `read_host_lists` ex
 
 ## Scheduled collection
 
-The environment, command history, SSH audit, login events, autostart, containers and credential files are
+The environment, command history, SSH audit, login events, autostart, containers, credential files and network security are
 collected when an agent connects, on demand (*Collect now*, `inventory:refresh`) and on a
 schedule, on which the leader replica re-collects every connected host:
 
@@ -796,9 +861,9 @@ is not counted as a failure.
 
 A policy can turn automatic collection (on connect and scheduled) off
 per kind, with the `collect` map in the policy body, keyed by kind:
-`"collect": {"environment": true, "command_history": false, "ssh_audit": true, "auth_events": true, "autostart": true, "containers": true, "credential_files": true}`.
+`"collect": {"environment": true, "command_history": false, "ssh_audit": true, "auth_events": true, "autostart": true, "containers": true, "credential_files": true, "network_security": true}`.
 Environment or command history left out is on; `ssh_audit`,
-`auth_events`, `autostart`, `containers` or `credential_files` left out keeps its switch, so clients that do not know it change nothing. An unknown kind is refused. The older
+`auth_events`, `autostart`, `containers`, `credential_files` or `network_security` left out keeps its switch, so clients that do not know it change nothing. An unknown kind is refused. The older
 `"collect_env"` / `"collect_history"` fields still work and are used
 when `collect` leaves that kind out. *Collect now* still works; mode
 `disabled` still stops every collection.
@@ -861,7 +926,7 @@ All under `/api/v1/projects/{pid}`, `{hid}` being the host id:
 
 Those of the [SSH audit](#ssh-audit), the
 [login timeline](#login-timeline), [autostart](#autostart),
-[containers](#containers) and [credential files](#credential-files) are in their sections. All
+[containers](#containers), [credential files](#credential-files) and [network security](#network-security) are in their sections. All
 are described with their parameters and response shapes in the
 OpenAPI spec (`docs/swagger.yaml`). The data lives in the tables
 `host_env_snapshots`, `host_ssh_audits`, `host_autostart` and `host_containers` (one row per host), `host_audits`
@@ -1016,7 +1081,7 @@ changes.
 
 Every stage is bounded, and the bounds are tested (#480). Those of the
 [SSH audit](#ssh-audit), the [login timeline](#login-timeline),
-[autostart](#autostart), [containers](#containers) and [credential files](#credential-files) are above, and stored login events have none by default:
+[autostart](#autostart), [containers](#containers), [credential files](#credential-files) and [network security](#network-security) are above, and stored login events have none by default:
 
 | Stage | Bound | When reached |
 |---|---|---|

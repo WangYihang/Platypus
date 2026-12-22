@@ -270,6 +270,129 @@ definitions:
       time:
         type: string
     type: object
+  github_com_WangYihang_Platypus_internal_networksecurity.Certificate:
+    properties:
+      ca:
+        type: boolean
+      error:
+        description: Error says why it could not be read; then nothing else is set.
+        type: string
+      issuer:
+        type: string
+      key:
+        type: string
+      more:
+        description: More certificates are after it in the file.
+        type: integer
+      names:
+        items:
+          type: string
+        type: array
+      names_total:
+        type: integer
+      not_after_unix:
+        type: integer
+      not_before_unix:
+        type: integer
+      path:
+        type: string
+      self_signed:
+        type: boolean
+      signature:
+        type: string
+      subject:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_networksecurity.Firewall:
+    properties:
+      backend:
+        type: string
+      family:
+        type: string
+      reason:
+        type: string
+      rules:
+        type: integer
+      state:
+        description: 'State: DefaultDeny, Partial, Open, NoTool or Unknown.'
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_networksecurity.Item:
+    properties:
+      certificate:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_networksecurity.Certificate'
+      firewall:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_networksecurity.Firewall'
+      flags:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AuditFlag'
+        type: array
+      listener:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_networksecurity.Listener'
+      resolver:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_networksecurity.Resolver'
+      resolver_file:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_networksecurity.ResolverFile'
+      setting:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_networksecurity.Setting'
+      type:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_networksecurity.Listener:
+    properties:
+      address:
+        type: string
+      port:
+        type: integer
+      programs:
+        description: Programs are the names of the processes that have it open.
+        items:
+          type: string
+        type: array
+      proto:
+        type: string
+      scope:
+        type: string
+      service:
+        description: Service is what usually has the port.
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_networksecurity.Resolver:
+    properties:
+      address:
+        type: string
+      line:
+        type: integer
+      operator:
+        description: Operator is known for the big public ones.
+        type: string
+      path:
+        type: string
+      scope:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_networksecurity.ResolverFile:
+    properties:
+      mode:
+        type: integer
+      path:
+        type: string
+      target:
+        type: string
+      uid:
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_networksecurity.Setting:
+    properties:
+      line:
+        type: integer
+      name:
+        type: string
+      path:
+        type: string
+      value:
+        type: string
+    type: object
   github_com_WangYihang_Platypus_internal_operations.AcknowledgedAlerts:
     properties:
       acknowledged:
@@ -618,6 +741,38 @@ definitions:
       items:
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_credentialfiles.File'
+        type: array
+      next_cursor:
+        type: string
+      total:
+        description: Total matches the filter, over all pages.
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.AuditItems-networksecurity_Item:
+    properties:
+      collected:
+        description: |-
+          Collected: something is stored. False before the first
+          collection; the rest is then empty.
+        type: boolean
+      collected_at_unix:
+        type: integer
+      cut:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut'
+      host_id:
+        type: string
+      incomplete:
+        description: |-
+          Incomplete: the collection does not cover everything on the host;
+          IncompleteReasons says what is missing.
+        type: boolean
+      incomplete_reasons:
+        items:
+          type: string
+        type: array
+      items:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_networksecurity.Item'
         type: array
       next_cursor:
         type: string
@@ -1528,7 +1683,8 @@ definitions:
           type: integer
         description: |-
           Counts is what was left out on purpose: for credential files,
-          empty_files.
+          empty_files; for network security, trusted_authorities and
+          binary_certificates.
         type: object
       cut:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut'
@@ -3256,8 +3412,8 @@ definitions:
         description: |-
           Collect switches automatic (connect-time and scheduled)
           collection per inventory kind ("environment", "command_history",
-          "ssh_audit", "auth_events", "autostart", "containers", "credential_files"). An omitted kind is on for
-          the first two (#461) and left as it is for the others, which older
+          "ssh_audit", "auth_events", "autostart", "containers", "credential_files",
+          "network_security"). An omitted kind is on for the first two (#461) and left as it is for the others, which older
           clients do not know.
         type: object
       collect_env:
@@ -9117,6 +9273,177 @@ paths:
       summary: Recent log lines a host's agent forwarded
       tags:
       - hosts
+  /api/v1/projects/{pid}/hosts/{hid}/network-security:
+    get:
+      description: |-
+        What the last collection of the host's network security covers: the number of
+        items by type, the findings about them, and what could not be looked at. It is
+        read from files and the kernel: the host looks nothing up and connects to nothing.
+        incomplete and incomplete_reasons say what the collection did not cover.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostAudit'
+        "403":
+          description: missing inventory:read
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Host network security
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/network-security/items:
+    get:
+      description: |-
+        One page of what listens for others, what the firewall does with the rest, who
+        answers DNS questions, and the TLS certificates in the usual places of servers.
+        Each item has a type and the field of that name.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - collectionFormat: multi
+        description: firewall | listener | resolver | resolver_file | setting | certificate;
+          may be repeated
+        in: query
+        items:
+          type: string
+        name: type
+        type: array
+      - description: Only items with this flag, e.g. no_firewall
+        in: query
+        name: flag
+        type: string
+      - description: Only items with any flag
+        in: query
+        name: flagged
+        type: boolean
+      - description: Substring of an address and port, a program, a path or a name
+          in a certificate
+        in: query
+        name: q
+        type: string
+      - description: Items per page (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditItems-networksecurity_Item'
+        "400":
+          description: invalid filter, limit or cursor
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: missing inventory:read
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Listeners, firewall, resolvers and certificates
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/network-security/refresh:
+    post:
+      description: |-
+        Runs the collector on the host, stores the result and answers with the number
+        of items, the number of findings by severity and what could not be looked at.
+        Rate limited.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditRefreshed'
+        "403":
+          description: missing inventory:refresh
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: collector missing, or collection disabled by policy
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "429":
+          description: rate limited
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Collect the host's network security now
+      tags:
+      - inventory
   /api/v1/projects/{pid}/hosts/{hid}/note:
     put:
       consumes:

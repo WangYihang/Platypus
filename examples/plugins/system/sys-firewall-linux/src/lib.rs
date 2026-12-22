@@ -24,6 +24,8 @@
 use extism_pdk::*;
 use serde::{Deserialize, Serialize};
 
+mod state;
+
 #[cfg(target_arch = "wasm32")]
 #[host_fn("platypus")]
 extern "ExtismHost" {
@@ -53,6 +55,10 @@ struct ExecResponse {
     exit_code: i32,
     #[serde(default)]
     stdout: String,
+    #[serde(default)]
+    stderr: String,
+    #[serde(default)]
+    stdout_truncated: bool,
 }
 
 // ---- request / response wire shapes ----
@@ -176,6 +182,45 @@ pub fn list_firewall_rules(req: Json<ListRequest>) -> FnResult<String> {
     })?)
 }
 
+#[derive(Serialize)]
+struct StateResponse {
+    families: Vec<state::Family>,
+}
+
+/// firewall_state sums up the same rules for the network security audit.
+#[cfg(target_arch = "wasm32")]
+#[plugin_fn]
+pub fn firewall_state(_: ()) -> FnResult<String> {
+    let nft = first_existing(&["/usr/sbin/nft", "/sbin/nft"])
+        .map(|path| printed(&path, &["list".to_string(), "ruleset".to_string()]));
+    let saved = |tools: &[&str]| {
+        let path = first_existing(tools)?;
+        // nft has the rules of iptables-nft as well.
+        if matches!(nft, Some(Ok(_))) && uses_nftables(&path) {
+            return None;
+        }
+        Some(printed(&path, &[]))
+    };
+    let v4 = saved(&["/sbin/iptables-save", "/usr/sbin/iptables-save"]);
+    let v6 = saved(&["/sbin/ip6tables-save", "/usr/sbin/ip6tables-save"]);
+    let families = state::families(&nft, &v4, &v6);
+    Ok(serde_json::to_string(&StateResponse { families })?)
+}
+
+/// printed is the whole output of a command, or why there is none.
+#[cfg(target_arch = "wasm32")]
+fn printed(cmd: &str, args: &[String]) -> Result<String, String> {
+    let out = run_one(cmd, args, 10_000).map_err(|e| format!("{cmd}: {e}"))?;
+    if out.exit_code != 0 {
+        let why = out.stderr.lines().next().unwrap_or("no message");
+        return Err(format!("{cmd} ended with {}: {why}", out.exit_code));
+    }
+    if out.stdout_truncated {
+        return Err(format!("{cmd}: more rules than can be read"));
+    }
+    Ok(out.stdout)
+}
+
 fn filter_rules(rules: Vec<FirewallRule>, r: &ListRequest) -> Vec<FirewallRule> {
     let needle = r.filter.to_ascii_lowercase();
     rules
@@ -231,10 +276,7 @@ fn combine(
 #[cfg(target_arch = "wasm32")]
 fn try_iptables() -> Option<Iptables> {
     let path = first_existing(&["/sbin/iptables-save", "/usr/sbin/iptables-save"])?;
-    // "iptables-save v1.8.11 (nf_tables)", or "(legacy)", or nothing before 1.8.
-    let in_nftables = run_one(&path, &["-V".to_string()], 10_000)
-        .map(|r| r.stdout.contains("nf_tables"))
-        .unwrap_or(false);
+    let in_nftables = uses_nftables(&path);
     let resp = run_one(&path, &[], 10_000).ok()?;
     if resp.exit_code != 0 {
         return None;
@@ -255,6 +297,14 @@ fn try_iptables() -> Option<Iptables> {
         }
     }
     Some(Iptables { rules, in_nftables })
+}
+
+// "iptables-save v1.8.11 (nf_tables)", or "(legacy)", or nothing before 1.8.
+#[cfg(target_arch = "wasm32")]
+fn uses_nftables(iptables_save: &str) -> bool {
+    run_one(iptables_save, &["-V".to_string()], 10_000)
+        .map(|r| r.stdout.contains("nf_tables"))
+        .unwrap_or(false)
 }
 
 // parse_iptables_save handles the iptables-save output:

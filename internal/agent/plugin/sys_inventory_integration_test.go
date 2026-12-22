@@ -49,6 +49,16 @@ func installSourceInventoryPluginCaps(
 	t *testing.T, crate, pluginID, entry string, caps []plugin.CapabilityID,
 ) *plugin.Registry {
 	t.Helper()
+	reg, paths := newInventoryRegistry(t)
+	addSourceInventoryPlugin(t, reg, paths, crate, pluginID, entry, caps)
+	return reg
+}
+
+// addSourceInventoryPlugin installs one more, for a kind that asks two.
+func addSourceInventoryPlugin(
+	t *testing.T, reg *plugin.Registry, paths plugin.Paths, crate, pluginID, entry string, caps []plugin.CapabilityID,
+) {
+	t.Helper()
 	src := filepath.Join("..", "..", "..", "examples", "plugins", "system", crate)
 	targetDir := filepath.Join(src, "target")
 	if d := os.Getenv("CARGO_TARGET_DIR"); d != "" {
@@ -66,15 +76,33 @@ func installSourceInventoryPluginCaps(
 	if m == nil {
 		t.Fatal("no version in plugin.yaml")
 	}
-	return installInventoryPluginBytes(t, pluginID, string(m[1]), entry, wasm, manifest, caps)
+	addInventoryPluginBytes(t, reg, paths, pluginID, string(m[1]), entry, wasm, manifest, caps)
 }
 
 func installInventoryPluginBytes(
 	t *testing.T, pluginID, version, entry string, wasm, manifestBytes []byte, caps []plugin.CapabilityID,
 ) *plugin.Registry {
 	t.Helper()
-	pluginRoot := t.TempDir()
-	paths := plugin.NewPaths(pluginRoot)
+	reg, paths := newInventoryRegistry(t)
+	addInventoryPluginBytes(t, reg, paths, pluginID, version, entry, wasm, manifestBytes, caps)
+	return reg
+}
+
+func newInventoryRegistry(t *testing.T) (*plugin.Registry, plugin.Paths) {
+	t.Helper()
+	paths := plugin.NewPaths(t.TempDir())
+	reg, err := plugin.New(plugin.Options{Paths: paths})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { reg.Close(context.Background()) })
+	return reg, paths
+}
+
+func addInventoryPluginBytes(
+	t *testing.T, reg *plugin.Registry, paths plugin.Paths, pluginID, version, entry string, wasm, manifestBytes []byte, caps []plugin.CapabilityID,
+) {
+	t.Helper()
 	sk, pk, err := plugin.GenerateKeyPair()
 	if err != nil {
 		t.Fatal(err)
@@ -91,12 +119,6 @@ func installInventoryPluginBytes(
 	if err != nil {
 		t.Fatal(err)
 	}
-	reg, err := plugin.New(plugin.Options{Paths: paths})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { reg.Close(context.Background()) })
-
 	if err := reg.InstallFromBytes(context.Background(), plugin.InstallParams{
 		PluginID:            pluginID,
 		Version:             version,
@@ -109,7 +131,6 @@ func installInventoryPluginBytes(
 	}, nil); err != nil {
 		t.Fatal(err)
 	}
-	return reg
 }
 
 func invokePluginJSON(t *testing.T, reg *plugin.Registry, pluginID, method string, req any, out any) {

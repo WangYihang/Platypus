@@ -485,9 +485,9 @@ func TestMandatorySystemPlugins_Bundled(t *testing.T) {
 	if err != nil {
 		t.Fatalf("loadSystemPluginCatalog: %v", err)
 	}
-	// Not staged yet: signing it needs the release key (#478). Remove the
+	// Not staged yet: signing them needs the release key (#477, #478). Remove the
 	// exception once it is.
-	unstaged := []string{SysCredentialFilesPluginID}
+	unstaged := []string{SysCredentialFilesPluginID, SysNetSecurityPluginID}
 	for _, id := range unstaged {
 		if _, ok := cat.latestByID[id]; ok {
 			t.Errorf("%s is staged now: drop its exception here", id)

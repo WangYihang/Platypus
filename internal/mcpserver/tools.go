@@ -7,6 +7,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/credentialfiles"
 	"github.com/WangYihang/Platypus/internal/inventory"
+	"github.com/WangYihang/Platypus/internal/networksecurity"
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
@@ -318,6 +319,18 @@ func inventoryTools(ops *operations.Service) []Tool {
 		withGate(toolFor(ops.RefreshHostCredentialFiles,
 			"Look for credential files on a host now and store what is found; answers with the number of files, findings by severity, and what could not be looked at. Rate limited and recorded in the activity log. The host must be online."+untrusted,
 			auditRefreshedText("credential files")),
+			actionsGate, actionsEnabled),
+		toolFor(ops.GetHostNetworkSecurity,
+			"Show what the last collection of a host's network security covers: number of items by type, findings about exposed services, the firewall, resolvers and certificates with severity, confidence and evidence, and what could not be looked at. It is read from the host's files and kernel; nothing was scanned, looked up or connected to, and a firewall outside the host is not seen. incomplete and incomplete_reasons say what is missing. Use list_host_network_security for the items."+untrusted,
+			auditText("network security")),
+		toolFor(ops.ListHostNetworkSecurity,
+			fmt.Sprintf("List what listens on a host with address, port, scope and programs, what its firewall does with the rest, its DNS resolvers and their settings, and its TLS certificates with names, issuer and expiry, optionally by type (%s), flag or substring. Paginated: pass next_cursor back as cursor.", strings.Join(networksecurity.Types, ", "))+untrusted,
+			func(_ *operations.AuditItemsRequest, r *operations.HostNetworkSecurity) string {
+				return fmt.Sprintf("%d of %d network security items on %s%s%s", len(r.Items), r.Total, r.HostID, partial(r.InventoryHead), more(r.NextCursor))
+			}),
+		withGate(toolFor(ops.RefreshHostNetworkSecurity,
+			"Collect a host's listeners, firewall state, resolvers and certificates now and store them; answers with their number, findings by severity, and what could not be looked at. Rate limited and recorded in the activity log. The host must be online."+untrusted,
+			auditRefreshedText("network security items")),
 			actionsGate, actionsEnabled),
 		withGate(toolMapped(ops.RefreshHostEnvironment,
 			"Collect a host's environment variables now and store the snapshot; answers with the same summary as get_host_environment_summary. Rate limited and recorded in the activity log. The host must be online."+untrusted,

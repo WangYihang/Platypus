@@ -1,7 +1,7 @@
 //! A host made of maps, for native tests.
 
-use crate::host::{DirEntry, Host, HostError, Stat};
 use crate::glob;
+use crate::host::{DirEntry, Host, HostError, Stat};
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -21,10 +21,14 @@ pub struct FakeHost {
 /// agent decides it.
 pub fn allowed(manifest: &str, path: &str) -> bool {
     let entries = manifest.lines().map(str::trim);
-    let mut paths = entries.filter_map(|l| l.strip_prefix("- ")).filter(|p| p.starts_with('/'));
+    let mut paths = entries
+        .filter_map(|l| l.strip_prefix("- "))
+        .filter(|p| p.starts_with('/'));
     paths.any(|p| match p.contains(['*', '?']) {
         true => glob::matches(p, path),
-        false => path.strip_prefix(p).is_some_and(|rest| rest.is_empty() || rest.starts_with('/')),
+        false => path
+            .strip_prefix(p)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/')),
     })
 }
 
