@@ -193,9 +193,18 @@ export interface PackageKey {
     path?: string;
 }
 
+/** The last comparison of installed programs and libraries with their packages. */
+export interface PackageFileCheck {
+    manager: string;
+    checked_at_unix: number;
+    changed_total: number;
+    // Those the agent may not read, so nobody knows.
+    not_read: number;
+}
+
 /** One thing about a host's packages; the field its type names is set. */
 export interface PackageAuditItem {
-    type: "updates" | "automatic_updates" | "restart" | "patch" | "update" | "repository" | "key" | "file";
+    type: "updates" | "automatic_updates" | "restart" | "patch" | "update" | "repository" | "key" | "file" | "file_check" | "changed_file";
     updates?: PendingUpdates;
     automatic_updates?: {
         state: "on" | "lists_only" | "off" | "not_known";
@@ -205,10 +214,16 @@ export interface PackageAuditItem {
     patch?: { name: string; severity?: string };
     update?: PackageUpdate;
     repository?: PackageRepository;
+    file_check?: PackageFileCheck;
+    changed_file?: { path: string };
     key?: PackageKey;
     // One that others than root can change.
     file?: { path: string; is_dir: boolean; mode: number; uid?: number; gid?: number };
     flags: ItemFlags;
 }
 
-export const packageAudit = auditAPI<PackageAuditItem>("package-audit", "items");
+export const packageAudit = {
+    ...auditAPI<PackageAuditItem>("package-audit", "items"),
+    checkFiles: (pid: string, hid: string) =>
+        authJSON<PackageFileCheck>(`/api/v1/projects/${pid}/hosts/${hid}/package-audit/check-files`, { method: "POST" }),
+};

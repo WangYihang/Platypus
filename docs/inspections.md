@@ -7,7 +7,7 @@ the hosts were in March, and see what got worse since the run before.
 
 They are under **Security → Inspections**, and in the [API](#api). A new
 inspection starts with every check but `allowed_ports`, which needs your list
-of ports. **Run now** starts it and opens the run. The page of a run has the
+of ports, and `changed_files`, for which someone must check the files first. **Run now** starts it and opens the run. The page of a run has the
 number of hosts per result and check, each a link that filters the results
 below; **Export CSV** writes all results that match the filters.
 
@@ -48,9 +48,10 @@ there are; evidence and remediation are on the page of the host.
 | `hardware` | findings on the hardware and the kernel, such as a degraded RAID or memory errors | `severity` |
 | `updates` | pending security updates, package lists that are too old, and a restart that an update needs | `severity` |
 | `package_sources` | repositories whose packages are not checked for who made them, that others than root can change, or that use plain HTTP | `severity` |
+| `changed_files` | programs or libraries that differ from their package | `severity` |
 
 `severity` is `medium` unless you give another. Each check also takes
-`max_age_hours`, default 48.
+`max_age_hours`, default 48, and 720 (30 days) for `changed_files`.
 
 `updates` passes only when it is known that no security update is pending. It
 is `unknown` when the package manager does not say which updates fix a
@@ -58,6 +59,12 @@ security flaw (pacman), when pending updates of other repositories do not say
 so, or when nobody knows how old the package lists are. It does not look up
 known vulnerabilities (CVE), and a restart that cannot be told, as in a
 container, does not count.
+
+`changed_files` judges the last
+[check of the files](host-inventory.md#changed-programs-and-libraries), which
+runs only when someone asks for it on the page of the host. Its age counts, not
+that of the collection. It is `unknown` when nobody has asked yet, when the
+last check is too old, or when it could not read some of the programs.
 
 **Not covered:** a change in what starts by itself
 that no rule objects to, kernel settings, SUID files, and findings on
@@ -108,7 +115,7 @@ checks newly failed or were fixed, but no host names. With
 
 | To | Needs |
 |---|---|
-| read inspections, runs and results | `hosts:read`; for `allowed_ports`, `hardware`, `updates` and `package_sources` also `inventory:read` |
+| read inspections, runs and results | `hosts:read`; for `allowed_ports`, `hardware`, `updates`, `package_sources` and `changed_files` also `inventory:read` |
 | start a run | `hosts:scan` |
 | create, change and delete | `alerts:manage`, and for each check what reading its results needs |
 

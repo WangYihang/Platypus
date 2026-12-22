@@ -1,6 +1,6 @@
 # Inventory changes (#453)
 
-**Status: step 1 of 4 is built** (autostart, containers, SSH audit); it is
+**Status: steps 1 and 2 of 4 are built** (autostart, containers, SSH audit, environment); it is
 described in [Changes](../host-inventory.md#changes). What appeared, went or changed on a host
 since the last collection, as rows the host's timeline (#468) can read.
 
@@ -59,7 +59,8 @@ kernel threads, and a fixed list of variables that differ per login or start
   a place that was not read before has `after_at` 0: it may be older.
 - **Programs and ports come and go.** *Removed* is written after two
   collections without the item; *added* only if it was not seen for 30 days. A
-  nightly job is one row. What lives only between two collections stays unseen.
+  nightly job is one row, and *removed* is written again only after it was
+  back for 30 days. What lives only between two collections stays unseen.
 - A new program or file is one row, not one more per variable. One item gone and
   one new under the same path (an edited cron line) is `changed`.
 

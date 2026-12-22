@@ -32,6 +32,7 @@ type realAgent struct {
 	traffic traffic
 	person  *person
 	host    string
+	agent   string
 	res     *result
 }
 
@@ -150,7 +151,7 @@ func (a *realAgent) measure(ctx context.Context, quiet time.Duration) error {
 	a.add("connect, everything collected", again)
 	hourly, err := a.spend(func() error {
 		for _, kind := range []string{"ssh-audit", "auth-events"} {
-			if err := a.person.do(ctx, http.MethodPost, "/api/v1/projects/default/hosts/"+a.host+"/"+kind+"/refresh", nil, nil); err != nil {
+			if err := a.person.do(ctx, http.MethodPost, a.path("hosts/{h}/"+kind+"/refresh"), nil, nil); err != nil {
 				return err
 			}
 		}
@@ -160,6 +161,7 @@ func (a *realAgent) measure(ctx context.Context, quiet time.Duration) error {
 		return err
 	}
 	a.add("SSH keys and logins, collected every hour", hourly)
+	quiet = max(quiet, unloaded)
 	say("the agent is left alone for %s", quiet)
 	idle, err := a.spend(func() error {
 		if !pause(ctx, quiet) {
@@ -176,6 +178,10 @@ func (a *realAgent) measure(ctx context.Context, quiet time.Duration) error {
 	a.res.add("in a day: CPU", "% of a core", 100*cpu/hostDay, 100*agentCPU)
 	a.res.add("in a day: traffic", "MB", idle.mb*perDay+hoursPerDay*hourly.mb+again.mb, agentTrafficMB)
 	a.res.add("memory, quiet", "MB", memoryMB(a.pid, memoryNow), 0)
+	say("someone opens the pages of the host")
+	if err := a.openPages(ctx); err != nil {
+		return err
+	}
 	a.res.add("memory, highest", "MB", max(firstPeak, memoryMB(a.pid, memoryHighest)), agentMemoryMB)
 	a.res.Notes = append(a.res.Notes, "A day is the quiet use, 24 hourly collections and one of everything. The container has few processes, users and logs: collecting from a real host costs more.")
 	return nil
@@ -222,24 +228,31 @@ func (a *realAgent) collectedSince(ctx context.Context, begin time.Time) (bool, 
 	if a.host == "" {
 		var list struct {
 			Hosts []struct {
-				ID string `json:"id"`
+				ID    string `json:"id"`
+				Agent string `json:"agent_id"`
 			} `json:"hosts"`
 		}
 		if err := a.person.do(ctx, http.MethodGet, "/api/v1/projects/default/hosts", nil, &list); err != nil || len(list.Hosts) == 0 {
 			return false, err
 		}
-		a.host = list.Hosts[0].ID
+		a.host, a.agent = list.Hosts[0].ID, list.Hosts[0].Agent
 	}
 	var status struct {
 		Kinds []struct {
 			Kind string `json:"kind"`
 			Last int64  `json:"last_success_unix"`
+			// The server was not built with the plugin for this kind.
+			Attempt int64 `json:"last_attempt_unix"`
+			Missing bool  `json:"collector_missing"`
 		} `json:"kinds"`
 	}
-	if err := a.person.do(ctx, http.MethodGet, "/api/v1/projects/default/hosts/"+a.host+"/inventory/status", nil, &status); err != nil {
+	if err := a.person.do(ctx, http.MethodGet, a.path("hosts/{h}/inventory/status"), nil, &status); err != nil {
 		return false, err
 	}
 	for _, k := range status.Kinds {
+		if k.Missing && k.Attempt > begin.Unix() {
+			continue
+		}
 		if k.Last <= begin.Unix() {
 			return false, nil
 		}
@@ -258,4 +271,9 @@ func (a *realAgent) spend(do func() error) (used, error) {
 	}
 	after, err := processCPU(a.pid)
 	return used{cpu: after - before, mb: float64(a.traffic.bytes.Load()-bytes) / mega, took: time.Since(begin)}, err
+}
+
+// path is a path below the project, for this agent.
+func (a *realAgent) path(p string) string {
+	return "/api/v1/projects/default/" + strings.NewReplacer("{h}", a.host, "{a}", a.agent).Replace(p)
 }

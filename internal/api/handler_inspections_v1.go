@@ -73,8 +73,8 @@ func listInspections(ops *operations.Service) gin.HandlerFunc {
 //
 // @Summary     Create an inspection
 // @Description The checks are ssh_logins, ssh_keys, ssh_server, sudo, persistence, containers,
-// @Description credential_files, exposed_services, certificates, allowed_ports, disk, hardware, updates and package_sources. Each
-// @Description takes max_age_hours (48): older data does not count as passed. Those on findings
+// @Description credential_files, exposed_services, certificates, allowed_ports, disk, hardware, updates, package_sources
+// @Description and changed_files. Each takes max_age_hours (48, changed_files 720): older data does not count as passed. Those on findings
 // @Description take severity (medium), allowed_ports takes ports, disk takes percent (90).
 // @Description Needs alerts:manage, and for each check the permission to read its source.
 // @ID          create_inspection

@@ -45,6 +45,7 @@ type snapshot struct {
 	incomplete string
 	listeners  []networksecurity.Listener
 	updates    *packageaudit.Updates
+	files      *packageaudit.FileCheck
 }
 
 func (w *world) collected(h *storage.Host, s snapshot) {
@@ -75,6 +76,9 @@ func (w *world) collected(h *storage.Host, s snapshot) {
 		}
 		if s.updates != nil {
 			items = append(items, &storage.AuditItem{Type: packageaudit.TypeUpdates, Item: packageaudit.Item{Type: packageaudit.TypeUpdates, Updates: s.updates}})
+		}
+		if s.files != nil {
+			items = append(items, &storage.AuditItem{Type: packageaudit.TypeFileCheck, Item: packageaudit.Item{Type: packageaudit.TypeFileCheck, FileCheck: s.files}})
 		}
 		err = w.db.HostAudits(s.kind).Save(ctx, snap, items, findings)
 	}
@@ -295,6 +299,40 @@ func TestUpdates(t *testing.T) {
 	})
 	if r := got["2 updates"]; !strings.HasSuffix(r.Reason, "a security flaw: pacman does not say") {
 		t.Errorf("reason: %q", r.Reason)
+	}
+}
+
+// The age of the check of the files counts, not that of the collection, and a
+// host passes only when every file was looked at.
+func TestChangedFiles(t *testing.T) {
+	w := newWorld(t, 7)
+	check := func(daysAgo, changed, notRead int) *packageaudit.FileCheck {
+		return &packageaudit.FileCheck{CheckedUnix: w.now.AddDate(0, 0, -daysAgo).Unix(), ChangedTotal: changed, NotRead: notRead}
+	}
+	found := map[string]string{"package_audit.files_changed": "medium"}
+	none := 0
+	updates := &packageaudit.Updates{Total: &none, Security: packageaudit.Known, SecurityTotal: &none, RefreshedUnix: w.now.Unix()}
+	for i, s := range []snapshot{
+		{files: check(20, 0, 0), incomplete: "the updates are not known"},
+		{files: check(1, 3, 0), findings: found, updates: updates},
+		{updates: updates},
+		{files: check(31, 0, 0)},
+		{files: check(1, 0, 2)},
+		{files: check(40, 3, 2), findings: found},
+	} {
+		s.kind = storage.InventoryKindPackageAudit
+		w.collected(w.hosts[i], s)
+	}
+	got := w.results(w.run(w.inspection(storage.InspectionCheck{Check: Updates}, storage.InspectionCheck{Check: ChangedFiles})), storage.InspectionFilter{})
+	w.want(got, map[string]string{
+		" updates": "unknown", "1 updates": "passed", "2 updates": "passed", "3 updates": "unknown", "4 updates": "unknown", "5 updates": "unknown", "6 updates": "unknown",
+		" changed_files": "passed", "1 changed_files": "failed", "2 changed_files": "unknown", "3 changed_files": "unknown", "4 changed_files": "unknown",
+		"5 changed_files": "failed", "6 changed_files": "unknown",
+	})
+	for key, want := range map[string]string{"2": "Nobody has asked", "3": "744 hours ago, the check allows 720", "4": "could not read: 2", "5": "960 hours ago", "6": "Never collected"} {
+		if r := got[key+" changed_files"]; !strings.Contains(r.Reason, want) {
+			t.Errorf("%s: %q, want %q", key, r.Reason, want)
+		}
 	}
 }
 

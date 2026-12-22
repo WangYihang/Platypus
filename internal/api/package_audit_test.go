@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/packageaudit"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -47,4 +48,61 @@ func TestREST_PackageAudit(t *testing.T) {
 	if raw := do(viewer, "GET", "/security-scan", 200, nil); !strings.Contains(raw, "package_audit.security_updates_pending") {
 		t.Errorf("security: %s", raw)
 	}
+}
+
+// The result of a check of the files outlives collections and failed checks,
+// and only a clean check ends its finding.
+func TestREST_PackageFiles(t *testing.T) {
+	answer := &v2pb.PluginCallResponse{}
+	admin, viewer, do := auditHost(t, func(pc *v2pb.PluginCallRequest) *v2pb.PluginCallResponse {
+		if pc.GetMethod() == "changed_files" {
+			return answer
+		}
+		return packageAuditAgent(pc)
+	})
+	const check, refresh = "/package-audit/check-files", "/package-audit/refresh"
+	says := func(json string) { answer = &v2pb.PluginCallResponse{Payload: []byte(json)} }
+	// stored is the number of changed files, of all items and of findings.
+	stored := func(when string, files, items, findings int) {
+		t.Helper()
+		var head operations.HostAudit
+		do(viewer, "GET", "/package-audit", 200, &head)
+		var page operations.HostPackageAudit
+		do(viewer, "GET", "/package-audit/items?flag=files_changed&type=changed_file", 200, &page)
+		if page.Total != files || head.Types["changed_file"] != files || head.ItemsTotal != items || len(head.Findings) != findings {
+			t.Errorf("%s: %d files, head %+v", when, page.Total, head)
+		}
+	}
+	says(`{"manager":"apt","files":["/usr/bin/tar","/usr/lib/x.so"],"files_total":2,"not_read":1}`)
+	do(viewer, "POST", check, 403, nil)
+	if raw := do(admin, "POST", check, 409, nil); !strings.Contains(raw, "not collected yet") {
+		t.Errorf("before the first collection: %s", raw)
+	}
+	do(admin, "POST", refresh, 200, nil)
+	stored("collected", 0, 6, 3)
+
+	var result packageaudit.FileCheck
+	if do(admin, "POST", check, 200, &result); result.ChangedTotal != 2 || result.NotRead != 1 || result.CheckedUnix == 0 {
+		t.Errorf("check = %+v", result)
+	}
+	stored("checked", 2, 9, 4)
+	do(admin, "POST", refresh, 200, nil)
+	stored("collected again", 2, 9, 4)
+	if raw := do(viewer, "GET", "/security-scan", 200, nil); !strings.Contains(raw, "package_audit.files_changed") || !strings.Contains(raw, "/usr/lib/x.so") {
+		t.Errorf("security: %s", raw)
+	}
+
+	says(`{"manager":"apt","unknown":"the check took too long","files":[],"files_total":0}`)
+	if raw := do(admin, "POST", check, 502, nil); !strings.Contains(raw, "took too long") {
+		t.Errorf("out of time: %s", raw)
+	}
+	answer = &v2pb.PluginCallResponse{Error: "method_not_declared: changed_files"}
+	if raw := do(admin, "POST", check, 409, nil); !strings.Contains(raw, "1.2.0") {
+		t.Errorf("old plugin: %s", raw)
+	}
+	stored("failed checks", 2, 9, 4)
+
+	says(`{"manager":"apt","files":[],"files_total":0}`)
+	do(admin, "POST", check, 200, nil)
+	stored("clean", 0, 7, 3)
 }

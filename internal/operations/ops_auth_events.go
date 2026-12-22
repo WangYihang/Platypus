@@ -357,14 +357,10 @@ func (s *Service) authEventPage(
 		if err != nil {
 			return nil, "", red, err
 		}
-		e.Command = r.Command(e.Command)
-		out[i] = authEventView(e, canSee)
+		out[i] = authEventFor(c, r, e, canSee)
 		out[i].Hostname = hostnames[e.HostID]
 		hidden += boolInt(out[i].UserHidden)
-		if c.Caller.Origin.bounded() {
-			out[i].bound()
-			cut += boolInt(out[i].Truncated)
-		}
+		cut += boolInt(out[i].Truncated)
 	}
 	red = AuthRedaction{
 		Redaction: reds.level, MaskedValues: reds.masked() + hidden,
@@ -372,6 +368,16 @@ func (s *Service) authEventPage(
 	}
 	setViewMeta(c, red.Redaction, red.MaskedValues, len(out), cut)
 	return out, next, red, nil
+}
+
+// authEventFor is e as the call may see it, its command masked by r.
+func authEventFor(c *Call, r *inventory.Redactor, e *storage.AuthEvent, privateNames bool) AuthEventView {
+	e.Command = r.Command(e.Command)
+	v := authEventView(e, privateNames)
+	if c.Caller.Origin.bounded() {
+		v.bound()
+	}
+	return v
 }
 
 func authEventView(e *storage.AuthEvent, privateNames bool) AuthEventView {

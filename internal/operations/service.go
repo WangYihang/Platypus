@@ -294,6 +294,7 @@ type Service struct {
 	GetHostPackageAudit     *Op[HostAuditRequest, HostAudit]
 	ListHostPackageAudit    *Op[AuditItemsRequest, HostPackageAudit]
 	RefreshHostPackageAudit *Op[RefreshRequest, AuditRefreshed]
+	CheckHostPackageFiles   *Op[RefreshRequest, PackageFileCheck]
 
 	// Developer tools (#452) and Git repositories (#448).
 	GetHostDeveloperTools      *Op[HostAuditRequest, HostAudit]
@@ -301,6 +302,7 @@ type Service struct {
 	RefreshHostDeveloperTools  *Op[RefreshRequest, AuditRefreshed]
 	ListHostChanges            *Op[HostChangesRequest, HostInventoryChanges]
 	ListInventoryChanges       *Op[ProjectChangesRequest, InventoryChanges]
+	ListHostTimeline           *Op[HostTimelineRequest, HostTimeline]
 	GetHostGitRepositories     *Op[HostAuditRequest, HostAudit]
 	ListHostGitRepositories    *Op[AuditItemsRequest, HostGitRepositories]
 	RefreshHostGitRepositories *Op[RefreshRequest, AuditRefreshed]

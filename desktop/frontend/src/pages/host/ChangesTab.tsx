@@ -114,6 +114,7 @@ export default function ChangesTab({ projectID, hostID, active }: Pick<PluginUIP
         <DayField label={label} value={state.filters[id][0] ?? ""} onChange={(v) => state.setFilter(id, v ? [v] : [])} />
     );
     const recorded = page.first && recordedSince(page.first.since_unix);
+    const limited = page.first?.limited?.map((k) => KIND_LABEL[k]).join(", ");
     return (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
             <RedactionNotice redaction={page.first?.redaction} masked={page.first?.masked_values} hidden="Commands are hidden" />
@@ -138,13 +139,14 @@ export default function ChangesTab({ projectID, hostID, active }: Pick<PluginUIP
                         state="empty"
                         icon={<GitCompareArrows />}
                         title="No changes yet"
-                        description="Each collection of autostart, containers and SSH is compared with the one before. The first has nothing to be compared with."
+                        description="Each collection of autostart, containers, the environment and SSH is compared with the one before. The first has nothing to be compared with."
                     />
                 }
             />
             {recorded && (
                 <p className="text-xs text-text-secondary">
-                    {recorded} Who made a change is not known, and what came and went between two collections is not seen.
+                    {recorded} {limited && `${limited}: the host has more than is compared, so some changes are missing. `}
+                    Who made a change is not known, and what came and went between two collections is not seen.
                 </p>
             )}
         </div>
@@ -171,8 +173,9 @@ function Details({ change: c, slug }: { change: InventoryChange; slug: string })
     );
 }
 
-function Difference({ detail: { before, after, cut }, both }: { detail: ChangeDetail; both: boolean }) {
+function Difference({ detail: { before, after, cut, omitted }, both }: { detail: ChangeDetail; both: boolean }) {
     const value = (v?: string) => (v ? <span className="whitespace-pre-wrap"><HiddenValue value={v} /></span> : <span className="text-text-muted">None</span>);
+    if (omitted) return <span className="text-text-secondary">Changed. The values are not kept.</span>;
     return (
         <>
             {both ? (

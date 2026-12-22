@@ -15,7 +15,7 @@ import { authJSON } from "@/lib/auth";
 
 import InspectionRunPage from "./InspectionRunPage";
 import RunSummary from "./RunSummary";
-import { CHECK_IDS, NOT_PASSED, baseline, scheduleText } from "./inspections";
+import { CHECK_IDS, NOT_PASSED, baseline, newCheck, scheduleText } from "./inspections";
 
 const NONE: InspectionCounts = { passed: 0, failed: 0, warning: 0, unknown: 0, not_applicable: 0, newly_failed: 0, fixed: 0 };
 
@@ -47,9 +47,10 @@ test("the number of failed hosts is not made up when checks are hidden", () => {
     expect(summary(run({ failed: 2 }, { hosts_failed: undefined, hidden_checks: 1 }))).toBe("2 checks failed");
 });
 
-test("a new inspection has every check but the one that needs a list", () => {
-    expect(baseline().map((c) => c.check)).toEqual(CHECK_IDS.filter((id) => id !== "allowed_ports"));
+test("a new inspection has every check but those that need something first", () => {
+    expect(baseline().map((c) => c.check)).toEqual(CHECK_IDS.filter((id) => id !== "allowed_ports" && id !== "changed_files"));
     expect(baseline()[0]).toEqual({ check: "ssh_logins", max_age_hours: 48, severity: "medium" });
+    expect(newCheck("changed_files").max_age_hours).toBe(720);
 });
 
 test("schedules in words", () => {

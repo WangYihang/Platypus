@@ -229,6 +229,7 @@ hosts:read
 	GET /api/v1/projects/:pid/topology
 	GET /api/v1/projects/:pid/topology/links/:a/:b/stats
 	GET /api/v1/projects/:pid/hosts/:hid/metrics
+	GET /api/v1/projects/:pid/hosts/:hid/timeline
 hosts:scan
 	POST /api/v1/projects/:pid/hosts/:hid/config-audit
 	POST /api/v1/projects/:pid/hosts/:hid/security-scan
@@ -291,6 +292,7 @@ inventory:refresh
 	POST /api/v1/projects/:pid/hosts/:hid/git-repositories/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/hardware/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/network-security/refresh
+	POST /api/v1/projects/:pid/hosts/:hid/package-audit/check-files
 	POST /api/v1/projects/:pid/hosts/:hid/package-audit/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/ssh-audit/refresh
 plugins:manage
@@ -360,6 +362,7 @@ hosts:read
 	host_metrics
 	list_alert_rules
 	list_alerts
+	list_host_timeline
 	list_hosts
 	list_inspection_results
 	list_inspection_runs

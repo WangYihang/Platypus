@@ -34,6 +34,9 @@ type ChangeDetail struct {
 	Private bool   `json:"private,omitempty"`
 	// Cut: a text is longer than what is kept of it.
 	Cut bool `json:"cut,omitempty"`
+	// Omitted: the texts differ and are not kept, as those of environment
+	// variables.
+	Omitted bool `json:"omitted,omitempty"`
 }
 
 // InventoryChange is a difference between two collections of a host's inventory
@@ -57,6 +60,8 @@ type InventoryChange struct {
 	Severity string
 	Details  []ChangeDetail
 }
+
+func (c *InventoryChange) key() []string { return []string{intKey(c.SeenAt), c.ID} }
 
 const inventoryChangeCols = "id, host_id, project_id, seen_at_unix, after_at_unix, host_time_unix, kind, item, change, item_key, title, username, place, severity, details"
 
@@ -155,9 +160,7 @@ func (r *InventoryChangesRepo) List(ctx context.Context, f InventoryChangeFilter
 	q := `SELECT c.id, c.host_id, h.hostname, c.project_id, c.seen_at_unix, c.after_at_unix, c.host_time_unix, c.kind, c.item, c.change,
 		c.item_key, c.title, c.username, c.place, c.severity, c.details
 		FROM host_inventory_changes c JOIN hosts h ON h.id = c.host_id WHERE ` + where + ` ORDER BY c.seen_at_unix DESC, c.id DESC`
-	out, next, err := queryPage(ctx, r.db, q, args, f.Size(), scanInventoryChange, func(c *InventoryChange) []string {
-		return []string{intKey(c.SeenAt), c.ID}
-	})
+	out, next, err := queryPage(ctx, r.db, q, args, f.Size(), scanInventoryChange, (*InventoryChange).key)
 	if err != nil {
 		return nil, "", fmt.Errorf("host_inventory_changes: list: %w", err)
 	}
@@ -193,6 +196,27 @@ func (r *InventoryChangesRepo) Since(ctx context.Context, hostID string) (map[st
 			return nil, err
 		}
 		out[kind] = at
+	}
+	return out, rows.Err()
+}
+
+// ItemsFull ends the Tag of SourceItems that do not hold everything.
+const ItemsFull = "+full"
+
+// Limited returns the kinds of which the host has more than is compared.
+func (r *InventoryChangesRepo) Limited(ctx context.Context, hostID string) ([]string, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT source FROM alert_sources WHERE host_id = ? AND items_tag LIKE ? ORDER BY source`, hostID, "%"+ItemsFull)
+	if err != nil {
+		return nil, fmt.Errorf("alert_sources: limited: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []string
+	for rows.Next() {
+		var kind string
+		if err := rows.Scan(&kind); err != nil {
+			return nil, err
+		}
+		out = append(out, kind)
 	}
 	return out, rows.Err()
 }

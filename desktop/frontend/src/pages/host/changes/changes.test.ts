@@ -21,7 +21,7 @@ describe("changes", () => {
     });
 
     it("say since when they are recorded", () => {
-        expect(recordedSince({ autostart: unix(2026, 4, 1, 8, 0) })).toBe("Recorded: Autostart since 1 May 2026. Not collected yet: Containers, SSH.");
-        expect(recordedSince({})).toBe("Not collected yet: Autostart, Containers, SSH.");
+        expect(recordedSince({ autostart: unix(2026, 4, 1, 8, 0) })).toBe("Recorded: Autostart since 1 May 2026. Not collected yet: Containers, Environment, SSH.");
+        expect(recordedSince({})).toBe("Not collected yet: Autostart, Containers, Environment, SSH.");
     });
 });

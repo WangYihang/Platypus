@@ -677,7 +677,7 @@ export interface InventoryKindStatus {
     last_attempt_unix: number;
     last_success_unix: number;
     last_error?: string;
-    last_trigger?: "connect" | "manual" | "schedule";
+    last_trigger?: "connect" | "manual" | "schedule" | "alert";
     consecutive_failures: number;
     /** What the last successful collection could not read, e.g. a home it was denied (#512). */
     warnings?: string[];

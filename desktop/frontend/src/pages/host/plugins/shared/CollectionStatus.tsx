@@ -27,6 +27,7 @@ const TRIGGERS: Record<string, string> = {
     connect: "on connect",
     manual: "on demand",
     schedule: "on schedule",
+    alert: "after an alert",
 };
 
 function unixFromNow(unix: number): string {

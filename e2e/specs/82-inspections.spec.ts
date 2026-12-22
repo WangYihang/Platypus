@@ -47,7 +47,8 @@ test("an admin adds, runs, changes and deletes one", async ({ page }) => {
     await expect(page.getByText("No inspections yet")).toBeVisible();
     await page.getByRole("button", { name: "Add inspection" }).click();
     const dialog = page.getByRole("dialog");
-    // All but the one that needs a list.
+    // All but those that need something first.
+    await expect(dialog.getByRole("checkbox", { name: "Changed programs" })).not.toBeChecked();
     await expect(dialog.getByRole("checkbox", { name: "Allowed ports" })).not.toBeChecked();
     await expect(dialog.getByRole("checkbox", { name: "Sudo" })).toBeChecked();
     await dialog.getByRole("checkbox", { name: "Allowed ports" }).click();

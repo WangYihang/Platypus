@@ -73,6 +73,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   (`platypus.db-wal`) stays small (#561). With 1,000 new hosts it grew to
   7.7 GB before the server was stopped; now to 25 MB.
 
+- (server) With many hosts on SQLite, every request took about 2 s once every
+  20 s after a restart of the server (#561): all hosts reported at the same
+  moment. Their reports are now spread.
 - (server) A server opens at most 30 connections to PostgreSQL (#561); set
   `--database-max-connections` to change it. Before, there was no limit, and
   many hosts connecting at once could use up all that the database allows.
@@ -351,6 +354,21 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- (hosts) The [timeline of a host](docs/host-timeline.md) in the API and for
+  AI agents (`list_host_timeline`): changes, logins, commands, connections,
+  alerts and what people did through Platypus, by time, each with its own
+  permission and masking (#468). The page of the host follows. The upgrade
+  builds four indexes, a few seconds per million rows. A *load more* of the
+  activity log that was open during the upgrade fails once.
+- (inventory) **After a suspicious login the server collects that host
+  sooner. This is on by default** (#469). While an alert *Login after failed
+  attempts* is open, autostart, containers and command history of its host are
+  collected at once and then every hour, until 24 hours after the last such
+  login or until someone acknowledges the alert. The alert says so. It only
+  reads what is read daily anyway; turn it off with the rule or with the
+  collection policy of a project or host.
+- (docs) [Act on alerts with a webhook](docs/alert-webhook.md): a complete
+  program that receives alerts and uses the API (#469).
 - (files) An upload can be continued after the page was reloaded: choose the
   file again, and only what is missing is sent (#565). Uploads can be paused,
   and the transfers list says what each one waits for. See
@@ -369,6 +387,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   tools `get_`, `list_` and `refresh_host_package_audit`, and the switch
   `package_audit` in the collection policy, on by default. Migration 000096.
   See [updates and package trust](docs/host-inventory.md#updates-and-package-trust).
+- (inventory) **Check files** in *Updates & trust* finds programs and libraries
+  that differ from what their package installed (#476). It reads every installed
+  file, so it runs only when someone asks. What it finds is a medium finding,
+  `package_audit.files_changed`, which stays until a check finds nothing. New
+  route: `POST hosts/{hid}/package-audit/check-files`. Inspections can judge
+  the last check (`changed_files`). See
+  [changed programs and libraries](docs/host-inventory.md#changed-programs-and-libraries).
 - (docs) [What is new since 2.0.0-rc.1](docs/whats-new.md): what to know
   before an upgrade, and the new features with links to their guides. The
   pictures in the docs show the current web UI (#493).
@@ -405,6 +430,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 - (plugins) The list of upgradable packages no longer makes dnf go online, and
   says how old the package lists are (#451).
+- (agent) The agent needs far less memory (#562): it unloads a plugin that
+  nobody used for 5 minutes and collects garbage earlier (`GOGC` 50, unless
+  you set it). The first use after that takes about 0.1 s longer. A plugin
+  with `max_instances: 1` stays loaded.
 - (ui) A refresh button in the top bar, on every page: it loads all that
   the page shows again, says how old it is, and keeps filters, scroll
   position, selection, unsaved input and terminals. On *Inventory* it
@@ -725,12 +754,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   root to name the ended processes; only fields of those records leave the
   host. This adds about 0.1 GB for 1,000 hosts in 7 days.
 - (inventory) Changes: what appeared, went or changed on a host between two
-  collections of autostart, containers and the SSH audit (#453), with before
-  and after, in the new **Changes** view of the host page. The first
+  collections of autostart, containers, the environment (programs and
+  variables) and the SSH audit (#453), with before and after, in the new **Changes** view of the host page. The first
   collection after the upgrade is what later ones are compared with. Over
   REST `GET hosts/{hid}/changes` and `GET inventory/changes` for a project,
   over MCP `list_host_changes` and `list_inventory_changes`, all with
-  `inventory:read`; commands are masked as in their own views. Changes are
+  `inventory:read`; commands are masked as in their own views, and of a
+  variable is recorded that its value changed, never the value. Changes are
   kept for 180 days and at most 20,000 per host
   (`inventory.changes_retention_days`, `inventory.changes_max_per_host`).
   See [changes](docs/host-inventory.md#changes).

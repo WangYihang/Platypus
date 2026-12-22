@@ -23,13 +23,18 @@ const (
 	TypeRepository = "repository"
 	TypeKey        = "key"
 	TypeFile       = "file"
+	TypeFileCheck  = "file_check"
+	TypeChanged    = "changed_file"
 )
 
-var Types = []string{TypeUpdates, TypeAutomatic, TypeRestart, TypePatch, TypeUpdate, TypeRepository, TypeKey, TypeFile}
+var Types = []string{TypeUpdates, TypeAutomatic, TypeRestart, TypePatch, TypeUpdate, TypeRepository, TypeKey, TypeFile, TypeFileCheck, TypeChanged}
+
+// OnDemand are the types that CheckFiles collects, and no collection.
+var OnDemand = []string{TypeFileCheck, TypeChanged}
 
 // Item is one thing about a host's packages. The field its type names is set.
 type Item struct {
-	Type       string              `json:"type" jsonschema:"updates, automatic_updates, restart, patch, update, repository, key or file; the field of that name is set."`
+	Type       string              `json:"type" jsonschema:"updates, automatic_updates, restart, patch, update, repository, key, file, file_check or changed_file; the field of that name is set."`
 	Updates    *Updates            `json:"updates,omitempty" jsonschema:"The numbers; each host has one."`
 	Automatic  *Automatic          `json:"automatic_updates,omitempty"`
 	Restart    *Restart            `json:"restart,omitempty"`
@@ -38,6 +43,8 @@ type Item struct {
 	Repository *Repository         `json:"repository,omitempty"`
 	Key        *Key                `json:"key,omitempty"`
 	File       *File               `json:"file,omitempty"`
+	FileCheck  *FileCheck          `json:"file_check,omitempty" jsonschema:"The last check of installed files; absent if nobody asked for one."`
+	Changed    *ChangedFile        `json:"changed_file,omitempty"`
 	Flags      []storage.AuditFlag `json:"flags" jsonschema:"Rules that apply, with their severity: a check_id of the findings without package_audit."`
 }
 
@@ -98,7 +105,7 @@ type Restart struct {
 	Running string `json:"running,omitempty" jsonschema:"The kernel that runs."`
 	Newest  string `json:"newest,omitempty" jsonschema:"The newest installed kernel of its kind."`
 
-	guessed bool
+	Guessed bool `json:"guessed,omitempty" jsonschema:"Worked out from the names of the installed kernels."`
 }
 
 // Patch is what zypper calls a fix for security flaws; it may update several
@@ -226,6 +233,8 @@ func (it *Item) Texts() []*string {
 		return []*string{&it.Key.Name, &it.Key.Path}
 	case it.File != nil:
 		return []*string{&it.File.Path}
+	case it.Changed != nil:
+		return []*string{&it.Changed.Path}
 	}
 	return nil
 }

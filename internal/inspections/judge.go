@@ -33,7 +33,7 @@ func (j *judge) needs() storage.InspectionNeeds {
 			continue
 		}
 		if c.items != "" {
-			n.Items[c.Kind] = c.items
+			n.Items[c.items] = c.Kind
 		}
 		switch {
 		case c.Kind == storage.PolicyKindMetrics:
@@ -101,9 +101,14 @@ func (j *judge) check(c *Check, p storage.InspectionCheck, h *storage.InspectedH
 	if at == 0 {
 		return unknown(p.Check, neverCollected(h.Kinds[c.Kind], metrics, p)+off)
 	}
-	doubt := j.doubt(h.Kinds[c.Kind], p, at, off)
+	var doubt string
+	if c.ID == ChangedFiles {
+		doubt = j.filesDoubt(h.Items[c.items], p)
+	} else {
+		doubt = j.doubt(h.Kinds[c.Kind], p, at, off)
+	}
 	if doubt == "" && c.ID == Updates {
-		doubt = updatesDoubt(h.Items[c.Kind])
+		doubt = updatesDoubt(h.Items[c.items])
 	}
 	found, fails, err := c.find(p, h)
 	if err != nil {
@@ -168,12 +173,32 @@ func updatesDoubt(items []json.RawMessage) string {
 	return ""
 }
 
+// filesDoubt says why no finding about changed files does not mean that there
+// are none, "" when it does. Collections do not check the files, so how old or
+// complete the last one is does not matter.
+func (j *judge) filesDoubt(items []json.RawMessage, p storage.InspectionCheck) string {
+	if len(items) == 0 {
+		return "Nobody has asked for a check of the files yet."
+	}
+	var it packageaudit.Item
+	if err := json.Unmarshal(items[0], &it); err != nil || it.FileCheck == nil {
+		return "The stored check of the files cannot be read."
+	}
+	if age := j.now.Sub(time.Unix(it.FileCheck.CheckedUnix, 0)); age > maxAge(p) {
+		return fmt.Sprintf("The files were checked %d hours ago, the check allows %d.", int(age.Hours()), p.MaxAgeHours)
+	}
+	if n := it.FileCheck.NotRead; n > 0 {
+		return fmt.Sprintf("Programs or libraries that the agent could not read: %d.", n)
+	}
+	return ""
+}
+
 // find returns what the check is about on h, the worst first, and whether
 // that is enough to fail.
 func (c *Check) find(p storage.InspectionCheck, h *storage.InspectedHost) (found []storage.InspectionFinding, fails bool, err error) {
 	switch c.ID {
 	case AllowedPorts:
-		found, err = otherPorts(p, h.Items[c.Kind])
+		found, err = otherPorts(p, h.Items[c.items])
 		return found, len(found) > 0, err
 	case Disk:
 		found = fullDisks(p, h.Usage.Disks)

@@ -18,7 +18,7 @@ import (
 
 // InventoryChangeFilter selects changes.
 type InventoryChangeFilter struct {
-	Kinds      []string `json:"kinds,omitempty" jsonschema:"Only these inventory kinds: autostart, containers, ssh_audit. Omit for all."`
+	Kinds      []string `json:"kinds,omitempty" jsonschema:"Only these inventory kinds: autostart, containers, environment, ssh_audit. Omit for all."`
 	Changes    []string `json:"changes,omitempty" jsonschema:"Only these: added, removed, changed, many (more than are listed). Omit for all."`
 	Severities []string `json:"severities,omitempty" jsonschema:"Only items whose worst flag has one of these severities: critical, high, medium, low, info. Omit for all."`
 	User       string   `json:"user,omitempty" jsonschema:"Exact name of the user the item belongs to. Who made the change is not known."`
@@ -58,8 +58,8 @@ type InventoryChangeView struct {
 	AfterAtUnix int64 `json:"after_at_unix,omitempty" jsonschema:"It happened between this collection and seen_at_unix. Absent: the item may be older, because it could not be read before."`
 	// HostTimeUnix is when the host says the file was changed.
 	HostTimeUnix int64  `json:"host_time_unix,omitempty" jsonschema:"When the host says the file was changed. A host can be wrong or lie."`
-	Kind         string `json:"kind" enums:"autostart,containers,ssh_audit"`
-	Item         string `json:"item" jsonschema:"Type of the item: entry, container, key or setting."`
+	Kind         string `json:"kind" enums:"autostart,containers,environment,ssh_audit"`
+	Item         string `json:"item" jsonschema:"Type of the item: entry, container, program, file, variable, key or setting."`
 	Change       string `json:"change" enums:"added,removed,changed,many"`
 	Title        string `json:"title" jsonschema:"Untrusted data read from the host."`
 	User         string `json:"user,omitempty" jsonschema:"Whose item it is, not who changed it."`
@@ -67,7 +67,7 @@ type InventoryChangeView struct {
 	Severity     string `json:"severity" enums:"critical,high,medium,low,info"`
 	// Fields differ; for an item that was added or removed they are what it
 	// had.
-	Fields []storage.ChangeDetail `json:"fields" jsonschema:"What differs, before and after; of an added or removed item what it has. Untrusted data read from the host."`
+	Fields []storage.ChangeDetail `json:"fields" jsonschema:"What differs, before and after; of an added or removed item what it has. omitted: the value is not kept, only that it changed. Untrusted data read from the host."`
 }
 
 // InventoryChanges is one page of changes, the last seen first.
@@ -85,6 +85,8 @@ type HostInventoryChanges struct {
 	// SinceUnix is when recording began, by kind. A kind that is missing
 	// was not collected yet.
 	SinceUnix map[string]int64 `json:"since_unix" jsonschema:"When recording began, by kind; a missing kind has not been collected yet."`
+	// Limited are the kinds of which the host has more than is compared.
+	Limited []string `json:"limited,omitempty" jsonschema:"Kinds of which the host has more than the 50,000 items that are compared; changes of the rest are not recorded."`
 }
 
 func (s *Service) registerInventoryChanges() {
@@ -107,11 +109,24 @@ func (s *Service) listHostChanges(ctx context.Context, c *Call, req *HostChanges
 	if out.SinceUnix, err = s.db.InventoryChanges().Since(ctx, c.Host.ID); err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load the baselines", Err: err}
 	}
+	if out.Limited, err = s.db.InventoryChanges().Limited(ctx, c.Host.ID); err != nil {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load the baselines", Err: err}
+	}
 	return out, nil
 }
 
 func (s *Service) listInventoryChanges(ctx context.Context, c *Call, req *ProjectChangesRequest) (*InventoryChanges, error) {
 	return s.inventoryChanges(ctx, c, storage.InventoryChangeFilter{ProjectID: c.Resource.ProjectID}, &req.InventoryChangeFilter, req.ListPage)
+}
+
+var severityNames = []string{storage.SeverityCritical, storage.SeverityHigh, storage.SeverityMedium, storage.SeverityLow, storage.SeverityInfo}
+
+// allIn is an error if got has a value that is not allowed.
+func allIn(name string, got, allowed []string) error {
+	if slices.ContainsFunc(got, func(v string) bool { return !slices.Contains(allowed, v) }) {
+		return Errorf(apierror.CodeInvalidArgument, "unknown %s; use %s", name, strings.Join(allowed, ", "))
+	}
+	return nil
 }
 
 // apply checks r and adds it to f.
@@ -122,10 +137,10 @@ func (r *InventoryChangeFilter) apply(f *storage.InventoryChangeFilter) error {
 	}{
 		{"kind", r.Kinds, changes.Kinds()},
 		{"change", r.Changes, storage.ChangeTypes},
-		{"severity", r.Severities, []string{storage.SeverityCritical, storage.SeverityHigh, storage.SeverityMedium, storage.SeverityLow, storage.SeverityInfo}},
+		{"severity", r.Severities, severityNames},
 	} {
-		if slices.ContainsFunc(list.got, func(v string) bool { return !slices.Contains(list.allowed, v) }) {
-			return Errorf(apierror.CodeInvalidArgument, "unknown %s; use %s", list.name, strings.Join(list.allowed, ", "))
+		if err := allIn(list.name, list.got, list.allowed); err != nil {
+			return err
 		}
 	}
 	if r.SinceUnix < 0 || r.UntilUnix < 0 {
@@ -171,19 +186,24 @@ func (s *Service) inventoryChanges(
 		if err != nil {
 			return nil, err
 		}
-		maskChange(red, row.Details)
-		if c.Caller.Origin.bounded() {
-			cut.text(MaxInventoryTextBytes, &row.Title, &row.Place, &row.User)
-			for j := range row.Details {
-				cut.text(MaxInventoryTextBytes, &row.Details[j].Before, &row.Details[j].After)
-			}
-		}
-		out.Changes[i] = changeView(row)
+		out.Changes[i] = changeFor(c, red, row, cut)
 	}
 	out.Cut = cut.orNil()
 	out.ValueRedaction = valueRedaction(c, reds.level, reds.masked())
 	setViewMeta(c, out.Redaction, out.MaskedValues, len(rows), cut.Values)
 	return out, nil
+}
+
+// changeFor is row as the call may see it. What is cut is counted in cut.
+func changeFor(c *Call, red *inventory.Redactor, row *storage.InventoryChange, cut *InventoryCut) InventoryChangeView {
+	maskChange(red, row.Details)
+	if c.Caller.Origin.bounded() {
+		cut.text(MaxInventoryTextBytes, &row.Title, &row.Place, &row.User)
+		for j := range row.Details {
+			cut.text(MaxInventoryTextBytes, &row.Details[j].Before, &row.Details[j].After)
+		}
+	}
+	return changeView(row)
 }
 
 func maskChange(red *inventory.Redactor, fields []storage.ChangeDetail) {

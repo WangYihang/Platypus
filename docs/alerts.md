@@ -117,6 +117,29 @@ late. A full security scan runs only when someone starts it.
 After a start, or when another replica takes over, `host_offline` waits 5
 minutes for the agents to reconnect.
 
+### Collected sooner
+
+After a login that follows failed attempts, what matters is what changed
+since. So the server collects more from that host **by itself**: autostart,
+containers and command history, within a minute or two and then every hour, in
+place of once a day. This ends 24 hours after the last such login, or when
+someone acknowledges the alert. The alert says what is collected and until when.
+
+- It only reads, and nothing that is not read every day anyway. What it finds
+  is under [Changes](host-inventory.md#changes) and *Security*, and can open
+  alerts of its own; those collect nothing sooner.
+- It is on for every host the rule covers. What turns it off: the rule, and
+  what turns scheduled collection off, such as the
+  [policy](host-inventory.md#scheduled-collection) of a project, a host or a
+  kind of data. The alert then does not name that kind.
+- At most 100 hosts at a time, those with the newest logins, and between two
+  collections there are at least 5 minutes, so after one that was just before the
+  login the next can take that long. They do not take turns away from
+  the other hosts.
+
+Platypus does nothing else because of an alert, since an attacker can cause
+one on purpose. For more, [use a webhook](alert-webhook.md).
+
 ## In the web UI
 
 - *Alerts* opens on the open alerts of the project; remove the filter to
@@ -369,6 +392,9 @@ a dot and the raw body. To check it in Python:
 expected = "sha256=" + hmac.new(key, timestamp.encode() + b"." + body, "sha256").hexdigest()
 ok = hmac.compare_digest(expected, signature) and abs(time.time() - int(timestamp)) < 300
 ```
+
+[Act on alerts with a webhook](alert-webhook.md) has a complete program that
+receives these messages and calls the API.
 
 ### Telegram
 

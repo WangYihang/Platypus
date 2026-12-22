@@ -19,6 +19,7 @@ var readers = map[string]func(context.Context, *storage.DB, Key, string) (*Colle
 	storage.InventoryKindAutostart:  readAutostart,
 	storage.InventoryKindContainers: readContainers,
 	storage.InventoryKindSSHAudit:   readSSH,
+	storage.InventoryKindEnv:        readEnvironment,
 }
 
 // Items are the item types of each kind, for filters.
@@ -26,11 +27,12 @@ var Items = map[string][]string{
 	storage.InventoryKindAutostart:  {"entry"},
 	storage.InventoryKindContainers: {"container"},
 	storage.InventoryKindSSHAudit:   {"key", "setting"},
+	storage.InventoryKindEnv:        {itemProgram, itemFile, itemVariable},
 }
 
 // Kinds are the kinds whose changes are recorded.
 func Kinds() []string {
-	return []string{storage.InventoryKindAutostart, storage.InventoryKindContainers, storage.InventoryKindSSHAudit}
+	return []string{storage.InventoryKindAutostart, storage.InventoryKindContainers, storage.InventoryKindEnv, storage.InventoryKindSSHAudit}
 }
 
 // Recorded says whether the changes of an inventory kind are.

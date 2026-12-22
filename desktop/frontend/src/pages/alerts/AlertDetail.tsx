@@ -4,6 +4,7 @@ import DataList from "@/components/DataList";
 import { Button } from "@/components/ui/button";
 import { hostHref } from "@/layout/nav";
 import type { Alert } from "@/lib/api";
+import { inventoryLabel } from "@/lib/inventoryKinds";
 import { absoluteTimestamp, clockTime } from "@/lib/time";
 import { HOST_VIEWS } from "@/pages/host/views";
 
@@ -21,6 +22,19 @@ export default function AlertDetail({ alert: a, slug }: { alert: Alert; slug: st
             <DataList
                 items={[
                     ...(a.detail ? [{ label: "Details", value: <span className="whitespace-pre-line">{a.detail}</span> }] : []),
+                    ...(a.collecting
+                        ? [
+                              {
+                                  label: "Collecting",
+                                  value: (
+                                      <>
+                                          {a.collecting.kinds.map(inventoryLabel).join(", ")}: every hour until{" "}
+                                          {at(a.collecting.until_ms)}, or until the alert is acknowledged.
+                                      </>
+                                  ),
+                              },
+                          ]
+                        : []),
                     { label: "Rule", value: a.rule_name },
                     { label: "First seen", value: at(a.opened_at_ms) },
                     { label: "Last seen", value: at(a.last_seen_at_ms) },
