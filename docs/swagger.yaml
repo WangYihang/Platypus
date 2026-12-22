@@ -7982,15 +7982,15 @@ paths:
     get:
       description: |-
         Every place a key is in over the project's hosts that are not archived,
-        by fingerprint or comment, as of each host's last collection. Option
-        values are masked as in the per-host list.
+        by fingerprint or comment, or without either every key, as of each
+        host's last collection. Option values are masked as in the per-host list.
       parameters:
       - description: Project ID
         in: path
         name: pid
         required: true
         type: string
-      - description: Exact SHA256 fingerprint; this or comment is required
+      - description: Exact SHA256 fingerprint
         in: query
         name: fingerprint
         type: string
@@ -8018,7 +8018,7 @@ paths:
           schema:
             $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.SSHKeySearchResult'
         "400":
-          description: no fingerprint or comment, or invalid kind, limit or cursor
+          description: invalid kind, limit or cursor
           schema:
             additionalProperties:
               type: string

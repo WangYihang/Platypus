@@ -445,6 +445,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (ui) *Inventory* opens on what there is: Environment, Command history,
+  SSH keys and Logins list their first page at once instead of waiting
+  for **Search**. A list or a host chosen narrows it down at once; what is
+  typed, dates and *Exact* still wait for **Search**. Opening a tab is one
+  search in the activity log. `GET .../inventory/ssh-keys/search` and the
+  MCP tool `search_ssh_keys` list every key of the project when neither
+  `fingerprint` nor `comment` is given; they answered 400.
+
 - (ui, api, mcp) Compare 2 to 10 hosts side by side (#473): tick them in
   the host list and press **Compare**, or open *Inventory → Compare*.
   Facts, tags, environment, processes, sshd settings, packages, services
