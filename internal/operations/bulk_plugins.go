@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/objstore"
@@ -98,11 +99,11 @@ func (s *Service) createPluginTask(ctx context.Context, c *Call, req *bulkPush, 
 	}
 	request, err := json.Marshal(r)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "store bulk task", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "store bulk task", Err: err}
 	}
 	key, err := s.bulk.saveBuild(ctx, p.build)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "store plugin build", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "store plugin build", Err: err}
 	}
 	at := BulkRequest{Selector: req.Selector, MaxConcurrency: BulkInstallConcurrency}
 	id := uuid.NewString()
@@ -350,7 +351,7 @@ func pluginResultOf(h *storage.BulkTaskHost) *BulkInstallReply {
 func (s *Service) retryPluginTask(ctx context.Context, caller *Caller, t *storage.BulkTask, agents []string, approval ScopeApproval) (*BulkTaskView, error) {
 	var req pluginTask
 	if t.Request == "" || json.Unmarshal([]byte(t.Request), &req) != nil {
-		return nil, Errorf(KindConflict, "the stored request cannot be read; send it again")
+		return nil, Errorf(apierror.CodeConflict, "the stored request cannot be read; send it again")
 	}
 	if !approval.Confirm {
 		approval = req.ScopeApproval
@@ -359,9 +360,9 @@ func (s *Service) retryPluginTask(ctx context.Context, caller *Caller, t *storag
 		b, err := s.bulk.loadBuild(ctx, t)
 		switch {
 		case errors.Is(err, errBuildGone):
-			return nil, Errorf(KindConflict, "%s; send it again", err)
+			return nil, Errorf(apierror.CodeConflict, "%s; send it again", err)
 		case err != nil:
-			return nil, &Error{Kind: KindUnavailable, Msg: "the stored plugin build cannot be read now", Err: err}
+			return nil, &Error{Kind: apierror.CodeUnavailable, Msg: "the stored plugin build cannot be read now", Err: err}
 		}
 		if s.bulk.ListedKey != nil {
 			b.ListedPubkey = s.bulk.ListedKey(ctx, b.PluginID, b.Version)

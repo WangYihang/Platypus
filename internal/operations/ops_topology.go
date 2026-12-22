@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -57,7 +58,7 @@ func (s *Service) registerTopology() {
 func (s *Service) topology(ctx context.Context, _ *Call, req *ProjectRequest) (*TopologyResult, error) {
 	hosts, err := s.db.Hosts().ListByProject(ctx, req.Project)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list hosts", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list hosts", Err: err}
 	}
 	out := &TopologyResult{Hosts: hosts, LiveSessions: map[string][]*storage.Session{}, Linked: map[string]bool{}}
 	// Best effort: a failed session read leaves the hosts without
@@ -88,7 +89,7 @@ func boundedHistory(o storage.LinkHistoryOpts) storage.LinkHistoryOpts {
 func (s *Service) linkHistory(ctx context.Context, _ *Call, req *LinkHistoryRequest) (*LinkHistoryResult, error) {
 	rows, err := s.db.MeshStats().ListLinkHistory(ctx, req.Project, req.A, req.B, boundedHistory(req.Opts))
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list link history", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list link history", Err: err}
 	}
 	return &LinkHistoryResult{Points: rows}, nil
 }
@@ -96,7 +97,7 @@ func (s *Service) linkHistory(ctx context.Context, _ *Call, req *LinkHistoryRequ
 func (s *Service) machineHistory(ctx context.Context, c *Call, req *MachineHistoryRequest) (*MachineHistoryResult, error) {
 	rows, err := s.db.MeshStats().ListMachineHistory(ctx, c.Host.ID, boundedHistory(req.Opts))
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list machine history", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list machine history", Err: err}
 	}
 	return &MachineHistoryResult{Points: rows}, nil
 }

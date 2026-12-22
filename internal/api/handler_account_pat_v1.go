@@ -100,18 +100,34 @@ func toAccountPATListItem(p *storage.PAT) accountPATListItem {
 
 // Issue handles POST /api/v1/account/pat. Only a browser session may
 // issue a token: a token cannot mint further tokens.
+//
+// @Summary     Create a personal access token
+// @Description The token is in the answer and is shown only this once. Its scopes must be
+// @Description permissions the caller holds; without any it gets all of them. ttl_seconds
+// @Description is 90 days by default and at most a year. Needs a signed-in session: a
+// @Description token cannot create another one.
+// @ID          issue_pat
+// @Tags        account
+// @Accept      json
+// @Produce     json
+// @Param       body body issueAccountPATRequest true "The token"
+// @Success     201 {object} issueAccountPATResponse
+// @Failure     400 {object} errorJSON "no name, or ttl_seconds too short"
+// @Failure     403 {object} deniedJSON "a scope the caller does not hold, or not a session"
+// @Security    BearerAuth
+// @Router      /api/v1/account/pat [post]
 func (h *AccountPATHandler) Issue(c *gin.Context) {
 	caller := restCaller(c)
 	var req issueAccountPATRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		writeUnparsed(c, h.ops.IssuePAT.Check(c.Request.Context(), caller, nil), http.StatusBadRequest, gin.H{"error": "invalid body"})
+		writeUnparsed(c, h.ops.IssuePAT.Check(c.Request.Context(), caller, nil), "invalid body")
 		return
 	}
 	res, err := h.ops.IssuePAT.Do(c.Request.Context(), caller, &operations.IssuePATRequest{
 		Name: req.Name, Description: req.Description, Scopes: req.Scopes, TTLSeconds: req.TTLSeconds, MCP: req.MCP,
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusCreated, issueAccountPATResponse{
@@ -126,11 +142,21 @@ func (h *AccountPATHandler) Issue(c *gin.Context) {
 
 // List handles GET /api/v1/account/pat?include_revoked=bool: the
 // caller's own tokens.
+//
+// @Summary     List your personal access tokens
+// @Description Without the tokens themselves.
+// @ID          list_pats
+// @Tags        account
+// @Produce     json
+// @Param       include_revoked query bool false "Also the revoked ones"
+// @Success     200 {object} object{tokens=[]accountPATListItem}
+// @Security    BearerAuth
+// @Router      /api/v1/account/pat [get]
 func (h *AccountPATHandler) List(c *gin.Context) {
 	res, err := h.ops.ListPATs.Do(c.Request.Context(), restCaller(c),
 		&operations.ListPATsRequest{IncludeRevoked: c.Query("include_revoked") == "true"})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]accountPATListItem, 0, len(res.Tokens))
@@ -142,10 +168,20 @@ func (h *AccountPATHandler) List(c *gin.Context) {
 
 // Get handles GET /api/v1/account/pat/:tid: one of the caller's
 // tokens; anyone else's is "not found".
+//
+// @Summary     Get one of your personal access tokens
+// @ID          get_pat
+// @Tags        account
+// @Produce     json
+// @Param       tid path string true "Token ID"
+// @Success     200 {object} accountPATListItem
+// @Failure     404 {object} errorJSON "no such token of the caller"
+// @Security    BearerAuth
+// @Router      /api/v1/account/pat/{tid} [get]
 func (h *AccountPATHandler) Get(c *gin.Context) {
 	pat, err := h.ops.GetPAT.Do(c.Request.Context(), restCaller(c), &operations.PATRequest{TokenID: c.Param("tid")})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, toAccountPATListItem(pat))
@@ -155,10 +191,20 @@ func (h *AccountPATHandler) Get(c *gin.Context) {
 // permission the caller holds somewhere (global role and project
 // roles), which is what a token they issue may carry. The issue dialog
 // offers exactly these scopes.
+//
+// @Summary     List your permissions
+// @Description Every permission the caller holds in at least one project or on the
+// @Description server: what a token of theirs may have as scopes.
+// @ID          list_my_permissions
+// @Tags        account
+// @Produce     json
+// @Success     200 {object} object{permissions=[]string}
+// @Security    BearerAuth
+// @Router      /api/v1/account/permissions [get]
 func (h *AccountPATHandler) ListMyPermissions(c *gin.Context) {
 	res, err := h.ops.ListMyPermissions.Do(c.Request.Context(), restCaller(c), nil)
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	perms := res.Permissions
@@ -177,10 +223,22 @@ type permissionAccess struct {
 // Access handles GET /api/v1/account/access?project=<id>: every
 // permission and whether the caller may use it, on the server and in the
 // project. A UI offers what is held; each request is checked again.
+//
+// @Summary     Say what you may do
+// @Description Every permission, and whether the caller holds it on the server or in the
+// @Description project. A project the caller is not in answers like one that does not
+// @Description exist: nothing in it is held.
+// @ID          get_access
+// @Tags        account
+// @Produce     json
+// @Param       project query string false "Project ID; only the server without it"
+// @Success     200 {object} object{permissions=[]permissionAccess}
+// @Security    BearerAuth
+// @Router      /api/v1/account/access [get]
 func (h *AccountPATHandler) Access(c *gin.Context) {
 	res, err := h.ops.GetAccess.Do(c.Request.Context(), restCaller(c), &operations.AccessRequest{Project: c.Query("project")})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]permissionAccess, len(res.Permissions))
@@ -193,10 +251,20 @@ func (h *AccountPATHandler) Access(c *gin.Context) {
 // Revoke handles DELETE /api/v1/account/pat/:tid. Idempotent, and 204
 // for a token that is missing or someone else's too, so existence does
 // not leak.
+//
+// @Summary     Revoke one of your personal access tokens
+// @Description Also answers 204 when there is no such token.
+// @ID          revoke_pat
+// @Tags        account
+// @Produce     json
+// @Param       tid path string true "Token ID"
+// @Success     204
+// @Security    BearerAuth
+// @Router      /api/v1/account/pat/{tid} [delete]
 func (h *AccountPATHandler) Revoke(c *gin.Context) {
 	_, err := h.ops.RevokePAT.Do(c.Request.Context(), restCaller(c), &operations.PATRequest{TokenID: c.Param("tid")})
 	if err != nil && !operations.ObjectMissing(err, operations.PersonalPAT) {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.Status(http.StatusNoContent)

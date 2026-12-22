@@ -17,6 +17,30 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   still be recovered with an install command alone. See
   [one agent per data directory](docs/agent-link.md#one-agent-per-data-directory).
 
+- (api) Every error of the REST API is now JSON of one shape,
+  `{"error": "text for people", "code": "stable_code"}` (#547); some
+  codes add fields. Read `code`: the text may change. The [guide](docs/api.md)
+  lists the codes and says what stays stable. What changes for a script:
+  - The file, transfer, command and bulk routes answered errors as plain
+    text, and a few 404s had no body.
+  - A feature that this server is not set up for is always 503 with the
+    code `not_configured`; some routes said 501. Do not retry it, though
+    many HTTP libraries retry every 503.
+  - An error that the plugin manager of an agent reports is 502, not
+    500. 424 is gone: a marketplace entry without a publisher key is 502,
+    a system bundle without one 503. A manifest that is too large to
+    inspect is 413, not 400.
+  - The text of a 500 no longer says what failed inside the server; its
+    log does.
+  - Changing a user that does not exist is 404 also when the request
+    changes nothing (was 500).
+  - A 429 says in `Retry-After` how many seconds to wait.
+  - A browser tab opened before the upgrade may show the JSON of a failed
+    upload, download or cancel until it is reloaded.
+  - The `events` of one enrollment token and of one install link (#546)
+    have names like all other answers: `client_ip`, not `ClientIP`. Those of
+    a token are activity entries as in the activity list.
+
 - (ui) The host list is one table (#530); the card view and its
   preference are gone. It searches, filters (status, tags, OS, agent
   version, machine type) and sorts on the server, keeps all of that in
@@ -546,6 +570,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 - (docs) [Hardening a server](docs/hardening.md): what the defaults do and
   what to do before the server faces an untrusted network (#558).
+
+- (api) The [API description](docs/swagger.yaml) covers the whole API
+  (#546): sign-in, tokens, users, roles, settings, hosts, files, recordings
+  and the rest were missing. Every operation has a stable `operationId` for
+  generated clients, its permission, its answers and its errors.
 
 - (build) `task vulns` looks for known vulnerabilities in the Go, npm and
   Rust dependencies (osv-scanner and govulncheck); a workflow runs it

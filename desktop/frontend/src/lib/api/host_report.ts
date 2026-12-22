@@ -74,10 +74,8 @@ export async function listHostReports(pid: string, hid: string, cursor?: string)
     return { ...page, items: reports };
 }
 
-async function readReport(pid: string, hid: string, id: string, query: string): Promise<Response> {
-    const r = await authFetch(`${base(pid, hid)}/reports/${id}?${query}`);
-    if (!r.ok) throw new Error(`${r.status}: ${await r.text()}`);
-    return r;
+function readReport(pid: string, hid: string, id: string, query: string): Promise<Response> {
+    return authFetch(`${base(pid, hid)}/reports/${id}?${query}`);
 }
 
 /** The report as a page of its own, to look at. */
@@ -98,6 +96,5 @@ export async function downloadHostReport(
 }
 
 export async function deleteHostReport(pid: string, hid: string, id: string): Promise<void> {
-    const r = await authFetch(`${base(pid, hid)}/reports/${id}`, { method: "DELETE" });
-    if (!r.ok) throw new Error(`${r.status}: ${await r.text()}`);
+    await authFetch(`${base(pid, hid)}/reports/${id}`, { method: "DELETE" });
 }

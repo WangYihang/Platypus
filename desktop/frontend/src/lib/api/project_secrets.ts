@@ -59,11 +59,8 @@ export async function deleteProjectSecret(
     reason?: string,
 ): Promise<void> {
     const q = reason ? `?reason=${encodeURIComponent(reason)}` : "";
-    const r = await authFetch(
+    await authFetch(
         `/api/v1/projects/${pid}/secrets/${secretID}${q}`,
         { method: "DELETE" },
     );
-    if (!r.ok && r.status !== 404) {
-        throw new Error(`${r.status}: ${await r.text()}`);
-    }
 }

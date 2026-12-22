@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -157,7 +158,7 @@ func searchLimit(limit int, export, bounded bool) int {
 
 func validLimit(limit int) error {
 	if limit < 0 || limit > storage.MaxSearchLimit {
-		return Errorf(KindInvalidArgument, "limit must be between 0 and %d", storage.MaxSearchLimit)
+		return Errorf(apierror.CodeInvalidArgument, "limit must be between 0 and %d", storage.MaxSearchLimit)
 	}
 	return nil
 }
@@ -167,7 +168,7 @@ func validLimit(limit int) error {
 func (s *Service) projectHosts(ctx context.Context, project string, ids []string) ([]*storage.Host, error) {
 	hosts, err := s.db.Hosts().ListByProject(ctx, project)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list hosts", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list hosts", Err: err}
 	}
 	if len(ids) == 0 {
 		return hosts, nil
@@ -254,7 +255,7 @@ func validSource(source string) error {
 	case "", "process", "file":
 		return nil
 	}
-	return Errorf(KindInvalidArgument, "source must be process or file")
+	return Errorf(apierror.CodeInvalidArgument, "source must be process or file")
 }
 
 // validEnvSearch checks a request; a bounded caller's limit is clamped
@@ -397,7 +398,7 @@ func (s *Service) scanHostEnv(
 		return false, 0, nil
 	}
 	if err != nil {
-		return false, 0, &Error{Kind: KindInternal, Msg: "load environment snapshot", Err: err}
+		return false, 0, &Error{Kind: apierror.CodeInternal, Msg: "load environment snapshot", Err: err}
 	}
 	var decoded inventory.Snapshot
 	if json.Unmarshal(snap.Payload, &decoded) != nil {
@@ -460,9 +461,9 @@ func appendVars(sink *envSink, row EnvMatch, vars map[string]string, m envMatche
 func validHistorySearch(req *HistorySearchRequest, bounded bool) error {
 	switch {
 	case req.Offset < 0:
-		return Errorf(KindInvalidArgument, "offset must not be negative")
+		return Errorf(apierror.CodeInvalidArgument, "offset must not be negative")
 	case req.SinceUnix > 0 && req.UntilUnix > 0 && req.SinceUnix > req.UntilUnix:
-		return Errorf(KindInvalidArgument, "since is after until")
+		return Errorf(apierror.CodeInvalidArgument, "since is after until")
 	case bounded:
 		return nil
 	}
@@ -490,7 +491,7 @@ func (s *Service) searchCommandHistory(export bool) func(context.Context, *Call,
 			Limit: searchLimit(req.Limit, export, c.Caller.Origin.bounded()),
 		})
 		if err != nil {
-			return nil, &Error{Kind: KindInternal, Msg: "search command history", Err: err}
+			return nil, &Error{Kind: apierror.CodeInternal, Msg: "search command history", Err: err}
 		}
 		out, err := s.redactHistory(ctx, c, page, hosts, strings.ToLower(strings.TrimSpace(req.Query)))
 		if err != nil {

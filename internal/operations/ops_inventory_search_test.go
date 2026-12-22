@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -63,7 +64,7 @@ func TestSearchEnvironmentRedactsAndBounds(t *testing.T) {
 	rest := *f.callers["operator"]
 	rest.Origin = OriginREST
 	for _, bad := range []EnvSearchRequest{{Project: "A", Source: "x"}, {Project: "A", Limit: storage.MaxSearchLimit + 1}} {
-		if _, err := f.svc.SearchEnvironment.Do(ctx, &rest, &bad); KindOf(err) != KindInvalidArgument {
+		if _, err := f.svc.SearchEnvironment.Do(ctx, &rest, &bad); KindOf(err) != apierror.CodeInvalidArgument {
 			t.Errorf("%+v: %v", bad, err)
 		}
 	}
@@ -102,7 +103,7 @@ func TestSearchCommandHistoryWithholdsMaskedMatches(t *testing.T) {
 	if len(res.Entries) != 1 || strings.Contains(res.Entries[0].Command, "raw-secret") || res.Redaction != inventory.RedactPolicy {
 		t.Fatalf("masked: %+v", res)
 	}
-	if _, err := f.svc.SearchCommandHistory.Do(ctx, f.callers["operator"], &HistorySearchRequest{Project: "A", SinceUnix: 5, UntilUnix: 4}); KindOf(err) != KindInvalidArgument {
+	if _, err := f.svc.SearchCommandHistory.Do(ctx, f.callers["operator"], &HistorySearchRequest{Project: "A", SinceUnix: 5, UntilUnix: 4}); KindOf(err) != apierror.CodeInvalidArgument {
 		t.Fatalf("since after until: %v", err)
 	}
 }

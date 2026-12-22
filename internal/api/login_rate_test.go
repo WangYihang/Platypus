@@ -177,3 +177,38 @@ func TestLoginThrottle_UsernameStreakForgotten(t *testing.T) {
 		t.Error("an old streak carried over into a new one")
 	}
 }
+
+// Trying again after RetryAfter works, and a moment earlier does not:
+// for the window of an address and for the lock of a username.
+func TestLoginThrottle_RetryAfter(t *testing.T) {
+	now := time.Date(2026, 4, 27, 0, 0, 0, 0, time.UTC)
+	lt := newLoginThrottle()
+	lt.now = func() time.Time { return now }
+	check := func(ip string, want time.Duration) {
+		t.Helper()
+		if lt.Allow(ip, "alice") {
+			t.Fatal("not throttled")
+		}
+		wait := lt.RetryAfter(ip, "alice")
+		if wait != want {
+			t.Fatalf("wait = %s, want %s", wait, want)
+		}
+		now = now.Add(wait - 1)
+		if lt.Allow(ip, "alice") {
+			t.Error("allowed before the wait was over")
+		}
+		now = now.Add(1)
+		if !lt.Allow(ip, "alice") || lt.RetryAfter(ip, "alice") != 0 {
+			t.Error("still throttled after the wait")
+		}
+	}
+	for range loginRateMaxFailures {
+		lt.Record("1.2.3.4", "alice", false)
+		now = now.Add(time.Second)
+	}
+	check("1.2.3.4", loginRateWindow-loginRateMaxFailures*time.Second)
+	for i := range userFreeFailures - loginRateMaxFailures + 1 {
+		lt.Record(fmt.Sprintf("10.0.0.%d", i), "alice", false)
+	}
+	check("9.9.9.9", userBaseLock)
+}

@@ -8,6 +8,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
@@ -148,27 +149,26 @@ func (s *Service) registerPlugins() {
 // openPluginMgmtTo opens a plugin management stream to agentID.
 func (s *Service) openPluginMgmtTo(agentID string, req *v2pb.PluginMgmtRequest, tag string) (io.ReadWriteCloser, error) {
 	if s.links == nil {
-		return nil, Errorf(KindUnsupported, "agent links not configured")
+		return nil, Errorf(apierror.CodeNotConfigured, "agent links not configured")
 	}
 	sess, sessionID, ok := s.links.GetWithSessionID(agentID)
 	if !ok {
-		return nil, Errorf(KindOffline, "agent not connected")
+		return nil, Errorf(apierror.CodeOffline, "agent not connected")
 	}
 	meta, err := proto.Marshal(req)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "marshal mgmt request: " + err.Error(), Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "marshal mgmt request: " + err.Error(), Err: err}
 	}
 	stream, err := sess.Open(v2pb.StreamType_STREAM_TYPE_PLUGIN_MGMT, meta, tag+"-"+agentID+"-"+sessionID)
 	if err != nil {
 		log.Warn("agent.plugins.%s: open stream agent=%s err=%v", tag, agentID, err)
-		return nil, &Error{Kind: KindUpstream, Msg: "open mgmt stream: " + err.Error(), Err: err}
+		return nil, &Error{Kind: apierror.CodeUpstream, Msg: "open mgmt stream: " + err.Error(), Err: err}
 	}
 	return stream, nil
 }
 
 // pluginMgmt runs a one-reply plugin management request: an error the
-// agent's manager reports is internal (500), as the routes always
-// answered.
+// agent's manager reports is an AgentError.
 func (s *Service) pluginMgmt(ctx context.Context, c *Call, req *v2pb.PluginMgmtRequest, tag string) (*v2pb.PluginMgmtResponse, error) {
 	agentID, err := needAgent(c)
 	if err != nil {
@@ -190,10 +190,10 @@ func (s *Service) pluginMgmtTo(ctx context.Context, agentID string, req *v2pb.Pl
 	defer cancel()
 	resp, err := ReadPluginMgmt(ctx, stream)
 	if err != nil {
-		return nil, &Error{Kind: KindUpstream, Msg: "read mgmt response: " + err.Error(), Err: err}
+		return nil, &Error{Kind: apierror.CodeUpstream, Msg: "read mgmt response: " + err.Error(), Err: err}
 	}
 	if resp.GetError() != "" {
-		return nil, Errorf(KindInternal, "%s", resp.GetError())
+		return nil, AgentError(resp.GetError())
 	}
 	return resp, nil
 }
@@ -266,7 +266,7 @@ func (s *Service) pluginLogs(ctx context.Context, c *Call, req *PluginLogsReques
 	}
 	logs := resp.GetGetLogs()
 	if logs.GetError() != "" {
-		return nil, Errorf(KindInvalidArgument, "%s", logs.GetError())
+		return nil, Errorf(apierror.CodeInvalidArgument, "%s", logs.GetError())
 	}
 	return &PluginLogs{Entries: logs.GetEntries()}, nil
 }
@@ -284,7 +284,7 @@ func (s *Service) uninstallPlugin(ctx context.Context, c *Call, req *UninstallPl
 	}
 	// The agent refused for a domain reason (unknown plugin id, ...).
 	if msg := resp.GetUninstall().GetError(); msg != "" {
-		return nil, Errorf(KindInvalidArgument, "%s", msg)
+		return nil, Errorf(apierror.CodeInvalidArgument, "%s", msg)
 	}
 	snapshotRemoved(ctx, s.db, c.Host.ID, req.PluginID)
 	return &Done{}, nil
@@ -292,7 +292,7 @@ func (s *Service) uninstallPlugin(ctx context.Context, c *Call, req *UninstallPl
 
 func (s *Service) enablePlugin(ctx context.Context, c *Call, req *EnablePluginRequest) (*Done, error) {
 	if req.BadInput != "" {
-		return nil, Errorf(KindInvalidArgument, "%s", req.BadInput)
+		return nil, Errorf(apierror.CodeInvalidArgument, "%s", req.BadInput)
 	}
 	c.setMeta("plugin_id", req.PluginID)
 	c.setMeta("enabled", req.Enabled)
@@ -305,7 +305,7 @@ func (s *Service) enablePlugin(ctx context.Context, c *Call, req *EnablePluginRe
 		return nil, err
 	}
 	if msg := resp.GetEnable().GetError(); msg != "" {
-		return nil, Errorf(KindInvalidArgument, "%s", msg)
+		return nil, Errorf(apierror.CodeInvalidArgument, "%s", msg)
 	}
 	snapshotEnabled(ctx, s.db, c.Host.ID, req.PluginID, req.Enabled)
 	return &Done{}, nil
@@ -316,7 +316,7 @@ func (s *Service) enablePlugin(ctx context.Context, c *Call, req *EnablePluginRe
 func (s *Service) pluginCompat(ctx context.Context, c *Call, _ *PluginsRequest) (*PluginCompat, error) {
 	blocks, err := s.db.PluginInstallBlocks().ListByAgent(ctx, c.Host.AgentID)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list install blocks", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list install blocks", Err: err}
 	}
 	return &PluginCompat{Support: c.Host.AgentSupport, Blocks: blocks}, nil
 }

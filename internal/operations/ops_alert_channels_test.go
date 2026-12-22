@@ -12,6 +12,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/alerts"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/notify"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -45,7 +46,7 @@ func TestAlertChannels(t *testing.T) {
 		"internal":     {"slack", AlertChannelFields{Name: ptr("x"), Settings: url("https://10.0.0.1/")}},
 		"slack key":    {"slack", AlertChannelFields{Name: ptr("x"), Settings: map[string]string{"url": good, "signing_key": "k"}}},
 	} {
-		if v, err := create(bad.kind, bad.fields); KindOf(err) != KindInvalidArgument {
+		if v, err := create(bad.kind, bad.fields); KindOf(err) != apierror.CodeInvalidArgument {
 			t.Errorf("%s: %+v, %v", name, v, err)
 		}
 	}
@@ -89,10 +90,10 @@ func TestAlertChannels(t *testing.T) {
 	if err := f.db.Alerts().CreateChannel(ctx, other, url(good), 5, "u", time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if v, err := route(ch.ID, other.ID); KindOf(err) != KindInvalidArgument {
+	if v, err := route(ch.ID, other.ID); KindOf(err) != apierror.CodeInvalidArgument {
 		t.Fatalf("a channel of another project: %+v, %v", v, err)
 	}
-	if _, err := f.svc.DeleteAlertChannel.Do(ctx, f.callers["global-admin"], &AlertChannelRequest{Project: "A", ID: other.ID}); KindOf(err) != KindNotFound {
+	if _, err := f.svc.DeleteAlertChannel.Do(ctx, f.callers["global-admin"], &AlertChannelRequest{Project: "A", ID: other.ID}); KindOf(err) != apierror.CodeNotFound {
 		t.Fatalf("deleted through another project: %v", err)
 	}
 
@@ -127,7 +128,7 @@ func TestAlertChannels(t *testing.T) {
 	if err := retry(); err != nil {
 		t.Fatal(err)
 	}
-	if err := retry(); KindOf(err) != KindConflict {
+	if err := retry(); KindOf(err) != apierror.CodeConflict {
 		t.Fatalf("retried a pending message: %v", err)
 	}
 	test := func() *AlertChannelTest {
@@ -156,14 +157,14 @@ func TestAlertChannels(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := create("slack", AlertChannelFields{Name: ptr("x"), Settings: url(good)}); KindOf(err) != KindConflict {
+	if _, err := create("slack", AlertChannelFields{Name: ptr("x"), Settings: url(good)}); KindOf(err) != apierror.CodeConflict {
 		t.Fatalf("one channel too many: %v", err)
 	}
 	if _, err := f.svc.DeleteAlertChannel.Do(ctx, admin, &AlertChannelRequest{Project: "A", ID: ch.ID}); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"viewer", "operator"} {
-		if _, err := f.svc.ListAlertChannels.Do(ctx, f.callers[name], &ListAlertChannelsRequest{Project: "A"}); KindOf(err) != KindForbidden {
+		if _, err := f.svc.ListAlertChannels.Do(ctx, f.callers[name], &ListAlertChannelsRequest{Project: "A"}); KindOf(err) != apierror.CodeForbidden {
 			t.Errorf("%s lists channels: %v", name, err)
 		}
 	}

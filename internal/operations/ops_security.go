@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -104,7 +105,7 @@ func (s *Service) registerSecurity() {
 // it live; notConfigured is the message when the server has no links.
 func (s *Service) liveAgent(c *Call, notConfigured string) (string, error) {
 	if s.links == nil {
-		return "", Errorf(KindUnsupported, "%s", notConfigured)
+		return "", Errorf(apierror.CodeNotConfigured, "%s", notConfigured)
 	}
 	return needAgent(c)
 }
@@ -124,7 +125,7 @@ func (s *Service) securityScan(ctx context.Context, c *Call, req *SecurityScanRe
 	}
 	src := resp.GetSecurityScan()
 	if src == nil {
-		return nil, Errorf(KindUpstream, "agent returned empty scan response")
+		return nil, Errorf(apierror.CodeUpstream, "agent returned empty scan response")
 	}
 	scan, findings := buildStorageRows(c.Resource.ProjectID, c.Host.ID, src)
 	// A partial scan keeps the other checks' state from the previous
@@ -141,7 +142,7 @@ func (s *Service) securityScan(ctx context.Context, c *Call, req *SecurityScanRe
 	c.setMeta("finding_count", len(findings))
 	if err := s.db.SecurityScans().Save(ctx, scan, findings); err != nil {
 		log.L.Warn("security_scan: persist failed", "host_id", c.Host.ID, "error", err.Error())
-		return nil, &Error{Kind: KindInternal, Msg: "persist scan", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "persist scan", Err: err}
 	}
 	return s.withInventory(ctx, c.Host.ID, &SecurityScanResult{Scan: scan, Findings: findings})
 }
@@ -166,7 +167,7 @@ func (s *Service) getSecurityScan(ctx context.Context, c *Call, req *GetSecurity
 		return s.unscannedHost(ctx, c, req)
 	}
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "load scan", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load scan", Err: err}
 	}
 	res := &SecurityScanResult{Scan: scan, Findings: findings}
 	if req.ScanID != "" {
@@ -186,13 +187,13 @@ func (s *Service) unscannedHost(ctx context.Context, c *Call, req *GetSecuritySc
 			return res, err
 		}
 	}
-	return nil, Errorf(KindNotFound, "host has never been scanned")
+	return nil, Errorf(apierror.CodeNotFound, "host has never been scanned")
 }
 
 func (s *Service) inventorySecurity(ctx context.Context, hostID string) (*storage.InventorySecurity, map[string]struct{}, error) {
 	inv, err := s.db.SecurityScans().InventoryForHost(ctx, hostID)
 	if err != nil {
-		return nil, nil, &Error{Kind: KindInternal, Msg: "load inventory findings", Err: err}
+		return nil, nil, &Error{Kind: apierror.CodeInternal, Msg: "load inventory findings", Err: err}
 	}
 	replaced := map[string]struct{}{}
 	if inv.Replaces {
@@ -219,7 +220,7 @@ func (s *Service) withInventory(ctx context.Context, hostID string, res *Securit
 	}
 	fresh, err := json.Marshal(rows)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "encode inventory checks", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "encode inventory checks", Err: err}
 	}
 	res.Scan.ChecksJSON = mergeResultRows(string(fresh), res.Scan.ChecksJSON, replaced,
 		func(r scanCheckRow) string { return r.ID })
@@ -229,7 +230,7 @@ func (s *Service) withInventory(ctx context.Context, hostID string, res *Securit
 func (s *Service) listSecurityScans(ctx context.Context, c *Call, req *HostHistoryRequest) (*SecurityScans, error) {
 	scans, err := s.db.SecurityScans().ListScansForHost(ctx, c.Host.ID, req.Limit)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list scans", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list scans", Err: err}
 	}
 	return &SecurityScans{Scans: scans}, nil
 }
@@ -247,7 +248,7 @@ func (s *Service) listSecurityChecks(ctx context.Context, c *Call, _ *GetHostReq
 	}
 	list := resp.GetListSecurityChecks()
 	if list == nil {
-		return nil, Errorf(KindUpstream, "agent returned empty checks response")
+		return nil, Errorf(apierror.CodeUpstream, "agent returned empty checks response")
 	}
 	// As withInventory, so the checks and the results name the same.
 	inv, replaced, err := s.inventorySecurity(ctx, c.Host.ID)
@@ -278,7 +279,7 @@ func (s *Service) listFindings(ctx context.Context, _ *Call, req *ListFindingsRe
 	if req.Filter.Cursor == "" {
 		n, capped, err := repo.CountFindings(ctx, req.Project, req.Filter)
 		if err != nil {
-			return nil, &Error{Kind: KindInternal, Msg: "count findings", Err: err}
+			return nil, &Error{Kind: apierror.CodeInternal, Msg: "count findings", Err: err}
 		}
 		out.Total, out.Capped = &n, capped
 	}
@@ -408,7 +409,7 @@ func mergeResultRows[T any](fresh, prior string, targeted map[string]struct{}, i
 func (s *Service) findingsSummary(ctx context.Context, _ *Call, req *ProjectRequest) (*storage.FindingsSummary, error) {
 	sum, err := s.db.SecurityScans().Summary(ctx, req.Project)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "count findings", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "count findings", Err: err}
 	}
 	return sum, nil
 }

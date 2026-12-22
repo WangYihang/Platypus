@@ -46,8 +46,8 @@ func RegisterV1TransferRoutes(engine *gin.Engine, deps TransferRoutesDeps) {
 	auth := engine.Group("")
 	auth.Use(deps.RBAC.RequireAuth())
 
-	auth.GET("/api/v1/projects/:pid/transfers", listTransfers(ops, false))
-	auth.GET("/api/v1/projects/:pid/hosts/:hid/transfers", listTransfers(ops, true))
+	auth.GET("/api/v1/projects/:pid/transfers", listTransfers(ops))
+	auth.GET("/api/v1/projects/:pid/hosts/:hid/transfers", listHostTransfers(ops))
 	auth.POST("/api/v1/projects/:pid/transfers/:id/cancel", cancelTransfer(ops))
 	auth.GET("/api/v1/transfers", listAllTransfers(ops))
 }
@@ -112,7 +112,51 @@ func transferFilter(c *gin.Context, perHost bool) operations.TransferFilter {
 	return f
 }
 
-func listTransfers(ops *operations.Service, perHost bool) gin.HandlerFunc {
+// listTransfers handles GET /projects/{pid}/transfers.
+//
+// @Summary     List the file transfers of a project
+// @Description Newest first. Needs files:read.
+// @ID          list_transfers
+// @Tags        transfers
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       host_id query string false "Only this host"
+// @Param       status query string false "Only with this status"
+// @Param       direction query string false "Only this direction" Enums(upload, download)
+// @Param       q query string false "Text in the paths"
+// @Param       limit query int false "Page size (default 50, max 200)"
+// @Param       cursor query string false "next_cursor of the previous page"
+// @Success     200 {object} transferListResponse
+// @Failure     400 {object} errorJSON "invalid limit or cursor"
+// @Failure     403 {object} deniedJSON "missing files:read"
+// @Failure     404 {object} errorJSON "no such project"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/transfers [get]
+func listTransfers(ops *operations.Service) gin.HandlerFunc { return transferList(ops, false) }
+
+// listHostTransfers handles GET /projects/{pid}/hosts/{hid}/transfers.
+//
+// @Summary     List the file transfers of a host
+// @Description Newest first. Needs files:read.
+// @ID          list_host_transfers
+// @Tags        transfers
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       hid path string true "Host ID"
+// @Param       status query string false "Only with this status"
+// @Param       direction query string false "Only this direction" Enums(upload, download)
+// @Param       q query string false "Text in the paths"
+// @Param       limit query int false "Page size (default 50, max 200)"
+// @Param       cursor query string false "next_cursor of the previous page"
+// @Success     200 {object} transferListResponse
+// @Failure     400 {object} errorJSON "invalid limit or cursor"
+// @Failure     403 {object} deniedJSON "missing files:read"
+// @Failure     404 {object} errorJSON "no such project or host"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/{hid}/transfers [get]
+func listHostTransfers(ops *operations.Service) gin.HandlerFunc { return transferList(ops, true) }
+
+func transferList(ops *operations.Service, perHost bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		res, err := ops.ListTransfers.Do(c.Request.Context(), restCaller(c), &operations.ListTransfersRequest{
 			Project:        c.Param("pid"),
@@ -122,6 +166,24 @@ func listTransfers(ops *operations.Service, perHost bool) gin.HandlerFunc {
 	}
 }
 
+// listAllTransfers handles GET /transfers.
+//
+// @Summary     List the file transfers of all projects
+// @Description Newest first. Needs files:read on the server.
+// @ID          list_all_transfers
+// @Tags        transfers
+// @Produce     json
+// @Param       host_id query string false "Only this host"
+// @Param       status query string false "Only with this status"
+// @Param       direction query string false "Only this direction" Enums(upload, download)
+// @Param       q query string false "Text in the paths"
+// @Param       limit query int false "Page size (default 50, max 200)"
+// @Param       cursor query string false "next_cursor of the previous page"
+// @Success     200 {object} transferListResponse
+// @Failure     400 {object} errorJSON "invalid limit or cursor"
+// @Failure     403 {object} deniedJSON "missing files:read"
+// @Security    BearerAuth
+// @Router      /api/v1/transfers [get]
 func listAllTransfers(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		res, err := ops.ListAllTransfers.Do(c.Request.Context(), restCaller(c), &operations.ListAllTransfersRequest{
@@ -140,7 +202,7 @@ type transferListResponse struct {
 
 func writeTransfers(c *gin.Context, res *operations.ListTransfersResult, err error) {
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]transferItem, 0, len(res.Transfers))
@@ -155,6 +217,20 @@ func writeTransfers(c *gin.Context, res *operations.ListTransfersResult, err err
 // cancelTransfer adapts POST .../transfers/:id/cancel to the
 // cancel_transfer operation: 202 when the cancel was delivered, 404
 // for a transfer of another project or one no longer in flight.
+//
+// @Summary     Cancel a transfer that runs
+// @Description Needs files:write.
+// @ID          cancel_transfer
+// @Tags        transfers
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       id path string true "Transfer ID"
+// @Success     202
+// @Failure     403 {object} deniedJSON "missing files:write"
+// @Failure     404 {object} errorJSON "no such transfer in the project, or it does not run"
+// @Failure     503 {object} errorJSON "not configured"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/transfers/{id}/cancel [post]
 func cancelTransfer(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		_, err := ops.CancelTransfer.Do(c.Request.Context(), restCaller(c), &operations.CancelTransferRequest{
@@ -162,7 +238,7 @@ func cancelTransfer(ops *operations.Service) gin.HandlerFunc {
 			Transfer: c.Param("id"),
 		})
 		if err != nil {
-			writeOpJSONError(c, err)
+			writeError(c, err)
 			return
 		}
 		c.Status(http.StatusAccepted)

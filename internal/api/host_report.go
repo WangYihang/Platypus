@@ -29,13 +29,14 @@ func registerHostReportRoutes(g *gin.RouterGroup, h *HostsHandler) {
 // @Summary     What a report on the host would have
 // @Description The sections of a report, in its order: whether the caller may have it,
 // @Description whether there is data, when it was collected and what is missing.
+// @ID          get_host_report_contents
 // @Tags        inventory
 // @Produce     json
 // @Param       pid path string true "Project ID"
 // @Param       hid path string true "Host ID"
 // @Success     200 {object} operations.HostReportContents
-// @Failure     403 {object} map[string]string "missing hosts:read"
-// @Failure     404 {object} map[string]string
+// @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/report/contents [get]
 func (h *HostsHandler) GetHostReportContents(c *gin.Context) {
@@ -54,6 +55,7 @@ func (h *HostsHandler) GetHostReportContents(c *gin.Context) {
 // @Description with their total and order. Commands and values of environment variables are only
 // @Description in it when asked for; secrets in them are masked by pattern, whatever the host's
 // @Description policy. A report never changes. Recorded in the activity log. Rate limited.
+// @ID          create_host_report
 // @Tags        inventory
 // @Accept      json
 // @Produce     json
@@ -61,23 +63,23 @@ func (h *HostsHandler) GetHostReportContents(c *gin.Context) {
 // @Param       hid  path string true  "Host ID"
 // @Param       body body operations.CreateHostReportRequest false "Sections (all if empty: findings, alerts, config, ssh, logins, autostart, containers, environment, history, processes, listeners, services, packages) and options"
 // @Success     201 {object} operations.HostReportRow
-// @Failure     400 {object} map[string]string "unknown section, or the report would be larger than 16 MiB"
-// @Failure     403 {object} map[string]string "missing hosts:read, or inventory:secrets for values"
-// @Failure     404 {object} map[string]string
-// @Failure     429 {object} map[string]string "rate limited"
-// @Failure     503 {object} map[string]string "busy with other reports for 10 seconds; try again"
+// @Failure     400 {object} errorJSON "unknown section, or the report would be larger than 16 MiB"
+// @Failure     403 {object} deniedJSON "missing hosts:read, or inventory:secrets for values"
+// @Failure     404 {object} errorJSON
+// @Failure     429 {object} errorJSON "rate limited"
+// @Failure     503 {object} errorJSON "busy with other reports for 10 seconds; try again"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/reports [post]
 func (h *HostsHandler) CreateHostReport(c *gin.Context) {
 	var req operations.CreateHostReportRequest
 	if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid body"})
+		badRequest(c, "invalid body")
 		return
 	}
 	req.HostTarget = restHostTarget(c)
 	res, err := h.ops.CreateHostReport.Do(c.Request.Context(), restCaller(c), &req)
 	if err != nil {
-		writeInventoryError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusCreated, res)
@@ -87,6 +89,7 @@ func (h *HostsHandler) CreateHostReport(c *gin.Context) {
 //
 // @Summary     List a host's reports
 // @Description The stored reports, the newest first, without their data.
+// @ID          list_host_reports
 // @Tags        inventory
 // @Produce     json
 // @Param       pid    path  string true  "Project ID"
@@ -94,9 +97,9 @@ func (h *HostsHandler) CreateHostReport(c *gin.Context) {
 // @Param       limit  query int    false "Page size (default 50, max 200)"
 // @Param       cursor query string false "next_cursor of the previous page"
 // @Success     200 {object} operations.HostReportsPage
-// @Failure     400 {object} map[string]string
-// @Failure     403 {object} map[string]string "missing hosts:read"
-// @Failure     404 {object} map[string]string
+// @Failure     400 {object} errorJSON
+// @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/reports [get]
 func (h *HostsHandler) ListHostReports(c *gin.Context) {
@@ -112,6 +115,7 @@ func (h *HostsHandler) ListHostReports(c *gin.Context) {
 // @Description needs the permission of its view now, whoever made the report, and
 // @Description inventory:secrets if it has commands or values that only those may see; one that
 // @Description is missing is named as not permitted. Recorded in the activity log.
+// @ID          get_host_report
 // @Tags        inventory
 // @Produce     json
 // @Produce     html
@@ -121,22 +125,22 @@ func (h *HostsHandler) ListHostReports(c *gin.Context) {
 // @Param       format   query string false "html (default) | json"
 // @Param       download query bool   false "It is saved, not looked at: for the activity log"
 // @Success     200 {object} operations.HostReport
-// @Failure     400 {object} map[string]string "unknown format"
-// @Failure     403 {object} map[string]string "missing hosts:read"
-// @Failure     404 {object} map[string]string
+// @Failure     400 {object} errorJSON "unknown format"
+// @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/reports/{rid} [get]
 func (h *HostsHandler) GetHostReport(c *gin.Context) {
 	format := c.DefaultQuery("format", "html")
 	if format != "html" && format != "json" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "format must be html or json"})
+		badRequest(c, "format must be html or json")
 		return
 	}
 	res, err := h.ops.GetHostReport.Do(c.Request.Context(), restCaller(c), &operations.StoredHostReportRequest{
 		HostTarget: restHostTarget(c), ID: c.Param("rid"), Download: queryBool(c, "download"), Format: format,
 	})
 	if err != nil {
-		writeInventoryError(c, err)
+		writeError(c, err)
 		return
 	}
 	// Always an attachment, so that it never runs as a page of the server.
@@ -147,7 +151,7 @@ func (h *HostsHandler) GetHostReport(c *gin.Context) {
 	}
 	var page bytes.Buffer
 	if err := hostreport.WriteHTML(&page, res); err != nil {
-		writeInventoryError(c, err)
+		writeError(c, err)
 		return
 	}
 	// Should a browser show it all the same, then without scripts and requests.
@@ -159,19 +163,20 @@ func (h *HostsHandler) GetHostReport(c *gin.Context) {
 //
 // @Summary     Delete a report on a host
 // @Description For who made it, and for hosts:manage. Recorded in the activity log.
+// @ID          delete_host_report
 // @Tags        inventory
 // @Param       pid path string true "Project ID"
 // @Param       hid path string true "Host ID"
 // @Param       rid path string true "Report ID"
 // @Success     204 "deleted"
-// @Failure     403 {object} map[string]string "someone else made it, and hosts:manage is missing"
-// @Failure     404 {object} map[string]string
+// @Failure     403 {object} deniedJSON "someone else made it, and hosts:manage is missing"
+// @Failure     404 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/reports/{rid} [delete]
 func (h *HostsHandler) DeleteHostReport(c *gin.Context) {
 	if _, err := h.ops.DeleteHostReport.Do(c.Request.Context(), restCaller(c),
 		&operations.StoredHostReportRequest{HostTarget: restHostTarget(c), ID: c.Param("rid")}); err != nil {
-		writeInventoryError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.Status(http.StatusNoContent)

@@ -457,13 +457,4 @@ describe("cancelTransfer", () => {
             expect.objectContaining({ method: "POST" }),
         );
     });
-
-    it("rejects when the server returns 404", async () => {
-        authFetchMock.mockResolvedValueOnce(
-            new Response("transfer not found", { status: 404 }),
-        );
-        await expect(
-            cancelTransfer({ projectId: "p1", transferId: "ft-x" }),
-        ).rejects.toThrow(/transfer not found/);
-    });
 });

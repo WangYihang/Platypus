@@ -1,7 +1,6 @@
 package api
 
 import (
-	"errors"
 	"net/http"
 	"strconv"
 	"time"
@@ -13,6 +12,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
+	_ "github.com/WangYihang/Platypus/pkg/proto/v2" // v2pb, in the annotations
 )
 
 // HostsHandler serves the per-project host routes. Its routes are thin
@@ -277,6 +277,7 @@ func toHostResponse(h *storage.Host) hostResponse {
 // @Description Sorting by last_seen puts all online hosts together, as they were
 // @Description when the first page was read. Answers 304 when If-None-Match names the
 // @Description current ETag. Needs hosts:read.
+// @ID          list_hosts
 // @Tags        hosts
 // @Produce     json
 // @Param       pid           path  string   true  "Project ID"
@@ -293,15 +294,16 @@ func toHostResponse(h *storage.Host) hostResponse {
 // @Param       cursor        query string   false "next_cursor of the previous page"
 // @Success     200 {object} hostListResponse
 // @Success     304 "unchanged since the ETag in If-None-Match"
-// @Failure     400 {object} map[string]string "invalid filter, sort, limit or cursor"
-// @Failure     403 {object} map[string]string "missing hosts:read"
+// @Failure     400 {object} errorJSON "invalid filter, sort, limit or cursor"
+// @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts [get]
 func (h *HostsHandler) List(c *gin.Context) {
 	page := listPage(c)
 	limit, err := page.Size()
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	pid := c.Param("pid")
@@ -318,7 +320,7 @@ func (h *HostsHandler) List(c *gin.Context) {
 		WithSecurity: true, Limit: limit, Cursor: page.Cursor,
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]hostResponse, 0, len(res.Hosts))
@@ -360,12 +362,14 @@ type hostListResponse struct {
 // @Description approval count in status only. At most the 200 most common values per
 // @Description filter, the most common first. Answers 304 when If-None-Match names the
 // @Description current ETag. Needs hosts:read.
+// @ID          host_filters
 // @Tags        hosts
 // @Produce     json
 // @Param       pid path string true "Project ID"
 // @Success     200 {object} storage.HostFacets
 // @Success     304 "unchanged since the ETag in If-None-Match"
-// @Failure     403 {object} map[string]string "missing hosts:read"
+// @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/filters [get]
 func (h *HostsHandler) Filters(c *gin.Context) {
@@ -375,7 +379,7 @@ func (h *HostsHandler) Filters(c *gin.Context) {
 	}
 	res, err := h.ops.HostFilters.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: pid})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, res)
@@ -394,12 +398,14 @@ func (h *HostsHandler) Filters(c *gin.Context) {
 // @Description public address, unknown those with one the database does not place;
 // @Description database is false when the server has no location database. Answers
 // @Description 304 when If-None-Match names the current ETag. Needs hosts:read.
+// @ID          host_places
 // @Tags        hosts
 // @Produce     json
 // @Param       pid path string true "Project ID"
 // @Success     200 {object} operations.HostPlacesResult
 // @Success     304 "unchanged since the ETag in If-None-Match"
-// @Failure     403 {object} map[string]string "missing hosts:read"
+// @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/places [get]
 func (h *HostsHandler) Places(c *gin.Context) {
@@ -409,7 +415,7 @@ func (h *HostsHandler) Places(c *gin.Context) {
 	}
 	res, err := h.ops.HostPlaces.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: pid})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, res)
@@ -418,12 +424,26 @@ func (h *HostsHandler) Places(c *gin.Context) {
 // Get handles GET /projects/:pid/hosts/:hid. A host in project A must not
 // be reachable via project B's URL — the get_host operation looks the
 // host up within :pid and answers 404 otherwise.
+//
+// @Summary     Get a host
+// @Description What the server knows of the host; it need not be connected. Needs
+// @Description hosts:read.
+// @ID          get_host
+// @Tags        hosts
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       hid path string true "Host ID"
+// @Success     200 {object} hostResponse
+// @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON "no such project or host"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/{hid} [get]
 func (h *HostsHandler) Get(c *gin.Context) {
 	v, err := h.ops.GetHost.Do(c.Request.Context(), restCaller(c), &operations.GetHostRequest{
 		HostTarget: restHostTarget(c),
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, hostViewResponse(*v))
@@ -437,6 +457,23 @@ func (h *HostsHandler) Get(c *gin.Context) {
 // gets 404 with "agent not connected" so the UI can fall back to
 // the cached hostResponse fields. Viewer role is sufficient: this
 // is read-only instrumentation, same tier as the host row itself.
+//
+// @Summary     Read system information of a host
+// @Description What the agent reports now: hardware, system, load and addresses. For a
+// @Description host that is offline, get the host: it has the last known values. Needs
+// @Description hosts:read.
+// @ID          host_sysinfo
+// @Tags        hosts
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       hid path string true "Host ID"
+// @Success     200 {object} v2pb.SysInfoResponse
+// @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON "no such host in the project, or its agent is offline"
+// @Failure     502 {object} errorJSON "the agent failed or lacks the plugin"
+// @Failure     504 {object} errorJSON "no answer in time"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/{hid}/sysinfo [get]
 func (h *HostsHandler) GetSysInfo(c *gin.Context) {
 	start := time.Now()
 	log.L.Info("http_sysinfo_enter",
@@ -455,7 +492,7 @@ func (h *HostsHandler) GetSysInfo(c *gin.Context) {
 		HostTarget: restHostTarget(c),
 	})
 	if err != nil {
-		writeHostRPCError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, res.Raw)
@@ -472,6 +509,23 @@ func (h *HostsHandler) GetSysInfo(c *gin.Context) {
 //
 // Viewer role is sufficient: process enumeration is read-only and
 // already lets operators see what's running via the Terminal tab.
+//
+// @Summary     List the processes of a host
+// @Description What the agent reports now, at most 500 processes. Needs hosts:read.
+// @ID          list_processes
+// @Tags        hosts
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       hid path string true "Host ID"
+// @Param       top query int false "Only this many (default and most 500)"
+// @Param       sort query string false "Order (default cpu)" Enums(cpu, mem, rss, pid)
+// @Success     200 {object} v2pb.ProcessListResponse
+// @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON "no such host in the project, or its agent is offline"
+// @Failure     502 {object} errorJSON "the agent failed or lacks the plugin"
+// @Failure     504 {object} errorJSON "no answer in time"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/{hid}/processes [get]
 func (h *HostsHandler) GetProcesses(c *gin.Context) {
 	start := time.Now()
 	var topN uint32
@@ -506,7 +560,7 @@ func (h *HostsHandler) GetProcesses(c *gin.Context) {
 		Limit:      topN,
 	})
 	if err != nil {
-		writeHostRPCError(c, err)
+		writeError(c, err)
 		return
 	}
 	pl := res.Raw
@@ -515,24 +569,6 @@ func (h *HostsHandler) GetProcesses(c *gin.Context) {
 		totalCount = pl.TotalCount
 	}
 	c.JSON(http.StatusOK, pl)
-}
-
-// writeHostRPCError writes an operation error the way the live host
-// routes (sysinfo, processes) always have: {"error": msg}, "agent not
-// connected" for an offline agent and the bare transport error for a
-// failed call.
-func writeHostRPCError(c *gin.Context, err error) {
-	msg := err.Error()
-	var e *operations.Error
-	if errors.As(err, &e) {
-		switch {
-		case e.Kind == operations.KindOffline:
-			msg = "agent not connected"
-		case e.Kind == operations.KindUpstream && e.Err != nil:
-			msg = e.Err.Error()
-		}
-	}
-	c.JSON(operations.HTTPStatus(err), gin.H{"error": msg})
 }
 
 // approvalDecisionRequest is the JSON body for Approve / Reject. The
@@ -550,7 +586,7 @@ func restHostTarget(c *gin.Context) operations.HostTarget {
 // hostRows writes a list of host rows as {"hosts": [...]}.
 func hostRows(c *gin.Context, res *operations.HostRows, err error) {
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]hostResponse, 0, len(res.Hosts))
@@ -565,6 +601,21 @@ func hostRows(c *gin.Context, res *operations.HostRows, err error) {
 // the operator works through the queue in arrival order. Surfaces
 // fingerprint + reported OS / IP so an admin can sanity-check "is
 // this expected?" before clicking Approve.
+//
+// @Summary     List hosts that wait for approval
+// @Description Needs hosts:read.
+// @ID          list_pending_hosts
+// @Tags        hosts
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       limit query int false "Page size (default 50, max 200)"
+// @Param       cursor query string false "next_cursor of the previous page"
+// @Success     200 {object} object{hosts=[]hostResponse,next_cursor=string}
+// @Failure     400 {object} errorJSON "invalid limit or cursor"
+// @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON "no such project"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/pending [get]
 func (h *HostsHandler) ListPendingApprovals(c *gin.Context) {
 	res, err := h.ops.ListPendingHosts.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: c.Param("pid")})
 	hostRows(c, res, err)
@@ -574,10 +625,22 @@ func (h *HostsHandler) ListPendingApprovals(c *gin.Context) {
 // Cheap COUNT(*) for the top-bar badge — separate endpoint so the
 // frontend doesn't pay the full row scan + JSON marshal cost on every
 // poll.
+//
+// @Summary     Count hosts that wait for approval
+// @Description Needs hosts:read.
+// @ID          count_pending_hosts
+// @Tags        hosts
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Success     200 {object} object{pending=int}
+// @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON "no such project"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/pending/count [get]
 func (h *HostsHandler) PendingApprovalCount(c *gin.Context) {
 	res, err := h.ops.CountPendingHosts.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: c.Param("pid")})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"pending": res.N})
@@ -593,17 +656,19 @@ func (h *HostsHandler) PendingApprovalCount(c *gin.Context) {
 // @Description the offline hosts seen in the last recently_offline_days days. Up to
 // @Description three of those, the longest away first, and up to three pending
 // @Description hosts, oldest first, are named. Needs hosts:read.
+// @ID          host_summary
 // @Tags        hosts
 // @Produce     json
 // @Param       pid path string true "Project ID"
 // @Success     200 {object} operations.HostSummary
-// @Failure     403 {object} map[string]string "missing hosts:read"
+// @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/summary [get]
 func (h *HostsHandler) Summary(c *gin.Context) {
 	res, err := h.ops.HostSummary.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: c.Param("pid")})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, res)
@@ -613,6 +678,21 @@ func (h *HostsHandler) Summary(c *gin.Context) {
 // operator opens to find something to restore. Paged (#518): ?limit=
 // (default 50, at most 200) hosts, most recently archived first, and
 // next_cursor, passed back as ?cursor=, for the next page.
+//
+// @Summary     List archived hosts
+// @Description Needs hosts:read.
+// @ID          list_archived_hosts
+// @Tags        hosts
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       limit query int false "Page size (default 50, max 200)"
+// @Param       cursor query string false "next_cursor of the previous page"
+// @Success     200 {object} object{hosts=[]hostResponse,next_cursor=string}
+// @Failure     400 {object} errorJSON "invalid limit or cursor"
+// @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON "no such project"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/archived [get]
 func (h *HostsHandler) ListArchived(c *gin.Context) {
 	res, err := h.ops.ListArchivedHosts.Do(c.Request.Context(), restCaller(c), &operations.ListArchivedHostsRequest{
 		Project: c.Param("pid"), ListPage: listPage(c),
@@ -630,7 +710,7 @@ func hostDecision(c *gin.Context, op *operations.Op[operations.HostDecisionReque
 		Reason:     body.Reason,
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"status": status})
@@ -640,6 +720,22 @@ func hostDecision(c *gin.Context, op *operations.Op[operations.HostDecisionReque
 // host from `pending` (or `rejected` — admins can change their mind)
 // to `approved` and stamps the decision metadata. The next agent link
 // attempt will succeed.
+//
+// @Summary     Approve a host
+// @Description Its agent may connect from now on. A rejected host can be approved too.
+// @Description Needs hosts:manage.
+// @ID          approve_host
+// @Tags        hosts
+// @Accept      json
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       hid path string true "Host ID"
+// @Param       body body approvalDecisionRequest false "A reason for the activity log"
+// @Success     200 {object} object{status=string}
+// @Failure     403 {object} deniedJSON "missing hosts:manage"
+// @Failure     404 {object} errorJSON "no such project or host"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/{hid}/approve [post]
 func (h *HostsHandler) Approve(c *gin.Context) {
 	hostDecision(c, h.ops.ApproveHost, "approved")
 }
@@ -658,17 +754,37 @@ type replaceHostRequest struct {
 // pending row is removed, and the old agent's certificates are revoked
 // and its link closed. The alternative decision is Approve, which keeps
 // both hosts.
+//
+// @Summary     Let a new host take over an old one
+// @Description For a waiting host that is marked as conflicting with replace_host_id: its
+// @Description agent takes over the id, name, tags and history of that host, the
+// @Description certificates of the old agent are revoked, and the waiting entry goes
+// @Description away. To keep both, approve the host. Needs hosts:manage.
+// @ID          replace_host
+// @Tags        hosts
+// @Accept      json
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       hid path string true "Host ID"
+// @Param       body body replaceHostRequest true "The host to take over"
+// @Success     200 {object} object{status=string,host=hostResponse,removed_host_id=string}
+// @Failure     400 {object} errorJSON "invalid body or no replace_host_id"
+// @Failure     403 {object} deniedJSON "missing hosts:manage"
+// @Failure     404 {object} errorJSON "no such project or host"
+// @Failure     409 {object} errorJSON "the hosts are not marked as conflicting"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/{hid}/replace [post]
 func (h *HostsHandler) Replace(c *gin.Context) {
 	var body replaceHostRequest
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid body: " + err.Error()})
+		badRequest(c, "invalid body: %s", err)
 		return
 	}
 	res, err := h.ops.ReplaceHost.Do(c.Request.Context(), restCaller(c), &operations.ReplaceHostRequest{
 		HostTarget: restHostTarget(c), ReplaceHostID: body.ReplaceHostID, Reason: body.Reason,
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"status": "replaced", "host": toHostResponse(res.Host), "removed_host_id": res.RemovedHostID})
@@ -679,6 +795,22 @@ func (h *HostsHandler) Replace(c *gin.Context) {
 // who want a hard kick should also revoke the cert via the existing
 // /pat-tokens admin surface; the link gate will refuse the next
 // reconnect.
+//
+// @Summary     Reject a host
+// @Description Its agent may not connect again. A connection that is open stays open;
+// @Description revoke the certificate to end it. Needs hosts:manage.
+// @ID          reject_host
+// @Tags        hosts
+// @Accept      json
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       hid path string true "Host ID"
+// @Param       body body approvalDecisionRequest false "A reason for the activity log"
+// @Success     200 {object} object{status=string}
+// @Failure     403 {object} deniedJSON "missing hosts:manage"
+// @Failure     404 {object} errorJSON "no such project or host"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/{hid}/reject [post]
 func (h *HostsHandler) Reject(c *gin.Context) {
 	hostDecision(c, h.ops.RejectHost, "rejected")
 }
@@ -694,6 +826,23 @@ func (h *HostsHandler) Reject(c *gin.Context) {
 // a given date; an operator clearing a stale row off a list is not
 // making a retention decision, and should not be able to destroy that
 // by accident. Reversible via Restore.
+//
+// @Summary     Archive a host
+// @Description Takes the host out of the lists. Its recordings, scans and transfers stay,
+// @Description and it can be restored. Archiving it again changes nothing. Needs
+// @Description hosts:manage.
+// @ID          archive_host
+// @Tags        hosts
+// @Accept      json
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       hid path string true "Host ID"
+// @Param       body body approvalDecisionRequest false "A reason for the activity log"
+// @Success     200 {object} object{status=string}
+// @Failure     403 {object} deniedJSON "missing hosts:manage"
+// @Failure     404 {object} errorJSON "no such project or host"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/{hid} [delete]
 func (h *HostsHandler) Archive(c *gin.Context) {
 	hostDecision(c, h.ops.ArchiveHost, "archived")
 }
@@ -701,6 +850,21 @@ func (h *HostsHandler) Archive(c *gin.Context) {
 // Restore handles POST /projects/:pid/hosts/:hid/restore, undoing an
 // Archive. Note that a re-enrolling agent un-archives its own host, so
 // this is for rows whose machine is gone or offline.
+//
+// @Summary     Restore an archived host
+// @Description Needs hosts:manage.
+// @ID          restore_host
+// @Tags        hosts
+// @Accept      json
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       hid path string true "Host ID"
+// @Param       body body approvalDecisionRequest false "A reason for the activity log"
+// @Success     200 {object} object{status=string}
+// @Failure     403 {object} deniedJSON "missing hosts:manage"
+// @Failure     404 {object} errorJSON "no such project or host"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/{hid}/restore [post]
 func (h *HostsHandler) Restore(c *gin.Context) {
 	hostDecision(c, h.ops.RestoreHost, "restored")
 }

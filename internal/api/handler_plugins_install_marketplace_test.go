@@ -22,7 +22,7 @@ import (
 //     returns the artefacts, agent reports PHASE_INSTALLED.
 //  2. Missing publisher key: catalog has the row but pubkey is empty
 //     (legacy index without publisher_pubkey_b64) — the handler
-//     short-circuits with 424 Failed Dependency, never opens the
+//     short-circuits with 502 Bad Gateway, never opens the
 //     mgmt stream.
 //
 // We don't re-cover the agent-side install pipeline here; that's
@@ -123,7 +123,7 @@ func TestInstallFromMarketplace_HappyPath(t *testing.T) {
 	}
 }
 
-func TestInstallFromMarketplace_NoPublisherKeyReturns424(t *testing.T) {
+func TestInstallFromMarketplace_NoPublisherKeyReturns502(t *testing.T) {
 	a := setupPluginsAgent(t, "agent-mkt-nokey",
 		func(_ *v2pb.PluginMgmtRequest, _ io.ReadWriteCloser) {
 			t.Errorf("agent should not receive any mgmt op when pubkey is missing")
@@ -156,9 +156,9 @@ func TestInstallFromMarketplace_NoPublisherKeyReturns424(t *testing.T) {
 	body := `{"plugin_id":"com.example.x","version":"1.0.0"}`
 	resp := a.authed(t, http.MethodPost, srv.URL, "/plugins/install_marketplace", body)
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusFailedDependency {
+	if resp.StatusCode != http.StatusBadGateway {
 		b, _ := io.ReadAll(resp.Body)
-		t.Errorf("status = %d, want 424; body = %s", resp.StatusCode, b)
+		t.Errorf("status = %d, want 502; body = %s", resp.StatusCode, b)
 	}
 }
 

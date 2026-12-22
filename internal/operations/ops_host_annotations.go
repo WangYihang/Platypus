@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -161,27 +162,27 @@ func (s *Service) registerHostAnnotations() {
 func (s *Service) getHostAnnotations(ctx context.Context, c *Call, _ *HostAnnotationsRequest) (*HostAnnotationsResult, error) {
 	note, err := s.db.HostAnnotations().Note(ctx, c.Host.ID)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "load host note", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load host note", Err: err}
 	}
 	tags, err := s.db.HostAnnotations().Tags(ctx, c.Host.ID)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "load host tags", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load host tags", Err: err}
 	}
 	canEdit, err := s.authz.Can(ctx, &c.Caller.Principal, authz.HostsAnnotate, c.Resource)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "authorization lookup", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "authorization lookup", Err: err}
 	}
 	return &HostAnnotationsResult{Note: noteView(note), Tags: tagViews(tags), CanEdit: canEdit}, nil
 }
 
 func (s *Service) setHostNote(ctx context.Context, c *Call, req *SetHostNoteRequest) (*HostNoteView, error) {
 	if len(req.Note) > maxNoteLen {
-		return nil, Errorf(KindInvalidArgument, "note too long (max %d bytes)", maxNoteLen)
+		return nil, Errorf(apierror.CodeInvalidArgument, "note too long (max %d bytes)", maxNoteLen)
 	}
 	c.setMeta("length", len(req.Note))
 	now := time.Now().UTC().Unix()
 	if err := s.db.HostAnnotations().SetNote(ctx, c.Host.ID, c.Host.ProjectID, req.Note, c.Caller.Username, now); err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "save host note", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "save host note", Err: err}
 	}
 	v := HostNoteView{Note: req.Note, UpdatedBy: c.Caller.Username, UpdatedAtUnix: now}
 	return &v, nil
@@ -195,7 +196,7 @@ func (s *Service) setHostTag(ctx context.Context, c *Call, req *SetHostTagReques
 	c.setMeta("key", key)
 	now := time.Now().UTC().Unix()
 	if err := s.db.HostAnnotations().SetTag(ctx, c.Host.ID, c.Host.ProjectID, key, req.Value, c.Caller.Username, now); err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "save host tag", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "save host tag", Err: err}
 	}
 	v := HostTagView{Key: key, Value: req.Value, CreatedBy: c.Caller.Username, CreatedAtUnix: now}
 	return &v, nil
@@ -204,12 +205,12 @@ func (s *Service) setHostTag(ctx context.Context, c *Call, req *SetHostTagReques
 func (s *Service) deleteHostTag(ctx context.Context, c *Call, req *DeleteHostTagRequest) (*DeleteHostTagResult, error) {
 	key := strings.TrimSpace(req.Key)
 	if key == "" {
-		return nil, Errorf(KindInvalidArgument, "tag key required")
+		return nil, Errorf(apierror.CodeInvalidArgument, "tag key required")
 	}
 	c.setMeta("key", key)
 	removed, err := s.db.HostAnnotations().DeleteTag(ctx, c.Host.ID, key)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "delete host tag", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "delete host tag", Err: err}
 	}
 	return &DeleteHostTagResult{Removed: removed}, nil
 }
@@ -218,10 +219,10 @@ func (s *Service) deleteHostTag(ctx context.Context, c *Call, req *DeleteHostTag
 func tagToSet(key, value string) (string, error) {
 	key = strings.TrimSpace(key)
 	if err := validateTagKey(key); err != nil {
-		return "", Errorf(KindInvalidArgument, "tag key: %v", err)
+		return "", Errorf(apierror.CodeInvalidArgument, "tag key: %v", err)
 	}
 	if err := validateTagValue(value); err != nil {
-		return "", Errorf(KindInvalidArgument, "tag value: %v", err)
+		return "", Errorf(apierror.CodeInvalidArgument, "tag value: %v", err)
 	}
 	return key, nil
 }
@@ -235,14 +236,14 @@ func (s *Service) bulkTagHosts(ctx context.Context, c *Call, req *BulkTagHostsRe
 		return nil, err
 	}
 	if req.Remove && req.Value != "" {
-		return nil, Errorf(KindInvalidArgument, "a tag is removed by its key; leave value out")
+		return nil, Errorf(apierror.CodeInvalidArgument, "a tag is removed by its key; leave value out")
 	}
 	ids := slices.Compact(slices.Sorted(slices.Values(req.HostIDs)))
 	switch {
 	case len(ids) == 0:
-		return nil, Errorf(KindInvalidArgument, "host_ids must be non-empty")
+		return nil, Errorf(apierror.CodeInvalidArgument, "host_ids must be non-empty")
 	case len(ids) > MaxBulkTagHosts:
-		return nil, Errorf(KindInvalidArgument, "%d hosts named; at most %d per bulk call", len(ids), MaxBulkTagHosts)
+		return nil, Errorf(apierror.CodeInvalidArgument, "%d hosts named; at most %d per bulk call", len(ids), MaxBulkTagHosts)
 	}
 	c.setMeta("key", key)
 	c.setMeta("remove", req.Remove)
@@ -255,10 +256,10 @@ func (s *Service) bulkTagHosts(ctx context.Context, c *Call, req *BulkTagHostsRe
 		changed, err = tags.SetTagOnHosts(ctx, req.Project, ids, key, req.Value, c.Caller.Username, time.Now().UTC().Unix())
 	}
 	if errors.Is(err, storage.ErrNotFound) {
-		return nil, Errorf(KindNotFound, "some of the hosts are archived or not in the project; nothing changed")
+		return nil, Errorf(apierror.CodeNotFound, "some of the hosts are archived or not in the project; nothing changed")
 	}
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "tag hosts", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "tag hosts", Err: err}
 	}
 	c.setMeta("changed", changed)
 	return &BulkTagHostsResult{Hosts: len(ids), Changed: int(changed)}, nil
@@ -267,11 +268,11 @@ func (s *Service) bulkTagHosts(ctx context.Context, c *Call, req *BulkTagHostsRe
 func (s *Service) listHostsByTag(ctx context.Context, _ *Call, req *HostsByTagRequest) (*HostsByTagResult, error) {
 	key := strings.TrimSpace(req.Key)
 	if key == "" {
-		return nil, Errorf(KindInvalidArgument, "tag key required")
+		return nil, Errorf(apierror.CodeInvalidArgument, "tag key required")
 	}
 	ids, err := s.db.HostAnnotations().HostIDsByTag(ctx, req.Project, key, req.Value)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list hosts by tag", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list hosts by tag", Err: err}
 	}
 	return &HostsByTagResult{HostIDs: ids}, nil
 }
@@ -291,7 +292,7 @@ func ParseTagFilters(raw []string) ([]storage.TagFilter, error) {
 		key, value, _ := strings.Cut(r, "=")
 		key = strings.TrimSpace(key)
 		if err := validateTagKey(key); err != nil {
-			return nil, Errorf(KindInvalidArgument, "tag filter %q: key: %v", r, err)
+			return nil, Errorf(apierror.CodeInvalidArgument, "tag filter %q: key: %v", r, err)
 		}
 		out = append(out, storage.TagFilter{Key: key, Value: value})
 	}

@@ -191,7 +191,7 @@ function approvalBody(approve?: ScopeApproval) {
  * phase is INSTALLED on the happy path.
  *
  * 503 = catalog/marketplace not configured on the server.
- * 424 = catalog row exists but has no publisher pubkey (sync needed).
+ * 502 = catalog row exists but has no publisher pubkey (sync needed).
  * 404 = no row matching plugin_id+version.
  */
 export async function installFromMarketplace(
@@ -225,7 +225,7 @@ export async function installFromMarketplace(
  *
  * 503 = WithSystemBundle was not called on the handler (no data-dir).
  * 404 = the plugin / version isn't staged on this server.
- * 424 = system bundle is missing publisher.pub at its root.
+ * 503 = system bundle is missing publisher.pub at its root.
  */
 export async function installFromSystem(
     pid: string,

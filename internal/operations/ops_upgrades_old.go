@@ -6,6 +6,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -50,14 +51,14 @@ func (b *BulkTasks) oldUpgradesRunning(ctx context.Context) (map[string]string, 
 func (b *BulkTasks) oldUpgradeBatch(ctx context.Context, project, id string) (*UpgradeBatch, error) {
 	row, err := b.db.UpgradeBatches().Get(ctx, id, b.oldUpgradesSince())
 	if errors.Is(err, storage.ErrNotFound) || (err == nil && row.ProjectID != project) {
-		return nil, Errorf(KindNotFound, "batch not found")
+		return nil, Errorf(apierror.CodeNotFound, "batch not found")
 	}
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "read upgrade batch", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read upgrade batch", Err: err}
 	}
 	batch := readOldUpgradeBatch(row)
 	if batch.ID == "" {
-		return nil, Errorf(KindNotFound, "batch not found")
+		return nil, Errorf(apierror.CodeNotFound, "batch not found")
 	}
 	return &batch, nil
 }
