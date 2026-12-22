@@ -117,4 +117,10 @@ test("a comparison stacks on a phone, and says what to do without hosts", async 
     await expect(first).toContainText("web-fra-01");
     await expect(page.locator("table")).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    // The row of sections is wider than the phone: the chosen one shows, but
+    // for a fraction of a pixel.
+    await page.goto(`${COMPARE}?section=listeners&${THREE}`);
+    await expect(page.getByRole("tab", { name: "Listening ports" })).toBeInViewport({ ratio: 0.99 });
+    await page.goto(`${COMPARE}?section=packages&${THREE}`);
+    await expect(page.getByRole("tab", { name: "Packages" })).toBeInViewport({ ratio: 0.99 });
 });
