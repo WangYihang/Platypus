@@ -201,7 +201,7 @@ func (u *UpgradeRunner) Handle(ctx context.Context, stream io.ReadWriteCloser, r
 		BytesTotal:      uint64(art.Size),
 	})
 	tmpPath := u.BinaryPath + ".new"
-	gotSHA, gotBytes, err := u.downloadTo(ctx, art, tmpPath, stream, expectedSHA)
+	gotSHA, gotBytes, err := u.downloadTo(ctx, art, m.Version, tmpPath, stream)
 	if err != nil {
 		_ = os.Remove(tmpPath)
 		return u.fail(stream, err.(*upgradeError))
@@ -345,21 +345,20 @@ func (u *UpgradeRunner) fetchURL(ctx context.Context, path string) ([]byte, erro
 	return io.ReadAll(resp.Body)
 }
 
-// downloadTo streams the artifact into tmpPath while computing
-// SHA256 in flight. The third arg lets us emit periodic progress
-// updates every progressInterval bytes so the UI's progress bar
-// moves; the fourth arg is the expected hash, only used to bail
-// out early on the rare "wrong sha was advertised in manifest"
-// path (the final compare is the authoritative one).
+// downloadTo streams the artifact into tmpPath while computing its
+// SHA256; the caller compares it. The progress stream gets an update
+// every progressReader.emitEvery bytes, for the UI's progress bar.
+//
+// It asks by version, the one form servers of every release know.
 func (u *UpgradeRunner) downloadTo(
 	ctx context.Context,
 	art *distributorArtifact,
+	release string,
 	tmpPath string,
 	progressStream io.Writer,
-	expectedSHA []byte,
 ) ([]byte, uint64, error) {
 	full := strings.TrimRight(u.DistributorBaseURL, "/") + "/v1/artifacts/" +
-		url.PathEscape(art.OS) + "/" + url.PathEscape(art.Arch) + "/" + url.PathEscape(art.Key)
+		url.PathEscape(art.OS) + "/" + url.PathEscape(art.Arch) + "/" + url.PathEscape(release)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, full, nil)
 	if err != nil {
 		return nil, 0, upgradeErrf("artifact_fetch_failed", "build request: %v", err)
@@ -369,11 +368,13 @@ func (u *UpgradeRunner) downloadTo(
 		return nil, 0, upgradeErrf("artifact_fetch_failed", "%v", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
-	// Distributor returns a 302 redirect to a presigned S3 URL — Go's
-	// default client follows it automatically, so by the time we see
-	// the response it should be 200 from the upstream object store.
 	if resp.StatusCode/100 != 2 {
-		return nil, 0, upgradeErrf("artifact_fetch_failed", "status %d", resp.StatusCode)
+		return nil, 0, upgradeErrf("artifact_fetch_failed", "GET %s: status %d", req.URL.Path, resp.StatusCode)
+	}
+	// A page is a server or a proxy that does not know the path.
+	if strings.HasPrefix(resp.Header.Get("Content-Type"), "text/html") {
+		return nil, 0, upgradeErrf("artifact_not_a_binary",
+			"GET %s: the answer is a web page, not the agent; look at the server or the proxy in front of it", req.URL.Path)
 	}
 
 	out, err := os.OpenFile(tmpPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
@@ -383,9 +384,10 @@ func (u *UpgradeRunner) downloadTo(
 	defer func() { _ = out.Close() }()
 
 	hasher := sha256.New()
-	tee := io.TeeReader(resp.Body, hasher)
 	pr := &progressReader{
-		src:        tee,
+		// One byte more than the manifest says is enough to see that
+		// the size is wrong.
+		src:        io.TeeReader(io.LimitReader(resp.Body, art.Size+1), hasher),
 		stream:     progressStream,
 		total:      uint64(art.Size),
 		emitEvery:  256 * 1024, // 256 KiB or 1s, whichever first
@@ -396,11 +398,21 @@ func (u *UpgradeRunner) downloadTo(
 	if err != nil {
 		return nil, 0, upgradeErrf("download_failed", "copy: %v", err)
 	}
+	if n != art.Size {
+		return nil, 0, upgradeErrf("size_mismatch",
+			"GET %s: %s, but the manifest says %d bytes", req.URL.Path, gotBytes(n, art.Size), art.Size)
+	}
 	if err := out.Sync(); err != nil {
 		return nil, 0, upgradeErrf("install_failed", "fsync tmp: %v", err)
 	}
-	_ = expectedSHA // hash compare happens at PHASE_VERIFY_SHA256 in the caller
 	return hasher.Sum(nil), uint64(n), nil
+}
+
+func gotBytes(n, want int64) string {
+	if n > want {
+		return "more bytes came"
+	}
+	return fmt.Sprintf("%d bytes came", n)
 }
 
 // progressReader is an io.Reader that emits UpgradeProgress frames

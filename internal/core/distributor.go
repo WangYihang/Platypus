@@ -56,9 +56,8 @@ type DistributorSettings interface {
 	DistributorPresignedTTL() time.Duration
 }
 
-// Distributor is the HTTP facade in front of the release artifact store.
-// It never serves binary bytes itself — it returns the signed manifest
-// and 302-redirects to short-lived presigned URLs for artifact downloads.
+// Distributor is the HTTP facade in front of the release artifact store:
+// the signed manifest, its signature and the agent binaries it names.
 type Distributor struct {
 	Settings DistributorSettings `json:"-"`
 	Store    artifact.Store      `json:"-"`
@@ -86,7 +85,9 @@ func RegisterDistributorRoutes(engine *gin.Engine, cfg DistributorArgs) *Distrib
 
 	engine.GET("/v1/manifest/:channel", d.handleManifest)
 	engine.GET("/v1/manifest/:channel/signature", d.handleManifestSignature)
-	engine.GET("/v1/artifacts/:os/:arch/:version", d.handleArtifact)
+	// A catch-all, because the key of a manifest entry has slashes and
+	// agents up to v2.0.0-rc.1 ask by it.
+	engine.GET("/v1/artifacts/:os/:arch/*ref", d.handleArtifact)
 
 	// GET /api/v1/install/<dl-token> returns a runnable shell script
 	// with the minted PAT hard-coded into the agent command line.
@@ -166,19 +167,14 @@ type versionNotServedJSON struct {
 	Channel        string `json:"channel"`
 }
 
-// handleArtifact resolves (os, arch, version) through the default
-// channel's manifest and redirects to a presigned download URL. The
-// Distributor never streams artifact bytes itself. `version` may be
-// the literal "latest", in which case it resolves to whatever the
-// current channel manifest pins.
+// handleArtifact serves the agent that the default channel's manifest
+// names for (os, arch). ref says which one the caller expects: that
+// manifest's version, "latest", or the key of its entry. It is only
+// compared, never used to open anything, so no other object of the store
+// can be asked for.
 func (d *Distributor) handleArtifact(c *gin.Context) {
-	osName := c.Param("os")
-	archName := c.Param("arch")
-	version := c.Param("version")
-	if osName == "" || archName == "" || version == "" {
-		apierror.Write(c, apierror.CodeInvalidArgument, "os, arch, version are required")
-		return
-	}
+	osName, archName := c.Param("os"), c.Param("arch")
+	ref := strings.TrimPrefix(c.Param("ref"), "/")
 
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
 	defer cancel()
@@ -190,25 +186,27 @@ func (d *Distributor) handleArtifact(c *gin.Context) {
 		storeError(c, err, apierror.CodeInternal, "manifest unavailable")
 		return
 	}
-	if version != latestVersionSentinel && m.Version != version {
-		apierror.WriteBody(c, versionNotServedJSON{
-			Body:      apierror.New(apierror.CodeNotFound, "version not served by current channel"),
-			Requested: version, ChannelVersion: m.Version, Channel: channel,
-		})
-		return
-	}
 	art := m.findArtifact(osName, archName)
 	if art == nil {
 		apierror.Write(c, apierror.CodeNotFound, fmt.Sprintf("no artifact for %s/%s", osName, archName))
 		return
 	}
-	reader, size, contentType, err := d.Store.GetObjectReader(ctx, art.Key)
+	if ref != latestVersionSentinel && ref != m.Version && ref != art.Key {
+		apierror.WriteBody(c, versionNotServedJSON{
+			Body:      apierror.New(apierror.CodeNotFound, "version not served by current channel"),
+			Requested: ref, ChannelVersion: m.Version, Channel: channel,
+		})
+		return
+	}
+	// Not under the timeout above: a slow host takes minutes for the
+	// binary, and a store in S3 stops reading when its context ends.
+	reader, size, contentType, err := d.Store.GetObjectReader(c.Request.Context(), art.Key)
 	if err != nil {
 		log.Error("distributor: open artifact %s: %s", art.Key, err)
 		storeError(c, err, apierror.CodeInternal, "artifact unavailable")
 		return
 	}
-	defer reader.Close()
+	defer func() { _ = reader.Close() }()
 	if contentType == "" {
 		contentType = "application/octet-stream"
 	}

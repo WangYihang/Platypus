@@ -18,7 +18,7 @@ func TestDistributorUnavailableStore(t *testing.T) {
 	engine := gin.New()
 	d := &Distributor{Store: artifact.Unavailable{Reason: "dev build has no release"}}
 	engine.GET("/v1/manifest/:channel", d.handleManifest)
-	engine.GET("/v1/artifacts/:os/:arch/:version", d.handleArtifact)
+	engine.GET("/v1/artifacts/:os/:arch/*ref", d.handleArtifact)
 	for _, path := range []string{"/v1/manifest/stable", "/v1/artifacts/linux/amd64/latest"} {
 		rec := httptest.NewRecorder()
 		engine.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))

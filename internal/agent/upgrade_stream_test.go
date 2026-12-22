@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -335,6 +336,35 @@ func TestUpgradeRunner_BadSignatureRefuses(t *testing.T) {
 	}
 	if last.ErrorCode != "signature_mismatch" {
 		t.Fatalf("error_code = %q; want signature_mismatch", last.ErrorCode)
+	}
+}
+
+// What is not the agent at all is named before the hash is compared.
+func TestUpgradeRunner_NamesAWrongDownload(t *testing.T) {
+	for _, tc := range []struct {
+		name, body, code string
+	}{
+		{"a page", "<!DOCTYPE html><html></html>", "artifact_not_a_binary"},
+		{"cut", "#!/bin/sh", "size_mismatch"},
+		{"too long", strings.Repeat("x", 1000), "size_mismatch"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fd, pub, _ := buildFakeRelease(t, "1.6.0")
+			fd.binary = []byte(tc.body)
+			progress, bin, exitCode, err := runUpgradeAs(t, fd, pub, &v2pb.AgentUpgradeRequest{}, "1.5.0")
+			if err == nil || exitCode != nil {
+				t.Fatalf("err = %v, exit = %v; want a refused upgrade", err, exitCode)
+			}
+			if got := progress[len(progress)-1].ErrorCode; got != tc.code {
+				t.Errorf("error_code = %q; want %q", got, tc.code)
+			}
+			if raw, _ := os.ReadFile(bin); string(raw) != "OLD" {
+				t.Errorf("the binary was replaced by %q", raw)
+			}
+			if _, err := os.Stat(bin + ".new"); err == nil {
+				t.Error("the download was left behind")
+			}
+		})
 	}
 }
 

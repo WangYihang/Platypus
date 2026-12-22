@@ -89,23 +89,25 @@ RUN set -eu; \
         -o "/out/agents/$os/$arch/platypus-agent$ext" ./cmd/platypus-agent; \
     done
 
-# Stage every embedded agent binary as a minimal local release tree.
-# This keeps a fresh server image self-contained: the distributor
+# Stage every embedded agent binary as a minimal local release tree,
+# outside /app/data: Docker copies what an image has at a mount target
+# into a new volume once, and the agents of the first image would then
+# hide those of every later one. This keeps a fresh server image self-contained: the distributor
 # serves /v1/artifacts/<os>/<arch>/latest without needing a GitHub
 # release download or an operator-populated data volume, and each
 # server image can bootstrap agents of every embedded architecture.
 RUN set -eu; \
     relver="${VERSION:-0.0.0-dev}"; \
     released_at="${DATE:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"; \
-    rm -rf /out/data; \
-    mkdir -p /out/data/releases/manifest; \
+    rm -rf /out/share; \
+    mkdir -p /out/share/platypus/releases/manifest; \
     artifacts=""; \
     for target in $AGENT_TARGETS; do \
       os="${target%%/*}"; arch="${target##*/}"; \
       ext=""; if [ "$os" = "windows" ]; then ext=".exe"; fi; \
       src="/out/agents/$os/$arch/platypus-agent$ext"; \
       if [ ! -f "$src" ]; then echo "missing agent artifact: $src" >&2; exit 1; fi; \
-      artdir="/out/data/releases/artifacts/${relver}/${os}/${arch}"; \
+      artdir="/out/share/platypus/releases/artifacts/${relver}/${os}/${arch}"; \
       mkdir -p "$artdir"; \
       cp "$src" "$artdir/platypus-agent$ext"; \
       chmod 0755 "$artdir/platypus-agent$ext"; \
@@ -119,7 +121,7 @@ RUN set -eu; \
     done; \
     printf '{"version":"%s","channel":"stable","released_at":"%s","artifacts":[%s]}' \
       "$relver" "$released_at" "$artifacts" \
-      > /out/data/releases/manifest/stable.json
+      > /out/share/platypus/releases/manifest/stable.json
 
 # Sign the embedded release manifest with the release key supplied as
 # a BuildKit secret (scripts/release.sh passes it; it is never copied
@@ -134,9 +136,9 @@ RUN --mount=type=secret,id=release_signing_key \
       [ -n "$RELEASE_PUBKEY_B64" ] || { echo "RELEASE_SIGNED=1 but RELEASE_PUBKEY_B64 is empty" >&2; exit 1; }; \
       go run ./scripts/release_tool sign-manifest \
         -secret /run/secrets/release_signing_key \
-        -manifest /out/data/releases/manifest/stable.json; \
+        -manifest /out/share/platypus/releases/manifest/stable.json; \
     else \
-      rm -rf /out/data/releases; \
+      rm -rf /out/share/platypus/releases; \
     fi
 
 # Empty dir baked into the server image so a fresh `platypus_data`
@@ -158,6 +160,9 @@ COPY --from=builder /out/platypus-server /usr/local/bin/platypus-server
 COPY --from=builder /out/xdb/ip2region_v4.xdb /usr/local/bin/data/ip2region_v4.xdb
 COPY --from=builder /out/xdb/ip2region_v6.xdb /usr/local/bin/data/ip2region_v6.xdb
 COPY --from=builder --chown=nonroot:nonroot /out/data /app/data
+# The agents of this version: <exec dir>/../share/platypus/releases
+# (cmd/platypus-server/agent_releases.go). Empty without the release key.
+COPY --from=builder /out/share/ /usr/local/share/
 # JSON logs (including lines forwarded by agents) go to stdout only,
 # for the container runtime's log collector; no log file in the image.
 ENV PLATYPUS_LOG_FILE=

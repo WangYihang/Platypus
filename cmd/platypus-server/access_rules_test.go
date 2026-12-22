@@ -36,7 +36,7 @@ nothing
 	GET /livez
 	GET /readyz
 	GET /swagger/*any
-	GET /v1/artifacts/:os/:arch/:version
+	GET /v1/artifacts/:os/:arch/*ref
 	GET /v1/manifest/:channel
 	GET /v1/manifest/:channel/signature
 agent certificate

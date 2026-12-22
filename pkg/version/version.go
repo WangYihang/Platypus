@@ -19,6 +19,8 @@ import (
 	"os"
 	"runtime/debug"
 	"strings"
+
+	"golang.org/x/mod/semver"
 )
 
 // DevVersion is the version reported by builds that were not given
@@ -101,6 +103,30 @@ func devVersion(rev string, dirty bool) string {
 // which there is no GitHub Release to fetch artifacts from.
 func IsDev(v string) bool {
 	return v == "" || strings.HasPrefix(v, DevVersion)
+}
+
+// Canonical returns v as the "vMAJOR.MINOR.PATCH[-pre][+build]" that
+// package semver understands; the "v" may be missing (0.0.0-dev, as local
+// agent releases are named). It is "" when v is not a version.
+func Canonical(v string) string {
+	v = strings.TrimSpace(v)
+	if v != "" && !strings.HasPrefix(v, "v") {
+		v = "v" + v
+	}
+	if !semver.IsValid(v) {
+		return ""
+	}
+	return v
+}
+
+// OlderRelease reports whether v is a release from before current. Dev
+// builds and what is not a version have no place in that order: false.
+func OlderRelease(v, current string) bool {
+	v, current = Canonical(v), Canonical(current)
+	if v == "" || current == "" || strings.Contains(semver.Prerelease(v), "dev") {
+		return false
+	}
+	return semver.Compare(v, current) < 0
 }
 
 // IsPrerelease reports whether v carries a pre-release suffix

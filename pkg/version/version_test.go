@@ -50,3 +50,27 @@ func TestIsDevAndPrerelease(t *testing.T) {
 		t.Error("IsPrerelease misclassifies")
 	}
 }
+
+func TestOlderRelease(t *testing.T) {
+	for _, tc := range []struct {
+		v, current string
+		want       bool
+	}{
+		{"v2.0.0-rc.1", "v2.0.0-rc.2", true},
+		{"v2.0.0-rc.9", "v2.0.0-rc.10", true},
+		{"v2.0.0-rc.2", "v2.0.0", true},
+		{"1.9.0", "v2.0.0", true},
+		{"v2.0.0", "v2.0.0", false},
+		{"v2.0.0+build", "v2.0.0", false},
+		{"v2.0.1", "v2.0.0", false},
+		{"0.0.0-dev", "v2.0.0", false},
+		{"v2.0.0", "v0.0.0-dev+abc", false},
+		{"", "v2.0.0", false},
+		{"nightly", "v2.0.0", false},
+		{"v2.0.0", "", false},
+	} {
+		if got := OlderRelease(tc.v, tc.current); got != tc.want {
+			t.Errorf("OlderRelease(%q, %q) = %v; want %v", tc.v, tc.current, got, tc.want)
+		}
+	}
+}
