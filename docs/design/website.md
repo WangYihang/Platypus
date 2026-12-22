@@ -82,10 +82,10 @@ The index keeps the server's format (`internal/core/plugin/catalog.go`) with two
 
 A real server was pointed at the draft's index and installed the Echo example through its web UI.
 
-**The signature covers the manifest** since #568 ([signed-manifest.md](signed-manifest.md)), so the permissions shown for a plugin in the registry are the ones its publisher signed; the registry takes no others. Built-in plugins show it once they are signed again. Before outside plugins are listed:
+**The signature covers the manifest** since #568 ([signed-manifest.md](signed-manifest.md)), so the permissions shown for a plugin in the registry are the ones its publisher signed; the registry takes no others. Before outside plugins are listed:
 
 1. Done: the site keeps its own copy of every reviewed package, instead of linking to the author's files.
-2. The server refuses plugins whose signature does not cover the manifest (step B of the design). Then it needs no `manifest_sha256_hex`.
+2. *(done, #568)* The server refuses plugins whose signature does not cover the manifest, so it needs no `manifest_sha256_hex`.
 3. The index is signed with a key of its own, and the server verifies it. The index carries publishers' keys, so whoever can change it can make a server trust a new publisher.
 
 **Submitting a plugin** is a pull request that adds a file to `website/registry`; [PUBLISHING.md](../plugins/PUBLISHING.md) is the guide for authors and reviewers. The registry is empty, and submissions stay closed until points 2 and 3 are done.

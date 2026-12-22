@@ -129,19 +129,12 @@ func loadSystemPluginCatalog(systemBundle fs.FS) (*systemPluginCatalog, error) {
 	// enumerateSystemPlugins sorts by (id asc, version asc); the last
 	// row for any id is the highest staged version.
 	latestByID := make(map[string]systemPluginInfo, len(catalog))
-	notSigned := 0
 	for _, p := range catalog {
-		err := verifySystemPlugin(systemBundle, pubkeyBytes, p)
-		if errors.Is(err, agentplugin.ErrManifestNotSigned) {
-			notSigned++
-		} else if err != nil {
+		if err := verifySystemPlugin(systemBundle, pubkeyBytes, p); err != nil {
 			log.Error("system plugins: %s@%s is left out: %v", p.ID, p.Version, err)
 			continue
 		}
 		latestByID[p.ID] = p
-	}
-	if notSigned > 0 {
-		log.Warn("system plugins: the signatures of %d of %d do not cover plugin.yaml; the next release refuses them", notSigned, len(catalog))
 	}
 	return &systemPluginCatalog{latestByID: latestByID, pubkey: pubkeyBytes}, nil
 }

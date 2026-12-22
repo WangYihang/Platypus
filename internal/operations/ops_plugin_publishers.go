@@ -143,7 +143,7 @@ func verifyBuild(b *PluginBuild, pk minisign.PublicKey) error {
 	m, err := verifyPackage(pk, b.Manifest, b.Wasm, b.Signature)
 	switch {
 	case errors.Is(err, plugin.ErrManifestNotSigned):
-		log.Warn("plugin install: the signature of %s@%s does not cover plugin.yaml; the next release refuses it", b.PluginID, b.Version)
+		return Errorf(apierror.CodeManifestNotSigned, "%s@%s: the signature does not cover plugin.yaml; the publisher has to sign it again", b.PluginID, b.Version)
 	case err != nil:
 		return Errorf(apierror.CodeInvalidArgument, "%s@%s: %v", b.PluginID, b.Version, err)
 	}
