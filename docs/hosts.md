@@ -197,6 +197,14 @@ swap, load (not on Windows), how full each file system is, and network
 traffic. The server keeps the average and the maximum of each minute for 7
 days, and then those of each hour for ever.
 
+The host page shows it under *Usage*, for the last hour, 24 hours, 7 days or
+30 days: the line is the average, the shade reaches up to the maximum, and
+where nothing was recorded the line is broken. The four fullest file systems
+are drawn, the others named with their last value. The host list has the
+columns *CPU used*, *Memory used* and *Fullest disk* (under *Columns*, hidden at
+first) with the last minute recorded, up to two minutes late; they are empty
+while a host is offline.
+
 `GET /api/v1/projects/{pid}/hosts/{hid}/metrics` (`hosts:read`; `since` and
 `until` in Unix seconds, an hour by default) and the
 [MCP](mcp.md) tool `host_metrics` return it, oldest first, as at most `max`
@@ -239,7 +247,8 @@ The server writes every 10 seconds: with 5,000 hosts 830 rows, in about 20 ms
 on SQLite and 27 ms on PostgreSQL, while 99 % of the other writes of the server
 take under 1.3 ms (0.5 ms on SQLite, 0.2 ms without the recording). Putting an hour of 5,000 hosts
 together takes 2 and 4 seconds, in the background. An agent uses about 1 ms of
-processor time a minute and sends about 110 bytes, before encryption.
+processor time a minute and sends about 110 bytes, before encryption; all
+its traffic, heartbeats and encryption included, was 3.3 KB a minute.
 
 An agent that does not know this keeps working and has no history until it is
 [upgraded](#upgrade-agents).

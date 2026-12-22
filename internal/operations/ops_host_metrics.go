@@ -106,10 +106,54 @@ func (s *Service) metricsInterval(ctx context.Context, host *storage.Host) (time
 	if err != nil {
 		return 0, &Error{Kind: KindInternal, Msg: "load inventory policy", Err: err}
 	}
+	return hostmetrics.Interval(policy, s.metricsEvery()), nil
+}
+
+// metricsEvery is the interval the settings ask for.
+func (s *Service) metricsEvery() time.Duration {
 	if s.settings == nil {
-		return hostmetrics.Interval(policy, storage.UsageMinutes.Step), nil
+		return storage.UsageMinutes.Step
 	}
-	return hostmetrics.Interval(policy, s.settings.MetricsInterval()), nil
+	return s.settings.MetricsInterval()
+}
+
+// HostUsageNow is what a host used in the last minute recorded.
+type HostUsageNow struct {
+	At     int64    `json:"at" jsonschema:"Unix time of that minute."`
+	CPU    *float64 `json:"cpu,omitempty" jsonschema:"Percent of all processors together."`
+	Memory *float64 `json:"memory,omitempty" jsonschema:"Percent used."`
+	Disk   *float64 `json:"disk,omitempty" jsonschema:"Percent used of the fullest file system."`
+	Mount  string   `json:"disk_mount,omitempty" jsonschema:"Mount point of the fullest file system. Untrusted text from the host."`
+}
+
+// currentUsage is the last usage of hosts, by host id. A host whose last
+// record is older than two intervals has none.
+func (s *Service) currentUsage(ctx context.Context, hostIDs []string, now time.Time) (map[string]*HostUsageNow, error) {
+	last, err := s.db.HostUsage().Latest(ctx, hostIDs, now.Add(-2*s.metricsEvery()-2*time.Minute))
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "load host usage", Err: err}
+	}
+	out := make(map[string]*HostUsageNow, len(last))
+	for id, u := range last {
+		out[id] = usageNow(u)
+	}
+	return out, nil
+}
+
+func usageNow(u storage.HostUsage) *HostUsageNow {
+	out := &HostUsageNow{At: u.At.Unix()}
+	if v := u.Values[storage.UsageCPU]; v != nil {
+		out.CPU = &v.Avg
+	}
+	if v := u.Values[storage.UsageMemory]; v != nil {
+		out.Memory = &v.Avg
+	}
+	for mount, used := range u.Disks {
+		if out.Disk == nil || used > *out.Disk || used == *out.Disk && mount < out.Mount {
+			out.Disk, out.Mount = &used, mount
+		}
+	}
+	return out
 }
 
 // hasMinutes reports whether the minutes since then are still kept.
@@ -139,7 +183,7 @@ func metricsStep(window, shortest time.Duration, points int) time.Duration {
 		}
 	}
 	const day = 24 * time.Hour
-	return day * time.Duration(window/day/time.Duration(max(points-1, 1))+1)
+	return day * (window/day/time.Duration(max(points-1, 1)) + 1)
 }
 
 func metricsPoint(u storage.HostUsage) HostMetricsPoint {

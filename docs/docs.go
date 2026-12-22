@@ -10912,6 +10912,26 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.HostUsageNow": {
+            "type": "object",
+            "properties": {
+                "at": {
+                    "type": "integer"
+                },
+                "cpu": {
+                    "type": "number"
+                },
+                "disk": {
+                    "type": "number"
+                },
+                "disk_mount": {
+                    "type": "string"
+                },
+                "memory": {
+                    "type": "number"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.HostsByTagResult": {
             "type": "object",
             "properties": {
@@ -14597,6 +14617,14 @@ const docTemplate = `{
                 },
                 "timezone": {
                     "type": "string"
+                },
+                "usage": {
+                    "description": "Usage is what the host used in the last minute recorded (#553), as\nold as LatencyMS in the list. Absent while the host is offline or\nits usage is not recorded.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostUsageNow"
+                        }
+                    ]
                 }
             }
         },

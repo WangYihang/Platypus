@@ -76,6 +76,10 @@ func TestHostUsage_InsertListSpansDelete(t *testing.T) {
 		t.Fatalf("spans = %+v", got)
 	}
 
+	if got, err := repo.Latest(ctx, []string{a.ID, b.ID, "none"}, start.Add(time.Minute)); err != nil || !reflect.DeepEqual(got, map[string]storage.HostUsage{a.ID: gap}) {
+		t.Fatalf("latest = %+v, %v", got, err)
+	}
+
 	if n, err := repo.DeleteBefore(ctx, storage.UsageMinutes, []string{a.ID}, gap.At); err != nil || n != 1 {
 		t.Fatalf("deleted %d, %v", n, err)
 	}

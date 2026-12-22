@@ -126,8 +126,8 @@ func (u *UsageRow) row() ([]any, error) {
 // List returns the rows of a host from since until before until, oldest
 // first.
 func (r *HostUsageRepo) List(ctx context.Context, t UsageTable, hostID string, since, until time.Time) ([]HostUsage, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT at_unix, `+usageValueColumns+` FROM `+t.name+`
-		 WHERE host_id = ? AND at_unix >= ? AND at_unix < ? ORDER BY at_unix`, hostID, since.Unix(), until.Unix()) //nolint:gosec // G202: constant names
+	q := `SELECT at_unix, ` + usageValueColumns + ` FROM ` + t.name + ` WHERE host_id = ? AND at_unix >= ? AND at_unix < ? ORDER BY at_unix` //nolint:gosec // G202: constant names
+	rows, err := r.db.QueryContext(ctx, q, hostID, since.Unix(), until.Unix())
 	if err != nil {
 		return nil, fmt.Errorf("%s: list: %w", t.name, err)
 	}
@@ -143,13 +143,15 @@ func (r *HostUsageRepo) List(ctx context.Context, t UsageTable, hostID string, s
 	return out, rows.Err()
 }
 
-func scanUsage(row rowScanner) (u HostUsage, err error) {
+// scanUsage reads a row: what goes into first, then at_unix and
+// usageValueColumns.
+func scanUsage(row rowScanner, first ...any) (u HostUsage, err error) {
 	var (
 		at     int64
 		values [2 * usageKinds]sql.NullInt64
 		disks  sql.NullString
 	)
-	dest := []any{&at}
+	dest := append(first, &at)
 	for i := range values {
 		dest = append(dest, &values[i])
 	}
@@ -171,6 +173,42 @@ func scanUsage(row rowScanner) (u HostUsage, err error) {
 		}
 	}
 	return u, nil
+}
+
+// Latest returns the newest minute of each of hostIDs that has one since
+// then, by host id.
+func (r *HostUsageRepo) Latest(ctx context.Context, hostIDs []string, since time.Time) (map[string]HostUsage, error) {
+	out := map[string]HostUsage{}
+	for chunk := range slices.Chunk(hostIDs, 1000) {
+		args := make([]any, 0, len(chunk)+1)
+		for _, id := range chunk {
+			args = append(args, id)
+		}
+		q := `SELECT m.host_id, m.at_unix, ` + usageValueColumns + ` FROM hosts h JOIN host_metrics_minutes m
+			ON m.host_id = h.id AND m.at_unix = (SELECT MAX(at_unix) FROM host_metrics_minutes WHERE host_id = h.id)
+			WHERE h.id IN (` + placeholders(len(chunk)) + `) AND m.at_unix >= ?` //nolint:gosec // G202: constant names
+		if err := r.addLatest(ctx, out, q, append(args, since.Unix())); err != nil {
+			return nil, fmt.Errorf("host usage: latest: %w", err)
+		}
+	}
+	return out, nil
+}
+
+func (r *HostUsageRepo) addLatest(ctx context.Context, out map[string]HostUsage, query string, args []any) error {
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var id string
+		u, err := scanUsage(rows, &id)
+		if err != nil {
+			return err
+		}
+		out[id] = u
+	}
+	return rows.Err()
 }
 
 // CondenseUsage joins rows, oldest first, into one per step: the mean of

@@ -48,6 +48,8 @@ type HostView struct {
 	LatencyMS   *int64    `json:"latency_ms,omitempty" jsonschema:"Round trip between the server and the agent, in milliseconds; absent while offline or not measured yet."`
 	LastSeenAt  time.Time `json:"last_seen_at"`
 	FirstSeenAt time.Time `json:"first_seen_at"`
+	// Usage is nil while the host is offline or its usage is not recorded.
+	Usage *HostUsageNow `json:"usage,omitempty" jsonschema:"What the host used in the last minute that was recorded; absent while offline or not recorded. host_metrics has the history."`
 	// Tags are the host's tags, ordered by key (list_hosts only).
 	Tags []HostTagView `json:"tags,omitempty" jsonschema:"Operator-set labels (key or key=value), ordered by key."`
 
@@ -301,12 +303,19 @@ func (s *Service) hostViews(ctx context.Context, hosts []*storage.Host, withSecu
 	if err != nil {
 		return nil, &Error{Kind: KindInternal, Msg: "list host tags", Err: err}
 	}
+	usage, err := s.currentUsage(ctx, ids, now)
+	if err != nil {
+		return nil, err
+	}
 	summaries := s.securitySummaries(ctx, ids, withSecurity)
 	views := make([]HostView, 0, len(hosts))
 	for _, h := range hosts {
 		v := hostView(h, now)
 		if t := tags[h.ID]; len(t) > 0 {
 			v.Tags = tagViews(t)
+		}
+		if v.Online {
+			v.Usage = usage[h.ID]
 		}
 		if sum, ok := summaries[h.ID]; ok {
 			v.Security = &sum

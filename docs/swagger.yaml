@@ -2117,6 +2117,19 @@ definitions:
       value:
         type: string
     type: object
+  github_com_WangYihang_Platypus_internal_operations.HostUsageNow:
+    properties:
+      at:
+        type: integer
+      cpu:
+        type: number
+      disk:
+        type: number
+      disk_mount:
+        type: string
+      memory:
+        type: number
+    type: object
   github_com_WangYihang_Platypus_internal_operations.HostsByTagResult:
     properties:
       host_ids:
@@ -4808,6 +4821,13 @@ definitions:
         type: array
       timezone:
         type: string
+      usage:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostUsageNow'
+        description: |-
+          Usage is what the host used in the last minute recorded (#553), as
+          old as LatencyMS in the list. Absent while the host is offline or
+          its usage is not recorded.
     type: object
   internal_api.incompatibleJSON:
     properties:

@@ -30,6 +30,33 @@ func TestMetricsStep(t *testing.T) {
 	}
 }
 
+func TestHosts_CurrentUsage(t *testing.T) {
+	f := newFixture(t)
+	put := func(host *storage.Host, ago time.Duration) {
+		t.Helper()
+		u := storage.HostUsage{At: time.Now().Add(-ago), Disks: map[string]float64{"/": 50, "/data": 91, "/a": 91}}
+		u.Values[storage.UsageCPU] = &storage.UsageValue{Avg: 0, Max: 40}
+		if err := f.db.HostUsage().Insert(t.Context(), storage.UsageMinutes, []storage.UsageRow{{HostID: host.ID, HostUsage: u}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put(f.hostA, time.Minute)
+	put(f.dbA, time.Hour) // recording stopped
+	res, err := f.svc.ListHosts.Do(t.Context(), f.callers["viewer"], &ListHostsRequest{Project: "A"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, h := range res.Hosts {
+		u := h.Usage
+		if h.ID == f.dbA.ID && u != nil {
+			t.Errorf("old usage shown: %+v", u)
+		}
+		if h.ID == f.hostA.ID && (u == nil || u.CPU == nil || *u.CPU != 0 || u.Memory != nil || *u.Disk != 91 || u.Mount != "/a") {
+			t.Errorf("usage = %+v", u)
+		}
+	}
+}
+
 func TestHostMetrics(t *testing.T) {
 	f := newFixture(t)
 	now := time.Date(2026, 5, 10, 12, 0, 30, 0, time.UTC)

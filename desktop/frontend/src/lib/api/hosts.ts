@@ -20,6 +20,9 @@ export interface Host {
     // Round trip between the server and the agent. Absent while the host
     // is offline or not measured yet; in the list up to two minutes old.
     latency_ms?: number;
+    // What the host used in the last minute recorded, in percent. Absent
+    // while the host is offline or its usage is not recorded.
+    usage?: { at: number; cpu?: number; memory?: number; disk?: number; disk_mount?: string };
 
     // Rich agent-reported system info. All fields optional — older
     // agents or minimal hosts may leave most of them unset.
@@ -1138,4 +1141,42 @@ export async function listProjectFindings(
     const url = `/api/v1/projects/${pid}/security-findings${qs ? "?" + qs : ""}`;
     const { findings, ...page } = await authJSON<Omit<ProjectFindingsPage, "items"> & { findings: SecurityFinding[] }>(url);
     return { items: findings, ...page };
+}
+
+// --- Usage over time (#553) ---------------------------------------
+
+export interface MetricsValue {
+    avg: number;
+    max: number;
+}
+
+/** One step. What the host did not report is absent. */
+export interface HostMetricsPoint {
+    /** Unix time the step begins at. */
+    at: number;
+    cpu?: MetricsValue;
+    memory?: MetricsValue;
+    swap?: MetricsValue;
+    load?: MetricsValue;
+    receive?: MetricsValue;
+    transmit?: MetricsValue;
+    /** Percent used at most, by mount point. */
+    disks?: Record<string, number>;
+}
+
+export interface HostMetrics {
+    since: number;
+    until: number;
+    /** Points further apart have a gap between them. */
+    step_seconds: number;
+    /** The agent can measure usage. */
+    supported: boolean;
+    /** Recording is on for this host. */
+    recording: boolean;
+    points: HostMetricsPoint[];
+}
+
+export async function getHostMetrics(pid: string, hid: string, seconds: number): Promise<HostMetrics> {
+    const until = Math.floor(Date.now() / 1000);
+    return authJSON<HostMetrics>(`/api/v1/projects/${pid}/hosts/${hid}/metrics?since=${until - seconds}&until=${until}`);
 }

@@ -98,6 +98,10 @@ type hostResponse struct {
 	// while the host is offline or not measured yet. In the list it is at
 	// most about two minutes old.
 	LatencyMS *int64 `json:"latency_ms,omitempty"`
+	// Usage is what the host used in the last minute recorded (#553), as
+	// old as LatencyMS in the list. Absent while the host is offline or
+	// its usage is not recorded.
+	Usage *operations.HostUsageNow `json:"usage,omitempty"`
 
 	ApprovalStatus    string     `json:"approval_status"`
 	ApprovalDecidedAt *time.Time `json:"approval_decided_at,omitempty"`
@@ -336,7 +340,7 @@ func (h *HostsHandler) List(c *gin.Context) {
 // hostViewResponse is a host with its tags and its latest scan summary.
 func hostViewResponse(v operations.HostView) hostResponse {
 	row := toHostResponse(v.Row)
-	row.Online, row.LatencyMS = v.Online, v.LatencyMS
+	row.Online, row.LatencyMS, row.Usage = v.Online, v.LatencyMS, v.Usage
 	row.Tags = v.Tags
 	if v.Security != nil {
 		counts := v.Security.Counts
