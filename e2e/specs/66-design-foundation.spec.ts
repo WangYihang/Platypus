@@ -95,11 +95,11 @@ test("text is Geist Sans, machine values are Geist Mono, both bundled", async ({
     const family = (text: string) =>
         page.getByText(text, { exact: true }).first().evaluate((el) => getComputedStyle(el).fontFamily.split(",")[0].replaceAll('"', ""));
     // The skeleton has the same headings: wait for the loaded table.
-    const address = page.locator("tbody").getByText(/^\d+\.\d+\.\d+\.\d+$/).first();
-    await expect(address).toBeVisible();
-    expect(await family("Primary IP")).toBe("Geist");
+    const version = page.locator("tbody").getByText(/^v?\d+\.\d+\.\d+/).first();
+    await expect(version).toBeVisible();
+    expect(await family("Public IP")).toBe("Geist");
     expect(await family("Last seen")).toBe("Geist");
-    expect(await address.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/^"Geist Mono"/);
+    expect(await version.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/^"Geist Mono"/);
 
     // The faces loaded, from this app and not from the network.
     const loaded = await page.evaluate(async () => {

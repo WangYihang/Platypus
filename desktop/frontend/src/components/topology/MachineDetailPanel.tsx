@@ -19,6 +19,7 @@ import { TopologyMachine, TopologySession } from "@/lib/api";
 import { fromNowPrecise } from "@/lib/time";
 import { palette } from "@/layout/theme";
 import DataList from "@/components/DataList";
+import OsName from "@/components/OsName";
 import StatusDot from "@/components/StatusDot";
 
 interface Props {
@@ -92,10 +93,8 @@ export default function MachineDetailPanel({
                                 <h3 className="text-sm font-medium mb-4">Host Information</h3>
                                 <DataList
                                     items={[
-                                    { label: "OS", value: machine.os },
-                                    { label: "Platform", value: sys?.platform },
+                                    { label: "OS", value: <OsName host={{ ...sys, os: machine.os }} /> },
                                     { label: "Kernel", value: sys?.kernel_version },
-                                    { label: "Platform Ver", value: sys?.platform_version },
                                     { label: "Last Seen", value: fromNowPrecise(machine.last_seen_at) },
                                     ]}
                                 />

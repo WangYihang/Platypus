@@ -13,13 +13,15 @@ type HostSeen struct {
 	ProjectID  string
 	ID         string
 	LastSeenAt time.Time
+	// HasLatency: the round trip to the agent has been measured.
+	HasLatency bool
 }
 
 // HostListRevision returns the project's host-list revision (0 when no
 // host of the project has been written since migration 000044) and the
 // last-seen time of each of its unarchived, approved hosts, the
 // only ones that can be online. Triggers bump the revision on any host
-// change except a heartbeat-only last_seen_at update, and on any change
+// change except a heartbeat (last_seen_at, latency_ms), and on any change
 // of a host's latest security scan; callers derive presence from the
 // returned times.
 func (r *HostRepo) HostListRevision(ctx context.Context, projectID string) (int64, []HostSeen, error) {
@@ -30,7 +32,7 @@ func (r *HostRepo) HostListRevision(ctx context.Context, projectID string) (int6
 		return 0, nil, err
 	}
 	seen, err := r.hostSeen(ctx,
-		`SELECT project_id, id, last_seen_at FROM hosts WHERE project_id = ? AND archived_at IS NULL AND approval_status = ?`,
+		`SELECT project_id, id, last_seen_at, latency_ms IS NOT NULL FROM hosts WHERE project_id = ? AND archived_at IS NULL AND approval_status = ?`,
 		projectID, string(HostApprovalApproved))
 	return rev, seen, err
 }
@@ -56,12 +58,12 @@ func (r *HostRepo) AllHostListRevisions(ctx context.Context) (map[string]int64, 
 	if err := rows.Err(); err != nil {
 		return nil, nil, err
 	}
-	seen, err := r.hostSeen(ctx, `SELECT project_id, id, last_seen_at FROM hosts WHERE archived_at IS NULL AND approval_status = ?`,
+	seen, err := r.hostSeen(ctx, `SELECT project_id, id, last_seen_at, latency_ms IS NOT NULL FROM hosts WHERE archived_at IS NULL AND approval_status = ?`,
 		string(HostApprovalApproved))
 	return revs, seen, err
 }
 
-// hostSeen runs a query selecting (project_id, id, last_seen_at).
+// hostSeen runs a query selecting (project_id, id, last_seen_at, has latency).
 func (r *HostRepo) hostSeen(ctx context.Context, query string, args ...any) ([]HostSeen, error) {
 	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -71,7 +73,7 @@ func (r *HostRepo) hostSeen(ctx context.Context, query string, args ...any) ([]H
 	var out []HostSeen
 	for rows.Next() {
 		var s HostSeen
-		if err := rows.Scan(&s.ProjectID, &s.ID, &s.LastSeenAt); err != nil {
+		if err := rows.Scan(&s.ProjectID, &s.ID, &s.LastSeenAt, &s.HasLatency); err != nil {
 			return nil, err
 		}
 		out = append(out, s)

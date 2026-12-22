@@ -23,6 +23,7 @@ vi.mock("@/lib/api", async (original) => ({
     listPendingApprovals: vi.fn(),
     approveHost: vi.fn(),
     getAgentUpgradeSummary: vi.fn(),
+    lookupIpInfo: vi.fn(),
 }));
 
 import {
@@ -34,8 +35,11 @@ import {
     listHosts,
     listMatchingHosts,
     listPendingApprovals,
+    lookupIpInfo,
 } from "@/lib/api";
 import { onNotify } from "../../lib/notify";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { writePreference } from "@/lib/preferences";
 import { renderWithQueryClient } from "../../testing/renderWithQueryClient";
 import HostsView from "./HostsView";
 
@@ -72,7 +76,9 @@ function Url() {
 function show(url = "/projects/shop/hosts") {
     renderWithQueryClient(
         <MemoryRouter initialEntries={[url]}>
-            <HostsView />
+            <TooltipProvider>
+                <HostsView />
+            </TooltipProvider>
             <Url />
         </MemoryRouter>,
     );
@@ -101,15 +107,68 @@ describe("<HostsView>", () => {
     it("lists a page of hosts without reading all of them", async () => {
         show();
         const row = (await screen.findByRole("link", { name: "alpha" })).closest("tr")!;
-        for (const text of ["Online", "env=prod", "role=web", "+1", "Ubuntu 24.04 amd64", "192.0.2.1", "2.6.0", "just now"]) {
+        for (const text of ["Online", "env=prod", "role=web", "+1", "Ubuntu 24.04 amd64", "2.6.0", "just now"]) {
             expect(within(row).getByText(text)).toBeInTheDocument();
         }
         expect(screen.getByText("Offline")).toBeInTheDocument();
         expect(screen.getByText("2 hosts")).toBeInTheDocument();
         expect(screen.queryByRole("columnheader", { name: "Machine ID" })).toBeNull();
         expect(screen.queryByRole("columnheader", { name: "Egress IP" })).toBeNull();
+        expect(screen.queryByRole("columnheader", { name: "Primary IP" })).toBeNull();
         expect(lastQuery()).toMatchObject({ status: ["online", "offline", "rejected"], sort: "hostname", desc: false });
         expect(listHosts).not.toHaveBeenCalled();
+    });
+
+    it("shows where a host is on the internet, from what came with the list", async () => {
+        const at = (ip: string, over = {}) => ({ ip, ...over });
+        vi.mocked(listHostPage).mockResolvedValue({
+            items: [
+                host("agent-says", {
+                    public_ipv4: "203.0.113.8",
+                    public_ipv4_info: at("203.0.113.8", { country: "中国", province: "北京市", city: "北京市", isp: "电信" }),
+                    egress_ip: "198.51.100.1",
+                }),
+                host("link-says", { egress_ip: "198.51.100.2", egress_ip_info: at("198.51.100.2") }),
+                host("behind-nat", { egress_ip: "10.0.0.3", egress_ip_info: at("10.0.0.3", { is_private: true }) }),
+            ],
+            total: 3,
+        });
+        show();
+        const cell = async (name: string) => {
+            const row = (await screen.findByRole("link", { name })).closest("tr")!;
+            const column = screen.getAllByRole("columnheader").findIndex((h) => h.textContent === "Public IP");
+            return within(row).getAllByRole("cell")[column];
+        };
+        expect(await cell("agent-says")).toHaveTextContent("203.0.113.8中国 · 北京市 · 电信");
+        expect((await cell("link-says")).textContent).toBe("198.51.100.2");
+        expect((await cell("behind-nat")).textContent).toBe("—");
+        expect(lookupIpInfo).not.toHaveBeenCalled();
+    });
+
+    it("shows the latency of the hosts that are online", async () => {
+        vi.mocked(listHostPage).mockResolvedValue({
+            items: [
+                host("far", { latency_ms: 142 }),
+                host("near", { latency_ms: 0 }),
+                host("new"),
+                host("gone", { online: false, latency_ms: 12 }),
+            ],
+            total: 4,
+        });
+        show();
+        await screen.findByRole("link", { name: "far" });
+        const column = screen.getAllByRole("columnheader").findIndex((h) => h.textContent === "Latency");
+        const shown = screen.getAllByRole("row").slice(1).map((r) => within(r).getAllByRole("cell")[column].textContent);
+        expect(shown).toEqual(["142 ms", "<1 ms", "—", "—"]);
+    });
+
+    it("keeps the columns someone chose before", async () => {
+        writePreference("ui.tables.columns", { hosts: { primary_ip: true, agent: false } });
+        show();
+        await screen.findByRole("link", { name: "alpha" });
+        expect(screen.getByRole("columnheader", { name: "Primary IP" })).toBeInTheDocument();
+        expect(screen.getByRole("columnheader", { name: "Public IP" })).toBeInTheDocument();
+        expect(screen.queryByRole("columnheader", { name: "Agent version" })).toBeNull();
     });
 
     it("asks the server for what the URL says", async () => {

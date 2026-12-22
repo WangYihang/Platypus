@@ -302,7 +302,7 @@ func TestPaging_HostSorts(t *testing.T) {
 					walked = append(walked, pg.Hosts...)
 					for _, h := range pg.Hosts {
 						if h.LastSeenAt.After(after) {
-							if err := db.Hosts().TouchLastSeen(ctx, h.AgentID, time.Now().UTC()); err != nil {
+							if err := db.Hosts().TouchLastSeen(ctx, h.AgentID, time.Now().UTC(), nil); err != nil {
 								t.Fatal(err)
 							}
 						}

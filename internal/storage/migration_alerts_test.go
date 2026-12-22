@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/WangYihang/Platypus/internal/user"
 )
@@ -28,13 +27,12 @@ func TestMigrationAlerts(t *testing.T) {
 	if err := db.Projects().Create(ctx, &Project{ID: "p1", Name: "P", Slug: "p", CreatedBy: admin.ID}); err != nil {
 		t.Fatal(err)
 	}
-	h, err := db.Hosts().Upsert(ctx, &HostIdentity{ProjectID: "p1", MachineID: "m", Fingerprint: "f", Hostname: "web", OS: "linux", SeenAt: time.Now().UTC(), AgentID: "a1"})
-	if err != nil {
-		t.Fatal(err)
-	}
 	for _, q := range []string{
+		// Not Hosts().Upsert, which reads columns of later migrations.
+		`INSERT INTO hosts (id, project_id, machine_id, fingerprint, fingerprint_fallback, hostname, os, first_seen_at, last_seen_at, agent_id) VALUES
+			('h1', 'p1', 'm', 'f', 0, 'web', 'linux', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'a1')`,
 		`INSERT INTO host_inventory_status (host_id, kind, project_id, last_attempt_unix, last_success_unix) VALUES
-			('` + h.ID + `', 'ssh_audit', 'p1', 5, 5), ('` + h.ID + `', 'auth_events', 'p1', 5, 0), ('` + h.ID + `', 'env', 'p1', 5, 5)`,
+			('h1', 'ssh_audit', 'p1', 5, 5), ('h1', 'auth_events', 'p1', 5, 0), ('h1', 'env', 'p1', 5, 5)`,
 		`INSERT INTO roles (slug, name, is_builtin, is_global, is_project, created_at, updated_at) VALUES
 			('ops', 'Ops', 0, 0, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP), ('fewer', 'Fewer', 0, 0, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
 		`INSERT INTO role_permissions (role_slug, perm_slug) SELECT 'ops', perm_slug FROM role_permissions WHERE role_slug = 'operator'`,
@@ -49,7 +47,7 @@ func TestMigrationAlerts(t *testing.T) {
 	}
 
 	due, err := db.Alerts().PendingSources(ctx, nil, 10)
-	if err != nil || len(due) != 1 || due[0].Source != AlertSourceSSHAudit || due[0].HostID != h.ID {
+	if err != nil || len(due) != 1 || due[0].Source != AlertSourceSSHAudit || due[0].HostID != "h1" {
 		t.Fatalf("due after the upgrade: %+v, %v; want the SSH audit alone", due, err)
 	}
 	rows, err := raw.Query(`SELECT role_slug || ' ' || perm_slug FROM role_permissions WHERE perm_slug LIKE 'alerts:%' ORDER BY 1`)

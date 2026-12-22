@@ -193,7 +193,7 @@ func TestHostRepo_TouchLastSeen(t *testing.T) {
 	}
 
 	t1 := t0.Add(45 * time.Second)
-	if err := db.Hosts().TouchLastSeen(ctx, "agent-1", t1); err != nil {
+	if err := db.Hosts().TouchLastSeen(ctx, "agent-1", t1, nil); err != nil {
 		t.Fatalf("TouchLastSeen: %v", err)
 	}
 	got, err := db.Hosts().GetByAgentID(ctx, "agent-1")
@@ -203,8 +203,22 @@ func TestHostRepo_TouchLastSeen(t *testing.T) {
 	if !sameTime(got.LastSeenAt, t1) {
 		t.Fatalf("after touch: LastSeenAt = %v; want %v", got.LastSeenAt, t1)
 	}
+	if got.LatencyMS != nil {
+		t.Fatalf("latency %d before it was measured", *got.LatencyMS)
+	}
 
-	if err := db.Hosts().TouchLastSeen(ctx, "agent-missing", t1); err == nil {
+	// A heartbeat without a measurement keeps the last one.
+	ms := int64(42)
+	for _, latency := range []*int64{&ms, nil} {
+		if err := db.Hosts().TouchLastSeen(ctx, "agent-1", t1, latency); err != nil {
+			t.Fatal(err)
+		}
+		if got, err = db.Hosts().GetByAgentID(ctx, "agent-1"); err != nil || got.LatencyMS == nil || *got.LatencyMS != 42 {
+			t.Fatalf("latency after %v: %v, %v; want 42", latency, got, err)
+		}
+	}
+
+	if err := db.Hosts().TouchLastSeen(ctx, "agent-missing", t1, nil); err == nil {
 		t.Fatalf("TouchLastSeen on missing agent_id should return error")
 	}
 }
