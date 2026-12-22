@@ -15,6 +15,9 @@ export default function ActivityDetail({ item }: { item: ActivityItem }) {
                 items={[
                     { label: "When", value: new Date(item.at).toLocaleString() },
                     ...useCoalescedDetailRows(item),
+                    { label: "Actor", value: item.actor_name },
+                    ...(item.actor_name === item.actor_user ? [] : mono("Actor ID", item.actor_user)),
+                    ...mono("Token", item.actor_token_id),
                     ...mono("Error", item.error),
                     ...mono("Target type", item.target_type),
                     ...mono("Target", item.target_label || item.target_id),

@@ -439,6 +439,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   are refused with 400; recordings that started at the same moment are no
   longer skipped between pages.
 
+- (api) Events say who acted (#530). Rows of `.../activities` and
+  `GET /api/v1/activities` carry `actor_name`: the username of a user and
+  of an API token's owner, the host's name of an agent, the ID when that
+  no longer exists. It is the last column of the CSV export and a new
+  field of the JSONL one. `actor_user` is still the ID, and `actor=` takes
+  a username or an ID. *Events* shows and filters by the name.
+
 - (ui) The project Overview starts with what needs attention. (#530)
   One row each, with a count over the whole project and one action:
   critical and high security findings, hosts awaiting approval, offline

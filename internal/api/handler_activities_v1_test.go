@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/csv"
 	"encoding/json"
 	"net/http"
 	"testing"
@@ -173,5 +174,38 @@ func TestActivities_ListProject_SourceFilter(t *testing.T) {
 				t.Fatalf("items=%d; want %d (rows=%+v)", len(resp.Items), tc.want, resp.Items)
 			}
 		})
+	}
+}
+
+// actor_name is a field of the JSON rows and the last column of the CSV,
+// so what read the older columns by position still does.
+func TestActivities_ActorName(t *testing.T) {
+	r, db, adminID, pid := activitiesTestSetup(t)
+	if err := db.Activities().Record(context.Background(), &storage.Activity{
+		At: time.Now().UTC(), ProjectID: &pid, ActorType: storage.ActorTypeUser, ActorUser: adminID,
+		Category: "test", Action: "file.read", Outcome: storage.OutcomeSuccess,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	token := mintBearerForUserID(t, db, adminID, user.RoleAdmin)
+	base := "/api/v1/projects/" + pid + "/activities"
+
+	w := probeReqWithPath(r, "GET", base+"?actor=admin", token, nil)
+	var resp listActivitiesResponse
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil || len(resp.Items) != 1 {
+		t.Fatalf("list: %v, %d rows", err, len(resp.Items))
+	}
+	if it := resp.Items[0]; it.ActorName != "admin" || it.ActorUser != adminID {
+		t.Errorf("actor = %q (%q)", it.ActorName, it.ActorUser)
+	}
+
+	w = probeReqWithPath(r, "GET", base+"/export?format=csv&actor=admin&action=file.read", token, nil)
+	rows, err := csv.NewReader(w.Body).ReadAll()
+	if err != nil || len(rows) != 2 {
+		t.Fatalf("csv: %v, %v", rows, err)
+	}
+	last := len(rows[0]) - 1
+	if rows[0][last] != "actor_name" || rows[0][last-1] != "last_at" || rows[1][last] != "admin" || rows[1][4] != adminID {
+		t.Errorf("csv = %v", rows)
 	}
 }

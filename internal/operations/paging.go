@@ -61,17 +61,22 @@ func (o SortBy) opts() storage.SortOpts { return storage.SortOpts(o) }
 
 // hostNames names the hosts of rows, whatever has an id of one.
 func hostNames[T any](ctx context.Context, s *Service, rows []T, hostID func(T) string) (map[string]string, error) {
-	seen := map[string]bool{}
-	var ids []string
-	for _, r := range rows {
-		if id := hostID(r); id != "" && !seen[id] {
-			seen[id] = true
-			ids = append(ids, id)
-		}
-	}
-	names, err := s.db.Hosts().Names(ctx, ids)
+	names, err := s.db.Hosts().Names(ctx, distinct(rows, hostID))
 	if err != nil {
 		return nil, &Error{Kind: KindInternal, Msg: "name hosts", Err: err}
 	}
 	return names, nil
+}
+
+// distinct are the ids of rows, each once and without "".
+func distinct[T any](rows []T, id func(T) string) []string {
+	seen := map[string]bool{"": true}
+	var ids []string
+	for _, r := range rows {
+		if v := id(r); !seen[v] {
+			seen[v] = true
+			ids = append(ids, v)
+		}
+	}
+	return ids
 }

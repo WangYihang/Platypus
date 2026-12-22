@@ -25,4 +25,12 @@ test.describe("audit logs", () => {
             fullPage: false,
         });
     });
+
+    test("Events name who acted, and filter by that name", async ({ page }) => {
+        await loginAsAdmin(page);
+        await page.goto("/projects/default/activity/events?scope=all&actor=admin");
+        const rows = page.getByTestId("events-table").locator("tbody > tr").filter({ has: page.getByRole("button", { name: "Details" }) });
+        await expect(rows.first()).toBeVisible();
+        await expect(rows.filter({ hasNot: page.getByRole("cell", { name: "admin", exact: true }) })).toHaveCount(0);
+    });
 });

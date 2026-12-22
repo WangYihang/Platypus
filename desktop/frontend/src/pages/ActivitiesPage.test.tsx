@@ -52,7 +52,8 @@ const ITEM: ActivityItem = {
     at: FIRST,
     project_id: "p1",
     actor_type: "user",
-    actor_user: "alice",
+    actor_user: "0b7c2f52-6c1e-4a53-9f0e-2f6f0f1c9a11",
+    actor_name: "alice",
     category: "file",
     action: "file.list",
     target_type: "agent",
@@ -102,6 +103,26 @@ describe("<ActivitiesPage>", () => {
         fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
         await advance(0);
         expect(searched().at(-1)).toBe("");
+    });
+
+    it("calls the actor by name, and by a short ID once deleted", async () => {
+        const gone = "5c861924-5291-4c79-9293-731251d79272";
+        list.mockResolvedValue({
+            items: [
+                ITEM,
+                { ...ITEM, id: 2, actor_user: gone, actor_name: gone },
+                { ...ITEM, id: 3, actor_type: "system", actor_user: "", actor_name: "system" },
+            ],
+            total: 3,
+        });
+        renderPage();
+        await advance(0);
+        expect(screen.getByText("alice")).toBeInTheDocument();
+        expect(screen.getByTitle(gone)).toHaveTextContent("5c861924…");
+        expect(screen.getByText("system")).toBeInTheDocument();
+
+        fireEvent.click(screen.getAllByRole("button", { name: "Details" })[0]);
+        expect(screen.getByText(ITEM.actor_user)).toBeInTheDocument();
     });
 
     it("shows a capped total as 10,000+", async () => {

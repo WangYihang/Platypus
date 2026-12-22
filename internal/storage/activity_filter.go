@@ -14,7 +14,11 @@ func activityWhere(f ActivityFilter, dialect string) ([]string, []any) {
 	w.in("category", f.Categories)
 	w.in("action", f.Actions)
 	w.in("actor_type", f.ActorTypes)
-	w.eq("actor_user", f.ActorUser)
+	if f.ActorUserID != "" {
+		w.in("actor_user", []string{f.ActorUser, f.ActorUserID})
+	} else {
+		w.eq("actor_user", f.ActorUser)
+	}
 	w.eq("outcome", f.Outcome)
 	w.eq("session_id", f.SessionID)
 	w.eq("target_type", f.TargetType)

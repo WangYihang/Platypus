@@ -47,6 +47,10 @@ type Activity struct {
 	// LastAt is the time of the latest call folded into the row. Equal
 	// to At when the row was never coalesced. At is the first call.
 	LastAt time.Time
+
+	// ActorName is what a reader calls the actor. It is not stored:
+	// internal/operations fills it in for the rows it returns.
+	ActorName string
 }
 
 // actor type constants.
@@ -219,15 +223,17 @@ type ActivityFilter struct {
 	// when introducing a new actor type.
 	ActorTypes []string
 	ActorUser  string
-	Outcome    string
-	SessionID  string
-	TargetType string
-	TargetID   string
-	Search     string // full-text (FTS5) match against action / target_label / meta
-	From       time.Time
-	To         time.Time
-	Limit      int
-	Cursor     string // opaque keyset cursor from a prior page
+	// ActorUserID also matches: the id of the user called ActorUser.
+	ActorUserID string
+	Outcome     string
+	SessionID   string
+	TargetType  string
+	TargetID    string
+	Search      string // full-text (FTS5) match against action / target_label / meta
+	From        time.Time
+	To          time.Time
+	Limit       int
+	Cursor      string // opaque keyset cursor from a prior page
 }
 
 // DefaultActivityListLimit is applied when Filter.Limit <= 0.

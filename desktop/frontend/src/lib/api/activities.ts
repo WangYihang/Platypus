@@ -12,6 +12,9 @@ export interface ActivityItem {
     project_id: string | null;
     actor_type: string;
     actor_user: string;
+    /** What to call the actor: a username, or an agent's host. The same
+     *  as actor_user when that no longer exists. */
+    actor_name: string;
     actor_ip?: string;
     actor_ua?: string;
     actor_token_id?: string;

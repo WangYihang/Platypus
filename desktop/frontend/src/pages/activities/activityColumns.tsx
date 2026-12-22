@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import type { ActivityItem } from "@/lib/api";
 
 import CoalescedBadge from "./CoalescedBadge";
+import ActorName from "./ActorName";
 import { CATEGORY_OPTIONS, OUTCOME_TONE, formatDuration } from "./format";
 
 // The filters of the event table, each a column of it.
@@ -44,8 +45,8 @@ export const activityColumns = (me?: string): ServerColumn<ActivityItem>[] => [
         id: "actor",
         header: "Actor",
         phone: "left",
-        cell: (it) => it.actor_user || <span className="text-text-muted">system</span>,
-        filter: { single: true, text: "User name", options: me ? [{ value: me, label: `${me} (you)` }] : [] },
+        cell: (it) => <ActorName item={it} />,
+        filter: { single: true, text: "User name or ID", options: me ? [{ value: me, label: `${me} (you)` }] : [] },
     },
     {
         id: "category",
