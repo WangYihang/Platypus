@@ -7965,9 +7965,7 @@ paths:
         "403":
           description: missing hosts:read
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/internal_api.deniedJSON'
       security:
       - BearerAuth: []
       summary: List where a project's hosts are

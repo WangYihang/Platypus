@@ -392,7 +392,7 @@ func (h *HostsHandler) Filters(c *gin.Context) {
 // @Param       pid path string true "Project ID"
 // @Success     200 {object} operations.HostPlacesResult
 // @Success     304 "unchanged since the ETag in If-None-Match"
-// @Failure     403 {object} map[string]string "missing hosts:read"
+// @Failure     403 {object} deniedJSON "missing hosts:read"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/places [get]
 func (h *HostsHandler) Places(c *gin.Context) {
@@ -402,7 +402,7 @@ func (h *HostsHandler) Places(c *gin.Context) {
 	}
 	res, err := h.ops.HostPlaces.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: pid})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, res)

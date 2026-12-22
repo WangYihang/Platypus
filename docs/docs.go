@@ -2959,10 +2959,7 @@ const docTemplate = `{
                     "403": {
                         "description": "missing hosts:read",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     }
                 }
