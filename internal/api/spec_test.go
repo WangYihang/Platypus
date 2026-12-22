@@ -25,6 +25,7 @@ import (
 var internalRoutes = map[string]string{
 	"GET /":                               "the web UI",
 	"GET /assets/*filepath":               "the web UI",
+	"HEAD /assets/*filepath":              "the web UI",
 	"GET /favicon.ico":                    "the web UI",
 	"GET /swagger/*any":                   "shows the API description",
 	"GET /livez":                          "health probe, for the platform that runs the server",
