@@ -191,6 +191,192 @@ func (x *FileSystemUsage) GetUsedPercent() float32 {
 	return 0
 }
 
+// ServiceUsage is what the processes of a systemd unit, a container or,
+// outside of both, a program used.
+type ServiceUsage struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The name of the unit or program, or the start of the container's id.
+	Name      string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Container bool   `protobuf:"varint,2,opt,name=container,proto3" json:"container,omitempty"`
+	// Percent of all processors together, and of the memory.
+	CpuPercent    float32 `protobuf:"fixed32,3,opt,name=cpu_percent,json=cpuPercent,proto3" json:"cpu_percent,omitempty"`
+	MemoryPercent float32 `protobuf:"fixed32,4,opt,name=memory_percent,json=memoryPercent,proto3" json:"memory_percent,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ServiceUsage) Reset() {
+	*x = ServiceUsage{}
+	mi := &file_host_metrics_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ServiceUsage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ServiceUsage) ProtoMessage() {}
+
+func (x *ServiceUsage) ProtoReflect() protoreflect.Message {
+	mi := &file_host_metrics_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ServiceUsage.ProtoReflect.Descriptor instead.
+func (*ServiceUsage) Descriptor() ([]byte, []int) {
+	return file_host_metrics_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ServiceUsage) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ServiceUsage) GetContainer() bool {
+	if x != nil {
+		return x.Container
+	}
+	return false
+}
+
+func (x *ServiceUsage) GetCpuPercent() float32 {
+	if x != nil {
+		return x.CpuPercent
+	}
+	return 0
+}
+
+func (x *ServiceUsage) GetMemoryPercent() float32 {
+	if x != nil {
+		return x.MemoryPercent
+	}
+	return 0
+}
+
+// OomKill is a process the kernel ended because memory ran out.
+type OomKill struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Names the kill on this host: one that is sent twice is one.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// How long before the end of the sample it was.
+	AgeMs       uint64 `protobuf:"varint,2,opt,name=age_ms,json=ageMs,proto3" json:"age_ms,omitempty"`
+	Process     string `protobuf:"bytes,3,opt,name=process,proto3" json:"process,omitempty"`
+	Pid         uint32 `protobuf:"varint,4,opt,name=pid,proto3" json:"pid,omitempty"`
+	MemoryBytes uint64 `protobuf:"varint,5,opt,name=memory_bytes,json=memoryBytes,proto3" json:"memory_bytes,omitempty"`
+	// The unit or container, as in ServiceUsage; empty when unknown.
+	Service   string `protobuf:"bytes,6,opt,name=service,proto3" json:"service,omitempty"`
+	Container bool   `protobuf:"varint,7,opt,name=container,proto3" json:"container,omitempty"`
+	// The limit of the service was reached, not that of the host.
+	ServiceLimit bool `protobuf:"varint,8,opt,name=service_limit,json=serviceLimit,proto3" json:"service_limit,omitempty"`
+	// Set when only the number of kills is known, and nothing else but id.
+	Count         uint32 `protobuf:"varint,9,opt,name=count,proto3" json:"count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OomKill) Reset() {
+	*x = OomKill{}
+	mi := &file_host_metrics_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OomKill) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OomKill) ProtoMessage() {}
+
+func (x *OomKill) ProtoReflect() protoreflect.Message {
+	mi := &file_host_metrics_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OomKill.ProtoReflect.Descriptor instead.
+func (*OomKill) Descriptor() ([]byte, []int) {
+	return file_host_metrics_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *OomKill) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *OomKill) GetAgeMs() uint64 {
+	if x != nil {
+		return x.AgeMs
+	}
+	return 0
+}
+
+func (x *OomKill) GetProcess() string {
+	if x != nil {
+		return x.Process
+	}
+	return ""
+}
+
+func (x *OomKill) GetPid() uint32 {
+	if x != nil {
+		return x.Pid
+	}
+	return 0
+}
+
+func (x *OomKill) GetMemoryBytes() uint64 {
+	if x != nil {
+		return x.MemoryBytes
+	}
+	return 0
+}
+
+func (x *OomKill) GetService() string {
+	if x != nil {
+		return x.Service
+	}
+	return ""
+}
+
+func (x *OomKill) GetContainer() bool {
+	if x != nil {
+		return x.Container
+	}
+	return false
+}
+
+func (x *OomKill) GetServiceLimit() bool {
+	if x != nil {
+		return x.ServiceLimit
+	}
+	return false
+}
+
+func (x *OomKill) GetCount() uint32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
 // HostMetricsSample is one agent->server frame.
 type HostMetricsSample struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -204,16 +390,24 @@ type HostMetricsSample struct {
 	// Load average over 1 minute.
 	Load1 *UsageValue `protobuf:"bytes,5,opt,name=load1,proto3" json:"load1,omitempty"`
 	// Bytes a second, all network cards together.
-	ReceiveRate   *UsageValue        `protobuf:"bytes,6,opt,name=receive_rate,json=receiveRate,proto3" json:"receive_rate,omitempty"`
-	TransmitRate  *UsageValue        `protobuf:"bytes,7,opt,name=transmit_rate,json=transmitRate,proto3" json:"transmit_rate,omitempty"`
-	FileSystems   []*FileSystemUsage `protobuf:"bytes,8,rep,name=file_systems,json=fileSystems,proto3" json:"file_systems,omitempty"`
+	ReceiveRate  *UsageValue        `protobuf:"bytes,6,opt,name=receive_rate,json=receiveRate,proto3" json:"receive_rate,omitempty"`
+	TransmitRate *UsageValue        `protobuf:"bytes,7,opt,name=transmit_rate,json=transmitRate,proto3" json:"transmit_rate,omitempty"`
+	FileSystems  []*FileSystemUsage `protobuf:"bytes,8,rep,name=file_systems,json=fileSystems,proto3" json:"file_systems,omitempty"`
+	// Percent of the time in which something waited for a processor, for
+	// memory or for a disk. Linux only.
+	CpuPressure    *UsageValue `protobuf:"bytes,9,opt,name=cpu_pressure,json=cpuPressure,proto3" json:"cpu_pressure,omitempty"`
+	MemoryPressure *UsageValue `protobuf:"bytes,10,opt,name=memory_pressure,json=memoryPressure,proto3" json:"memory_pressure,omitempty"`
+	IoPressure     *UsageValue `protobuf:"bytes,11,opt,name=io_pressure,json=ioPressure,proto3" json:"io_pressure,omitempty"`
+	// The services that used most, when the host was busy.
+	Services      []*ServiceUsage `protobuf:"bytes,12,rep,name=services,proto3" json:"services,omitempty"`
+	OomKills      []*OomKill      `protobuf:"bytes,13,rep,name=oom_kills,json=oomKills,proto3" json:"oom_kills,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *HostMetricsSample) Reset() {
 	*x = HostMetricsSample{}
-	mi := &file_host_metrics_proto_msgTypes[3]
+	mi := &file_host_metrics_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -225,7 +419,7 @@ func (x *HostMetricsSample) String() string {
 func (*HostMetricsSample) ProtoMessage() {}
 
 func (x *HostMetricsSample) ProtoReflect() protoreflect.Message {
-	mi := &file_host_metrics_proto_msgTypes[3]
+	mi := &file_host_metrics_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -238,7 +432,7 @@ func (x *HostMetricsSample) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HostMetricsSample.ProtoReflect.Descriptor instead.
 func (*HostMetricsSample) Descriptor() ([]byte, []int) {
-	return file_host_metrics_proto_rawDescGZIP(), []int{3}
+	return file_host_metrics_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *HostMetricsSample) GetAgeMs() uint32 {
@@ -297,6 +491,41 @@ func (x *HostMetricsSample) GetFileSystems() []*FileSystemUsage {
 	return nil
 }
 
+func (x *HostMetricsSample) GetCpuPressure() *UsageValue {
+	if x != nil {
+		return x.CpuPressure
+	}
+	return nil
+}
+
+func (x *HostMetricsSample) GetMemoryPressure() *UsageValue {
+	if x != nil {
+		return x.MemoryPressure
+	}
+	return nil
+}
+
+func (x *HostMetricsSample) GetIoPressure() *UsageValue {
+	if x != nil {
+		return x.IoPressure
+	}
+	return nil
+}
+
+func (x *HostMetricsSample) GetServices() []*ServiceUsage {
+	if x != nil {
+		return x.Services
+	}
+	return nil
+}
+
+func (x *HostMetricsSample) GetOomKills() []*OomKill {
+	if x != nil {
+		return x.OomKills
+	}
+	return nil
+}
+
 var File_host_metrics_proto protoreflect.FileDescriptor
 
 const file_host_metrics_proto_rawDesc = "" +
@@ -315,7 +544,23 @@ const file_host_metrics_proto_rawDesc = "" +
 	"\n" +
 	"mountpoint\x18\x01 \x01(\tR\n" +
 	"mountpoint\x12!\n" +
-	"\fused_percent\x18\x02 \x01(\x02R\vusedPercent\"\xca\x03\n" +
+	"\fused_percent\x18\x02 \x01(\x02R\vusedPercent\"\x88\x01\n" +
+	"\fServiceUsage\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1c\n" +
+	"\tcontainer\x18\x02 \x01(\bR\tcontainer\x12\x1f\n" +
+	"\vcpu_percent\x18\x03 \x01(\x02R\n" +
+	"cpuPercent\x12%\n" +
+	"\x0ememory_percent\x18\x04 \x01(\x02R\rmemoryPercent\"\xf2\x01\n" +
+	"\aOomKill\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
+	"\x06age_ms\x18\x02 \x01(\x04R\x05ageMs\x12\x18\n" +
+	"\aprocess\x18\x03 \x01(\tR\aprocess\x12\x10\n" +
+	"\x03pid\x18\x04 \x01(\rR\x03pid\x12!\n" +
+	"\fmemory_bytes\x18\x05 \x01(\x04R\vmemoryBytes\x12\x18\n" +
+	"\aservice\x18\x06 \x01(\tR\aservice\x12\x1c\n" +
+	"\tcontainer\x18\a \x01(\bR\tcontainer\x12#\n" +
+	"\rservice_limit\x18\b \x01(\bR\fserviceLimit\x12\x14\n" +
+	"\x05count\x18\t \x01(\rR\x05count\"\xec\x05\n" +
 	"\x11HostMetricsSample\x12\x15\n" +
 	"\x06age_ms\x18\x01 \x01(\rR\x05ageMs\x128\n" +
 	"\vcpu_percent\x18\x02 \x01(\v2\x17.platypus.v2.UsageValueR\n" +
@@ -325,7 +570,14 @@ const file_host_metrics_proto_rawDesc = "" +
 	"\x05load1\x18\x05 \x01(\v2\x17.platypus.v2.UsageValueR\x05load1\x12:\n" +
 	"\freceive_rate\x18\x06 \x01(\v2\x17.platypus.v2.UsageValueR\vreceiveRate\x12<\n" +
 	"\rtransmit_rate\x18\a \x01(\v2\x17.platypus.v2.UsageValueR\ftransmitRate\x12?\n" +
-	"\ffile_systems\x18\b \x03(\v2\x1c.platypus.v2.FileSystemUsageR\vfileSystemsB2Z0github.com/WangYihang/Platypus/pkg/proto/v2;v2pbb\x06proto3"
+	"\ffile_systems\x18\b \x03(\v2\x1c.platypus.v2.FileSystemUsageR\vfileSystems\x12:\n" +
+	"\fcpu_pressure\x18\t \x01(\v2\x17.platypus.v2.UsageValueR\vcpuPressure\x12@\n" +
+	"\x0fmemory_pressure\x18\n" +
+	" \x01(\v2\x17.platypus.v2.UsageValueR\x0ememoryPressure\x128\n" +
+	"\vio_pressure\x18\v \x01(\v2\x17.platypus.v2.UsageValueR\n" +
+	"ioPressure\x125\n" +
+	"\bservices\x18\f \x03(\v2\x19.platypus.v2.ServiceUsageR\bservices\x121\n" +
+	"\toom_kills\x18\r \x03(\v2\x14.platypus.v2.OomKillR\boomKillsB2Z0github.com/WangYihang/Platypus/pkg/proto/v2;v2pbb\x06proto3"
 
 var (
 	file_host_metrics_proto_rawDescOnce sync.Once
@@ -339,26 +591,33 @@ func file_host_metrics_proto_rawDescGZIP() []byte {
 	return file_host_metrics_proto_rawDescData
 }
 
-var file_host_metrics_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_host_metrics_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_host_metrics_proto_goTypes = []any{
 	(*HostMetricsControl)(nil), // 0: platypus.v2.HostMetricsControl
 	(*UsageValue)(nil),         // 1: platypus.v2.UsageValue
 	(*FileSystemUsage)(nil),    // 2: platypus.v2.FileSystemUsage
-	(*HostMetricsSample)(nil),  // 3: platypus.v2.HostMetricsSample
+	(*ServiceUsage)(nil),       // 3: platypus.v2.ServiceUsage
+	(*OomKill)(nil),            // 4: platypus.v2.OomKill
+	(*HostMetricsSample)(nil),  // 5: platypus.v2.HostMetricsSample
 }
 var file_host_metrics_proto_depIdxs = []int32{
-	1, // 0: platypus.v2.HostMetricsSample.cpu_percent:type_name -> platypus.v2.UsageValue
-	1, // 1: platypus.v2.HostMetricsSample.memory_percent:type_name -> platypus.v2.UsageValue
-	1, // 2: platypus.v2.HostMetricsSample.swap_percent:type_name -> platypus.v2.UsageValue
-	1, // 3: platypus.v2.HostMetricsSample.load1:type_name -> platypus.v2.UsageValue
-	1, // 4: platypus.v2.HostMetricsSample.receive_rate:type_name -> platypus.v2.UsageValue
-	1, // 5: platypus.v2.HostMetricsSample.transmit_rate:type_name -> platypus.v2.UsageValue
-	2, // 6: platypus.v2.HostMetricsSample.file_systems:type_name -> platypus.v2.FileSystemUsage
-	7, // [7:7] is the sub-list for method output_type
-	7, // [7:7] is the sub-list for method input_type
-	7, // [7:7] is the sub-list for extension type_name
-	7, // [7:7] is the sub-list for extension extendee
-	0, // [0:7] is the sub-list for field type_name
+	1,  // 0: platypus.v2.HostMetricsSample.cpu_percent:type_name -> platypus.v2.UsageValue
+	1,  // 1: platypus.v2.HostMetricsSample.memory_percent:type_name -> platypus.v2.UsageValue
+	1,  // 2: platypus.v2.HostMetricsSample.swap_percent:type_name -> platypus.v2.UsageValue
+	1,  // 3: platypus.v2.HostMetricsSample.load1:type_name -> platypus.v2.UsageValue
+	1,  // 4: platypus.v2.HostMetricsSample.receive_rate:type_name -> platypus.v2.UsageValue
+	1,  // 5: platypus.v2.HostMetricsSample.transmit_rate:type_name -> platypus.v2.UsageValue
+	2,  // 6: platypus.v2.HostMetricsSample.file_systems:type_name -> platypus.v2.FileSystemUsage
+	1,  // 7: platypus.v2.HostMetricsSample.cpu_pressure:type_name -> platypus.v2.UsageValue
+	1,  // 8: platypus.v2.HostMetricsSample.memory_pressure:type_name -> platypus.v2.UsageValue
+	1,  // 9: platypus.v2.HostMetricsSample.io_pressure:type_name -> platypus.v2.UsageValue
+	3,  // 10: platypus.v2.HostMetricsSample.services:type_name -> platypus.v2.ServiceUsage
+	4,  // 11: platypus.v2.HostMetricsSample.oom_kills:type_name -> platypus.v2.OomKill
+	12, // [12:12] is the sub-list for method output_type
+	12, // [12:12] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_host_metrics_proto_init() }
@@ -372,7 +631,7 @@ func file_host_metrics_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_host_metrics_proto_rawDesc), len(file_host_metrics_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   4,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

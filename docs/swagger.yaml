@@ -2450,6 +2450,10 @@ definitions:
     properties:
       host_id:
         type: string
+      oom_kills:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.OomKill'
+        type: array
       points:
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostMetricsPoint'
@@ -2473,18 +2477,31 @@ definitions:
         type: integer
       cpu:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue'
+      cpu_pressure:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue'
+        description: The pressures are absent when the kernel does not report them.
       disks:
         additionalProperties:
           format: float64
           type: number
         description: Disks is how full each file system was at most.
         type: object
+      io_pressure:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue'
       load:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue'
       memory:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue'
+      memory_pressure:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue'
       receive:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue'
+      services:
+        description: Services is absent unless the host was busy, and for longer ranges.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ServiceUsage'
+        type: array
       swap:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue'
       transmit:
@@ -3034,6 +3051,26 @@ definitions:
         type: number
       max:
         type: number
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.OomKill:
+    properties:
+      at:
+        type: integer
+      container:
+        type: boolean
+      count:
+        type: integer
+      memory_bytes:
+        type: integer
+      pid:
+        type: integer
+      process:
+        type: string
+      service:
+        type: string
+      service_limit:
+        description: 'ServiceLimit: the service reached its own limit.'
+        type: boolean
     type: object
   github_com_WangYihang_Platypus_internal_operations.PluginHold:
     properties:
@@ -3954,6 +3991,17 @@ definitions:
           Widens: the change needs approval (unknown, another publisher,
           a family added or an entry widened).
         type: boolean
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ServiceUsage:
+    properties:
+      container:
+        type: boolean
+      cpu:
+        type: number
+      memory:
+        type: number
+      name:
+        type: string
     type: object
   github_com_WangYihang_Platypus_internal_operations.SessionStats:
     properties:

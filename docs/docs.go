@@ -19982,6 +19982,12 @@ const docTemplate = `{
                 "host_id": {
                     "type": "string"
                 },
+                "oom_kills": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.OomKill"
+                    }
+                },
                 "points": {
                     "type": "array",
                     "items": {
@@ -20015,6 +20021,14 @@ const docTemplate = `{
                 "cpu": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue"
                 },
+                "cpu_pressure": {
+                    "description": "The pressures are absent when the kernel does not report them.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue"
+                        }
+                    ]
+                },
                 "disks": {
                     "description": "Disks is how full each file system was at most.",
                     "type": "object",
@@ -20023,14 +20037,27 @@ const docTemplate = `{
                         "format": "float64"
                     }
                 },
+                "io_pressure": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue"
+                },
                 "load": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue"
                 },
                 "memory": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue"
                 },
+                "memory_pressure": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue"
+                },
                 "receive": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue"
+                },
+                "services": {
+                    "description": "Services is absent unless the host was busy, and for longer ranges.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ServiceUsage"
+                    }
                 },
                 "swap": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue"
@@ -20786,6 +20813,36 @@ const docTemplate = `{
                 },
                 "max": {
                     "type": "number"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.OomKill": {
+            "type": "object",
+            "properties": {
+                "at": {
+                    "type": "integer"
+                },
+                "container": {
+                    "type": "boolean"
+                },
+                "count": {
+                    "type": "integer"
+                },
+                "memory_bytes": {
+                    "type": "integer"
+                },
+                "pid": {
+                    "type": "integer"
+                },
+                "process": {
+                    "type": "string"
+                },
+                "service": {
+                    "type": "string"
+                },
+                "service_limit": {
+                    "description": "ServiceLimit: the service reached its own limit.",
+                    "type": "boolean"
                 }
             }
         },
@@ -22015,6 +22072,23 @@ const docTemplate = `{
                 "widens": {
                     "description": "Widens: the change needs approval (unknown, another publisher,\na family added or an entry widened).",
                     "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ServiceUsage": {
+            "type": "object",
+            "properties": {
+                "container": {
+                    "type": "boolean"
+                },
+                "cpu": {
+                    "type": "number"
+                },
+                "memory": {
+                    "type": "number"
+                },
+                "name": {
+                    "type": "string"
                 }
             }
         },
