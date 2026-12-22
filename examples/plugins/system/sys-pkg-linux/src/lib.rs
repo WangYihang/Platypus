@@ -301,9 +301,8 @@ fn detect_backend() -> Option<Backend> {
 
 // ---------- per-backend exec helpers ----------
 
-#[cfg(target_arch = "wasm32")]
-fn run_list_installed(backend: Backend, timeout_ms: u32) -> Result<ExecResponse, String> {
-    let (command, args) = match backend {
+fn list_installed_command(backend: Backend) -> (String, Vec<String>) {
+    match backend {
         Backend::Apt => (
             "/usr/bin/dpkg-query".to_string(),
             vec![
@@ -331,15 +330,23 @@ fn run_list_installed(backend: Backend, timeout_ms: u32) -> Result<ExecResponse,
             "/usr/bin/zypper".to_string(),
             vec![
                 "--non-interactive".to_string(),
+                // The list of what is installed needs no repository.
+                "--disable-repositories".to_string(),
                 "se".to_string(),
+                // Without -s there are no Version and Arch columns.
+                "-s".to_string(),
                 "-i".to_string(),
+                "-t".to_string(),
+                "package".to_string(),
             ],
         ),
-        Backend::Pacman => (
-            "/usr/bin/pacman".to_string(),
-            vec!["-Q".to_string()],
-        ),
-    };
+        Backend::Pacman => ("/usr/bin/pacman".to_string(), vec!["-Q".to_string()]),
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn run_list_installed(backend: Backend, timeout_ms: u32) -> Result<ExecResponse, String> {
+    let (command, args) = list_installed_command(backend);
     let req = ExecRequest {
         command,
         args,
@@ -347,11 +354,7 @@ fn run_list_installed(backend: Backend, timeout_ms: u32) -> Result<ExecResponse,
         max_output_bytes: EXEC_MAX_OUTPUT_BYTES,
     };
     let body = serde_json::to_string(&req).map_err(|e| format!("encode_exec_req: {}", e))?;
-    let env: Envelope = unsafe {
-        host_exec(body)
-            .map_err(|e| format!("host_exec: {}", e))?
-            .0
-    };
+    let env: Envelope = unsafe { host_exec(body).map_err(|e| format!("host_exec: {}", e))?.0 };
     if !env.ok {
         return Err(env.error);
     }
@@ -379,15 +382,9 @@ fn run_list_upgradable(backend: Backend, timeout_ms: u32) -> Result<ExecResponse
         ),
         Backend::Zypper => (
             "/usr/bin/zypper".to_string(),
-            vec![
-                "--non-interactive".to_string(),
-                "list-updates".to_string(),
-            ],
+            vec!["--non-interactive".to_string(), "list-updates".to_string()],
         ),
-        Backend::Pacman => (
-            "/usr/bin/pacman".to_string(),
-            vec!["-Qu".to_string()],
-        ),
+        Backend::Pacman => ("/usr/bin/pacman".to_string(), vec!["-Qu".to_string()]),
     };
     let req = ExecRequest {
         command,
@@ -396,11 +393,7 @@ fn run_list_upgradable(backend: Backend, timeout_ms: u32) -> Result<ExecResponse
         max_output_bytes: EXEC_MAX_OUTPUT_BYTES,
     };
     let body = serde_json::to_string(&req).map_err(|e| format!("encode_exec_req: {}", e))?;
-    let env: Envelope = unsafe {
-        host_exec(body)
-            .map_err(|e| format!("host_exec: {}", e))?
-            .0
-    };
+    let env: Envelope = unsafe { host_exec(body).map_err(|e| format!("host_exec: {}", e))?.0 };
     if !env.ok {
         return Err(env.error);
     }
@@ -457,7 +450,10 @@ fn parse_dnf_installed(stdout: &str) -> Vec<Package> {
     let mut out = Vec::new();
     for line in stdout.lines() {
         let trimmed = line.trim();
-        if trimmed.is_empty() || trimmed.ends_with("Packages") || trimmed.starts_with("Last metadata") {
+        if trimmed.is_empty()
+            || trimmed.ends_with("Packages")
+            || trimmed.starts_with("Last metadata")
+        {
             continue;
         }
         let cols: Vec<&str> = trimmed.split_whitespace().collect();
@@ -471,15 +467,20 @@ fn parse_dnf_installed(stdout: &str) -> Vec<Package> {
             None => (name_arch.to_string(), String::new()),
         };
         let version = cols[1].to_string();
-        out.push(Package { name, version, arch });
+        out.push(Package {
+            name,
+            version,
+            arch,
+        });
     }
     out
 }
 
-// zypper se -i output (tabular with " | " separators):
-//   S | Name           | Type    | Version | Arch  | Repository
-//   --+----------------+---------+---------+-------+-----------
-//   i | bash           | package | 5.2.21  | x86_64| openSUSE
+// zypper se -s -i output (tabular with " | " separators), after a few
+// lines of messages. "i+" is a package that a user asked for:
+//   S  | Name           | Type    | Version | Arch   | Repository
+//   ---+----------------+---------+---------+--------+------------------
+//   i+ | bash           | package | 5.2.21  | x86_64 | (System Packages)
 fn parse_zypper_installed(stdout: &str) -> Vec<Package> {
     let mut out = Vec::new();
     for line in stdout.lines() {
@@ -501,7 +502,11 @@ fn parse_zypper_installed(stdout: &str) -> Vec<Package> {
         if name.is_empty() {
             continue;
         }
-        out.push(Package { name, version, arch });
+        out.push(Package {
+            name,
+            version,
+            arch,
+        });
     }
     out
 }
@@ -552,7 +557,11 @@ fn parse_apt_upgradable(stdout: &str) -> Vec<Update> {
         // Tail "[upgradable from: <ver>]" carries the current version.
         let current = trimmed
             .find("upgradable from:")
-            .and_then(|i| trimmed[i + "upgradable from:".len()..].trim().strip_suffix(']'))
+            .and_then(|i| {
+                trimmed[i + "upgradable from:".len()..]
+                    .trim()
+                    .strip_suffix(']')
+            })
             .map(|s| s.trim().to_string())
             .unwrap_or_default();
         out.push(Update {
@@ -691,6 +700,37 @@ mod tests {
         assert_eq!(got.len(), 3);
         assert_eq!(got[0].name, "bash");
         assert_eq!(got[1].version, "9.5-1");
+    }
+
+    #[test]
+    fn zypper_is_asked_for_versions() {
+        let (_, args) = list_installed_command(Backend::Zypper);
+        // `zypper se -i` prints S, Name, Summary and Type only.
+        assert!(args.contains(&"-s".to_string()), "{args:?}");
+        // Patches and patterns are not packages.
+        assert!(
+            args.ends_with(&["-t".to_string(), "package".to_string()]),
+            "{args:?}"
+        );
+    }
+
+    // From openSUSE Leap 15.6.
+    #[test]
+    fn parse_zypper_installed_leap() {
+        let stdout = "Loading repository data...
+Warning: No repositories defined. Operating only with the installed resolvables. Nothing can be installed.
+Reading installed packages...
+
+S  | Name     | Type    | Version                                  | Arch   | Repository
+---+----------+---------+------------------------------------------+--------+------------------
+i+ | aaa_base | package | 84.87+git20180409.04c9dae-150300.10.28.2 | x86_64 | (System Packages)
+i  | bash     | package | 4.4-150400.27.6.1                        | x86_64 | (System Packages)
+";
+        let got = parse_zypper_installed(stdout);
+        assert_eq!(got.len(), 2);
+        assert_eq!(got[0].name, "aaa_base");
+        assert_eq!(got[1].version, "4.4-150400.27.6.1");
+        assert_eq!(got[1].arch, "x86_64");
     }
 
     #[test]
