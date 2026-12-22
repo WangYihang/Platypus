@@ -43,7 +43,8 @@ export interface TopologyState {
     linkRates: Map<string, LinkRate>;
     machineHistory: Map<string, MachineSeries>;
     loading: boolean;
-    error: string | null;
+    error: unknown;
+    refetch: () => unknown;
 }
 
 export interface LinkRate {
@@ -85,7 +86,7 @@ export function useTopology(projectId: string): TopologyState {
     });
     const snapshot = snapshotQuery.data ?? null;
     const loading = snapshotQuery.isPending;
-    const error = snapshotQuery.error ? String(snapshotQuery.error) : null;
+    const { error, refetch } = snapshotQuery;
 
     // Same signature as the old setSnapshot, so the patchers below did
     // not have to change shape.
@@ -265,8 +266,9 @@ export function useTopology(projectId: string): TopologyState {
             machineHistory,
             loading,
             error,
+            refetch,
         }),
-        [snapshot, linkRates, machineHistory, loading, error],
+        [snapshot, linkRates, machineHistory, loading, error, refetch],
     );
     return state;
 }

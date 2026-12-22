@@ -511,6 +511,15 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `GET /api/v1/projects/:pid/hosts/places`, and `place=` in the host list.
   See [the host map](docs/hosts.md#the-host-map).
 
+- (ui) The project Overview shows the hosts, on the map or as the
+  topology: a card below **Needs attention** with a **Map | Topology**
+  switch, which the browser remembers, and a link to the full view. Only
+  the one shown is loaded. The page scrolls over it; zoom with the
+  buttons, with Ctrl or Cmd and the wheel, or with two fingers. The
+  topology, in the card and under *Hosts*, has zoom buttons and an **Open
+  a host** menu, so it can be used without a mouse. See [the project
+  overview](docs/hosts.md#the-project-overview).
+
 - (ui) *Topology* is no longer a sub-tab of *Hosts* but the other view of
   the host list: **List | Topology | Map** at the start of its toolbar. Its
   address, `/hosts/topology`, and the command palette entry stay, and the
