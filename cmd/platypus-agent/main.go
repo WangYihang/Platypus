@@ -24,6 +24,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/agent/androiddns"
 	pluginrt "github.com/WangYihang/Platypus/internal/agent/plugin"
 	pluginbridge "github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
+	"github.com/WangYihang/Platypus/internal/agent/usage"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/mesh"
@@ -147,6 +148,7 @@ func main() {
 	agentMetrics.ObservePluginPools(pluginRegistry.PoolStats)
 	pluginRegistry.Load(ctx)
 	defer pluginRegistry.Close(ctx)
+	go pluginRegistry.RunUploadCleanup(ctx)
 
 	// No local system-plugin bootstrap. The server is the single
 	// source of truth: on every successful agent_link connect it
@@ -159,6 +161,10 @@ func main() {
 	// delay within the bound a draining server sends (#438), so the
 	// agents of a stopping replica do not stampede the others.
 	reconnect := agent.NewBackoff()
+
+	// Usage is measured across links, so a reconnect leaves no hole.
+	meter := usage.New(agent.FileSystemUsage())
+	go meter.Run(ctx)
 
 	// Extra CA for the outer HTTPS hop: the one given on the command
 	// line, else the one persisted at enrollment. System roots are
@@ -259,6 +265,8 @@ func main() {
 		defer stopLogShipping()
 		stopCertRenewal := startCertRenewal(ctx, sess, identityDir)
 		defer stopCertRenewal()
+		stopUsage := startUsage(ctx, sess, meter)
+		defer stopUsage()
 
 		linkStart := time.Now()
 		logger.Info("v2 link established; serving streams",
@@ -273,8 +281,8 @@ func main() {
 		// file_scan + file_archive], sys-files-write [file_write],
 		// sys-process [process_open], sys-tunnel-pull) claim the
 		// corresponding STREAM_TYPE_* and
-		// serve every wire frame in-sandbox. There are no Go-resident
-		// stream handlers any more.
+		// serve every wire frame in-sandbox. The one Go-resident file
+		// stream is FILE_UPLOAD (internal/agent/plugin/upload.go).
 		serveErr := agent.ServeLink(ctx, sess, agent.AgentHandlerDeps{
 			RPC: agent.AgentRPCHandlers{
 				Exec:               pluginbridge.Exec(pluginRegistry),
@@ -338,13 +346,25 @@ func main() {
 // startCertRenewal renews the agent's certificate over link while it
 // is up (agent.CertRenewer); call the returned func when the link ends.
 func startCertRenewal(ctx context.Context, sess agent.LinkOpener, identityDir string) func() {
+	r := &agent.CertRenewer{Root: identityDir}
+	return whileLinked(ctx, "certificate renewal", func(ctx context.Context) error { return r.Serve(ctx, sess) })
+}
+
+// startUsage sends what meter measures over link until the returned
+// func is called.
+func startUsage(ctx context.Context, sess usage.Opener, meter *usage.Meter) func() {
+	return whileLinked(ctx, "usage reporting", func(ctx context.Context) error { return meter.Serve(ctx, sess) })
+}
+
+// whileLinked runs serve in the background; the returned func ends it and
+// waits for it.
+func whileLinked(ctx context.Context, what string, serve func(ctx context.Context) error) func() {
 	ctx, cancel := context.WithCancel(ctx)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		r := &agent.CertRenewer{Root: identityDir}
-		if err := r.Serve(ctx, sess); err != nil {
-			log.L.Debug("certificate renewal stopped on this link", slog.String("error", err.Error()))
+		if err := serve(ctx); err != nil {
+			log.L.Debug(what+" stopped on this link", slog.String("error", err.Error()))
 		}
 	}()
 	return func() {

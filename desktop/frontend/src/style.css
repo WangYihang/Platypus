@@ -59,6 +59,10 @@
 
     /* Hues that tell things apart and mean nothing: server and host
        tiles (brand-fg text on top), file-type icons. */
+    --color-chart-1: #338ced;
+    --color-chart-2: #e76624;
+    --color-chart-3: #00a888;
+    --color-chart-4: #d28e05;
     --color-hue-blue: #3b82f6;
     --color-hue-violet: #8b5cf6;
     --color-hue-pink: #ec4899;

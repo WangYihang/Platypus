@@ -7,6 +7,21 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Breaking changes
 
+- (plugins) `platypus-cli plugin sign` and `plugin verify` need `--manifest
+  plugin.yaml`, and `--comment` is gone (#568). The server verifies the
+  signature of a plugin before it sends it to an agent, and leaves out
+  system plugins that fail. `task plugins:stage` stops when the system key
+  is missing; `-- --new-key` makes one.
+- (server) **Reading files on hosts now needs the role operator** (#570). The
+  upgrade takes `files:read` from the built-in viewer role, so a viewer no
+  longer lists, previews or downloads files, or sees transfers: not in the
+  web UI, the API or MCP, and not with a token. Host details, alerts and
+  reports stay. Roles you made and tokens are not changed: a custom role
+  that names `files:read` still gives it, and a token that names it works
+  only as far as its owner's role allows. To undo it, give `files:read`
+  back to viewer under *Admin → Access control*. See
+  [reading files](docs/permissions.md#reading-files).
+
 - (agent) One agent per data directory. Two agents with one identity cut
   each other's link for ever, so terminals closed a few seconds after
   opening. **A second agent started with the same data directory now exits
@@ -313,6 +328,19 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   Compose guides say to bind `--replica-listen` to a private
   interface.
 
+### Added
+
+- (plugins) The signature of a plugin covers `plugin.yaml` too, so nobody can
+  change its permissions, id or version after signing: the CLI, the server
+  and the agent refuse such a plugin (`manifest_changed`) (#568).
+- (terminal) `sz` and `rz` (package `lrzsz` on the host) move files between
+  a host and the browser from the web terminal (#488). `sz` needs the
+  permission `files:read`, `rz` needs `files:write`. Each file shows in
+  *Transfers* and in the activity log; a recording keeps its name and size,
+  not its content. Files must be smaller than 4 GiB. It does not work on
+  Windows hosts, nor inside `tmux` or `screen`. See
+  [sending files with rz and sz](docs/terminal.md#sending-files-with-rz-and-sz).
+
 ### Changed
 
 - (ui) A refresh button in the top bar, on every page: it loads all that
@@ -325,6 +353,22 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   [refreshing a page](docs/hosts.md#refreshing-a-page).
 
 ### Fixed
+
+- (files) **Uploading a file over 256 KiB with the Upload button, or saving
+  one in the editor, kept only its last piece** (#567). Files now arrive
+  whole, and success is reported only when the host confirms every byte.
+  Files over about 11 MiB were cut on upload; upgraded agents take them, and
+  for older agents a file over 10 MiB is refused before the existing file is
+  touched. `append` on `/fs/write` and `/fs/upload` overwrote the start of
+  the file: it adds to the end now, and is refused with 501 on older agents.
+  The button named the file on the host "1", "2", ... in place of its name.
+- (files) **Large downloads and archives could end early and still be shown
+  as done** (#571). Downloads of any size work, also with older agents; one
+  that is not complete fails in the browser and in the list of transfers.
+  Archives of more than about 70 MiB need an upgraded agent. Aborted
+  downloads no longer block file listings on that host for minutes.
+- (files) A download that is cut off because its server restarts for an
+  upgrade now says so in *Transfers*, as an upload does (#488).
 
 - (server) A start no longer deletes `cert.pem` and `key.pem` that you put in
   the data directory. Before, they were removed and replaced by the server's
@@ -568,6 +612,40 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (alerts) A sixth kind of rule, *High usage* (`usage_high`), opens an alert
+  when a disk, the memory or the CPU of a host is at a limit for some
+  minutes, and resolves it when that is over (#553). The built-in one, disks
+  at 90 % for 15 minutes, is off. See [alerts](docs/alerts.md#rules).
+
+- (hosts) The server records what each host uses, once a minute (#553):
+  CPU, memory, swap, load, network traffic and how full each file system
+  is, see [usage](docs/hosts.md#usage). Minutes are kept for 7 days, then
+  one average and maximum an hour for ever. `GET
+  /api/v1/projects/:pid/hosts/:hid/metrics` and the MCP tool
+  `host_metrics` return it. *Usage* on the host page has charts for the
+  last hour, 24 hours, 7 and 30 days, and the host list has columns for
+  CPU, memory and the fullest disk. **It is on by default**, for agents of this
+  version on; the settings `metrics.*` change the interval (0 = off) and
+  the retention, and *Settings → Data collection* switches it off for a
+  project. 1,000 hosts take about 1.2 GB for 7 days on SQLite and 3 GB
+  on PostgreSQL. `GET .../topology/machines/:hid/stats`, which never
+  returned anything, is gone.
+
+- (files) The file browser shows the real permissions of files and
+  directories, and links as links with their target (#566). Permissions a
+  host does not report are shown as a dash, and the dialog that changes them
+  then starts empty instead of with `000`. Opening a link opens what it
+  points to. The MCP tool `fs_list` reports directories as directories. Needs
+  an updated agent and sys-files-read 1.0.5.
+- (files) Changing permissions to a mode beyond 0777 is refused with 400
+  (#566). Setuid, setgid and sticky were dropped before while the change was
+  reported as done. The dialog says when saving removes them.
+- (ui) Transfers show their current speed and the time left in the drawer, on
+  the transfers page and in the detail. A transfer without bytes for
+  8 seconds reads "Stalled", and one of unknown size shows its speed only.
+  (#564)
+- (server) The progress of a slow download no longer jumps ahead by
+  megabytes and then stands still (servers on Linux). (#564)
 - (website) A registry for plugins that other people submit, with a check of
   checksum, signature and permissions for each pull request
   ([guide](docs/plugins/PUBLISHING.md)). It is empty, and submissions are not
@@ -854,6 +932,24 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   them. `reports.retention_days` limits how long reports are kept (default:
   forever). In the activity log as `host.report.*`. Migration 000079. See
   [host report](docs/host-report.md).
+- (inventory) The **Network** view says who listens (#447): the process,
+  user, systemd service and container behind each TCP and UDP port of a
+  Linux host, with links to Services and Containers. It is read live and
+  not stored; command lines follow the host's inventory policy. New:
+  `GET /api/v1/projects/:pid/hosts/:hid/listeners` (`rpc:invoke`; names of
+  containers need `inventory:read`) and the MCP tool `list_host_listeners`,
+  only with `--mcp-allow-actions`. macOS, Windows and hosts with an older
+  plugin list ports without processes. See [host
+  inventory](docs/host-inventory.md#network).
+
+- (plugins) `sys-net-linux` 1.1.0 lists UDP and the process of each socket
+  (#447). Its scope is now `fs.read` on `/proc/net/{tcp,tcp6,udp,udp6}`,
+  `/proc/sys/net/ipv4/ip_local_port_range`, `/pro?`, `/proc/*/fd`,
+  `/proc/*/fd/*`, `/proc/*/{status,cmdline,exe,cgroup}` and `/etc/passwd`,
+  and no longer all of `/proc/net`.
+  The autostart, containers, cron and SSH audit collectors get a patch
+  version: many reads in one collection no longer slow each other down.
+
 - (inventory) Autostart: what starts by itself on a Linux host, and what
   sudo allows (#443). The new inventory kind `autostart` stores cron and
   at jobs, systemd units, init scripts, shell, SSH and desktop startup

@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { HOST_VIEWS, VIEW_GROUPS, findView, hostViews, missingPlugins, viewsNeedingPlugin } from "./views";
 
-const titles = (os: string) => hostViews(os).map((v) => v.title);
+const titles = (os: string, may = true) => hostViews(os, { can: () => may }).map((v) => v.title);
 
 describe("host views", () => {
     it("come in the order of the sidebar", () => {
         expect(VIEW_GROUPS.map((g) => HOST_VIEWS.filter((v) => v.group === g).map((v) => v.title))).toEqual([
-            ["Info", "Reports"],
+            ["Info", "Usage", "Reports"],
             ["Files", "Processes", "Sessions"],
             ["Services", "Packages", "Scheduled tasks", "Users", "Disks", "Mounts", "Containers", "Environment"],
             ["Findings", "SSH", "Logins", "Autostart", "Network", "Firewall", "File capabilities", "Config audit"],
@@ -25,6 +25,10 @@ describe("host views", () => {
         expect(titles("darwin")).not.toContain("Scheduled tasks");
         // Nobody knows yet: rather too many than hidden.
         expect(titles("")).toHaveLength(HOST_VIEWS.length);
+    });
+
+    it("leave out Files for who may not read files", () => {
+        expect(titles("linux", false)).toEqual(titles("linux").filter((t) => t !== "Files"));
     });
 
     it("know which plugins are missing, per OS", () => {

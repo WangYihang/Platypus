@@ -20,6 +20,7 @@ import {
     PickFileToUpload,
     PickSaveLocation,
     RenameFile,
+    StatFile,
     UploadFile,
     WriteFile,
 } from "@wails/go/app/App";
@@ -179,7 +180,8 @@ export default function FileBrowser({
         if (!preview.open) return null;
         if (selectedEntries.length !== 1) return null;
         const e = selectedEntries[0];
-        if (e.isDir || e.isSymlink) return null;
+        // Reading a link reads the file it points to.
+        if (e.isDir) return null;
         return e;
     }, [preview.open, selectedEntries]);
 
@@ -206,18 +208,25 @@ export default function FileBrowser({
     // memoised `dir` and `preview` to hang off.
     const openEntry = useCallback(
         async (entry: FileEntryDTO) => {
-            if (entry.isDir) {
-                dir.cd(joinPath(dir.path, entry.name));
-                return;
-            }
+            const path = joinPath(dir.path, entry.name);
+            let isDir = entry.isDir;
             if (entry.isSymlink) {
-                toast.message(`${entry.name} → ${entry.symlinkTarget || "(unreadable)"}`);
+                try {
+                    // stat follows the link.
+                    isDir = (await StatFile(projectID, sessionHash, path)).isDir;
+                } catch (err) {
+                    toast.error(`${entry.name} → ${entry.symlinkTarget || "?"}: ${humanizeError(err)}`);
+                    return;
+                }
+            }
+            if (isDir) {
+                dir.cd(path);
                 return;
             }
             setSelected(new Set([entry.name]));
             preview.setOpen(true);
         },
-        [dir, preview],
+        [dir, preview, projectID, sessionHash],
     );
 
     // One context menu for the whole listing (#414). A right-click is
@@ -339,7 +348,7 @@ export default function FileBrowser({
             return;
         }
         try {
-            await WriteFile(projectID, sessionHash, joinPath(dir.path, name), [], false);
+            await WriteFile(projectID, sessionHash, joinPath(dir.path, name), new Uint8Array());
             toast.success(`Created ${name}`);
             dir.reload();
         } catch (err) {

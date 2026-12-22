@@ -1,6 +1,7 @@
 import type { Page, Route } from "@playwright/test";
 
 import { fakeCompare } from "./compare";
+import { hostListeners } from "./listeners";
 
 // A made-up fleet, answered in the browser: hosts in every state (online,
 // offline, waiting for approval) with complete data. The real baseline agent
@@ -74,6 +75,7 @@ function hosts(): FakeHost[] {
             public_ipv6: "2001:db8:42::11",
             security_severity_counts: { critical: 0, high: 2, medium: 1, low: 0, info: 4 },
             tags: [{ key: "env", value: "prod" }, { key: "role", value: "web" }, { key: "team", value: "shop" }],
+            usage: { at: now() - 60, cpu: 23.4, memory: 58.2, disk: 88, disk_mount: "/var" },
         },
         {
             ...base,
@@ -131,6 +133,33 @@ function hosts(): FakeHost[] {
             latency_ms: 0,
         },
     ];
+}
+
+// usage is a day's rhythm with a busy hour, a file system that fills up,
+// and two hours without the agent.
+function usage(params: URLSearchParams, host: FakeHost) {
+    const [since, until] = ["since", "until"].map((k) => Number(params.get(k)));
+    const step = [60, 300, HOUR, 2 * HOUR].find((s) => (until - since) / s < 500)!;
+    const wave = (at: number, seconds: number) => (1 + Math.sin((at / seconds) * 2 * Math.PI)) / 2;
+    const value = (avg: number, peak = 1.4) => ({ avg, max: avg * peak });
+    const recorded = host.os === "linux";
+    const points = [];
+    for (let at = Math.ceil(since / step) * step; recorded && at < until; at += step) {
+        const ago = until - at;
+        if (ago > 9 * HOUR && ago < 11 * HOUR) continue;
+        const busy = 0.6 * wave(at, DAY) + 0.4 * wave(at, 5000) * wave(at, 1700);
+        points.push({
+            at,
+            cpu: value(8 + 45 * busy, 1.6),
+            memory: value(52 + 14 * busy, 1.05),
+            swap: value(3 + 2 * wave(at, DAY), 1),
+            load: value(0.4 + 5 * busy),
+            receive: value(4e5 + 6e6 * busy, 1.8),
+            transmit: value(2e5 + 2.5e6 * busy, 2),
+            disks: { "/": 41.2, "/var": Math.max(40, 88 - ago / 40_000), "/boot": 22.4, "/srv/data": 63 + 2 * wave(at, DAY), "/home": 12.6 },
+        });
+    }
+    return { host_id: host.id, since, until, step_seconds: step, supported: recorded, recording: true, points };
 }
 
 // More hosts like the first, node-001 up, for lists longer than a page.
@@ -669,6 +698,8 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                     tags: host.tags ?? [],
                     can_edit: role === "admin",
                 });
+            case "/metrics":
+                return reply(route, usage(url.searchParams, host));
             case "/control-proof":
                 return reply(route, {
                     token: "pp-3f8a-61cd-e072",
@@ -699,6 +730,8 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
             }
             case "/auth-events/refresh":
                 return reply(route, { new_events: 4, coverage: coverage() });
+            case "/listeners":
+                return reply(route, hostListeners(url));
             case "/autostart":
                 return reply(route, nothing ? { ...autostart(), collected: false, incomplete: false, entries_total: 0 } : autostart());
             case "/autostart/entries":

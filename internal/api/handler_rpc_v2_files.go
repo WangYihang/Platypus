@@ -370,9 +370,9 @@ func v2RPCMkdir(ops *operations.Service) gin.HandlerFunc {
 // @Param       pid path string true "Project ID"
 // @Param       agent_id path string true "Agent ID"
 // @Param       path query string true "Absolute path on the host"
-// @Param       mode query int true "Permissions as a decimal number: 420 is 0644"
+// @Param       mode query int true "Permissions as a decimal number: 420 is 0644. At most 511 (0777)"
 // @Success     200
-// @Failure     400 {object} errorJSON "mode is not a number"
+// @Failure     400 {object} errorJSON "mode is not a number, or has setuid, setgid, sticky or other bits beyond 0777"
 // @Failure     403 {object} deniedJSON "missing files:write"
 // @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
 // @Failure     429 {object} errorJSON "rate limited"

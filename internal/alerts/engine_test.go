@@ -893,7 +893,7 @@ func TestPreview(t *testing.T) {
 		k := KindOf(kind)
 		p, err := k.Check(p)
 		w.must(err)
-		out, err := PreviewRule(t.Context(), w.db, NewRule(w.host.ProjectID, k, p, scope), w.now)
+		out, err := PreviewRule(t.Context(), w.db, NewRule(w.host.ProjectID, k, p, scope), w.now, time.Minute)
 		w.must(err)
 		return out
 	}

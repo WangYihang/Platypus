@@ -203,35 +203,28 @@
       "metric": "cognitive",
       "file": "internal/api/handler_file_archive_v2.go",
       "func": "v2FileArchive",
-      "score": 59
+      "score": 47
     },
     {
       "lang": "go",
       "metric": "cognitive",
       "file": "internal/api/handler_file_archive_v2.go",
       "func": "v2FileDownloadTracked",
-      "score": 77
+      "score": 54
     },
     {
       "lang": "go",
       "metric": "cognitive",
       "file": "internal/api/handler_file_archive_v2_range.go",
       "func": "serveFsReadRange",
-      "score": 30
+      "score": 22
     },
     {
       "lang": "go",
       "metric": "cognitive",
       "file": "internal/api/handler_file_upload_v2.go",
       "func": "v2FileUploadTracked",
-      "score": 88
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/api/handler_file_v2.go",
-      "func": "v2FileUpload",
-      "score": 28
+      "score": 86
     },
     {
       "lang": "go",
@@ -239,13 +232,6 @@
       "file": "internal/api/handler_system_plugins_v1.go",
       "func": "enumerateSystemPlugins",
       "score": 29
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/api/handler_terminal_v2.go",
-      "func": "runV2Terminal",
-      "score": 20
     },
     {
       "lang": "go",
@@ -441,7 +427,7 @@
       "metric": "cyclomatic",
       "file": "desktop/frontend/src/components/RemoteAddr.tsx",
       "func": "RemoteAddrTooltipBody",
-      "score": 20
+      "score": 17
     },
     {
       "lang": "ts",
@@ -456,13 +442,6 @@
       "file": "desktop/frontend/src/components/SchemaForm.tsx",
       "func": "LeafField",
       "score": 16
-    },
-    {
-      "lang": "ts",
-      "metric": "cyclomatic",
-      "file": "desktop/frontend/src/components/topology/MachineDetailPanel.tsx",
-      "func": "MachineDetailPanel",
-      "score": 25
     },
     {
       "lang": "ts",
@@ -490,7 +469,7 @@
       "metric": "cyclomatic",
       "file": "desktop/frontend/src/pages/HostView.tsx",
       "func": "HostView",
-      "score": 22
+      "score": 21
     },
     {
       "lang": "ts",

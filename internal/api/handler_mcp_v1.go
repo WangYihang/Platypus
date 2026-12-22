@@ -9,6 +9,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/mcpserver"
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -21,8 +22,8 @@ const MCPPath = "/api/v1/mcp"
 // work — and hands the caller to the MCP adapter; authorization, rate
 // limits and the activity log are the operation layer's, as for the
 // HTTP routes.
-func RegisterMCPRoutes(engine *gin.Engine, links *core.AgentLinkService, rbac *RBAC, opts mcpserver.Options) {
-	ops := operations.New(operations.Deps{DB: rbac.storage, Links: links, Limiter: rbac.RPCThrottle(), Marketplace: marketplaceCache(rbac.storage)})
+func RegisterMCPRoutes(engine *gin.Engine, links *core.AgentLinkService, rbac *RBAC, reg *settings.Registry, opts mcpserver.Options) {
+	ops := operations.New(operations.Deps{DB: rbac.storage, Links: links, Limiter: rbac.RPCThrottle(), Settings: reg, Marketplace: marketplaceCache(rbac.storage)})
 	h := mcpserver.NewHandler(ops, opts)
 	serve := func(c *gin.Context) {
 		caller := restCaller(c)

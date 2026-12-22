@@ -202,6 +202,7 @@ The elector runs these tasks:
 | recording retention (#519; opt-in, off by default) | new |
 | plugin index refresh | `go pluginCatalog.RefreshLoop` |
 | alert rules (#467, [design](alerts.md)): evaluates new data, checks for offline hosts | new |
+| hourly usage and its retention (#553, [design](host-metrics.md)) | new |
 | cluster janitor | new |
 
 On a single server the elector always leads, so these run exactly as

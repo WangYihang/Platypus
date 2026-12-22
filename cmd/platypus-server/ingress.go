@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 
+	"github.com/WangYihang/Platypus/internal/ingress"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/pki"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -30,7 +31,7 @@ type ingressListener struct {
 // trusted TLS-terminating proxy in front. Exits the process on a
 // failure that leaves nothing to serve.
 func openIngress(ctx context.Context, cfg *config.Options, pkiSvc *pki.Service, db *storage.DB) ingressListener {
-	raw, err := net.Listen("tcp", cfg.Listen)
+	raw, err := ingress.Listen(ctx, cfg.Listen)
 	if err != nil {
 		log.Error("ingress: listen %s: %v", cfg.Listen, err)
 		os.Exit(1)

@@ -16,8 +16,9 @@ const historyChunk = 100
 
 // insertRows inserts rows into table, historyChunk at a time, and
 // returns how many were written. table, cols and conflict (an ON
-// CONFLICT clause or "") are constants; every value is bound.
-func insertRows(ctx context.Context, tx *sql.Tx, table, cols, conflict string, rows [][]any) (int64, error) {
+// CONFLICT clause or "") are constants; every value is bound. With the
+// database itself for tx, each statement commits.
+func insertRows(ctx context.Context, tx execer, table, cols, conflict string, rows [][]any) (int64, error) {
 	var total int64
 	for len(rows) > 0 {
 		chunk := rows[:min(historyChunk, len(rows))]
