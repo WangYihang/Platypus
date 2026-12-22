@@ -473,11 +473,18 @@ func TestTruncateCloseReason(t *testing.T) {
 	}
 }
 
-// The agent's link is cut while its server drains, before the grace is
-// seen to end: the browser still gets connection_moved, not a dropped
-// connection (#532).
-func TestTerminalV2_LinkCutByDrainSaysMoved(t *testing.T) {
-	const agentID = "agent-term-moved"
+// terminalOnLink opens a terminal on a silent shell over a link of its
+// own registry, which the test then breaks.
+type terminalOnLink struct {
+	svc  *core.AgentLinkService
+	sess *link.Session
+	dr   *drain.State
+	ws   *websocket.Conn
+	ctx  context.Context
+}
+
+func newTerminalOnLink(t *testing.T, agentID string) *terminalOnLink {
+	t.Helper()
 	fixture := newAgentRouteFixture(t, agentID)
 	svc := core.NewAgentLinkService()
 	clientConn, serverConn := net.Pipe()
@@ -510,17 +517,45 @@ func TestTerminalV2_LinkCutByDrainSaysMoved(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
+	t.Cleanup(cancel)
 	c := dialTerminalV2(t, ctx, &terminalTestEnv{srv: srv, fixture: fixture}, "")
 	if _, _, err := c.Read(ctx); err != nil { // the shell started
 		t.Fatal(err)
 	}
-	dr.Begin()
-	agentSess.BeginMove()
-	_ = agentSess.Close()
-	_, _, err = c.Read(ctx)
+	return &terminalOnLink{svc: svc, sess: agentSess, dr: dr, ws: c, ctx: ctx}
+}
+
+func (l *terminalOnLink) wantClose(t *testing.T, code websocket.StatusCode, reason string) {
+	t.Helper()
+	_, _, err := l.ws.Read(l.ctx)
 	var ce websocket.CloseError
-	if !errors.As(err, &ce) || ce.Code != drain.CloseCode || ce.Reason != drain.CloseReason {
-		t.Fatalf("closed with %v, want %d %s", err, drain.CloseCode, drain.CloseReason)
+	if !errors.As(err, &ce) || ce.Code != code || ce.Reason != reason {
+		t.Fatalf("closed with %v, want %d %s", err, code, reason)
 	}
+}
+
+// The agent's link is cut while its server drains, before the grace is
+// seen to end: the browser still gets connection_moved, not a dropped
+// connection (#532).
+func TestTerminalV2_LinkCutByDrainSaysMoved(t *testing.T) {
+	l := newTerminalOnLink(t, "agent-term-moved")
+	l.dr.Begin()
+	l.sess.BeginMove()
+	_ = l.sess.Close()
+	l.wantClose(t, drain.CloseCode, drain.CloseReason)
+}
+
+// Another agent with the same identity connects: the terminal says so.
+func TestTerminalV2_DisplacedLinkSaysReconnected(t *testing.T) {
+	l := newTerminalOnLink(t, "agent-term-twice")
+	_, prev := l.svc.Register("agent-term-twice", &link.Session{})
+	_ = prev.Close()
+	l.wantClose(t, agentReconnectedCloseCode, agentReconnectedReason)
+}
+
+// The link just ends: the terminal does not vanish without a word.
+func TestTerminalV2_DeadLinkSaysLost(t *testing.T) {
+	l := newTerminalOnLink(t, "agent-term-lost")
+	_ = l.sess.Close()
+	l.wantClose(t, linkLostCloseCode, linkLostReason)
 }

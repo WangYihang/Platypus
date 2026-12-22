@@ -51,6 +51,8 @@ func main() {
 	_ = os.Unsetenv(options.EnvInstallToken)
 	hostname, _ := os.Hostname()
 	logger, logShipper := setupLogging(opts.LogFormat, hostname)
+	// One agent per data dir, before anything there is written.
+	lock := lockInstance(logger, opts)
 	// Persist (and, for a bootstrap temp binary, install a local copy
 	// of) the agent before --self-delete unlinks the temp file.
 	installedBin := persistRebootCommand(logger, opts)
@@ -196,7 +198,7 @@ func main() {
 	}
 
 	var connectAttempt int
-	expiry := newExpiryGuard(identityDir, logger, endpoint)
+	expiry := newExpiryGuard(identityDir, logger, endpoint, lock)
 	connect := func() (time.Duration, error) {
 		if err := expiry.stopped(ctx); err != nil {
 			return 0, agent.Permanent(err)
@@ -377,7 +379,8 @@ func whileLinked(ctx context.Context, what string, serve func(ctx context.Contex
 // process without that chance stays (and its @reboot job with it) and
 // looks again every hour, until another agent process re-enrolls the
 // host: the identity on disk then has a new key and this process stops
-// instead of competing for the new identity's link.
+// instead of competing for the new identity's link. It gives the
+// instance lock up while it waits, so that the other process can start.
 type expiryGuard struct {
 	root     string
 	logger   *slog.Logger
@@ -388,14 +391,15 @@ type expiryGuard struct {
 	// reenroll lets the next connect enroll an expired identity again
 	// with the install token (BootstrapV2Options.ReenrollExpired).
 	reenroll bool
+	lock     *instanceLock
 }
 
-func newExpiryGuard(root string, logger *slog.Logger, endpoint string) *expiryGuard {
-	return &expiryGuard{root: root, logger: logger, endpoint: endpoint, reenroll: true}
+func newExpiryGuard(root string, logger *slog.Logger, endpoint string, lock *instanceLock) *expiryGuard {
+	return &expiryGuard{root: root, logger: logger, endpoint: endpoint, reenroll: true, lock: lock}
 }
 
 // stopped returns why the connect loop must stop before dialing: ctx
-// ended, or the expired identity was replaced by another process.
+// ended, or another process replaced the expired identity or is about to.
 func (g *expiryGuard) stopped(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -404,7 +408,8 @@ func (g *expiryGuard) stopped(ctx context.Context) error {
 		g.logger.Info("this host was enrolled again by another agent process; this one stops")
 		return errors.New("agent: identity replaced by a re-enrollment")
 	}
-	return nil
+	// Held already, unless this process waited with an expired identity.
+	return g.lock.acquire(0)
 }
 
 // enrolled records that this process wrote a fresh identity: a key
@@ -448,6 +453,7 @@ func (g *expiryGuard) refused(err error) error {
 			slog.String("endpoint", g.endpoint),
 			slog.String("error", err.Error()),
 		)
+		g.lock.release()
 		return agent.RetryAfter(err, time.Hour)
 	}
 	g.logger.Error("agent cannot link to the server; obtain a fresh install command and re-enroll",

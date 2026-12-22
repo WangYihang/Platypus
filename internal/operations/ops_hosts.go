@@ -50,6 +50,9 @@ type HostView struct {
 	FirstSeenAt time.Time `json:"first_seen_at"`
 	// Usage is nil while the host is offline or its usage is not recorded.
 	Usage *HostUsageNow `json:"usage,omitempty" jsonschema:"What the host used in the last minute that was recorded; absent while offline or not recorded. host_metrics has the history."`
+	// DuplicateAgent: two agents with this host's identity keep cutting
+	// each other's link (get_host only).
+	DuplicateAgent bool `json:"duplicate_agent,omitempty" jsonschema:"Two running agents share this host's identity and keep cutting each other's link (get_host only)."`
 	// Tags are the host's tags, ordered by key (list_hosts only).
 	Tags []HostTagView `json:"tags,omitempty" jsonschema:"Operator-set labels (key or key=value), ordered by key."`
 
@@ -360,6 +363,7 @@ func (s *Service) getHost(ctx context.Context, c *Call, _ *GetHostRequest) (*Hos
 	if err != nil {
 		return nil, err
 	}
+	views[0].DuplicateAgent = s.links != nil && s.links.DuplicateAgent(c.Host.AgentID)
 	return &views[0], nil
 }
 

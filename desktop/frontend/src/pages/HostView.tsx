@@ -184,9 +184,10 @@ function useHostData(projectID: string, hostID: string, online: boolean) {
     return { sessions: sessions.data ?? [], sysInfo, refresh: reload, refreshing: sysInfo.isFetching };
 }
 
-// Banner says what is unusual about the host: it waits for approval, or it
-// is away and the page shows what it last reported.
-function Banner({ host, live, canDecide }: { host: Host; live: boolean; canDecide: boolean }) {
+// Banner says what is unusual about the host: it waits for approval, two
+// agents compete for it, or it is away and the page shows what it last
+// reported.
+export function Banner({ host, live, canDecide }: { host: Host; live: boolean; canDecide: boolean }) {
     const { approveMu, rejectMu } = useApprovalMutations(host.project_id);
     if (hostPending(host)) {
         return (
@@ -219,6 +220,15 @@ function Banner({ host, live, canDecide }: { host: Host; live: boolean; canDecid
                 <strong className="font-medium text-text-primary">This host is waiting for approval.</strong> Its agent
                 can’t open links until {canDecide ? "you approve" : "an admin approves"} it.
                 <PendingConflict host={host} className="mt-1" />
+            </Alert>
+        );
+    }
+    if (host.duplicate_agent) {
+        return (
+            <Alert tone="warning" title="Two agents are running with this host’s identity">
+                They keep cutting each other’s connection, which closes terminals and stops transfers. On the host,
+                find them with <code className="font-mono text-xs">pgrep -af platypus-agent</code> and stop one. If this
+                machine was copied from another, delete the agent’s data directory on the copy and enroll it again.
             </Alert>
         );
     }

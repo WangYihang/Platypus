@@ -91,12 +91,9 @@ func (l *AgentLink) Serve(ctx context.Context, conn net.Conn, peer AgentLinkPeer
 	}
 	defer func() { _ = sess.Close() }()
 
-	linkSessionID, prev := l.s.links.Register(agentID, sess)
-	sess.SetLinkSessionID(linkSessionID)
+	linkSessionID, prev := l.s.links.RegisterPeer(agentID, sess, core.LinkPeer{ProjectID: projectID, ClientIP: peer.ClientIP})
 	if prev != nil {
-		metrics.AgentDisplaced()
 		_ = prev.Close()
-		log.L.Warn("link.displaced", "agent_id", agentID, "project_id", projectID, "link_session_id", linkSessionID)
 	}
 	defer func() {
 		l.s.links.Unregister(agentID, sess)

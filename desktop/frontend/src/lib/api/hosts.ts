@@ -23,6 +23,9 @@ export interface Host {
     // What the host used in the last minute recorded, in percent. Absent
     // while the host is offline or its usage is not recorded.
     usage?: { at: number; cpu?: number; memory?: number; disk?: number; disk_mount?: string };
+    // Two running agents share this host's identity and have kept cutting
+    // each other's link in the last minutes. Single host only.
+    duplicate_agent?: boolean;
 
     // Rich agent-reported system info. All fields optional — older
     // agents or minimal hosts may leave most of them unset.

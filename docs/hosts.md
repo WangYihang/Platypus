@@ -280,8 +280,9 @@ menu, to filter.
 
 ## The host map
 
-*Hosts → Map* shows where the hosts are, on a flat map or a **globe**;
-the browser remembers which. Every place with hosts is a marker with
+*Hosts → Map*, and the [Overview](#the-project-overview) in a smaller
+size, shows where the hosts are, on a flat map or a **globe**; the
+browser remembers which. Every place with hosts is a marker with
 their number, in a ring that is green for the share of them that is
 online and grey for the rest. Places too close together share a marker
 until you zoom in. A marker, or a place in the list beside the map,
@@ -328,12 +329,24 @@ leaves the row; *Fleet* beside it still counts it. Archive a host that is
 gone for good. *Nothing needs attention* appears only when every source
 has answered; one that could not be loaded is named instead.
 
+Below it, **Hosts** shows the fleet on [the map](#the-host-map) or as the
+**topology**, the graph of the agents and the mesh links between them.
+The browser remembers which, and only the one shown is loaded. A marker
+opens the hosts of its place, a host in the graph or in **Open a host**
+its details, and **Open full view** the same view of the Hosts page. The
+page scrolls over the card: zoom with the buttons, with Ctrl or Cmd and
+the wheel, or with two fingers. When no host has a known place, the card
+says why and offers the topology. A project without hosts does not have
+the card.
+
 The page reads these besides the upgrade summaries, all with `hosts:read`:
 
 | Route (`/api/v1/projects/{pid}/…`) | |
 |---|---|
 | `GET hosts/summary` | Hosts approved, online, offline, recently offline and pending, with up to three names of the last two. |
 | `GET security-findings/summary` | Critical and high findings, the hosts and categories they are in, and how many hosts have been scanned. |
+| `GET hosts/places` | [The places of the hosts](#the-host-map), while the map is shown. |
+| `GET topology` | The agents and mesh links, while the topology is shown. |
 | `GET sessions/stats` | Sessions of the last 24 hours by hour, the top hosts, the live count and the five most recent openings and closings. |
 
 ## Bulk actions

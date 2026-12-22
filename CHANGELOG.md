@@ -7,6 +7,16 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Breaking changes
 
+- (agent) One agent per data directory. Two agents with one identity cut
+  each other's link for ever, so terminals closed a few seconds after
+  opening. **A second agent started with the same data directory now exits
+  with code 1** and names the running one, also when that is an older agent
+  (Linux). Running the install command on a host with a running agent
+  therefore changes nothing: stop the agent first to replace it by hand or
+  to move it to another server. An agent whose certificate expired can
+  still be recovered with an install command alone. See
+  [one agent per data directory](docs/agent-link.md#one-agent-per-data-directory).
+
 - (ui) The host list is one table (#530); the card view and its
   preference are gone. It searches, filters (status, tags, OS, agent
   version, machine type) and sorts on the server, keeps all of that in
@@ -281,6 +291,16 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (terminal) A terminal that loses its host says why in a message, instead
+  of its tab just vanishing: the connection was lost (close code 4003,
+  `link_lost`), or the agent connected again and replaced it (4002,
+  `agent_reconnected`). When two agents with one identity keep doing that (a
+  copied machine, say), the host's page warns, `GET .../hosts/:hid` has
+  `duplicate_agent`, and the server logs `link.duplicate_agent` with both
+  addresses, at most every ten minutes. `link.displaced` and its metric now
+  also count links replaced from another replica. See
+  [when a terminal closes by itself](docs/terminal.md#when-a-terminal-closes-by-itself).
+
 - (server) IP locations are right again. With newer ip2region databases
   every field was shown one place off: the city as the province, the ISP
   as the city and the country code as the ISP, in the web UI, the API and
@@ -475,6 +495,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (alerts) A sixth kind of rule, *High usage* (`usage_high`), opens an alert
+  when a disk, the memory or the CPU of a host is at a limit for some
+  minutes, and resolves it when that is over (#553). The built-in one, disks
+  at 90 % for 15 minutes, is off. See [alerts](docs/alerts.md#rules).
+
 - (hosts) The server records what each host uses, once a minute (#553):
   CPU, memory, swap, load, network traffic and how full each file system
   is, see [usage](docs/hosts.md#usage). Minutes are kept for 7 days, then
@@ -488,6 +513,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   project. 1,000 hosts take about 1.2 GB for 7 days on SQLite and 3 GB
   on PostgreSQL. `GET .../topology/machines/:hid/stats`, which never
   returned anything, is gone.
+
+- (build) `task vulns` looks for known vulnerabilities in the Go, npm and
+  Rust dependencies (osv-scanner and govulncheck); a workflow runs it
+  every week. It found css-what in the website's build
+  (GHSA-2xp8-p559-r942, GHSA-4x64-245j-54h4, GHSA-9j36-46c5-8qff), now
+  8.1.0: only the build used it, on this repository's own files (#558).
 
 - (ui) Give a user access to chosen projects from one place (#563), see
   [permissions](docs/permissions.md#give-someone-one-project). *New user*
@@ -550,6 +581,15 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   approximate as IP locations are. For the API:
   `GET /api/v1/projects/:pid/hosts/places`, and `place=` in the host list.
   See [the host map](docs/hosts.md#the-host-map).
+
+- (ui) The project Overview shows the hosts, on the map or as the
+  topology: a card below **Needs attention** with a **Map | Topology**
+  switch, which the browser remembers, and a link to the full view. Only
+  the one shown is loaded. The page scrolls over it; zoom with the
+  buttons, with Ctrl or Cmd and the wheel, or with two fingers. The
+  topology, in the card and under *Hosts*, has zoom buttons and an **Open
+  a host** menu, so it can be used without a mouse. See [the project
+  overview](docs/hosts.md#the-project-overview).
 
 - (ui) *Topology* is no longer a sub-tab of *Hosts* but the other view of
   the host list: **List | Topology | Map** at the start of its toolbar. Its
