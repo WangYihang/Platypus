@@ -33,8 +33,8 @@ type ContainerLabel struct {
 	Value *string `json:"value,omitempty"`
 }
 
-// ContainerFlag is a rule that applies to a container.
-type ContainerFlag struct {
+// AuditFlag is a rule that applies to an item, such as a container.
+type AuditFlag struct {
 	Flag     string `json:"flag"`
 	Severity string `json:"severity"`
 }
@@ -60,7 +60,7 @@ type ContainerDetails struct {
 	ReadOnlyRootfs bool             `json:"read_only_rootfs"`
 	Security       []string         `json:"security"`
 	Devices        []string         `json:"devices"`
-	Flags          []ContainerFlag  `json:"flags"`
+	Flags          []AuditFlag      `json:"flags"`
 	// Truncated: the collector cut a text or a list.
 	Truncated bool `json:"truncated,omitempty"`
 }
@@ -116,7 +116,7 @@ func (r *ContainersRepo) Get(ctx context.Context, hostID string) (*HostSnapshot,
 func (r *ContainersRepo) Save(
 	ctx context.Context, snap *HostSnapshot, containers []*Container, images []*ContainerImage, findings []*AuditFinding,
 ) error {
-	return saveAudit(ctx, r.db, containersTable, InventoryKindContainers, snap, findings, func(tx *sql.Tx) error {
+	return saveAudit(ctx, r.db, snapshotStore{table: containersTable}, InventoryKindContainers, snap, findings, func(tx *sql.Tx) error {
 		rows, err := containerRows(snap.HostID, containers)
 		if err != nil {
 			return err

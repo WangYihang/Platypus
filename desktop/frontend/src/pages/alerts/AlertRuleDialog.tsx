@@ -24,7 +24,7 @@ import { useAlertChannels } from "@/lib/queries/alerts";
 import { useHostFilters } from "@/lib/queries/hosts";
 
 import AlertRulePreview from "./AlertRulePreview";
-import { ALERT_KINDS, METRICS, SEVERITIES, kindOf } from "./kinds";
+import { ALERT_KINDS, kindOf, METRICS, SEVERITIES, severityOfFinding } from "./kinds";
 
 type Draft = Pick<AlertRule, "kind" | "name" | "severity" | "params" | "scope" | "channels">;
 
@@ -52,8 +52,7 @@ export default function AlertRuleDialog({
     const set = (change: Partial<Draft>) => setDraft({ ...draft, ...change });
     const { kind, name, severity, params, scope, channels } = draft;
     const incomplete = !name.trim() || Object.keys(kindOf(kind)?.params ?? {}).some((p) => !params[p as keyof AlertRuleParams]);
-    // Its alerts have the severity of their finding.
-    const ownSeverity = kind !== "finding_new";
+    const ownSeverity = !severityOfFinding(kind);
 
     async function save() {
         const fields = { name: name.trim(), params, scope, channel_ids: channels.map((w) => w.id), ...(ownSeverity && { severity }) };

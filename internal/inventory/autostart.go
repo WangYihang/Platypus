@@ -4,8 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"maps"
-	"slices"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/autostart"
@@ -33,9 +31,6 @@ type autostartLimits struct {
 
 var defaultAutostartLimits = autostartLimits{gatherLimits: defaultGatherLimits, entries: 20_000, perUser: 2000}
 
-// autostartMaxUsers names are kept for the filter.
-const autostartMaxUsers = 1000
-
 type autostartState struct {
 	gathered
 	audit   *autostart.Audit
@@ -49,13 +44,7 @@ func (s *autostartState) addItem(item string, raw json.RawMessage) error {
 	case "entry":
 		return s.addEntry(raw)
 	case "count":
-		var count struct {
-			Name  string `json:"name"`
-			Value int64  `json:"value"`
-		}
-		err := json.Unmarshal(raw, &count)
-		s.audit.Counts[count.Name] += count.Value
-		return err
+		return addCount(raw, s.audit.Counts)
 	}
 	s.unknown(item)
 	return nil
@@ -90,12 +79,9 @@ func (s *autostartState) addEntry(raw json.RawMessage) error {
 func (s *autostartState) finish() {
 	users := map[string]bool{}
 	for _, e := range s.entries {
-		if e.User != "" {
-			users[e.User] = true
-		}
+		users[e.User] = true
 	}
-	names := slices.Sorted(maps.Keys(users))
-	s.audit.Users = append([]string{}, names[:min(len(names), autostartMaxUsers)]...)
+	s.audit.Users = firstNames(users, auditMaxUsers)
 	s.audit.EntriesTotal = len(s.entries)
 	s.audit.EntriesDigest = contentHash(s.entries)
 }
@@ -126,12 +112,7 @@ func collectAutostart(
 	}
 	s.gathered = gathered{cover: &s.audit.Coverage, limits: limits.gatherLimits, what: "entries", add: s.addItem}
 	err := s.gather(ctx, svc, host.AgentID, pluginForOS(autostartPlugins, host.OS), autostartMethod, func(page json.RawMessage) error {
-		var extra struct {
-			OwnerMissing bool `json:"owner_missing"`
-		}
-		err := json.Unmarshal(page, &extra)
-		s.audit.OwnersMissing = s.audit.OwnersMissing || extra.OwnerMissing
-		return err
+		return ownerMissing(page, &s.audit.OwnersMissing)
 	})
 	if err != nil {
 		return nil, err

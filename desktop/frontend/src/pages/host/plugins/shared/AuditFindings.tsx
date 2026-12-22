@@ -101,3 +101,36 @@ export function Unread({
         </Disclosure>
     );
 }
+
+// AuditCoverage says what the rows of a stored inventory do not show, so
+// that an absence is not taken for an answer. children say what was looked
+// at and what was not.
+export function AuditCoverage({
+    audit,
+    counts,
+    children,
+    ...unread
+}: {
+    audit: { warnings: readonly InventoryWarning[]; counts: Record<string, number> };
+    /** What each of the audit's counts is of. */
+    counts: Record<string, string>;
+    children: ReactNode;
+    one: string;
+    many: string;
+    none: string;
+}) {
+    const left = Object.entries(audit.counts).filter(([, n]) => n > 0);
+    return (
+        <Section title="Coverage">
+            <div className="grid gap-3">
+                <p className="text-text-secondary">{children}</p>
+                {left.length > 0 && (
+                    <p className="text-text-secondary">
+                        Not listed: {left.map(([k, v]) => `${v} ${counts[k] ?? k.replaceAll("_", " ")}`).join(", ")}.
+                    </p>
+                )}
+                <Unread warnings={audit.warnings} {...unread} />
+            </div>
+        </Section>
+    );
+}

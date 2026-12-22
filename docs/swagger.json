@@ -4090,6 +4090,374 @@
                 }
             }
         },
+        "/api/v1/projects/{pid}/agents/{agent_id}/fs/uploads": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "It survives a broken connection and a restart of the server. Send the parts\none after another with fs_upload_part, then fs_upload_finish. The file appears\non the host at the end, complete, or not at all. Needs files:write.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "files"
+                ],
+                "summary": "Start an upload in parts",
+                "operationId": "fs_upload_start",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The file",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.uploadStartBody"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.UploadStatus"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body, no path or a negative size",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing files:write",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such agent in the project, or it is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the file exists (code already_exists); the agent is too old (needs_agent_upgrade); too many of your uploads are open, or the target is not a file (conflict)",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.targetExistsJSON"
+                        }
+                    },
+                    "413": {
+                        "description": "larger than this server allows",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the agent failed, or may not write there",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "507": {
+                        "description": "no room on the host",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/agents/{agent_id}/fs/uploads/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Also after its end: status is then done, failed or canceled. Only who started\nit may ask. Needs files:write.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "files"
+                ],
+                "summary": "Get the position of an upload in parts",
+                "operationId": "fs_upload_status",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Transfer ID of the upload",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.UploadStatus"
+                        }
+                    },
+                    "403": {
+                        "description": "missing files:write, or somebody else's upload",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such upload to this host, or the agent is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Every part has part_size bytes, the last one what is left. A Content-Digest\nheader with sha-256 is checked. Only who started the upload may send. Needs\nfiles:write.",
+                "consumes": [
+                    "application/octet-stream"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "files"
+                ],
+                "summary": "Send the next part of an upload",
+                "operationId": "fs_upload_part",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Transfer ID of the upload",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Where the part starts: received of the last answer",
+                        "name": "offset",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "chain of the last answer, or your own over the same bytes",
+                        "name": "chain",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "sha-256=:\u003cbase64\u003e:",
+                        "name": "Content-Digest",
+                        "in": "header"
+                    },
+                    {
+                        "description": "The bytes of the part",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.UploadStatus"
+                        }
+                    },
+                    "400": {
+                        "description": "wrong length, or the bytes do not match Content-Digest",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing files:write, or somebody else's upload",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such upload to this host, or the agent is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the upload is at another position, or was given other bytes (code upload_position)",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.uploadPositionJSON"
+                        }
+                    },
+                    "410": {
+                        "description": "the upload has ended",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the agent failed",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "504": {
+                        "description": "nothing was sent for a minute",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "507": {
+                        "description": "no room on the host; make room and send the part again",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/agents/{agent_id}/fs/uploads/{id}/finish": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The agent checks the whole file and gives it its name, which can take minutes:\nask fs_upload_status until status is not running. State open with an error, or\ntarget_changed, means it did not work, and it may be sent again. Needs\nfiles:write.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "files"
+                ],
+                "summary": "Finish an upload in parts",
+                "operationId": "fs_upload_finish",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Transfer ID of the upload",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Whether to replace a file that changed",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.uploadFinishBody"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.UploadStatus"
+                        }
+                    },
+                    "403": {
+                        "description": "missing files:write, or somebody else's upload",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such upload to this host, or the agent is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "parts are missing (code upload_position)",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.uploadPositionJSON"
+                        }
+                    },
+                    "410": {
+                        "description": "the upload failed or was canceled",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/agents/{agent_id}/fs/write": {
             "put": {
                 "security": [
@@ -5460,6 +5828,78 @@
                 }
             }
         },
+        "/api/v1/projects/{pid}/alert_channels/{id}/deliveries": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs alerts:manage. The latest first, with how many alerts and hosts each told of and\nwhether it arrived. What waits to join a message is not in the list.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "List the messages of an alert channel",
+                "operationId": "list_alert_channel_deliveries",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Channel ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "page size (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelDeliveriesPage"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing alerts:manage",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such channel",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/alert_channels/{id}/test": {
             "post": {
                 "security": [
@@ -5941,7 +6381,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, oom_kill",
+                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, oom_kill",
                         "name": "kind",
                         "in": "query"
                     },
@@ -9549,6 +9989,232 @@
                 }
             }
         },
+        "/api/v1/projects/{pid}/hosts/{hid}/credential-files": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "What the last collection of the host's credential files covers: the number\nof files by kind, the findings about who can read or change them, and what\ncould not be looked at. Files are recognised by their path and never opened.\nincomplete and incomplete_reasons say what the collection did not cover.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Host credential files",
+                "operationId": "get_host_credential_files",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostAudit"
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/credential-files/files": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "One page of the files that tools keep credentials in, in the homes and in the\nsystem: path, owner, mode, size, time and flags for who can get at them. The\nserver has no content of them.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Files that hold credentials",
+                "operationId": "list_host_credential_files",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "cloud | cluster | registry | git | database | gpg | mail | tls_key | network | env_file; may be repeated",
+                        "name": "type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Exact name of the user whose home it is in",
+                        "name": "user",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only files with this flag, e.g. readable_by_everyone",
+                        "name": "flag",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Only files with any flag",
+                        "name": "flagged",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Substring of the path or the user",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Files per page (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditItems-credentialfiles_File"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid filter, limit or cursor",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/credential-files/refresh": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Runs the collector on the host, stores the result and answers with the number\nof files, the number of findings by severity and what could not be looked at.\nRate limited.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Look for the host's credential files now",
+                "operationId": "refresh_host_credential_files",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditRefreshed"
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:refresh",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "collector missing, or collection disabled by policy",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/hosts/{hid}/env": {
             "get": {
                 "security": [
@@ -9716,6 +10382,226 @@
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/hardware": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "What the last collection of the host's hardware, kernel modules and boot state\ncovers: the number of parts by type, the findings about the host's health, and\nwhat could not be read. These findings are not among the security findings.\nincomplete and incomplete_reasons say what the collection did not cover.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Host hardware and health",
+                "operationId": "get_host_hardware",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostAudit"
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/hardware/items": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "One page of the parts: the machine, processors, memory, devices, disks, loaded\nkernel modules and the running kernel. The field named by type has the part.\nSerial numbers, UUIDs, module parameters and the kernel command line are masked\nwithout inventory:secrets; redaction and masked_values say so. No filter looks\ninto them.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Parts of a host's hardware and kernel",
+                "operationId": "list_host_hardware",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "boot | cpu | dimm | memory | node | system | pci | usb | disk | module; may be repeated",
+                        "name": "type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only parts with this flag, e.g. raid_degraded",
+                        "name": "flag",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Only parts with any flag",
+                        "name": "flagged",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Substring of the name: a model, address, disk or module",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Parts per page (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditItems-hardware_Part"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid filter, limit or cursor",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/hardware/refresh": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Runs the collector on the host, stores the result and answers with the number\nof parts, the number of findings by severity and what could not be read. Rate\nlimited.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Collect the host's hardware now",
+                "operationId": "refresh_host_hardware",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditRefreshed"
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:refresh",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "collector missing, or collection disabled by policy",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -10134,6 +11020,226 @@
                     },
                     "404": {
                         "description": "no such project or host",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/network-security": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "What the last collection of the host's network security covers: the number of\nitems by type, the findings about them, and what could not be looked at. It is\nread from files and the kernel: the host looks nothing up and connects to nothing.\nincomplete and incomplete_reasons say what the collection did not cover.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Host network security",
+                "operationId": "get_host_network_security",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostAudit"
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/network-security/items": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "One page of what listens for others, what the firewall does with the rest, who\nanswers DNS questions, and the TLS certificates in the usual places of servers.\nEach item has a type and the field of that name.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Listeners, firewall, resolvers and certificates",
+                "operationId": "list_host_network_security",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "firewall | listener | resolver | resolver_file | setting | certificate; may be repeated",
+                        "name": "type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only items with this flag, e.g. no_firewall",
+                        "name": "flag",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Only items with any flag",
+                        "name": "flagged",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Substring of an address and port, a program, a path or a name in a certificate",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Items per page (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditItems-networksecurity_Item"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid filter, limit or cursor",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/network-security/refresh": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Runs the collector on the host, stores the result and answers with the number\nof items, the number of findings by severity and what could not be looked at.\nRate limited.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Collect the host's network security now",
+                "operationId": "refresh_host_network_security",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditRefreshed"
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:refresh",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "collector missing, or collection disabled by policy",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -16010,7 +17116,9 @@
                 "publisher_not_trusted",
                 "publisher_key_conflict",
                 "scope_change_needs_approval",
-                "plugin_not_installed"
+                "plugin_not_installed",
+                "upload_position",
+                "no_space"
             ],
             "x-enum-comments": {
                 "CodeAlreadyExists": "The name is taken.",
@@ -16022,6 +17130,7 @@
                 "CodeInternal": "The server failed. Its log says why.",
                 "CodeInvalidArgument": "The request is malformed or a value is not allowed.",
                 "CodeNeedsAgentUpgrade": "The agent is too old for this plugin or job (missing).",
+                "CodeNoSpace": "The host's disk has no room for it.",
                 "CodeNotConfigured": "The server is not set up for this.",
                 "CodeNotFound": "It does not exist, or the caller may not know that it does.",
                 "CodeOffline": "The host's agent is not connected.",
@@ -16037,6 +17146,7 @@
                 "CodeUnavailable": "The server is too busy or is stopping.",
                 "CodeUnsupported": "The agent is too old for this, or its system cannot do it.",
                 "CodeUnsupportedPlugin": "No agent can run this plugin (missing).",
+                "CodeUploadPosition": "The upload is at another place (upload).",
                 "CodeUpstream": "The agent or another service failed or reported an error."
             },
             "x-enum-descriptions": [
@@ -16064,7 +17174,9 @@
                 "The server does not trust the plugin's publisher (key_id).",
                 "The server knows this key id with another key (key_id).",
                 "The plugin asks for more than before (scope_change).",
-                "The host lacks the plugin that does this (plugin_id)."
+                "The host lacks the plugin that does this (plugin_id).",
+                "The upload is at another place (upload).",
+                "The host's disk has no room for it."
             ],
             "x-enum-varnames": [
                 "CodeInternal",
@@ -16091,7 +17203,9 @@
                 "CodePublisherNotTrusted",
                 "CodePublisherKeyConflict",
                 "CodeScopeChangeNeedsApproval",
-                "CodePluginNotInstalled"
+                "CodePluginNotInstalled",
+                "CodeUploadPosition",
+                "CodeNoSpace"
             ]
         },
         "github_com_WangYihang_Platypus_internal_containers.Runtime": {
@@ -16200,6 +17314,59 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_credentialfiles.File": {
+            "type": "object",
+            "properties": {
+                "certain": {
+                    "description": "Certain: the name says it holds a credential; else it only may.",
+                    "type": "boolean"
+                },
+                "closed_by": {
+                    "description": "ClosedBy is the directory that lets no other user in.",
+                    "type": "string"
+                },
+                "dirs_unknown": {
+                    "description": "DirsUnknown: the mode of a directory above is not known, so it may\nbe closed.",
+                    "type": "boolean"
+                },
+                "flags": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.AuditFlag"
+                    }
+                },
+                "gid": {
+                    "type": "integer"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "mode": {
+                    "type": "integer"
+                },
+                "mtime_unix": {
+                    "type": "integer"
+                },
+                "owner": {
+                    "description": "Owner is the account that owns it, empty when there is none.",
+                    "type": "string"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "size": {
+                    "type": "integer"
+                },
+                "uid": {
+                    "description": "UID and GID are missing when the agent does not report owners.",
+                    "type": "integer"
+                },
+                "user": {
+                    "description": "User is whose home it is in, empty for the files of the system.",
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_geoplace.Precision": {
             "type": "string",
             "enum": [
@@ -16212,6 +17379,413 @@
                 "Province",
                 "Country"
             ]
+        },
+        "github_com_WangYihang_Platypus_internal_hardware.Boot": {
+            "type": "object",
+            "properties": {
+                "boot_id": {
+                    "type": "string"
+                },
+                "booted_at_unix": {
+                    "type": "integer"
+                },
+                "command_line": {
+                    "type": "string"
+                },
+                "crash_dumps": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.CrashDump"
+                    }
+                },
+                "installed_kernels": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "kernel": {
+                    "type": "string"
+                },
+                "oom_kills": {
+                    "type": "integer"
+                },
+                "reboot_required_unix": {
+                    "type": "integer"
+                },
+                "taint": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_hardware.CPU": {
+            "type": "object",
+            "properties": {
+                "cores": {
+                    "type": "integer"
+                },
+                "microcode": {
+                    "type": "string"
+                },
+                "model": {
+                    "type": "string"
+                },
+                "sockets": {
+                    "type": "integer"
+                },
+                "threads": {
+                    "type": "integer"
+                },
+                "vendor": {
+                    "type": "string"
+                },
+                "vulnerabilities": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.Vulnerability"
+                    }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_hardware.CrashDump": {
+            "type": "object",
+            "properties": {
+                "mtime_unix": {
+                    "type": "integer"
+                },
+                "path": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_hardware.DIMM": {
+            "type": "object",
+            "properties": {
+                "bank": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "locator": {
+                    "type": "string"
+                },
+                "manufacturer": {
+                    "type": "string"
+                },
+                "part_number": {
+                    "type": "string"
+                },
+                "serial": {
+                    "type": "string"
+                },
+                "size_bytes": {
+                    "type": "integer"
+                },
+                "speed_mts": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_hardware.Disk": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string"
+                },
+                "mapped_name": {
+                    "type": "string"
+                },
+                "model": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "partitions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.Partition"
+                    }
+                },
+                "raid_level": {
+                    "type": "string"
+                },
+                "raid_missing": {
+                    "type": "integer"
+                },
+                "read_only": {
+                    "type": "boolean"
+                },
+                "removable": {
+                    "type": "boolean"
+                },
+                "rotational": {
+                    "type": "boolean"
+                },
+                "serial": {
+                    "type": "string"
+                },
+                "size_bytes": {
+                    "type": "integer"
+                },
+                "state": {
+                    "type": "string"
+                },
+                "vendor": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_hardware.Memory": {
+            "type": "object",
+            "properties": {
+                "corrected_errors": {
+                    "type": "integer"
+                },
+                "errors_counted": {
+                    "type": "boolean"
+                },
+                "swap_bytes": {
+                    "type": "integer"
+                },
+                "total_bytes": {
+                    "type": "integer"
+                },
+                "uncorrected_errors": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_hardware.Module": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "parameters": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.Parameter"
+                    }
+                },
+                "size_bytes": {
+                    "type": "integer"
+                },
+                "taints": {
+                    "type": "string"
+                },
+                "truncated": {
+                    "type": "boolean"
+                },
+                "used_by": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_hardware.Node": {
+            "type": "object",
+            "properties": {
+                "cpus": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "total_bytes": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_hardware.PCI": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "class": {
+                    "type": "string"
+                },
+                "class_name": {
+                    "type": "string"
+                },
+                "device": {
+                    "type": "string"
+                },
+                "device_id": {
+                    "type": "string"
+                },
+                "driver": {
+                    "type": "string"
+                },
+                "subsystem_id": {
+                    "type": "string"
+                },
+                "vendor": {
+                    "type": "string"
+                },
+                "vendor_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_hardware.Parameter": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "value": {
+                    "type": "string"
+                },
+                "withheld": {
+                    "description": "Withheld: the collector kept the value on the host.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_hardware.Part": {
+            "type": "object",
+            "properties": {
+                "boot": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.Boot"
+                },
+                "cpu": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.CPU"
+                },
+                "dimm": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.DIMM"
+                },
+                "disk": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.Disk"
+                },
+                "flags": {
+                    "description": "Flags are the rules that apply to it.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.AuditFlag"
+                    }
+                },
+                "memory": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.Memory"
+                },
+                "module": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.Module"
+                },
+                "node": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.Node"
+                },
+                "pci": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.PCI"
+                },
+                "system": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.System"
+                },
+                "type": {
+                    "type": "string"
+                },
+                "usb": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.USB"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_hardware.Partition": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "size_bytes": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_hardware.System": {
+            "type": "object",
+            "properties": {
+                "bios_date": {
+                    "type": "string"
+                },
+                "bios_vendor": {
+                    "type": "string"
+                },
+                "bios_version": {
+                    "type": "string"
+                },
+                "board": {
+                    "type": "string"
+                },
+                "board_serial": {
+                    "type": "string"
+                },
+                "board_vendor": {
+                    "type": "string"
+                },
+                "board_version": {
+                    "type": "string"
+                },
+                "chassis_serial": {
+                    "type": "string"
+                },
+                "chassis_type": {
+                    "type": "integer"
+                },
+                "product": {
+                    "type": "string"
+                },
+                "serial": {
+                    "type": "string"
+                },
+                "uuid": {
+                    "type": "string"
+                },
+                "vendor": {
+                    "type": "string"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_hardware.USB": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "product": {
+                    "type": "string"
+                },
+                "product_id": {
+                    "type": "string"
+                },
+                "serial": {
+                    "type": "string"
+                },
+                "speed_mbps": {
+                    "type": "string"
+                },
+                "vendor": {
+                    "type": "string"
+                },
+                "vendor_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_hardware.Vulnerability": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "state": {
+                    "type": "string"
+                }
+            }
         },
         "github_com_WangYihang_Platypus_internal_hostaudit.Warning": {
             "type": "object",
@@ -16405,11 +17979,271 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_networksecurity.Certificate": {
+            "type": "object",
+            "properties": {
+                "ca": {
+                    "type": "boolean"
+                },
+                "error": {
+                    "description": "Error says why it could not be read; then nothing else is set.",
+                    "type": "string"
+                },
+                "issuer": {
+                    "type": "string"
+                },
+                "key": {
+                    "type": "string"
+                },
+                "more": {
+                    "description": "More certificates are after it in the file.",
+                    "type": "integer"
+                },
+                "names": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "names_total": {
+                    "type": "integer"
+                },
+                "not_after_unix": {
+                    "type": "integer"
+                },
+                "not_before_unix": {
+                    "type": "integer"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "self_signed": {
+                    "type": "boolean"
+                },
+                "signature": {
+                    "type": "string"
+                },
+                "subject": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_networksecurity.Firewall": {
+            "type": "object",
+            "properties": {
+                "backend": {
+                    "type": "string"
+                },
+                "family": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "rules": {
+                    "type": "integer"
+                },
+                "state": {
+                    "description": "State: DefaultDeny, Partial, Open, NoTool or Unknown.",
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_networksecurity.Item": {
+            "type": "object",
+            "properties": {
+                "certificate": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_networksecurity.Certificate"
+                },
+                "firewall": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_networksecurity.Firewall"
+                },
+                "flags": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.AuditFlag"
+                    }
+                },
+                "listener": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_networksecurity.Listener"
+                },
+                "resolver": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_networksecurity.Resolver"
+                },
+                "resolver_file": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_networksecurity.ResolverFile"
+                },
+                "setting": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_networksecurity.Setting"
+                },
+                "type": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_networksecurity.Listener": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "port": {
+                    "type": "integer"
+                },
+                "programs": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_networksecurity.Program"
+                    }
+                },
+                "proto": {
+                    "type": "string"
+                },
+                "scope": {
+                    "type": "string"
+                },
+                "service": {
+                    "description": "Service is what usually has the port.",
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_networksecurity.Program": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "unit": {
+                    "type": "string"
+                },
+                "user": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_networksecurity.Resolver": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "line": {
+                    "type": "integer"
+                },
+                "operator": {
+                    "description": "Operator is known for the big public ones.",
+                    "type": "string"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "scope": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_networksecurity.ResolverFile": {
+            "type": "object",
+            "properties": {
+                "mode": {
+                    "type": "integer"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "target": {
+                    "type": "string"
+                },
+                "uid": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_networksecurity.Setting": {
+            "type": "object",
+            "properties": {
+                "line": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "value": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.AcknowledgedAlerts": {
             "type": "object",
             "properties": {
                 "acknowledged": {
                     "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.AlertChannelDeliveriesPage": {
+            "type": "object",
+            "properties": {
+                "deliveries": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelDelivery"
+                    }
+                },
+                "next_cursor": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.AlertChannelDelivery": {
+            "type": "object",
+            "properties": {
+                "attempts": {
+                    "type": "integer"
+                },
+                "created_at_ms": {
+                    "type": "integer"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "events": {
+                    "type": "integer"
+                },
+                "finished_at_ms": {
+                    "type": "integer"
+                },
+                "hosts_offline": {
+                    "type": "integer"
+                },
+                "hosts_online": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "next_attempt_at_ms": {
+                    "description": "NextAttemptAtMs is when a pending one is sent, at the earliest.",
+                    "type": "integer"
+                },
+                "opened": {
+                    "description": "Opened and Resolved count alerts, without those deleted since.",
+                    "type": "integer"
+                },
+                "resolved": {
+                    "type": "integer"
+                },
+                "state": {
+                    "type": "string",
+                    "enum": [
+                        "pending",
+                        "sent",
+                        "failed"
+                    ]
                 }
             }
         },
@@ -16419,11 +18253,31 @@
                 "enabled": {
                     "type": "boolean"
                 },
+                "events": {
+                    "description": "Events are the other events the channel is told of, [] for none. To\nadd one also needs activity:read, and enrollment_token.created\nhosts:enroll.",
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "host.pending",
+                            "host.approved",
+                            "bulk_task.ended",
+                            "terminal.opened",
+                            "plugin.installed",
+                            "plugin.upgraded",
+                            "enrollment_token.created"
+                        ]
+                    }
+                },
+                "host_events": {
+                    "description": "HostEvents has the channel told of hosts that go online or offline.",
+                    "type": "boolean"
+                },
                 "name": {
                     "type": "string"
                 },
                 "settings": {
-                    "description": "Settings depend on the kind. All have url; json and feishu may have\nsigning_key: the key of the HMAC, and the bot's signing secret. In a\nchange \"\" removes one, and those that are absent stay.",
+                    "description": "Settings depend on the kind. All but telegram and email have url;\njson, feishu and dingtalk may have signing_key: the key of the HMAC,\nand the bot's signing secret. telegram has bot_token, chat_id and\noptionally topic_id, ntfy topic and optionally token, gotify token,\nbark device_key, and email recipients, separated by commas. In a\nchange \"\" removes one, and those that are absent stay.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "string"
@@ -16452,6 +18306,26 @@
                 "enabled": {
                     "type": "boolean"
                 },
+                "events": {
+                    "description": "Events are the other events it is told of.",
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "host.pending",
+                            "host.approved",
+                            "bulk_task.ended",
+                            "terminal.opened",
+                            "plugin.installed",
+                            "plugin.upgraded",
+                            "enrollment_token.created"
+                        ]
+                    }
+                },
+                "host_events": {
+                    "description": "HostEvents: it is told of hosts that go online or offline.",
+                    "type": "boolean"
+                },
                 "id": {
                     "type": "string"
                 },
@@ -16460,7 +18334,15 @@
                     "enum": [
                         "json",
                         "slack",
-                        "feishu"
+                        "feishu",
+                        "telegram",
+                        "wecom",
+                        "dingtalk",
+                        "email",
+                        "ntfy",
+                        "gotify",
+                        "bark",
+                        "discord"
                     ]
                 },
                 "last_error": {
@@ -16487,7 +18369,7 @@
                     }
                 },
                 "target": {
-                    "description": "Target says where it sends to: the host of a URL.",
+                    "description": "Target says where it sends to: the host of a URL, a chat id,\nor the recipients of mails.",
                     "type": "string"
                 },
                 "updated_at_ms": {
@@ -16512,6 +18394,17 @@
                 },
                 "next_cursor": {
                     "type": "string"
+                },
+                "server_bot": {
+                    "description": "ServerBot: the server has a bot of its own that is told of the hosts\nof all projects.",
+                    "type": "boolean"
+                },
+                "unavailable": {
+                    "description": "Unavailable are the kinds this server cannot send to, with the reason.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -16647,6 +18540,7 @@
                         "login_failures",
                         "host_offline",
                         "usage_high",
+                        "host_health",
                         "oom_kill"
                     ]
                 },
@@ -16667,7 +18561,7 @@
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertScope"
                 },
                 "severity": {
-                    "description": "Severity of the rule's alerts; those of finding_new have the\nseverity of their finding.",
+                    "description": "Severity of the rule's alerts; those of finding_new and host_health have the\nseverity of their finding.",
                     "type": "string",
                     "enum": [
                         "critical",
@@ -16753,6 +18647,7 @@
                         "login_failures",
                         "host_offline",
                         "usage_high",
+                        "host_health",
                         "oom_kill"
                     ]
                 },
@@ -16832,6 +18727,209 @@
                 },
                 "open": {
                     "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.AuditItems-credentialfiles_File": {
+            "type": "object",
+            "properties": {
+                "collected": {
+                    "description": "Collected: something is stored. False before the first\ncollection; the rest is then empty.",
+                    "type": "boolean"
+                },
+                "collected_at_unix": {
+                    "type": "integer"
+                },
+                "cut": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "incomplete": {
+                    "description": "Incomplete: the collection does not cover everything on the host;\nIncompleteReasons says what is missing.",
+                    "type": "boolean"
+                },
+                "incomplete_reasons": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_credentialfiles.File"
+                    }
+                },
+                "masked_values": {
+                    "type": "integer"
+                },
+                "next_cursor": {
+                    "type": "string"
+                },
+                "redaction": {
+                    "description": "As in ValueRedaction, for a kind whose items have private values. An\nembedded one would be required in the schema of the MCP tools.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction"
+                        }
+                    ]
+                },
+                "total": {
+                    "description": "Total matches the filter, over all pages.",
+                    "type": "integer"
+                },
+                "values_hidden_by_mcp": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.AuditItems-hardware_Part": {
+            "type": "object",
+            "properties": {
+                "collected": {
+                    "description": "Collected: something is stored. False before the first\ncollection; the rest is then empty.",
+                    "type": "boolean"
+                },
+                "collected_at_unix": {
+                    "type": "integer"
+                },
+                "cut": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "incomplete": {
+                    "description": "Incomplete: the collection does not cover everything on the host;\nIncompleteReasons says what is missing.",
+                    "type": "boolean"
+                },
+                "incomplete_reasons": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.Part"
+                    }
+                },
+                "masked_values": {
+                    "type": "integer"
+                },
+                "next_cursor": {
+                    "type": "string"
+                },
+                "redaction": {
+                    "description": "As in ValueRedaction, for a kind whose items have private values. An\nembedded one would be required in the schema of the MCP tools.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction"
+                        }
+                    ]
+                },
+                "total": {
+                    "description": "Total matches the filter, over all pages.",
+                    "type": "integer"
+                },
+                "values_hidden_by_mcp": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.AuditItems-networksecurity_Item": {
+            "type": "object",
+            "properties": {
+                "collected": {
+                    "description": "Collected: something is stored. False before the first\ncollection; the rest is then empty.",
+                    "type": "boolean"
+                },
+                "collected_at_unix": {
+                    "type": "integer"
+                },
+                "cut": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "incomplete": {
+                    "description": "Incomplete: the collection does not cover everything on the host;\nIncompleteReasons says what is missing.",
+                    "type": "boolean"
+                },
+                "incomplete_reasons": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_networksecurity.Item"
+                    }
+                },
+                "masked_values": {
+                    "type": "integer"
+                },
+                "next_cursor": {
+                    "type": "string"
+                },
+                "redaction": {
+                    "description": "As in ValueRedaction, for a kind whose items have private values. An\nembedded one would be required in the schema of the MCP tools.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction"
+                        }
+                    ]
+                },
+                "total": {
+                    "description": "Total matches the filter, over all pages.",
+                    "type": "integer"
+                },
+                "values_hidden_by_mcp": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.AuditRefreshed": {
+            "type": "object",
+            "properties": {
+                "collected": {
+                    "description": "Collected: something is stored. False before the first\ncollection; the rest is then empty.",
+                    "type": "boolean"
+                },
+                "collected_at_unix": {
+                    "type": "integer"
+                },
+                "findings": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.SeverityCounts"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "incomplete": {
+                    "description": "Incomplete: the collection does not cover everything on the host;\nIncompleteReasons says what is missing.",
+                    "type": "boolean"
+                },
+                "incomplete_reasons": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "items": {
+                    "type": "integer"
+                },
+                "warnings": {
+                    "description": "Warnings: what the collection could not read or left out, as in\nthe collection status.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -18018,6 +20116,79 @@
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostTagView"
+                    }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.HostAudit": {
+            "type": "object",
+            "properties": {
+                "collected": {
+                    "description": "Collected: something is stored. False before the first\ncollection; the rest is then empty.",
+                    "type": "boolean"
+                },
+                "collected_at_unix": {
+                    "type": "integer"
+                },
+                "counts": {
+                    "description": "Counts is what was left out on purpose: for credential files,\nempty_files; for network security, trusted_authorities and\nbinary_certificates.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer",
+                        "format": "int64"
+                    }
+                },
+                "cut": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut"
+                },
+                "findings": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryFinding"
+                    }
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "incomplete": {
+                    "description": "Incomplete: the collection does not cover everything on the host;\nIncompleteReasons says what is missing.",
+                    "type": "boolean"
+                },
+                "incomplete_reasons": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "items_total": {
+                    "type": "integer"
+                },
+                "owners_missing": {
+                    "description": "OwnersMissing: the agent is too old to report who owns a file.",
+                    "type": "boolean"
+                },
+                "policy_mode": {
+                    "type": "string"
+                },
+                "project_id": {
+                    "type": "string"
+                },
+                "types": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer"
+                    }
+                },
+                "users": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "warnings": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hostaudit.Warning"
                     }
                 }
             }
@@ -20705,7 +22876,7 @@
             "type": "object",
             "properties": {
                 "collect": {
-                    "description": "Collect switches automatic (connect-time and scheduled)\ncollection per inventory kind (\"environment\", \"command_history\",\n\"ssh_audit\", \"auth_events\", \"autostart\", \"containers\") and of\nresource usage (\"metrics\", #553). An omitted kind is on for\nthe first two (#461) and left as it is for the others, which older\nclients do not know.",
+                    "description": "Collect switches automatic (connect-time and scheduled)\ncollection per inventory kind (\"environment\", \"command_history\",\n\"ssh_audit\", \"auth_events\", \"autostart\", \"containers\",\n\"credential_files\", \"network_security\", \"hardware\") and of resource usage\n(\"metrics\", #553). An omitted kind is on for the first two (#461)\nand left as it is for the others, which older\nclients do not know.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "boolean"
@@ -20941,6 +23112,57 @@
                 "outdated": {
                     "description": "Outdated: build_version is older than LatestAgentVersion.",
                     "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.UploadStatus": {
+            "type": "object",
+            "properties": {
+                "chain": {
+                    "description": "Chain is the checksum of what was received, in hex: 32 zero bytes,\nthen for each part SHA-256(chain before + SHA-256(part)).",
+                    "type": "string"
+                },
+                "error": {
+                    "description": "Error is why the last finish, or the whole upload, failed.",
+                    "type": "string"
+                },
+                "expires_at": {
+                    "type": "string"
+                },
+                "part_size": {
+                    "type": "integer"
+                },
+                "received": {
+                    "description": "Received bytes are on the host; the next part starts there.",
+                    "type": "integer"
+                },
+                "size": {
+                    "type": "integer"
+                },
+                "state": {
+                    "description": "State of a running upload: open, finishing, or target_changed\n(finish again with replace, or cancel).",
+                    "type": "string"
+                },
+                "status": {
+                    "description": "Status is the transfer's: running until the upload has ended.",
+                    "type": "string"
+                },
+                "target": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.UploadTarget"
+                },
+                "transfer_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.UploadTarget": {
+            "type": "object",
+            "properties": {
+                "modified_at": {
+                    "type": "string"
+                },
+                "size": {
+                    "type": "integer"
                 }
             }
         },
@@ -21461,6 +23683,17 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_storage.AuditFlag": {
+            "type": "object",
+            "properties": {
+                "flag": {
+                    "type": "string"
+                },
+                "severity": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_storage.AutostartCommand": {
             "type": "object",
             "properties": {
@@ -21622,7 +23855,7 @@
                 "flags": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.ContainerFlag"
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.AuditFlag"
                     }
                 },
                 "host_namespaces": {
@@ -21705,17 +23938,6 @@
                 },
                 "user": {
                     "description": "User is empty for the image's default.",
-                    "type": "string"
-                }
-            }
-        },
-        "github_com_WangYihang_Platypus_internal_storage.ContainerFlag": {
-            "type": "object",
-            "properties": {
-                "flag": {
-                    "type": "string"
-                },
-                "severity": {
                     "type": "string"
                 }
             }
@@ -22468,19 +24690,47 @@
                 "enabled": {
                     "type": "boolean"
                 },
+                "events": {
+                    "description": "Events are the other events the channel is told of, [] for none. To\nadd one also needs activity:read, and enrollment_token.created\nhosts:enroll.",
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "host.pending",
+                            "host.approved",
+                            "bulk_task.ended",
+                            "terminal.opened",
+                            "plugin.installed",
+                            "plugin.upgraded",
+                            "enrollment_token.created"
+                        ]
+                    }
+                },
+                "host_events": {
+                    "description": "HostEvents has the channel told of hosts that go online or offline.",
+                    "type": "boolean"
+                },
                 "kind": {
                     "type": "string",
                     "enum": [
                         "json",
                         "slack",
-                        "feishu"
+                        "feishu",
+                        "telegram",
+                        "wecom",
+                        "dingtalk",
+                        "email",
+                        "ntfy",
+                        "gotify",
+                        "bark",
+                        "discord"
                     ]
                 },
                 "name": {
                     "type": "string"
                 },
                 "settings": {
-                    "description": "Settings depend on the kind. All have url; json and feishu may have\nsigning_key: the key of the HMAC, and the bot's signing secret. In a\nchange \"\" removes one, and those that are absent stay.",
+                    "description": "Settings depend on the kind. All but telegram and email have url;\njson, feishu and dingtalk may have signing_key: the key of the HMAC,\nand the bot's signing secret. telegram has bot_token, chat_id and\noptionally topic_id, ntfy topic and optionally token, gotify token,\nbark device_key, and email recipients, separated by commas. In a\nchange \"\" removes one, and those that are absent stay.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "string"
@@ -22511,6 +24761,7 @@
                         "login_failures",
                         "host_offline",
                         "usage_high",
+                        "host_health",
                         "oom_kill"
                     ]
                 },
@@ -22553,6 +24804,7 @@
                         "login_failures",
                         "host_offline",
                         "usage_high",
+                        "host_health",
                         "oom_kill"
                     ]
                 },
@@ -25848,6 +28100,26 @@
                 }
             }
         },
+        "internal_api.targetExistsJSON": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "Code says it for programs, and is stable.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_apierror.Code"
+                        }
+                    ]
+                },
+                "error": {
+                    "description": "Error says what went wrong, for people. It may change.",
+                    "type": "string"
+                },
+                "target": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.UploadTarget"
+                }
+            }
+        },
         "internal_api.tokenRequest": {
             "type": "object",
             "required": [
@@ -26106,6 +28378,14 @@
                 "total_bytes": {
                     "type": "integer"
                 },
+                "upload": {
+                    "description": "Upload is set for an upload in parts that has not ended.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/internal_api.transferUpload"
+                        }
+                    ]
+                },
                 "user_id": {
                     "type": "string"
                 },
@@ -26125,6 +28405,35 @@
                 },
                 "next_cursor": {
                     "description": "NextCursor is the cursor of the next page; absent on the last.",
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.transferUpload": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "type": "string"
+                },
+                "expires_at": {
+                    "type": "string"
+                },
+                "file_name": {
+                    "description": "Name of the file on the side of who uploads it.",
+                    "type": "string"
+                },
+                "last_active_at": {
+                    "description": "When the last part came.",
+                    "type": "string"
+                },
+                "part_size": {
+                    "type": "integer"
+                },
+                "received": {
+                    "type": "integer"
+                },
+                "state": {
+                    "description": "open, finishing or target_changed.",
                     "type": "string"
                 }
             }
@@ -26241,6 +28550,60 @@
                 "status": {
                     "description": "\"exited\" | \"failed\" | \"in_progress\" | \"unknown\"",
                     "type": "string"
+                }
+            }
+        },
+        "internal_api.uploadFinishBody": {
+            "type": "object",
+            "properties": {
+                "replace": {
+                    "description": "Replace the target although it appeared or changed meanwhile.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "internal_api.uploadPositionJSON": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "Code says it for programs, and is stable.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_apierror.Code"
+                        }
+                    ]
+                },
+                "error": {
+                    "description": "Error says what went wrong, for people. It may change.",
+                    "type": "string"
+                },
+                "upload": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.UploadStatus"
+                }
+            }
+        },
+        "internal_api.uploadStartBody": {
+            "type": "object",
+            "properties": {
+                "file_name": {
+                    "description": "Name of the file on your side, to recognise it when you go on.",
+                    "type": "string"
+                },
+                "mkdirs": {
+                    "description": "Create missing directories.",
+                    "type": "boolean"
+                },
+                "path": {
+                    "description": "Absolute path on the host.",
+                    "type": "string"
+                },
+                "replace": {
+                    "description": "Replace the file if there is one.",
+                    "type": "boolean"
+                },
+                "size": {
+                    "description": "Size of the file in bytes.",
+                    "type": "integer"
                 }
             }
         },

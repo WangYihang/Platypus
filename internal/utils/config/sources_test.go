@@ -196,11 +196,12 @@ func TestValidationCollectsAllErrors(t *testing.T) {
 		"--plugin-index", "ftp://x/index.json",
 		"--llm-base-url", "not a url",
 		"--resumable-pause=-1s",
+		"--database-max-connections", "4",
 	}, nil)
 	if !errors.Is(err, config.ErrInvalid) {
 		t.Fatalf("want ErrInvalid, got %v", err)
 	}
-	for _, name := range []string{"--external-addr", "--listen", "--ca-kek", "--log-level", "--plugin-index", "--llm-base-url", "--resumable-pause"} {
+	for _, name := range []string{"--external-addr", "--listen", "--ca-kek", "--log-level", "--plugin-index", "--llm-base-url", "--resumable-pause", "--database-max-connections"} {
 		if !strings.Contains(err.Error(), name) {
 			t.Errorf("error does not mention %s:\n%v", name, err)
 		}

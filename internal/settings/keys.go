@@ -33,6 +33,7 @@ const (
 	KeyAuthPATDefaultTTL          = "auth.pat_default_ttl"
 	KeyDistributorChannel         = "distributor.channel"
 	KeyDistributorPresignedTTL    = "distributor.presigned_ttl"
+	KeyMeshEnabled                = "mesh.enabled"
 	KeyMeshDiscoveryLAN           = "mesh.discovery_lan"
 	KeyMeshDiscoveryIntervalSec   = "mesh.discovery_interval_seconds"
 	KeyAuditRetentionDays         = "audit.retention_days"
@@ -58,6 +59,9 @@ const (
 	KeyAlertRetentionDays = "alerts.retention_days"
 	// Host report retention (#471).
 	KeyReportRetentionDays = "reports.retention_days"
+	// Uploads in parts (#565).
+	KeyUploadKeepDays  = "uploads.keep_days"
+	KeyUploadMaxSizeMB = "uploads.max_size_mb"
 	// Resource usage of hosts over time (#553).
 	KeyMetricsIntervalMinutes      = "metrics.interval_minutes"
 	KeyMetricsMinutesRetentionDays = "metrics.minutes_retention_days"
@@ -68,11 +72,14 @@ const (
 // match (or be sensible replacements for) the historical YAML
 // defaults so behaviour is unchanged when no override is present.
 const (
-	DefaultAccessTokenTTL       = 15 * time.Minute
-	DefaultRefreshTokenTTL      = 14 * 24 * time.Hour
-	DefaultPATDefaultTTL        = time.Hour
-	DefaultDistributorChannel   = "stable"
-	DefaultPresignedTTL         = 5 * time.Minute
+	DefaultAccessTokenTTL     = 15 * time.Minute
+	DefaultRefreshTokenTTL    = 14 * 24 * time.Hour
+	DefaultPATDefaultTTL      = time.Hour
+	DefaultDistributorChannel = "stable"
+	DefaultPresignedTTL       = 5 * time.Minute
+	// Off in a new deployment (#569). Migration 000085 wrote "on" for
+	// the deployments that existed before the setting.
+	DefaultMeshEnabled          = false
 	DefaultMeshDiscoveryLAN     = true
 	DefaultMeshDiscoveryIntSecs = 30
 	// 0 = keep forever. Default is conservative: don't silently
@@ -98,6 +105,10 @@ const (
 	// Host reports are kept until an admin sets a limit. 0 = keep
 	// forever.
 	DefaultReportRetentionDays = 0
+	// An upload that does not go on is given up after this many days.
+	DefaultUploadKeepDays = 7
+	// Only the free space of the host limits an upload. 0 = no limit.
+	DefaultUploadMaxSizeMB = 0
 	// Usage is measured each minute. Minutes are condensed into hours,
 	// and only the hours are kept until an admin sets a limit.
 	DefaultMetricsIntervalMinutes      = 1

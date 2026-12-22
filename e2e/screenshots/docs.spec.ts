@@ -57,9 +57,25 @@ test("hosts list", async ({ page }) => {
     await shoot(page, "hosts-list", page.getByTestId("hosts-table").getByRole("link", { name: "web-fra-01" }));
 });
 
+test("hosts map", async ({ page }) => {
+    await fakeOverview(page, busyProject());
+    await page.goto(`${PROJECT}/hosts/map`);
+    await shoot(page, "hosts-map", page.getByRole("group", { name: /^Map of the hosts/ }).getByRole("button", { name: /^Singapore/ }));
+});
+
 test("host info", async ({ page }) => {
     await page.goto(`${HOST}/info`);
     await shoot(page, "host-info", page.getByText("/var is the fullest mount"), page.getByText("Drain it there"));
+});
+
+test("host usage", async ({ page }) => {
+    await page.goto(`${HOST}/usage`);
+    await shoot(page, "host-usage", page.getByRole("figure", { name: /^Disks/ }), page.getByText(/^Less full: \/home/));
+});
+
+test("host network", async ({ page }) => {
+    await page.goto(`${HOST}/network`);
+    await shoot(page, "host-network", page.getByRole("link", { name: "nginx.service" }).first());
 });
 
 test("host SSH", async ({ page }) => {

@@ -3,11 +3,15 @@
 
 pub mod accounts;
 pub mod cron;
+pub mod glob;
 pub mod host;
 pub mod owners;
 pub mod page;
 pub mod sockets;
+pub mod source;
 pub mod text;
+pub mod tree;
+pub mod walk;
 
 #[cfg(any(test, feature = "fake"))]
 pub mod fake;

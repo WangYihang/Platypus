@@ -74,11 +74,18 @@ var allDescriptors = []descriptorMeta{
 		Description: "How long S3 presigned download links stay valid, in seconds. Inert on the built-in filesystem store, which streams artifact bytes directly; applies once an object-store backend is configured.",
 	},
 	{
+		Key:         KeyMeshEnabled,
+		Type:        typeBool,
+		Section:     "mesh",
+		Label:       "Run the mesh",
+		Description: "Run the server's node of the mesh, a network between the server and the agents beside their own links. Hosts do not need it: every agent connects to the server directly, and agents do not join the mesh yet. Takes effect when the server restarts; the agents need no restart.",
+	},
+	{
 		Key:         KeyMeshDiscoveryLAN,
 		Type:        typeBool,
 		Section:     "mesh",
 		Label:       "LAN discovery (mDNS)",
-		Description: "Broadcast mesh presence via mDNS for auto-discovery on the local network.",
+		Description: "While the mesh runs: announce the server via mDNS and look for other members on the local network.",
 	},
 	{
 		Key:         KeyMeshDiscoveryIntervalSec,
@@ -207,6 +214,20 @@ var allDescriptors = []descriptorMeta{
 		Description: "Delete reports on hosts made more than this many days ago. Checked hourly. 0 (the default) = keep forever.",
 	},
 	{
+		Key:         KeyUploadKeepDays,
+		Type:        typeInt,
+		Section:     "uploads",
+		Label:       "Unfinished upload retention (days)",
+		Description: "Give up an upload, and delete its data on the host, after this many days without progress: 1 to 90. For uploads started from now on.",
+	},
+	{
+		Key:         KeyUploadMaxSizeMB,
+		Type:        typeInt,
+		Section:     "uploads",
+		Label:       "Largest upload (MB)",
+		Description: "Refuse to upload larger files to a host. 0 (the default) = only the host's free space limits them.",
+	},
+	{
 		Key:         KeyMetricsIntervalMinutes,
 		Type:        typeInt,
 		Section:     "metrics",
@@ -287,6 +308,8 @@ var intDefaults = map[string]int{
 	KeyBulkTaskRetentionDays:             DefaultBulkTaskRetentionDays,
 	KeyAlertRetentionDays:                DefaultAlertRetentionDays,
 	KeyReportRetentionDays:               DefaultReportRetentionDays,
+	KeyUploadKeepDays:                    DefaultUploadKeepDays,
+	KeyUploadMaxSizeMB:                   DefaultUploadMaxSizeMB,
 	KeyMetricsIntervalMinutes:            DefaultMetricsIntervalMinutes,
 	KeyMetricsMinutesRetentionDays:       DefaultMetricsMinutesRetentionDays,
 	KeyMetricsHoursRetentionDays:         DefaultMetricsHoursRetentionDays,
@@ -295,6 +318,7 @@ var intDefaults = map[string]int{
 // boolDefaults are the hardcoded defaults of the plain boolean
 // settings, described generically.
 var boolDefaults = map[string]bool{
+	KeyMeshEnabled:                   DefaultMeshEnabled,
 	KeyMeshDiscoveryLAN:              DefaultMeshDiscoveryLAN,
 	KeyEnrollmentRequireApproval:     DefaultEnrollmentRequireApproval,
 	KeyPluginsAllowUnknownPublishers: DefaultPluginsAllowUnknownPublishers,

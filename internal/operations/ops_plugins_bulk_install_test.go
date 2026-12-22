@@ -9,9 +9,11 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/jedisct1/go-minisign"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/activity"
+	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/link"
@@ -78,7 +80,18 @@ func testBuild(resolved *atomic.Int32) func(context.Context) (*PluginBuild, erro
 	}
 }
 
-// A bulk install resolves the build once, sends it to every agent (a
+// countVerified counts how often a build's signature is checked.
+func countVerified(t *testing.T, n *atomic.Int32) {
+	t.Helper()
+	verify := verifyPackage
+	verifyPackage = func(pk minisign.PublicKey, manifest, wasm, sig []byte) (*plugin.Manifest, error) {
+		n.Add(1)
+		return verify(pk, manifest, wasm, sig)
+	}
+	t.Cleanup(func() { verifyPackage = verify })
+}
+
+// A bulk install resolves and verifies the build once, sends it to every agent (a
 // repeated one once), and reports each outcome: installed, failed with
 // the agent's error code, offline, and incompatible (an agent that
 // lacks a feature the build needs gets nothing). One activity row
@@ -123,7 +136,8 @@ func TestBulkInstallPluginOutcomesAndAudit(t *testing.T) {
 	activity.SetRecorder(rec)
 	t.Cleanup(func() { activity.SetRecorder(nil) })
 
-	var resolved atomic.Int32
+	var resolved, verified atomic.Int32
+	countVerified(t, &verified)
 	agents := []string{f.hostA.AgentID, conflict.AgentID, offline.AgentID, f.dbA.AgentID, f.hostA.AgentID}
 	res, err := f.svc.BulkInstallPlugin.Do(ctx, f.callers["admin"], &BulkInstallPluginRequest{
 		BulkRequest: BulkRequest{Project: "A", Agents: agents, Selector: "tag:env=prod"},
@@ -135,6 +149,9 @@ func TestBulkInstallPluginOutcomesAndAudit(t *testing.T) {
 	}
 	if resolved.Load() != 1 {
 		t.Errorf("build resolved %d times, want once", resolved.Load())
+	}
+	if verified.Load() != 1 {
+		t.Errorf("build verified %d times, want once", verified.Load())
 	}
 	if res.PluginID != "com.example.x" || res.Version != "1.0.0" {
 		t.Errorf("result names %s@%s", res.PluginID, res.Version)

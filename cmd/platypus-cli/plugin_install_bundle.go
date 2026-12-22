@@ -144,7 +144,7 @@ func (b *pluginBundle) verifyLocally() error {
 		return nil
 	case errors.Is(err, plugin.ErrManifestNotSigned):
 		fmt.Fprintf(os.Stderr, "Warning: %s was signed the old way and does not cover %s. "+
-			"The next release refuses such plugins: sign again with `platypus-cli plugin sign --manifest`.\n",
+			"A later version refuses such plugins: sign again with `platypus-cli plugin sign --manifest`.\n",
 			b.SigPath, b.ManifestPath)
 		return nil
 	case errors.Is(err, plugin.ErrManifestChanged):

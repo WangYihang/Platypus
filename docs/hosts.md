@@ -180,8 +180,8 @@ measured yet, has none.
 
 It is the time on the agent's own link, all the way to the agent and
 back: a reverse proxy, CDN, VPN or other relay in between is part of it
-(and never answers in the agent's place), while an
-[agent mesh](configuration.md) is not, as every agent has a link of its
+(and never answers in the agent's place), while the
+[mesh](agent-link.md#the-mesh) is not, as every agent has a link of its
 own to the server. With several server replicas it is measured from the
 one the agent is linked to.
 
@@ -196,6 +196,8 @@ Agents measure what their host uses and send it once a minute: CPU, memory,
 swap, load (not on Windows), how full each file system is, and network
 traffic. The server keeps the average and the maximum of each minute for 7
 days, and then those of each hour for ever.
+
+![Usage of a host over 24 hours: CPU, memory, load and network traffic, with a gap where the agent was off](screenshots/host-usage.png)
 
 The host page shows it under *Usage*, for the last hour, 24 hours, 7 days or
 30 days: the line is the average, the shade reaches up to the maximum, and
@@ -313,6 +315,8 @@ their number, in a ring that is green for the share of them that is
 online and grey for the rest. Places too close together share a marker
 until you zoom in. A marker, or a place in the list beside the map,
 opens the hosts there.
+
+![The hosts on a map, with the number of hosts at each place, and the list of the places beside it](screenshots/hosts-map.png)
 
 A place comes from the host's public address
 and the ip2region database, so it is approximate: usually the city in

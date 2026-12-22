@@ -51,13 +51,13 @@ func TestMigrationAlerts(t *testing.T) {
 	if err != nil || len(due) != 2 || due[0].Source != InventoryKindAutostart || due[1].Source != AlertSourceSSHAudit || due[0].HostID != "h1" {
 		t.Fatalf("due after the upgrade: %+v, %v; want autostart and the SSH audit", due, err)
 	}
-	for kind := range findingTables {
+	for kind := range findingStores {
 		if err := db.InventoryStatuses().Record(ctx, "h1", "p1", kind, InventoryTriggerManual, 9, "", nil); err != nil {
 			t.Fatal(err)
 		}
 	}
 	due, err = db.Alerts().PendingSources(ctx, nil, 10)
-	if want := len(findingTables) + 1; err != nil || len(due) != want {
+	if want := len(findingStores) + 1; err != nil || len(due) != want {
 		t.Fatalf("due after a collection of every kind with findings: %+v, %v; want %d", due, err, want)
 	}
 	rows, err := raw.Query(`SELECT role_slug || ' ' || perm_slug FROM role_permissions WHERE perm_slug LIKE 'alerts:%' ORDER BY 1`)

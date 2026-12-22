@@ -76,6 +76,12 @@ export const qk = {
         ["hostAutostart", projectId, hostId] as const,
     hostContainers: (projectId: string, hostId: string) =>
         ["hostContainers", projectId, hostId] as const,
+    hostCredentialFiles: (projectId: string, hostId: string) =>
+        ["hostCredentialFiles", projectId, hostId] as const,
+    hostNetworkSecurity: (projectId: string, hostId: string) =>
+        ["hostNetworkSecurity", projectId, hostId] as const,
+    hostHardware: (projectId: string, hostId: string) =>
+        ["hostHardware", projectId, hostId] as const,
     hostSecurityScan: (projectId: string, hostId: string, scanId?: string) =>
         ["hostSecurityScan", projectId, hostId, scanId ?? null] as const,
     hostSecurityScans: (projectId: string, hostId: string, limit: number) =>
@@ -136,6 +142,8 @@ export const qk = {
         ["alerts", projectId, "rules"] as const,
     alertChannels: (projectId: string) =>
         ["alerts", projectId, "channels"] as const,
+    channelDeliveries: (projectId: string, id: string) =>
+        ["alerts", projectId, "channels", id, "deliveries"] as const,
     alert: (projectId: string, id: string) =>
         ["alerts", projectId, "alert", id] as const,
 

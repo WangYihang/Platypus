@@ -1,0 +1,140 @@
+package storage
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+)
+
+// AuditItem is an item of a kind that has its items in host_audit_items.
+// Type, User, Name and Flags are what a list filters by.
+type AuditItem struct {
+	Seq   int64
+	Type  string
+	User  string
+	Name  string
+	Flags []AuditFlag
+	// Item is the whole of it: for Save what JSON is made of, from List
+	// that JSON, a json.RawMessage.
+	Item any
+}
+
+// HostAuditsRepo stores the audits of one kind: the head of the last
+// collection of each host, its items and its findings (#477, #478).
+type HostAuditsRepo struct {
+	db   *sql.DB
+	kind string
+}
+
+// AuditItemKinds are the kinds HostAudits is for.
+var AuditItemKinds = []string{InventoryKindCredentialFiles, InventoryKindNetworkSecurity, InventoryKindHardware}
+
+func (db *DB) HostAudits(kind string) *HostAuditsRepo { return &HostAuditsRepo{db: db.DB, kind: kind} }
+
+// auditStore is where the heads of kind are.
+func auditStore(kind string) snapshotStore { return snapshotStore{table: "host_audits", kind: kind} }
+
+func (r *HostAuditsRepo) store() snapshotStore {
+	store := auditStore(r.kind)
+	store.db = r.db
+	return store
+}
+
+// Get returns the host's snapshot, or ErrNotFound before the first
+// collection.
+func (r *HostAuditsRepo) Get(ctx context.Context, hostID string) (*HostSnapshot, error) {
+	return r.store().get(ctx, hostID)
+}
+
+// Save replaces the host's snapshot, items and findings. The snapshot's
+// content hash must cover the items.
+func (r *HostAuditsRepo) Save(ctx context.Context, snap *HostSnapshot, items []*AuditItem, findings []*AuditFinding) error {
+	return saveAudit(ctx, r.db, r.store(), r.kind, snap, findings, func(tx *sql.Tx) error {
+		rows, err := r.rows(snap.HostID, items)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM host_audit_items WHERE host_id = ? AND kind = ?`, snap.HostID, r.kind); err != nil {
+			return fmt.Errorf("host_audit_items: delete: %w", err)
+		}
+		_, err = insertRows(ctx, tx, "host_audit_items", "host_id, kind, seq, type, username, name, flags, details", "", rows)
+		return err
+	})
+}
+
+func (r *HostAuditsRepo) rows(hostID string, items []*AuditItem) ([][]any, error) {
+	rows := make([][]any, len(items))
+	for i, it := range items {
+		details, err := json.Marshal(it.Item)
+		if err != nil {
+			return nil, fmt.Errorf("marshal %s: %w", it.Name, err)
+		}
+		flags := make([]string, len(it.Flags))
+		for j, f := range it.Flags {
+			flags[j] = f.Flag
+		}
+		rows[i] = []any{hostID, r.kind, i, it.Type, it.User, it.Name, flagColumn(flags), string(details)}
+	}
+	return rows, nil
+}
+
+// Findings returns the host's findings, most severe first.
+func (r *HostAuditsRepo) Findings(ctx context.Context, hostID string) ([]*AuditFinding, error) {
+	return kindFindings(ctx, r.db, hostID, r.kind)
+}
+
+// AuditItemFilter selects items of a host. Empty fields match everything.
+type AuditItemFilter struct {
+	HostID string
+	Types  []string
+	User   string
+	// Flag is a rule that applies, Flagged that any does.
+	Flag    string
+	Flagged bool
+	// Query is a case-insensitive substring of the name or the user.
+	Query string
+}
+
+// List returns one page of the host's items matching f, as collected, and
+// how many match in all.
+func (r *HostAuditsRepo) List(ctx context.Context, f AuditItemFilter, page PageOpts) ([]*AuditItem, string, int, error) {
+	where, args := equal("", nil, "kind", r.kind)
+	if len(f.Types) > 0 {
+		in, types := inList(f.Types)
+		where += " AND type IN (" + in + ")"
+		args = append(args, types...)
+	}
+	where, args = equal(where, args, "username", f.User)
+	where, args = flagged(where, args, f.Flagged, f.Flag)
+	where, args = anyLike(where, args, f.Query, []string{"name", "username"})
+	return hostRows[AuditItem]{
+		table: "host_audit_items", cols: "seq, type, username, name, details",
+		scan: scanAuditItem, seq: func(it *AuditItem) int64 { return it.Seq },
+	}.page(ctx, r.db, f.HostID, where, args, page)
+}
+
+func scanAuditItem(row rowScanner) (*AuditItem, error) {
+	var it AuditItem
+	var details string
+	if err := row.Scan(&it.Seq, &it.Type, &it.User, &it.Name, &details); err != nil {
+		return nil, err
+	}
+	it.Item = json.RawMessage(details)
+	return &it, nil
+}
+
+// auditUsage sums the items by kind, with a zero for a kind without any.
+func (db *DB) auditUsage(ctx context.Context) (map[string]StoredRows, error) {
+	out := map[string]StoredRows{}
+	for _, kind := range AuditItemKinds {
+		var n StoredRows
+		if err := db.QueryRowContext(ctx, `
+			SELECT COUNT(*), COALESCE(SUM(LENGTH(name) + LENGTH(details)), 0) FROM host_audit_items WHERE kind = ?`, kind).
+			Scan(&n.Rows, &n.Bytes); err != nil {
+			return nil, fmt.Errorf("inventory usage: %s: %w", kind, err)
+		}
+		out[kind] = n
+	}
+	return out, nil
+}

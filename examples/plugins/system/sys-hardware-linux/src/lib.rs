@@ -16,7 +16,8 @@ mod system;
 
 #[cfg(target_arch = "wasm32")]
 mod entry_point {
-    use crate::collect::{collect, Request};
+    use crate::collect::collect;
+    use collector::walk::Request;
     use collector::wasm::WasmHost;
     use extism_pdk::*;
 

@@ -17,8 +17,8 @@ const (
 	sendInterval = 5 * time.Second
 	// sendAtOnce is how many channels are sent to at the same time.
 	sendAtOnce = 8
-	// maxListed is how many alerts a message lists. It gives the number of
-	// all of them.
+	// maxListed is how many alerts, and how many hosts, a message lists. It
+	// gives the number of all of them.
 	maxListed = 50
 )
 
@@ -28,6 +28,18 @@ type Channels struct {
 	// OnChange, when set, is told of a project after a message of it was
 	// sent or failed. Set it before Run.
 	OnChange func(projectID string)
+	// Proxies are the proxies to send through. Set it before Run.
+	Proxies notify.Proxies
+	// ServerBot is the URL of the server-wide bot, which is told of the
+	// hosts of all projects, "" without one.
+	ServerBot string
+	// TelegramAPI is a Bot API server the operator chose instead of
+	// DefaultTelegramAPI, "" for none.
+	TelegramAPI string
+	// SMTP is the mail server, nil without one: then there is no email.
+	SMTP *notify.SMTP
+	// MailsPerHour is how many mails a project may send.
+	MailsPerHour int
 
 	db     *storage.DB
 	client *notify.WebhookClient
@@ -43,9 +55,32 @@ func NewChannels(db *storage.DB, client *notify.WebhookClient, webURL string, lo
 		logger = slog.Default()
 	}
 	return &Channels{
-		db: db, client: client, webURL: strings.TrimRight(webURL, "/"),
+		db: db, client: client, MailsPerHour: DefaultMailsPerHour, webURL: strings.TrimRight(webURL, "/"),
 		logger: logger.With(slog.String("component", "alert-channels")), now: time.Now,
 	}
+}
+
+func (w *Channels) clientFor(kind string) *notify.WebhookClient {
+	return w.client.Through(w.Proxies.For(kind), kind)
+}
+
+// IsServerBot reports whether ch, with the settings in changed, sends to
+// where the server-wide bot does.
+func (w *Channels) IsServerBot(ctx context.Context, ch *storage.AlertChannel, changed storage.ChannelSettings) (bool, error) {
+	if w.ServerBot == "" {
+		return false, nil
+	}
+	to := changed[settingURL]
+	if to == "" && ch.ID != "" {
+		stored, err := w.db.Alerts().ChannelSettings(ctx, ch.ID)
+		if err != nil && !errors.Is(err, storage.ErrChannelSettings) {
+			return false, err
+		}
+		to = stored[settingURL]
+	}
+	a, errA := url.Parse(strings.TrimSpace(w.ServerBot))
+	b, errB := url.Parse(to)
+	return errA == nil && errB == nil && strings.EqualFold(a.Host, b.Host) && strings.Trim(a.Path, "/") == strings.Trim(b.Path, "/"), nil
 }
 
 // Run sends until ctx is cancelled.
@@ -94,7 +129,12 @@ func (w *Channels) sendNext(ctx context.Context, channelID string) error {
 	if err != nil {
 		return err
 	}
-	delivery, err := repo.ClaimDelivery(ctx, channelID, channelKinds[ch.Kind].spacing, w.now())
+	delivery, err := repo.ClaimDelivery(ctx, channelID, channelKinds[ch.Kind].spacing, w.mails(ch), w.now())
+	var limit *storage.MailLimitError
+	if errors.As(err, &limit) {
+		defer w.changed(ch.ProjectID)
+		return w.holdMails(ctx, ch, limit.Until)
+	}
 	if err != nil || delivery == "" {
 		return err
 	}
@@ -102,7 +142,15 @@ func (w *Channels) sendNext(ctx context.Context, channelID string) error {
 	if err != nil {
 		return err
 	}
-	err = w.post(ctx, ch, message{delivery: delivery, listed: listed, total: total})
+	hosts, hostsAll, err := repo.DeliveryHosts(ctx, delivery, maxListed)
+	if err != nil {
+		return err
+	}
+	events, err := repo.DeliveryEvents(ctx, delivery)
+	if err != nil {
+		return err
+	}
+	err = w.post(ctx, ch, message{delivery: delivery, listed: listed, total: total, hosts: hosts, hostsAll: hostsAll, events: events})
 	if ctx.Err() != nil {
 		return nil // the server stops: the next leader tries again
 	}
@@ -110,20 +158,36 @@ func (w *Channels) sendNext(ctx context.Context, channelID string) error {
 	if err != nil {
 		res.Error = err.Error()
 		var failed *notify.SendError
-		res.Retry = errors.As(err, &failed) && failed.Retry
+		if errors.As(err, &failed) {
+			res.Retry, res.Wait = failed.Retry, failed.Wait
+		}
 	}
 	if err := repo.FinishAttempt(ctx, channelID, delivery, res, w.now()); err != nil {
 		return err
 	}
-	if w.OnChange != nil {
-		w.OnChange(ch.ProjectID)
-	}
+	w.changed(ch.ProjectID)
 	return nil
+}
+
+func (w *Channels) changed(projectID string) {
+	if w.OnChange != nil {
+		w.OnChange(projectID)
+	}
 }
 
 // Test sends a message without alerts and stores how it went. The error
 // says why it did not arrive.
 func (w *Channels) Test(ctx context.Context, ch *storage.AlertChannel) error {
+	if mails := w.mails(ch); mails != nil {
+		err := w.db.Alerts().ReserveMails(ctx, *mails, w.now())
+		var limit *storage.MailLimitError
+		if errors.As(err, &limit) {
+			return &notify.SendError{Reason: w.mailLimitReached(limit.Until)}
+		}
+		if err != nil {
+			return err
+		}
+	}
 	sent := w.post(ctx, ch, message{test: true})
 	reason := ""
 	if sent != nil {
@@ -151,7 +215,7 @@ func (w *Channels) post(ctx context.Context, ch *storage.AlertChannel, m message
 	if err != nil {
 		return &notify.SendError{Reason: "the project could not be read", Retry: true}
 	}
-	m.web = w.webURL + "/projects/" + url.PathEscape(m.project.Slug) + "/alerts"
-	m.now = w.now()
-	return kind.send(ctx, w.client, settings, m)
+	m.web = w.webURL + "/projects/" + url.PathEscape(m.project.Slug)
+	m.now, m.channel = w.now(), ch.Name
+	return kind.send(ctx, w, settings, m)
 }

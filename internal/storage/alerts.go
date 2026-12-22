@@ -23,6 +23,7 @@ const (
 	AlertLoginFailures      = "login_failures"
 	AlertHostOffline        = "host_offline"
 	AlertUsageHigh          = "usage_high"
+	AlertHostHealth         = "host_health"
 	AlertOomKill            = "oom_kill"
 )
 

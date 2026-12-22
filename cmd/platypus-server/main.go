@@ -141,6 +141,7 @@ func main() {
 		log.Error("open database: %v", err)
 		os.Exit(1)
 	}
+	db.LimitConnections(cfg.DatabaseMaxConnections)
 	core.Ctx.Storage = db
 	log.Success("Storage: %s", storageLabel(db, cfg))
 	logStartupDefaults(cfg)
@@ -217,11 +218,12 @@ func main() {
 	// without a restart.
 	settingsReg := settings.New(db, cfg)
 
-	// Mesh runs unconditionally on the server: project CA membership
-	// is the admission gate. On any wiring failure mesh is skipped
-	// with an error log; server startup never aborts over mesh.
+	// The mesh runs when an admin turned it on (mesh.enabled, #569):
+	// without a node there is no mesh route and no mDNS. On any wiring
+	// failure it is skipped with an error log; server startup never
+	// aborts over it.
 	var meshNode *mesh.Node
-	if node := tryStartServerMesh(ctx, db, pkiSvc, cfg, publicAddr, settingsReg); node != nil {
+	if node := startMeshIfEnabled(ctx, db, pkiSvc, cfg, publicAddr, settingsReg); node != nil {
 		core.Ctx.Mesh = node
 		meshNode = node
 	}
@@ -504,6 +506,26 @@ func startHostPresenceNotifications(cfg *config.Options, db *storage.DB, cl *clu
 		"web_url", cfg.WebURL)
 }
 
+// newAlertChannels builds the sender of alert channels. config.Options.Check
+// has checked the settings.
+func newAlertChannels(cfg *config.Options, db *storage.DB) *alerts.Channels {
+	allowed, _ := notify.ParseAllowed(cfg.AlertChannelAllow)
+	proxies, _ := notify.ParseProxies(cfg.AlertChannelProxy)
+	channels := alerts.NewChannels(db, notify.NewWebhookClient(allowed), cfg.WebURL, log.L)
+	channels.Proxies, channels.ServerBot, channels.TelegramAPI = proxies, cfg.FeishuWebhook, cfg.TelegramAPIURL
+	channels.SMTP, channels.MailsPerHour = cfg.SMTP(), cfg.SMTPHourlyLimit
+	if channels.SMTP != nil && channels.SMTP.TLS == notify.SMTPNoTLS {
+		log.L.Warn("smtp_without_tls", "address", channels.SMTP.Address, "hint", "mails can be read on the way to the mail server; --smtp-tls=starttls or implicit encrypts them")
+	}
+	if len(proxies) > 0 {
+		log.L.Info("alert_channel_proxy_enabled", "channels", proxies.String())
+	} else if len(allowed.Names) > 0 {
+		log.L.Warn("alert_channel_allow_names_unused", "names", allowed.Names,
+			"hint", "a host name in "+notify.AllowFlag+" does nothing without "+notify.ProxyFlag+"; allow the address instead")
+	}
+	return channels
+}
+
 // registerMCP mounts /api/v1/mcp unless --mcp-enabled=false (#440), and
 // what the page that connects AI agents asks for (#550).
 func registerMCP(rest *gin.Engine, cfg *config.Options, links *core.AgentLinkService, reg *settings.Registry, rbac *api.RBAC) {
@@ -671,8 +693,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	api.RegisterV1ResumableJobRoutes(rest, api.NewResumableJobsHandler(db, resumableRunner), rbac)
 	api.RegisterV1SecurityFindingsRoutes(rest, api.NewSecurityFindingsHandler(db), rbac)
 	alertsChanged := api.AlertsNotifier(notifyHub)
-	allowed, _ := notify.ParseAllowed(cfg.AlertChannelAllow) // checked by config.Options.Check
-	channels := alerts.NewChannels(db, notify.NewWebhookClient(allowed), cfg.WebURL, log.L)
+	channels := newAlertChannels(cfg, db)
 	channels.OnChange = alertsChanged
 	cl.elector.Add("alert-channels", channels.Run)
 	api.RegisterV1AlertRoutes(rest, db, rbac, alertsChanged, channels)
@@ -812,12 +833,15 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		// server in that state, so fail loud.
 		panic(fmt.Errorf("init preview signer: %w", err))
 	}
+	uploads := operations.NewFileUploads(db, agentLinkSvc, settingsReg, operations.NewTransferAudit(activityRec))
+	cl.elector.Add("file-uploads", uploads.Run)
 	fileTransfers := withTransferAudit(api.FileArchiveDeps{
 		Service:       agentLinkSvc,
 		RBAC:          rbac,
 		Recorder:      transferRecorder,
 		Broadcaster:   notifyHub,
 		Cancels:       transferCancels,
+		Uploads:       uploads,
 		PreviewSigner: previewSigner,
 		Drain:         cl.dr,
 	}, activityRec)
@@ -827,6 +851,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		DB:      db,
 		RBAC:    rbac,
 		Cancels: transferCancels,
+		Uploads: uploads,
 	})
 	cl.wire(clusterHooks{
 		relay: api.ClusterRelay{
@@ -1084,6 +1109,15 @@ func issueServerMeshLeaf(ctx context.Context, pkiSvc *pki.Service, projectID str
 	return pkiSvc.IssueAgentCert(ctx, pki.IssueInput{
 		ProjectID: projectID, AgentID: "server", AgentPubKey: pub, Reason: "admin", TTL: pki.ServerCertTTL,
 	})
+}
+
+// startMeshIfEnabled is tryStartServerMesh when the mesh is turned on.
+func startMeshIfEnabled(ctx context.Context, db *storage.DB, pkiSvc *pki.Service, cfg *config.Options, publicAddr string, settingsReg *settings.Registry) *mesh.Node {
+	if !settingsReg.MeshEnabled() {
+		log.L.Info("mesh_off", "hint", "turn it on in Admin, Settings, Mesh and restart the server")
+		return nil
+	}
+	return tryStartServerMesh(ctx, db, pkiSvc, cfg, publicAddr, settingsReg)
 }
 
 // Project scoping: cfg.MeshProjectID picks which project's CA to

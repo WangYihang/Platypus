@@ -61,7 +61,12 @@ type InventoryUsage struct {
 	ContainerBytes      int64 // command and detail text bytes
 	ContainerImages     int64
 	ContainerImageBytes int64 // tag and detail text bytes
+	// AuditItems are those of host_audit_items by kind.
+	AuditItems map[string]StoredRows
 }
+
+// StoredRows counts rows and the bytes of their names and details.
+type StoredRows struct{ Rows, Bytes int64 }
 
 // InventoryUsage sums the inventory tables. It scans them, so callers
 // run it from a background loop, not per request.
@@ -108,7 +113,8 @@ func (db *DB) InventoryUsage(ctx context.Context) (*InventoryUsage, error) {
 	if err != nil {
 		return nil, fmt.Errorf("inventory usage: containers: %w", err)
 	}
-	return &u, nil
+	u.AuditItems, err = db.auditUsage(ctx)
+	return &u, err
 }
 
 // CommandHistoryEntry is one recorded command-history entry for a host.
@@ -168,13 +174,15 @@ func historyRowArgs(
 const (
 	historyCols = `id, host_id, project_id, username, shell, source_path, entry_index, line_no,
 		occurred_at_unix, command, command_hash, first_seen_at_unix, last_seen_at_unix`
-	historyConflict = `
-		ON CONFLICT(host_id, source_path, entry_index, command_hash) DO UPDATE SET
+	historySeen = ` DO UPDATE SET
 			username           = excluded.username,
 			shell              = excluded.shell,
 			line_no            = excluded.line_no,
 			occurred_at_unix   = excluded.occurred_at_unix,
 			last_seen_at_unix  = excluded.last_seen_at_unix`
+	historyConflict = `ON CONFLICT(host_id, source_path, entry_index, command_hash)` + historySeen
+	// historyKnown is for rows that are stored under their id.
+	historyKnown = `ON CONFLICT(id)` + historySeen + `, entry_index = excluded.entry_index`
 )
 
 // historyRows returns the rows to write for entries and the number of
@@ -204,35 +212,16 @@ func historyRows(hostID, projectID string, entries []*CommandHistoryEntry, nowUn
 	return rows, valid
 }
 
-// UpsertEntries records a batch of entries atomically. Re-seeing an
-// unchanged entry only advances last_seen_at_unix; a new line appended
-// to a history file (or a rotated file with a different command at the
-// same index) inserts a new row. Returns the number of entries written.
+// UpsertEntries records entries at the EntryIndex they have. A collection
+// goes through a Recorder, which finds that index. Returns the number of
+// entries written.
 func (r *CommandHistoryRepo) UpsertEntries(
 	ctx context.Context, hostID, projectID string, entries []*CommandHistoryEntry, nowUnix int64,
 ) (int, error) {
 	if len(entries) == 0 {
 		return 0, nil
 	}
-	if hostID == "" || projectID == "" {
-		return 0, errors.New("host_command_history: host_id + project_id required")
-	}
-	rows, written := historyRows(hostID, projectID, entries, nowUnix)
-	if len(rows) == 0 {
-		return 0, nil
-	}
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return 0, fmt.Errorf("host_command_history: begin tx: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	if _, err := insertRows(ctx, tx, "host_command_history", historyCols, historyConflict, rows); err != nil {
-		return 0, err
-	}
-	if err := tx.Commit(); err != nil {
-		return 0, fmt.Errorf("host_command_history: commit: %w", err)
-	}
-	return written, nil
+	return r.record(ctx, hostID, projectID, nil, entries, nowUnix)
 }
 
 // CommandHistoryFilter narrows a per-host command-history listing. Empty

@@ -21,6 +21,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   only as far as its owner's role allows. To undo it, give `files:read`
   back to viewer under *Admin → Access control*. See
   [reading files](docs/permissions.md#reading-files).
+- (server) **The mesh is off in new deployments** (#569). A deployment that
+  exists already keeps it on. The new setting is *Admin → Settings → Mesh
+  overlay → Run the mesh*; it takes effect when the server restarts, agents
+  need no restart. No host needs the mesh: agents have their own links to
+  the server and do not join it yet. While it is off, the server has no
+  `/api/v1/mesh/link` and does not announce itself in the local network.
+  See [the mesh](docs/agent-link.md#the-mesh).
 
 - (agent) One agent per data directory. Two agents with one identity cut
   each other's link for ever, so terminals closed a few seconds after
@@ -55,6 +62,15 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   - The `events` of one enrollment token and of one install link (#546)
     have names like all other answers: `client_ip`, not `ClientIP`. Those of
     a token are activity entries as in the activity list.
+
+- (server) After a restart, a server with many hosts no longer loses what
+  it collects from them on connect (#561). It now does that for 8 hosts at
+  a time and the others wait for their turn, so with 1,000 hosts the
+  inventory can take some minutes to be complete.
+
+- (server) A server opens at most 30 connections to PostgreSQL (#561); set
+  `--database-max-connections` to change it. Before, there was no limit, and
+  many hosts connecting at once could use up all that the database allows.
 
 - (ui) The host list is one table (#530); the card view and its
   preference are gone. It searches, filters (status, tags, OS, agent
@@ -330,9 +346,17 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- (docs) [What is new since 2.0.0-rc.1](docs/whats-new.md): what to know
+  before an upgrade, and the new features with links to their guides. The
+  pictures in the docs show the current web UI (#493).
 - (plugins) The signature of a plugin covers `plugin.yaml` too, so nobody can
   change its permissions, id or version after signing: the CLI, the server
   and the agent refuse such a plugin (`manifest_changed`) (#568).
+- (alerts) Alert channels can also be told of other events (#549): a host
+  waits for approval or is approved, a bulk task ends, a terminal is opened,
+  a plugin is installed or upgraded, an enrollment token is created. Each is
+  chosen per channel and off at first. The JSON of a webhook has a `version`
+  now. Migration 000091. See [alerts](docs/alerts.md#other-events).
 - (terminal) `sz` and `rz` (package `lrzsz` on the host) move files between
   a host and the browser from the web terminal (#488). `sz` needs the
   permission `files:read`, `rz` needs `files:write`. Each file shows in
@@ -354,6 +378,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (inventory) **Command history stored old commands again** when a shell at
+  its size limit dropped the first lines of its history file (#572). They
+  got a new "first seen" and the table grew with each collection. Commands
+  are now recognised by their order. Copies that are already stored are not
+  collected any more and expire after `inventory.history_retention_days`
+  (180); the first one goes on.
 - (files) **Uploading a file over 256 KiB with the Upload button, or saving
   one in the editor, kept only its last piece** (#567). Files now arrive
   whole, and success is reported only when the host confirms every byte.
@@ -362,6 +392,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   touched. `append` on `/fs/write` and `/fs/upload` overwrote the start of
   the file: it adds to the end now, and is refused with 501 on older agents.
   The button named the file on the host "1", "2", ... in place of its name.
+- (files) The end of an upload could close the body of the request that came
+  next, which then failed with "invalid Read on closed Body".
 - (files) **Large downloads and archives could end early and still be shown
   as done** (#571). Downloads of any size work, also with older agents; one
   that is not complete fails in the browser and in the list of transfers.
@@ -612,6 +644,157 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (hosts) *Usage* of a Linux host also shows what it waits for (#450): the
+  share of the time in which something waited for CPU, memory or disk, the
+  services that used most in a busy minute, and the processes the kernel
+  ended for lack of memory, with their container or service. See
+  [usage](docs/hosts.md#usage). The metrics route and the MCP tool
+  `host_metrics` return it. It needs an updated agent, and one that runs as
+  root to name the ended processes; only fields of those records leave the
+  host. This adds about 0.1 GB for 1,000 hosts in 7 days.
+- (inventory) Hardware: what a Linux host is made of, its kernel modules, and
+  whether hardware and kernel are in order (#449). The new plugin
+  `sys-hardware-linux` starts no program; it reads the processor with its
+  known weaknesses, memory and its modules, PCI and USB devices, disks,
+  software RAIDs, loaded modules and the running kernel. It is installed on
+  every Linux host and collected with the environment, as the new kind
+  `hardware`, with a switch in the policy. *System → Hardware* shows it, with
+  past starts and the kernel's warnings from the journal. Serial numbers,
+  UUIDs, module parameters and the kernel command line need
+  `inventory:secrets`.
+  - [Checks](docs/host-inventory.md#hardware) for failing memory, a RAID
+    without a disk, a pending reboot and others are about health: they are not
+    among the security findings. The new alert rule *Host health*
+    (`host_health`) opens alerts for them; it is off.
+  - `GET /api/v1/projects/{pid}/hosts/{hid}/hardware`, `GET .../items`
+    (`inventory:read`, paged) and `POST .../refresh` (`inventory:refresh`);
+    MCP tools `get_host_hardware`, `list_host_hardware` and
+    `refresh_host_hardware`. Audited as `inventory.hardware.view`, `.list`
+    and `.refresh`. Migration 000092.
+  - `sys-journald-linux` 1.1.0 returns the kernel's log on its own; with an
+    older one the browser filters it.
+- (inventory) Network security: what can be reached on a Linux host, what
+  filters it, who answers its DNS questions, and its TLS certificates
+  (#477). You see which services other hosts may reach although they often
+  have no login, whether the firewall closes the rest over IPv4 and IPv6, and
+  which certificates are about to expire, without a scan of the network. The
+  new inventory kind `network_security` is collected on connect,
+  on schedule and on demand; the policy's `collect.network_security`
+  switches the automatic collection (on by default, and left as it is by a
+  client that does not send it). **The host looks nothing up and connects to
+  nothing.** Of a file with a certificate only the first certificate leaves
+  the host, never a private key; the server keeps its subject, names, issuer,
+  validity, key type and signature. Findings
+  ([rules](docs/host-inventory.md#network-security)) appear in the Security
+  findings as `network_security.<rule>`, and new ones of high severity open
+  alerts under the rule *New security finding*. The host page has a
+  **Network security** view under *Security & network*. Routes:
+  `GET /api/v1/projects/:pid/hosts/:hid/network-security`, `GET .../items`
+  (`inventory:read`, paged) and `POST .../refresh` (`inventory:refresh`). MCP
+  tools: `get_host_network_security`, `list_host_network_security`, and
+  `refresh_host_network_security` with `--mcp-allow-actions`. Activity:
+  `inventory.network_security.view`, `.list`, `.refresh`. Migration 000088.
+  **The collector `com.platypus.sys-net-security-linux` becomes a mandatory
+  system plugin**, installed on every Linux host without a confirmation. Its
+  signed bundle is not in the server yet; until then the view says that the
+  plugin is missing. Its only capability is `fs.read`:
+  - sockets and the programs that have them: `/proc/net/tcp`,
+    `/proc/net/tcp6`, `/proc/net/udp`, `/proc/net/udp6`,
+    `/proc/net/if_inet6`, `/pro?`, `/proc/*/fd`, `/proc/*/fd/*`,
+    `/proc/*/status`, `/proc/*/cgroup`, `/etc/passwd` (user names);
+  - the resolver: `/etc/resolv.conf`, `/run/systemd/resolve/resolv.conf`,
+    `/run/systemd/resolve/stub-resolv.conf`,
+    `/run/NetworkManager/resolv.conf`,
+    `/run/NetworkManager/no-stub-resolv.conf`,
+    `/run/resolvconf/resolv.conf`, `/run/netconfig/resolv.conf`,
+    `/etc/systemd/resolved.conf`, `/etc/systemd/resolved.conf.d`;
+  - certificates: `/etc/?sl`, `/etc/ssl/*.pem`, `/etc/ssl/*.crt`,
+    `/etc/ssl/*.cer`, `/etc/ssl/cert?`, `/etc/ssl/certs/*.pem`,
+    `/etc/ssl/certs/*.crt`, `/etc/ssl/certs/*.cer`, `/etc/pki/tls/cert?`,
+    `/etc/pki/tls/certs/*.pem`, `/etc/pki/tls/certs/*.crt`,
+    `/etc/pki/tls/certs/*.cer`, `/etc/nginx/ss?`, `/etc/nginx/ssl/*.pem`,
+    `/etc/nginx/ssl/*.crt`, `/etc/nginx/ssl/*.cer`, `/etc/nginx/cert?`,
+    `/etc/nginx/certs/*.pem`, `/etc/nginx/certs/*.crt`,
+    `/etc/nginx/certs/*.cer`, `/etc/apache2/ss?`,
+    `/etc/apache2/ssl/*.pem`, `/etc/apache2/ssl/*.crt`,
+    `/etc/apache2/ssl/*.cer`, `/etc/httpd/ss?`, `/etc/httpd/ssl/*.pem`,
+    `/etc/httpd/ssl/*.crt`, `/etc/httpd/ssl/*.cer`, `/etc/haproxy/cert?`,
+    `/etc/haproxy/certs/*.pem`, `/etc/haproxy/certs/*.crt`,
+    `/etc/haproxy/certs/*.cer`, `/etc/kubernetes/pk?`,
+    `/etc/kubernetes/pki/*.crt`, `/etc/kubernetes/pki/etc?`,
+    `/etc/kubernetes/pki/etcd/*.crt`, `/etc/letsencrypt/liv?`,
+    `/etc/letsencrypt/archive/*/cert*.pem`.
+
+  A `?` at the end stands for that directory without what is below it. A
+  `.pem` file may hold a private key as well, so this scope would allow
+  reading one; the collector does not report it.
+- (plugins) `sys-firewall-linux` 1.0.3 has a second method, `firewall_state`:
+  per address family, whether what no rule allows is dropped on its way in.
+  It runs the commands it ran before. Its signed bundle is not in the server
+  yet, which has 1.0.2; until then the state of the firewall is not known.
+  (#477)
+- (inventory) Credential files: who can get at the files that tools keep
+  credentials in, on a Linux host (#478). You see which keys, tokens and
+  passwords other users of a host could read or replace, and can close them
+  before someone does. The new inventory kind
+  `credential_files` stores path, kind, owner, mode, size and age of cloud,
+  cluster, registry, Git, database, GPG, mail, TLS and VPN credentials and
+  `.env` files on connect, on schedule and on demand; the policy's
+  `collect.credential_files` switches the automatic collection (on by
+  default, and left as it is by a client that does not send it). **No
+  credential file is opened**: nothing of the content is collected, not
+  even a hash. Findings ([rules](docs/host-inventory.md#credential-files))
+  appear in the Security findings as `credential_files.<rule>`. The host
+  page has a **Credential files** view under *Security & network*. Routes:
+  `GET /api/v1/projects/:pid/hosts/:hid/credential-files`, `GET .../files`
+  (`inventory:read`, paged) and `POST .../refresh` (`inventory:refresh`).
+  MCP tools: `get_host_credential_files`, `list_host_credential_files`, and
+  `refresh_host_credential_files` with `--mcp-allow-actions`. Activity:
+  `inventory.credential_files.view`, `.list`, `.refresh`. New ones of high severity open alerts
+  under the rule *New security finding*. Migration 000088.
+  **The collector `com.platypus.sys-credential-files-linux` becomes a
+  mandatory system plugin**, installed on every Linux host without a
+  confirmation. Its signed bundle is not in the server yet; until then the
+  view says that the plugin is missing. Its only capability is `fs.read`:
+  - `/etc/passwd`, the only file it opens;
+  - names and modes in `/home`, `/root`, `/srv`, `/opt` and `/var/www`,
+    without what is below (`/hom?`, `/home/*`, `/roo?`, `/sr?`, `/op?`,
+    `/var/ww?`);
+  - in homes, wherever they are, `.aws/credentials`,
+    `.azure/accessTokens.json`, `.azure/msal_token_cache.json`,
+    `.azure/service_principal_entries.json`,
+    `.config/gcloud/application_default_credentials.json`,
+    `.config/gcloud/credentials.db`, `.config/gcloud/access_tokens.db`,
+    `.aliyun/config.json`, `.config/doctl/config.yaml`, `.s3cfg`,
+    `.config/rclone/rclone.conf`, `.boto`, `.kube/config`, `.vault-token`,
+    `.terraform.d/credentials.tfrc.json`, `.terraformrc`,
+    `.config/containers/auth.json`, `.pypirc`, `.cargo/credentials`,
+    `.cargo/credentials.toml`, `.gem/credentials`, `.composer/auth.json`,
+    `.config/composer/auth.json`, `.docker/config.json`, `.npmrc`,
+    `.m2/settings.xml`, `.gradle/gradle.properties`, `.git-credentials`,
+    `.config/git/credentials`, `.netrc`, `.config/gh/hosts.yml`,
+    `.config/glab-cli/config.yml`, `.pgpass`, `.mylogin.cnf`, `.my.cnf`,
+    `.gnupg/private-keys-v1.d/*.key`, `.gnupg/secring.gpg`, `.msmtprc`,
+    and the directories on the way to them;
+  - `.env` and `.env.{local,prod,production,staging,dev,development,test}`
+    wherever they are (`/**/.env`);
+  - of the system `/etc/kubernetes/*.conf`, `/etc/kubernetes/pki/*.key`,
+    `/etc/kubernetes/pki/etcd/*.key`, `/etc/rancher/k3s/k3s.yaml`,
+    `/var/lib/kubelet/config.json`, `/etc/mysql/debian.cnf`,
+    `/etc/postfix/sasl_passwd`, `/etc/postfix/sasl_passwd.db`,
+    `/etc/exim4/passwd.client`, `/etc/ssl/private/*`,
+    `/etc/pki/tls/private/*`, `/etc/letsencrypt/archive/*/privkey*.pem`,
+    `/etc/wireguard/*.conf`, `/etc/openvpn/*.key`,
+    `/etc/openvpn/client/*.key`, `/etc/openvpn/server/*.key`,
+    `/etc/krb5.keytab`, `/etc/NetworkManager/system-connections/*`,
+    `/etc/ipsec.secrets`, `/etc/ppp/chap-secrets`, `/etc/ppp/pap-secrets`,
+    and the directories on the way.
+
+  The agent has no capability for owner and mode alone, so this scope would
+  allow reading these files; the collector never asks for it.
+- (plugins) `sys-autostart-linux` 1.0.1 shares how it pages and reads with
+  the credential file collector and behaves as before. Its signed bundle is
+  not in the server yet, which has 1.0.0. (#478)
 - (alerts) A sixth kind of rule, *High usage* (`usage_high`), opens an alert
   when a disk, the memory or the CPU of a host is at a limit for some
   minutes, and resolves it when that is over (#553). The built-in one, disks
@@ -779,6 +962,29 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   default, so such an alert can be a day late. After an incomplete
   collection no finding counts as gone, except that a container runtime
   which never answers does not hold back the findings of the others.
+
+- (alerts) More kinds of alert channels: Telegram through your own bot, to
+  a person, group, topic or channel (#542); group bots of WeCom and
+  DingTalk (#543); email (#544); phones through ntfy, Gotify or Bark, with
+  a priority that follows the severity (#545); and Discord (#545). For
+  email the operator sets the mail server with `--smtp-address` and the
+  other `--smtp-*` settings, and admins of a project enter up to 10
+  recipients. Mails of a channel are at least 5 minutes apart, and a
+  project sends at most 200 an hour (`--smtp-hourly-limit`).
+  `--telegram-api-url` names a self-hosted Bot API server. See
+  [the kinds](docs/alerts.md#kinds).
+
+- (alerts) Alert channels can also be told when a host goes online or
+  offline (#541). It is off for every channel until turned on; the
+  server-wide Feishu bot works as before. The details of a channel list
+  the messages sent to it, where a failed one can be sent again. With
+  `--alert-channel-proxy` messages go through an HTTP, HTTPS or SOCKS5
+  proxy, which is asked only for the hosts of known services and for the
+  host names in `--alert-channel-allow`.
+
+- (alerts) Alert channels wait as long as a receiver asks for with
+  `Retry-After`, at most a day (#542). An alert that is too long for a chat
+  message is cut instead of left out (#543).
 
 - (alerts) Alerts can be sent to channels (#467): Slack, Feishu / Lark or a
   webhook that gets JSON with an optional signature. Admins add them under

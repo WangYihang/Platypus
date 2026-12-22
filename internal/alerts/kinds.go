@@ -23,7 +23,7 @@ type Kind struct {
 	// a caller sees neither its rules nor its alerts.
 	Reads authz.Action
 	// Title, Severity, Enabled and Params are those of the built-in rule.
-	// The alerts of finding_new have the severity of their finding.
+	// The alerts of a kind with a MinSeverity have that of their finding.
 	Title    string
 	Severity string
 	Enabled  bool
@@ -87,6 +87,11 @@ var Kinds = []Kind{
 		Name: storage.AlertUsageHigh, Reads: authz.HostsRead,
 		Title: "High usage", Severity: storage.SeverityMedium,
 		Params: Params{Metric: MetricDisk, LimitPercent: 90, HighMin: 15},
+	},
+	{
+		Name: storage.AlertHostHealth, Reads: authz.InventoryRead,
+		Title: "Host health", Severity: storage.SeverityHigh,
+		Params: Params{MinSeverity: storage.SeverityHigh},
 	},
 	{
 		Name: storage.AlertOomKill, Reads: authz.HostsRead,
