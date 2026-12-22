@@ -199,12 +199,12 @@ func (p *instancePool) acquire(ctx context.Context) (*instance, error) {
 	return nil, err
 }
 
-// release returns inst to the pool. discard (the call failed) or a
-// closed pool closes it instead.
+// release returns inst to the pool. discard (the call failed), a closed
+// pool or worn memory (pool_worn.go) closes it instead.
 func (p *instancePool) release(inst *instance, discard bool) {
 	p.mu.Lock()
 	p.inUse--
-	keep := !discard && !p.closed
+	keep := !discard && !p.closed && (p.idleTimer == nil || !inst.worn())
 	if keep {
 		p.idle = append(p.idle, inst)
 	} else {

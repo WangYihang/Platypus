@@ -19,10 +19,14 @@ plugins that were loaded and never unloaded. Now it is 91 MB and 32 MB; the targ
 2. It keeps 8 plugins loaded at most, those used last (`pool_recent.go`): a collection of
    everything uses 17, about 5 MB each.
 3. It frees the instances of a plugin after 15 seconds. Their memory never shrinks, and a
-   large log or history can take 32 MB; making a new one takes less than 1 ms.
+   large log or history can take 32 MB. Making a new one takes less than 1 ms, and up to 60 ms
+   of CPU until its memory has grown again for a large answer.
 4. It checks a new plugin with wazero's interpreter (`install_check.go`), which makes no
    machine code. Compiling all of them only for the check took 4 s, now 0.7 s.
 5. `GOGC` is 50 unless the operator sets it.
+6. It replaces an instance after a call that left more than 2 MiB in extism's own memory
+   (`pool_worn.go`). With thousands of host calls in each call, the tenth took 40% longer than
+   the first. At 1 MiB, reading logins would need a quarter more CPU for new instances.
 
 | Real agent in a container, `task perf -- agent` | Before | After steps 1 and 5 |
 |---|---|---|
