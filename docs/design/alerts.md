@@ -15,6 +15,7 @@ UI, stay in a history, and can be sent to a webhook.
 * [Evaluation](#evaluation)
 * [Webhooks](#webhooks)
 * [Host events and a proxy](#host-events-and-a-proxy)
+* [Other events](#other-events)
 * [Permissions, audit, API](#permissions-audit-api)
 * [Tables](#tables)
 * [Load](#load)
@@ -348,6 +349,71 @@ wait.
 told of them (`References`, `In-Reply-To`). Programs that follow these
 headers show them as one thread. Gmail asks for the same subject as well, and
 the subject says what happened, so there they stay apart.
+
+## Other events
+
+**Status: proposed** (#549). A channel can also be told of these, each chosen
+on its own and all off until then:
+
+| Event | When | Fields besides the common ones |
+|---|---|---|
+| `host.pending` | An enrolled host waits for approval | host; `conflict` when it looks like a host that exists |
+| `host.approved` | A host becomes approved, by a person or by its token | host; `automatic` |
+| `bulk_task.ended` | The last host of a bulk task is done, or the task was cancelled | task id, kind, `result` (`succeeded`, `partial`, `failed`, `cancelled`), hosts by state |
+| `terminal.opened` | Someone opens a terminal on a connected host, also when no shell starts then | host |
+| `plugin.installed`, `plugin.upgraded` | A host confirms the plugin a person sent to it | host, plugin id, version, `from_version` |
+| `enrollment_token.created` | An enrollment token or install command is created | its id, `type` |
+
+- *Common fields:* `id`, `event`, `at`, `actor` (type, id, name) and `url`.
+- *Never in an event:* commands, output, the shell, tokens, reasons and
+  descriptions people typed, a caller's address. A user name with an `@` is
+  left out, as it may be an e-mail address; the id stays.
+- *Refused and failed calls* are no events. The activity log has them.
+- *A bulk install* is one `bulk_task.ended`, not one event per host. The
+  plugins that the server itself keeps on every host are no events either.
+- *Personal access tokens* belong to a user, not to a project, so no
+  project's channel is told of them.
+
+**Where they come from.** The activity log has a row for all but the two host
+events, written once per occurrence by the one server that handled it. The
+notices are written in the transaction that inserts the row, for the enabled
+channels of the row's project that chose the event. So nothing polls, no
+operation has a new call, and several servers do not repeat an event. When
+the notices cannot be written, the row is stored without them and the server
+logs it: the log must not depend on a channel.
+
+Reading the log later by its id would miss rows, as PostgreSQL may commit a
+lower id after a higher one. The log has one gap that the events share: rows
+wait in memory, usually for milliseconds, and a server that crashes loses
+them.
+
+"Waits for approval" has no row, and approving an approved host again has
+one. So the host events are written where the state changes, in the
+transaction that inserts or approves the host.
+
+**Sending.** Events join the channel's next message, with the same spacing,
+signature, attempts, address checks and *Send again*. A message has up to 50
+events, and **the next ones follow in the next message, so none is left
+out**: 100 hosts approved at once are two messages, 30 seconds apart. An
+event keeps its `id` in every attempt, so a receiver drops repeats by it.
+
+**The JSON** gets `events` and `version: 1`. The top `event` is `events` when a
+message has nothing else. Fields can be added at any time, which receivers
+have to ignore; a field that goes away or changes its meaning raises
+`version`.
+
+**Chat, push and email may choose them too.** The text counts them by kind and
+lists them as far as it has room, for example "12 hosts approved". A limit to
+the JSON webhook would be a rule more, and an opened terminal is worth a
+message to people.
+
+**Who may choose.** `alerts:manage`, as for the rest of a channel, and also the
+permission to read the source: `activity:read`, for tokens `hosts:enroll`.
+Otherwise a role without the activity log could have it sent to itself.
+
+**Tables** (one migration): `alert_channel_events` (channel_id, event), and
+`event_notices` (id, channel_id, event, at, data, due_at, delivery_id), where
+`data` is the JSON of the fields as they were when it happened.
 
 ## Permissions, audit, API
 
