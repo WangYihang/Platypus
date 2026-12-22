@@ -2,7 +2,7 @@ import * as React from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import type { FileEntryDTO } from "@wails/go/app/App";
+import type { FileEntryDTO } from "@/platform/App.web";
 import FileContextMenu from "./FileContextMenu";
 
 // Regression spec: when FileContextMenu wraps a CUSTOM component

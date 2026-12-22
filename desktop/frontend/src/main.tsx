@@ -1,5 +1,3 @@
-// First: configures zod before any schema runs.
-import "./lib/zodConfig";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider } from "react-router-dom";
@@ -13,6 +11,9 @@ import UploadQuestions from "@/components/UploadQuestions";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { isForbidden } from "./lib/apiError";
+import { openLinksInBrowser } from "./platform/desktop";
+
+openLinksInBrowser();
 
 // Single QueryClient for the whole app — every page uses it via
 // `useQuery` / `useInfiniteQuery` so cross-page reads share the

@@ -121,8 +121,10 @@ type instancePool struct {
 	closed    bool
 	drained   chan struct{} // closed once closed and nothing is in use
 	drainDone bool
-	idleAfter time.Duration // see pool_idle.go
-	idleTimer *time.Timer   // nil: never unload
+	// See pool_idle.go. A pool without timers never unloads.
+	instancesAfter, idleAfter time.Duration
+	instancesTimer, idleTimer *time.Timer
+	recent                    *recentPools
 
 	waitCounts []uint64 // per PoolWaitBuckets bound, not cumulative
 	waitCount  uint64
@@ -147,6 +149,7 @@ func newInstancePool(size int, newInstance func(context.Context) (*instance, err
 // be released (or ctx to end, or the pool to close). The caller must
 // release it.
 func (p *instancePool) acquire(ctx context.Context) (*instance, error) {
+	p.recent.use(p)
 	start := time.Now()
 	select {
 	case p.slots <- struct{}{}:
@@ -167,9 +170,7 @@ func (p *instancePool) acquire(ctx context.Context) (*instance, error) {
 		return nil, errPoolClosed
 	}
 	p.inUse++
-	if p.idleTimer != nil {
-		p.idleTimer.Stop()
-	}
+	p.stopIdleClockLocked()
 	if n := len(p.idle); n > 0 {
 		inst := p.idle[n-1]
 		p.idle = p.idle[:n-1]
@@ -198,12 +199,12 @@ func (p *instancePool) acquire(ctx context.Context) (*instance, error) {
 	return nil, err
 }
 
-// release returns inst to the pool. discard (the call failed) or a
-// closed pool closes it instead.
+// release returns inst to the pool. discard (the call failed), a closed
+// pool or worn memory (pool_worn.go) closes it instead.
 func (p *instancePool) release(inst *instance, discard bool) {
 	p.mu.Lock()
 	p.inUse--
-	keep := !discard && !p.closed
+	keep := !discard && !p.closed && (p.idleTimer == nil || !inst.worn())
 	if keep {
 		p.idle = append(p.idle, inst)
 	} else {

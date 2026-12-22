@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, expect, it, vi } from "vitest";
 
 const WriteFile = vi.fn();
-vi.mock("@wails/go/app/App", () => ({ WriteFile: (...args: unknown[]) => WriteFile(...args) }));
+vi.mock("@/platform/App.web", () => ({ WriteFile: (...args: unknown[]) => WriteFile(...args) }));
 
 const text = "old";
 vi.mock("./remoteFile", () => ({

@@ -314,6 +314,7 @@ func (c *crowd) typeDuringBulk(ctx context.Context, length time.Duration) (comma
 			continue
 		}
 		commands = append(commands, took)
+		pause(ctx, 200*time.Millisecond) // the server allows a person 10 a second
 	}
 	stop()
 	wg.Wait()

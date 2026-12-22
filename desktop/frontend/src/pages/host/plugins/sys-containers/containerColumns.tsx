@@ -1,9 +1,9 @@
+import Ago from "@/components/Ago";
 import type { ServerColumn } from "@/components/DataTable";
 import { Badge } from "@/components/ui/badge";
 import type { Tone } from "@/layout/theme";
 import type { Container, ContainerImage, ContainerRuntime } from "@/lib/api";
 import { formatBytes } from "@/lib/format";
-import { fromNow } from "@/lib/time";
 
 import { filterOptions, flagsColumn } from "../shared/flags";
 
@@ -90,7 +90,7 @@ export function containerColumns(states: readonly string[]): ServerColumn<Contai
             id: "started",
             header: "Started",
             className: secondary,
-            cell: (c) => (c.started ? <span title={new Date(c.started).toLocaleString()}>{fromNow(c.started)}</span> : "Never"),
+            cell: (c) => (c.started ? <span title={new Date(c.started).toLocaleString()}><Ago at={c.started} /></span> : "Never"),
         },
         { ...runtime, phone: "left", filter: { single: true, options: filterOptions(RUNTIME_LABEL) } },
     ];
@@ -144,7 +144,7 @@ export const IMAGE_COLUMNS: ServerColumn<ContainerImage>[] = [
         id: "created",
         header: "Built",
         className: secondary,
-        cell: (i) => (i.created ? <span title={new Date(i.created).toLocaleString()}>{fromNow(i.created)}</span> : "Not reported"),
+        cell: (i) => (i.created ? <span title={new Date(i.created).toLocaleString()}><Ago at={i.created} /></span> : "Not reported"),
     },
     { ...runtime, phone: "left" },
 ];

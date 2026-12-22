@@ -1,11 +1,11 @@
 import { useMemo } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
+import Ago from "@/components/Ago";
 import type { CompleteColumn } from "@/components/DataTable";
 import StateView from "@/components/StateView";
 import { type HostProcess, type HostProcessList, type ListHostProcessesOpts, listHostProcesses } from "@/lib/api";
 import { qk } from "@/lib/queryKeys";
-import { fromNow } from "@/lib/time";
 import { sortOf, useTableState } from "@/lib/useTableState";
 
 import { formatBytes } from "./format";
@@ -46,7 +46,7 @@ const COLUMNS: readonly CompleteColumn<HostProcess>[] = [
     field("num_threads", "Threads", { search: undefined }),
     field("created_at_unix", "Started", {
         search: undefined,
-        cell: (p) => (p.created_at_unix ? fromNow(new Date(p.created_at_unix * 1000)) : "—"),
+        cell: (p) => (p.created_at_unix ? <Ago at={new Date(p.created_at_unix * 1000)} /> : "—"),
     }),
 ];
 

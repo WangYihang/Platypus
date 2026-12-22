@@ -66,11 +66,13 @@ const FALLBACK_SERVER_URL = "http://127.0.0.1:7331";
 // fields on Onboarding / Login / AddServerDialog. When the UI is
 // served by the platypus-server itself (the common case) this is just
 // `window.location.origin`, so the user doesn't have to retype it. In
-// the Wails desktop shell the origin is `wails://app` (or similar) —
+// the Wails desktop shell the origin is `wails://wails` —
 // not a usable Platypus URL — so we fall back to the loopback default.
 export function defaultServerURL(): string {
     if (typeof window === "undefined") return FALLBACK_SERVER_URL;
     const { protocol, origin } = window.location;
+    // The desktop app's window on Windows.
+    if (origin === "http://wails.localhost") return FALLBACK_SERVER_URL;
     if (protocol === "http:" || protocol === "https:") return origin;
     return FALLBACK_SERVER_URL;
 }

@@ -1,4 +1,4 @@
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, Suspense, useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 
@@ -271,14 +271,16 @@ function Views({ active, host, projectID }: { active: View; host: Host; projectI
         const Component = HOST_VIEW_COMPONENTS[view.key as HostViewKey];
         return (
             <RequiresPlugins projectID={projectID} agentID={agentID} view={view}>
-                <Component
-                    projectID={projectID}
-                    hostID={host.id}
-                    agentID={agentID}
-                    hostOS={os}
-                    pluginID={viewPlugins(view, os)?.[0] ?? ""}
-                    active={view === active}
-                />
+                <Suspense fallback={<StateView state="loading" />}>
+                    <Component
+                        projectID={projectID}
+                        hostID={host.id}
+                        agentID={agentID}
+                        hostOS={os}
+                        pluginID={viewPlugins(view, os)?.[0] ?? ""}
+                        active={view === active}
+                    />
+                </Suspense>
             </RequiresPlugins>
         );
     };

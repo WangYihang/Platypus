@@ -1320,7 +1320,7 @@ collections have places of their own, so other hosts do not wait for them.
 
 A server runs at most 8 collections on connect at once; the others wait
 for their turn. When many hosts come back together, as after a restart,
-this takes a while: two to four minutes for 1,000 hosts in our
+this takes a while: one to four minutes for 1,000 hosts in our
 [measurements](performance.md). A host that does not answer holds up the
 others for 5 seconds at most each time it is asked.
 
