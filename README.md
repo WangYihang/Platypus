@@ -270,7 +270,7 @@ rotating the server link key.
 
 Open the server's address in a browser, or the desktop app
 (`platypus-desktop`), and sign in. A project has the tabs Overview,
-Hosts, Activity, Security, Inventory and Settings; a host's page has its
+Hosts, Alerts, Activity, Security, Inventory and Settings; a host's page has its
 terminal, files and what the plugins collect.
 
 ## Advanced usages
