@@ -11,11 +11,15 @@ name = "sys_ssh_audit_linux"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+collector = { path = "../../shared/collector" }
 extism-pdk = "1.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 base64 = "0.23"
 sha2 = { version = "0.10", default-features = false }
+
+[dev-dependencies]
+collector = { path = "../../shared/collector", features = ["fake"] }
 
 [profile.release]
 opt-level = "z"

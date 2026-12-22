@@ -122,6 +122,8 @@ path P is allowed iff:
   below it (the SSH audit collector reads the modes of homes that way,
   and only `/**/.ssh/**` inside them). `/var/log/wtmp.*` allows rotated
   files next to a log without the directory (the login collector).
+  `/**/.bashrc` and its like allow the autostart collector the startup
+  files of every home, wherever it is, and nothing beside them.
 
 Symlink follow-through is the subtle one. A plugin manifest with
 `fs.read.paths: [/etc/nginx]` and an operator-installed

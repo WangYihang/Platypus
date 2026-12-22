@@ -56,6 +56,7 @@ import {
 } from "./dialogs";
 import { joinPath, parentPath, splitCrumbs } from "./paths";
 import { shouldSkipBrowserShortcut } from "./keymap";
+import { useAskedFile } from "./useAskedFile";
 import { useDensity } from "./useDensity";
 import { useDirectory } from "./useDirectory";
 import { useDragDrop } from "./useDragDrop";
@@ -76,6 +77,8 @@ interface Props {
     // Opens a terminal that first runs the command; absent when the caller
     // cannot.
     onOpenTerminal?: (command: string) => void;
+    // A file to show at the start, by its path.
+    file?: string;
 }
 
 // shellQuote wraps a path in POSIX single-quotes so a `cd` command
@@ -86,7 +89,7 @@ function shellQuote(s: string): string {
     return "'" + s.replace(/'/g, "'\\''") + "'";
 }
 
-export default function FileBrowser({ projectID, sessionHash, host = null, onOpenTerminal }: Props) {
+export default function FileBrowser({ projectID, sessionHash, host = null, onOpenTerminal, file }: Props) {
     const { setOpen: setTransfersDrawerOpen } = useTransfersDrawer();
     const [selected, setSelected] = useState<Set<string>>(new Set());
     const [sorting, setSorting] = useState<SortingState>([{ id: "name", desc: false }]);
@@ -99,7 +102,8 @@ export default function FileBrowser({ projectID, sessionHash, host = null, onOpe
     const [showArchive, setShowArchive] = useState(false);
     const [viewMode, setViewMode] = useViewMode();
     const [density, setDensity] = useDensity();
-    const [showHidden, setShowHidden] = usePreference("ui.files.showHidden");
+    const asked = useAskedFile(file, preview.setOpen);
+    const [hiddenPref, setShowHidden] = usePreference("ui.files.showHidden");
     const [foldersFirst, setFoldersFirst] = usePreference("ui.files.foldersFirst");
     const [useTrash, setUseTrash] = usePreference("ui.files.useTrash");
     const [editMode, setEditMode] = useState(false);
@@ -108,9 +112,10 @@ export default function FileBrowser({ projectID, sessionHash, host = null, onOpe
     // in the toolbar. With browse snapshots (#414) the search, like
     // the sort and the hidden-file setting, runs on the agent over the
     // whole directory, debounced; otherwise it narrows the page.
-    const [filter, setFilter] = useState("");
+    const [filter, setFilter] = useState(asked.name);
+    const showHidden = asked.showHidden(hiddenPref, filter);
     const view = useListingView(sorting, foldersFirst, showHidden, filter);
-    const dir = useDirectory(projectID, sessionHash, view);
+    const dir = useDirectory(projectID, sessionHash, view, asked.dir);
     // Increment-on-trigger signals that pop the path input or focus
     // the filter box. Using a counter rather than a boolean lets the
     // chrome subscribe via `useEffect([signal])` and re-trigger every
@@ -135,6 +140,11 @@ export default function FileBrowser({ projectID, sessionHash, host = null, onOpe
     // selection, so an action never hits a row the operator can't see.
     useOnValueChange(visibleEntries, (next) => {
         const live = new Set(next.map((e) => e.name));
+        const found = asked.take(live);
+        if (found) {
+            setSelected(new Set([found]));
+            return;
+        }
         setSelected((prev) => {
             const kept = new Set<string>();
             prev.forEach((n) => {

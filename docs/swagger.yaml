@@ -74,6 +74,17 @@ definitions:
       window_min:
         type: integer
     type: object
+  github_com_WangYihang_Platypus_internal_autostart.Warning:
+    properties:
+      code:
+        type: string
+      line:
+        type: integer
+      message:
+        type: string
+      path:
+        type: string
+    type: object
   github_com_WangYihang_Platypus_internal_inventory.Redaction:
     enum:
     - none
@@ -546,6 +557,38 @@ definitions:
       value:
         type: string
     type: object
+  github_com_WangYihang_Platypus_internal_operations.AutostartRefreshed:
+    properties:
+      collected:
+        description: |-
+          Collected: something is stored. False before the first
+          collection; the rest is then empty.
+        type: boolean
+      collected_at_unix:
+        type: integer
+      entries:
+        type: integer
+      findings:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.SeverityCounts'
+      host_id:
+        type: string
+      incomplete:
+        description: |-
+          Incomplete: the collection does not cover everything on the host;
+          IncompleteReasons says what is missing.
+        type: boolean
+      incomplete_reasons:
+        items:
+          type: string
+        type: array
+      warnings:
+        description: |-
+          Warnings: what the collection could not read or left out, as in
+          the collection status.
+        items:
+          type: string
+        type: array
+    type: object
   github_com_WangYihang_Platypus_internal_operations.BulkInstallReply:
     properties:
       agent_id:
@@ -959,6 +1002,103 @@ definitions:
         - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction'
         description: 'Redaction of commands: none, or policy.'
     type: object
+  github_com_WangYihang_Platypus_internal_operations.HostAutostart:
+    properties:
+      collected:
+        description: |-
+          Collected: something is stored. False before the first
+          collection; the rest is then empty.
+        type: boolean
+      collected_at_unix:
+        type: integer
+      counts:
+        additionalProperties:
+          format: int64
+          type: integer
+        description: |-
+          Counts is what was left out on purpose: systemd_units_not_started,
+          systemd_units_masked, init_scripts_replaced.
+        type: object
+      cut:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut'
+      entries_total:
+        type: integer
+      findings:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryFinding'
+        type: array
+      host_id:
+        type: string
+      incomplete:
+        description: |-
+          Incomplete: the collection does not cover everything on the host;
+          IncompleteReasons says what is missing.
+        type: boolean
+      incomplete_reasons:
+        items:
+          type: string
+        type: array
+      kinds:
+        additionalProperties:
+          type: integer
+        type: object
+      owners_missing:
+        description: 'OwnersMissing: the agent is too old to report who owns a file.'
+        type: boolean
+      policy_mode:
+        type: string
+      project_id:
+        type: string
+      users:
+        items:
+          type: string
+        type: array
+      warnings:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_autostart.Warning'
+        type: array
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.HostAutostartEntries:
+    properties:
+      collected:
+        description: |-
+          Collected: something is stored. False before the first
+          collection; the rest is then empty.
+        type: boolean
+      collected_at_unix:
+        type: integer
+      commands_searched:
+        description: 'CommandsSearched: the query looked into the commands too.'
+        type: boolean
+      cut:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut'
+      entries:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AutostartEntry'
+        type: array
+      host_id:
+        type: string
+      incomplete:
+        description: |-
+          Incomplete: the collection does not cover everything on the host;
+          IncompleteReasons says what is missing.
+        type: boolean
+      incomplete_reasons:
+        items:
+          type: string
+        type: array
+      masked_values:
+        type: integer
+      next_cursor:
+        type: string
+      redaction:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction'
+      total:
+        description: Total matches the filter, over all pages.
+        type: integer
+      values_hidden_by_mcp:
+        type: boolean
+    type: object
   github_com_WangYihang_Platypus_internal_operations.HostEnvironmentResult:
     properties:
       collected_at_unix:
@@ -1063,7 +1203,7 @@ definitions:
         type: integer
       collected:
         description: |-
-          Collected: an audit is stored. False before the first
+          Collected: something is stored. False before the first
           collection; the rest is then empty.
         type: boolean
       collected_at_unix:
@@ -1071,20 +1211,20 @@ definitions:
       config:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.Config'
       cut:
-        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.SSHAuditCut'
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut'
       errors:
         items:
           type: string
         type: array
       findings:
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.SSHAuditFinding'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryFinding'
         type: array
       host_id:
         type: string
       incomplete:
         description: |-
-          Incomplete: the audit does not cover everything on the host;
+          Incomplete: the collection does not cover everything on the host;
           IncompleteReasons says what is missing.
         type: boolean
       incomplete_reasons:
@@ -1122,7 +1262,7 @@ definitions:
     properties:
       collected:
         description: |-
-          Collected: an audit is stored. False before the first
+          Collected: something is stored. False before the first
           collection; the rest is then empty.
         type: boolean
       collected_at_unix:
@@ -1131,7 +1271,7 @@ definitions:
         type: string
       incomplete:
         description: |-
-          Incomplete: the audit does not cover everything on the host;
+          Incomplete: the collection does not cover everything on the host;
           IncompleteReasons says what is missing.
         type: boolean
       incomplete_reasons:
@@ -1223,6 +1363,34 @@ definitions:
       error_message:
         type: string
       phase:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.InventoryCut:
+    properties:
+      rows:
+        additionalProperties:
+          type: integer
+        description: Rows left out, by list.
+        type: object
+      values:
+        description: Values cut; each ends in "...[cut]".
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.InventoryFinding:
+    properties:
+      check_id:
+        type: string
+      confidence:
+        type: string
+      description:
+        type: string
+      evidence:
+        type: string
+      remediation:
+        type: string
+      severity:
+        type: string
+      title:
         type: string
     type: object
   github_com_WangYihang_Platypus_internal_operations.InventoryKindStatus:
@@ -1506,34 +1674,6 @@ definitions:
           type: string
         type: array
     type: object
-  github_com_WangYihang_Platypus_internal_operations.SSHAuditCut:
-    properties:
-      rows:
-        additionalProperties:
-          type: integer
-        description: Rows left out, by list.
-        type: object
-      values:
-        description: Values cut; each ends in "...[cut]".
-        type: integer
-    type: object
-  github_com_WangYihang_Platypus_internal_operations.SSHAuditFinding:
-    properties:
-      check_id:
-        type: string
-      confidence:
-        type: string
-      description:
-        type: string
-      evidence:
-        type: string
-      remediation:
-        type: string
-      severity:
-        type: string
-      title:
-        type: string
-    type: object
   github_com_WangYihang_Platypus_internal_operations.SSHAuditRefreshed:
     properties:
       accounts:
@@ -1542,7 +1682,7 @@ definitions:
         type: integer
       collected:
         description: |-
-          Collected: an audit is stored. False before the first
+          Collected: something is stored. False before the first
           collection; the rest is then empty.
         type: boolean
       collected_at_unix:
@@ -1555,7 +1695,7 @@ definitions:
         type: integer
       incomplete:
         description: |-
-          Incomplete: the audit does not cover everything on the host;
+          Incomplete: the collection does not cover everything on the host;
           IncompleteReasons says what is missing.
         type: boolean
       incomplete_reasons:
@@ -1721,8 +1861,9 @@ definitions:
         description: |-
           Collect switches automatic (connect-time and scheduled)
           collection per inventory kind ("environment", "command_history",
-          "ssh_audit", "auth_events"). An omitted kind is on for the first two (#461) and
-          left as it is for the others, which older clients do not know.
+          "ssh_audit", "auth_events", "autostart"). An omitted kind is on for
+          the first two (#461) and left as it is for the others, which older
+          clients do not know.
         type: object
       collect_env:
         description: |-
@@ -2220,6 +2361,83 @@ definitions:
       not_tag:
         type: string
       tag:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_storage.AutostartCommand:
+    properties:
+      command:
+        type: string
+      directive:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_storage.AutostartEntry:
+    properties:
+      at_unix:
+        type: integer
+      commands:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AutostartCommand'
+        type: array
+      enabled:
+        type: boolean
+      flags:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AutostartFlag'
+        type: array
+      gid:
+        type: integer
+      kind:
+        type: string
+      line:
+        type: integer
+      mode:
+        type: integer
+      mtime_unix:
+        type: integer
+      name:
+        type: string
+      other_files:
+        items:
+          type: string
+        type: array
+      path:
+        type: string
+      schedule:
+        type: string
+      scope:
+        type: string
+      seq:
+        description: Seq orders a host's entries as collected.
+        type: integer
+      size:
+        type: integer
+      trigger:
+        type: string
+      truncated:
+        description: 'Truncated: the collector cut the commands or left some out.'
+        type: boolean
+      uid:
+        description: UID and GID are missing when the agent does not report owners.
+        type: integer
+      user:
+        description: |-
+          User it runs as, empty for each user; for a sudoers rule, who may
+          use sudo.
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_storage.AutostartFlag:
+    properties:
+      count:
+        type: integer
+      flag:
+        type: string
+      lines:
+        description: Lines of the file it was seen in, the first ones; Count is of
+          all.
+        items:
+          type: integer
+        type: array
+      severity:
         type: string
     type: object
   github_com_WangYihang_Platypus_internal_storage.FindingsCategory:
@@ -5715,6 +5933,187 @@ paths:
       security:
       - BearerAuth: []
       summary: Host login summary
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/autostart:
+    get:
+      description: |-
+        What the last collection of what starts by itself on the host covers:
+        the number of entries by kind, the findings, the files and lines that
+        could not be read, and what was left out on purpose. incomplete and
+        incomplete_reasons say what the collection did not cover.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostAutostart'
+        "403":
+          description: missing inventory:read
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Host autostart inventory
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/autostart/entries:
+    get:
+      description: |-
+        One page of what starts by itself on the host (cron, at, systemd, init,
+        shell startup files, SSH rc files, desktop autostart) and of the sudoers
+        rules, as collected. Startup files and scripts come without their text:
+        flags name the lines that look suspicious. Commands are masked unless
+        the caller holds inventory:secrets.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - collectionFormat: multi
+        description: cron | at | systemd | init | shell | ssh | desktop | sudo; may
+          be repeated
+        in: query
+        items:
+          type: string
+        name: kind
+        type: array
+      - description: system | user
+        in: query
+        name: scope
+        type: string
+      - description: Exact user it runs as; for sudo, who may use it
+        in: query
+        name: user
+        type: string
+      - description: Only entries with this flag, e.g. reverse_shell
+        in: query
+        name: flag
+        type: string
+      - description: Only entries with any flag
+        in: query
+        name: flagged
+        type: boolean
+      - description: Substring of the user, name, path or schedule, and of the commands
+          if they are not masked
+        in: query
+        name: q
+        type: string
+      - description: Entries per page (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostAutostartEntries'
+        "400":
+          description: invalid filter, limit or cursor
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: missing inventory:read
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Host autostart entries
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/autostart/refresh:
+    post:
+      description: |-
+        Runs the autostart collector on the host, stores the result and answers
+        with the number of entries, the number of findings by severity and what
+        could not be read. Rate limited.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AutostartRefreshed'
+        "403":
+          description: missing inventory:refresh
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: collector missing, or collection disabled by policy
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "429":
+          description: rate limited
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Collect the host autostart inventory now
       tags:
       - inventory
   /api/v1/projects/{pid}/hosts/{hid}/command-history:

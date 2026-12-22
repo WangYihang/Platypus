@@ -510,6 +510,39 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
     what the role allows.
   - Landmarks, a skip link, one page heading, a visible keyboard focus and
     no motion for those who ask for none. No page scrolls sideways at 390px.
+- (inventory) Autostart: what starts by itself on a Linux host, and what
+  sudo allows (#443). The new inventory kind `autostart` stores cron and
+  at jobs, systemd units, init scripts, shell, SSH and desktop startup
+  files and sudoers rules on connect, on schedule and on demand; the
+  policy's `collect.autostart` switches the automatic collection (on by
+  default, and left as it is by a client that does not send it). The
+  text of scripts and startup files never leaves the host: only path,
+  owner, mode, time, size and the numbers of suspicious lines. Commands
+  are masked without `inventory:secrets`, and the search does not look
+  into masked ones. Findings
+  ([rules](docs/host-inventory.md#autostart)) appear in the Security
+  findings as `autostart.<rule>`. The host page has an **Autostart** view
+  under *Security & network*, linked both ways with *Services* and
+  *Scheduled tasks*, which stay live. Routes:
+  `GET /api/v1/projects/:pid/hosts/:hid/autostart`, `GET .../entries`
+  (`inventory:read`, paged) and `POST .../refresh` (`inventory:refresh`).
+  MCP tools: `get_host_autostart`, `list_host_autostart`, and
+  `refresh_host_autostart` with `--mcp-allow-actions`; over MCP commands
+  need `--mcp-allow-secret-values` too. Activity:
+  `inventory.autostart.view`, `.list`, `.refresh`. Migration 000074.
+  **The collector `com.platypus.sys-autostart-linux` becomes a mandatory
+  system plugin**, installed on every Linux host without a confirmation,
+  once its signed bundle is in the server. **It is not yet**, so nothing
+  is collected until then. Its only capability is `fs.read`, on the files
+  listed in `examples/plugins/system/sys-autostart-linux/plugin.yaml`:
+  accounts and the homes' own modes, cron and at, systemd units, init
+  scripts, sudoers, and the startup files of every home by name (such as
+  `/**/.bashrc`). It runs no command.
+- (plugins) `sys-cron-linux` 1.0.5 shares its crontab parser with the
+  autostart collector, so the two cannot disagree about a line; the
+  server has 1.0.4 until the next staging. (#443)
+- (ui) *Files* opens at a file with `?file=<path>` in the URL: in its
+  directory, selected, with the preview open. (#443)
 - (ui) SSH and Logins views on the host page. (#444, #445) **SSH** shows
   the findings with their fix, the settings sshd runs with, the host keys
   and the authorized keys with their last login. **Logins** shows a summary,

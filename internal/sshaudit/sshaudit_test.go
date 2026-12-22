@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/WangYihang/Platypus/internal/hostaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -275,7 +276,7 @@ func TestEvidenceIsBounded(t *testing.T) {
 		t.Fatalf("%d findings", len(got))
 	}
 	lines := strings.Split(got[0].Evidence, "\n")
-	if len(lines) != maxEvidence+1 || lines[maxEvidence] != "... and 30 more" || len(lines[0]) > maxEvidenceLine+10 {
+	if len(lines) != hostaudit.MaxEvidence+1 || lines[hostaudit.MaxEvidence] != "... and 30 more" || len(lines[0]) > hostaudit.MaxEvidenceLine+10 {
 		t.Errorf("%d lines, last %q", len(lines), lines[len(lines)-1])
 	}
 }

@@ -28,19 +28,22 @@ Before the first collection each view says so and offers *Collect now*
 
 A third kind, the [SSH audit](#ssh-audit), covers the host's sshd
 configuration and SSH keys; a fourth, the [login timeline](#login-timeline),
-its logins, failed logins, sudo and su. Both have a view on the host page
+its logins, failed logins, sudo and su; a fifth, [autostart](#autostart),
+what starts by itself. All three have a view on the host page
 under *Security & network*. **SSH** shows the findings, the settings sshd
 runs with, the host keys, and who can log in with which key, each with its
 last login. **Logins** shows a summary, what the timeline does not cover,
 and the timeline itself, filtered by user, source, address, kind, result and
-time. A value your role or the policy hides is labelled *Hidden*. Both
-can be [searched across hosts](#fleet-search-and-export).
+time. **Autostart** shows the findings, every entry with its file, user,
+trigger and command, and what was not read. A value your role or the policy
+hides is labelled *Hidden*. SSH keys and logins can be
+[searched across hosts](#fleet-search-and-export).
 
 ![SSH view of a host: what could not be read, two findings, and the effective sshd settings with their value for root](screenshots/host-ssh.png)
 
 ![Logins view of a host: counts and last logins, the logs and times not covered, and the timeline of logins, sudo and failed attempts](screenshots/host-logins.png)
 
-Environments and command history routinely contain credentials, so access is split into separate
+The inventory routinely contains credentials, so access is split into separate
 permissions and every view is audited (#460). How the two collector
 plugins page their data under the agent link's frame limit is written
 up for plugin authors in [plugins/COLLECTORS.md](plugins/COLLECTORS.md).
@@ -360,6 +363,87 @@ Without the collector on the host, everything behaves as for the
 [SSH audit](#ssh-audit): `collector_missing: true`, and `409` for
 *Collect now*.
 
+## Autostart
+
+`com.platypus.sys-autostart-linux` (#443) collects what starts by itself
+on a Linux host, and what sudo allows, as the kind `autostart`. **Its
+signed bundle is not in the server yet**, so nothing collects it until
+then and the view says the plugin is missing.
+
+| Kind | Read from |
+|---|---|
+| `cron` | `/etc/crontab`, `/etc/cron.d`, each user's crontab, `/etc/cron.{hourly,daily,weekly,monthly}`, `/etc/anacrontab` |
+| `at` | the queues in `/var/spool/cron/atjobs` and `/var/spool/at` |
+| `systemd` | unit files and drop-ins of services, timers, sockets and paths, of the system and of users |
+| `init` | `/etc/rc.local`, `/etc/init.d` with the links in `/etc/rc?.d` |
+| `shell` | the startup files of bash and zsh and of X sessions, in `/etc` and in each home |
+| `ssh` | `/etc/ssh/sshrc`, `~/.ssh/rc` |
+| `desktop` | `/etc/xdg/autostart`, `~/.config/autostart` |
+| `sudo` | `/etc/sudoers`, `/etc/sudoers.d` |
+
+**The text of scripts and startup files stays on the host.** Of `shell`,
+`init` and `ssh` entries and of the scripts in `cron.daily` and the like
+the server gets the path, owner, mode, time and size, and the numbers of
+the lines that look suspicious, with the reason. The view links to the
+file in *Files*, where reading it needs `files:read` as always. Left out
+too: the environment saved with an at job, `Environment=` of units,
+variables in crontabs, and the values of sudoers `Defaults`. A line that
+cannot be parsed is reported by its number.
+
+A systemd unit is listed when something starts it or when it is not from
+a package directory. Units from packages that nothing starts, masked
+units, and init scripts that a unit replaces are only counted (`counts`).
+
+**Not looked at**: PAM, udev rules, kernel modules, `ld.so.preload`,
+`inittab`, transient systemd units, and the hooks of package managers,
+network managers and git. No finding is no proof that nothing is hidden
+there.
+
+*Services* and *Scheduled tasks* stay as they are: they ask the host now,
+and Services can start and stop units. Autostart is as of the last
+collection and works while the host is offline. The views link to each
+other.
+
+| Check (`autostart.…`) | Severity |
+|---|---|
+| `reverse_shell` | critical |
+| `writable_by_everyone`, `owned_by_other` | high |
+| `download_and_run`, `encoded_command`, `runs_from_temp`, `preload` | high |
+| `sudo_all_without_password`, `sudo_everyone` | high |
+| `writable_by_group`, `root_runs_from_home`, `hidden_path`, `sudo_no_authentication` | medium |
+| `sudo_command_without_password`, `sudo_negated_command` | low |
+| `other` (a flag of a collector newer than the server) | low |
+
+What was read from the text of a command or script has the confidence
+`medium`: it may do something else than it seems. `/etc/cron.d/platypus-agent`,
+which downloads and starts the agent, is `info` for that. `owned_by_other`
+needs an agent that reports who owns a file; `owners_missing` says when
+it does not.
+
+The findings are part of the *Security* findings by the same rules as
+those of the [SSH audit](#ssh-audit): only while the policy collects the
+kind automatically. They replace no check of the security scan. Evidence
+is places, never a command.
+
+| Route (`/api/v1/projects/{pid}/…`) | Permission |
+|---|---|
+| `GET hosts/{hid}/autostart` (findings, counts, warnings) | `inventory:read` |
+| `GET hosts/{hid}/autostart/entries` (`kind`, repeatable; `scope`, `user`, `flag`, `flagged=true`, `q`, `limit`, `cursor`) | `inventory:read` |
+| `POST hosts/{hid}/autostart/refresh` | `inventory:refresh` |
+
+Pages hold 50 entries by default, at most 200. Every command is masked
+without `inventory:secrets`; a `masked` policy masks the secrets in them
+for everyone. While anything is masked, `q` looks at names, paths and
+users only (`commands_searched: false`), so a search cannot be used to
+guess a hidden command. There is no search over the hosts of a project.
+
+Limits per collection: 20 000 entries, 2 000 from one user's own files,
+2 000 warnings, 32 MiB, 400 pages, and no new page after 75 seconds.
+Whatever a limit or an unreadable file leaves out is in
+`incomplete_reasons` and `warnings`; the rest is still collected.
+Without the collector on the host, everything behaves as for the
+[SSH audit](#ssh-audit).
+
 ## Requirements
 
 - **Linux.** Only the Linux collectors are shipped with the server. On
@@ -386,10 +470,10 @@ Without the collector on the host, everything behaves as for the
 
 | Permission | Allows | Builtin roles |
 |---|---|---|
-| `inventory:read` | Open the Environment view: variable names, values masked; open the SSH view and search SSH keys, commands masked | viewer, operator, admin |
-| `inventory:secrets` | See environment values, commands in the SSH audit, and names in failed logins that may be passwords (subject to the policy below) | operator, admin |
+| `inventory:read` | Open the Environment view: variable names, values masked; open the SSH view and search SSH keys, and the Autostart view, commands masked | viewer, operator, admin |
+| `inventory:secrets` | See environment values, commands in the SSH audit and in autostart entries, and names in failed logins that may be passwords (subject to the policy below) | operator, admin |
 | `inventory:history` | Read the command history and the login timeline | operator, admin |
-| `inventory:refresh` | Collect environment, history, the SSH audit and login events on demand | operator, admin |
+| `inventory:refresh` | Collect environment, history, the SSH audit, login events and autostart on demand | operator, admin |
 | `inventory:policy` | Change the inventory policy of the project or a host | admin |
 
 They are ordinary RBAC permissions: an admin can add or remove them from
@@ -455,6 +539,9 @@ effective `policy_mode`.
   their choice into it as a user name, and any local user can write a
   line to a text log: treat names as untrusted, and an event from
   `auth_log` as a claim.
+- Autostart entries hold commands as they are, secrets in them included,
+  and say who may use sudo for what. Names, paths and commands in a
+  user's own files are written by that user: untrusted text.
 - On the host itself, any other plugin granted `fs.read` on `/proc` or
   the home directories can read the same data; grant such scopes with
   the same care ([plugin capabilities](plugins/SECURITY.md#capability-model)).
@@ -470,6 +557,8 @@ SSH audit views (`inventory.ssh.view`, `inventory.ssh.keys`) and
 collections (`inventory.ssh.refresh`) are recorded the same way.
 So are those of login events (`inventory.auth.view`,
 `inventory.auth.summary`, `inventory.auth.refresh`).
+And those of autostart (`inventory.autostart.view`,
+`inventory.autostart.list`, `inventory.autostart.refresh`).
 Fleet searches (`inventory.env.search`, `inventory.ssh.search`,
 `inventory.history.search`, `inventory.auth.search`) and exports
 (`inventory.env.export`, `inventory.history.export`,
@@ -487,6 +576,7 @@ The MCP server offers the inventory as bounded, paginated tools
 `search_environment`, `list_command_history`, `search_command_history`,
 `get_host_ssh_audit`, `list_host_ssh_keys`, `search_ssh_keys`,
 `list_auth_events`, `get_auth_events_summary`, `search_auth_events`,
+`get_host_autostart`, `list_host_autostart`,
 `get_inventory_status`), under the same permissions and policy. Over MCP
 environment values, and login names that may be passwords, are masked for every caller unless the server runs
 with `--mcp-allow-secret-values`, and the refresh tools exist only with
@@ -494,7 +584,7 @@ with `--mcp-allow-secret-values`, and the refresh tools exist only with
 
 ## Scheduled collection
 
-The environment, command history, SSH audit and login events are
+The environment, command history, SSH audit, login events and autostart are
 collected when an agent connects, on demand (*Collect now*, `inventory:refresh`) and on a
 schedule: the leader replica re-collects every connected host every
 `inventory.schedule_interval_hours` hours (Admin → Settings →
@@ -508,9 +598,9 @@ is not counted as a failure.
 
 A policy can turn automatic collection (on connect and scheduled) off
 per kind, with the `collect` map in the policy body, keyed by kind:
-`"collect": {"environment": true, "command_history": false, "ssh_audit": true, "auth_events": true}`.
-Environment or command history left out is on; `ssh_audit` or
-`auth_events` left out keeps its switch, so clients that do not know it change nothing. An unknown kind is refused. The older
+`"collect": {"environment": true, "command_history": false, "ssh_audit": true, "auth_events": true, "autostart": true}`.
+Environment or command history left out is on; `ssh_audit`,
+`auth_events` or `autostart` left out keeps its switch, so clients that do not know it change nothing. An unknown kind is refused. The older
 `"collect_env"` / `"collect_history"` fields still work and are used
 when `collect` leaves that kind out. *Collect now* still works; mode
 `disabled` still stops every collection.
@@ -519,7 +609,7 @@ when `collect` leaves that kind out. *Collect now* still works; mode
 (`inventory:read`) returns, per kind, the last attempt and success,
 the last error and its trigger (`connect`, `manual`, `schedule`), the
 consecutive failures, the next scheduled run and `warnings`, what the
-last successful collection could not read (history, SSH audit and login events, at most 20;
+last successful collection could not read (history, SSH audit, login events and autostart, at most 20;
 a failed attempt keeps those of the last success); each kind's view on the
 host page shows it.
 
@@ -571,12 +661,13 @@ All under `/api/v1/projects/{pid}`, `{hid}` being the host id:
 | `GET hosts/{hid}/inventory/status` | `inventory:read` |
 | `GET`, `PUT hosts/{hid}/inventory/policy`; `GET`, `PUT inventory/policy` | `inventory:read` to read, `inventory:policy` to change |
 
-Those of the [SSH audit](#ssh-audit) and the
-[login timeline](#login-timeline) are in their sections. All
+Those of the [SSH audit](#ssh-audit), the
+[login timeline](#login-timeline) and [autostart](#autostart) are in their sections. All
 are described with their parameters and response shapes in the
 OpenAPI spec (`docs/swagger.yaml`). The data lives in the tables
-`host_env_snapshots` and `host_ssh_audits` (one row per host),
-`host_command_history`, `host_ssh_keys`, `host_ssh_findings` and
+`host_env_snapshots`, `host_ssh_audits` and `host_autostart` (one row per host),
+`host_command_history`, `host_ssh_keys`, `host_ssh_findings`,
+`host_autostart_entries`, `host_inventory_findings` and
 `host_auth_events` (one row per entry), `host_auth_sources` (how far
 each log was read), `inventory_policies` and `host_inventory_status`.
 
@@ -656,8 +747,8 @@ changes.
 ## Limits and scaling
 
 Every stage is bounded, and the bounds are tested (#480). Those of the
-[SSH audit](#ssh-audit) and the [login timeline](#login-timeline) are
-above, and stored login events have none by default:
+[SSH audit](#ssh-audit), the [login timeline](#login-timeline) and
+[autostart](#autostart) are above, and stored login events have none by default:
 
 | Stage | Bound | When reached |
 |---|---|---|

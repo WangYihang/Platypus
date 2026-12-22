@@ -1,0 +1,169 @@
+//! A host made of maps, for native tests.
+
+use crate::host::{DirEntry, Host, HostError, Stat};
+use std::cell::Cell;
+use std::collections::BTreeMap;
+
+pub struct FakeHost {
+    pub files: BTreeMap<String, (Stat, Vec<u8>)>,
+    pub links: BTreeMap<String, String>,
+    pub errors: BTreeMap<String, HostError>,
+    /// What the manifest would allow. A plugin's tests pass their own.
+    pub in_scope: fn(&str) -> bool,
+    /// Host calls so far.
+    pub calls: Cell<usize>,
+}
+
+impl FakeHost {
+    pub fn new(in_scope: fn(&str) -> bool) -> Self {
+        FakeHost {
+            files: BTreeMap::new(),
+            links: BTreeMap::new(),
+            errors: BTreeMap::new(),
+            in_scope,
+            calls: Cell::new(0),
+        }
+    }
+
+    pub fn bytes(mut self, path: &str, data: &[u8]) -> Self {
+        let stat = Stat {
+            size: data.len() as u64,
+            mode: 0o644,
+            uid: Some(0),
+            gid: Some(0),
+            ..Default::default()
+        };
+        self.files.insert(path.to_string(), (stat, data.to_vec()));
+        self
+    }
+
+    pub fn file(self, path: &str, data: &str) -> Self {
+        self.bytes(path, data.as_bytes())
+    }
+
+    /// target is absolute.
+    pub fn link(mut self, path: &str, target: &str) -> Self {
+        self.links.insert(path.to_string(), target.to_string());
+        self
+    }
+
+    /// Overrides what stat returns for a file or directory.
+    pub fn stat_as(mut self, path: &str, f: impl Fn(&mut Stat)) -> Self {
+        let mut stat = self.stat(path).unwrap_or_default();
+        f(&mut stat);
+        let data = self.files.remove(path).map(|(_, d)| d).unwrap_or_default();
+        self.files.insert(path.to_string(), (stat, data));
+        self
+    }
+
+    pub fn error(mut self, path: &str, e: HostError) -> Self {
+        self.errors.insert(path.to_string(), e);
+        self
+    }
+
+    /// The path itself and where it leads, as the agent resolves it.
+    fn resolve(&self, path: &str) -> Result<String, HostError> {
+        self.calls.set(self.calls.get() + 1);
+        if let Some(e) = self.errors.get(path) {
+            return Err(e.clone());
+        }
+        let mut path = path.to_string();
+        for _ in 0..8 {
+            let link = self.links.iter().find(|(from, _)| {
+                path == **from || path.strip_prefix(*from).is_some_and(|r| r.starts_with('/'))
+            });
+            match link {
+                Some((from, to)) => path = format!("{to}{}", &path[from.len()..]),
+                None => break,
+            }
+        }
+        match (self.in_scope)(&path) {
+            true => Ok(path),
+            false => Err(HostError::OutOfScope),
+        }
+    }
+}
+
+impl Host for FakeHost {
+    fn stat(&self, path: &str) -> Result<Stat, HostError> {
+        let path = self.resolve(path)?;
+        if let Some((stat, _)) = self.files.get(&path) {
+            return Ok(stat.clone());
+        }
+        let prefix = format!("{path}/");
+        let below = |p: &String| p.starts_with(&prefix);
+        if self.files.keys().any(below) || self.links.keys().any(below) {
+            return Ok(Stat {
+                is_dir: true,
+                size: 4096,
+                mode: 0o755,
+                uid: Some(0),
+                gid: Some(0),
+                ..Default::default()
+            });
+        }
+        Err(HostError::NotFound)
+    }
+
+    fn list(&self, path: &str, max: usize) -> Result<(Vec<DirEntry>, bool), HostError> {
+        let prefix = format!("{}/", self.resolve(path)?);
+        let dir = Stat {
+            is_dir: true,
+            mode: 0o755,
+            ..Default::default()
+        };
+        let link = Stat {
+            size: 10,
+            mode: 0o777,
+            uid: Some(0),
+            gid: Some(0),
+            ..Default::default()
+        };
+        let files = self.files.iter().map(|(p, (stat, _))| (p, stat));
+        let links = self.links.keys().map(|p| (p, &link));
+        let mut names: BTreeMap<&str, Stat> = BTreeMap::new();
+        for (p, stat) in files.chain(links) {
+            if let Some(rest) = p.strip_prefix(&prefix) {
+                match rest.split_once('/') {
+                    Some((name, _)) => names.insert(name, dir.clone()),
+                    None => names.insert(rest, stat.clone()),
+                };
+            }
+        }
+        if names.is_empty() {
+            return Err(HostError::NotFound);
+        }
+        let more = names.len() > max;
+        let entries = names.into_iter().take(max).map(|(name, stat)| DirEntry {
+            name: name.to_string(),
+            stat,
+        });
+        Ok((entries.collect(), more))
+    }
+
+    fn read_range(
+        &self,
+        path: &str,
+        offset: u64,
+        len: usize,
+    ) -> Result<(Vec<u8>, bool), HostError> {
+        let path = self.resolve(path)?;
+        let (stat, data) = self.files.get(&path).ok_or(HostError::NotFound)?;
+        assert!(
+            stat.size > 0,
+            "{path}: opened a file of size 0 (a FIFO would block)"
+        );
+        let start = (offset as usize).min(data.len());
+        let end = (start + len).min(data.len());
+        Ok((data[start..end].to_vec(), start + len > data.len()))
+    }
+
+    fn readlink(&self, path: &str) -> Result<String, HostError> {
+        self.calls.set(self.calls.get() + 1);
+        if !(self.in_scope)(path) {
+            return Err(HostError::OutOfScope);
+        }
+        let target = self.links.get(path).cloned();
+        target.ok_or(HostError::Other("not_a_symlink".into()))
+    }
+}

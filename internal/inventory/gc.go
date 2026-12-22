@@ -135,4 +135,5 @@ func (g *GC) publishUsage(ctx context.Context) {
 	metrics.InventoryStored("ssh_audit", u.SSHAudits, u.SSHAuditBytes)
 	metrics.InventoryStored("ssh_key", u.SSHKeys, u.SSHKeyBytes)
 	metrics.InventoryStored("auth_event", u.AuthEvents, u.AuthEventBytes)
+	metrics.InventoryStored("autostart_entry", u.AutostartEntries, u.AutostartEntryBytes)
 }

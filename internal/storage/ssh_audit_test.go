@@ -17,20 +17,20 @@ func sshKey(kind, user, fp string, line int64) *storage.SSHKey {
 }
 
 func saveSSHAudit(
-	t *testing.T, db *storage.DB, h *storage.Host, hash string, keys []*storage.SSHKey, findings ...*storage.SSHFinding,
+	t *testing.T, db *storage.DB, h *storage.Host, hash string, keys []*storage.SSHKey, findings ...*storage.AuditFinding,
 ) storage.SharedKeys {
 	t.Helper()
 	return saveSSHAuditAt(t, db, h, 100, hash, keys, findings...)
 }
 
 func saveSSHAuditAt(
-	t *testing.T, db *storage.DB, h *storage.Host, at int64, hash string, keys []*storage.SSHKey, findings ...*storage.SSHFinding,
+	t *testing.T, db *storage.DB, h *storage.Host, at int64, hash string, keys []*storage.SSHKey, findings ...*storage.AuditFinding,
 ) storage.SharedKeys {
 	t.Helper()
 	var shared storage.SharedKeys
 	err := db.SSHAudits().Save(context.Background(), &storage.HostSnapshot{
 		HostID: h.ID, ProjectID: h.ProjectID, CollectedAtUnix: at, UpdatedAtUnix: at, Payload: []byte(`{"v":"` + hash + `"}`), ContentHash: hash,
-	}, keys, func(s storage.SharedKeys) []*storage.SSHFinding {
+	}, keys, func(s storage.SharedKeys) []*storage.AuditFinding {
 		shared = s
 		return findings
 	})
@@ -40,8 +40,8 @@ func saveSSHAuditAt(
 	return shared
 }
 
-func sshFinding(rule, severity string) *storage.SSHFinding {
-	return &storage.SSHFinding{Confidence: "high", SecurityFinding: storage.SecurityFinding{
+func sshFinding(rule, severity string) *storage.AuditFinding {
+	return &storage.AuditFinding{Confidence: "high", SecurityFinding: storage.SecurityFinding{
 		CheckID: "ssh_audit." + rule, Category: "ssh", Severity: severity, Title: rule, Evidence: "/etc/ssh/sshd_config:1",
 	}}
 }

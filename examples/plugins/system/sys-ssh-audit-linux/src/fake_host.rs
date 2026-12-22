@@ -1,13 +1,12 @@
-//! A host made of maps, for native tests. Paths outside `scope` are
-//! refused as the agent would.
+//! The shared host made of maps, with sshd and this plugin's scope.
 
-use crate::host::{DirEntry, ExecOutput, Host, HostError, Stat};
+use crate::host::{ExecOutput, Host, HostError, Stat};
+use collector::fake::FakeHost as Files;
 use std::cell::Cell;
 use std::collections::BTreeMap;
 
 pub struct FakeHost {
-    pub files: BTreeMap<String, (Stat, Vec<u8>)>,
-    pub errors: BTreeMap<String, HostError>,
+    files: Files,
     pub execs: BTreeMap<String, ExecOutput>,
     pub exec_count: Cell<usize>,
 }
@@ -26,22 +25,14 @@ fn in_scope(path: &str) -> bool {
 impl FakeHost {
     pub fn new() -> Self {
         FakeHost {
-            files: BTreeMap::new(),
-            errors: BTreeMap::new(),
+            files: Files::new(in_scope),
             execs: BTreeMap::new(),
             exec_count: Cell::new(0),
         }
     }
 
     pub fn bytes(mut self, path: &str, data: &[u8]) -> Self {
-        let stat = Stat {
-            size: data.len() as u64,
-            mode: 0o644,
-            uid: Some(0),
-            gid: Some(0),
-            ..Default::default()
-        };
-        self.files.insert(path.to_string(), (stat, data.to_vec()));
+        self.files = self.files.bytes(path, data);
         self
     }
 
@@ -49,17 +40,13 @@ impl FakeHost {
         self.bytes(path, data.as_bytes())
     }
 
-    /// Overrides what stat returns for a file or directory.
     pub fn stat_as(mut self, path: &str, f: impl Fn(&mut Stat)) -> Self {
-        let mut stat = self.stat(path).unwrap_or_default();
-        f(&mut stat);
-        let data = self.files.remove(path).map(|(_, d)| d).unwrap_or_default();
-        self.files.insert(path.to_string(), (stat, data));
+        self.files = self.files.stat_as(path, f);
         self
     }
 
     pub fn error(mut self, path: &str, e: HostError) -> Self {
-        self.errors.insert(path.to_string(), e);
+        self.files = self.files.error(path, e);
         self
     }
 
@@ -81,57 +68,19 @@ impl FakeHost {
         self.execs.insert(args.to_string(), out);
         self
     }
-
-    fn check(&self, path: &str) -> Result<(), HostError> {
-        match self.errors.get(path) {
-            Some(e) => Err(e.clone()),
-            None if !in_scope(path) => Err(HostError::OutOfScope),
-            None => Ok(()),
-        }
-    }
 }
 
-impl Host for FakeHost {
+impl collector::host::Host for FakeHost {
     fn stat(&self, path: &str) -> Result<Stat, HostError> {
-        self.check(path)?;
-        if let Some((stat, _)) = self.files.get(path) {
-            return Ok(stat.clone());
-        }
-        let prefix = format!("{path}/");
-        if self.files.keys().any(|p| p.starts_with(&prefix)) {
-            return Ok(Stat {
-                is_dir: true,
-                size: 4096,
-                mode: 0o755,
-                uid: Some(0),
-                gid: Some(0),
-                ..Default::default()
-            });
-        }
-        Err(HostError::NotFound)
+        self.files.stat(path)
     }
 
-    fn list(&self, path: &str, max: usize) -> Result<(Vec<DirEntry>, bool), HostError> {
-        self.check(path)?;
-        let prefix = format!("{path}/");
-        let mut names: BTreeMap<&str, bool> = BTreeMap::new();
-        for (p, (stat, _)) in &self.files {
-            if let Some(rest) = p.strip_prefix(&prefix) {
-                match rest.split_once('/') {
-                    Some((dir, _)) => names.insert(dir, true),
-                    None => names.insert(rest, stat.is_dir),
-                };
-            }
-        }
-        if names.is_empty() {
-            return Err(HostError::NotFound);
-        }
-        let more = names.len() > max;
-        let entries = names.into_iter().take(max).map(|(name, is_dir)| DirEntry {
-            name: name.to_string(),
-            is_dir,
-        });
-        Ok((entries.collect(), more))
+    fn list(
+        &self,
+        path: &str,
+        max: usize,
+    ) -> Result<(Vec<crate::host::DirEntry>, bool), HostError> {
+        self.files.list(path, max)
     }
 
     fn read_range(
@@ -140,17 +89,15 @@ impl Host for FakeHost {
         offset: u64,
         len: usize,
     ) -> Result<(Vec<u8>, bool), HostError> {
-        self.check(path)?;
-        let (stat, data) = self.files.get(path).ok_or(HostError::NotFound)?;
-        assert!(
-            stat.size > 0,
-            "{path}: opened a file of size 0 (a FIFO would block)"
-        );
-        let start = (offset as usize).min(data.len());
-        let end = (start + len).min(data.len());
-        Ok((data[start..end].to_vec(), start + len > data.len()))
+        self.files.read_range(path, offset, len)
     }
 
+    fn readlink(&self, path: &str) -> Result<String, HostError> {
+        self.files.readlink(path)
+    }
+}
+
+impl Host for FakeHost {
     fn exec(&self, command: &str, args: &[String]) -> Result<ExecOutput, HostError> {
         assert_eq!(command, "/usr/sbin/sshd");
         self.exec_count.set(self.exec_count.get() + 1);

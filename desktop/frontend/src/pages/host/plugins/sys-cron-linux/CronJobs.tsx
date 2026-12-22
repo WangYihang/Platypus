@@ -2,6 +2,7 @@ import type { CompleteColumn } from "@/components/DataTable";
 
 import type { PluginUIProps } from "../registry";
 import { field } from "@/components/tableField";
+import { ToAutostart } from "../sys-autostart/ToAutostart";
 import PluginTable, { type PluginAnswer } from "../shared/PluginTable";
 
 interface CronJob {
@@ -50,6 +51,7 @@ export function CronJobs(plugin: PluginUIProps) {
             rowID={(j) => JSON.stringify(j)}
             columns={COLUMNS}
             search="Search command, user or file"
+            aside={<ToAutostart kind="cron" />}
             empty="No cron jobs"
         />
     );

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math/rand"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -387,7 +388,7 @@ func TestSecurityLatest_QueryPlansUseIndexes(t *testing.T) {
 		"sqlite_autoindex_host_security_latest_scans_1", "idx_security_findings_scan_rank")
 
 	where, wargs := findingsWhere("p", ListFindingsFilter{})
-	wargs = append(append(wargs, wargs...), 10001)
+	wargs = append(slices.Repeat(wargs, currentFindingsArgs), 10001)
 	assertPlan(t, "count", explainPlan(t, db.DB,
 		countFindingsQuery(where), wargs...),
 		"idx_security_latest_project", "idx_security_findings_scan_rank")
