@@ -1,4 +1,4 @@
-import type { AlertKind, AlertRuleParams, ChannelKind, Severity } from "@/lib/api";
+import type { AlertKind, AlertRuleParams, ChannelEvent, ChannelKind, Severity } from "@/lib/api";
 
 interface Kind {
     label: string;
@@ -69,6 +69,17 @@ export const ALERT_KINDS: Readonly<Record<AlertKind, Kind>> = {
         params: { min_severity: "high" },
         severity: "high",
     },
+};
+
+/** What a channel can be told of beside alerts, in the words of its form. */
+export const CHANNEL_EVENTS: Readonly<Record<ChannelEvent, string>> = {
+    "host.pending": "A host waits for approval",
+    "host.approved": "A host is approved",
+    "bulk_task.ended": "A bulk task ends",
+    "terminal.opened": "A terminal is opened",
+    "plugin.installed": "A plugin is installed",
+    "plugin.upgraded": "A plugin is upgraded",
+    "enrollment_token.created": "An enrollment token or install command is created",
 };
 
 /** A setting of a channel, as the form asks for it. */

@@ -187,7 +187,7 @@ degraded RAID are what files give.
 ### Server, UI and limits
 
 - The items go into `host_audits` and `host_audit_items`, which #478 brings,
-  with its collecting and listing. Migration 000089 adds the switch
+  with its collecting and listing. Migration 000092 adds the switch
   `collect_hardware` and makes the kind a source of alerts.
 - `GET hosts/{hid}/hardware`, `…/hardware/items` (by type),
   `POST …/hardware/refresh`, and MCP tools for the same.

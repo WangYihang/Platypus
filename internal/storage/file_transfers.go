@@ -119,11 +119,15 @@ func scanFileTransfer(scanner interface{ Scan(...any) error }) (*FileTransfer, e
 // Create inserts a new transfer. The caller fills in StartedAt;
 // FinishedAt is left nil and populated by Finish.
 func (r *FileTransfersRepo) Create(ctx context.Context, ft *FileTransfer) error {
+	return insertTransfer(ctx, r.db, ft)
+}
+
+func insertTransfer(ctx context.Context, db execer, ft *FileTransfer) error {
 	var totalBytes any
 	if ft.TotalBytes > 0 {
 		totalBytes = ft.TotalBytes
 	}
-	_, err := r.db.ExecContext(ctx, `
+	_, err := db.ExecContext(ctx, `
 		INSERT INTO file_transfers (
 			id, project_id, host_id, user_id, direction, kind, format,
 			paths_json, status, bytes_transferred, wire_bytes, total_bytes,
@@ -167,15 +171,16 @@ func (r *FileTransfersRepo) UpdateProgress(ctx context.Context, id string, bytes
 	return err
 }
 
+const finishTransferSQL = `
+	UPDATE file_transfers
+	   SET status = ?, bytes_transferred = ?, wire_bytes = ?, error_message = ?, finished_at = ?
+	 WHERE id = ?`
+
 // Finish transitions a running transfer to a terminal state.
 // status MUST be one of TransferStatusDone / TransferStatusFailed /
 // TransferStatusCanceled. errMsg is populated only on failure.
 func (r *FileTransfersRepo) Finish(ctx context.Context, id, status string, bytes, wireBytes int64, errMsg string, at time.Time) error {
-	_, err := r.db.ExecContext(ctx, `
-		UPDATE file_transfers
-		   SET status = ?, bytes_transferred = ?, wire_bytes = ?, error_message = ?, finished_at = ?
-		 WHERE id = ?
-	`, status, bytes, wireBytes, errMsg, at, id)
+	_, err := r.db.ExecContext(ctx, finishTransferSQL, status, bytes, wireBytes, errMsg, at, id)
 	return err
 }
 

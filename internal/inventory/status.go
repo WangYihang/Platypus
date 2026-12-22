@@ -102,12 +102,23 @@ func recordAttempt(db *storage.DB, host *storage.Host, kind, trigger string, err
 	if err != nil {
 		msg = err.Error()
 	}
+	// A failure that is not recorded is not retried, so try again when the
+	// database is busy.
+	var rerr error
+	for range recordTries {
+		if rerr = record(db, host, kind, trigger, msg, warnings); rerr == nil {
+			return
+		}
+	}
+	log.L.Warn("host inventory: record status failed", "host_id", host.ID, "kind", kind, "error", rerr.Error())
+}
+
+const recordTries = 3
+
+func record(db *storage.DB, host *storage.Host, kind, trigger, msg string, warnings []string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if rerr := db.InventoryStatuses().Record(ctx, host.ID, host.ProjectID, kind, trigger,
-		time.Now().UTC().Unix(), msg, warnings); rerr != nil {
-		log.L.Warn("host inventory: record status failed", "host_id", host.ID, "kind", kind, "error", rerr.Error())
-	}
+	return db.InventoryStatuses().Record(ctx, host.ID, host.ProjectID, kind, trigger, time.Now().UTC().Unix(), msg, warnings)
 }
 
 // NextRun is when the scheduler next collects kind on hostID given the

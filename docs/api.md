@@ -93,6 +93,7 @@ Every error is JSON with two fields that are always there:
 | `publisher_not_trusted` | 409 | The server does not trust the plugin's publisher: `key_id`. | after trusting the key |
 | `publisher_key_conflict` | 409 | The server knows this key id with another key: `key_id`. | no |
 | `scope_change_needs_approval` | 409 | The plugin asks for more than before: `scope_change`. | with the approval |
+| `upload_position` | 409 | The upload is at another place: `upload`. | from the position in the answer |
 | `gone` | 410 | It existed and was removed for good. | no |
 | `too_large` | 413 | The request is larger than the server accepts. | no |
 | `range_not_satisfiable` | 416 | The requested byte range is outside the file. | no |
@@ -104,6 +105,7 @@ Every error is JSON with two fields that are always there:
 | `unavailable` | 503 | The server is too busy or is stopping. | yes, after a pause |
 | `not_configured` | 503 | The server is not set up for this. | no: ask whoever runs the server |
 | `timeout` | 504 | No answer in time. | reads only: a change may have happened |
+| `no_space` | 507 | The host's disk has no room for it. | after making room |
 
 Two of these need care:
 

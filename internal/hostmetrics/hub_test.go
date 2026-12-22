@@ -190,7 +190,7 @@ func TestHub_KeepsSamplesOfAFailedWrite(t *testing.T) {
 	f := newHubFixture(t)
 	usage, _ := clean(cpu(1, 0))
 	usage.At = start
-	f.enqueue(agentUsage{"gone", usage}, agentUsage{f.hosts[0].AgentID, usage})
+	f.enqueue(agentUsage{agentID: "gone", usage: usage}, agentUsage{agentID: f.hosts[0].AgentID, usage: usage})
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	if err := f.Flush(ctx); err == nil || len(f.pending) != 2 {

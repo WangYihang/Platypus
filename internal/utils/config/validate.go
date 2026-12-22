@@ -113,6 +113,10 @@ func (o *Options) validateDataDir() error {
 // postgres:// / postgresql:// URL with a host, or a sqlite:/file: SQLite
 // selector. The password inside a Postgres URL is not inspected here.
 func (o *Options) validateDatabaseURL() error {
+	// Fewer would leave none for the web UI while agents connect.
+	if n := o.DatabaseMaxConnections; n < 5 {
+		return fmt.Errorf("--database-max-connections (PLATYPUS_DATABASE_MAX_CONNECTIONS) %d: at least 5", n)
+	}
 	raw := strings.TrimSpace(o.DatabaseURL)
 	if raw == "" {
 		return nil

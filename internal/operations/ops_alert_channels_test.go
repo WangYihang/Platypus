@@ -150,6 +150,12 @@ func TestAlertChannels(t *testing.T) {
 	if v := update(AlertChannelFields{Name: ptr("On call")}); !v.HostEvents {
 		t.Fatalf("renaming turned host events off: %+v", v)
 	}
+	if v := update(AlertChannelFields{Events: &[]string{storage.EventTerminalOpened, storage.EventEnrollmentTokenCreated}}); len(v.Events) != 2 {
+		t.Fatalf("events %+v", v)
+	}
+	if v := update(AlertChannelFields{Name: ptr("On call")}); len(v.Events) != 2 {
+		t.Fatalf("renaming turned events off: %+v", v)
+	}
 	test := func() *AlertChannelTest {
 		t.Helper()
 		v, err := f.svc.TestAlertChannel.Do(ctx, admin, &AlertChannelRequest{Project: "A", ID: ch.ID})

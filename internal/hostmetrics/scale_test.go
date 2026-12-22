@@ -33,11 +33,17 @@ func BenchmarkRecord(b *testing.B) {
 	}
 }
 
+// benchSample is one of a busy host, which also names its services.
 func benchSample() *v2pb.HostMetricsSample {
 	v := func(f float32) *v2pb.UsageValue { return &v2pb.UsageValue{Avg: f, Max: f * 1.5} }
 	return &v2pb.HostMetricsSample{
 		CpuPercent: v(12.3), MemoryPercent: v(45.6), SwapPercent: v(1.2), Load1: v(0.7), ReceiveRate: v(123456), TransmitRate: v(65432),
 		FileSystems: []*v2pb.FileSystemUsage{{Mountpoint: "/", UsedPercent: 71.5}, {Mountpoint: "/boot", UsedPercent: 30}, {Mountpoint: "/data", UsedPercent: 55}},
+		CpuPressure: v(25), MemoryPressure: v(0), IoPressure: v(3.4),
+		Services: []*v2pb.ServiceUsage{
+			{Name: "postgresql.service", CpuPercent: 31.2, MemoryPercent: 51.2}, {Name: "9d3a540648b0", Container: true, CpuPercent: 12, MemoryPercent: 9},
+			{Name: "nginx.service", CpuPercent: 3.1, MemoryPercent: 0.8}, {Name: "docker.service", MemoryPercent: 1.1}, {Name: "sshd", CpuPercent: 0.4},
+		},
 	}
 }
 

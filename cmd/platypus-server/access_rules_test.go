@@ -134,6 +134,10 @@ files:write
 	PATCH /api/v1/projects/:pid/agents/:agent_id/fs/mode
 	POST /api/v1/projects/:pid/agents/:agent_id/fs/rename
 	PUT /api/v1/projects/:pid/agents/:agent_id/fs/upload
+	POST /api/v1/projects/:pid/agents/:agent_id/fs/uploads
+	GET /api/v1/projects/:pid/agents/:agent_id/fs/uploads/:id
+	PUT /api/v1/projects/:pid/agents/:agent_id/fs/uploads/:id
+	POST /api/v1/projects/:pid/agents/:agent_id/fs/uploads/:id/finish
 	PUT /api/v1/projects/:pid/agents/:agent_id/fs/write
 	POST /api/v1/projects/:pid/transfers/:id/cancel
 hosts:annotate

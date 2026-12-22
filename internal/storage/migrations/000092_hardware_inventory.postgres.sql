@@ -1,4 +1,4 @@
--- PostgreSQL body of 000089_hardware_inventory.sql (BIGINT column, trigger
+-- PostgreSQL body of 000092_hardware_inventory.sql (BIGINT column, trigger
 -- function of the baseline).
 
 ALTER TABLE inventory_policies ADD COLUMN collect_hardware BIGINT NOT NULL DEFAULT 1;

@@ -64,6 +64,8 @@ export interface ChannelDelivery extends Pick<AlertDelivery, "state" | "attempts
     resolved: number;
     hosts_online: number;
     hosts_offline: number;
+    /** Other events. */
+    events: number;
 }
 
 export interface AlertRuleParams {
@@ -98,6 +100,16 @@ export interface AlertRule {
 
 export type ChannelKind = "json" | "slack" | "feishu" | "telegram" | "wecom" | "dingtalk" | "email" | "ntfy" | "gotify" | "bark" | "discord";
 
+/** Events beyond alerts and hosts going online or offline. */
+export type ChannelEvent =
+    | "host.pending"
+    | "host.approved"
+    | "bulk_task.ended"
+    | "terminal.opened"
+    | "plugin.installed"
+    | "plugin.upgraded"
+    | "enrollment_token.created";
+
 export interface AlertChannel {
     id: string;
     name: string;
@@ -107,6 +119,7 @@ export interface AlertChannel {
     enabled: boolean;
     /** It is told of hosts that go online or offline. */
     host_events: boolean;
+    events: ChannelEvent[];
     /** The names of the settings that are stored. */
     settings: string[];
     last_ok_at_ms?: number;
@@ -244,6 +257,7 @@ export interface AlertChannelFields {
     name?: string;
     enabled?: boolean;
     host_events?: boolean;
+    events?: ChannelEvent[];
     /**
      * Such as url; they depend on the kind. They are stored encrypted and
      * never come back; "" removes one, and those left out stay.

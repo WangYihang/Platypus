@@ -32,6 +32,7 @@ type HostMetrics struct {
 	Supported bool               `json:"supported" jsonschema:"False when the agent is too old to measure usage."`
 	Recording bool               `json:"recording" jsonschema:"False when recording usage is switched off for the host."`
 	Points    []HostMetricsPoint `json:"points"`
+	OomKills  []OomKill          `json:"oom_kills" jsonschema:"Processes the kernel ended for lack of memory, the newest first, at most 100."`
 }
 
 // HostMetricsPoint is one step. What the host did not report is absent.
@@ -45,6 +46,12 @@ type HostMetricsPoint struct {
 	Transmit *MetricsValue `json:"transmit,omitempty" jsonschema:"Bytes a second sent by all network cards."`
 	// Disks is how full each file system was at most.
 	Disks map[string]float64 `json:"disks,omitempty" jsonschema:"Percent used at most, by mount point."`
+	// The pressures are absent when the kernel does not report them.
+	CPUPressure    *MetricsValue `json:"cpu_pressure,omitempty" jsonschema:"Percent of the time in which something waited for a processor. Linux only."`
+	MemoryPressure *MetricsValue `json:"memory_pressure,omitempty" jsonschema:"Percent of the time in which something waited for memory. Linux only."`
+	IOPressure     *MetricsValue `json:"io_pressure,omitempty" jsonschema:"Percent of the time in which something waited for a disk. Linux only."`
+	// Services is absent unless the host was busy, and for longer ranges.
+	Services []ServiceUsage `json:"services,omitempty" jsonschema:"What used most of the CPU or memory. Only when the host was busy, and in ranges of up to 48 hours."`
 }
 
 // MetricsValue is the average and the maximum over a step.
@@ -90,10 +97,14 @@ func (s *Service) hostMetrics(ctx context.Context, c *Call, req *HostMetricsRequ
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load host metrics", Err: err}
 	}
+	kills, err := s.oomKills(ctx, c.Host.ID, since, until)
+	if err != nil {
+		return nil, err
+	}
 	out := &HostMetrics{
 		HostID: c.Host.ID, Since: since.Unix(), Until: until.Unix(), StepSeconds: int64(step / time.Second),
 		Supported: plugincompat.Resolve(c.Host.AgentSupport).HasFeature(plugincompat.FeatureHostMetrics),
-		Recording: every > 0, Points: []HostMetricsPoint{},
+		Recording: every > 0, Points: []HostMetricsPoint{}, OomKills: kills,
 	}
 	for _, u := range storage.CondenseUsage(rows, step) {
 		out.Points = append(out.Points, metricsPoint(u))
@@ -199,6 +210,7 @@ func metricsPoint(u storage.HostUsage) HostMetricsPoint {
 	return HostMetricsPoint{
 		At: u.At.Unix(), CPU: value(storage.UsageCPU), Memory: value(storage.UsageMemory), Swap: value(storage.UsageSwap),
 		Load: value(storage.UsageLoad), Receive: value(storage.UsageReceive), Transmit: value(storage.UsageTransmit),
-		Disks: u.Disks,
+		Disks: u.Disks, CPUPressure: value(storage.UsageCPUPressure), MemoryPressure: value(storage.UsageMemoryPressure),
+		IOPressure: value(storage.UsageIOPressure), Services: servicesView(u.Services),
 	}
 }

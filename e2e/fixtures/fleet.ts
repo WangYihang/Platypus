@@ -136,6 +136,14 @@ function hosts(): FakeHost[] {
     ];
 }
 
+// What uses most while the host is busy.
+const SERVICES = [
+    { name: "postgresql.service", cpu: 41.3, memory: 38.2 },
+    { name: "5fd0a1c3b2e4", container: true, cpu: 22.8, memory: 12.5 },
+    { name: "nginx.service", cpu: 6.1, memory: 0.9 },
+    { name: "rsync", cpu: 3.4, memory: 0.2 },
+];
+
 // usage is a day's rhythm with a busy hour, a file system that fills up,
 // and two hours without the agent.
 function usage(params: URLSearchParams, host: FakeHost) {
@@ -158,9 +166,19 @@ function usage(params: URLSearchParams, host: FakeHost) {
             receive: value(4e5 + 6e6 * busy, 1.8),
             transmit: value(2e5 + 2.5e6 * busy, 2),
             disks: { "/": 41.2, "/var": Math.max(40, 88 - ago / 40_000), "/boot": 22.4, "/srv/data": 63 + 2 * wave(at, DAY), "/home": 12.6 },
+            cpu_pressure: value(1 + 30 * Math.max(0, busy - 0.5), 2.2),
+            memory_pressure: value(24 * Math.max(0, busy - 0.62), 3),
+            io_pressure: value(2 + 9 * wave(at, 7000), 1.8),
+            services: busy > 0.6 && until - since <= 2 * DAY ? SERVICES : undefined,
         });
     }
-    return { host_id: host.id, since, until, step_seconds: step, supported: recorded, recording: true, points };
+    const oom_kills = recorded
+        ? [
+              { at: until - 40 * 60, process: "node", pid: 41873, memory_bytes: 511 * 1024 ** 2, service: "5fd0a1c3b2e4", container: true, service_limit: true, count: 1 },
+              { at: until - 7 * HOUR, process: "postgres", pid: 1182, memory_bytes: 3.4 * 1024 ** 3, service: "postgresql.service", count: 1 },
+          ].filter((k) => k.at >= since)
+        : [];
+    return { host_id: host.id, since, until, step_seconds: step, supported: recorded, recording: true, points, oom_kills };
 }
 
 // More hosts like the first, node-001 up, for lists longer than a page.
