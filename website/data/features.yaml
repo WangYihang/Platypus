@@ -19,10 +19,10 @@ groups:
         title: Open a web terminal
         os: [linux, darwin, windows]
         check: core.terminal
-        reads: An interactive shell on a pseudo terminal, with resize.
+        reads: An interactive shell on a pseudo terminal, with resize. With the package lrzsz on the host, sz and rz move files through it.
         limits:
           - on: [windows]
-            text: Runs on ConPTY, which needs Windows 10 1809 or Server 2019.
+            text: Runs on ConPTY, which needs Windows 10 1809 or Server 2019. sz and rz do not work there.
       - id: exec
         title: Run a command
         os: [linux, darwin, windows]
@@ -45,6 +45,15 @@ groups:
   - title: Look at a host
     features:
       - { id: host-info, title: See system information }
+      - id: usage
+        title: Follow usage over time
+        os: [linux, darwin, windows]
+        check: core.usage
+        reads: CPU, memory, load, disks and network traffic, measured by the agent itself once a minute.
+        limits:
+          - on: [windows]
+            text: Has no load average.
+      - { id: hardware, title: See hardware and kernel health }
       - { id: processes, title: See processes }
       - { id: disks, title: See disk usage }
       - { id: mounts, title: See mounts and volumes }
@@ -57,7 +66,6 @@ groups:
       - { id: services, title: See and control services }
       - { id: scheduled, title: See scheduled jobs }
       - { id: firewall, title: See firewall rules }
-      - { id: hardware, title: See hardware and kernel health }
   - title: Audit a host
     features:
       - { id: security, title: Scan for security problems }
