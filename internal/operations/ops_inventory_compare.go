@@ -218,24 +218,32 @@ func (s *Service) compareHosts(export bool) RunFunc[CompareHostsRequest, Compari
 		if err != nil {
 			return nil, err
 		}
-		out := &Comparison{Section: req.Section, Hosts: make([]ComparedHost, len(hosts)), ValuesHiddenByMCP: c.Caller.MaskInventoryValues}
-		sides := make([]*inventory.CompareSide, len(hosts))
-		for i, h := range hosts {
-			red, err := reds.get(ctx, h)
-			if err != nil {
-				return nil, err
-			}
-			side, err := section.load(s, ctx, red, h)
-			if err != nil {
-				return nil, err
-			}
-			sides[i], out.Hosts[i] = &side.CompareSide, comparedHost(h, side)
+		compared, sides, err := s.comparedSides(ctx, section, reds, hosts)
+		if err != nil {
+			return nil, err
 		}
+		out := &Comparison{Section: req.Section, Hosts: compared, ValuesHiddenByMCP: c.Caller.MaskInventoryValues}
 		cut := view.page(out, inventory.Compare(sides))
 		out.Redaction = reds.level
 		setViewMeta(c, out.Redaction, reds.masked(), len(out.Rows), cut)
 		return out, nil
 	}
+}
+
+func (s *Service) comparedSides(ctx context.Context, section compareSection, reds *hostRedactors, hosts []*storage.Host) ([]ComparedHost, []*inventory.CompareSide, error) {
+	compared, sides := make([]ComparedHost, len(hosts)), make([]*inventory.CompareSide, len(hosts))
+	for i, h := range hosts {
+		red, err := reds.get(ctx, h)
+		if err != nil {
+			return nil, nil, err
+		}
+		side, err := section.load(s, ctx, red, h)
+		if err != nil {
+			return nil, nil, err
+		}
+		compared[i], sides[i] = comparedHost(h, side), &side.CompareSide
+	}
+	return compared, sides, nil
 }
 
 func compareBoundsFor(c *Call, export bool) compareBounds {
@@ -253,7 +261,7 @@ func compareBoundsFor(c *Call, export bool) compareBounds {
 func (s *Service) namedHosts(ctx context.Context, project string, ids []string, least int) ([]*storage.Host, error) {
 	ids = distinct(ids, func(id string) string { return id })
 	if len(ids) < least || len(ids) > MaxCompareHosts {
-		return nil, Errorf(KindInvalidArgument, "%d hosts named; between %d and %d can be", len(ids), least, MaxCompareHosts)
+		return nil, Errorf(KindInvalidArgument, "%d different host ids given; it takes %d to %d", len(ids), least, MaxCompareHosts)
 	}
 	hosts := make([]*storage.Host, len(ids))
 	for i, id := range ids {
@@ -331,7 +339,7 @@ func (v *compareView) page(out *Comparison, rows []inventory.CompareRow) int {
 		}
 		out.Counts[r.Status]++
 		if (len(v.statuses) > 0 && !slices.Contains(v.statuses, string(r.Status))) ||
-			(v.after != nil && r.CompareKey.Compare(*v.after) <= 0) || out.NextCursor != "" {
+			(v.after != nil && r.Compare(*v.after) <= 0) || out.NextCursor != "" {
 			continue
 		}
 		if len(out.Rows) == v.limit || (len(out.Rows) > 0 && size >= v.bounds.bytes) {

@@ -24,7 +24,9 @@ const ProjectsLanding = lazy(() => import("./pages/ProjectsLanding"));
 const ProjectOverviewRoute = lazy(() => import("./routes/ProjectOverviewRoute"));
 const HostsShell = lazy(() => import("./pages/HostsShell"));
 const SecurityPage = lazy(() => import("./pages/SecurityPage"));
+const InventoryShell = lazy(() => import("./pages/InventoryShell"));
 const InventorySearchPage = lazy(() => import("./pages/InventorySearchPage"));
+const HostComparePage = lazy(() => import("./pages/inventory/HostComparePage"));
 const HostsView = lazy(() => import("./pages/fleet/HostsView"));
 const TopologyPanel = lazy(() => import("./pages/fleet/TopologyPanel"));
 const ArchivedHostsPage = lazy(() => import("./pages/fleet/ArchivedHostsPage"));
@@ -213,7 +215,14 @@ export const routeTree: RouteObject[] = [
                                 ],
                             },
                             { path: "security", element: withSuspense(<SecurityPage />) },
-                            { path: "inventory", element: withSuspense(<InventorySearchPage />) },
+                            {
+                                path: "inventory",
+                                element: withSuspense(<InventoryShell />),
+                                children: [
+                                    { index: true, element: withSuspense(<InventorySearchPage />) },
+                                    { path: "compare", element: withSuspense(<HostComparePage />) },
+                                ],
+                            },
                             {
                                 path: "settings",
                                 element: withSuspense(<SettingsShell />),

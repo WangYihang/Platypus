@@ -92,15 +92,7 @@ func (s *Service) compareEnvironment(ctx context.Context, red *inventory.Redacto
 	if err != nil || snap == nil {
 		return side, err
 	}
-	// complete says of each process name and path in the snapshot
-	// whether all its variables are.
-	complete := map[inventory.CompareKey]bool{}
-	source := func(kind, group string) inventory.CompareKey { return inventory.CompareKey{Kind: kind, Group: group} }
-	for _, p := range snap.Processes {
-		k := source(compareKindProcess, p.Name)
-		known, seen := complete[k]
-		complete[k] = (known || !seen) && !snap.Truncated && !p.EnvironmentTruncated && p.OmittedVariables == 0 && p.EnvironmentError == ""
-	}
+	complete := environmentSources(snap)
 	add := func(src inventory.CompareKey, vars map[string]string, whole bool) {
 		for name, value := range vars {
 			k := src
@@ -112,16 +104,14 @@ func (s *Service) compareEnvironment(ctx context.Context, red *inventory.Redacto
 		}
 	}
 	for _, p := range snap.Processes {
-		k := source(compareKindProcess, p.Name)
+		k := inventory.CompareKey{Kind: compareKindProcess, Group: p.Name}
 		add(k, p.Environment, complete[k])
 	}
 	for _, f := range snap.Files {
-		k := source(compareKindFile, f.Path)
-		complete[k] = !f.Truncated && f.OmittedVariables == 0
-		add(k, f.Variables, true)
+		add(inventory.CompareKey{Kind: compareKindFile, Group: f.Path}, f.Variables, true)
 	}
 	side.Covers = func(k inventory.CompareKey) bool {
-		whole, seen := complete[source(k.Kind, k.Group)]
+		whole, seen := complete[inventory.CompareKey{Kind: k.Kind, Group: k.Group}]
 		if seen || k.Kind == compareKindProcess {
 			// Variables of a process that does not run are not missing.
 			return whole
@@ -130,6 +120,21 @@ func (s *Service) compareEnvironment(ctx context.Context, red *inventory.Redacto
 		return !snap.Truncated && (h.CurrentUser == "root" || !inHome(k.Group))
 	}
 	return side, nil
+}
+
+// environmentSources says of each process name and path in the snapshot
+// whether all its variables are. The keys have no name.
+func environmentSources(snap *inventory.Snapshot) map[inventory.CompareKey]bool {
+	complete := map[inventory.CompareKey]bool{}
+	for _, p := range snap.Processes {
+		k := inventory.CompareKey{Kind: compareKindProcess, Group: p.Name}
+		known, seen := complete[k]
+		complete[k] = (known || !seen) && !snap.Truncated && !p.EnvironmentTruncated && p.OmittedVariables == 0 && p.EnvironmentError == ""
+	}
+	for _, f := range snap.Files {
+		complete[inventory.CompareKey{Kind: compareKindFile, Group: f.Path}] = !f.Truncated && f.OmittedVariables == 0
+	}
+	return complete
 }
 
 // inHome reports whether an agent that is not root may be unable to read
@@ -200,20 +205,27 @@ func (s *Service) compareSSH(ctx context.Context, red *inventory.Redactor, h *st
 		side.Add(inventory.CompareKey{Name: "sshd version"}, *v, false)
 		side.Collected = true
 	}
-	switch {
-	case !side.Collected && conf.SSHD.Installed != nil && !*conf.SSHD.Installed:
-		side.notes = []string{"sshd is not installed"}
-	case !side.Collected:
-		side.notes = []string{"the audit has no sshd settings"}
-	case conf.Truncated:
-		exact, side.incomplete = false, true
-		side.notes = []string{"the sshd configuration was not collected in full"}
-	case !exact:
-		side.incomplete = true
-		side.notes = []string{"sshd did not print its settings: they are worked out from the configuration files, without the algorithms"}
+	if note := sshCompareNote(conf, side.Collected, exact); note != "" {
+		side.notes, side.incomplete = []string{note}, side.Collected
 	}
+	exact = exact && !conf.Truncated
 	side.Covers = func(k inventory.CompareKey) bool { return k.Group != "" && exact }
 	return side, nil
+}
+
+// sshCompareNote says what is missing in the settings of an audit.
+func sshCompareNote(conf *sshaudit.Config, settings, exact bool) string {
+	switch {
+	case !settings && conf.SSHD.Installed != nil && !*conf.SSHD.Installed:
+		return "sshd is not installed"
+	case !settings:
+		return "the audit has no sshd settings"
+	case conf.Truncated:
+		return "the sshd configuration was not collected in full"
+	case !exact:
+		return "sshd did not print its settings: they are worked out from the configuration files, without the algorithms"
+	}
+	return ""
 }
 
 // compareHostList loads a list that was read on request (#473).

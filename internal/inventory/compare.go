@@ -148,43 +148,42 @@ func Compare(sides []*CompareSide) []CompareRow {
 }
 
 // compareStatus is the status of a row by the cells of the hosts that
-// have data.
+// have data. Only cells that are neither masked nor uncertain can make it
+// different.
 func compareStatus(cells []CompareCell) CompareStatus {
-	var absent, notKnown, masked, uncertain, equal = false, false, false, false, true
-	var first, certain *CompareCell
-	for i := range cells {
-		c := &cells[i]
-		switch c.State {
-		case CompareAbsent:
-			absent = true
-			continue
-		case CompareNotKnown:
-			notKnown = true
+	states := map[CompareState]bool{}
+	var present, certain []CompareCell
+	masked := false
+	for _, c := range cells {
+		states[c.State] = true
+		if c.State != ComparePresent {
 			continue
 		}
-		masked, uncertain = masked || c.Masked, uncertain || c.Uncertain
-		if first == nil {
-			first = c
-		}
-		equal = equal && slices.Equal(first.Values, c.Values)
-		if c.Masked || c.Uncertain {
-			continue
-		}
-		if certain == nil {
-			certain = c
-		} else if !slices.Equal(certain.Values, c.Values) {
-			return CompareDifferent
+		present, masked = append(present, c), masked || c.Masked
+		if !c.Masked && !c.Uncertain {
+			certain = append(certain, c)
 		}
 	}
 	switch {
-	case absent:
+	case !equalValues(certain):
+		return CompareDifferent
+	case states[CompareAbsent]:
 		return CompareMissing
-	case len(cells) < 2 || notKnown:
+	case len(cells) < 2 || states[CompareNotKnown]:
 		return CompareUnknown
 	case masked:
 		return CompareHidden
-	case uncertain && !equal:
+	case !equalValues(present):
 		return CompareUnknown
 	}
 	return CompareSame
+}
+
+func equalValues(cells []CompareCell) bool {
+	for _, c := range cells {
+		if !slices.Equal(c.Values, cells[0].Values) {
+			return false
+		}
+	}
+	return true
 }

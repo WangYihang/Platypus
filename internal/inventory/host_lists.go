@@ -171,10 +171,15 @@ func readPagedList(ctx context.Context, call listCall, method string, item func(
 		for _, row := range rows {
 			out.Items = append(out.Items, item(row))
 		}
-		if !r.HasMore || len(rows) == 0 {
+		if !r.HasMore {
+			// All of it, even if it shrank between two pages.
+			out.Total = 0
 			return out, nil
 		}
 		out.Total = r.TotalCount
+		if len(rows) == 0 {
+			return out, nil
+		}
 	}
 	return out, nil
 }

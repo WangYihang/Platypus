@@ -422,6 +422,23 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (ui, api, mcp) Compare 2 to 10 hosts side by side (#473): tick them in
+  the host list and press **Compare**, or open *Inventory → Compare*.
+  Facts, tags, environment, processes, sshd settings, packages, services
+  and listening ports, one section at a time, with search, a filter by
+  status and an export; the link keeps all of it. Masked values are not
+  compared, and data that is old, incomplete or not there is said and
+  never shown as a difference. Packages, services and ports are not
+  collected automatically: **Read now** (`rpc:invoke`) reads them and
+  stores each host's last list. New: `GET
+  /api/v1/projects/:pid/inventory/compare` and `.../compare/export`
+  (`inventory:read`), `POST .../compare/read`, the MCP tools
+  `compare_hosts` and, with `--mcp-allow-actions`, `read_host_lists`, and
+  migration 000073 (three tables). Viewers can now tick hosts in the
+  list, to compare them. Every inventory export says when it is not
+  complete. See
+  [comparing hosts](docs/host-inventory.md#comparing-hosts).
+
 - (ui) *Inventory* searches SSH keys (by fingerprint, or by a part of the
   comment; `inventory:read`) and logins (`inventory:history`) on every
   host of the project, beside environment and command history (#530).

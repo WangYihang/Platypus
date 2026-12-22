@@ -56,7 +56,15 @@ export const PROJECT_NAV: readonly NavPage[] = [
         ],
     },
     { path: "security", label: "Security", keywords: "findings scan" },
-    { path: "inventory", label: "Inventory", keywords: "environment command history search" },
+    {
+        path: "inventory",
+        label: "Inventory",
+        keywords: "environment command history search",
+        children: [
+            { path: "inventory", label: "Search" },
+            { path: "inventory/compare", label: "Compare", keywords: "hosts diff difference drift packages services" },
+        ],
+    },
     {
         path: "settings",
         label: "Settings",
@@ -116,6 +124,16 @@ export function hostsHref(
 ): string {
     const search = new URLSearchParams(query).toString();
     return projectHref(slug, search ? `hosts?${search}` : "hosts");
+}
+
+// compareHref is these hosts side by side, at what differs between them.
+export function compareHref(slug: string, hostIDs: readonly string[]): string {
+    const search = new URLSearchParams([
+        ...hostIDs.map((id) => ["host", id]),
+        ["status", "different"],
+        ["status", "missing"],
+    ]);
+    return projectHref(slug, `inventory/compare?${search}`);
 }
 
 // allPages is a navigation with its sub-tabs, parents first. A sub-tab

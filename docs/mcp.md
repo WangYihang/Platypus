@@ -36,12 +36,14 @@ roles apply, and every call is recorded in the activity log.
 | `list_auth_events` | A host's [login timeline](host-inventory.md#login-timeline): logins, failed logins, sudo, su, boots, newest first, filter by `kind`, `result`, `user`, `remote`, `source`, `since` and `until`; paginated, 50 a page, at most 200. `coverage` on the first page says since when it is complete. Names are cut at 64 bytes and commands at 512 (`truncated`); names that may be passwords are hidden (see below), commands masked under the host's policy. | `inventory:history` (hidden names: `inventory:secrets` and `--mcp-allow-secret-values`) |
 | `get_auth_events_summary` | Events per day and kind, the addresses and names with the most failed logins, who was logged in, each user's last login (at most 100), and coverage. Names as above. | as above |
 | `search_auth_events` | Login events over every host of a project, also by `host_ids` and SSH key `fingerprint`; paginated, cut and hidden as above. | as above |
+| `compare_hosts` | [2 to 10 hosts side by side](host-inventory.md#comparing-hosts), one `section` at a time, filter by `status` and `query`; paginated, 50 rows a page, at most 200 or about 128 KiB. Values are cut at 256 bytes (`value_truncated`) and 5 a cell (`values_omitted`); masked values are not compared. | `inventory:read` (facts, tags: `hosts:read` too; packages, services, listeners: `rpc:invoke` too; values: as above) |
 | `list_plugins` | Plugins installed on a host: version, enabled, granted capabilities, declared scope, and the key that signed each with its `publisher_status` (`system`, `trusted`, `marketplace` or `unknown`, see [plugin security](plugins/SECURITY.md#server-publisher-trust)); paginated, 50 a page, at most 200. The host must be online. | `plugins:read` |
 | `plugin_updates` | Plugins a project's hosts run as they last reported them: per plugin and signing key, the versions installed and on how many hosts, the newest version the marketplace lists signed by the same key, `hosts_behind` and how many of those are online; paginated by plugin id, 50 a page, at most 200. | `plugins:read` |
 | `refresh_host_environment` | Collects the environment now; answers with the same summary as `get_host_environment_summary`. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
 | `refresh_command_history` | Collects the command history now; answers with the number of entries recorded and `warnings`, what it could not read. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
 | `refresh_host_ssh_audit` | Collects the SSH audit now; answers with the number of accounts, keys and findings by severity, and `warnings`. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
 | `refresh_auth_events` | Reads what is new in the host's login logs now; answers with the number of new events, `coverage` and `warnings`. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
+| `read_host_lists` | Reads the packages, services or listening ports of up to 10 hosts now, for `compare_hosts`; answers with the outcome of each host. Rate limited. **Only with `--mcp-allow-actions`.** | `rpc:invoke` |
 
 The plugin tools only read: installing, upgrading and trusting a
 publisher are not offered over MCP. Use the web UI or the REST API.
@@ -201,7 +203,8 @@ polling does not record. The inventory tools record
 `inventory.env.search`, `inventory.history.view`,
 `inventory.history.search`, `inventory.ssh.view`,
 `inventory.ssh.keys`, `inventory.ssh.search`, `inventory.env.refresh`,
-`inventory.history.refresh` and `inventory.ssh.refresh`, naming the host, with `redaction`,
+`inventory.history.refresh`, `inventory.ssh.refresh`,
+`inventory.compare` and `inventory.compare.read`, naming the host or hosts, with `redaction`,
 `masked_values`, `values_hidden_by_mcp`, `returned` and `truncated`
 (how many values or commands were cut) in the details. Values never
 appear in the log; a value searched for is recorded only as

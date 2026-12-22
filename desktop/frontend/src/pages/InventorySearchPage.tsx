@@ -1,7 +1,7 @@
 import type { ComponentType } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import PageShell from "@/components/PageShell";
+import { PageBody } from "@/components/PageShell";
 import ViewTabs from "@/components/ViewTabs";
 import { useCurrentProject } from "@/layout/ProjectShell";
 
@@ -25,14 +25,9 @@ export default function InventorySearchPage() {
     const [params, setParams] = useSearchParams();
     const { value, Search } = KINDS.find((k) => k.value === params.get("kind")) ?? KINDS[0];
     return (
-        <PageShell
-            title="Inventory"
-            subtitle="Search what was collected from all of the project's hosts."
-            tabs={
-                <ViewTabs value={value} onChange={(kind) => setParams({ kind }, { replace: true })} options={KINDS} />
-            }
-        >
+        <PageBody>
+            <ViewTabs value={value} onChange={(kind) => setParams({ kind }, { replace: true })} options={KINDS} />
             <Search key={project.id} />
-        </PageShell>
+        </PageBody>
     );
 }

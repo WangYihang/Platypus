@@ -469,7 +469,9 @@ So are those of login events (`inventory.auth.view`,
 Fleet searches (`inventory.env.search`, `inventory.ssh.search`,
 `inventory.history.search`, `inventory.auth.search`) and exports
 (`inventory.env.export`, `inventory.history.export`,
-`inventory.auth.export`) are recorded with their filters, except an
+`inventory.auth.export`), and [comparisons](#comparing-hosts)
+(`inventory.compare`, `inventory.compare.export`,
+`inventory.compare.read`), are recorded with their filters, except an
 environment value searched for, recorded only as `value_query`, and the
 user of a login event, recorded only as `user_query`.
 Repeated identical views within five minutes share one row with a count.
@@ -483,9 +485,9 @@ The MCP server offers the inventory as bounded, paginated tools
 `search_environment`, `list_command_history`, `search_command_history`,
 `get_host_ssh_audit`, `list_host_ssh_keys`, `search_ssh_keys`,
 `list_auth_events`, `get_auth_events_summary`, `search_auth_events`,
-`get_inventory_status`), under the same permissions and policy. Over MCP
+`get_inventory_status`, `compare_hosts`), under the same permissions and policy. Over MCP
 environment values, and login names that may be passwords, are masked for every caller unless the server runs
-with `--mcp-allow-secret-values`, and the refresh tools exist only with
+with `--mcp-allow-secret-values`, and the refresh tools and `read_host_lists` exist only with
 `--mcp-allow-actions`; see [MCP](mcp.md#environment-values-and-secrets).
 
 ## Scheduled collection
@@ -604,6 +606,63 @@ matching: a caller without `inventory:secrets` matches environment
 values against the mask only, and a `masked` policy hides secrets from
 value searches. A history entry that the query matched only inside a
 masked part is left out of the page and counted in `withheld`.
+
+## Comparing hosts
+
+*Inventory → Compare* shows 2 to 10 hosts of a project side by side
+(#473): tick them in the host list and press **Compare**, or choose them
+on the page. The hosts, the section and the filters are in the URL, so a
+comparison can be linked. It uses what the server has stored, so hosts
+may be offline.
+
+| Section | A row is | From | Needs besides `inventory:read` |
+|---|---|---|---|
+| `facts` | a fact of the host page, without name, addresses and boot time; memory to 0.1 GiB | what the agent last reported | `hosts:read` |
+| `tags` | a tag key | the host's tags | `hosts:read` |
+| `environment` | a variable of a process, matched by the process's name, or of a file, matched by its path | the environment snapshot | |
+| `processes` | a process name, with the users and command lines it runs as; kernel threads are left out | the environment snapshot | |
+| `ssh` | an sshd setting in effect, for any user and for root, and the sshd version | the [SSH audit](#ssh-audit) | |
+| `packages`, `services`, `listeners` | a package and its version, a service and its state, a listening port | the last **Read now** | `rpc:invoke` |
+
+Packages, services and listening ports are not collected automatically.
+**Read now** reads them from the hosts' agents, through the plugins behind
+the host page's views, and stores the last list of each host; a host that
+cannot be read keeps the one before and says why. A `disabled`
+[policy](#policy) blocks it. A list stops at 5 000 packages, or
+20 000 services or ports, and then says that it is incomplete. A package's
+architecture and a service's description are not compared.
+
+Each row has a status:
+
+| Status | Means |
+|---|---|
+| `different` | the values that could be compared differ |
+| `missing` | at least one host is known not to have it |
+| `hidden` (*Not compared*) | a value is masked, and nothing else tells the hosts apart. It is not said whether masked values are the same: that would let a caller test guesses |
+| `unknown` | fewer than two hosts have data on it, or the data may not be complete |
+| `same` | the same on every host with data |
+
+A host without data of a section does not count, and what a snapshot does
+not cover is *Not known*, never *Missing*: a variable of a process that
+does not run on a host, a file the agent may not read, a list that was
+cut. The page says of each host when its data was collected and what is
+incomplete in it, and warns when the times are more than a day apart.
+Values are masked as in the host's own views.
+
+| Route (`/api/v1/projects/{pid}/inventory/…`) | Parameters |
+|---|---|
+| `GET compare` | `host` (repeatable), `section`, `status` (repeatable), `q` (part of the name or group), `limit` (50, at most 200), `cursor` |
+| `GET compare/export` | the same with `format=csv\|json`: at most 10 000 rows or about 32 MiB, with whole values; `X-Inventory-Truncated` and `X-Inventory-Next-Cursor` say when there is more |
+| `POST compare/read` | `{"section", "host_ids"}`: **Read now**, for `rpc:invoke`, rate limited; answers with the outcome of each host |
+
+Rows are in the order of kind, group and name. `counts` has the rows of
+each status that match `q`, on every page. A page cuts values at 4 KiB
+and 20 a cell, and ends early at about 4 MiB; what is cut is marked
+(`value_truncated`, `values_omitted`) and was still compared whole. Every
+page is computed from the hosts' whole snapshots, so it costs one
+environment view per host. The lists are in the tables
+`host_package_lists`, `host_service_lists` and `host_listener_lists`,
+one row per host, deleted with the host.
 
 ## Storage lifecycle
 
