@@ -92,6 +92,30 @@ describe("<EnvActivity>", () => {
         expect((await screen.findAllByText("/usr/bin")).length).toBeGreaterThan(0);
     });
 
+    it("has a dash for what Windows does not tell, not 0 or root", async () => {
+        vi.mocked(getHostEnvironment).mockResolvedValue({
+            host_id: "hid-1",
+            project_id: "p1",
+            collected_at_unix: 1700000000,
+            snapshot: {
+                collected_at_unix: 1700000000,
+                process_count: 1,
+                file_count: 0,
+                variable_count: 0,
+                processes: [
+                    { pid: 42, ppid: 0, uid: 0, gid: 0, user: "", name: "agent", cmdline: [], executable: "C:\\agent.exe", cwd: "", started_at_unix: 0, environment: {} },
+                ],
+                files: [],
+            },
+        });
+        renderActivity();
+        await openRow();
+        for (const label of ["Parent PID", "User", "Command line", "Working directory", "Started"]) {
+            const names = screen.getAllByText(label);
+            expect(names[names.length - 1].nextElementSibling).toHaveTextContent(/^—$/);
+        }
+    });
+
     it("says when the collector could not collect a command line in full", async () => {
         const note =
             "pid 42: exited or its pid was reused between pages; kept what earlier pages collected";
