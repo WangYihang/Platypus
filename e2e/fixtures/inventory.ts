@@ -301,11 +301,9 @@ export class InventoryHost {
         await openBaselineHost(this.page);
         await this.page.getByTestId(`host-activity-${tab}`).click();
         await expect(this.page).toHaveURL(new RegExp(`/hosts/[^/]+/${tab}$`));
-        // HostView opens a shell for a live host on the first visit;
-        // close it so the tab has the page to itself.
-        const drawer = this.page.getByTestId("terminal-drawer");
-        await drawer.getByRole("button", { name: "Close shell" }).click();
-        await expect(drawer).toHaveCount(0);
+        // No shell opens by itself (#524), so the tab has the page to
+        // itself.
+        await expect(this.page.getByTestId("terminal-drawer")).toHaveCount(0);
         const body = this.page.getByTestId(`host-tab-body-${TAB_PLUGIN[tab]}`);
         await expect(body).toBeVisible();
         return body;

@@ -240,6 +240,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   already exists without a CA gets one, owned by the `system` user,
   with its first enrollment. (#523)
 
+- (ui) Opening a host's page no longer opens a terminal by itself. A
+  terminal is a real shell on the host, recorded and audited, so it now
+  opens only from a button, a menu or the command palette. An open
+  terminal still survives switching views and collapsing the drawer.
+  (#524)
+
 - (inventory) One process whose command line alone did not fit a
   collection page (over ~400 KB) no longer stops environment
   collection: `sys-env-linux` returned an empty page at the same pid, so

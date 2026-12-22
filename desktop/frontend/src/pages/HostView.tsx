@@ -40,7 +40,6 @@ import { qk } from "../lib/queryKeys";
 import { useGlobalTerminal } from "../terminal/GlobalTerminalContext";
 import { ShellPickerButton } from "@/terminal/ShellMenu";
 
-import { decideAutoOpenShell } from "./host/autoOpenShell";
 import { computeScrollSwap } from "./host/scrollPreservation";
 import ActivityBar, { ACTIVITIES, Activity } from "./host/ActivityBar";
 import {
@@ -165,7 +164,7 @@ export default function HostView({ projectID, hostID }: Props) {
 
     const project = useCurrentProject();
     const navigate = useNavigate();
-    const { shells, openShell } = useGlobalTerminal();
+    const { openShell } = useGlobalTerminal();
     const { tab: tabParam } = useParams<{ tab?: string }>();
     // Activity = either a hardcoded first-party slug OR a registry
     // entry's activityKey (which is usually `plugin:<plugin_id>` but
@@ -266,32 +265,6 @@ export default function HostView({ projectID, hostID }: Props) {
         );
         return () => offs.forEach((off) => off());
     }, [projectID, hostID, refetchSessions]);
-
-    // Auto-open a terminal the first time the operator lands on a
-    // host that's reachable. The motivating UX: opening a host from
-    // Fleet usually means "I need a shell here" — making the operator
-    // click "Open terminal" again duplicates intent. Decision lives in
-    // a pure helper so the contract stays unit-testable.
-    const autoOpenedRef = useRef(false);
-    useEffect(() => {
-        const action = decideAutoOpenShell({
-            alreadyAutoOpened: autoOpenedRef.current,
-            hasAgentID: !!host?.agent_id,
-            hasLiveSession: sessions.some((s) => !s.disconnected_at),
-            shellAlreadyOpenForHost: shells.some((s) => s.hostId === hostID),
-        });
-        if (action.kind === "skip") return;
-        autoOpenedRef.current = true;
-        if (action.kind === "mark") return;
-        if (!host?.agent_id) return;
-        openShell({
-            projectID: project.id,
-            projectSlug: project.slug,
-            hostId: hostID,
-            sessionHash: host.agent_id,
-            label: host.primary_alias || host.hostname || hostID.slice(0, 8),
-        });
-    }, [host, sessions, shells, hostID, project.id, project.slug, openShell]);
 
     if (loading && !host) {
         return (
