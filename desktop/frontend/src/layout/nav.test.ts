@@ -22,6 +22,7 @@ describe("navigation", () => {
         expect(sub("hosts/h1/info")).toBe("Hosts");
         // A view of the hosts, not a sub-tab.
         expect(sub("hosts/topology")).toBe("Hosts");
+        expect(sub("hosts/map")).toBe("Hosts");
         expect(sub("hosts/archived")).toBe("Archived");
         expect(sub("hosts/enrollment/tokens")).toBe("Enrollment");
         expect(activePage(PROJECT_NAV, "hosts-x")).toBeUndefined();
@@ -37,7 +38,7 @@ describe("navigation", () => {
     });
 
     it("tells hosts from the pages beside them", () => {
-        expect(["topology", "archived", "enrollment", "", undefined].some(isHostID)).toBe(false);
+        expect(["topology", "map", "archived", "enrollment", "", undefined].some(isHostID)).toBe(false);
         expect(isHostID("8f0c")).toBe(true);
     });
 

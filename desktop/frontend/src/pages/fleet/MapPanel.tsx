@@ -1,4 +1,4 @@
-import { type ReactNode, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, MapPinOff } from "lucide-react";
 
 import { placed, type PlacedHosts } from "@/components/hostmap/cluster";
@@ -7,9 +7,9 @@ import { hostCount, placeName, placePrecision, placeRegion } from "@/components/
 import HostLink from "@/components/HostLink";
 import LoadMoreButton from "@/components/LoadMoreButton";
 import OsName from "@/components/OsName";
-import { PageBody } from "@/components/PageShell";
 import StateView from "@/components/StateView";
 import StatusDot from "@/components/StatusDot";
+import Toolbar from "@/components/Toolbar";
 import { Button } from "@/components/ui/button";
 import { useCurrentProject } from "@/layout/ProjectShell";
 import type { HostCount, HostPlaces } from "@/lib/api";
@@ -19,6 +19,7 @@ import { useShowMore } from "@/lib/queries/showMore";
 import { hostState } from "@/lib/time";
 
 import { useLiveHosts } from "./fleetPolling";
+import HostsViewSwitch from "./HostsViewSwitch";
 
 // What the list beside the map shows: every place, the places of one
 // marker, or the hosts of one place, a real one or one of ELSEWHERE.
@@ -31,18 +32,22 @@ const ELSEWHERE = [
 ] as const;
 
 // MapPanel is where the project's hosts are: the map, and a list of the
-// same places beside it.
+// same places beside it. It is loaded, with its data, when it is opened.
 export default function MapPanel() {
+    return (
+        // The margins are PageBody's: the switch is where the list has it.
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto px-4 pt-1 pb-8 md:px-8">
+            <Toolbar leading={<HostsViewSwitch value="hosts/map" />} />
+            <Places />
+        </div>
+    );
+}
+
+function Places() {
     const project = useCurrentProject();
     const pollMs = useLiveHosts(project.id);
     const { data, error, refetch } = useHostPlaces(project.id, pollMs);
-    if (!data) {
-        return (
-            <PageBody>
-                <StateView state="loading" what="the map" error={error} onRetry={refetch} />
-            </PageBody>
-        );
-    }
+    if (!data) return <StateView state="loading" what="the map" error={error} onRetry={refetch} />;
     if (!data.database) return <NoDatabase />;
     // The key: one project's places never stand in for another's.
     return <MapAndList key={project.id} data={data} pollMs={pollMs} />;
@@ -50,14 +55,12 @@ export default function MapPanel() {
 
 function NoDatabase() {
     return (
-        <PageBody>
-            <StateView
-                state="empty"
-                icon={<MapPinOff />}
-                title="The location database is not installed"
-                description="The map finds hosts by their IP addresses, with the ip2region database. The server downloads it at its first start; without internet access, put ip2region_v4.xdb and ip2region_v6.xdb into the geo folder of its data directory and restart it."
-            />
-        </PageBody>
+        <StateView
+            state="empty"
+            icon={<MapPinOff />}
+            title="The location database is not installed"
+            description="The map finds hosts by their IP addresses, with the ip2region database. The server downloads it at its first start; without internet access, put ip2region_v4.xdb and ip2region_v6.xdb into the geo folder of its data directory and restart it."
+        />
     );
 }
 
@@ -67,9 +70,17 @@ function MapAndList({ data, pollMs }: { data: HostPlaces; pollMs: number }) {
     const open = (opened: readonly PlacedHosts[]) =>
         setShown(opened.length === 1 ? { place: opened[0].id } : { places: opened.map((p) => p.id) });
     const selected = useMemo(() => (!shown ? [] : "place" in shown ? [shown.place] : shown.places), [shown]);
+    // What was pressed may be gone: the focus goes on at the new heading,
+    // which also brings it into sight on a phone.
+    const list = useRef<HTMLElement>(null);
+    const was = useRef(shown);
+    useEffect(() => {
+        if (was.current !== shown) list.current?.querySelector("h2")?.focus();
+        was.current = shown;
+    }, [shown]);
     return (
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto px-4 pt-1 pb-8 md:flex-row md:overflow-hidden md:px-8">
-            <div className="h-[55vh] min-h-80 shrink-0 overflow-clip rounded-lg border border-border md:h-auto md:min-w-0 md:flex-1">
+        <div className="flex flex-col gap-3 md:min-h-100 md:flex-1 md:basis-0 md:flex-row">
+            <div className="h-[45vh] min-h-72 shrink-0 overflow-clip rounded-lg border border-border md:h-auto md:min-w-0 md:flex-1">
                 <HostMap places={places} selected={selected} onOpen={open}>
                     <p className="pointer-events-none absolute bottom-0 left-0 rounded-tr-md bg-rail/85 px-3 py-2 text-xs text-text-muted">
                         Places come from IP addresses and are approximate; behind a proxy or VPN, a host is at its
@@ -78,6 +89,7 @@ function MapAndList({ data, pollMs }: { data: HostPlaces; pollMs: number }) {
                 </HostMap>
             </div>
             <section
+                ref={list}
                 aria-label="Places"
                 className="shrink-0 rounded-lg border border-border md:w-80 md:overflow-y-auto"
             >
@@ -127,9 +139,13 @@ function PlaceList({
             )}
             <ul>
                 {visible.map((p) => (
-                    <PlaceRow key={p.id} name={placeName(p)} count={p} onOpen={() => onOpen(p.id)}>
-                        {[placeRegion(p), placePrecision(p)].filter(Boolean).join(", ")}
-                    </PlaceRow>
+                    <PlaceRow
+                        key={p.id}
+                        name={placeName(p)}
+                        detail={[placeRegion(p), placePrecision(p)].filter(Boolean).join(", ")}
+                        count={p}
+                        onOpen={() => onOpen(p.id)}
+                    />
                 ))}
             </ul>
             {remaining > 0 && <LoadMoreButton label="Show more" onClick={more} />}
@@ -147,7 +163,7 @@ function PlaceList({
     );
 }
 
-function Heading({ title, note, onBack }: { title: string; note?: ReactNode; onBack?: () => void }) {
+function Heading({ title, note, onBack }: { title: string; note?: string; onBack?: () => void }) {
     return (
         <div className="sticky top-0 z-10 flex items-start gap-2 border-b border-border bg-main px-4 py-3">
             {onBack && (
@@ -156,7 +172,7 @@ function Heading({ title, note, onBack }: { title: string; note?: ReactNode; onB
                 </Button>
             )}
             <div className="min-w-0">
-                <h2 className="text-sm font-semibold break-words text-text-primary">{title}</h2>
+                <h2 tabIndex={-1} className="text-sm font-semibold break-words text-text-primary outline-none">{title}</h2>
                 {note && <p className="text-xs text-text-muted">{note}</p>}
             </div>
         </div>
@@ -165,27 +181,27 @@ function Heading({ title, note, onBack }: { title: string; note?: ReactNode; onB
 
 function PlaceRow({
     name,
+    detail,
     count,
-    children,
     onOpen,
 }: {
     name: string;
+    detail?: string;
     count: HostCount;
-    children?: ReactNode;
     onOpen: () => void;
 }) {
     return (
         <li>
             <Button
                 variant="ghost"
-                aria-label={[name, children, hostCount(count)].filter(Boolean).join(", ")}
+                aria-label={[name, detail, hostCount(count)].filter(Boolean).join(", ")}
                 className="h-auto w-full justify-start rounded-none px-4 py-2 text-left font-normal whitespace-normal"
                 onClick={onOpen}
             >
                 <StatusDot tone={count.online > 0 ? "success" : "neutral"} />
                 <span className="min-w-0 flex-1">
                     <span className="block break-words text-text-primary">{name}</span>
-                    {children && <span className="block text-xs text-text-muted">{children}</span>}
+                    {detail && <span className="block text-xs text-text-muted">{detail}</span>}
                 </span>
                 <span className="text-xs text-text-secondary tabular-nums">
                     {count.online < count.hosts && `${count.online} of `}

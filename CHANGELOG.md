@@ -472,8 +472,18 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   minutes behind. Migration 000077 adds the column `hosts.latency_ms`.
   See [latency](docs/hosts.md#latency).
 
+- (ui, api) *Hosts → Map*, the third view of the hosts: where they are,
+  by their public addresses, on a flat map or a turning globe. Hosts in
+  one place share a marker with their number and how many are online; it
+  opens the list of them. Hosts without a public address or a known place
+  are counted beside the map. The map and the coordinates are part of
+  Platypus, so it works without internet access; places are as
+  approximate as IP locations are. For the API:
+  `GET /api/v1/projects/:pid/hosts/places`, and `place=` in the host list.
+  See [the host map](docs/hosts.md#the-host-map).
+
 - (ui) *Topology* is no longer a sub-tab of *Hosts* but the other view of
-  the host list: **List | Topology** at the start of its toolbar. Its
+  the host list: **List | Topology | Map** at the start of its toolbar. Its
   address, `/hosts/topology`, and the command palette entry stay, and the
   list keeps its filters while you look at the topology.
 

@@ -13,6 +13,7 @@ vi.mock("@/lib/api", async (original) => ({
 }));
 
 import { type Host, type HostPlace, type HostPlaces, listHostPage, listHostPlaces } from "@/lib/api";
+import { readPreference } from "@/lib/preferences";
 import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 
 import MapPanel from "./MapPanel";
@@ -85,7 +86,7 @@ describe("MapPanel", () => {
         expect(vi.mocked(listHostPage).mock.lastCall?.[1]).toMatchObject({ place: "CN|江苏省|苏州市" });
         expect(map().getByRole("button", { name: /^苏州市/ })).toHaveAttribute("aria-pressed", "true");
         await user.click(list().getByRole("button", { name: "All places" }));
-        expect(list().getByText("2 places")).toBeVisible();
+        expect(list().getByRole("heading", { name: "2 places" })).toHaveFocus();
     });
 
     it("lists the hosts without a public address", async () => {
@@ -101,7 +102,7 @@ describe("MapPanel", () => {
         await waitFor(() => expect(map().queryByRole("button", { name: /^New York/ })).not.toBeInTheDocument());
         expect(map().getByRole("button", { name: /^苏州市/ })).toBeVisible();
         expect(list().getByRole("button", { name: /^New York/ })).toBeVisible();
-        expect(Object.values({ ...localStorage })).toContain('"globe"');
+        expect(readPreference("ui.hosts.map")).toBe("globe");
         // Picking a place in the list turns the globe to it.
         await user.click(list().getByRole("button", { name: /^New York/ }));
         await waitFor(() => expect(map().queryByRole("button", { name: /^苏州市/ })).not.toBeInTheDocument());
