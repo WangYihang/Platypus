@@ -1115,7 +1115,9 @@ and `PUT /api/v1/projects/{pid}/hosts/{hid}/inventory/policy`):
   `*_KEY`, …) and anything that looks like a secret whatever its name
   (private keys, AWS, GitHub, GitLab, Slack and Platypus tokens, JWTs,
   passwords in URLs). The same rules mask `NAME=value`, `--flag=value`
-  and `--flag value` in recorded commands and process command lines.
+  and `--flag value` in recorded commands and process command lines, also
+  with one dash, and `$env:NAME = value` and `SetEnvironmentVariable` of
+  PowerShell.
 - **`disabled`**: do not collect (on connect or on demand; on demand
   answers `409`), and do not record [usage](hosts.md#usage). Data already stored stays readable.
 
