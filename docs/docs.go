@@ -30004,6 +30004,10 @@ const docTemplate = `{
                 "channel": {
                     "type": "string"
                 },
+                "limited": {
+                    "description": "Limited says why only the agents of the server's image are listed:\nthe release with the others could not be read.",
+                    "type": "string"
+                },
                 "platforms": {
                     "type": "array",
                     "items": {

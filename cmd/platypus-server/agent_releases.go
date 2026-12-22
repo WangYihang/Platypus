@@ -38,13 +38,17 @@ import (
 // tree in the bucket or in the data directory outlives an upgrade of the
 // server; one that is older than the server is passed over (outdated).
 //
+// The image has the agents for the most common platforms only. The others
+// come from source 4 beside it, with a manifest and signature of their own.
+//
 // With none of them the routes still answer, with 503 and the reason.
 func registerDistributor(rest *gin.Engine, cfg *config.Options, settingsReg *settings.Registry, objects objstore.Store) {
 	store, source := agentReleaseStore(cfg, objects, settingsReg.DistributorChannel())
-	core.RegisterDistributorRoutes(rest, core.DistributorArgs{
-		Settings: settingsReg,
-		Store:    store,
-	})
+	args := core.DistributorArgs{Settings: settingsReg, Store: store}
+	if source == imageReleasesDir() {
+		args.Fallback, _ = officialRelease(cfg, objects)
+	}
+	core.RegisterDistributorRoutes(rest, args)
 	if u, ok := store.(artifact.Unavailable); ok {
 		log.L.Warn("distributor_no_agent_binaries", "reason", u.Reason)
 		return
@@ -78,6 +82,12 @@ func agentReleaseStore(cfg *config.Options, objects objstore.Store, channel stri
 	if fsys := bundled.Sub("releases"); fsys != nil {
 		return artifact.NewFSStore(fsys), "embedded"
 	}
+	return officialRelease(cfg, objects)
+}
+
+// officialRelease is the GitHub Release of this version and its URL, or a
+// store that says why there is none, and "".
+func officialRelease(cfg *config.Options, objects objstore.Store) (artifact.Store, string) {
 	client, reason := releaseClient(cfg)
 	if client == nil {
 		return artifact.Unavailable{Reason: reason}, ""

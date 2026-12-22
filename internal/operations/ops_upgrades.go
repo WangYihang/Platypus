@@ -478,7 +478,7 @@ func distributorAgentVersion(ctx context.Context) string {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	_, version, _ := d.LivePlatforms(ctx)
+	version := d.LiveVersion(ctx)
 	return version
 }
 

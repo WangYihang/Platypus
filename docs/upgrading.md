@@ -255,6 +255,12 @@ The first of these that exists:
 4. those of a full build;
 5. the GitHub release of the server's version.
 
+The image has the agents for Linux, macOS and Windows on amd64 and arm64.
+Those for other platforms come from the GitHub release of the same version
+the first time one is needed, checked against its signature. Without access
+to it (`--release-url off`, no internet) such a host is refused as an
+unsupported platform, and **Enroll agent** says why.
+
 The first two are for agents that you publish yourself, and they outlive an
 upgrade. When the agents there are of a release before the server's, the
 server takes the next source and logs `agent_releases_outdated` with the place

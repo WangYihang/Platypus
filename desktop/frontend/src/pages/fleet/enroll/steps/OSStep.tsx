@@ -59,7 +59,7 @@ export default function OSStep({
 // states the manifest fetch can land in. Lives next to OSStep
 // because that's the only step that reads platform state directly.
 function PlatformsHint({ platforms }: { platforms: PlatformsState }) {
-    let body: React.ReactNode;
+    let body: string;
     if (platforms.status === "loading") {
         body = "Loading platforms…";
     } else if (platforms.status === "empty") {
@@ -69,6 +69,9 @@ function PlatformsHint({ platforms }: { platforms: PlatformsState }) {
     } else {
         body =
             "Leave unselected for the install one-liner to auto-detect the target's OS, or pick one to start narrowing.";
+        if (platforms.limited) {
+            body += ` Only the agents in the server's image are offered: ${platforms.limited}.`;
+        }
     }
     return <div style={{ fontSize: font.size.xs, color: palette.textMuted }}>{body}</div>;
 }

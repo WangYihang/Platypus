@@ -120,6 +120,10 @@ func upgradeErrf(code, format string, args ...any) *upgradeError {
 	return &upgradeError{Code: code, Msg: fmt.Sprintf(format, args...)}
 }
 
+// platformQuery names this agent's platform: the server can have more than
+// one signed manifest of a version, for different platforms.
+const platformQuery = "?os=" + runtime.GOOS + "&arch=" + runtime.GOARCH
+
 // Handle drives one upgrade end-to-end. The stream stays open the
 // whole time so the server can render real-time progress.
 //
@@ -154,7 +158,7 @@ func (u *UpgradeRunner) Handle(ctx context.Context, stream io.ReadWriteCloser, r
 
 	// 1) Fetch manifest.
 	emitProgress(stream, &v2pb.UpgradeProgress{Phase: v2pb.UpgradeProgress_PHASE_FETCH_MANIFEST})
-	manifestBytes, err := u.fetchURL(ctx, "/v1/manifest/"+url.PathEscape(channel))
+	manifestBytes, err := u.fetchURL(ctx, "/v1/manifest/"+url.PathEscape(channel)+platformQuery)
 	if err != nil {
 		return u.fail(stream, upgradeErrf("manifest_fetch_failed", "%v", err))
 	}
@@ -176,7 +180,7 @@ func (u *UpgradeRunner) Handle(ctx context.Context, stream io.ReadWriteCloser, r
 		Phase:           v2pb.UpgradeProgress_PHASE_VERIFY_SIG,
 		ResolvedVersion: m.Version,
 	})
-	sigBytes, err := u.fetchURL(ctx, "/v1/manifest/"+url.PathEscape(channel)+"/signature")
+	sigBytes, err := u.fetchURL(ctx, "/v1/manifest/"+url.PathEscape(channel)+"/signature"+platformQuery)
 	if err != nil {
 		return u.fail(stream, upgradeErrf("signature_fetch_failed", "%v", err))
 	}

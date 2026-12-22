@@ -461,6 +461,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   or the bucket are passed over when they are of a release before the
   server's (`agent_releases_outdated` in the log). See
   [which agents the server offers](docs/upgrading.md#which-agents-the-server-offers).
+- (server) A server in a container offered agents for six platforms only.
+  The others come from the GitHub release of its version now.
 - (agent, server) **A host kept showing the version it was enrolled with**
   after its agent was upgraded, and stayed in the list of outdated ones: the
   agent did not name its version when the server asked. It does now, also
