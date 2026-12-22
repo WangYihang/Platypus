@@ -295,6 +295,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (terminal) `clear`, `less` and editors work on hosts whose agent has no
+  `TERM`, such as an agent started by systemd or in a container: a new
+  terminal then gets `xterm-256color`. A `TERM` of the agent or of the
+  request is kept. (#493)
+
 - (ui) The host's **Packages** view says when its list is cut: it shows
   the first 5 000 packages, and looked complete on a host with more. The
   search then asks the host.
