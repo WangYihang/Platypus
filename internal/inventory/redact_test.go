@@ -195,3 +195,25 @@ func TestCollectOnConnect_DisabledPolicySkips(t *testing.T) {
 		t.Fatal("disabled policy: host still collected")
 	}
 }
+
+// A turned-off policy counts from the next collection on, also for a host
+// that was already waiting, and a link that ends stops the rest.
+func TestCollectOnConnect_ReadsThePolicyAtEachTurn(t *testing.T) {
+	db, host := newInventoryTestDB(t)
+	if _, err := db.ExecContext(t.Context(), `UPDATE hosts SET agent_id = 'agent-wait' WHERE id = ?`, host.ID); err != nil {
+		t.Fatal(err)
+	}
+	turns := 0
+	CollectOnConnect(db, nil, "agent-wait", host.ProjectID, func(do func()) bool {
+		if turns++; turns == 1 { // turned off while the host waits; collecting would panic on the nil service
+			if err := db.InventoryPolicies().Put(t.Context(), &storage.InventoryPolicy{ProjectID: host.ProjectID, Mode: storage.InventoryModeDisabled, UpdatedAtUnix: 1}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		do()
+		return turns < 3
+	})
+	if turns != 3 {
+		t.Errorf("%d turns after the link ended at the third", turns)
+	}
+}

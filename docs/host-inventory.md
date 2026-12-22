@@ -903,6 +903,11 @@ a tenth of the interval of the last success is left out. After a failure it retr
 per consecutive failure up to the interval; an agent that went offline
 is not counted as a failure.
 
+A server runs at most 8 collections on connect at once; the others wait
+for their turn. When many hosts come back together, as after a restart,
+this takes a while: two to four minutes for 1,000 hosts in our
+[measurements](performance.md).
+
 A policy can turn automatic collection (on connect and scheduled) off
 per kind, with the `collect` map in the policy body, keyed by kind:
 `"collect": {"environment": true, "command_history": false, "ssh_audit": true, "auth_events": true, "autostart": true, "containers": true, "credential_files": true, "network_security": true}`.
