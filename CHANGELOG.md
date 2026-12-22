@@ -7,6 +7,21 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Breaking changes
 
+- (plugins) `platypus-cli plugin sign` and `plugin verify` need `--manifest
+  plugin.yaml`, and `--comment` is gone (#568). The server verifies the
+  signature of a plugin before it sends it to an agent, and leaves out
+  system plugins that fail. `task plugins:stage` stops when the system key
+  is missing; `-- --new-key` makes one.
+- (server) **Reading files on hosts now needs the role operator** (#570). The
+  upgrade takes `files:read` from the built-in viewer role, so a viewer no
+  longer lists, previews or downloads files, or sees transfers: not in the
+  web UI, the API or MCP, and not with a token. Host details, alerts and
+  reports stay. Roles you made and tokens are not changed: a custom role
+  that names `files:read` still gives it, and a token that names it works
+  only as far as its owner's role allows. To undo it, give `files:read`
+  back to viewer under *Admin → Access control*. See
+  [reading files](docs/permissions.md#reading-files).
+
 - (agent) One agent per data directory. Two agents with one identity cut
   each other's link for ever, so terminals closed a few seconds after
   opening. **A second agent started with the same data directory now exits
@@ -313,6 +328,19 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   Compose guides say to bind `--replica-listen` to a private
   interface.
 
+### Added
+
+- (plugins) The signature of a plugin covers `plugin.yaml` too, so nobody can
+  change its permissions, id or version after signing: the CLI, the server
+  and the agent refuse such a plugin (`manifest_changed`) (#568).
+- (terminal) `sz` and `rz` (package `lrzsz` on the host) move files between
+  a host and the browser from the web terminal (#488). `sz` needs the
+  permission `files:read`, `rz` needs `files:write`. Each file shows in
+  *Transfers* and in the activity log; a recording keeps its name and size,
+  not its content. Files must be smaller than 4 GiB. It does not work on
+  Windows hosts, nor inside `tmux` or `screen`. See
+  [sending files with rz and sz](docs/terminal.md#sending-files-with-rz-and-sz).
+
 ### Changed
 
 - (ui) A refresh button in the top bar, on every page: it loads all that
@@ -325,6 +353,22 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   [refreshing a page](docs/hosts.md#refreshing-a-page).
 
 ### Fixed
+
+- (files) **Uploading a file over 256 KiB with the Upload button, or saving
+  one in the editor, kept only its last piece** (#567). Files now arrive
+  whole, and success is reported only when the host confirms every byte.
+  Files over about 11 MiB were cut on upload; upgraded agents take them, and
+  for older agents a file over 10 MiB is refused before the existing file is
+  touched. `append` on `/fs/write` and `/fs/upload` overwrote the start of
+  the file: it adds to the end now, and is refused with 501 on older agents.
+  The button named the file on the host "1", "2", ... in place of its name.
+- (files) **Large downloads and archives could end early and still be shown
+  as done** (#571). Downloads of any size work, also with older agents; one
+  that is not complete fails in the browser and in the list of transfers.
+  Archives of more than about 70 MiB need an upgraded agent. Aborted
+  downloads no longer block file listings on that host for minutes.
+- (files) A download that is cut off because its server restarts for an
+  upgrade now says so in *Transfers*, as an upload does (#488).
 
 - (server) A start no longer deletes `cert.pem` and `key.pem` that you put in
   the data directory. Before, they were removed and replaced by the server's

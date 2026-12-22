@@ -26,7 +26,23 @@ function fakeFile(name: string, bytes: number): File {
     return new File([new Uint8Array(bytes)], name, { type: "application/octet-stream" });
 }
 
+function wrote(bytes?: number): Response {
+    return new Response(JSON.stringify({ bytes_written: bytes }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+    });
+}
+
 describe("uploadFile", () => {
+    it.each([wrote(10), wrote(), new Response("")])("fails unless the server confirms every byte", async (resp) => {
+        authFetchMock.mockResolvedValueOnce(resp);
+        const onProgress = vi.fn();
+        await expect(
+            uploadFile({ projectId: "p1", agentId: "a1", remoteDir: "/d", file: fakeFile("a.bin", 11), onProgress }),
+        ).rejects.toThrow(/of 11 bytes/);
+        expect(onProgress).not.toHaveBeenCalled();
+    });
+
     it("PUTs the file to the project-scoped /fs/upload endpoint with size in query", async () => {
         authFetchMock.mockResolvedValueOnce(
             new Response(
@@ -66,9 +82,7 @@ describe("uploadFile", () => {
     });
 
     it("URL-encodes the destination path", async () => {
-        authFetchMock.mockResolvedValueOnce(
-            new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } }),
-        );
+        authFetchMock.mockResolvedValueOnce(wrote(4));
         const f = fakeFile("config file.txt", 4);
         await uploadFile({
             projectId: "p1",
@@ -85,10 +99,7 @@ describe("uploadFile", () => {
         let receivedBody: BodyInit | null = null;
         authFetchMock.mockImplementationOnce(async (_p, init) => {
             receivedBody = (init as RequestInit).body ?? null;
-            return new Response("{}", {
-                status: 200,
-                headers: { "Content-Type": "application/json" },
-            });
+            return wrote(7);
         });
         const f = fakeFile("x.bin", 7);
         await uploadFile({ projectId: "p1", agentId: "a1", remoteDir: "/d", file: f });

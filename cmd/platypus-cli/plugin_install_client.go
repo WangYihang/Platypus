@@ -158,6 +158,7 @@ var agentFailureHints = map[string]string{
 	"publisher_key_conflict": "the agent already trusts a different public key under this key id; " +
 		"sign with that key, or generate a new key (new key id) with `platypus-cli plugin keygen`",
 	"publisher_key_invalid":     "the public key is not a minisign public key",
+	"manifest_changed":          "plugin.yaml changed after signing: sign the plugin again",
 	"manifest_invalid":          "the agent rejected plugin.yaml",
 	"capability_overgrant":      "a granted capability is not requested by the manifest",
 	"needs_agent_upgrade":       "the agent is too old for this plugin: upgrade the agent",

@@ -6,6 +6,7 @@ import CountBadge from "@/components/CountBadge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import type { SeverityCounts } from "@/lib/api";
+import type { Access } from "@/lib/permissions";
 import { openFindings } from "@/lib/severity";
 import { useOnValueChange } from "@/lib/useOnValueChange";
 
@@ -13,6 +14,7 @@ import { type HostView, VIEW_GROUPS, hostViews, missingPlugins } from "./views";
 
 interface Props {
     os: string;
+    access: Access;
     active?: HostView;
     href: (key: string) => string;
     installed: ReadonlySet<string> | null;
@@ -23,11 +25,11 @@ interface Props {
 }
 
 // HostSidebar lists the views of one host in groups that fold.
-export default function HostSidebar({ os, active, ...item }: Props) {
+export default function HostSidebar({ os, access, active, ...item }: Props) {
     const [folded, setFolded] = useState<readonly string[]>([]);
     // A view reached some other way (a link, the palette) shows where it is.
     useOnValueChange(active?.key, () => setFolded((f) => f.filter((g) => g !== active?.group)));
-    const views = hostViews(os);
+    const views = hostViews(os, access);
     return (
         <nav aria-label="Host views" className="flex flex-col gap-4">
             {VIEW_GROUPS.map((group) => {
@@ -69,7 +71,7 @@ function Entry({
     href,
     pending,
     ...marks
-}: Omit<Props, "active"> & { view: HostView; current: boolean }) {
+}: Omit<Props, "access" | "active"> & { view: HostView; current: boolean }) {
     const look = "flex h-8 items-center justify-between gap-2 rounded-md px-2 whitespace-nowrap";
     if (pending && view.key !== "info") {
         return (

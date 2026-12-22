@@ -4076,8 +4076,20 @@ const docTemplate = `{
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
+                    "413": {
+                        "description": "larger than the agent on this host can take",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "501": {
+                        "description": "append, and the agent is too old for it",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
                     "502": {
-                        "description": "the agent failed, for example because there is no such file",
+                        "description": "the agent failed or did not write every byte; the file may be incomplete",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -4178,8 +4190,20 @@ const docTemplate = `{
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
+                    "413": {
+                        "description": "larger than the agent on this host can take",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "501": {
+                        "description": "append, and the agent is too old for it",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
                     "502": {
-                        "description": "the agent failed, for example because there is no such file",
+                        "description": "the agent failed or did not write every byte; the file may be incomplete",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }

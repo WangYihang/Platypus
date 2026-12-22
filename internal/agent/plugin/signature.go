@@ -4,7 +4,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/jedisct1/go-minisign"
@@ -56,15 +55,6 @@ func LoadPublicKeyFromBytes(b []byte) (minisign.PublicKey, string, error) {
 	return pk, HumanKeyID(pk), nil
 }
 
-// LoadSignature parses a detached .minisig file.
-func LoadSignature(path string) (minisign.Signature, error) {
-	sig, err := minisign.NewSignatureFromFile(path)
-	if err != nil {
-		return minisign.Signature{}, fmt.Errorf("plugin: load sig %s: %w", path, err)
-	}
-	return sig, nil
-}
-
 // LoadSignatureFromBytes parses an in-memory detached .minisig.
 func LoadSignatureFromBytes(b []byte) (minisign.Signature, error) {
 	sig, err := minisign.DecodeSignature(string(b))
@@ -75,7 +65,8 @@ func LoadSignatureFromBytes(b []byte) (minisign.Signature, error) {
 }
 
 // VerifyWasm checks that `wasmBytes` was signed by `pk` and the
-// detached signature in `sigPath`. Returns nil on success; a wrapped
+// detached signature `sig`; it says nothing about the manifest
+// (VerifyPackage does). Returns nil on success; a wrapped
 // error otherwise. The minisign library returns a bool+error pair where
 // success is (true, nil) and verification failure is (false, err); we
 // flatten that here so callers don't accidentally treat (false, nil)
@@ -89,20 +80,4 @@ func VerifyWasm(pk minisign.PublicKey, wasmBytes []byte, sig minisign.Signature)
 		return errors.New("plugin: signature verify: did not match")
 	}
 	return nil
-}
-
-// VerifyWasmFile is the on-disk convenience wrapper for VerifyWasm:
-// reads the .wasm and .minisig from disk before verifying. The agent
-// loader uses this on every cold start of an installed plugin so a
-// tampered binary is caught before instantiation.
-func VerifyWasmFile(pk minisign.PublicKey, wasmPath, sigPath string) error {
-	wasm, err := os.ReadFile(wasmPath)
-	if err != nil {
-		return fmt.Errorf("plugin: read wasm: %w", err)
-	}
-	sig, err := LoadSignature(sigPath)
-	if err != nil {
-		return err
-	}
-	return VerifyWasm(pk, wasm, sig)
 }

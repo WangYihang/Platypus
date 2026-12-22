@@ -138,7 +138,8 @@ documented at https://wails.io/docs/reference/cli.
 - Directory listing in the file browser (server only exposes read/write/size).
 - WebGL renderer for xterm (Wails WebView compatibility varies across
   platforms — using Canvas).
-- Zmodem file transfer.
+- File transfer with `rz` and `sz` in the desktop app's terminal; the web UI
+  has it.
 - OpenAPI-codegen desktop client. Server now ships Swagger at
   `/swagger/index.html` (regenerated via `task gen -- swagger`); switching the
   desktop HTTP layer to `oapi-codegen` is ~300-500 lines of churn and

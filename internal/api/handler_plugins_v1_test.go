@@ -223,7 +223,7 @@ func TestAgentPluginsV1_Install(t *testing.T) {
 		`"publisher_pubkey":` + jsonString(pub.Pubkey) + `,` +
 		`"manifest_b64":"` + b64(string(pub.manifest("com.example.foo", "1.0.0"))) + `",` +
 		`"wasm_b64":"` + b64("wasm") + `",` +
-		`"signature_b64":"` + b64("sig") + `",` +
+		`"signature_b64":"` + b64(string(pub.sign(t, pub.manifest("com.example.foo", "1.0.0"), []byte("wasm")))) + `",` +
 		`"granted_capabilities":["kv"]}`
 	resp := a.authed(t, http.MethodPost, srv.URL, "/plugins", body)
 	defer resp.Body.Close()
@@ -269,7 +269,7 @@ func TestAgentPluginsV1_InstallAgentReportsFailure(t *testing.T) {
 		`"publisher_pubkey":` + jsonString(pub.Pubkey) + `,` +
 		`"manifest_b64":"` + b64(string(pub.manifest("com.example.foo", "1.0.0"))) + `",` +
 		`"wasm_b64":"` + b64("w") + `",` +
-		`"signature_b64":"` + b64("s") + `"}`
+		`"signature_b64":"` + b64(string(pub.sign(t, pub.manifest("com.example.foo", "1.0.0"), []byte("w")))) + `"}`
 	resp := a.authed(t, http.MethodPost, srv.URL, "/plugins", body)
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {

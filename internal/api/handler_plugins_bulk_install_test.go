@@ -71,7 +71,7 @@ func TestBulkInstallPlugin_Inline(t *testing.T) {
 	})
 	pub := newTestPublisher(t)
 	pub.trust(t, a.fixture.DB)
-	body := bulkInlineBody(pub, []string{"agent-bulk-on", "agent-bulk-off"})
+	body := bulkInlineBody(t, pub, []string{"agent-bulk-on", "agent-bulk-off"})
 	status, raw := postBulkInstall(t, a, srv, body)
 	if status != http.StatusOK {
 		t.Fatalf("status %d: %s", status, raw)
@@ -96,13 +96,14 @@ func TestBulkInstallPlugin_Inline(t *testing.T) {
 
 // bulkInlineBody is an inline bulk install of com.example.x@1.0.0
 // signed by pub.
-func bulkInlineBody(pub testPublisher, agentIDs []string) string {
+func bulkInlineBody(t *testing.T, pub testPublisher, agentIDs []string) string {
+	t.Helper()
 	b64 := func(s []byte) string { return base64.StdEncoding.EncodeToString(s) }
 	body, _ := json.Marshal(map[string]any{
 		"agent_ids": agentIDs, "selector": "tag:env=prod",
 		"source": "inline", "plugin_id": "com.example.x", "version": "1.0.0", "granted_capabilities": []string{"log"},
 		"publisher_pubkey": pub.Pubkey, "manifest_b64": b64(pub.manifest("com.example.x", "1.0.0")),
-		"wasm_b64": b64([]byte("WASM")), "signature_b64": b64([]byte("SIG")),
+		"wasm_b64": b64([]byte("WASM")), "signature_b64": b64(pub.sign(t, pub.manifest("com.example.x", "1.0.0"), []byte("WASM"))),
 	})
 	return string(body)
 }
@@ -114,7 +115,7 @@ func TestBulkInstallPlugin_UntrustedPublisherRefusedOnce(t *testing.T) {
 		t.Error("no install may reach the agent")
 	})
 	pub := newTestPublisher(t)
-	status, raw := postBulkInstall(t, a, srv, bulkInlineBody(pub, []string{"agent-bulk-on", "agent-bulk-off"}))
+	status, raw := postBulkInstall(t, a, srv, bulkInlineBody(t, pub, []string{"agent-bulk-on", "agent-bulk-off"}))
 	var got publisherRefusedJSON
 	_ = json.Unmarshal(raw, &got)
 	if status != http.StatusConflict || got.Code != "publisher_not_trusted" || got.KeyID != pub.KeyID ||

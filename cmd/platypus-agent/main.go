@@ -148,6 +148,7 @@ func main() {
 	agentMetrics.ObservePluginPools(pluginRegistry.PoolStats)
 	pluginRegistry.Load(ctx)
 	defer pluginRegistry.Close(ctx)
+	go pluginRegistry.RunUploadCleanup(ctx)
 
 	// No local system-plugin bootstrap. The server is the single
 	// source of truth: on every successful agent_link connect it
@@ -280,8 +281,8 @@ func main() {
 		// file_scan + file_archive], sys-files-write [file_write],
 		// sys-process [process_open], sys-tunnel-pull) claim the
 		// corresponding STREAM_TYPE_* and
-		// serve every wire frame in-sandbox. There are no Go-resident
-		// stream handlers any more.
+		// serve every wire frame in-sandbox. The one Go-resident file
+		// stream is FILE_UPLOAD (internal/agent/plugin/upload.go).
 		serveErr := agent.ServeLink(ctx, sess, agent.AgentHandlerDeps{
 			RPC: agent.AgentRPCHandlers{
 				Exec:               pluginbridge.Exec(pluginRegistry),

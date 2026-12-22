@@ -105,8 +105,10 @@ func TestFileRoutes_DenialsMatchMiddleware(t *testing.T) {
 		status                  int
 		body                    string
 	}{
-		{"viewer stats", "viewer", http.MethodGet, own("/fs/stat?path=/x"), 200, ""},
-		{"viewer lists", "viewer", http.MethodGet, own("/fs/list?path=/"), 200, ""},
+		{"viewer stats", "viewer", http.MethodGet, own("/fs/stat?path=/x"), 403, `{"error":"insufficient project role"}`},
+		{"viewer lists", "viewer", http.MethodGet, own("/fs/list?path=/"), 403, `{"error":"insufficient project role"}`},
+		{"operator stats", "operator", http.MethodGet, own("/fs/stat?path=/x"), 200, ""},
+		{"operator lists", "operator", http.MethodGet, own("/fs/list?path=/"), 200, ""},
 		{"viewer deletes", "viewer", http.MethodDelete, own("/fs/remove?path=/x"), 403, `{"error":"insufficient project role"}`},
 		{"viewer chmods", "viewer", http.MethodPatch, own("/fs/mode?path=/x&mode=420"), 403, `{"error":"insufficient project role"}`},
 		{"operator deletes", "operator", http.MethodDelete, own("/fs/remove?path=/x"), 200, ""},
@@ -209,7 +211,8 @@ func TestTransferRoutes_DenialsMatchMiddleware(t *testing.T) {
 		status             int
 		body               string
 	}{
-		{"viewer", http.MethodGet, proj + "/transfers", 200, ""},
+		{"viewer", http.MethodGet, proj + "/transfers", 403, `{"error":"insufficient project role"}`},
+		{"operator", http.MethodGet, proj + "/transfers", 200, ""},
 		{"viewer", http.MethodPost, proj + "/transfers/ft-1/cancel", 403, `{"error":"insufficient project role"}`},
 		{"operator", http.MethodGet, "/api/v1/transfers", 403, `{"error":"insufficient role"}`},
 		{"global-admin", http.MethodGet, "/api/v1/transfers", 200, ""},
@@ -296,8 +299,12 @@ func TestFileStreamRoutes_DenialsMatchMiddleware(t *testing.T) {
 		status                     int
 		want                       string
 	}{
-		{"viewer", http.MethodGet, "/fs/read?path=/x", "", 200, "data"},
-		{"viewer", http.MethodPost, "/fs/preview-token", `{"path":"/x"}`, 200, ""},
+		{"viewer", http.MethodGet, "/fs/read?path=/x", "", 403, denied},
+		{"viewer", http.MethodPost, "/fs/scan", `{"paths":["/"]}`, 403, denied},
+		{"viewer", http.MethodPost, "/fs/archive", `{"paths":["/"]}`, 403, denied},
+		{"viewer", http.MethodPost, "/fs/preview-token", `{"path":"/x"}`, 403, denied},
+		{"operator", http.MethodGet, "/fs/read?path=/x", "", 200, "data"},
+		{"operator", http.MethodPost, "/fs/preview-token", `{"path":"/x"}`, 200, ""},
 		{"viewer", http.MethodPut, "/fs/upload?path=/x", "data", 403, denied},
 		{"non-member", http.MethodGet, "/fs/read?path=/x", "", 403, denied},
 		{"non-member", http.MethodPost, "/fs/scan", `{"paths":["/"]}`, 403, denied},
