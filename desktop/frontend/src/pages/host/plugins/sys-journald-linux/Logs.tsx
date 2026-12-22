@@ -74,20 +74,25 @@ const COLUMNS: ServerColumn<Entry>[] = [
     },
 ];
 
+// All of them are of no unit.
+const KERNEL_COLUMNS = COLUMNS.filter((c) => c.id !== "unit");
+
 const FILTERS = ["since", "priority", "unit"] as const;
 
 // SystemLogs is the log of the operating system: the journal on Linux, the
 // unified log on macOS, the event log on Windows. The newest entries come
-// first and older ones on request.
-export function SystemLogs({ pluginID, projectID, agentID, active }: PluginUIProps) {
+// first and older ones on request. With kernel, only those of the Linux
+// kernel, and its warnings and errors until the filter asks for more.
+export function SystemLogs({ pluginID, projectID, agentID, active, kernel }: PluginUIProps & { kernel?: boolean }) {
     const state = useTableState(FILTERS);
     const { q, filters } = state;
     const asked = {
         lines: LINES,
         grep: q.trim() || undefined,
         since: filters.since[0],
-        priority: filters.priority[0],
+        priority: filters.priority[0] ?? (kernel ? "4" : undefined),
         unit: filters.unit[0],
+        kernel,
     };
     const page = usePagedList<Entry>(
         ["plugin-rpc", projectID, agentID, pluginID, "query", asked],
@@ -101,7 +106,10 @@ export function SystemLogs({ pluginID, projectID, agentID, active }: PluginUIPro
             );
             if (error) throw new Error(error);
             return {
-                items: entries.toSorted((a, b) => (b.timestampUs ?? 0) - (a.timestampUs ?? 0)),
+                items: entries
+                    // sys-journald-linux before 1.1.0 returns the others too.
+                    .filter((e) => !kernel || e.identifier === "kernel")
+                    .toSorted((a, b) => (b.timestampUs ?? 0) - (a.timestampUs ?? 0)),
                 next_cursor: entries.length > 0 ? prevCursor : undefined,
             };
         },
@@ -113,11 +121,11 @@ export function SystemLogs({ pluginID, projectID, agentID, active }: PluginUIPro
             id="system-log"
             noun="entry"
             state={state}
-            columns={COLUMNS}
+            columns={kernel ? KERNEL_COLUMNS : COLUMNS}
             page={page}
             rowID={(e) => e.cursor ?? `${e.timestampUs} ${e.message}`}
             search="Search messages, as a pattern"
-            empty={<StateView state="empty" title="The log is empty" />}
+            empty={<StateView state="empty" title={kernel ? "No kernel warnings or errors in the journal" : "The log is empty"} />}
         />
     );
 }

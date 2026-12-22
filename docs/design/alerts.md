@@ -37,7 +37,7 @@ UI, stay in a history, and can be sent to a webhook.
 
 ## First version, and what waits
 
-**In:** five kinds of rule, a rule editor with a preview, the Alerts tab,
+**In:** seven kinds of rule, a rule editor with a preview, the Alerts tab,
 acknowledging, history, webhooks (generic JSON, Slack-compatible, Feishu)
 with retry, read-only MCP tools.
 
@@ -67,11 +67,13 @@ are.
 | `login_failures` | At least N logins fail on a host within W minutes, over all addresses | N (50), W (10) | medium | no |
 | `host_offline` | An approved host has not been seen for T minutes | T (15) | medium | no |
 | `usage_high` (#553, later) | A disk, the memory or the CPU of a host is at P % or more for T minutes | metric (disk), P (90), T (15) | medium | no |
+| `host_health` | `finding_new` for the findings about health (kind `hardware`), which that rule leaves out | S (high) | the finding's | no |
+| `oom_kill` (#450, later) | The kernel of a host ends a process for lack of memory | none | medium | **yes** |
 
-- **Why two are off.** A host with SSH open to the internet sees failed
+- **Why three are off.** A host with SSH open to the internet sees failed
   logins all day, so `login_failures` would always be open there. Laptops
   and nightly shutdowns do the same to `host_offline`, and the Overview
-  already lists offline hosts.
+  already lists offline hosts. `host_health` is not about security.
 - **One alert per host for a failure burst**, naming the five busiest
   addresses. One per address would let a botnet open thousands.
 - **Built-in rules** are one row per kind and project. They can be edited
@@ -96,7 +98,7 @@ for the other two.
 | `acknowledged` | A person has seen it: who and when is stored |
 | `resolved` | The condition ended by itself, or the rule was turned off or the host archived. The reason is stored |
 
-- **Conditions** (`host_offline`, `finding_new`) resolve by themselves when
+- **Conditions** (`host_offline`, `finding_new`, `host_health`) resolve by themselves when
   the host returns or a later result no longer has the finding.
   Acknowledging one keeps it quiet until then. If a finding gets more
   severe, the alert opens again.
@@ -542,7 +544,7 @@ examples.
 |---|---|
 | Login kinds | The last 7 days. It reads at most 200,000 events and says so when it stops there |
 | `host_offline` | Hosts that are offline that long now |
-| `finding_new` | Findings of that severity now. It says that only later ones would alert |
+| `finding_new`, `host_health` | Findings of that severity now. It says that only later ones would alert |
 | `ssh_key_added` | The number of keys and hosts in scope. Older states are not stored, so the past cannot be replayed, and it says so |
 
 For 5,000 hosts with more login records than it reads, a preview takes
@@ -558,7 +560,7 @@ collected, so nobody takes a daily check for live monitoring.
 
 ## After an upgrade
 
-- Every project gets the five built-in rules, three of them on.
+- Every project gets the seven built-in rules, three of them on.
 - The first evaluation of each host records its baseline and opens nothing.
 - No webhook exists, so nothing is sent.
 - While old and new replicas run together, alerts wait until a new one leads.

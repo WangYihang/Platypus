@@ -258,6 +258,8 @@ inventory:read
 	GET /api/v1/projects/:pid/hosts/:hid/credential-files/files
 	GET /api/v1/projects/:pid/hosts/:hid/env
 	GET /api/v1/projects/:pid/hosts/:hid/env/summary
+	GET /api/v1/projects/:pid/hosts/:hid/hardware
+	GET /api/v1/projects/:pid/hosts/:hid/hardware/items
 	GET /api/v1/projects/:pid/hosts/:hid/inventory/policy
 	GET /api/v1/projects/:pid/hosts/:hid/inventory/status
 	GET /api/v1/projects/:pid/hosts/:hid/network-security
@@ -277,6 +279,7 @@ inventory:refresh
 	POST /api/v1/projects/:pid/hosts/:hid/containers/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/credential-files/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/env/refresh
+	POST /api/v1/projects/:pid/hosts/:hid/hardware/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/network-security/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/ssh-audit/refresh
 plugins:manage
@@ -365,6 +368,7 @@ inventory:read
 	get_host_containers
 	get_host_credential_files
 	get_host_environment_summary
+	get_host_hardware
 	get_host_network_security
 	get_host_ssh_audit
 	get_inventory_status
@@ -373,6 +377,7 @@ inventory:read
 	list_host_containers
 	list_host_credential_files
 	list_host_env_variables
+	list_host_hardware
 	list_host_network_security
 	list_host_ssh_keys
 	search_environment
@@ -390,6 +395,7 @@ inventory:refresh
 	refresh_host_containers
 	refresh_host_credential_files
 	refresh_host_environment
+	refresh_host_hardware
 	refresh_host_network_security
 	refresh_host_ssh_audit
 rpc:invoke

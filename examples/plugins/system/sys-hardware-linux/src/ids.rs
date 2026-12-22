@@ -17,10 +17,7 @@ pub struct Ids {
 impl Ids {
     /// read takes the first of the files that is there. A host without one
     /// shows numbers.
-    pub fn read(r: &mut Reader, file: &str, skip: bool) -> Self {
-        if skip {
-            return Ids::default();
-        }
+    pub fn read(r: &mut Reader, file: &str) -> Self {
         let texts = DIRS.iter().map(|dir| r.raw(&format!("{dir}/{file}")));
         Ids::parse(
             texts

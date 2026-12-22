@@ -7,7 +7,7 @@ tools ([below](#api)).
 
 ## Rules
 
-Every project has six built-in rules:
+Every project has eight built-in rules:
 
 | Rule | Opens an alert when | Severity | On |
 |---|---|---|---|
@@ -17,16 +17,33 @@ Every project has six built-in rules:
 | Many failed logins (`login_failures`) | 50 logins or more fail on a host within 10 minutes, over all addresses | medium | no |
 | Host offline (`host_offline`) | an approved host has not been seen for 15 minutes | medium | no |
 | High usage (`usage_high`) | a disk of a host is 90 % full or more for 15 minutes | medium | no |
+| Host health (`host_health`) | the collection of [hardware](host-inventory.md#hardware) finds a high problem that was not there before, such as a RAID without a disk or failing memory | the finding's | no |
+| Out of memory (`oom_kill`) | the kernel of a Linux host [ends a process](hosts.md#usage) for lack of memory | medium | yes |
 
-The last three are off because hosts reachable from the internet see failed
-logins all day, laptops and nightly shutdowns go offline every day, and how
-full a disk may be differs between hosts.
+Four are off because hosts reachable from the internet see failed
+logins all day, laptops and nightly shutdowns go offline every day, how
+full a disk may be differs between hosts, and `host_health` is about
+hardware, not security.
 
-`usage_high` watches each disk, the memory or the CPU of a host, as
+`usage_high` watches each disk, the memory or the CPU of a host, or how much
+of the time something waited for memory (`memory_pressure`, Linux), as
 [recorded](hosts.md#usage): add a rule for each. It opens an alert per disk
 when every record of that time is at the limit or above. With more than one
 record in five missing it opens none. The alert ends when usage is more than 2
 points below the limit, 88 % for one of 90 %, or when the disk is gone. While the host is offline or not recorded, nothing changes.
+
+**Waiting for memory** says better than memory in use whether a host has too
+little: a host can be 90 % full and fine.
+It starts at 10 % for 5 minutes. In a test a database with room for its data
+stayed at 0 %, and one that was short of it was at 11 to 23 %. When very much is
+missing it can fall again, to 5 % in that test, because everything waits for the disk instead.
+
+`oom_kill` opens one alert per host and service, with a count. In containers it
+is one per program: what restarts for ever, each time in a new container, is
+one alert, which names the last one. It ends after 24 hours without
+another. When the agent may not read the kernel's log, there is one per host.
+A kill opens no alert when the server hears of it more than 24 hours later, or
+when it was before the host was added.
 
 ### Change and add rules
 
@@ -43,7 +60,8 @@ be turned off but not deleted.
   usage is below the new limit.
 - **Preview** runs a rule on the data the server has, without storing
   anything. The login rules run on the last 7 days, over at most 200,000
-  login records; it says so when there are more. For findings and SSH keys
+  login records; it says so when there are more. So does the one on memory
+  that ran out, which counts each service or program once. For findings and SSH keys
   it counts what is there now, which is the baseline and opens no alert.
 - A finding has its own severity, so a rule on findings has none.
 
@@ -87,12 +105,12 @@ then stay, until it answers again.
 ### How soon
 
 An alert opens within about 10 seconds of the data reaching the server
-(a minute for an offline host or for usage). How old the data is by then depends on
+(a minute for an offline host or for usage, and up to a minute more until the agent reports memory that ran out). How old the data is by then depends on
 its [collection](host-inventory.md#scheduled-collection): logins and the
 SSH audit are collected when an agent connects, on demand and every hour
 (`inventory.access_interval_hours`), so an alert on them can be an hour
 late, and a few minutes more on a large fleet. Autostart, containers,
-credential files and network security are collected with the environment, once a day
+credential files, network security and hardware are collected with the environment, once a day
 (`inventory.schedule_interval_hours`), so an alert on them can be a day
 late. A full security scan runs only when someone starts it.
 
@@ -123,7 +141,7 @@ minutes for the agents to reconnect.
 | `resolved` | it ended by itself, or its rule was turned off, or the host was archived or deleted; the reason is stored |
 
 - An offline host, usage and a finding resolve by themselves when the host is
-  back, usage is below its limit, or a later result no longer has the finding. Acknowledged, they
+  back, usage is below its limit, memory did not run out for a day, or a later result no longer has the finding. Acknowledged, they
   stay quiet until then, unless the finding gets more severe.
 - A new key and a login cannot be undone, so their alerts stay open until
   someone acknowledges them, also when the key is removed: an intruder

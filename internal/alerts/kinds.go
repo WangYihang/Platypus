@@ -23,7 +23,7 @@ type Kind struct {
 	// a caller sees neither its rules nor its alerts.
 	Reads authz.Action
 	// Title, Severity, Enabled and Params are those of the built-in rule.
-	// The alerts of finding_new have the severity of their finding.
+	// The alerts of a kind with a MinSeverity have that of their finding.
 	Title    string
 	Severity string
 	Enabled  bool
@@ -40,7 +40,7 @@ type Params struct {
 	// OfflineMin is how many minutes a host must be offline.
 	OfflineMin int `json:"offline_min,omitempty"`
 	// Metric (one of Metrics) at LimitPercent or more for HighMin minutes.
-	Metric       string `json:"metric,omitempty" enums:"disk,memory,cpu"`
+	Metric       string `json:"metric,omitempty" enums:"disk,memory,cpu,memory_pressure"`
 	LimitPercent int    `json:"limit_percent,omitempty"`
 	HighMin      int    `json:"high_min,omitempty"`
 }
@@ -87,6 +87,16 @@ var Kinds = []Kind{
 		Name: storage.AlertUsageHigh, Reads: authz.HostsRead,
 		Title: "High usage", Severity: storage.SeverityMedium,
 		Params: Params{Metric: MetricDisk, LimitPercent: 90, HighMin: 15},
+	},
+	{
+		Name: storage.AlertHostHealth, Reads: authz.InventoryRead,
+		Title: "Host health", Severity: storage.SeverityHigh,
+		Params: Params{MinSeverity: storage.SeverityHigh},
+	},
+	{
+		Name: storage.AlertOomKill, Reads: authz.HostsRead,
+		Title: "Out of memory", Severity: storage.SeverityMedium,
+		Enabled: true,
 	},
 }
 
@@ -152,11 +162,12 @@ func (r paramRange) orDefault(name string, value, def int) (int, error) {
 // for what is not set. The error is for the user.
 func (k *Kind) Check(p Params) (Params, error) {
 	var err [7]error
+	limit, high := k.usageLimit(p.Metric)
 	p.Failures, err[0] = failuresRange.orDefault("failures", p.Failures, k.Params.Failures)
 	p.WindowMin, err[1] = windowRange.orDefault("window_min", p.WindowMin, k.Params.WindowMin)
 	p.OfflineMin, err[2] = offlineRange.orDefault("offline_min", p.OfflineMin, k.Params.OfflineMin)
-	p.LimitPercent, err[4] = percentRange.orDefault("limit_percent", p.LimitPercent, k.Params.LimitPercent)
-	p.HighMin, err[5] = windowRange.orDefault("high_min", p.HighMin, k.Params.HighMin)
+	p.LimitPercent, err[4] = percentRange.orDefault("limit_percent", p.LimitPercent, limit)
+	p.HighMin, err[5] = windowRange.orDefault("high_min", p.HighMin, high)
 	p.Metric, err[6] = k.checkMetric(p.Metric)
 	switch {
 	case p.MinSeverity == "":

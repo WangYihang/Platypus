@@ -80,6 +80,8 @@ export const qk = {
         ["hostCredentialFiles", projectId, hostId] as const,
     hostNetworkSecurity: (projectId: string, hostId: string) =>
         ["hostNetworkSecurity", projectId, hostId] as const,
+    hostHardware: (projectId: string, hostId: string) =>
+        ["hostHardware", projectId, hostId] as const,
     hostSecurityScan: (projectId: string, hostId: string, scanId?: string) =>
         ["hostSecurityScan", projectId, hostId, scanId ?? null] as const,
     hostSecurityScans: (projectId: string, hostId: string, limit: number) =>

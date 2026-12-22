@@ -105,12 +105,25 @@ type hits = hostaudit.Hits
 
 // Evaluate returns a finding for each rule that applies, with the places as
 // evidence.
-func Evaluate(items []Item) []*storage.AuditFinding {
+func Evaluate(items []*storage.AuditItem) []*storage.AuditFinding {
 	h := hits{}
 	for _, it := range items {
-		it.judge(h)
+		it.Item.(*Part).item().judge(h)
 	}
 	return ruleset.Findings(h)
+}
+
+// flags are the rules that apply to one item, the most severe first.
+func flags(it item) []storage.AuditFlag {
+	h := hits{}
+	it.judge(h)
+	var out []storage.AuditFlag
+	for _, r := range ruleset.Rules {
+		if found := h[r.ID]; len(found) > 0 {
+			out = append(out, storage.AuditFlag{Flag: r.ID, Severity: found[0].Severity})
+		}
+	}
+	return out
 }
 
 func (*System) judge(hits) {}

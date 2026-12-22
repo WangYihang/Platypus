@@ -75,6 +75,7 @@ definitions:
         - disk
         - memory
         - cpu
+        - memory_pressure
         type: string
       min_severity:
         description: MinSeverity is the least severity of a finding.
@@ -95,12 +96,12 @@ definitions:
       found:
         description: |-
           Found counts the alerts a login rule would have opened since
-          FromMs, the hosts that are offline that long now, what is above
+          FromMs, the services that ran out of memory since then, the hosts that are offline that long now, what is above
           the limit that long now, the findings that are severe enough now, or the SSH keys that are known now. The last
           two are the baseline: only later ones open alerts.
         type: integer
       from_ms:
-        description: FromMs is set for the login kinds.
+        description: FromMs is set for the login kinds and oom_kill.
         type: integer
       hosts:
         description: |-
@@ -375,6 +376,273 @@ definitions:
     - City
     - Province
     - Country
+  github_com_WangYihang_Platypus_internal_hardware.Boot:
+    properties:
+      boot_id:
+        type: string
+      booted_at_unix:
+        type: integer
+      command_line:
+        type: string
+      crash_dumps:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.CrashDump'
+        type: array
+      installed_kernels:
+        items:
+          type: string
+        type: array
+      kernel:
+        type: string
+      oom_kills:
+        type: integer
+      reboot_required_unix:
+        type: integer
+      taint:
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_hardware.CPU:
+    properties:
+      cores:
+        type: integer
+      microcode:
+        type: string
+      model:
+        type: string
+      sockets:
+        type: integer
+      threads:
+        type: integer
+      vendor:
+        type: string
+      vulnerabilities:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.Vulnerability'
+        type: array
+    type: object
+  github_com_WangYihang_Platypus_internal_hardware.CrashDump:
+    properties:
+      mtime_unix:
+        type: integer
+      path:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_hardware.DIMM:
+    properties:
+      bank:
+        type: string
+      kind:
+        type: string
+      locator:
+        type: string
+      manufacturer:
+        type: string
+      part_number:
+        type: string
+      serial:
+        type: string
+      size_bytes:
+        type: integer
+      speed_mts:
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_hardware.Disk:
+    properties:
+      kind:
+        type: string
+      mapped_name:
+        type: string
+      model:
+        type: string
+      name:
+        type: string
+      partitions:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.Partition'
+        type: array
+      raid_level:
+        type: string
+      raid_missing:
+        type: integer
+      read_only:
+        type: boolean
+      removable:
+        type: boolean
+      rotational:
+        type: boolean
+      serial:
+        type: string
+      size_bytes:
+        type: integer
+      state:
+        type: string
+      vendor:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_hardware.Memory:
+    properties:
+      corrected_errors:
+        type: integer
+      errors_counted:
+        type: boolean
+      swap_bytes:
+        type: integer
+      total_bytes:
+        type: integer
+      uncorrected_errors:
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_hardware.Module:
+    properties:
+      name:
+        type: string
+      parameters:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.Parameter'
+        type: array
+      size_bytes:
+        type: integer
+      taints:
+        type: string
+      truncated:
+        type: boolean
+      used_by:
+        items:
+          type: string
+        type: array
+    type: object
+  github_com_WangYihang_Platypus_internal_hardware.Node:
+    properties:
+      cpus:
+        type: string
+      id:
+        type: integer
+      total_bytes:
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_hardware.PCI:
+    properties:
+      address:
+        type: string
+      class:
+        type: string
+      class_name:
+        type: string
+      device:
+        type: string
+      device_id:
+        type: string
+      driver:
+        type: string
+      subsystem_id:
+        type: string
+      vendor:
+        type: string
+      vendor_id:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_hardware.Parameter:
+    properties:
+      name:
+        type: string
+      value:
+        type: string
+      withheld:
+        description: 'Withheld: the collector kept the value on the host.'
+        type: boolean
+    type: object
+  github_com_WangYihang_Platypus_internal_hardware.Part:
+    properties:
+      boot:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.Boot'
+      cpu:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.CPU'
+      dimm:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.DIMM'
+      disk:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.Disk'
+      flags:
+        description: Flags are the rules that apply to it.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AuditFlag'
+        type: array
+      memory:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.Memory'
+      module:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.Module'
+      node:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.Node'
+      pci:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.PCI'
+      system:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.System'
+      type:
+        type: string
+      usb:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.USB'
+    type: object
+  github_com_WangYihang_Platypus_internal_hardware.Partition:
+    properties:
+      name:
+        type: string
+      size_bytes:
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_hardware.System:
+    properties:
+      bios_date:
+        type: string
+      bios_vendor:
+        type: string
+      bios_version:
+        type: string
+      board:
+        type: string
+      board_serial:
+        type: string
+      board_vendor:
+        type: string
+      board_version:
+        type: string
+      chassis_serial:
+        type: string
+      chassis_type:
+        type: integer
+      product:
+        type: string
+      serial:
+        type: string
+      uuid:
+        type: string
+      vendor:
+        type: string
+      version:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_hardware.USB:
+    properties:
+      address:
+        type: string
+      product:
+        type: string
+      product_id:
+        type: string
+      serial:
+        type: string
+      speed_mbps:
+        type: string
+      vendor:
+        type: string
+      vendor_id:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_hardware.Vulnerability:
+    properties:
+      name:
+        type: string
+      state:
+        type: string
+    type: object
   github_com_WangYihang_Platypus_internal_hostaudit.Warning:
     properties:
       code:
@@ -922,6 +1190,8 @@ definitions:
         - login_failures
         - host_offline
         - usage_high
+        - host_health
+        - oom_kill
         type: string
       last_alert_at_ms:
         description: |-
@@ -938,7 +1208,7 @@ definitions:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertScope'
       severity:
         description: |-
-          Severity of the rule's alerts; those of finding_new have the
+          Severity of the rule's alerts; those of finding_new and host_health have the
           severity of their finding.
         enum:
         - critical
@@ -1005,6 +1275,8 @@ definitions:
         - login_failures
         - host_offline
         - usage_high
+        - host_health
+        - oom_kill
         type: string
       last_seen_at_ms:
         type: integer
@@ -1091,11 +1363,63 @@ definitions:
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_credentialfiles.File'
         type: array
+      masked_values:
+        type: integer
       next_cursor:
         type: string
+      redaction:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction'
+        description: |-
+          As in ValueRedaction, for a kind whose items have private values. An
+          embedded one would be required in the schema of the MCP tools.
       total:
         description: Total matches the filter, over all pages.
         type: integer
+      values_hidden_by_mcp:
+        type: boolean
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.AuditItems-hardware_Part:
+    properties:
+      collected:
+        description: |-
+          Collected: something is stored. False before the first
+          collection; the rest is then empty.
+        type: boolean
+      collected_at_unix:
+        type: integer
+      cut:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut'
+      host_id:
+        type: string
+      incomplete:
+        description: |-
+          Incomplete: the collection does not cover everything on the host;
+          IncompleteReasons says what is missing.
+        type: boolean
+      incomplete_reasons:
+        items:
+          type: string
+        type: array
+      items:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.Part'
+        type: array
+      masked_values:
+        type: integer
+      next_cursor:
+        type: string
+      redaction:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction'
+        description: |-
+          As in ValueRedaction, for a kind whose items have private values. An
+          embedded one would be required in the schema of the MCP tools.
+      total:
+        description: Total matches the filter, over all pages.
+        type: integer
+      values_hidden_by_mcp:
+        type: boolean
     type: object
   github_com_WangYihang_Platypus_internal_operations.AuditItems-networksecurity_Item:
     properties:
@@ -1123,11 +1447,21 @@ definitions:
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_networksecurity.Item'
         type: array
+      masked_values:
+        type: integer
       next_cursor:
         type: string
+      redaction:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction'
+        description: |-
+          As in ValueRedaction, for a kind whose items have private values. An
+          embedded one would be required in the schema of the MCP tools.
       total:
         description: Total matches the filter, over all pages.
         type: integer
+      values_hidden_by_mcp:
+        type: boolean
     type: object
   github_com_WangYihang_Platypus_internal_operations.AuditRefreshed:
     properties:
@@ -4357,7 +4691,7 @@ definitions:
           Collect switches automatic (connect-time and scheduled)
           collection per inventory kind ("environment", "command_history",
           "ssh_audit", "auth_events", "autostart", "containers",
-          "credential_files", "network_security") and of resource usage
+          "credential_files", "network_security", "hardware") and of resource usage
           ("metrics", #553). An omitted kind is on for the first two (#461)
           and left as it is for the others, which older
           clients do not know.
@@ -5761,6 +6095,8 @@ definitions:
         - login_failures
         - host_offline
         - usage_high
+        - host_health
+        - oom_kill
         type: string
       name:
         type: string
@@ -5792,6 +6128,8 @@ definitions:
         - login_failures
         - host_offline
         - usage_high
+        - host_health
+        - oom_kill
         type: string
       params:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_alerts.Params'
@@ -12997,7 +13335,7 @@ paths:
         name: severity
         type: string
       - description: 'only these kinds, separated by commas: ssh_key_added, login_after_failures,
-          finding_new, login_failures, host_offline, usage_high'
+          finding_new, login_failures, host_offline, usage_high, host_health, oom_kill'
         in: query
         name: kind
         type: string
@@ -15441,6 +15779,163 @@ paths:
       security:
       - BearerAuth: []
       summary: Host environment summary
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/hardware:
+    get:
+      description: |-
+        What the last collection of the host's hardware, kernel modules and boot state
+        covers: the number of parts by type, the findings about the host's health, and
+        what could not be read. These findings are not among the security findings.
+        incomplete and incomplete_reasons say what the collection did not cover.
+      operationId: get_host_hardware
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostAudit'
+        "403":
+          description: missing inventory:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Host hardware and health
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/hardware/items:
+    get:
+      description: |-
+        One page of the parts: the machine, processors, memory, devices, disks, loaded
+        kernel modules and the running kernel. The field named by type has the part.
+        Serial numbers, UUIDs, module parameters and the kernel command line are masked
+        without inventory:secrets; redaction and masked_values say so. No filter looks
+        into them.
+      operationId: list_host_hardware
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - collectionFormat: multi
+        description: boot | cpu | dimm | memory | node | system | pci | usb | disk
+          | module; may be repeated
+        in: query
+        items:
+          type: string
+        name: type
+        type: array
+      - description: Only parts with this flag, e.g. raid_degraded
+        in: query
+        name: flag
+        type: string
+      - description: Only parts with any flag
+        in: query
+        name: flagged
+        type: boolean
+      - description: 'Substring of the name: a model, address, disk or module'
+        in: query
+        name: q
+        type: string
+      - description: Parts per page (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditItems-hardware_Part'
+        "400":
+          description: invalid filter, limit or cursor
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing inventory:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Parts of a host's hardware and kernel
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/hardware/refresh:
+    post:
+      description: |-
+        Runs the collector on the host, stores the result and answers with the number
+        of parts, the number of findings by severity and what could not be read. Rate
+        limited.
+      operationId: refresh_host_hardware
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditRefreshed'
+        "403":
+          description: missing inventory:refresh
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: collector missing, or collection disabled by policy
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Collect the host's hardware now
       tags:
       - inventory
   /api/v1/projects/{pid}/hosts/{hid}/inventory/policy:

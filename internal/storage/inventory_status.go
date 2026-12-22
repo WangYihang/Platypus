@@ -26,6 +26,8 @@ const (
 	// InventoryKindNetworkSecurity: listeners, firewall, resolvers and
 	// certificates (#477).
 	InventoryKindNetworkSecurity = "network_security"
+	// InventoryKindHardware: hardware, kernel modules and boot health (#449).
+	InventoryKindHardware = "hardware"
 )
 
 // Collection triggers recorded in host_inventory_status.last_trigger.

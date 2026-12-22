@@ -153,7 +153,12 @@ func sendUploadPart(ctx context.Context, files *HostFiles, p uploadPart, body Up
 	// An answer before the end is a refusal: it stops the sending.
 	sending, stopSending := context.WithCancel(ctx)
 	defer stopSending()
-	unhook := context.AfterFunc(sending, func() { endWrite(stream); body.Stop() })
+	stopped := make(chan struct{})
+	unhook := context.AfterFunc(sending, func() {
+		defer close(stopped)
+		endWrite(stream)
+		body.Stop()
+	})
 	answer := make(chan error, 1)
 	go func() {
 		_, err := readUploadReply(stream)
@@ -161,7 +166,9 @@ func sendUploadPart(ctx context.Context, files *HostFiles, p uploadPart, body Up
 		stopSending()
 	}()
 	sum, sendErr := pumpUploadPart(stream, p, body)
-	unhook()
+	if !unhook() {
+		<-stopped // body is the request's: not to be used after it
+	}
 	if sendErr != nil && sending.Err() == nil {
 		return nil, sendErr // the client's side; the agent drops what it got
 	}

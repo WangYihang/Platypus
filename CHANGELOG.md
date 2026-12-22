@@ -644,6 +644,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (alerts) A new kind of rule, *Out of memory* (`oom_kill`), opens an
+  alert when the kernel of a Linux host ends a process for lack of memory
+  (#450). **It is on by default**: turn it off under *Alerts → Rules* if you
+  do not want it. *High usage* can also watch how much of the time a host
+  waits for memory (`memory_pressure`). Both need an updated agent.
+  Migration 000093. See [alerts](docs/alerts.md#rules).
 - (hosts) *Usage* of a Linux host also shows what it waits for (#450): the
   share of the time in which something waited for CPU, memory or disk, the
   services that used most in a busy minute, and the processes the kernel
@@ -652,6 +658,27 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `host_metrics` return it. It needs an updated agent, and one that runs as
   root to name the ended processes; only fields of those records leave the
   host. This adds about 0.1 GB for 1,000 hosts in 7 days.
+- (inventory) Hardware: what a Linux host is made of, its kernel modules, and
+  whether hardware and kernel are in order (#449). The new plugin
+  `sys-hardware-linux` starts no program; it reads the processor with its
+  known weaknesses, memory and its modules, PCI and USB devices, disks,
+  software RAIDs, loaded modules and the running kernel. It is installed on
+  every Linux host and collected with the environment, as the new kind
+  `hardware`, with a switch in the policy. *System → Hardware* shows it, with
+  past starts and the kernel's warnings from the journal. Serial numbers,
+  UUIDs, module parameters and the kernel command line need
+  `inventory:secrets`.
+  - [Checks](docs/host-inventory.md#hardware) for failing memory, a RAID
+    without a disk, a pending reboot and others are about health: they are not
+    among the security findings. The new alert rule *Host health*
+    (`host_health`) opens alerts for them; it is off.
+  - `GET /api/v1/projects/{pid}/hosts/{hid}/hardware`, `GET .../items`
+    (`inventory:read`, paged) and `POST .../refresh` (`inventory:refresh`);
+    MCP tools `get_host_hardware`, `list_host_hardware` and
+    `refresh_host_hardware`. Audited as `inventory.hardware.view`, `.list`
+    and `.refresh`. Migration 000092.
+  - `sys-journald-linux` 1.1.0 returns the kernel's log on its own; with an
+    older one the browser filters it.
 - (inventory) Network security: what can be reached on a Linux host, what
   filters it, who answers its DNS questions, and its TLS certificates
   (#477). You see which services other hosts may reach although they often

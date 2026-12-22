@@ -286,6 +286,10 @@ type Service struct {
 	GetHostNetworkSecurity     *Op[HostAuditRequest, HostAudit]
 	ListHostNetworkSecurity    *Op[AuditItemsRequest, HostNetworkSecurity]
 	RefreshHostNetworkSecurity *Op[RefreshRequest, AuditRefreshed]
+	// Hardware, kernel modules and boot health (#449).
+	GetHostHardware       *Op[HostAuditRequest, HostAudit]
+	ListHostHardwareItems *Op[AuditItemsRequest, HostHardwareItems]
+	RefreshHostHardware   *Op[RefreshRequest, AuditRefreshed]
 
 	ListPlugins     *Op[PluginsRequest, PluginList]
 	PluginLogs      *Op[PluginLogsRequest, PluginLogs]
