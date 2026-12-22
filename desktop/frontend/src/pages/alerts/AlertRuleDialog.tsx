@@ -1,10 +1,11 @@
 import { useMutation } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import CheckboxLabel from "@/components/CheckboxLabel";
 import Field from "@/components/Field";
 import FormDialog from "@/components/FormDialog";
+import { ScopeFields } from "@/components/HostScope";
 import InlineError from "@/components/InlineError";
 import NumberInput from "@/components/NumberInput";
 import OptionSelect from "@/components/OptionSelect";
@@ -14,14 +15,12 @@ import {
     type AlertKind,
     type AlertRule,
     type AlertRuleParams,
-    type AlertRuleScope,
     type Severity,
     createAlertRule,
     previewAlertRule,
     updateAlertRule,
 } from "@/lib/api";
 import { useAlertChannels } from "@/lib/queries/alerts";
-import { useHostFilters } from "@/lib/queries/hosts";
 
 import AlertRulePreview from "./AlertRulePreview";
 import { ALERT_KINDS, kindOf, METRICS, SEVERITIES, severityOfFinding } from "./kinds";
@@ -91,7 +90,12 @@ export default function AlertRuleDialog({
             {ownSeverity && (
                 <SeverityField label="Severity of its alerts" value={severity} onChange={(s) => set({ severity: s })} />
             )}
-            <ScopeFields projectID={projectID} scope={scope} onChange={(s) => set({ scope: { ...scope, ...s } })} />
+            <ScopeFields
+                projectID={projectID}
+                scope={scope}
+                except={{ example: "alerts=off", hint: "For hosts that should stay quiet." }}
+                onChange={(s) => set({ scope: { ...scope, ...s } })}
+            />
             <ChannelFields projectID={projectID} chosen={channels} onChange={(w) => set({ channels: w })} />
             <Preview projectID={projectID} draft={draft} disabled={incomplete} />
         </FormDialog>
@@ -154,31 +158,6 @@ function Params({ params, onChange }: { params: AlertRuleParams; onChange: (chan
                 <SeverityField label="Findings from this severity" value={params.min_severity} onChange={(s) => onChange({ min_severity: s })} />
             )}
         </>
-    );
-}
-
-// ScopeFields say which hosts a rule covers. A tag need not exist yet.
-function ScopeFields({
-    projectID,
-    scope,
-    onChange,
-}: {
-    projectID: string;
-    scope: AlertRuleScope;
-    onChange: (change: AlertRuleScope) => void;
-}) {
-    const list = useId();
-    const { data } = useHostFilters(projectID);
-    return (
-        <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Only hosts with the tag" hint="A key, or key=value. Empty: all hosts.">
-                <Input list={list} className="font-mono" placeholder="env=prod" value={scope.tag ?? ""} onChange={(e) => onChange({ tag: e.target.value })} />
-            </Field>
-            <Field label="Except hosts with the tag" hint="For hosts that should stay quiet.">
-                <Input list={list} className="font-mono" placeholder="alerts=off" value={scope.not_tag ?? ""} onChange={(e) => onChange({ not_tag: e.target.value })} />
-            </Field>
-            <datalist id={list}>{data?.tag.map((t) => <option key={t.value} value={t.value} />)}</datalist>
-        </div>
     );
 }
 

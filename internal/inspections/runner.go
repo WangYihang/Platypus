@@ -18,13 +18,13 @@ const (
 	giveUpAfter = time.Hour
 )
 
-// Runner does the runs that were started. It runs on the leader; a run that
+// Runner begins the runs that are due and does all that were started. It runs on the leader; a run that
 // it did not finish is continued by the next one.
 type Runner struct {
 	db     *storage.DB
 	logger *slog.Logger
 	now    func() time.Time
-	// OnChange runs after a run of the project has ended.
+	// OnChange runs after a run of the project has begun by itself or ended.
 	OnChange func(projectID string)
 }
 
@@ -48,13 +48,43 @@ func (r *Runner) Run(ctx context.Context) {
 	}
 }
 
-// Sweep does the runs that are not finished, one after the other.
-func (r *Runner) Sweep(ctx context.Context) error {
-	runs, err := r.db.Inspections().UnfinishedRuns(ctx)
+// startDue begins a run of each inspection whose time has come: one, however
+// many were missed.
+func (r *Runner) startDue(ctx context.Context) error {
+	due, err := r.db.Inspections().Due(ctx, r.now())
 	if err != nil {
 		return err
 	}
 	var failed error
+	for _, i := range due {
+		next, err := Next(i.Schedule, r.now())
+		if err != nil {
+			failed = errors.Join(failed, err)
+			continue
+		}
+		started, err := r.db.Inspections().StartDue(ctx, i, next, r.now())
+		failed = errors.Join(failed, err)
+		if started {
+			r.changed(i.ProjectID)
+		}
+	}
+	return failed
+}
+
+func (r *Runner) changed(projectID string) {
+	if r.OnChange != nil {
+		r.OnChange(projectID)
+	}
+}
+
+// Sweep begins what is due, then does the runs that are not finished, one
+// after the other.
+func (r *Runner) Sweep(ctx context.Context) error {
+	failed := r.startDue(ctx)
+	runs, err := r.db.Inspections().UnfinishedRuns(ctx)
+	if err != nil {
+		return errors.Join(failed, err)
+	}
 	for _, run := range runs {
 		err := r.do(ctx, run)
 		if ctx.Err() != nil {
@@ -72,9 +102,7 @@ func (r *Runner) Sweep(ctx context.Context) error {
 			failed = errors.Join(failed, err)
 			continue
 		}
-		if r.OnChange != nil {
-			r.OnChange(run.ProjectID)
-		}
+		r.changed(run.ProjectID)
 	}
 	return failed
 }

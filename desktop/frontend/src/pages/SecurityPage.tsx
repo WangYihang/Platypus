@@ -7,7 +7,7 @@ import { useLocation } from "react-router-dom";
 import DataTable, { type FilterLook, type FilterValues, type ServerColumn } from "@/components/DataTable";
 import HostLink from "@/components/HostLink";
 import Mono from "@/components/Mono";
-import PageShell from "@/components/PageShell";
+import { PageBody } from "@/components/PageShell";
 import RelativeTime from "@/components/RelativeTime";
 import StateView from "@/components/StateView";
 import { Badge } from "@/components/ui/badge";
@@ -68,7 +68,7 @@ function Findings() {
         { keepPrevious: true },
     );
     return (
-        <PageShell title={t("page.title")} subtitle={t("page.subtitle")}>
+        <PageBody>
             <DataTable<SecurityFinding>
                 key={project.id}
                 mode="server"
@@ -91,7 +91,7 @@ function Findings() {
                     />
                 }
             />
-        </PageShell>
+        </PageBody>
     );
 }
 

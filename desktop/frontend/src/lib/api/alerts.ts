@@ -109,7 +109,8 @@ export type ChannelEvent =
     | "terminal.opened"
     | "plugin.installed"
     | "plugin.upgraded"
-    | "enrollment_token.created";
+    | "enrollment_token.created"
+    | "inspection.ended";
 
 export interface AlertChannel {
     id: string;

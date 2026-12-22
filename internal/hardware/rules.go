@@ -95,6 +95,15 @@ var ruleset = hostaudit.Ruleset{Prefix: Category + ".", Category: Category, Rule
 	},
 }}
 
+// Flags lists the rules.
+func Flags() []string {
+	out := make([]string, len(ruleset.Rules))
+	for i, r := range ruleset.Rules {
+		out[i] = r.ID
+	}
+	return out
+}
+
 // Bits of /proc/sys/kernel/tainted.
 const (
 	taintMachineCheck = 1 << 4

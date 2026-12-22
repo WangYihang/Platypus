@@ -159,6 +159,7 @@ func TestInspectionValues(t *testing.T) {
 	blank, scope := " ", storage.AlertScope{Tag: "a=b", NotTag: "a=b"}
 	for name, fields := range map[string]InspectionFields{
 		"nothing": {}, "name": {Name: &blank}, "checks": {Checks: &[]storage.InspectionCheck{}}, "scope": {Scope: &scope},
+		"schedule": {Schedule: &storage.InspectionSchedule{Every: storage.EveryDay}},
 	} {
 		if _, err := f.svc.UpdateInspection.Do(ctx, admin, &UpdateInspectionRequest{InspectionRequest: InspectionRequest{Project: "A", ID: i.ID}, InspectionFields: fields}); KindOf(err) != apierror.CodeInvalidArgument {
 			t.Errorf("%s: %v", name, err)
@@ -203,5 +204,42 @@ func TestInspectionValues(t *testing.T) {
 	got, err := f.svc.GetInspectionRun.Do(ctx, admin, &InspectionRunRequest{Project: "A", ID: next.ID})
 	if err != nil || got.PreviousRunID != run.ID || !slices.Equal(got.GoneChecks, []string{inspections.AllowedPorts}) || got.GoneHostsTotal != 0 {
 		t.Errorf("the next run: %+v, %v", got, err)
+	}
+}
+
+func TestInspectionSchedule(t *testing.T) {
+	f, i, run := inspected(t)
+	ctx, admin := context.Background(), f.callers["admin"]
+	update := func(fields InspectionFields) *InspectionView {
+		t.Helper()
+		v, err := f.svc.UpdateInspection.Do(ctx, admin, &UpdateInspectionRequest{InspectionRequest: InspectionRequest{Project: "A", ID: i.ID}, InspectionFields: fields})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	if i.Schedule != nil || i.NextRunAtMs != 0 || i.OnlyNewFailures || run.StartedBy == "" {
+		t.Errorf("by hand: %+v", i)
+	}
+	nightly := storage.InspectionSchedule{Every: storage.EveryWeek, Weekday: "sunday", At: "03:00"}
+	set := update(InspectionFields{Schedule: &nightly, OnlyNewFailures: ptr(true)})
+	if set.Schedule == nil || set.Schedule.TimeZone != "UTC" || !set.OnlyNewFailures || set.NextRunAtMs <= f.svc.now().UnixMilli() {
+		t.Fatalf("every week: %+v", set)
+	}
+	if v := update(InspectionFields{Name: ptr("Sundays")}); v.Schedule == nil || v.NextRunAtMs != set.NextRunAtMs || !v.OnlyNewFailures {
+		t.Errorf("renaming changed the schedule: %+v", v)
+	}
+	if v := update(InspectionFields{Schedule: &storage.InspectionSchedule{}}); v.Schedule != nil || v.NextRunAtMs != 0 {
+		t.Errorf("by hand again: %+v", v)
+	}
+}
+
+// The event of a channel counts the results of all checks, so whoever adds
+// it has to be allowed to read each.
+func TestInspectionEventNeeds(t *testing.T) {
+	for _, c := range inspections.Checks {
+		if c.Reads != authz.HostsRead && c.Reads != authz.InventoryRead {
+			t.Errorf("%s needs %s: have applyEvents ask for it", c.ID, c.Reads)
+		}
 	}
 }
