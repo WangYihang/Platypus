@@ -40,7 +40,7 @@ func CreateRESTfulAPIServer() *gin.Engine {
 		AllowOrigins:  []string{"*"},
 		AllowMethods:  []string{"GET", "POST", "DELETE", "PUT", "PATCH"},
 		AllowHeaders:  []string{"Origin", "Content-Type", "Authorization", "If-None-Match"},
-		ExposeHeaders: []string{"Content-Length", "ETag", "Retry-After"},
+		ExposeHeaders: []string{"Content-Disposition", "Content-Length", "ETag", "Retry-After"},
 		MaxAge:        12 * time.Hour,
 	}))
 

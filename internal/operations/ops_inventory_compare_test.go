@@ -205,8 +205,8 @@ func TestCompareExportHidesMaskedValues(t *testing.T) {
 
 func TestComparisonsWaitForAPlace(t *testing.T) {
 	f := newFixture(t)
-	defer func(d time.Duration) { compareWait = d }(compareWait)
-	compareWait = time.Minute
+	defer func(d time.Duration) { placeWait = d }(placeWait)
+	placeWait = time.Minute
 	// A section whose hosts take until the request is cancelled.
 	started := make(chan struct{}, maxComparisons)
 	compareSections["slow"] = compareSection{authz.InventoryRead, func(_ *Service, ctx context.Context, _ *inventory.Redactor, _ *storage.Host) (*compareSide, error) {
@@ -239,7 +239,7 @@ func TestComparisonsWaitForAPlace(t *testing.T) {
 	if err := do(gone, f.svc.CompareHosts, "facts"); err == nil {
 		t.Error("a cancelled request ran")
 	}
-	compareWait = 10 * time.Millisecond
+	placeWait = 10 * time.Millisecond
 	for _, op := range []*Op[CompareHostsRequest, Comparison]{f.svc.CompareHosts, f.svc.ExportHostComparison} {
 		if err := do(context.Background(), op, "facts"); KindOf(err) != KindUnavailable || !strings.Contains(err.Error(), "try again") {
 			t.Errorf("busy: %v", err)
@@ -251,7 +251,7 @@ func TestComparisonsWaitForAPlace(t *testing.T) {
 	}
 
 	// One that waits gets the place of one that is cancelled.
-	compareWait = time.Minute
+	placeWait = time.Minute
 	waiting := make(chan error, 1)
 	go func() { waiting <- do(context.Background(), f.svc.CompareHosts, "facts") }()
 	select {
@@ -268,7 +268,7 @@ func TestComparisonsWaitForAPlace(t *testing.T) {
 			t.Error("a cancelled comparison ended without an error")
 		}
 	}
-	if n := len(f.svc.comparing); n != 0 {
+	if n := len(f.svc.comparing.taken); n != 0 {
 		t.Errorf("%d places still taken", n)
 	}
 }

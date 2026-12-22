@@ -143,6 +143,7 @@ func (s *Service) registerInventory() {
 	s.registerAutostart()
 	s.registerContainers()
 	s.registerInventoryCompare()
+	s.registerHostReport()
 }
 
 // canSeeValues reports whether the caller may see inventory values on
@@ -160,12 +161,25 @@ func (s *Service) canSeeValues(ctx context.Context, c *Call) (bool, error) {
 	return canSee && !c.Caller.MaskInventoryValues, nil
 }
 
+// redactionPolicy is the policy that says how values of host are masked in
+// this call.
+func (s *Service) redactionPolicy(ctx context.Context, c *Call, host *storage.Host) (*storage.InventoryPolicy, error) {
+	pol, err := s.db.InventoryPolicies().Effective(ctx, host.ProjectID, host.ID)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "load inventory policy", Err: err}
+	}
+	if c.strictMasking {
+		return inventory.StrictPolicy(pol), nil
+	}
+	return pol, nil
+}
+
 // redactorFor builds the caller's redactor for the call's host: the
 // host's effective policy, and whether the caller may see values.
 func (s *Service) redactorFor(ctx context.Context, c *Call) (*inventory.Redactor, *storage.InventoryPolicy, error) {
-	pol, err := s.db.InventoryPolicies().Effective(ctx, c.Host.ProjectID, c.Host.ID)
+	pol, err := s.redactionPolicy(ctx, c, c.Host)
 	if err != nil {
-		return nil, nil, &Error{Kind: KindInternal, Msg: "load inventory policy", Err: err}
+		return nil, nil, err
 	}
 	canSee, err := s.canSeeValues(ctx, c)
 	if err != nil {
@@ -296,9 +310,9 @@ func (s *Service) refreshHostEnvironment(ctx context.Context, c *Call, _ *Refres
 }
 
 func (s *Service) listCommandHistory(ctx context.Context, c *Call, req *CommandHistoryRequest) (*CommandHistoryResult, error) {
-	pol, err := s.db.InventoryPolicies().Effective(ctx, c.Host.ProjectID, c.Host.ID)
+	pol, err := s.redactionPolicy(ctx, c, c.Host)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "load inventory policy", Err: err}
+		return nil, err
 	}
 	red := historyRedactor(pol)
 	setSearchMeta(c, map[string]string{"user": req.User, "shell": req.Shell, "query": req.Query})

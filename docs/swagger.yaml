@@ -1153,6 +1153,22 @@ definitions:
           type: string
         type: array
     type: object
+  github_com_WangYihang_Platypus_internal_operations.CreateHostReportRequest:
+    properties:
+      commands:
+        description: 'Commands: include commands, as the caller may see them.'
+        type: boolean
+      sections:
+        description: Sections to put in; all when empty.
+        items:
+          type: string
+        type: array
+      values:
+        description: |-
+          Values: include the values of environment variables. Needs
+          inventory:secrets.
+        type: boolean
+    type: object
   github_com_WangYihang_Platypus_internal_operations.DeleteHostTagResult:
     properties:
       removed:
@@ -1690,6 +1706,13 @@ definitions:
       variable_count:
         type: integer
     type: object
+  github_com_WangYihang_Platypus_internal_operations.HostFact:
+    properties:
+      name:
+        type: string
+      value:
+        type: string
+    type: object
   github_com_WangYihang_Platypus_internal_operations.HostListRead:
     properties:
       error:
@@ -1758,6 +1781,117 @@ definitions:
         type: array
       unknown:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostCount'
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.HostReport:
+    properties:
+      alerts:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_AlertView'
+      autostart:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportEntry'
+      commands:
+        description: 'Commands: commands are in it, as far as GeneratedBy may see
+          them.'
+        type: boolean
+      config:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportLeak'
+      containers:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportContainers'
+      environment:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportEnvVar'
+      findings:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportFindings'
+      generated_at_unix:
+        type: integer
+      generated_by:
+        type: string
+      history:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportHistory'
+      host:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportHost'
+      listeners:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportItems'
+      logins:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AuthEventsSummary'
+      masked_values:
+        type: integer
+      packages:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportItems'
+      processes:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportProcess'
+      redaction:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction'
+        description: Redaction of the commands, and how many secrets were masked in
+          all.
+      schema_version:
+        type: integer
+      sections:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportSection'
+        type: array
+      services:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportItems'
+      ssh:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportSSH'
+      values:
+        description: 'Values: values of environment variables are in it.'
+        type: boolean
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.HostReportContents:
+    properties:
+      can_see_values:
+        description: 'CanSeeValues: the caller may put values of environment variables
+          in.'
+        type: boolean
+      online:
+        type: boolean
+      sections:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportSection'
+        type: array
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.HostReportRow:
+    properties:
+      can_delete:
+        description: 'CanDelete: the caller made it or may manage hosts.'
+        type: boolean
+      commands:
+        description: 'Commands and Values: they were asked for.'
+        type: boolean
+      created_at_ms:
+        type: integer
+      created_by:
+        type: string
+      created_by_name:
+        type: string
+      host_id:
+        type: string
+      id:
+        type: string
+      sections:
+        description: Sections are the titles of those with data.
+        items:
+          type: string
+        type: array
+      size_bytes:
+        description: SizeBytes is what it takes in the database.
+        type: integer
+      values:
+        type: boolean
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.HostReportsPage:
+    properties:
+      next_cursor:
+        type: string
+      reports:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostReportRow'
+        type: array
+      retention_days:
+        description: RetentionDays is how long reports are kept; 0 is forever.
+        type: integer
+      total:
+        type: integer
     type: object
   github_com_WangYihang_Platypus_internal_operations.HostSSHAudit:
     properties:
@@ -2246,6 +2380,492 @@ definitions:
           type: string
         type: array
     type: object
+  github_com_WangYihang_Platypus_internal_operations.ReportCommand:
+    properties:
+      at_unix:
+        type: integer
+      command:
+        type: string
+      shell:
+        type: string
+      username:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ReportContainer:
+    properties:
+      command:
+        type: string
+      flags:
+        items:
+          type: string
+        type: array
+      image:
+        type: string
+      name:
+        type: string
+      pod:
+        type: string
+      ports:
+        description: Ports, a published one such as 0.0.0.0:80->8080/tcp.
+        items:
+          type: string
+        type: array
+      privileged:
+        type: boolean
+      runtime:
+        type: string
+      state:
+        type: string
+      user:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ReportContainers:
+    properties:
+      images:
+        type: integer
+      items:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportContainer'
+        type: array
+      order:
+        description: Order is how the rows are ordered, and so which ones a cut list
+          has.
+        type: string
+      total:
+        description: Total is how many there are; more than Items when the list is
+          cut.
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ReportEntry:
+    properties:
+      commands:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AutostartCommand'
+        type: array
+      enabled:
+        type: boolean
+      flags:
+        items:
+          type: string
+        type: array
+      kind:
+        type: string
+      line:
+        type: integer
+      name:
+        type: string
+      path:
+        type: string
+      schedule:
+        type: string
+      trigger:
+        type: string
+      user:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ReportEnvVar:
+    properties:
+      files:
+        type: integer
+      name:
+        type: string
+      processes:
+        type: integer
+      value:
+        description: Value has its secrets masked; absent in a report without values.
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ReportFinding:
+    properties:
+      category:
+        type: string
+      check_id:
+        type: string
+      description:
+        type: string
+      evidence:
+        type: string
+      remediation:
+        type: string
+      severity:
+        enum:
+        - critical
+        - high
+        - medium
+        - low
+        - info
+        type: string
+      title:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ReportFindings:
+    properties:
+      counts:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.SeverityCounts'
+      items:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportFinding'
+        type: array
+      order:
+        description: Order is how the rows are ordered, and so which ones a cut list
+          has.
+        type: string
+      total:
+        description: Total is how many there are; more than Items when the list is
+          cut.
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ReportHistory:
+    properties:
+      recent:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportCommand'
+      users:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_storage_CommandHistoryUse'
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ReportHost:
+    properties:
+      agent_id:
+        type: string
+      archived_at_unix:
+        type: integer
+      archived_by:
+        type: string
+      boot_time_unix:
+        type: integer
+      facts:
+        description: Facts are its addresses, system, hardware and agent.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostFact'
+        type: array
+      first_seen_at_unix:
+        type: integer
+      hostname:
+        type: string
+      id:
+        type: string
+      last_seen_at_unix:
+        type: integer
+      machine_id:
+        type: string
+      note:
+        type: string
+      online:
+        type: boolean
+      project:
+        type: string
+      project_id:
+        type: string
+      tags:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostTagView'
+        type: array
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ReportItems:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostFact'
+        type: array
+      order:
+        description: Order is how the rows are ordered, and so which ones a cut list
+          has.
+        type: string
+      source:
+        description: Source is where it is from, such as the package manager.
+        type: string
+      total:
+        description: Total is how many there are; more than Items when the list is
+          cut.
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ReportLeak:
+    properties:
+      category:
+        type: string
+      location:
+        type: string
+      remediation:
+        type: string
+      risk:
+        enum:
+        - high
+        - medium
+        - low
+        - info
+        type: string
+      title:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_AlertView:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertView'
+        type: array
+      order:
+        description: Order is how the rows are ordered, and so which ones a cut list
+          has.
+        type: string
+      total:
+        description: Total is how many there are; more than Items when the list is
+          cut.
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportCommand:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportCommand'
+        type: array
+      order:
+        description: Order is how the rows are ordered, and so which ones a cut list
+          has.
+        type: string
+      total:
+        description: Total is how many there are; more than Items when the list is
+          cut.
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportEntry:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportEntry'
+        type: array
+      order:
+        description: Order is how the rows are ordered, and so which ones a cut list
+          has.
+        type: string
+      total:
+        description: Total is how many there are; more than Items when the list is
+          cut.
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportEnvVar:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportEnvVar'
+        type: array
+      order:
+        description: Order is how the rows are ordered, and so which ones a cut list
+          has.
+        type: string
+      total:
+        description: Total is how many there are; more than Items when the list is
+          cut.
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportLeak:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportLeak'
+        type: array
+      order:
+        description: Order is how the rows are ordered, and so which ones a cut list
+          has.
+        type: string
+      total:
+        description: Total is how many there are; more than Items when the list is
+          cut.
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportProcess:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportProcess'
+        type: array
+      order:
+        description: Order is how the rows are ordered, and so which ones a cut list
+          has.
+        type: string
+      total:
+        description: Total is how many there are; more than Items when the list is
+          cut.
+        type: integer
+    type: object
+  ? github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportSSHAccount
+  : properties:
+      items:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportSSHAccount'
+        type: array
+      order:
+        description: Order is how the rows are ordered, and so which ones a cut list
+          has.
+        type: string
+      total:
+        description: Total is how many there are; more than Items when the list is
+          cut.
+        type: integer
+    type: object
+  ? github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportSSHSetting
+  : properties:
+      items:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportSSHSetting'
+        type: array
+      order:
+        description: Order is how the rows are ordered, and so which ones a cut list
+          has.
+        type: string
+      total:
+        description: Total is how many there are; more than Items when the list is
+          cut.
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_SSHKeyView:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.SSHKeyView'
+        type: array
+      order:
+        description: Order is how the rows are ordered, and so which ones a cut list
+          has.
+        type: string
+      total:
+        description: Total is how many there are; more than Items when the list is
+          cut.
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_storage_CommandHistoryUse:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.CommandHistoryUse'
+        type: array
+      order:
+        description: Order is how the rows are ordered, and so which ones a cut list
+          has.
+        type: string
+      total:
+        description: Total is how many there are; more than Items when the list is
+          cut.
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ReportProcess:
+    properties:
+      command:
+        type: string
+      count:
+        type: integer
+      name:
+        type: string
+      user:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ReportSSH:
+    properties:
+      accounts:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportSSHAccount'
+      derived:
+        description: |-
+          Derived: sshd did not print its settings; they are worked out from
+          the configuration files.
+        type: boolean
+      installed:
+        type: boolean
+      keys:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_SSHKeyView'
+      settings:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportSSHSetting'
+      version:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ReportSSHAccount:
+    properties:
+      authorized_keys:
+        type: integer
+      login_shell:
+        type: boolean
+      private_keys:
+        type: integer
+      shell:
+        type: string
+      uid:
+        type: integer
+      user:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ReportSSHSetting:
+    properties:
+      keyword:
+        type: string
+      root:
+        description: Root is the value for root where it differs.
+        type: string
+      value:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ReportSection:
+    properties:
+      collected_at_unix:
+        description: CollectedAtUnix is when the data was collected.
+        type: integer
+      incomplete:
+        description: 'Incomplete: the collection did not cover everything on the host.'
+        type: boolean
+      needs:
+        description: Needs is the permission the caller lacks, when not_permitted.
+        type: string
+      notes:
+        description: Notes say what is missing and why.
+        items:
+          type: string
+        type: array
+      old:
+        description: 'Old: that was more than 48 hours ago.'
+        type: boolean
+      secrets:
+        description: |-
+          Secrets: it has commands or values that only inventory:secrets may
+          see.
+        type: boolean
+      section:
+        enum:
+        - findings
+        - alerts
+        - config
+        - ssh
+        - logins
+        - autostart
+        - containers
+        - environment
+        - history
+        - processes
+        - listeners
+        - services
+        - packages
+        type: string
+      state:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportState'
+        enum:
+        - included
+        - not_collected
+        - not_permitted
+        - left_out
+        - failed
+      title:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ReportState:
+    enum:
+    - included
+    - not_collected
+    - not_permitted
+    - left_out
+    - failed
+    type: string
+    x-enum-varnames:
+    - ReportIncluded
+    - ReportNotCollected
+    - ReportNotPermitted
+    - ReportLeftOut
+    - ReportFailed
   github_com_WangYihang_Platypus_internal_operations.SSHAuditRefreshed:
     properties:
       accounts:
@@ -3010,6 +3630,20 @@ definitions:
           type: integer
         type: array
       severity:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_storage.CommandHistoryUse:
+    properties:
+      commands:
+        type: integer
+      last_unix:
+        description: |-
+          LastUnix is the time of the newest command that has one, 0 when
+          none does.
+        type: integer
+      shell:
+        type: string
+      username:
         type: string
     type: object
   github_com_WangYihang_Platypus_internal_storage.Container:
@@ -7569,6 +8203,240 @@ paths:
       summary: Set a host's note
       tags:
       - hosts
+  /api/v1/projects/{pid}/hosts/{hid}/report/contents:
+    get:
+      description: |-
+        The sections of a report, in its order: whether the caller may have it,
+        whether there is data, when it was collected and what is missing.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostReportContents'
+        "403":
+          description: missing hosts:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: What a report on the host would have
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/reports:
+    get:
+      description: The stored reports, the newest first, without their data.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: Page size (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostReportsPage'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing hosts:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: List a host's reports
+      tags:
+      - inventory
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Stores one document with what the server has stored about the host, and answers
+        with its entry in the list. Nothing is read from the agent, so it works for an
+        offline or archived host. Each section needs the permission of its view; one the
+        caller may not see, left out or has no data is still named. Long lists are cut,
+        with their total and order. Commands and values of environment variables are only
+        in it when asked for; secrets in them are masked by pattern, whatever the host's
+        policy. A report never changes. Recorded in the activity log. Rate limited.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: 'Sections (all if empty: findings, alerts, config, ssh, logins,
+          autostart, containers, environment, history, processes, listeners, services,
+          packages) and options'
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.CreateHostReportRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostReportRow'
+        "400":
+          description: unknown section, or the report would be larger than 16 MiB
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing hosts:read, or inventory:secrets for values
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "503":
+          description: busy with other reports for 10 seconds; try again
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Make a report on a host
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/reports/{rid}:
+    delete:
+      description: For who made it, and for hosts:manage. Recorded in the activity
+        log.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: Report ID
+        in: path
+        name: rid
+        required: true
+        type: string
+      responses:
+        "204":
+          description: deleted
+        "403":
+          description: someone else made it, and hosts:manage is missing
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Delete a report on a host
+      tags:
+      - inventory
+    get:
+      description: |-
+        The report as an HTML file that needs nothing else, or its data as JSON. A section
+        needs the permission of its view now, whoever made the report, and
+        inventory:secrets if it has commands or values that only those may see; one that
+        is missing is named as not permitted. Recorded in the activity log.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: Report ID
+        in: path
+        name: rid
+        required: true
+        type: string
+      - description: html (default) | json
+        in: query
+        name: format
+        type: string
+      - description: 'It is saved, not looked at: for the activity log'
+        in: query
+        name: download
+        type: boolean
+      produces:
+      - application/json
+      - text/html
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostReport'
+        "400":
+          description: unknown format
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing hosts:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Read a report on a host
+      tags:
+      - inventory
   /api/v1/projects/{pid}/hosts/{hid}/ssh-audit:
     get:
       description: |-

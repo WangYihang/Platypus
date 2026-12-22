@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 
 import Disclosure from "@/components/Disclosure";
+import RelativeTime from "@/components/RelativeTime";
 import StateView from "@/components/StateView";
 import StatusDot from "@/components/StatusDot";
 import { Alert } from "@/components/ui/alert";
@@ -223,6 +224,16 @@ function Banner({ host, live, canDecide }: { host: Host; live: boolean; canDecid
         );
     }
     if (live) return null;
+    if (host.archived_at) {
+        return (
+            <Alert className="border-border-strong">
+                <strong className="font-medium text-text-primary">
+                    Archived <RelativeTime value={host.archived_at} />.
+                </strong>{" "}
+                This page shows what the host last reported. You can restore it from Hosts, Archived.
+            </Alert>
+        );
+    }
     return <StateView state="offline" lastSeen={hostLastSeen(host)} dataFrom={clockTime(host.last_seen_at)} />;
 }
 

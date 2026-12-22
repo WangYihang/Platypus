@@ -127,7 +127,7 @@ const BY_CODE: Record<string, (e: ApiError) => string> = {
     not_configured: (e) => `This server is not set up for that: ${e.message}.`,
     upstream: (e) => capitalise(e.message),
     unsupported: (e) => capitalise(e.message),
-    unavailable: (e) => `${capitalise(e.message)}. Try again in a moment.`,
+    unavailable: (e) => `${capitalise(e.message.replace(/[,;]? try again$/, ""))}. Try again in a moment.`,
     timeout: () => "No answer in time. It may still have happened: check before you try again.",
 };
 

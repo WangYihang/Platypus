@@ -20,6 +20,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -320,6 +321,14 @@ type Resource struct {
 	// in its project role otherwise, so nobody grants or takes over
 	// more than they have. A global admin holds everything.
 	Grants []string
+	// ProjectGrants are permissions a Server action acts over in single
+	// projects, by project id (the project roles of a user it changes).
+	// The principal must hold them in its role there.
+	ProjectGrants map[string][]string
+	// OverGlobalAdmin marks a Server action that makes or changes a
+	// global admin. As one passes every project check, only a global
+	// admin may do it.
+	OverGlobalAdmin bool
 	// Path is the file path the action reads, checked against a
 	// grant bound to one path.
 	Path string
@@ -418,7 +427,7 @@ func (a *Authorizer) userAllows(ctx context.Context, p *Principal, action Action
 		if err := a.serverAllows(ctx, p, action); err != nil {
 			return err
 		}
-		return a.holdsGrants(ctx, p, "", res.Grants)
+		return a.holdsServerGrants(ctx, p, res)
 	}
 	if res.ProjectID == "" {
 		return deny(ErrForbidden, "%s needs a project", action)
@@ -458,6 +467,23 @@ func (a *Authorizer) roleHolds(ctx context.Context, role string, action Action) 
 		return false, fmt.Errorf("role lookup: %w", err)
 	}
 	return ok, nil
+}
+
+// holdsServerGrants checks what a Server action hands out or acts over:
+// Grants in p's global role, ProjectGrants in its role in each project.
+func (a *Authorizer) holdsServerGrants(ctx context.Context, p *Principal, res Resource) error {
+	if res.OverGlobalAdmin && !p.IsGlobalAdmin() {
+		return deny(ErrForbidden, "cannot make or change a global admin: a role you do not hold")
+	}
+	if err := a.holdsGrants(ctx, p, "", res.Grants); err != nil {
+		return err
+	}
+	for _, pid := range slices.Sorted(maps.Keys(res.ProjectGrants)) {
+		if err := a.holdsGrants(ctx, p, pid, res.ProjectGrants[pid]); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // holdsGrants checks that p holds every permission in grants: in its
