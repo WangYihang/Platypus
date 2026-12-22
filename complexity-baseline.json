@@ -497,28 +497,7 @@
       "metric": "cyclomatic",
       "file": "desktop/frontend/src/pages/HostView.tsx",
       "func": "HostView",
-      "score": 23
-    },
-    {
-      "lang": "ts",
-      "metric": "cyclomatic",
-      "file": "desktop/frontend/src/pages/RecordingsPage.tsx",
-      "func": "RecordingsPage",
-      "score": 20
-    },
-    {
-      "lang": "ts",
-      "metric": "cyclomatic",
-      "file": "desktop/frontend/src/pages/SecurityPage.tsx",
-      "func": "SecurityPage",
-      "score": 16
-    },
-    {
-      "lang": "ts",
-      "metric": "cyclomatic",
-      "file": "desktop/frontend/src/pages/activities/ActivityDetailSheet.tsx",
-      "func": "ActivityDetailSheet",
-      "score": 18
+      "score": 22
     },
     {
       "lang": "ts",
@@ -575,13 +554,6 @@
       "file": "desktop/frontend/src/pages/host/files/sortEntries.ts",
       "func": "comparePrimary",
       "score": 21
-    },
-    {
-      "lang": "ts",
-      "metric": "cyclomatic",
-      "file": "desktop/frontend/src/pages/host/plugins/shared/RPCTable.tsx",
-      "func": "RPCTable",
-      "score": 58
     }
   ]
 }

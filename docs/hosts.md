@@ -96,7 +96,25 @@ to `max` evenly spaced points (500 by default, at most 2000).
 Each page of the host list has its own ETag, so polling an unchanged
 page answers 304. The web UI's host table loads 100 hosts at a time
 (**Load more**) and leaves searching, filtering and sorting to the
-server; host pickers and other lists that need every host walk the pages.
+server. Host pickers show the first page and ask the server as one
+types. Only **Upgrade all** for plugins walks every page, as it needs
+every host that is behind.
+
+`GET hosts/{hid}` answers one host with the fields of its row in the
+list, `tags`, `online` and the open findings by severity included.
+
+The lists of the project's activity search, filter and sort on the
+server as well:
+
+| List | Filters | `sort` (`desc=true` reverses it) |
+|---|---|---|
+| `sessions` | `q` (session, host, user), `live`, `host_id`, `user`, `since` | `connected_at` |
+| `recordings` | `q` (title, shell, host, operator), `host_id`, `user_id`, `status` | `started_at`, `duration`, `size` |
+| `transfers`, `hosts/{hid}/transfers` | `q` (either path), `direction`, `status`, `host_id` | newest first only |
+
+Their rows carry `host_name`. An unknown `sort` answers 400. A list in
+the web UI that has more rows than it loaded says so in its count
+(`50+ sessions`).
 
 ## Searching, filtering and sorting
 

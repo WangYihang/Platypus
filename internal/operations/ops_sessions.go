@@ -156,7 +156,7 @@ func liveOpts(req *ListSessionsRequest, opts *storage.SessionListOpts) error {
 		opts.Since = &t
 	}
 	opts.Query = strings.TrimSpace(req.Query)
-	opts.HostID, opts.User, opts.SortOpts = req.HostID, strings.TrimSpace(req.User), req.SortBy.opts()
+	opts.HostID, opts.User, opts.SortOpts = req.HostID, strings.TrimSpace(req.User), req.opts()
 	return nil
 }
 

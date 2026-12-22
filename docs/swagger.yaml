@@ -4942,6 +4942,7 @@ paths:
         enum:
         - hostname
         - os
+        - first_seen
         - last_seen
         - cpu
         - memory
@@ -6572,10 +6573,14 @@ paths:
         in: query
         name: source
         type: string
-      - description: Max rows (default 200)
+      - description: Rows per page (default 200)
         in: query
         name: limit
         type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
       produces:
       - application/json
       responses:

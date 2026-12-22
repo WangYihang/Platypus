@@ -2322,6 +2322,7 @@ const docTemplate = `{
                         "enum": [
                             "hostname",
                             "os",
+                            "first_seen",
                             "last_seen",
                             "cpu",
                             "memory"
@@ -4677,8 +4678,14 @@ const docTemplate = `{
                     },
                     {
                         "type": "integer",
-                        "description": "Max rows (default 200)",
+                        "description": "Rows per page (default 200)",
                         "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
                         "in": "query"
                     }
                 ],

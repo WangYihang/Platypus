@@ -17,6 +17,18 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   every page. Install commands still waiting for an agent are listed
   under *Enrollment* only.
 
+- (ui) Every other list uses the same table (#530): rows sort by their
+  column headers, search, filters and order are in the URL, a list that
+  is not loaded whole says so in its count, and phones get stacked rows.
+  What changes: *Sessions* shows every session, newest first, not only
+  the live ones (choose **Status: Live**); *Events* shows all time, not
+  the last 7 days, with the details beneath the row instead of in a side
+  sheet; *Recordings* is a table with its preview under **Details**;
+  security findings load more instead of paging; the plugin views of a
+  host read the whole answer (up to 5000 rows, and say so beyond that)
+  and search it in the browser; *Logs* are newest first; a role opens by
+  its name.
+
 - (hosts) `GET /api/v1/projects/:pid/hosts` takes `q`, `status`, `os`,
   `machine_type`, `agent` (`outdated`), `sort` (`hostname`, `os`,
   `last_seen`, `cpu`, `memory`) and `desc` (#530). An unknown `status`,
@@ -393,6 +405,26 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   the profile connected.
 
 ### Changes
+
+- (ui) *Inventory* searches SSH keys (by fingerprint, or by a part of the
+  comment; `inventory:read`) and logins (`inventory:history`) on every
+  host of the project, beside environment and command history (#530).
+  Values are masked as on the host's own view, and logins can be exported.
+
+- (api) Lists filter and sort in the database (#530).
+  `GET /api/v1/projects/:pid/sessions` takes `host_id`, `user`,
+  `sort=connected_at` and `desc`; `.../recordings` takes
+  `sort=started_at|duration|size` and `desc`, and its `q` also matches
+  host names, aliases and operators; `.../transfers` takes `direction`
+  and `q` (either path); `.../inventory/env/search` takes `cursor` and
+  answers `next_cursor`; `.../hosts` takes `sort=first_seen`. An unknown
+  `sort` is a 400. Rows of sessions, transfers and
+  `.../security-findings` carry `host_name`. `GET .../hosts/:hid` returns
+  `tags`, the true `online` and the scan summary, as the list does; the
+  MCP `get_host` tool returns the tags too.
+  **Recording cursors are opaque now** and those taken before the upgrade
+  are refused with 400; recordings that started at the same moment are no
+  longer skipped between pages.
 
 - (ui) The project Overview starts with what needs attention. (#530)
   One row each, with a count over the whole project and one action:
