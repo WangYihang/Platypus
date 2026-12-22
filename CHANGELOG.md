@@ -17,6 +17,30 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   still be recovered with an install command alone. See
   [one agent per data directory](docs/agent-link.md#one-agent-per-data-directory).
 
+- (api) Every error of the REST API is now JSON of one shape,
+  `{"error": "text for people", "code": "stable_code"}` (#547); some
+  codes add fields. Read `code`: the text may change. The [guide](docs/api.md)
+  lists the codes and says what stays stable. What changes for a script:
+  - The file, transfer, command and bulk routes answered errors as plain
+    text, and a few 404s had no body.
+  - A feature that this server is not set up for is always 503 with the
+    code `not_configured`; some routes said 501. Do not retry it, though
+    many HTTP libraries retry every 503.
+  - An error that the plugin manager of an agent reports is 502, not
+    500. 424 is gone: a marketplace entry without a publisher key is 502,
+    a system bundle without one 503. A manifest that is too large to
+    inspect is 413, not 400.
+  - The text of a 500 no longer says what failed inside the server; its
+    log does.
+  - Changing a user that does not exist is 404 also when the request
+    changes nothing (was 500).
+  - A 429 says in `Retry-After` how many seconds to wait.
+  - A browser tab opened before the upgrade may show the JSON of a failed
+    upload, download or cancel until it is reloaded.
+  - The `events` of one enrollment token and of one install link (#546)
+    have names like all other answers: `client_ip`, not `ClientIP`. Those of
+    a token are activity entries as in the activity list.
+
 - (ui) The host list is one table (#530); the card view and its
   preference are gone. It searches, filters (status, tags, OS, agent
   version, machine type) and sorts on the server, keeps all of that in
@@ -302,6 +326,32 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (server) A start no longer deletes `cert.pem` and `key.pem` that you put in
+  the data directory. Before, they were removed and replaced by the server's
+  own certificate unless they also named `localhost`, `127.0.0.1` and `::1`,
+  which no public CA does. **If you installed your own certificate, check that
+  the server still uses it (`ingress_tls_cert_fingerprint` in the log); if
+  not, put both files back from your copy, or have the certificate issued
+  again.** Renewed files are now used within a minute, without a restart
+  (#558).
+
+- (server) The server renews its own TLS certificate, which lasts 30 days, 10
+  days before its end. Before, it expired, and agents could not reconnect.
+  Browsers ask to accept the new one; agents notice nothing (#558).
+
+- (server) The server also renews its mesh certificate while it runs. Before,
+  a server that ran for more than 30 days without a restart could not make new
+  mesh links; restarting it helped (#558).
+
+- (release) `task release:snapshot` works when the geo databases cannot be
+  downloaded (#558).
+
+- (agent) The output of commands on Windows hosts whose code page is not
+  UTF-8 is readable (#492).
+
+- (recordings) Terminal recordings keep characters that arrive in two parts
+  (#492).
+
 - (hosts) A host is offline as soon as its agent's last link closes, not
   up to a minute later, and everything says so at once: the host's page,
   whose badge read *Online* beside a banner saying *Offline*, the host
@@ -517,6 +567,20 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   the profile connected.
 
 ### Changes
+
+- (website) A registry for plugins that other people submit, with a check of
+  checksum, signature and permissions for each pull request
+  ([guide](docs/plugins/PUBLISHING.md)). It is empty, and submissions are not
+  open yet. (#552)
+- (docs) The table of what each system plugin does is written from the
+  plugins. (#551)
+- (docs) [Hardening a server](docs/hardening.md): what the defaults do and
+  what to do before the server faces an untrusted network (#558).
+
+- (api) The [API description](docs/swagger.yaml) covers the whole API
+  (#546): sign-in, tokens, users, roles, settings, hosts, files, recordings
+  and the rest were missing. Every operation has a stable `operationId` for
+  generated clients, its permission, its answers and its errors.
 
 - (build) `task vulns` looks for known vulnerabilities in the Go, npm and
   Rust dependencies (osv-scanner and govulncheck); a workflow runs it

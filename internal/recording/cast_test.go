@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -122,5 +123,52 @@ func TestWriter_WriteAfterCloseFails(t *testing.T) {
 	// Writes after close return an error.
 	if err := w.WriteOutput([]byte("x")); err == nil {
 		t.Errorf("WriteOutput after Close: want error, got nil")
+	}
+}
+
+// The agent reads a terminal in blocks, so a character can be split over
+// two events. It must not become U+FFFD (#492).
+func TestWriter_SplitCharacters(t *testing.T) {
+	text := "中文 zażółć 🦆\r\n"
+	path := filepath.Join(t.TempDir(), "split.cast")
+	w, err := NewWriter(path, Header{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range len(text) {
+		if err := w.WriteOutput([]byte(text)[i : i+1]); err != nil {
+			t.Fatal(err)
+		}
+		if err := w.WriteInput([]byte(text)[i : i+1]); err != nil { // interleaved, kept apart
+			t.Fatal(err)
+		}
+	}
+	// Bytes that are no UTF-8 are not held back, an unfinished end is
+	// written on Close.
+	for _, p := range []string{"\xd6\xd0", "x\xe4\xb8"} {
+		if err := w.WriteOutput([]byte(p)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, line := range strings.Split(strings.TrimSpace(string(raw)), "\n")[1:] {
+		var ev [3]any
+		if err := json.Unmarshal([]byte(line), &ev); err != nil {
+			t.Fatal(err)
+		}
+		got[ev[1].(string)] += ev[2].(string)
+	}
+	if got["i"] != text || !strings.HasPrefix(got["o"], text) {
+		t.Errorf("input %q, output %q", got["i"], got["o"])
+	}
+	if rest := strings.TrimPrefix(got["o"], text); rest != "\ufffd\ufffdx\ufffd\ufffd" {
+		t.Errorf("invalid bytes = %q", rest)
 	}
 }

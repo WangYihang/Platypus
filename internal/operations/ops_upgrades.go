@@ -14,6 +14,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/activity"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/link"
@@ -220,9 +221,9 @@ func (s *Service) upgradeAgent(ctx context.Context, c *Call, req *UpgradeAgentRe
 	out, err := s.upg.run(context.WithoutCancel(ctx), c.Resource.ProjectID, agentID, req.UpgradeTarget, c.Caller, s.upg.recorder(c.Caller, nil), nil)
 	switch {
 	case errors.Is(err, errUpgradeOffline):
-		return nil, Errorf(KindOffline, "agent not connected")
+		return nil, Errorf(apierror.CodeOffline, "agent not connected")
 	case err != nil:
-		return nil, &Error{Kind: KindUpstream, Msg: "open upgrade stream: " + err.Error(), Err: err}
+		return nil, &Error{Kind: apierror.CodeUpstream, Msg: "open upgrade stream: " + err.Error(), Err: err}
 	}
 	return &out, nil
 }
@@ -231,7 +232,7 @@ func (s *Service) upgradeSummary(ctx context.Context, _ *Call, req *ProjectReque
 	out, err := s.upg.summary(ctx, req.Project, s.upg.cache.get(ctx, s.upg.LatestVersion))
 	if err != nil {
 		log.Warn("agent upgrades: summary for %s: %v", req.Project, err)
-		return nil, &Error{Kind: KindInternal, Msg: "build upgrade summary", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "build upgrade summary", Err: err}
 	}
 	return &out, nil
 }
@@ -240,11 +241,11 @@ func (s *Service) getUpgradeBatch(ctx context.Context, _ *Call, req *GetUpgradeB
 	t, err := s.db.BulkTasks().Get(ctx, req.BatchID)
 	switch {
 	case t == nil && !errors.Is(err, storage.ErrNotFound):
-		return nil, &Error{Kind: KindInternal, Msg: "read upgrade batch", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read upgrade batch", Err: err}
 	case t == nil:
 		return s.bulk.oldUpgradeBatch(ctx, req.Project, req.BatchID)
 	case t.Kind != bulkKindAgentUpgrade || t.ProjectID != req.Project:
-		return nil, Errorf(KindNotFound, "batch not found")
+		return nil, Errorf(apierror.CodeNotFound, "batch not found")
 	}
 	return s.upgradeBatch(ctx, t)
 }
@@ -256,7 +257,7 @@ func (s *Service) startUpgradeBatch(ctx context.Context, c *Call, req *StartUpgr
 	}
 	busy, err := s.bulk.oldUpgradesRunning(ctx)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "read upgrade batches", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read upgrade batches", Err: err}
 	}
 	const busyWhy = "already being upgraded by batch"
 	for _, h := range hosts {
@@ -271,7 +272,7 @@ func (s *Service) startUpgradeBatch(ctx context.Context, c *Call, req *StartUpgr
 	target.Channel = target.channel()
 	request, err := json.Marshal(target)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "store bulk task", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "store bulk task", Err: err}
 	}
 	limit := s.upg.MaxConcurrency
 	if req.MaxConcurrency > 0 && req.MaxConcurrency < limit {
@@ -314,13 +315,13 @@ func (t UpgradeTarget) title() string {
 func (s *Service) upgradeBatchHosts(ctx context.Context, c *Call, req *StartUpgradeBatchRequest) ([]*storage.BulkTaskHost, error) {
 	if !req.AllAffected {
 		if len(req.AgentIDs) == 0 {
-			return nil, Errorf(KindInvalidArgument, "agent_ids must be non-empty, or set all_affected")
+			return nil, Errorf(apierror.CodeInvalidArgument, "agent_ids must be non-empty, or set all_affected")
 		}
 		return taskHosts(c.Hosts), nil
 	}
 	sum, err := s.upg.summary(ctx, req.Project, s.upg.LatestVersion(ctx))
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "build upgrade summary", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "build upgrade summary", Err: err}
 	}
 	if len(sum.Hosts) > MaxBulkAgents {
 		return nil, tooManyAgents(len(sum.Hosts))
@@ -337,7 +338,7 @@ func (s *Service) upgradeBatchHosts(ctx context.Context, c *Call, req *StartUpgr
 func (s *Service) upgradeBatch(ctx context.Context, t *storage.BulkTask) (*UpgradeBatch, error) {
 	hosts, err := s.db.BulkTasks().Hosts(ctx, t.ID, storage.BulkHostFilter{})
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "read upgrade batch", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read upgrade batch", Err: err}
 	}
 	// A request sealed with another key leaves the target empty.
 	var target UpgradeTarget

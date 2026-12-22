@@ -124,10 +124,16 @@ type topologyLink struct {
 // reporting RTT / bytes / msgs from the real link_stats events; the
 // shape stays compatible.
 //
-// @Summary     Project topology snapshot (live + persistent)
+// @Summary     Get a project's topology
+// @Description The hosts of the project and how they are connected, live and as last
+// @Description stored. Needs hosts:read.
+// @ID          topology
 // @Tags        topology
 // @Produce     json
 // @Param       pid path string true "Project ID"
+// @Success     200 {object} topologySnapshot
+// @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/topology [get]
 func (h *TopologyHandler) Get(c *gin.Context) {
@@ -160,7 +166,7 @@ func (h *TopologyHandler) Get(c *gin.Context) {
 	}
 	res, err := h.ops.Topology.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: pid})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 
@@ -260,6 +266,23 @@ type machineHistoryPoint struct {
 // defaults to [now-1h, now]. max caps the points (default 500, at most
 // 2000, #518): a window holding more samples is thinned server-side to
 // that many evenly-spaced ones, first and last included.
+//
+// @Summary     Get the traffic of a mesh link over time
+// @Description Needs hosts:read.
+// @ID          link_history
+// @Tags        topology
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       a path string true "Node ID of one end"
+// @Param       b path string true "Node ID of the other end"
+// @Param       since query string false "From this time (RFC3339; default an hour ago)"
+// @Param       until query string false "Until this time (RFC3339; default now)"
+// @Param       max query int false "At most this many points, evenly spaced (default 500, max 2000)"
+// @Success     200 {object} object{points=[]linkHistoryPoint}
+// @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON "no such project"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/topology/links/{a}/{b}/stats [get]
 func (h *TopologyHandler) GetLinkHistory(c *gin.Context) {
 	if h.ops == nil {
 		c.JSON(http.StatusOK, gin.H{"points": []linkHistoryPoint{}})
@@ -269,7 +292,7 @@ func (h *TopologyHandler) GetLinkHistory(c *gin.Context) {
 		Project: c.Param("pid"), A: c.Param("a"), B: c.Param("b"), Opts: parseHistoryOpts(c),
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]linkHistoryPoint, 0, len(res.Points))
@@ -286,6 +309,22 @@ func (h *TopologyHandler) GetLinkHistory(c *gin.Context) {
 // GET /api/v1/projects/:pid/topology/machines/:hid/stats?since=&until=&max=
 // The host must be in :pid (404 otherwise). since, until and max as
 // for GetLinkHistory.
+//
+// @Summary     Get the load of a host over time
+// @Description Needs hosts:read.
+// @ID          machine_history
+// @Tags        topology
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       hid path string true "Host ID"
+// @Param       since query string false "From this time (RFC3339; default an hour ago)"
+// @Param       until query string false "Until this time (RFC3339; default now)"
+// @Param       max query int false "At most this many points, evenly spaced (default 500, max 2000)"
+// @Success     200 {object} object{points=[]machineHistoryPoint}
+// @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON "no such project or host"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/topology/machines/{hid}/stats [get]
 func (h *TopologyHandler) GetMachineHistory(c *gin.Context) {
 	if h.ops == nil {
 		c.JSON(http.StatusOK, gin.H{"points": []machineHistoryPoint{}})
@@ -295,7 +334,7 @@ func (h *TopologyHandler) GetMachineHistory(c *gin.Context) {
 		HostTarget: restHostTarget(c), Opts: parseHistoryOpts(c),
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]machineHistoryPoint, 0, len(res.Points))

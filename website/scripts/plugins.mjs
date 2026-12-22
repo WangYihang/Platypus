@@ -12,7 +12,7 @@ export const EMBEDDED = path.join(REPO, "internal/server/sysplugins/embedded/sys
 const SOURCES = path.join(REPO, "examples/plugins/system");
 
 const yaml = (file) => load(readFileSync(file, "utf8")) ?? {};
-const byVersion = (a, b) => a.localeCompare(b, "en", { numeric: true });
+export const byVersion = (a, b) => a.localeCompare(b, "en", { numeric: true });
 
 // readBundle reads one <id>/<version> directory: manifest, wasm, signature.
 export function readBundle(dir) {
@@ -49,6 +49,13 @@ export function sourcePlugins() {
     });
 }
 
+// keyIDs spells the id of a key, the second line of a .pub file, in the two
+// ways manifests do: as minisign(1) prints it and as platypus-cli does.
+export function keyIDs(publicKey) {
+    const id = Buffer.from(publicKey, "base64").subarray(2, 10);
+    return [Buffer.from(id).reverse(), id].map((b) => b.toString("hex").toUpperCase());
+}
+
 // verify checks one bundle the way a server and an agent do: the wasm has the
 // publisher's minisign signature, and the manifest names that key. It throws
 // on the first thing wrong and returns what the index needs. The signature does
@@ -58,14 +65,15 @@ export function verify({ dir, id, version, manifest }, pubFile) {
     const pubText = readFileSync(pubFile, "utf8");
     const line = (text, n) => Buffer.from(text.split("\n")[n], "base64");
     const pub = line(pubText, 1);
+    if (pub.length !== 42 || pub.subarray(0, 2).toString() !== "Ed") fail("the public key is not a minisign key");
     const wasmName = manifest.runtime.entry;
     const wasm = readFileSync(path.join(dir, wasmName));
     const sigText = readFileSync(path.join(dir, manifest.signature.sig_file ?? `${wasmName}.minisig`), "utf8");
+    if (sigText.split("\n").length < 4) fail("the signature is not a minisign signature");
     const sig = line(sigText, 1);
-    const keyID = Buffer.from(pub.subarray(2, 10)).reverse().toString("hex").toUpperCase();
-    const keyIDRaw = pub.subarray(2, 10).toString("hex").toUpperCase();
+    const ids = keyIDs(pubText.split("\n")[1]);
     if (!sig.subarray(2, 10).equals(pub.subarray(2, 10))) fail("signed with another key than the publisher's");
-    if (![keyID, keyIDRaw].includes(String(manifest.signature.key_id).toUpperCase())) fail("the manifest names another key");
+    if (!ids.includes(String(manifest.signature.key_id).toUpperCase())) fail("the manifest names another key");
     const key = createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), pub.subarray(10)]), format: "der", type: "spki" });
     const signed = sig.subarray(0, 2).toString() === "ED" ? createHash("blake2b512").update(wasm).digest() : wasm;
     if (!edVerify(null, signed, key, sig.subarray(10))) fail("the signature does not match the wasm");
@@ -73,7 +81,7 @@ export function verify({ dir, id, version, manifest }, pubFile) {
     if (!edVerify(null, Buffer.concat([sig.subarray(10), comment]), key, line(sigText, 3))) fail("the trusted comment was changed");
     const sha256 = (b) => createHash("sha256").update(b).digest("hex");
     return {
-        keyID, wasmName, sigName: manifest.signature.sig_file ?? `${wasmName}.minisig`,
+        keyID: ids[0], wasmName, sigName: manifest.signature.sig_file ?? `${wasmName}.minisig`,
         wasmSHA256: sha256(wasm), manifestSHA256: sha256(readFileSync(path.join(dir, "plugin.yaml"))),
         pubkeyB64: Buffer.from(pubText).toString("base64"),
     };

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/activity"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/link"
@@ -212,7 +213,7 @@ func TestReplaceHost(t *testing.T) {
 
 	// Operators cannot decide; admins can.
 	req := &ReplaceHostRequest{HostTarget: HostTarget{Project: "A", HostID: pending.ID}, ReplaceHostID: f.hostA.ID, Reason: "reinstalled"}
-	if _, err := f.svc.ReplaceHost.Do(ctx, f.callers["operator"], req); KindOf(err) != KindForbidden {
+	if _, err := f.svc.ReplaceHost.Do(ctx, f.callers["operator"], req); KindOf(err) != apierror.CodeForbidden {
 		t.Fatalf("operator replace: %v", err)
 	}
 	res, err := f.svc.ReplaceHost.Do(ctx, f.callers["admin"], req)
@@ -243,7 +244,7 @@ func TestReplaceHost(t *testing.T) {
 		t.Fatalf("new agent welcome %s", got)
 	}
 	// Nothing to replace any more.
-	if _, err := f.svc.ReplaceHost.Do(ctx, f.callers["admin"], req); KindOf(err) != KindNotFound {
+	if _, err := f.svc.ReplaceHost.Do(ctx, f.callers["admin"], req); KindOf(err) != apierror.CodeNotFound {
 		t.Fatalf("replace again: %v", err)
 	}
 
@@ -276,7 +277,7 @@ func TestReplaceHostRequiresRecordedConflict(t *testing.T) {
 		"no target id": {HostTarget: HostTarget{Project: "A", HostID: pending.ID}},
 	} {
 		_, err := f.svc.ReplaceHost.Do(ctx, admin, req)
-		if k := KindOf(err); k != KindConflict && k != KindInvalidArgument {
+		if k := KindOf(err); k != apierror.CodeConflict && k != apierror.CodeInvalidArgument {
 			t.Errorf("%s: %v, want a conflict or invalid argument", name, err)
 		}
 	}

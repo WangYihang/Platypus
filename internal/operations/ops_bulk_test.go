@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/activity"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -149,11 +150,11 @@ func TestBulkAgentCap(t *testing.T) {
 	}
 	for name, agents := range map[string][]string{"distinct": distinct, "repeated": repeated} {
 		_, err := f.svc.BulkExec.Do(ctx, op, &BulkExecRequest{BulkRequest: BulkRequest{Project: "A", Agents: agents}, Command: "id"})
-		if KindOf(err) != KindInvalidArgument || !strings.Contains(err.Error(), "at most 500") {
+		if KindOf(err) != apierror.CodeInvalidArgument || !strings.Contains(err.Error(), "at most 500") {
 			t.Errorf("bulk exec, %d %s agents: %v, want invalid argument", len(agents), name, err)
 		}
 		_, err = f.svc.BulkSysInfo.Do(ctx, op, &BulkSysInfoRequest{BulkRequest: BulkRequest{Project: "A", Agents: agents}})
-		if KindOf(err) != KindInvalidArgument {
+		if KindOf(err) != apierror.CodeInvalidArgument {
 			t.Errorf("bulk sysinfo, %d %s agents: %v, want invalid argument", len(agents), name, err)
 		}
 	}
@@ -162,7 +163,7 @@ func TestBulkAgentCap(t *testing.T) {
 	}
 
 	admin := f.callers["admin"]
-	if _, err := f.svc.StartUpgradeBatch.Do(ctx, admin, &StartUpgradeBatchRequest{Project: "A", AgentIDs: distinct}); KindOf(err) != KindInvalidArgument {
+	if _, err := f.svc.StartUpgradeBatch.Do(ctx, admin, &StartUpgradeBatchRequest{Project: "A", AgentIDs: distinct}); KindOf(err) != apierror.CodeInvalidArgument {
 		t.Errorf("upgrade batch of %d agents: %v, want invalid argument", len(distinct), err)
 	}
 	// Duplicates count once: 501 copies of one agent is a batch of one.

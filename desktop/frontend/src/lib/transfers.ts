@@ -194,13 +194,10 @@ export interface CancelTransferOptions {
 }
 
 export async function cancelTransfer(opts: CancelTransferOptions): Promise<void> {
-    const resp = await authFetch(
+    await authFetch(
         `/api/v1/projects/${encodeURIComponent(opts.projectId)}/transfers/${encodeURIComponent(opts.transferId)}/cancel`,
         { method: "POST" },
     );
-    if (resp.status === 202) return;
-    const body = await resp.text().catch(() => "");
-    throw new Error(body || `cancel: HTTP ${resp.status}`);
 }
 
 // --- Throughput-pill helpers ----------------------------------------

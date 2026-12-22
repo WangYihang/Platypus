@@ -6,6 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/logfwd"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -81,17 +82,30 @@ func toProjectResponse(p *storage.Project) projectResponse {
 
 // Create handles POST /projects: the server permission
 // projects:create.
+//
+// @Summary     Create a project
+// @Description The caller becomes its admin. Needs projects:create on the server.
+// @ID          create_project
+// @Tags        projects
+// @Accept      json
+// @Produce     json
+// @Param       body body createProjectRequest true "Name and slug"
+// @Success     201 {object} projectResponse
+// @Failure     400 {object} errorJSON "invalid body or slug"
+// @Failure     403 {object} deniedJSON "missing projects:create"
+// @Failure     409 {object} errorJSON "the slug is taken"
+// @Security    BearerAuth
+// @Router      /api/v1/projects [post]
 func (h *ProjectsHandler) Create(c *gin.Context) {
 	var req createProjectRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		writeUnparsed(c, h.ops.CreateProject.Check(c.Request.Context(), restCaller(c), nil),
-			http.StatusBadRequest, gin.H{"error": err.Error()})
+		writeUnparsed(c, h.ops.CreateProject.Check(c.Request.Context(), restCaller(c), nil), "%s", err)
 		return
 	}
 	res, err := h.ops.CreateProject.Do(c.Request.Context(), restCaller(c),
 		&operations.CreateProjectRequest{Name: req.Name, Slug: req.Slug})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusCreated, toProjectResponse(res.Project))
@@ -100,15 +114,25 @@ func (h *ProjectsHandler) Create(c *gin.Context) {
 // List handles GET /projects and returns projects visible to the caller:
 // global admins see everything; everyone else sees only projects they
 // hold a project_members row in.
+//
+// @Summary     List projects
+// @Description The projects the caller may see: every one for a global admin, for others
+// @Description those they are a member of.
+// @ID          list_projects
+// @Tags        projects
+// @Produce     json
+// @Success     200 {object} object{projects=[]projectResponse}
+// @Security    BearerAuth
+// @Router      /api/v1/projects [get]
 func (h *ProjectsHandler) List(c *gin.Context) {
 	caller := restCaller(c)
 	if caller == nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "no claims"})
+		writeCode(c, apierror.CodeUnauthenticated, "no claims")
 		return
 	}
 	res, err := h.ops.ListProjects.Do(c.Request.Context(), caller, &operations.ListProjectsRequest{})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]projectResponse, 0, len(res.Projects))
@@ -119,10 +143,22 @@ func (h *ProjectsHandler) List(c *gin.Context) {
 }
 
 // Get handles GET /projects/:pid: projects:read.
+//
+// @Summary     Get a project
+// @Description Needs projects:read.
+// @ID          get_project
+// @Tags        projects
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Success     200 {object} projectResponse
+// @Failure     403 {object} deniedJSON "missing projects:read"
+// @Failure     404 {object} errorJSON "no such project"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid} [get]
 func (h *ProjectsHandler) Get(c *gin.Context) {
 	res, err := h.ops.GetProject.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: c.Param("pid")})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, toProjectResponse(res.Project))
@@ -130,10 +166,23 @@ func (h *ProjectsHandler) Get(c *gin.Context) {
 
 // Delete handles DELETE /projects/:pid: the server permission
 // projects:delete.
+//
+// @Summary     Delete a project
+// @Description With its hosts, activity and everything else in it. Needs projects:delete
+// @Description on the server.
+// @ID          delete_project
+// @Tags        projects
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Success     204
+// @Failure     403 {object} deniedJSON "missing projects:delete"
+// @Failure     404 {object} errorJSON "no such project"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid} [delete]
 func (h *ProjectsHandler) Delete(c *gin.Context) {
 	_, err := h.ops.DeleteProject.Do(c.Request.Context(), restCaller(c), &operations.DeleteProjectRequest{Project: c.Param("pid")})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.Status(http.StatusNoContent)
@@ -151,17 +200,34 @@ type updateProjectRequest struct {
 // agent log forwarding level, each projects:settings. Enabling
 // summaries sends terminal output to a third party, and the
 // forwarding level decides what host logs leave the hosts.
+//
+// @Summary     Change the settings of a project
+// @Description ai_summaries_enabled sends terminal output to the AI service of the
+// @Description server. log_forward_level says which log lines of the agents the server
+// @Description gets: off, error, warn, info or debug. Needs projects:settings.
+// @ID          update_project
+// @Tags        projects
+// @Accept      json
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       body body updateProjectRequest true "What changes"
+// @Success     200 {object} projectResponse
+// @Failure     400 {object} errorJSON "invalid body or level, or nothing to change"
+// @Failure     403 {object} deniedJSON "missing projects:settings"
+// @Failure     404 {object} errorJSON "no such project"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid} [patch]
 func (h *ProjectsHandler) Update(c *gin.Context) {
 	var req updateProjectRequest
 	check := func() error {
 		return h.ops.SetAISummaries.Check(c.Request.Context(), restCaller(c), &operations.SetAISummariesRequest{Project: c.Param("pid")})
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		writeUnparsed(c, check(), http.StatusBadRequest, gin.H{"error": "invalid body"})
+		writeUnparsed(c, check(), "invalid body")
 		return
 	}
 	if req.AISummariesEnabled == nil && req.LogForwardLevel == nil {
-		writeUnparsed(c, check(), http.StatusBadRequest, gin.H{"error": "no updatable fields in body"})
+		writeUnparsed(c, check(), "no updatable fields in body")
 		return
 	}
 	ctx, caller, pid := c.Request.Context(), restCaller(c), c.Param("pid")
@@ -174,14 +240,14 @@ func (h *ProjectsHandler) Update(c *gin.Context) {
 	if req.LogForwardLevel != nil {
 		res, err = h.ops.SetLogForwardLevel.Do(ctx, caller, &operations.SetLogForwardLevelRequest{Project: pid, Level: *req.LogForwardLevel})
 		if err != nil {
-			writeOpJSONError(c, err)
+			writeError(c, err)
 			return
 		}
 	}
 	if req.AISummariesEnabled != nil {
 		res, err = h.ops.SetAISummaries.Do(ctx, caller, &operations.SetAISummariesRequest{Project: pid, Enabled: *req.AISummariesEnabled})
 		if err != nil {
-			writeOpJSONError(c, err)
+			writeError(c, err)
 			return
 		}
 	}
@@ -191,45 +257,82 @@ func (h *ProjectsHandler) Update(c *gin.Context) {
 // AddMember handles POST /projects/:pid/members: projects:settings,
 // and every permission of the role given. The body names the user by
 // user_id, or by username, which only adds someone who is no member yet.
+//
+// @Summary     Add a member, or change their role
+// @Description Name the user by user_id or by username; by username only somebody who is
+// @Description not a member yet. The caller must hold every permission of the role, and
+// @Description of the role the member has. Needs projects:settings.
+// @ID          add_project_member
+// @Tags        projects
+// @Accept      json
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       body body addMemberRequest true "The user and the role"
+// @Success     204
+// @Failure     400 {object} errorJSON "invalid body or role, or no user has the username"
+// @Failure     403 {object} deniedJSON "missing projects:settings"
+// @Failure     404 {object} errorJSON "no such project or user"
+// @Failure     409 {object} errorJSON "a member already, or the last admin of the project"
+// @Failure     429 {object} errorJSON "too many added by username; Retry-After says how long to wait"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/members [post]
 func (h *ProjectsHandler) AddMember(c *gin.Context) {
 	var req addMemberRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		writeUnparsed(c, h.ops.AddMember.Check(c.Request.Context(), restCaller(c), &operations.AddMemberRequest{Project: c.Param("pid")}),
-			http.StatusBadRequest, gin.H{"error": err.Error()})
+		writeUnparsed(c, h.ops.AddMember.Check(c.Request.Context(), restCaller(c), &operations.AddMemberRequest{Project: c.Param("pid")}), "%s", err)
 		return
 	}
 	_, err := h.ops.AddMember.Do(c.Request.Context(), restCaller(c), &operations.AddMemberRequest{
 		Project: c.Param("pid"), UserID: req.UserID, Username: req.Username, Role: req.Role,
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.Status(http.StatusNoContent)
 }
 
 // RemoveMember handles DELETE /projects/:pid/members/:uid:
-// projects:settings. An unknown member is a bare 404.
+// projects:settings. An unknown member is a 404.
+//
+// @Summary     Remove a member
+// @Description The caller must hold every permission of the role the member has. Needs
+// @Description projects:settings.
+// @ID          remove_project_member
+// @Tags        projects
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       uid path string true "User ID"
+// @Success     204
+// @Failure     403 {object} deniedJSON "missing projects:settings"
+// @Failure     404 {object} errorJSON "no such project or member"
+// @Failure     409 {object} errorJSON "the last admin of the project"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/members/{uid} [delete]
 func (h *ProjectsHandler) RemoveMember(c *gin.Context) {
 	_, err := h.ops.RemoveMember.Do(c.Request.Context(), restCaller(c), &operations.RemoveMemberRequest{
 		Project: c.Param("pid"), UserID: c.Param("uid"),
 	})
-	switch {
-	case err == nil:
-		c.Status(http.StatusNoContent)
-	case writeOpRefusal(c, err):
-	case operations.KindOf(err) == operations.KindNotFound:
-		c.Status(http.StatusNotFound)
-	default:
-		writeOpJSONError(c, err)
-	}
+	writeDone(c, err)
 }
 
 // ListMembers handles GET /projects/:pid/members: projects:read.
+//
+// @Summary     List the members of a project
+// @Description Needs projects:read.
+// @ID          list_project_members
+// @Tags        projects
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Success     200 {object} object{members=[]memberResponse}
+// @Failure     403 {object} deniedJSON "missing projects:read"
+// @Failure     404 {object} errorJSON "no such project"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/members [get]
 func (h *ProjectsHandler) ListMembers(c *gin.Context) {
 	res, err := h.ops.ListMembers.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: c.Param("pid")})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]memberResponse, 0, len(res.Members))
@@ -250,7 +353,7 @@ type roleChoice struct {
 
 func writeRoleChoices(c *gin.Context, res *operations.AssignableRoles, err error) {
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]roleChoice, 0, len(res.Roles))
@@ -261,6 +364,18 @@ func writeRoleChoices(c *gin.Context, res *operations.AssignableRoles, err error
 }
 
 // ListRoles handles GET /projects/:pid/roles: projects:read.
+//
+// @Summary     List the roles a member can have
+// @Description assignable says whether the caller may give the role. Needs projects:read.
+// @ID          list_project_roles
+// @Tags        projects
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Success     200 {object} object{roles=[]roleChoice}
+// @Failure     403 {object} deniedJSON "missing projects:read"
+// @Failure     404 {object} errorJSON "no such project"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/roles [get]
 func (h *ProjectsHandler) ListRoles(c *gin.Context) {
 	res, err := h.ops.ListProjectRoles.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: c.Param("pid")})
 	writeRoleChoices(c, res, err)

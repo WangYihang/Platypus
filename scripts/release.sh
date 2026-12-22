@@ -98,6 +98,7 @@ preflight_snapshot() {
         PLACEHOLDERS+=("$xdb")
       fi
     done
+    export GEO_PLACEHOLDERS=1
     printf '\033[33mnote: ip2region download failed; the snapshot ships placeholder geo files\033[0m\n'
   fi
   if [ ! -f scripts/release-signing.pub ]; then
@@ -106,6 +107,7 @@ preflight_snapshot() {
 }
 
 PLACEHOLDERS=()
+unset GEO_PLACEHOLDERS
 cleanup() { [ ${#PLACEHOLDERS[@]} -eq 0 ] || rm -f "${PLACEHOLDERS[@]}"; }
 trap cleanup EXIT
 

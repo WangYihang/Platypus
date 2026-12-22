@@ -140,7 +140,9 @@ func (d *Dialer) run(ctx context.Context, t *dialTask) {
 }
 
 func (d *Dialer) dialOnce(ctx context.Context, t *dialTask) error {
-	tlsCfg, captured, err := peerDialTLSConfig(d.node.identity, d.node.trustedCAs)
+	id := *d.node.identity
+	id.CertPEM = d.node.CertPEM()
+	tlsCfg, captured, err := peerDialTLSConfig(&id, d.node.trustedCAs)
 	if err != nil {
 		return fmt.Errorf("mesh dial tls config: %w", err)
 	}

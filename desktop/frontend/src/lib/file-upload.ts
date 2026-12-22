@@ -84,10 +84,6 @@ export async function uploadFile(opts: UploadFileOptions): Promise<UploadFileRes
         signal: opts.signal,
     });
 
-    if (!resp.ok) {
-        const text = await resp.text().catch(() => "");
-        throw new Error(text || `upload: HTTP ${resp.status}`);
-    }
     let body: { bytes_written?: number; transfer_id?: string } = {};
     try {
         body = await resp.json();

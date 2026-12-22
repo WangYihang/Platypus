@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -183,7 +184,7 @@ func (s *Service) listBulkTasks(ctx context.Context, c *Call, req *ListBulkTasks
 	f := storage.BulkTaskFilter{ProjectID: c.Resource.ProjectID, PageOpts: page}
 	if req.Active != "" {
 		if f.Active, err = strconv.ParseBool(req.Active); err != nil {
-			return nil, Errorf(KindInvalidArgument, "active must be true or false")
+			return nil, Errorf(apierror.CodeInvalidArgument, "active must be true or false")
 		}
 	}
 	var only []string
@@ -192,7 +193,7 @@ func (s *Service) listBulkTasks(ctx context.Context, c *Call, req *ListBulkTasks
 	}
 	for _, kind := range only {
 		if _, ok := s.bulk.kinds[kind]; !ok {
-			return nil, Errorf(KindInvalidArgument, "unknown kind %q", kind)
+			return nil, Errorf(apierror.CodeInvalidArgument, "unknown kind %q", kind)
 		}
 	}
 	if f.Kinds, err = s.visibleBulkKinds(ctx, c, only); err != nil {
@@ -274,7 +275,7 @@ func (s *Service) username(ctx context.Context, id string, names map[string]stri
 func (s *Service) bulkTaskNow(ctx context.Context, id string) (*BulkTaskView, error) {
 	t, err := s.db.BulkTasks().Get(ctx, id)
 	if t == nil {
-		return nil, &Error{Kind: KindInternal, Msg: "read bulk task", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read bulk task", Err: err}
 	}
 	v := s.bulkTaskView(ctx, t, map[string]string{})
 	return &v, nil
@@ -318,10 +319,10 @@ func checkBulkStates(states, allowed []string) error {
 	for _, term := range states {
 		st, code, narrowed := strings.Cut(term, ":")
 		if narrowed && strings.TrimPrefix(code, "!") == "" {
-			return Errorf(KindInvalidArgument, "state %q names no code", term)
+			return Errorf(apierror.CodeInvalidArgument, "state %q names no code", term)
 		}
 		if !slices.Contains(allowed, st) {
-			return Errorf(KindInvalidArgument, "state %q is not one of %s", st, strings.Join(allowed, ", "))
+			return Errorf(apierror.CodeInvalidArgument, "state %q is not one of %s", st, strings.Join(allowed, ", "))
 		}
 	}
 	return nil
@@ -366,15 +367,15 @@ func outputPreview(ex *v2pb.ExecResponse) string {
 func (s *Service) getBulkTaskHost(ctx context.Context, c *Call, req *BulkTaskHostRequest) (*BulkTaskHostView, error) {
 	seq, err := strconv.ParseInt(req.Seq, 10, 32)
 	if err != nil || seq < 0 {
-		return nil, Errorf(KindInvalidArgument, "seq must be a non-negative integer")
+		return nil, Errorf(apierror.CodeInvalidArgument, "seq must be a non-negative integer")
 	}
 	t := c.Object.(*storage.BulkTask)
 	h, err := s.db.BulkTasks().Host(ctx, t.ID, int(seq))
 	if errors.Is(err, storage.ErrNotFound) {
-		return nil, Errorf(KindNotFound, "the task has no host %d", seq)
+		return nil, Errorf(apierror.CodeNotFound, "the task has no host %d", seq)
 	}
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "read bulk task host", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read bulk task host", Err: err}
 	}
 	v := bulkTaskHostView(t.Kind, h)
 	return &v, nil
@@ -389,7 +390,7 @@ func (s *Service) cancelBulkTask(ctx context.Context, c *Call, _ *BulkTaskReques
 	c.setTarget("bulk_task", t.ID, t.Kind)
 	n, err := s.bulk.closeQueued(ctx, t, storage.BulkCancelled, bulkCodeCancelled, "cancelled before it started", c.Caller.UserID)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "cancel bulk task", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "cancel bulk task", Err: err}
 	}
 	c.setMeta("kind", t.Kind)
 	c.setMeta("cancelled", n)
@@ -415,10 +416,10 @@ func (s *Service) retryBulkTask(ctx context.Context, c *Call, req *RetryBulkTask
 	}
 	plugin := t.Kind == bulkKindPluginInstall || t.Kind == bulkKindPluginUpgrade
 	if req.Confirm && (!plugin || req.Digest == "") {
-		return nil, Errorf(KindInvalidArgument, "confirm_scope_change is for plugin tasks and needs scope_digest")
+		return nil, Errorf(apierror.CodeInvalidArgument, "confirm_scope_change is for plugin tasks and needs scope_digest")
 	}
 	if t.FinishedAt == 0 {
-		return nil, Errorf(KindConflict, "the task is still running")
+		return nil, Errorf(apierror.CodeConflict, "the task is still running")
 	}
 	c.setMeta("kind", t.Kind)
 	c.setMeta("states", states)
@@ -454,7 +455,7 @@ func (s *Service) retryBulkTask(ctx context.Context, c *Call, req *RetryBulkTask
 func (s *Service) bulkAgents(ctx context.Context, t *storage.BulkTask, f storage.BulkHostFilter, a ScopeApproval) ([]string, error) {
 	hosts, err := s.db.BulkTasks().Hosts(ctx, t.ID, f)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "read bulk task", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read bulk task", Err: err}
 	}
 	var agents []string
 	for _, h := range hosts {
@@ -464,13 +465,13 @@ func (s *Service) bulkAgents(ctx context.Context, t *storage.BulkTask, f storage
 		now, err := s.db.Hosts().GetByAgentID(ctx, h.AgentID)
 		switch {
 		case err != nil && !errors.Is(err, storage.ErrNotFound):
-			return nil, &Error{Kind: KindInternal, Msg: "agent lookup", Err: err}
+			return nil, &Error{Kind: apierror.CodeInternal, Msg: "agent lookup", Err: err}
 		case err == nil && now.ProjectID == t.ProjectID:
 			agents = append(agents, h.AgentID)
 		}
 	}
 	if len(agents) == 0 {
-		return nil, Errorf(KindConflict, "no host of this task in the project is one to retry")
+		return nil, Errorf(apierror.CodeConflict, "no host of this task in the project is one to retry")
 	}
 	return agents, nil
 }
@@ -478,10 +479,10 @@ func (s *Service) bulkAgents(ctx context.Context, t *storage.BulkTask, f storage
 func (s *Service) retryBulkExec(ctx context.Context, caller *Caller, t *storage.BulkTask, agents []string) (*BulkTaskView, error) {
 	var cmd execTask
 	if t.Request == "" || json.Unmarshal([]byte(t.Request), &cmd) != nil {
-		return nil, Errorf(KindConflict, "the stored command cannot be read; send it again")
+		return nil, Errorf(apierror.CodeConflict, "the stored command cannot be read; send it again")
 	}
 	if len(cmd.EnvNames) > 0 {
-		return nil, Errorf(KindConflict, "the command had environment values, which are not kept; send it again")
+		return nil, Errorf(apierror.CodeConflict, "the command had environment values, which are not kept; send it again")
 	}
 	res, err := s.BulkExec.Do(ctx, caller, &BulkExecRequest{
 		BulkRequest: BulkRequest{Project: t.ProjectID, Agents: agents, MaxConcurrency: t.MaxConcurrency, Selector: t.Selector},
@@ -497,7 +498,7 @@ func (s *Service) retryBulkExec(ctx context.Context, caller *Caller, t *storage.
 func (s *Service) retryUpgradeBatch(ctx context.Context, caller *Caller, t *storage.BulkTask, agents []string) (*BulkTaskView, error) {
 	var target UpgradeTarget
 	if t.Request == "" || json.Unmarshal([]byte(t.Request), &target) != nil {
-		return nil, Errorf(KindConflict, "the stored request cannot be read; send it again")
+		return nil, Errorf(apierror.CodeConflict, "the stored request cannot be read; send it again")
 	}
 	b, err := s.StartUpgradeBatch.Do(ctx, caller, &StartUpgradeBatchRequest{
 		Project: t.ProjectID, AgentIDs: agents, TargetVersion: target.TargetVersion, Channel: target.Channel,

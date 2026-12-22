@@ -104,11 +104,8 @@ export async function deleteEnrollmentPreset(
     pid: string,
     presetID: string,
 ): Promise<void> {
-    const r = await authFetch(
+    await authFetch(
         `/api/v1/projects/${pid}/enrollment-presets/${presetID}`,
         { method: "DELETE" },
     );
-    if (!r.ok && r.status !== 404) {
-        throw new Error(`${r.status}: ${await r.text()}`);
-    }
 }

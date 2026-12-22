@@ -21,6 +21,7 @@ import {
     readHostLists,
     refreshHostSSHAudit,
 } from "@/lib/api";
+import { ApiError } from "@/lib/apiError";
 import ReportDialog from "./ReportDialog";
 
 const host = { id: "h1", project_id: "p1", hostname: "web-1" } as Host;
@@ -103,9 +104,9 @@ describe("ReportDialog", () => {
 
     it("makes no report without a section, and stays open when it fails", async () => {
         await open();
-        vi.mocked(createHostReport).mockRejectedValue(new Error("503: busy"));
+        vi.mocked(createHostReport).mockRejectedValue(new ApiError(503, '{"error":"the server is busy with other reports, try again in a moment","code":"unavailable"}'));
         click("Create report");
-        await screen.findByText(/Server error \(503\)/);
+        await screen.findByText("The server is busy with other reports. Try again in a moment.");
         expect(onClose).not.toHaveBeenCalled();
         for (const title of ["Alerts", "SSH", "Packages"]) fireEvent.click(row(title).getByRole("checkbox"));
         expect(screen.getByRole("button", { name: "Create report" })).toHaveProperty("disabled", true);

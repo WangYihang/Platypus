@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/containers"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -105,13 +106,13 @@ func TestContainersViews(t *testing.T) {
 
 	for name, req := range map[string]ContainerListRequest{"runtime": {Runtime: "lxc"}, "cursor": {ListPage: ListPage{Cursor: "nope"}}} {
 		req.HostTarget = target
-		if _, err := f.svc.ListHostContainers.Do(ctx, &rest, &req); KindOf(err) != KindInvalidArgument {
+		if _, err := f.svc.ListHostContainers.Do(ctx, &rest, &req); KindOf(err) != apierror.CodeInvalidArgument {
 			t.Errorf("bad %s: %v", name, err)
 		}
 	}
 	for name, req := range map[string]ContainerImageListRequest{"runtime": {Runtime: "lxc"}, "use": {Use: "some"}, "cursor": {ListPage: ListPage{Cursor: "nope"}}} {
 		req.HostTarget = target
-		if _, err := f.svc.ListHostContainerImages.Do(ctx, &rest, &req); KindOf(err) != KindInvalidArgument {
+		if _, err := f.svc.ListHostContainerImages.Do(ctx, &rest, &req); KindOf(err) != apierror.CodeInvalidArgument {
 			t.Errorf("images, bad %s: %v", name, err)
 		}
 	}

@@ -41,7 +41,7 @@ func TestPluginSecurityRoutes_DenialsMatchMiddleware(t *testing.T) {
 	pid := e.fixture.ProjectID
 	host := "/api/v1/projects/" + pid + "/hosts/" + e.hostID
 	agent := e.fixture.URL("")
-	notConnected := `{"error":"agent not connected"}`
+	notConnected := `{"error":"agent ` + e.fixture.AgentID + ` not connected"}`
 	var cases []routeCase
 
 	// Host reads: viewer.
@@ -95,7 +95,7 @@ func TestPluginSecurityRoutes_DenialsMatchMiddleware(t *testing.T) {
 		)
 	}
 	cases = append(cases,
-		routeCase{role: "admin", method: "GET", path: agent + "/plugins", status: 404, want: notConnected},
+		routeCase{role: "admin", method: "GET", path: agent + "/plugins", status: 404, want: "agent not connected"},
 		routeCase{role: "admin", method: "POST", path: agent + "/plugins", body: `{}`, status: 400},
 		routeCase{role: "admin", method: "POST", path: agent + "/plugins/install_marketplace", body: install, status: 503,
 			want: `{"error":"marketplace catalog not configured on this server"}`},

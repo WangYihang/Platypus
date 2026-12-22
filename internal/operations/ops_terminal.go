@@ -10,6 +10,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/activity"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/link"
@@ -137,11 +138,11 @@ func (s *Service) openTerminal(_ context.Context, c *Call, req *TerminalRequest)
 		return nil, err
 	}
 	if s.links == nil {
-		return nil, Errorf(KindUnsupported, "agent links not configured")
+		return nil, Errorf(apierror.CodeNotConfigured, "agent links not configured")
 	}
 	sess, ok := s.links.Get(agentID)
 	if !ok {
-		return nil, Errorf(KindOffline, "agent %s not connected", agentID)
+		return nil, Errorf(apierror.CodeOffline, "agent %s not connected", agentID)
 	}
 	// The shell.open audit row records the shell the caller asked for,
 	// or the head of the per-OS default chain. The handler records the
@@ -158,7 +159,7 @@ func resolveShells(named, os string) ([]string, error) {
 		return defaultShellChain(os), nil
 	}
 	if err := validateShell(named); err != nil {
-		return nil, Errorf(KindInvalidArgument, "shell: %v", err)
+		return nil, Errorf(apierror.CodeInvalidArgument, "shell: %v", err)
 	}
 	return []string{named}, nil
 }

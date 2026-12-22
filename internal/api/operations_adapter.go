@@ -117,52 +117,8 @@ func marketplaceCache(db *storage.DB) operations.MarketplaceIndex {
 	return corepkg.New(db.DB, "")
 }
 
-// writeOpRefusal writes an operation refused before it ran the way
-// the route middleware it replaced did (RequireAuth and the removed
-// RequireProjectRole, RequireAgentInProject and RequireGlobalRole): a
-// JSON {"error": ...} body with the mapped status. It reports whether
-// err was such a refusal.
-func writeOpRefusal(c *gin.Context, err error) bool {
-	if !operations.Refused(err) {
-		return false
-	}
-	c.AbortWithStatusJSON(operations.HTTPStatus(err), gin.H{"error": err.Error()})
-	return true
-}
-
-// writeOpTextError writes an operation error as text/plain, the body
-// the agent RPC and file routes use, after writeOpRefusal.
-func writeOpTextError(c *gin.Context, err error) {
-	if writeOpRefusal(c, err) {
-		return
-	}
-	c.String(operations.HTTPStatus(err), "%s", err.Error())
-}
-
 // restAgentTarget names the host of a /projects/:pid/agents/:agent_id
 // route.
 func restAgentTarget(c *gin.Context) operations.HostTarget {
 	return operations.HostTarget{Project: c.Param("pid"), AgentID: c.Param("agent_id")}
-}
-
-// writeOpJSONError writes an operation error as {"error": msg}, the
-// body most v1 handlers use.
-func writeOpJSONError(c *gin.Context, err error) {
-	c.JSON(operations.HTTPStatus(err), gin.H{"error": err.Error()})
-}
-
-// writeUnparsed answers a request whose body could not be parsed:
-// check is the operation's Check for the request's path parameters.
-// A caller the operation would refuse gets that refusal, as from the
-// route middleware the operation replaced; anyone else gets status
-// and body.
-func writeUnparsed(c *gin.Context, check error, status int, body gin.H) {
-	if writeOpRefusal(c, check) {
-		return
-	}
-	if check != nil {
-		writeOpJSONError(c, check)
-		return
-	}
-	c.JSON(status, body)
 }

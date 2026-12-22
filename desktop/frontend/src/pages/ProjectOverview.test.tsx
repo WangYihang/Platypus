@@ -1,3 +1,4 @@
+import { ApiError } from "@/lib/apiError";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -65,7 +66,7 @@ beforeEach(() => {
     api.authJSON.mockImplementation(async (url: string) => {
         if (url === "/api/v1/info") return { public_addr: "s:9443" };
         const path = url.replace("/api/v1/projects/p1/", "").replace(/\?.*/, "");
-        if (path === api.failing) throw new Error("500: boom");
+        if (path === api.failing) throw new ApiError(500, "boom");
         const answer = ANSWERS[path];
         if (!answer) throw new Error(`unexpected request ${url}`);
         return answer();

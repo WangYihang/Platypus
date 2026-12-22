@@ -85,7 +85,7 @@ func hostLatencyTick(seen []storage.HostSeen, now time.Time) int64 {
 func (h *HostsHandler) hostListUnchanged(c *gin.Context, project string) (done bool) {
 	rev, err := h.ops.HostsRevision.Do(c.Request.Context(), restCaller(c), &operations.HostsRevisionRequest{Project: project})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return true
 	}
 	now := time.Now()
