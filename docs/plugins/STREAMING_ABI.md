@@ -96,6 +96,11 @@ Three new host functions, namespaced under `platypus`:
 | `host_stream_write`   | (per-stream)      | Send N bytes to the outbound side. May partial-write under backpressure. |
 | `host_stream_close`   | (per-stream)      | Signal EOF on the outbound side. Subsequent writes return Cancelled.    |
 
+In a typed stream (`FILE_READ`, `FILE_WRITE`, `PROCESS_OPEN`, ...) the
+block a host function returns is valid until the plugin's next host
+call: the agent frees it then, so that a stream is not bounded by
+`max_memory_mb`. Copy what you keep; the Rust PDK's `#[host_fn]` does.
+
 "per-stream capability" means the operator's grant for the stream
 type maps to the host function set:
 

@@ -107,5 +107,5 @@ func (r *Registry) DispatchStream(ctx context.Context, t v2pb.StreamType, stream
 		return true, fmt.Errorf("plugin: stream %s: claim by %s has unsupported host_handler %q",
 			t.String(), claim.PluginID, claim.HostHandler)
 	}
-	return true, r.DispatchLegacyWasmStream(ctx, stream, claim.PluginID, method, metadata)
+	return true, r.DispatchLegacyWasmStream(ctx, t, stream, claim.PluginID, method, metadata)
 }

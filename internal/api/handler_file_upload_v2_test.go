@@ -263,13 +263,14 @@ func TestFileV2_UploadEndpointCancel(t *testing.T) {
 	go func() {
 		defer pw.Close()
 		// Write one chunk, then block forever (until pw closes).
-		_, _ = pw.Write(bytes.Repeat([]byte("x"), 4096))
+		_, _ = pw.Write(bytes.Repeat([]byte("x"), fileUploadChunkSize))
 		<-time.After(10 * time.Second)
 	}()
 	respCh := make(chan *http.Response, 1)
 	go func() {
 		req, _ := http.NewRequest(http.MethodPut,
 			srv.URL+a.fixture.URL("/fs/upload?path=/dst&total_bytes=999999"), pr)
+		req.ContentLength = 999999
 		req.Header.Set("Authorization", "Bearer "+a.fixture.Token)
 		req.Header.Set("Content-Type", "application/octet-stream")
 		resp, err := http.DefaultClient.Do(req)

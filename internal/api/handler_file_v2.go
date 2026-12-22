@@ -1,21 +1,37 @@
 package api
 
 import (
+	"errors"
+	"io"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/operations"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// fileUploadChunkSize bounds each inbound upload read before we
-// wrap bytes into a FileChunk frame. Matches the agent-side reader
+// fileUploadChunkSize is the size of the FileChunk frames an upload is
+// sent in (the last one is smaller). Matches the agent-side reader
 // chunk size so end-to-end paste-sized uploads aren't fragmented.
 const fileUploadChunkSize = 256 * 1024
+
+// readUploadChunk fills buf from r. The frames have to be full: every
+// frame costs an older agent memory besides its data, and with small
+// ones operations.MaxWriteOldAgent would not fit. Not io.ReadFull, whose
+// error for a last short chunk is that of a body that broke off.
+func readUploadChunk(r io.Reader, buf []byte) (n int, err error) {
+	for n < len(buf) && err == nil {
+		var m int
+		m, err = r.Read(buf[n:])
+		n += m
+	}
+	return n, err
+}
 
 // RegisterV2FileRoutes mounts the v2 mutation file endpoints under
 // the project-scoped agent group. Today this is just /fs/write; the
@@ -54,7 +70,9 @@ func RegisterV2FileRoutes(engine *gin.Engine, svc *core.AgentLinkService, rbac *
 // @Failure     400 {object} errorJSON "no path"
 // @Failure     403 {object} deniedJSON "missing files:write"
 // @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
-// @Failure     502 {object} errorJSON "the agent failed, for example because there is no such file"
+// @Failure     413 {object} errorJSON "larger than the agent on this host can take"
+// @Failure     501 {object} errorJSON "append, and the agent is too old for it"
+// @Failure     502 {object} errorJSON "the agent failed or did not write every byte; the file may be incomplete"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/fs/write [put]
 func v2FileUpload(ops *operations.Service) gin.HandlerFunc {
@@ -68,10 +86,15 @@ func v2FileUpload(ops *operations.Service) gin.HandlerFunc {
 			badRequest(c, "path query param required")
 			return
 		}
+		appendMode := c.Query("append") == "true"
+		if err := files.CheckWrite(c.Request.ContentLength, appendMode); err != nil {
+			writeError(c, err)
+			return
+		}
 
 		meta, _ := proto.Marshal(&v2pb.FileWriteRequest{
 			Path:   path,
-			Append: c.Query("append") == "true",
+			Append: appendMode,
 			Mkdirs: c.Query("mkdirs") == "true",
 		})
 		stream, err := files.Open(v2pb.StreamType_STREAM_TYPE_FILE_WRITE, meta,
@@ -92,36 +115,35 @@ func v2FileUpload(ops *operations.Service) gin.HandlerFunc {
 			return
 		}
 
-		buf := make([]byte, fileUploadChunkSize)
-		for {
-			n, rerr := c.Request.Body.Read(buf)
-			if n > 0 {
-				if werr := link.WriteFrame(stream, &v2pb.FileChunk{
-					Data: append([]byte(nil), buf[:n]...),
-				}); werr != nil {
-					upstreamError(c, "write chunk", werr)
-					return
-				}
-			}
-			if rerr != nil {
-				break
-			}
-		}
-		// Final eof chunk.
-		if err := link.WriteFrame(stream, &v2pb.FileChunk{Eof: true}); err != nil {
-			upstreamError(c, "write eof", err)
+		sent, err := sendBody(stream, c.Request.Body)
+		if err != nil {
+			writeError(c, err)
 			return
 		}
+		c.JSON(http.StatusOK, gin.H{"bytes_written": sent})
+	}
+}
 
-		var res v2pb.FileWriteResult
-		if err := link.ReadFrame(stream, &res); err != nil {
-			upstreamError(c, "read result", err)
-			return
+// sendBody sends body to the agent, which has acknowledged the stream, and
+// returns its size once the agent has written all of it.
+func sendBody(stream io.ReadWriteCloser, body io.Reader) (sent int64, err error) {
+	result := awaitWriteResult(stream)
+	buf := make([]byte, fileUploadChunkSize)
+	for {
+		n, rerr := readUploadChunk(body, buf)
+		if n > 0 {
+			if err := link.WriteFrame(stream, &v2pb.FileChunk{Data: buf[:n]}); err != nil {
+				return sent, result.explain(err, sent)
+			}
+			sent += int64(n)
 		}
-		if res.Error != "" {
-			writeError(c, operations.AgentError(res.Error))
-			return
+		if errors.Is(rerr, io.EOF) {
+			return sent, result.finish(stream, sent)
 		}
-		c.JSON(http.StatusOK, gin.H{"bytes_written": res.BytesWritten})
+		if rerr != nil {
+			// The caller closes the stream without the eof chunk, which
+			// tells the agent that the file is cut.
+			return sent, operations.Errorf(apierror.CodeInvalidArgument, "body read: %s", rerr)
+		}
 	}
 }
