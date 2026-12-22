@@ -32,8 +32,8 @@ network only.
 
 | Limit | Value | Reason |
 |---|---|---|
-| Speed | **2 addresses a second**, fixed | An unused address cost 3 ARP packets (measured: 759 for 253), so 6 a second. Cisco's ARP inspection **switches a port off** at more than 15 a second by default, until someone turns it on: 5 addresses a second could cut off our own host |
-| Size | 1,024 addresses (a /22), 9 minutes; a /24 takes 2 | The kernel holds 1,024 neighbours. At 200 a second the table filled to 914 and the host had begun to fail; at 2 a second it held at most 128 |
+| Speed | **2 addresses a second**, fixed | An unused address cost 3 ARP packets (measured: 759 for 253), so 6 a second. Cisco's ARP inspection **switches a port off** at more than 15 a second by default, until someone turns it on: from about 5 addresses a second we could cut off our own host |
+| Size | 1,024 addresses (a /22), 9 minutes; a /24 takes 2 | The kernel holds 1,024 neighbours. At 200 a second the test was stopped with 914 in the table; at 2 a second, tried with a /24, it held 128 at most. A full table would disturb the host's own connections |
 | Ports | one | Used addresses get one connection attempt, unused ones none |
 | At once | one run per project | |
 
