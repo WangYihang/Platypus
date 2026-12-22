@@ -12,8 +12,8 @@ export interface NavPage {
     minRole?: Role;
     // More words the command palette finds the page by.
     keywords?: string;
-    // Shows how many hosts wait for approval.
-    pending?: boolean;
+    // Shows a number: the hosts that wait for approval, or the open alerts.
+    count?: "pending" | "alerts";
     // Another view of the first sub-tab, which has the switch to it: not a
     // sub-tab itself.
     view?: boolean;
@@ -27,7 +27,7 @@ export const PROJECT_NAV: readonly NavPage[] = [
         path: "hosts",
         label: "Hosts",
         keywords: "fleet machines agents",
-        pending: true,
+        count: "pending",
         children: [
             { path: "hosts", label: "Hosts" },
             { path: "hosts/topology", label: "Topology", keywords: "mesh graph network", view: true },
@@ -35,14 +35,24 @@ export const PROJECT_NAV: readonly NavPage[] = [
                 path: "hosts/enrollment",
                 label: "Enrollment",
                 keywords: "enroll",
-                pending: true,
+                count: "pending",
                 children: [
-                    { path: "hosts/enrollment/approvals", label: "Approvals", keywords: "pending approve reject", pending: true },
+                    { path: "hosts/enrollment/approvals", label: "Approvals", keywords: "pending approve reject", count: "pending" },
                     { path: "hosts/enrollment/install", label: "Install commands", minRole: "admin", keywords: "artifacts curl" },
                     { path: "hosts/enrollment/tokens", label: "Enrollment tokens", minRole: "admin", keywords: "pat" },
                 ],
             },
             { path: "hosts/archived", label: "Archived", keywords: "restore" },
+        ],
+    },
+    {
+        path: "alerts",
+        label: "Alerts",
+        keywords: "notifications warnings",
+        count: "alerts",
+        children: [
+            { path: "alerts", label: "Alerts", count: "alerts" },
+            { path: "alerts/rules", label: "Rules", keywords: "alert rules" },
         ],
     },
     {
@@ -113,6 +123,12 @@ export const DEFAULT_HOST_VIEW = "info";
 
 export function hostHref(slug: string, hostID: string, view: string = DEFAULT_HOST_VIEW): string {
     return projectHref(slug, `hosts/${hostID}/${view}`);
+}
+
+// alertsHref is the open alerts, which is where the page opens, or those
+// of a kind of rule in any state.
+export function alertsHref(slug: string, kind?: string): string {
+    return projectHref(slug, kind ? `alerts/list?kind=${kind}` : "alerts");
 }
 
 export function taskHref(slug: string, taskID: string): string {

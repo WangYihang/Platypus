@@ -43,6 +43,8 @@ type issueAccountPATRequest struct {
 	Description string   `json:"description"`
 	Scopes      []string `json:"scopes"`
 	TTLSeconds  int      `json:"ttl_seconds"`
+	// MCP marks a token made for an AI agent.
+	MCP bool `json:"mcp"`
 }
 
 // issueAccountPATResponse is the only place the PAT plaintext leaves
@@ -72,6 +74,10 @@ type accountPATListItem struct {
 	LastUsedIP  string     `json:"last_used_ip,omitempty"`
 	Revoked     bool       `json:"revoked"`
 	RevokedAt   *time.Time `json:"revoked_at,omitempty"`
+	// MCPClient is the AI client that last connected with the token over
+	// MCP: absent for an ordinary token, "" for one made for an AI agent
+	// that has not connected yet.
+	MCPClient *string `json:"mcp_client,omitempty"`
 }
 
 func toAccountPATListItem(p *storage.PAT) accountPATListItem {
@@ -86,6 +92,7 @@ func toAccountPATListItem(p *storage.PAT) accountPATListItem {
 		LastUsedIP:  p.LastUsedIP,
 		Revoked:     p.Revoked,
 		RevokedAt:   p.RevokedAt,
+		MCPClient:   p.MCPClient,
 	}
 }
 
@@ -101,7 +108,7 @@ func (h *AccountPATHandler) Issue(c *gin.Context) {
 		return
 	}
 	res, err := h.ops.IssuePAT.Do(c.Request.Context(), caller, &operations.IssuePATRequest{
-		Name: req.Name, Description: req.Description, Scopes: req.Scopes, TTLSeconds: req.TTLSeconds,
+		Name: req.Name, Description: req.Description, Scopes: req.Scopes, TTLSeconds: req.TTLSeconds, MCP: req.MCP,
 	})
 	if err != nil {
 		writeOpJSONError(c, err)

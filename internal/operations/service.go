@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/WangYihang/Platypus/internal/alerts"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/enrollment"
@@ -102,6 +103,10 @@ type Hooks struct {
 	// Bootstrapped runs after bootstrap created the first admin (the
 	// server deletes <data-dir>/bootstrap.secret).
 	Bootstrapped func()
+	// AlertsChanged runs after a project's alerts or alert rules were
+	// changed by hand (api.AlertsNotifier in production; the engine
+	// reports its own changes).
+	AlertsChanged func(projectID string)
 }
 
 // Service holds every registered operation. Construct it with New;
@@ -382,6 +387,9 @@ type Service struct {
 	AcknowledgeAlerts *Op[AcknowledgeAlertsRequest, AcknowledgedAlerts]
 	ListAlertRules    *Op[ListAlertRulesRequest, AlertRulesPage]
 	UpdateAlertRule   *Op[UpdateAlertRuleRequest, AlertRuleView]
+	CreateAlertRule   *Op[CreateAlertRuleRequest, AlertRuleView]
+	DeleteAlertRule   *Op[AlertRuleRequest, DeletedAlertRule]
+	PreviewAlertRule  *Op[PreviewAlertRuleRequest, alerts.Preview]
 
 	ListSettings *Op[SettingsRequest, Settings]
 	SetSetting   *Op[SetSettingRequest, Done]

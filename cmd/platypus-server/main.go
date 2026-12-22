@@ -255,7 +255,6 @@ func main() {
 	cl.elector.Add("inventory-gc", inventory.NewGC(db, settingsReg, log.L).Run)
 	cl.elector.Add("recording-retention", recording.NewReaper(recMgr, log.L).Run)
 	cl.elector.Add("inventory-scheduler", inventory.NewScheduler(db, agentLinkSvc, settingsReg, log.L).Run)
-	cl.elector.Add("alerts", alerts.NewEngine(db, log.L).Run)
 	cl.start(ctx, rest)
 
 	httpSrv := &http.Server{
@@ -504,15 +503,23 @@ func startHostPresenceNotifications(cfg *config.Options, db *storage.DB, cl *clu
 		"web_url", cfg.WebURL)
 }
 
-// registerMCP mounts /api/v1/mcp unless --mcp-enabled=false (#440).
+// registerMCP mounts /api/v1/mcp unless --mcp-enabled=false (#440), and
+// what the page that connects AI agents asks for (#550).
 func registerMCP(rest *gin.Engine, cfg *config.Options, links *core.AgentLinkService, rbac *api.RBAC) {
-	if !cfg.MCPEnabled {
-		return
-	}
-	api.RegisterMCPRoutes(rest, links, rbac, mcpserver.Options{
+	opts := mcpserver.Options{
 		AllowExec: cfg.MCPAllowExec, AllowActions: cfg.MCPAllowActions, AllowSecretValues: cfg.MCPAllowSecretValues,
 		Version: version.Version,
-	})
+	}
+	offer := api.MCPOffer{Enabled: cfg.MCPEnabled, Options: opts, CAPEM: core.TLSCAPEM()}
+	if cfg.WebURL != cfg.DefaultWebURL() {
+		// Another address than the server's own has another certificate:
+		// that of the proxy in front.
+		offer.URL, offer.CAPEM = cfg.WebURL, ""
+	}
+	api.RegisterMCPInfoRoute(rest, rbac, offer)
+	if cfg.MCPEnabled {
+		api.RegisterMCPRoutes(rest, links, rbac, opts)
+	}
 }
 
 func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc *pki.Service, settingsReg *settings.Registry, meshNode *mesh.Node, linkKeys *linkkey.Store, objects objstore.Store, cl *clusterRuntime) (*gin.Engine, *core.AgentLinkService, *recording.Manager) {
@@ -661,7 +668,11 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	startHostPresenceNotifications(cfg, db, cl)
 	api.RegisterV1ResumableJobRoutes(rest, api.NewResumableJobsHandler(db, resumableRunner), rbac)
 	api.RegisterV1SecurityFindingsRoutes(rest, api.NewSecurityFindingsHandler(db), rbac)
-	api.RegisterV1AlertRoutes(rest, db, rbac)
+	alertsChanged := api.AlertsNotifier(notifyHub)
+	api.RegisterV1AlertRoutes(rest, db, rbac, alertsChanged)
+	alertEngine := alerts.NewEngine(db, log.L)
+	alertEngine.OnChange = alertsChanged
+	cl.elector.Add("alerts", alertEngine.Run)
 	api.RegisterV1ProjectSessionsRoutes(rest, sessionsH, rbac)
 	api.RegisterV1EnrollmentTokenRoutes(rest, enrollTokensH, rbac)
 	api.RegisterV1EnrollmentPresetRoutes(rest, enrollPresetsH, rbac)

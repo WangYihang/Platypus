@@ -7,20 +7,6 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Breaking changes
 
-- (alerts) Alert rules, first part (#467): the server opens an alert when
-  a host gets a new SSH key, when a login succeeds after many failed ones
-  from the same address, and when a new critical or high security finding
-  appears. Two more rules, many failed logins and host offline, are off.
-  **Every project gets these rules with the upgrade.** What a host has
-  then is only a baseline: it opens no alerts, and neither do the
-  findings of new checks after a later upgrade. For now over REST
-  (`/api/v1/projects/:pid/alerts` and `/alert_rules`) and MCP
-  (`list_alerts`, `get_alert`, `list_alert_rules`). New permissions:
-  `alerts:ack` (operators) and `alerts:manage` (admins). Alerts are kept
-  forever unless `alerts.retention_days` is set. The migration builds an
-  index on the login events, which takes longer on a large timeline. See
-  [alerts](docs/alerts.md).
-
 - (ui) The host list is one table (#530); the card view and its
   preference are gone. It searches, filters (status, tags, OS, agent
   version, machine type) and sorts on the server, keeps all of that in
@@ -299,6 +285,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   scroll. It hung below the top, with rows showing above it, on the views
   of a host and, by a few pixels, on every other page; in the file browser
   it scrolled away.
+- (terminal) `clear`, `less` and editors work on hosts whose agent has no
+  `TERM`, such as an agent started by systemd or in a container: a new
+  terminal then gets `xterm-256color`. A `TERM` of the agent or of the
+  request is kept. (#493)
 - (ui) The host's **Packages** view says when its list is cut: it shows
   the first 5 000 packages, and looked complete on a host with more. The
   search then asks the host.
@@ -314,10 +304,21 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   64 MiB, manifest 1 MiB, signature 8 KiB) is refused with 400 and the
   limit before anything is sent. (#534)
 
+- (plugins) **Packages** shows the packages of an openSUSE or SLES host
+  (`sys-pkg-linux` 1.1.1). The list was empty, or an error without a
+  network. (#493)
+
 - (terminal) A terminal whose agent link is cut while its server drains
   now always closes with code 1012 `connection_moved`. Sometimes the
   connection was dropped without a close frame instead, because the
   server cancelled its own read before it sent the reason (#532).
+
+- (plugins) **Firewall** shows native nftables rules on a host that has
+  iptables too (`sys-firewall-linux` 1.0.2). They were hidden, and a rule
+  for some source addresses could look open to everybody. Rules that begin
+  with a counter are listed, and rules below a set keep their table. Rules
+  of iptables on top of nftables are now shown the way `nft` prints them.
+  (#493)
 
 - (projects) A new project now gets its certificate authority when it
   is created, in the same transaction, so agents can enroll into it
@@ -327,12 +328,18 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   already exists without a CA gets one, owned by the `system` user,
   with its first enrollment. (#523)
 
+- (ui) The permission `net.listen` has a name and an explanation in the
+  plugin permission dialog, and full access includes it. (#493)
+
 - (auth) A wrong current password on Account > Change password no longer
   signs you out: `PATCH /api/v1/auth/password` answers it with 403
   `current password is incorrect` (was 401 `invalid credentials`, which
   clients read as a lost session) and the form says so under the field.
   A wrong server secret when creating the first admin is reported under
   its field too, instead of "Session expired". (#531)
+
+- (build) `scripts/task build` makes static binaries, like the releases,
+  so an agent built from a checkout starts on Alpine too. (#493)
 
 - (ui) Opening a host's page no longer opens a terminal by itself. A
   terminal is a real shell on the host, recorded and audited, so it now
@@ -445,6 +452,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (docs) The old documentation site (`docs/platypus`), which described
+  version 1, is removed. How to choose a terminal's shell is now in
+  [docs/terminal.md](docs/terminal.md). A website for version 2 is in `website/`, not
+  published yet. The icon of the Helm chart is now the one of the website;
+  charts already released point to the removed file and show no icon. (#493)
+
 - (ui) *Topology* is no longer a sub-tab of *Hosts* but the other view of
   the host list: **List | Topology** at the start of its toolbar. Its
   address, `/hosts/topology`, and the command palette entry stay, and the
@@ -464,6 +477,55 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   search in the activity log. `GET .../inventory/ssh-keys/search` and the
   MCP tool `search_ssh_keys` list every key of the project when neither
   `fingerprint` nor `comment` is given; they answered 400.
+
+- (inventory) **The SSH audit and login events of connected hosts are
+  collected every hour**, no longer every 24, because alerts are based on
+  them (#467). The new setting `inventory.access_interval_hours` changes
+  that; `inventory.schedule_interval_hours` stays for the environment and
+  the command history, and its `0` still turns every scheduled collection
+  off. Collections are now spread evenly over the interval, so the first
+  one after an agent connects can come earlier than a full interval. The
+  inventory status has `interval_seconds` per kind. Saving an SSH audit no
+  longer holds SQLite's write lock while it counts the hosts that share a
+  key.
+
+- (ui, mcp) Connect an AI agent from the web UI (#550): *Account → AI
+  agents → Connect an AI agent* asks for the client (Claude Code, Codex,
+  Cursor, VS Code, the Claude app or another) and for what it may do,
+  makes the access token, and shows the configuration to copy. The page
+  says when the client has connected. The list shows each agent with its
+  access and last use, links to what it did, and revokes it; below is what
+  the server allows (`--mcp-*`), which is still set only when it starts.
+  See [MCP](docs/mcp.md).
+
+- (alerts) Alert rules can be changed and added (#467): admins set the
+  name, limits, severity and hosts (by tag) of a rule under *Alerts →
+  Rules*, add rules of the same kinds, up to 50 in a project, and preview
+  a rule on the stored data before saving it. New: `POST` and `DELETE
+  /api/v1/projects/:pid/alert_rules`, `POST .../alert_rules/preview`, and
+  more fields in `PATCH .../alert_rules/:id`.
+
+- (alerts) Alerts in the web UI (#467): a new project tab, *Alerts*, with
+  the number of open ones. It lists them with filters by state, severity,
+  rule and host, links each to the page of the host it is about, and lets
+  operators acknowledge one or many. *Alerts → Rules* turns the built-in
+  rules on and off (admins) and says what each one watches. Open alerts
+  are the first row of *Needs attention* on the Overview. The pages follow
+  changes by themselves.
+
+- (alerts) Alert rules, first part (#467): the server opens an alert when
+  a host gets a new SSH key, when a login succeeds after many failed ones
+  from the same address, and when a new critical or high security finding
+  appears. Two more rules, many failed logins and host offline, are off.
+  **Every project gets these rules with the upgrade.** What a host has
+  then is only a baseline: it opens no alerts, and neither do the
+  findings of new checks after a later upgrade. Also over REST
+  (`/api/v1/projects/:pid/alerts` and `/alert_rules`) and MCP
+  (`list_alerts`, `get_alert`, `list_alert_rules`). New permissions:
+  `alerts:ack` (operators) and `alerts:manage` (admins). Alerts are kept
+  forever unless `alerts.retention_days` is set. The migration builds an
+  index on the login events, which takes longer on a large timeline. See
+  [alerts](docs/alerts.md).
 
 - (ui, api, mcp) Compare 2 to 10 hosts side by side (#473): tick them in
   the host list and press **Compare**, or open *Inventory → Compare*.
@@ -567,7 +629,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   environment values are only in it when asked for, with secrets masked
   whatever the host's policy. A reader never sees more than the views show
   them. `reports.retention_days` limits how long reports are kept (default:
-  forever). In the activity log as `host.report.*`. Migration 000077. See
+  forever). In the activity log as `host.report.*`. Migration 000078. See
   [host report](docs/host-report.md).
 - (inventory) Autostart: what starts by itself on a Linux host, and what
   sudo allows (#443). The new inventory kind `autostart` stores cron and

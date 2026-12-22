@@ -3,7 +3,7 @@ import { expect, test } from "../fixtures/test";
 import { loginAsAdmin } from "../fixtures/auth";
 
 test.describe("project shell", () => {
-    test("the header has the brand, the switchers, six tabs and the user menu", async ({ page }) => {
+    test("the header has the brand, the switchers, seven tabs and the user menu", async ({ page }) => {
         await loginAsAdmin(page);
         // Click into the Default project tile (SPA nav, preserves in-memory
         // session) instead of page.goto which would full-reload and force
@@ -23,6 +23,7 @@ test.describe("project shell", () => {
         await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText([
             "Overview",
             "Hosts",
+            "Alerts",
             "Activity",
             "Security",
             "Inventory",

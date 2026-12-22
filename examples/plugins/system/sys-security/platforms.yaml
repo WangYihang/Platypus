@@ -1,0 +1,10 @@
+# See docs/design/website.md for the format.
+feature: security
+reads: /proc, /sys, /etc and the usual program directories.
+limits:
+  - on: [darwin]
+    text: The checks were written for Linux. Those that read /proc or /sys find nothing on macOS.
+  - on: [windows]
+    status: unsupported
+    text: Every check reads a Linux path.
+probe: { method: security_scan, expect: findings }

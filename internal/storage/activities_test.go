@@ -152,6 +152,17 @@ func TestActivities_Filter_Combinations(t *testing.T) {
 		t.Fatalf("errors in proj-1: got %+v", got)
 	}
 
+	// Token filter.
+	if err := db.Activities().Record(ctx, &storage.Activity{
+		ProjectID: &pid2, Category: storage.CategoryFile, Action: "file.read", ActorUser: "alice", ActorTokenID: "pat_1",
+	}); err != nil {
+		t.Fatalf("Record with token: %v", err)
+	}
+	got, _, _ = db.Activities().List(ctx, storage.ActivityFilter{ProjectID: &pid2, ActorTokenID: "pat_1"})
+	if len(got) != 1 || got[0].ActorTokenID != "pat_1" {
+		t.Fatalf("rows of pat_1: got %+v", got)
+	}
+
 	// include_global=false does not leak proj-2 rows.
 	got, _, _ = db.Activities().List(ctx, storage.ActivityFilter{ProjectID: &pid})
 	if len(got) != 4 {

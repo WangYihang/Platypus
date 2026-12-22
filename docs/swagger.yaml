@@ -74,6 +74,49 @@ definitions:
       window_min:
         type: integer
     type: object
+  github_com_WangYihang_Platypus_internal_alerts.Preview:
+    properties:
+      examples:
+        description: Examples are up to 20 of them; none for SSH keys.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_alerts.PreviewExample'
+        type: array
+      found:
+        description: |-
+          Found counts the alerts a login rule would have opened since
+          FromMs, the hosts that are offline that long now, the findings that
+          are severe enough now, or the SSH keys that are known now. The last
+          two are the baseline: only later ones open alerts.
+        type: integer
+      from_ms:
+        description: FromMs is set for the login kinds.
+        type: integer
+      hosts:
+        description: |-
+          Hosts is how many hosts these are on, HostsInScope how many the rule
+          covers.
+        type: integer
+      hosts_checked:
+        type: integer
+      hosts_in_scope:
+        type: integer
+      truncated:
+        description: |-
+          Truncated: there was too much to read, and only HostsChecked hosts
+          were looked at in full.
+        type: boolean
+    type: object
+  github_com_WangYihang_Platypus_internal_alerts.PreviewExample:
+    properties:
+      detail:
+        type: string
+      host_id:
+        type: string
+      hostname:
+        type: string
+      title:
+        type: string
+    type: object
   github_com_WangYihang_Platypus_internal_containers.Runtime:
     properties:
       message:
@@ -180,6 +223,33 @@ definitions:
       acknowledged:
         type: integer
     type: object
+  github_com_WangYihang_Platypus_internal_operations.AlertRuleFields:
+    properties:
+      enabled:
+        description: |-
+          Enabled turns the rule on, for what happens from now on, or off,
+          which resolves its active alerts.
+        type: boolean
+      name:
+        type: string
+      params:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_alerts.Params'
+        description: Params and Scope are replaced as a whole.
+      scope:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertScope'
+      severity:
+        description: |-
+          Severity of the rule's alerts. A rule on findings has none: its
+          alerts have the severity of their finding.
+        enum:
+        - critical
+        - high
+        - medium
+        - low
+        - info
+        type: string
+    type: object
   github_com_WangYihang_Platypus_internal_operations.AlertRuleView:
     properties:
       active_from_ms:
@@ -238,6 +308,11 @@ definitions:
     type: object
   github_com_WangYihang_Platypus_internal_operations.AlertRulesPage:
     properties:
+      collection_interval_sec:
+        description: |-
+          CollectionIntervalSec is how often logins and the SSH audit are
+          collected on a schedule; 0 when they are not.
+        type: integer
       next_cursor:
         type: string
       rules:
@@ -978,6 +1053,11 @@ definitions:
   github_com_WangYihang_Platypus_internal_operations.DeleteHostTagResult:
     properties:
       removed:
+        type: boolean
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.DeletedAlertRule:
+    properties:
+      deleted:
         type: boolean
     type: object
   github_com_WangYihang_Platypus_internal_operations.EnvFileSummary:
@@ -1862,6 +1942,11 @@ definitions:
         description: |-
           HeldBack is set when the server does not install the collector
           on this agent because the agent is too old to run it (#463).
+      interval_seconds:
+        description: |-
+          IntervalSeconds is how often this kind is collected on a
+          schedule; 0 when it is not.
+        type: integer
       kind:
         type: string
       last_attempt_unix:
@@ -1943,8 +2028,9 @@ definitions:
         type: string
       schedule_interval_seconds:
         description: |-
-          ScheduleIntervalSeconds is the scheduled collection interval;
-          0 when scheduled collection is off.
+          ScheduleIntervalSeconds is the scheduled collection interval of
+          the environment and command history; 0 when scheduled collection
+          is off. IntervalSeconds of a kind is that kind's own.
         type: integer
     type: object
   github_com_WangYihang_Platypus_internal_operations.PluginHold:
@@ -3625,10 +3711,55 @@ definitions:
           type: string
         type: array
     type: object
-  internal_api.AlertRuleUpdateRequest:
+  internal_api.AlertRuleCreateRequest:
     properties:
       enabled:
+        description: |-
+          Enabled turns the rule on, for what happens from now on, or off,
+          which resolves its active alerts.
         type: boolean
+      kind:
+        enum:
+        - ssh_key_added
+        - login_after_failures
+        - finding_new
+        - login_failures
+        - host_offline
+        type: string
+      name:
+        type: string
+      params:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_alerts.Params'
+        description: Params and Scope are replaced as a whole.
+      scope:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertScope'
+      severity:
+        description: |-
+          Severity of the rule's alerts. A rule on findings has none: its
+          alerts have the severity of their finding.
+        enum:
+        - critical
+        - high
+        - medium
+        - low
+        - info
+        type: string
+    type: object
+  internal_api.AlertRulePreviewRequest:
+    properties:
+      kind:
+        enum:
+        - ssh_key_added
+        - login_after_failures
+        - finding_new
+        - login_failures
+        - host_offline
+        type: string
+      params:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_alerts.Params'
+      scope:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertScope'
     type: object
   internal_api.BulkExecRequest:
     properties:
@@ -4580,6 +4711,71 @@ definitions:
           (storage.ActivityCountCap); Total is then that cap, a lower bound.
         type: boolean
     type: object
+  internal_api.mcpInfoResponse:
+    properties:
+      ca_pem:
+        description: |-
+          CAPEM is the certificate a client has to trust besides those of
+          its system; absent when they are enough.
+        type: string
+      enabled:
+        type: boolean
+      permissions:
+        items:
+          $ref: '#/definitions/internal_api.mcpPermission'
+        type: array
+      presets:
+        description: Presets go from least to most access; each includes the one before.
+        items:
+          $ref: '#/definitions/internal_api.mcpPreset'
+        type: array
+      settings:
+        $ref: '#/definitions/internal_api.mcpSettings'
+      url:
+        description: URL is set when the operator gave the server a --web-url.
+        type: string
+    type: object
+  internal_api.mcpPermission:
+    properties:
+      description:
+        type: string
+      held:
+        description: Held says whether the caller's role includes it in some project.
+        type: boolean
+      "on":
+        type: boolean
+      resource:
+        type: string
+      setting:
+        description: |-
+          Setting is the server option its tools need, if any; On says
+          whether that is on.
+        type: string
+      slug:
+        type: string
+    type: object
+  internal_api.mcpPreset:
+    properties:
+      id:
+        enum:
+        - look
+        - read
+        - run
+        type: string
+      scopes:
+        items:
+          type: string
+        type: array
+    type: object
+  internal_api.mcpSettings:
+    properties:
+      actions:
+        type: boolean
+      exec:
+        type: boolean
+      secret_values:
+        type: boolean
+    type: object
   internal_api.pluginCompatJSON:
     properties:
       agent_support:
@@ -4813,6 +5009,28 @@ info:
   title: Platypus API
   version: "1.0"
 paths:
+  /api/v1/account/mcp:
+    get:
+      description: The server's MCP settings, the permissions the tools need and whether
+        the caller holds them, and presets of them.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.mcpInfoResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: What this server offers AI agents over MCP
+      tags:
+      - account
   /api/v1/activities:
     get:
       description: Same filters as the project listing, plus scope.
@@ -4852,6 +5070,10 @@ paths:
       - description: Session ID
         in: query
         name: session_id
+        type: string
+      - description: ID of the personal access token used
+        in: query
+        name: token
         type: string
       - description: Target type
         in: query
@@ -5201,6 +5423,10 @@ paths:
       - description: Session ID
         in: query
         name: session_id
+        type: string
+      - description: ID of the personal access token used
+        in: query
+        name: token
         type: string
       - description: Target type
         in: query
@@ -6122,13 +6348,108 @@ paths:
       summary: List alert rules
       tags:
       - alerts
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Needs alerts:manage and the permission to read what the kind watches. What is
+        absent is as in the built-in rule of the kind, so a kind whose built-in rule is
+        off starts off. A project may have 50 rules.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: The rule
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.AlertRuleCreateRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertRuleView'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: the project has as many rules as it may have
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create an alert rule
+      tags:
+      - alerts
   /api/v1/projects/{pid}/alert_rules/{id}:
+    delete:
+      description: |-
+        Needs alerts:manage. Its active alerts are resolved; its alerts stay in the
+        list. A built-in rule cannot be deleted, only turned off.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Alert rule ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DeletedAlertRule'
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: a built-in rule
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Delete an alert rule
+      tags:
+      - alerts
     patch:
       consumes:
       - application/json
       description: |-
-        Needs alerts:manage. Turning a rule on never reports what happened before;
-        turning it off resolves its active alerts.
+        Needs alerts:manage. Absent fields stay; params and scope are replaced as a
+        whole. Turning a rule on never reports what happened before; turning it off
+        resolves its active alerts. Other changes leave them as they are.
       parameters:
       - description: Project ID
         in: path
@@ -6145,7 +6466,7 @@ paths:
         name: body
         required: true
         schema:
-          $ref: '#/definitions/internal_api.AlertRuleUpdateRequest'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertRuleFields'
       produces:
       - application/json
       responses:
@@ -6174,6 +6495,51 @@ paths:
       security:
       - BearerAuth: []
       summary: Change an alert rule
+      tags:
+      - alerts
+  /api/v1/projects/{pid}/alert_rules/preview:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Needs alerts:manage and the permission to read what the kind watches. Stores
+        nothing. Login rules are run on the last 7 days, over at most 200,000 login
+        records (truncated says that there were more). For findings and SSH keys it
+        counts what is there now, which is the baseline and opens no alerts.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: The rule
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.AlertRulePreviewRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_alerts.Preview'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Preview an alert rule
       tags:
       - alerts
   /api/v1/projects/{pid}/alerts:

@@ -18,7 +18,7 @@
 #   go       server, agent and CLI (the root Go module)
 #   desktop  the desktop Go module (desktop/)
 #   ts       the React frontend (desktop/frontend)
-#   docs     the docs site (docs/platypus)
+#   docs     the website (website/)
 #
 # plus a few verb-specific ones (complexity and vulns for check,
 # proto/swagger/config/wails for gen, server/agent/publisher for image).
@@ -105,7 +105,7 @@ tasks:
         ts     web UI bundle, staged into internal/webui/dist/ for the server embed
         go     build/platypus-{server,agent,cli}
         rust   every plugin crate for wasm32 (same as `task plugins`)
-        docs   the docs site (docs/platypus/build), only when asked for
+        docs   the website (website/dist), only when asked for
       Default: ts go rust. LDFLAGS=… and AGENT_SIGNING_PUBKEY=… override the link flags.
     vars:
       ALL: ts go rust docs
@@ -125,7 +125,7 @@ tasks:
       Runs the chosen scopes side by side until interrupted:
         go       platypus-server on https://localhost:9443, state under data/
         ts       the web UI (vite, hot reload); log in against https://localhost:9443
-        docs     the docs site (docusaurus start)
+        docs     the website (astro dev)
         desktop  the desktop app (wails dev)
       Default: go ts. `task data release:dev` once first gives the server geo
       data and agent install downloads.
@@ -176,7 +176,7 @@ tasks:
         go          go vet + golangci-lint (pinned) over the root module
         desktop     go vet over desktop/internal
         ts          tsc --noEmit + oxlint over desktop/frontend
-        docs        tsc over docs/platypus, swagger drift (docs/swagger.* vs swag),
+        docs        website build with its data and link check, swagger drift (docs/swagger.* vs swag),
                     `docker compose config` over the Compose files (skipped
                     without docker compose), Helm chart lint/template, its
                     Grafana copies and the kustomize base (helm parts skipped
@@ -688,9 +688,9 @@ tasks:
 
   _deps:docs:
     internal: true
-    label: docs packages
+    label: website packages
     run: once
-    dir: docs/platypus
+    dir: website
     preconditions: *pnpm
     sources: [package.json, pnpm-lock.yaml]
     generates: [node_modules/.modules.yaml]
@@ -729,6 +729,10 @@ tasks:
         sh: 'cat {{.RELEASE_PUBKEY_FILE}} 2>/dev/null || true'
       SERVER_LDFLAGS: '{{if and (eq .BIN "platypus-server") .RELEASE_PUBKEY}} -X github.com/WangYihang/Platypus/internal/releases.PublicKey={{.RELEASE_PUBKEY}}{{end}}'
       VERSION_LDFLAGS: '{{if .BUILD_VERSION}} -X github.com/WangYihang/Platypus/pkg/version.Version={{.BUILD_VERSION}}{{end}}'
+    env:
+      # Static, like the releases: linked to glibc, the agent does not start
+      # on Alpine.
+      CGO_ENABLED: '0'
     cmds:
       - '{{.GO}} build -trimpath {{.TAGS}} -ldflags="{{.LDFLAGS}}{{.VERSION_LDFLAGS}}{{.AGENT_LDFLAGS}}{{.SERVER_LDFLAGS}}" -o {{.BUILD_DIR}}/{{.OUT | default .BIN}}{{exeExt}} ./cmd/{{.BIN}}'
 
@@ -740,15 +744,10 @@ tasks:
 
   _build:docs:
     internal: true
-    label: docs site
-    dir: docs/platypus
+    label: website
+    dir: website
     deps: [_deps:docs]
-    sources:
-      - '**/*'
-      - exclude: node_modules/**/*
-      - exclude: build/**/*
-      - exclude: .docusaurus/**/*
-    generates: [build/index.html]
+    # No fingerprint: it is made from files all over the repository, in seconds.
     cmds:
       - pnpm run build
 
@@ -819,10 +818,10 @@ tasks:
 
   _dev:docs:
     internal: true
-    dir: docs/platypus
+    dir: website
     deps: [_deps:docs]
     cmds:
-      - pnpm start
+      - pnpm dev
 
   _dev:desktop:
     internal: true
@@ -947,9 +946,9 @@ tasks:
 
   _lint:docs:
     internal: true
-    deps: [_deps:docs]
+    deps: [_build:docs]
     cmds:
-      - cd docs/platypus && pnpm run typecheck
+      - cd website && pnpm run check
       - task: _lint:swagger
       - deploy/compose/check-config.sh
       - deploy/helm/check.sh
@@ -1160,7 +1159,7 @@ tasks:
   _clean:docs:
     internal: true
     cmds:
-      - rm -rf docs/platypus/build docs/platypus/.docusaurus
+      - rm -rf website/dist website/.astro website/.versions website/public/plugins website/public/docs-images
 
   _clean:rust:
     internal: true

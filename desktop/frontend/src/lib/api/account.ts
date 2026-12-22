@@ -18,6 +18,9 @@ export interface AccountPAT {
     last_used_ip?: string;
     revoked: boolean;
     revoked_at?: string;
+    // Set on the token of an AI agent: the client that last connected with
+    // it over MCP ("claude-code/2.1.0"), "" while none has.
+    mcp_client?: string;
 }
 
 export interface IssueAccountPATRequest {
@@ -27,6 +30,8 @@ export interface IssueAccountPATRequest {
     scopes?: string[];
     // Defaults to 90d; capped server-side at 1y.
     ttl_seconds?: number;
+    // For an AI agent, which will connect over MCP.
+    mcp?: boolean;
 }
 
 export interface IssueAccountPATResponse {
@@ -42,6 +47,10 @@ export async function listAccountPATs(includeRevoked = false): Promise<AccountPA
     const q = includeRevoked ? "?include_revoked=true" : "";
     const j = await authJSON<{ tokens: AccountPAT[] }>(`/api/v1/account/pat${q}`);
     return j.tokens ?? [];
+}
+
+export async function getAccountPAT(tokenID: string): Promise<AccountPAT> {
+    return authJSON<AccountPAT>(`/api/v1/account/pat/${tokenID}`);
 }
 
 export async function issueAccountPAT(

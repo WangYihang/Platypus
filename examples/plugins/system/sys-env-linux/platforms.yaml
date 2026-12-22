@@ -1,0 +1,4 @@
+# See docs/design/website.md for the format.
+feature: environment
+reads: /proc for each process, and the environment and shell startup files.
+probe: { method: collect_env, expect: processes }

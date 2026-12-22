@@ -1,0 +1,4 @@
+# See docs/design/website.md for the format.
+feature: mounts
+reads: /proc/mounts and /etc/fstab.
+probe: { method: list_mounts, expect: mounts }

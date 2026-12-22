@@ -1,0 +1,147 @@
+package alerts
+
+import (
+	"context"
+	"time"
+
+	"github.com/WangYihang/Platypus/internal/storage"
+)
+
+const (
+	// previewSpan is how far back the preview of the login kinds goes.
+	previewSpan = 7 * 24 * time.Hour
+	// previewExamples are shown at most.
+	previewExamples = 20
+)
+
+// previewEvents is how many login attempts a preview reads at most.
+var previewEvents = 200_000
+
+// Preview is what a rule finds in the data that is stored now. What is
+// counted depends on the kind: see Found.
+type Preview struct {
+	// Found counts the alerts a login rule would have opened since
+	// FromMs, the hosts that are offline that long now, the findings that
+	// are severe enough now, or the SSH keys that are known now. The last
+	// two are the baseline: only later ones open alerts.
+	Found int `json:"found"`
+	// Hosts is how many hosts these are on, HostsInScope how many the rule
+	// covers.
+	Hosts        int `json:"hosts"`
+	HostsInScope int `json:"hosts_in_scope"`
+	// Examples are up to 20 of them; none for SSH keys.
+	Examples []PreviewExample `json:"examples"`
+	// FromMs is set for the login kinds.
+	FromMs int64 `json:"from_ms,omitempty"`
+	// Truncated: there was too much to read, and only HostsChecked hosts
+	// were looked at in full.
+	Truncated    bool `json:"truncated,omitempty"`
+	HostsChecked int  `json:"hosts_checked"`
+}
+
+// PreviewExample is one thing a preview found.
+type PreviewExample struct {
+	HostID   string `json:"host_id"`
+	Hostname string `json:"hostname"`
+	Title    string `json:"title"`
+	Detail   string `json:"detail,omitempty"`
+}
+
+// add counts what was found on one host.
+func (p *Preview) add(found ...storage.AlertRaise) {
+	if len(found) == 0 {
+		return
+	}
+	p.Hosts++
+	p.Found += len(found)
+	for _, f := range found[:min(len(found), previewExamples-len(p.Examples))] {
+		p.Examples = append(p.Examples, PreviewExample{HostID: f.HostID, Hostname: f.Hostname, Title: f.Title, Detail: f.Detail})
+	}
+}
+
+// PreviewRule runs a rule, which need not be stored, on what is stored.
+func PreviewRule(ctx context.Context, db *storage.DB, stored storage.AlertRule, now time.Time) (*Preview, error) {
+	params, err := RuleParams(&stored)
+	if err != nil {
+		return nil, err
+	}
+	r := rule{&stored, params}
+	out := &Preview{Examples: []PreviewExample{}}
+	if out.HostsInScope, err = db.Alerts().CountScope(ctx, r.ProjectID, r.Scope); err != nil {
+		return nil, err
+	}
+	out.HostsChecked = out.HostsInScope
+	switch r.Kind {
+	case storage.AlertSSHKeyAdded:
+		out.Found, out.Hosts, err = db.Alerts().CountScopeKeys(ctx, r.ProjectID, r.Scope)
+	case storage.AlertFindingNew:
+		err = previewFindings(ctx, db, r, out)
+	case storage.AlertHostOffline:
+		err = previewOffline(ctx, db, r, now, out)
+	default:
+		err = previewLogins(ctx, db, r, now, out)
+	}
+	return out, err
+}
+
+func previewFindings(ctx context.Context, db *storage.DB, r rule, out *Preview) error {
+	var wanted []string
+	for _, s := range Severities {
+		if r.wants(s) {
+			wanted = append(wanted, s)
+		}
+	}
+	found, total, hosts, err := db.SecurityScans().FindingsInScope(ctx, r.ProjectID, r.Scope, wanted, previewExamples)
+	if err != nil {
+		return err
+	}
+	out.Found, out.Hosts = total, hosts
+	for _, f := range found {
+		out.Examples = append(out.Examples, PreviewExample{HostID: f.HostID, Hostname: f.Hostname, Title: f.Title, Detail: f.Severity})
+	}
+	return nil
+}
+
+func previewOffline(ctx context.Context, db *storage.DB, r rule, now time.Time, out *Preview) error {
+	before := now.Add(-time.Duration(r.OfflineMin) * time.Minute)
+	for after := ""; ; {
+		hosts, err := db.Alerts().OfflineHosts(ctx, r.AlertRule, time.Time{}, before, after, batch)
+		if err != nil || len(hosts) == 0 {
+			return err
+		}
+		for _, h := range hosts {
+			out.add(r.offline(h))
+		}
+		after = hosts[len(hosts)-1].ID
+	}
+}
+
+func previewLogins(ctx context.Context, db *storage.DB, r rule, now time.Time, out *Preview) error {
+	from := now.Add(-previewSpan)
+	out.FromMs, out.HostsChecked = from.UnixMilli(), 0
+	left := previewEvents
+	for after := ""; ; {
+		hosts, err := db.Alerts().ScopeHosts(ctx, r.ProjectID, r.Scope, after, batch)
+		if err != nil || len(hosts) == 0 {
+			return err
+		}
+		for _, h := range hosts {
+			attempts, err := db.AuthEvents().LoginAttempts(ctx, h.ID, from.Add(-r.window()).UnixMicro(), now.UnixMicro(), left+1)
+			if err != nil {
+				return err
+			}
+			in := &input{host: &storage.Host{ID: h.ID, Hostname: h.Name}, now: now}
+			look := in.failedLogins
+			if r.Kind == storage.AlertLoginAfterFailures {
+				look = in.loginsAfterFailures
+			}
+			out.add(look(r, attempts, from.UnixMicro(), map[string]int64{})...)
+			if left -= len(attempts); left < 0 {
+				out.Truncated = true
+				return nil
+			}
+			out.HostsChecked++
+		}
+		after = hosts[len(hosts)-1].ID
+	}
+}

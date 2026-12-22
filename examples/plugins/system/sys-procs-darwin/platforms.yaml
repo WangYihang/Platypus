@@ -1,0 +1,6 @@
+# See docs/design/website.md for the format.
+feature: processes
+reads: The output of ps.
+limits:
+  - on: [darwin]
+    text: No thread count and no start time.
