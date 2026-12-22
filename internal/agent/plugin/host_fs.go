@@ -63,8 +63,16 @@ type fsListEntry struct {
 	// round-trip executability + readability when an operator
 	// downloads a tree. The SUID / SGID / sticky bits were folded in
 	// later for sys-security's fs.suid_outliers check; existing
-	// plugins that mask with `& 0o777` keep working.
-	Mode uint32 `json:"mode,omitempty"`
+	// plugins that mask with `& 0o777` keep working. Always sent, so
+	// that a missing mode means "unknown" and never 0; agents before
+	// #566 left 0 out.
+	Mode uint32 `json:"mode"`
+	// IsLink marks a symbolic link; Mode and Size are then the link's
+	// own. Absent from agents before #566, which list a link like a
+	// file. LinkTarget is what readlink(2) returns, empty when that
+	// fails.
+	IsLink     bool   `json:"is_link"`
+	LinkTarget string `json:"link_target,omitempty"`
 	// UID / GID are the owner's numeric ids from lstat, on unix only
 	// (plugincompat.FeatureFSStatOwner). Absent on Windows and from
 	// older agents, so a plugin tells "unknown" from root (0).
@@ -72,15 +80,19 @@ type fsListEntry struct {
 	GID *uint32 `json:"gid,omitempty"`
 }
 
-// newFSListEntry is the wire shape of an entry named name, from its
+// newFSListEntry is the wire shape of the entry at path, from its
 // lstat info.
-func newFSListEntry(name string, info fs.FileInfo) fsListEntry {
+func newFSListEntry(path string, info fs.FileInfo) fsListEntry {
 	e := fsListEntry{
-		Name:    name,
+		Name:    info.Name(),
 		IsDir:   info.IsDir(),
 		Size:    info.Size(),
 		ModTime: info.ModTime().Unix(),
 		Mode:    posixMode(info.Mode()),
+		IsLink:  info.Mode()&fs.ModeSymlink != 0,
+	}
+	if e.IsLink {
+		e.LinkTarget, _ = os.Readlink(path)
 	}
 	if uid, gid, ok := fileOwner(info); ok {
 		e.UID, e.GID = &uid, &gid
@@ -452,23 +464,23 @@ func listDirPage(dir, cursor string, limit int) (fsListdirPage, error) {
 	if err != nil {
 		return fsListdirPage{}, fmt.Errorf("readdir: %w", err)
 	}
-	page := fsListdirPage{Entries: dirEntriesToList(entries)}
+	page := fsListdirPage{Entries: dirEntriesToList(dir, entries)}
 	if more {
 		page.NextCursor = encodeListdirCursor(entries[len(entries)-1].Name())
 	}
 	return page, nil
 }
 
-// dirEntriesToList lstat()s each entry into its wire shape. Entries
+// dirEntriesToList lstat()s each entry of dir into its wire shape. Entries
 // that vanish between readdir and lstat are skipped.
-func dirEntriesToList(entries []fs.DirEntry) []fsListEntry {
+func dirEntriesToList(dir string, entries []fs.DirEntry) []fsListEntry {
 	out := make([]fsListEntry, 0, len(entries))
 	for _, e := range entries {
 		info, err := e.Info()
 		if err != nil {
 			continue
 		}
-		out = append(out, newFSListEntry(e.Name(), info))
+		out = append(out, newFSListEntry(filepath.Join(dir, e.Name()), info))
 	}
 	return out
 }
@@ -569,7 +581,7 @@ func (pctx *pluginCtx) hostFSStat(_ context.Context, p *extism.CurrentPlugin, st
 		returnEnvelope(p, stack, failed("stat: "+err.Error()))
 		return
 	}
-	returnEnvelope(p, stack, okData(newFSListEntry(st.Name(), st)))
+	returnEnvelope(p, stack, okData(newFSListEntry(clean, st)))
 }
 
 // fsReadlinkResult is envelope.Data for host_fs_readlink.

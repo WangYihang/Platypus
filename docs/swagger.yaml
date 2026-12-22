@@ -5061,7 +5061,13 @@ definitions:
       mime:
         type: string
       mode:
+        description: 'Mode is st_mode: file type bits | permission bits.'
         type: integer
+      mode_known:
+        description: |-
+          ModeKnown is false when the host did not report permissions; the
+          permission bits of Mode are then 0 and mean nothing.
+        type: boolean
       mtime_unix_nano:
         type: integer
       name:

@@ -125,12 +125,13 @@ interface ChmodProps extends BaseProps {
 }
 
 export function ChmodDialog({ open, onOpenChange, entry, onConfirm }: ChmodProps) {
-    const [mode, setMode] = useState("644");
+    const [mode, setMode] = useState("");
     const [error, setError] = useState<string | null>(null);
+    // chmod follows a link, and the link's own mode is not its target's.
+    const current = entry && !entry.isSymlink ? entry.mode : null;
 
     useResetOnOpen(open, () => {
-        if (!entry) return;
-        setMode(formatModeOctal(entry.mode));
+        setMode(current === null ? "" : formatModeOctal(current));
         setError(null);
     });
 
@@ -165,6 +166,13 @@ export function ChmodDialog({ open, onOpenChange, entry, onConfirm }: ChmodProps
                 onChange={(e) => setMode(e.target.value)}
                 placeholder="644"
             />
+            {current === null && (
+                <p className="text-sm text-muted-foreground">
+                    {entry?.isSymlink
+                        ? "This changes the file the link points to. Its current permissions are not known."
+                        : "The current permissions are not known."}
+                </p>
+            )}
             {error && <p className="text-sm text-danger">{error}</p>}
         </FormDialog>
     );

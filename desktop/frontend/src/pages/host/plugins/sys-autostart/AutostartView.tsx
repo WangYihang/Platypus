@@ -20,7 +20,7 @@ import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
 import { type TableState, useTableState } from "@/lib/useTableState";
 
-import { formatMode, formatModeOctal } from "../../files/paths";
+import { formatModeDetail } from "../../files/paths";
 import type { PluginUIProps } from "../registry";
 import AuditFindings, { Unread } from "../shared/AuditFindings";
 import AuditHead from "../shared/AuditHead";
@@ -219,7 +219,7 @@ function Details({ entry: e }: { entry: AutostartEntry }) {
                 { label: "Owner (uid:gid)", value: owner },
                 {
                     label: "Mode",
-                    value: <span className="font-mono">{`${formatMode(e.mode, false, false)} (${formatModeOctal(e.mode)})`}</span>,
+                    value: <span className="font-mono">{formatModeDetail({ mode: e.mode, isDir: false, isSymlink: false })}</span>,
                 },
                 { label: "Changed", value: new Date(e.mtime_unix * 1000).toLocaleString() },
                 { label: "Size", value: formatBytes(e.size) },

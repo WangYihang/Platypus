@@ -1,3 +1,5 @@
+import type { FileEntryDTO } from "../../../platform/App.web";
+
 // POSIX-ish path helpers. We deliberately don't pull in `path-browserify`
 // — the agent is almost always *nix, and Windows agents are addressed
 // with forward-slash paths through this UI anyway.
@@ -41,32 +43,34 @@ export function splitCrumbs(p: string): { label: string; path: string }[] {
     return crumbs;
 }
 
-// formatMode renders a unix mode uint32 like "drwxr-xr-x". Mirrors
-// FileEntry.mode which is os.FileMode bits — so bit 0x80000000 means
-// directory, etc. We only look at the low 9 bits for permissions.
-export function formatMode(mode: number, isDir: boolean, isSymlink: boolean): string {
-    let head = "-";
-    if (isDir) head = "d";
-    else if (isSymlink) head = "l";
-    const b = (shift: number, ch: string) => ((mode >> shift) & 1 ? ch : "-");
-    return (
-        head +
-        b(8, "r") +
-        b(7, "w") +
-        b(6, "x") +
-        b(5, "r") +
-        b(4, "w") +
-        b(3, "x") +
-        b(2, "r") +
-        b(1, "w") +
-        b(0, "x")
-    );
+type ModeOf = Pick<FileEntryDTO, "mode" | "isDir" | "isSymlink">;
+
+// formatMode renders an entry's type and permissions like `ls -l`, e.g.
+// "drwxr-xr-x", and a dash when the permissions are not known.
+export function formatMode(entry: ModeOf): string {
+    const { mode, isDir, isSymlink } = entry;
+    if (mode === null) return "—";
+    // One rwx group; special (setuid, setgid, sticky) replaces its x.
+    const group = (shift: number, special: number, ch: string) => {
+        const bits = mode >> shift;
+        const x = bits & 1;
+        const last = mode & special ? (x ? ch : ch.toUpperCase()) : x ? "x" : "-";
+        return (bits & 4 ? "r" : "-") + (bits & 2 ? "w" : "-") + last;
+    };
+    const head = isDir ? "d" : isSymlink ? "l" : "-";
+    return head + group(6, 0o4000, "s") + group(3, 0o2000, "s") + group(0, 0o1000, "t");
 }
 
-// formatModeOctal returns the 4-digit octal perm string ("0644") — what
+// formatModeOctal returns the octal permissions ("644", "4755") — what
 // the Chmod dialog and REST API expect.
 export function formatModeOctal(mode: number): string {
-    return (mode & 0o7777).toString(8).padStart(3, "0");
+    return mode.toString(8).padStart(3, "0");
+}
+
+// formatModeDetail is formatMode with the octal form after it.
+export function formatModeDetail(entry: ModeOf): string {
+    const text = formatMode(entry);
+    return entry.mode === null ? text : `${text} (${formatModeOctal(entry.mode)})`;
 }
 
 // inferLanguage maps a filename to a CodeMirror language key. Keep the
