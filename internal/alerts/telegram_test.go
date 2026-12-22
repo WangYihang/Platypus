@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"maps"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -96,6 +97,28 @@ func TestTelegramRefusals(t *testing.T) {
 	r.sender.TelegramAPI = "https://no-such-host.invalid"
 	if err := r.sender.Test(t.Context(), ch); err == nil || strings.Contains(err.Error(), "secret") {
 		t.Errorf("no name: %v", err)
+	}
+}
+
+// The token goes to the server that is set and to no other.
+func TestTelegramFollowsNoRedirect(t *testing.T) {
+	r := newReceiver(newWorld(t, 1))
+	ch := r.telegram()
+	asked := 0
+	other := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { asked++ }))
+	defer other.Close()
+	for _, status := range []int{301, 302, 303, 307, 308} {
+		api := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
+			http.Redirect(rw, req, other.URL+req.URL.Path, status)
+		}))
+		r.sender.TelegramAPI = api.URL
+		if err := r.sender.Test(t.Context(), ch); err == nil || !strings.Contains(err.Error(), "redirect") {
+			t.Errorf("HTTP %d: %v", status, err)
+		}
+		api.Close()
+	}
+	if asked > 0 {
+		t.Fatalf("followed %d times", asked)
 	}
 }
 
