@@ -118,11 +118,7 @@ func (lt *loginThrottle) recordUserFailure(username string, now time.Time) {
 
 // userLockFor is the lock after the n-th failure past the free ones.
 func userLockFor(n int) time.Duration {
-	d := userBaseLock
-	for i := 1; i < n && d < userMaxLock; i++ {
-		d *= 2
-	}
-	return min(d, userMaxLock)
+	return loginThrottlePolicy().UserLockFor(n)
 }
 
 // evictOldestUser drops the username whose last failure is oldest, a

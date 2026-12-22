@@ -537,6 +537,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	auth.RefuseLegacyAfterBootstrap(db)
 	authH := api.NewAuthHandler(db, tokenVerifier, auth.GetSecret()).
 		OnBootstrapped(func() { removeBootstrapSecret(cfg) })
+	cl.sharedLoginThrottle(authH, db)
 	// Every user-level revocation (admin password reset, role change,
 	// user delete) clears that user's cached tokens before the
 	// response goes out (#439).

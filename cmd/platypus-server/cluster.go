@@ -142,6 +142,14 @@ func (cl *clusterRuntime) sharedTickets(auth *api.Auth, db *storage.DB) {
 	}
 }
 
+// sharedLoginThrottle moves the failed-login throttle into the database
+// with --cluster, so every replica counts the same failures (#505).
+func (cl *clusterRuntime) sharedLoginThrottle(auth *api.AuthHandler, db *storage.DB) {
+	if cl.node != nil {
+		auth.UseSharedLoginThrottle(db)
+	}
+}
+
 // wire relays the in-process events between replicas and, with
 // --cluster, attaches the node to the handlers that forward or drain.
 func (cl *clusterRuntime) wire(h clusterHooks) {
