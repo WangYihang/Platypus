@@ -1,13 +1,15 @@
 import type { FilterOption, ServerColumn } from "@/components/DataTable";
 import Mono from "@/components/Mono";
+import OsName from "@/components/OsName";
 import RelativeTime from "@/components/RelativeTime";
 import RemoteAddr from "@/components/RemoteAddr";
 import { Badge } from "@/components/ui/badge";
 import type { AgentUpgradeSummary, Host, HostFacet, HostFilterValues } from "@/lib/api";
 import { hostName } from "@/lib/hostName";
 import { publicAddress } from "@/lib/ipinfo";
+import { osName } from "@/lib/os";
 import { hostOnline, hostState } from "@/lib/time";
-import { formatBytes, osName } from "@/pages/host/format";
+import { formatBytes } from "@/pages/host/format";
 import { MACHINE_TYPES } from "@/pages/host/pills";
 
 import AgentUpgradeBadge from "./AgentUpgradeBadge";
@@ -95,7 +97,7 @@ export function hostColumns({
             header: "OS",
             sort: true,
             phone: "left",
-            cell: (h) => [osName(h), h.arch].filter(Boolean).join(" "),
+            cell: (h) => <OsName host={h} more={h.arch} className="md:inline-block md:max-w-56 md:truncate md:align-bottom" />,
             filter: { options: options(values?.os, osOption) },
         },
         {

@@ -454,6 +454,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `.PublicAddress` of a notification template is empty where a host has
   only a private address. See [hosts](docs/hosts.md#searching-filtering-and-sorting).
 
+- (ui) An icon of the operating system stands before its name, in the host
+  list, on the host page, for hosts waiting for approval and in the
+  topology. A Mac reads **macOS**, not Darwin. The marks and their
+  licences are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
 - (ui, api, mcp) Compare 2 to 10 hosts side by side (#473): tick them in
   the host list and press **Compare**, or open *Inventory → Compare*.
   Facts, tags, environment, processes, sshd settings, packages, services

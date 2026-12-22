@@ -36,11 +36,3 @@ export function renderUptime(secs?: number, bootUnix?: number): ReactNode {
     if (!d) parts.push(`${m}m`);
     return parts.join(" ");
 }
-
-const OS_NAMES: Record<string, string> = { linux: "Linux", darwin: "macOS", windows: "Windows" };
-
-// osName is "Ubuntu 24.04", or as much of it as the agent reported.
-export function osName(host: Pick<Host, "os" | "platform" | "platform_version">): string {
-    const platform = host.platform || OS_NAMES[host.os ?? ""] || host.os || "Unknown OS";
-    return [platform[0].toUpperCase() + platform.slice(1), host.platform_version].filter(Boolean).join(" ");
-}

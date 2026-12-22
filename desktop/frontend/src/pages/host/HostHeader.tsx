@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
 import CopyButton from "@/components/CopyButton";
+import OsName from "@/components/OsName";
 import RelativeTime from "@/components/RelativeTime";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,7 +27,6 @@ import { ShellPickerButton } from "@/terminal/ShellMenu";
 import { useTerminals, whyNoTerminal } from "@/terminal/terminals";
 
 import HostTags from "./HostTags";
-import { osName } from "./format";
 
 interface Props {
     host: Host;
@@ -57,7 +57,7 @@ export default function HostHeader({ host, role, live, refreshing, onRefresh }: 
                     )}
                 </div>
                 <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-text-secondary">
-                    <span>{osName(host)}</span>
+                    <OsName host={host} />
                     {host.primary_ip && (
                         <span className="flex items-center gap-1">
                             <span className="font-mono">{host.primary_ip}</span>
