@@ -14,6 +14,9 @@ const (
 	AutostartAt      = "at"
 	AutostartSystemd = "systemd"
 	AutostartInit    = "init"
+	// AutostartPreload: a library that /etc/ld.so.preload loads into every
+	// program.
+	AutostartPreload = "preload"
 	AutostartShell   = "shell"
 	AutostartSSH     = "ssh"
 	AutostartDesktop = "desktop"
@@ -23,7 +26,7 @@ const (
 
 // AutostartKinds is every kind.
 var AutostartKinds = []string{
-	AutostartCron, AutostartAt, AutostartSystemd, AutostartInit, AutostartShell, AutostartSSH, AutostartDesktop, AutostartSudo,
+	AutostartCron, AutostartAt, AutostartSystemd, AutostartInit, AutostartPreload, AutostartShell, AutostartSSH, AutostartDesktop, AutostartSudo,
 }
 
 // AutostartCommand is one command of an entry and the directive it

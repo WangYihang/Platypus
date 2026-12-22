@@ -271,7 +271,7 @@ func inventoryTools(ops *operations.Service) []Tool {
 			}),
 			actionsGate, actionsEnabled),
 		toolFor(ops.GetHostAutostart,
-			"Show what the last collection of what starts by itself on a host covers: number of entries by kind (cron, at, systemd, init, shell startup files, ssh, desktop, and sudo rules), findings with severity, confidence and evidence, and the files and lines that could not be read. incomplete and incomplete_reasons say what is missing. Use list_host_autostart for the entries."+untrusted,
+			"Show what the last collection of what starts by itself on a host covers: number of entries by kind (cron, at, systemd, init, preloaded libraries, shell startup files, ssh, desktop, and sudo rules), findings with severity, confidence and evidence, and the files and lines that could not be read. incomplete and incomplete_reasons say what is missing. Use list_host_autostart for the entries."+untrusted,
 			func(_ *operations.HostAutostartRequest, r *operations.HostAutostart) string {
 				if !r.Collected {
 					return "no autostart inventory collected for " + r.HostID

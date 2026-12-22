@@ -59,7 +59,7 @@ var rules = hostaudit.NewFlagRules(CheckPrefix, Category,
 	hostaudit.FlagRule{Rule: hostaudit.Rule{
 		ID:          "preload",
 		Title:       "A library is loaded into every program that is started",
-		Description: "LD_PRELOAD or LD_AUDIT is set. The library named there can change what programs do and hide files and processes.",
+		Description: "LD_PRELOAD or LD_AUDIT is set, or /etc/ld.so.preload names a library. It can change what programs do and hide files and processes from them. Monitoring and security products use this too.",
 		Remediation: "Find out what the library is for and which package it is from. Remove the setting if nobody can tell.",
 	}, Severity: high, Confidence: likely},
 	hostaudit.FlagRule{Rule: hostaudit.Rule{
