@@ -1,3 +1,4 @@
+import { statusOf } from "../apiError";
 import { authFetch, authJSON, authJSONRevalidated } from "../auth";
 import type { InventoryKind } from "../inventoryKinds";
 import { fetchRest, MAX_PAGE_LIMIT, type Page, pagePath } from "./paging";
@@ -990,7 +991,7 @@ export async function listAvailableChecks(
         );
         return j.checks ?? [];
     } catch (err) {
-        if (err instanceof Error && err.message.startsWith("404:")) return null;
+        if (statusOf(err) === 404) return null;
         throw err;
     }
 }
@@ -1032,7 +1033,7 @@ export async function getHostSecurityScan(
             `/api/v1/projects/${pid}/hosts/${hid}/security-scan${qs}`,
         );
     } catch (err) {
-        if (err instanceof Error && err.message.startsWith("404:")) return null;
+        if (statusOf(err) === 404) return null;
         throw err;
     }
 }

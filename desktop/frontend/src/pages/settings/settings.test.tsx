@@ -1,3 +1,4 @@
+import { ApiError } from "@/lib/apiError";
 import { describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
@@ -181,7 +182,7 @@ describe("project settings", () => {
 
     it("names the missing permission when saving is refused", async () => {
         vi.mocked(setInventoryPolicy).mockRejectedValue(
-            new Error('403: {"error":"insufficient project role","permission":"inventory:policy"}'),
+            new ApiError(403, '{"error":"insufficient project role","permission":"inventory:policy"}'),
         );
         renderInRouter(<CollectionSettings />);
         const save = () => screen.getByRole("button", { name: /^save$/i });

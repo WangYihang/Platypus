@@ -1,3 +1,4 @@
+import { ApiError } from "@/lib/apiError";
 import { describe, expect, it } from "vitest";
 
 import type { AgentUpgradeHost, HostRef } from "@/lib/api";
@@ -8,7 +9,7 @@ import { allClear, attention, type Source, type Sources } from "./attention";
 
 const refetch = () => undefined;
 const ok = <T>(data: T): Source<T> => ({ data, error: null, refetch });
-const failed: Source<never> = { error: new Error("500: boom"), refetch };
+const failed: Source<never> = { error: new ApiError(500, "boom"), refetch };
 const loading: Source<never> = { error: null, refetch };
 const as = (role: Role | undefined): Sources["role"] => ({ role, known: true, error: null, refetch });
 
@@ -158,7 +159,7 @@ describe("attention", () => {
         expect(a.rows.map((r) => r.key)).toEqual(["alerts", "pending", "offline", "agents"]);
         expect(a.failed.map((f) => f.what)).toEqual(["security findings", "plugin updates"]);
         // Old data stays next to the failure of its refresh.
-        const stale = attention("shop", { ...busy, findings: { ...busy.findings, error: new Error("500: boom") } });
+        const stale = attention("shop", { ...busy, findings: { ...busy.findings, error: new ApiError(500, "boom") } });
         expect(stale.rows).toHaveLength(6);
         expect(stale.failed).toHaveLength(1);
     });
@@ -171,7 +172,7 @@ describe("attention", () => {
     });
 
     it("leaves out what a custom role is refused", () => {
-        const refused = { ...loading, error: new Error("403: no") };
+        const refused = { ...loading, error: new ApiError(403, "no") };
         expect(attention("shop", { ...quiet, plugins: refused })).toEqual({ rows: [], checking: false, failed: [] });
         expect(attention("shop", { ...quiet, hosts: refused }).failed).toHaveLength(1);
     });

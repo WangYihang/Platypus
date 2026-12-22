@@ -15,53 +15,11 @@
 // sites stay free to render however they like (toast.error, inline,
 // alert dialog, etc.).
 
-import { deniedPermission } from "./deniedPermission";
-
-/** Parsed shape of an HTTP rejection. */
-interface ParsedHTTP {
-    status: number;
-    body: string;
-    /** Best-effort `error` string pulled from the JSON body. */
-    serverMessage?: string;
-    /** The stable `code` of the JSON body. */
-    code?: string;
-}
-
-/**
- * tryParseHTTP recognises errors thrown by lib/auth.ts::authFetch
- * (and the few hand-rolled `${r.status}: ${body}` throws still in
- * lib/api.ts). Returns null if the error is not in that shape.
- */
-function tryParseHTTP(e: unknown): ParsedHTTP | null {
-    if (!(e instanceof Error)) return null;
-    // Match leading "<digits>: <rest>". Status comes first, body is
-    // whatever followed it.
-    const m = e.message.match(/^(\d{3}):\s*(.*)$/s);
-    if (!m) return null;
-    const status = Number(m[1]);
-    const body = m[2] ?? "";
-    let serverMessage: string | undefined;
-    let code: string | undefined;
-    try {
-        const parsed = JSON.parse(body);
-        if (parsed && typeof parsed === "object" && typeof parsed.error === "string") {
-            serverMessage = parsed.error;
-            if (typeof parsed.code === "string") code = parsed.code;
-        }
-    } catch {
-        // Body wasn't JSON; that's fine.
-    }
-    return { status, body, serverMessage, code };
-}
-
-/** The text for people in the body of a failed request, or the body. */
-export function serverText(body: string): string {
-    return tryParseHTTP(new Error(`500: ${body}`))?.serverMessage ?? body;
-}
+import { ApiError, deniedPermission } from "./apiError";
 
 /** True if `e` looks like a fetch network failure (DNS, refused, offline). */
 function isNetworkError(e: unknown): boolean {
-    if (!(e instanceof Error)) return false;
+    if (!(e instanceof Error) || e instanceof ApiError) return false;
     const msg = e.message;
     return (
         /Failed to fetch/i.test(msg) ||
@@ -80,7 +38,8 @@ function isNetworkError(e: unknown): boolean {
  *   · 403  "Your role does not allow this. …", with the permission if known
  *   · 404  "That resource no longer exists. Refresh and try again."
  *   · 409  "Conflict: <server message or fallback>."
- *   · 5xx  "Server error (<code>) — try again in a moment."
+ *   · 5xx  "Server error (<code>) — try again in a moment.", unless the
+ *          server's code says more (BY_CODE)
  *   · network "Cannot reach the server. Check your connection."
  *   · otherwise: the underlying message with leading "Error: "
  *     stripped, which is at least readable.
@@ -124,8 +83,6 @@ function errorText(e: unknown): string {
 }
 
 export function humanizeError(e: unknown): string {
-    // Network: caught before HTTP because TypeError("Failed to fetch")
-    // is not in the "<status>: ..." shape.
     if (isNetworkError(e)) {
         return "Cannot reach the server. Check your connection.";
     }
@@ -142,33 +99,7 @@ export function humanizeError(e: unknown): string {
         return `This action needs the "${missing}" plugin. Install it from the Plugins tab.`;
     }
 
-    const http = tryParseHTTP(e);
-    if (http) {
-        switch (http.status) {
-            case 401:
-                return "Session expired — please log in again.";
-            case 403:
-                return forbiddenText(e);
-            case 404:
-                return notFoundText(http);
-            case 409:
-                return http.serverMessage
-                    ? `Conflict: ${http.serverMessage}.`
-                    : "Conflict: this resource was changed by someone else. Refresh and retry.";
-            case 429:
-                return "Too many requests — slow down and try again in a moment.";
-            default:
-                if (http.status >= 500) {
-                    return `Server error (${http.status}) — try again in a moment.`;
-                }
-                if (http.status >= 400 && http.serverMessage) {
-                    // Other 4xx with an explicit server-side message:
-                    // surface that, since it's been written for the user.
-                    return capitalise(http.serverMessage);
-                }
-                return `Request failed (${http.status}). Try again.`;
-        }
-    }
+    if (e instanceof ApiError) return apiErrorText(e);
 
     // Specific named errors from auth.ts. We can't import the classes
     // here without a circular dep, so we duck-type by error name.
@@ -189,15 +120,41 @@ export function humanizeError(e: unknown): string {
     return text === "" ? "Something went wrong. Try again." : capitalise(text);
 }
 
-// 404 is also the answer for an agent that is not connected (offline).
-function notFoundText(http: ParsedHTTP): string {
-    return http.code === "offline"
-        ? "The host is offline. Try again once it is back."
-        : "That resource no longer exists. Refresh and try again.";
+// What to tell the user by the server's code, where it says more than the
+// status. The text of the others is written for people.
+const BY_CODE: Record<string, (e: ApiError) => string> = {
+    offline: () => "The host is offline. Try again once it is back.",
+    not_configured: (e) => `This server is not set up for that: ${e.message}.`,
+    upstream: (e) => capitalise(e.message),
+    unsupported: (e) => capitalise(e.message),
+    unavailable: (e) => `${capitalise(e.message)}. Try again in a moment.`,
+    timeout: () => "No answer in time. It may still have happened: check before you try again.",
+};
+
+function apiErrorText(e: ApiError): string {
+    const byCode = e.code ? BY_CODE[e.code] : undefined;
+    if (byCode) return byCode(e);
+    switch (e.status) {
+        case 401:
+            return "Session expired — please log in again.";
+        case 403:
+            return forbiddenText(e);
+        case 404:
+            return "That resource no longer exists. Refresh and try again.";
+        case 409:
+            return e.body.error
+                ? `Conflict: ${e.body.error}.`
+                : "Conflict: this resource was changed by someone else. Refresh and retry.";
+        case 429:
+            return "Too many requests — slow down and try again in a moment.";
+    }
+    if (e.status >= 500) return `Server error (${e.status}) — try again in a moment.`;
+    // Another 4xx with a text: it is written for the user.
+    return e.body.error ? capitalise(e.body.error) : `Request failed (${e.status}). Try again.`;
 }
 
 // Which permission is missing tells the user what to ask an admin for.
-function forbiddenText(e: unknown): string {
+function forbiddenText(e: ApiError): string {
     const permission = deniedPermission(e);
     return permission
         ? `Your role lacks the ${permission} permission. Ask an admin for access.`
@@ -231,6 +188,7 @@ function pluginIDDisplay(id: string): string {
  * available in the original message for log/copy purposes.
  */
 function tryParsePluginNotInstalled(e: unknown): string | null {
+    if (e instanceof ApiError && e.body.plugin_id && e.code === "plugin_not_installed") return pluginIDDisplay(e.body.plugin_id);
     const m = errorText(e).match(/plugin_not_installed:\s*([A-Za-z0-9._-]+)/);
     if (!m) return null;
     return pluginIDDisplay(m[1]);

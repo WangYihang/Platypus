@@ -1,3 +1,4 @@
+import { ApiError } from "@/lib/apiError";
 import { describe, expect, it } from "vitest";
 import { humanizeError } from "./humanizeError";
 
@@ -21,9 +22,7 @@ describe("humanizeError — plugin_not_installed", () => {
     // ("502: ...") so the parser must look anywhere inside the message.
     it("matches inside an HTTP-shaped error", () => {
         const out = humanizeError(
-            new Error(
-                '502: {"error":"plugin_not_installed: com.platypus.sys-process-open"}',
-            ),
+            new ApiError(502, '{"error":"plugin_not_installed: com.platypus.sys-process-open"}'),
         );
         expect(out).toBe(
             'This action needs the "sys-process-open" plugin. Install it from the Plugins tab.',
@@ -50,9 +49,7 @@ describe("humanizeError — plugin_not_installed", () => {
     // succeed without first installing a plugin.
     it("wins over the 5xx generic message", () => {
         const out = humanizeError(
-            new Error(
-                '502: {"error":"plugin_not_installed: com.platypus.sys-tunnel-pull"}',
-            ),
+            new ApiError(502, '{"error":"plugin_not_installed: com.platypus.sys-tunnel-pull"}'),
         );
         expect(out).not.toMatch(/Server error/i);
     });
@@ -73,8 +70,8 @@ describe("humanizeError — plugin_not_installed", () => {
 // worse than the raw message this module was written to replace.
 describe("humanizeError — offline host", () => {
     it("says the host is offline, not that it no longer exists", () => {
-        expect(humanizeError(new Error('404: {"error":"agent a1 not connected","code":"offline"}'))).toMatch(/offline/);
-        expect(humanizeError(new Error('404: {"error":"host not found"}'))).toMatch(/no longer exists/);
+        expect(humanizeError(new ApiError(404, '{"error":"agent a1 not connected","code":"offline"}'))).toMatch(/offline/);
+        expect(humanizeError(new ApiError(404, '{"error":"host not found"}'))).toMatch(/no longer exists/);
     });
 });
 

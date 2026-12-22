@@ -2,7 +2,7 @@ import { alertsHref, hostsHref, projectHref } from "@/layout/nav";
 import type { Tone } from "@/layout/theme";
 import type { AgentUpgradeSummary, AlertsSummary, FindingsSummary, HostRef, HostSummary } from "@/lib/api";
 import type { PluginUpdate } from "@/lib/api/agents/plugins";
-import { isForbidden } from "@/lib/deniedPermission";
+import { isForbidden } from "@/lib/apiError";
 import { hostName } from "@/lib/hostName";
 import { hasRole, type Role } from "@/lib/roles";
 import { severityTone, worstSeverity } from "@/lib/severity";

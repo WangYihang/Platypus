@@ -64,8 +64,7 @@ export async function issueAccountPAT(
 }
 
 export async function revokeAccountPAT(tokenID: string): Promise<void> {
-    const r = await authFetch(`/api/v1/account/pat/${tokenID}`, { method: "DELETE" });
-    if (!r.ok && r.status !== 404) throw new Error(`${r.status}: ${await r.text()}`);
+    await authFetch(`/api/v1/account/pat/${tokenID}`, { method: "DELETE" });
 }
 
 // Effective permission set the calling user holds — drives the PAT

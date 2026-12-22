@@ -76,9 +76,8 @@ export async function revokeEnrollmentToken(
     reason?: string,
 ): Promise<void> {
     const q = reason ? `?reason=${encodeURIComponent(reason)}` : "";
-    const r = await authFetch(
+    await authFetch(
         `/api/v1/projects/${pid}/pat-tokens/${tokenID}${q}`,
         { method: "DELETE" },
     );
-    if (!r.ok && r.status !== 404) throw new Error(`${r.status}: ${await r.text()}`);
 }

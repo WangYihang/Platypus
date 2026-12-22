@@ -1,0 +1,68 @@
+// The error of a request the server refused or could not do. Every
+// answer has the shape {error, code}, some codes add fields; the codes
+// are listed in docs/design/error-codes.md. An older server, or a proxy
+// in between, may answer without a code: then the status has to do.
+// Kept out of lib/auth and lib/api, which tests mock.
+
+import type { ScopeChange } from "./api/agents/plugins";
+
+/** The body of an error, as far as the UI reads it. */
+interface ErrorBody {
+    /** For people. It may change: compare `code`, never this. */
+    error?: string;
+    code?: string;
+    /** forbidden: what the caller lacks. */
+    permission?: string;
+    /** plugin_not_installed */
+    plugin_id?: string;
+    /** needs_agent_upgrade, unsupported_plugin */
+    missing?: string[];
+    /** publisher_not_trusted, publisher_key_conflict */
+    key_id?: string;
+    /** scope_change_needs_approval */
+    scope_change?: ScopeChange;
+}
+
+export class ApiError extends Error {
+    readonly body: ErrorBody;
+
+    constructor(
+        readonly status: number,
+        text = "",
+    ) {
+        const body = parse(text);
+        super(body.error || `HTTP ${status}`);
+        this.name = "ApiError";
+        this.body = body;
+    }
+
+    get code(): string | undefined {
+        return this.body.code;
+    }
+}
+
+function parse(text: string): ErrorBody {
+    try {
+        const body: unknown = JSON.parse(text);
+        if (body && typeof body === "object") return body;
+    } catch {
+        // Not JSON: a proxy or an older server.
+    }
+    // A page of HTML says nothing to a reader.
+    return text.trimStart().startsWith("<") ? {} : { error: text.trim() };
+}
+
+/** The status the server answered with, or undefined for any other error. */
+export function statusOf(e: unknown): number | undefined {
+    return e instanceof ApiError ? e.status : undefined;
+}
+
+/** isForbidden is true for any 403: the caller's role is the problem. */
+export function isForbidden(e: unknown): boolean {
+    return statusOf(e) === 403;
+}
+
+/** The permission a 403 says the caller lacks, or null for any other error. */
+export function deniedPermission(e: unknown): string | null {
+    return e instanceof ApiError && e.status === 403 ? (e.body.permission ?? null) : null;
+}

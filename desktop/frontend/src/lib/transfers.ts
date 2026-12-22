@@ -17,7 +17,6 @@
 // the transfers drawer both subscribe via the same store.
 
 import { authFetch, authJSON } from "./auth";
-import { serverText } from "./humanizeError";
 import { NotifyEvent, onNotify } from "./notify";
 import { MAX_PAGE_LIMIT, type Page, pagePath } from "./api/paging";
 
@@ -195,13 +194,10 @@ export interface CancelTransferOptions {
 }
 
 export async function cancelTransfer(opts: CancelTransferOptions): Promise<void> {
-    const resp = await authFetch(
+    await authFetch(
         `/api/v1/projects/${encodeURIComponent(opts.projectId)}/transfers/${encodeURIComponent(opts.transferId)}/cancel`,
         { method: "POST" },
     );
-    if (resp.status === 202) return;
-    const body = await resp.text().catch(() => "");
-    throw new Error(serverText(body) || `cancel: HTTP ${resp.status}`);
 }
 
 // --- Throughput-pill helpers ----------------------------------------

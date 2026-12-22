@@ -11,7 +11,7 @@ import "./i18n";
 import { router } from "./routes";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { isForbidden } from "./lib/deniedPermission";
+import { isForbidden } from "./lib/apiError";
 
 // Single QueryClient for the whole app — every page uses it via
 // `useQuery` / `useInfiniteQuery` so cross-page reads share the

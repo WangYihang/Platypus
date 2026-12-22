@@ -1,3 +1,4 @@
+import { ApiError } from "@/lib/apiError";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -9,7 +10,7 @@ describe("<StateView>", () => {
         const onRetry = vi.fn();
         const { rerender } = render(<StateView state="loading" what="hosts" />);
         expect(screen.getByRole("status")).toHaveTextContent("Loading hosts…");
-        rerender(<StateView state="loading" what="hosts" error={new Error("500: boom")} onRetry={onRetry} />);
+        rerender(<StateView state="loading" what="hosts" error={new ApiError(500, "boom")} onRetry={onRetry} />);
         expect(screen.queryByRole("status")).toBeNull();
         expect(screen.getByRole("alert")).toHaveTextContent("Could not load hosts");
         await userEvent.click(screen.getByRole("button", { name: "Retry" }));
@@ -21,7 +22,7 @@ describe("<StateView>", () => {
             <StateView
                 state="error"
                 what="transfers"
-                error={new Error('403: {"error":"forbidden","permission":"files:read"}')}
+                error={new ApiError(403, '{"error":"forbidden","permission":"files:read"}')}
                 onRetry={() => {}}
             />,
         );

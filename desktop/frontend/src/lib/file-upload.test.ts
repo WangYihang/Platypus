@@ -120,16 +120,6 @@ describe("uploadFile", () => {
         expect(last.total).toBe(16);
     });
 
-    it("rejects with the text for people on a non-2xx response", async () => {
-        authFetchMock.mockResolvedValueOnce(
-            new Response(JSON.stringify({ error: "permission denied", code: "upstream" }), { status: 502 }),
-        );
-        const f = fakeFile("z.bin", 4);
-        await expect(
-            uploadFile({ projectId: "p1", agentId: "a1", remoteDir: "/d", file: f }),
-        ).rejects.toThrow(/^permission denied$/);
-    });
-
     it("threads AbortSignal through to the underlying fetch", async () => {
         authFetchMock.mockImplementationOnce(async (_p, init) => {
             const sig = (init as RequestInit).signal as AbortSignal | undefined;
