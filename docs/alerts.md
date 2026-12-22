@@ -13,7 +13,7 @@ Every project has five built-in rules:
 |---|---|---|---|
 | New SSH key (`ssh_key_added`) | an account accepts an SSH key it did not accept before | high | yes |
 | Login after failed attempts (`login_after_failures`) | a login succeeds from an address that failed 10 times or more on that host in the 60 minutes before | critical | yes |
-| New security finding (`finding_new`) | a security scan or the SSH audit finds a critical or high problem that was not there before, or one becomes that severe | the finding's | yes |
+| New security finding (`finding_new`) | a security scan, the SSH audit or the collection of [autostart](host-inventory.md#autostart) or [containers](host-inventory.md#containers) finds a critical or high problem that was not there before, or one becomes that severe | the finding's | yes |
 | Many failed logins (`login_failures`) | 50 logins or more fail on a host within 10 minutes, over all addresses | medium | no |
 | Host offline (`host_offline`) | an approved host has not been seen for 15 minutes | medium | no |
 
@@ -54,14 +54,24 @@ be turned off but not deleted.
   never reports old data.
 - **Records of logins older than 30 days** by the time they are
   collected.
-- **Findings about [autostart](host-inventory.md#autostart) and
-  [containers](host-inventory.md#containers).** They are under *Security*
-  only.
+- **More of a problem the host already has.** A finding is one per host and
+  problem, with the places as evidence. When one container runs privileged
+  and a second one starts to, or a second cron entry downloads a script,
+  the finding is the same and opens no further alert, unless it gets more
+  severe.
 
 If an audit could not read everything, for example the keys of one
 account, what it left out is not taken as removed, and is not new when it
 is read again. A key of an account that was never read before does open
-an alert: "SSH key of bob seen for the first time".
+an alert: "SSH key of bob seen for the first time". So does a finding that
+appears after an incomplete result, and the alert says that it may be
+older.
+
+**While results stay incomplete, no alert on their findings ends by
+itself.** A host that has `crictl` but no container service, or where the
+agent may not ask Docker, is always
+[incomplete](host-inventory.md#containers): acknowledge such an alert when
+it is dealt with.
 
 ### How soon
 
@@ -70,8 +80,10 @@ An alert opens within about 10 seconds of the data reaching the server
 its [collection](host-inventory.md#scheduled-collection): logins and the
 SSH audit are collected when an agent connects, on demand and every hour
 (`inventory.access_interval_hours`), so an alert on them can be an hour
-late, and a few minutes more on a large fleet. A full security scan runs
-only when someone starts it.
+late, and a few minutes more on a large fleet. Autostart and containers
+are collected with the environment, once a day
+(`inventory.schedule_interval_hours`), so an alert on them can be a day
+late. A full security scan runs only when someone starts it.
 
 After a start, or when another replica takes over, `host_offline` waits 5
 minutes for the agents to reconnect.

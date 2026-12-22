@@ -12,6 +12,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/autostart"
+	"github.com/WangYihang/Platypus/internal/containers"
+	"github.com/WangYihang/Platypus/internal/hostaudit"
 	"github.com/WangYihang/Platypus/internal/sshaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/storage/pgtest"
@@ -333,6 +336,95 @@ func TestNewSSHRules(t *testing.T) {
 	w.want(w.titles(), "New SSH key for root")
 	w.sshAudit(audit{keys: keys, version: 2, findings: map[string]string{"ssh_audit.a": "high", "ssh_audit.b": "critical", "ssh_audit.c": "high"}})
 	w.want(w.titles(), "New SSH key for root", "ssh_audit.c")
+}
+
+// collect stores a collection of a kind with findings, by check.
+func (w *world) collect(kind string, head kindHead, findings map[string]string) {
+	w.Helper()
+	// The heads as the collections write them.
+	cover := hostaudit.Coverage{Incomplete: head.Incomplete}
+	var audit any = containers.Audit{Coverage: cover, RulesVersion: head.RulesVersion}
+	if kind == storage.InventoryKindAutostart {
+		audit = autostart.Audit{Coverage: cover, RulesVersion: head.RulesVersion, OwnersMissing: head.OwnersMissing}
+	}
+	payload, err := json.Marshal(audit)
+	w.must(err)
+	var rows []*storage.AuditFinding
+	for check, severity := range findings {
+		rows = append(rows, &storage.AuditFinding{SecurityFinding: storage.SecurityFinding{CheckID: check, Severity: severity, Title: check, Evidence: "private evidence"}})
+	}
+	snap := &storage.HostSnapshot{
+		HostID: w.host.ID, ProjectID: w.host.ProjectID, CollectedAtUnix: w.now.Unix(), Payload: payload, ContentHash: fmt.Sprint(head, findings),
+	}
+	if kind == storage.InventoryKindAutostart {
+		w.must(w.db.Autostart().Save(w.Context(), snap, nil, rows))
+	} else {
+		w.must(w.db.Containers().Save(w.Context(), snap, nil, nil, rows))
+	}
+	w.recorded(kind)
+	w.poll()
+}
+
+func TestKindFindings(t *testing.T) {
+	v1 := kindHead{RulesVersion: 1}
+	partial := kindHead{RulesVersion: 1, Incomplete: true}
+	for _, kind := range []string{storage.InventoryKindAutostart, storage.InventoryKindContainers} {
+		t.Run(kind, func(t *testing.T) {
+			w := newWorld(t, 1)
+			w.collect(kind, v1, map[string]string{"old": "critical"})
+			w.want(w.titles()) // the baseline
+			w.collect(kind, v1, map[string]string{"old": "critical", "a": "high", "low": "medium"})
+			w.want(w.titles(storage.AlertOpen), "a")
+			if a := w.alerts()[0]; a.Detail != "Found by the collection of "+kind+"." {
+				t.Fatalf("detail = %q", a.Detail)
+			}
+			w.ack(w.alerts())
+			// The same again, incomplete, and complete once more: neither
+			// gone nor new.
+			w.collect(kind, v1, map[string]string{"old": "critical", "a": "high", "low": "medium"})
+			w.collect(kind, partial, nil)
+			w.collect(kind, partial, map[string]string{"a": "low"})
+			w.collect(kind, v1, map[string]string{"old": "critical", "a": "high"})
+			w.want(w.titles(storage.AlertAcknowledged), "a")
+			w.want(w.titles(storage.AlertOpen, storage.AlertResolved))
+			w.collect(kind, v1, map[string]string{"old": "critical"})
+			w.want(w.titles(storage.AlertResolved), "a")
+			// Other rules: nothing they bring is news, what comes later is.
+			v2 := kindHead{RulesVersion: 2}
+			w.collect(kind, v2, map[string]string{"old": "critical", "b": "critical"})
+			w.want(w.titles(storage.AlertOpen))
+			w.collect(kind, v2, map[string]string{"old": "critical", "b": "critical", "c": "high"})
+			w.want(w.titles(storage.AlertOpen), "c")
+		})
+	}
+}
+
+// What an incomplete first collection left out may be older, and what an
+// agent reports only after an upgrade is no news.
+func TestKindFindingsFirstSeen(t *testing.T) {
+	w := newWorld(t, 1)
+	w.collect(storage.InventoryKindContainers, kindHead{RulesVersion: 1, Incomplete: true}, nil)
+	w.collect(storage.InventoryKindContainers, kindHead{RulesVersion: 1}, map[string]string{"a": "high"})
+	if a := w.alerts(); len(a) != 1 || !strings.Contains(a[0].Detail, "may be older") {
+		t.Fatalf("alerts = %+v", a)
+	}
+	w.collect(storage.InventoryKindAutostart, kindHead{RulesVersion: 1, OwnersMissing: true}, nil)
+	w.collect(storage.InventoryKindAutostart, kindHead{RulesVersion: 1}, map[string]string{"owner": "high"})
+	w.want(w.titles(), "a")
+}
+
+// The kinds do not touch each other's findings.
+func TestKindsApart(t *testing.T) {
+	w := newWorld(t, 1)
+	w.collect(storage.InventoryKindAutostart, kindHead{}, nil)
+	w.collect(storage.InventoryKindContainers, kindHead{}, nil)
+	w.sshAudit(audit{})
+	w.collect(storage.InventoryKindAutostart, kindHead{}, map[string]string{"autostart.a": "high"})
+	w.collect(storage.InventoryKindContainers, kindHead{}, map[string]string{"containers.a": "high"})
+	w.sshAudit(audit{findings: map[string]string{"ssh_audit.a": "high"}})
+	w.collect(storage.InventoryKindContainers, kindHead{}, nil)
+	w.want(w.titles(storage.AlertOpen), "autostart.a", "ssh_audit.a")
+	w.want(w.titles(storage.AlertResolved), "containers.a")
 }
 
 type attempt struct {

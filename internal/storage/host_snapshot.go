@@ -174,3 +174,14 @@ func (s snapshotStore) get(ctx context.Context, hostID string) (*HostSnapshot, e
 	out.Payload = decodeSnapshotPayload(payload, encoding)
 	return &out, nil
 }
+
+// contentHash returns the content hash of the host's snapshot, or
+// ErrNotFound.
+func (s snapshotStore) contentHash(ctx context.Context, hostID string) (string, error) {
+	var hash string
+	err := s.db.QueryRowContext(ctx, `SELECT content_hash FROM `+s.table+` WHERE host_id = ?`, hostID).Scan(&hash) //nolint:gosec // G202: constant table name
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return hash, err
+}

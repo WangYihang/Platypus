@@ -38,8 +38,8 @@ const (
 // AlertStates lists every state of an alert.
 var AlertStates = []string{AlertOpen, AlertAcknowledged, AlertResolved}
 
-// Sources of alert_sources: the inventory kinds of the same name, and
-// the security scan.
+// Sources of alert_sources: the inventory kinds of the same name, the
+// security scan, and every kind that HasFindings.
 const (
 	AlertSourceSSHAudit     = InventoryKindSSHAudit
 	AlertSourceAuthEvents   = InventoryKindAuthEvents

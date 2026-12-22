@@ -10,8 +10,8 @@ import (
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
-// Migration 73 (#467) makes what is stored at the upgrade due for its
-// first evaluation, the baseline, and gives the alert permissions to the
+// Migrations 73 and 78 (#467) make what is stored at the upgrade due for its
+// first evaluation, the baseline, and 73 gives the alert permissions to the
 // roles that hold all of the operator's or the admin's.
 func TestMigrationAlerts(t *testing.T) {
 	raw, err := sql.Open("sqlite", buildDSN(t.TempDir()+"/upgrade.db"))
@@ -34,7 +34,8 @@ func TestMigrationAlerts(t *testing.T) {
 	}
 	for _, q := range []string{
 		`INSERT INTO host_inventory_status (host_id, kind, project_id, last_attempt_unix, last_success_unix) VALUES
-			('` + h.ID + `', 'ssh_audit', 'p1', 5, 5), ('` + h.ID + `', 'auth_events', 'p1', 5, 0), ('` + h.ID + `', 'env', 'p1', 5, 5)`,
+			('` + h.ID + `', 'ssh_audit', 'p1', 5, 5), ('` + h.ID + `', 'auth_events', 'p1', 5, 0), ('` + h.ID + `', 'env', 'p1', 5, 5),
+			('` + h.ID + `', 'autostart', 'p1', 5, 5), ('` + h.ID + `', 'containers', 'p1', 5, 0)`,
 		`INSERT INTO roles (slug, name, is_builtin, is_global, is_project, created_at, updated_at) VALUES
 			('ops', 'Ops', 0, 0, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP), ('fewer', 'Fewer', 0, 0, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
 		`INSERT INTO role_permissions (role_slug, perm_slug) SELECT 'ops', perm_slug FROM role_permissions WHERE role_slug = 'operator'`,
@@ -49,8 +50,17 @@ func TestMigrationAlerts(t *testing.T) {
 	}
 
 	due, err := db.Alerts().PendingSources(ctx, nil, 10)
-	if err != nil || len(due) != 1 || due[0].Source != AlertSourceSSHAudit || due[0].HostID != h.ID {
-		t.Fatalf("due after the upgrade: %+v, %v; want the SSH audit alone", due, err)
+	if err != nil || len(due) != 2 || due[0].Source != InventoryKindAutostart || due[1].Source != AlertSourceSSHAudit || due[0].HostID != h.ID {
+		t.Fatalf("due after the upgrade: %+v, %v; want autostart and the SSH audit", due, err)
+	}
+	for kind := range findingTables {
+		if err := db.InventoryStatuses().Record(ctx, h.ID, "p1", kind, InventoryTriggerManual, 9, "", nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	due, err = db.Alerts().PendingSources(ctx, nil, 10)
+	if want := len(findingTables) + 1; err != nil || len(due) != want {
+		t.Fatalf("due after a collection of every kind with findings: %+v, %v; want %d", due, err, want)
 	}
 	rows, err := raw.Query(`SELECT role_slug || ' ' || perm_slug FROM role_permissions WHERE perm_slug LIKE 'alerts:%' ORDER BY 1`)
 	if err != nil {

@@ -154,7 +154,13 @@ the evaluated revision is still the one that was read.
 - **Incomplete results.** An audit can leave accounts out, and a check can
   fail. What was not read stays in the baseline and is not taken as
   removed. A key of an account that was never read before does open an
-  alert, worded "seen for the first time".
+  alert, worded "seen for the first time". A finding that appears after an
+  incomplete result does too, worded "may be older".
+- **Other inventory kinds** (autostart, containers, and what else puts its
+  findings into `host_inventory_findings`) are a source each, with a
+  baseline of their own. An unchanged content hash is not compared again.
+  When the rules version changed, or the agent now reports file owners,
+  what is found joins the baseline silently.
 - **New checks.** If the server's SSH rules or the checks of a scan changed
   since the baseline, findings of checks that had not run before join the
   baseline silently. Otherwise an upgrade would alert on every host. A real
@@ -274,7 +280,8 @@ A `/notify` event `alerts_changed` carries only the project id. It needs
 ## Tables
 
 Migration 000073, or the next free number at merge, has the first three;
-000076 has the channel tables.
+000077 has the channel tables, 000078 the triggers for the other kinds with
+findings.
 The triggers need a PostgreSQL version of the file.
 
 | Table | Columns |
