@@ -17,6 +17,10 @@ type reading struct {
 	cpu, net  counters
 	mem, swap float64
 	load1     float64
+	// pressure is what waited so far, in seconds (a), in the order of
+	// pressureFiles. kills counts the processes ended for lack of memory.
+	pressure [3]counters
+	kills    counters
 }
 
 // counters only grow; a rate is the difference of two readings.
@@ -33,6 +37,7 @@ func readSystem(ctx context.Context) reading {
 	if s, err := mem.SwapMemoryWithContext(ctx); err == nil && s.Total > 0 {
 		r.swap = percent(float64(s.Used), float64(s.Total))
 	}
+	r.pressure, r.kills = readPressure(procDir), readKills(procDir)
 	// Windows has no load average.
 	if runtime.GOOS != "windows" {
 		if l, err := load.AvgWithContext(ctx); err == nil {

@@ -4097,6 +4097,374 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/projects/{pid}/agents/{agent_id}/fs/uploads": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "It survives a broken connection and a restart of the server. Send the parts\none after another with fs_upload_part, then fs_upload_finish. The file appears\non the host at the end, complete, or not at all. Needs files:write.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "files"
+                ],
+                "summary": "Start an upload in parts",
+                "operationId": "fs_upload_start",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The file",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.uploadStartBody"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.UploadStatus"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body, no path or a negative size",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing files:write",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such agent in the project, or it is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the file exists (code already_exists); the agent is too old (needs_agent_upgrade); too many of your uploads are open, or the target is not a file (conflict)",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.targetExistsJSON"
+                        }
+                    },
+                    "413": {
+                        "description": "larger than this server allows",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the agent failed, or may not write there",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "507": {
+                        "description": "no room on the host",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/agents/{agent_id}/fs/uploads/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Also after its end: status is then done, failed or canceled. Only who started\nit may ask. Needs files:write.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "files"
+                ],
+                "summary": "Get the position of an upload in parts",
+                "operationId": "fs_upload_status",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Transfer ID of the upload",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.UploadStatus"
+                        }
+                    },
+                    "403": {
+                        "description": "missing files:write, or somebody else's upload",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such upload to this host, or the agent is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Every part has part_size bytes, the last one what is left. A Content-Digest\nheader with sha-256 is checked. Only who started the upload may send. Needs\nfiles:write.",
+                "consumes": [
+                    "application/octet-stream"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "files"
+                ],
+                "summary": "Send the next part of an upload",
+                "operationId": "fs_upload_part",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Transfer ID of the upload",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Where the part starts: received of the last answer",
+                        "name": "offset",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "chain of the last answer, or your own over the same bytes",
+                        "name": "chain",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "sha-256=:\u003cbase64\u003e:",
+                        "name": "Content-Digest",
+                        "in": "header"
+                    },
+                    {
+                        "description": "The bytes of the part",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.UploadStatus"
+                        }
+                    },
+                    "400": {
+                        "description": "wrong length, or the bytes do not match Content-Digest",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing files:write, or somebody else's upload",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such upload to this host, or the agent is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the upload is at another position, or was given other bytes (code upload_position)",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.uploadPositionJSON"
+                        }
+                    },
+                    "410": {
+                        "description": "the upload has ended",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the agent failed",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "504": {
+                        "description": "nothing was sent for a minute",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "507": {
+                        "description": "no room on the host; make room and send the part again",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/agents/{agent_id}/fs/uploads/{id}/finish": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The agent checks the whole file and gives it its name, which can take minutes:\nask fs_upload_status until status is not running. State open with an error, or\ntarget_changed, means it did not work, and it may be sent again. Needs\nfiles:write.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "files"
+                ],
+                "summary": "Finish an upload in parts",
+                "operationId": "fs_upload_finish",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Transfer ID of the upload",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Whether to replace a file that changed",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.uploadFinishBody"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.UploadStatus"
+                        }
+                    },
+                    "403": {
+                        "description": "missing files:write, or somebody else's upload",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such upload to this host, or the agent is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "parts are missing (code upload_position)",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.uploadPositionJSON"
+                        }
+                    },
+                    "410": {
+                        "description": "the upload failed or was canceled",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/agents/{agent_id}/fs/write": {
             "put": {
                 "security": [
@@ -16534,7 +16902,9 @@ const docTemplate = `{
                 "publisher_not_trusted",
                 "publisher_key_conflict",
                 "scope_change_needs_approval",
-                "plugin_not_installed"
+                "plugin_not_installed",
+                "upload_position",
+                "no_space"
             ],
             "x-enum-comments": {
                 "CodeAlreadyExists": "The name is taken.",
@@ -16546,6 +16916,7 @@ const docTemplate = `{
                 "CodeInternal": "The server failed. Its log says why.",
                 "CodeInvalidArgument": "The request is malformed or a value is not allowed.",
                 "CodeNeedsAgentUpgrade": "The agent is too old for this plugin or job (missing).",
+                "CodeNoSpace": "The host's disk has no room for it.",
                 "CodeNotConfigured": "The server is not set up for this.",
                 "CodeNotFound": "It does not exist, or the caller may not know that it does.",
                 "CodeOffline": "The host's agent is not connected.",
@@ -16561,6 +16932,7 @@ const docTemplate = `{
                 "CodeUnavailable": "The server is too busy or is stopping.",
                 "CodeUnsupported": "The agent is too old for this, or its system cannot do it.",
                 "CodeUnsupportedPlugin": "No agent can run this plugin (missing).",
+                "CodeUploadPosition": "The upload is at another place (upload).",
                 "CodeUpstream": "The agent or another service failed or reported an error."
             },
             "x-enum-descriptions": [
@@ -16588,7 +16960,9 @@ const docTemplate = `{
                 "The server does not trust the plugin's publisher (key_id).",
                 "The server knows this key id with another key (key_id).",
                 "The plugin asks for more than before (scope_change).",
-                "The host lacks the plugin that does this (plugin_id)."
+                "The host lacks the plugin that does this (plugin_id).",
+                "The upload is at another place (upload).",
+                "The host's disk has no room for it."
             ],
             "x-enum-varnames": [
                 "CodeInternal",
@@ -16615,7 +16989,9 @@ const docTemplate = `{
                 "CodePublisherNotTrusted",
                 "CodePublisherKeyConflict",
                 "CodeScopeChangeNeedsApproval",
-                "CodePluginNotInstalled"
+                "CodePluginNotInstalled",
+                "CodeUploadPosition",
+                "CodeNoSpace"
             ]
         },
         "github_com_WangYihang_Platypus_internal_containers.Runtime": {
@@ -19641,6 +20017,12 @@ const docTemplate = `{
                 "host_id": {
                     "type": "string"
                 },
+                "oom_kills": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.OomKill"
+                    }
+                },
                 "points": {
                     "type": "array",
                     "items": {
@@ -19674,6 +20056,14 @@ const docTemplate = `{
                 "cpu": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue"
                 },
+                "cpu_pressure": {
+                    "description": "The pressures are absent when the kernel does not report them.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue"
+                        }
+                    ]
+                },
                 "disks": {
                     "description": "Disks is how full each file system was at most.",
                     "type": "object",
@@ -19682,14 +20072,27 @@ const docTemplate = `{
                         "format": "float64"
                     }
                 },
+                "io_pressure": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue"
+                },
                 "load": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue"
                 },
                 "memory": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue"
                 },
+                "memory_pressure": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue"
+                },
                 "receive": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue"
+                },
+                "services": {
+                    "description": "Services is absent unless the host was busy, and for longer ranges.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ServiceUsage"
+                    }
                 },
                 "swap": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue"
@@ -20445,6 +20848,36 @@ const docTemplate = `{
                 },
                 "max": {
                     "type": "number"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.OomKill": {
+            "type": "object",
+            "properties": {
+                "at": {
+                    "type": "integer"
+                },
+                "container": {
+                    "type": "boolean"
+                },
+                "count": {
+                    "type": "integer"
+                },
+                "memory_bytes": {
+                    "type": "integer"
+                },
+                "pid": {
+                    "type": "integer"
+                },
+                "process": {
+                    "type": "string"
+                },
+                "service": {
+                    "type": "string"
+                },
+                "service_limit": {
+                    "description": "ServiceLimit: the service reached its own limit.",
+                    "type": "boolean"
                 }
             }
         },
@@ -21677,6 +22110,23 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.ServiceUsage": {
+            "type": "object",
+            "properties": {
+                "container": {
+                    "type": "boolean"
+                },
+                "cpu": {
+                    "type": "number"
+                },
+                "memory": {
+                    "type": "number"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.SessionStats": {
             "type": "object",
             "properties": {
@@ -21954,6 +22404,57 @@ const docTemplate = `{
                 "outdated": {
                     "description": "Outdated: build_version is older than LatestAgentVersion.",
                     "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.UploadStatus": {
+            "type": "object",
+            "properties": {
+                "chain": {
+                    "description": "Chain is the checksum of what was received, in hex: 32 zero bytes,\nthen for each part SHA-256(chain before + SHA-256(part)).",
+                    "type": "string"
+                },
+                "error": {
+                    "description": "Error is why the last finish, or the whole upload, failed.",
+                    "type": "string"
+                },
+                "expires_at": {
+                    "type": "string"
+                },
+                "part_size": {
+                    "type": "integer"
+                },
+                "received": {
+                    "description": "Received bytes are on the host; the next part starts there.",
+                    "type": "integer"
+                },
+                "size": {
+                    "type": "integer"
+                },
+                "state": {
+                    "description": "State of a running upload: open, finishing, or target_changed\n(finish again with replace, or cancel).",
+                    "type": "string"
+                },
+                "status": {
+                    "description": "Status is the transfer's: running until the upload has ended.",
+                    "type": "string"
+                },
+                "target": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.UploadTarget"
+                },
+                "transfer_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.UploadTarget": {
+            "type": "object",
+            "properties": {
+                "modified_at": {
+                    "type": "string"
+                },
+                "size": {
+                    "type": "integer"
                 }
             }
         },
@@ -26887,6 +27388,26 @@ const docTemplate = `{
                 }
             }
         },
+        "internal_api.targetExistsJSON": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "Code says it for programs, and is stable.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_apierror.Code"
+                        }
+                    ]
+                },
+                "error": {
+                    "description": "Error says what went wrong, for people. It may change.",
+                    "type": "string"
+                },
+                "target": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.UploadTarget"
+                }
+            }
+        },
         "internal_api.tokenRequest": {
             "type": "object",
             "required": [
@@ -27145,6 +27666,14 @@ const docTemplate = `{
                 "total_bytes": {
                     "type": "integer"
                 },
+                "upload": {
+                    "description": "Upload is set for an upload in parts that has not ended.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/internal_api.transferUpload"
+                        }
+                    ]
+                },
                 "user_id": {
                     "type": "string"
                 },
@@ -27164,6 +27693,35 @@ const docTemplate = `{
                 },
                 "next_cursor": {
                     "description": "NextCursor is the cursor of the next page; absent on the last.",
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.transferUpload": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "type": "string"
+                },
+                "expires_at": {
+                    "type": "string"
+                },
+                "file_name": {
+                    "description": "Name of the file on the side of who uploads it.",
+                    "type": "string"
+                },
+                "last_active_at": {
+                    "description": "When the last part came.",
+                    "type": "string"
+                },
+                "part_size": {
+                    "type": "integer"
+                },
+                "received": {
+                    "type": "integer"
+                },
+                "state": {
+                    "description": "open, finishing or target_changed.",
                     "type": "string"
                 }
             }
@@ -27280,6 +27838,60 @@ const docTemplate = `{
                 "status": {
                     "description": "\"exited\" | \"failed\" | \"in_progress\" | \"unknown\"",
                     "type": "string"
+                }
+            }
+        },
+        "internal_api.uploadFinishBody": {
+            "type": "object",
+            "properties": {
+                "replace": {
+                    "description": "Replace the target although it appeared or changed meanwhile.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "internal_api.uploadPositionJSON": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "Code says it for programs, and is stable.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_apierror.Code"
+                        }
+                    ]
+                },
+                "error": {
+                    "description": "Error says what went wrong, for people. It may change.",
+                    "type": "string"
+                },
+                "upload": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.UploadStatus"
+                }
+            }
+        },
+        "internal_api.uploadStartBody": {
+            "type": "object",
+            "properties": {
+                "file_name": {
+                    "description": "Name of the file on your side, to recognise it when you go on.",
+                    "type": "string"
+                },
+                "mkdirs": {
+                    "description": "Create missing directories.",
+                    "type": "boolean"
+                },
+                "path": {
+                    "description": "Absolute path on the host.",
+                    "type": "string"
+                },
+                "replace": {
+                    "description": "Replace the file if there is one.",
+                    "type": "boolean"
+                },
+                "size": {
+                    "description": "Size of the file in bytes.",
+                    "type": "integer"
                 }
             }
         },

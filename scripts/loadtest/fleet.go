@@ -101,39 +101,40 @@ func (f *fleet) start(ahead int) {
 	f.stop = cancel
 	begin := time.Now()
 	for i := range f.identities {
-		f.running.Add(1)
-		go func() {
-			defer f.running.Done()
+		f.running.Go(func() {
 			for ahead > 0 && int64(i) >= f.collected.Load()+int64(ahead) {
 				if !pause(ctx, 100*time.Millisecond) {
 					return
 				}
 			}
-			ctx, leave := context.WithCancel(ctx)
-			defer leave()
-			backoff := agent.NewBackoff()
-			var up, collected sync.Once
-			err := agent.ReconnectLoop(ctx, backoff, func() (time.Duration, error) {
-				return f.connect(ctx, host(i), backoff, func() {
-					up.Do(func() {
-						f.mu.Lock()
-						f.upAfter = append(f.upAfter, time.Since(begin))
-						f.mu.Unlock()
-					})
-				}, func() {
-					collected.Do(func() {
-						f.collected.Add(1)
-						if ahead > 0 {
-							// The answer is still on its way.
-							time.AfterFunc(5*time.Second, leave)
-						}
-					})
-				})
-			}, func(err error, _ time.Duration) { f.lastError.Store(err.Error()) })
-			if err != nil && ctx.Err() == nil {
-				f.lastError.Store(err.Error())
-			}
-		}()
+			f.run(ctx, host(i), begin, ahead > 0)
+		})
+	}
+}
+
+// run keeps one agent connected until ctx ends or, when it is only
+// visiting, the server has collected from it.
+func (f *fleet) run(ctx context.Context, h host, begin time.Time, visiting bool) {
+	ctx, leave := context.WithCancel(ctx)
+	defer leave()
+	up := sync.OnceFunc(func() {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		f.upAfter = append(f.upAfter, time.Since(begin))
+	})
+	collected := sync.OnceFunc(func() {
+		f.collected.Add(1)
+		if visiting {
+			// The answer is still on its way.
+			time.AfterFunc(5*time.Second, leave)
+		}
+	})
+	backoff := agent.NewBackoff()
+	err := agent.ReconnectLoop(ctx, backoff,
+		func() (time.Duration, error) { return f.connect(ctx, h, backoff, up, collected) },
+		func(err error, _ time.Duration) { f.lastError.Store(err.Error()) })
+	if err != nil && ctx.Err() == nil {
+		f.lastError.Store(err.Error())
 	}
 }
 

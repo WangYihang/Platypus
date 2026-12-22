@@ -27,6 +27,35 @@ message FileSystemUsage {
   float used_percent = 2;
 }
 
+// ServiceUsage is what the processes of a systemd unit, a container or,
+// outside of both, a program used.
+message ServiceUsage {
+  // The name of the unit or program, or the start of the container's id.
+  string name = 1;
+  bool container = 2;
+  // Percent of all processors together, and of the memory.
+  float cpu_percent = 3;
+  float memory_percent = 4;
+}
+
+// OomKill is a process the kernel ended because memory ran out.
+message OomKill {
+  // Names the kill on this host: one that is sent twice is one.
+  string id = 1;
+  // How long before the end of the sample it was.
+  uint64 age_ms = 2;
+  string process = 3;
+  uint32 pid = 4;
+  uint64 memory_bytes = 5;
+  // The unit or container, as in ServiceUsage; empty when unknown.
+  string service = 6;
+  bool container = 7;
+  // The limit of the service was reached, not that of the host.
+  bool service_limit = 8;
+  // Set when only the number of kills is known, and nothing else but id.
+  uint32 count = 9;
+}
+
 // HostMetricsSample is one agent->server frame.
 message HostMetricsSample {
   // How long ago the sample ended. The server derives the time from it,
@@ -42,4 +71,12 @@ message HostMetricsSample {
   UsageValue receive_rate = 6;
   UsageValue transmit_rate = 7;
   repeated FileSystemUsage file_systems = 8;
+  // Percent of the time in which something waited for a processor, for
+  // memory or for a disk. Linux only.
+  UsageValue cpu_pressure = 9;
+  UsageValue memory_pressure = 10;
+  UsageValue io_pressure = 11;
+  // The services that used most, when the host was busy.
+  repeated ServiceUsage services = 12;
+  repeated OomKill oom_kills = 13;
 }

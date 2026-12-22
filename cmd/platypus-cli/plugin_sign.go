@@ -38,14 +38,9 @@ func (c *pluginSignCmd) Run(_ *runContext) error {
 		return fmt.Errorf("read wasm: %w", err)
 	}
 
-	out := c.Out
-	if out == "" {
-		out = c.Wasm + ".minisig"
-	}
-	if !c.Force {
-		if _, err := os.Stat(out); err == nil {
-			return fmt.Errorf("refusing to overwrite existing %s (pass --force to override)", out)
-		}
+	out, err := c.outPath()
+	if err != nil {
+		return err
 	}
 	if c.SetKeyID {
 		manifest = plugin.SetKeyID(manifest, sk.PublicKey())
@@ -73,4 +68,18 @@ func (c *pluginSignCmd) Run(_ *runContext) error {
 	}
 	fmt.Printf("Signed %s and %s -> %s\n", c.Manifest, c.Wasm, out)
 	return nil
+}
+
+// outPath is where the signature goes.
+func (c *pluginSignCmd) outPath() (string, error) {
+	out := c.Out
+	if out == "" {
+		out = c.Wasm + ".minisig"
+	}
+	if !c.Force {
+		if _, err := os.Stat(out); err == nil {
+			return "", fmt.Errorf("refusing to overwrite existing %s (pass --force to override)", out)
+		}
+	}
+	return out, nil
 }

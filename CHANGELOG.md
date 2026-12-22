@@ -63,6 +63,15 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
     have names like all other answers: `client_ip`, not `ClientIP`. Those of
     a token are activity entries as in the activity list.
 
+- (server) After a restart, a server with many hosts no longer loses what
+  it collects from them on connect (#561). It now does that for 8 hosts at
+  a time and the others wait for their turn, so with 1,000 hosts the
+  inventory can take some minutes to be complete.
+
+- (server) A server opens at most 30 connections to PostgreSQL (#561); set
+  `--database-max-connections` to change it. Before, there was no limit, and
+  many hosts connecting at once could use up all that the database allows.
+
 - (ui) The host list is one table (#530); the card view and its
   preference are gone. It searches, filters (status, tags, OS, agent
   version, machine type) and sorts on the server, keeps all of that in
@@ -343,6 +352,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (plugins) The signature of a plugin covers `plugin.yaml` too, so nobody can
   change its permissions, id or version after signing: the CLI, the server
   and the agent refuse such a plugin (`manifest_changed`) (#568).
+- (alerts) Alert channels can also be told of other events (#549): a host
+  waits for approval or is approved, a bulk task ends, a terminal is opened,
+  a plugin is installed or upgraded, an enrollment token is created. Each is
+  chosen per channel and off at first. The JSON of a webhook has a `version`
+  now. Migration 000091. See [alerts](docs/alerts.md#other-events).
 - (terminal) `sz` and `rz` (package `lrzsz` on the host) move files between
   a host and the browser from the web terminal (#488). `sz` needs the
   permission `files:read`, `rz` needs `files:write`. Each file shows in
@@ -364,6 +378,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (inventory) **Command history stored old commands again** when a shell at
+  its size limit dropped the first lines of its history file (#572). They
+  got a new "first seen" and the table grew with each collection. Commands
+  are now recognised by their order. Copies that are already stored are not
+  collected any more and expire after `inventory.history_retention_days`
+  (180); the first one goes on.
 - (files) **Uploading a file over 256 KiB with the Upload button, or saving
   one in the editor, kept only its last piece** (#567). Files now arrive
   whole, and success is reported only when the host confirms every byte.
@@ -372,6 +392,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   touched. `append` on `/fs/write` and `/fs/upload` overwrote the start of
   the file: it adds to the end now, and is refused with 501 on older agents.
   The button named the file on the host "1", "2", ... in place of its name.
+- (files) The end of an upload could close the body of the request that came
+  next, which then failed with "invalid Read on closed Body".
 - (files) **Large downloads and archives could end early and still be shown
   as done** (#571). Downloads of any size work, also with older agents; one
   that is not complete fails in the browser and in the list of transfers.
@@ -622,6 +644,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (hosts) *Usage* of a Linux host also shows what it waits for (#450): the
+  share of the time in which something waited for CPU, memory or disk, the
+  services that used most in a busy minute, and the processes the kernel
+  ended for lack of memory, with their container or service. See
+  [usage](docs/hosts.md#usage). The metrics route and the MCP tool
+  `host_metrics` return it. It needs an updated agent, and one that runs as
+  root to name the ended processes; only fields of those records leave the
+  host. This adds about 0.1 GB for 1,000 hosts in 7 days.
 - (inventory) Network security: what can be reached on a Linux host, what
   filters it, who answers its DNS questions, and its TLS certificates
   (#477). You see which services other hosts may reach although they often
@@ -642,7 +672,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   (`inventory:read`, paged) and `POST .../refresh` (`inventory:refresh`). MCP
   tools: `get_host_network_security`, `list_host_network_security`, and
   `refresh_host_network_security` with `--mcp-allow-actions`. Activity:
-  `inventory.network_security.view`, `.list`, `.refresh`. Migration 000085.
+  `inventory.network_security.view`, `.list`, `.refresh`. Migration 000088.
   **The collector `com.platypus.sys-net-security-linux` becomes a mandatory
   system plugin**, installed on every Linux host without a confirmation. Its
   signed bundle is not in the server yet; until then the view says that the
@@ -700,7 +730,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   MCP tools: `get_host_credential_files`, `list_host_credential_files`, and
   `refresh_host_credential_files` with `--mcp-allow-actions`. Activity:
   `inventory.credential_files.view`, `.list`, `.refresh`. New ones of high severity open alerts
-  under the rule *New security finding*. Migration 000085.
+  under the rule *New security finding*. Migration 000088.
   **The collector `com.platypus.sys-credential-files-linux` becomes a
   mandatory system plugin**, installed on every Linux host without a
   confirmation. Its signed bundle is not in the server yet; until then the

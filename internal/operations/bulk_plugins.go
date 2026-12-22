@@ -230,22 +230,9 @@ func (b *BulkTasks) pluginKind(upgrade bool) bulkKind {
 			if err := json.Unmarshal([]byte(t.Request), &req); err != nil {
 				return nil, errors.New("bad plugin request")
 			}
-			var build *PluginBuild
-			if v, ok := b.accepted.LoadAndDelete(t.ID); ok {
-				build = v.(*PluginBuild)
-			} else {
-				var err error
-				if build, err = b.loadBuild(ctx, t); err != nil {
-					if !errors.Is(err, errBuildGone) {
-						err = fmt.Errorf("%w: %w", errNotNow, err)
-					}
-					return nil, err
-				}
-				// Once here for all hosts; a build that fails is refused
-				// at each, with the reason.
-				if pk, _, err := parsePublisherKey(build.PublisherPubkey); err == nil {
-					_ = verifyBuild(build, pk)
-				}
+			build, err := b.taskBuild(ctx, t)
+			if err != nil {
+				return nil, err
 			}
 			plan := pushPlan{build: build, upgrade: upgrade, approval: req.ScopeApproval}
 			if upgrade {
@@ -261,6 +248,26 @@ func (b *BulkTasks) pluginKind(upgrade bool) bulkKind {
 			}, nil
 		},
 	}
+}
+
+// taskBuild is the build of t: as accepted here, or as stored.
+func (b *BulkTasks) taskBuild(ctx context.Context, t *storage.BulkTask) (*PluginBuild, error) {
+	if v, ok := b.accepted.LoadAndDelete(t.ID); ok {
+		return v.(*PluginBuild), nil
+	}
+	build, err := b.loadBuild(ctx, t)
+	if err != nil {
+		if !errors.Is(err, errBuildGone) {
+			err = fmt.Errorf("%w: %w", errNotNow, err)
+		}
+		return nil, err
+	}
+	// Once here for all hosts; a build that fails is refused at each, with
+	// the reason.
+	if pk, _, err := parsePublisherKey(build.PublisherPubkey); err == nil {
+		_ = verifyBuild(build, pk)
+	}
+	return build, nil
 }
 
 // pushToHost vets plan's publisher again, now that it is h's turn, and

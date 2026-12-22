@@ -22,6 +22,9 @@ const (
 	UsageLoad
 	UsageReceive
 	UsageTransmit
+	UsageCPUPressure
+	UsageMemoryPressure
+	UsageIOPressure
 	usageKinds
 )
 
@@ -33,9 +36,10 @@ var usageColumns = [usageKinds]struct {
 }{
 	UsageCPU: {"cpu", 10}, UsageMemory: {"memory", 10}, UsageSwap: {"swap", 10},
 	UsageLoad: {"load", 100}, UsageReceive: {"rx", 1}, UsageTransmit: {"tx", 1},
+	UsageCPUPressure: {"cpu_pressure", 10}, UsageMemoryPressure: {"memory_pressure", 10}, UsageIOPressure: {"io_pressure", 10},
 }
 
-// diskScale is that of the percentages in the disks column.
+// diskScale is that of the percentages in the columns disks and services.
 const diskScale = 10
 
 // UsageValue is the average and the maximum over some time.
@@ -48,6 +52,17 @@ type HostUsage struct {
 	Values [usageKinds]*UsageValue
 	// Disks is how full each file system was at most, in percent.
 	Disks map[string]float64
+	// Services are those that used most, when the host was busy.
+	Services []ServiceUsage
+}
+
+// ServiceUsage is what a systemd unit, a container or a program used at
+// most, in percent of the host.
+type ServiceUsage struct {
+	Name      string
+	Container bool
+	CPU       float64
+	Memory    float64
 }
 
 // UsageTable is a table of usage: a row per minute or one per hour.
@@ -68,7 +83,7 @@ var usageValueColumns = func() string {
 	for _, c := range usageColumns {
 		b.WriteString(c.name + "_avg, " + c.name + "_max, ")
 	}
-	return b.String() + "disks"
+	return b.String() + "disks, services"
 }()
 
 // HostUsageRepo stores the usage of hosts over time.
@@ -109,8 +124,12 @@ func (u *UsageRow) row() ([]any, error) {
 		scale := usageColumns[k].scale
 		row = append(row, int64(math.Round(v.Avg*scale)), int64(math.Round(v.Max*scale)))
 	}
+	services, err := encodeServices(u.Services)
+	if err != nil {
+		return nil, err
+	}
 	if len(u.Disks) == 0 {
-		return append(row, nil), nil
+		return append(row, nil, services), nil
 	}
 	disks := make(map[string]int64, len(u.Disks))
 	for mount, v := range u.Disks {
@@ -120,7 +139,7 @@ func (u *UsageRow) row() ([]any, error) {
 	if err != nil {
 		return nil, fmt.Errorf("host usage: encode disks: %w", err)
 	}
-	return append(row, string(raw)), nil
+	return append(row, string(raw), services), nil
 }
 
 // List returns the rows of a host from since until before until, oldest
@@ -147,15 +166,16 @@ func (r *HostUsageRepo) List(ctx context.Context, t UsageTable, hostID string, s
 // usageValueColumns.
 func scanUsage(row rowScanner, first ...any) (u HostUsage, err error) {
 	var (
-		at     int64
-		values [2 * usageKinds]sql.NullInt64
-		disks  sql.NullString
+		at       int64
+		values   [2 * usageKinds]sql.NullInt64
+		disks    sql.NullString
+		services sql.NullString
 	)
 	dest := append(first, &at)
 	for i := range values {
 		dest = append(dest, &values[i])
 	}
-	if err := row.Scan(append(dest, &disks)...); err != nil {
+	if err := row.Scan(append(dest, &disks, &services)...); err != nil {
 		return u, err
 	}
 	u.At = time.Unix(at, 0).UTC()
@@ -172,7 +192,10 @@ func scanUsage(row rowScanner, first ...any) (u HostUsage, err error) {
 			u.Disks[mount] /= diskScale
 		}
 	}
-	return u, nil
+	if services.Valid {
+		u.Services, err = decodeServices(services.String)
+	}
+	return u, err
 }
 
 // Latest returns the newest minute of each of hostIDs that has one since
@@ -248,6 +271,7 @@ func (u *HostUsage) join(r HostUsage, counts *[usageKinds]int) {
 		}
 		u.Disks[mount] = max(u.Disks[mount], v)
 	}
+	u.Services = joinServices(u.Services, r.Services)
 }
 
 // UsageSpan is what is stored of a host: its first and last minute and

@@ -1165,6 +1165,34 @@ export interface HostMetricsPoint {
     transmit?: MetricsValue;
     /** Percent used at most, by mount point. */
     disks?: Record<string, number>;
+    /** Percent of the time in which something waited. Linux only. */
+    cpu_pressure?: MetricsValue;
+    memory_pressure?: MetricsValue;
+    io_pressure?: MetricsValue;
+    /** What used most, when the host was busy. */
+    services?: ServiceUsage[];
+}
+
+export interface ServiceUsage {
+    /** A systemd unit, a container's short id or a program. */
+    name: string;
+    container?: boolean;
+    cpu: number;
+    memory: number;
+}
+
+/** A process the kernel ended because memory ran out. */
+export interface OomKill {
+    at: number;
+    /** Absent when only the number is known. */
+    process?: string;
+    pid?: number;
+    memory_bytes?: number;
+    service?: string;
+    container?: boolean;
+    /** The service reached its own limit, not the host. */
+    service_limit?: boolean;
+    count: number;
 }
 
 export interface HostMetrics {
@@ -1177,6 +1205,7 @@ export interface HostMetrics {
     /** Recording is on for this host. */
     recording: boolean;
     points: HostMetricsPoint[];
+    oom_kills: OomKill[];
 }
 
 export async function getHostMetrics(pid: string, hid: string, seconds: number): Promise<HostMetrics> {

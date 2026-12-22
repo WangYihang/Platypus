@@ -18,6 +18,8 @@ type TransferRoutesDeps struct {
 	DB      *storage.DB
 	RBAC    *RBAC
 	Cancels *TransferCancelRegistry
+	// Uploads is what runs the uploads in parts, to cancel them.
+	Uploads *operations.FileUploads
 }
 
 // RegisterV1TransferRoutes mounts:
@@ -42,7 +44,7 @@ func RegisterV1TransferRoutes(engine *gin.Engine, deps TransferRoutesDeps) {
 	if db == nil {
 		db = deps.RBAC.storage
 	}
-	ops := operations.New(operations.Deps{DB: db, Cancels: deps.Cancels})
+	ops := operations.New(operations.Deps{DB: db, Cancels: deps.Cancels, Uploads: deps.Uploads})
 	auth := engine.Group("")
 	auth.Use(deps.RBAC.RequireAuth())
 
@@ -72,6 +74,8 @@ type transferItem struct {
 	ErrorMessage     string   `json:"error_message,omitempty"`
 	StartedAt        string   `json:"started_at"`
 	FinishedAt       string   `json:"finished_at,omitempty"`
+	// Upload is set for an upload in parts that has not ended.
+	Upload *transferUpload `json:"upload,omitempty"`
 }
 
 func toTransferItem(ft *storage.FileTransfer) transferItem {
@@ -209,6 +213,7 @@ func writeTransfers(c *gin.Context, res *operations.ListTransfersResult, err err
 	for _, ft := range res.Transfers {
 		it := toTransferItem(ft)
 		it.HostName = res.HostNames[ft.HostID]
+		it.Upload = toTransferUpload(res.Uploads[ft.ID])
 		out = append(out, it)
 	}
 	c.JSON(http.StatusOK, transferListResponse{Items: out, NextCursor: res.NextCursor})
