@@ -73,14 +73,16 @@ export const FIXED_TABLE: TableState = {
  * a view can be linked and survives a reload: ?q=, one repeatable
  * parameter per filter named after its column, ?sort= and ?desc=true, as
  * the paged lists of the API take them. defaultSort is the order without
- * ?sort=. filterIDs and defaultSort must be constants.
+ * ?sort=. filterIDs and defaultSort must be constants. A second table on
+ * a page names its search something else than q.
  */
 export function useTableState<F extends string>(
     filterIDs: readonly F[],
     defaultSort?: TableSort,
+    searchParam = "q",
 ): TableState<F> {
     const [params, setParams] = useSearchParams();
-    const q = params.get("q") ?? "";
+    const q = params.get(searchParam) ?? "";
     const filters = useMemo(
         () => Object.fromEntries(filterIDs.map((id) => [id, params.getAll(id)])) as Record<F, string[]>,
         [params, filterIDs],
@@ -95,11 +97,11 @@ export function useTableState<F extends string>(
         if (text === q) return;
         const id = window.setTimeout(() => {
             setSent(text);
-            const next = changed(params, (p) => (text ? p.set("q", text) : p.delete("q")));
+            const next = changed(params, (p) => (text ? p.set(searchParam, text) : p.delete(searchParam)));
             setParams(next, { replace: true });
         }, text ? SEARCH_PAUSE_MS : 0);
         return () => window.clearTimeout(id);
-    }, [text, q, params, setParams]);
+    }, [text, q, params, setParams, searchParam]);
 
     // Columns are built from these, so they change only with the URL.
     const inURL = useMemo(() => {
@@ -129,9 +131,9 @@ export function useTableState<F extends string>(
             clear: () => {
                 setText("");
                 setSent("");
-                write((p) => ["q", ...filterIDs].forEach((id) => p.delete(id)));
+                write((p) => [searchParam, ...filterIDs].forEach((id) => p.delete(id)));
             },
         };
-    }, [params, setParams, q, filters, filterIDs, defaultSort]);
+    }, [params, setParams, q, filters, filterIDs, defaultSort, searchParam]);
     return { ...inURL, text, setText };
 }

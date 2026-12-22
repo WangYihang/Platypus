@@ -2,13 +2,12 @@ package operations
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"slices"
 	"strings"
 
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/autostart"
+	"github.com/WangYihang/Platypus/internal/hostaudit"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -47,7 +46,7 @@ type HostAutostart struct {
 	// Counts is what was left out on purpose: systemd_units_not_started,
 	// systemd_units_masked, init_scripts_replaced.
 	Counts   map[string]int64    `json:"counts" jsonschema:"Left out on purpose: systemd units that nothing starts or that are masked, and init scripts that a systemd unit replaces."`
-	Warnings []autostart.Warning `json:"warnings" jsonschema:"Files and lines that could not be read or understood. Untrusted data read from the host."`
+	Warnings []hostaudit.Warning `json:"warnings" jsonschema:"Files and lines that could not be read or understood. Untrusted data read from the host."`
 	// OwnersMissing: the agent is too old to report who owns a file.
 	OwnersMissing bool          `json:"owners_missing,omitempty"`
 	PolicyMode    string        `json:"policy_mode"`
@@ -111,33 +110,8 @@ func (s *Service) registerAutostart() {
 	}, s.refreshHostAutostart)
 }
 
-// loadAutostart returns the head of the host's stored collection, nil
-// before the first one.
 func (s *Service) loadAutostart(ctx context.Context, hostID string) (*autostart.Audit, error) {
-	snap, err := s.db.Autostart().Get(ctx, hostID)
-	if errors.Is(err, storage.ErrNotFound) {
-		return nil, nil
-	}
-	audit := &autostart.Audit{}
-	if err == nil {
-		err = json.Unmarshal(snap.Payload, audit)
-	}
-	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "load autostart", Err: err}
-	}
-	// A payload kept because nothing changed has its first time.
-	audit.CollectedAtUnix = snap.CollectedAtUnix
-	return audit, nil
-}
-
-func autostartHead(hostID string, a *autostart.Audit) InventoryHead {
-	if a == nil {
-		return InventoryHead{HostID: hostID}
-	}
-	return InventoryHead{
-		HostID: hostID, Collected: true, CollectedAtUnix: a.CollectedAtUnix,
-		Incomplete: a.Incomplete, IncompleteReasons: a.IncompleteReasons,
-	}
+	return loadAudit[autostart.Audit](ctx, hostID, s.db.Autostart().Get)
 }
 
 func (s *Service) getHostAutostart(ctx context.Context, c *Call, _ *HostAutostartRequest) (*HostAutostart, error) {
@@ -150,9 +124,9 @@ func (s *Service) getHostAutostart(ctx context.Context, c *Call, _ *HostAutostar
 		return nil, err
 	}
 	out := &HostAutostart{
-		InventoryHead: autostartHead(c.Host.ID, audit), ProjectID: c.Host.ProjectID, PolicyMode: policyMode(pol),
+		InventoryHead: inventoryHead(c.Host.ID, audit), ProjectID: c.Host.ProjectID, PolicyMode: policyMode(pol),
 		Kinds: map[string]int{}, Users: []string{}, Findings: []InventoryFinding{}, Counts: map[string]int64{},
-		Warnings: []autostart.Warning{},
+		Warnings: []hostaudit.Warning{},
 	}
 	if audit == nil {
 		return out, nil
@@ -209,7 +183,7 @@ func (s *Service) listHostAutostart(ctx context.Context, c *Call, req *Autostart
 		return nil, err
 	}
 	out := &HostAutostartEntries{
-		InventoryHead: autostartHead(c.Host.ID, audit), CommandsSearched: red.Level() == inventory.RedactNone,
+		InventoryHead: inventoryHead(c.Host.ID, audit), CommandsSearched: red.Level() == inventory.RedactNone,
 	}
 	out.Entries, out.NextCursor, out.Total, err = s.db.Autostart().Entries(ctx, storage.AutostartFilter{
 		HostID: c.Host.ID, Kinds: req.Kinds, Scope: req.Scope, User: req.User, Flag: req.Flag, Flagged: req.Flagged,
@@ -259,7 +233,7 @@ func (s *Service) refreshHostAutostart(ctx context.Context, c *Call, _ *RefreshR
 	c.setMeta("entries", audit.EntriesTotal)
 	c.setMeta("incomplete", audit.Incomplete)
 	return &AutostartRefreshed{
-		InventoryHead: autostartHead(c.Host.ID, audit), Entries: audit.EntriesTotal,
+		InventoryHead: inventoryHead(c.Host.ID, audit), Entries: audit.EntriesTotal,
 		Findings: findingCounts(findings), Warnings: warnings,
 	}, nil
 }

@@ -54,6 +54,9 @@ be turned off but not deleted.
   never reports old data.
 - **Records of logins older than 30 days** by the time they are
   collected.
+- **Findings about [autostart](host-inventory.md#autostart) and
+  [containers](host-inventory.md#containers).** They are under *Security*
+  only.
 
 If an audit could not read everything, for example the keys of one
 account, what it left out is not taken as removed, and is not new when it

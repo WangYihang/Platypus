@@ -547,6 +547,7 @@ const kindFindingsFrom = `FROM host_inventory_findings l` + policyJoin + `
 	 AND COALESCE(hp.mode, pp.mode, '') <> '` + InventoryModeDisabled + `'
 	 AND CASE l.kind
 	     WHEN '` + InventoryKindAutostart + `' THEN COALESCE(hp.collect_autostart, pp.collect_autostart, 1)
+	     WHEN '` + InventoryKindContainers + `' THEN COALESCE(hp.collect_containers, pp.collect_containers, 1)
 	     ELSE 0 END = 1`
 
 // currentFindingsArgs is how often currentFindings has its where, so how

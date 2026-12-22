@@ -29,3 +29,11 @@ export interface ValueRedaction {
     redaction: InventoryRedaction;
     masked_values?: number;
 }
+
+/** Something that could not be read or understood. */
+export interface InventoryWarning {
+    code: string;
+    path: string;
+    line?: number;
+    message: string;
+}
