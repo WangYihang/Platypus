@@ -51,6 +51,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
     have names like all other answers: `client_ip`, not `ClientIP`. Those of
     a token are activity entries as in the activity list.
 
+- (server) After a restart, a server with many hosts no longer loses what
+  it collects from them on connect (#561). It now does that for 8 hosts at
+  a time and the others wait for their turn, so with 1,000 hosts the
+  inventory can take some minutes to be complete.
+
 - (server) A server opens at most 30 connections to PostgreSQL (#561); set
   `--database-max-connections` to change it. Before, there was no limit, and
   many hosts connecting at once could use up all that the database allows.

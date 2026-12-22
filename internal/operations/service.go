@@ -131,6 +131,8 @@ type Service struct {
 	market      MarketplaceIndex
 	// comparing and reporting limit comparisons and host reports.
 	comparing, reporting places
+	// refreshing and collecting limit what connecting agents start.
+	refreshing, collecting turns
 	// resumable and logs: see Deps.
 	resumable ResumableRunner
 	logs      HostLogSource
@@ -433,6 +435,7 @@ func New(d Deps) *Service {
 		enrollment: d.Enrollment, pki: d.PKI, agentHostAllowed: d.AgentHostAllowed,
 		settings: d.Settings, agentLinks: d.AgentLinks, now: time.Now,
 		comparing: newPlaces(maxComparisons, "comparisons"), reporting: newPlaces(maxHostReports, "reports"),
+		refreshing: make(turns, maxConnectWork), collecting: make(turns, maxConnectWork),
 	}
 	if s.bulk == nil {
 		s.bulk = NewBulkTasks(d.DB, d.Links)
