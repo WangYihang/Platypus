@@ -39,7 +39,7 @@ var (
 
 func checkTelegram(_ context.Context, _ *Channels, changed storage.ChannelSettings) (string, error) {
 	if v := changed[settingBotToken]; v != "" && !telegramToken.MatchString(v) {
-		return "", errors.New("bot_token is not a token of a bot, which looks like 123456789:AAE...")
+		return "", errors.New("bot_token is not a token of a bot, which is a number, a colon and letters")
 	}
 	if v := changed[settingChatID]; v != "" && !telegramChat.MatchString(v) {
 		return "", errors.New("chat_id must be a number, such as -1001234567890, or the @name of a public group or channel")
