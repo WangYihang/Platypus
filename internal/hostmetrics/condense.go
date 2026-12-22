@@ -77,7 +77,12 @@ func (c *Condenser) Sweep(ctx context.Context) error {
 			return err
 		}
 	}
-	return nil
+	// The kills are kept as long as the hours.
+	var cutoff time.Time
+	if days := c.retention.MetricsHoursRetentionDays(); days > 0 {
+		cutoff = now.AddDate(0, 0, -days)
+	}
+	return c.db.OomKills().Purge(ctx, cutoff)
 }
 
 func (c *Condenser) condense(ctx context.Context, batch []storage.UsageSpan, until time.Time) error {
@@ -95,6 +100,7 @@ func (c *Condenser) condense(ctx context.Context, batch []storage.UsageSpan, unt
 			return err
 		}
 		for _, hour := range storage.CondenseUsage(minutes, time.Hour) {
+			hour.Services = nil // about a minute, not an hour
 			rows = append(rows, storage.UsageRow{HostID: s.HostID, HostUsage: hour})
 		}
 	}
