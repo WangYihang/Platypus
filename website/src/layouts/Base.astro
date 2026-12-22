@@ -69,12 +69,12 @@ const current = (href) => (href === "/" ? path === "/" : path.startsWith(`/${hre
       const dialog = document.querySelector<HTMLDialogElement>("#search")!;
       const open = document.querySelector<HTMLButtonElement>("#search-open")!;
       const input = dialog.querySelector("input")!, list = dialog.querySelector("ul")!, status = dialog.querySelector("p")!;
-      let index: any;
+      let index: Promise<any> | undefined;
       open.hidden = false;
-      const show = async () => {
+      const show = () => {
         dialog.showModal();
         const file = "/pagefind/pagefind.js";
-        try { index ??= await import(/* @vite-ignore */ file); } catch { status.textContent = "Search needs a full build: pnpm build."; }
+        index ??= import(/* @vite-ignore */ file).catch(() => { status.textContent = "Search needs a full build: pnpm build."; });
       };
       open.addEventListener("click", show);
       document.addEventListener("keydown", (e) => {
@@ -82,7 +82,7 @@ const current = (href) => (href === "/" ? path === "/" : path.startsWith(`/${hre
       });
       dialog.addEventListener("click", (e) => e.target === dialog && dialog.close());
       input.addEventListener("input", async () => {
-        const found = await index?.debouncedSearch(input.value, {}, 120);
+        const found = await (await index)?.debouncedSearch(input.value, {}, 120);
         if (!found) return;
         const pages = await Promise.all(found.results.slice(0, 8).map((r: any) => r.data()));
         list.replaceChildren(...pages.map((p: any) => {
