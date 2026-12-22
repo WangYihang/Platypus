@@ -120,6 +120,9 @@ Table `host_inventory_changes`, by host and by project; deleted with the host.
    Recommended: yes, like command history. No = only the field name.
 2. **All variables** but the fixed list, or only those of files? Recommended: all.
 3. **Collect listening ports** hourly, on by default? Recommended: yes, like the
-   SSH audit, since a port is a way in.
+   SSH audit, since a port is a way in. **They stay daily:** to find the program
+   of a port the agent looks at every open file of the host. One collection took
+   1.7 to 6 s of CPU with 4,400 open files and 20 ports, 6 to 14 s with 17,500
+   and 1,000 ports, 0.2 s with 110. Hourly needs a cheaper way to find it.
 4. **Keep 180 days?** Recommended: yes, as command history.
 5. **Alert rule off by default?** Recommended: yes; every deployment would raise it.

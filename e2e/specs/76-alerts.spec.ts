@@ -86,9 +86,9 @@ test("an admin previews, adds, edits and deletes a rule", async ({ page }) => {
     await expect(page.getByText("A host has not been seen for 5 minutes.")).toBeVisible();
 
     await page.getByRole("button", { name: "Edit New on a host" }).click();
-    for (const item of ["autostart entry", "container", "port"]) await dialog.getByRole("checkbox", { name: item }).click();
+    for (const item of ["Autostart entry", "Container", "Port"]) await dialog.getByRole("checkbox", { name: item }).click();
     await expect(dialog.getByRole("button", { name: "Save" })).toBeDisabled();
-    await dialog.getByRole("checkbox", { name: "program" }).click();
+    await dialog.getByRole("checkbox", { name: "Program" }).click();
     await dialog.getByRole("button", { name: "Save" }).click();
     await expect(dialog).toHaveCount(0);
     await expect(page.getByText("A collection finds a new program on a host.")).toBeVisible();

@@ -29,12 +29,12 @@ function usageWhen({ metric = "disk", limit_percent = 0, high_min }: AlertRulePa
     return `${METRICS[metric].is} ${limit_percent}% ${of} or more for ${high_min === 1 ? "a minute" : minutes(high_min)}. The alert ends below ${limit_percent - 2}%.`;
 }
 
-/** What a rule about new items can tell of, by its name after "a new". */
+/** What a rule about new items can tell of, with its label. */
 export const NEW_ITEMS: Readonly<Record<AlertItem, string>> = {
-    entry: "autostart entry",
-    container: "container",
-    port: "port",
-    program: "program",
+    entry: "Autostart entry",
+    container: "Container",
+    port: "Port",
+    program: "Program",
 };
 
 // The kinds of alert rules, in the order of the built-in ones.
@@ -94,7 +94,7 @@ export const ALERT_KINDS: Readonly<Record<AlertKind, Kind>> = {
         label: "New on a host",
         view: "changes",
         when: (p) =>
-            `A collection finds a new ${new Intl.ListFormat("en", { type: "disjunction" }).format((p.items ?? []).map((i) => NEW_ITEMS[i]))} on a host. More than 10 of a kind at once open one alert.`,
+            `A collection finds a new ${new Intl.ListFormat("en", { type: "disjunction" }).format((p.items ?? []).map((i) => NEW_ITEMS[i].toLowerCase()))} on a host. More than 10 of a kind at once open one alert.`,
         params: { items: ["entry", "container", "port"] },
         severity: "medium",
     },
