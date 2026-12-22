@@ -44,7 +44,11 @@ const (
 // payload_encoding, content_hash and raw_bytes. A new snapshot kind
 // creates such a table in its migration and wraps a snapshotStore.
 type snapshotStore struct {
-	db *sql.DB
+	// db is the database, or a transaction save takes part in.
+	db interface {
+		ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+		QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+	}
 	// table is a constant table name, never input.
 	table string
 	// gzipReady reports whether every server sharing the database

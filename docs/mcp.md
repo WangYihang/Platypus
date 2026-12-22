@@ -24,16 +24,20 @@ roles apply, and every call is recorded in the activity log.
 | `fs_read` | Part of a file: at most 64 KiB a call from an offset. Text in `content`, binary data base64 in `content_base64`; `truncated` and `next_offset` say whether it continues. | `files:read` |
 | `exec` | Runs a command (no shell) and returns the exit code and output, each stream cut at 64 KiB. Timeout 30 s by default, 5 min at most. **Only with `--mcp-allow-exec`.** | `hosts:exec` |
 | `get_host_annotations` | A host's note and tags. Notes are text users wrote: untrusted. | `hosts:read` |
-| `get_inventory_status` | Whether a host's environment and history are collected: per kind, automatic collection, last attempt, success and error, next run, collector held back. | `inventory:read` |
+| `get_inventory_status` | Whether a host's environment, history and SSH audit are collected: per kind, automatic collection, last attempt, success and error, next run, collector held back. | `inventory:read` |
 | `get_host_environment_summary` | A host's environment snapshot without any value: when collected, counts, collector errors, and up to `limit` processes (pid, user, name, executable, command line cut at 256 bytes, number of variables) and files (path, number of variables). Lists: 100 rows by default, at most 200. | `inventory:read` |
 | `list_host_env_variables` | One host's variables (process environments, then files), filter by `name` and `source`; paginated, 100 a page, at most 500. Values masked (see below), cut at 256 bytes (`value_truncated`). | `inventory:read` (values: `inventory:secrets` and `--mcp-allow-secret-values`) |
 | `search_environment` | Variables over every host of a project by `name` and `value`; paginated, 100 a page, at most 200. Values as above. | `inventory:read` |
 | `list_command_history` | A host's command history, newest first, filter by `user`, `shell`, `query`; paginated, 50 a page, at most 200. Commands masked under the host's policy, cut at 1 KiB (`truncated`). | `inventory:history` |
 | `search_command_history` | Command history over every host of a project, also by time; paginated, 100 a page, at most 200. As above. | `inventory:history` |
+| `get_host_ssh_audit` | A host's [SSH audit](host-inventory.md#ssh-audit): findings, sshd configuration, and accounts with their `~/.ssh`; accounts are paginated, 50 a page, at most 200, the rest comes with the first page. Lists are cut at 200 rows (20 in an account), values at 1 KiB, user names at 64 bytes; `cut` counts what is left out. | `inventory:read` (commands: `inventory:secrets` and `--mcp-allow-secret-values`) |
+| `list_host_ssh_keys` | A host's host keys and authorized keys, filter by `kind` and `user`; paginated, 50 a page, at most 200. Texts cut as above (`truncated`), option values masked. | as above |
+| `search_ssh_keys` | Where a key is over every host of a project, by `fingerprint` or `comment`; paginated and cut the same way. | as above |
 | `list_plugins` | Plugins installed on a host: version, enabled, granted capabilities, declared scope, and the key that signed each with its `publisher_status` (`system`, `trusted`, `marketplace` or `unknown`, see [plugin security](plugins/SECURITY.md#server-publisher-trust)); paginated, 50 a page, at most 200. The host must be online. | `plugins:read` |
 | `plugin_updates` | Plugins a project's hosts run as they last reported them: per plugin and signing key, the versions installed and on how many hosts, the newest version the marketplace lists signed by the same key, and `hosts_behind`; paginated by plugin id, 50 a page, at most 200. | `plugins:read` |
 | `refresh_host_environment` | Collects the environment now; answers with the same summary as `get_host_environment_summary`. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
 | `refresh_command_history` | Collects the command history now; answers with the number of entries recorded and `warnings`, what it could not read. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
+| `refresh_host_ssh_audit` | Collects the SSH audit now; answers with the number of accounts, keys and findings by severity, and `warnings`. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
 
 The plugin tools only read: installing, upgrading and trusting a
 publisher are not offered over MCP. Use the web UI or the REST API.
@@ -48,7 +52,7 @@ next page. It is absent on the last page. A `limit` above a tool's
 maximum is lowered to it, not refused. Over REST the same operations
 keep their own limits and return whole values and commands.
 
-All tools but `exec` and the two refreshes are read-only
+All tools but `exec` and the refreshes are read-only
 (`readOnlyHint`); `exec` carries `destructiveHint`, and the refreshes
 are neither (they add data and destroy nothing). The server has no way
 to ask you to confirm a call (it keeps no session), so **leave your
@@ -69,6 +73,10 @@ Results say what applied: `redaction` is `none`, `policy` or `all`,
 true` means the server's MCP setting hid them. A value search
 (`search_environment` with `value`) matches the masked text only, so it
 cannot be used to guess a hidden value.
+
+The same goes for the commands in the SSH audit: the value of every
+option before an authorized key, and of sshd settings such as
+`ForceCommand`.
 
 Command history and process command lines are masked by the host's
 policy alone, as in the web UI: under `full`, a token with
@@ -91,14 +99,14 @@ scopes has its owner's access on every surface.
 |---------|---------|---|
 | `--mcp-enabled` / `PLATYPUS_MCP_ENABLED` | `true` | `--mcp-enabled=false` removes `/api/v1/mcp`. |
 | `--mcp-allow-exec` / `PLATYPUS_MCP_ALLOW_EXEC` | `false` | Offers the `exec` tool. |
-| `--mcp-allow-actions` / `PLATYPUS_MCP_ALLOW_ACTIONS` | `false` | Offers `refresh_host_environment` and `refresh_command_history`. |
-| `--mcp-allow-secret-values` / `PLATYPUS_MCP_ALLOW_SECRET_VALUES` | `false` | Lets environment variable values through to tokens holding `inventory:secrets` (see [above](#environment-values-and-secrets)). |
+| `--mcp-allow-actions` / `PLATYPUS_MCP_ALLOW_ACTIONS` | `false` | Offers `refresh_host_environment`, `refresh_command_history` and `refresh_host_ssh_audit`. |
+| `--mcp-allow-secret-values` / `PLATYPUS_MCP_ALLOW_SECRET_VALUES` | `false` | Lets environment variable values, and commands in the SSH audit, through to tokens holding `inventory:secrets` (see [above](#environment-values-and-secrets)). |
 
 Without `--mcp-allow-exec` the `exec` tool does not exist on the server,
 whatever the token holds. With it, `exec` is still limited to projects
 where the token's owner has a role with `hosts:exec` (operator or
 admin), and to the token's scopes. `--mcp-allow-actions` works the same
-way for the two refresh tools and `inventory:refresh`: each collects
+way for the refresh tools and `inventory:refresh`: each collects
 from one host, and draws on the same per-user rate limit as the REST
 refresh routes.
 
@@ -114,7 +122,7 @@ Agents authenticate with a personal access token (`pat_…`):
 2. Give it only the scopes the agent needs: `projects:read`,
    `hosts:read` and `files:read` for the read-only tools, plus
    `hosts:exec` for `exec`; `inventory:read` for the environment
-   tools, `inventory:history` for the command history,
+   and SSH tools, `inventory:history` for the command history,
    `inventory:refresh` for the refreshes and `inventory:secrets` for
    values (with `--mcp-allow-secret-values`). In each project, a token may do what its
    scopes name *and* its owner's role in that project allows: a token
@@ -181,8 +189,9 @@ add `project.list`, `host.list`, `host.get`, `process.list`,
 polling does not record. The inventory tools record
 `inventory.env.summary`, `inventory.env.variables`,
 `inventory.env.search`, `inventory.history.view`,
-`inventory.history.search`, `inventory.env.refresh` and
-`inventory.history.refresh`, naming the host, with `redaction`,
+`inventory.history.search`, `inventory.ssh.view`,
+`inventory.ssh.keys`, `inventory.ssh.search`, `inventory.env.refresh`,
+`inventory.history.refresh` and `inventory.ssh.refresh`, naming the host, with `redaction`,
 `masked_values`, `values_hidden_by_mcp`, `returned` and `truncated`
 (how many values or commands were cut) in the details. Values never
 appear in the log; a value searched for is recorded only as

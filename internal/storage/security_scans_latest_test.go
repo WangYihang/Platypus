@@ -387,8 +387,9 @@ func TestSecurityLatest_QueryPlansUseIndexes(t *testing.T) {
 		"sqlite_autoindex_host_security_latest_scans_1", "idx_security_findings_scan_rank")
 
 	where, wargs := findingsWhere("p", ListFindingsFilter{})
+	wargs = append(append(wargs, wargs...), 10001)
 	assertPlan(t, "count", explainPlan(t, db.DB,
-		`SELECT COUNT(1) FROM (SELECT 1 `+findingsFrom+` WHERE `+where+` LIMIT 10001)`, wargs...),
+		countFindingsQuery(where), wargs...),
 		"idx_security_latest_project", "idx_security_findings_scan_rank")
 	assertPlan(t, "summaries", explainPlan(t, db.DB, latestSummariesSQL+`l.project_id = ?`, "p"),
 		"idx_security_latest_project", "sqlite_autoindex_host_security_scans_1")

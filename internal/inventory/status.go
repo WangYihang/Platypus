@@ -8,6 +8,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/sshaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -35,6 +36,18 @@ func RefreshCommandHistory(
 	res, err := CollectCommandHistoryResult(ctx, svc, db, host)
 	recordAttempt(db, host, storage.InventoryKindHistory, trigger, err, res.Warnings)
 	return res, err
+}
+
+// RefreshSSHAudit collects the host's SSH audit and records the
+// attempt, with the notes it also returns, in host_inventory_status
+// (#444).
+func RefreshSSHAudit(
+	ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host, trigger string,
+) (*sshaudit.Audit, []string, error) {
+	audit, err := CollectSSHAudit(ctx, svc, db, host)
+	warnings := sshStatusWarnings(audit)
+	recordAttempt(db, host, storage.InventoryKindSSHAudit, trigger, err, warnings)
+	return audit, warnings, err
 }
 
 // Offline reports whether err means the agent was not reachable, which

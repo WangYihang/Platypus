@@ -72,8 +72,8 @@ func TestSchedulerSweep(t *testing.T) {
 			return db.InventoryStatuses().Record(ctx, h.ID, h.ProjectID, kind, storage.InventoryTriggerSchedule, now.Unix(), "", nil)
 		},
 	}
-	if n := s.Sweep(ctx); n != 2 || ran[storage.InventoryKindEnv] != 1 || ran[storage.InventoryKindHistory] != 1 {
-		t.Fatalf("first sweep ran %d %v; want both kinds", n, ran)
+	if n := s.Sweep(ctx); n != len(Kinds) || len(ran) != n {
+		t.Fatalf("first sweep ran %d %v; want every kind once", n, ran)
 	}
 	if n := s.Sweep(ctx); n != 0 {
 		t.Fatalf("second sweep ran %d; nothing is due", n)
@@ -85,8 +85,8 @@ func TestSchedulerSweep(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if n := s.Sweep(ctx); n != 1 || ran[storage.InventoryKindEnv] != 2 || ran[storage.InventoryKindHistory] != 1 {
-		t.Fatalf("third sweep ran %d %v; want env only", n, ran)
+	if n := s.Sweep(ctx); n != len(Kinds)-1 || ran[storage.InventoryKindEnv] != 2 || ran[storage.InventoryKindHistory] != 1 {
+		t.Fatalf("third sweep ran %d %v; want all but history", n, ran)
 	}
 	now = now.Add(27 * time.Hour)
 	s.settings = fixedInterval(0)
@@ -128,8 +128,8 @@ func TestSchedulerBoundsConcurrency(t *testing.T) {
 			return errors.New("plugin_not_installed")
 		},
 	}
-	if n := s.Sweep(ctx); n != 12 {
-		t.Fatalf("ran %d; want 12", n)
+	if n := s.Sweep(ctx); n != 6*len(Kinds) {
+		t.Fatalf("ran %d; want every kind on 6 hosts", n)
 	}
 	if p := peak.Load(); p > 3 || p < 2 {
 		t.Fatalf("peak concurrency = %d; want at most 3", p)

@@ -51,10 +51,11 @@ plugin reads from.
 | **Logs** (`query`) | `sys-journald-linux` `journalctl -o json` | (deferred — `log show --predicate` is verbose; v2) | (deferred — Get-WinEvent; v2) |
 | **Environment** (`collect_env` / `collect_env_files`) | `sys-env-linux` /proc, /etc/passwd, env/shell rc files | `sys-env-darwin` (source only, not shipped) | `sys-env-windows` (source only, not shipped) |
 | **Command history** (`collect_history`) | `sys-command-history-linux` shell/REPL history files under /root, /home | `sys-command-history-darwin` (source only, not shipped) | `sys-command-history-windows` (source only, not shipped) |
+| **SSH audit** (`collect_ssh_config` / `collect_ssh_keys`) | `sys-ssh-audit-linux` /etc/ssh, `~/.ssh`, `sshd -T` | — | — |
 | **Home proof** (`write_proof`) | `sys-home-proof` writes `~/.platypus/proof.json` for the agent user | same | same |
 | **TCP forwarding** (`pull` stream) | `sys-tunnel-tcp` (multi-platform via host_net_dial / host_net_relay) | same | same |
 
-The environment and history rows are the [host inventory](../host-inventory.md)
+The environment, history and SSH audit rows are the [host inventory](../host-inventory.md)
 collectors; their paging pattern is described in [COLLECTORS.md](COLLECTORS.md).
 "Source only" means the crate is in `examples/plugins/system/` and the
 server knows its id, but it is not among the system plugins the server

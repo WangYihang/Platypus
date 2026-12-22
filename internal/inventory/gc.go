@@ -116,4 +116,6 @@ func (g *GC) publishUsage(ctx context.Context) {
 	metrics.InventoryStored("env_snapshot", u.EnvSnapshots, u.EnvStoredBytes)
 	metrics.InventoryStored("env_snapshot_raw", -1, u.EnvRawBytes)
 	metrics.InventoryStored("command_history", u.HistoryEntries, u.HistoryStoredBytes)
+	metrics.InventoryStored("ssh_audit", u.SSHAudits, u.SSHAuditBytes)
+	metrics.InventoryStored("ssh_key", u.SSHKeys, u.SSHKeyBytes)
 }

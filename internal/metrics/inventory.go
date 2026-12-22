@@ -12,11 +12,11 @@ import (
 var (
 	inventoryRows = prometheus.NewGaugeVec(prometheus.GaugeOpts{
 		Namespace: namespace, Subsystem: "inventory", Name: "stored_rows",
-		Help: "Host inventory rows stored, by kind (env_snapshot, command_history), as of the last GC sweep.",
+		Help: "Host inventory rows stored, by kind (env_snapshot, command_history, ssh_audit, ssh_key), as of the last GC sweep.",
 	}, []string{"kind"})
 	inventoryBytes = prometheus.NewGaugeVec(prometheus.GaugeOpts{
 		Namespace: namespace, Subsystem: "inventory", Name: "stored_bytes",
-		Help: "Bytes of host inventory payload stored, by kind (env_snapshot, env_snapshot_raw, command_history), as of the last GC sweep.",
+		Help: "Bytes of host inventory payload stored, by kind (env_snapshot, env_snapshot_raw, command_history, ssh_audit, ssh_key), as of the last GC sweep.",
 	}, []string{"kind"})
 	inventoryGCDuration = prometheus.NewHistogram(prometheus.HistogramOpts{
 		Namespace: namespace, Subsystem: "inventory", Name: "gc_duration_seconds",

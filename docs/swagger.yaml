@@ -421,6 +421,104 @@ definitions:
       updated_by:
         type: string
     type: object
+  github_com_WangYihang_Platypus_internal_operations.HostSSHAudit:
+    properties:
+      accounts:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.Account'
+        type: array
+      authorized_keys:
+        type: integer
+      collected:
+        description: |-
+          Collected: an audit is stored. False before the first
+          collection; the rest is then empty.
+        type: boolean
+      collected_at_unix:
+        type: integer
+      config:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.Config'
+      cut:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.SSHAuditCut'
+      errors:
+        items:
+          type: string
+        type: array
+      findings:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.SSHAuditFinding'
+        type: array
+      host_id:
+        type: string
+      incomplete:
+        description: |-
+          Incomplete: the audit does not cover everything on the host;
+          IncompleteReasons says what is missing.
+        type: boolean
+      incomplete_reasons:
+        items:
+          type: string
+        type: array
+      masked_values:
+        type: integer
+      missing_users:
+        items:
+          type: string
+        type: array
+      missing_users_total:
+        type: integer
+      next_cursor:
+        type: string
+      policy_mode:
+        type: string
+      project_id:
+        type: string
+      redaction:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction'
+      updated_at_unix:
+        type: integer
+      users_total:
+        type: integer
+      values_hidden_by_mcp:
+        type: boolean
+      warnings:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.Warning'
+        type: array
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.HostSSHKeys:
+    properties:
+      collected:
+        description: |-
+          Collected: an audit is stored. False before the first
+          collection; the rest is then empty.
+        type: boolean
+      collected_at_unix:
+        type: integer
+      host_id:
+        type: string
+      incomplete:
+        description: |-
+          Incomplete: the audit does not cover everything on the host;
+          IncompleteReasons says what is missing.
+        type: boolean
+      incomplete_reasons:
+        items:
+          type: string
+        type: array
+      keys:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.SSHKeyView'
+        type: array
+      masked_values:
+        type: integer
+      next_cursor:
+        type: string
+      redaction:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction'
+      values_hidden_by_mcp:
+        type: boolean
+    type: object
   github_com_WangYihang_Platypus_internal_operations.HostTagView:
     properties:
       created_at_unix:
@@ -456,6 +554,11 @@ definitions:
         description: |-
           AutoCollect: the policy allows connect-time and scheduled
           collection of this kind.
+        type: boolean
+      collector_missing:
+        description: |-
+          CollectorMissing: the last attempt found the collector missing or
+          disabled on the agent, e.g. on an OS it does not support.
         type: boolean
       consecutive_failures:
         type: integer
@@ -721,6 +824,116 @@ definitions:
           type: string
         type: array
     type: object
+  github_com_WangYihang_Platypus_internal_operations.SSHAuditCut:
+    properties:
+      rows:
+        additionalProperties:
+          type: integer
+        description: Rows left out, by list.
+        type: object
+      values:
+        description: Values cut; each ends in "...[cut]".
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.SSHAuditFinding:
+    properties:
+      check_id:
+        type: string
+      confidence:
+        type: string
+      description:
+        type: string
+      evidence:
+        type: string
+      remediation:
+        type: string
+      severity:
+        type: string
+      title:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.SSHAuditRefreshed:
+    properties:
+      accounts:
+        type: integer
+      authorized_keys:
+        type: integer
+      collected:
+        description: |-
+          Collected: an audit is stored. False before the first
+          collection; the rest is then empty.
+        type: boolean
+      collected_at_unix:
+        type: integer
+      findings:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.SeverityCounts'
+      host_id:
+        type: string
+      host_keys:
+        type: integer
+      incomplete:
+        description: |-
+          Incomplete: the audit does not cover everything on the host;
+          IncompleteReasons says what is missing.
+        type: boolean
+      incomplete_reasons:
+        items:
+          type: string
+        type: array
+      warnings:
+        description: |-
+          Warnings: what the collection could not read or left out, as in
+          the collection status.
+        items:
+          type: string
+        type: array
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.SSHKeySearchResult:
+    properties:
+      keys:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.SSHKeyView'
+        type: array
+      masked_values:
+        type: integer
+      next_cursor:
+        type: string
+      redaction:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction'
+      values_hidden_by_mcp:
+        type: boolean
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.SSHKeyView:
+    properties:
+      bits:
+        type: integer
+      comment:
+        type: string
+      fingerprint:
+        type: string
+      host_id:
+        type: string
+      hostname:
+        type: string
+      key_type:
+        type: string
+      kind:
+        type: string
+      line:
+        type: integer
+      options:
+        description: Options before the key; a masked value reads [redacted].
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.SSHKeyOption'
+        type: array
+      path:
+        type: string
+      truncated:
+        description: 'Truncated: the options or the comment were cut.'
+        type: boolean
+      user:
+        type: string
+    type: object
   github_com_WangYihang_Platypus_internal_operations.ScopeChange:
     properties:
       added_families:
@@ -813,7 +1026,8 @@ definitions:
         description: |-
           Collect switches automatic (connect-time and scheduled)
           collection per inventory kind ("environment", "command_history",
-          ...); a kind omitted is on (#461).
+          "ssh_audit"). An omitted kind is on for the first two (#461) and
+          left as it is for the others, which older clients do not know.
         type: object
       collect_env:
         description: |-
@@ -970,6 +1184,331 @@ definitions:
       outdated:
         description: 'Outdated: build_version is older than LatestAgentVersion.'
         type: boolean
+    type: object
+  github_com_WangYihang_Platypus_internal_sshaudit.Account:
+    properties:
+      authorized_keys:
+        description: AuthorizedKeys counts the account's keys that were kept.
+        type: integer
+      authorized_keys_files:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.File'
+        type: array
+      client_configs:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.ClientFile'
+        type: array
+      client_hosts:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.ClientHost'
+        type: array
+      gid:
+        type: integer
+      home:
+        type: string
+      home_dir:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.DirState'
+      incomplete:
+        description: 'Incomplete: some of the account''s items were left out.'
+        type: boolean
+      invalid_key_lines:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.InvalidKeys'
+        type: array
+      known_hosts:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.KnownHosts'
+        type: array
+      login_shell:
+        type: boolean
+      private_keys:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.PrivateKey'
+        type: array
+      shell:
+        type: string
+      source:
+        description: |-
+          Source is "passwd", or "home_dir" for a directory in /home of no
+          account in /etc/passwd.
+        type: string
+      ssh_dir:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.DirState'
+      uid:
+        type: integer
+      user:
+        type: string
+      warnings:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.Warning'
+        type: array
+    type: object
+  github_com_WangYihang_Platypus_internal_sshaudit.ClientFile:
+    properties:
+      gid:
+        type: integer
+      hosts:
+        type: integer
+      includes:
+        type: integer
+      invalid_lines:
+        type: integer
+      mode:
+        type: integer
+      other_settings:
+        type: integer
+      path:
+        type: string
+      sha256:
+        type: string
+      size:
+        type: integer
+      truncated:
+        type: boolean
+      uid:
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_sshaudit.ClientHost:
+    properties:
+      block:
+        type: string
+      dropped:
+        additionalProperties:
+          type: integer
+        type: object
+      file:
+        type: string
+      hostname:
+        type: string
+      identity_files:
+        items:
+          type: string
+        type: array
+      line:
+        type: integer
+      patterns:
+        items:
+          type: string
+        type: array
+      port:
+        type: string
+      proxy_jump:
+        type: string
+      remote_user:
+        type: string
+      truncated:
+        type: boolean
+    type: object
+  github_com_WangYihang_Platypus_internal_sshaudit.Config:
+    properties:
+      effective:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.Effective'
+      effective_root:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.Effective'
+      external_key_sources:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.KeySource'
+        type: array
+      files:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.File'
+        type: array
+      host_keys:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.HostKey'
+        type: array
+      match_blocks:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.MatchBlock'
+        type: array
+      private_host_keys:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.File'
+        type: array
+      settings:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.Setting'
+        type: array
+      sshd:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.SSHD'
+      truncated:
+        type: boolean
+      warnings:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.Warning'
+        type: array
+    type: object
+  github_com_WangYihang_Platypus_internal_sshaudit.DirState:
+    properties:
+      gid:
+        type: integer
+      mode:
+        type: integer
+      status:
+        type: string
+      uid:
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_sshaudit.Effective:
+    properties:
+      settings:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.EffectiveSetting'
+        type: array
+      source:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_sshaudit.EffectiveSetting:
+    properties:
+      keyword:
+        type: string
+      origin:
+        type: string
+      value:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_sshaudit.File:
+    properties:
+      gid:
+        type: integer
+      mode:
+        type: integer
+      path:
+        type: string
+      sha256:
+        type: string
+      size:
+        type: integer
+      uid:
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_sshaudit.HostKey:
+    properties:
+      bits:
+        type: integer
+      fingerprint:
+        type: string
+      path:
+        type: string
+      type:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_sshaudit.InvalidKeys:
+    properties:
+      count:
+        type: integer
+      file:
+        type: string
+      last_line:
+        type: integer
+      line:
+        type: integer
+      reason:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_sshaudit.KeySource:
+    properties:
+      keyword:
+        type: string
+      match:
+        items:
+          type: string
+        type: array
+      value:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_sshaudit.KnownHosts:
+    properties:
+      gid:
+        type: integer
+      hashed:
+        type: integer
+      mode:
+        type: integer
+      path:
+        type: string
+      sha256:
+        type: string
+      size:
+        type: integer
+      total:
+        type: integer
+      truncated:
+        type: boolean
+      uid:
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_sshaudit.MatchBlock:
+    properties:
+      file:
+        type: string
+      line:
+        type: integer
+      match:
+        items:
+          type: string
+        type: array
+    type: object
+  github_com_WangYihang_Platypus_internal_sshaudit.PrivateKey:
+    properties:
+      encrypted:
+        type: boolean
+      gid:
+        type: integer
+      mode:
+        type: integer
+      path:
+        type: string
+      uid:
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_sshaudit.SSHD:
+    properties:
+      config_present:
+        type: boolean
+      installed:
+        type: boolean
+      path:
+        type: string
+      version:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_sshaudit.Setting:
+    properties:
+      file:
+        type: string
+      keyword:
+        type: string
+      line:
+        type: integer
+      match:
+        items:
+          type: string
+        type: array
+      shadowed:
+        type: boolean
+      value:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_sshaudit.Warning:
+    properties:
+      code:
+        type: string
+      line:
+        type: integer
+      message:
+        type: string
+      path:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_storage.SSHKeyOption:
+    properties:
+      known:
+        type: boolean
+      name:
+        type: string
+      value:
+        type: string
     type: object
   github_com_WangYihang_Platypus_internal_storage.SeverityCounts:
     properties:
@@ -3867,6 +4406,180 @@ paths:
       summary: Set a host's note
       tags:
       - hosts
+  /api/v1/projects/{pid}/hosts/{hid}/ssh-audit:
+    get:
+      description: |-
+        The host's stored SSH audit: the sshd configuration, the findings, and
+        the accounts with the state of their ~/.ssh. Accounts are paged; the
+        rest comes with the first page only. incomplete and
+        incomplete_reasons say what the collection did not cover. Commands in
+        the configuration are masked unless the caller holds
+        inventory:secrets.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: Accounts per page (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostSSHAudit'
+        "400":
+          description: invalid limit or cursor
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: missing inventory:read
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Host SSH audit
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/ssh-audit/refresh:
+    post:
+      description: |-
+        Runs the SSH collector on the host, stores the audit and answers with
+        its counts, the number of findings by severity and what could not be
+        read. Rate limited.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.SSHAuditRefreshed'
+        "403":
+          description: missing inventory:refresh
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: collector missing, or collection disabled by policy
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "429":
+          description: rate limited
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Collect the host SSH audit now
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/ssh-keys:
+    get:
+      description: |-
+        One page of the public keys of the host's SSH audit: its own host keys,
+        then the authorized keys by user. Values of options such as command=
+        are masked unless the caller holds inventory:secrets.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: authorized | host
+        in: query
+        name: kind
+        type: string
+      - description: Only this user's authorized keys
+        in: query
+        name: user
+        type: string
+      - description: Keys per page (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostSSHKeys'
+        "400":
+          description: invalid kind, limit or cursor
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: missing inventory:read
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Host SSH keys
+      tags:
+      - inventory
   /api/v1/projects/{pid}/hosts/{hid}/tags:
     delete:
       description: |-
@@ -4381,6 +5094,62 @@ paths:
       security:
       - BearerAuth: []
       summary: Set the inventory policy
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/inventory/ssh-keys/search:
+    get:
+      description: |-
+        Every place a key is in over the project's hosts that are not archived,
+        by fingerprint or comment, as of each host's last collection. Option
+        values are masked as in the per-host list.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Exact SHA256 fingerprint; this or comment is required
+        in: query
+        name: fingerprint
+        type: string
+      - description: Substring of the key's comment
+        in: query
+        name: comment
+        type: string
+      - description: authorized | host
+        in: query
+        name: kind
+        type: string
+      - description: Keys per page (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.SSHKeySearchResult'
+        "400":
+          description: no fingerprint or comment, or invalid kind, limit or cursor
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: missing inventory:read
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Search SSH keys across a project
       tags:
       - inventory
   /api/v1/projects/{pid}/plugins/updates:

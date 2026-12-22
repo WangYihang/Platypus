@@ -262,8 +262,8 @@ lose the whole collector.
 
 ## Example: many item types and a command
 
-`sys-ssh-audit-linux` (#444) is a third example. It exists as source
-only: the server neither ships nor collects it yet.
+`sys-ssh-audit-linux` (#444) is a third example. The server's side is
+`internal/inventory/ssh_audit.go`.
 
 - `collect_ssh_config` returns one page of at most 400 KB. Each list has
   a share of the page; what does not fit is counted in a
@@ -283,6 +283,10 @@ only: the server neither ships nor collects it yet.
   A page also ends after 100 accounts or about 16 MiB of reading, so it
   can have few items, or none, with `done: false`: go on while
   `next_cursor` changes.
+- The request's `skip_user` lets the server give up on one account that
+  has too much and go on with the next: when the cursor is in that
+  account, the page starts after it. A total limit alone would cost the
+  accounts after it.
 - Text a user controls is bounded and stripped of control characters,
   and a line that does not parse is reported by number and reason, never
   by content, since it may be a line of a private key.

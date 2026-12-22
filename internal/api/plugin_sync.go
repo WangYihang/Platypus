@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"sync"
 	"time"
 
 	"google.golang.org/protobuf/proto"
@@ -43,6 +44,9 @@ func chooseCaps(specGrants []agentplugin.CapabilityID, manifestDeclared []agentp
 // Windows agents only receive the matching variants (and their shared
 // universal plugins).
 //
+// An entry missing from the bundle is skipped: the hosts get the rest,
+// and the collection status says the collector is not installed.
+//
 // Mutable from tests via TestMain only — production callers should
 // treat this as a const.
 var mandatorySystemPlugins = []string{
@@ -50,6 +54,7 @@ var mandatorySystemPlugins = []string{
 	"com.platypus.sys-info",
 	SysEnvPluginID,
 	SysCommandHistoryPluginID,
+	SysSSHAuditPluginID,
 	SysHomeProofPluginID,
 	SysCronRebootPluginID,
 
@@ -125,6 +130,18 @@ func loadSystemPluginCatalog(systemBundle fs.FS) (*systemPluginCatalog, error) {
 		latestByID[p.ID] = p
 	}
 	return &systemPluginCatalog{latestByID: latestByID, pubkey: pubkeyBytes}, nil
+}
+
+// notBundled remembers the plugins already logged as missing from the
+// system bundle.
+var notBundled sync.Map
+
+// warnNotBundled logs once per plugin: every connect of every agent
+// comes by.
+func warnNotBundled(id string) {
+	if _, told := notBundled.LoadOrStore(id, true); !told {
+		log.Warn("plugin sync: %s not in system bundle; agents will return plugin_not_installed", id)
+	}
 }
 
 // reconcileSystemPlugins brings the agent's installed plugin catalog
@@ -242,7 +259,7 @@ func reconcileSystemPlugins(
 	for _, id := range desired {
 		info, ok := cat.latestByID[id]
 		if !ok {
-			log.Warn("plugin sync: %s not in system bundle; agent will return plugin_not_installed", id)
+			warnNotBundled(id)
 			continue
 		}
 		if r.one(ctx, id, info) {

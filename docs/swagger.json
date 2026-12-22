@@ -2651,6 +2651,255 @@
                 }
             }
         },
+        "/api/v1/projects/{pid}/hosts/{hid}/ssh-audit": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The host's stored SSH audit: the sshd configuration, the findings, and\nthe accounts with the state of their ~/.ssh. Accounts are paged; the\nrest comes with the first page only. incomplete and\nincomplete_reasons say what the collection did not cover. Commands in\nthe configuration are masked unless the caller holds\ninventory:secrets.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Host SSH audit",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Accounts per page (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostSSHAudit"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid limit or cursor",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:read",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/ssh-audit/refresh": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Runs the SSH collector on the host, stores the audit and answers with\nits counts, the number of findings by severity and what could not be\nread. Rate limited.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Collect the host SSH audit now",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.SSHAuditRefreshed"
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:refresh",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "collector missing, or collection disabled by policy",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/ssh-keys": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "One page of the public keys of the host's SSH audit: its own host keys,\nthen the authorized keys by user. Values of options such as command=\nare masked unless the caller holds inventory:secrets.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Host SSH keys",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "authorized | host",
+                        "name": "kind",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only this user's authorized keys",
+                        "name": "user",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Keys per page (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostSSHKeys"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid kind, limit or cursor",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:read",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/hosts/{hid}/tags": {
             "post": {
                 "security": [
@@ -3323,6 +3572,88 @@
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/inventory/ssh-keys/search": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Every place a key is in over the project's hosts that are not archived,\nby fingerprint or comment, as of each host's last collection. Option\nvalues are masked as in the per-host list.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Search SSH keys across a project",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Exact SHA256 fingerprint; this or comment is required",
+                        "name": "fingerprint",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Substring of the key's comment",
+                        "name": "comment",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "authorized | host",
+                        "name": "kind",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Keys per page (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.SSHKeySearchResult"
+                        }
+                    },
+                    "400": {
+                        "description": "no fingerprint or comment, or invalid kind, limit or cursor",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:read",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -4479,6 +4810,140 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.HostSSHAudit": {
+            "type": "object",
+            "properties": {
+                "accounts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.Account"
+                    }
+                },
+                "authorized_keys": {
+                    "type": "integer"
+                },
+                "collected": {
+                    "description": "Collected: an audit is stored. False before the first\ncollection; the rest is then empty.",
+                    "type": "boolean"
+                },
+                "collected_at_unix": {
+                    "type": "integer"
+                },
+                "config": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.Config"
+                },
+                "cut": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.SSHAuditCut"
+                },
+                "errors": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "findings": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.SSHAuditFinding"
+                    }
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "incomplete": {
+                    "description": "Incomplete: the audit does not cover everything on the host;\nIncompleteReasons says what is missing.",
+                    "type": "boolean"
+                },
+                "incomplete_reasons": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "masked_values": {
+                    "type": "integer"
+                },
+                "missing_users": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "missing_users_total": {
+                    "type": "integer"
+                },
+                "next_cursor": {
+                    "type": "string"
+                },
+                "policy_mode": {
+                    "type": "string"
+                },
+                "project_id": {
+                    "type": "string"
+                },
+                "redaction": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction"
+                },
+                "updated_at_unix": {
+                    "type": "integer"
+                },
+                "users_total": {
+                    "type": "integer"
+                },
+                "values_hidden_by_mcp": {
+                    "type": "boolean"
+                },
+                "warnings": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.Warning"
+                    }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.HostSSHKeys": {
+            "type": "object",
+            "properties": {
+                "collected": {
+                    "description": "Collected: an audit is stored. False before the first\ncollection; the rest is then empty.",
+                    "type": "boolean"
+                },
+                "collected_at_unix": {
+                    "type": "integer"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "incomplete": {
+                    "description": "Incomplete: the audit does not cover everything on the host;\nIncompleteReasons says what is missing.",
+                    "type": "boolean"
+                },
+                "incomplete_reasons": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "keys": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.SSHKeyView"
+                    }
+                },
+                "masked_values": {
+                    "type": "integer"
+                },
+                "next_cursor": {
+                    "type": "string"
+                },
+                "redaction": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction"
+                },
+                "values_hidden_by_mcp": {
+                    "type": "boolean"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.HostTagView": {
             "type": "object",
             "properties": {
@@ -4529,6 +4994,10 @@
             "properties": {
                 "auto_collect": {
                     "description": "AutoCollect: the policy allows connect-time and scheduled\ncollection of this kind.",
+                    "type": "boolean"
+                },
+                "collector_missing": {
+                    "description": "CollectorMissing: the last attempt found the collector missing or\ndisabled on the agent, e.g. on an OS it does not support.",
                     "type": "boolean"
                 },
                 "consecutive_failures": {
@@ -4875,6 +5344,161 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.SSHAuditCut": {
+            "type": "object",
+            "properties": {
+                "rows": {
+                    "description": "Rows left out, by list.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer"
+                    }
+                },
+                "values": {
+                    "description": "Values cut; each ends in \"...[cut]\".",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.SSHAuditFinding": {
+            "type": "object",
+            "properties": {
+                "check_id": {
+                    "type": "string"
+                },
+                "confidence": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "evidence": {
+                    "type": "string"
+                },
+                "remediation": {
+                    "type": "string"
+                },
+                "severity": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.SSHAuditRefreshed": {
+            "type": "object",
+            "properties": {
+                "accounts": {
+                    "type": "integer"
+                },
+                "authorized_keys": {
+                    "type": "integer"
+                },
+                "collected": {
+                    "description": "Collected: an audit is stored. False before the first\ncollection; the rest is then empty.",
+                    "type": "boolean"
+                },
+                "collected_at_unix": {
+                    "type": "integer"
+                },
+                "findings": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.SeverityCounts"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "host_keys": {
+                    "type": "integer"
+                },
+                "incomplete": {
+                    "description": "Incomplete: the audit does not cover everything on the host;\nIncompleteReasons says what is missing.",
+                    "type": "boolean"
+                },
+                "incomplete_reasons": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "warnings": {
+                    "description": "Warnings: what the collection could not read or left out, as in\nthe collection status.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.SSHKeySearchResult": {
+            "type": "object",
+            "properties": {
+                "keys": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.SSHKeyView"
+                    }
+                },
+                "masked_values": {
+                    "type": "integer"
+                },
+                "next_cursor": {
+                    "type": "string"
+                },
+                "redaction": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction"
+                },
+                "values_hidden_by_mcp": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.SSHKeyView": {
+            "type": "object",
+            "properties": {
+                "bits": {
+                    "type": "integer"
+                },
+                "comment": {
+                    "type": "string"
+                },
+                "fingerprint": {
+                    "type": "string"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "hostname": {
+                    "type": "string"
+                },
+                "key_type": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "line": {
+                    "type": "integer"
+                },
+                "options": {
+                    "description": "Options before the key; a masked value reads [redacted].",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.SSHKeyOption"
+                    }
+                },
+                "path": {
+                    "type": "string"
+                },
+                "truncated": {
+                    "description": "Truncated: the options or the comment were cut.",
+                    "type": "boolean"
+                },
+                "user": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.ScopeChange": {
             "type": "object",
             "properties": {
@@ -4970,7 +5594,7 @@
             "type": "object",
             "properties": {
                 "collect": {
-                    "description": "Collect switches automatic (connect-time and scheduled)\ncollection per inventory kind (\"environment\", \"command_history\",\n...); a kind omitted is on (#461).",
+                    "description": "Collect switches automatic (connect-time and scheduled)\ncollection per inventory kind (\"environment\", \"command_history\",\n\"ssh_audit\"). An omitted kind is on for the first two (#461) and\nleft as it is for the others, which older clients do not know.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "boolean"
@@ -5181,6 +5805,498 @@
                 "outdated": {
                     "description": "Outdated: build_version is older than LatestAgentVersion.",
                     "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_sshaudit.Account": {
+            "type": "object",
+            "properties": {
+                "authorized_keys": {
+                    "description": "AuthorizedKeys counts the account's keys that were kept.",
+                    "type": "integer"
+                },
+                "authorized_keys_files": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.File"
+                    }
+                },
+                "client_configs": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.ClientFile"
+                    }
+                },
+                "client_hosts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.ClientHost"
+                    }
+                },
+                "gid": {
+                    "type": "integer"
+                },
+                "home": {
+                    "type": "string"
+                },
+                "home_dir": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.DirState"
+                },
+                "incomplete": {
+                    "description": "Incomplete: some of the account's items were left out.",
+                    "type": "boolean"
+                },
+                "invalid_key_lines": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.InvalidKeys"
+                    }
+                },
+                "known_hosts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.KnownHosts"
+                    }
+                },
+                "login_shell": {
+                    "type": "boolean"
+                },
+                "private_keys": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.PrivateKey"
+                    }
+                },
+                "shell": {
+                    "type": "string"
+                },
+                "source": {
+                    "description": "Source is \"passwd\", or \"home_dir\" for a directory in /home of no\naccount in /etc/passwd.",
+                    "type": "string"
+                },
+                "ssh_dir": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.DirState"
+                },
+                "uid": {
+                    "type": "integer"
+                },
+                "user": {
+                    "type": "string"
+                },
+                "warnings": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.Warning"
+                    }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_sshaudit.ClientFile": {
+            "type": "object",
+            "properties": {
+                "gid": {
+                    "type": "integer"
+                },
+                "hosts": {
+                    "type": "integer"
+                },
+                "includes": {
+                    "type": "integer"
+                },
+                "invalid_lines": {
+                    "type": "integer"
+                },
+                "mode": {
+                    "type": "integer"
+                },
+                "other_settings": {
+                    "type": "integer"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "sha256": {
+                    "type": "string"
+                },
+                "size": {
+                    "type": "integer"
+                },
+                "truncated": {
+                    "type": "boolean"
+                },
+                "uid": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_sshaudit.ClientHost": {
+            "type": "object",
+            "properties": {
+                "block": {
+                    "type": "string"
+                },
+                "dropped": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer"
+                    }
+                },
+                "file": {
+                    "type": "string"
+                },
+                "hostname": {
+                    "type": "string"
+                },
+                "identity_files": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "line": {
+                    "type": "integer"
+                },
+                "patterns": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "port": {
+                    "type": "string"
+                },
+                "proxy_jump": {
+                    "type": "string"
+                },
+                "remote_user": {
+                    "type": "string"
+                },
+                "truncated": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_sshaudit.Config": {
+            "type": "object",
+            "properties": {
+                "effective": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.Effective"
+                },
+                "effective_root": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.Effective"
+                },
+                "external_key_sources": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.KeySource"
+                    }
+                },
+                "files": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.File"
+                    }
+                },
+                "host_keys": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.HostKey"
+                    }
+                },
+                "match_blocks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.MatchBlock"
+                    }
+                },
+                "private_host_keys": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.File"
+                    }
+                },
+                "settings": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.Setting"
+                    }
+                },
+                "sshd": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.SSHD"
+                },
+                "truncated": {
+                    "type": "boolean"
+                },
+                "warnings": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.Warning"
+                    }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_sshaudit.DirState": {
+            "type": "object",
+            "properties": {
+                "gid": {
+                    "type": "integer"
+                },
+                "mode": {
+                    "type": "integer"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "uid": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_sshaudit.Effective": {
+            "type": "object",
+            "properties": {
+                "settings": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.EffectiveSetting"
+                    }
+                },
+                "source": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_sshaudit.EffectiveSetting": {
+            "type": "object",
+            "properties": {
+                "keyword": {
+                    "type": "string"
+                },
+                "origin": {
+                    "type": "string"
+                },
+                "value": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_sshaudit.File": {
+            "type": "object",
+            "properties": {
+                "gid": {
+                    "type": "integer"
+                },
+                "mode": {
+                    "type": "integer"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "sha256": {
+                    "type": "string"
+                },
+                "size": {
+                    "type": "integer"
+                },
+                "uid": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_sshaudit.HostKey": {
+            "type": "object",
+            "properties": {
+                "bits": {
+                    "type": "integer"
+                },
+                "fingerprint": {
+                    "type": "string"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_sshaudit.InvalidKeys": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer"
+                },
+                "file": {
+                    "type": "string"
+                },
+                "last_line": {
+                    "type": "integer"
+                },
+                "line": {
+                    "type": "integer"
+                },
+                "reason": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_sshaudit.KeySource": {
+            "type": "object",
+            "properties": {
+                "keyword": {
+                    "type": "string"
+                },
+                "match": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "value": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_sshaudit.KnownHosts": {
+            "type": "object",
+            "properties": {
+                "gid": {
+                    "type": "integer"
+                },
+                "hashed": {
+                    "type": "integer"
+                },
+                "mode": {
+                    "type": "integer"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "sha256": {
+                    "type": "string"
+                },
+                "size": {
+                    "type": "integer"
+                },
+                "total": {
+                    "type": "integer"
+                },
+                "truncated": {
+                    "type": "boolean"
+                },
+                "uid": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_sshaudit.MatchBlock": {
+            "type": "object",
+            "properties": {
+                "file": {
+                    "type": "string"
+                },
+                "line": {
+                    "type": "integer"
+                },
+                "match": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_sshaudit.PrivateKey": {
+            "type": "object",
+            "properties": {
+                "encrypted": {
+                    "type": "boolean"
+                },
+                "gid": {
+                    "type": "integer"
+                },
+                "mode": {
+                    "type": "integer"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "uid": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_sshaudit.SSHD": {
+            "type": "object",
+            "properties": {
+                "config_present": {
+                    "type": "boolean"
+                },
+                "installed": {
+                    "type": "boolean"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_sshaudit.Setting": {
+            "type": "object",
+            "properties": {
+                "file": {
+                    "type": "string"
+                },
+                "keyword": {
+                    "type": "string"
+                },
+                "line": {
+                    "type": "integer"
+                },
+                "match": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "shadowed": {
+                    "type": "boolean"
+                },
+                "value": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_sshaudit.Warning": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "line": {
+                    "type": "integer"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "path": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_storage.SSHKeyOption": {
+            "type": "object",
+            "properties": {
+                "known": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "value": {
+                    "type": "string"
                 }
             }
         },

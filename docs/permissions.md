@@ -34,14 +34,14 @@ history ([host inventory](host-inventory.md#permissions)).
 | `activity:read` | Read the project's activity log | ✓ | ✓ | ✓ |
 | `activity:export` | Download the activity log | ✓ | ✓ | ✓ |
 | `recordings:read` | List, play and download terminal recordings | ✓ | ✓ | ✓ |
-| `inventory:read` | Environment tab with values masked, fleet environment search | ✓ | ✓ | ✓ |
+| `inventory:read` | Environment tab with values masked, fleet environment search; SSH audit with commands masked, SSH key search | ✓ | ✓ | ✓ |
 | `hosts:exec` | Open terminals, run commands, **bulk run a command** | | ✓ | ✓ |
 | `files:write` | Upload, edit, rename, chmod files | | ✓ | ✓ |
 | `files:delete` | Delete files | | ✓ | ✓ |
 | `rpc:invoke` | Bulk sysinfo and bulk plugin calls; cancel resumable jobs | | ✓ | ✓ |
 | `hosts:scan` | Run security scans and config audits | | ✓ | ✓ |
 | `recordings:manage` | Rename and delete recordings | | ✓ | ✓ |
-| `inventory:secrets` | See environment values | | ✓ | ✓ |
+| `inventory:secrets` | See environment values and commands in the SSH audit | | ✓ | ✓ |
 | `inventory:history` | Read and search command history | | ✓ | ✓ |
 | `inventory:refresh` | Collect the inventory on demand | | ✓ | ✓ |
 | `hosts:annotate` | **Edit host notes and tags** | | | ✓ |

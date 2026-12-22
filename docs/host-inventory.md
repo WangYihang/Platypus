@@ -26,6 +26,9 @@ Before the first collection each tab says so and offers *Collect now*
 ([Environment](screenshots/26-host-environment-empty.png),
 [History](screenshots/27-host-history-empty.png)).
 
+A third kind, the [SSH audit](#ssh-audit), covers the host's sshd
+configuration and SSH keys. It has an API and MCP tools, and no tab yet.
+
 Both routinely contain credentials, so access is split into separate
 permissions and every view is audited (#460). How the two collector
 plugins page their data under the agent link's frame limit is written
@@ -107,6 +110,112 @@ by the limit is marked incomplete); 50 000 history entries; a single command ove
 read limit is skipped. Each page has 30 seconds on the agent and a whole
 collection 2 minutes.
 
+## SSH audit
+
+`com.platypus.sys-ssh-audit-linux` (#444) collects on Linux:
+
+- the sshd version, the configuration files with their mode, owner and
+  hash, each explicit setting with its file and line (`Include` and
+  `Match` followed), and the settings in effect for an ordinary user
+  and for root;
+- the public host keys, and the mode and owner of the private ones;
+- per account in `/etc/passwd` or directory in `/home`: the authorized
+  keys (type, size, SHA256 fingerprint, comment, options), the mode and
+  owner of the home, `~/.ssh` and the private keys in it and whether
+  those are encrypted, the number of `known_hosts` entries, and the
+  hosts in `~/.ssh/config`.
+
+**Private keys are never collected**: a private host key is only
+stat'ed, and of a user's key file at most the first 512 bytes are read
+on the host, to tell whether it is encrypted.
+
+The server applies its rules to each collection and stores the findings
+with the audit; new rules or a changed rule therefore show after the
+host's next collection. Each finding has evidence (`file:line`, or
+`user:path:line`, at most 20 places, the last line saying how many more
+there are), a remediation and a confidence:
+
+| Confidence | Meaning |
+|---|---|
+| `high` | `sshd -T`, or the file itself, says so |
+| `medium` | worked out from the configuration files because `sshd -T` failed, or set in a `Match` block |
+| `low` | as `medium`, and the value is an assumed default |
+
+The algorithm rules run only on the output of `sshd -T`.
+
+| Check (`ssh_audit.…`) | Severity |
+|---|---|
+| `permit_empty_passwords` | critical; medium while password login is off |
+| `protocol_1` | critical |
+| `root_password_login`, `strict_modes_off` | high |
+| `config_file_permissions`, `private_key_in_config`, `weak_host_key`, `shared_host_key` | high |
+| `host_private_key_permissions` | high; info if only a group may read it |
+| `weak_authorized_key` | high |
+| `authorized_keys_permissions`, `ssh_dir_permissions`, `private_key_permissions` | high; medium if only a group has the access |
+| `password_authentication`, `hostbased_authentication`, `permit_user_environment`, `gateway_ports`, `login_grace_time_unlimited` | medium |
+| `home_dir_permissions`, `unencrypted_private_key` | medium |
+| `weak_ciphers`, `weak_kex`, `weak_macs`, `weak_signature_algorithms` | medium or low by algorithm (`weak_macs` also info) |
+| `root_login` | medium; info when keys or forced commands only |
+| `keyboard_interactive`, `max_auth_tries`, `permit_tunnel`, `x11_forwarding`, `log_level_quiet` | low |
+| `cert_authority_without_principals`, `key_from_matches_everyone`, `key_sets_environment`, `unknown_key_option`, `invalid_key_lines` | low |
+| `shared_authorized_key_users` (one key, several users of a host) | low |
+| `shared_authorized_key_hosts` (one key, several hosts), `external_key_sources`, `root_key_unrestricted` | info |
+
+`shared_host_key` and `shared_authorized_key_hosts` compare the host
+with the last audit of the project's other hosts that are not archived.
+They are computed when this host is collected, so the other host shows
+the finding after its own next collection.
+
+The findings are part of the *Security* findings: the host's latest
+result, its check list and its badge, and the project's list and count.
+All of them follow one rule:
+
+- The audit counts only while the policy in effect for the host collects
+  it automatically. With `ssh_audit` switched off, or mode `disabled`,
+  its findings are left out and the security scan's `ssh.config` check
+  shows as if there were no audit, even after a manual *Collect now*.
+- An audit that counts replaces the findings of `ssh.config`, unless it
+  is stale: collected more than 48 hours (twice the default collection
+  interval) before the host's latest scan started. The findings of a
+  stale audit are shown next to those of `ssh.config`, so none is hidden
+  when the collector is removed or keeps failing. The 48 hours do not
+  follow `inventory.schedule_interval_hours`.
+- A host that was never scanned shows its audit's findings in a result
+  without a scan id or time; without findings it still reads as never
+  scanned.
+
+Stored scans do not change, a scan asked for by id is shown as it was,
+and the audit itself, with its collection time, always stays readable on
+its own route. Reading the findings needs `hosts:read`; evidence never
+holds a command.
+
+| Route (`/api/v1/projects/{pid}/…`) | Permission |
+|---|---|
+| `GET hosts/{hid}/ssh-audit` (`limit`, `cursor`: accounts) | `inventory:read` |
+| `GET hosts/{hid}/ssh-keys` (`kind=authorized\|host`, `user`, `limit`, `cursor`) | `inventory:read` |
+| `POST hosts/{hid}/ssh-audit/refresh` | `inventory:refresh` |
+| `GET inventory/ssh-keys/search` (`fingerprint` or `comment`, `kind`, `limit`, `cursor`) | `inventory:read` |
+
+Pages hold 50 rows by default, at most 200; pass `next_cursor` as
+`cursor`. The configuration, findings and warnings come with the first
+page of accounts. The value of every option before an authorized key
+(`command=`, `from=`, …) and of the sshd settings `ForceCommand`,
+`AuthorizedKeysCommand`, `AuthorizedPrincipalsCommand`, `Subsystem` and
+`SetEnv` is masked without `inventory:secrets`; a `masked` policy masks
+the secrets in them for everyone.
+
+Limits per collection: 2 000 authorized keys an account and 20 000 a
+host, 512 KiB of other data an account, 16 MiB a host, 400 pages, and no
+new page after 75 seconds. After an account's limit the collection goes
+on with the next account. Whatever a limit leaves out is reported:
+`incomplete`, `incomplete_reasons`, `missing_users` (the first 1 000
+names; `missing_users_total` counts all) and `incomplete` on the account.
+
+If the collector is not on the host (another operating system, or a
+server whose plugin bundle does not have it), the kind's status has
+`collector_missing: true`, *Collect now* answers `409`, and everything
+else works as before.
+
 ## Requirements
 
 - **Linux.** Only the Linux collectors are shipped with the server. On
@@ -133,10 +242,10 @@ collection 2 minutes.
 
 | Permission | Allows | Builtin roles |
 |---|---|---|
-| `inventory:read` | Open the Environment tab: variable names, values masked | viewer, operator, admin |
-| `inventory:secrets` | See environment values (subject to the policy below) | operator, admin |
+| `inventory:read` | Open the Environment tab: variable names, values masked; read the SSH audit and search SSH keys, commands masked | viewer, operator, admin |
+| `inventory:secrets` | See environment values, and commands in the SSH audit (subject to the policy below) | operator, admin |
 | `inventory:history` | Read the command history | operator, admin |
-| `inventory:refresh` | Collect environment and history on demand | operator, admin |
+| `inventory:refresh` | Collect environment, history and the SSH audit on demand | operator, admin |
 | `inventory:policy` | Change the inventory policy of the project or a host | admin |
 
 They are ordinary RBAC permissions: an admin can add or remove them from
@@ -190,6 +299,11 @@ effective `policy_mode`.
   row. Command history also ages out ([Storage lifecycle](#storage-lifecycle));
   the environment snapshot is replaced by the next collection.
 - Mode `disabled` stops collection but keeps what was already stored.
+- The SSH audit maps who can log in where: account names, public keys and
+  their comments, the `from=` addresses, and the hosts users connect to.
+  It holds no private key, but `ForceCommand` and `command=` are stored
+  as they are, secrets in them included. User names, key comments and
+  paths are written by the host's users: treat them as untrusted text.
 - On the host itself, any other plugin granted `fs.read` on `/proc` or
   the home directories can read the same data; grant such scopes with
   the same care ([plugin capabilities](plugins/SECURITY.md#capability-model)).
@@ -201,7 +315,9 @@ Every environment view (`inventory.env.view`), history view
 `inventory.history.refresh`) and policy change
 (`inventory.policy.update`) is recorded in the activity log with the
 caller, host and outcome; refused calls are recorded as `denied`.
-Fleet searches (`inventory.env.search`, `inventory.history.search`) and
+SSH audit views (`inventory.ssh.view`, `inventory.ssh.keys`) and
+collections (`inventory.ssh.refresh`) are recorded the same way.
+Fleet searches (`inventory.env.search`, `inventory.ssh.search`, `inventory.history.search`) and
 exports (`inventory.env.export`, `inventory.history.export`) are
 recorded with their filters, except an environment value searched for,
 which is recorded only as `value_query`.
@@ -214,6 +330,7 @@ are audited the same way, with `origin: mcp`.
 The MCP server offers the inventory as bounded, paginated tools
 (`get_host_environment_summary`, `list_host_env_variables`,
 `search_environment`, `list_command_history`, `search_command_history`,
+`get_host_ssh_audit`, `list_host_ssh_keys`, `search_ssh_keys`,
 `get_inventory_status`), under the same permissions and policy. Over MCP
 environment values are masked for every caller unless the server runs
 with `--mcp-allow-secret-values`, and the refresh tools exist only with
@@ -221,7 +338,7 @@ with `--mcp-allow-secret-values`, and the refresh tools exist only with
 
 ## Scheduled collection
 
-The environment and command history are collected when an agent
+The environment, command history and SSH audit are collected when an agent
 connects, on demand (*Collect now*, `inventory:refresh`) and on a
 schedule: the leader replica re-collects every connected host every
 `inventory.schedule_interval_hours` hours (Admin → Settings →
@@ -235,8 +352,9 @@ is not counted as a failure.
 
 A policy can turn automatic collection (on connect and scheduled) off
 per kind, with the `collect` map in the policy body, keyed by kind:
-`"collect": {"environment": true, "command_history": false}`. A kind
-left out is on; an unknown kind is refused. The older
+`"collect": {"environment": true, "command_history": false, "ssh_audit": true}`.
+Environment or command history left out is on; `ssh_audit` left out
+keeps its switch, so clients that do not know it change nothing. An unknown kind is refused. The older
 `"collect_env"` / `"collect_history"` fields still work and are used
 when `collect` leaves that kind out. *Collect now* still works; mode
 `disabled` still stops every collection.
@@ -245,7 +363,7 @@ when `collect` leaves that kind out. *Collect now* still works; mode
 (`inventory:read`) returns, per kind, the last attempt and success,
 the last error and its trigger (`connect`, `manual`, `schedule`), the
 consecutive failures, the next scheduled run and `warnings`, what the
-last successful collection could not read (history only, at most 20;
+last successful collection could not read (history and SSH audit, at most 20;
 a failed attempt keeps those of the last success); the Environment and
 History tabs show it.
 
@@ -299,7 +417,8 @@ All under `/api/v1/projects/{pid}`, `{hid}` being the host id:
 
 They are described with their parameters and response shapes in the
 OpenAPI spec (`docs/swagger.yaml`). The data lives in the tables
-`host_env_snapshots` (one row per host), `host_command_history` (one row
+`host_env_snapshots` and `host_ssh_audits` (one row per host),
+`host_command_history`, `host_ssh_keys` and `host_ssh_findings` (one row
 per entry), `inventory_policies` and `host_inventory_status`.
 
 ## Fleet search and export
@@ -371,7 +490,8 @@ changes.
 
 ## Limits and scaling
 
-Every stage is bounded, and the bounds are tested (#480):
+Every stage is bounded, and the bounds are tested (#480). Those of the
+SSH audit are [above](#ssh-audit):
 
 | Stage | Bound | When reached |
 |---|---|---|

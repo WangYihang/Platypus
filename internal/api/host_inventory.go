@@ -11,12 +11,13 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// System plugins that collect host environment variables and user
-// command history. Reconciled onto every Linux host (mandatory list)
+// System plugins that collect host environment variables, user command
+// history and the SSH audit. Reconciled onto every Linux host (mandatory list)
 // and invoked automatically after each agent connect.
 const (
 	SysEnvPluginID            = inventory.EnvPluginID
 	SysCommandHistoryPluginID = inventory.HistoryPluginID
+	SysSSHAuditPluginID       = inventory.SSHAuditPluginID
 )
 
 // ---------- HTTP handlers: thin adapters over internal/operations ----------
@@ -294,4 +295,5 @@ func registerInventoryRoutes(engine *gin.Engine, h *HostsHandler, rbac *RBAC) {
 	g.PUT("/hosts/:hid/inventory/policy", h.PutInventoryPolicy)
 	g.GET("/hosts/:hid/inventory/status", h.GetInventoryStatus)
 	registerInventorySearchRoutes(g, h)
+	registerSSHAuditRoutes(g, h)
 }

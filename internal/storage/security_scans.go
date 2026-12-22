@@ -6,8 +6,10 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Severity values for SecurityFinding.Severity. The agent emits the
@@ -287,7 +289,8 @@ func (r *SecurityScansRepo) ListScansForHost(ctx context.Context, hostID string,
 
 // LatestSummariesForProject returns one entry per host in projectID,
 // keyed by host_id, populated from each host's most recent scan.
-// Hosts with no scans are absent from the map (callers that need a
+// Hosts with no scans are absent from the map unless their SSH audit
+// has findings, then with no scan id or time (callers that need a
 // dense map per host id supply their own zero value). Reads the
 // latest-scan pointer, so it costs one index range plus one primary-key
 // lookup per scanned host, whatever the retained history.
@@ -326,7 +329,48 @@ func (r *SecurityScansRepo) latestSummaries(ctx context.Context, where string, a
 		}
 		out[hostID] = summary
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, r.adjustForSSHAudit(ctx, out, where, args)
+}
+
+// sshAuditDeltaSQL is what the SSH audits change in the severity
+// counts of the latest scans: the replaced findings away, the audit's
+// added. The two %s are the same condition on l.
+var sshAuditDeltaSQL = `
+	SELECT host_id, severity, SUM(n) FROM (
+		SELECT l.host_id, f.severity, -1 AS n
+		  FROM host_security_latest_scans l` + sshPolicyJoin + `
+		  JOIN host_ssh_audits a ON ` + sshAuditReplaces + `
+		  JOIN host_security_findings f ON f.scan_id = l.scan_id
+		 WHERE f.check_id = '` + SSHConfigCheckID + `' AND %s
+		UNION ALL
+		SELECT l.host_id, f.severity, 1 AS n ` + sshFindingsFrom + ` WHERE %s) delta
+	 GROUP BY host_id, severity`
+
+// adjustForSSHAudit applies sshAuditDeltaSQL to the summaries. A host
+// that was never scanned gets one, without a scan, if its audit has
+// findings; without any it stays absent, since "clean" would be wrong.
+func (r *SecurityScansRepo) adjustForSSHAudit(ctx context.Context, sums map[string]ScanSummary, where string, args []any) error {
+	rows, err := r.db.QueryContext(ctx, fmt.Sprintf(sshAuditDeltaSQL, where, where), append(args, args...)...) //nolint:gosec // G201: constant fragments, values bound via args
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var hostID, severity string
+		var n int
+		if err := rows.Scan(&hostID, &severity, &n); err != nil {
+			return err
+		}
+		sum := sums[hostID]
+		if c := sum.Counts.of(severity); c != nil {
+			*c += n
+		}
+		sums[hostID] = sum
+	}
+	return rows.Err()
 }
 
 const latestSummariesSQL = `
@@ -377,10 +421,8 @@ func (r *SecurityScansRepo) ListFindings(ctx context.Context, projectID string, 
 func (r *SecurityScansRepo) CountFindings(ctx context.Context, projectID string, filter ListFindingsFilter) (n int, capped bool, err error) {
 	filter.Cursor = ""
 	where, args := findingsWhere(projectID, filter)
-	args = append(args, FindingsCountCap+1)
-	if err := r.db.QueryRowContext(ctx,
-		`SELECT COUNT(1) FROM (SELECT 1 `+findingsFrom+` WHERE `+where+` LIMIT ?)`, args...,
-	).Scan(&n); err != nil {
+	args = append(append(args, args...), FindingsCountCap+1)
+	if err := r.db.QueryRowContext(ctx, countFindingsQuery(where), args...).Scan(&n); err != nil {
 		return 0, false, err
 	}
 	if n > FindingsCountCap {
@@ -389,11 +431,60 @@ func (r *SecurityScansRepo) CountFindings(ctx context.Context, projectID string,
 	return n, false, nil
 }
 
+// SSHConfigCheckID is the check the SSH audit replaces (#444), see
+// sshAuditReplaces: the audit's ssh_audit.* findings cover it with more
+// detail.
+const SSHConfigCheckID = "ssh.config"
+
+// SSHAuditStaleAfter is how much older than the host's latest scan its
+// SSH audit may be and still replace SSHConfigCheckID: twice the default
+// collection interval. It does not follow the setting, so what a host
+// shows changes only with a scan, an audit or a policy, all of which
+// move the host-list revision.
+const SSHAuditStaleAfter = 48 * time.Hour
+
+// sshPolicyJoin adds the inventory policies of the host of l: its own
+// (hp) and its project's (pp).
+const sshPolicyJoin = `
+	LEFT JOIN inventory_policies hp ON hp.project_id = l.project_id AND hp.host_id = l.host_id
+	LEFT JOIN inventory_policies pp ON pp.project_id = l.project_id AND pp.host_id = ''`
+
+// sshAuditCounts, after sshPolicyJoin, says that the host's audit is
+// part of its Security results: the policy in effect collects it
+// automatically (InventoryPolicy.AutoCollects). Otherwise nothing keeps
+// the audit current.
+const sshAuditCounts = `COALESCE(hp.mode, pp.mode, '') <> '` + InventoryModeDisabled + `'
+	AND COALESCE(hp.collect_ssh_audit, pp.collect_ssh_audit, 1) = 1`
+
+// sshAuditReplaces, after sshPolicyJoin, joins audit a to the latest
+// scan l when a replaces the scan's SSHConfigCheckID: a counts and is
+// not stale.
+var sshAuditReplaces = fmt.Sprintf(`a.host_id = l.host_id AND a.collected_at_unix >= l.started_at_unix - %d AND `,
+	int64(SSHAuditStaleAfter.Seconds())) + sshAuditCounts
+
 // findingsFrom joins each host's latest scan (the pointer row) to that
 // scan's findings: an index range on (project_id) and an index seek on
-// (scan_id, severity_rank, id) per scanned host.
-const findingsFrom = `FROM host_security_latest_scans l
+// (scan_id, severity_rank, id) per scanned host. The conditions that
+// follow must include notReplaced.
+var findingsFrom = `FROM host_security_latest_scans l` + sshPolicyJoin + `
+	LEFT JOIN host_ssh_audits a ON ` + sshAuditReplaces + `
 	JOIN host_security_findings f ON f.scan_id = l.scan_id`
+
+const notReplaced = `(a.host_id IS NULL OR f.check_id <> '` + SSHConfigCheckID + `')`
+
+// sshFindingsFrom is findingsFrom for the SSH audits' findings, with
+// the same aliases.
+const sshFindingsFrom = `FROM host_ssh_audits l` + sshPolicyJoin + `
+	JOIN host_ssh_findings f ON f.host_id = l.host_id AND ` + sshAuditCounts
+
+// currentFindings is a subquery of the given columns of the project's
+// current findings that match where: those of the latest scans and
+// those of the SSH audits. where appears twice, so its args are needed
+// twice.
+func currentFindings(scanCols, sshCols, where string) string {
+	return `(` + scanCols + ` ` + findingsFrom + ` WHERE ` + where + ` AND ` + notReplaced + `
+		 UNION ALL ` + sshCols + ` ` + sshFindingsFrom + ` WHERE ` + where + `)`
+}
 
 // listFindingsQuery builds the page query: the filter, the keyset
 // predicate after the cursor, and one extra row to detect a next page.
@@ -409,11 +500,16 @@ func listFindingsQuery(projectID string, filter ListFindingsFilter) (string, []a
 		     OR (f.severity_rank = ? AND f.scanned_at_unix = ? AND f.id > ?))`
 		args = append(args, c.rank, c.rank, c.scannedAt, c.rank, c.scannedAt, c.id)
 	}
-	args = append(args, filter.limit()+1)
-	return findingSelectColumns + ` ` + findingsFrom + `
-		 WHERE ` + where + `
-		 ORDER BY f.severity_rank, f.scanned_at_unix DESC, f.id
+	args = append(append(args, args...), filter.limit()+1)
+	return `SELECT id, scan_id, host_id, project_id, finding_id, check_id, category, severity, title,
+		       description, evidence, remediation, references_json, scanned_at_unix
+		  FROM ` + currentFindings(findingSelectColumns+`, f.severity_rank`, sshFindingColumns+`, f.severity_rank`, where) + ` cur
+		 ORDER BY severity_rank, scanned_at_unix DESC, id
 		 LIMIT ?`, args, nil
+}
+
+func countFindingsQuery(where string) string {
+	return `SELECT COUNT(1) FROM (SELECT 1 FROM ` + currentFindings(`SELECT 1 AS one`, `SELECT 1 AS one`, where) + ` cur LIMIT ?) counted`
 }
 
 // findingsWhere renders the filter (without the keyset predicate).
@@ -506,6 +602,13 @@ const findingSelectColumns = `SELECT
 	f.category, f.severity, f.title, f.description, f.evidence,
 	f.remediation, f.references_json, f.scanned_at_unix`
 
+// sshFindingColumns is findingSelectColumns for host_ssh_findings f:
+// no scan and no references.
+const sshFindingColumns = `SELECT
+	f.id, '' AS scan_id, f.host_id, f.project_id, f.check_id AS finding_id, f.check_id,
+	f.category, f.severity, f.title, f.description, f.evidence,
+	f.remediation, '[]' AS references_json, f.scanned_at_unix`
+
 func scanScanRow(row interface{ Scan(...any) error }) (*SecurityScan, error) {
 	var s SecurityScan
 	if err := row.Scan(
@@ -520,14 +623,60 @@ func scanScanRow(row interface{ Scan(...any) error }) (*SecurityScan, error) {
 
 func scanFindingRow(row interface{ Scan(...any) error }) (*SecurityFinding, error) {
 	var f SecurityFinding
-	if err := row.Scan(
-		&f.ID, &f.ScanID, &f.HostID, &f.ProjectID, &f.FindingID, &f.CheckID,
-		&f.Category, &f.Severity, &f.Title, &f.Description, &f.Evidence,
-		&f.Remediation, &f.ReferencesJSON, &f.ScannedAtUnix,
-	); err != nil {
+	if err := row.Scan(f.fields()...); err != nil {
 		return nil, err
 	}
 	return &f, nil
+}
+
+// fields are the scan destinations of findingSelectColumns.
+func (f *SecurityFinding) fields() []any {
+	return []any{
+		&f.ID, &f.ScanID, &f.HostID, &f.ProjectID, &f.FindingID, &f.CheckID,
+		&f.Category, &f.Severity, &f.Title, &f.Description, &f.Evidence,
+		&f.Remediation, &f.ReferencesJSON, &f.ScannedAtUnix,
+	}
+}
+
+// SSHSecurity is what a host's SSH audit adds to its Security results.
+type SSHSecurity struct {
+	Findings []*SSHFinding
+	// Replaces: the SSHConfigCheckID findings of the latest scan are
+	// left out.
+	Replaces bool
+}
+
+// SSHForHost returns the host's SSHSecurity, empty without an audit
+// that counts.
+func (r *SecurityScansRepo) SSHForHost(ctx context.Context, hostID string) (*SSHSecurity, error) {
+	out := &SSHSecurity{}
+	var err error
+	if out.Findings, err = querySSHFindings(ctx, r.db, sshFindingsFrom, hostID); err != nil {
+		return nil, err
+	}
+	var n int
+	err = r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM host_security_latest_scans l`+sshPolicyJoin+`
+		  JOIN host_ssh_audits a ON `+sshAuditReplaces+` WHERE l.host_id = ?`, hostID).Scan(&n)
+	out.Replaces = n > 0
+	return out, err
+}
+
+// Apply merges the audit's findings into those of the host's latest
+// scan, most severe first, and counts the result.
+func (a *SSHSecurity) Apply(findings []*SecurityFinding) ([]*SecurityFinding, SeverityCounts) {
+	out := make([]*SecurityFinding, 0, len(findings)+len(a.Findings))
+	for _, f := range findings {
+		if !a.Replaces || f.CheckID != SSHConfigCheckID {
+			out = append(out, f)
+		}
+	}
+	for _, f := range a.Findings {
+		out = append(out, &f.SecurityFinding)
+	}
+	slices.SortStableFunc(out, func(a, b *SecurityFinding) int {
+		return severityRank(a.Severity) - severityRank(b.Severity)
+	})
+	return out, countSeverities(out)
 }
 
 // latestScanRow breaks started_at ties in favour of the scan the
@@ -582,20 +731,28 @@ func (r *SecurityScansRepo) findingsForScan(ctx context.Context, scanID string) 
 func countSeverities(findings []*SecurityFinding) SeverityCounts {
 	var c SeverityCounts
 	for _, f := range findings {
-		switch f.Severity {
-		case SeverityCritical:
-			c.Critical++
-		case SeverityHigh:
-			c.High++
-		case SeverityMedium:
-			c.Medium++
-		case SeverityLow:
-			c.Low++
-		case SeverityInfo:
-			c.Info++
+		if n := c.of(f.Severity); n != nil {
+			*n++
 		}
 	}
 	return c
+}
+
+// of is the counter of a severity, nil for an unknown one.
+func (c *SeverityCounts) of(severity string) *int {
+	switch severity {
+	case SeverityCritical:
+		return &c.Critical
+	case SeverityHigh:
+		return &c.High
+	case SeverityMedium:
+		return &c.Medium
+	case SeverityLow:
+		return &c.Low
+	case SeverityInfo:
+		return &c.Info
+	}
+	return nil
 }
 
 func placeholders(n int) string {

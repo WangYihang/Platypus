@@ -632,7 +632,12 @@ func CollectEnvironment(
 func ContentHash(snap *Snapshot) string {
 	c := *snap
 	c.CollectedAtUnix = 0
-	data, err := json.Marshal(&c)
+	return contentHash(&c)
+}
+
+// contentHash is the digest of v's JSON, "" when it has none.
+func contentHash(v any) string {
+	data, err := json.Marshal(v)
 	if err != nil {
 		return ""
 	}

@@ -51,6 +51,7 @@ func TestToolTable(t *testing.T) {
 		"get_inventory_status", "get_host_environment_summary", "list_host_env_variables", "search_environment",
 		"list_command_history", "search_command_history", "get_host_annotations",
 		"refresh_host_environment", "refresh_command_history",
+		"get_host_ssh_audit", "list_host_ssh_keys", "search_ssh_keys", "refresh_host_ssh_audit",
 		"list_plugins", "plugin_updates",
 	} {
 		if !seen[want] {
@@ -95,7 +96,7 @@ func listTools(t *testing.T, opts Options) map[string]*mcp.Tool {
 }
 
 func TestActionsGate(t *testing.T) {
-	refresh := []string{"refresh_host_environment", "refresh_command_history"}
+	refresh := []string{"refresh_host_environment", "refresh_command_history", "refresh_host_ssh_audit"}
 	off := listTools(t, Options{})
 	for _, name := range refresh {
 		if off[name] != nil {
@@ -106,7 +107,7 @@ func TestActionsGate(t *testing.T) {
 		t.Fatalf("read-only inventory tool missing: %v", off["get_host_environment_summary"])
 	}
 	// The plugin tools are read-only and need no flag (#475).
-	for _, name := range []string{"list_plugins", "plugin_updates"} {
+	for _, name := range []string{"list_plugins", "plugin_updates", "get_host_ssh_audit", "list_host_ssh_keys", "search_ssh_keys"} {
 		if tl := off[name]; tl == nil || !tl.Annotations.ReadOnlyHint || !strings.Contains(schemaKeys(tl.InputSchema), `"cursor"`) {
 			t.Errorf("%s: %+v, want a read-only paged tool", name, tl)
 		}

@@ -480,8 +480,14 @@ func TestMandatorySystemPlugins_Bundled(t *testing.T) {
 	if err != nil {
 		t.Fatalf("loadSystemPluginCatalog: %v", err)
 	}
+	// Not staged yet: signing it needs the release key (#444). Remove
+	// the exception, and add the id to wantIDs of
+	// TestReconcileSystemPlugins_PrebuiltEmbed, once it is.
+	if _, ok := cat.latestByID[SysSSHAuditPluginID]; ok {
+		t.Errorf("%s is staged now: drop its exception here", SysSSHAuditPluginID)
+	}
 	for _, id := range mandatorySystemPlugins {
-		if _, ok := cat.latestByID[id]; !ok {
+		if _, ok := cat.latestByID[id]; !ok && id != SysSSHAuditPluginID {
 			t.Errorf("mandatory plugin %s missing from embedded system bundle", id)
 		}
 	}

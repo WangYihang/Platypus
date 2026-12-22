@@ -21,6 +21,7 @@ var inventoryOps = []string{
 	"refresh_command_history", "get_inventory_policy", "set_inventory_policy",
 	"get_inventory_status", "search_environment", "export_environment",
 	"search_command_history", "export_command_history", "get_host_environment_summary", "list_host_env_variables",
+	"get_host_ssh_audit", "list_host_ssh_keys", "search_ssh_keys", "refresh_host_ssh_audit",
 }
 
 func (f *fixture) callInventory(name string, c *Caller, h *storage.Host) error {
@@ -57,6 +58,14 @@ func (f *fixture) callInventory(name string, c *Caller, h *storage.Host) error {
 		_, err = f.svc.GetHostEnvironmentSummary.Do(ctx, c, &HostEnvironmentSummaryRequest{HostTarget: target})
 	case "list_host_env_variables":
 		_, err = f.svc.ListHostEnvVariables.Do(ctx, c, &HostEnvVariablesRequest{HostTarget: target})
+	case "get_host_ssh_audit":
+		_, err = f.svc.GetHostSSHAudit.Do(ctx, c, &HostSSHAuditRequest{HostTarget: target})
+	case "list_host_ssh_keys":
+		_, err = f.svc.ListHostSSHKeys.Do(ctx, c, &HostSSHKeysRequest{HostTarget: target})
+	case "search_ssh_keys":
+		_, err = f.svc.SearchSSHKeys.Do(ctx, c, &SSHKeySearchRequest{Project: h.ProjectID, Comment: "x"})
+	case "refresh_host_ssh_audit":
+		_, err = f.svc.RefreshHostSSHAudit.Do(ctx, c, &RefreshRequest{HostTarget: target})
 	default:
 		panic(name)
 	}
@@ -69,11 +78,13 @@ func TestInventoryAuthorizationMatrix(t *testing.T) {
 		"viewer": {
 			"get_host_environment", "get_inventory_policy", "get_inventory_status", "search_environment", "export_environment",
 			"get_host_environment_summary", "list_host_env_variables",
+			"get_host_ssh_audit", "list_host_ssh_keys", "search_ssh_keys",
 		},
 		"operator": {
 			"get_host_environment", "get_inventory_policy", "get_inventory_status", "list_command_history", "refresh_host_environment",
 			"refresh_command_history", "search_environment", "export_environment", "search_command_history", "export_command_history",
 			"get_host_environment_summary", "list_host_env_variables",
+			"get_host_ssh_audit", "list_host_ssh_keys", "search_ssh_keys", "refresh_host_ssh_audit",
 		},
 		"admin":        inventoryOps,
 		"global-admin": inventoryOps,
@@ -221,6 +232,7 @@ func TestInventoryRefreshRespectsPolicyAndAgent(t *testing.T) {
 	for name, do := range map[string]func() error{
 		"env":     func() error { _, err := svc.RefreshHostEnvironment.Do(ctx, op, target); return err },
 		"history": func() error { _, err := svc.RefreshCommandHistory.Do(ctx, op, target); return err },
+		"ssh":     func() error { _, err := svc.RefreshHostSSHAudit.Do(ctx, op, target); return err },
 	} {
 		if err := do(); KindOf(err) != KindConflict || !strings.Contains(err.Error(), "disabled by policy") {
 			t.Errorf("%s refresh under disabled policy: %v", name, err)
@@ -291,7 +303,7 @@ func TestInventoryStatusAndCollectSwitches(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.ScheduleIntervalSeconds != 86400 || len(res.Kinds) != 2 || res.PolicyMode != storage.InventoryModeFull {
+	if res.ScheduleIntervalSeconds != 86400 || len(res.Kinds) != len(inventory.Kinds) || res.PolicyMode != storage.InventoryModeFull {
 		t.Fatalf("status = %+v", res)
 	}
 	for _, k := range res.Kinds {

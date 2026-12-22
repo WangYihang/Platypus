@@ -351,6 +351,30 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (inventory) SSH audit, server side (#444; no UI yet). The new
+  inventory kind `ssh_audit` stores a host's sshd configuration,
+  accounts and SSH keys on connect, on schedule and on demand; the
+  policy's `collect.ssh_audit` switches the automatic collection (on by
+  default, and left as it is by a client that does not send it).
+  Routes: `GET /api/v1/projects/:pid/hosts/:hid/ssh-audit`,
+  `GET .../ssh-keys`, `GET /api/v1/projects/:pid/inventory/ssh-keys/search`
+  (`inventory:read`, paged) and `POST .../ssh-audit/refresh`
+  (`inventory:refresh`). Commands (`ForceCommand`, `command=` and other
+  option values) are masked without `inventory:secrets`. MCP tools:
+  `get_host_ssh_audit`, `list_host_ssh_keys`, `search_ssh_keys`, and
+  `refresh_host_ssh_audit` with `--mcp-allow-actions`; over MCP commands
+  need `--mcp-allow-secret-values` too. Findings
+  ([rules](docs/host-inventory.md#ssh-audit)) appear in the Security
+  findings as `ssh_audit.<rule>` and replace the `ssh.config` check
+  while the policy collects the audit and it is at most 48 hours older
+  than the host's latest scan; a stale audit is shown next to
+  `ssh.config`, one whose collection is off not at all. Activity: `inventory.ssh.view`, `.keys`,
+  `.search`, `.refresh`. The inventory status says `collector_missing`
+  for a collector that is not on the host. Migration 000070.
+  **The collector `com.platypus.sys-ssh-audit-linux` becomes a mandatory
+  system plugin**, installed on every Linux host with the scopes listed
+  below, once its signed bundle is in the server; until then nothing is
+  collected and the status says `collector_missing`. (#444)
 - (inventory) The inventory policy takes and returns the automatic
   collection switches as one map keyed by kind, `collect`
   (`{"environment": true, "command_history": false}`), on
@@ -370,9 +394,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   the fields; plugins treat a missing owner as unknown. (#444)
 - (plugins) New SSH audit collector for Linux,
   `com.platypus.sys-ssh-audit-linux`, as source in
-  `examples/plugins/system/sys-ssh-audit-linux`. **It is not shipped
-  with the server, installed or collected yet**; the server side
-  follows. `collect_ssh_config` returns the sshd version, the
+  `examples/plugins/system/sys-ssh-audit-linux`. **Its signed bundle is
+  not in the server yet.** `collect_ssh_config` returns the sshd version, the
   `sshd_config` files and settings (Include and Match followed), the
   effective settings from `sshd -T`, and the host keys;
   `collect_ssh_keys` pages over each user's authorized keys (options,

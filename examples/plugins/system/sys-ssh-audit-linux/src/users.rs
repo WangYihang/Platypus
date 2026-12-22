@@ -19,6 +19,7 @@ use crate::text::{clean, holds_private_key, json_len, split_args, Warning, MAX_P
 use serde::{Deserialize, Serialize};
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Bound;
 
 const DEFAULT_MAX_ITEMS: usize = 500;
 const MAX_MAX_ITEMS: usize = 1000;
@@ -55,6 +56,10 @@ pub struct Request {
     pub max_items: usize,
     #[serde(default)]
     pub max_bytes: usize,
+    /// An account the caller has had enough of: when the cursor is in
+    /// it, the page starts with the account after it.
+    #[serde(default)]
+    pub skip_user: String,
 }
 
 #[derive(Serialize)]
@@ -680,7 +685,8 @@ pub fn collect(host: &dyn Host, req: &Request) -> Response {
         owner_missing: false,
         cost: Cell::new(0),
     };
-    let next = walk(&mut page, &accounts, &key_files, Cursor::parse(&req.cursor));
+    let start = Cursor::parse(&req.cursor);
+    let next = walk(&mut page, &accounts, &key_files, start, &req.skip_user);
     if page.owner_missing {
         push_error(
             &mut errors,
@@ -702,6 +708,7 @@ fn walk(
     accounts: &Accounts,
     key_files: &KeyFiles,
     start: Cursor,
+    skip: &str,
 ) -> Option<Cursor> {
     if start.user.is_empty() {
         // About no account, so before the first one.
@@ -714,7 +721,11 @@ fn walk(
         }
     }
     // By name, so accounts added or removed meanwhile shift nothing.
-    let rest = accounts.by_name.range(start.user.clone()..);
+    let first = match !skip.is_empty() && start.user == skip {
+        true => Bound::Excluded(start.user.clone()),
+        false => Bound::Included(start.user.clone()),
+    };
+    let rest = accounts.by_name.range((first, Bound::Unbounded));
     for (n, (_, account)) in rest.enumerate() {
         if n == MAX_ACCOUNTS_PER_PAGE || (n > 0 && page.cost.get() > MAX_COST_PER_PAGE) {
             return Some(Cursor::at_user(&account.user));
@@ -1309,7 +1320,32 @@ mod tests {
             cursor: cursor.to_string(),
             max_items,
             max_bytes,
+            ..Default::default()
         }
+    }
+
+    #[test]
+    fn skips_the_rest_of_an_account() {
+        let page = |cursor: &str, skip: &str| {
+            let mut req = request(cursor, 500, 400_000);
+            req.skip_user = skip.into();
+            let page = collect(&sample(), &req);
+            assert!(page.done);
+            let items: Vec<Value> = page
+                .items
+                .iter()
+                .map(|i| serde_json::to_value(i).unwrap())
+                .collect();
+            of_kind(&items, "user")
+                .iter()
+                .map(|u| u["user"].as_str().unwrap().to_string())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(page("1:0:0::pg", "pg"), ["plain", "root"]);
+        // Only when the cursor is in that account.
+        assert_eq!(page("0:0:0::plain", "pg"), ["plain", "root"]);
+        assert_eq!(page("", "ldap").len(), 5);
+        assert!(page("1:0:0::root", "root").is_empty());
     }
 
     /// Pages to the end, checking the contract on each page.

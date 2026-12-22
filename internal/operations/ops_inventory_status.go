@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -51,6 +52,9 @@ type InventoryKindStatus struct {
 	NextRunUnix int64 `json:"next_run_unix"`
 	// PluginID is the system plugin that collects this kind.
 	PluginID string `json:"plugin_id"`
+	// CollectorMissing: the last attempt found the collector missing or
+	// disabled on the agent, e.g. on an OS it does not support.
+	CollectorMissing bool `json:"collector_missing,omitempty"`
 	// HeldBack is set when the server does not install the collector
 	// on this agent because the agent is too old to run it (#463).
 	HeldBack *PluginHold `json:"held_back,omitempty"`
@@ -115,6 +119,7 @@ func kindStatus(
 		ks.LastAttemptUnix, ks.LastSuccessUnix = st.LastAttemptUnix, st.LastSuccessUnix
 		ks.LastError, ks.LastTrigger, ks.ConsecutiveFailures = st.LastError, st.LastTrigger, st.ConsecutiveFailures
 		ks.Warnings = st.LastWarnings
+		ks.CollectorMissing = inventory.PluginUnavailable(errors.New(st.LastError))
 	}
 	if ks.AutoCollect && interval > 0 {
 		ks.NextRunUnix = max(inventory.NextRun(st, host.ID, kind, interval), nowUnix)

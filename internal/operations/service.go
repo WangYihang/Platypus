@@ -208,6 +208,11 @@ type Service struct {
 	ExportCommandHistory *Op[HistorySearchRequest, HistorySearchResult]
 	GetInventoryStatus   *Op[InventoryStatusRequest, InventoryStatusResult]
 
+	GetHostSSHAudit     *Op[HostSSHAuditRequest, HostSSHAudit]
+	ListHostSSHKeys     *Op[HostSSHKeysRequest, HostSSHKeys]
+	SearchSSHKeys       *Op[SSHKeySearchRequest, SSHKeySearchResult]
+	RefreshHostSSHAudit *Op[RefreshRequest, SSHAuditRefreshed]
+
 	ListPlugins     *Op[PluginsRequest, PluginList]
 	PluginLogs      *Op[PluginLogsRequest, PluginLogs]
 	PluginCompat    *Op[PluginsRequest, PluginCompat]

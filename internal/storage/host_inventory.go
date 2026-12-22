@@ -49,6 +49,10 @@ type InventoryUsage struct {
 	EnvRawBytes        int64 // payload bytes uncompressed
 	HistoryEntries     int64
 	HistoryStoredBytes int64 // command text bytes
+	SSHAudits          int64
+	SSHAuditBytes      int64 // payload bytes as stored (compressed)
+	SSHKeys            int64
+	SSHKeyBytes        int64 // comment and option text bytes
 }
 
 // InventoryUsage sums the inventory tables. It scans them, so callers
@@ -67,6 +71,14 @@ func (db *DB) InventoryUsage(ctx context.Context) (*InventoryUsage, error) {
 		Scan(&u.HistoryEntries, &u.HistoryStoredBytes)
 	if err != nil {
 		return nil, fmt.Errorf("inventory usage: history: %w", err)
+	}
+	err = db.QueryRowContext(ctx, `
+		SELECT a.n, a.b, k.n, k.b FROM
+		       (SELECT COUNT(*) AS n, COALESCE(SUM(LENGTH(payload)), 0) AS b FROM host_ssh_audits) a,
+		       (SELECT COUNT(*) AS n, COALESCE(SUM(LENGTH(comment) + LENGTH(options)), 0) AS b FROM host_ssh_keys) k`).
+		Scan(&u.SSHAudits, &u.SSHAuditBytes, &u.SSHKeys, &u.SSHKeyBytes)
+	if err != nil {
+		return nil, fmt.Errorf("inventory usage: ssh audit: %w", err)
 	}
 	return &u, nil
 }

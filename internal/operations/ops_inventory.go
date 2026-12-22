@@ -137,6 +137,7 @@ func (s *Service) registerInventory() {
 	s.registerInventoryPolicy()
 	s.registerInventoryStatus()
 	s.registerInventorySearch()
+	s.registerSSHAudit()
 }
 
 // canSeeValues reports whether the caller may see inventory values on
@@ -389,7 +390,8 @@ type SetInventoryPolicyRequest struct {
 	Inherit bool `json:"inherit,omitempty"`
 	// Collect switches automatic (connect-time and scheduled)
 	// collection per inventory kind ("environment", "command_history",
-	// ...); a kind omitted is on (#461).
+	// "ssh_audit"). An omitted kind is on for the first two (#461) and
+	// left as it is for the others, which older clients do not know.
 	Collect map[string]bool `json:"collect,omitempty"`
 	// CollectEnv / CollectHistory are the older spelling of
 	// Collect["environment"] / Collect["command_history"], used when
@@ -399,8 +401,9 @@ type SetInventoryPolicyRequest struct {
 }
 
 // skipKinds is the policy's set of kinds not collected automatically,
-// or an error naming an unknown kind.
-func (r *SetInventoryPolicyRequest) skipKinds() (map[string]bool, error) {
+// or an error naming an unknown kind. current is the policy in effect
+// before the change, nil for the default.
+func (r *SetInventoryPolicyRequest) skipKinds(current *storage.InventoryPolicy) (map[string]bool, error) {
 	legacy := map[string]*bool{storage.InventoryKindEnv: r.CollectEnv, storage.InventoryKindHistory: r.CollectHistory}
 	for kind := range r.Collect {
 		if !slices.Contains(inventory.Kinds, kind) {
@@ -411,7 +414,8 @@ func (r *SetInventoryPolicyRequest) skipKinds() (map[string]bool, error) {
 	for _, kind := range inventory.Kinds {
 		on, ok := r.Collect[kind]
 		if !ok {
-			on = boolOr(legacy[kind], true)
+			set, known := legacy[kind]
+			on = boolOr(set, known || current == nil || !current.Skip[kind])
 		}
 		if !on {
 			skip[kind] = true
@@ -516,7 +520,11 @@ func (s *Service) setInventoryPolicy(ctx context.Context, c *Call, req *SetInven
 	if err := inventory.ValidatePatterns(req.RedactPatterns); err != nil {
 		return nil, Errorf(KindInvalidArgument, "%s", err.Error())
 	}
-	skip, err := req.skipKinds()
+	current, err := s.db.InventoryPolicies().Effective(ctx, pid, hid)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "load inventory policy", Err: err}
+	}
+	skip, err := req.skipKinds(current)
 	if err != nil {
 		return nil, err
 	}

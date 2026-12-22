@@ -69,6 +69,7 @@ func (p *InventoryPolicy) AutoCollects(kind string) bool {
 var inventoryPolicyColumns = []struct{ kind, column string }{
 	{InventoryKindEnv, "collect_env"},
 	{InventoryKindHistory, "collect_history"},
+	{InventoryKindSSHAudit, "collect_ssh_audit"},
 }
 
 // InventoryPolicyKinds lists the kinds the policy has a switch for.

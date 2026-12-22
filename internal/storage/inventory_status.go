@@ -13,6 +13,8 @@ import (
 const (
 	InventoryKindEnv     = "environment"
 	InventoryKindHistory = "command_history"
+	// InventoryKindSSHAudit: sshd settings, keys and accounts (#444).
+	InventoryKindSSHAudit = "ssh_audit"
 )
 
 // Collection triggers recorded in host_inventory_status.last_trigger.
@@ -25,9 +27,9 @@ const (
 // inventoryErrorMax bounds the stored error text.
 const inventoryErrorMax = 512
 
-// inventoryWarningsMax bounds the stored warnings: at most this many,
+// InventoryWarningsMax bounds the stored warnings: at most this many,
 // each cut at inventoryErrorMax bytes.
-const inventoryWarningsMax = 20
+const InventoryWarningsMax = 20
 
 // InventoryStatus is the outcome of the last collection attempt of
 // one kind on one host.
@@ -123,13 +125,13 @@ func (r *InventoryStatusRepo) ListByHost(ctx context.Context, hostID string) (ma
 
 // encodeWarnings stores warnings one per line, bounded.
 func encodeWarnings(warnings []string) string {
-	lines := make([]string, 0, min(len(warnings), inventoryWarningsMax))
+	lines := make([]string, 0, min(len(warnings), InventoryWarningsMax))
 	for _, w := range warnings {
 		w = strings.TrimSpace(strings.ReplaceAll(w, "\n", " "))
 		if w == "" {
 			continue
 		}
-		if len(lines) == inventoryWarningsMax {
+		if len(lines) == InventoryWarningsMax {
 			break
 		}
 		lines = append(lines, truncateUTF8(w, inventoryErrorMax))

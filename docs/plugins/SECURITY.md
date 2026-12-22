@@ -118,7 +118,9 @@ path P is allowed iff:
   resolved path: `*` and `?` stay within one path component, `**`
   crosses them. `/**/.bash_history` allows every file of that name and
   nothing else (the history collector uses one such entry per history
-  file name).
+  file name). `/hom?` is the directory `/home` itself, not what is
+  below it (the SSH audit collector reads the modes of homes that way,
+  and only `/**/.ssh/**` inside them).
 
 Symlink follow-through is the subtle one. A plugin manifest with
 `fs.read.paths: [/etc/nginx]` and an operator-installed

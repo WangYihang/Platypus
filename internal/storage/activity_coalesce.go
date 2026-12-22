@@ -29,6 +29,8 @@ var coalescibleActions = map[string]struct{}{
 	// policy change keeps its own.
 	"inventory.env.view":     {},
 	"inventory.history.view": {},
+	"inventory.ssh.view":     {},
+	"inventory.ssh.keys":     {},
 }
 
 // IsCoalescibleAction reports whether action is on the allow-list.
