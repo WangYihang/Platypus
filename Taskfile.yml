@@ -330,6 +330,18 @@ tasks:
         vars: { CRATE: '{{dir .ITEM}}' }
       - '{{.GO}} run ./scripts/stage_system_plugins {{.CLI_ARGS}}'
 
+  plugins:changes:
+    desc: 'List the system plugins the next signing would ship  [-- -permissions]'
+    summary: |
+      Compares the sources of the system plugins with what is embedded in the
+      server: new ones, those with a new version, and those that changed but
+      kept their version, which hosts would never get. Fails only on the last.
+      `-- -permissions` prints what they may read, write or run that the
+      embedded ones may not. Signs nothing; needs the full git history, and
+      cargo when a source changed under the same version.
+    cmds:
+      - '{{.GO}} run ./scripts/plugin_changes {{.CLI_ARGS}}'
+
   image:
     desc: 'Docker images; IMAGE_TAG=…, IMAGE_PUSH=1  [-- server agent publisher]'
     vars:

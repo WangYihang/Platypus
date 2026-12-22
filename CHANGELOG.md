@@ -357,7 +357,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (hosts) The [timeline of a host](docs/host-timeline.md) in the API and for
   AI agents (`list_host_timeline`): changes, logins, commands, connections,
   alerts and what people did through Platypus, by time, each with its own
-  permission and masking (#468). The page of the host follows. The upgrade
+  permission and masking (#468). On the page of the host, **Timeline** has
+  taken the places of *Changes* and *Sessions*; old links still work. The upgrade
   builds four indexes, a few seconds per million rows. A *load more* of the
   activity log that was open during the upgrade fails once.
 - (inventory) **After a suspicious login the server collects that host
@@ -430,6 +431,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 - (plugins) The list of upgradable packages no longer makes dnf go online, and
   says how old the package lists are (#451).
+- (server) The web UI is sent compressed, so the first visit takes about half
+  the time on a slow line (#562). A proxy that did this can go on doing so.
 - (agent) The agent needs far less memory (#562): it unloads a plugin that
   nobody used for 5 minutes and collects garbage earlier (`GOGC` 50, unless
   you set it). The first use after that takes about 0.1 s longer. A plugin

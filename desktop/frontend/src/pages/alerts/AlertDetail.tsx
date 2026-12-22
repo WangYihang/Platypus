@@ -6,6 +6,7 @@ import { hostHref } from "@/layout/nav";
 import type { Alert } from "@/lib/api";
 import { inventoryLabel } from "@/lib/inventoryKinds";
 import { absoluteTimestamp, clockTime } from "@/lib/time";
+import AroundLink from "@/pages/host/timeline/AroundLink";
 import { HOST_VIEWS } from "@/pages/host/views";
 
 import AlertDeliveries from "./AlertDeliveries";
@@ -66,13 +67,14 @@ export default function AlertDetail({ alert: a, slug }: { alert: Alert; slug: st
                 ]}
             />
             <AlertDeliveries alertID={a.id} />
-            {view && (
-                <div>
+            <div className="flex flex-wrap gap-2">
+                <AroundLink slug={slug} hostID={a.host_id} at={a.opened_at_ms / 1000} failed={view?.key === "logins"} />
+                {view && (
                     <Button asChild size="sm" variant="outline">
                         <Link to={hostHref(slug, a.host_id, view.key)}>Open the host’s {view.title}</Link>
                     </Button>
-                </div>
-            )}
+                )}
+            </div>
         </div>
     );
 }
