@@ -8,7 +8,7 @@ import {
     ContextMenuShortcut,
     ContextMenuTrigger,
 } from "@/components/ui/context-menu";
-import type { FileEntryDTO } from "@wails/go/app/App";
+import type { FileEntryDTO } from "@/platform/App.web";
 
 // FileContextMenu is the right-click overlay for the file pane. Two
 // variants share the primitive:

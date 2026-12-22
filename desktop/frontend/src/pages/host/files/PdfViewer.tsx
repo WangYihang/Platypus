@@ -25,20 +25,10 @@ interface Props {
 }
 
 export default function PdfViewer({ projectID, sessionHash, path }: Props) {
-    // Web mode hands pdf.js a preview URL so it can Range-fetch pages
-    // lazily; desktop reads the whole file and wraps it in a blob URL,
-    // because pdf.js cannot Range-fetch over Wails IPC. Both live in
-    // useRemotePreviewURL now — MediaViewer needed the same choice.
-    //
-    // A blob URL specifically, not raw bytes: passing { data:
-    // Uint8Array } made pdfjs postMessage the underlying ArrayBuffer to
-    // its worker as a transferable, which detached the buffer and
-    // crashed the next render with "ArrayBuffer is already detached".
     const { url, error: loadError } = useRemotePreviewURL({
         projectID,
         sessionHash,
         path,
-        mime: "application/pdf",
     });
 
     if (!url) return <StateView state="loading" what="the file" error={loadError} />;

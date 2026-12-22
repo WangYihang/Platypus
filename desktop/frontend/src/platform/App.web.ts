@@ -1,9 +1,6 @@
-// Web-mode backend for the @wails/go/app/App alias. Every name the pages
-// import from that alias is re-exported here with a REST/WebSocket
-// implementation that talks to platypus-server directly. tsconfig.json
-// also points the alias here unconditionally so `tsc` type-checks both
-// modes against this signature surface. The server's CORS config is `*`
-// (see internal/api/rest.go) so cross-origin fetch + WebSocket work.
+// What the pages do with a host's files and terminals, over REST and
+// WebSocket, in the browser and in the window of the desktop app. The
+// server's CORS config is `*` (see internal/api/rest.go).
 //
 // Auth comes from lib/auth — the JWT session set up by Login.tsx. The
 // in-memory access token there is the source of truth; this shim does
@@ -56,8 +53,7 @@ export async function PickSaveLocation(_title: string, defaultName: string): Pro
     return id;
 }
 
-// PickDirectoryToSave is the desktop directory picker; in web mode we
-// have no native equivalent that's available across browsers (the File
+// PickDirectoryToSave has no native equivalent that's available across browsers (the File
 // System Access API is gated behind a user gesture and unsupported in
 // Firefox/Safari). The shim returns a sentinel "browser-dl-dir://"
 // path; Download* helpers downstream see the prefix and fall back to
@@ -187,8 +183,7 @@ export async function DownloadFolder(
 }
 
 // DownloadArchive packages remote paths into a single archive and
-// hands it off as a browser download. The format param matches the
-// desktop App.go binding so call sites are mode-agnostic.
+// hands it off as a browser download. 
 //
 // As of the agent-side archive rollout this is a thin wrapper around
 // lib/archive-download which POSTs once to /fs/archive and streams the
@@ -242,13 +237,12 @@ function extForFormat(f: ArchiveFormat): string {
 }
 
 // UploadFile resolves with false if the user keeps the file that is there.
-// The desktop binding does not ask, and resolves with nothing.
 export async function UploadFile(
     projectID: string,
     sessionHash: string,
     remotePath: string,
     localPath: string,
-): Promise<boolean | void> {
+): Promise<boolean> {
     const f = pendingUploads.get(localPath);
     if (!f) throw new Error(`no pending upload for ${localPath} — did PickFileToUpload run?`);
     pendingUploads.delete(localPath);
@@ -256,9 +250,6 @@ export async function UploadFile(
 }
 
 // ---------- File management (list / stat / delete / rename / mkdir / chmod)
-// These mirror the Wails-side App methods with the same signatures. The
-// UI imports them from the platform barrel, so switching desktop ↔ web is
-// transparent.
 
 export interface FileEntryDTO {
     name: string;
@@ -744,8 +735,8 @@ export async function OpenTerminal(projectID: string, sessionHash: string, shell
         const op = buf[0];
         const payload = buf.subarray(1);
         switch (op) {
-            case 0x30: // OUTPUT / STDERR → base64-encode to match the desktop
-                // Wails contract (Terminal.tsx does atob(b64)).
+            case 0x30: // OUTPUT / STDERR → base64-encode as Terminal.tsx
+                // does atob(b64).
                 emitEvent(`terminal:output:${termID}`, uint8ToBase64(payload));
                 break;
             case OP_SHELL:
@@ -774,8 +765,8 @@ export async function OpenTerminal(projectID: string, sessionHash: string, shell
         // close handler fires next; nothing special to do.
     });
 
-    // Wait for open or error before returning — matches desktop's contract
-    // that OpenTerminal's Promise resolves when the session is ready.
+    // Wait for open or error before returning:
+    // OpenTerminal's Promise resolves when the session is ready.
     await new Promise<void>((resolve, reject) => {
         ws.addEventListener("open", () => resolve(), { once: true });
         ws.addEventListener("error", () => reject(new Error("terminal ws failed to open")), {

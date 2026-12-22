@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { EventsOff, EventsOn } from "@wails/runtime/runtime";
-import { UploadFile } from "@wails/go/app/App";
 import { UploadBrowserFile } from "@/platform/App.web";
 import { joinPath } from "./paths";
 
@@ -14,12 +12,6 @@ export interface UploadProgress {
     error?: string;
 }
 
-// Desktop path: Wails' OS-drop bridge emits "files:os-drop" with
-// { paths: string[] }. We translate each absolute path into an
-// UploadFile call targeting the currently-browsed remote directory.
-// Web path: the browser lets us register HTML5 dragover/drop on any
-// element. The returned helpers wire those for us.
-
 interface UseDragDropOpts {
     projectID: string;
     sessionHash: string;
@@ -27,7 +19,7 @@ interface UseDragDropOpts {
     /** Whether the caller may write files; if not, a drop does nothing. */
     enabled: boolean;
     /** Fires once at the start of every non-empty drop sequence,
-     *  before the first UploadFile / UploadBrowserFile call. The
+     *  before the first UploadBrowserFile call. The
      *  Files toolbar wires this to setTransfersDrawerOpen(true) so
      *  the drawer auto-opens for drag-drop the same way it already
      *  does for the Upload button. Skipped on empty drops so the
@@ -90,18 +82,7 @@ export function useDragDrop({
         [onStart, onFinished, onError, onProgress],
     );
 
-    // --- Desktop: Wails OS drop --------------------------------------
-    useEffect(() => {
-        if (!enabled) return;
-        EventsOn("files:os-drop", (payload: { paths?: string[] }) =>
-            sendAll(payload?.paths || [], basenameOSPath, (target, p) => UploadFile(projectID, sessionHash, target, p)),
-        );
-        return () => {
-            EventsOff("files:os-drop");
-        };
-    }, [enabled, projectID, sessionHash, sendAll]);
-
-    // --- Web: HTML5 drop handlers — returned so a container element
+    // HTML5 drop handlers — returned so a container element
     // can spread them on.
     const dropHandlers = {
         onDragOver: (e: React.DragEvent) => {
@@ -125,11 +106,4 @@ export function useDragDrop({
     };
 
     return { dragOver, dropHandlers };
-}
-
-// basenameOSPath tolerates either / or \ separators — Wails on Windows
-// hands us backslash paths from File Explorer.
-function basenameOSPath(p: string): string {
-    const i = Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\"));
-    return i >= 0 ? p.slice(i + 1) : p;
 }
