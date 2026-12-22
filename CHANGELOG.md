@@ -315,6 +315,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   days before its end. Before, it expired, and agents could not reconnect.
   Browsers ask to accept the new one; agents notice nothing (#558).
 
+- (server) The server also renews its mesh certificate while it runs. Before,
+  a server that ran for more than 30 days without a restart could not make new
+  mesh links; restarting it helped (#558).
+
+- (release) `task release:snapshot` works when the geo databases cannot be
+  downloaded (#558).
+
 - (agent) The output of commands on Windows hosts whose code page is not
   UTF-8 is readable (#492).
 
