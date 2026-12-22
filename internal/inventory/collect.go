@@ -720,6 +720,7 @@ func CollectCommandHistoryResult(
 	}
 	nowUnix := time.Now().UTC().Unix()
 	pluginID := HistoryPluginFor(host.OS)
+	recorder := db.CommandHistory().Recorder(host.ID, host.ProjectID, nowUnix)
 	cursor := ""
 	for page := 0; page < historyMaxPages; page++ {
 		var pg historyPage
@@ -730,28 +731,28 @@ func CollectCommandHistoryResult(
 		}
 		if err := CallPluginJSON(ctx, svc, host.AgentID, pluginID,
 			historyMethod, req, &pg); err != nil {
-			return res, err
+			// What came before is kept.
+			return res, errors.Join(err, recorder.Close(ctx, false))
 		}
 		res.Warnings = appendNotes(res.Warnings, pg.Errors, historyMaxWarnings)
 		entries := historyRequestEntries(&pg)
-		n, err := db.CommandHistory().UpsertEntries(ctx, host.ID, host.ProjectID, entries, nowUnix)
-		if err != nil {
+		if err := recorder.Add(ctx, entries); err != nil {
 			return res, err
 		}
-		res.Recorded += n
+		res.Recorded += len(entries)
 		if pg.Done {
-			return res, nil
+			return res, recorder.Close(ctx, true)
 		}
 		if pg.NextCursor == "" || pg.NextCursor == cursor ||
 			res.Recorded >= historyMaxEntries {
 			log.L.Warn("host inventory: history collection stopped early",
 				"host_id", host.ID, "agent_id", host.AgentID,
 				"entries", res.Recorded, "truncated", pg.Truncated)
-			return res, nil
+			return res, recorder.Close(ctx, false)
 		}
 		cursor = pg.NextCursor
 	}
 	log.L.Warn("host inventory: history collection hit page cap",
 		"host_id", host.ID, "agent_id", host.AgentID, "entries", res.Recorded)
-	return res, nil
+	return res, recorder.Close(ctx, false)
 }

@@ -364,6 +364,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (inventory) **Command history stored old commands again** when a shell at
+  its size limit dropped the first lines of its history file (#572). They
+  got a new "first seen" and the table grew with each collection. Commands
+  are now recognised by their order. Copies that are already stored are not
+  collected any more and expire after `inventory.history_retention_days`
+  (180); the first one goes on.
 - (files) **Uploading a file over 256 KiB with the Upload button, or saving
   one in the editor, kept only its last piece** (#567). Files now arrive
   whole, and success is reported only when the host confirms every byte.
