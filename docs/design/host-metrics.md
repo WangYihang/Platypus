@@ -172,7 +172,7 @@ not `top`. The switches and retention are those of the metrics.
 1. Is the built-in rule `oom_kill` on? Proposed: **on**, medium. It is rare,
    and something was always lost. The other rule of this page stays off.
 2. Top services only in busy minutes, or always? **Busy**: always would add about 0.3 MB per host
-   and day, more than everything else together.
+   and day, to 0.2 MB on SQLite and 0.4 MB on PostgreSQL for all other values.
 3. Leave out cgroup limits and disk use per process? **Yes.** The limits belong to
    the containers inventory, if anywhere.
 4. Plugin `sys-pressure`, as the issue says, or the agent? **Agent**: a plugin
