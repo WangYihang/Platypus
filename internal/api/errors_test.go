@@ -252,17 +252,20 @@ func TestErrorFields(t *testing.T) {
 	r := gin.New()
 	var err error
 	r.GET("/", func(c *gin.Context) { writeError(c, err) })
-	for want, e := range map[string]error{
-		`"code":"already_running","active_job_id":"j1"}`:                                   &operations.Error{Kind: apierror.CodeAlreadyRunning, Msg: "x", Err: &operations.ActiveJobError{JobID: "j1"}},
-		`"code":"plugin_not_installed","plugin_id":"com.x"}`:                               operations.AgentError("plugin_not_installed: com.x"),
-		`"code":"upstream"}`:                                                               operations.AgentError("no such file"),
-		`"code":"needs_agent_upgrade","plugin_id":"p","version":"1","missing":["host_x"]}`: &operations.Error{Kind: apierror.CodeNeedsAgentUpgrade, Msg: "x", Err: &operations.PluginIncompatible{PluginID: "p", Version: "1", Missing: []string{"host_x"}}},
+	for _, tc := range []struct {
+		want string
+		err  error
+	}{
+		{`"code":"already_running","active_job_id":"j1"}`, &operations.Error{Kind: apierror.CodeAlreadyRunning, Msg: "x", Err: &operations.ActiveJobError{JobID: "j1"}}},
+		{`"code":"plugin_not_installed","plugin_id":"com.x"}`, operations.AgentError("plugin_not_installed: com.x")},
+		{`"code":"upstream"}`, operations.AgentError("no such file")},
+		{`"code":"needs_agent_upgrade","plugin_id":"p","version":"1","missing":["host_x"]}`, &operations.Error{Kind: apierror.CodeNeedsAgentUpgrade, Msg: "x", Err: &operations.PluginIncompatible{PluginID: "p", Version: "1", Missing: []string{"host_x"}}}},
 	} {
-		err = e
+		err = tc.err
 		w := httptest.NewRecorder()
 		r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
-		if !strings.HasSuffix(w.Body.String(), want) {
-			t.Errorf("%v: %s, want …%s", e, w.Body.String(), want)
+		if !strings.HasSuffix(w.Body.String(), tc.want) {
+			t.Errorf("%v: %s, want …%s", tc.err, w.Body.String(), tc.want)
 		}
 	}
 }
