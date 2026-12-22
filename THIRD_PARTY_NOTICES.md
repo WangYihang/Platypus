@@ -8,8 +8,7 @@ licences in their own packages.
 The paths in `desktop/frontend/src/lib/os.ts` are from
 [Simple Icons](https://simpleicons.org), which is published under
 [CC0 1.0](https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md):
-version 16.41.0, except Amazon and Windows, which are from 12.4.0, as
-later versions no longer have them.
+version 16.41.0.
 
 Simple Icons lists terms of their own for these; the paths are its
 redrawings, unchanged here and coloured by the page:

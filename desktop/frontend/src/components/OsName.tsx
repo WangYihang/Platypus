@@ -1,4 +1,4 @@
-import { Monitor } from "lucide-react";
+import { Grid2x2, Monitor } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { type HostOs, osMark, osName } from "@/lib/os";
@@ -7,7 +7,10 @@ import { type HostOs, osMark, osName } from "@/lib/os";
 function OsIcon({ host }: { host: HostOs }) {
     const mark = osMark(host);
     const look = "mr-1.5 inline-block size-3.5 shrink-0 align-[-0.125em]";
-    if (!mark) return <Monitor aria-hidden className={look} />;
+    if (!mark) {
+        const Plain = host.os === "windows" ? Grid2x2 : Monitor;
+        return <Plain aria-hidden className={look} />;
+    }
     return (
         <svg aria-hidden viewBox="0 0 24 24" fill="currentColor" className={look}>
             <path d={mark} />

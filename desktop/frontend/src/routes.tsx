@@ -32,6 +32,9 @@ const MapPanel = lazy(() => import("./pages/fleet/MapPanel"));
 const TopologyPanel = lazy(() => import("./pages/fleet/TopologyPanel"));
 const ArchivedHostsPage = lazy(() => import("./pages/fleet/ArchivedHostsPage"));
 const HostViewRoute = lazy(() => import("./routes/HostViewRoute"));
+const AlertsShell = lazy(() => import("./pages/alerts/AlertsShell"));
+const AlertsPage = lazy(() => import("./pages/alerts/AlertsPage"));
+const AlertRulesPage = lazy(() => import("./pages/alerts/AlertRulesPage"));
 const ActivityShell = lazy(() => import("./pages/ActivityShell"));
 const SessionsPanel = lazy(() => import("./pages/fleet/SessionsPanel"));
 const ActivitiesPage = lazy(() => import("./pages/ActivitiesPage"));
@@ -49,6 +52,7 @@ const ProjectMembers = lazy(() => import("./pages/settings/ProjectMembers"));
 const CollectionSettings = lazy(() => import("./pages/settings/CollectionSettings"));
 const Preferences = lazy(() => import("./pages/Preferences"));
 const Account = lazy(() => import("./pages/Account"));
+const ConnectAgentPage = lazy(() => import("./pages/account/agents/ConnectAgentPage"));
 const AdminUsers = lazy(() => import("./pages/admin/AdminUsers"));
 const MarketplacePage = lazy(() => import("./pages/MarketplacePage"));
 const PluginDetailPage = lazy(() => import("./pages/marketplace/PluginDetailPage"));
@@ -166,7 +170,8 @@ export const routeTree: RouteObject[] = [
                             { path: "server", element: withSuspense(<AdminServer />) },
                         ],
                     },
-                    { path: "/account", element: withSuspense(<Account />) },
+                    { path: "/account/:tab?", element: withSuspense(<Account />) },
+                    { path: "/account/ai-agents/connect", element: withSuspense(<ConnectAgentPage />) },
                     { path: "/preferences", element: withSuspense(<Preferences />) },
                     { path: "/marketplace", element: withSuspense(<MarketplacePage />) },
                     { path: "/marketplace/plugins/:pluginID", element: withSuspense(<PluginDetailPage />) },
@@ -201,6 +206,17 @@ export const routeTree: RouteObject[] = [
                                         element: <Redirect to={`${PROJECT}/hosts/:hostId/${DEFAULT_HOST_VIEW}`} />,
                                     },
                                     { path: ":hostId/:view", element: withSuspense(<HostViewRoute />) },
+                                ],
+                            },
+                            {
+                                path: "alerts",
+                                element: withSuspense(<AlertsShell />),
+                                children: [
+                                    // Opens on what nobody has dealt with; the
+                                    // list itself has every state.
+                                    { index: true, element: <Redirect to={`${PROJECT}/alerts/list`} query="state=open" /> },
+                                    { path: "list", element: withSuspense(<AlertsPage />) },
+                                    { path: "rules", element: withSuspense(<AlertRulesPage />) },
                                 ],
                             },
                             {

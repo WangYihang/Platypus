@@ -1,0 +1,6 @@
+# See docs/design/website.md for the format.
+feature: services
+reads: launchctl. Starts, stops, enables and disables jobs.
+limits:
+  - on: [darwin]
+    text: Controls jobs of the system domain only, not those of a user.

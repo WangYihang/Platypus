@@ -1,11 +1,13 @@
 package storage
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -332,23 +334,74 @@ func (r *AlertsRepo) EnabledRules(ctx context.Context) ([]*AlertRule, error) {
 	return out, rows.Err()
 }
 
-// SetRuleEnabled turns a rule on, from now on, or off, which resolves
-// its active alerts. It reports whether that changed anything.
-func (r *AlertsRepo) SetRuleEnabled(ctx context.Context, id string, enabled bool, by string, now time.Time) (bool, error) {
-	changed := false
-	err := r.inTx(ctx, "turn rule on or off", func(tx *sql.Tx) error {
-		ms := now.UnixMilli()
-		n, err := execCount(ctx, tx, `UPDATE alert_rules SET enabled = ?, updated_by = ?, updated_at = ?,
-			active_from = CASE WHEN ? = 1 THEN ? ELSE active_from END WHERE id = ? AND enabled <> ?`,
-			boolInt(enabled), by, ms, boolInt(enabled), ms, id, boolInt(enabled))
-		changed = n > 0
-		if err != nil || !changed || enabled {
+// ErrTooManyAlertRules: the project has as many rules as it may have.
+var ErrTooManyAlertRules = errors.New("alert_rules: too many")
+
+// CreateRule stores a new rule, active from now on, and sets its id. The
+// project may have most rules in all.
+func (r *AlertsRepo) CreateRule(ctx context.Context, rule *AlertRule, most int, by string, now time.Time) error {
+	id, err := uuid.NewV7()
+	if err != nil {
+		return err
+	}
+	scope, err := json.Marshal(rule.Scope)
+	if err != nil {
+		return err
+	}
+	ms := now.UnixMilli()
+	res, err := r.db.ExecContext(ctx, `INSERT INTO alert_rules
+		(id, project_id, kind, name, enabled, active_from, severity, params, scope, cooldown_sec, created_by, created_at, updated_by, updated_at)
+		SELECT ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM projects
+		 WHERE id = ? AND (SELECT COUNT(*) FROM alert_rules WHERE project_id = ?) < ?`,
+		id.String(), rule.Kind, rule.Name, boolInt(rule.Enabled), ms, rule.Severity, rule.Params, string(scope), rule.CooldownSec, by, ms, by, ms,
+		rule.ProjectID, rule.ProjectID, most)
+	if err != nil {
+		return fmt.Errorf("alert_rules: create: %w", err)
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return cmp.Or(err, ErrTooManyAlertRules)
+	}
+	rule.ID = id.String()
+	return nil
+}
+
+// UpdateRule stores the name, severity, parameters, scope and Enabled of
+// rule. Turning it on is for what happens from now on; turning it off
+// resolves its active alerts. Other changes leave them as they are.
+func (r *AlertsRepo) UpdateRule(ctx context.Context, rule *AlertRule, by string, now time.Time) error {
+	scope, err := json.Marshal(rule.Scope)
+	if err != nil {
+		return err
+	}
+	return r.inTx(ctx, "update rule", func(tx *sql.Tx) error {
+		ms, on := now.UnixMilli(), boolInt(rule.Enabled)
+		if _, err := tx.ExecContext(ctx, `UPDATE alert_rules SET name = ?, severity = ?, params = ?, scope = ?, updated_by = ?, updated_at = ?,
+			active_from = CASE WHEN enabled = 0 AND ? = 1 THEN ? ELSE active_from END, enabled = ? WHERE id = ?`,
+			rule.Name, rule.Severity, rule.Params, string(scope), by, ms, on, ms, on, rule.ID); err != nil || rule.Enabled {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, resolveAlertsSQL+`rule_id = ? AND active_key IS NOT NULL`, ms, "The rule was turned off.", id)
-		return err
+		return resolveRule(ctx, tx, rule.ID, "The rule was turned off.", ms)
 	})
-	return changed, err
+}
+
+// DeleteRule deletes a rule that is not built in and resolves its active
+// alerts; its alerts stay. It is ErrNotFound without such a rule.
+func (r *AlertsRepo) DeleteRule(ctx context.Context, id string, now time.Time) error {
+	return r.inTx(ctx, "delete rule", func(tx *sql.Tx) error {
+		n, err := execCount(ctx, tx, `DELETE FROM alert_rules WHERE id = ? AND builtin IS NULL`, id)
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return ErrNotFound
+		}
+		return resolveRule(ctx, tx, id, "The rule was deleted.", now.UnixMilli())
+	})
+}
+
+func resolveRule(ctx context.Context, tx *sql.Tx, id, reason string, ms int64) error {
+	_, err := tx.ExecContext(ctx, resolveAlertsSQL+`rule_id = ? AND active_key IS NOT NULL`, ms, reason, id)
+	return err
 }
 
 // ---------- alerts ----------
@@ -584,29 +637,29 @@ func (r *AlertsRepo) Apply(ctx context.Context, changes AlertChanges, now time.T
 }
 
 func applyAlerts(ctx context.Context, tx *sql.Tx, changes AlertChanges, now time.Time) error {
-	if err := resolveAlerts(ctx, tx, changes.Resolve, now); err != nil {
-		return err
-	}
 	byRule := map[string][]AlertRaise{}
 	for _, c := range changes.Raise {
 		byRule[c.Rule.ID] = append(byRule[c.Rule.ID], c)
 	}
-	for id, raised := range byRule {
-		// A rule turned off since it was read raises nothing.
-		var on int
-		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM alert_rules WHERE id = ? AND enabled = 1`, id).Scan(&on); err != nil {
+	// In one order, so that two servers cannot wait for each other.
+	for _, id := range slices.Sorted(maps.Keys(byRule)) {
+		// A rule that was turned off or deleted since it was read raises
+		// nothing. Writing it holds off whoever is about to do that, who
+		// then resolves what is raised here.
+		on, err := execCount(ctx, tx, `UPDATE alert_rules SET enabled = 1 WHERE id = ? AND enabled = 1`, id)
+		if err != nil {
 			return err
 		}
 		if on == 0 {
 			continue
 		}
-		for chunk := range slices.Chunk(raised, historyChunk) {
+		for chunk := range slices.Chunk(byRule[id], historyChunk) {
 			if err := raiseAlerts(ctx, tx, chunk, now); err != nil {
 				return err
 			}
 		}
 	}
-	return nil
+	return resolveAlerts(ctx, tx, changes.Resolve, now)
 }
 
 func resolveAlerts(ctx context.Context, tx *sql.Tx, resolved []AlertResolve, now time.Time) error {
@@ -705,7 +758,7 @@ func knownAlerts(ctx context.Context, tx *sql.Tx, ruleID string, subjects []stri
 	return out, rows.Err()
 }
 
-// OfflineHost is a host that has gone quiet.
+// OfflineHost is a host and when it was last seen.
 type OfflineHost struct {
 	ID         string
 	Name       string
@@ -726,6 +779,10 @@ func (r *AlertsRepo) OfflineHosts(ctx context.Context, rule *AlertRule, from, be
 	if err != nil {
 		return nil, fmt.Errorf("alerts: offline hosts: %w", err)
 	}
+	return scanOfflineHosts(rows)
+}
+
+func scanOfflineHosts(rows *sql.Rows) ([]OfflineHost, error) {
 	defer func() { _ = rows.Close() }()
 	var out []OfflineHost
 	for rows.Next() {
@@ -751,19 +808,20 @@ func (r *AlertsRepo) ReturnedHosts(ctx context.Context, ruleID string, seenFrom 
 }
 
 // ResolveGone resolves the active alerts of hosts that were archived or
-// deleted.
-func (r *AlertsRepo) ResolveGone(ctx context.Context, now time.Time) error {
+// deleted, and returns the projects that had some.
+func (r *AlertsRepo) ResolveGone(ctx context.Context, now time.Time) ([]string, error) {
 	const gone = `active_key IS NOT NULL AND NOT EXISTS (SELECT 1 FROM hosts h WHERE h.id = alerts.host_id AND h.archived_at IS NULL)`
-	var n int
 	// Looking first spares the write lock.
-	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM alerts WHERE `+gone).Scan(&n); err != nil {
-		return fmt.Errorf("alerts: hosts that are gone: %w", err)
+	rows, err := r.db.QueryContext(ctx, `SELECT DISTINCT project_id FROM alerts WHERE `+gone)
+	if err != nil {
+		return nil, fmt.Errorf("alerts: hosts that are gone: %w", err)
 	}
-	if n == 0 {
-		return nil
+	projects, err := scanStrings(rows)
+	if err != nil || len(projects) == 0 {
+		return nil, err
 	}
 	if _, err := r.db.ExecContext(ctx, resolveAlertsSQL+gone, now.UnixMilli(), "The host was archived."); err != nil {
-		return fmt.Errorf("alerts: hosts that are gone: %w", err)
+		return nil, fmt.Errorf("alerts: hosts that are gone: %w", err)
 	}
-	return nil
+	return projects, nil
 }

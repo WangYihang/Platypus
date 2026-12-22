@@ -1,8 +1,7 @@
 # Cross-platform plugin matrix
 
-Sprint 2 (M-phase) closed the cross-platform parity gap for
-host-introspection RPCs. Every operator UI surface that worked
-on Linux now has a per-OS sibling.
+Which plugin answers an RPC on which operating system. The macOS and
+Windows plugins have unit tests but no recorded run on a real host yet.
 
 ## Naming convention
 
@@ -14,18 +13,21 @@ com.platypus.sys-procs-darwin
 com.platypus.sys-procs-windows
 ```
 
-Multi-platform plugins (whose Rust source compiles to a single
-.wasm that runs anywhere via `host_uname` branching) keep the
-unsuffixed id:
+Plugins without `os_targets` are one .wasm for every system and keep
+the unsuffixed id:
 
 ```
-com.platypus.sys-info        (linux + darwin + windows)
-com.platypus.sys-files-read  (multi-platform)
-com.platypus.sys-files-write (multi-platform)
-com.platypus.sys-process     (multi-platform PTY)
-com.platypus.sys-security    (multi-platform host hardening)
-com.platypus.sys-config-audit (multi-platform secret-scanning)
+com.platypus.sys-files-read
+com.platypus.sys-files-write
+com.platypus.sys-process
+com.platypus.sys-home-proof
+com.platypus.sys-info          (reads Linux files only)
+com.platypus.sys-security      (its checks read Linux paths)
+com.platypus.sys-config-audit  (looks in Linux paths)
 ```
+
+The last three install everywhere, but find little or nothing outside
+Linux.
 
 The reconciler (`internal/api/plugin_sync.go:platformMatches`)
 filters per-OS plugins against the agent's reported runtime.GOOS
@@ -48,7 +50,8 @@ plugin reads from.
 | **Service list / control** (`list_units` / `unit_action`) | `sys-systemd-linux` `systemctl` | `sys-services-darwin` `/bin/launchctl` | `sys-services-windows` Get-Service / Start-Service / Stop-Service / Restart-Service / Suspend-Service / Resume-Service |
 | **Package list** (`list_installed`) | `sys-pkg-linux` (apt/dnf/yum/zypper/pacman auto-detect) | `sys-pkg-darwin` `brew list --versions` | `sys-pkg-windows` Get-Package |
 | **Package upgrade list** (`list_upgradable`) | `sys-pkg-linux` (per-backend) | `sys-pkg-darwin` `brew outdated --json=v2` | `sys-pkg-windows` `winget upgrade` (winget-only; missing → error="winget_not_installed") |
-| **Logs** (`query`) | `sys-journald-linux` `journalctl -o json` | (deferred — `log show --predicate` is verbose; v2) | (deferred — Get-WinEvent; v2) |
+| **Firewall rules** (`list_firewall_rules`) | `sys-firewall-linux` `nft list ruleset`, `iptables-save`, else `ufw` or `firewall-cmd`. Rules of iptables-legacy are missing where `iptables-save` is the nftables variant | `sys-firewall-darwin` `pfctl` | `sys-firewall-windows` Get-NetFirewallRule |
+| **Logs** (`query`) | `sys-journald-linux` `journalctl -o json` | `sys-log-darwin` `log show` | `sys-log-windows` Get-WinEvent |
 | **Environment** (`collect_env` / `collect_env_files`) | `sys-env-linux` /proc, /etc/passwd, env/shell rc files | `sys-env-darwin` (in the server, not installed by default) | `sys-env-windows` (in the server, not installed by default) |
 | **Command history** (`collect_history`) | `sys-command-history-linux` shell/REPL history files under /root, /home | `sys-command-history-darwin` (in the server, not installed by default) | `sys-command-history-windows` (in the server, not installed by default) |
 | **SSH audit** (`collect_ssh_config` / `collect_ssh_keys`) | `sys-ssh-audit-linux` /etc/ssh, `~/.ssh`, `sshd -T` | — | — |
@@ -56,13 +59,9 @@ plugin reads from.
 | **Autostart** (`collect_autostart`) | `sys-autostart-linux` cron, at, systemd, init, shell, SSH, desktop and sudoers files | — | — |
 | **Containers** (`collect_containers`) | `sys-containers-linux` `docker`, `podman`, `crictl` | — | — |
 | **Home proof** (`write_proof`) | `sys-home-proof` writes `~/.platypus/proof.json` for the agent user | same | same |
-| **TCP forwarding** (`pull` stream) | `sys-tunnel-tcp` (multi-platform via host_net_dial / host_net_relay) | same | same |
 
 The environment, history, SSH audit, logins, autostart and containers rows are the [host inventory](../host-inventory.md)
 collectors; their paging pattern is described in [COLLECTORS.md](COLLECTORS.md).
-"Source only" means the crate is in `examples/plugins/system/` and the
-server knows its id, but it is not among the system plugins the server
-embeds, so those hosts are not collected.
 
 ## Bulk RPC interaction
 

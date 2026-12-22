@@ -120,6 +120,7 @@ type listActivitiesResponse struct {
 // @Param       source         query string false "Comma-separated: human, agent, system"
 // @Param       outcome        query string false "success | denied | error"
 // @Param       session_id     query string false "Session ID"
+// @Param       token          query string false "ID of the personal access token used"
 // @Param       target_type    query string false "Target type"
 // @Param       target_id      query string false "Target ID"
 // @Param       q              query string false "Full-text search, prefix match per term"
@@ -159,6 +160,7 @@ func (h *ActivitiesHandler) ListProject(c *gin.Context) {
 // @Param       source         query string false "Comma-separated: human, agent, system"
 // @Param       outcome        query string false "success | denied | error"
 // @Param       session_id     query string false "Session ID"
+// @Param       token          query string false "ID of the personal access token used"
 // @Param       target_type    query string false "Target type"
 // @Param       target_id      query string false "Target ID"
 // @Param       q              query string false "Full-text search, prefix match per term"
@@ -349,13 +351,14 @@ func activityCSVRow(a *storage.Activity) []string {
 // are tolerated (unknown values just don't match).
 func parseActivityListQuery(c *gin.Context) (storage.ActivityFilter, error) {
 	f := storage.ActivityFilter{
-		ActorUser:  c.Query("actor"),
-		Outcome:    c.Query("outcome"),
-		SessionID:  c.Query("session_id"),
-		TargetType: c.Query("target_type"),
-		TargetID:   c.Query("target_id"),
-		Search:     c.Query("q"),
-		Cursor:     c.Query("cursor"),
+		ActorUser:    c.Query("actor"),
+		Outcome:      c.Query("outcome"),
+		SessionID:    c.Query("session_id"),
+		ActorTokenID: c.Query("token"),
+		TargetType:   c.Query("target_type"),
+		TargetID:     c.Query("target_id"),
+		Search:       c.Query("q"),
+		Cursor:       c.Query("cursor"),
 	}
 	if s := c.Query("from"); s != "" {
 		t, err := parseTimeFlexible(s)

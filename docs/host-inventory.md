@@ -190,11 +190,11 @@ All of them follow one rule:
   its findings are left out and the security scan's `ssh.config` check
   shows as if there were no audit, even after a manual *Collect now*.
 - An audit that counts replaces the findings of `ssh.config`, unless it
-  is stale: collected more than 48 hours (twice the default collection
-  interval) before the host's latest scan started. The findings of a
+  is stale: collected more than 48 hours (twice the default interval of
+  the environment) before the host's latest scan started. The findings of a
   stale audit are shown next to those of `ssh.config`, so none is hidden
   when the collector is removed or keeps failing. The 48 hours do not
-  follow `inventory.schedule_interval_hours`.
+  follow the collection intervals.
 - A host that was never scanned shows its audit's findings in a result
   without a scan id or time; without findings it still reads as never
   scanned.
@@ -556,12 +556,12 @@ one container that cannot be inspected is a warning beside the others.
 
 ## Requirements
 
-- **Linux.** Only the Linux collectors are shipped with the server. On
+- **Linux.** Only the Linux collectors are installed by default. On
   other hosts *Collect now* answers `409` with `plugin_not_installed`
   and the status shows that error; automatic collection records it
-  without logging a failure. (macOS and Windows collectors exist in
-  `examples/plugins/system/` but are not among the embedded system
-  plugins yet.)
+  without logging a failure. (The server has macOS and Windows
+  collectors for the environment and the command history; they are
+  installed on a host from its *Plugins* page.)
 - **An agent recent enough** to have `host_fs_listdir_page`; older ones
   are covered under [Older agents](#older-agents).
 - **What the agent's user can read.** The collectors read through the
@@ -703,13 +703,23 @@ with `--mcp-allow-secret-values`, and the refresh tools and `read_host_lists` ex
 
 The environment, command history, SSH audit, login events, autostart and containers are
 collected when an agent connects, on demand (*Collect now*, `inventory:refresh`) and on a
-schedule: the leader replica re-collects every connected host every
-`inventory.schedule_interval_hours` hours (Admin → Settings →
-inventory; default 24, `0` turns the schedule off). It checks every
-five minutes, runs at most four collections at once, each with the
-usual two-minute timeout, and skips offline hosts. Each host is offset
-by up to a tenth of the interval so hosts that connected together do
-not stay in step. After a failure it retries after 5 minutes, doubling
+schedule, on which the leader replica re-collects every connected host:
+
+| Setting (Admin → Settings → inventory) | Default | Collects |
+|---|---|---|
+| `inventory.schedule_interval_hours` | 24 | environment and command history; `0` turns the schedule off for **every** kind |
+| `inventory.access_interval_hours` | 1 | SSH audit and login events, which [alerts](alerts.md) are based on; `0` turns only these off |
+
+The number of other hosts that have a key, in the findings, can be up to
+10 minutes old for a key that is on 100 hosts or more.
+
+The scheduler checks every minute, gives each collection the usual two-minute
+timeout, and skips offline hosts. At most 4 collections of environment
+and command history run at once, and at most 16 of the other two. Each
+host and kind has its turn at a time of its own within the interval, so
+the hosts are spread over it however they connected. The first turn can
+therefore come soon after a collection on connect; one that comes within
+a tenth of the interval of the last success is left out. After a failure it retries after 5 minutes, doubling
 per consecutive failure up to the interval; an agent that went offline
 is not counted as a failure.
 

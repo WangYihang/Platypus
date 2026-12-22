@@ -137,7 +137,7 @@ type Host struct {
 	ConflictField  string
 
 	// LatencyMS is the round trip to the agent in milliseconds, as the
-	// link's heartbeat last measured it (migration 000077). Nil until
+	// link's heartbeat last measured it (migration 000078). Nil until
 	// measured; it outlives the link, so show it only while online.
 	LatencyMS *int64
 }

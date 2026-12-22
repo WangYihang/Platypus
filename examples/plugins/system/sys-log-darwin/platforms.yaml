@@ -1,0 +1,3 @@
+# See docs/design/website.md for the format.
+feature: logs
+reads: The unified log, with log show.

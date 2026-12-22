@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -32,6 +33,8 @@ type IssuePATRequest struct {
 	Description string   `json:"description"`
 	Scopes      []string `json:"scopes"`
 	TTLSeconds  int      `json:"ttl_seconds"`
+	// MCP marks a token made for an AI agent.
+	MCP bool `json:"mcp"`
 }
 
 func (*IssuePATRequest) scope() Scope { return Scope{} }
@@ -68,6 +71,9 @@ func (r *PATRequest) scope() Scope {
 // a token it issues may carry.
 type HeldPermissions struct {
 	Permissions []string
+	// Catalog is every permission there is, held or not, with what it is
+	// for.
+	Catalog []*storage.Permission
 }
 
 func patAudit(action string) *AuditSpec {
@@ -145,6 +151,9 @@ func (s *Service) issuePAT(ctx context.Context, c *Call, req *IssuePATRequest) (
 		// Its scopes bind on REST as well as MCP (#441).
 		ScopesEnforced: true,
 	}
+	if req.MCP {
+		pat.MCPClient = new(string)
+	}
 	c.setTarget("user_pat", id, id)
 	c.setMeta("name", req.Name)
 	c.setMeta("scopes", scopes)
@@ -183,5 +192,23 @@ func (s *Service) listMyPermissions(ctx context.Context, c *Call, _ *AuthRequest
 	if err != nil {
 		return nil, &Error{Kind: KindInternal, Msg: "lookup role", Err: err}
 	}
-	return &HeldPermissions{Permissions: held}, nil
+	catalog, err := s.db.Permissions().List(ctx)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "list permissions", Err: err}
+	}
+	return &HeldPermissions{Permissions: held, Catalog: catalog}, nil
+}
+
+// RecordMCPClient keeps which AI client connected with the caller's
+// personal access token; without one it does nothing. sure is false when
+// client is a guess, which does not replace a name. Like the time of a
+// token's last use this is no action of the caller, so it is no operation
+// of its own, and a failure is only logged.
+func (s *Service) RecordMCPClient(ctx context.Context, caller *Caller, client string, sure bool) {
+	if caller == nil || caller.TokenID == "" {
+		return
+	}
+	if err := s.db.AuthTokens().SetMCPClient(ctx, caller.TokenID, client, !sure); err != nil {
+		log.L.Warn("mcp_client_not_recorded", "token_id", caller.TokenID, "error", err.Error())
+	}
 }

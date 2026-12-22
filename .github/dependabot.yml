@@ -121,7 +121,7 @@ updates:
           - "*"
 
   - package-ecosystem: npm
-    directory: "/docs/platypus"
+    directory: "/website"
     schedule:
       interval: weekly
       day: monday
@@ -129,15 +129,9 @@ updates:
     commit-message:
       prefix: "build(deps)"
     groups:
-      docusaurus:
-        patterns:
-          - "@docusaurus/*"
-      docs-rest:
+      website-all:
         patterns:
           - "*"
-        update-types:
-          - minor
-          - patch
 
   # ---------- Rust (wasm plugins) ----------
   # 38 crates, one Cargo.lock each. Security alerts already cover them;

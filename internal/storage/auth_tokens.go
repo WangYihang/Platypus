@@ -27,15 +27,19 @@ type PAT struct {
 	// (issued since #441); false is a token issued before, whose
 	// scopes bind over MCP only (auth_tokens.scopes_enforced).
 	ScopesEnforced bool
-	CreatedAt      time.Time
-	ExpiresAt      time.Time
-	LastUsedAt     *time.Time
-	LastUsedIP     string
-	UserAgent      string
-	Revoked        bool
-	RevokedAt      *time.Time
-	RevokedByUser  string
-	RevokedReason  string
+	// MCPClient is the AI client that last connected with the token over
+	// MCP: nil for an ordinary token, "" for one made for an AI agent that
+	// has not connected yet (auth_tokens.mcp_client).
+	MCPClient     *string
+	CreatedAt     time.Time
+	ExpiresAt     time.Time
+	LastUsedAt    *time.Time
+	LastUsedIP    string
+	UserAgent     string
+	Revoked       bool
+	RevokedAt     *time.Time
+	RevokedByUser string
+	RevokedReason string
 }
 
 // UserSession is the typed view of an auth_tokens row with kind=
@@ -80,8 +84,8 @@ func (r *AuthTokenRepo) CreatePAT(ctx context.Context, p *PAT) error {
 			token_id, kind, secret_hash, user_id,
 			name, description,
 			created_at, expires_at,
-			scopes, scopes_enforced
-		) VALUES (?, 'pat', ?, ?, ?, ?, ?, ?, ?, ?)`,
+			scopes, scopes_enforced, mcp_client
+		) VALUES (?, 'pat', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		p.TokenID,
 		p.SecretHash,
 		p.UserID,
@@ -91,6 +95,7 @@ func (r *AuthTokenRepo) CreatePAT(ctx context.Context, p *PAT) error {
 		p.ExpiresAt.UTC(),
 		optoken.FormatList(p.Scopes),
 		boolToInt(p.ScopesEnforced),
+		p.MCPClient,
 	)
 	return err
 }
@@ -392,6 +397,24 @@ func (r *AuthTokenRepo) TouchLastUsed(ctx context.Context, tokenID, ip, ua strin
 	return err
 }
 
+// SetMCPClient records the AI client that connected with a personal
+// access token. With onlyFirst it is kept only while the token has none:
+// for a name that is a guess.
+func (r *AuthTokenRepo) SetMCPClient(ctx context.Context, tokenID, client string, onlyFirst bool) error {
+	q := `
+		UPDATE auth_tokens SET mcp_client = ?
+		 WHERE token_id = ? AND kind = 'pat' AND COALESCE(mcp_client, '') <> ?`
+	other := client
+	if onlyFirst {
+		q = `
+		UPDATE auth_tokens SET mcp_client = ?
+		 WHERE token_id = ? AND kind = 'pat' AND COALESCE(mcp_client, '') = ?`
+		other = ""
+	}
+	_, err := r.db.ExecContext(ctx, q, client, tokenID, other)
+	return err
+}
+
 // baseSelect is shared by Get / Verify / List paths so column order
 // stays in lockstep across queries — scanAuthTokenRow assumes this
 // exact ordering.
@@ -402,7 +425,7 @@ const baseSelect = `
 	       last_used_at, last_used_ip, user_agent,
 	       revoked_at, revoked_by_user, revoked_reason,
 	       project_id, role, scopes,
-	       idle_expires_at, scopes_enforced
+	       idle_expires_at, scopes_enforced, mcp_client
 	  FROM auth_tokens`
 
 // authTokenRow is the unified internal row. Typed views (UserSession
@@ -426,6 +449,7 @@ type authTokenRow struct {
 	projectID, roleStr, scopesStr sql.NullString
 	idleExpiresAt                 sql.NullTime
 	scopesEnforced                int64
+	mcpClient                     sql.NullString
 }
 
 func scanAuthTokenRow(s rowScanner) (*authTokenRow, error) {
@@ -437,7 +461,7 @@ func scanAuthTokenRow(s rowScanner) (*authTokenRow, error) {
 		&r.lastUsedAt, &r.lastUsedIP, &r.userAgent,
 		&r.revokedAt, &r.revokedByUser, &r.revokedReason,
 		&r.projectID, &r.roleStr, &r.scopesStr,
-		&r.idleExpiresAt, &r.scopesEnforced,
+		&r.idleExpiresAt, &r.scopesEnforced, &r.mcpClient,
 	)
 	if err != nil {
 		return nil, err
@@ -461,6 +485,9 @@ func rowToPAT(r *authTokenRow) *PAT {
 		Revoked:        r.revokedAt.Valid,
 		RevokedByUser:  r.revokedByUser.String,
 		RevokedReason:  r.revokedReason.String,
+	}
+	if r.mcpClient.Valid {
+		p.MCPClient = &r.mcpClient.String
 	}
 	if r.lastUsedAt.Valid {
 		t := r.lastUsedAt.Time

@@ -15,6 +15,40 @@ const docTemplate = `{
     "host": "{{.Host}}",
     "basePath": "{{.BasePath}}",
     "paths": {
+        "/api/v1/account/mcp": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The server's MCP settings, the permissions the tools need and whether the caller holds them, and presets of them.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "What this server offers AI agents over MCP",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.mcpInfoResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/activities": {
             "get": {
                 "security": [
@@ -83,6 +117,12 @@ const docTemplate = `{
                         "type": "string",
                         "description": "Session ID",
                         "name": "session_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "ID of the personal access token used",
+                        "name": "token",
                         "in": "query"
                     },
                     {
@@ -585,6 +625,12 @@ const docTemplate = `{
                         "type": "string",
                         "description": "Session ID",
                         "name": "session_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "ID of the personal access token used",
+                        "name": "token",
                         "in": "query"
                     },
                     {
@@ -1844,16 +1890,217 @@ const docTemplate = `{
                         }
                     }
                 }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs alerts:manage and the permission to read what the kind watches. What is\nabsent is as in the built-in rule of the kind, so a kind whose built-in rule is\noff starts off. A project may have 50 rules.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Create an alert rule",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The rule",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.AlertRuleCreateRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertRuleView"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "the project has as many rules as it may have",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/alert_rules/preview": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs alerts:manage and the permission to read what the kind watches. Stores\nnothing. Login rules are run on the last 7 days, over at most 200,000 login\nrecords (truncated says that there were more). For findings and SSH keys it\ncounts what is there now, which is the baseline and opens no alerts.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Preview an alert rule",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The rule",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.AlertRulePreviewRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_alerts.Preview"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
             }
         },
         "/api/v1/projects/{pid}/alert_rules/{id}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs alerts:manage. Its active alerts are resolved; its alerts stay in the\nlist. A built-in rule cannot be deleted, only turned off.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Delete an alert rule",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Alert rule ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DeletedAlertRule"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "a built-in rule",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            },
             "patch": {
                 "security": [
                     {
                         "BearerAuth": []
                     }
                 ],
-                "description": "Needs alerts:manage. Turning a rule on never reports what happened before;\nturning it off resolves its active alerts.",
+                "description": "Needs alerts:manage. Absent fields stay; params and scope are replaced as a\nwhole. Turning a rule on never reports what happened before; turning it off\nresolves its active alerts. Other changes leave them as they are.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1885,7 +2132,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/internal_api.AlertRuleUpdateRequest"
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertRuleFields"
                         }
                     }
                 ],
@@ -7006,6 +7253,57 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_alerts.Preview": {
+            "type": "object",
+            "properties": {
+                "examples": {
+                    "description": "Examples are up to 20 of them; none for SSH keys.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_alerts.PreviewExample"
+                    }
+                },
+                "found": {
+                    "description": "Found counts the alerts a login rule would have opened since\nFromMs, the hosts that are offline that long now, the findings that\nare severe enough now, or the SSH keys that are known now. The last\ntwo are the baseline: only later ones open alerts.",
+                    "type": "integer"
+                },
+                "from_ms": {
+                    "description": "FromMs is set for the login kinds.",
+                    "type": "integer"
+                },
+                "hosts": {
+                    "description": "Hosts is how many hosts these are on, HostsInScope how many the rule\ncovers.",
+                    "type": "integer"
+                },
+                "hosts_checked": {
+                    "type": "integer"
+                },
+                "hosts_in_scope": {
+                    "type": "integer"
+                },
+                "truncated": {
+                    "description": "Truncated: there was too much to read, and only HostsChecked hosts\nwere looked at in full.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_alerts.PreviewExample": {
+            "type": "object",
+            "properties": {
+                "detail": {
+                    "type": "string"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "hostname": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_containers.Runtime": {
             "type": "object",
             "properties": {
@@ -7172,6 +7470,40 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.AlertRuleFields": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "description": "Enabled turns the rule on, for what happens from now on, or off,\nwhich resolves its active alerts.",
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "params": {
+                    "description": "Params and Scope are replaced as a whole.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_alerts.Params"
+                        }
+                    ]
+                },
+                "scope": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertScope"
+                },
+                "severity": {
+                    "description": "Severity of the rule's alerts. A rule on findings has none: its\nalerts have the severity of their finding.",
+                    "type": "string",
+                    "enum": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low",
+                        "info"
+                    ]
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.AlertRuleView": {
             "type": "object",
             "properties": {
@@ -7244,6 +7576,10 @@ const docTemplate = `{
         "github_com_WangYihang_Platypus_internal_operations.AlertRulesPage": {
             "type": "object",
             "properties": {
+                "collection_interval_sec": {
+                    "description": "CollectionIntervalSec is how often logins and the SSH audit are\ncollected on a schedule; 0 when they are not.",
+                    "type": "integer"
+                },
                 "next_cursor": {
                     "type": "string"
                 },
@@ -8198,6 +8534,14 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "removed": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.DeletedAlertRule": {
+            "type": "object",
+            "properties": {
+                "deleted": {
                     "type": "boolean"
                 }
             }
@@ -9348,6 +9692,10 @@ const docTemplate = `{
                         }
                     ]
                 },
+                "interval_seconds": {
+                    "description": "IntervalSeconds is how often this kind is collected on a\nschedule; 0 when it is not.",
+                    "type": "integer"
+                },
                 "kind": {
                     "type": "string"
                 },
@@ -9449,7 +9797,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "schedule_interval_seconds": {
-                    "description": "ScheduleIntervalSeconds is the scheduled collection interval;\n0 when scheduled collection is off.",
+                    "description": "ScheduleIntervalSeconds is the scheduled collection interval of\nthe environment and command history; 0 when scheduled collection\nis off. IntervalSeconds of a kind is that kind's own.",
                     "type": "integer"
                 }
             }
@@ -11109,11 +11457,68 @@ const docTemplate = `{
                 }
             }
         },
-        "internal_api.AlertRuleUpdateRequest": {
+        "internal_api.AlertRuleCreateRequest": {
             "type": "object",
             "properties": {
                 "enabled": {
+                    "description": "Enabled turns the rule on, for what happens from now on, or off,\nwhich resolves its active alerts.",
                     "type": "boolean"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "ssh_key_added",
+                        "login_after_failures",
+                        "finding_new",
+                        "login_failures",
+                        "host_offline"
+                    ]
+                },
+                "name": {
+                    "type": "string"
+                },
+                "params": {
+                    "description": "Params and Scope are replaced as a whole.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_alerts.Params"
+                        }
+                    ]
+                },
+                "scope": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertScope"
+                },
+                "severity": {
+                    "description": "Severity of the rule's alerts. A rule on findings has none: its\nalerts have the severity of their finding.",
+                    "type": "string",
+                    "enum": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low",
+                        "info"
+                    ]
+                }
+            }
+        },
+        "internal_api.AlertRulePreviewRequest": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "ssh_key_added",
+                        "login_after_failures",
+                        "finding_new",
+                        "login_failures",
+                        "host_offline"
+                    ]
+                },
+                "params": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_alerts.Params"
+                },
+                "scope": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertScope"
                 }
             }
         },
@@ -12411,6 +12816,96 @@ const docTemplate = `{
                 },
                 "total_capped": {
                     "description": "TotalCapped is true when more rows match than the server counts\n(storage.ActivityCountCap); Total is then that cap, a lower bound.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "internal_api.mcpInfoResponse": {
+            "type": "object",
+            "properties": {
+                "ca_pem": {
+                    "description": "CAPEM is the certificate a client has to trust besides those of\nits system; absent when they are enough.",
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "permissions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.mcpPermission"
+                    }
+                },
+                "presets": {
+                    "description": "Presets go from least to most access; each includes the one before.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.mcpPreset"
+                    }
+                },
+                "settings": {
+                    "$ref": "#/definitions/internal_api.mcpSettings"
+                },
+                "url": {
+                    "description": "URL is set when the operator gave the server a --web-url.",
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.mcpPermission": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string"
+                },
+                "held": {
+                    "description": "Held says whether the caller's role includes it in some project.",
+                    "type": "boolean"
+                },
+                "on": {
+                    "type": "boolean"
+                },
+                "resource": {
+                    "type": "string"
+                },
+                "setting": {
+                    "description": "Setting is the server option its tools need, if any; On says\nwhether that is on.",
+                    "type": "string"
+                },
+                "slug": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.mcpPreset": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "enum": [
+                        "look",
+                        "read",
+                        "run"
+                    ]
+                },
+                "scopes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "internal_api.mcpSettings": {
+            "type": "object",
+            "properties": {
+                "actions": {
+                    "type": "boolean"
+                },
+                "exec": {
+                    "type": "boolean"
+                },
+                "secret_values": {
                     "type": "boolean"
                 }
             }

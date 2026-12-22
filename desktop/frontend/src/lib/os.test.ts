@@ -21,25 +21,25 @@ describe("osMark", () => {
     it("knows the systems agents report", () => {
         const own = [
             "ubuntu", "debian", "fedora", "centos", "redhat", "rocky", "almalinux", "alpine", "arch", "opensuse-leap",
-            "sles", "amazon", "kali", "raspbian", "android",
+            "sles", "kali", "raspbian", "android",
         ].map((p) => mark(p));
         expect(own).not.toContain(undefined);
         expect(own).not.toContain(linux);
         expect(new Set(own).size).toBe(own.length);
         expect(mark("rhel")).toBe(mark("redhat"));
-        expect(mark("amzn")).toBe(mark("amazon"));
     });
 
     it("goes by the kernel where the distribution has no icon", () => {
         expect(linux).toBeDefined();
         expect(mark("gentoo")).toBe(linux);
-        expect(mark("Microsoft Windows 11 Pro", "windows")).toBe(osMark({ os: "windows" }));
+        expect(mark("amazon")).toBe(linux);
         expect(mark("darwin", "darwin")).toBe(osMark({ os: "darwin" }));
         expect(mark("freebsd", "freebsd")).toBeDefined();
     });
 
     it("has none for a system it does not know", () => {
         expect(mark("plan9", "plan9")).toBeUndefined();
+        expect(mark("Microsoft Windows 11 Pro", "windows")).toBeUndefined();
         expect(osMark({})).toBeUndefined();
     });
 });

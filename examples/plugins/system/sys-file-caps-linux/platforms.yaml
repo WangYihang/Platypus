@@ -1,0 +1,9 @@
+# See docs/design/website.md for the format.
+feature: file-caps
+reads: getcap on the program directories.
+needs: [getcap]
+probe:
+  seed: cp /bin/ls /usr/local/bin/matrix-caps && setcap cap_net_raw+ep /usr/local/bin/matrix-caps
+  method: list_file_caps
+  expect: entries
+  contains: matrix-caps

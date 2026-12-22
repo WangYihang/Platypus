@@ -5,6 +5,7 @@ package plugin
 import (
 	"os"
 	"os/exec"
+	"strings"
 
 	"github.com/creack/pty"
 )
@@ -17,11 +18,24 @@ type unixPTY struct {
 
 // startPTY starts cmd attached to a new pseudo-terminal of the given size.
 func startPTY(cmd *exec.Cmd, cols, rows uint16) (ptySession, error) {
+	cmd.Env = withTerm(cmd.Environ())
 	ptmx, err := pty.StartWithSize(cmd, &pty.Winsize{Cols: cols, Rows: rows})
 	if err != nil {
 		return nil, err
 	}
 	return &unixPTY{cmd: cmd, ptmx: ptmx}, nil
+}
+
+// withTerm adds the terminal the web UI is (xterm.js) to env unless it names
+// one: an agent started by systemd or in a container has none, and without
+// it clear, less and editors fail.
+func withTerm(env []string) []string {
+	for _, kv := range env {
+		if v, ok := strings.CutPrefix(kv, "TERM="); ok && v != "" {
+			return env
+		}
+	}
+	return append(env, "TERM=xterm-256color")
 }
 
 func (u *unixPTY) Read(b []byte) (int, error)  { return u.ptmx.Read(b) }

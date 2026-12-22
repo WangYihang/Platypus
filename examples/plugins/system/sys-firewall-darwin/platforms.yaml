@@ -1,0 +1,7 @@
+# See docs/design/website.md for the format.
+feature: firewall
+reads: The rules of pf, with pfctl.
+needs: [root]
+limits:
+  - on: [darwin]
+    text: The application firewall of macOS is not read.

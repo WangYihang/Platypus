@@ -10,8 +10,8 @@ Two UI flavours share this React codebase:
   feature verification without installing the native app, or for remoting
   into a headless ops box.
 
-Both point at the same `platypus-server` REST+WS API; the server ships no
-embedded UI and doesn't know about either frontend.
+Both point at the same `platypus-server` REST+WS API. The server also has the
+web UI built in and serves it at its own address.
 
 ## Architecture
 

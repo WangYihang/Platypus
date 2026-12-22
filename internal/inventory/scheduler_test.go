@@ -22,11 +22,13 @@ func TestNextRun(t *testing.T) {
 	}
 	ok := &storage.InventoryStatus{LastAttemptUnix: 1000, LastSuccessUnix: 1000}
 	got := NextRun(ok, "h", "environment", day)
-	if got < 1000+86400 || got >= 1000+86400+8640 {
-		t.Fatalf("after success = %d; want within a tenth of a day after 1000+1d", got)
+	if got < 1000+8640 || got >= 1000+8640+86400 {
+		t.Fatalf("after success = %d; want the turn after a tenth of a day", got)
 	}
-	if got != NextRun(ok, "h", "environment", day) {
-		t.Fatal("jitter is not stable")
+	// A turn taken late does not move the next one.
+	late := &storage.InventoryStatus{LastAttemptUnix: got + 7000, LastSuccessUnix: got + 7000}
+	if next := NextRun(late, "h", "environment", day); next != got+86400 {
+		t.Fatalf("after a late turn at %d: %d; want a day after the turn", got+7000, next)
 	}
 	for failures, want := range map[int]int64{1: 300, 2: 600, 3: 1200, 20: 86400} {
 		st := &storage.InventoryStatus{LastAttemptUnix: 1000, LastSuccessUnix: 10, ConsecutiveFailures: failures}
@@ -44,6 +46,48 @@ func TestNextRun(t *testing.T) {
 type fixedInterval time.Duration
 
 func (f fixedInterval) InventoryScheduleInterval() time.Duration { return time.Duration(f) }
+func (f fixedInterval) InventoryAccessInterval() time.Duration   { return time.Duration(f) }
+
+type twoIntervals struct{ all, access time.Duration }
+
+func (i twoIntervals) InventoryScheduleInterval() time.Duration { return i.all }
+func (i twoIntervals) InventoryAccessInterval() time.Duration   { return i.access }
+
+func TestInterval(t *testing.T) {
+	for _, tc := range []struct {
+		s         twoIntervals
+		env, auth time.Duration
+	}{
+		{twoIntervals{24 * time.Hour, time.Hour}, 24 * time.Hour, time.Hour},
+		{twoIntervals{24 * time.Hour, 0}, 24 * time.Hour, 0},
+		// Whoever turned the schedule off wants nothing collected.
+		{twoIntervals{0, time.Hour}, 0, 0},
+	} {
+		if env, auth := Interval(tc.s, storage.InventoryKindEnv), Interval(tc.s, storage.InventoryKindAuthEvents); env != tc.env || auth != tc.auth {
+			t.Errorf("%+v: environment %v, logins %v; want %v, %v", tc.s, env, auth, tc.env, tc.auth)
+		}
+	}
+}
+
+// However the hosts connected, their turns are spread over the interval.
+func TestTurnsAreSpread(t *testing.T) {
+	const hosts = 5000
+	last := &storage.InventoryStatus{LastAttemptUnix: 2_000_000_000, LastSuccessUnix: 2_000_000_000}
+	perMinute := map[int64]int{}
+	for i := range hosts {
+		for _, kind := range []string{storage.InventoryKindSSHAudit, storage.InventoryKindAuthEvents} {
+			perMinute[NextRun(last, fmt.Sprintf("host-%d", i), kind, time.Hour)/60]++
+		}
+	}
+	for minute, n := range perMinute {
+		if n > 2*2*hosts/60 {
+			t.Errorf("%d collections in minute %d, the average is %d", n, minute, 2*hosts/60)
+		}
+	}
+	if len(perMinute) < 60 {
+		t.Errorf("the turns are in %d minutes, want the whole hour", len(perMinute))
+	}
+}
 
 func setAgent(t *testing.T, db *storage.DB, host *storage.Host, agentID string) {
 	t.Helper()
@@ -63,7 +107,7 @@ func TestSchedulerSweep(t *testing.T) {
 	ran := map[string]int{}
 	s := &Scheduler{
 		db: db, settings: fixedInterval(24 * time.Hour), logger: discardLogger(),
-		concurrency: 2, now: func() time.Time { return now },
+		lanes: lanes(), now: func() time.Time { return now },
 		connected: func() []string { return []string{"agent-a", "agent-unknown"} },
 		collect: func(_ context.Context, h *storage.Host, kind string) error {
 			mu.Lock()
@@ -87,6 +131,12 @@ func TestSchedulerSweep(t *testing.T) {
 	}
 	if n := s.Sweep(ctx); n != len(Kinds)-1 || ran[storage.InventoryKindEnv] != 2 || ran[storage.InventoryKindHistory] != 1 {
 		t.Fatalf("third sweep ran %d %v; want all but history", n, ran)
+	}
+	// Logins and the SSH audit have an interval of their own.
+	s.settings = twoIntervals{24 * time.Hour, time.Hour}
+	now = now.Add(67 * time.Minute)
+	if n := s.Sweep(ctx); n < 2 || ran[storage.InventoryKindSSHAudit] != 3 || ran[storage.InventoryKindAuthEvents] != 3 {
+		t.Fatalf("an hour later ran %d %v; want the SSH audit and the logins again", n, ran)
 	}
 	now = now.Add(27 * time.Hour)
 	s.settings = fixedInterval(0)
@@ -113,7 +163,7 @@ func TestSchedulerBoundsConcurrency(t *testing.T) {
 	var inFlight, peak atomic.Int32
 	s := &Scheduler{
 		db: db, settings: fixedInterval(time.Hour), logger: discardLogger(),
-		concurrency: 3, now: time.Now,
+		lanes: []lane{{kinds: Kinds, concurrency: 3}}, now: time.Now,
 		connected: func() []string { return agents },
 		collect: func(context.Context, *storage.Host, string) error {
 			n := inFlight.Add(1)

@@ -22,6 +22,6 @@
 pkg/proto/**/*.pb.go        linguist-generated=true
 desktop/frontend/pnpm-lock.yaml   linguist-generated=true -diff
 e2e/pnpm-lock.yaml                linguist-generated=true -diff
-docs/platypus/pnpm-lock.yaml      linguist-generated=true -diff
+website/pnpm-lock.yaml            linguist-generated=true -diff
 go.sum                            linguist-generated=true -diff
 desktop/go.sum                    linguist-generated=true -diff

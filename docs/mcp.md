@@ -139,67 +139,150 @@ The transport is Streamable HTTP without sessions, so any replica of a
 [cluster](design/multi-replica.md) can answer any call; a call on a host
 connected to another replica is forwarded like a REST call.
 
-## Creating a token
+## Connecting an agent
 
-Agents authenticate with a personal access token (`pat_…`):
+In the web UI, open **Account → AI agents** (also in the menu under your
+name) and choose **Connect an AI agent**:
 
-1. In the web UI, open **Account → Tokens** and issue a token.
-2. Give it only the scopes the agent needs: `projects:read`,
-   `hosts:read` and `files:read` for the read-only tools, plus
-   `hosts:exec` for `exec`; `inventory:read` for the environment
-   and SSH tools, `inventory:history` for the command history,
-   `inventory:refresh` for the refreshes and `inventory:secrets` for
-   values (with `--mcp-allow-secret-values`). In each project, a token may do what its
-   scopes name *and* its owner's role in that project allows: a token
-   with `hosts:exec` whose owner is operator in one project and viewer
-   in another can `exec` in the first only. The same scopes bind the
-   token on the REST API.
-3. Copy the token; it is shown once.
+1. Choose your client.
+2. Choose what it may do, and for how long.
+3. Create the configuration and copy it. The page says when the client has
+   connected.
 
-Or with the API, from a signed-in session:
+The page shows the token once. **Account → AI agents** lists your agents: which
+client connected last, what each may do, what it did
+([activity log](#activity-log)), and **Revoke**, which ends its access at once.
+The bottom of the page shows the [settings](#enabling) this server runs with.
+
+### What an agent may do
+
+| Choice | Permissions | |
+|---|---|---|
+| Look at hosts | `hosts:read` | The default. Projects, hosts, processes and alerts. **Process command lines can hold secrets.** |
+| Read everything | also `files:read`, `inventory:read`, `inventory:history`, `plugins:read` | Files, command history and logins can hold passwords and keys, and go to the model's provider. |
+| Read everything and run commands | also `hosts:exec` | Only with `--mcp-allow-exec`. |
+| Choose each permission | any of these, `inventory:refresh`, `rpc:invoke`, `inventory:secrets` | The last three need a [setting](#enabling) too. |
+
+In each project, a token may do what its permissions (its *scopes*) name *and*
+its owner's role in that project allows: a token with `hosts:exec` whose owner
+is operator in one project and viewer in another can run commands in the first
+only.
+
+The same scopes bind the token on the REST API. So **a token with `hosts:exec`
+can run commands over REST even while `--mcp-allow-exec` is off**: that setting
+is about the MCP tool only.
+
+### With the API
+
+A token from **Account → Tokens** works too, and so does one made with the API,
+from a signed-in session. `"mcp": true` lists it under **AI agents** from the
+start instead of from its first connection.
 
 ```sh
-curl -sk https://platypus.example.com:9443/api/v1/account/pat \
+curl -s https://platypus.example.com/api/v1/account/pat \
   -H "Authorization: Bearer $SESSION" -H 'Content-Type: application/json' \
-  -d '{"name":"claude","scopes":["projects:read","hosts:read","files:read"],"ttl_seconds":2592000}'
+  -d '{"name":"claude","scopes":["hosts:read"],"ttl_seconds":2592000,"mcp":true}'
 ```
 
-Revoke it under **Account → Tokens** when the agent no longer needs it.
-
 ## Client configuration
+
+The page fills these in for you. The formats are from each client's
+documentation, read on 2026-12-22.
+
+| Client | Where the token is | Tested |
+|---|---|---|
+| [Claude Code](https://code.claude.com/docs/en/mcp) | its settings, `~/.claude.json` | Yes, on Linux in bash, zsh and fish |
+| [Codex](https://developers.openai.com/codex/mcp) | the variable `PLATYPUS_CODEX_TOKEN` | Yes, on Linux in bash, zsh and fish |
+| [Cursor](https://cursor.com/docs/context/mcp), called Grok Build since November 2026 | `~/.cursor/mcp.json` | **Not tested yet** |
+| [VS Code](https://code.visualstudio.com/docs/copilot/reference/mcp-configuration) (GitHub Copilot) | `~/.copilot/mcp-config.json` | **Not tested yet** |
+| [Claude app](https://support.claude.com/en/articles/11175166) (claude.ai, desktop, phone) | at Anthropic | **Not tested yet** |
+
+The commands for Windows (PowerShell) and for macOS are **not tested yet**
+either.
+
+A token is a password. Do not type it into a command: the shell keeps a history
+of those. The commands below ask for it instead.
 
 ### Claude Code
 
 ```sh
-claude mcp add --transport http platypus https://platypus.example.com:9443/api/v1/mcp \
-  --header "Authorization: Bearer pat_…"
+printf 'Token: '; read -rs t; echo; claude mcp add --transport http --scope user platypus https://platypus.example.com/api/v1/mcp --header "Authorization: Bearer $t"; unset t
 ```
 
-### Other clients
+`claude mcp list` then says whether it connects.
 
-Any client that supports remote (Streamable HTTP) servers with a custom
-header works. The usual JSON configuration (Cursor's `mcp.json`, VS Code,
-Claude Desktop's custom connectors, …) looks like:
+### Codex
+
+Put the token into the environment variable `PLATYPUS_CODEX_TOKEN` (the page
+has a command for it), then:
+
+```sh
+codex mcp add platypus --url https://platypus.example.com/api/v1/mcp --bearer-token-env-var PLATYPUS_CODEX_TOKEN
+```
+
+### Cursor and VS Code
+
+Cursor, in `~/.cursor/mcp.json`:
 
 ```json
 {
   "mcpServers": {
     "platypus": {
-      "type": "http",
-      "url": "https://platypus.example.com:9443/api/v1/mcp",
+      "url": "https://platypus.example.com/api/v1/mcp",
       "headers": { "Authorization": "Bearer pat_…" }
     }
   }
 }
 ```
 
-A client that only speaks stdio can go through a bridge such as
-[`mcp-remote`](https://www.npmjs.com/package/mcp-remote):
-`npx mcp-remote https://platypus.example.com:9443/api/v1/mcp --header "Authorization: Bearer pat_…"`.
+VS Code, in `~/.copilot/mcp-config.json`:
 
-With the self-signed certificate of a first install, the client has to
-trust it (for Node-based clients, `NODE_EXTRA_CA_CERTS=<server cert>`), or
-put the server behind a proxy with a trusted certificate.
+```json
+{
+  "mcpServers": {
+    "platypus": {
+      "type": "http",
+      "url": "https://platypus.example.com/api/v1/mcp",
+      "headers": { "Authorization": "Bearer pat_…" },
+      "tools": ["*"]
+    }
+  }
+}
+```
+
+The token is in the file: run `chmod 600` on it, and never put it into a
+repository. VS Code's documentation recommends naming an environment variable
+instead: `Bearer ${PLATYPUS_TOKEN}`; in Cursor it is
+`Bearer ${env:PLATYPUS_TOKEN}`. The app then has to be started where that
+variable is set.
+
+### Claude app
+
+Add a custom connector with the address, choose **API key** as the sign-in
+method, and send it as `Authorization: Bearer`. Anthropic's servers connect, not
+your computer. So the server has to be reachable from the internet, on port 443
+and with a trusted certificate, and **Anthropic keeps the token**. In a Team or
+Enterprise plan only an owner can add it, and everybody who uses it acts as you.
+
+### Other clients
+
+Any client that supports remote (Streamable HTTP) servers with a header of your
+choice works; the JSON is usually the one for VS Code without `tools`. A client
+that only offers OAuth for signing in does not work: Platypus has none.
+
+A client that only speaks stdio can go through a bridge such as
+[`mcp-remote`](https://www.npmjs.com/package/mcp-remote).
+
+### Certificate not trusted
+
+A new server has a certificate of its own that clients do not trust. Best is a
+trusted one ([TLS](configuration.md)), or a proxy in front that has one. Until
+then, download `platypus-ca.pem` from the page and name it in an environment
+variable of the client: `NODE_EXTRA_CA_CERTS` for Claude Code,
+`CODEX_CA_CERTIFICATE` for Codex. `NODE_EXTRA_CA_CERTS` should work for Cursor and
+VS Code too (not tested yet).
+
+Do not turn the check off: the token would go to whoever answers.
 
 ## Activity log
 
@@ -207,6 +290,8 @@ Every tool call is one row in the activity log, refused ones included,
 under the token's owner
 with actor type `api_token` and the token id, with `origin: mcp` and the
 client's name and version in its details (e.g. `claude-code/2.1.0`).
+**Account → AI agents** links to the rows of each agent; `?token=<id>` on the
+activity list does the same over REST.
 Directory listings, file reads and commands use the same actions as the
 web UI (`file.list`, `file.read`, `command.exec`); the metadata reads
 add `project.list`, `host.list`, `host.get`, `process.list`,
