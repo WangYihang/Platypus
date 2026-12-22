@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { act, render, screen } from "@testing-library/react";
 
 import RelativeTime from "./RelativeTime";
 
@@ -24,5 +24,19 @@ describe("RelativeTime", () => {
         const el = screen.getByText("—");
         expect(el.getAttribute("datetime")).toBeNull();
         expect(el.getAttribute("title")).toBe("—");
+    });
+
+    it("keeps up with the clock without being drawn again from outside", () => {
+        vi.useFakeTimers();
+        try {
+            const { unmount } = render(<RelativeTime value={new Date(Date.now() - 60_000)} />);
+            expect(screen.getByText("1m ago")).toBeInTheDocument();
+            act(() => vi.advanceTimersByTime(60_000));
+            expect(screen.getByText("2m ago")).toBeInTheDocument();
+            unmount();
+            expect(vi.getTimerCount()).toBe(0);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });

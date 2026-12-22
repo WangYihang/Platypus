@@ -1,6 +1,6 @@
+import Ago from "@/components/Ago";
 import type { ServerColumn } from "@/components/DataTable";
 import type { HostCertificate, HostListener, NetworkSecurityItem } from "@/lib/api";
-import { fromNow } from "@/lib/time";
 
 import { flagsColumn } from "../shared/flags";
 
@@ -101,7 +101,7 @@ export const CERTIFICATE_COLUMNS: ServerColumn<CertificateRow>[] = [
         phone: "left",
         className: secondary,
         cell: ({ certificate: { not_after_unix: end } }) =>
-            end ? <span title={new Date(end * 1000).toLocaleString()}>{fromNow(new Date(end * 1000))}</span> : "Not known",
+            end ? <span title={new Date(end * 1000).toLocaleString()}><Ago at={new Date(end * 1000)} /></span> : "Not known",
     },
     { id: "key", header: "Key", phone: "right", className: secondary, cell: ({ certificate: c }) => c.key ?? "Not known" },
     // A filter of its own: ?flags= is the listeners'.

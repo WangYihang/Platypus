@@ -11,7 +11,17 @@ import {
     useTable,
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ChevronRight, ChevronsUpDown } from "lucide-react";
-import { Fragment, type MouseEvent, type ReactNode, useCallback, useMemo, useState } from "react";
+import {
+    type MouseEvent,
+    type ReactNode,
+    type RefObject,
+    memo,
+    useCallback,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState,
+} from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import DataTableToolbar from "@/components/DataTableToolbar";
@@ -186,13 +196,15 @@ const STACK = "grid grid-cols-[minmax(0,1fr)] gap-3";
  * the two apart: a partly loaded list cannot be sorted or filtered here.
  *
  * columns, and in complete mode rows, must keep their identity between
- * renders.
+ * renders. A row is drawn again only when it, the columns or its own state
+ * changed, so what a cell shows must come from these, or from a component
+ * that follows it by itself, as RelativeTime follows the clock.
  */
 export default function DataTable<T extends object>(props: DataTableProps<T>) {
     const { id, noun, state, rowID, selection } = props;
     const phone = useIsPhone();
     const data = useRows(props);
-    const { all, rows, table } = data;
+    const { all, rows } = data;
     const selected = useSelection(state.key, rowID, data.settled ? all : null);
     const [density] = usePreference("ui.density");
 
@@ -235,7 +247,7 @@ export default function DataTable<T extends object>(props: DataTableProps<T>) {
                 {props.banner}
                 <Rows
                     {...props}
-                    columns={phone ? props.columns : table.getVisibleLeafColumns().map((c) => data.byID.get(c.id)!)}
+                    columns={phone ? props.columns : data.columns}
                     rows={data.visible}
                     selected={selected}
                     dense={density === "compact"}
@@ -323,6 +335,7 @@ function useRows<T extends object>(props: DataTableProps<T>) {
         () => Object.fromEntries(columns.map((c) => [c.id, c.primary || c.actions || (chosen?.[c.id] ?? !c.hidden)])),
         [columns, chosen],
     );
+    const shownColumns = useMemo(() => columns.filter((c) => visibility[c.id]), [columns, visibility]);
     const { filters: on, sort } = state;
     const columnFilters = useMemo(
         () => Object.entries(on).flatMap(([col, value]) => (value.length > 0 ? [{ id: col, value }] : [])),
@@ -358,8 +371,7 @@ function useRows<T extends object>(props: DataTableProps<T>) {
     const common = {
         all,
         rows,
-        byID,
-        table,
+        columns: shownColumns,
         filters,
         visibility: {
             shown: visibility,
@@ -558,11 +570,11 @@ interface ListProps<T> {
 }
 
 function WideTable<T>(props: ListProps<T>) {
-    const { id, state, columns, rows, rowID, rowHref, detail, selection, selected, dense } = props;
+    const { id, state, columns, rows, rowID, detail, selection, selected, dense } = props;
     const { ref, overflows } = useOverflows();
-    const { opened, toggle, open } = useOpenRow(props);
+    const of = useRowProps(props);
     const width = columns.length + (selection ? 1 : 0) + (detail ? 1 : 0);
-    const pad = "px-3 first:pl-4 last:pr-4";
+    const pad = PAD;
     const loading = rows.length === 0;
     return (
         <div ref={ref}>
@@ -590,47 +602,103 @@ function WideTable<T>(props: ListProps<T>) {
                 <TableBody>
                     {loading && <SkeletonRows id={id} columns={width} />}
                     {rows.map((row) => (
-                        <Fragment key={rowID(row)}>
-                            <TableRow
-                                data-state={selected.has(row) ? "selected" : undefined}
-                                className={cn((rowHref || detail) && "cursor-pointer")}
-                                onClick={(e) => open(e, row)}
-                            >
-                                {selection && (
-                                    <TableCell className={pad}>
-                                        <SelectRow row={row} selection={selection} selected={selected} />
-                                    </TableCell>
-                                )}
-                                {detail && (
-                                    <TableCell className={cn("pr-0", pad)}>
-                                        <DetailButton open={opened(row)} onClick={() => toggle(row)} />
-                                    </TableCell>
-                                )}
-                                {columns.map((c) => (
-                                    <TableCell
-                                        key={c.id}
-                                        // Keeps two lines off the borders. More would
-                                        // make a row with a button higher than the rest.
-                                        className={cn(dense ? "h-10 py-[3px]" : "h-12 py-[7px]", pad, c.className)}
-                                    >
-                                        <Cell column={c} row={row} rowHref={rowHref} />
-                                    </TableCell>
-                                ))}
-                            </TableRow>
-                            {detail && opened(row) && (
-                                <TableRow className="hover:bg-transparent">
-                                    <TableCell colSpan={width} className="p-4 whitespace-normal">
-                                        {detail(row)}
-                                    </TableCell>
-                                </TableRow>
-                            )}
-                        </Fragment>
+                        <WideRow key={rowID(row)} {...of(row)} columns={columns} dense={dense} width={width} />
                     ))}
                 </TableBody>
             </Table>
         </div>
     );
 }
+
+const PAD = "px-3 first:pl-4 last:pr-4";
+
+/** What a row is drawn from, apart from the columns. */
+interface RowProps<T> {
+    row: T;
+    href?: string;
+    /** What its checkbox selects; without one there is no checkbox. */
+    label?: string;
+    selected: boolean;
+    /** It has something to open beneath itself, and what, while it is open. */
+    hasDetail: boolean;
+    opened: boolean;
+    detail?: ReactNode;
+    act: RefObject<RowActions<T>>;
+}
+
+interface RowActions<T> {
+    select: (row: T) => void;
+    toggle: (row: T) => void;
+    open: (e: MouseEvent<HTMLElement>, row: T) => void;
+}
+
+// useRowProps gives each row props that stay the same until something about
+// that row changes. The pages pass new functions on every render, so a row
+// gets what they return, and what it does goes through a ref.
+function useRowProps<T>({ rowHref, detail, selection, selected, rowID }: ListProps<T>): (row: T) => RowProps<T> {
+    const { opened, toggle, open } = useOpenRow({ rowID, rowHref, detail });
+    const actions: RowActions<T> = { select: selected.toggle, toggle, open };
+    const act = useRef(actions);
+    useLayoutEffect(() => {
+        act.current = actions;
+    });
+    return (row) => ({
+        row,
+        href: rowHref?.(row),
+        label: selection?.label(row),
+        selected: selected.has(row),
+        hasDetail: !!detail,
+        opened: opened(row),
+        detail: detail && opened(row) ? detail(row) : undefined,
+        act,
+    });
+}
+
+const WideRow = memo(function WideRow<T>({
+    row,
+    columns,
+    dense,
+    width,
+    ...of
+}: RowProps<T> & { columns: readonly Column<T>[]; dense: boolean; width: number }) {
+    return (
+        <>
+            <TableRow
+                data-state={of.selected ? "selected" : undefined}
+                className={cn((of.href !== undefined || of.hasDetail) && "cursor-pointer")}
+                onClick={(e) => of.act.current.open(e, row)}
+            >
+                {of.label !== undefined && (
+                    <TableCell className={PAD}>
+                        <SelectRow label={of.label} selected={of.selected} onToggle={() => of.act.current.select(row)} />
+                    </TableCell>
+                )}
+                {of.hasDetail && (
+                    <TableCell className={cn("pr-0", PAD)}>
+                        <DetailButton open={of.opened} onClick={() => of.act.current.toggle(row)} />
+                    </TableCell>
+                )}
+                {columns.map((c) => (
+                    <TableCell
+                        key={c.id}
+                        // Keeps two lines off the borders. More would
+                        // make a row with a button higher than the rest.
+                        className={cn(dense ? "h-10 py-[3px]" : "h-12 py-[7px]", PAD, c.className)}
+                    >
+                        <Cell column={c} row={row} href={of.href} />
+                    </TableCell>
+                ))}
+            </TableRow>
+            {of.hasDetail && of.opened && (
+                <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={width} className="p-4 whitespace-normal">
+                        {of.detail}
+                    </TableCell>
+                </TableRow>
+            )}
+        </>
+    );
+}) as <T>(props: RowProps<T> & { columns: readonly Column<T>[]; dense: boolean; width: number }) => ReactNode;
 
 // useOverflows says whether the table inside ref is wider than it. Only
 // then does the table scroll by itself; else its header sticks to the
@@ -701,11 +769,11 @@ function HeaderCell<T>({ column, state, className }: { column: Column<T>; state:
     );
 }
 
-function Cell<T>({ column, row, rowHref }: { column: Column<T>; row: T; rowHref?: (row: T) => string }) {
+function Cell<T>({ column, row, href }: { column: Column<T>; row: T; href?: string }) {
     const content = column.cell(row);
-    if (!column.primary || !rowHref) return content;
+    if (!column.primary || href === undefined) return content;
     return (
-        <Link to={rowHref(row)} className="font-medium text-text-primary hover:underline">
+        <Link to={href} className="font-medium text-text-primary hover:underline">
             {content}
         </Link>
     );
@@ -725,14 +793,8 @@ function SelectLoaded<T>({ rows, selected }: { rows: readonly T[]; selected: Sel
     );
 }
 
-function SelectRow<T>({ row, selection, selected }: { row: T; selection: TableSelection<T>; selected: Selected<T> }) {
-    return (
-        <Checkbox
-            aria-label={`Select ${selection.label(row)}`}
-            checked={selected.has(row)}
-            onCheckedChange={() => selected.toggle(row)}
-        />
-    );
+function SelectRow({ label, selected, onToggle }: { label: string; selected: boolean; onToggle: () => void }) {
+    return <Checkbox aria-label={`Select ${label}`} checked={selected} onCheckedChange={onToggle} />;
 }
 
 // SkeletonRows stand under the real header, so loaded rows only replace
@@ -765,34 +827,44 @@ function StackedSkeleton({ id }: { id: string }) {
 // StackedRows is the table on a phone: the primary column with the ones
 // that have a place in a stacked row, whatever columns are chosen.
 function StackedRows<T>(props: ListProps<T>) {
-    const { rows, rowID, detail, selection, selected } = props;
-    const { opened, toggle, open } = useOpenRow(props);
+    const of = useRowProps(props);
     return (
         <ul>
-            {rows.map((row) => (
-                <li
-                    key={rowID(row)}
-                    data-state={selected.has(row) ? "selected" : undefined}
-                    className="flex gap-4 border-b border-border px-4 py-3 text-sm last:border-0 data-[state=selected]:bg-muted"
-                    onClick={(e) => open(e, row)}
-                >
-                    {selection && (
-                        <div className="pt-0.5">
-                            <SelectRow row={row} selection={selection} selected={selected} />
-                        </div>
-                    )}
-                    <StackedRow {...props} row={row} opened={opened(row)} />
-                    {detail && <DetailButton open={opened(row)} onClick={() => toggle(row)} />}
-                </li>
+            {props.rows.map((row) => (
+                <StackedRow key={props.rowID(row)} {...of(row)} columns={props.columns} />
             ))}
         </ul>
     );
 }
 
-function StackedRow<T>({ row, columns, rowHref, detail, opened }: ListProps<T> & { row: T; opened: boolean }) {
+const StackedRow = memo(function StackedRow<T>({ columns, ...of }: RowProps<T> & { columns: readonly Column<T>[] }) {
+    const { row, act } = of;
+    return (
+        <li
+            data-state={of.selected ? "selected" : undefined}
+            className="flex gap-4 border-b border-border px-4 py-3 text-sm last:border-0 data-[state=selected]:bg-muted"
+            onClick={(e) => act.current.open(e, row)}
+        >
+            {of.label !== undefined && (
+                <div className="pt-0.5">
+                    <SelectRow label={of.label} selected={of.selected} onToggle={() => act.current.select(row)} />
+                </div>
+            )}
+            <StackedCells row={row} columns={columns} href={of.href} detail={of.detail} />
+            {of.hasDetail && <DetailButton open={of.opened} onClick={() => act.current.toggle(row)} />}
+        </li>
+    );
+}) as <T>(props: RowProps<T> & { columns: readonly Column<T>[] }) => ReactNode;
+
+function StackedCells<T>({
+    row,
+    columns,
+    href,
+    detail,
+}: Pick<RowProps<T>, "row" | "href" | "detail"> & { columns: readonly Column<T>[] }) {
     const at = (place: BaseColumn<T>["phone"] | "primary") =>
         columns.filter((c) => (c.primary ? "primary" : c.phone) === place);
-    const cell = (c: Column<T>) => <Cell column={c} row={row} rowHref={rowHref} />;
+    const cell = (c: Column<T>) => <Cell column={c} row={row} href={href} />;
     const inline = (c: Column<T>) => (
         <span key={c.id} className={c.className}>
             {cell(c)}
@@ -813,7 +885,7 @@ function StackedRow<T>({ row, columns, rowHref, detail, opened }: ListProps<T> &
                     {cell(c)}
                 </div>
             ))}
-            {detail && opened && <div className="cursor-auto py-2">{detail(row)}</div>}
+            {detail && <div className="cursor-auto py-2">{detail}</div>}
         </div>
     );
 }

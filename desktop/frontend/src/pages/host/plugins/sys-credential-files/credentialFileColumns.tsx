@@ -1,6 +1,6 @@
+import Ago from "@/components/Ago";
 import type { ServerColumn } from "@/components/DataTable";
 import type { CredentialFile } from "@/lib/api";
-import { fromNow } from "@/lib/time";
 
 import { formatModeOctal } from "../../files/paths";
 import { filterOptions, flagsColumn } from "../shared/flags";
@@ -80,7 +80,7 @@ export function credentialFileColumns(users: readonly string[]): ServerColumn<Cr
             id: "changed",
             header: "Changed",
             className: secondary,
-            cell: (f) => fromNow(new Date(f.mtime_unix * 1000)),
+            cell: (f) => <Ago at={new Date(f.mtime_unix * 1000)} />,
         },
         flagsColumn<CredentialFile>(FLAG_LABEL),
     ];
