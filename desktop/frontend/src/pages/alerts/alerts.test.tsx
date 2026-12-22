@@ -140,6 +140,7 @@ describe("<AlertRulePreview>", () => {
     const preview = (over: object) => ({ found: 1, hosts: 1, hosts_in_scope: 9, hosts_checked: 9, examples: [], ...over });
     it.each([
         ["host_offline", {}, "1 host offline that long now"],
+        ["usage_high", {}, "1 alert now on 1 host"],
         ["finding_new", { found: 4, hosts: 2 }, "4 findings of that severity now on 2 hosts"],
         ["ssh_key_added", { found: 0, hosts: 0 }, "0 SSH keys known now"],
         ["login_failures", {}, "1 alert in the last 7 days on 1 host"],

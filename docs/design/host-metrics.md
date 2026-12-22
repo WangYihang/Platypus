@@ -1,6 +1,6 @@
 # Host metrics (#553)
 
-**Status: collection and storage are built.** CPU, memory, swap, load, disk
+**Status: built.** CPU, memory, swap, load, disk
 and network of each host over time. Sizes were measured with 432,000 rows (300 hosts, one day, written
 minute by minute).
 
@@ -89,10 +89,13 @@ release later, as an older replica may still read it.
 - **Host page:** a **Usage** view with recharts, which the UI already has:
   CPU, memory and swap, load, disks, network, for 1 h, 24 h, 7 d and 30 d.
   The host list gets optional CPU, memory and disk columns.
-- **Alerts** (last, on #467): rule kind `usage_high` with value, limit and
+- **Alerts:** rule kind `usage_high` with value, limit and
   minutes. The leader checks once a minute. It opens when every recorded minute
-  is above the limit and at most one in five is missing. It resolves when a
-  recorded minute is not above it. A gap changes nothing.
+  is at the limit or above and at most one in five is missing. It resolves
+  after 5 minutes below it, so that usage around the limit is one alert. A gap
+  changes nothing. Only a host whose newest record is at the limit has its
+  history read; with all 5,000 at it a round takes 0.4 s on SQLite and 1.2 s
+  on PostgreSQL.
 
 ## Decisions
 

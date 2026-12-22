@@ -677,6 +677,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	api.RegisterV1AlertRoutes(rest, db, rbac, alertsChanged, channels)
 	alertEngine := alerts.NewEngine(db, log.L)
 	alertEngine.OnChange = alertsChanged
+	alertEngine.UsageEvery = settingsReg.MetricsInterval
 	cl.elector.Add("alerts", alertEngine.Run)
 	api.RegisterV1ProjectSessionsRoutes(rest, sessionsH, rbac)
 	api.RegisterV1EnrollmentTokenRoutes(rest, enrollTokensH, rbac)

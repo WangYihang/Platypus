@@ -39,6 +39,10 @@ type Params struct {
 	MinSeverity string `json:"min_severity,omitempty"`
 	// OfflineMin is how many minutes a host must be offline.
 	OfflineMin int `json:"offline_min,omitempty"`
+	// Metric (one of Metrics) at LimitPercent or more for HighMin minutes.
+	Metric       string `json:"metric,omitempty" enums:"disk,memory,cpu"`
+	LimitPercent int    `json:"limit_percent,omitempty"`
+	HighMin      int    `json:"high_min,omitempty"`
 }
 
 // JSON is p as storage.AlertRule has it.
@@ -78,6 +82,11 @@ var Kinds = []Kind{
 		Name: storage.AlertHostOffline, Reads: authz.HostsRead,
 		Title: "Host offline", Severity: storage.SeverityMedium,
 		Params: Params{OfflineMin: 15},
+	},
+	{
+		Name: storage.AlertUsageHigh, Reads: authz.HostsRead,
+		Title: "High usage", Severity: storage.SeverityMedium,
+		Params: Params{Metric: MetricDisk, LimitPercent: 90, HighMin: 15},
 	},
 }
 
@@ -122,6 +131,7 @@ var (
 	// An agent reports every few seconds, and a host seen within the
 	// last minute is online.
 	offlineRange = paramRange{2, 30 * 24 * 60}
+	percentRange = paramRange{1, 100}
 )
 
 // orDefault is value, or def when it is 0, if the kind has the parameter
@@ -141,10 +151,13 @@ func (r paramRange) orDefault(name string, value, def int) (int, error) {
 // Check returns p for a rule of kind k, with the built-in rule's value
 // for what is not set. The error is for the user.
 func (k *Kind) Check(p Params) (Params, error) {
-	var err [4]error
+	var err [7]error
 	p.Failures, err[0] = failuresRange.orDefault("failures", p.Failures, k.Params.Failures)
 	p.WindowMin, err[1] = windowRange.orDefault("window_min", p.WindowMin, k.Params.WindowMin)
 	p.OfflineMin, err[2] = offlineRange.orDefault("offline_min", p.OfflineMin, k.Params.OfflineMin)
+	p.LimitPercent, err[4] = percentRange.orDefault("limit_percent", p.LimitPercent, k.Params.LimitPercent)
+	p.HighMin, err[5] = windowRange.orDefault("high_min", p.HighMin, k.Params.HighMin)
+	p.Metric, err[6] = k.checkMetric(p.Metric)
 	switch {
 	case p.MinSeverity == "":
 		p.MinSeverity = k.Params.MinSeverity

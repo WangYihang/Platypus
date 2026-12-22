@@ -65,6 +65,17 @@ definitions:
       failures:
         description: Failures within WindowMin minutes, for the login kinds.
         type: integer
+      high_min:
+        type: integer
+      limit_percent:
+        type: integer
+      metric:
+        description: Metric (one of Metrics) at LimitPercent or more for HighMin minutes.
+        enum:
+        - disk
+        - memory
+        - cpu
+        type: string
       min_severity:
         description: MinSeverity is the least severity of a finding.
         type: string
@@ -84,8 +95,8 @@ definitions:
       found:
         description: |-
           Found counts the alerts a login rule would have opened since
-          FromMs, the hosts that are offline that long now, the findings that
-          are severe enough now, or the SSH keys that are known now. The last
+          FromMs, the hosts that are offline that long now, what is above
+          the limit that long now, the findings that are severe enough now, or the SSH keys that are known now. The last
           two are the baseline: only later ones open alerts.
         type: integer
       from_ms:
@@ -412,6 +423,7 @@ definitions:
         - finding_new
         - login_failures
         - host_offline
+        - usage_high
         type: string
       last_alert_at_ms:
         description: |-
@@ -494,6 +506,7 @@ definitions:
         - finding_new
         - login_failures
         - host_offline
+        - usage_high
         type: string
       last_seen_at_ms:
         type: integer
@@ -4033,6 +4046,7 @@ definitions:
         - finding_new
         - login_failures
         - host_offline
+        - usage_high
         type: string
       name:
         type: string
@@ -4063,6 +4077,7 @@ definitions:
         - finding_new
         - login_failures
         - host_offline
+        - usage_high
         type: string
       params:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_alerts.Params'
@@ -7175,7 +7190,7 @@ paths:
         name: severity
         type: string
       - description: 'only these kinds, separated by commas: ssh_key_added, login_after_failures,
-          finding_new, login_failures, host_offline'
+          finding_new, login_failures, host_offline, usage_high'
         in: query
         name: kind
         type: string

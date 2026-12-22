@@ -223,6 +223,8 @@ A project or a host can be left out: *Usage* under the project's *Settings →
 Data collection*, or `"collect": {"metrics": false}` in the
 [policy](host-inventory.md#policy). Changes reach the agents within a minute.
 
+An [alert rule](alerts.md#rules) can watch disks, memory or CPU.
+
 What the values are:
 
 - **CPU** is of all processors together; waiting for a disk is not in it.

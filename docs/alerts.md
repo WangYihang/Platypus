@@ -7,7 +7,7 @@ tools ([below](#api)).
 
 ## Rules
 
-Every project has five built-in rules:
+Every project has six built-in rules:
 
 | Rule | Opens an alert when | Severity | On |
 |---|---|---|---|
@@ -16,9 +16,18 @@ Every project has five built-in rules:
 | New security finding (`finding_new`) | a security scan, the SSH audit or the collection of [autostart](host-inventory.md#autostart) or [containers](host-inventory.md#containers) finds a critical or high problem that was not there before, or one becomes that severe | the finding's | yes |
 | Many failed logins (`login_failures`) | 50 logins or more fail on a host within 10 minutes, over all addresses | medium | no |
 | Host offline (`host_offline`) | an approved host has not been seen for 15 minutes | medium | no |
+| High usage (`usage_high`) | a disk of a host is 90 % full or more for 15 minutes | medium | no |
 
-The last two are off because hosts reachable from the internet see failed
-logins all day, and laptops and nightly shutdowns go offline every day.
+The last three are off because hosts reachable from the internet see failed
+logins all day, laptops and nightly shutdowns go offline every day, and how
+full a disk may be differs between hosts.
+
+`usage_high` watches each disk, the memory or the CPU of a host, as
+[recorded](hosts.md#usage): add a rule for each. It opens an alert per disk
+when every record of that time is at the limit or above. With more than one
+record in five missing it opens none. The alert ends after 5 minutes below
+the limit (or the rule's own time, when that is shorter), or when the disk is
+gone. While the host is offline or not recorded, nothing changes.
 
 ### Change and add rules
 
@@ -31,7 +40,8 @@ be turned off but not deleted.
   with another tag. A tag is a key or `key=value`. To keep a single host
   quiet, tag it `alerts=off` and exclude that tag in the rules.
 - **A changed rule leaves its open alerts as they are**, also those it
-  would no longer open. They end as they would have.
+  would no longer open. They end as they would have; one about usage once
+  usage is below the new limit.
 - **Preview** runs a rule on the data the server has, without storing
   anything. The login rules run on the last 7 days, over at most 200,000
   login records; it says so when there are more. For findings and SSH keys
@@ -51,7 +61,8 @@ be turned off but not deleted.
   *Security* but opens no alert. The same holds when a check that is
   already known changes its rating with new rules.
 - **What happened before a rule was turned on.** Turning a rule on
-  never reports old data.
+  never reports old data. A disk that is full then, and stays full for the
+  time of the rule, does open an alert.
 - **Records of logins older than 30 days** by the time they are
   collected.
 - **More of a problem the host already has.** A finding is one per host and
@@ -77,7 +88,7 @@ then stay, until it answers again.
 ### How soon
 
 An alert opens within about 10 seconds of the data reaching the server
-(a minute for an offline host). How old the data is by then depends on
+(a minute for an offline host or for usage). How old the data is by then depends on
 its [collection](host-inventory.md#scheduled-collection): logins and the
 SSH audit are collected when an agent connects, on demand and every hour
 (`inventory.access_interval_hours`), so an alert on them can be an hour
@@ -112,8 +123,8 @@ minutes for the agents to reconnect.
 | `acknowledged` | someone has seen it; who and when is stored |
 | `resolved` | it ended by itself, or its rule was turned off, or the host was archived or deleted; the reason is stored |
 
-- An offline host and a finding resolve by themselves when the host is
-  back or a later result no longer has the finding. Acknowledged, they
+- An offline host, usage and a finding resolve by themselves when the host is
+  back, usage is below its limit, or a later result no longer has the finding. Acknowledged, they
   stay quiet until then, unless the finding gets more severe.
 - A new key and a login cannot be undone, so their alerts stay open until
   someone acknowledges them, also when the key is removed: an intruder

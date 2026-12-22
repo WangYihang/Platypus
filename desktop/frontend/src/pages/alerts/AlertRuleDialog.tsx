@@ -111,13 +111,31 @@ const NUMBERS = [
     { key: "failures", label: "Failed logins, at least", min: 1, max: 10_000 },
     { key: "window_min", label: "Within minutes", min: 1, max: 1440 },
     { key: "offline_min", label: "Not seen for minutes", min: 2, max: 43_200 },
+    { key: "limit_percent", label: "Used, at least %", min: 1, max: 100 },
+    { key: "high_min", label: "For minutes", min: 1, max: 1440 },
 ] as const;
+
+const METRICS = [
+    { value: "disk", label: "Each disk" },
+    { value: "memory", label: "Memory" },
+    { value: "cpu", label: "CPU" },
+];
 
 // Params are the limits this kind of rule has.
 function Params({ params, onChange }: { params: AlertRuleParams; onChange: (change: AlertRuleParams) => void }) {
     const numbers = NUMBERS.filter((n) => n.key in params);
     return (
         <>
+            {params.metric && (
+                <Field label="Usage of">
+                    <OptionSelect
+                        aria-label="Usage of"
+                        value={params.metric}
+                        onChange={(m) => onChange({ metric: m as AlertRuleParams["metric"] })}
+                        options={METRICS}
+                    />
+                </Field>
+            )}
             {numbers.length > 0 && (
                 <div className="grid gap-4 sm:grid-cols-2">
                     {numbers.map(({ key, label, min, max }) => (

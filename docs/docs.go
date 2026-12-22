@@ -2627,7 +2627,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline",
+                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high",
                         "name": "kind",
                         "in": "query"
                     },
@@ -8123,6 +8123,21 @@ const docTemplate = `{
                     "description": "Failures within WindowMin minutes, for the login kinds.",
                     "type": "integer"
                 },
+                "high_min": {
+                    "type": "integer"
+                },
+                "limit_percent": {
+                    "type": "integer"
+                },
+                "metric": {
+                    "description": "Metric (one of Metrics) at LimitPercent or more for HighMin minutes.",
+                    "type": "string",
+                    "enum": [
+                        "disk",
+                        "memory",
+                        "cpu"
+                    ]
+                },
                 "min_severity": {
                     "description": "MinSeverity is the least severity of a finding.",
                     "type": "string"
@@ -8147,7 +8162,7 @@ const docTemplate = `{
                     }
                 },
                 "found": {
-                    "description": "Found counts the alerts a login rule would have opened since\nFromMs, the hosts that are offline that long now, the findings that\nare severe enough now, or the SSH keys that are known now. The last\ntwo are the baseline: only later ones open alerts.",
+                    "description": "Found counts the alerts a login rule would have opened since\nFromMs, the hosts that are offline that long now, what is above\nthe limit that long now, the findings that are severe enough now, or the SSH keys that are known now. The last\ntwo are the baseline: only later ones open alerts.",
                     "type": "integer"
                 },
                 "from_ms": {
@@ -8585,7 +8600,8 @@ const docTemplate = `{
                         "login_after_failures",
                         "finding_new",
                         "login_failures",
-                        "host_offline"
+                        "host_offline",
+                        "usage_high"
                     ]
                 },
                 "last_alert_at_ms": {
@@ -8689,7 +8705,8 @@ const docTemplate = `{
                         "login_after_failures",
                         "finding_new",
                         "login_failures",
-                        "host_offline"
+                        "host_offline",
+                        "usage_high"
                     ]
                 },
                 "last_seen_at_ms": {
@@ -13558,7 +13575,8 @@ const docTemplate = `{
                         "login_after_failures",
                         "finding_new",
                         "login_failures",
-                        "host_offline"
+                        "host_offline",
+                        "usage_high"
                     ]
                 },
                 "name": {
@@ -13598,7 +13616,8 @@ const docTemplate = `{
                         "login_after_failures",
                         "finding_new",
                         "login_failures",
-                        "host_offline"
+                        "host_offline",
+                        "usage_high"
                     ]
                 },
                 "params": {
