@@ -295,6 +295,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (hosts) *Processes* no longer shows its rows in the wrong order when a
+  process exits while a Linux agent reads the list. The agent had counted
+  it, so the page took the list for a cut one and did not sort, search or
+  filter it, for one refresh. `total_count` of `GET .../processes` and
+  `truncated` of the MCP tool `list_processes` are right too.
+
 - (ui) The host's **Packages** view says when its list is cut: it shows
   the first 5 000 packages, and looked complete on a host with more. The
   search then asks the host.
