@@ -40,28 +40,6 @@ let uploadCounter = 0;
 const pendingUploads = new Map<string, File>();
 const pendingDownloadNames = new Map<string, string>();
 
-function pickFile(): Promise<File | null> {
-    return new Promise((resolve) => {
-        const input = document.createElement("input");
-        input.type = "file";
-        input.style.display = "none";
-        document.body.appendChild(input);
-        input.addEventListener("change", () => {
-            const f = input.files?.[0] ?? null;
-            document.body.removeChild(input);
-            resolve(f);
-        });
-        // Firing Cancel on a native file dialog doesn't fire a change event
-        // on older browsers, leaving the promise unresolved. window.focus
-        // after the picker closes is a heuristic for detecting cancel.
-        input.addEventListener("cancel", () => {
-            document.body.removeChild(input);
-            resolve(null);
-        });
-        input.click();
-    });
-}
-
 export async function PickFileToUpload(_title?: string): Promise<string> {
     const f = await pickFile();
     if (!f) return "";
@@ -673,6 +651,7 @@ export async function Chmod(projectID: string, sessionHash: string, path: string
 // UploadBrowserFile sends a File, picked or dropped. It asks before it
 // replaces one, and resolves with whether the file was sent.
 import { uploadFile } from "../lib/file-upload";
+import { pickFile } from "../lib/pickFile";
 import { askReplace } from "../lib/uploadQuestions";
 
 export async function UploadBrowserFile(

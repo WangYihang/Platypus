@@ -126,8 +126,9 @@ And for every host:
   agent), and you can [choose the shell](terminal.md#choosing-the-shell).
 - **Uploads of more than 8 MiB go on by themselves** (updated agent) after a
   lost connection, while the host is away and after a restart of the server,
-  as long as the page stays open. The file gets its name only when it is
-  whole.
+  as long as the page stays open. After a reload you choose the file again,
+  and only the rest is sent. You can pause an upload too. See
+  [Transfers](transfers.md).
 - Files arrive whole or fail. rc.1 could keep only the end of an uploaded or
   edited file of more than 256 KiB, and show a download that was cut as done.
   To upload more than 10 MiB, or download an archive of more than about 70
