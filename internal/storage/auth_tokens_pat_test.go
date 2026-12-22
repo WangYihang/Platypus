@@ -181,3 +181,49 @@ func TestVerifyPAT_Success(t *testing.T) {
 		t.Errorf("scopes missing hosts:read: %v", v.Scopes)
 	}
 }
+
+func TestSetMCPClient(t *testing.T) {
+	t.Parallel()
+	db := newAuthDB(t)
+	makeUser(t, db, "u1")
+	ctx := context.Background()
+	plain, agent := samplePAT("pat_plain", "u1"), samplePAT("pat_agent", "u1")
+	agent.MCPClient = new(string)
+	for _, p := range []*storage.PAT{plain, agent} {
+		if err := db.AuthTokens().CreatePAT(ctx, p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	client := func(id string) *string {
+		t.Helper()
+		p, err := db.AuthTokens().GetPAT(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p.MCPClient
+	}
+	if c := client("pat_plain"); c != nil {
+		t.Errorf("ordinary token has a client: %q", *c)
+	}
+	if c := client("pat_agent"); c == nil || *c != "" {
+		t.Errorf("token for an agent = %v, want empty", c)
+	}
+	for _, step := range []struct {
+		id, client string
+		onlyFirst  bool
+		want       string
+	}{
+		{"pat_plain", "node", true, "node"},
+		{"pat_plain", "claude-code/1", false, "claude-code/1"},
+		{"pat_plain", "node", true, "claude-code/1"},
+		{"pat_plain", "claude-code/2", false, "claude-code/2"},
+		{"pat_agent", "codex/1", false, "codex/1"},
+	} {
+		if err := db.AuthTokens().SetMCPClient(ctx, step.id, step.client, step.onlyFirst); err != nil {
+			t.Fatal(err)
+		}
+		if c := client(step.id); c == nil || *c != step.want {
+			t.Errorf("after %+v: %v", step, c)
+		}
+	}
+}

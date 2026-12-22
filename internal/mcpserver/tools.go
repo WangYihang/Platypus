@@ -32,6 +32,9 @@ const maskedStarts = " Commands are masked ([redacted]) unless the server runs w
 // actionsGate is the flag that enables the inventory refresh tools.
 const actionsGate = "--mcp-allow-actions"
 
+// valuesGate is the flag that lets values through to inventory:secrets.
+const valuesGate = "--mcp-allow-secret-values"
+
 func actionsEnabled(o Options) bool { return o.AllowActions }
 
 // tools is the MCP tool table: one entry per exposed operation. The

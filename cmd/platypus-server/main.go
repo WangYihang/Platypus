@@ -503,15 +503,23 @@ func startHostPresenceNotifications(cfg *config.Options, db *storage.DB, cl *clu
 		"web_url", cfg.WebURL)
 }
 
-// registerMCP mounts /api/v1/mcp unless --mcp-enabled=false (#440).
+// registerMCP mounts /api/v1/mcp unless --mcp-enabled=false (#440), and
+// what the page that connects AI agents asks for (#550).
 func registerMCP(rest *gin.Engine, cfg *config.Options, links *core.AgentLinkService, rbac *api.RBAC) {
-	if !cfg.MCPEnabled {
-		return
-	}
-	api.RegisterMCPRoutes(rest, links, rbac, mcpserver.Options{
+	opts := mcpserver.Options{
 		AllowExec: cfg.MCPAllowExec, AllowActions: cfg.MCPAllowActions, AllowSecretValues: cfg.MCPAllowSecretValues,
 		Version: version.Version,
-	})
+	}
+	offer := api.MCPOffer{Enabled: cfg.MCPEnabled, Options: opts, CAPEM: core.TLSCAPEM()}
+	if cfg.WebURL != cfg.DefaultWebURL() {
+		// Another address than the server's own has another certificate:
+		// that of the proxy in front.
+		offer.URL, offer.CAPEM = cfg.WebURL, ""
+	}
+	api.RegisterMCPInfoRoute(rest, rbac, offer)
+	if cfg.MCPEnabled {
+		api.RegisterMCPRoutes(rest, links, rbac, opts)
+	}
 }
 
 func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc *pki.Service, settingsReg *settings.Registry, meshNode *mesh.Node, linkKeys *linkkey.Store, objects objstore.Store, cl *clusterRuntime) (*gin.Engine, *core.AgentLinkService, *recording.Manager) {
