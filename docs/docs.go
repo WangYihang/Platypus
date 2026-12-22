@@ -13164,7 +13164,7 @@ const docTemplate = `{
                                 "sessions": {
                                     "type": "array",
                                     "items": {
-                                        "$ref": "#/definitions/internal_api.sessionResponse"
+                                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.SessionView"
                                     }
                                 }
                             }
@@ -13603,6 +13603,122 @@ const docTemplate = `{
                     },
                     "403": {
                         "description": "missing hosts:annotate",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/timeline": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "What happened on the host and to it, newest first: changes, logins, commands,\nconnections of its agent, alerts, and what people did through Platypus. Needs\nhosts:read; each source also needs its own permission. sources lists them all, and\nwhat each needs. One that the caller may not read is left out, or refused when asked\nfor by name. Rows are as in the source's own list, masked in the same way.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "hosts"
+                ],
+                "summary": "Timeline of a host",
+                "operationId": "list_host_timeline",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "changes | logins | failed_logins | commands | connections | alerts | platypus; may be repeated. Default: all that may be read but failed_logins",
+                        "name": "source",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "critical | high | medium | low | info; may be repeated. Leaves only changes and alerts",
+                        "name": "severity",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Exact name: the account of a login or command, the owner of a changed item, or a Platypus user. Leaves out connections and alerts",
+                        "name": "user",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Substring. Looks at the 30 days before until unless since is given",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "At this time or later, Unix seconds",
+                        "name": "since",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Before this time, Unix seconds (default: 5 minutes from now)",
+                        "name": "until",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Events per page (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostTimeline"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid filter, limit or cursor",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read, or what a source that was asked for needs",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -16286,7 +16402,7 @@ const docTemplate = `{
                                 "events": {
                                     "type": "array",
                                     "items": {
-                                        "$ref": "#/definitions/internal_api.activityItem"
+                                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ActivityView"
                                     }
                                 },
                                 "token": {
@@ -17743,7 +17859,7 @@ const docTemplate = `{
                                 "sessions": {
                                     "type": "array",
                                     "items": {
-                                        "$ref": "#/definitions/internal_api.sessionResponse"
+                                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.SessionView"
                                     }
                                 }
                             }
@@ -19923,6 +20039,80 @@ const docTemplate = `{
             "properties": {
                 "acknowledged": {
                     "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ActivityView": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string"
+                },
+                "actor_ip": {
+                    "type": "string"
+                },
+                "actor_name": {
+                    "description": "ActorName is what to call the actor: the username of a user or of\nan API token's owner, the host's name of an agent. It is ActorUser\nwhen that no longer exists, and ActorType when there is none.",
+                    "type": "string"
+                },
+                "actor_token_id": {
+                    "type": "string"
+                },
+                "actor_type": {
+                    "type": "string"
+                },
+                "actor_ua": {
+                    "type": "string"
+                },
+                "actor_user": {
+                    "type": "string"
+                },
+                "at": {
+                    "type": "string"
+                },
+                "category": {
+                    "type": "string"
+                },
+                "count": {
+                    "description": "Count, FirstAt and LastAt describe coalesced read rows (#427):\nrepeated allow-listed reads by the same actor on the same host\nand target within a short window share one row. Count is 1 and\nFirstAt == LastAt == At on an ordinary row.",
+                    "type": "integer"
+                },
+                "duration_ms": {
+                    "type": "integer"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "first_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "last_at": {
+                    "type": "string"
+                },
+                "meta": {},
+                "outcome": {
+                    "type": "string"
+                },
+                "project_id": {
+                    "type": "string"
+                },
+                "request_id": {
+                    "type": "string"
+                },
+                "session_id": {
+                    "type": "string"
+                },
+                "target_id": {
+                    "type": "string"
+                },
+                "target_label": {
+                    "type": "string"
+                },
+                "target_type": {
+                    "type": "string"
                 }
             }
         },
@@ -23223,6 +23413,59 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.HostTimeline": {
+            "type": "object",
+            "properties": {
+                "ahead": {
+                    "description": "Ahead counts events later than the timeline shows, as a host writes\nthem whose clock is ahead. AheadFromUnix is where they begin.",
+                    "type": "integer"
+                },
+                "ahead_from_unix": {
+                    "type": "integer"
+                },
+                "cut": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut"
+                },
+                "events": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.TimelineRow"
+                    }
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "masked_values": {
+                    "type": "integer"
+                },
+                "names_hidden": {
+                    "type": "boolean"
+                },
+                "next_cursor": {
+                    "type": "string"
+                },
+                "redaction": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction"
+                },
+                "since_unix": {
+                    "description": "SinceUnix is the start of the range that was read, if it has one.",
+                    "type": "integer"
+                },
+                "sources": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.TimelineSource"
+                    }
+                },
+                "undated_until_unix": {
+                    "description": "UndatedUntilUnix: commands that have no time and were first seen then or\nbefore are left out. They came with the first collection.",
+                    "type": "integer"
+                },
+                "values_hidden_by_mcp": {
+                    "type": "boolean"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.HostUsageNow": {
             "type": "object",
             "properties": {
@@ -25377,6 +25620,50 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.SessionView": {
+            "type": "object",
+            "properties": {
+                "alias": {
+                    "type": "string"
+                },
+                "connected_at": {
+                    "type": "string"
+                },
+                "disconnected_at": {
+                    "type": "string"
+                },
+                "group_dispatch": {
+                    "type": "boolean"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "host_name": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "ingress_addr": {
+                    "type": "string"
+                },
+                "project_id": {
+                    "type": "string"
+                },
+                "remote_addr": {
+                    "type": "string"
+                },
+                "remote_info": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_ipinfo.Info"
+                },
+                "user": {
+                    "type": "string"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.SetInventoryPolicyRequest": {
             "type": "object",
             "properties": {
@@ -25437,6 +25724,112 @@ const docTemplate = `{
                 "target_version": {
                     "description": "TargetVersion / Channel as for one agent.",
                     "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.TimelineConnection": {
+            "type": "object",
+            "properties": {
+                "online": {
+                    "type": "boolean"
+                },
+                "session": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.SessionView"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.TimelineRow": {
+            "type": "object",
+            "properties": {
+                "activity": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ActivityView"
+                },
+                "after_us": {
+                    "type": "integer"
+                },
+                "alert": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertView"
+                },
+                "at_us": {
+                    "type": "integer"
+                },
+                "change": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryChangeView"
+                },
+                "clock": {
+                    "description": "Clock is whose time that is. The clock of a host can be wrong.",
+                    "type": "string",
+                    "enum": [
+                        "host",
+                        "server"
+                    ]
+                },
+                "command": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HistoryEntry"
+                },
+                "connection": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.TimelineConnection"
+                },
+                "login": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuthEventView"
+                },
+                "source": {
+                    "type": "string",
+                    "enum": [
+                        "changes",
+                        "logins",
+                        "failed_logins",
+                        "commands",
+                        "connections",
+                        "alerts",
+                        "platypus"
+                    ]
+                },
+                "time": {
+                    "description": "Time says what AtUs is: when it happened, or when a collection first\nsaw it. It then happened before that, and after AfterUs if that is known.",
+                    "type": "string",
+                    "enum": [
+                        "occurred",
+                        "seen"
+                    ]
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.TimelineSource": {
+            "type": "object",
+            "properties": {
+                "allowed": {
+                    "description": "Allowed: the caller may read it. Shown: it was asked for, too.",
+                    "type": "boolean"
+                },
+                "also_needs": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "needs": {
+                    "description": "Needs is the permission it takes. AlsoNeeds are those of alerts that\nthe caller lacks; alerts of these kinds are not shown.",
+                    "type": "string"
+                },
+                "shown": {
+                    "type": "boolean"
+                },
+                "since_us": {
+                    "description": "SinceUs is how far back it goes, absent when it has nothing.",
+                    "type": "integer"
+                },
+                "source": {
+                    "type": "string",
+                    "enum": [
+                        "changes",
+                        "logins",
+                        "failed_logins",
+                        "commands",
+                        "connections",
+                        "alerts",
+                        "platypus"
+                    ]
                 }
             }
         },
@@ -28332,80 +28725,6 @@ const docTemplate = `{
                 }
             }
         },
-        "internal_api.activityItem": {
-            "type": "object",
-            "properties": {
-                "action": {
-                    "type": "string"
-                },
-                "actor_ip": {
-                    "type": "string"
-                },
-                "actor_name": {
-                    "description": "ActorName is what to call the actor: the username of a user or of\nan API token's owner, the host's name of an agent. It is ActorUser\nwhen that no longer exists, and ActorType when there is none.",
-                    "type": "string"
-                },
-                "actor_token_id": {
-                    "type": "string"
-                },
-                "actor_type": {
-                    "type": "string"
-                },
-                "actor_ua": {
-                    "type": "string"
-                },
-                "actor_user": {
-                    "type": "string"
-                },
-                "at": {
-                    "type": "string"
-                },
-                "category": {
-                    "type": "string"
-                },
-                "count": {
-                    "description": "Count, FirstAt and LastAt describe coalesced read rows (#427):\nrepeated allow-listed reads by the same actor on the same host\nand target within a short window share one row. Count is 1 and\nFirstAt == LastAt == At on an ordinary row.",
-                    "type": "integer"
-                },
-                "duration_ms": {
-                    "type": "integer"
-                },
-                "error": {
-                    "type": "string"
-                },
-                "first_at": {
-                    "type": "string"
-                },
-                "id": {
-                    "type": "integer"
-                },
-                "last_at": {
-                    "type": "string"
-                },
-                "meta": {},
-                "outcome": {
-                    "type": "string"
-                },
-                "project_id": {
-                    "type": "string"
-                },
-                "request_id": {
-                    "type": "string"
-                },
-                "session_id": {
-                    "type": "string"
-                },
-                "target_id": {
-                    "type": "string"
-                },
-                "target_label": {
-                    "type": "string"
-                },
-                "target_type": {
-                    "type": "string"
-                }
-            }
-        },
         "internal_api.addMemberRequest": {
             "type": "object",
             "required": [
@@ -30125,7 +30444,7 @@ const docTemplate = `{
                 "items": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/internal_api.activityItem"
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ActivityView"
                     }
                 },
                 "next_cursor": {
@@ -30872,50 +31191,6 @@ const docTemplate = `{
                 },
                 "version": {
                     "description": "Build metadata.",
-                    "type": "string"
-                }
-            }
-        },
-        "internal_api.sessionResponse": {
-            "type": "object",
-            "properties": {
-                "alias": {
-                    "type": "string"
-                },
-                "connected_at": {
-                    "type": "string"
-                },
-                "disconnected_at": {
-                    "type": "string"
-                },
-                "group_dispatch": {
-                    "type": "boolean"
-                },
-                "host_id": {
-                    "type": "string"
-                },
-                "host_name": {
-                    "type": "string"
-                },
-                "id": {
-                    "type": "string"
-                },
-                "ingress_addr": {
-                    "type": "string"
-                },
-                "project_id": {
-                    "type": "string"
-                },
-                "remote_addr": {
-                    "type": "string"
-                },
-                "remote_info": {
-                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_ipinfo.Info"
-                },
-                "user": {
-                    "type": "string"
-                },
-                "version": {
                     "type": "string"
                 }
             }

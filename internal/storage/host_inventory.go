@@ -328,9 +328,7 @@ func (r *CommandHistoryRepo) page(ctx context.Context, where string, args []any,
 	// where is built by List and CommandHistorySearch.where from literal
 	// fragments; every value is bound through args.
 	//nolint:gosec // G202: literal fragments, values bound via args
-	q := `SELECT id, host_id, project_id, username, shell, source_path,
-		       entry_index, line_no, occurred_at_unix, command,
-		       command_hash, first_seen_at_unix, last_seen_at_unix
+	q := `SELECT ` + historyCols + `
 		  FROM host_command_history
 		 WHERE ` + where + `
 		 ORDER BY occurred_at_unix DESC, first_seen_at_unix DESC,
@@ -344,15 +342,11 @@ func (r *CommandHistoryRepo) page(ctx context.Context, where string, args []any,
 
 	out := make([]CommandHistoryEntry, 0, limit)
 	for rows.Next() {
-		var e CommandHistoryEntry
-		if err := rows.Scan(
-			&e.ID, &e.HostID, &e.ProjectID, &e.Username, &e.Shell, &e.SourcePath,
-			&e.EntryIndex, &e.LineNo, &e.OccurredAtUnix, &e.Command,
-			&e.CommandHash, &e.FirstSeenAtUnix, &e.LastSeenAtUnix,
-		); err != nil {
+		e, err := scanHistoryEntry(rows)
+		if err != nil {
 			return nil, fmt.Errorf("host_command_history: scan: %w", err)
 		}
-		out = append(out, e)
+		out = append(out, *e)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("host_command_history: rows: %w", err)
@@ -363,6 +357,15 @@ func (r *CommandHistoryRepo) page(ctx context.Context, where string, args []any,
 		Limit:   limit,
 		Offset:  offset,
 	}, nil
+}
+
+func scanHistoryEntry(s rowScanner) (*CommandHistoryEntry, error) {
+	e := &CommandHistoryEntry{}
+	return e, s.Scan(
+		&e.ID, &e.HostID, &e.ProjectID, &e.Username, &e.Shell, &e.SourcePath,
+		&e.EntryIndex, &e.LineNo, &e.OccurredAtUnix, &e.Command,
+		&e.CommandHash, &e.FirstSeenAtUnix, &e.LastSeenAtUnix,
+	)
 }
 
 // CommandHistorySearch filters command history across a project's

@@ -351,6 +351,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- (hosts) The [timeline of a host](docs/host-timeline.md) in the API and for
+  AI agents (`list_host_timeline`): changes, logins, commands, connections,
+  alerts and what people did through Platypus, by time, each with its own
+  permission and masking (#468). The page of the host follows. The upgrade
+  builds four indexes, a few seconds per million rows. A *load more* of the
+  activity log that was open during the upgrade fails once.
 - (inventory) **After a suspicious login the server collects that host
   sooner. This is on by default** (#469). While an alert *Login after failed
   attempts* is open, autostart, containers and command history of its host are

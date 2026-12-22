@@ -2,14 +2,11 @@ package api
 
 import (
 	"net/http"
-	"time"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/core"
-	"github.com/WangYihang/Platypus/internal/ipinfo"
 	"github.com/WangYihang/Platypus/internal/operations"
-	"github.com/WangYihang/Platypus/internal/storage"
 )
 
 // SessionsV2Handler exposes per-project + per-host session queries
@@ -25,41 +22,11 @@ func NewSessionsV2Handler(links *core.AgentLinkService) *SessionsV2Handler {
 	return &SessionsV2Handler{links: links}
 }
 
-type sessionResponse struct {
-	ID             string       `json:"id"`
-	ProjectID      string       `json:"project_id"`
-	IngressAddr    string       `json:"ingress_addr"`
-	HostID         string       `json:"host_id"`
-	HostName       string       `json:"host_name,omitempty"`
-	Alias          string       `json:"alias,omitempty"`
-	User           string       `json:"user,omitempty"`
-	RemoteAddr     string       `json:"remote_addr,omitempty"`
-	RemoteInfo     *ipinfo.Info `json:"remote_info,omitempty"`
-	Version        string       `json:"version,omitempty"`
-	GroupDispatch  bool         `json:"group_dispatch"`
-	ConnectedAt    time.Time    `json:"connected_at"`
-	DisconnectedAt *time.Time   `json:"disconnected_at,omitempty"`
-}
-
-func toSessionResponse(s *storage.Session) sessionResponse {
-	resp := sessionResponse{
-		ID: s.ID, ProjectID: s.ProjectID, IngressAddr: s.IngressAddr, HostID: s.HostID,
-		Alias: s.Alias, User: s.User, RemoteAddr: s.RemoteAddr, Version: s.Version,
-		GroupDispatch: s.GroupDispatch,
-		ConnectedAt:   s.ConnectedAt, DisconnectedAt: s.DisconnectedAt,
-	}
-	if s.RemoteAddr != "" {
-		info := ipinfo.Lookup(s.RemoteAddr)
-		resp.RemoteInfo = &info
-	}
-	return resp
-}
-
 // sessionsResponse renders a page of sessions.
 func sessionsResponse(c *gin.Context, res *operations.Sessions) {
-	out := make([]sessionResponse, 0, len(res.Sessions))
+	out := make([]operations.SessionView, 0, len(res.Sessions))
 	for _, s := range res.Sessions {
-		row := toSessionResponse(s)
+		row := operations.NewSessionView(s)
 		row.HostName = res.HostNames[s.HostID]
 		out = append(out, row)
 	}
@@ -79,7 +46,7 @@ func sessionsResponse(c *gin.Context, res *operations.Sessions) {
 // @Param       hid path string true "Host ID"
 // @Param       limit query int false "Page size (default 50, max 200)"
 // @Param       cursor query string false "next_cursor of the previous page"
-// @Success     200 {object} object{sessions=[]sessionResponse,next_cursor=string}
+// @Success     200 {object} object{sessions=[]operations.SessionView,next_cursor=string}
 // @Failure     400 {object} errorJSON "invalid cursor"
 // @Failure     403 {object} deniedJSON "missing hosts:read"
 // @Failure     404 {object} errorJSON "no such project or host"
@@ -179,7 +146,7 @@ func (h *SessionsV2Handler) Dispatch(c *gin.Context) {
 // @Param       desc query bool false "Reverse the order"
 // @Param       limit query int false "Page size (default 50, max 200)"
 // @Param       cursor query string false "next_cursor of the previous page"
-// @Success     200 {object} object{sessions=[]sessionResponse,next_cursor=string}
+// @Success     200 {object} object{sessions=[]operations.SessionView,next_cursor=string}
 // @Failure     400 {object} errorJSON "invalid filter, sort or cursor"
 // @Failure     403 {object} deniedJSON "missing hosts:read"
 // @Failure     404 {object} errorJSON "no such project"

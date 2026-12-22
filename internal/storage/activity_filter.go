@@ -13,6 +13,13 @@ func activityWhere(f ActivityFilter, dialect string) ([]string, []any) {
 	w.project(f.ProjectID, f.IncludeGlobal, f.GlobalActor)
 	w.in("category", f.Categories)
 	w.in("action", f.Actions)
+	if len(f.NotActions) > 0 {
+		list, args := inList(f.NotActions)
+		w.add(`action NOT IN (`+list+`)`, args...)
+	}
+	if f.Unrepeated {
+		w.add(`coalesce_key IS NULL`)
+	}
 	w.in("actor_type", f.ActorTypes)
 	if f.ActorUserID != "" {
 		w.in("actor_user", []string{f.ActorUser, f.ActorUserID})

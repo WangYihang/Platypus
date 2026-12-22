@@ -522,7 +522,7 @@ func TestTransferAuditFinished(t *testing.T) {
 		t.Fatalf("rows = %d", len(rows))
 	}
 	r := rows[0]
-	if r.Action != "download.archive" || r.Outcome != storage.OutcomeError || r.Error != "boom" || r.TargetID != f.dbA.ID ||
+	if r.Action != "download.archive" || r.Outcome != storage.OutcomeError || r.Error != "boom" || r.TargetType != "host" || r.TargetID != f.dbA.ID ||
 		r.TargetLabel != "/etc" || r.ActorUser != "u-a-viewer" || *r.ProjectID != "A" ||
 		!strings.Contains(r.Meta, `"format":"zip"`) || !strings.Contains(r.Meta, `"transfer_id":"t1"`) {
 		t.Fatalf("row = %+v", r)
