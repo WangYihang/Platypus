@@ -1,0 +1,58 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "A plugin in the registry of the Platypus website",
+  "description": "One file per plugin, named <id>.yaml. docs/plugins/PUBLISHING.md explains it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "category", "repository", "public_key", "versions"],
+  "properties": {
+    "id": {
+      "description": "The id in plugin.yaml, and the name of this file.",
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$"
+    },
+    "category": {
+      "description": "Where the website lists the plugin.",
+      "enum": ["look", "manage", "audit", "other"]
+    },
+    "repository": {
+      "description": "Where people can read the source.",
+      "$ref": "#/definitions/url"
+    },
+    "public_key": {
+      "description": "The second line of the .pub file that `platypus-cli plugin keygen` wrote. It signs every version listed here.",
+      "type": "string",
+      "pattern": "^RW[A-Za-z0-9+/]{54}$"
+    },
+    "versions": {
+      "description": "Every version that can be installed. Add new ones; do not change those that are there.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "manifest", "wasm", "signature"],
+        "properties": {
+          "version": { "type": "string", "maxLength": 30, "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+          "manifest": { "$ref": "#/definitions/file" },
+          "wasm": { "$ref": "#/definitions/file" },
+          "signature": { "$ref": "#/definitions/file" }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "url": { "type": "string", "maxLength": 500, "pattern": "^https://[A-Za-z0-9.-]+(:\\d+)?/[!-~]*$" },
+    "file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url", "sha256"],
+      "properties": {
+        "url": { "$ref": "#/definitions/url" },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    }
+  }
+}

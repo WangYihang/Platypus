@@ -315,7 +315,8 @@ export async function UploadFile(
 export interface FileEntryDTO {
     name: string;
     size: number;
-    mode: number;
+    // Permission bits (0o7777), null when the host did not report them.
+    mode: number | null;
     modTimeUnix: number;
     isDir: boolean;
     isSymlink: boolean;
@@ -338,6 +339,8 @@ export interface ListDirResult {
 export interface V2FileEntry {
     name: string;
     mode: number;
+    // False or absent with no permission bit set: permissions unknown.
+    mode_known?: boolean;
     size: number;
     mtime_unix_nano: number;
     symlink_target?: string;
@@ -381,10 +384,11 @@ function modeIsSymlink(mode: number): boolean {
 
 export function adaptEntry(e: V2FileEntry): FileEntryDTO {
     const mode = e.mode ?? 0;
+    const permissions = mode & 0o7777;
     return {
         name: e.name,
         size: e.size ?? 0,
-        mode,
+        mode: e.mode_known || permissions !== 0 ? permissions : null,
         modTimeUnix: e.mtime_unix_nano ?? 0,
         isDir: modeIsDir(mode),
         isSymlink: modeIsSymlink(mode),

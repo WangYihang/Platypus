@@ -581,6 +581,27 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (files) The file browser shows the real permissions of files and
+  directories, and links as links with their target (#566). Permissions a
+  host does not report are shown as a dash, and the dialog that changes them
+  then starts empty instead of with `000`. Opening a link opens what it
+  points to. The MCP tool `fs_list` reports directories as directories. Needs
+  an updated agent and sys-files-read 1.0.5.
+- (files) Changing permissions to a mode beyond 0777 is refused with 400
+  (#566). Setuid, setgid and sticky were dropped before while the change was
+  reported as done. The dialog says when saving removes them.
+- (ui) Transfers show their current speed and the time left in the drawer, on
+  the transfers page and in the detail. A transfer without bytes for
+  8 seconds reads "Stalled", and one of unknown size shows its speed only.
+  (#564)
+- (server) The progress of a slow download no longer jumps ahead by
+  megabytes and then stands still (servers on Linux). (#564)
+- (website) A registry for plugins that other people submit, with a check of
+  checksum, signature and permissions for each pull request
+  ([guide](docs/plugins/PUBLISHING.md)). It is empty, and submissions are not
+  open yet. (#552)
+- (docs) The table of what each system plugin does is written from the
+  plugins. (#551)
 - (docs) [Hardening a server](docs/hardening.md): what the defaults do and
   what to do before the server faces an untrusted network (#558).
 

@@ -266,6 +266,11 @@ value, and report the owner as unknown when it is missing; do not list
 `fs_stat_owner` in `requires_features` just to read it, or older agents
 lose the whole collector.
 
+A link has `"is_link": true`, its target in `link_target`, and its own
+size and mode. Agents before #566 omit both fields (a link looks like a
+file) and leave `mode` out when it is 0, so read a missing `mode` as
+unknown.
+
 ## Example: many item types and a command
 
 `sys-ssh-audit-linux` (#444) is a third example. The server's side is

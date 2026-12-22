@@ -252,7 +252,7 @@ func fsOffsetPage(dir string, offset, limit int) (fsSnapshotPage, error) {
 		return fsSnapshotPage{}, err
 	}
 	return fsSnapshotPage{
-		Entries:  dirEntriesToList(entries),
+		Entries:  dirEntriesToList(dir, entries),
 		Order:    listdirOrderSnapshot,
 		Offset:   offset,
 		TooLarge: true,
@@ -494,11 +494,12 @@ func (s *browseStore) page(snap *browseSnapshot, dir string, req fsListdirPageRe
 // lstatBrowseEntry is the wire shape of one snapshot entry, lstat()ed
 // now. An entry removed since the snapshot was taken is skipped.
 func lstatBrowseEntry(dir string, e browseEntry) (fsListEntry, bool) {
-	info, err := os.Lstat(filepath.Join(dir, e.name))
+	path := filepath.Join(dir, e.name)
+	info, err := os.Lstat(path)
 	if err != nil {
 		return fsListEntry{}, false
 	}
-	return newFSListEntry(e.name, info), true
+	return newFSListEntry(path, info), true
 }
 
 // viewFor returns snap's view for vk, building (and caching) it when

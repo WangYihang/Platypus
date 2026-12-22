@@ -79,7 +79,8 @@ describe("<TransfersPage>", () => {
         expect(screen.getByText("/var/log (+1 more)")).toBeInTheDocument();
         expect(screen.getAllByText("web-1")).toHaveLength(2);
         expect(screen.getByText("1m 30s")).toBeInTheDocument();
-        expect(screen.getByText(/B\/s · 32%/)).toBeInTheDocument();
+        expect(screen.getByText("11 B/s")).toBeInTheDocument();
+        expect(screen.getByText("32%")).toBeInTheDocument();
         expect(screen.getByText("25%")).toBeInTheDocument();
         expect(screen.getByRole("img", { name: "upload" })).toBeInTheDocument();
     });
@@ -116,6 +117,7 @@ describe("<TransfersPage>", () => {
         await userEvent.click(screen.getByText("/etc/a", { exact: false }));
         expect(screen.getByText(/\/etc\/b/)).toBeInTheDocument();
         expect(screen.getByText("Wire bytes")).toBeInTheDocument();
+        expect(screen.getByText("Average speed")).toBeInTheDocument();
     });
 
     it("filters on the server", async () => {
