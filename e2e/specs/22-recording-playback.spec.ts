@@ -152,6 +152,7 @@ test.describe("recording playback", () => {
                 // calls getImageData internally and Chrome's
                 // willReadFrequently perf hint trips the suite's
                 // quietConsole fixture if we add more reads on top.
+                await page.getByRole("button", { name: "Details", exact: true }).first().click();
                 await expect(
                     page.locator(".recording-thumbnail .ap-term canvas").first(),
                 ).toBeVisible({ timeout: 10_000 });

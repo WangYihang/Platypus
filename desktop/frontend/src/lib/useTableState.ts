@@ -97,7 +97,7 @@ export function useTableState<F extends string>(
             setSent(text);
             const next = changed(params, (p) => (text ? p.set("q", text) : p.delete("q")));
             setParams(next, { replace: true });
-        }, SEARCH_PAUSE_MS);
+        }, text ? SEARCH_PAUSE_MS : 0);
         return () => window.clearTimeout(id);
     }, [text, q, params, setParams]);
 
