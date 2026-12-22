@@ -9,7 +9,7 @@ describe("host views", () => {
         expect(VIEW_GROUPS.map((g) => HOST_VIEWS.filter((v) => v.group === g).map((v) => v.title))).toEqual([
             ["Info", "Usage", "Reports"],
             ["Files", "Processes", "Sessions"],
-            ["Services", "Packages", "Scheduled tasks", "Users", "Disks", "Mounts", "Containers", "Hardware", "Developer tools", "Repositories", "Environment"],
+            ["Services", "Packages", "Updates & trust", "Scheduled tasks", "Users", "Disks", "Mounts", "Containers", "Hardware", "Developer tools", "Repositories", "Environment"],
             ["Findings", "SSH", "Logins", "Autostart", "Credential files", "Network security", "Network", "Firewall", "File capabilities", "Config audit"],
             ["Logs", "Command history", "Plugins"],
         ]);

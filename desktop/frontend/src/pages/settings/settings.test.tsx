@@ -164,7 +164,7 @@ describe("project settings", () => {
 
     it("offers every kind the server knows, and sends no other", async () => {
         vi.mocked(setInventoryPolicy).mockResolvedValue(basePolicy);
-        const collect = { environment: true, command_history: true, ssh_audit: false, auth_events: true, autostart: true, containers: true, credential_files: true, network_security: true, hardware: true, developer_tools: true, git_repositories: true };
+        const collect = { environment: true, command_history: true, ssh_audit: false, auth_events: true, autostart: true, containers: true, credential_files: true, network_security: true, package_audit: true, hardware: true, developer_tools: true, git_repositories: true };
         renderInRouter(<CollectionSettings />, { ...basePolicy, collect });
         const ssh = () => screen.getByRole("checkbox", { name: /SSH/ });
         await waitFor(() => expect(ssh()).not.toBeDisabled());

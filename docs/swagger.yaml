@@ -1633,6 +1633,48 @@ definitions:
       values_hidden_by_mcp:
         type: boolean
     type: object
+  github_com_WangYihang_Platypus_internal_operations.AuditItems-packageaudit_Item:
+    properties:
+      collected:
+        description: |-
+          Collected: something is stored. False before the first
+          collection; the rest is then empty.
+        type: boolean
+      collected_at_unix:
+        type: integer
+      cut:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut'
+      host_id:
+        type: string
+      incomplete:
+        description: |-
+          Incomplete: the collection does not cover everything on the host;
+          IncompleteReasons says what is missing.
+        type: boolean
+      incomplete_reasons:
+        items:
+          type: string
+        type: array
+      items:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_packageaudit.Item'
+        type: array
+      masked_values:
+        type: integer
+      next_cursor:
+        type: string
+      redaction:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction'
+        description: |-
+          As in ValueRedaction, for a kind whose items have private values. An
+          embedded one would be required in the schema of the MCP tools.
+      total:
+        description: Total matches the filter, over all pages.
+        type: integer
+      values_hidden_by_mcp:
+        type: boolean
+    type: object
   github_com_WangYihang_Platypus_internal_operations.AuditRefreshed:
     properties:
       collected:
@@ -4880,7 +4922,7 @@ definitions:
           Collect switches automatic (connect-time and scheduled)
           collection per inventory kind ("environment", "command_history",
           "ssh_audit", "auth_events", "autostart", "containers",
-          "credential_files", "network_security", "hardware", "developer_tools",
+          "credential_files", "network_security", "package_audit", "hardware", "developer_tools",
           "git_repositories") and of resource usage
           ("metrics", #553). An omitted kind is on for the first two (#461)
           and left as it is for the others, which older
@@ -5097,6 +5139,173 @@ definitions:
         type: string
       size:
         type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_packageaudit.Automatic:
+    properties:
+      settings:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_packageaudit.Setting'
+        type: array
+      state:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_packageaudit.File:
+    properties:
+      gid:
+        type: integer
+      is_dir:
+        type: boolean
+      mode:
+        type: integer
+      path:
+        type: string
+      uid:
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_packageaudit.Item:
+    properties:
+      automatic_updates:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_packageaudit.Automatic'
+      file:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_packageaudit.File'
+      flags:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AuditFlag'
+        type: array
+      key:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_packageaudit.Key'
+      patch:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_packageaudit.Patch'
+      repository:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_packageaudit.Repository'
+      restart:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_packageaudit.Restart'
+      type:
+        type: string
+      update:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_packageaudit.Update'
+      updates:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_packageaudit.Updates'
+    type: object
+  github_com_WangYihang_Platypus_internal_packageaudit.Key:
+    properties:
+      all_repositories:
+        type: boolean
+      created_unix:
+        type: integer
+      error:
+        description: Error says why it could not be read; then there is no fingerprint.
+        type: string
+      fingerprint:
+        type: string
+      manager:
+        type: string
+      name:
+        type: string
+      path:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_packageaudit.Patch:
+    properties:
+      name:
+        type: string
+      severity:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_packageaudit.Repository:
+    properties:
+      enabled:
+        type: boolean
+      keys:
+        items:
+          type: string
+        type: array
+      line:
+        type: integer
+      login:
+        type: boolean
+      manager:
+        type: string
+      name:
+        type: string
+      path:
+        type: string
+      plain_http:
+        type: boolean
+      setting:
+        type: string
+      signed:
+        type: string
+      urls:
+        items:
+          type: string
+        type: array
+      urls_total:
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_packageaudit.Restart:
+    properties:
+      newest:
+        type: string
+      reason:
+        type: string
+      running:
+        type: string
+      state:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_packageaudit.Setting:
+    properties:
+      name:
+        type: string
+      path:
+        type: string
+      value:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_packageaudit.Update:
+    properties:
+      advisory:
+        type: string
+      arch:
+        type: string
+      available:
+        type: string
+      installed:
+        type: string
+      name:
+        type: string
+      repository:
+        type: string
+      security:
+        type: string
+      severity:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_packageaudit.Updates:
+    properties:
+      listed:
+        description: Listed is lower than Total when there are too many.
+        type: integer
+      manager:
+        type: string
+      not_marked:
+        type: integer
+      refreshed_unix:
+        description: RefreshedUnix is 0 when not known.
+        type: integer
+      repository:
+        type: string
+      security:
+        type: string
+      security_reason:
+        type: string
+      security_total:
+        type: integer
+      total:
+        type: integer
+      unknown:
+        type: string
     type: object
   github_com_WangYihang_Platypus_internal_settings.SettingDescriptor:
     properties:
@@ -16961,6 +17170,163 @@ paths:
       summary: Set a host's note
       tags:
       - hosts
+  /api/v1/projects/{pid}/hosts/{hid}/package-audit:
+    get:
+      description: |-
+        What the last collection of the host's updates and package trust covers: the
+        number of items by type, the findings about them, and what could not be looked at.
+        The host refreshes no package lists, installs nothing and connects to nothing.
+        incomplete and incomplete_reasons say what the collection did not cover.
+      operationId: get_host_package_audit
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostAudit'
+        "403":
+          description: missing inventory:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Host updates and package trust
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/package-audit/items:
+    get:
+      description: |-
+        One page of the pending updates, their numbers and how old they are, whether the
+        host updates by itself or needs a restart, its repositories and the keys it trusts.
+        Each item has a type and the field of that name. A number that is absent is not
+        known, which is not zero.
+      operationId: list_host_package_audit
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - collectionFormat: multi
+        description: updates | automatic_updates | restart | patch | update | repository
+          | key | file; may be repeated
+        in: query
+        items:
+          type: string
+        name: type
+        type: array
+      - description: Only items with this flag, e.g. repository_not_signed
+        in: query
+        name: flag
+        type: string
+      - description: Only items with any flag
+        in: query
+        name: flagged
+        type: boolean
+      - description: Substring of a package, version, advisory, repository, address,
+          path, or the name or fingerprint of a key
+        in: query
+        name: q
+        type: string
+      - description: Items per page (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditItems-packageaudit_Item'
+        "400":
+          description: invalid filter, limit or cursor
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing inventory:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Pending updates, repositories and trusted keys
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/package-audit/refresh:
+    post:
+      description: |-
+        Runs the collector on the host, stores the result and answers with the number
+        of items, the number of findings by severity and what could not be looked at.
+        Rate limited.
+      operationId: refresh_host_package_audit
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditRefreshed'
+        "403":
+          description: missing inventory:refresh
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: collector missing, or collection disabled by policy
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Collect the host's updates and package trust now
+      tags:
+      - inventory
   /api/v1/projects/{pid}/hosts/{hid}/processes:
     get:
       description: What the agent reports now, at most 500 processes. Needs hosts:read.

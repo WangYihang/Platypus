@@ -10,6 +10,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/networksecurity"
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/packageaudit"
 )
 
 // untrusted is appended to the description of every tool that returns
@@ -360,6 +361,18 @@ func inventoryTools(ops *operations.Service) []Tool {
 		withGate(toolFor(ops.RefreshHostNetworkSecurity,
 			"Collect a host's listeners, firewall state, resolvers and certificates now and store them; answers with their number, findings by severity, and what could not be looked at. Rate limited and recorded in the activity log. The host must be online."+untrusted,
 			auditRefreshedText("network security items")),
+			actionsGate, actionsEnabled),
+		toolFor(ops.GetHostPackageAudit,
+			"Show what the last collection of a host's updates and package trust covers: number of items by type, findings about missing security updates, old package lists, unsigned repositories and a needed restart with severity, confidence and evidence, and what could not be looked at. Nothing was refreshed or installed: updates are only as new as the host's package lists. incomplete and incomplete_reasons say what is missing. The numbers are in the item of type updates of list_host_package_audit; not known is not the same as none."+untrusted,
+			auditText("updates and package trust")),
+		toolFor(ops.ListHostPackageAudit,
+			fmt.Sprintf("List a host's pending updates with versions and whether they fix a security flaw, how many there are and how old that answer is, whether it updates by itself and needs a restart, its package repositories and whether they are signed, and the keys it trusts with fingerprints, optionally by type (%s), flag or substring. A number that is absent is not known, which is not zero. Paginated: pass next_cursor back as cursor.", strings.Join(packageaudit.Types, ", "))+untrusted,
+			func(_ *operations.AuditItemsRequest, r *operations.HostPackageAudit) string {
+				return fmt.Sprintf("%d of %d package items on %s%s%s", len(r.Items), r.Total, r.HostID, partial(r.InventoryHead), more(r.NextCursor))
+			}),
+		withGate(toolFor(ops.RefreshHostPackageAudit,
+			"Collect a host's pending updates, package repositories and trusted keys now and store them; answers with their number, findings by severity, and what could not be looked at. It does not refresh the host's package lists and installs nothing. Rate limited and recorded in the activity log. The host must be online."+untrusted,
+			auditRefreshedText("package items")),
 			actionsGate, actionsEnabled),
 		toolFor(ops.HostMetrics,
 			"Show what a host used over time: processor, memory, swap, load, network and file systems, as average and maximum per step. Default: the last hour. A longer time has longer steps. Points further apart than step_seconds have a gap between them: nothing was recorded, which does not mean that nothing was used. In a container the values are mostly those of the machine it runs on."+untrusted,

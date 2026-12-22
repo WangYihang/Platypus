@@ -1,33 +1,27 @@
 api_version: 1
 id: com.platypus.sys-pkg-linux
 name: Package management (linux)
-version: 1.1.1
+version: 1.2.0
 author:
   name: Platypus
   email: dev@example.com
 license: Apache-2.0
 description: |
-  Linux package manager queries. Auto-detects the host's installed
-  package manager at request time (priority: apt → dnf → yum →
-  zypper → pacman) and shells the canonical query for each.
+  What the package manager of this Linux host has installed and could
+  update: apt, dnf, yum, zypper, pacman or apk, the first one found.
 
-  Two RPCs:
-    - list_installed(query?, max_results?): every installed package
-      with name + version + (best-effort) architecture. The optional
-      `query` substring filter is applied post-parse so all backends
-      behave identically to the operator.
-    - list_upgradable(): packages that have a newer version
-      available in the configured repos. Each row carries
-      current_version + available_version.
+    - list_installed(query?, max_results?): installed packages.
+    - list_upgradable(): packages with a newer version.
+    - pending_updates(): the same with repository, whether an update fixes a
+      security flaw where the package manager says so, the keys in the RPM
+      database, and apt's settings for automatic updates and for repositories
+      without a signature.
 
-  Every response includes the detected backend in the JSON ("apt",
-  "dnf", "pacman", …) so the operator UI can show "this fleet is
-  mostly Debian" at a glance.
-
-  All backends are READ-ONLY in v1. install / remove / upgrade are
-  operationally riskier and need their own capability + audit
-  treatment; v2 may add a separate `pkg_action` RPC behind a
-  CapPkgMutate flag.
+  It never refreshes package lists, connects or changes a package, so an
+  answer is as old as the lists of the host. Without lists, or when the
+  package manager is busy, it says that the updates are not known. dnf 5
+  is only asked when the agent runs as root: for another user it would first
+  copy all lists.
 
 runtime:
   type: wasm
@@ -43,25 +37,35 @@ rpc:
   - name: list_upgradable
     request:  { proto: PkgListUpgradableRequest }
     response: { proto: PkgListUpgradableResponse }
+  - name: pending_updates
 
-# /bin/sh is invoked with `-c "command -v <bin>"` to probe which
-# package manager exists. The five backend binaries cover Debian/
-# Ubuntu (apt, dpkg-query), RHEL/Fedora (dnf, yum), openSUSE
-# (zypper), Arch (pacman).
+# /bin/sh only runs "command -v <package manager>", "readlink -f /usr/bin/dnf"
+# and "id -u". setpriv runs zypper as nobody, and nothing else: as root zypper
+# connects even with --no-refresh. The arguments of all commands are constant
+# (src/pending.rs).
+#
+# The agent checks the command, not its arguments. sh, setpriv and the package
+# managers can start any program, so granting this list trusts the plugin's
+# code with all that the agent's user may do.
 capabilities:
   exec:
     commands:
       - "/bin/sh"
       - "/usr/bin/dpkg-query"
       - "/usr/bin/apt"
+      - "/usr/bin/apt-cache"
+      - "/usr/bin/apt-config"
       - "/usr/bin/dnf"
       - "/usr/bin/yum"
+      - "/usr/bin/rpm"
       - "/usr/bin/zypper"
+      - "/usr/bin/setpriv"
       - "/usr/bin/pacman"
+      - "/sbin/apk"
 
 resources:
   max_memory_mb: 64
-  max_invocation_ms: 30000
+  max_invocation_ms: 90000
 
 signature:
   algo: minisign-ed25519

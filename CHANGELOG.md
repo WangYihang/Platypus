@@ -351,6 +351,17 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- (inventory) **Updates & trust** on the page of a Linux host shows how many
+  updates and security updates it misses, how old that answer is, whether it
+  updates by itself or needs a restart, its package repositories, and the keys
+  it trusts with their fingerprints (#451). For apt, dnf, yum, zypper, pacman
+  and apk. Nothing is refreshed or installed, and what is not known is not
+  shown as none. Findings: security updates pending, old lists, repositories
+  that are not signed, use plain HTTP or can be changed by others, and a
+  needed restart. New: three routes under `hosts/{hid}/package-audit`, the MCP
+  tools `get_`, `list_` and `refresh_host_package_audit`, and the switch
+  `package_audit` in the collection policy, on by default. Migration 000096.
+  See [updates and package trust](docs/host-inventory.md#updates-and-package-trust).
 - (docs) [What is new since 2.0.0-rc.1](docs/whats-new.md): what to know
   before an upgrade, and the new features with links to their guides. The
   pictures in the docs show the current web UI (#493).
@@ -379,6 +390,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed
 
+- (plugins) The list of upgradable packages no longer makes dnf go online, and
+  says how old the package lists are (#451).
 - (ui) A refresh button in the top bar, on every page: it loads all that
   the page shows again, says how old it is, and keeps filters, scroll
   position, selection, unsaved input and terminals. On *Inventory* it

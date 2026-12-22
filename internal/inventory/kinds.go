@@ -89,6 +89,7 @@ var registry = []KindSpec{
 	},
 	credentialFiles.spec(),
 	networkSecurity.spec(),
+	packageAudit.spec(),
 	hardwareAudit.spec(),
 	developerTools.spec(),
 	gitRepositories.spec(),

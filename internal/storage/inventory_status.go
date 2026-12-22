@@ -26,6 +26,9 @@ const (
 	// InventoryKindNetworkSecurity: listeners, firewall, resolvers and
 	// certificates (#477).
 	InventoryKindNetworkSecurity = "network_security"
+	// InventoryKindPackageAudit: pending updates, repositories and the
+	// keys the package manager trusts (#451).
+	InventoryKindPackageAudit = "package_audit"
 	// InventoryKindHardware: hardware, kernel modules and boot health (#449).
 	InventoryKindHardware = "hardware"
 	// InventoryKindDeveloperTools: runtimes and tools with their versions (#452).

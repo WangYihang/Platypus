@@ -55,7 +55,7 @@ tested where, and the limits, are on the website's platform page
 | See mounts and volumes | **sys-mounts-linux**: `list_mounts`. /proc/mounts and /etc/fstab. | **sys-mounts-darwin**: `list_mounts`. The output of mount. | **sys-mounts-windows**: `list_mounts`. Get-Volume, through PowerShell. |
 | See open ports and connections | **sys-net-linux**: `list_listeners`, `list_connections`. /proc/net/tcp, tcp6, udp and udp6, and /proc/<pid> for the process behind a socket. Connections are TCP only. | **sys-net-darwin**: `list_listeners`, `list_connections`. The output of netstat. TCP only. | **sys-net-windows**: `list_listeners`, `list_connections`. Get-NetTCPConnection, through PowerShell. TCP only. |
 | See local accounts | **sys-users-linux**: `list_users`. /etc/passwd, /etc/group and the sudoers files. | **sys-users-darwin**: `list_users`. dscl and the sudoers files. | **sys-users-windows**: `list_users`. Get-LocalUser and Get-LocalGroup, through PowerShell. |
-| See packages and updates | **sys-pkg-linux**: `list_installed`, `list_upgradable`. The package manager of the host, one of apt, dnf, yum, zypper or pacman. | **sys-pkg-darwin**: `list_installed`, `list_upgradable`. Homebrew. | **sys-pkg-windows**: `list_installed`, `list_upgradable`. Get-Package and winget, through PowerShell. |
+| See packages and updates | **sys-pkg-linux**: `list_installed`, `list_upgradable`. The package manager of the host, one of apt, dnf, yum, zypper, pacman or apk. It never refreshes the package lists. | **sys-pkg-darwin**: `list_installed`, `list_upgradable`. Homebrew. | **sys-pkg-windows**: `list_installed`, `list_upgradable`. Get-Package and winget, through PowerShell. |
 | Read system logs | **sys-journald-linux**: `query`. The systemd journal, with journalctl. | **sys-log-darwin**: `query`. The unified log, with log show. | **sys-log-windows**: `query`. The event log, with Get-WinEvent. |
 | See and control services | **sys-systemd-linux**: `list_units`, `show_unit`, `unit_action`. systemctl. Starts, stops, restarts, enables and disables units. | **sys-services-darwin**: `list_units`, `unit_action`. launchctl. Starts, stops, enables and disables jobs. | **sys-services-windows**: `list_units`, `unit_action`. Get-Service, through PowerShell. Starts, stops, restarts, pauses and resumes services. |
 | See scheduled jobs | **sys-cron-linux**: `list_cron_jobs`. The crontab files of the system and of each user. | — | **sys-tasks-windows**: `list_tasks`. Get-ScheduledTask, through PowerShell. |
@@ -76,7 +76,7 @@ tested where, and the limits, are on the website's platform page
 Rules of iptables-legacy are missing where `iptables-save` is the nftables
 variant.
 
-The environment, history, SSH audit, logins, autostart, containers, credential files, network security, hardware, developer tools and Git repositories rows are the [host inventory](../host-inventory.md)
+The environment, history, SSH audit, logins, autostart, containers, credential files, network security, updates, hardware, developer tools and Git repositories rows are the [host inventory](../host-inventory.md)
 collectors; their paging pattern is described in [COLLECTORS.md](COLLECTORS.md).
 
 ## Bulk RPC interaction
