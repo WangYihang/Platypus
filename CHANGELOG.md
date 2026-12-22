@@ -445,6 +445,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (ui) *Topology* is no longer a sub-tab of *Hosts* but the other view of
+  the host list: **List | Topology** at the start of its toolbar. Its
+  address, `/hosts/topology`, and the command palette entry stay, and the
+  list keeps its filters while you look at the topology.
+
 - (ui) An empty *Marketplace* says why: no plugin index is set up (the
   default, and there is no public one yet), with what to do instead, or
   the index could not be fetched, with the error, or it lists nothing.

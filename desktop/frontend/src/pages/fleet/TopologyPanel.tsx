@@ -10,10 +10,13 @@ import LinkDetailPanel from "../../components/topology/LinkDetailPanel";
 import { useTopology } from "../hooks/useTopology";
 import StateView from "@/components/StateView";
 import InlineError from "@/components/InlineError";
+import Toolbar from "@/components/Toolbar";
 
-// TopologyPanel is the Fleet page's graph view. Kept mounted under
-// FleetPage so the Cytoscape layout and user-pan/zoom state survive
-// a detour into Table/Timeline and back.
+import HostsViewSwitch from "./HostsViewSwitch";
+
+// TopologyPanel is the hosts as a graph: the agents and the mesh links
+// between them. It is the other view of the host list and is loaded, with
+// its graph library, when it is opened.
 export default function TopologyPanel() {
     const project = useCurrentProject();
     const state = useTopology(project.id);
@@ -34,16 +37,9 @@ export default function TopologyPanel() {
     }, [state.snapshot, selectedLink]);
 
     return (
-        <div
-            style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: space[4],
-                flex: 1,
-                minHeight: 0,
-                padding: `${space[1]} ${space[8]} ${space[8]}`,
-            }}
-        >
+        // The margins are PageBody's: the switch is where the list has it.
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto px-4 pt-1 pb-8 md:px-8">
+            <Toolbar leading={<HostsViewSwitch value="hosts/topology" />} />
             {!state.snapshot ? (
                 <StateView state="loading" what="the mesh" error={state.error} />
             ) : (
@@ -51,14 +47,8 @@ export default function TopologyPanel() {
             )}
 
             {state.snapshot && (
-                <Card flush>
-                    <div
-                        style={{
-                            height: "calc(100vh - 260px)",
-                            minHeight: 400,
-                            position: "relative",
-                        }}
-                    >
+                <Card flush className="relative min-h-100 grow basis-0">
+                    <div className="absolute inset-0">
                         {(state.snapshot.machines ?? []).length === 0 &&
                             (state.snapshot.mesh_nodes ?? []).length === 0 && (
                                 <div
@@ -81,7 +71,7 @@ export default function TopologyPanel() {
                                     </span>
                                     <span>
                                         Agents and the links between them appear here as the
-                                        mesh comes up. Hosts lists every enrolled host.
+                                        mesh comes up. List has every enrolled host.
                                     </span>
                                 </div>
                             )}
