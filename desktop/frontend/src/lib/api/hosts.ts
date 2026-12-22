@@ -1,5 +1,5 @@
 import { authFetch, authJSON, authJSONRevalidated } from "../auth";
-import type { InventoryKind } from "../inventoryKinds";
+import type { InventoryKind, PolicyKind } from "../inventoryKinds";
 import { fetchRest, MAX_PAGE_LIMIT, type Page, pagePath } from "./paging";
 
 export interface Host {
@@ -621,7 +621,7 @@ export interface InventoryPolicy {
     updated_by?: string;
     default_redact_patterns: string[];
     /** Automatic (connect-time and scheduled) collection per kind (#461). Older servers omit it. */
-    collect?: Partial<Record<InventoryKind, boolean>>;
+    collect?: Partial<Record<PolicyKind, boolean>>;
     /** The older spelling of collect.environment / collect.command_history. */
     collect_env?: boolean;
     collect_history?: boolean;
@@ -632,7 +632,7 @@ export interface InventoryPolicyUpdate {
     redact_patterns?: string[];
     /** Drop this level's policy (a host falls back to its project's). */
     inherit?: boolean;
-    collect?: Partial<Record<InventoryKind, boolean>>;
+    collect?: Partial<Record<PolicyKind, boolean>>;
     /** Sent too, for servers that predate `collect`. */
     collect_env?: boolean;
     collect_history?: boolean;

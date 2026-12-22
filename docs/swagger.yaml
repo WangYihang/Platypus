@@ -1622,6 +1622,50 @@ definitions:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostListRead'
         type: array
     type: object
+  github_com_WangYihang_Platypus_internal_operations.HostMetrics:
+    properties:
+      host_id:
+        type: string
+      points:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostMetricsPoint'
+        type: array
+      recording:
+        type: boolean
+      since:
+        type: integer
+      step_seconds:
+        type: integer
+      supported:
+        description: 'Supported: the host''s agent can measure. Recording: it is asked
+          to.'
+        type: boolean
+      until:
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.HostMetricsPoint:
+    properties:
+      at:
+        type: integer
+      cpu:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue'
+      disks:
+        additionalProperties:
+          format: float64
+          type: number
+        description: Disks is how full each file system was at most.
+        type: object
+      load:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue'
+      memory:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue'
+      receive:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue'
+      swap:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue'
+      transmit:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue'
+    type: object
   github_com_WangYihang_Platypus_internal_operations.HostNoteView:
     properties:
       note:
@@ -2097,6 +2141,13 @@ definitions:
           the environment and command history; 0 when scheduled collection
           is off. IntervalSeconds of a kind is that kind's own.
         type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.MetricsValue:
+    properties:
+      avg:
+        type: number
+      max:
+        type: number
     type: object
   github_com_WangYihang_Platypus_internal_operations.PluginHold:
     properties:
@@ -2947,7 +2998,8 @@ definitions:
         description: |-
           Collect switches automatic (connect-time and scheduled)
           collection per inventory kind ("environment", "command_history",
-          "ssh_audit", "auth_events", "autostart", "containers"). An omitted kind is on for
+          "ssh_audit", "auth_events", "autostart", "containers") and of
+          resource usage ("metrics", #553). An omitted kind is on for
           the first two (#461) and left as it is for the others, which older
           clients do not know.
         type: object
@@ -8322,6 +8374,66 @@ paths:
       security:
       - BearerAuth: []
       summary: Recent log lines a host's agent forwarded
+      tags:
+      - hosts
+  /api/v1/projects/{pid}/hosts/{hid}/metrics:
+    get:
+      description: |-
+        Processor, memory, swap, load, network and file systems as average and
+        maximum per step, oldest first. A longer time has longer steps. A value the
+        host did not report is absent. Points further apart than step_seconds have a
+        gap between them: nothing was recorded.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: 'Unix time the series begins at (default: an hour before until)'
+        in: query
+        name: since
+        type: integer
+      - description: 'Unix time the series ends at (default: now)'
+        in: query
+        name: until
+        type: integer
+      - description: Points at most (default 500, max 2000)
+        in: query
+        name: max
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostMetrics'
+        "400":
+          description: since is not before until
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: missing hosts:read
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: What a host used over time
       tags:
       - hosts
   /api/v1/projects/{pid}/hosts/{hid}/note:

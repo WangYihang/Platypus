@@ -23,7 +23,7 @@ import (
 // usable (archive before restore).
 var hostOps = []string{
 	"agent_sysinfo", "host_sysinfo", "list_pending_hosts", "count_pending_hosts", "list_archived_hosts", "host_summary",
-	"get_control_proof", "topology", "link_history", "machine_history", "upgrade_summary",
+	"get_control_proof", "topology", "link_history", "host_metrics", "upgrade_summary",
 	"rotate_control_proof", "bulk_exec", "bulk_sysinfo", "bulk_plugin_call",
 	"approve_host", "reject_host", "archive_host", "restore_host", "replace_host",
 	"upgrade_agent", "start_upgrade_batch", "get_upgrade_batch",
@@ -58,8 +58,8 @@ func (f *fixture) callHostOp(name string, c *Caller, h *storage.Host) error {
 		_, err = f.svc.Topology.Do(ctx, c, &ProjectRequest{Project: "A"})
 	case "link_history":
 		_, err = f.svc.LinkHistory.Do(ctx, c, &LinkHistoryRequest{Project: "A", A: "server", B: "agent:" + h.AgentID})
-	case "machine_history":
-		_, err = f.svc.MachineHistory.Do(ctx, c, &MachineHistoryRequest{HostTarget: byID})
+	case "host_metrics":
+		_, err = f.svc.HostMetrics.Do(ctx, c, &HostMetricsRequest{HostTarget: byID})
 	case "upgrade_summary":
 		_, err = f.svc.UpgradeSummary.Do(ctx, c, &ProjectRequest{Project: "A"})
 	case "bulk_exec":
@@ -109,7 +109,7 @@ func TestHostOperationsAuthorizationMatrix(t *testing.T) {
 	f := newFixture(t)
 	reads := []string{
 		"agent_sysinfo", "host_sysinfo", "list_pending_hosts", "count_pending_hosts", "list_archived_hosts", "host_summary",
-		"get_control_proof", "topology", "link_history", "machine_history", "upgrade_summary",
+		"get_control_proof", "topology", "link_history", "host_metrics", "upgrade_summary",
 	}
 	operator := append(slices.Clone(reads), "rotate_control_proof", "bulk_exec", "bulk_sysinfo", "bulk_plugin_call")
 	want := map[string][]string{
@@ -184,7 +184,7 @@ func TestHostOperationsCrossProject(t *testing.T) {
 	if h, _ := f.db.Hosts().GetByID(ctx, f.dbB.ID); h.ArchivedAt != nil {
 		t.Fatal("host of B archived through project A")
 	}
-	if _, err := f.svc.MachineHistory.Do(ctx, admin, &MachineHistoryRequest{HostTarget: foreign}); KindOf(err) != KindNotFound {
+	if _, err := f.svc.HostMetrics.Do(ctx, admin, &HostMetricsRequest{HostTarget: foreign}); KindOf(err) != KindNotFound {
 		t.Errorf("machine history of a host of B under A: %v, want not found", err)
 	}
 	_, err := f.svc.UpgradeAgent.Do(ctx, admin, &UpgradeAgentRequest{HostTarget: HostTarget{Project: "A", AgentID: f.dbB.AgentID}})

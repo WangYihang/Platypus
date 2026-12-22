@@ -289,6 +289,11 @@ func inventoryTools(ops *operations.Service) []Tool {
 				return fmt.Sprintf("collected: %d containers, %d images%s", r.Containers, r.Images, partial(r.InventoryHead))
 			}),
 			actionsGate, actionsEnabled),
+		toolFor(ops.HostMetrics,
+			"Show what a host used over time: processor, memory, swap, load, network and file systems, as average and maximum per step. Default: the last hour. A longer time has longer steps. Points further apart than step_seconds have a gap between them: nothing was recorded, which does not mean that nothing was used. In a container the values are mostly those of the machine it runs on."+untrusted,
+			func(_ *operations.HostMetricsRequest, r *operations.HostMetrics) string {
+				return fmt.Sprintf("usage of %s: %d points of %d s", r.HostID, len(r.Points), r.StepSeconds)
+			}),
 		withGate(toolMapped(ops.RefreshHostEnvironment,
 			"Collect a host's environment variables now and store the snapshot; answers with the same summary as get_host_environment_summary. Rate limited and recorded in the activity log. The host must be online."+untrusted,
 			func(_ *operations.RefreshRequest, r *operations.HostEnvironmentResult) *operations.HostEnvironmentSummary {

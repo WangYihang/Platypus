@@ -1,0 +1,45 @@
+syntax = "proto3";
+package platypus.v2;
+option go_package = "github.com/WangYihang/Platypus/pkg/proto/v2;v2pb";
+
+// Resource usage over STREAM_TYPE_HOST_METRICS (common.proto). A value
+// the host cannot report is absent, never 0.
+
+// HostMetricsControl is one server->agent frame. Fields 1 and 2 mirror
+// StreamReject so a server without a handler, which answers with a
+// plain StreamReject, is read as a refusal.
+message HostMetricsControl {
+  string reject_code = 1;
+  string reject_message = 2;
+  // How long one sample measures. 0: measure nothing.
+  uint32 interval_seconds = 3;
+}
+
+// UsageValue is a value over the time a sample measures.
+message UsageValue {
+  float avg = 1;
+  float max = 2;
+}
+
+// FileSystemUsage is how full a file system is.
+message FileSystemUsage {
+  string mountpoint = 1;
+  float used_percent = 2;
+}
+
+// HostMetricsSample is one agent->server frame.
+message HostMetricsSample {
+  // How long ago the sample ended. The server derives the time from it,
+  // so the host's clock does not matter.
+  uint32 age_ms = 1;
+  // Percent of all processors together.
+  UsageValue cpu_percent = 2;
+  UsageValue memory_percent = 3;
+  UsageValue swap_percent = 4;
+  // Load average over 1 minute.
+  UsageValue load1 = 5;
+  // Bytes a second, all network cards together.
+  UsageValue receive_rate = 6;
+  UsageValue transmit_rate = 7;
+  repeated FileSystemUsage file_systems = 8;
+}

@@ -8,8 +8,7 @@ import (
 )
 
 // Topology: a project's hosts with their live sessions and which
-// agents hold a link now, plus the link and machine statistics the
-// topology stream records.
+// agents hold a link now, plus the link statistics.
 
 // TopologyResult is what the topology view is built from.
 type TopologyResult struct {
@@ -34,23 +33,9 @@ type LinkHistoryResult struct {
 	Points []storage.MeshLinkStat
 }
 
-// MachineHistoryRequest names a host of a project.
-type MachineHistoryRequest struct {
-	HostTarget
-	Opts storage.MachineHistoryOpts
-}
-
-func (r *MachineHistoryRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
-
-// MachineHistoryResult is the host's samples.
-type MachineHistoryResult struct {
-	Points []storage.MachineStat
-}
-
 func (s *Service) registerTopology() {
 	s.Topology = define(s, Spec{Name: "topology", Action: authz.HostsRead}, s.topology)
 	s.LinkHistory = define(s, Spec{Name: "link_history", Action: authz.HostsRead}, s.linkHistory)
-	s.MachineHistory = define(s, Spec{Name: "machine_history", Action: authz.HostsRead}, s.machineHistory)
 }
 
 func (s *Service) topology(ctx context.Context, _ *Call, req *ProjectRequest) (*TopologyResult, error) {
@@ -78,7 +63,7 @@ func (s *Service) topology(ctx context.Context, _ *Call, req *ProjectRequest) (*
 	return out, nil
 }
 
-// historyPoints bounds a link or machine history, for every caller:
+// historyPoints bounds a link's history, for every caller:
 // a wide window is thinned server-side to this many samples (#518).
 var historyPoints = pageBounds{def: 500, max: 2000}
 
@@ -94,12 +79,4 @@ func (s *Service) linkHistory(ctx context.Context, _ *Call, req *LinkHistoryRequ
 		return nil, &Error{Kind: KindInternal, Msg: "list link history", Err: err}
 	}
 	return &LinkHistoryResult{Points: rows}, nil
-}
-
-func (s *Service) machineHistory(ctx context.Context, c *Call, req *MachineHistoryRequest) (*MachineHistoryResult, error) {
-	rows, err := s.db.MeshStats().ListMachineHistory(ctx, c.Host.ID, boundedHistory(req.Opts))
-	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list machine history", Err: err}
-	}
-	return &MachineHistoryResult{Points: rows}, nil
 }

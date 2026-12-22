@@ -410,7 +410,8 @@ type SetInventoryPolicyRequest struct {
 	Inherit bool `json:"inherit,omitempty"`
 	// Collect switches automatic (connect-time and scheduled)
 	// collection per inventory kind ("environment", "command_history",
-	// "ssh_audit", "auth_events", "autostart", "containers"). An omitted kind is on for
+	// "ssh_audit", "auth_events", "autostart", "containers") and of
+	// resource usage ("metrics", #553). An omitted kind is on for
 	// the first two (#461) and left as it is for the others, which older
 	// clients do not know.
 	Collect map[string]bool `json:"collect,omitempty"`
@@ -426,13 +427,14 @@ type SetInventoryPolicyRequest struct {
 // before the change, nil for the default.
 func (r *SetInventoryPolicyRequest) skipKinds(current *storage.InventoryPolicy) (map[string]bool, error) {
 	legacy := map[string]*bool{storage.InventoryKindEnv: r.CollectEnv, storage.InventoryKindHistory: r.CollectHistory}
+	kinds := storage.InventoryPolicyKinds()
 	for kind := range r.Collect {
-		if !slices.Contains(inventory.Kinds, kind) {
+		if !slices.Contains(kinds, kind) {
 			return nil, Errorf(KindInvalidArgument, "collect: unknown inventory kind %q", kind)
 		}
 	}
 	skip := map[string]bool{}
-	for _, kind := range inventory.Kinds {
+	for _, kind := range kinds {
 		on, ok := r.Collect[kind]
 		if !ok {
 			set, known := legacy[kind]
@@ -510,8 +512,8 @@ func (s *Service) policyView(ctx context.Context, projectID, hostID string) (*In
 			v.RedactPatterns = p.RedactPatterns
 		}
 	}
-	v.Collect = make(map[string]bool, len(inventory.Kinds))
-	for _, kind := range inventory.Kinds {
+	v.Collect = map[string]bool{}
+	for _, kind := range storage.InventoryPolicyKinds() {
 		v.Collect[kind] = p == nil || !p.Skip[kind]
 	}
 	v.CollectEnv, v.CollectHistory = v.Collect[storage.InventoryKindEnv], v.Collect[storage.InventoryKindHistory]

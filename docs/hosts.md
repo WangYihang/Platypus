@@ -190,6 +190,60 @@ polls with 304 while nothing but latencies changed, and in full every 2
 minutes, so that a latency there is at most that much older; it cannot be
 sorted by latency.
 
+### Usage
+
+Agents measure what their host uses and send it once a minute: CPU, memory,
+swap, load (not on Windows), how full each file system is, and network
+traffic. The server keeps the average and the maximum of each minute for 7
+days, and then those of each hour for ever.
+
+`GET /api/v1/projects/{pid}/hosts/{hid}/metrics` (`hosts:read`; `since` and
+`until` in Unix seconds, an hour by default) and the
+[MCP](mcp.md) tool `host_metrics` return it, oldest first, as at most `max`
+points (500, up to 2,000) of `step_seconds` each. More than 48 hours come
+from the hours. A value the host could not report is absent, not zero, and
+so is a point for a time in which nothing was recorded: the agent was off, or
+offline for more than 10 minutes. After a shorter break it sends what it held.
+
+| Setting (Admin → Settings → metrics) | Default | |
+|---|---|---|
+| `metrics.interval_minutes` | 1 | Minutes between two records, 60 at most. `0` records nothing. |
+| `metrics.minutes_retention_days` | 7 | After this many days only the hours are left. `0` keeps every minute. |
+| `metrics.hours_retention_days` | 0 | Days the hours are kept. `0` keeps them for ever. |
+
+A project or a host can be left out: *Usage* under the project's *Settings →
+Data collection*, or `"collect": {"metrics": false}` in the
+[policy](host-inventory.md#policy). Changes reach the agents within a minute.
+
+What the values are:
+
+- **CPU** is of all processors together; waiting for a disk is not in it.
+  **Memory** is what is not available to programs; the ZFS cache counts as
+  used.
+- **Disks** are the 16 largest file systems, as `df` shows them. Network file
+  systems are left out: one whose server is gone would block the agent.
+- **Network** is the sum of the physical network cards, so bridges and VPNs do
+  not count twice. A host without any has no value.
+- **In a container** the kernel shows the CPU, memory and load of the whole
+  machine; limits of the container are not taken into account.
+
+What it costs:
+
+| Hosts | Rows a second | 7 days of minutes (SQLite / PostgreSQL) | Hours, per year |
+|---|---|---|---|
+| 100 | 1.7 | 0.12 / 0.30 GB | 0.10 / 0.26 GB |
+| 1,000 | 17 | 1.2 / 3.0 GB | 1.0 / 2.6 GB |
+| 5,000 | 83 | 5.8 / 15 GB | 5.1 / 13 GB |
+
+The server writes every 10 seconds: with 5,000 hosts 830 rows, in about 20 ms
+on SQLite and 27 ms on PostgreSQL, while 99 % of the other writes of the server
+take under 1.3 ms (0.5 ms on SQLite, 0.2 ms without the recording). Putting an hour of 5,000 hosts
+together takes 2 and 4 seconds, in the background. An agent uses about 1 ms of
+processor time a minute and sends about 110 bytes, before encryption.
+
+An agent that does not know this keeps working and has no history until it is
+[upgraded](#upgrade-agents).
+
 ### Filtering by tag
 
 The host list returns each host's `tags`

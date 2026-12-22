@@ -12,6 +12,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/ipinfo"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -23,6 +24,7 @@ type HostsHandler struct {
 	db       *storage.DB
 	svc      *core.AgentLinkService
 	hostJobs HostJobCanceller
+	settings *settings.Registry
 	// ops serves the routes migrated to the operation layer.
 	ops *operations.Service
 }
@@ -40,7 +42,7 @@ func NewHostsHandler(db *storage.DB) *HostsHandler {
 
 // buildOps rebuilds the operation layer after a dependency changes.
 func (h *HostsHandler) buildOps() {
-	h.ops = operations.New(operations.Deps{DB: h.db, Links: h.svc, HostJobs: h.hostJobs})
+	h.ops = operations.New(operations.Deps{DB: h.db, Links: h.svc, HostJobs: h.hostJobs, Settings: h.settings})
 }
 
 // WithAgentLinks attaches the live-link registry so GetSysInfo can
@@ -48,6 +50,14 @@ func (h *HostsHandler) buildOps() {
 // live lookup keep working without it.
 func (h *HostsHandler) WithAgentLinks(svc *core.AgentLinkService) *HostsHandler {
 	h.svc = svc
+	h.buildOps()
+	return h
+}
+
+// WithSettings attaches the settings registry, which says how long
+// reports and usage are kept. Optional.
+func (h *HostsHandler) WithSettings(reg *settings.Registry) *HostsHandler {
+	h.settings = reg
 	h.buildOps()
 	return h
 }

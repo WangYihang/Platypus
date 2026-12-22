@@ -1,8 +1,8 @@
 # Host metrics (#553)
 
-**Status: proposed.** CPU, memory, swap, load, disk and network of each host
-over time. Sizes were measured with 432,000 rows (300 hosts, one day, written
-minute by minute). Figures marked *est.* are measured in step 2.
+**Status: collection and storage are built.** CPU, memory, swap, load, disk
+and network of each host over time. Sizes were measured with 432,000 rows (300 hosts, one day, written
+minute by minute).
 
 ## Collection
 
@@ -19,8 +19,8 @@ minute by minute). Figures marked *est.* are measured in step 2.
 - **Older agent:** opens no stream; the page says to upgrade it (feature flag
   `host_metrics`). **Older server:** rejects the stream, and the agent stops
   until the next link.
-- **Cost per agent** (*est.*): about 300 bytes a minute on the wire, under
-  0.1 % of one core.
+- **Cost per agent** (measured): about 1 ms of CPU a minute, and a sample of
+  about 110 bytes with three file systems, before framing and TLS.
 - **Switches:** `metrics.interval_minutes` (1; 0 = off), and a `metrics` switch
   in the inventory policy, per project and host.
 
@@ -54,20 +54,23 @@ release later, as an older replica may still read it.
 
 | Hosts | Rows/s | Minutes, 7 days: SQLite / PostgreSQL | Hours, per year |
 |---|---|---|---|
-| 100 | 1.7 | 0.12 / 0.28 GB | 0.10 / 0.24 GB |
-| 1,000 | 17 | 1.2 / 2.8 GB | 1.0 / 2.4 GB |
-| 5,000 | 83 | 5.8 / 14 GB | 5.1 / 12 GB |
+| 100 | 1.7 | 0.12 / 0.30 GB | 0.10 / 0.26 GB |
+| 1,000 | 17 | 1.2 / 3.0 GB | 1.0 / 2.6 GB |
+| 5,000 | 83 | 5.8 / 15 GB | 5.1 / 13 GB |
 
-- 116 bytes a row on SQLite (`WITHOUT ROWID`), 277 on PostgreSQL. An integer
-  key instead of the host id gives 79 and 168, for one more table and a join.
-- **Writes:** each replica collects samples and writes them every 10 s in one
-  statement, about 830 rows at 5,000 hosts. It takes no global write lock on
-  PostgreSQL. The same batch updates `host_metrics_snapshots`, for the host
-  list. A crash loses at most 10 s of samples.
+- 116 bytes a row on SQLite (`WITHOUT ROWID`), 295 on PostgreSQL. An integer
+  key instead of the host id saves about a third, for one more table and a join.
+- **Writes:** each replica collects samples and writes them every 10 s, 100
+  rows a statement: about 830 rows at 5,000 hosts. It takes no global write lock on
+  PostgreSQL. A crash loses at most 10 s of samples.
 - **Hourly step**, on the leader: 15 minutes after an hour ends, it writes the
   hour's row (mean of averages, highest maximum; for disks the maximum). It
   goes on from each host's last hour, so it can stop and repeat. Only then are
   old minutes deleted.
+- **Measured** (`internal/hostmetrics/scale_test.go`, 5,000 hosts, 4 cores):
+  a batch takes 19 ms on SQLite and 27 ms on PostgreSQL. Other writes meanwhile
+  take 0.5 and 1.2 ms at the 99th percentile, against 0.2 and 1.7 ms when idle. The hourly step takes
+  1.8 and 4.0 s, and 50 and 130 ms when no hour ended.
 - **Retention:** `metrics.minutes_retention_days` (7) and
   `metrics.hours_retention_days` (0). 0 keeps for ever.
 

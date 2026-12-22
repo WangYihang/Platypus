@@ -413,7 +413,6 @@ export const NotifyEvent = {
     TopologyLinkUp: "topology.link_up",
     TopologyLinkDown: "topology.link_down",
     TopologyLinkStats: "topology.link_stats",
-    TopologyMachineStats: "topology.machine_stats",
     TopologyNodeJoined: "topology.node_joined",
     TopologyNodeLeft: "topology.node_left",
     FileTransferUpdated: "file_transfer_updated",
@@ -513,23 +512,6 @@ export interface TopologyLinkStatsPayload {
     project_id: string;
     tick_at: string;
     links: TopologyLinkStatsEntry[];
-}
-
-export interface TopologyMachineStatsPayload {
-    project_id: string;
-    host_id: string;
-    cpu_percent: number;
-    mem_percent: number;
-    sampled_at: number;
-    sys_info?: {
-        kernel_version?: string;
-        os_distribution?: string;
-        cpu_percent?: number;
-        mem_percent?: number;
-        mem_total_bytes?: number;
-        mem_used_bytes?: number;
-        uptime_seconds?: number;
-    };
 }
 
 export interface TopologyNodeEventPayload {

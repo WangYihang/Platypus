@@ -475,6 +475,18 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (hosts) The server records what each host uses, once a minute (#553):
+  CPU, memory, swap, load, network traffic and how full each file system
+  is, see [usage](docs/hosts.md#usage). Minutes are kept for 7 days, then
+  one average and maximum an hour for ever. `GET
+  /api/v1/projects/:pid/hosts/:hid/metrics` and the MCP tool
+  `host_metrics` return it. **It is on by default**, for agents of this
+  version on; the settings `metrics.*` change the interval (0 = off) and
+  the retention, and *Settings → Data collection* switches it off for a
+  project. 1,000 hosts take about 1.2 GB for 7 days on SQLite and 3 GB
+  on PostgreSQL. `GET .../topology/machines/:hid/stats`, which never
+  returned anything, is gone.
+
 - (ui) Give a user access to chosen projects from one place (#563), see
   [permissions](docs/permissions.md#give-someone-one-project). *New user*
   takes projects and the role in each, *Users* shows and changes them

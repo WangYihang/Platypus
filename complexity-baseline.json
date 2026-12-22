@@ -460,13 +460,6 @@
     {
       "lang": "ts",
       "metric": "cyclomatic",
-      "file": "desktop/frontend/src/components/topology/MachineDetailPanel.tsx",
-      "func": "MachineDetailPanel",
-      "score": 25
-    },
-    {
-      "lang": "ts",
-      "metric": "cyclomatic",
       "file": "desktop/frontend/src/components/topology/MeshGraph.tsx",
       "func": "elementsFor",
       "score": 24
