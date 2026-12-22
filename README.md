@@ -41,7 +41,7 @@ connect to the same server simultaneously.
 - Interactive shell per host, streamed over WebSocket
 - File read / write / upload / download with chunked transfer
 - Network tunnels: local-port-forward, remote-port-forward, dynamic SOCKS5
-- Bearer-token-authenticated [REST API](./docs/RESTful.md)
+- Bearer-token-authenticated [REST API](./docs/swagger.yaml)
 - [MCP server](./docs/mcp.md) so AI agents (Claude Code and others) can inspect hosts
 - [Python SDK](https://github.com/WangYihang/Platypus-Python)
 - Auto-start listeners from `config.yml`
@@ -292,7 +292,7 @@ agent that's dialled in), Terminal, Files, Tunnels, Listeners.
 
 ## Advanced usages
 
-* [REST API](./docs/RESTful.md)
+* [REST API](./docs/swagger.yaml)
 * [MCP server for AI agents](./docs/mcp.md)
 * [Permissions and roles](./docs/permissions.md)
 * [Host notes, tags and bulk actions](./docs/hosts.md): label hosts, filter by tag, run a command, upgrade agents or install a plugin on a tagged group
