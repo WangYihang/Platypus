@@ -6,8 +6,6 @@ import { fromNow } from "@/lib/time";
 
 import HiddenValue from "../shared/HiddenValue";
 
-export const COMMAND_HIDDEN = "This may hold a secret. Seeing it needs inventory:secrets";
-
 export const keyType = (type: string, bits?: number | null) => (bits ? `${type}, ${bits} bits` : type);
 
 export const sshKeyID = (k: SSHKey) => `${k.host_id}:${k.user}:${k.path}:${k.line}`;
@@ -58,7 +56,7 @@ function Options({ options }: { options: NonNullable<SSHKey["options"]> }) {
             {options.map((o, i) => (
                 <li key={`${o.name}-${i}`} className="flex flex-wrap items-center gap-1">
                     <span className="font-mono">{o.value === undefined ? o.name : `${o.name}=`}</span>
-                    {o.value !== undefined && <HiddenValue value={o.value} why={COMMAND_HIDDEN} />}
+                    {o.value !== undefined && <HiddenValue value={o.value} />}
                     {!o.known && <Badge tone="warning">unknown to sshd</Badge>}
                 </li>
             ))}

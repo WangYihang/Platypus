@@ -1,0 +1,191 @@
+{
+ "info": {
+  "config": {
+   "command": [
+    "sleep",
+    "9999"
+   ],
+   "envs": [
+    {
+     "key": "SECRET",
+     "value": "hunter2"
+    }
+   ],
+   "image": {
+    "image": "mirror.gcr.io/library/alpine:3.20",
+    "user_specified_image": "mirror.gcr.io/library/alpine:3.20"
+   },
+   "labels": {
+    "io.kubernetes.pod.name": "pod1"
+   },
+   "linux": {
+    "security_context": {
+     "namespace_options": {
+      "network": 2,
+      "pid": 2
+     },
+     "privileged": true
+    }
+   },
+   "metadata": {
+    "name": "c1"
+   },
+   "mounts": [
+    {
+     "container_path": "/h",
+     "host_path": "/etc",
+     "readonly": true
+    }
+   ]
+  },
+  "pid": 25447,
+  "removing": false,
+  "runtimeOptions": null,
+  "runtimeSpec": {
+   "annotations": {
+    "io.kubernetes.cri.container-name": "c1",
+    "io.kubernetes.cri.container-type": "container",
+    "io.kubernetes.cri.image-name": "mirror.gcr.io/library/alpine:3.20",
+    "io.kubernetes.cri.sandbox-id": "ba6d5f8a7db65b29da54fe3c9e0b90c55d2f37445fc00908e6a6256616b9b9c9",
+    "io.kubernetes.cri.sandbox-name": "pod1",
+    "io.kubernetes.cri.sandbox-namespace": "default",
+    "io.kubernetes.cri.sandbox-uid": "u1"
+   },
+   "linux": {
+    "namespaces": [
+     {
+      "path": "/proc/25394/ns/pid",
+      "type": "pid"
+     },
+     {
+      "path": "/proc/25394/ns/ipc",
+      "type": "ipc"
+     },
+     {
+      "path": "/proc/25394/ns/uts",
+      "type": "uts"
+     },
+     {
+      "type": "mount"
+     },
+     {
+      "path": "/proc/25394/ns/net",
+      "type": "network"
+     }
+    ],
+    "seccomp": null
+   },
+   "mounts": [],
+   "ociVersion": "1.3.0",
+   "process": {
+    "args": [
+     "sleep",
+     "9999"
+    ],
+    "env": [
+     "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+     "HOSTNAME=vm",
+     "SECRET=hunter2"
+    ],
+    "user": {
+     "additionalGids": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      6,
+      10,
+      11,
+      20,
+      26,
+      27
+     ],
+     "gid": 0,
+     "uid": 0
+    }
+   },
+   "root": {
+    "path": "rootfs"
+   }
+  },
+  "runtimeType": "io.containerd.runc.v2",
+  "sandboxID": "ba6d5f8a7db65b29da54fe3c9e0b90c55d2f37445fc00908e6a6256616b9b9c9",
+  "snapshotKey": "8b815001577c6cc3f8534bb3c4641100c0cec69d3b7cdb8addb2e5891d39ab2c",
+  "snapshotter": "overlayfs"
+ },
+ "status": {
+  "annotations": {},
+  "createdAt": "2026-12-22T08:49:13.053941403Z",
+  "exitCode": 0,
+  "finishedAt": "0001-01-01T00:00:00Z",
+  "id": "8b815001577c6cc3f8534bb3c4641100c0cec69d3b7cdb8addb2e5891d39ab2c",
+  "image": {
+   "annotations": {},
+   "image": "mirror.gcr.io/library/alpine:3.20",
+   "runtimeHandler": "",
+   "userSpecifiedImage": ""
+  },
+  "imageId": "sha256:bf8527eb54c3680e728d5b4b383a8ba730d72dae7236fbc8dff97ed6b224a731",
+  "imageRef": "mirror.gcr.io/library/alpine@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc",
+  "labels": {
+   "io.kubernetes.pod.name": "pod1"
+  },
+  "logPath": "",
+  "message": "",
+  "metadata": {
+   "attempt": 0,
+   "name": "c1"
+  },
+  "mounts": [
+   {
+    "containerPath": "/h",
+    "gidMappings": [],
+    "hostPath": "/etc",
+    "imageSubPath": "",
+    "propagation": "PROPAGATION_PRIVATE",
+    "readonly": true,
+    "recursiveReadOnly": false,
+    "selinuxRelabel": false,
+    "uidMappings": []
+   }
+  ],
+  "reason": "",
+  "resources": {
+   "linux": {
+    "cpuPeriod": "0",
+    "cpuQuota": "0",
+    "cpuShares": "0",
+    "cpusetCpus": "",
+    "cpusetMems": "",
+    "hugepageLimits": [],
+    "memoryLimitInBytes": "0",
+    "memorySwapLimitInBytes": "0",
+    "oomScoreAdj": "0",
+    "unified": {}
+   }
+  },
+  "startedAt": "2026-12-22T08:49:13.154352474Z",
+  "state": "CONTAINER_RUNNING",
+  "stopSignal": "SIGTERM",
+  "user": {
+   "linux": {
+    "gid": "0",
+    "supplementalGroups": [
+     "0",
+     "1",
+     "2",
+     "3",
+     "4",
+     "6",
+     "10",
+     "11",
+     "20",
+     "26",
+     "27"
+    ],
+    "uid": "0"
+   }
+  }
+ }
+}

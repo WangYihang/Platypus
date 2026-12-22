@@ -1,0 +1,279 @@
+[
+ {
+  "Id": "bf6f34bdec2703646190970e0dd80ce99e5ba02c7464fecaccffc6e795339fa4",
+  "Created": "2026-12-22T07:53:17.055469822Z",
+  "Path": "sleep",
+  "Args": [
+   "9999"
+  ],
+  "State": {
+   "Status": "running",
+   "Running": true,
+   "Paused": false,
+   "Restarting": false,
+   "OOMKilled": false,
+   "Dead": false,
+   "Pid": 1307,
+   "ExitCode": 0,
+   "Error": "",
+   "StartedAt": "2026-12-22T07:53:17.304499684Z",
+   "FinishedAt": "0001-01-01T00:00:00Z"
+  },
+  "Image": "sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc",
+  "Name": "/t1",
+  "RestartCount": 0,
+  "Driver": "overlayfs",
+  "Platform": "linux",
+  "MountLabel": "",
+  "ProcessLabel": "",
+  "AppArmorProfile": "",
+  "HostConfig": {
+   "Binds": [
+    "/var/run/docker.sock:/var/run/docker.sock",
+    "/etc:/hostetc:ro"
+   ],
+   "LogConfig": {
+    "Type": "json-file",
+    "Config": {}
+   },
+   "NetworkMode": "host",
+   "PortBindings": {},
+   "RestartPolicy": {
+    "Name": "always",
+    "MaximumRetryCount": 0
+   },
+   "CapAdd": null,
+   "CapDrop": null,
+   "IpcMode": "private",
+   "PidMode": "host",
+   "Privileged": true,
+   "ReadonlyRootfs": false,
+   "SecurityOpt": [
+    "label=disable"
+   ],
+   "UTSMode": "",
+   "UsernsMode": "",
+   "Devices": []
+  },
+  "Mounts": [
+   {
+    "Type": "bind",
+    "Source": "/etc",
+    "Destination": "/hostetc",
+    "Mode": "ro",
+    "RW": false,
+    "Propagation": "rprivate"
+   },
+   {
+    "Type": "bind",
+    "Source": "/var/run/docker.sock",
+    "Destination": "/var/run/docker.sock",
+    "Mode": "",
+    "RW": true,
+    "Propagation": "rprivate"
+   }
+  ],
+  "Config": {
+   "Hostname": "vm",
+   "Domainname": "",
+   "User": "",
+   "AttachStdin": false,
+   "AttachStdout": false,
+   "AttachStderr": false,
+   "Tty": false,
+   "OpenStdin": false,
+   "StdinOnce": false,
+   "Env": [
+    "SECRET=hunter2",
+    "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+   ],
+   "Cmd": [
+    "sleep",
+    "9999"
+   ],
+   "Image": "alpine:3.20",
+   "Volumes": null,
+   "WorkingDir": "/",
+   "Entrypoint": null,
+   "Labels": {
+    "a": "b"
+   }
+  },
+  "NetworkSettings": {
+   "SandboxID": "f36a67b86d1d0bf6ff593a606a14370876071b4777d57f51c9cc7b431b670f21",
+   "SandboxKey": "/var/run/docker/netns/default",
+   "Ports": {},
+   "Networks": {
+    "host": {}
+   }
+  },
+  "ImageManifestDescriptor": {
+   "mediaType": "application/vnd.oci.image.manifest.v1+json",
+   "digest": "sha256:c64c687cbea9300178b30c95835354e34c4e4febc4badfe27102879de0483b5e",
+   "size": 1023,
+   "annotations": {
+    "com.docker.official-images.bashbrew.arch": "amd64",
+    "org.opencontainers.image.base.name": "scratch",
+    "org.opencontainers.image.created": "2026-04-16T23:53:23Z",
+    "org.opencontainers.image.revision": "0db70ae354ee747109ce0b9a0cfbcd3c907bc822",
+    "org.opencontainers.image.source": "https://github.com/alpinelinux/docker-alpine.git#0db70ae354ee747109ce0b9a0cfbcd3c907bc822:x86_64",
+    "org.opencontainers.image.url": "https://hub.docker.com/_/alpine",
+    "org.opencontainers.image.version": "3.20.10"
+   },
+   "platform": {
+    "architecture": "amd64",
+    "os": "linux"
+   }
+  }
+ },
+ {
+  "Id": "efd0017439cdc9b943be4279b2c945fd810b2b7461170fdf8b4ba035b49926ac",
+  "Created": "2026-12-22T08:52:28.361676095Z",
+  "Path": "sh",
+  "Args": [
+   "-c",
+   "echo hi"
+  ],
+  "State": {
+   "Status": "created",
+   "Running": false,
+   "Paused": false,
+   "Restarting": false,
+   "OOMKilled": false,
+   "Dead": false,
+   "Pid": 0,
+   "ExitCode": 0,
+   "Error": "",
+   "StartedAt": "0001-01-01T00:00:00Z",
+   "FinishedAt": "0001-01-01T00:00:00Z"
+  },
+  "Image": "sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc",
+  "Name": "/w1",
+  "RestartCount": 0,
+  "Driver": "overlayfs",
+  "Platform": "linux",
+  "MountLabel": "",
+  "ProcessLabel": "",
+  "AppArmorProfile": "",
+  "HostConfig": {
+   "Binds": [
+    "/srv:/srv:ro",
+    "data443:/data"
+   ],
+   "LogConfig": {
+    "Type": "json-file",
+    "Config": {
+     "max-size": "1m"
+    }
+   },
+   "NetworkMode": "bridge",
+   "PortBindings": {
+    "80/tcp": [
+     {
+      "HostIp": "127.0.0.1",
+      "HostPort": "18080"
+     }
+    ]
+   },
+   "RestartPolicy": {
+    "Name": "on-failure",
+    "MaximumRetryCount": 3
+   },
+   "CapAdd": [
+    "CAP_NET_ADMIN"
+   ],
+   "CapDrop": null,
+   "IpcMode": "private",
+   "PidMode": "",
+   "Privileged": false,
+   "ReadonlyRootfs": true,
+   "SecurityOpt": null,
+   "UTSMode": "",
+   "UsernsMode": "",
+   "Devices": []
+  },
+  "Mounts": [
+   {
+    "Type": "volume",
+    "Name": "data443",
+    "Source": "/var/lib/docker/volumes/data443/_data",
+    "Destination": "/data",
+    "Driver": "local",
+    "Mode": "z",
+    "RW": true,
+    "Propagation": ""
+   },
+   {
+    "Type": "bind",
+    "Source": "/srv",
+    "Destination": "/srv",
+    "Mode": "ro",
+    "RW": false,
+    "Propagation": "rprivate"
+   }
+  ],
+  "Config": {
+   "Hostname": "efd0017439cd",
+   "Domainname": "",
+   "User": "1000",
+   "AttachStdin": false,
+   "AttachStdout": true,
+   "AttachStderr": true,
+   "ExposedPorts": {
+    "80/tcp": {}
+   },
+   "Tty": false,
+   "OpenStdin": false,
+   "StdinOnce": false,
+   "Env": [
+    "SECRET=hunter2",
+    "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+   ],
+   "Cmd": [
+    "sh",
+    "-c",
+    "echo hi"
+   ],
+   "Healthcheck": {
+    "Test": [
+     "CMD-SHELL",
+     "curl -u a:hunter2 x"
+    ]
+   },
+   "Image": "alpine:3.20",
+   "Volumes": null,
+   "WorkingDir": "/",
+   "Entrypoint": null,
+   "Labels": {
+    "com.docker.compose.project": "shop",
+    "token": "hunter2"
+   }
+  },
+  "NetworkSettings": {
+   "SandboxID": "",
+   "SandboxKey": "",
+   "Ports": {},
+   "Networks": {
+    "bridge": {}
+   }
+  },
+  "ImageManifestDescriptor": {
+   "mediaType": "application/vnd.oci.image.manifest.v1+json",
+   "digest": "sha256:c64c687cbea9300178b30c95835354e34c4e4febc4badfe27102879de0483b5e",
+   "size": 1023,
+   "annotations": {
+    "com.docker.official-images.bashbrew.arch": "amd64",
+    "org.opencontainers.image.base.name": "scratch",
+    "org.opencontainers.image.created": "2026-04-16T23:53:23Z",
+    "org.opencontainers.image.revision": "0db70ae354ee747109ce0b9a0cfbcd3c907bc822",
+    "org.opencontainers.image.source": "https://github.com/alpinelinux/docker-alpine.git#0db70ae354ee747109ce0b9a0cfbcd3c907bc822:x86_64",
+    "org.opencontainers.image.url": "https://hub.docker.com/_/alpine",
+    "org.opencontainers.image.version": "3.20.10"
+   },
+   "platform": {
+    "architecture": "amd64",
+    "os": "linux"
+   }
+  }
+ }
+]

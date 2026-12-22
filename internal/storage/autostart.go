@@ -4,9 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"slices"
 	"strings"
 )
 
@@ -125,16 +123,13 @@ func autostartRows(hostID string, entries []*AutostartEntry) ([][]any, error) {
 		if e.Enabled {
 			enabled = 1
 		}
-		var flags strings.Builder
-		for _, f := range e.Flags {
-			flags.WriteString("," + f.Flag)
-		}
-		if flags.Len() > 0 {
-			flags.WriteString(",")
+		flags := make([]string, len(e.Flags))
+		for j, f := range e.Flags {
+			flags[j] = f.Flag
 		}
 		rows[i] = []any{
 			hostID, i, e.Kind, e.Scope, e.User, e.Name, e.Path, e.Line, e.Trigger, e.Schedule, enabled,
-			joinCommands(e.Commands), flags.String(), string(details),
+			joinCommands(e.Commands), flagColumn(flags), string(details),
 		}
 	}
 	return rows, nil
@@ -177,73 +172,32 @@ type AutostartFilter struct {
 }
 
 func (f AutostartFilter) where() (string, []any) {
-	where := "host_id = ?"
-	args := []any{f.HostID}
+	var where string
+	var args []any
 	if len(f.Kinds) > 0 {
 		in, kinds := inList(f.Kinds)
 		where += " AND kind IN (" + in + ")"
 		args = append(args, kinds...)
 	}
-	for _, eq := range [...]struct{ col, v string }{{"scope", f.Scope}, {"username", f.User}} {
-		if eq.v != "" {
-			where += " AND " + eq.col + " = ?"
-			args = append(args, eq.v)
-		}
+	where, args = equal(where, args, "scope", f.Scope)
+	where, args = equal(where, args, "username", f.User)
+	where, args = flagged(where, args, f.Flagged, f.Flag)
+	cols := []string{"username", "name", "path", "schedule"}
+	if f.QueryCommands {
+		cols = append(cols, "commands")
 	}
-	if f.Flagged {
-		where += " AND flags <> ''"
-	}
-	if f.Flag != "" {
-		where += " AND flags LIKE ? ESCAPE '!'"
-		args = append(args, "%,"+escapeLike(f.Flag)+",%")
-	}
-	if q := strings.TrimSpace(f.Query); q != "" {
-		cols := []string{"username", "name", "path", "schedule"}
-		if f.QueryCommands {
-			cols = append(cols, "commands")
-		}
-		for i, col := range cols {
-			cols[i] = "LOWER(" + col + ") LIKE ? ESCAPE '!'"
-			args = append(args, "%"+escapeLike(strings.ToLower(q))+"%")
-		}
-		where += " AND (" + strings.Join(cols, " OR ") + ")"
-	}
-	return where, args
+	return anyLike(where, args, f.Query, cols)
 }
 
 // Entries returns one page of the host's entries matching f, as
 // collected, and how many match in all.
 func (r *AutostartRepo) Entries(ctx context.Context, f AutostartFilter, page PageOpts) ([]*AutostartEntry, string, int, error) {
-	if f.HostID == "" {
-		return nil, "", 0, errors.New("host_autostart_entries: a host is required")
-	}
 	where, args := f.where()
-	var total int
-	//nolint:gosec // G202: constant fragments, values bound
-	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM host_autostart_entries WHERE `+where, args...).Scan(&total); err != nil {
-		return nil, "", 0, fmt.Errorf("host_autostart_entries: count: %w", err)
-	}
-	if page.Cursor != "" {
-		key, err := decodeCursor(page.Cursor, 1)
-		if err != nil {
-			return nil, "", 0, err
-		}
-		seq, err := keyInt(key[0])
-		if err != nil {
-			return nil, "", 0, err
-		}
-		where += " AND seq > ?"
-		args = append(slices.Clip(args), seq)
-	}
-	q := `SELECT seq, kind, scope, username, name, path, line, starts_on, schedule, enabled, commands, details
-		  FROM host_autostart_entries WHERE ` + where + ` ORDER BY seq` //nolint:gosec // G202: constant fragments, values bound
-	entries, next, err := queryPage(ctx, r.db, q, args, page.Size(), scanAutostartEntry, func(e *AutostartEntry) []string {
-		return []string{intKey(e.Seq)}
-	})
-	if err != nil {
-		return nil, "", 0, fmt.Errorf("host_autostart_entries: %w", err)
-	}
-	return entries, next, total, nil
+	return hostRows[AutostartEntry]{
+		table: "host_autostart_entries",
+		cols:  "seq, kind, scope, username, name, path, line, starts_on, schedule, enabled, commands, details",
+		scan:  scanAutostartEntry, seq: func(e *AutostartEntry) int64 { return e.Seq },
+	}.page(ctx, r.db, f.HostID, where, args, page)
 }
 
 func scanAutostartEntry(row rowScanner) (*AutostartEntry, error) {

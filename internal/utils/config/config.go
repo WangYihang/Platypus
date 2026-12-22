@@ -121,7 +121,7 @@ type Options struct {
 
 	MCPAllowExec bool `name:"mcp-allow-exec" env:"PLATYPUS_MCP_ALLOW_EXEC" help:"Also offer the exec tool on /api/v1/mcp: an AI agent may then run commands on hosts where the token's owner holds hosts:exec. Off by default. See docs/mcp.md."`
 
-	MCPAllowActions bool `name:"mcp-allow-actions" env:"PLATYPUS_MCP_ALLOW_ACTIONS" help:"Also offer the refresh_host_environment, refresh_command_history, refresh_host_ssh_audit, refresh_auth_events and refresh_host_autostart tools on /api/v1/mcp: an AI agent may then collect a host's environment, command history, SSH audit, login events or autostart entries now, where the token's owner holds inventory:refresh. Off by default. See docs/mcp.md."`
+	MCPAllowActions bool `name:"mcp-allow-actions" env:"PLATYPUS_MCP_ALLOW_ACTIONS" help:"Also offer the refresh_host_environment, refresh_command_history, refresh_host_ssh_audit, refresh_auth_events, refresh_host_autostart and refresh_host_containers tools on /api/v1/mcp: an AI agent may then collect a host's environment, command history, SSH audit, login events, autostart entries or containers now, where the token's owner holds inventory:refresh. Off by default. See docs/mcp.md."`
 
 	MCPAllowSecretValues bool `name:"mcp-allow-secret-values" env:"PLATYPUS_MCP_ALLOW_SECRET_VALUES" help:"Let environment variable values, the commands in sshd settings and SSH key options, and names tried in failed logins that may be passwords, through the MCP inventory tools to tokens whose owner holds inventory:secrets. Off by default: over MCP every value is masked, so values never reach the AI model's provider. See docs/mcp.md."`
 

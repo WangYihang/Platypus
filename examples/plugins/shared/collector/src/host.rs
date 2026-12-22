@@ -78,6 +78,20 @@ impl DirEntry {
     }
 }
 
+/// What a command printed. exit_code is -1 when it was killed, as after its
+/// timeout.
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct ExecOutput {
+    #[serde(default)]
+    pub exit_code: i32,
+    #[serde(default)]
+    pub stdout: String,
+    #[serde(default)]
+    pub stderr: String,
+    #[serde(default)]
+    pub stdout_truncated: bool,
+}
+
 pub trait Host {
     fn stat(&self, path: &str) -> Result<Stat, HostError>;
     /// The first `max` entries in name order, and whether more exist.

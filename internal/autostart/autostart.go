@@ -15,9 +15,9 @@ import (
 // Audit is the head of one host's collection. The entries are kept
 // apart, in storage's host_autostart_entries.
 type Audit struct {
-	CollectedAtUnix int64 `json:"collected_at_unix"`
-	RulesVersion    int   `json:"rules_version"`
-	EntriesTotal    int   `json:"entries_total"`
+	hostaudit.Coverage
+	RulesVersion int `json:"rules_version"`
+	EntriesTotal int `json:"entries_total"`
 	// Kinds counts the entries by kind.
 	Kinds map[string]int `json:"kinds"`
 	// Users the entries run as, in name order, the first ones.
@@ -25,39 +25,12 @@ type Audit struct {
 	// Counts is what the collector left out on purpose, such as the units
 	// that nothing starts.
 	Counts map[string]int64 `json:"counts"`
-	// Warnings are the files and lines that could not be read or
-	// understood.
-	Warnings []Warning `json:"warnings"`
 	// EntriesDigest covers the entries, so a changed entry changes the
 	// snapshot's content hash.
 	EntriesDigest string `json:"entries_digest"`
 	// OwnersMissing: the agent does not report who owns a file, so the
 	// rules about owners found nothing.
 	OwnersMissing bool `json:"owners_missing,omitempty"`
-
-	// Incomplete: the collection did not cover everything;
-	// IncompleteReasons says what is missing.
-	Incomplete        bool     `json:"incomplete"`
-	IncompleteReasons []string `json:"incomplete_reasons,omitempty"`
-}
-
-// Warning is about a file, or a line of it.
-type Warning struct {
-	Code    string `json:"code"`
-	Path    string `json:"path"`
-	Line    int64  `json:"line,omitempty"`
-	Message string `json:"message"`
-}
-
-func (w Warning) String() string {
-	return strings.TrimPrefix(at(w.Path, w.Line)+": ", ": ") + w.Message
-}
-
-func at(path string, line int64) string {
-	if line > 0 {
-		return fmt.Sprintf("%s:%d", path, line)
-	}
-	return path
 }
 
 // RulesVersion changes when a rule is added or judges differently. A
@@ -120,7 +93,7 @@ func Evaluate(entries []*storage.AutostartEntry) []*storage.AuditFinding {
 
 func evidence(e *storage.AutostartEntry, f *storage.AutostartFlag) string {
 	var b strings.Builder
-	b.WriteString(at(e.Path, e.Line))
+	b.WriteString(hostaudit.At(e.Path, e.Line))
 	if len(f.Lines) > 0 {
 		b.WriteString(" line ")
 		for i, n := range f.Lines {

@@ -1,0 +1,216 @@
+[
+ {
+  "Id": "a9e7d6bb757483cbce60abfd9da7431b76e7eb9cd53e490c13eab0a068b14b51",
+  "Created": "2026-12-22T08:48:49.378349613Z",
+  "Path": "sleep",
+  "Args": [
+   "9999"
+  ],
+  "State": {
+   "OciVersion": "1.1.0",
+   "Status": "created",
+   "Running": false,
+   "Paused": false,
+   "Restarting": false,
+   "OOMKilled": false,
+   "Dead": false,
+   "Pid": 0,
+   "ExitCode": 0,
+   "Error": "",
+   "StartedAt": "0001-01-01T00:00:00Z",
+   "FinishedAt": "0001-01-01T00:00:00Z",
+   "Health": {
+    "Status": "",
+    "FailingStreak": 0,
+    "Log": null
+   },
+   "CheckpointedAt": "0001-01-01T00:00:00Z",
+   "RestoredAt": "0001-01-01T00:00:00Z"
+  },
+  "Image": "bf8527eb54c3680e728d5b4b383a8ba730d72dae7236fbc8dff97ed6b224a731",
+  "ImageDigest": "sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc",
+  "ImageName": "docker.io/library/alpine:3.20",
+  "Rootfs": "",
+  "Pod": "",
+  "OCIRuntime": "crun",
+  "Name": "p1",
+  "RestartCount": 0,
+  "Driver": "overlay",
+  "MountLabel": "",
+  "ProcessLabel": "",
+  "AppArmorProfile": "",
+  "EffectiveCaps": [
+   "CAP_DAC_OVERRIDE",
+   "CAP_FOWNER",
+   "CAP_FSETID",
+   "CAP_KILL",
+   "CAP_NET_BIND_SERVICE",
+   "CAP_SETFCAP",
+   "CAP_SETGID",
+   "CAP_SETPCAP",
+   "CAP_SETUID",
+   "CAP_SYS_ADMIN",
+   "CAP_SYS_CHROOT"
+  ],
+  "BoundingCaps": [
+   "CAP_DAC_OVERRIDE",
+   "CAP_FOWNER",
+   "CAP_FSETID",
+   "CAP_KILL",
+   "CAP_NET_BIND_SERVICE",
+   "CAP_SETFCAP",
+   "CAP_SETGID",
+   "CAP_SETPCAP",
+   "CAP_SETUID",
+   "CAP_SYS_ADMIN",
+   "CAP_SYS_CHROOT"
+  ],
+  "Mounts": [
+   {
+    "Type": "bind",
+    "Source": "/etc",
+    "Destination": "/hostetc",
+    "Driver": "",
+    "Mode": "",
+    "Options": [
+     "rbind"
+    ],
+    "RW": false,
+    "Propagation": "rprivate"
+   }
+  ],
+  "Dependencies": [],
+  "NetworkSettings": {
+   "EndpointID": "",
+   "Gateway": "",
+   "IPAddress": "",
+   "IPPrefixLen": 0,
+   "IPv6Gateway": "",
+   "GlobalIPv6Address": "",
+   "GlobalIPv6PrefixLen": 0,
+   "MacAddress": "",
+   "Bridge": "",
+   "SandboxID": "",
+   "HairpinMode": false,
+   "LinkLocalIPv6Address": "",
+   "LinkLocalIPv6PrefixLen": 0,
+   "Ports": {},
+   "SandboxKey": "",
+   "Networks": {
+    "host": {}
+   }
+  },
+  "Namespace": "",
+  "IsInfra": false,
+  "IsService": false,
+  "KubeExitCodePropagation": "invalid",
+  "lockNumber": 0,
+  "Config": {
+   "Hostname": "vm",
+   "Domainname": "",
+   "User": "",
+   "AttachStdin": false,
+   "AttachStdout": false,
+   "AttachStderr": false,
+   "Tty": false,
+   "OpenStdin": false,
+   "StdinOnce": false,
+   "Env": [
+    "container=podman",
+    "SECRET=hunter2",
+    "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+   ],
+   "Cmd": [
+    "sleep",
+    "9999"
+   ],
+   "Image": "docker.io/library/alpine:3.20",
+   "Volumes": null,
+   "WorkingDir": "/",
+   "Entrypoint": "",
+   "OnBuild": null,
+   "Labels": {
+    "com.example.token": "abc"
+   },
+   "Annotations": {
+    "io.podman.annotations.seccomp": "unconfined"
+   },
+   "StopSignal": 15,
+   "HealthcheckOnFailureAction": "none",
+   "CreateCommand": [
+    "podman",
+    "create",
+    "--name",
+    "p1",
+    "--network",
+    "host",
+    "--pid",
+    "host",
+    "-e",
+    "SECRET=hunter2",
+    "-v",
+    "/etc:/hostetc:ro",
+    "--cap-add",
+    "SYS_ADMIN",
+    "--cap-drop",
+    "CHOWN",
+    "--security-opt",
+    "seccomp=unconfined",
+    "--device",
+    "/dev/null:/dev/xnull",
+    "-p",
+    "8080:80",
+    "--label",
+    "com.example.token=abc",
+    "docker.io/library/alpine:3.20",
+    "sleep",
+    "9999"
+   ],
+   "Umask": "0022",
+   "Timeout": 0,
+   "StopTimeout": 10,
+   "Passwd": true,
+   "sdNotifyMode": "container"
+  },
+  "HostConfig": {
+   "Binds": [
+    "/etc:/hostetc:ro,rprivate,rbind"
+   ],
+   "LogConfig": {
+    "Type": "k8s-file",
+    "Config": null,
+    "Path": "/var/lib/containers/storage/overlay-containers/a9e7d6bb757483cbce60abfd9da7431b76e7eb9cd53e490c13eab0a068b14b51/userdata/ctr.log",
+    "Tag": "",
+    "Size": "0B"
+   },
+   "NetworkMode": "host",
+   "PortBindings": {},
+   "RestartPolicy": {
+    "Name": "",
+    "MaximumRetryCount": 0
+   },
+   "CapAdd": [
+    "CAP_SYS_ADMIN"
+   ],
+   "CapDrop": [
+    "CAP_CHOWN"
+   ],
+   "IpcMode": "shareable",
+   "PidMode": "host",
+   "Privileged": false,
+   "ReadonlyRootfs": false,
+   "SecurityOpt": [
+    "seccomp=unconfined"
+   ],
+   "UTSMode": "private",
+   "UsernsMode": "",
+   "Devices": [
+    {
+     "PathOnHost": "/dev/null",
+     "PathInContainer": "/dev/xnull",
+     "CgroupPermissions": ""
+    }
+   ]
+  }
+ }
+]

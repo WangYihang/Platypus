@@ -19,6 +19,8 @@ const (
 	InventoryKindAuthEvents = "auth_events"
 	// InventoryKindAutostart: what starts by itself, and sudoers (#443).
 	InventoryKindAutostart = "autostart"
+	// InventoryKindContainers: containers and images (#446).
+	InventoryKindContainers = "containers"
 )
 
 // Collection triggers recorded in host_inventory_status.last_trigger.

@@ -124,6 +124,8 @@ path P is allowed iff:
   files next to a log without the directory (the login collector).
   `/**/.bashrc` and its like allow the autostart collector the startup
   files of every home, wherever it is, and nothing beside them.
+  `/proc/*/comm` gives the containers collector the name of a process, to
+  see whether Docker runs, but not its command line or environment.
 
 Symlink follow-through is the subtle one. A plugin manifest with
 `fs.read.paths: [/etc/nginx]` and an operator-installed
@@ -143,6 +145,11 @@ Arguments and environment variables are passed through as-is. The
 agent does not sanitize them: a plugin allowed to run
 `/usr/bin/awk` can run any awk script, which is full code execution.
 The reason exec is an opt-in capability is precisely that fact.
+
+The same goes for `/usr/bin/docker`, `podman` and `crictl`, which the
+containers collector may run: the plugin only reads, and does not connect
+to a stopped Docker, which could start it, but the capability would let it start a privileged container, which is root on the host when
+the agent runs as root or is in the `docker` group.
 
 The login collector (`sys-logins-linux`, a mandatory system plugin) may
 run `/usr/bin/journalctl` and `/bin/journalctl`, which can read the whole

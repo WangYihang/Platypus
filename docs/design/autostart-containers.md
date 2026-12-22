@@ -99,16 +99,23 @@ disagree about a line.
 
 ## Containers: `com.platypus.sys-containers-linux`
 
-### Sources (if files are chosen)
+### Sources
 
-| Runtime | Containers | Images |
-|---|---|---|
-| Docker | `config.v2.json` and `hostconfig.json` of each container under `/var/lib/docker/containers` | `image/*/repositories.json` and layer sizes. With the containerd image store (default for new installs since Docker 29) names are in a database: only images that containers use are listed, and the view says why |
-| Podman, CRI-O | `containers.json`, `config.json` under `/var/lib/containers/storage`, and in homes for rootless Podman | `images.json` |
-| containerd (nerdctl, Kubernetes) | `config.json` of running tasks under `/run/containerd`; stopped containers are not visible | not readable; those in use only |
+The runtime's own command, with constant arguments; IDs are checked to be
+64 hex digits before they are passed on.
 
-`/etc/docker/daemon.json` gives another `data-root` (outside the scope, so
-it is reported, not read) and whether the API listens on TCP.
+| Runtime | Commands |
+|---|---|
+| Docker, Podman | `info`, `ps --all --quiet --no-trunc`, `inspect --type container`, `image ls --quiet --no-trunc`, `image inspect` |
+| containerd, CRI-O | `crictl version`, `ps`, `inspect`, `images` |
+
+Each runtime is reported as `ok`, `missing`, `stopped`, `denied` or
+`error`, with the reason. `podman-docker` and cri-dockerd are reported as
+missing, so nothing is listed twice.
+
+Collecting starts nothing: `docker` runs only while `dockerd` does, by its
+PID file and the name of that process, and `crictl` only where it does not
+lead to cri-dockerd.
 
 ### Item
 
@@ -137,7 +144,7 @@ a writable root file system are shown, not judged: nearly all have them.
 | | Autostart | Containers |
 |---|---|---|
 | Items | 20 000, 2 000 an account | 5 000 containers, 5 000 images |
-| One file | 1 MiB | 4 MiB |
+| One file, or answer of a command | 1 MiB | 8 MiB |
 | One command | 4 KiB, marked when cut | 4 KiB |
 | Time | no new page after 75 s | the same |
 
