@@ -23,12 +23,10 @@ export default function HostMap({
     places,
     selected,
     onOpen,
-    children,
 }: {
     places: readonly PlacedHosts[];
     selected: readonly string[];
     onOpen: (places: PlacedHosts[]) => void;
-    children?: ReactNode;
 }) {
     const [kind, setKind] = usePreference("ui.hosts.map");
     const globe = kind === "globe";
@@ -138,7 +136,6 @@ export default function HostMap({
                     icon={<Locate />}
                 />
             </div>
-            {children}
         </div>
     );
 }

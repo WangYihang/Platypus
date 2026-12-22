@@ -80,13 +80,14 @@ function MapAndList({ data, pollMs }: { data: HostPlaces; pollMs: number }) {
     }, [shown]);
     return (
         <div className="flex flex-col gap-3 md:min-h-100 md:flex-1 md:basis-0 md:flex-row">
-            <div className="h-[45vh] min-h-72 shrink-0 overflow-clip rounded-lg border border-border md:h-auto md:min-w-0 md:flex-1">
-                <HostMap places={places} selected={selected} onOpen={open}>
-                    <p className="pointer-events-none absolute bottom-0 left-0 rounded-tr-md bg-rail/85 px-3 py-2 text-xs text-text-muted">
-                        Places come from IP addresses and are approximate; behind a proxy or VPN, a host is at its
-                        exit. Data: GeoNames, Natural Earth.
-                    </p>
-                </HostMap>
+            <div className="flex h-[50vh] min-h-80 shrink-0 flex-col overflow-clip rounded-lg border border-border bg-rail md:h-auto md:min-w-0 md:flex-1">
+                <div className="min-h-0 flex-1">
+                    <HostMap places={places} selected={selected} onOpen={open} />
+                </div>
+                <p className="px-3 py-2 text-xs text-text-muted">
+                    Places come from IP addresses and are approximate; behind a proxy or VPN, a host is at its exit.
+                    Data: GeoNames, Natural Earth.
+                </p>
             </div>
             <section
                 ref={list}
