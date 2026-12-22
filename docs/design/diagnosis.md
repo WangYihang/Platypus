@@ -102,8 +102,9 @@ brings them.
   results would repeat findings and alerts in a second list.
 - **For logins and keys: yes, but not urgent.** It is the only join that no
   view offers, and in an intrusion it saves the most time. It is weaker than it
-  sounds as long as autostart and containers are collected once a day: right
-  after a login the honest answer is "not collected since", with a button.
+  sounded while autostart and containers were collected once a day: right
+  after a login the honest answer was "not collected since". Since #469 it is a
+  matter of minutes, for the hosts [collected sooner](runbooks.md).
 - **For memory: little.** The alert and *Usage* have nearly all of it, one
   click away. It is only worth adding because the section is there already.
 - **The alternative is the timeline (#468).** With a link "what happened around

@@ -14,6 +14,7 @@ has begun (#561, #562).
 scripts/task perf -- sqlite 1000     # or postgres 1000, or agent
 scripts/task perf -- -compare build/perf/results/<run>/result.json sqlite 1000
 scripts/task perf -- -hang 20 sqlite 1000   # 20 of them answer nothing
+scripts/task perf -- -sooner 100 sqlite 200 # 100 have a suspicious login at once
 ```
 
 Linux only; PostgreSQL and the agent need Docker. The first run for a size

@@ -908,6 +908,29 @@ func (r *AlertsRepo) ActiveSubjects(ctx context.Context, ruleID string) (map[str
 	return out, rows.Err()
 }
 
+// LatestOpen returns when the last open alert of kind was last seen on each
+// host, in Unix milliseconds: those since then, the newest limit hosts.
+func (r *AlertsRepo) LatestOpen(ctx context.Context, kind string, since time.Time, limit int) (map[string]int64, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT host_id, MAX(last_seen_at) FROM alerts
+		 WHERE kind = ? AND active_key IS NOT NULL AND state = '`+AlertOpen+`' AND last_seen_at > ?
+		 GROUP BY host_id ORDER BY 2 DESC, host_id LIMIT ?`, kind, since.UnixMilli(), limit)
+	if err != nil {
+		return nil, fmt.Errorf("alerts: latest open: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string]int64{}
+	for rows.Next() {
+		var host string
+		var at int64
+		if err := rows.Scan(&host, &at); err != nil {
+			return nil, err
+		}
+		out[host] = at
+	}
+	return out, rows.Err()
+}
+
 // ResolveGone resolves the active alerts of hosts that were archived or
 // deleted, and returns the projects that had some.
 func (r *AlertsRepo) ResolveGone(ctx context.Context, now time.Time) ([]string, error) {

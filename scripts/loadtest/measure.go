@@ -62,6 +62,9 @@ func measureServer(ctx context.Context, c config, out string, res *result) error
 		s.res.Notes = append(s.res.Notes, fmt.Sprintf("%d hosts answered nothing; only the restart was measured.", s.hang))
 		return nil
 	}
+	if s.sooner > 0 {
+		return s.soonerPhase(ctx)
+	}
 	return errors.Join(s.quietPhase(ctx), s.workPhase(ctx), s.database(ctx))
 }
 

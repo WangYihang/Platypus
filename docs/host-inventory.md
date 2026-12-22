@@ -1244,6 +1244,11 @@ a tenth of the interval of the last success is left out. After a failure it retr
 per consecutive failure up to the interval; an agent that went offline
 is not counted as a failure.
 
+After a [login that follows failed attempts](alerts.md#collected-sooner)
+the autostart, containers and command history of that host are collected at
+once and then every hour, for a day at most after the last such login. These
+collections have places of their own, so other hosts do not wait for them.
+
 A server runs at most 8 collections on connect at once; the others wait
 for their turn. When many hosts come back together, as after a restart,
 this takes a while: two to four minutes for 1,000 hosts in our
@@ -1262,7 +1267,7 @@ when `collect` leaves that kind out. *Collect now* still works; mode
 
 `GET /api/v1/projects/{pid}/hosts/{hid}/inventory/status`
 (`inventory:read`) returns, per kind, the last attempt and success,
-the last error and its trigger (`connect`, `manual`, `schedule`), the
+the last error and its trigger (`connect`, `manual`, `schedule`, `alert`), the
 consecutive failures, the next scheduled run and `warnings`, what the
 last successful collection could not read (every kind but the environment, at most 20;
 a failed attempt keeps those of the last success); each kind's view on the

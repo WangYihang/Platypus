@@ -351,6 +351,15 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- (inventory) **After a suspicious login the server collects that host
+  sooner. This is on by default** (#469). While an alert *Login after failed
+  attempts* is open, autostart, containers and command history of its host are
+  collected at once and then every hour, until 24 hours after the last such
+  login or until someone acknowledges the alert. The alert says so. It only
+  reads what is read daily anyway; turn it off with the rule or with the
+  collection policy of a project or host.
+- (docs) [Act on alerts with a webhook](docs/alert-webhook.md): a complete
+  program that receives alerts and uses the API (#469).
 - (files) An upload can be continued after the page was reloaded: choose the
   file again, and only what is missing is sent (#565). Uploads can be paused,
   and the transfers list says what each one waits for. See
