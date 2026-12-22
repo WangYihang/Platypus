@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"net"
 	"slices"
 	"strings"
@@ -336,7 +337,9 @@ func (p *recentPings) add(rtt time.Duration) int64 {
 // ctx ends (the link drops). It also records the link's session where
 // that has not worked yet, and returns the session id.
 func (l *AgentLink) heartbeat(ctx context.Context, sess *link.Session, peer AgentLinkPeer, sessionID string) string {
-	t := time.NewTicker(hostHeartbeatInterval)
+	// All agents connect within seconds after a restart of the server; the
+	// second beat comes at a random time, or they would write together ever after.
+	t := time.NewTimer(rand.N(hostHeartbeatInterval)) //nolint:gosec // G404: only spreads the writes, nothing secret
 	defer t.Stop()
 	var pings recentPings
 	for {
@@ -359,6 +362,7 @@ func (l *AgentLink) heartbeat(ctx context.Context, sess *link.Session, peer Agen
 		case <-ctx.Done():
 			return sessionID
 		case <-t.C:
+			t.Reset(hostHeartbeatInterval)
 			if sessionID == "" {
 				sessionID = l.startLiveSession(ctx, peer)
 			}

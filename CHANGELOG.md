@@ -73,6 +73,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   (`platypus.db-wal`) stays small (#561). With 1,000 new hosts it grew to
   7.7 GB before the server was stopped; now to 25 MB.
 
+- (server) With many hosts on SQLite, every request took about 2 s once every
+  20 s after a restart of the server (#561): all hosts reported at the same
+  moment. Their reports are now spread.
 - (server) A server opens at most 30 connections to PostgreSQL (#561); set
   `--database-max-connections` to change it. Before, there was no limit, and
   many hosts connecting at once could use up all that the database allows.
