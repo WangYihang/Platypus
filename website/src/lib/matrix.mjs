@@ -1,0 +1,101 @@
+// Joins the three sources of the platform matrix: what a plugin targets (its
+// manifest), its limits (platforms.yaml next to it) and what tests recorded
+// (data/results.json). A cell is one of
+//
+//   tested    a recorded test passed there and no limit is known
+//   limited   it works, or should, with a limit that is written down
+//   expected  the plugin is meant for it, nobody recorded a test
+//   none      not supported
+//
+// Only results.json makes a cell "tested".
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { load } from "js-yaml";
+import { sourcePlugins, systemPlugins } from "../../scripts/plugins.mjs";
+
+const data = (f) => path.join(process.cwd(), "data", f);
+export const { targets } = load(readFileSync(data("platforms.yaml"), "utf8"));
+const { groups: GROUPS } = load(readFileSync(data("features.yaml"), "utf8"));
+export const runs = existsSync(data("results.json")) ? JSON.parse(readFileSync(data("results.json"), "utf8")).runs : {};
+
+export const STATUS = {
+    tested: "Tested",
+    limited: "Works with limits",
+    expected: "Expected, not tested",
+    none: "Not supported",
+};
+export const OS = { linux: "Linux", darwin: "macOS", windows: "Windows" };
+export const short = (id) => id.replace("com.platypus.", "");
+
+const applies = (rule, t) => rule.on.includes(t.id) || rule.on.includes(t.os);
+
+// cell answers for one thing (a plugin or a core feature) on one target.
+function cell(t, { os, needs = [], limits = [], keys }) {
+    const notes = limits.filter((l) => applies(l, t));
+    const missing = needs.filter((n) => t.lacks?.includes(n));
+    const lines = notes.map((l) => l.text);
+    if (os.length && !os.includes(t.os)) return { status: "none", notes: [] };
+    if (missing.length) return { status: "none", notes: [`Needs ${missing.join(" and ")}, which ${t.name} does not have.`] };
+    if (notes.some((l) => l.status === "unsupported")) return { status: "none", notes: lines };
+
+    const run = runs[t.id];
+    const results = keys.map((k) => run?.results[k]).filter(Boolean);
+    const passed = results.length === keys.length && keys.length > 0 && results.every((r) => r.result === "pass");
+    const failed = results.find((r) => r.result === "fail");
+    const skipped = results.find((r) => r.result === "skip");
+    const test = passed ? { release: run.release, date: run.date, environment: run.environment, arch: run.arch, commit: run.commit } : null;
+    if (skipped) lines.push(`Not tested: ${skipped.detail}.`);
+    if (failed) lines.push(`The test of ${run.date} failed: ${failed.detail}.`);
+    if (notes.length || failed) return { status: "limited", notes: lines, test };
+    return { status: passed ? "tested" : "expected", notes: lines, test };
+}
+
+// Plugins that are written but not among the signed bundles of the server.
+const embedded = new Set(systemPlugins().map((p) => short(p.id)));
+const unsigned = sourcePlugins().filter((p) => !embedded.has(p.name));
+
+const RANK = ["tested", "limited", "expected", "none"];
+
+function build() {
+    const plugins = systemPlugins();
+    const rowOf = (f, group) => {
+        const mine = plugins.filter((p) => [p.platforms.feature].flat().includes(f.id));
+        const waiting = unsigned.some((p) => p.feature === f.id) && "Written, but the server does not ship the plugin yet: it is not signed.";
+        const cells = Object.fromEntries(targets.map((t) => {
+            if (f.soon) return [t.id, { status: "none", notes: [`Not built yet, see issue #${f.soon}.`] }];
+            // A core row speaks for itself; another row is as good as its best plugin.
+            if (f.os) return [t.id, cell(t, { ...f, keys: f.check ? [f.check] : [] })];
+            const each = mine.map((p) => cell(t, { os: p.os, needs: p.platforms.needs, limits: p.platforms.limits, keys: [p.id] }));
+            return [t.id, each.sort((a, b) => RANK.indexOf(a.status) - RANK.indexOf(b.status))[0] ?? { status: "none", notes: waiting ? [waiting] : [] }];
+        }));
+        return {
+            ...f, group, cells, plugins: mine,
+            sources: f.reads ? [{ needs: f.needs, reads: f.reads }] : mine.map((p) => ({ os: p.os, reads: p.platforms.reads, needs: p.platforms.needs })),
+        };
+    };
+    const groups = GROUPS.map((g) => ({ title: g.title, rows: g.features.map((f) => rowOf(f, g.title)) }));
+    const known = new Set(GROUPS.flatMap((g) => g.features.map((f) => f.id)));
+    const others = plugins.filter((p) => ![p.platforms.feature].flat().some((f) => known.has(f)));
+    if (others.length) {
+        groups.push({ title: "Other plugins", rows: others.map((p) => {
+            p.platforms = { ...p.platforms, feature: p.id };
+            return rowOf({ id: p.id, title: p.manifest.name }, "Other plugins");
+        }) });
+    }
+    return { plugins, groups };
+}
+
+export const { plugins, groups } = build();
+export const rows = groups.flatMap((g) => g.rows);
+export const count = (status, ids = targets.map((t) => t.id)) => rows.reduce((n, r) => n + ids.filter((id) => r.cells[id].status === status).length, 0);
+
+// architectures reads what the release builds from .goreleaser.yaml.
+export function architectures() {
+    const cfg = load(readFileSync(path.resolve(process.cwd(), "../.goreleaser.yaml"), "utf8"));
+    const agent = cfg.builds.find((b) => b.id === "platypus-agent");
+    const out = (goos, arch) => agent.ignore.some((i) => i.goos === goos && i.goarch === String(arch));
+    return {
+        arch: agent.goarch.map(String),
+        os: agent.goos.map((goos) => ({ goos, built: agent.goarch.map(String).filter((a) => !out(goos, a)) })),
+    };
+}

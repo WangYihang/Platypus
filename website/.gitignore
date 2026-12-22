@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.astro/
+# Written by scripts/prepare.mjs and scripts/example-packages.sh
+.packages/
+.versions/
+public/plugins/
+public/docs-images/

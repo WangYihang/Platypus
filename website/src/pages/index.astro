@@ -1,0 +1,136 @@
+---
+import { Image } from "astro:assets";
+import Base from "../layouts/Base.astro";
+import Command from "../components/Command.astro";
+import { OS, runs, targets } from "../lib/matrix.mjs";
+import { RELEASE, REPOSITORY } from "../../site.config.mjs";
+import overview from "../../../docs/screenshots/project-overview.png";
+import ssh from "../../../docs/screenshots/host-ssh.png";
+import task from "../../../docs/screenshots/bulk-task.png";
+import terminal from "../assets/terminal.png";
+
+const INSTALL = "curl -fsSL https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/install.sh | sh";
+const linux = targets.filter((t) => runs[t.id]);
+const checks = [...new Set(linux.flatMap((t) => Object.keys(runs[t.id].results)))];
+const total = linux.reduce((n, t) => n + Object.values(runs[t.id].results).filter((r) => r.result === "pass").length, 0);
+const last = linux.map((t) => runs[t.id].date).sort().at(-1);
+const day = new Date(last).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const size = "(max-width: 700px) 100vw, 1200px";
+---
+<Base title="Platypus: administer your own hosts from one place" description="A self-hosted hub for the hosts you own: web terminal, files, inventory, security findings, alerts and plugins over one encrypted link.">
+  <div class="wrap hero">
+    <div class="pitch">
+      <h1>Every host you own, one terminal away.</h1>
+      <p class="lead">Platypus is a server you run yourself. A small agent on each host connects to it over an encrypted link, and you work with the whole fleet in the browser: shells, files, inventory, security findings.</p>
+      <div class="go">
+        <Command text={INSTALL} />
+        <p class="small soft">Installs the server on Linux or macOS. Then follow the <a href="/docs/quickstart/">quickstart</a>, or use <a href="/docs/deploy-compose/">Docker Compose</a> or <a href="/docs/deploy-kubernetes/">Kubernetes</a>. The newest release is {RELEASE.slice(1)}, a release candidate.</p>
+      </div>
+    </div>
+    <a class="proof" href="/platforms/" aria-label={`${total} checks passed on ${linux.length} Linux distributions on ${day}. Open the platform matrix.`}>
+      {linux.map((t) => (
+        <span class="line" aria-hidden="true">
+          <span class="who">{t.name}</span>
+          <span class="dots">{checks.map((k) => <i class={runs[t.id].results[k]?.result === "pass" ? "pass" : runs[t.id].results[k]?.result === "fail" ? "fail" : "open"} title={`${k.replace("com.platypus.", "")}: ${runs[t.id].results[k]?.result ?? "not run"}`} />)}</span>
+        </span>
+      ))}
+      <span class="small soft">Each square is one check through a real server and agent, in a container, on {day}. Hollow ones were not run, amber ones failed. <u>See every platform</u></span>
+    </a>
+  </div>
+
+  <div class="wrap shot"><Image src={overview} alt="The overview of a project: security findings, a host waiting for approval and offline hosts first, then the fleet's figures and recent activity" widths={[700, 1200, 2400]} sizes={size} loading="eager" /></div>
+
+  <section class="wrap split">
+    <div>
+      <h2>A shell in the browser, without opening a port</h2>
+      <p>The agent dials out, so a host behind NAT or a firewall needs no inbound rule. Open a terminal, browse files, upload and download, and replay recorded sessions later.</p>
+      <p><a href="/docs/agent-link/">How the link works</a></p>
+    </div>
+    <div class="crop low"><Image src={terminal} alt="A terminal on a host, open below the host's page" widths={[700, 1200, 2200]} sizes="(max-width: 900px) 200vw, 1080px" /></div>
+  </section>
+  <section class="wrap split flip">
+    <div>
+      <h2>Know what is on each host</h2>
+      <p>Processes, ports, packages, services, accounts, SSH settings and keys, logins, environment and command history. Checks turn some of it into findings, and an alert opens when a new key, a suspicious login or a new serious finding shows up.</p>
+      <p><a href="/docs/host-inventory/">Host inventory</a> and <a href="/docs/alerts/">alerts</a> <span class="badge info">next release</span></p>
+    </div>
+    <div class="crop"><Image src={ssh} alt="The SSH audit of a host: two findings above the effective settings of sshd" widths={[700, 1200, 2200]} sizes="(max-width: 900px) 200vw, 1080px" /></div>
+  </section>
+  <section class="wrap split">
+    <div>
+      <h2>Do it once for a hundred hosts</h2>
+      <p>Tag hosts, filter by tag, then run a command, upgrade the agents or install a plugin on all of them. The task keeps going when you close the tab, and hosts that were offline can be retried.</p>
+      <p><a href="/docs/hosts/">Tags and bulk actions</a> <span class="badge info">next release</span></p>
+    </div>
+    <div class="crop"><Image src={task} alt="A bulk task: one command on many hosts, with the outcome and exit code of each" widths={[700, 1200, 2200]} sizes="(max-width: 900px) 200vw, 1080px" /></div>
+  </section>
+
+  <section class="wrap trio">
+    <div>
+      <h3>Plugins in a sandbox</h3>
+      <p>What the agent can read or do comes from signed WebAssembly plugins. Each one lists the commands and paths it may use, and gets nothing else.</p>
+      <p><a href="/plugins/">Browse the plugins</a></p>
+    </div>
+    <div>
+      <h3>AI agents, on your terms</h3>
+      <p>Claude Code and other MCP clients can look at the fleet with the rights of the user whose token they hold. Running commands is off until you allow it.</p>
+      <p><a href="/docs/mcp/">Connect an agent</a> <span class="badge info">next release</span></p>
+    </div>
+    <div>
+      <h3>One file, or a cluster</h3>
+      <p>The server is a single binary with the web interface and database built in. There is also a Compose setup and a Helm chart.</p>
+      <p><a href="/docs/quickstart/">Pick a way to run it</a></p>
+    </div>
+  </section>
+
+  <section class="wrap limits">
+    <h2>Before you start</h2>
+    <ul>
+      <li><strong>Linux is what is tested.</strong> Agents for {OS.darwin} and {OS.windows} are built and most features are written for them, but nobody has recorded a test there. The <a href="/platforms/">platform matrix</a> says which is which.</li>
+      <li><strong>Version 2 is a release candidate.</strong> Parts marked <span class="badge info">next release</span> are on the main branch and not in {RELEASE.slice(1)}.</li>
+      <li><strong>Port forwarding is not there yet.</strong> It is planned in <a href={`${REPOSITORY}/issues/491`}>issue 491</a>.</li>
+      <li><strong>Only for hosts you own or are allowed to manage.</strong> An agent usually runs as root, so protect the server like the most important host you have.</li>
+    </ul>
+  </section>
+</Base>
+<style>
+  .hero { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 48px 72px; align-items: center; padding-block: 88px 64px; }
+  .pitch, .go { display: grid; gap: 24px; min-width: 0; }
+  .go { gap: 12px; }
+  h1 { font-size: clamp(36px, 5.2vw, 64px); line-height: 1.05; }
+  .proof { display: grid; gap: 7px; text-decoration: none; min-width: 0; }
+  .proof .small { margin-top: 14px; }
+  .line { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; font-size: 13px; line-height: 16px; color: var(--color-text-secondary); }
+  .dots { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
+  .dots i { aspect-ratio: 1; border-radius: 2px; border: 1px solid var(--color-text-muted); }
+  .dots .pass { background: var(--color-success); border-color: var(--color-success); }
+  .dots .fail { background: var(--color-warning); border-color: var(--color-warning); }
+  .proof:hover u { text-decoration-thickness: 2px; }
+  .shot img { border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+  /* Cropped to the part that matters, so that it can be read. */
+  .crop { overflow: hidden; aspect-ratio: 16 / 11; display: flex; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+  .crop img { width: 145%; max-width: none; flex: none; align-self: start; }
+  .crop.low img { align-self: end; }
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr); gap: 64px; align-items: center; padding-top: 112px; }
+  .split.flip > div:not(.crop) { order: 2; }
+  .split.flip { grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); }
+  .split > div:not(.crop), .trio > div { display: grid; gap: 14px; align-content: start; }
+  .split p, .trio p { color: var(--color-text-secondary); }
+  .split a, .trio a { color: var(--color-text-primary); }
+  .trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 48px; margin-top: 112px; padding-top: 48px; border-top: 1px solid var(--color-border); }
+  .limits { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr); gap: 32px 64px; margin-block: 96px 112px; }
+  .limits ul { list-style: none; padding: 0; border-top: 1px solid var(--color-border); }
+  .limits li { padding-block: 16px; border-bottom: 1px solid var(--color-border); color: var(--color-text-secondary); }
+  .limits strong { color: var(--color-text-primary); font-weight: 500; }
+  @media (max-width: 900px) {
+    .hero, .split, .split.flip, .trio, .limits { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+    .hero { padding-block: 40px; }
+    .split, .trio { padding-top: 64px; }
+    .trio, .limits { margin-top: 64px; }
+    .trio { padding-top: 40px; }
+    .split.flip > div:not(.crop) { order: 0; }
+    .line { grid-template-columns: 82px minmax(0, 1fr); }
+    .dots { gap: 2px; }
+    .crop img { width: 200%; }
+  }
+</style>

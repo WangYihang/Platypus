@@ -1,0 +1,102 @@
+---
+import "../styles/site.css";
+import { tokens } from "../lib/tokens.mjs";
+import { REPOSITORY } from "../../site.config.mjs";
+
+const { title, description, crumb, index = true } = Astro.props;
+const path = Astro.url.pathname;
+const tabs = [["/", "Overview"], ["/platforms/", "Platforms"], ["/plugins/", "Plugins"], ["/docs/quickstart/", "Docs"]];
+const current = (href) => (href === "/" ? path === "/" : path.startsWith(`/${href.split("/")[1]}/`));
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    {index ? <link rel="canonical" href={new URL(path, Astro.site)} /> : <meta name="robots" content="noindex" />}
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <style is:inline set:html={tokens} />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the content</a>
+    <header class="site-header">
+      <div class="wrap">
+        <div class="bar">
+          <a class="brand" href="/">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M10 2.2 17.8 10 10 17.8 2.2 10z" stroke-linejoin="round" /></svg>
+            Platypus
+          </a>
+          {crumb && <span class="crumb">{crumb}</span>}
+          <div class="end">
+            <button class="btn" type="button" id="search-open" hidden>Search <kbd>/</kbd></button>
+            <a class="btn wide" href={REPOSITORY}>GitHub</a>
+          </div>
+        </div>
+        <nav class="tabs" aria-label="Main">
+          {tabs.map(([href, label]) => <a href={href} aria-current={current(href) ? "page" : undefined}>{label}</a>)}
+        </nav>
+      </div>
+    </header>
+    <main id="main" data-pagefind-body={index ? "" : undefined}><slot /></main>
+    <footer class="site-footer">
+      <div class="wrap">
+        <span>Platypus is free software under the LGPL. No trackers on this site.</span>
+        <a href={REPOSITORY}>Source</a>
+        <a href={`${REPOSITORY}/releases`}>Releases</a>
+        <a href={`${REPOSITORY}/blob/main/CHANGELOG.md`}>Changelog</a>
+        <a href={`${REPOSITORY}/blob/main/SECURITY.md`}>Report a vulnerability</a>
+        <a href="/v1/">Version 1</a>
+      </div>
+    </footer>
+    <dialog class="search" id="search" aria-label="Search">
+      <input type="search" placeholder="Search the docs and plugins" aria-label="Search the docs and plugins" autocomplete="off" />
+      <ul></ul>
+      <p role="status">Type to search. The index is part of this site.</p>
+    </dialog>
+    <script>
+      for (const b of document.querySelectorAll<HTMLButtonElement>("[data-copy]"))
+        b.addEventListener("click", async () => {
+          await navigator.clipboard.writeText(b.dataset.copy!);
+          const old = b.innerHTML;
+          b.textContent = "Copied";
+          setTimeout(() => (b.innerHTML = old), 1500);
+        });
+
+      const dialog = document.querySelector<HTMLDialogElement>("#search")!;
+      const open = document.querySelector<HTMLButtonElement>("#search-open")!;
+      const input = dialog.querySelector("input")!, list = dialog.querySelector("ul")!, status = dialog.querySelector("p")!;
+      let index: any;
+      open.hidden = false;
+      const show = async () => {
+        dialog.showModal();
+        const file = "/pagefind/pagefind.js";
+        try { index ??= await import(/* @vite-ignore */ file); } catch { status.textContent = "Search needs a full build: pnpm build."; }
+      };
+      open.addEventListener("click", show);
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "/" && !dialog.open && !(e.target as Element).closest("input, select, textarea")) { e.preventDefault(); show(); }
+      });
+      dialog.addEventListener("click", (e) => e.target === dialog && dialog.close());
+      input.addEventListener("input", async () => {
+        const found = await index?.debouncedSearch(input.value, {}, 120);
+        if (!found) return;
+        const pages = await Promise.all(found.results.slice(0, 8).map((r: any) => r.data()));
+        list.replaceChildren(...pages.map((p: any) => {
+          const li = document.createElement("li"), a = document.createElement("a"), text = document.createElement("span");
+          // The best match inside the page, if it is under a heading.
+          const best = p.sub_results?.[0] ?? p;
+          a.href = best.url;
+          a.append(best.title && best.title !== p.meta.title ? `${p.meta.title}: ${best.title}` : p.meta.title);
+          text.innerHTML = best.excerpt; // Pagefind escapes the page's text and adds <mark>.
+          a.append(text); li.append(a);
+          return li;
+        }));
+        status.textContent = input.value ? `${found.results.length} pages found` : "";
+      });
+    </script>
+  </body>
+</html>

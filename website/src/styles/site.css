@@ -1,0 +1,87 @@
+/* The look of the web UI, larger: borders carry the structure, green, amber
+   and blue mean one thing each, and mono is for machine values only. The
+   variables come from the web UI's style.css (src/lib/tokens.mjs). */
+@font-face { font-family: "Geist"; src: url("../../node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Geist Mono"; src: url("../../node_modules/geist/dist/fonts/geist-mono/GeistMono-Variable.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+
+*, ::before, ::after { box-sizing: border-box; }
+html { color-scheme: dark; scroll-padding-top: 120px; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--color-main); color: var(--color-text-primary); font: 16px/1.6 var(--font-sans); overflow-wrap: break-word; }
+h1, h2, h3, h4 { margin: 0; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; text-wrap: balance; }
+h1 { font-size: 40px; letter-spacing: -0.035em; }
+h2 { font-size: 26px; }
+h3 { font-size: 18px; letter-spacing: -0.01em; }
+p, ul, ol, dl, dd, pre, table { margin: 0; }
+a { color: inherit; text-underline-offset: 3px; text-decoration-color: var(--color-border-strong); }
+a:hover { text-decoration-color: currentColor; }
+code, pre, .mono { font-family: var(--font-mono); font-size: 0.875em; }
+img { display: block; max-width: 100%; height: auto; }
+:focus-visible { outline: 2px solid var(--color-info); outline-offset: 2px; border-radius: var(--radius-sm); }
+::selection { background: var(--color-brand); color: var(--color-brand-fg); }
+.wrap { width: min(1200px, 100% - 48px); margin-inline: auto; }
+.lead { color: var(--color-text-secondary); font-size: 18px; max-width: 62ch; text-wrap: pretty; }
+.soft { color: var(--color-text-secondary); }
+.small { font-size: 14px; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip { position: absolute; left: -999px; top: 8px; z-index: 9; padding: 8px 12px; background: var(--color-brand); color: var(--color-brand-fg); border-radius: var(--radius-md); }
+.skip:focus { left: 8px; }
+[hidden] { display: none !important; }
+
+/* Header: the bar and the tabs of the app. */
+.site-header { position: sticky; top: 0; z-index: 5; background: var(--color-rail); border-bottom: 1px solid var(--color-border); }
+.bar { display: flex; align-items: center; gap: 12px; height: 56px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 600; text-decoration: none; }
+.crumb { color: var(--color-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.crumb::before { content: "/"; margin-right: 12px; color: var(--color-border-strong); }
+.bar .end { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.tabs { display: flex; gap: 4px; margin-inline: -12px; }
+.tabs a { padding: 8px 12px 10px; font-size: 14px; color: var(--color-text-secondary); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tabs a:hover { color: var(--color-text-primary); }
+.tabs a[aria-current] { color: var(--color-text-primary); border-color: var(--color-text-primary); }
+
+.btn { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 14px; font: 500 14px/20px var(--font-sans); color: var(--color-text-primary); background: var(--color-main); border: 1px solid var(--color-border); border-radius: var(--radius-md); text-decoration: none; cursor: pointer; white-space: nowrap; }
+.btn:hover { background: var(--color-surface-hover); }
+.btn.primary { background: var(--color-brand); color: var(--color-brand-fg); border-color: var(--color-brand); }
+.btn.primary:hover { background: var(--color-text-secondary); }
+.btn kbd { font: 12px var(--font-sans); color: var(--color-text-secondary); border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 0 5px; }
+.badge { display: inline-block; padding: 1px 8px; font-size: 12px; line-height: 18px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-pill); color: var(--color-text-secondary); white-space: nowrap; }
+.badge.info { color: var(--color-info); border-color: transparent; background: var(--color-info-soft); }
+.badge.high { color: var(--color-danger); border-color: transparent; background: var(--color-danger-soft); }
+.badge.medium { color: var(--color-warning); border-color: transparent; background: var(--color-warning-soft); }
+
+.cmd { display: flex; align-items: center; gap: 8px; background: var(--color-rail); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: 6px 6px 6px 16px; min-width: 0; }
+.cmd code { flex: 1; min-width: 0; overflow-wrap: anywhere; padding-block: 6px; line-height: 1.5; }
+.note { border: 1px solid var(--color-border); border-left: 2px solid var(--color-info); border-radius: var(--radius-md); padding: 12px 16px; font-size: 15px; color: var(--color-text-secondary); }
+.note strong { color: var(--color-text-primary); }
+.page { padding-block: 56px 96px; }
+.page-head { display: grid; gap: 14px; margin-bottom: 40px; }
+
+/* The four answers of the matrix differ in shape, not only in colour. */
+.mark { display: inline-block; flex: none; width: 16px; height: 16px; vertical-align: -3px; }
+.mark.tested { color: var(--color-success); }
+.mark.limited { color: var(--color-warning); }
+.mark.expected { color: var(--color-text-secondary); }
+.mark.none { color: var(--color-text-muted); }
+
+.site-footer { border-top: 1px solid var(--color-border); padding-block: 40px 56px; font-size: 14px; color: var(--color-text-secondary); }
+.site-footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 24px; }
+.site-footer .wrap > :first-child { margin-right: auto; }
+
+dialog.search { width: min(640px, 100% - 32px); margin-top: 12vh; padding: 0; color: inherit; background: var(--color-main); border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg); }
+dialog.search::backdrop { background: var(--color-overlay); }
+dialog.search input { width: 100%; padding: 16px; font: 16px var(--font-sans); color: inherit; background: none; border: 0; border-bottom: 1px solid var(--color-border); outline-offset: -2px; }
+dialog.search ul { list-style: none; padding: 8px; max-height: 55vh; overflow: auto; }
+dialog.search li a { display: block; padding: 10px; border-radius: var(--radius-md); text-decoration: none; }
+dialog.search li a:hover, dialog.search li a:focus { background: var(--color-surface); }
+dialog.search li span { display: block; font-size: 14px; color: var(--color-text-secondary); }
+dialog.search mark { background: none; color: var(--color-text-primary); font-weight: 600; }
+dialog.search p { padding: 16px; color: var(--color-text-secondary); font-size: 14px; }
+
+@media (max-width: 700px) {
+    .wrap { width: calc(100% - 32px); }
+    h1 { font-size: 32px; }
+    h2 { font-size: 22px; }
+    .page { padding-block: 36px 64px; }
+    .btn kbd, .bar .wide { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }

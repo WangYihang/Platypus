@@ -1,0 +1,91 @@
+---
+import Base from "../../layouts/Base.astro";
+import { directory, short } from "../../lib/directory.mjs";
+import { RISK_LABELS } from "../../../../desktop/frontend/src/lib/capabilities.ts";
+import { REPOSITORY } from "../../../site.config.mjs";
+
+const examples = directory.filter((p) => p.example);
+const categories = ["Core", "Look", "Manage", "Audit", "Other", "Examples"].filter((c) => directory.some((p) => p.category === c));
+const systems = ["Linux", "macOS", "Windows"];
+const risk = (p) => p.permissions[0]?.risk;
+---
+<Base title="Plugins for Platypus" description="The plugins that come with Platypus and the packages of its marketplace, with the permissions each one asks for." crumb="Plugins">
+  <div class="wrap page">
+    <div class="page-head">
+      <h1>Plugins</h1>
+      <p class="lead">Most of what an agent reads or does on a host is a plugin. {directory.filter((p) => p.builtin).length} come with the server and need no installation. {examples.length > 0 ? `${examples.length} examples show what a package looks like.` : ""} Nobody else has published one yet. <a href="#publish">How publishing will work</a></p>
+    </div>
+
+    <form class="filters" role="search" hidden>
+      <label><span class="vh">Search plugins</span><input type="search" name="q" placeholder="Search by name or purpose" autocomplete="off" /></label>
+      <label><span class="vh">Operating system</span><select name="os"><option value="">Any system</option>{systems.map((s) => <option>{s}</option>)}</select></label>
+      <label><span class="vh">Category</span><select name="category"><option value="">Any category</option>{categories.map((c) => <option>{c}</option>)}</select></label>
+      <span class="soft small" role="status"></span>
+    </form>
+
+    <ul class="list">
+      {directory.map((p) => (
+        <li data-os={p.where} data-category={p.category} data-text={`${p.name} ${p.id} ${p.summary} ${p.description}`.toLowerCase()}>
+          <div class="what"><a href={`/plugins/${p.id}/`}>{p.name}</a> <span class={`badge ${p.example ? "info" : ""}`}>{p.builtin ? "Built in" : "Example"}</span><span class="mono soft">{short(p.id)}</span></div>
+          <p class="soft">{p.summary}</p>
+          <span class="small soft">{p.where}</span>
+          <span>{risk(p) ? <span class={`badge ${risk(p)}`}>{RISK_LABELS[risk(p)]}</span> : <span class="badge">No permissions</span>}</span>
+        </li>
+      ))}
+    </ul>
+    <p class="none soft" hidden>No plugin matches. <button class="btn" type="button">Clear the filters</button></p>
+
+    <section id="publish">
+      <h2>Publish a plugin</h2>
+      <p class="soft">Submissions are not open yet. This is how it will work: you build and sign your plugin, then open a pull request that names its files and your public key. A check verifies the signature, the checksum and the manifest and lists what the plugin asks for, and a person reviews it. Until then you can write one with the <a href="/docs/plugins/authors/">guide for authors</a> and install it from its files.</p>
+      <p class="soft">A server reads its marketplace from an index file. The one behind this page is <a class="mono" href="/plugins/index.json">/plugins/index.json</a>.</p>
+    </section>
+  </div>
+  <script>
+    const form = document.querySelector<HTMLFormElement>(".filters")!, none = document.querySelector<HTMLElement>(".none")!;
+    const rows = [...document.querySelectorAll<HTMLElement>(".list > li")], status = form.querySelector("[role=status]")!;
+    const fields = ["q", "os", "category"].map((n) => form.elements.namedItem(n) as HTMLInputElement);
+    const apply = () => {
+      const [q, os, category] = fields.map((f) => f.value.trim());
+      const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+      let shown = 0;
+      for (const r of rows) {
+        r.hidden = !words.every((w) => r.dataset.text!.includes(w)) || !r.dataset.os!.includes(os) || (category !== "" && r.dataset.category !== category);
+        if (!r.hidden) shown++;
+      }
+      status.textContent = `${shown} plugins`;
+      none.hidden = shown > 0;
+      const params = new URLSearchParams(fields.filter((f) => f.value).map((f) => [f.name, f.value]));
+      history.replaceState(null, "", `${location.pathname}${params.size ? `?${params}` : ""}${location.hash}`);
+    };
+    for (const f of fields) f.value = new URLSearchParams(location.search).get(f.name) ?? "";
+    form.hidden = false;
+    form.addEventListener("input", apply);
+    form.addEventListener("submit", (e) => e.preventDefault());
+    none.querySelector("button")!.addEventListener("click", () => { for (const f of fields) f.value = ""; apply(); fields[0].focus(); });
+    apply();
+  </script>
+</Base>
+<style>
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; }
+  .filters input, .filters select { height: 40px; padding: 0 12px; font: 15px var(--font-sans); color: inherit; background: var(--color-main); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); }
+  .filters input { width: 300px; }
+  .filters [role="status"] { margin-left: auto; }
+  .list { list-style: none; padding: 0; border-bottom: 1px solid var(--color-border); }
+  .list li { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.5fr) 170px 130px; gap: 4px 24px; align-items: start; padding: 14px 8px; border-top: 1px solid var(--color-border); font-size: 15px; }
+  .list li:hover { background: var(--color-surface); }
+  .what a { font-weight: 500; text-decoration: none; margin-right: 6px; }
+  .what a:hover { text-decoration: underline; }
+  .what .mono { display: block; font-size: 13px; }
+  .list li > span:last-child { text-align: right; }
+  .none { padding: 32px 0; }
+  section { margin-top: 88px; display: grid; gap: 16px; }
+  section p { max-width: 75ch; }
+  @media (max-width: 800px) {
+    .filters label { flex: 1 1 40%; }
+    .filters label:first-child { flex-basis: 100%; }
+    .filters input, .filters select { width: 100%; font-size: 16px; }
+    .list li { grid-template-columns: minmax(0, 1fr) auto; padding-inline: 0; }
+    .list li p, .what { grid-column: 1 / -1; }
+  }
+</style>
