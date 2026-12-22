@@ -3,6 +3,7 @@ package operations
 import (
 	"context"
 	"strconv"
+	"strings"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
@@ -114,6 +115,14 @@ func agentFailed(msg string) error {
 	return AgentError(msg)
 }
 
+// noSuchFile tells from an agent's text, all it sends, that a path does not
+// exist: what Go says on unix, and on Windows of a file or its folder.
+func noSuchFile(msg string) bool {
+	return strings.HasSuffix(msg, "no such file or directory") ||
+		strings.HasSuffix(msg, "The system cannot find the file specified.") ||
+		strings.HasSuffix(msg, "The system cannot find the path specified.")
+}
+
 func (s *Service) fsStat(ctx context.Context, c *Call, req *FsStatRequest) (*FsStatResult, error) {
 	c.setMeta("path", req.Path)
 	resp, err := s.fileRPC(ctx, c, &v2pb.RpcRequest{
@@ -124,6 +133,9 @@ func (s *Service) fsStat(ctx context.Context, c *Call, req *FsStatRequest) (*FsS
 	}
 	st := resp.GetStat()
 	if err := agentFailed(st.GetError()); err != nil {
+		if noSuchFile(st.GetError()) {
+			err = Errorf(apierror.CodeNotFound, "%s", st.GetError())
+		}
 		return nil, err
 	}
 	return &FsStatResult{Entry: fileEntry(st.GetEntry()), Raw: st.GetEntry()}, nil

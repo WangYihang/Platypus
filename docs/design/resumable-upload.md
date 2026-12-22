@@ -1,9 +1,7 @@
 # Resumable upload (#565)
 
 **Status: accepted.** The owner took all seven [decisions](#decisions) as
-recommended. Steps 1 to 3 are built: an upload goes on by itself after a
-break while its page is open. Going on after a reload, and pausing, need
-the buttons of step 4.
+recommended. All four steps are built. How to use it: [Transfers](../transfers.md).
 
 An upload is one request today. This design sends a file in parts of
 8 MiB, straight to a temporary file on the target host. The server keeps
@@ -225,6 +223,7 @@ derives the words; "no page is sending" means no part for a minute:
 | Waiting for the connection / for the host | Retrying by itself | Try now, Cancel |
 | Choose the file again to continue · kept until 29 Dec | No page is sending, own upload | Choose file, Cancel |
 | Waiting for its owner | No page is sending, another user's | Cancel |
+| All is sent, but not yet in its place · kept until 29 Dec | No page is sending, only the finish is missing | Finish, Cancel |
 | Checking | Final check | Cancel |
 | The target changed | Before the rename | Replace, Cancel |
 | Failed | | Start again |
@@ -319,7 +318,7 @@ of life another replica takes it over.
 | 1. Agent (built) | Stream type, part file, journal, check, rename, clean-up, feature | 1,000 lines |
 | 2. Server (built) | Migration, routes, limits, cancel, expiry. `PUT /fs/upload` through the new agent code | 1,100 lines |
 | 3. Page (built) | Sender with retry, chain, fallback; button, drag and drop and editor use one path | 700 lines |
-| 4. UI | States and buttons in drawer and page, phone, docs, screenshots | 600 lines |
+| 4. UI (built) | States and buttons in drawer and page, phone, docs, screenshots | 600 lines |
 
 Each step can be merged alone. Step 2 already ends half files for small
 uploads. The page starts to use parts in step 3.

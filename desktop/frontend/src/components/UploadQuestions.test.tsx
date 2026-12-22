@@ -1,7 +1,9 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, it } from "vitest";
+import { toast } from "sonner";
+import { expect, it, vi } from "vitest";
 
+import { asSender, whileUploading } from "@/lib/upload-senders";
 import { askReplace } from "@/lib/uploadQuestions";
 import UploadQuestions from "./UploadQuestions";
 
@@ -17,4 +19,36 @@ it("asks one question after another", async () => {
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(await second).toBe(false);
     expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+it("asks before the page is left while an upload runs, and only then", async () => {
+    const leave = () => {
+        const e = new Event("beforeunload", { cancelable: true });
+        window.dispatchEvent(e);
+        return e.defaultPrevented;
+    };
+    render(<UploadQuestions />);
+    expect(leave()).toBe(false);
+    let end = () => {};
+    let done = Promise.resolve();
+    act(() => void (done = whileUploading(() => new Promise<void>((r) => (end = r)))));
+    expect(leave()).toBe(true);
+    await act(async () => {
+        end();
+        await done;
+    });
+    expect(leave()).toBe(false);
+});
+
+it("says once on a phone that a locked one stops the upload", async () => {
+    const info = vi.spyOn(toast, "info");
+    const real = window.matchMedia;
+    vi.spyOn(window, "matchMedia").mockImplementation((q) => ({ ...real(q), matches: q === "(pointer: coarse)" }));
+    render(<UploadQuestions />);
+    for (let i = 0; i < 2; i++) await act(() => asSender("t", async () => {
+        await new Promise((r) => setTimeout(r, 5));
+    }));
+    expect(info).toHaveBeenCalledTimes(1);
+    vi.restoreAllMocks();
+    localStorage.clear();
 });

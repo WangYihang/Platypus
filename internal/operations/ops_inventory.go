@@ -147,6 +147,7 @@ func (s *Service) registerInventory() {
 	s.registerPackageAudit()
 	s.registerHardware()
 	s.registerDeveloperTools()
+	s.registerInventoryChanges()
 	s.registerGitRepositories()
 	s.registerInventoryCompare()
 	s.registerHostReport()

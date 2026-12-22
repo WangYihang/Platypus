@@ -1,0 +1,9 @@
+echo Ã©Ã©n æƒ·¥æƒ¼¬èªƒ¾ Ãƒ¤ ðƒ¿ƒ¸€
+for i in 1 2; do\
+echo $i\
+done
+echo a \\
+b
+echo ends\\\\ 
+echo "tab\there"
+exit

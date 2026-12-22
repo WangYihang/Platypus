@@ -3,6 +3,7 @@ package storage_test
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -163,5 +164,50 @@ func TestHistoryRecorder_OldDuplicates(t *testing.T) {
 	}
 	if got, want := storedHistory(t, db, h), []string{"1: d", "2: e", "3: f", "4: g", "5: h"}; !slices.Equal(got, want) {
 		t.Fatalf("stored %q, want %q", got, want)
+	}
+}
+
+// TestHistoryRecorder_DamagedZsh: agents before sys-command-history-linux
+// 1.1.1 stored most letters beyond ASCII of a zsh history as U+FFFD. The
+// right text goes into the same row.
+func TestHistoryRecorder_DamagedZsh(t *testing.T) {
+	// What zsh 5.9 wrote for these, and the old agent read of it.
+	const good = "echo één 日本語 Ä 😀"
+	const damaged = "echo \u00e9\u00e9n \u60f7\ufffd\u60fc\ufffd\u8a83\ufffd \u00c3\ufffd \ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+	read := func(now int64, db *storage.DB, h *storage.Host, commands ...string) {
+		t.Helper()
+		ctx := context.Background()
+		rec := db.CommandHistory().Recorder(h.ID, h.ProjectID, now)
+		var entries []*storage.CommandHistoryEntry
+		for i, c := range commands {
+			entries = append(entries, &storage.CommandHistoryEntry{Shell: "zsh", SourcePath: historyPath, EntryIndex: int64(i), Command: c})
+		}
+		if err := errors.Join(rec.Add(ctx, entries), rec.Close(ctx, true)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, tc := range map[string]struct {
+		reads [][]string
+		want  []string
+	}{
+		"same order, then trimmed": {
+			[][]string{{"a", damaged, "b", damaged}, {"a", good, "b", good, "c"}, {"b", good, "c", good}},
+			[]string{"1: a", "1: " + good, "1: b", "1: " + good, "2: c", "3: " + good},
+		},
+		"moved to the end": {
+			[][]string{{"a", damaged, "b", "c"}, {"a", "b", "c", good, "d"}},
+			[]string{"1: a", "1: b", "1: c", "1: " + good, "2: d"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			db := newTestDB(t)
+			h := seedHostForInventoryTest(t, db, seedProject(t, db, "p", "P", seedUser(t, db, "a", user.RoleAdmin)), "alpha")
+			for i, commands := range tc.reads {
+				read(int64(i+1), db, h, commands...)
+			}
+			if got := storedHistory(t, db, h); !slices.Equal(got, tc.want) {
+				t.Fatalf("stored %q\nwant   %q", got, tc.want)
+			}
+		})
 	}
 }

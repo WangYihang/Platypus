@@ -18,7 +18,7 @@
 
 import { authFetch, authJSON } from "./auth";
 import { formatUptimeSeconds } from "./format";
-import { NotifyEvent, onNotify } from "./notify";
+import { NotifyEvent, onConnectionStateChange, onNotify } from "./notify";
 import { MAX_PAGE_LIMIT, type Page, pagePath } from "./api/paging";
 
 export type TransferDirection = "download" | "upload";
@@ -48,6 +48,21 @@ export interface TransferItem {
     error_message?: string;
     started_at: string;
     finished_at?: string;
+    /** Of an upload in parts that has not ended. */
+    upload?: TransferUpload;
+}
+
+export interface TransferUpload {
+    /** Name of the file where it comes from. */
+    file_name: string;
+    part_size: number;
+    /** So many bytes are on the host for good. */
+    received: number;
+    state: "open" | "finishing" | "target_changed";
+    /** Why it could not be finished. */
+    error?: string;
+    last_active_at: string;
+    expires_at: string;
 }
 
 export interface TransfersStoreOptions {
@@ -133,22 +148,31 @@ export function createTransfersStore(opts: TransfersStoreOptions): TransfersStor
 
     function ensureSubscribed() {
         if (unsubWS) return;
-        unsubWS = onNotify(NotifyEvent.FileTransferUpdated, (data: unknown) => {
-            const it = data as TransferItem;
-            if (!it || typeof it.id !== "string") return;
-            applyEvent(it);
-        });
+        const offs = [
+            onNotify(NotifyEvent.FileTransferUpdated, (data: unknown) => {
+                const it = data as TransferItem;
+                if (!it || typeof it.id !== "string") return;
+                applyEvent(it);
+            }),
+            // What happened while the events were cut off.
+            onConnectionStateChange((_, state) => {
+                if (state === "connected") load().catch(() => {});
+            }),
+        ];
+        unsubWS = () => offs.forEach((off) => off());
+    }
+
+    async function load() {
+        // The newest page, as large as the server gives (#518).
+        const resp = await authJSON<{ items?: TransferItem[] }>(pagePath(listURL(), { limit: MAX_PAGE_LIMIT }));
+        rows = [];
+        merge(resp.items || []);
+        ensureSubscribed();
+        notifyAll();
     }
 
     return {
-        async load() {
-            // The newest page, as large as the server gives (#518).
-            const resp = await authJSON<{ items?: TransferItem[] }>(pagePath(listURL(), { limit: MAX_PAGE_LIMIT }));
-            rows = [];
-            merge(resp.items || []);
-            ensureSubscribed();
-            notifyAll();
-        },
+        load,
         snapshot() {
             return rows.slice();
         },

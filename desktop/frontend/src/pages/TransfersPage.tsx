@@ -1,24 +1,17 @@
 import { useMemo } from "react";
 import { ArrowDownUp } from "lucide-react";
-import { toast } from "sonner";
 
 import DataTable from "@/components/DataTable";
 import { PageBody } from "@/components/PageShell";
 import StateView from "@/components/StateView";
 import { useCurrentProject } from "@/layout/ProjectShell";
-import { humanizeError } from "@/lib/humanizeError";
 import { useHostFilter } from "@/lib/queries/hosts";
-import { type TransferItem, cancelTransfer } from "@/lib/transfers";
+import type { TransferItem } from "@/lib/transfers";
 import { useTableState } from "@/lib/useTableState";
 
 import TransferDetail from "./transfers/TransferDetail";
 import { TRANSFER_FILTERS, transferColumns } from "./transfers/transferColumns";
 import { useTransferPages } from "./transfers/useTransferPages";
-
-const cancel = (it: TransferItem) =>
-    void cancelTransfer({ projectId: it.project_id, transferId: it.id }).catch((e) =>
-        toast.error(`Could not cancel: ${humanizeError(e)}`),
-    );
 
 // TransfersPage is every file moved to or from the project's hosts: the
 // record, where the transfers drawer shows what is moving now.
@@ -27,7 +20,7 @@ export default function TransfersPage() {
     const state = useTableState(TRANSFER_FILTERS);
     const { q, filters } = state;
     const host = useHostFilter(project.id, filters.host_id);
-    const columns = useMemo(() => transferColumns(host, cancel), [host]);
+    const columns = useMemo(() => transferColumns(host), [host]);
     const query = useMemo(
         () => ({
             q: q.trim(),

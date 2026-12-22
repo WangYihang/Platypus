@@ -7,6 +7,7 @@ vi.mock("./auth", () => ({
     authFetchOn: (id: string, path: string, init?: RequestInit) => server.fetch(id, path, init),
 }));
 
+import { senderOf } from "./upload-senders";
 import { type UploadContext, chainOf, continueUpload, uploadInParts } from "./upload-parts";
 
 const PART = 100;
@@ -210,6 +211,57 @@ describe("uploadInParts", () => {
     });
 });
 
+describe("the sender of an upload", () => {
+    const tick = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+
+    it("pauses after the part under way, and goes on", async () => {
+        server.before = (_, path) => {
+            if (path === "/uploads/t1" && server.st!.received === 0) senderOf("t1")!.pause();
+            if (server.st?.received === 0) expect(senderOf("t1")?.state).toBe(path === "/uploads" ? undefined : "pausing");
+        };
+        const p = uploadInParts(ctx());
+        await vi.waitFor(() => expect(senderOf("t1")?.state).toBe("paused"));
+        await tick(30_000);
+        expect(server.st!.received).toBe(100);
+        expect(server.calls.filter((c) => c.startsWith("PUT"))).toHaveLength(1);
+        senderOf("t1")!.resume();
+        expect(senderOf("t1")!.state).not.toBe("pausing");
+        expect(await through(p)).toBe(true);
+        expect(server.files.get("/d/f.bin")).toEqual(data(250));
+        expect(senderOf("t1")).toBeUndefined();
+    });
+
+    it("notices within a minute that a paused upload was canceled", async () => {
+        failNext(1, /^PUT/, () => {
+            senderOf("t1")!.pause();
+            return refuse(409, "upload_position", { upload: server.st });
+        });
+        const p = uploadInParts(ctx());
+        const refused = expect(p).rejects.toThrow("canceled");
+        await vi.waitFor(() => expect(senderOf("t1")?.state).toBe("paused"));
+        server.st!.status = "canceled";
+        await tick(60_000);
+        await refused;
+        expect(senderOf("t1")).toBeUndefined();
+    });
+
+    it.each([
+        ["no-connection", lost],
+        ["no-host", () => refuse(404, "offline")],
+    ])("shows %s, and tries again at once when asked to", async (state, error) => {
+        failNext(100, /uploads\/t1$/, error);
+        const p = uploadInParts(ctx());
+        await tick(40_000); // now the waits are long
+        expect(senderOf("t1")!.state).toBe(state);
+        server.before = () => {};
+        senderOf("t1")!.resume();
+        await tick(0);
+        await vi.waitFor(() => expect(server.st!.received).toBe(250), { interval: 0 });
+        expect(senderOf("t1")!.state).toBe("sending");
+        await through(p);
+    });
+});
+
 describe("continueUpload", () => {
     beforeEach(async () => {
         server.before = () => {
@@ -232,6 +284,17 @@ describe("continueUpload", () => {
     ])("refuses a file with %s", async (_, other) => {
         await expect(continueUpload(ctx({ file: file(other) }), "t1")).rejects.toThrow("not the same file");
         expect(server.calls).toEqual(["GET /uploads/t1"]);
+    });
+
+    it("needs no file when only the finish is missing", async () => {
+        await expect(continueUpload(ctx({ file: undefined }), "t1")).rejects.toThrow("Choose the file");
+        server.before = (_, path) => {
+            if (path.endsWith("/finish")) throw refuse(403, "forbidden");
+        };
+        await expect(through(continueUpload(ctx(), "t1"))).rejects.toThrow("forbidden");
+        server.before = () => {};
+        expect(await through(continueUpload(ctx({ file: undefined }), "t1"))).toBe(true);
+        expect(server.files.get("/d/f.bin")).toEqual(data(250));
     });
 
     it("says so without WebCrypto", async () => {

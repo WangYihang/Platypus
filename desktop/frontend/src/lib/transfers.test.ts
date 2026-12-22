@@ -21,6 +21,11 @@ vi.mock("./notify", () => {
             listeners.set(type, set);
             return () => set.delete(fn);
         }),
+        onConnectionStateChange: vi.fn((fn: (serverId: string, state: string) => void) => {
+            const on = (state: unknown) => fn("s", state as string);
+            listeners.set("state", new Set([on]));
+            return () => listeners.get("state")?.delete(on);
+        }),
         // Test-only: emit a fake event.
         __emit: (type: string, data: unknown) => {
             for (const fn of listeners.get(type) || []) fn(data);
@@ -77,6 +82,21 @@ describe("transfers store", () => {
             "/api/v1/projects/p1/transfers?limit=200",
         );
         expect(store.snapshot()).toEqual([baseRow]);
+    });
+
+    it("loads again when the events come back after a break", async () => {
+        vi.mocked(authJSON).mockResolvedValue({ items: [] });
+        const store = createTransfersStore({ projectId: "p1" });
+        await store.load();
+        const calls = vi.mocked(authJSON).mock.calls.length;
+        const emit = (notify as unknown as { __emit: (t: string, d: unknown) => void }).__emit;
+        emit("state", "closed");
+        expect(authJSON).toHaveBeenCalledTimes(calls);
+        emit("state", "connected");
+        expect(authJSON).toHaveBeenCalledTimes(calls + 1);
+        store.dispose();
+        emit("state", "connected");
+        expect(authJSON).toHaveBeenCalledTimes(calls + 1);
     });
 
     it("loads the per-host list when hostId is supplied", async () => {
