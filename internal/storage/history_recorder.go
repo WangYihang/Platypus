@@ -78,19 +78,23 @@ func (h *HistoryRecorder) flush(ctx context.Context, complete bool) error {
 		}
 		h.file = newHistoryFile(stored, commands, complete)
 	}
-	var known, added []*CommandHistoryEntry
+	var parts historyParts
 	for i, e := range h.window {
 		placed := *e
 		placed.CommandHash = commands[i].token.hash
-		placed.ID, placed.EntryIndex = h.file.place(commands[i])
-		if placed.ID != "" {
-			known = append(known, &placed)
-		} else {
-			added = append(added, &placed)
+		stored, index := h.file.place(commands[i])
+		placed.ID, placed.EntryIndex = stored.id, index
+		switch {
+		case stored.id == "":
+			parts.added = append(parts.added, &placed)
+		case stored.index == index && stored.token == commands[i].token && stored.username == e.Username && stored.shell == e.Shell:
+			parts.same = append(parts.same, &placed)
+		default:
+			parts.changed = append(parts.changed, &placed)
 		}
 	}
 	h.window = h.window[:0]
-	_, err := h.repo.record(ctx, h.hostID, h.projectID, known, added, h.nowUnix)
+	_, err := h.repo.record(ctx, h.hostID, h.projectID, parts, h.nowUnix)
 	return err
 }
 
@@ -142,6 +146,8 @@ type storedCommand struct {
 	index     int64
 	token     historyToken
 	firstSeen int64
+
+	username, shell string
 }
 
 // historyFile finds the stored entries of one file again while the file is
@@ -225,31 +231,31 @@ func countIn(stored map[historyToken][]storedCommand, commands []readCommand) in
 	return n
 }
 
-// place returns the stored entry that the file's next command is, id ""
-// when it is new, and its index.
-func (f *historyFile) place(c readCommand) (id string, index int64) {
+// place returns the stored entry that the file's next command is, without
+// an id when it is new, and the index it has now.
+func (f *historyFile) place(c readCommand) (found storedCommand, index int64) {
 	if f.loose == nil && f.at < len(f.stored) {
 		if s := f.stored[f.at]; c.is(s.token) {
 			f.at++
-			return s.id, s.index
+			return s, s.index
 		}
 		f.loose = f.unused(f.at)
 	}
 	for _, t := range []historyToken{c.token, c.damaged} {
 		if left := f.loose[t]; len(left) > 0 {
-			id, f.loose[t] = left[0].id, left[1:]
+			found, f.loose[t] = left[0], left[1:]
 			break
 		}
 	}
 	index = f.next
 	f.next++
-	return id, index
+	return found, index
 }
 
 // storedFile returns the stored entries of a host's file by index.
 func (r *CommandHistoryRepo) storedFile(ctx context.Context, hostID, path string) ([]storedCommand, error) {
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT id, entry_index, command_hash, occurred_at_unix, first_seen_at_unix
+		SELECT id, entry_index, command_hash, occurred_at_unix, first_seen_at_unix, username, shell
 		  FROM host_command_history WHERE host_id = ? AND source_path = ?
 		 ORDER BY entry_index, first_seen_at_unix, id`, hostID, path)
 	if err != nil {
@@ -259,7 +265,7 @@ func (r *CommandHistoryRepo) storedFile(ctx context.Context, hostID, path string
 	var out []storedCommand
 	for rows.Next() {
 		var c storedCommand
-		if err := rows.Scan(&c.id, &c.index, &c.token.hash, &c.token.occurred, &c.firstSeen); err != nil {
+		if err := rows.Scan(&c.id, &c.index, &c.token.hash, &c.token.occurred, &c.firstSeen, &c.username, &c.shell); err != nil {
 			return nil, fmt.Errorf("host_command_history: stored file: %w", err)
 		}
 		out = append(out, c)
@@ -267,10 +273,16 @@ func (r *CommandHistoryRepo) storedFile(ctx context.Context, hostID, path string
 	return out, rows.Err()
 }
 
-// record writes entries that are stored, known by their id, and new ones,
-// and returns how many.
+// historyParts are the entries of a collection by what is to be written.
+// Those that are stored, same and changed, have their id.
+type historyParts struct {
+	// same differ from the stored entry in the line number at most.
+	same, changed, added []*CommandHistoryEntry
+}
+
+// record writes entries and returns how many.
 func (r *CommandHistoryRepo) record(
-	ctx context.Context, hostID, projectID string, known, added []*CommandHistoryEntry, nowUnix int64,
+	ctx context.Context, hostID, projectID string, parts historyParts, nowUnix int64,
 ) (int, error) {
 	if hostID == "" || projectID == "" {
 		return 0, errors.New("host_command_history: host_id + project_id required")
@@ -280,11 +292,21 @@ func (r *CommandHistoryRepo) record(
 		return 0, fmt.Errorf("host_command_history: begin tx: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	total := 0
+	rows, total := historyRows(hostID, projectID, parts.same, nowUnix)
+	for chunk := range slices.Chunk(rows, historyChunk) {
+		n, err := touchHistory(ctx, tx, chunk, nowUnix)
+		if err != nil {
+			return 0, err
+		}
+		if n < int64(len(chunk)) { // some were deleted since they were read
+			parts.changed = append(parts.changed, parts.same...)
+			break
+		}
+	}
 	for _, part := range []struct {
 		conflict string
 		entries  []*CommandHistoryEntry
-	}{{historyKnown, known}, {historyConflict, added}} {
+	}{{historyKnown, parts.changed}, {historyConflict, parts.added}} {
 		rows, n := historyRows(hostID, projectID, part.entries, nowUnix)
 		total += n
 		if _, err := insertRows(ctx, tx, "host_command_history", historyCols, part.conflict, rows); err != nil {

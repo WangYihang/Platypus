@@ -191,6 +191,24 @@ const (
 			command_hash       = excluded.command_hash`
 )
 
+// touchHistory marks stored rows as seen again and returns how many. Only
+// their line number may differ from what is stored, as it does when the
+// shell dropped lines before them. historyKnown would write every index of
+// each row, because it sets occurred_at_unix.
+func touchHistory(ctx context.Context, tx execer, rows [][]any, nowUnix int64) (int64, error) {
+	args := make([]any, 0, 2*len(rows)+1)
+	args = append(args, nowUnix)
+	for _, r := range rows {
+		args = append(args, r[0], r[7]) // id, line_no
+	}
+	res, err := tx.ExecContext(ctx, `UPDATE host_command_history AS h SET last_seen_at_unix = ?, line_no = v.column2
+		FROM (VALUES `+valuesList(len(rows), "(?, CAST(? AS BIGINT))")+`) AS v WHERE h.id = v.column1`, args...)
+	if err != nil {
+		return 0, fmt.Errorf("host_command_history: touch %d rows: %w", len(rows), err)
+	}
+	return res.RowsAffected()
+}
+
 // historyRows returns the rows to write for entries and the number of
 // valid entries. An entry whose key comes twice in the batch is one
 // row, with the first one's id and the last one's values, as one
@@ -227,7 +245,7 @@ func (r *CommandHistoryRepo) UpsertEntries(
 	if len(entries) == 0 {
 		return 0, nil
 	}
-	return r.record(ctx, hostID, projectID, nil, entries, nowUnix)
+	return r.record(ctx, hostID, projectID, historyParts{added: entries}, nowUnix)
 }
 
 // CommandHistoryFilter narrows a per-host command-history listing. Empty
