@@ -50,6 +50,9 @@ type HostView struct {
 	LatencyMS   *int64    `json:"latency_ms,omitempty" jsonschema:"Round trip between the server and the agent, in milliseconds; absent while offline or not measured yet."`
 	LastSeenAt  time.Time `json:"last_seen_at"`
 	FirstSeenAt time.Time `json:"first_seen_at"`
+	// DuplicateAgent: two agents with this host's identity keep cutting
+	// each other's link (get_host only).
+	DuplicateAgent bool `json:"duplicate_agent,omitempty" jsonschema:"Two running agents share this host's identity and keep cutting each other's link (get_host only)."`
 	// Tags are the host's tags, ordered by key (list_hosts only).
 	Tags []HostTagView `json:"tags,omitempty" jsonschema:"Operator-set labels (key or key=value), ordered by key."`
 
@@ -353,6 +356,7 @@ func (s *Service) getHost(ctx context.Context, c *Call, _ *GetHostRequest) (*Hos
 	if err != nil {
 		return nil, err
 	}
+	views[0].DuplicateAgent = s.links != nil && s.links.DuplicateAgent(c.Host.AgentID)
 	return &views[0], nil
 }
 

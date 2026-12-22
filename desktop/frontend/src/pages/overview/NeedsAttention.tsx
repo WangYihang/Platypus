@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Tone } from "@/layout/theme";
 import type { Project } from "@/lib/api";
-import { hasRole } from "@/lib/roles";
 
 import { allClear, attention, type Sources } from "./attention";
 import PluginUpgradeButton from "./PluginUpgradeButton";
@@ -76,14 +75,14 @@ export default function NeedsAttention({ project, sources }: { project: Project;
                                 id="all-clear"
                                 tone="success"
                                 title="Nothing needs attention"
-                                detail={allClear(sources.role.role, hosts, findings)}
+                                detail={allClear(sources.access, hosts, findings)}
                             />
                         ) : (
                             <Row
                                 id="no-hosts"
                                 tone="neutral"
                                 title="No hosts yet"
-                                detail={noHosts(hosts.pending, hasRole(sources.role.role, "admin"))}
+                                detail={noHosts(hosts.pending, sources.access.can("hosts:enroll"))}
                             />
                         )}
                     </ul>
@@ -93,8 +92,8 @@ export default function NeedsAttention({ project, sources }: { project: Project;
     );
 }
 
-function noHosts(pending: number, isAdmin: boolean): string {
-    if (isAdmin) return "Enroll an agent on a machine to manage it from here.";
+function noHosts(pending: number, mayEnroll: boolean): string {
+    if (mayEnroll) return "Enroll an agent on a machine to manage it from here.";
     return pending > 0 ? "The first host waits for an admin to approve it." : "An admin can enroll the first one.";
 }
 

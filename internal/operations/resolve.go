@@ -6,7 +6,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/user"
 )
 
 // HostTarget names one host. MCP callers fill Host (an id or a unique
@@ -166,6 +168,8 @@ const (
 	ObjectPreset          = "preset"
 	ObjectAlert           = "alert"
 	ObjectAlertRule       = "alert rule"
+	ObjectAlertChannel    = "channel"
+	ObjectAlertDelivery   = "delivery"
 )
 
 // Personal object kinds Scope.Personal can name: objects of one user.
@@ -204,20 +208,35 @@ func (s *Service) objectByID(ctx context.Context, ref *ObjectRef) (string, any, 
 		}
 		return rec.ProjectID, rec, nil
 	}
-	if ref.Kind == ObjectAlert || ref.Kind == ObjectAlertRule {
+	switch ref.Kind {
+	case ObjectAlert, ObjectAlertRule, ObjectAlertChannel, ObjectAlertDelivery:
 		return s.alertObjectByID(ctx, ref)
 	}
 	return s.enrollmentObjectByID(ctx, ref)
 }
 
-// alertObjectByID is objectByID for alerts and their rules.
+// alertObjectByID is objectByID for alerts, their rules, channels and
+// deliveries.
 func (s *Service) alertObjectByID(ctx context.Context, ref *ObjectRef) (string, any, error) {
-	if ref.Kind == ObjectAlertRule {
+	switch ref.Kind {
+	case ObjectAlertRule:
 		r, err := s.db.Alerts().Rule(ctx, ref.ID)
 		if err != nil {
 			return "", nil, lookupError(err, ref.Kind, "load alert rule")
 		}
 		return r.ProjectID, r, nil
+	case ObjectAlertChannel:
+		w, err := s.db.Alerts().Channel(ctx, ref.ID)
+		if err != nil {
+			return "", nil, lookupError(err, ref.Kind, "load channel")
+		}
+		return w.ProjectID, w, nil
+	case ObjectAlertDelivery:
+		projectID, d, err := s.db.Alerts().Delivery(ctx, ref.ID)
+		if err != nil {
+			return "", nil, lookupError(err, ref.Kind, "load delivery")
+		}
+		return projectID, d, nil
 	}
 	a, err := s.db.Alerts().Get(ctx, ref.ID)
 	if err != nil {
@@ -286,15 +305,60 @@ func ObjectMissing(err error, kind string) bool {
 	return KindOf(err) == KindNotFound && err.Error() == kind+" not found"
 }
 
-// resolveGrants turns g into the permissions the caller must hold.
-// projectID is the project the call is authorized in, for
-// GrantRef.MemberRole.
-func (s *Service) resolveGrants(ctx context.Context, projectID string, g *GrantRef) ([]string, error) {
-	out := slices.Clone(g.Permissions)
-	roles, err := s.grantRoles(ctx, projectID, g)
+// resolveGrants turns g into the permissions the caller must hold and
+// sets them on res, the resource the call is authorized on.
+func (s *Service) resolveGrants(ctx context.Context, res *authz.Resource, g *GrantRef) error {
+	roles, err := s.grantRoles(ctx, res.ProjectID, g)
 	if err != nil {
-		return nil, err
+		return err
 	}
+	perms, err := s.rolePermissions(ctx, roles...)
+	if err != nil {
+		return err
+	}
+	res.Grants = append(perms, g.Permissions...)
+	slices.Sort(res.Grants)
+	res.Grants = slices.Compact(res.Grants)
+	if !res.Server {
+		return nil
+	}
+	res.OverGlobalAdmin = g.EditedRole == "" && slices.Contains(roles, string(user.RoleAdmin))
+	res.ProjectGrants, err = s.projectGrants(ctx, res.Grants, g)
+	return err
+}
+
+// projectGrants are the permissions a server-wide change acts over in
+// single projects: those of a user's role in each of their projects, and
+// those of an edited role (perms) wherever a member has it.
+func (s *Service) projectGrants(ctx context.Context, perms []string, g *GrantRef) (map[string][]string, error) {
+	out := map[string][]string{}
+	if g.EditedRole != "" {
+		ids, err := s.db.Projects().IDsUsingRole(ctx, g.EditedRole)
+		if err != nil {
+			return nil, &Error{Kind: KindInternal, Msg: "role lookup", Err: err}
+		}
+		for _, pid := range ids {
+			out[pid] = perms
+		}
+	}
+	if g.UserProjects != "" {
+		roles, err := s.db.Projects().RolesOfUser(ctx, g.UserProjects)
+		if err != nil {
+			return nil, &Error{Kind: KindInternal, Msg: "member lookup", Err: err}
+		}
+		for pid, role := range roles {
+			if out[pid], err = s.rolePermissions(ctx, string(role)); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return out, nil
+}
+
+// rolePermissions are the permissions of the roles together; an unknown
+// role has none.
+func (s *Service) rolePermissions(ctx context.Context, roles ...string) ([]string, error) {
+	var out []string
 	for _, role := range roles {
 		r, err := s.db.Roles().Get(ctx, role)
 		if errors.Is(err, storage.ErrNotFound) {
@@ -305,15 +369,41 @@ func (s *Service) resolveGrants(ctx context.Context, projectID string, g *GrantR
 		}
 		out = append(out, r.Permissions...)
 	}
-	slices.Sort(out)
-	return slices.Compact(out), nil
+	return out, nil
+}
+
+// roleSlug is the slug of the role a request calls name: a builtin role
+// in any letter case, a custom one as it is written. What a role grants
+// is checked, and the role is stored, under this slug.
+func roleSlug(name string) string {
+	if r, err := user.ParseRole(name); err == nil {
+		return string(r)
+	}
+	return strings.TrimSpace(name)
+}
+
+// assignableRole is the role a request calls name. It must be one for
+// projects, or with project false one for the server.
+func (s *Service) assignableRole(ctx context.Context, name string, project bool) (user.Role, error) {
+	r, err := s.db.Roles().Get(ctx, roleSlug(name))
+	switch {
+	case errors.Is(err, storage.ErrNotFound):
+		return "", Errorf(KindInvalidArgument, "invalid role")
+	case err != nil:
+		return "", &Error{Kind: KindInternal, Msg: "role lookup", Err: err}
+	case project && !r.IsProject:
+		return "", Errorf(KindInvalidArgument, "role %s cannot be given in a project", r.Slug)
+	case !project && !r.IsGlobal:
+		return "", Errorf(KindInvalidArgument, "role %s cannot be a global role", r.Slug)
+	}
+	return user.Role(r.Slug), nil
 }
 
 // grantRoles lists the role slugs g names: the role handed out, the
 // role edited, a user's global role and a member's role in projectID.
 // A user or member that does not exist names none.
 func (s *Service) grantRoles(ctx context.Context, projectID string, g *GrantRef) ([]string, error) {
-	roles := []string{strings.ToLower(strings.TrimSpace(g.Role)), g.EditedRole}
+	roles := []string{roleSlug(g.Role), g.EditedRole}
 	if g.UserRole != "" {
 		u, err := s.db.Users().GetByID(ctx, g.UserRole)
 		switch {

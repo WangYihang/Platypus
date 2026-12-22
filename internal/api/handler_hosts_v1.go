@@ -89,6 +89,10 @@ type hostResponse struct {
 	// while the host is offline or not measured yet. In the list it is at
 	// most about two minutes old.
 	LatencyMS *int64 `json:"latency_ms,omitempty"`
+	// DuplicateAgent: two running agents share this host's identity (started
+	// twice, or a copied data directory) and have kept cutting each other's
+	// link in the last minutes. Single host only, not in the list.
+	DuplicateAgent bool `json:"duplicate_agent,omitempty"`
 
 	ApprovalStatus    string     `json:"approval_status"`
 	ApprovalDecidedAt *time.Time `json:"approval_decided_at,omitempty"`
@@ -329,6 +333,7 @@ func hostViewResponse(v operations.HostView) hostResponse {
 	row := toHostResponse(v.Row)
 	row.Online, row.LatencyMS = v.Online, v.LatencyMS
 	row.Tags = v.Tags
+	row.DuplicateAgent = v.DuplicateAgent
 	if v.Security != nil {
 		counts := v.Security.Counts
 		row.SecuritySeverityCounts = &counts

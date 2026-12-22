@@ -5,14 +5,21 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Project } from "@/lib/api";
-import type { Role } from "@/lib/roles";
 
 const api = vi.hoisted(() => ({ role: "viewer" as string, authJSON: vi.fn(), failing: "" }));
+vi.mock("@/lib/useAccess", async () => {
+    const { accessAs } = await import("@/testing/access");
+    return { useAccess: () => accessAs(api.role) };
+});
 vi.mock("@/lib/auth", async (orig) => ({
     ...(await orig<typeof import("@/lib/auth")>()),
     authJSON: api.authJSON,
+    authJSONRevalidated: api.authJSON,
     getSessionUser: () => ({ id: "me", role: "viewer" }),
 }));
+
+import RefreshButton from "@/components/RefreshButton";
+import { TooltipProvider } from "@/components/ui/tooltip";
 
 import ProjectOverview from "./ProjectOverview";
 
@@ -22,8 +29,9 @@ const ANSWERS: Record<string, () => unknown> = {
         approved: 3, online: 2, offline: 1, recently_offline: 0, recently_offline_days: 7, pending: 1,
         recently_offline_hosts: [], pending_hosts: [{ id: "h9", hostname: "new", alias: "", last_seen_at: "2026-01-01T00:00:00Z" }],
     }),
+    "hosts/places": () => ({ places: [], no_address: { hosts: 3, online: 2 }, unknown: { hosts: 0, online: 0 }, database: true }),
     "security-findings/summary": () => ({ critical: 0, high: 0, hosts: 0, categories: [], scanned_hosts: 3 }),
-    "alerts/summary": () => ({ open: 0, by_severity: {} }),
+    "alerts/summary": () => ({ open: 0, by_severity: {}, failing_channels: 0 }),
     "agent_upgrades/summary": () => ({ hosts: [] }),
     "plugins/updates": () => ({ plugins: [] }),
     "sessions/stats": () => ({
@@ -36,14 +44,17 @@ const ANSWERS: Record<string, () => unknown> = {
     }),
 };
 
-function open(role: Role, failing = "") {
+function open(role: string, failing = "") {
     api.role = role;
     api.failing = failing;
     render(
         <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-            <MemoryRouter>
-                <ProjectOverview project={{ id: "p1", slug: "proj", name: "Proj" } as Project} />
-            </MemoryRouter>
+            <TooltipProvider>
+                <MemoryRouter>
+                    <RefreshButton />
+                    <ProjectOverview project={{ id: "p1", slug: "proj", name: "Proj" } as Project} />
+                </MemoryRouter>
+            </TooltipProvider>
         </QueryClientProvider>,
     );
     return screen.findByRole("region", { name: "Needs attention" });
@@ -99,5 +110,18 @@ describe("<ProjectOverview>", () => {
         await open("viewer", "sessions/stats");
         await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(3));
         expect(within(screen.getByRole("region", { name: "Fleet" })).getByText("Could not load")).toBeInTheDocument();
+    });
+
+    it("loads everything it shows again with the top bar's button, the map but not the graph behind it", async () => {
+        await open("admin");
+        const asked = () => api.authJSON.mock.calls.map(([url]) => (url as string).replace(/\?.*/, "")).sort();
+        // The map's code is loaded first, which a busy machine stretches.
+        await waitFor(() => expect(asked()).toContain("/api/v1/projects/p1/hosts/places"), { timeout: 4000 });
+        await waitFor(() => expect(screen.getByRole("button", { name: "Refresh" })).not.toHaveAttribute("aria-busy"));
+        const first = asked();
+        api.authJSON.mockClear();
+        await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
+        await waitFor(() => expect(asked()).toEqual(first));
+        expect(first.filter((url) => url.endsWith("/topology"))).toEqual([]);
     });
 });

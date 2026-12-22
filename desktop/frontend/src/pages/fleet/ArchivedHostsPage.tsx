@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import DataTable, { type ServerColumn } from "@/components/DataTable";
+import HostLink from "@/components/HostLink";
 import { PageBody } from "@/components/PageShell";
 import RelativeTime from "@/components/RelativeTime";
 import StateView from "@/components/StateView";
@@ -26,7 +27,7 @@ export default function ArchivedHostsPage() {
     const page = usePagedList(qk.archivedHosts(project.id), (cursor) => listArchivedHosts(project.id, cursor));
     const columns = useMemo(
         (): ServerColumn<Host>[] => [
-            { id: "host", header: "Host", primary: true, cell: (h) => h.hostname || h.id },
+            { id: "host", header: "Host", primary: true, cell: (h) => <HostLink project={project.slug} id={h.id} name={h.hostname} /> },
             { id: "os", header: "OS", phone: "left", className: secondary, cell: (h) => h.os || "—" },
             {
                 id: "archived",
@@ -50,7 +51,7 @@ export default function ArchivedHostsPage() {
                 cell: (h) => <Restore host={h} projectID={project.id} />,
             },
         ],
-        [project.id],
+        [project.id, project.slug],
     );
     return (
         <PageBody>

@@ -2,6 +2,7 @@ package inventory
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -130,6 +131,35 @@ func TestRedactor_Snapshot(t *testing.T) {
 	}
 	if got := NewRedactor(masked(), false).Command("export API_TOKEN=abc"); got != "export API_TOKEN="+Mask {
 		t.Fatalf("masked policy, may not see: command %q", got)
+	}
+}
+
+// A flag's value may be the next argument.
+func TestCmdlineMasksTheNextArgument(t *testing.T) {
+	for _, tc := range []struct{ patterns, in, want []string }{
+		{nil, []string{"app", "--password", "x"}, []string{"app", "--password", Mask}},
+		{nil, []string{"app", "-password", "x y"}, []string{"app", "-password", Mask}},
+		{nil, []string{"app", "--api-token", "x", "y"}, []string{"app", "--api-token", Mask, "y"}},
+		{nil, []string{"app", "--password=x y"}, []string{"app", "--password=" + Mask}},
+		{nil, []string{"app", "--password", "--verbose", "x"}, []string{"app", "--password", "--verbose", "x"}},
+		{nil, []string{"app", "--password", "--token", "x"}, []string{"app", "--password", "--token", Mask}},
+		{nil, []string{"app", "--password", "", "x"}, []string{"app", "--password", "", "x"}},
+		{nil, []string{"app", "--password"}, []string{"app", "--password"}},
+		{nil, []string{"app", "-p", "x", "--port", "80"}, []string{"app", "-p", "x", "--port", "80"}},
+		{[]string{"p"}, []string{"app", "-p", "x"}, []string{"app", "-p", Mask}},
+		{nil, []string{"sh", "-c", "app --token --password x"}, []string{"sh", "-c", "app --token --password " + Mask}},
+	} {
+		pol := masked()
+		pol.RedactPatterns = tc.patterns
+		r := NewRedactor(pol, true)
+		if got := r.Cmdline(tc.in); !slices.Equal(got, tc.want) {
+			t.Errorf("Cmdline(%q) = %q, want %q", tc.in, got, tc.want)
+		} else if want := strings.Count(strings.Join(tc.want, " "), Mask); r.Masked() != want {
+			t.Errorf("Cmdline(%q) counts %d, want %d", tc.in, r.Masked(), want)
+		}
+		if got := NewRedactor(nil, true).Cmdline(tc.in); !slices.Equal(got, tc.in) {
+			t.Errorf("unmasked policy: Cmdline(%q) = %q", tc.in, got)
+		}
 	}
 }
 

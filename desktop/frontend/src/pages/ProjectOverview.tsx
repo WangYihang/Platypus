@@ -26,11 +26,11 @@ import { listAllPluginUpdates } from "@/lib/api/agents/plugins";
 import { hostName } from "@/lib/hostName";
 import { useAlertsSummary } from "@/lib/queries/alerts";
 import { qk } from "@/lib/queryKeys";
-import { hasRole } from "@/lib/roles";
-import { useProjectRoleQuery } from "@/lib/useProjectRole";
+import { useAccess } from "@/lib/useAccess";
 
 import { plural, useAgentUpgradeSummary } from "./fleet/agentUpgrades";
-import type { Source } from "./overview/attention";
+import { type Source, mayUpdatePlugins } from "./overview/attention";
+import HostsCard from "./overview/HostsCard";
 import NeedsAttention from "./overview/NeedsAttention";
 import SessionsChart from "./overview/SessionsChart";
 
@@ -48,7 +48,7 @@ export default function ProjectOverview({ project }: { project: Project }) {
             title={project.name}
             actions={
                 <>
-                    {hasRole(sources.role.role, "admin") && (
+                    {sources.access.can("hosts:enroll") && (
                         <Button asChild size="sm">
                             <Link to={hostsHref(slug, { enroll: "1" })}>
                                 <CloudDownload />
@@ -60,11 +60,14 @@ export default function ProjectOverview({ project }: { project: Project }) {
             }
         >
             {/* Two columns, each as high as its own content. On a phone they
-                are one, with the chart moved below the fleet. */}
+                are one: what needs attention, the fleet, the hosts, the rest. */}
             <div className="flex flex-col gap-8 pt-2 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-x-10">
                 <div className="contents min-w-0 flex-col gap-8 lg:flex">
                     <NeedsAttention project={project} sources={sources} />
-                    <div className="order-1">
+                    <div className="order-1 empty:hidden">
+                        <HostsCard project={project} hosts={sources.hosts} />
+                    </div>
+                    <div className="order-2">
                         <Section
                             title="Sessions, last 24 hours"
                             aside={stats.data && `${stats.data.total} new, by hour`}
@@ -82,12 +85,14 @@ export default function ProjectOverview({ project }: { project: Project }) {
                             items={fleetFacts(slug, sources.hosts, stats, info)}
                         />
                     </Section>
-                    <Section title="Top hosts" aside="Sessions, 24h">
-                        <Loaded source={stats} what="the top hosts">
-                            {(s) => <TopHosts slug={slug} hosts={s.top_hosts} />}
-                        </Loaded>
-                    </Section>
-                    <div className="order-1">
+                    <div className="order-2">
+                        <Section title="Top hosts" aside="Sessions, 24h">
+                            <Loaded source={stats} what="the top hosts">
+                                {(s) => <TopHosts slug={slug} hosts={s.top_hosts} />}
+                            </Loaded>
+                        </Section>
+                    </div>
+                    <div className="order-2">
                         <Section
                             title="Recent activity"
                             aside={
@@ -108,11 +113,10 @@ export default function ProjectOverview({ project }: { project: Project }) {
 }
 
 // useOverview reads what the page shows, each part on its own so that one
-// failure leaves the rest. What only an admin may read is asked for only
-// by an admin.
+// failure leaves the rest. What only some may act on is asked for only
+// by them.
 function useOverview(projectID: string) {
-    const role = useProjectRoleQuery(projectID);
-    const isAdmin = hasRole(role.role, "admin");
+    const access = useAccess(projectID);
     const hosts = useQuery({
         queryKey: qk.hostSummary(projectID),
         queryFn: () => getHostSummary(projectID),
@@ -124,11 +128,11 @@ function useOverview(projectID: string) {
         refetchInterval: POLL_MS,
     });
     const alerts = useAlertsSummary(projectID);
-    const agents = useAgentUpgradeSummary(isAdmin ? projectID : "");
+    const agents = useAgentUpgradeSummary(access.can("hosts:upgrade") ? projectID : "");
     const plugins = useQuery({
         queryKey: qk.pluginUpdates(projectID),
         queryFn: () => listAllPluginUpdates(projectID),
-        enabled: isAdmin,
+        enabled: mayUpdatePlugins(access),
     });
     const stats = useQuery({
         queryKey: qk.sessionStats(projectID),
@@ -137,7 +141,7 @@ function useOverview(projectID: string) {
     });
     const info = useQuery({ queryKey: qk.serverInfo(), queryFn: getServerInfo });
 
-    return { sources: { role, hosts, findings, alerts, agents, plugins }, stats, info };
+    return { sources: { access, hosts, findings, alerts, agents, plugins }, stats, info };
 }
 
 // Loaded is a part of the page once its source has answered, and says so

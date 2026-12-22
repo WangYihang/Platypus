@@ -10,17 +10,14 @@ interface Props {
     // empty.
     hasFilter: boolean;
     onClearFilter: () => void;
-    onNewFile: () => void;
-    onNewFolder: () => void;
-    onUploadHere: () => void;
+    // Undefined when the caller may not add files.
+    create?: { onNewFile: () => void; onNewFolder: () => void; onUploadHere: () => void };
 }
 
 export default function EmptyDirectoryState({
     hasFilter,
     onClearFilter,
-    onNewFile,
-    onNewFolder,
-    onUploadHere,
+    create,
 }: Props) {
     if (hasFilter) {
         return (
@@ -43,24 +40,26 @@ export default function EmptyDirectoryState({
             <FolderX className="size-10 text-muted-foreground/40" />
             <div>
                 <div className="font-medium">Empty directory</div>
-                <div className="mt-1 text-xs text-muted-foreground">
-                    Drop files here, or get started below.
+                {create && (
+                    <div className="mt-1 text-xs text-muted-foreground">Drop files here, or get started below.</div>
+                )}
+            </div>
+            {create && (
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                    <Button size="sm" variant="outline" onClick={create.onNewFolder}>
+                        <FolderPlus className="size-3.5" />
+                        New folder
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={create.onNewFile}>
+                        <FilePlus className="size-3.5" />
+                        New file
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={create.onUploadHere}>
+                        <Upload className="size-3.5" />
+                        Upload
+                    </Button>
                 </div>
-            </div>
-            <div className="flex flex-wrap items-center justify-center gap-2">
-                <Button size="sm" variant="outline" onClick={onNewFolder}>
-                    <FolderPlus className="size-3.5" />
-                    New folder
-                </Button>
-                <Button size="sm" variant="outline" onClick={onNewFile}>
-                    <FilePlus className="size-3.5" />
-                    New file
-                </Button>
-                <Button size="sm" variant="outline" onClick={onUploadHere}>
-                    <Upload className="size-3.5" />
-                    Upload
-                </Button>
-            </div>
+            )}
         </div>
     );
 }

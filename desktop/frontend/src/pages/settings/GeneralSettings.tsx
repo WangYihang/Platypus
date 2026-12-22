@@ -11,14 +11,15 @@ import SettingRow from "@/components/SettingRow";
 import { Button } from "@/components/ui/button";
 import { useCurrentProject, useShell } from "@/layout/ProjectShell";
 import { deleteProject } from "@/lib/api";
-import { getSessionUser } from "@/lib/auth";
+import { useAccess } from "@/lib/useAccess";
 
-// GeneralSettings is the project's identity and, for a server admin, its
+// GeneralSettings is the project's identity and, for who may delete it, its
 // deletion.
 export default function GeneralSettings() {
     const project = useCurrentProject();
     const { refresh } = useShell();
     const navigate = useNavigate();
+    const { can } = useAccess();
     const [confirmOpen, setConfirmOpen] = useState(false);
 
     async function handleDelete() {
@@ -39,7 +40,7 @@ export default function GeneralSettings() {
                     ]}
                 />
             </Card>
-            {getSessionUser()?.role === "admin" && (
+            {can("projects:delete") && (
                 <Card header={<span className="text-danger">Danger zone</span>}>
                     <SettingRow
                         label="Delete project"

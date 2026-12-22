@@ -187,23 +187,24 @@ func setSearchMeta(c *Call, kv map[string]string) {
 // policy, and remembers the strongest level applied.
 type hostRedactors struct {
 	s *Service
+	c *Call
 	// build makes a host's redactor from its effective policy.
 	build  func(*storage.InventoryPolicy) *inventory.Redactor
 	byHost map[string]*inventory.Redactor
 	level  inventory.Redaction
 }
 
-func (s *Service) newHostRedactors(build func(*storage.InventoryPolicy) *inventory.Redactor) *hostRedactors {
-	return &hostRedactors{s: s, build: build, byHost: map[string]*inventory.Redactor{}, level: inventory.RedactNone}
+func (s *Service) newHostRedactors(c *Call, build func(*storage.InventoryPolicy) *inventory.Redactor) *hostRedactors {
+	return &hostRedactors{s: s, c: c, build: build, byHost: map[string]*inventory.Redactor{}, level: inventory.RedactNone}
 }
 
 func (h *hostRedactors) get(ctx context.Context, host *storage.Host) (*inventory.Redactor, error) {
 	if r := h.byHost[host.ID]; r != nil {
 		return r, nil
 	}
-	pol, err := h.s.db.InventoryPolicies().Effective(ctx, host.ProjectID, host.ID)
+	pol, err := h.s.redactionPolicy(ctx, h.c, host)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "load inventory policy", Err: err}
+		return nil, err
 	}
 	r := h.build(pol)
 	h.byHost[host.ID] = r
@@ -323,7 +324,7 @@ func (s *Service) valueRedactors(ctx context.Context, c *Call) (*hostRedactors, 
 	if err != nil {
 		return nil, err
 	}
-	return s.newHostRedactors(func(p *storage.InventoryPolicy) *inventory.Redactor { return inventory.NewRedactor(p, canSee) }), nil
+	return s.newHostRedactors(c, func(p *storage.InventoryPolicy) *inventory.Redactor { return inventory.NewRedactor(p, canSee) }), nil
 }
 
 // scanEnv scans hosts in order until sink is full and returns how many
@@ -491,7 +492,7 @@ func (s *Service) searchCommandHistory(export bool) func(context.Context, *Call,
 		if err != nil {
 			return nil, &Error{Kind: KindInternal, Msg: "search command history", Err: err}
 		}
-		out, err := s.redactHistory(ctx, page, hosts, strings.ToLower(strings.TrimSpace(req.Query)))
+		out, err := s.redactHistory(ctx, c, page, hosts, strings.ToLower(strings.TrimSpace(req.Query)))
 		if err != nil {
 			return nil, err
 		}
@@ -521,13 +522,13 @@ func clipHistoryMatches(entries []HistoryMatch) int {
 // query matched only inside a masked part is withheld: showing it
 // would confirm the secret.
 func (s *Service) redactHistory(
-	ctx context.Context, page *storage.CommandHistoryPage, hosts []*storage.Host, query string,
+	ctx context.Context, c *Call, page *storage.CommandHistoryPage, hosts []*storage.Host, query string,
 ) (*HistorySearchResult, error) {
 	byID := make(map[string]*storage.Host, len(hosts))
 	for _, h := range hosts {
 		byID[h.ID] = h
 	}
-	reds := s.newHostRedactors(historyRedactor)
+	reds := s.newHostRedactors(c, historyRedactor)
 	out := &HistorySearchResult{Entries: []HistoryMatch{}, Offset: page.Offset, Limit: page.Limit}
 	for _, e := range page.Entries {
 		h := byID[e.HostID]

@@ -60,12 +60,12 @@ vi.mock("../../../components/TransfersDrawer", () => ({
 
 import FileBrowser from "./FileBrowser";
 
-function renderBrowser() {
+function renderBrowser(may = { canWrite: true, canDelete: true }) {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     return render(
         <QueryClientProvider client={qc}>
             <TooltipProvider>
-                <FileBrowser active projectID="default" sessionHash="h1" host={null} />
+                <FileBrowser active projectID="default" sessionHash="h1" host={null} {...may} />
             </TooltipProvider>
         </QueryClientProvider>,
     );
@@ -88,6 +88,20 @@ describe.each(["grid", "list"])("FileBrowser context menu (%s view)", (viewMode)
         expect(await findByRole("menuitem", { name: /^Rename/ })).toBeInTheDocument();
         const row = container.querySelector('[data-entry-name="a.txt"]');
         expect(row).toHaveAttribute("data-selected", "true");
+    });
+
+    it("offers no change the caller may not make", async () => {
+        const { findByText, findByRole, queryByRole } = renderBrowser({ canWrite: false, canDelete: false });
+        const name = await findByText("a.txt");
+        fireEvent.contextMenu(name);
+        expect(await findByRole("menuitem", { name: "Download" })).toBeInTheDocument();
+        for (const item of [/^Delete/, /^Rename/, /^Chmod/, /^Edit/]) {
+            expect(queryByRole("menuitem", { name: item })).toBeNull();
+        }
+        fireEvent.keyDown(document.body, { key: "Escape" });
+        fireEvent.keyDown(document.body, { key: "Delete" });
+        expect(queryByRole("alertdialog")).toBeNull();
+        expect(queryByRole("dialog")).toBeNull();
     });
 
     it("opens the empty-area menu off the entries", async () => {

@@ -10,6 +10,7 @@ import type { SessionUser } from "@/lib/auth";
 import { hostName } from "@/lib/hostName";
 import { useHostSuggestions } from "@/lib/queries/hosts";
 import { hostState } from "@/lib/time";
+import { useAccess } from "@/lib/useAccess";
 
 import { CrumbSlash, SwitchCrumb } from "./Crumb";
 import { hostHref, sameSectionHref } from "./nav";
@@ -34,6 +35,7 @@ interface Props {
 export default function TopBar({ user, serverURL, onCreateProject, onAddServer, onManageServers, onSearch }: Props) {
     const { project } = useShell();
     const { hostID } = useRouteHost();
+    const { can } = useAccess(project?.id);
     return (
         <div data-testid="top-bar" className="flex h-14 items-center justify-between gap-3 px-4 md:px-8">
             <nav aria-label="Location" className="flex min-w-0 items-center gap-1">
@@ -54,7 +56,7 @@ export default function TopBar({ user, serverURL, onCreateProject, onAddServer, 
                 {project && (
                     <>
                         <CrumbSlash />
-                        <ProjectCrumb project={project} canCreate={user.role === "admin"} onCreate={onCreateProject} />
+                        <ProjectCrumb project={project} canCreate={can("projects:create")} onCreate={onCreateProject} />
                     </>
                 )}
                 {project && hostID && (

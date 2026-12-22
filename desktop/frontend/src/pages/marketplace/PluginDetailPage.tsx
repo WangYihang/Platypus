@@ -77,7 +77,7 @@ export default function PluginDetailPage() {
                 <BackLink />
                 <StateView state="empty"
                     title="Plugin not found"
-                    description={`No marketplace entry for ${id}. The catalog may be stale — try refreshing from /marketplace.`}
+                    description={`No marketplace entry for ${id}. The catalog may be stale — try Sync index on /marketplace.`}
                 />
             </PageBody>
         );

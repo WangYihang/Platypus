@@ -27,6 +27,8 @@ export interface PreferenceDefs {
     "ui.tables.columns": Record<string, Record<string, boolean>>;
     // The map of the hosts: flat, or a globe.
     "ui.hosts.map": "flat" | "globe";
+    // What the Overview shows of the hosts.
+    "ui.overview.hosts": "map" | "topology";
     "ui.activities.defaultRange": "24h" | "7d" | "30d" | "all";
     "ui.files.viewMode": "list" | "grid";
     "ui.files.previewOpen": boolean;
@@ -82,6 +84,7 @@ const DEFAULTS: PreferenceDefs = {
     "ui.density": "compact",
     "ui.tables.columns": {},
     "ui.hosts.map": "flat",
+    "ui.overview.hosts": "map",
     "ui.activities.defaultRange": "7d",
     "ui.files.viewMode": "list",
     "ui.files.previewOpen": true,

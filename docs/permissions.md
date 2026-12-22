@@ -12,6 +12,10 @@ role's permissions under *Admin → Access control*.
 - **Server permissions** (`admin:*`, `projects:create`,
   `projects:delete`) are checked against the user's own (global) role,
   not a project role.
+- Nobody gives, changes or removes **more than they hold**: a role, the
+  password of a user or a user needs every permission of the roles
+  involved, in each project concerned. Only a global admin makes or
+  changes a global admin.
 - A **personal access token** can do only what its scopes list, and
   only where its owner's role allows it.
 - A refused call answers 403. The host inventory, note and tag routes
@@ -29,7 +33,7 @@ history ([host inventory](host-inventory.md#permissions)).
 | Permission | Allows | viewer | operator | admin |
 |---|---|:-:|:-:|:-:|
 | `projects:read` | See a project and its members | ✓ | ✓ | ✓ |
-| `hosts:read` | List hosts, read their details, notes and tags, processes, sessions, scan results, the upgrade summary; filter by tag; list bulk tasks (only those of a kind the user may run), [alerts](alerts.md#permissions) and alert rules (only those on data the user may read) | ✓ | ✓ | ✓ |
+| `hosts:read` | List hosts, read their details, notes and tags, processes, sessions, scan results, the upgrade summary; filter by tag; list bulk tasks (only those of a kind the user may run), [alerts](alerts.md#permissions) and alert rules (only those on data the user may read); make a [host report](host-report.md) of what they may see, read those of others [as far as they may see what is in them](host-report.md#who-may-read-a-report), delete their own | ✓ | ✓ | ✓ |
 | `files:read` | List, read and download files on hosts | ✓ | ✓ | ✓ |
 | `activity:read` | Read the project's activity log | ✓ | ✓ | ✓ |
 | `activity:export` | Download the activity log | ✓ | ✓ | ✓ |
@@ -73,6 +77,31 @@ agent runs as root or is in the `docker` group is in
 `enrollment:issue` and `enrollment:revoke` are still seeded (operator
 and admin hold them) but no operation checks them; enrollment needs
 `hosts:enroll`.
+
+## Give someone one project
+
+A new user:
+
+1. Open *Admin → Users* and choose **New user**.
+2. Enter a name and a first password. Leave the global role at **Viewer**:
+   by itself it shows no project.
+3. Under *Projects* choose **Add project**, then the project and the role
+   in it. Repeat for more projects.
+4. **Create**. The user and all of their projects are saved together, or
+   nothing is.
+
+Signed in, they see that project and no other. To change it later, choose
+the user's entry in the *Projects* column of the same page.
+
+Someone who has an account already: whoever may change the project's
+settings (`projects:settings`) opens *Settings → Members* in the project,
+chooses **Add member** and types the exact user name. The project's admin
+does not see the server's list of users, so a name that adds nobody gets
+no further explanation. After 20 users added or tried by name, one more is
+possible each minute, and each try is in the project's activity log.
+
+Both offer every role marked for projects, custom ones too, that holds no
+more than you do. A user without a project can sign in and sees none.
 
 ## Where they are described
 

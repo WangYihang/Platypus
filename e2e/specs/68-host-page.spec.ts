@@ -20,7 +20,7 @@ test("the sidebar lists the views in groups that fold, with their marks", async 
         "Security & network",
         "Logs & plugins",
     ]);
-    await expect(nav.getByRole("link")).toHaveCount(23);
+    await expect(nav.getByRole("link")).toHaveCount(24);
     await expect(nav.getByRole("link", { name: /^Findings/ }).getByRole("img", { name: "3 open findings" })).toBeVisible();
     await expect(nav.getByRole("link", { name: /^Sessions/ }).getByRole("img", { name: "2 live sessions" })).toBeVisible();
     await expect(nav.getByRole("link", { name: /^Config audit/ })).toHaveText("Config auditNeeds plugin");
@@ -125,7 +125,7 @@ test("a viewer looks and changes nothing", async ({ page }) => {
     await fakeFleet(page, { role: "viewer" });
     await loginAsMember(page, "viewer");
     await page.goto(`${H}/host-web/info`);
-    await expect(page.getByText("Your role is viewer, so you can look but not change anything.")).toBeVisible();
+    await expect(page.getByText("Your role lets you look but not change anything.")).toBeVisible();
     await expect(page.getByRole("button", { name: /Open terminal|More actions|Add tag|Edit note/ })).toHaveCount(0);
     await expect(page.getByTestId("terminal-dock")).toHaveCount(0);
 });

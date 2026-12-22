@@ -206,6 +206,7 @@ export default function SecurityTab({
                     description={t("neverScannedHint")}
                     action={
                         <HostActionButton
+                needs="hosts:scan"
                             type="button"
                             size="sm"
                             onClick={() => rescan.mutate({})}
@@ -378,6 +379,7 @@ function Header({
                 {scannedAt ? t("lastScanned", { when: fromNow(scannedAt) }) : "—"}
             </span>
             <HostActionButton
+                needs="hosts:scan"
                 type="button"
                 size="sm"
                 variant="default"
@@ -507,6 +509,7 @@ function ChecklistRow({
                     </span>
                 </span>
                 <HostActionButton
+                needs="hosts:scan"
                     type="button"
                     size="icon-sm"
                     variant="ghost"

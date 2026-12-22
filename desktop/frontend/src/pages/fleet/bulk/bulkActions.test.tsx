@@ -9,7 +9,10 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: v
 vi.mock("@/lib/api", async (original) => ({ ...(await original<typeof import("@/lib/api")>()), bulkTagHosts: vi.fn() }));
 
 const role = vi.hoisted(() => ({ value: "admin" }));
-vi.mock("@/lib/useProjectRole", () => ({ useProjectRole: () => role.value }));
+vi.mock("@/lib/useAccess", async () => {
+    const { accessAs } = await import("@/testing/access");
+    return { useAccess: () => accessAs(role.value) };
+});
 vi.mock("@/pages/tasks/useOpenTask", () => ({ useOpenTask: () => vi.fn() }));
 
 import { toast } from "sonner";

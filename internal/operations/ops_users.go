@@ -3,11 +3,13 @@ package operations
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -17,13 +19,39 @@ import (
 // permission admin:users. A caller may only give a role whose
 // permissions it holds, and only change or delete a user whose role's
 // permissions it holds (authz grants): admin:users alone does not make
-// anyone an admin. Every change to a user's role or password, and a
+// anyone an admin. Resetting a password and deleting a user also need
+// the permissions of the user's role in each of their projects. Every change to a user's role or password, and a
 // deletion, runs Hooks.UserChanged before the operation returns, so
 // the user's cached tokens do not outlive it (#439).
 
 // Users are user accounts.
 type Users struct {
-	Users []*user.User
+	Users []*UserListing
+}
+
+// UserListing is a user and the projects they are a member of, as far as
+// the caller can see those. OtherProjects counts the rest.
+type UserListing struct {
+	User          *user.User
+	Projects      []*storage.UserProject
+	OtherProjects int
+}
+
+// AssignableRole is a role and whether the caller may give it.
+type AssignableRole struct {
+	Role       *storage.Role
+	Assignable bool
+}
+
+// AssignableRoles are the roles of a role picker.
+type AssignableRoles struct {
+	Roles []AssignableRole
+}
+
+// ProjectRole is a role in one project.
+type ProjectRole struct {
+	Project string `json:"project"`
+	Role    string `json:"role"`
 }
 
 // UserRow is one user account.
@@ -36,11 +64,13 @@ type ListUsersRequest struct{}
 
 func (*ListUsersRequest) scope() Scope { return Scope{Server: true} }
 
-// CreateUserRequest creates a user with a builtin global role.
+// CreateUserRequest creates a user with a global role and, in the same
+// step, their role in each of Projects.
 type CreateUserRequest struct {
-	Username string `json:"username"`
-	Password string `json:"password"`
-	Role     string `json:"role"`
+	Username string        `json:"username"`
+	Password string        `json:"password"`
+	Role     string        `json:"role"`
+	Projects []ProjectRole `json:"projects"`
 }
 
 func (r *CreateUserRequest) scope() Scope {
@@ -66,6 +96,9 @@ func (r *UpdateUserRequest) scope() Scope {
 	if r.Role != nil {
 		g.Role = *r.Role
 	}
+	if r.Password != nil {
+		g.UserProjects = r.UserID
+	}
 	return Scope{Server: true, Grants: g}
 }
 
@@ -75,7 +108,7 @@ type DeleteUserRequest struct {
 }
 
 func (r *DeleteUserRequest) scope() Scope {
-	return Scope{Server: true, Grants: &GrantRef{UserRole: r.UserID}}
+	return Scope{Server: true, Grants: &GrantRef{UserRole: r.UserID, UserProjects: r.UserID}}
 }
 
 func userAudit(action string) *AuditSpec {
@@ -84,6 +117,7 @@ func userAudit(action string) *AuditSpec {
 
 func (s *Service) registerUsers() {
 	s.ListUsers = define(s, Spec{Name: "list_users", Action: authz.AdminUsers}, s.listUsers)
+	s.ListGlobalRoles = define(s, Spec{Name: "list_global_roles", Action: authz.AdminUsers}, s.listGlobalRoles)
 	s.GetUser = define(s, Spec{Name: "get_user", Action: authz.AdminUsers}, s.getUser)
 	s.CreateUser = define(s, Spec{
 		Name: "create_user", Action: authz.AdminUsers, SideEffect: Additive, Audit: userAudit("user.create"),
@@ -102,12 +136,63 @@ func (s *Service) userChanged(id string) {
 	}
 }
 
-func (s *Service) listUsers(ctx context.Context, _ *Call, _ *ListUsersRequest) (*Users, error) {
+func (s *Service) listUsers(ctx context.Context, c *Call, _ *ListUsersRequest) (*Users, error) {
 	users, err := s.db.Users().List(ctx)
 	if err != nil {
 		return nil, &Error{Kind: KindInternal, Msg: "list users", Err: err}
 	}
-	return &Users{Users: users}, nil
+	visible, err := s.authz.VisibleProjects(ctx, &c.Caller.Principal, authz.ProjectsRead)
+	if err != nil {
+		return nil, fromAuthz(err)
+	}
+	memberships, err := s.db.Projects().Memberships(ctx)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "list members", Err: err}
+	}
+	out := &Users{Users: make([]*UserListing, 0, len(users))}
+	byID := map[string]*UserListing{}
+	for _, u := range users {
+		l := &UserListing{User: u}
+		byID[u.ID], out.Users = l, append(out.Users, l)
+	}
+	for _, m := range memberships {
+		l := byID[m.UserID]
+		switch {
+		case l == nil:
+		case slices.Contains(visible, m.ProjectID):
+			l.Projects = append(l.Projects, m)
+		default:
+			l.OtherProjects++
+		}
+	}
+	return out, nil
+}
+
+// listGlobalRoles lists the roles a user can have on the server.
+// Assignable is the answer CreateUser would give the caller.
+func (s *Service) listGlobalRoles(ctx context.Context, c *Call, _ *ListUsersRequest) (*AssignableRoles, error) {
+	yes := true
+	return s.assignableRoles(ctx, storage.RoleFilter{IsGlobal: &yes}, func(slug string) error {
+		return s.CreateUser.Check(ctx, c.Caller, &CreateUserRequest{Role: slug})
+	})
+}
+
+// assignableRoles lists the roles f selects, each with whether check
+// lets the caller give it.
+func (s *Service) assignableRoles(ctx context.Context, f storage.RoleFilter, check func(slug string) error) (*AssignableRoles, error) {
+	roles, err := s.db.Roles().List(ctx, f)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "list roles", Err: err}
+	}
+	out := &AssignableRoles{Roles: make([]AssignableRole, 0, len(roles))}
+	for _, r := range roles {
+		err := check(r.Slug)
+		if KindOf(err) == KindInternal && err != nil {
+			return nil, err
+		}
+		out.Roles = append(out.Roles, AssignableRole{Role: r, Assignable: err == nil})
+	}
+	return out, nil
 }
 
 func userLookup(err error, msg string) error {
@@ -126,9 +211,13 @@ func (s *Service) getUser(ctx context.Context, _ *Call, req *UserRequest) (*User
 }
 
 func (s *Service) createUser(ctx context.Context, c *Call, req *CreateUserRequest) (*UserRow, error) {
-	role, err := user.ParseRole(req.Role)
+	role, err := s.assignableRole(ctx, req.Role, false)
 	if err != nil {
-		return nil, Errorf(KindInvalidArgument, "%s", err.Error())
+		return nil, err
+	}
+	memberships, err := s.newMemberships(ctx, c, req.Projects)
+	if err != nil {
+		return nil, err
 	}
 	hashed, err := user.HashPassword(req.Password)
 	if err != nil {
@@ -138,7 +227,7 @@ func (s *Service) createUser(ctx context.Context, c *Call, req *CreateUserReques
 		ID: uuid.NewString(), Username: strings.TrimSpace(req.Username),
 		PasswordHash: hashed, Role: role, CreatedAt: time.Now().UTC(),
 	}
-	if err := s.db.Users().Create(ctx, u); err != nil {
+	if err := s.db.Users().Create(ctx, u, memberships...); err != nil {
 		if storage.IsUniqueViolation(err) {
 			return nil, Errorf(KindConflict, "username already exists")
 		}
@@ -147,43 +236,100 @@ func (s *Service) createUser(ctx context.Context, c *Call, req *CreateUserReques
 	c.setTarget("user", u.ID, u.Username)
 	c.setMeta("username", u.Username)
 	c.setMeta("role", string(u.Role))
+	projects := map[string]string{}
+	for _, m := range memberships {
+		projects[m.ProjectID] = string(m.Role)
+		s.recordNewMember(c, u, m)
+	}
+	if len(projects) > 0 {
+		c.setMeta("projects", projects)
+	}
 	return &UserRow{User: u}, nil
 }
 
+// newMemberships checks each project role a new user is to get the way
+// AddMember checks one.
+func (s *Service) newMemberships(ctx context.Context, c *Call, roles []ProjectRole) ([]storage.Membership, error) {
+	out := make([]storage.Membership, 0, len(roles))
+	for _, pr := range roles {
+		if pr.Project == "" {
+			return nil, Errorf(KindInvalidArgument, "each project needs a project_id")
+		}
+		if slices.ContainsFunc(out, func(m storage.Membership) bool { return m.ProjectID == pr.Project }) {
+			return nil, Errorf(KindInvalidArgument, "a project is listed twice")
+		}
+		if err := s.AddMember.Check(ctx, c.Caller, &AddMemberRequest{Project: pr.Project, Role: pr.Role}); err != nil {
+			return nil, err
+		}
+		role, err := s.assignableRole(ctx, pr.Role, true)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, storage.Membership{ProjectID: pr.Project, Role: role})
+	}
+	return out, nil
+}
+
+// recordNewMember writes the activity row AddMember would have written
+// for a membership a user was created with.
+func (s *Service) recordNewMember(c *Call, u *user.User, m storage.Membership) {
+	spec := s.AddMember.Spec()
+	row := &Call{Spec: &spec, Caller: c.Caller, Start: c.Start}
+	row.setProject(m.ProjectID)
+	row.setTarget("user", u.ID, u.Username)
+	row.setMeta("role", string(m.Role))
+	activity.Record(auditRow(row, nil))
+}
+
+// updateUser checks the whole request before its first write, so a
+// refused one changes nothing.
 func (s *Service) updateUser(ctx context.Context, c *Call, req *UpdateUserRequest) (*UserRow, error) {
 	c.setTarget("user", req.UserID, req.UserID)
-	if req.Role != nil {
-		if err := s.setUserRole(ctx, req.UserID, *req.Role); err != nil {
-			return nil, err
-		}
-	}
-	if req.Password != nil {
-		if err := s.resetPassword(ctx, c, req.UserID, *req.Password); err != nil {
-			return nil, err
-		}
+	role, hashed, err := s.parseUserChange(ctx, req)
+	if err != nil {
+		return nil, err
 	}
 	u, err := s.db.Users().GetByID(ctx, req.UserID)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "lookup updated user", Err: err}
+		return nil, userLookup(err, "lookup user")
 	}
 	c.setTarget("user", u.ID, u.Username)
 	c.setMeta("username", u.Username)
 	if req.Role != nil {
-		c.setMeta("role", *req.Role)
+		if err := s.setUserRole(ctx, u.ID, role); err != nil {
+			return nil, err
+		}
+		u.Role = role
+		c.setMeta("role", string(role))
 	}
 	if req.Password != nil {
+		if err := s.resetPassword(ctx, c, u.ID, hashed); err != nil {
+			return nil, err
+		}
 		c.setMeta("password_changed", true)
 	}
 	return &UserRow{User: u}, nil
 }
 
+// parseUserChange validates the role and hashes the password of req, as
+// far as it has them.
+func (s *Service) parseUserChange(ctx context.Context, req *UpdateUserRequest) (role user.Role, hashed string, err error) {
+	if req.Role != nil {
+		if role, err = s.assignableRole(ctx, *req.Role, false); err != nil {
+			return "", "", err
+		}
+	}
+	if req.Password != nil {
+		if hashed, err = user.HashPassword(*req.Password); err != nil {
+			return "", "", Errorf(KindInvalidArgument, "%s", err.Error())
+		}
+	}
+	return role, hashed, nil
+}
+
 // setUserRole applies a role change, then runs the change hook: the
 // user's cached tokens must not keep the old role (#439).
-func (s *Service) setUserRole(ctx context.Context, id, raw string) error {
-	role, err := user.ParseRole(raw)
-	if err != nil {
-		return Errorf(KindInvalidArgument, "%s", err.Error())
-	}
+func (s *Service) setUserRole(ctx context.Context, id string, role user.Role) error {
 	if err := s.db.Users().UpdateRole(ctx, id, role); err != nil {
 		return userLookup(err, "update role")
 	}
@@ -197,11 +343,7 @@ func (s *Service) setUserRole(ctx context.Context, id, raw string) error {
 // old password would outlive the reset. The audit row says how many
 // were revoked. The change hook runs before the operation returns, so
 // the revoked tokens are refused at once (#439).
-func (s *Service) resetPassword(ctx context.Context, c *Call, id, password string) error {
-	hashed, err := user.HashPassword(password)
-	if err != nil {
-		return Errorf(KindInvalidArgument, "%s", err.Error())
-	}
+func (s *Service) resetPassword(ctx context.Context, c *Call, id, hashed string) error {
 	if err := s.db.Users().UpdatePasswordHash(ctx, id, hashed); err != nil {
 		return userLookup(err, "update password")
 	}

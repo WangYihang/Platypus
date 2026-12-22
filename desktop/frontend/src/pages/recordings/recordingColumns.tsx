@@ -1,7 +1,7 @@
 import { Download, Pencil, Play, Trash2 } from "lucide-react";
-import type { ReactNode } from "react";
 
 import type { FilterLook, FilterValues, ServerColumn } from "@/components/DataTable";
+import IconButton from "@/components/IconButton";
 import Mono from "@/components/Mono";
 import RelativeTime from "@/components/RelativeTime";
 import { Badge } from "@/components/ui/badge";
@@ -94,20 +94,3 @@ export const recordingColumns = ({
         },
     },
 ];
-
-function IconButton({
-    label,
-    icon,
-    ...button
-}: {
-    label: string;
-    icon: ReactNode;
-    disabled?: boolean;
-    onClick: () => void;
-}) {
-    return (
-        <Button size="icon-sm" variant="ghost" aria-label={label} title={label} {...button}>
-            {icon}
-        </Button>
-    );
-}

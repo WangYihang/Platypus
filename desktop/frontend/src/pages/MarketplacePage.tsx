@@ -133,7 +133,7 @@ function NoPlugins({ configured, status }: MarketplaceStatus) {
             <StateView
                 state="empty"
                 title="Not synced yet"
-                description="The server has not fetched the plugin index yet. Press Refresh to fetch it now."
+                description="The server has not fetched the plugin index yet. Press Sync index to fetch it now."
             />
         );
     }

@@ -1,12 +1,17 @@
 import { type RefObject, useEffect } from "react";
 
 import type { MapEngine } from "./engine";
+import { clamp } from "./projection";
 
 /** Pixels a press may move and still be a press. */
 const SLACK = 4;
 
-/** useGestures lets a pointer drag the map, the wheel and two fingers zoom it. */
-export function useGestures(target: RefObject<HTMLElement | null>, engine: MapEngine | null) {
+/** What one turn of the wheel with ctrl may zoom at most, as an exponent. */
+const PINCH = 0.3;
+
+/** useGestures lets a pointer drag the map, the wheel and two fingers zoom
+ *  it. With pageScrolls the wheel alone is the page's. */
+export function useGestures(target: RefObject<HTMLElement | null>, engine: MapEngine | null, pageScrolls: boolean) {
     useEffect(() => {
         const el = target.current;
         if (!el || !engine) return;
@@ -48,10 +53,13 @@ export function useGestures(target: RefObject<HTMLElement | null>, engine: MapEn
             dragging = false;
         };
         const wheel = (e: WheelEvent) => {
+            if (pageScrolls && !e.ctrlKey && !e.metaKey) return;
             e.preventDefault();
             const pixels = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? e.deltaY * 16 : e.deltaY;
-            // A pinch on a touchpad is a wheel with ctrl, in small steps.
-            engine.zoom(Math.exp(-pixels * (e.ctrlKey ? 0.01 : 0.002)), ...fromMiddle(e.clientX, e.clientY));
+            // A pinch on a touchpad is a wheel with ctrl, in small steps; a
+            // real wheel with ctrl has large ones.
+            const by = e.ctrlKey ? clamp(pixels * 0.01, -PINCH, PINCH) : pixels * 0.002;
+            engine.zoom(Math.exp(-by), ...fromMiddle(e.clientX, e.clientY));
         };
         const hold = () => engine.hold();
 
@@ -71,5 +79,5 @@ export function useGestures(target: RefObject<HTMLElement | null>, engine: MapEn
             el.removeEventListener("wheel", wheel);
             el.removeEventListener("focusin", hold);
         };
-    }, [target, engine]);
+    }, [target, engine, pageScrolls]);
 }

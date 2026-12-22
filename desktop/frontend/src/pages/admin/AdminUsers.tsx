@@ -10,42 +10,31 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import DataTable, { type CompleteColumn } from "@/components/DataTable";
 import { field } from "@/components/tableField";
 import FormDialog from "@/components/FormDialog";
-import OptionSelect from "@/components/OptionSelect";
 import PageShell from "@/components/PageShell";
 import RoleHelpIcon from "@/components/RoleHelpIcon";
+import RoleSelect from "@/components/RoleSelect";
 import StateView from "@/components/StateView";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Form, FormRow } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import {
+    type RoleChoice,
     type UserRow,
-    createUser,
     deleteUser,
-    listRBACRoles,
     listUsers,
     updateUser,
 } from "@/lib/api";
 import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
+import { useGlobalRoles } from "@/lib/useRoles";
 import { useTableState } from "@/lib/useTableState";
 
-// Fallback role list used before the dynamic /admin/roles fetch
-// resolves, and as the dropdown contents on a network failure. Always
-// includes the three builtins so the page never renders an empty
-// Select. A custom role added via /admin/access-control surfaces in
-// the dropdown on the next page mount.
-const DEFAULT_ROLES = ["admin", "operator", "viewer"] as const;
+import NewUserDialog from "./users/NewUserDialog";
+import UserProjectsDialog from "./users/UserProjectsDialog";
 
 const FILTERS = ["role"] as const;
 const BY_NAME = { id: "username", desc: false };
-
-const createUserSchema = z.object({
-    username: z.string().min(1, "username is required"),
-    password: z.string().min(8, "Min 8 chars"),
-    role: z.string().min(1, "role is required"),
-});
-type CreateUserValues = z.infer<typeof createUserSchema>;
 
 const resetPasswordSchema = z.object({
     password: z.string().min(8, "Min 8 chars"),
@@ -58,13 +47,11 @@ type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;
 export default function AdminUsers() {
     const queryClient = useQueryClient();
     const [createOpen, setCreateOpen] = useState(false);
+    // By id, so that the open dialog shows what a change made of them.
+    const [projectsOf, setProjectsOf] = useState<string | null>(null);
     const [pwOpen, setPwOpen] = useState<string | null>(null);
     const [pendingDelete, setPendingDelete] = useState<UserRow | null>(null);
 
-    const createForm = useForm<CreateUserValues>({
-        resolver: zodResolver(createUserSchema),
-        defaultValues: { username: "", password: "", role: "operator" },
-    });
     const pwForm = useForm<ResetPasswordValues>({
         resolver: zodResolver(resetPasswordSchema),
         defaultValues: { password: "" },
@@ -79,33 +66,13 @@ export default function AdminUsers() {
         queryFn: () => listUsers(),
     });
 
-    // Dynamic role catalogue. Falls back to the three builtins until
-    // /admin/roles?is_global=true resolves so the dropdown is always
-    // populated. A failure stays silent — admins shouldn't see noise on
-    // a transient hiccup; the user list itself surfaces the same
-    // errors.
-    const { data: roleOptionsData } = useQuery({
-        queryKey: qk.adminRoles(),
-        queryFn: () => listRBACRoles({ isGlobal: true }),
-    });
+    const { data: roles } = useGlobalRoles();
     function invalidateUsers() {
         return queryClient.invalidateQueries({ queryKey: qk.adminUsers() });
     }
 
-    const roleSlugs = useMemo(
-        (): readonly string[] => (roleOptionsData?.length ? roleOptionsData.map((r) => r.slug) : DEFAULT_ROLES),
-        [roleOptionsData],
-    );
-    const columns = useMemo(() => userColumns(roleSlugs, setPwOpen, setPendingDelete), [roleSlugs]);
+    const columns = useMemo(() => userColumns(roles, setProjectsOf, setPwOpen, setPendingDelete), [roles]);
     const state = useTableState(FILTERS, BY_NAME);
-
-    async function handleCreate(v: CreateUserValues) {
-        await createUser(v.username, v.password, v.role);
-        toast.success(`Created ${v.username}`);
-        setCreateOpen(false);
-        createForm.reset();
-        void invalidateUsers();
-    }
 
     async function confirmDelete() {
         if (!pendingDelete) return;
@@ -122,6 +89,7 @@ export default function AdminUsers() {
         pwForm.reset();
     }
 
+    const projectsUser = users?.find((u) => u.id === projectsOf);
     const countOf = (role: string) => (users ?? []).filter((u) => u.role === role).length;
 
     return (
@@ -156,38 +124,15 @@ export default function AdminUsers() {
                     refetch={refetch}
                     rowID={(u) => u.id}
                     search="Search users"
-                    toolbar={<RoleHelpIcon />}
+                    toolbar={<RoleHelpIcon roles={roles} />}
                     empty={
                         <StateView state="empty" title="No users" description="Create the first user via New user." />
                     }
                 />
             </PageShell>
 
-            <Form {...createForm}>
-                <FormDialog
-                    open={createOpen}
-                    onOpenChange={setCreateOpen}
-                    title="New user"
-                    description="The user can change their own password after logging in."
-                    submitLabel="Create"
-                    onSubmit={createForm.handleSubmit(handleCreate)}
-                >
-                    <FormRow control={createForm.control} name="username" label="Username">
-                        {(field) => <Input autoFocus {...field} />}
-                    </FormRow>
-                    <FormRow
-                        control={createForm.control}
-                        name="password"
-                        label="Initial password"
-                        description="Min 8 characters."
-                    >
-                        {(field) => <Input type="password" {...field} />}
-                    </FormRow>
-                    <FormRow control={createForm.control} name="role" label="Role">
-                        {(field) => <OptionSelect options={roleSlugs} {...field} />}
-                    </FormRow>
-                </FormDialog>
-            </Form>
+            {createOpen && <NewUserDialog roles={roles} onClose={() => setCreateOpen(false)} />}
+            {projectsUser && <UserProjectsDialog user={projectsUser} onClose={() => setProjectsOf(null)} />}
 
             <Form {...pwForm}>
                 <FormDialog
@@ -223,12 +168,30 @@ export default function AdminUsers() {
 }
 
 const userColumns = (
-    roles: readonly string[],
+    roles: readonly RoleChoice[] | undefined,
+    editProjects: (userID: string) => void,
     resetPassword: (userID: string) => void,
     remove: (user: UserRow) => void,
 ): CompleteColumn<UserRow>[] => [
     field("username", "Username", { primary: true }),
-    field("role", "Role", { filter: true, phone: "beside", cell: (u) => <UserRole user={u} roles={roles} /> }),
+    field("role", "Global role", { filter: true, phone: "beside", cell: (u) => <UserRole user={u} roles={roles} /> }),
+    {
+        id: "projects",
+        header: "Projects",
+        phone: "below",
+        search: (u) => u.projects.map((p) => p.name).join(" "),
+        cell: (u) => (
+            <Button
+                variant="link"
+                size="sm"
+                className="h-auto max-w-80 justify-start px-0 text-left whitespace-normal"
+                aria-label={`Projects of ${u.username}: ${projectsText(u)}`}
+                onClick={() => editProjects(u.id)}
+            >
+                {projectsText(u)}
+            </Button>
+        ),
+    },
     {
         id: "actions",
         header: "Actions",
@@ -248,7 +211,14 @@ const userColumns = (
     },
 ];
 
-function UserRole({ user, roles }: { user: UserRow; roles: readonly string[] }) {
+function projectsText(u: UserRow): string {
+    if (u.role === "admin") return "All";
+    const names = u.projects.map((p) => p.name);
+    if (u.other_projects > 0) names.push(`${u.other_projects} you cannot see`);
+    return names.join(", ") || "None";
+}
+
+function UserRole({ user, roles }: { user: UserRow; roles: readonly RoleChoice[] | undefined }) {
     const queryClient = useQueryClient();
     const change = async (role: string) => {
         try {
@@ -260,12 +230,13 @@ function UserRole({ user, roles }: { user: UserRow; roles: readonly string[] }) 
         }
     };
     return (
-        <OptionSelect
+        <RoleSelect
+            held
             size="sm"
             className="min-w-32"
             aria-label={`Role of ${user.username}`}
             value={user.role}
-            options={roles}
+            roles={roles}
             onChange={(v) => void change(v)}
         />
     );

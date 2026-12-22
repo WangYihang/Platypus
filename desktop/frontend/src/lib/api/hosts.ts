@@ -19,6 +19,9 @@ export interface Host {
     // Round trip between the server and the agent. Absent while the host
     // is offline or not measured yet; in the list up to two minutes old.
     latency_ms?: number;
+    // Two running agents share this host's identity and have kept cutting
+    // each other's link in the last minutes. Single host only.
+    duplicate_agent?: boolean;
 
     // Rich agent-reported system info. All fields optional — older
     // agents or minimal hosts may leave most of them unset.
