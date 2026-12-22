@@ -27,8 +27,33 @@ describe("ChmodDialog (#566)", () => {
     ])("starts from the real permissions %o", (mode, text) => {
         const d = open({ mode });
         expect(d.input).toHaveValue(text);
-        expect(d.apply).toBeEnabled();
+        // Nothing to save yet.
+        expect(d.apply).toBeDisabled();
         expect(screen.queryByText(/not known/)).toBeNull();
+    });
+
+    it("says that saving removes special bits", async () => {
+        const d = open({ mode: 0o4755 });
+        expect(screen.getByText(/Saving removes them \(now 4755\)/)).toBeInTheDocument();
+        fireEvent.submit(d.input.closest("form")!);
+        expect(d.onConfirm).not.toHaveBeenCalled();
+
+        fireEvent.change(d.input, { target: { value: "755" } });
+        expect(screen.getByText(/Saving removes them/)).toBeInTheDocument();
+        fireEvent.click(d.apply);
+        await waitFor(() => expect(d.onConfirm).toHaveBeenCalledWith(0o755));
+    });
+
+    it("refuses special bits, and takes a leading 0", () => {
+        const d = open({ mode: 0o644 });
+        expect(screen.queryByText(/cannot be set here/)).toBeNull();
+        fireEvent.change(d.input, { target: { value: "4755" } });
+        expect(screen.getByText(/cannot be set here/)).toBeInTheDocument();
+        expect(d.apply).toBeDisabled();
+        fireEvent.change(d.input, { target: { value: "0755" } });
+        expect(d.apply).toBeEnabled();
+        fireEvent.change(d.input, { target: { value: "0644" } });
+        expect(d.apply).toBeDisabled();
     });
 
     it.each([

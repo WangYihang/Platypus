@@ -2,7 +2,9 @@ package operations
 
 import (
 	"context"
+	"os"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -221,6 +223,15 @@ func TestRefusedOnlyBeforeRun(t *testing.T) {
 	})
 	if KindOf(err) != apierror.CodeInvalidArgument || Refused(err) {
 		t.Fatalf("bad mode: %v (refused %v), want an invalid argument from the run", err, Refused(err))
+	}
+	// The agent cannot set these bits; no caller is told it did (#566).
+	for _, mode := range []uint64{0o4755, 0o2755, 0o1777, 0o100644, 0o755 | uint64(os.ModeSetuid)} {
+		_, err := f.svc.FsChmod.Do(context.Background(), f.callers["operator"], &FsChmodRequest{
+			HostTarget: HostTarget{Project: "A", AgentID: f.dbA.AgentID}, Path: "/x", Mode: strconv.FormatUint(mode, 10),
+		})
+		if KindOf(err) != apierror.CodeInvalidArgument {
+			t.Errorf("mode %o: %v, want an invalid argument", mode, err)
+		}
 	}
 	if _, err := f.svc.FsStat.Do(context.Background(), nil, &FsStatRequest{}); !Refused(err) || KindOf(err) != apierror.CodeUnauthenticated {
 		t.Fatalf("no caller: %v", err)

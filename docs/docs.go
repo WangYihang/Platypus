@@ -3396,7 +3396,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "integer",
-                        "description": "Permissions as a decimal number: 420 is 0644",
+                        "description": "Permissions as a decimal number: 420 is 0644. At most 511 (0777)",
                         "name": "mode",
                         "in": "query",
                         "required": true
@@ -3407,7 +3407,7 @@ const docTemplate = `{
                         "description": "OK"
                     },
                     "400": {
-                        "description": "mode is not a number",
+                        "description": "mode is not a number, or has setuid, setgid, sticky or other bits beyond 0777",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }

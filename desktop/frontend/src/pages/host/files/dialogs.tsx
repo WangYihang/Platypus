@@ -129,6 +129,10 @@ export function ChmodDialog({ open, onOpenChange, entry, onConfirm }: ChmodProps
     const [error, setError] = useState<string | null>(null);
     // chmod follows a link, and the link's own mode is not its target's.
     const current = entry && !entry.isSymlink ? entry.mode : null;
+    // The agent sets the nine rwx bits only.
+    const losesSpecial = current !== null && current > 0o777;
+    const asksSpecial = /^[1-7][0-7]{3}$/.test(mode);
+    const unchanged = current !== null && parseInt(mode, 8) === current;
 
     useResetOnOpen(open, () => {
         setMode(current === null ? "" : formatModeOctal(current));
@@ -144,7 +148,7 @@ export function ChmodDialog({ open, onOpenChange, entry, onConfirm }: ChmodProps
                 entry?.name ?? "—"
             } (e.g. 644 for rw-r--r--). On Windows only the owner-write bit is meaningful.`}
             submitLabel="Apply"
-            submitDisabled={!mode}
+            submitDisabled={!mode || asksSpecial || unchanged}
             onSubmit={async () => {
                 const parsed = parseInt(mode, 8);
                 if (!/^[0-7]{3,4}$/.test(mode) || Number.isNaN(parsed)) {
@@ -166,6 +170,12 @@ export function ChmodDialog({ open, onOpenChange, entry, onConfirm }: ChmodProps
                 onChange={(e) => setMode(e.target.value)}
                 placeholder="644"
             />
+            {(losesSpecial || asksSpecial) && (
+                <p className="text-sm text-muted-foreground">
+                    Setuid, setgid and sticky cannot be set here
+                    {losesSpecial && `. Saving removes them (now ${formatModeOctal(current)})`}.
+                </p>
+            )}
             {current === null && (
                 <p className="text-sm text-muted-foreground">
                     {entry?.isSymlink
