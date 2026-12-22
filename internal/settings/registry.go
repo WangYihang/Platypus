@@ -180,6 +180,18 @@ func (r *Registry) ReportRetentionDays() int {
 	return r.intSetting(KeyReportRetentionDays)
 }
 
+// UploadKeep is how long an upload in parts is kept without progress
+// (#565), within what agents accept.
+func (r *Registry) UploadKeep() time.Duration {
+	return time.Duration(min(max(r.intSetting(KeyUploadKeepDays), 1), 90)) * 24 * time.Hour
+}
+
+// UploadMaxBytes is the largest file that may be uploaded in parts
+// (#565). 0 = no limit.
+func (r *Registry) UploadMaxBytes() int64 {
+	return int64(max(r.intSetting(KeyUploadMaxSizeMB), 0)) * 1_000_000
+}
+
 // InventoryHistoryRetentionDays bounds how long a command history
 // entry is kept after it was last seen on its host (#465). 0 = keep
 // forever.

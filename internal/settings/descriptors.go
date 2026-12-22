@@ -206,6 +206,20 @@ var allDescriptors = []descriptorMeta{
 		Label:       "Host report retention (days)",
 		Description: "Delete reports on hosts made more than this many days ago. Checked hourly. 0 (the default) = keep forever.",
 	},
+	{
+		Key:         KeyUploadKeepDays,
+		Type:        typeInt,
+		Section:     "uploads",
+		Label:       "Unfinished upload retention (days)",
+		Description: "Give up an upload, and delete its data on the host, after this many days without progress: 1 to 90. For uploads started from now on.",
+	},
+	{
+		Key:         KeyUploadMaxSizeMB,
+		Type:        typeInt,
+		Section:     "uploads",
+		Label:       "Largest upload (MB)",
+		Description: "Refuse to upload larger files to a host. 0 (the default) = only the host's free space limits them.",
+	},
 }
 
 func descriptor(key string) (descriptorMeta, bool) {
@@ -266,6 +280,8 @@ var intDefaults = map[string]int{
 	KeyBulkTaskRetentionDays:             DefaultBulkTaskRetentionDays,
 	KeyAlertRetentionDays:                DefaultAlertRetentionDays,
 	KeyReportRetentionDays:               DefaultReportRetentionDays,
+	KeyUploadKeepDays:                    DefaultUploadKeepDays,
+	KeyUploadMaxSizeMB:                   DefaultUploadMaxSizeMB,
 }
 
 // boolDefaults are the hardcoded defaults of the plain boolean

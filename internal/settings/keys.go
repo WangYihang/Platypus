@@ -58,6 +58,9 @@ const (
 	KeyAlertRetentionDays = "alerts.retention_days"
 	// Host report retention (#471).
 	KeyReportRetentionDays = "reports.retention_days"
+	// Uploads in parts (#565).
+	KeyUploadKeepDays  = "uploads.keep_days"
+	KeyUploadMaxSizeMB = "uploads.max_size_mb"
 )
 
 // Hardcoded defaults — the last line of the resolution chain. Must
@@ -94,6 +97,10 @@ const (
 	// Host reports are kept until an admin sets a limit. 0 = keep
 	// forever.
 	DefaultReportRetentionDays = 0
+	// An upload that does not go on is given up after this many days.
+	DefaultUploadKeepDays = 7
+	// Only the free space of the host limits an upload. 0 = no limit.
+	DefaultUploadMaxSizeMB = 0
 	// Command history entries not seen on their host for this many
 	// days are pruned by the inventory GC (#465). 0 = keep forever.
 	DefaultInventoryHistoryRetentionDays = 180
