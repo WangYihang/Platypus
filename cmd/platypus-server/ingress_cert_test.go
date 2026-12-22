@@ -151,7 +151,7 @@ func TestIngressCert_RenewsWhileRunning(t *testing.T) {
 		return conn.ConnectionState().PeerCertificates[0].Raw
 	}
 
-	c.check(ctx)
+	_ = c.check(ctx)
 	if !bytes.Equal(served(), first.Certificate[0]) {
 		t.Fatal("renewed a certificate that is still good")
 	}
@@ -164,7 +164,7 @@ func TestIngressCert_RenewsWhileRunning(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.cur.Store(&old)
-	c.check(ctx)
+	_ = c.check(ctx)
 	if got := served(); bytes.Equal(got, old.Certificate[0]) || bytes.Equal(got, first.Certificate[0]) {
 		t.Fatal("not renewed")
 	}
@@ -188,7 +188,7 @@ func TestIngressCert_OperatorFilesWhileRunning(t *testing.T) {
 		t.Fatal(err)
 	}
 	first := c.cur.Load()
-	c.check(ctx) // ends within the hour: not ours to renew
+	_ = c.check(ctx) // ends within the hour: not ours to renew
 	if c.cur.Load() != first {
 		t.Fatal("replaced an operator's certificate")
 	}
@@ -197,13 +197,12 @@ func TestIngressCert_OperatorFilesWhileRunning(t *testing.T) {
 
 	newCert, newKey := testPair(t, names[0], names, 80*24*time.Hour)
 	writePair(t, cfg, newCert, oldKey)
-	c.check(ctx)
-	if c.cur.Load() != first || c.problem == "" {
+	if err := c.check(ctx); err == nil || c.cur.Load() != first {
 		t.Fatal("took over a certificate without its key, or said nothing")
 	}
 	writePair(t, cfg, newCert, newKey)
-	c.check(ctx)
-	c.check(ctx)
+	_ = c.check(ctx)
+	_ = c.check(ctx)
 	servesDisk(t, c)
 	if got, _ := os.ReadFile(cfg.KeyPath()); !bytes.Equal(got, newKey) || changes != 1 {
 		t.Fatalf("key on disk changed, or %d changes reported, want 1", changes)

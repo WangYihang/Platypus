@@ -18,15 +18,6 @@ import (
 	"github.com/WangYihang/Platypus/internal/utils/config"
 )
 
-const (
-	// renewIngressBefore is how long before its end the server replaces
-	// its own certificate, which lasts pki.ServerCertTTL (30 days).
-	renewIngressBefore = 10 * 24 * time.Hour
-	// ingressCertCheck is how often a running server looks at cert.pem
-	// and key.pem, and at the end of its own certificate.
-	ingressCertCheck = time.Minute
-)
-
 // ingressCert is the certificate of the public listener. An operator's
 // cert.pem / key.pem in the data directory is only ever read; the
 // server's own pair is renewed, at a start and while it runs. Both keep
@@ -36,7 +27,6 @@ type ingressCert struct {
 	pki     *pki.Service
 	cur     atomic.Pointer[tls.Certificate]
 	changed func(*tls.Certificate) // called after a change while running
-	problem string                 // the last one logged, so that each is logged once
 }
 
 // load picks the certificate to start with: the pair on disk when it is
@@ -71,45 +61,19 @@ func (c *ingressCert) load(ctx context.Context) error {
 	return nil
 }
 
-// run keeps the certificate current until ctx ends.
-func (c *ingressCert) run(ctx context.Context) {
-	t := time.NewTicker(ingressCertCheck)
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-			c.check(ctx)
-		}
-	}
-}
-
 // check takes over a pair that changed on disk, or renews the server's
 // own. Whatever fails leaves the present certificate in use.
-func (c *ingressCert) check(ctx context.Context) {
+func (c *ingressCert) check(ctx context.Context) error {
 	cur := c.cur.Load()
 	disk, err := c.onDisk()
 	if err == nil && disk != nil && !bytes.Equal(disk.Certificate[0], cur.Certificate[0]) && c.good(disk.Leaf) {
 		c.use(disk, "disk")
-		return
+		return nil
 	}
-	if err == nil && autoIssued(cur.Leaf) && endsSoon(cur.Leaf) {
-		err = c.renew(ctx)
+	if err == nil && autoIssued(cur.Leaf) && endsSoon(cur.Leaf, time.Now()) {
+		return c.renew(ctx)
 	}
-	c.report(err)
-}
-
-// report logs a problem once, until another one or none takes its place.
-func (c *ingressCert) report(err error) {
-	msg := ""
-	if err != nil {
-		msg = err.Error()
-	}
-	if msg != "" && msg != c.problem {
-		log.L.Warn("ingress_tls_cert_not_updated", "error", msg, "hint", "the present certificate stays in use")
-	}
-	c.problem = msg
+	return err
 }
 
 // onDisk loads the pair in the data directory: nil when there is none,
@@ -142,7 +106,6 @@ func (c *ingressCert) renew(ctx context.Context) error {
 }
 
 func (c *ingressCert) use(cert *tls.Certificate, source string) {
-	c.problem = ""
 	if c.cur.Swap(cert) != nil && c.changed != nil {
 		c.changed(cert)
 	}
@@ -163,15 +126,11 @@ func (c *ingressCert) use(cert *tls.Certificate, source string) {
 // good tells whether to serve the pair on disk: an operator's always,
 // the server's own while it names the hosts and does not end soon.
 func (c *ingressCert) good(leaf *x509.Certificate) bool {
-	return !autoIssued(leaf) || c.namesHosts() && !endsSoon(leaf)
+	return !autoIssued(leaf) || c.namesHosts() && !endsSoon(leaf, time.Now())
 }
 
 func (c *ingressCert) namesHosts() bool {
 	return certCoversHosts(c.cfg.CertPath(), certHostsForSAN(c.cfg))
-}
-
-func endsSoon(leaf *x509.Certificate) bool {
-	return time.Until(leaf.NotAfter) < renewIngressBefore
 }
 
 // tlsConfig is the listener's configuration, which follows cur.

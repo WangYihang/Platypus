@@ -1074,7 +1074,8 @@ func meshPeerVerifier(db *storage.DB, projectID string) mesh.PeerVerifier {
 
 // issueServerMeshLeaf self-issues the server's mesh leaf for pub
 // (SAN platypus://agent/server). It lasts pki.ServerCertTTL, minted
-// afresh at every start, whatever --agent-cert-ttl says.
+// afresh at every start and before it ends (renewMeshCert), whatever
+// --agent-cert-ttl says.
 func issueServerMeshLeaf(ctx context.Context, pkiSvc *pki.Service, projectID string, pub ed25519.PublicKey) (*pki.IssueResult, error) {
 	return pkiSvc.IssueAgentCert(ctx, pki.IssueInput{
 		ProjectID: projectID, AgentID: "server", AgentPubKey: pub, Reason: "admin", TTL: pki.ServerCertTTL,
@@ -1164,6 +1165,15 @@ func tryStartServerMesh(ctx context.Context, db *storage.DB, pkiSvc *pki.Service
 		log.Error("mesh: start: %v", err)
 		return nil
 	}
+	go keepCert(ctx, "mesh", func(ctx context.Context) error {
+		return renewMeshCert(ctx, node, time.Now(), func(ctx context.Context) (string, error) {
+			leaf, err := issueServerMeshLeaf(ctx, pkiSvc, projectID, pub)
+			if err != nil {
+				return "", err
+			}
+			return leaf.CertPEM, nil
+		})
+	})
 	log.Success("Mesh enabled: node_id=%s advertise=%v", node.NodeID(), advertise)
 	return node
 }

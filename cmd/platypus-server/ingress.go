@@ -55,7 +55,7 @@ func openIngress(ctx context.Context, cfg *config.Options, pkiSvc *pki.Service, 
 				"hint", "restart the server so that new install commands name the CA of the new certificate")
 		}
 	}
-	go cert.run(ctx)
+	go keepCert(ctx, "ingress", cert.check)
 	tlsCfg := cert.tlsConfig()
 	// Mesh peers + the /api/v1/mesh/link handler re-verify the chain
 	// against a live project-CA pool, so we accept client certs when
