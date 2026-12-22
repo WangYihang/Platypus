@@ -21,10 +21,6 @@ import (
 // (authz's ownership check): one of another project reads as "not
 // found".
 
-// ErrRecordingFileRemoved is wrapped by the error of a cast read whose
-// object is gone from the store (HTTP: 410).
-var ErrRecordingFileRemoved = errors.New("recording file removed")
-
 // recordingPageDefault is the size of a page of recordings when the
 // caller names none.
 const recordingPageDefault = 24
@@ -216,7 +212,7 @@ func (s *Service) finishedCast(ctx context.Context, rec *storage.TerminalRecordi
 		info, err = s.recordings.Store().Stat(ctx, key)
 	}
 	if errors.Is(err, objstore.ErrNotExist) {
-		return nil, &Error{Kind: apierror.CodeGone, Msg: "recording file removed", Err: ErrRecordingFileRemoved}
+		return nil, Errorf(apierror.CodeGone, "recording file removed")
 	}
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "open recording", Err: err}
@@ -256,13 +252,10 @@ func (s *Service) recordingDownloadURL(ctx context.Context, c *Call, _ *Recordin
 		return nil, Errorf(apierror.CodeNotFound, "presigned downloads are off on this server")
 	}
 	cast, err := s.finishedCast(ctx, rec)
-	if KindOf(err) == apierror.CodeNotFound {
+	if err != nil {
 		return nil, err
 	}
-	var u string
-	if err == nil {
-		u, err = p.PresignGet(ctx, cast.key, s.presignTTL, cast.Filename())
-	}
+	u, err := p.PresignGet(ctx, cast.key, s.presignTTL, cast.Filename())
 	if err != nil {
 		log.L.Warn("recording_presign_failed", "id", rec.ID, "error", err.Error())
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "presign recording", Err: err}
