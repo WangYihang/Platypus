@@ -510,6 +510,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   agents refuse their own version and older ones. The button is gone, and
   **Upgrade** is offered only for a newer version. `rc.10` counts as newer
   than `rc.9` there and in the list of plugin versions.
+- (server) No warning and no activity entry `plugin.system.scope_widened` when
+  nothing is known to have changed, and a failing mDNS search logs one error
+  instead of one every 30 seconds.
 - (inventory) A masked policy also masks secrets in PowerShell commands, and
   in `--env NAME=value`.
 - (inventory) Letters beyond ASCII in zsh history were damaged. Stored
