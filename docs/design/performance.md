@@ -54,7 +54,9 @@ release builds.
 place of the plugin runtime: system info, every inventory collector,
 process list, commands, terminal. The agent's own numbers come from a run
 of their own, `scripts/task perf -- agent`: the real agent, in a container,
-with a small server.
+with a small server. `-- agent-busy` does the same on a host with 2,000
+processes, 50 users, 200,000 files in one home and 4 GB of logs, and
+collects every kind alone. It needs root and 6 GB of disk.
 
 **Data:** a host has 120 processes in its snapshot, 1,500 commands in its
 history and 10 login events a day; one in 100 is open to the internet and

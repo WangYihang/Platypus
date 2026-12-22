@@ -524,7 +524,7 @@ tasks:
         if: '{{has .ITEM (splitList " " .SCOPES)}}'
 
   perf:
-    desc: 'Server, database and agent under the load of a fleet  [-- sqlite 1000 | postgres 1000 | agent]'
+    desc: 'Server, database and agent under the load of a fleet  [-- sqlite 1000 | postgres 1000 | agent | agent-busy]'
     summary: |
       Measures the binaries of this tree against the targets of
       docs/design/performance.md and prints a table (scripts/loadtest).
@@ -535,6 +535,8 @@ tasks:
                     (needs docker), whose data stays in the volume
                     platypus-perf
         agent       one real agent in a container (needs docker)
+        agent-busy  the same on a host with many processes, files and logs
+                    (needs root and 6 GB of disk)
       The data for a database and N is made once and kept in build/perf:
       minutes for 100 hosts, an hour or more from 1000. A run then takes
       about 10 minutes. Tables, JSON and profiles are in build/perf/results.

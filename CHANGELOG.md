@@ -447,7 +447,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (agent) The agent needs far less memory (#562): it unloads a plugin that
   nobody used for 5 minutes and collects garbage earlier (`GOGC` 50, unless
   you set it). The first use after that takes about 0.1 s longer. A plugin
-  with `max_instances: 1` stays loaded.
+  with `max_instances: 1` stays loaded. It keeps 8 plugins loaded at most,
+  and new agents need about 3 s of CPU less for their first connect.
+- (server) Collected data travels compressed (#562), about a sixth of the size
+  for logins, when server and agent are both up to date. A host that takes
+  longer than a minute to collect from on connect is no longer collected
+  from twice at once.
+- (plugins) The process list of a host with 2,000 processes takes 0.8 s
+  instead of 5 s, and the config audit a third of its memory (#562).
 - (ui) A refresh button in the top bar, on every page: it loads all that
   the page shows again, says how old it is, and keeps filters, scroll
   position, selection, unsaved input and terminals. On *Inventory* it

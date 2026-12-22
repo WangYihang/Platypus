@@ -118,7 +118,10 @@ manifest (and operator confirmation at install time):
 | `host_home_dir`                 | `sysinfo`   | Home directory of the agent process user; returns `{"home": "..."}` |
 | `host_http`                     | `net.http`  | HTTP request to a manifest-allowlisted host        |
 
-Bind them from Rust with `extism_pdk::host_fn!`:
+Bind them from Rust with `extism_pdk::host_fn!`. If you make hundreds of
+calls in one invocation, import them as plain functions instead and free each
+result, as `examples/plugins/shared/collector/src/wasm.rs` does: `host_fn!`
+frees none, and every call gets slower with what is not freed.
 
 ```rust
 extism_pdk::host_fn!("platypus" "host_log" (level: i32, msg: u64));

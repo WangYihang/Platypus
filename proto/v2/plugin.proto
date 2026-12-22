@@ -44,6 +44,8 @@ message PluginCallRequest {
   string method     = 2;
   bytes  payload    = 3;
   uint32 timeout_ms = 4;
+  // The caller can read a payload compressed with gzip.
+  bool   accept_gzip = 5;
 }
 
 // PluginCallResponse mirrors the request. `payload` is the raw bytes
@@ -62,6 +64,8 @@ message PluginCallResponse {
   string error           = 2;
   uint64 fuel_used       = 3;
   uint64 mem_peak_bytes  = 4;
+  // payload is compressed with gzip. Only when the request accepts it.
+  bool   payload_gzip    = 5;
 }
 
 // --- Resumable (segmented) plugin work ---
