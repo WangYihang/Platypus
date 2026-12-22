@@ -112,6 +112,10 @@ cd Platypus/deploy/compose
    the rest of the mapping are documented in the
    [configuration reference](configuration.md).
 
+5. Add a host. **Enroll agent** gives a one-line command to run on it. The
+   host then waits under *Hosts* until you **Approve** it, unless you
+   allowed it to skip that, and is online within a minute.
+
 `docker compose ps` shows the health status: the healthcheck runs
 `platypus-server healthcheck`, which asks `/readyz` on the ops listener
 (database, migrations, data directory; see
@@ -224,7 +228,11 @@ docker compose stop platypus-server
 docker run --rm -v platypus_platypus_data:/data:ro -v "$PWD":/backup alpine:3.22 \
   tar czf /backup/platypus-data-$(date +%F).tar.gz -C /data .
 docker compose start platypus-server
+chmod 600 platypus-data-*.tar.gz
 ```
+
+Then move the file to where your backups are: it holds password hashes and
+keys, and it is written into the current directory.
 
 Restore into a fresh volume, with the KEK the backup was made with in
 `secrets/ca.kek`:
@@ -234,7 +242,7 @@ docker compose down
 docker volume rm platypus_platypus_data
 docker compose up --no-start
 docker run --rm -v platypus_platypus_data:/data -v "$PWD":/backup:ro alpine:3.22 \
-  tar xzpf /backup/platypus-data-2026-12-16.tar.gz -C /data
+  tar xzpf /backup/platypus-data-<date>.tar.gz -C /data
 docker compose up -d --wait
 ```
 

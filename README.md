@@ -83,9 +83,9 @@ docker compose -f docker-compose.dev.yml up -d   # or: export COMPOSE_FILE=docke
     and use it once to create the first admin. The server deletes the
     file once the first admin exists, and the secret is no longer
     accepted.
-*   **Add Agents**: Click "Add Agent" in the UI to get a one-line
-    `curl ... | sh` command, signed and pinned to the project CA, to
-    deploy agents to your fleet.
+*   **Add hosts**: Click **Enroll agent** in the UI to get a one-line
+    `curl ... | sh` command that carries the server's key, run it on the
+    host, and approve the host under *Hosts*.
 
 ### Build from source
 
