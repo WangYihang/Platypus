@@ -310,6 +310,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   64 MiB, manifest 1 MiB, signature 8 KiB) is refused with 400 and the
   limit before anything is sent. (#534)
 
+- (plugins) **Packages** shows the packages of an openSUSE or SLES host
+  (`sys-pkg-linux` 1.1.1). The list was empty, or an error without a
+  network. (#493)
+
 - (terminal) A terminal whose agent link is cut while its server drains
   now always closes with code 1012 `connection_moved`. Sometimes the
   connection was dropped without a close frame instead, because the
