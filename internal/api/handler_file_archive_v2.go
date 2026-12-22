@@ -143,6 +143,24 @@ type previewTokenResponse struct {
 // browser-direct reads of (project, agent, path). Bearer-auth gated;
 // the gate is what binds the token to a real user (the token itself
 // carries no user identity, only the resource).
+//
+// @Summary     Create a link to download a file without a bearer token
+// @Description For players and viewers that cannot send headers. It is for this one file
+// @Description and expires at exp. Needs files:read.
+// @ID          fs_preview_token
+// @Tags        files
+// @Accept      json
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       agent_id path string true "Agent ID"
+// @Param       body body previewTokenRequestBody true "The file"
+// @Success     200 {object} previewTokenResponse
+// @Failure     400 {object} errorJSON "invalid body or no path"
+// @Failure     403 {object} deniedJSON "missing files:read"
+// @Failure     404 {object} errorJSON "no such project or host"
+// @Failure     503 {object} errorJSON "not configured"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/agents/{agent_id}/fs/preview-token [post]
 func v2FilePreviewTokenMint(deps FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if _, err := deps.ops.FsPreviewToken.Do(c.Request.Context(), restCaller(c), &operations.HostFilesRequest{
@@ -266,6 +284,24 @@ func openHostFiles(c *gin.Context, op *operations.Op[operations.HostFilesRequest
 
 // v2FileScan opens a STREAM_TYPE_FILE_SCAN stream and returns the
 // FileScanResponse as JSON.
+//
+// @Summary     Count files before an archive
+// @Description error says what the agent could not read; the numbers are then of the
+// @Description rest. Needs files:read.
+// @ID          fs_scan
+// @Tags        files
+// @Accept      json
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       agent_id path string true "Agent ID"
+// @Param       body body scanRequestBody true "The files and directories"
+// @Success     200 {object} object{file_count=int,dir_count=int,total_bytes=int,error=string}
+// @Failure     400 {object} errorJSON "invalid body or no paths"
+// @Failure     403 {object} deniedJSON "missing files:read"
+// @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
+// @Failure     502 {object} errorJSON "the agent failed, for example because there is no such file"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/agents/{agent_id}/fs/scan [post]
 func v2FileScan(deps FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		files, ok := openHostFiles(c, deps.ops.FsScan, restCaller(c), "")
@@ -331,6 +367,25 @@ func runScan(ctx context.Context, files *operations.HostFiles, body scanRequestB
 //     flushing progress on size+time triggers.
 //  6. On EOF / error / cancel: finalize the transfer row +
 //     broadcast a final WS event.
+//
+// @Summary     Download files and directories as an archive
+// @Description Listed as a transfer; its ID is in the header X-Transfer-Id. X-Total-Bytes
+// @Description is the size of the files, not of the archive. format is tar, tar.gz or
+// @Description zip. Needs files:read.
+// @ID          fs_archive
+// @Tags        files
+// @Accept      json
+// @Produce     application/x-tar,application/gzip,application/zip,json
+// @Param       pid path string true "Project ID"
+// @Param       agent_id path string true "Agent ID"
+// @Param       body body archiveRequestBody true "The files and directories"
+// @Success     200 {file} file
+// @Failure     400 {object} errorJSON "invalid body, no paths or unknown format"
+// @Failure     403 {object} deniedJSON "missing files:read"
+// @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
+// @Failure     502 {object} errorJSON "the agent failed, for example because there is no such file"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/agents/{agent_id}/fs/archive [post]
 func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		files, ok := openHostFiles(c, deps.ops.FsArchive, restCaller(c), "")
@@ -594,6 +649,30 @@ func broadcastTransfer(deps FileArchiveDeps, ft *storage.FileTransfer, paths []s
 // When the recorder is nil (tests register without it) the handler
 // degrades to a plain streaming pass-through so the existing wire
 // contract still holds.
+//
+// @Summary     Download a file
+// @Description Listed as a transfer, unless it is a request with a Range header for one
+// @Description range, which is answered 206. In place of the bearer token it takes exp
+// @Description and preview_token of fs_preview_token. Needs files:read.
+// @ID          fs_download
+// @Tags        files
+// @Produce     octet-stream,json
+// @Param       pid path string true "Project ID"
+// @Param       agent_id path string true "Agent ID"
+// @Param       path query string true "Absolute path on the host"
+// @Param       offset query int false "Start at this byte"
+// @Param       length query int false "At most this many bytes; 0 for all"
+// @Param       exp query int false "From fs_preview_token"
+// @Param       preview_token query string false "From fs_preview_token"
+// @Success     200 {file} file
+// @Success     206 {file} file "the range"
+// @Failure     400 {object} errorJSON "no path"
+// @Failure     403 {object} deniedJSON "missing files:read"
+// @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
+// @Failure     416 {object} errorJSON "the range is not in the file"
+// @Failure     502 {object} errorJSON "the agent failed, for example because there is no such file"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/agents/{agent_id}/fs/read [get]
 func v2FileDownloadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		path := c.Query("path")

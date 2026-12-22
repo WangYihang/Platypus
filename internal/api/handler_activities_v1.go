@@ -216,6 +216,35 @@ func serveActivityPage(c *gin.Context, page *operations.ActivityPage, err error)
 // cursor-based pagination here — export is expected to be a one-shot,
 // download-to-disk operation. The export itself is recorded as an
 // activity (meta-audit).
+//
+// @Summary     Export the activity of a project
+// @Description Newest first, all that match. The export is itself an entry of the
+// @Description activity log. Needs activity:export.
+// @ID          export_activities
+// @Tags        activities
+// @Produce     application/x-ndjson,text/csv,json
+// @Param       pid path string true "Project ID"
+// @Param       format query string false "File format (default jsonl)" Enums(jsonl, csv)
+// @Param       from query string false "From this time (RFC3339)"
+// @Param       to query string false "Until this time (RFC3339)"
+// @Param       category query string false "Only these categories, separated by commas"
+// @Param       action query string false "Only these actions, separated by commas"
+// @Param       actor query string false "User name or ID"
+// @Param       actor_type query string false "user, api_token, agent, system or anonymous, separated by commas"
+// @Param       source query string false "human, agent or system, separated by commas"
+// @Param       outcome query string false "success, denied or error"
+// @Param       session_id query string false "Session ID"
+// @Param       token query string false "ID of the personal access token used"
+// @Param       target_type query string false "Target type"
+// @Param       target_id query string false "Target ID"
+// @Param       q query string false "Words in the entry"
+// @Param       include_global query bool false "Also entries of no project: all of them for a global admin, the caller's own otherwise"
+// @Success     200 {file} file
+// @Failure     400 {object} errorJSON "invalid filter or format"
+// @Failure     403 {object} deniedJSON "missing activity:export"
+// @Failure     404 {object} errorJSON "no such project"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/activities/export [get]
 func (h *ActivitiesHandler) ExportProject(c *gin.Context) {
 	filter, err := parseActivityListQuery(c)
 	if err != nil {
@@ -230,6 +259,32 @@ func (h *ActivitiesHandler) ExportProject(c *gin.Context) {
 }
 
 // ExportGlobal is the cross-project export; restricted to global admin.
+//
+// @Summary     Export the activity of the server
+// @Description Newest first, all that match. The export is itself an entry of the
+// @Description activity log. Needs activity:export.
+// @ID          export_all_activities
+// @Tags        activities
+// @Produce     application/x-ndjson,text/csv,json
+// @Param       format query string false "File format (default jsonl)" Enums(jsonl, csv)
+// @Param       from query string false "From this time (RFC3339)"
+// @Param       to query string false "Until this time (RFC3339)"
+// @Param       category query string false "Only these categories, separated by commas"
+// @Param       action query string false "Only these actions, separated by commas"
+// @Param       actor query string false "User name or ID"
+// @Param       actor_type query string false "user, api_token, agent, system or anonymous, separated by commas"
+// @Param       source query string false "human, agent or system, separated by commas"
+// @Param       outcome query string false "success, denied or error"
+// @Param       session_id query string false "Session ID"
+// @Param       token query string false "ID of the personal access token used"
+// @Param       target_type query string false "Target type"
+// @Param       target_id query string false "Target ID"
+// @Param       q query string false "Words in the entry"
+// @Success     200 {file} file
+// @Failure     400 {object} errorJSON "invalid filter or format"
+// @Failure     403 {object} deniedJSON "missing activity:export"
+// @Security    BearerAuth
+// @Router      /api/v1/activities/export [get]
 func (h *ActivitiesHandler) ExportGlobal(c *gin.Context) {
 	filter, err := parseActivityListQuery(c)
 	if err != nil {

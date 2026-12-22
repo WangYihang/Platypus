@@ -34,6 +34,29 @@ import (
 // total_bytes query param sizes the progress bar before the body
 // starts flowing. When 0 the progress bar stays indeterminate; the
 // final row still records the actual bytes received.
+//
+// @Summary     Upload a file
+// @Description Listed as a transfer while it runs and afterwards. The transfer ID is also
+// @Description in the header X-Transfer-Id. Needs files:write.
+// @ID          fs_upload
+// @Tags        files
+// @Accept      octet-stream
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       agent_id path string true "Agent ID"
+// @Param       path query string true "Absolute path on the host"
+// @Param       append query bool false "Add to the end of the file instead of replacing it"
+// @Param       mkdirs query bool false "Create missing directories"
+// @Param       total_bytes query int false "Size of the file, for the progress"
+// @Param       body body string true "The bytes of the file"
+// @Success     200 {object} object{bytes_written=int,transfer_id=string}
+// @Failure     400 {object} errorJSON "no path"
+// @Failure     403 {object} deniedJSON "missing files:write"
+// @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
+// @Failure     408 {object} errorJSON "canceled with cancel_transfer"
+// @Failure     502 {object} errorJSON "the agent failed, for example because there is no such file"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/agents/{agent_id}/fs/upload [put]
 func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		files, ok := openHostFiles(c, deps.ops.FsUpload, restCaller(c), "")

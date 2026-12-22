@@ -37,6 +37,26 @@ func RegisterV2FileRoutes(engine *gin.Engine, svc *core.AgentLinkService, rbac *
 // v2FileUpload streams the request body to the agent as FileChunk
 // frames. Request body can be any size — reads happen in
 // fileUploadChunkSize-sized blocks.
+//
+// @Summary     Write a file
+// @Description Like an upload, but it is not in the list of transfers. Needs files:write.
+// @ID          fs_write
+// @Tags        files
+// @Accept      octet-stream
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       agent_id path string true "Agent ID"
+// @Param       path query string true "Absolute path on the host"
+// @Param       append query bool false "Add to the end of the file instead of replacing it"
+// @Param       mkdirs query bool false "Create missing directories"
+// @Param       body body string true "The bytes of the file"
+// @Success     200 {object} object{bytes_written=int}
+// @Failure     400 {object} errorJSON "no path"
+// @Failure     403 {object} deniedJSON "missing files:write"
+// @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
+// @Failure     502 {object} errorJSON "the agent failed, for example because there is no such file"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/agents/{agent_id}/fs/write [put]
 func v2FileUpload(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		files, ok := openHostFiles(c, ops.FsUpload, restCaller(c), "")

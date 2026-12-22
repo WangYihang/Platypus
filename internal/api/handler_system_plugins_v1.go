@@ -77,6 +77,14 @@ type systemPluginsResponse struct {
 // the operator at the docker-compose dev flow / production seeding
 // docs. We intentionally don't 503 on "no system plugins available"
 // since the request itself is well-formed.
+//
+// @Summary     List the plugins that come with the server
+// @ID          list_system_plugins
+// @Tags        plugins
+// @Produce     json
+// @Success     200 {object} systemPluginsResponse
+// @Security    BearerAuth
+// @Router      /api/v1/system-plugins [get]
 func (h *SystemPluginsHandler) List(c *gin.Context) {
 	entries, err := enumerateSystemPlugins(h.systemBundle)
 	if err != nil {
