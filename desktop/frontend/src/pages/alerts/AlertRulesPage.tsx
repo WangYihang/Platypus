@@ -25,7 +25,7 @@ import { useAccess } from "@/lib/useAccess";
 import { FIXED_TABLE } from "@/lib/useTableState";
 
 import AlertRuleDialog from "./AlertRuleDialog";
-import { kindOf } from "./kinds";
+import { kindOf, severityOfFinding } from "./kinds";
 
 // What is open over the page; a rule of null is a new one.
 type Dialog = { do: "edit"; rule: AlertRule | null } | { do: "turn off" | "delete"; rule: AlertRule };
@@ -174,7 +174,7 @@ function ruleColumns(
             id: "severity",
             header: "Severity",
             cell: (r) =>
-                r.kind === "finding_new" ? (
+                severityOfFinding(r.kind) ? (
                     <span className={secondary}>The finding’s</span>
                 ) : (
                     <Badge tone={severityTone(r.severity)}>{r.severity}</Badge>

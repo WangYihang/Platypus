@@ -423,7 +423,7 @@ func TestHealthFindings(t *testing.T) {
 	}
 	for kind, want := range map[string]int{storage.AlertHostHealth: 2, storage.AlertFindingNew: 0} {
 		p := Params{MinSeverity: "high"}
-		got, err := PreviewRule(w.Context(), w.db, storage.AlertRule{ProjectID: w.host.ProjectID, Kind: kind, Params: p.JSON()}, w.now)
+		got, err := PreviewRule(w.Context(), w.db, storage.AlertRule{ProjectID: w.host.ProjectID, Kind: kind, Params: p.JSON()}, w.now, time.Minute)
 		if err != nil || got.Found != want || len(got.Examples) != want {
 			t.Errorf("preview of %s: %+v, %v; want %d", kind, got, err, want)
 		}
