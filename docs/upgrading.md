@@ -19,7 +19,8 @@ setup needs PostgreSQL and S3 object storage
 Whatever the deployment:
 
 1. Read the [changelog](../CHANGELOG.md) between your version and the
-   new one.
+   new one; coming from v2.0.0-rc.1, start with
+   [what is new](whats-new.md#before-you-upgrade).
 2. Back up the database and the KEK
    ([Compose](deploy-compose.md#backup-and-restore),
    [Kubernetes](deploy-kubernetes.md#backup-and-restore)).
