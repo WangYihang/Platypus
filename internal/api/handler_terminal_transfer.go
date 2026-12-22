@@ -35,9 +35,9 @@ const (
 	// time, uploadAhead how many chunks may be under way.
 	uploadChunk = 256 << 10
 	uploadAhead = 2
-	// termReadLimit is the largest message taken from a browser: a chunk
-	// and its opcode.
-	termReadLimit = uploadChunk + 1
+	// termReadLimit is the largest message taken from a browser: a chunk,
+	// or the names of maxTransferFiles files.
+	termReadLimit = 512 << 10
 	// downloadChunk is the size of the messages of a download. A slow
 	// browser blocks the write, which holds back the host.
 	downloadChunk = 32 << 10
@@ -195,15 +195,8 @@ func (b *terminalBridge) run(stream io.Reader) error {
 				_ = b.show(det.Flush())
 				return readErr
 			}
-			kind, rest := zmodem.None, []byte(nil)
-			if b.deps != nil {
-				p, kind, rest = det.Feed(p)
-			}
-			if b.show(p) != nil {
+			if b.showOrTransfer(&det, p) != nil {
 				return nil // the browser is gone
-			}
-			if kind != zmodem.None && b.show(b.transfer(kind, rest)) != nil {
-				return nil
 			}
 		case <-held:
 			if b.show(det.Flush()) != nil {
@@ -211,6 +204,18 @@ func (b *terminalBridge) run(stream io.Reader) error {
 			}
 		}
 	}
+}
+
+// showOrTransfer shows output and, if a transfer starts in it, runs that.
+func (b *terminalBridge) showOrTransfer(det *zmodem.Detector, p []byte) error {
+	if b.deps == nil {
+		return b.show(p)
+	}
+	p, kind, rest := det.Feed(p)
+	if err := b.show(p); err != nil || kind == zmodem.None {
+		return err
+	}
+	return b.show(b.transfer(kind, rest))
 }
 
 // readProcessOutput passes the output of the agent's process on until it
@@ -629,7 +634,7 @@ func cutString(s string, n int) string {
 // fileSize is n for people, as the web UI writes it.
 func fileSize(n int64) string {
 	v, unit := float64(n), 0
-	units := []string{"B", "KB", "MB", "GB"}
+	units := []string{"B", "KiB", "MiB", "GiB"}
 	for v >= 1024 && unit < len(units)-1 {
 		v /= 1024
 		unit++

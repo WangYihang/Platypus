@@ -251,7 +251,7 @@ func TestTerminalTransfer_Download(t *testing.T) {
 		t.Errorf("recording = %s", cast)
 	}
 	if len(rows) != 1 || rows[0].Action != "download.file" || rows[0].Outcome != storage.OutcomeSuccess ||
-		rows[0].TargetLabel != "hello.txt" || !strings.Contains(string(rows[0].Meta), `"origin":"terminal"`) {
+		rows[0].TargetLabel != "hello.txt" || !strings.Contains(rows[0].Meta, `"origin":"terminal"`) {
 		t.Errorf("activity = %+v", rows)
 	}
 	if f := tt.recorder.waitFinals(t, 1); f[0].Status != storage.TransferStatusDone || f[0].Bytes != 6 {

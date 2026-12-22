@@ -133,15 +133,23 @@ func (s *session) more(timeout time.Duration) error {
 	return nil
 }
 
-func (s *session) readByte() (byte, error) {
+// fill reads until there is something in buf.
+func (s *session) fill(timeout time.Duration) error {
 	for len(s.buf) == 0 {
-		timeout := idleTimeout
-		if !s.answered {
-			timeout = probeTimeout
-		}
 		if err := s.more(timeout); err != nil {
-			return 0, err
+			return err
 		}
+	}
+	return nil
+}
+
+func (s *session) readByte() (byte, error) {
+	timeout := idleTimeout
+	if !s.answered {
+		timeout = probeTimeout
+	}
+	if err := s.fill(timeout); err != nil {
+		return 0, err
 	}
 	b := s.buf[0]
 	s.buf = s.buf[1:]
@@ -171,31 +179,35 @@ func (s *session) readHeader() (header, error) {
 func (s *session) findHeader() (header, error) {
 	var prev byte
 	cans := 0
-	for skipped := 0; ; skipped++ {
+	for skipped := 0; skipped <= probeText; skipped++ {
 		b, err := s.readByte()
 		if err != nil {
 			return header{}, err
 		}
-		if skipped > probeText {
-			return header{}, errProtocol
-		}
-		if b != dle {
-			if cans == 1 && prev == pad && (b == bin || b == hexa || b == b32) {
-				if h, ok, err := s.header(b); ok || err != nil {
-					return h, err
-				}
+		if b == dle {
+			if cans++; cans >= cansToAbort {
+				return header{}, ErrHostCanceled
 			}
-			prev, cans = b, 0
 			continue
 		}
-		if cans++; cans >= cansToAbort {
-			return header{}, ErrHostCanceled
+		format := byte(0)
+		if cans == 1 && prev == pad {
+			format = b
 		}
+		if h, ok, err := s.header(format); ok || err != nil {
+			return h, err
+		}
+		prev, cans = b, 0
 	}
+	return header{}, errProtocol
 }
 
-// header reads a header after its introducer.
-func (s *session) header(format byte) (header, bool, error) {
+// header reads a header after its introducer. ok is false when there is
+// none, or a damaged one.
+func (s *session) header(format byte) (h header, ok bool, err error) {
+	if format != bin && format != hexa && format != b32 {
+		return header{}, false, nil
+	}
 	if format == hexa {
 		digits := make([]byte, 14)
 		for i := range digits {
@@ -217,7 +229,7 @@ func (s *session) header(format byte) (header, bool, error) {
 		}
 		b[i] = x
 	}
-	ok := bytes.Equal(checksum(b[:5], wide), b[5:])
+	ok = bytes.Equal(checksum(b[:5], wide), b[5:])
 	return header{typ: b[0], arg: [4]byte(b[1:5]), wide: wide}, ok, nil
 }
 

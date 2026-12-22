@@ -34,13 +34,13 @@ history ([host inventory](host-inventory.md#permissions)).
 |---|---|:-:|:-:|:-:|
 | `projects:read` | See a project and its members | ✓ | ✓ | ✓ |
 | `hosts:read` | List hosts, read their details, notes and tags, processes, sessions, scan results, the upgrade summary; filter by tag; list bulk tasks (only those of a kind the user may run), [alerts](alerts.md#permissions) and alert rules (only those on data the user may read); make a [host report](host-report.md) of what they may see, read those of others [as far as they may see what is in them](host-report.md#who-may-read-a-report), delete their own | ✓ | ✓ | ✓ |
-| `files:read` | List, read and download files on hosts | ✓ | ✓ | ✓ |
+| `files:read` | List, read and download files on hosts, also with [`sz`](terminal.md#sending-files-with-rz-and-sz) | ✓ | ✓ | ✓ |
 | `activity:read` | Read the project's activity log | ✓ | ✓ | ✓ |
 | `activity:export` | Download the activity log | ✓ | ✓ | ✓ |
 | `recordings:read` | List, play and download terminal recordings | ✓ | ✓ | ✓ |
 | `inventory:read` | Environment view with values masked, fleet environment search; SSH audit, autostart and containers with commands masked, SSH key search; [compare hosts](host-inventory.md#comparing-hosts) | ✓ | ✓ | ✓ |
 | `hosts:exec` | Open terminals, run commands, **bulk run a command**; read every bulk command of the project with its output, whoever ran it, cancel and retry it | | ✓ | ✓ |
-| `files:write` | Upload, edit, rename, chmod files | | ✓ | ✓ |
+| `files:write` | Upload, edit, rename, chmod files, also upload with [`rz`](terminal.md#sending-files-with-rz-and-sz) | | ✓ | ✓ |
 | `files:delete` | Delete files | | ✓ | ✓ |
 | `rpc:invoke` | Bulk sysinfo and bulk plugin calls; cancel resumable jobs; read packages, services and listening ports to compare hosts, and see that comparison | | ✓ | ✓ |
 | `hosts:scan` | Run security scans and config audits | | ✓ | ✓ |

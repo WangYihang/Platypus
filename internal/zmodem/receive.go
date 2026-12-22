@@ -1,6 +1,7 @@
 package zmodem
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -32,26 +33,23 @@ func (s *session) receive(open func(context.Context, File) (Sink, error)) error 
 		}
 		switch h.typ {
 		case zfile:
-			info, _, err := s.readSubpacket(h.wide)
-			if err != nil {
-				return err
-			}
-			s.answered = true
-			if err := s.receiveFile(ready, parseFile(info), open); err != nil {
-				return err
+			var info []byte
+			if info, _, err = s.readSubpacket(h.wide); err == nil {
+				s.answered = true
+				err = s.receiveFile(ready, parseFile(info), open)
 			}
 		case zsinit:
-			if _, _, err := s.readSubpacket(h.wide); err != nil {
-				return err
-			}
-			if err := s.send(hexHeader(zack, [4]byte{})); err != nil {
-				return err
+			if _, _, err = s.readSubpacket(h.wide); err == nil {
+				err = s.send(hexHeader(zack, [4]byte{}))
 			}
 		case zfin:
 			s.answered = true
 			return s.goodbye()
 		}
 		// A repeated ZRQINIT was sent before our answer arrived.
+		if err != nil {
+			return err
+		}
 	}
 }
 
@@ -61,16 +59,15 @@ func (s *session) goodbye() error {
 		return err
 	}
 	for prev := byte(0); ; {
-		for len(s.buf) == 0 {
-			if err := s.more(quietAfter); err != nil {
-				if errors.Is(err, ErrTimeout) {
-					return nil
-				}
-				return err
-			}
+		err := s.fill(quietAfter)
+		if errors.Is(err, ErrTimeout) {
+			return nil
+		}
+		if err != nil {
+			return err
 		}
 		b := s.buf[0]
-		if b != 'O' && b&0x7f != '\r' && b&0x7f != '\n' && b != 0x11 {
+		if bytes.IndexByte([]byte("O\r\n\x8d\x8a\x11"), b) < 0 {
 			return nil // the shell already
 		}
 		s.buf = s.buf[1:]
@@ -110,26 +107,19 @@ func (s *session) receiveData(w io.Writer) error {
 		if err != nil {
 			return err
 		}
-		switch h.typ {
-		case zdata:
-			if h.pos() != at {
-				return errProtocol
-			}
-			if at, err = s.copyFrame(w, h.wide, at); err != nil {
-				return err
-			}
-		case zeof:
-			if h.pos() != at {
-				return errProtocol
-			}
-			return nil
-		case zfile:
+		switch {
+		case h.typ == zfile:
 			// Repeated while the user decided.
-			if _, _, err := s.readSubpacket(h.wide); err != nil {
-				return err
-			}
-		case zfin:
-			return errProtocol
+			_, _, err = s.readSubpacket(h.wide)
+		case h.typ == zdata && h.pos() == at:
+			at, err = s.copyFrame(w, h.wide, at)
+		case h.typ == zeof && h.pos() == at:
+			return nil
+		case h.typ == zdata, h.typ == zeof, h.typ == zfin:
+			err = errProtocol
+		}
+		if err != nil {
+			return err
 		}
 	}
 }
@@ -138,22 +128,20 @@ func (s *session) receiveData(w io.Writer) error {
 func (s *session) copyFrame(w io.Writer, wide bool, at int64) (int64, error) {
 	for {
 		data, end, err := s.readSubpacket(wide)
-		if err != nil {
-			return at, err
+		if err == nil {
+			_, err = w.Write(data)
 		}
-		if _, err := w.Write(data); err != nil {
+		if err != nil {
 			return at, err
 		}
 		if at += int64(len(data)); at > MaxSize {
 			return at, errProtocol
 		}
 		if end == crcQ || end == crcW {
-			if err := s.send(hexHeader(zack, posArg(at))); err != nil {
-				return at, err
-			}
+			err = s.send(hexHeader(zack, posArg(at)))
 		}
-		if end == crcE || end == crcW {
-			return at, nil
+		if err != nil || end == crcE || end == crcW {
+			return at, err
 		}
 	}
 }

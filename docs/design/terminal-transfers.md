@@ -40,18 +40,21 @@ file manager; they are not a wall against someone with `hosts:exec`.
 - **Start**: the complete start header with a correct checksum, also when
   it is split over reads. Then the server probes; only a program that
   answers is shown to the user, so a file that contains the header does
-  nothing visible. What the server types is free of CR, LF and other
-  control characters except CAN and backspace: if it reaches a shell, no
-  command runs. Upload data is escaped the same way.
+  nothing visible. The beginning of a header is held back for 50 ms at
+  most, so a prompt is never late. Of the control characters the server
+  types only CAN, Ctrl+U and BEL, never CR or LF: if it reaches a shell,
+  no command runs. Upload data is escaped the same way.
 - **The user decides**: *Save* or *Choose files*, asked once for a run of
-  several files. Without it no file leaves or reaches the host.
-- **Cancel** (button, Escape, Ctrl+C, *Transfers*, closed tab), an error
-  or 30 s of silence: the server sends the cancel sequence, drops what is
+  several files, 1000 at most. Without it no file leaves or reaches the
+  host. From 1 GiB on the question says that the browser holds the file in
+  memory.
+- **Cancel** (button, *Transfers*, closed tab, Ctrl+C in the terminal,
+  Escape or Ctrl+C in the panel), an error or 30 s of silence: the server sends the cancel sequence, drops what is
   left of the stream and shows the prompt again. No resume, no retry.
 - **Names from the host** are untrusted: last path element only, control,
   bidi and reserved characters replaced, 255 bytes at most.
 - **Recording**: neither the protocol nor the file's bytes, only the line
-  the terminal shows, such as `[sz: sent report.pdf, 1.2 MB]`.
+  the terminal shows, such as `[report.pdf, 1.2 MiB: downloaded]`.
 - Not supported: Windows hosts (ConPTY redraws the output, and there is no
   `sz`), and inside `tmux` or `screen`.
 

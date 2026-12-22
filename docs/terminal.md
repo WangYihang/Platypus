@@ -31,3 +31,26 @@ error.
 The browser remembers the last shell that started, for each host, and
 uses it for the next terminal there. **Default** goes back to the list
 above. A remembered shell that no longer starts is forgotten.
+
+## Sending files with rz and sz
+
+In the web UI a terminal can move files with `sz` and `rz`, from the
+package `lrzsz` on the host. This suits a small file on a host you are
+already working on; for folders and large files use the **Files** page.
+
+- `sz report.pdf` offers the file. **Save** downloads it, and with it the
+  other files of the same command (`sz *.log`).
+- `rz` asks for files. **Choose files…** sends them to the current
+  directory. `rz` keeps a file that exists; `rz -y` overwrites it.
+
+**Cancel**, or Ctrl+C in the terminal, ends a transfer, and the shell is
+ready again. A canceled or failed transfer starts over; it cannot resume.
+
+`sz` needs the permission `files:read` and `rz` needs `files:write`, as on
+the **Files** page. Each file shows in **Transfers** and in the activity
+log. A recording of the terminal keeps the name and the size, not the
+content.
+
+Limits: less than 4 GiB a file and 1000 files a command. The browser holds
+a download in memory until it is complete. It does not work on Windows
+hosts, nor inside `tmux` or `screen`.

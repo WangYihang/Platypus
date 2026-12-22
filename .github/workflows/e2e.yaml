@@ -57,6 +57,9 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm exec playwright install --with-deps chromium
 
+      - name: Install rz and sz (78-terminal-transfer)
+        run: sudo apt-get install -y lrzsz
+
       - name: Run the e2e suite
         working-directory: e2e
         run: pnpm exec playwright test

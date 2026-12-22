@@ -122,34 +122,48 @@ func (s *session) sendData(r io.Reader, size int64) error {
 	if err := s.send(binHeader(zdata, [4]byte{})); err != nil {
 		return err
 	}
-	var at, acked int64
-	block := make([]byte, blockSize)
-	for at < size {
-		out := make([]byte, 0, ackEvery*3/2)
+	var acked int64
+	for at := int64(0); at < size; {
 		stop := min(at+ackEvery, size)
-		for at < stop {
-			n := min(stop-at, blockSize)
-			if _, err := io.ReadFull(r, block[:n]); err != nil {
-				return err
-			}
-			at += n
-			out = append(out, subpacket(block[:n], endMark(at, stop, size))...)
+		out, err := subpackets(r, at, stop, size)
+		if err != nil {
+			return err
 		}
 		if err := s.send(out); err != nil {
 			return err
 		}
+		at = stop
 		for at < size && at-acked > window {
-			h, err := s.expect(zack, zrpos, zskip)
-			if err != nil {
+			if acked, err = s.acknowledged(); err != nil {
 				return err
 			}
-			if h.typ != zack {
-				return errProtocol
-			}
-			acked = h.pos()
 		}
 	}
 	return nil
+}
+
+// acknowledged waits for how much rz has got.
+func (s *session) acknowledged() (int64, error) {
+	h, err := s.expect(zack, zrpos, zskip)
+	if err == nil && h.typ != zack {
+		err = errProtocol
+	}
+	return h.pos(), err
+}
+
+// subpackets encodes the bytes from at to stop, read from r.
+func subpackets(r io.Reader, at, stop, size int64) ([]byte, error) {
+	out := make([]byte, 0, ackEvery*3/2)
+	block := make([]byte, blockSize)
+	for at < stop {
+		n := min(stop-at, blockSize)
+		if _, err := io.ReadFull(r, block[:n]); err != nil {
+			return nil, err
+		}
+		at += n
+		out = append(out, subpacket(block[:n], endMark(at, stop, size))...)
+	}
+	return out, nil
 }
 
 // endMark closes the subpacket that ends at at.
