@@ -67,10 +67,7 @@ groups:
       - { id: environment, title: Collect environment variables }
       - { id: history, title: Collect command history }
       - { id: file-caps, title: Find files with extra capabilities }
-      - id: containers
-        title: See containers and their risks
-        soon: 446
-        reads: A collector for container runtimes is designed but not built.
+      - { id: containers, title: See containers and their risks }
   - title: Housekeeping
     features:
       - { id: home-proof, title: Prove control of a host }

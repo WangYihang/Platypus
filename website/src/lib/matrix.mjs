@@ -62,7 +62,6 @@ function build() {
         const mine = plugins.filter((p) => [p.platforms.feature].flat().includes(f.id));
         const waiting = unsigned.some((p) => p.feature === f.id) && "Written, but the server does not ship the plugin yet: it is not signed.";
         const cells = Object.fromEntries(targets.map((t) => {
-            if (f.soon) return [t.id, { status: "none", notes: [`Not built yet, see issue #${f.soon}.`] }];
             // A core row speaks for itself; another row is as good as its best plugin.
             if (f.os) return [t.id, cell(t, { ...f, keys: f.check ? [f.check] : [] })];
             const each = mine.map((p) => cell(t, { os: p.os, needs: p.platforms.needs, limits: p.platforms.limits, keys: [p.id] }));

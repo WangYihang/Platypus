@@ -4,6 +4,11 @@
 //
 //   node scripts/test-platforms.mjs [name ...]     default: every target
 //
+// Build first, the agent as a release does it: linked to glibc it does not
+// start on Alpine.
+//   scripts/task build -- go
+//   CGO_ENABLED=0 go build -trimpath -o build/platypus-agent ./cmd/platypus-agent
+//
 // Nothing is simulated: a real server (build/platypus-server) installs the
 // signed plugins it embeds on a real agent in a container, and every check is
 // a REST or WebSocket call an operator's browser makes too. A check is
