@@ -45,12 +45,6 @@ type SSHKey struct {
 	Truncated bool
 }
 
-// SSHFinding is a finding of a host's SSH audit.
-type SSHFinding struct {
-	SecurityFinding
-	Confidence string
-}
-
 // SharedKey is how many other hosts of the project have a key.
 type SharedKey struct {
 	Hosts int
@@ -83,7 +77,7 @@ func (r *SSHAuditRepo) Get(ctx context.Context, hostID string) (*HostSnapshot, e
 // are not rewritten when it is unchanged. evaluate computes the
 // findings from the keys the project's other hosts share with this one.
 func (r *SSHAuditRepo) Save(
-	ctx context.Context, snap *HostSnapshot, keys []*SSHKey, evaluate func(SharedKeys) []*SSHFinding,
+	ctx context.Context, snap *HostSnapshot, keys []*SSHKey, evaluate func(SharedKeys) []*AuditFinding,
 ) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -103,8 +97,8 @@ func (r *SSHAuditRepo) Save(
 	if err != nil {
 		return err
 	}
-	if err := replaceRows(ctx, tx, "host_ssh_findings", sshFindingCols, snap.HostID,
-		sshFindingRows(snap, evaluate(shared))); err != nil {
+	if err := replaceRows(ctx, tx, "host_ssh_findings", auditFindingCols, snap.HostID,
+		auditFindingRows(snap, evaluate(shared))); err != nil {
 		return err
 	}
 	if err := tx.Commit(); err != nil {
@@ -113,10 +107,7 @@ func (r *SSHAuditRepo) Save(
 	return nil
 }
 
-const (
-	sshKeyCols     = "host_id, seq, project_id, kind, username, path, line, key_type, bits, fingerprint, comment, options, truncated"
-	sshFindingCols = "id, host_id, project_id, check_id, category, severity, severity_rank, confidence, title, description, evidence, remediation, scanned_at_unix"
-)
+const sshKeyCols = "host_id, seq, project_id, kind, username, path, line, key_type, bits, fingerprint, comment, options, truncated"
 
 func sshKeyRows(snap *HostSnapshot, keys []*SSHKey) [][]any {
 	rows := make([][]any, len(keys))
@@ -136,28 +127,6 @@ func sshKeyRows(snap *HostSnapshot, keys []*SSHKey) [][]any {
 		}
 	}
 	return rows
-}
-
-func sshFindingRows(snap *HostSnapshot, findings []*SSHFinding) [][]any {
-	rows := make([][]any, len(findings))
-	for i, f := range findings {
-		rows[i] = []any{
-			snap.HostID + ":" + f.CheckID, snap.HostID, snap.ProjectID, f.CheckID, f.Category, f.Severity,
-			severityRank(f.Severity), f.Confidence, f.Title, f.Description, f.Evidence, f.Remediation,
-			snap.CollectedAtUnix,
-		}
-	}
-	return rows
-}
-
-// replaceRows deletes the host's rows of table and inserts rows, some
-// at a time. table and cols are constants.
-func replaceRows(ctx context.Context, tx *sql.Tx, table, cols, hostID string, rows [][]any) error {
-	if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE host_id = ?`, hostID); err != nil { //nolint:gosec // G202: constant table name
-		return fmt.Errorf("%s: delete: %w", table, err)
-	}
-	_, err := insertRows(ctx, tx, table, cols, "", rows)
-	return err
 }
 
 // sharedKeys finds which of keys the project's other hosts have too,
@@ -212,33 +181,15 @@ func sharedChunk(
 
 // Findings returns the host's findings, most severe first, and whether
 // the host has an SSH audit at all. What the Security results show of
-// them is SecurityScansRepo.SSHForHost.
-func (r *SSHAuditRepo) Findings(ctx context.Context, hostID string) ([]*SSHFinding, bool, error) {
-	out, err := querySSHFindings(ctx, r.db, "FROM host_ssh_findings f", hostID)
+// them is SecurityScansRepo.InventoryForHost.
+func (r *SSHAuditRepo) Findings(ctx context.Context, hostID string) ([]*AuditFinding, bool, error) {
+	out, err := queryAuditFindings(ctx, r.db, "FROM host_ssh_findings f WHERE f.host_id = ?", hostID)
 	if err != nil || len(out) > 0 {
 		return out, len(out) > 0, err
 	}
 	var n int
 	err = r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM host_ssh_audits WHERE host_id = ?`, hostID).Scan(&n)
 	return nil, n > 0, err
-}
-
-func querySSHFindings(ctx context.Context, db *sql.DB, from, hostID string) ([]*SSHFinding, error) {
-	rows, err := db.QueryContext(ctx, sshFindingColumns+`, f.confidence `+from+`
-		 WHERE f.host_id = ? ORDER BY f.severity_rank, f.id`, hostID)
-	if err != nil {
-		return nil, fmt.Errorf("host_ssh_findings: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-	var out []*SSHFinding
-	for rows.Next() {
-		var f SSHFinding
-		if err := rows.Scan(append(f.fields(), &f.Confidence)...); err != nil {
-			return nil, err
-		}
-		out = append(out, &f)
-	}
-	return out, rows.Err()
 }
 
 // SSHKeyFilter selects keys of a project, or of one of its hosts.

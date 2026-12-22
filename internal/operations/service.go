@@ -232,6 +232,10 @@ type Service struct {
 	ExportAuthEvents     *Op[AuthEventSearchRequest, AuthEventSearchResult]
 	RefreshAuthEvents    *Op[RefreshRequest, AuthEventsRefreshed]
 
+	GetHostAutostart     *Op[HostAutostartRequest, HostAutostart]
+	ListHostAutostart    *Op[AutostartListRequest, HostAutostartEntries]
+	RefreshHostAutostart *Op[RefreshRequest, AutostartRefreshed]
+
 	ListPlugins     *Op[PluginsRequest, PluginList]
 	PluginLogs      *Op[PluginLogsRequest, PluginLogs]
 	PluginCompat    *Op[PluginsRequest, PluginCompat]

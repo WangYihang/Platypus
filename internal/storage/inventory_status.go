@@ -17,6 +17,8 @@ const (
 	InventoryKindSSHAudit = "ssh_audit"
 	// InventoryKindAuthEvents: logins, failed logins, sudo and su (#445).
 	InventoryKindAuthEvents = "auth_events"
+	// InventoryKindAutostart: what starts by itself, and sudoers (#443).
+	InventoryKindAutostart = "autostart"
 )
 
 // Collection triggers recorded in host_inventory_status.last_trigger.

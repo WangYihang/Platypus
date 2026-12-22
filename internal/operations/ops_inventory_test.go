@@ -23,6 +23,7 @@ var inventoryOps = []string{
 	"search_command_history", "export_command_history", "get_host_environment_summary", "list_host_env_variables",
 	"get_host_ssh_audit", "list_host_ssh_keys", "search_ssh_keys", "refresh_host_ssh_audit",
 	"list_auth_events", "get_auth_events_summary", "search_auth_events", "export_auth_events", "refresh_auth_events",
+	"get_host_autostart", "list_host_autostart", "refresh_host_autostart",
 }
 
 func (f *fixture) callInventory(name string, c *Caller, h *storage.Host) error {
@@ -77,6 +78,12 @@ func (f *fixture) callInventory(name string, c *Caller, h *storage.Host) error {
 		_, err = f.svc.ExportAuthEvents.Do(ctx, c, &AuthEventSearchRequest{Project: h.ProjectID})
 	case "refresh_auth_events":
 		_, err = f.svc.RefreshAuthEvents.Do(ctx, c, &RefreshRequest{HostTarget: target})
+	case "get_host_autostart":
+		_, err = f.svc.GetHostAutostart.Do(ctx, c, &HostAutostartRequest{HostTarget: target})
+	case "list_host_autostart":
+		_, err = f.svc.ListHostAutostart.Do(ctx, c, &AutostartListRequest{HostTarget: target})
+	case "refresh_host_autostart":
+		_, err = f.svc.RefreshHostAutostart.Do(ctx, c, &RefreshRequest{HostTarget: target})
 	default:
 		panic(name)
 	}
@@ -89,7 +96,7 @@ func TestInventoryAuthorizationMatrix(t *testing.T) {
 		"viewer": {
 			"get_host_environment", "get_inventory_policy", "get_inventory_status", "search_environment", "export_environment",
 			"get_host_environment_summary", "list_host_env_variables",
-			"get_host_ssh_audit", "list_host_ssh_keys", "search_ssh_keys",
+			"get_host_ssh_audit", "list_host_ssh_keys", "search_ssh_keys", "get_host_autostart", "list_host_autostart",
 		},
 		"operator": {
 			"get_host_environment", "get_inventory_policy", "get_inventory_status", "list_command_history", "refresh_host_environment",
@@ -97,6 +104,7 @@ func TestInventoryAuthorizationMatrix(t *testing.T) {
 			"get_host_environment_summary", "list_host_env_variables",
 			"get_host_ssh_audit", "list_host_ssh_keys", "search_ssh_keys", "refresh_host_ssh_audit",
 			"list_auth_events", "get_auth_events_summary", "search_auth_events", "export_auth_events", "refresh_auth_events",
+			"get_host_autostart", "list_host_autostart", "refresh_host_autostart",
 		},
 		"admin":        inventoryOps,
 		"global-admin": inventoryOps,
@@ -242,10 +250,11 @@ func TestInventoryRefreshRespectsPolicyAndAgent(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, do := range map[string]func() error{
-		"env":     func() error { _, err := svc.RefreshHostEnvironment.Do(ctx, op, target); return err },
-		"history": func() error { _, err := svc.RefreshCommandHistory.Do(ctx, op, target); return err },
-		"ssh":     func() error { _, err := svc.RefreshHostSSHAudit.Do(ctx, op, target); return err },
-		"logins":  func() error { _, err := svc.RefreshAuthEvents.Do(ctx, op, target); return err },
+		"env":       func() error { _, err := svc.RefreshHostEnvironment.Do(ctx, op, target); return err },
+		"history":   func() error { _, err := svc.RefreshCommandHistory.Do(ctx, op, target); return err },
+		"ssh":       func() error { _, err := svc.RefreshHostSSHAudit.Do(ctx, op, target); return err },
+		"logins":    func() error { _, err := svc.RefreshAuthEvents.Do(ctx, op, target); return err },
+		"autostart": func() error { _, err := svc.RefreshHostAutostart.Do(ctx, op, target); return err },
 	} {
 		if err := do(); KindOf(err) != KindConflict || !strings.Contains(err.Error(), "disabled by policy") {
 			t.Errorf("%s refresh under disabled policy: %v", name, err)

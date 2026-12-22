@@ -65,6 +65,14 @@ var registry = []KindSpec{
 			return res.Warnings, err
 		},
 	},
+	{
+		Kind:    storage.InventoryKindAutostart,
+		Plugins: autostartPlugins,
+		Collect: func(ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host) ([]string, error) {
+			audit, err := CollectAutostart(ctx, svc, db, host)
+			return autostartStatusWarnings(audit), err
+		},
+	},
 }
 
 // Kinds lists the inventory kinds in collection order.

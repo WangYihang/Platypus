@@ -68,6 +68,7 @@ pub struct Command {
 #[derive(Serialize, Debug, Clone, Default, PartialEq)]
 pub struct FileInfo {
     pub mtime_unix: i64,
+    pub size: u64,
     pub mode: u32,
     pub uid: Option<u32>,
     pub gid: Option<u32>,
@@ -77,6 +78,7 @@ impl From<&Stat> for FileInfo {
     fn from(st: &Stat) -> Self {
         FileInfo {
             mtime_unix: st.mtime_unix,
+            size: st.size,
             mode: st.mode,
             uid: st.uid,
             gid: st.gid,

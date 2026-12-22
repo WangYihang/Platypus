@@ -24,6 +24,9 @@ const maskedCommands = " Commands in the sshd configuration and the values of ke
 // hiddenNames is what the login tools hide and cut.
 var hiddenNames = fmt.Sprintf(" A user name typed in a failed login that is no account may be a password: it reads [redacted] (user_hidden), and the user filter does not find it, unless the server runs with --mcp-allow-secret-values and you hold inventory:secrets. Names are cut at %d bytes and commands at %d (truncated).", operations.MaxAuthNameBytes, operations.MaxAuthTextBytes)
 
+// maskedAutostart is masked for the autostart entries.
+const maskedAutostart = " Commands are masked ([redacted]) unless the server runs with --mcp-allow-secret-values and you hold inventory:secrets; redaction and values_hidden_by_mcp say which rule applied."
+
 // actionsGate is the flag that enables the inventory refresh tools.
 const actionsGate = "--mcp-allow-actions"
 
@@ -117,7 +120,7 @@ func inventoryTools(ops *operations.Service) []Tool {
 				return fmt.Sprintf("note of %d bytes, %d tags", len(r.Note.Note), len(r.Tags))
 			}),
 		toolFor(ops.GetInventoryStatus,
-			"Show whether a host's environment, command history, SSH audit and login events are collected: per kind, automatic collection on or off, last attempt, last success, last error and next scheduled run, and any collector held back because the agent is too old or missing on the host.",
+			"Show whether a host's environment, command history, SSH audit, login events and autostart entries are collected: per kind, automatic collection on or off, last attempt, last success, last error and next scheduled run, and any collector held back because the agent is too old or missing on the host.",
 			func(_ *operations.InventoryStatusRequest, r *operations.InventoryStatusResult) string {
 				return fmt.Sprintf("inventory status of %s: policy %s, %d kinds", r.HostID, r.PolicyMode, len(r.Kinds))
 			}),
@@ -145,28 +148,28 @@ func inventoryTools(ops *operations.Service) []Tool {
 				return fmt.Sprintf("%d of %d commands, redaction %s%s", len(r.Entries), r.Total, r.Redaction, more(r.NextCursor))
 			}),
 		toolFor(ops.GetHostSSHAudit,
-			fmt.Sprintf("Show a host's stored SSH audit: findings with severity, confidence and evidence, the sshd configuration (files, explicit and effective settings, host keys), and the accounts with their ~/.ssh: permissions, private key files, number of authorized keys. incomplete and incomplete_reasons say what the collection did not cover. Accounts are paginated, everything else comes with the first page: pass next_cursor back as cursor. Lists are cut at %d rows (%d in an account) and values at %d bytes; cut says what is left out. Use list_host_ssh_keys for the keys.", operations.MaxSSHConfigRows, operations.MaxSSHAccountRows, operations.MaxSSHTextBytes)+maskedCommands+untrusted,
+			fmt.Sprintf("Show a host's stored SSH audit: findings with severity, confidence and evidence, the sshd configuration (files, explicit and effective settings, host keys), and the accounts with their ~/.ssh: permissions, private key files, number of authorized keys. incomplete and incomplete_reasons say what the collection did not cover. Accounts are paginated, everything else comes with the first page: pass next_cursor back as cursor. Lists are cut at %d rows (%d in an account) and values at %d bytes; cut says what is left out. Use list_host_ssh_keys for the keys.", operations.MaxSSHConfigRows, operations.MaxSSHAccountRows, operations.MaxInventoryTextBytes)+maskedCommands+untrusted,
 			func(_ *operations.HostSSHAuditRequest, r *operations.HostSSHAudit) string {
 				if !r.Collected {
 					return "no SSH audit collected for " + r.HostID
 				}
 				return fmt.Sprintf("SSH audit of %s at %d: %d findings, %d of %d accounts, %d authorized keys%s, redaction %s%s",
-					r.HostID, r.CollectedAtUnix, len(r.Findings), len(r.Accounts), r.UsersTotal, r.AuthorizedKeys, partial(r.SSHAuditHead), r.Redaction, more(r.NextCursor))
+					r.HostID, r.CollectedAtUnix, len(r.Findings), len(r.Accounts), r.UsersTotal, r.AuthorizedKeys, partial(r.InventoryHead), r.Redaction, more(r.NextCursor))
 			}),
 		toolFor(ops.ListHostSSHKeys,
-			fmt.Sprintf("List the public SSH keys found on a host: its own host keys, and the keys authorized to log in with user, file, line, type, fingerprint, comment and options. Paginated: pass next_cursor back as cursor. Texts are cut at %d bytes (truncated).", operations.MaxSSHTextBytes)+maskedCommands+untrusted,
+			fmt.Sprintf("List the public SSH keys found on a host: its own host keys, and the keys authorized to log in with user, file, line, type, fingerprint, comment and options. Paginated: pass next_cursor back as cursor. Texts are cut at %d bytes (truncated).", operations.MaxInventoryTextBytes)+maskedCommands+untrusted,
 			func(_ *operations.HostSSHKeysRequest, r *operations.HostSSHKeys) string {
-				return fmt.Sprintf("%d keys on %s%s, redaction %s%s", len(r.Keys), r.HostID, partial(r.SSHAuditHead), r.Redaction, more(r.NextCursor))
+				return fmt.Sprintf("%d keys on %s%s, redaction %s%s", len(r.Keys), r.HostID, partial(r.InventoryHead), r.Redaction, more(r.NextCursor))
 			}),
 		toolFor(ops.SearchSSHKeys,
-			fmt.Sprintf("Find where an SSH key is over every host of a project, by exact fingerprint or by a substring of its comment: who can log in with it, or which hosts share a host key. Paginated: pass next_cursor back as cursor. Texts are cut at %d bytes (truncated).", operations.MaxSSHTextBytes)+maskedCommands+untrusted,
+			fmt.Sprintf("Find where an SSH key is over every host of a project, by exact fingerprint or by a substring of its comment: who can log in with it, or which hosts share a host key. Paginated: pass next_cursor back as cursor. Texts are cut at %d bytes (truncated).", operations.MaxInventoryTextBytes)+maskedCommands+untrusted,
 			func(_ *operations.SSHKeySearchRequest, r *operations.SSHKeySearchResult) string {
 				return fmt.Sprintf("%d matches, redaction %s%s", len(r.Keys), r.Redaction, more(r.NextCursor))
 			}),
 		withGate(toolFor(ops.RefreshHostSSHAudit,
 			"Collect a host's SSH audit now and store it; answers with the number of accounts, keys and findings by severity, and what could not be read. Rate limited and recorded in the activity log. The host must be online."+untrusted,
 			func(_ *operations.RefreshRequest, r *operations.SSHAuditRefreshed) string {
-				return fmt.Sprintf("collected: %d accounts, %d authorized keys%s", r.Accounts, r.AuthorizedKeys, partial(r.SSHAuditHead))
+				return fmt.Sprintf("collected: %d accounts, %d authorized keys%s", r.Accounts, r.AuthorizedKeys, partial(r.InventoryHead))
 			}),
 			actionsGate, actionsEnabled),
 		toolFor(ops.ListAuthEvents,
@@ -190,6 +193,26 @@ func inventoryTools(ops *operations.Service) []Tool {
 				return fmt.Sprintf("collected: %d new login events", r.NewEvents)
 			}),
 			actionsGate, actionsEnabled),
+		toolFor(ops.GetHostAutostart,
+			"Show what the last collection of what starts by itself on a host covers: number of entries by kind (cron, at, systemd, init, shell startup files, ssh, desktop, and sudo rules), findings with severity, confidence and evidence, and the files and lines that could not be read. incomplete and incomplete_reasons say what is missing. Use list_host_autostart for the entries."+untrusted,
+			func(_ *operations.HostAutostartRequest, r *operations.HostAutostart) string {
+				if !r.Collected {
+					return "no autostart inventory collected for " + r.HostID
+				}
+				return fmt.Sprintf("autostart of %s at %d: %d entries, %d findings, %d warnings%s",
+					r.HostID, r.CollectedAtUnix, r.EntriesTotal, len(r.Findings), len(r.Warnings), partial(r.InventoryHead))
+			}),
+		toolFor(ops.ListHostAutostart,
+			fmt.Sprintf("List what starts by itself on a host and its sudoers rules, optionally by kind, scope, user, flag or substring: user it runs as, file and line, trigger, schedule, commands, owner, mode and time of the file, and flags with the suspicious lines. Startup files and scripts come without their text. Paginated: pass next_cursor back as cursor. Lists are cut at %d rows and texts at %d bytes; cut says what is left out.", operations.MaxAutostartEntryRows, operations.MaxInventoryTextBytes)+maskedAutostart+untrusted,
+			func(_ *operations.AutostartListRequest, r *operations.HostAutostartEntries) string {
+				return fmt.Sprintf("%d of %d entries on %s%s, redaction %s%s", len(r.Entries), r.Total, r.HostID, partial(r.InventoryHead), r.Redaction, more(r.NextCursor))
+			}),
+		withGate(toolFor(ops.RefreshHostAutostart,
+			"Collect what starts by itself on a host now and store it; answers with the number of entries, findings by severity, and what could not be read. Rate limited and recorded in the activity log. The host must be online."+untrusted,
+			func(_ *operations.RefreshRequest, r *operations.AutostartRefreshed) string {
+				return fmt.Sprintf("collected: %d autostart entries%s", r.Entries, partial(r.InventoryHead))
+			}),
+			actionsGate, actionsEnabled),
 		withGate(toolMapped(ops.RefreshHostEnvironment,
 			"Collect a host's environment variables now and store the snapshot; answers with the same summary as get_host_environment_summary. Rate limited and recorded in the activity log. The host must be online."+untrusted,
 			func(_ *operations.RefreshRequest, r *operations.HostEnvironmentResult) *operations.HostEnvironmentSummary {
@@ -208,7 +231,7 @@ func inventoryTools(ops *operations.Service) []Tool {
 	}
 }
 
-func partial(h operations.SSHAuditHead) string {
+func partial(h operations.InventoryHead) string {
 	if !h.Incomplete {
 		return ""
 	}

@@ -315,14 +315,13 @@ func saveSSHAudit(ctx context.Context, db *storage.DB, host *storage.Host, audit
 	return db.SSHAudits().Save(ctx, &storage.HostSnapshot{
 		HostID: host.ID, ProjectID: host.ProjectID, CollectedAtUnix: audit.CollectedAtUnix, UpdatedAtUnix: time.Now().UTC().Unix(),
 		Payload: payload, ContentHash: contentHash(&undated),
-	}, keys, func(shared storage.SharedKeys) []*storage.SSHFinding {
+	}, keys, func(shared storage.SharedKeys) []*storage.AuditFinding {
 		return sshaudit.Evaluate(audit, keys, shared)
 	})
 }
 
 // sshStatusWarnings are the audit's notes for the collection status,
-// what is missing first. The status keeps few, so the last says how
-// many more the audit has.
+// what is missing first.
 func sshStatusWarnings(a *sshaudit.Audit) []string {
 	if a == nil {
 		return nil
@@ -354,8 +353,14 @@ func sshStatusWarnings(a *sshaudit.Audit) []string {
 	for _, acc := range a.Accounts {
 		add(acc.User+":", acc.Warnings)
 	}
-	if n := len(out); n > storage.InventoryWarningsMax {
-		out = append(out[:storage.InventoryWarningsMax-1], fmt.Sprintf("... and %d more, see the SSH audit", n-storage.InventoryWarningsMax+1))
+	return statusWarnings(out, "see the SSH audit")
+}
+
+// statusWarnings cuts notes to what the collection status keeps; the last
+// one then says how many more there are, and where.
+func statusWarnings(notes []string, where string) []string {
+	if n := len(notes); n > storage.InventoryWarningsMax {
+		notes = append(notes[:storage.InventoryWarningsMax-1], fmt.Sprintf("... and %d more, %s", n-storage.InventoryWarningsMax+1, where))
 	}
-	return out
+	return notes
 }
