@@ -67,11 +67,12 @@ an alert: "SSH key of bob seen for the first time". So does a finding that
 appears after an incomplete result, and the alert says that it may be
 older.
 
-**While results stay incomplete, no alert on their findings ends by
-itself.** A host that has `crictl` but no container service, or where the
-agent may not ask Docker, is always
-[incomplete](host-inventory.md#containers): acknowledge such an alert when
-it is dealt with.
+**While results stay incomplete, alerts on their findings do not end by
+themselves**: acknowledge such an alert when it is dealt with. Container
+runtimes are told apart: one that never answers, such as a `crictl`
+without a container service, does not hold back the findings of the
+others. Only when a runtime stops answering do the findings seen until
+then stay, until it answers again.
 
 ### How soon
 

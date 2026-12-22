@@ -8,6 +8,7 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/WangYihang/Platypus/internal/containers"
 	"github.com/WangYihang/Platypus/internal/sshaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -226,7 +227,7 @@ func (e *Engine) sshAudit(ctx context.Context, in *input, base *sshBaseline, out
 	base.Hash = hash
 	base.Findings = in.auditFindings(base.Findings, findings, auditDiff{
 		from: "the SSH audit", otherRules: was.RulesVersion != base.RulesVersion,
-		wasIncomplete: was.Incomplete, incomplete: base.Incomplete,
+		unsure: was.Incomplete, hidden: func(string) bool { return base.Incomplete },
 	}, out)
 	return nil
 }
@@ -235,8 +236,11 @@ func (e *Engine) sshAudit(ctx context.Context, in *input, base *sshBaseline, out
 type auditDiff struct {
 	from string
 	// otherRules judged the last one.
-	otherRules                bool
-	wasIncomplete, incomplete bool
+	otherRules bool
+	// unsure: the last one may have left out what is new in this one.
+	unsure bool
+	// hidden says whether this one may have left out a finding.
+	hidden func(id string) bool
 }
 
 // auditFindings compares an audit's findings with old and returns the next
@@ -245,14 +249,12 @@ func (in *input) auditFindings(old severities, findings []*storage.AuditFinding,
 	now := map[string]currentFinding{}
 	for _, f := range findings {
 		// With other rules a finding may be new only because of them.
-		now[f.CheckID] = currentFinding{severity: f.Severity, title: f.Title, known: d.otherRules, unsure: d.wasIncomplete}
+		now[f.CheckID] = currentFinding{severity: f.Severity, title: f.Title, known: d.otherRules, unsure: d.unsure}
 	}
-	if d.incomplete {
+	for id, was := range old {
 		// What was not read may still be there.
-		for id, was := range old {
-			if storage.CompareSeverity(was, now[id].severity) > 0 {
-				now[id] = currentFinding{severity: was, known: true}
-			}
+		if storage.CompareSeverity(was, now[id].severity) > 0 && d.hidden(id) {
+			now[id] = currentFinding{severity: was, known: true}
 		}
 	}
 	in.diffFindings(old, now, d.from, out)
@@ -271,15 +273,38 @@ type kindBaseline struct {
 	Hash string `json:"hash"`
 	kindHead
 	Findings severities `json:"findings"`
+	// Silent has, by finding, the container runtimes that did not answer
+	// when it was last seen, so it is not from them.
+	Silent map[string][]string `json:"silent,omitempty"`
 }
 
 // kindHead is what matters here of a collection's head, which every kind
 // has in its payload.
 type kindHead struct {
-	RulesVersion int  `json:"rules_version"`
-	Incomplete   bool `json:"incomplete,omitempty"`
+	RulesVersion int `json:"rules_version"`
+	// IncompleteReasons are why the collection is incomplete, one for each
+	// runtime that did not answer.
+	IncompleteReasons []string `json:"incomplete_reasons,omitempty"`
 	// OwnersMissing: the rules about owners could not judge.
 	OwnersMissing bool `json:"owners_missing,omitempty"`
+	// Runtimes are those of the containers.
+	Runtimes []containers.Runtime `json:"runtimes,omitempty"`
+}
+
+// silent names the runtimes that did not answer. other says that the
+// collection left out something else as well.
+func (h kindHead) silent() (runtimes []string, other bool) {
+	for _, r := range h.Runtimes {
+		if r.Unanswered() {
+			runtimes = append(runtimes, r.Runtime)
+		}
+	}
+	return runtimes, len(h.IncompleteReasons) > len(runtimes)
+}
+
+// lacks says whether all does not have one of names.
+func lacks(all, names []string) bool {
+	return slices.ContainsFunc(names, func(n string) bool { return !slices.Contains(all, n) })
 }
 
 // kindFindings evaluates the findings of an inventory kind.
@@ -298,14 +323,34 @@ func (e *Engine) kindFindings(kind string) func(context.Context, *input, *kindBa
 		if err != nil {
 			return fmt.Errorf("%s: %w", kind, err)
 		}
-		base.Findings = in.auditFindings(base.Findings, findings, auditDiff{
-			from:          "the collection of " + kind,
-			otherRules:    head.RulesVersion != base.RulesVersion || base.OwnersMissing && !head.OwnersMissing,
-			wasIncomplete: base.Incomplete, incomplete: head.Incomplete,
+		was, wasOther := base.silent()
+		silent, other := head.silent()
+		next := in.auditFindings(base.Findings, findings, auditDiff{
+			from:       "the collection of " + kind,
+			otherRules: head.RulesVersion != base.RulesVersion || base.OwnersMissing && !head.OwnersMissing,
+			unsure:     wasOther || lacks(silent, was),
+			hidden:     func(id string) bool { return other || lacks(base.Silent[id], silent) },
 		}, out)
-		base.Hash, base.kindHead = hash, head
+		base.Silent = silentAt(base.Silent, next, findings, silent)
+		base.Hash, base.kindHead, base.Findings = hash, head, next
 		return nil
 	}
+}
+
+// silentAt is the next kindBaseline.Silent: silent for the findings that
+// were seen as next has them, and what old has for those that were kept.
+func silentAt(old map[string][]string, next severities, seen []*storage.AuditFinding, silent []string) map[string][]string {
+	out := map[string][]string{}
+	for id := range next {
+		out[id] = old[id]
+	}
+	for _, f := range seen {
+		if f.Severity == next[f.CheckID] {
+			out[f.CheckID] = silent
+		}
+	}
+	maps.DeleteFunc(out, func(_ string, runtimes []string) bool { return len(runtimes) == 0 })
+	return out
 }
 
 // readKind reads the collection whose content is hash. As in sshAudit,

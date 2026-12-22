@@ -493,7 +493,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   under the existing rule *New security finding*. What is stored at the
   upgrade is the baseline and opens none. They are collected once a day by
   default, so such an alert can be a day late. After an incomplete
-  collection no finding counts as gone.
+  collection no finding counts as gone, except that a container runtime
+  which never answers does not hold back the findings of the others.
 
 - (alerts) Alerts can be sent to channels (#467): Slack, Feishu / Lark or a
   webhook that gets JSON with an optional signature. Admins add them under

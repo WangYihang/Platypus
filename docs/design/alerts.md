@@ -159,7 +159,9 @@ the evaluated revision is still the one that was read.
 - **Other inventory kinds** (autostart, containers, and what else puts its
   findings into `host_inventory_findings`) are a source each, with a
   baseline of their own. An unchanged content hash is not compared again.
-  When the rules version changed, or the agent now reports file owners,
+  A finding that is missing is gone unless the collection left something
+  out, or a container runtime does not answer that did when the finding was
+  last seen. When the rules version changed, or the agent now reports file owners,
   what is found joins the baseline silently.
 - **New checks.** If the server's SSH rules or the checks of a scan changed
   since the baseline, findings of checks that had not run before join the

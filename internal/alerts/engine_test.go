@@ -342,8 +342,11 @@ func TestNewSSHRules(t *testing.T) {
 func (w *world) collect(kind string, head kindHead, findings map[string]string) {
 	w.Helper()
 	// The heads as the collections write them.
-	cover := hostaudit.Coverage{Incomplete: head.Incomplete}
-	var audit any = containers.Audit{Coverage: cover, RulesVersion: head.RulesVersion}
+	var cover hostaudit.Coverage
+	for _, reason := range head.IncompleteReasons {
+		cover.Missing(reason)
+	}
+	var audit any = containers.Audit{Coverage: cover, RulesVersion: head.RulesVersion, Runtimes: head.Runtimes}
 	if kind == storage.InventoryKindAutostart {
 		audit = autostart.Audit{Coverage: cover, RulesVersion: head.RulesVersion, OwnersMissing: head.OwnersMissing}
 	}
@@ -367,7 +370,7 @@ func (w *world) collect(kind string, head kindHead, findings map[string]string) 
 
 func TestKindFindings(t *testing.T) {
 	v1 := kindHead{RulesVersion: 1}
-	partial := kindHead{RulesVersion: 1, Incomplete: true}
+	partial := kindHead{RulesVersion: 1, IncompleteReasons: []string{"entries left out"}}
 	for _, kind := range []string{storage.InventoryKindAutostart, storage.InventoryKindContainers} {
 		t.Run(kind, func(t *testing.T) {
 			w := newWorld(t, 1)
@@ -403,7 +406,7 @@ func TestKindFindings(t *testing.T) {
 // agent reports only after an upgrade is no news.
 func TestKindFindingsFirstSeen(t *testing.T) {
 	w := newWorld(t, 1)
-	w.collect(storage.InventoryKindContainers, kindHead{RulesVersion: 1, Incomplete: true}, nil)
+	w.collect(storage.InventoryKindContainers, kindHead{RulesVersion: 1, IncompleteReasons: []string{"entries left out"}}, nil)
 	w.collect(storage.InventoryKindContainers, kindHead{RulesVersion: 1}, map[string]string{"a": "high"})
 	if a := w.alerts(); len(a) != 1 || !strings.Contains(a[0].Detail, "may be older") {
 		t.Fatalf("alerts = %+v", a)
@@ -411,6 +414,54 @@ func TestKindFindingsFirstSeen(t *testing.T) {
 	w.collect(storage.InventoryKindAutostart, kindHead{RulesVersion: 1, OwnersMissing: true}, nil)
 	w.collect(storage.InventoryKindAutostart, kindHead{RulesVersion: 1}, map[string]string{"owner": "high"})
 	w.want(w.titles(), "a")
+}
+
+// A runtime that never answers does not keep the findings of the others,
+// one that stops answering does.
+func TestSilentRuntime(t *testing.T) {
+	w := newWorld(t, 1)
+	runtimes := func(docker, podman string, more ...string) kindHead {
+		h := kindHead{RulesVersion: 1, IncompleteReasons: more, Runtimes: []containers.Runtime{
+			{Runtime: "docker", Status: docker}, {Runtime: "podman", Status: podman}, {Runtime: "cri", Status: "stopped"},
+		}}
+		for _, r := range h.Runtimes {
+			if r.Unanswered() {
+				h.IncompleteReasons = append(h.IncompleteReasons, r.Runtime+" does not answer")
+			}
+		}
+		return h
+	}
+	a := map[string]string{"a": "high"}
+	collect := func(h kindHead, findings map[string]string, states ...string) {
+		t.Helper()
+		w.collect(storage.InventoryKindContainers, h, findings)
+		got := []string{}
+		for _, al := range w.alerts() {
+			got = append(got, al.State)
+		}
+		w.want(got, states...)
+	}
+	collect(runtimes("ok", "ok"), nil)
+	collect(runtimes("ok", "ok"), a, storage.AlertOpen)
+	if d := w.alerts()[0].Detail; strings.Contains(d, "may be older") {
+		t.Fatalf("detail = %q: cri is as silent as before", d)
+	}
+	// Docker may have it still, also the second time; then it has not.
+	collect(runtimes("denied", "ok"), nil, storage.AlertOpen)
+	collect(runtimes("denied", "ok", "left out"), nil, storage.AlertOpen)
+	collect(runtimes("denied", "ok"), map[string]string{"a": "low"}, storage.AlertOpen)
+	collect(runtimes("ok", "denied"), nil, storage.AlertOpen)
+	collect(runtimes("ok", "ok"), nil, storage.AlertResolved)
+	// Seen while Docker is silent, so it is not Docker's.
+	w.now = w.now.Add(2 * time.Hour)
+	collect(runtimes("denied", "ok"), a, storage.AlertResolved, storage.AlertOpen)
+	collect(runtimes("denied", "ok", "left out"), nil, storage.AlertResolved, storage.AlertOpen)
+	collect(runtimes("denied", "ok"), nil, storage.AlertResolved, storage.AlertResolved)
+	// Docker is back with one that may be older.
+	collect(runtimes("ok", "ok"), map[string]string{"b": "high"}, storage.AlertResolved, storage.AlertResolved, storage.AlertOpen)
+	if d := w.alerts(storage.AlertOpen)[0].Detail; !strings.Contains(d, "may be older") {
+		t.Fatalf("detail = %q", d)
+	}
 }
 
 // The kinds do not touch each other's findings.
