@@ -64,7 +64,7 @@ const META: Record<string, DemoMeta> = {
     "07-marketplace": {
         title: "Plugin Marketplace tab",
         caption:
-            "Global Marketplace tab opens, Refresh syncs the SQLite catalog from the platypus-plugins git index, search filters by plugin name, capability chips disclose what each plugin asks for.",
+            "Global Marketplace tab opens, Sync index fills the SQLite catalog from the platypus-plugins git index, search filters by plugin name, capability chips disclose what each plugin asks for.",
     },
 };
 

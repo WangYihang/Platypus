@@ -104,16 +104,17 @@ func RegisterMCPInfoRoute(engine *gin.Engine, rbac *RBAC, offer MCPOffer) {
 //
 // @Summary     What this server offers AI agents over MCP
 // @Description The server's MCP settings, the permissions the tools need and whether the caller holds them, and presets of them.
+// @ID          get_mcp_setup
 // @Tags        account
 // @Produce     json
 // @Success     200 {object} mcpInfoResponse
-// @Failure     401 {object} map[string]string
+// @Failure     401 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/account/mcp [get]
 func (h *mcpInfoHandler) get(c *gin.Context) {
 	held, err := h.ops.ListMyPermissions.Do(c.Request.Context(), restCaller(c), nil)
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	o := h.offer.Options

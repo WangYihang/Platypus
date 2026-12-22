@@ -41,7 +41,7 @@ The web UI is built into the server: open its address in a browser.
 - File read / write / upload / download with chunked transfer
 - [Host inventory](./docs/host-inventory.md), security findings and [alerts](./docs/alerts.md)
 - Sandboxed, signed [plugins](./docs/plugins/USERS.md)
-- Bearer-token-authenticated [REST API](./docs/swagger.yaml)
+- Bearer-token-authenticated [REST API](./docs/api.md)
 - [MCP server](./docs/mcp.md) so AI agents (Claude Code and others) can inspect hosts
 - [Python SDK](https://github.com/WangYihang/Platypus-Python)
 - Graceful shutdown (drains connections on SIGINT/SIGTERM, `--shutdown-grace`)
@@ -275,13 +275,14 @@ terminal, files and what the plugins collect.
 
 ## Advanced usages
 
-* [REST API](./docs/swagger.yaml)
+* [REST API](./docs/api.md): tokens, paging, [error codes](./docs/api.md#errors), limits and [what stays stable](./docs/api.md#what-stays-stable); [every route](./docs/swagger.yaml)
 * [MCP server for AI agents](./docs/mcp.md)
 * [Permissions and roles](./docs/permissions.md)
 * [Host notes, tags and bulk actions](./docs/hosts.md): label hosts, filter by tag, run a command, upgrade agents or install a plugin on a tagged group
 * [Host report](./docs/host-report.md): one document about a host, kept to look at later, hand over or print
 * [Host inventory](./docs/host-inventory.md): environment variables and command history, permissions, policy, retention
 * [Alerts](./docs/alerts.md): new SSH keys, suspicious logins, new security findings, offline hosts
+* [Hardening a server](./docs/hardening.md): what the defaults do, and what to do before it faces an untrusted network
 * [Agent link security](./docs/agent-link.md): the agent protocol, certificates and their renewal, host approval
 * Plugins: [installing](./docs/plugins/USERS.md), [writing](./docs/plugins/AUTHORS.md), [paginated collectors](./docs/plugins/COLLECTORS.md)
 * [Metrics, health probes, tracing and profiling](./docs/observability.md)

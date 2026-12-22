@@ -54,6 +54,7 @@ roles apply, and every call is recorded in the activity log.
 | `refresh_auth_events` | Reads what is new in the host's login logs now; answers with the number of new events, `coverage` and `warnings`. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
 | `refresh_host_containers` | Collects containers and images now; answers with their numbers, findings by severity, and `warnings`. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
 | `refresh_host_autostart` | Collects autostart now; answers with the number of entries and findings by severity, and `warnings`. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
+| `list_host_listeners` | What a host [listens on](host-inventory.md#network) now, TCP and UDP, with the processes behind each port, their user, systemd service and container, filter by `port` and `exposure`; at most 200. Commands masked under the host's policy and cut at 256 bytes. Rate limited. The host must be online. **Only with `--mcp-allow-actions`.** | `rpc:invoke` (names of containers: `inventory:read` too) |
 | `read_host_lists` | Reads the packages, services or listening ports of up to 10 hosts now, for `compare_hosts`; answers with the outcome of each host. Rate limited. **Only with `--mcp-allow-actions`.** | `rpc:invoke` |
 
 The alert tools only read: acknowledging and changing rules is for

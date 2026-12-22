@@ -2,7 +2,6 @@ package api
 
 import (
 	"encoding/json"
-	"errors"
 	"net/http"
 	"strconv"
 
@@ -148,26 +147,6 @@ func toResumableScheduleResponse(s *storage.ResumableJobSchedule) ResumableSched
 	}
 }
 
-// writeResumableError writes an operation error of the resumable-job
-// routes: {"error": ...}, plus the active job's id or the
-// needs_agent_upgrade code on a start's conflicts.
-func writeResumableError(c *gin.Context, err error) {
-	if writeOpRefusal(c, err) {
-		return
-	}
-	resp := gin.H{"error": err.Error()}
-	var active *operations.ActiveJobError
-	switch {
-	case errors.As(err, &active):
-		if active.JobID != "" {
-			resp["active_job_id"] = active.JobID
-		}
-	case errors.Is(err, resumable.ErrNeedsAgentUpgrade):
-		resp["code"] = "needs_agent_upgrade"
-	}
-	c.JSON(operations.HTTPStatus(err), resp)
-}
-
 // StartJob handles POST /projects/:pid/resumable-jobs.
 //
 // @Summary     Start a resumable plugin job
@@ -175,21 +154,23 @@ func writeResumableError(c *gin.Context, err error) {
 // @Description invokes the plugin repeatedly, passing the continuation token the
 // @Description previous segment returned, until a segment returns no continuation.
 // @Description At most one running/paused job may exist per (agent, plugin, method).
+// @ID          start_resumable_job
 // @Tags        resumable-jobs
 // @Accept      json
 // @Produce     json
 // @Param       pid  path string                   true "Project ID"
 // @Param       body body StartResumableJobRequest true "Job"
 // @Success     201 {object} ResumableJobResponse
-// @Failure     400 {object} map[string]string
-// @Failure     403 {object} map[string]string "agent not in project"
-// @Failure     409 {object} map[string]string "an active job already exists, or the agent needs an upgrade (code needs_agent_upgrade)"
+// @Failure     400 {object} errorJSON
+// @Failure     403 {object} deniedJSON "agent not in project"
+// @Failure     404 {object} errorJSON "no such project"
+// @Failure     409 {object} activeJobJSON "an active job already exists, or the agent needs an upgrade (code needs_agent_upgrade)"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/resumable-jobs [post]
 func (h *ResumableJobsHandler) StartJob(c *gin.Context) {
 	var req StartResumableJobRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid body: " + err.Error()})
+		badRequest(c, "invalid body: %s", err)
 		return
 	}
 	res, err := h.ops.StartResumableJob.Do(c.Request.Context(), restCaller(c), &operations.StartResumableJobRequest{
@@ -197,7 +178,7 @@ func (h *ResumableJobsHandler) StartJob(c *gin.Context) {
 		Request: req.Request, PauseMs: req.PauseMs,
 	})
 	if err != nil {
-		writeResumableError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusCreated, toResumableJobResponse(res.Job, false))
@@ -208,6 +189,7 @@ func (h *ResumableJobsHandler) StartJob(c *gin.Context) {
 // @Summary     List resumable plugin jobs
 // @Description Newest first, without results. Optional filters: agent_id, host_id,
 // @Description plugin_id, method, state; limit defaults to 50 (max 500).
+// @ID          list_resumable_jobs
 // @Tags        resumable-jobs
 // @Produce     json
 // @Param       pid       path  string true  "Project ID"
@@ -218,6 +200,7 @@ func (h *ResumableJobsHandler) StartJob(c *gin.Context) {
 // @Param       state     query string false "running | paused | done | failed | cancelled"
 // @Param       limit     query int    false "Max rows"
 // @Success     200 {object} map[string][]ResumableJobResponse
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/resumable-jobs [get]
 func (h *ResumableJobsHandler) ListJobs(c *gin.Context) {
@@ -227,7 +210,7 @@ func (h *ResumableJobsHandler) ListJobs(c *gin.Context) {
 		PluginID: c.Query("plugin_id"), Method: c.Query("method"), State: c.Query("state"), Limit: limit,
 	})
 	if err != nil {
-		writeResumableError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]ResumableJobResponse, 0, len(res.Jobs))
@@ -244,18 +227,19 @@ func restJobRequest(c *gin.Context) *operations.ResumableJobRequest {
 // GetJob handles GET /projects/:pid/resumable-jobs/:jid.
 //
 // @Summary     Get a resumable plugin job with its latest result
+// @ID          get_resumable_job
 // @Tags        resumable-jobs
 // @Produce     json
 // @Param       pid path string true "Project ID"
 // @Param       jid path string true "Job ID"
 // @Success     200 {object} ResumableJobResponse
-// @Failure     404 {object} map[string]string
+// @Failure     404 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/resumable-jobs/{jid} [get]
 func (h *ResumableJobsHandler) GetJob(c *gin.Context) {
 	res, err := h.ops.GetResumableJob.Do(c.Request.Context(), restCaller(c), restJobRequest(c))
 	if err != nil {
-		writeResumableError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, toResumableJobResponse(res.Job, true))
@@ -266,19 +250,20 @@ func (h *ResumableJobsHandler) GetJob(c *gin.Context) {
 // @Summary     Cancel a resumable plugin job
 // @Description Stops a running or paused job and aborts its in-flight segment. The
 // @Description latest result is kept. Cancelling a finished job returns 409.
+// @ID          cancel_resumable_job
 // @Tags        resumable-jobs
 // @Produce     json
 // @Param       pid path string true "Project ID"
 // @Param       jid path string true "Job ID"
 // @Success     200 {object} ResumableJobResponse
-// @Failure     404 {object} map[string]string
-// @Failure     409 {object} map[string]string "job already finished"
+// @Failure     404 {object} errorJSON
+// @Failure     409 {object} errorJSON "job already finished"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/resumable-jobs/{jid}/cancel [post]
 func (h *ResumableJobsHandler) CancelJob(c *gin.Context) {
 	res, err := h.ops.CancelResumableJob.Do(c.Request.Context(), restCaller(c), restJobRequest(c))
 	if err != nil {
-		writeResumableError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, toResumableJobResponse(res.Job, false))
@@ -291,20 +276,22 @@ func (h *ResumableJobsHandler) CancelJob(c *gin.Context) {
 // @Description weekly, for one agent or (agent_id "") every approved host in the
 // @Description project. A firing is skipped for an agent whose previous job is
 // @Description still active.
+// @ID          create_resumable_schedule
 // @Tags        resumable-jobs
 // @Accept      json
 // @Produce     json
 // @Param       pid  path string                          true "Project ID"
 // @Param       body body CreateResumableScheduleRequest  true "Schedule"
 // @Success     201 {object} ResumableScheduleResponse
-// @Failure     400 {object} map[string]string
-// @Failure     403 {object} map[string]string "agent not in project"
+// @Failure     400 {object} errorJSON
+// @Failure     403 {object} deniedJSON "agent not in project"
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/resumable-job-schedules [post]
 func (h *ResumableJobsHandler) CreateSchedule(c *gin.Context) {
 	var req CreateResumableScheduleRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid body: " + err.Error()})
+		badRequest(c, "invalid body: %s", err)
 		return
 	}
 	res, err := h.ops.CreateResumableSchedule.Do(c.Request.Context(), restCaller(c), &operations.CreateResumableScheduleRequest{
@@ -312,7 +299,7 @@ func (h *ResumableJobsHandler) CreateSchedule(c *gin.Context) {
 		Request: req.Request, PauseMs: req.PauseMs, Every: req.Every, FirstRunAtMs: req.FirstRunAtMs,
 	})
 	if err != nil {
-		writeResumableError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusCreated, toResumableScheduleResponse(res.Schedule))
@@ -323,11 +310,13 @@ func (h *ResumableJobsHandler) CreateSchedule(c *gin.Context) {
 // @Summary     List resumable-job schedules
 // @Description Optional agent_id narrows to that agent's schedules plus the
 // @Description project-wide ones.
+// @ID          list_resumable_schedules
 // @Tags        resumable-jobs
 // @Produce     json
 // @Param       pid      path  string true  "Project ID"
 // @Param       agent_id query string false "Agent ID"
 // @Success     200 {object} map[string][]ResumableScheduleResponse
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/resumable-job-schedules [get]
 func (h *ResumableJobsHandler) ListSchedules(c *gin.Context) {
@@ -335,7 +324,7 @@ func (h *ResumableJobsHandler) ListSchedules(c *gin.Context) {
 		Project: c.Param("pid"), AgentID: c.Query("agent_id"),
 	})
 	if err != nil {
-		writeResumableError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]ResumableScheduleResponse, 0, len(res.Schedules))
@@ -349,11 +338,12 @@ func (h *ResumableJobsHandler) ListSchedules(c *gin.Context) {
 //
 // @Summary     Delete a resumable-job schedule
 // @Description Jobs the schedule already started keep running.
+// @ID          delete_resumable_schedule
 // @Tags        resumable-jobs
 // @Param       pid path string true "Project ID"
 // @Param       sid path string true "Schedule ID"
 // @Success     204
-// @Failure     404 {object} map[string]string
+// @Failure     404 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/resumable-job-schedules/{sid} [delete]
 func (h *ResumableJobsHandler) DeleteSchedule(c *gin.Context) {
@@ -361,7 +351,7 @@ func (h *ResumableJobsHandler) DeleteSchedule(c *gin.Context) {
 		Project: c.Param("pid"), ScheduleID: c.Param("sid"),
 	})
 	if err != nil {
-		writeResumableError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.Status(http.StatusNoContent)

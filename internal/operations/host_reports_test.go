@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -109,7 +110,7 @@ func TestListAndDeleteHostReports(t *testing.T) {
 		_, err := f.svc.DeleteHostReport.Do(ctx, c, &StoredHostReportRequest{HostTarget: target, ID: id})
 		return err
 	}
-	if err := del(f.callers["viewer"], byAdmin.ID); KindOf(err) != KindForbidden {
+	if err := del(f.callers["viewer"], byAdmin.ID); KindOf(err) != apierror.CodeForbidden {
 		t.Errorf("someone else's: %v", err)
 	}
 	for _, tc := range []struct {
@@ -119,7 +120,7 @@ func TestListAndDeleteHostReports(t *testing.T) {
 			t.Errorf("%s: %v", tc.caller, err)
 		}
 	}
-	if err := del(f.callers["admin"], byAdmin.ID); KindOf(err) != KindNotFound {
+	if err := del(f.callers["admin"], byAdmin.ID); KindOf(err) != apierror.CodeNotFound {
 		t.Errorf("deleted twice: %v", err)
 	}
 	if res := list(f.callers["admin"], ListPage{}); res.Total != 0 || len(res.Reports) != 0 {
@@ -204,14 +205,14 @@ func TestHostReportFormat1StillOpens(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.svc.GetHostReport.Do(context.Background(), admin, &StoredHostReportRequest{HostTarget: HostTarget{Host: f.hostA.ID}, ID: "new"}); KindOf(err) != KindUnsupported {
+	if _, err := f.svc.GetHostReport.Do(context.Background(), admin, &StoredHostReportRequest{HostTarget: HostTarget{Host: f.hostA.ID}, ID: "new"}); KindOf(err) != apierror.CodeUnsupported {
 		t.Errorf("a newer format: %v", err)
 	}
 }
 
 func TestHostReportHasASizeLimit(t *testing.T) {
 	r := &HostReport{GeneratedBy: strings.Repeat("x", 1<<20)}
-	if _, err := encodeHostReport(r, 1<<20); KindOf(err) != KindInvalidArgument || !strings.Contains(err.Error(), "larger than 1 MiB") {
+	if _, err := encodeHostReport(r, 1<<20); KindOf(err) != apierror.CodeInvalidArgument || !strings.Contains(err.Error(), "larger than 1 MiB") {
 		t.Errorf("too large: %v", err)
 	}
 	if _, err := encodeHostReport(r, 2<<20); err != nil {

@@ -73,8 +73,6 @@ export default function PluginTable<Resp extends PluginAnswer, Row extends objec
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
             <MetaStrip
                 dataUpdatedAt={query.dataUpdatedAt}
-                isFetching={query.isFetching}
-                onRefresh={() => void query.refetch()}
                 intervalMs={effectiveMs}
                 onIntervalChange={chooseInterval}
             >

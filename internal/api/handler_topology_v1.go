@@ -7,20 +7,18 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/ipinfo"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
 // TopologyHandler serves the per-project mesh + machine topology
-// snapshot used by the Topology page, over the topology operations:
-// live snapshots join the persistent hosts table with the in-memory
-// live-link registry (AgentLinkService); historical stats come from
-// the time-series tables populated by core.StartTopologyStream.
+// snapshot used by the Topology page, over the topology operations: the
+// hosts with their open sessions and which of them are online, and the
+// history from the time-series tables populated by
+// core.StartTopologyStream.
 type TopologyHandler struct {
-	db    *storage.DB
-	links *core.AgentLinkService
+	db *storage.DB
 	// ops is nil without persistence.
 	ops *operations.Service
 }
@@ -30,23 +28,10 @@ type TopologyHandler struct {
 // endpoints then degrade to empty responses.
 func NewTopologyHandler(db *storage.DB) *TopologyHandler {
 	h := &TopologyHandler{db: db}
-	h.buildOps()
-	return h
-}
-
-// WithAgentLinks attaches the live-link registry so Get can flag
-// hosts whose agent currently has an open yamux session. Optional —
-// snapshots without it still render the persistent state.
-func (h *TopologyHandler) WithAgentLinks(svc *core.AgentLinkService) *TopologyHandler {
-	h.links = svc
-	h.buildOps()
-	return h
-}
-
-func (h *TopologyHandler) buildOps() {
-	if h.db != nil {
-		h.ops = operations.New(operations.Deps{DB: h.db, Links: h.links})
+	if db != nil {
+		h.ops = operations.New(operations.Deps{DB: db})
 	}
+	return h
 }
 
 // topologySnapshot is the JSON payload the Fleet graph view consumes.
@@ -128,8 +113,7 @@ type topologyLink struct {
 //   - one "self" mesh node for the server (always present so the
 //     graph isn't empty before any agent enrolls);
 //   - one machine per host row in the project, plus an "agent" mesh
-//     node per host whose agent is currently registered in
-//     AgentLinkService;
+//     node per host that is online;
 //   - each live agent gets a link from "self" to its mesh node, so
 //     the graph at least shows reachability;
 //   - sessions for each host pulled from the persistent sessions
@@ -140,10 +124,16 @@ type topologyLink struct {
 // reporting RTT / bytes / msgs from the real link_stats events; the
 // shape stays compatible.
 //
-// @Summary     Project topology snapshot (live + persistent)
+// @Summary     Get a project's topology
+// @Description The hosts of the project and how they are connected, live and as last
+// @Description stored. Needs hosts:read.
+// @ID          topology
 // @Tags        topology
 // @Produce     json
 // @Param       pid path string true "Project ID"
+// @Success     200 {object} topologySnapshot
+// @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/topology [get]
 func (h *TopologyHandler) Get(c *gin.Context) {
@@ -176,7 +166,7 @@ func (h *TopologyHandler) Get(c *gin.Context) {
 	}
 	res, err := h.ops.Topology.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: pid})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 
@@ -186,7 +176,7 @@ func (h *TopologyHandler) Get(c *gin.Context) {
 	}
 
 	// 3. Live agent mesh nodes + reachability links. Only hosts that
-	//    are currently in AgentLinkService get a node + edge — that's
+	//    are online get a node + edge — that's
 	//    the thing the graph is uniquely positioned to surface vs. a
 	//    flat table.
 	for _, host := range res.Hosts {
@@ -264,6 +254,23 @@ type linkHistoryPoint struct {
 // defaults to [now-1h, now]. max caps the points (default 500, at most
 // 2000, #518): a window holding more samples is thinned server-side to
 // that many evenly-spaced ones, first and last included.
+//
+// @Summary     Get the traffic of a mesh link over time
+// @Description Needs hosts:read.
+// @ID          link_history
+// @Tags        topology
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       a path string true "Node ID of one end"
+// @Param       b path string true "Node ID of the other end"
+// @Param       since query string false "From this time (RFC3339; default an hour ago)"
+// @Param       until query string false "Until this time (RFC3339; default now)"
+// @Param       max query int false "At most this many points, evenly spaced (default 500, max 2000)"
+// @Success     200 {object} object{points=[]linkHistoryPoint}
+// @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON "no such project"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/topology/links/{a}/{b}/stats [get]
 func (h *TopologyHandler) GetLinkHistory(c *gin.Context) {
 	if h.ops == nil {
 		c.JSON(http.StatusOK, gin.H{"points": []linkHistoryPoint{}})
@@ -273,7 +280,7 @@ func (h *TopologyHandler) GetLinkHistory(c *gin.Context) {
 		Project: c.Param("pid"), A: c.Param("a"), B: c.Param("b"), Opts: parseHistoryOpts(c),
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]linkHistoryPoint, 0, len(res.Points))

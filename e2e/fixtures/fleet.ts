@@ -1,6 +1,7 @@
 import type { Page, Route } from "@playwright/test";
 
 import { fakeCompare } from "./compare";
+import { hostListeners } from "./listeners";
 
 // A made-up fleet, answered in the browser: hosts in every state (online,
 // offline, waiting for approval) with complete data. The real baseline agent
@@ -729,6 +730,8 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
             }
             case "/auth-events/refresh":
                 return reply(route, { new_events: 4, coverage: coverage() });
+            case "/listeners":
+                return reply(route, hostListeners(url));
             case "/autostart":
                 return reply(route, nothing ? { ...autostart(), collected: false, incomplete: false, entries_total: 0 } : autostart());
             case "/autostart/entries":

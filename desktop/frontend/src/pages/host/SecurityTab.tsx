@@ -192,8 +192,6 @@ export default function SecurityTab({
 
             <MetaStrip
                 dataUpdatedAt={scanQuery.dataUpdatedAt}
-                isFetching={scanQuery.isFetching}
-                onRefresh={() => void scanQuery.refetch()}
                 intervalMs={effectiveMs}
                 onIntervalChange={chooseInterval}
             />

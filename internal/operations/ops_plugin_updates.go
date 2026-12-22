@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	corepkg "github.com/WangYihang/Platypus/internal/core/plugin"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -74,7 +75,7 @@ func (s *Service) pluginUpdates(ctx context.Context, _ *Call, req *PluginUpdates
 	}
 	counts, err := repo.ProjectPluginVersions(ctx, req.Project, ids, time.Now().Add(-HostOnlineWindow))
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "count installed plugins", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "count installed plugins", Err: err}
 	}
 	out := &PluginUpdates{Plugins: []PluginUpdate{}, NextCursor: next}
 	keys := publisherStatuses{svc: s, ctx: ctx, known: map[string]string{}}
@@ -113,7 +114,7 @@ func (s *Service) hostsBehind(ctx context.Context, project string, u *PluginUpda
 	}
 	ids, err := s.db.HostPlugins().ProjectPluginAgents(ctx, project, u.PluginID, u.PublisherKeyID, older, MaxBulkAgents)
 	if err != nil {
-		return &Error{Kind: KindInternal, Msg: "list hosts behind", Err: err}
+		return &Error{Kind: apierror.CodeInternal, Msg: "list hosts behind", Err: err}
 	}
 	u.BehindAgentIDs = ids
 	return nil

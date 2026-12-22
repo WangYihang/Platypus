@@ -1,3 +1,4 @@
+import { statusOf } from "../apiError";
 import { authFetch, authJSON, authJSONRevalidated } from "../auth";
 import type { InventoryKind, PolicyKind } from "../inventoryKinds";
 import { fetchRest, MAX_PAGE_LIMIT, type Page, pagePath } from "./paging";
@@ -13,9 +14,8 @@ export interface Host {
     os?: string;
     first_seen_at: string;
     last_seen_at: string;
-    // Server-computed presence (approved and seen within the online
-    // window when the list was made). Prefer it via hostOnline(): a 304 from the list
-    // keeps last_seen_at as it was while the host stays online.
+    // Whether the host is online, as the server decides it. Only the host
+    // itself has it, so ask with hostOnline().
     online?: boolean;
     // Round trip between the server and the agent. Absent while the host
     // is offline or not measured yet; in the list up to two minutes old.
@@ -1030,7 +1030,7 @@ export async function listAvailableChecks(
         );
         return j.checks ?? [];
     } catch (err) {
-        if (err instanceof Error && err.message.startsWith("404:")) return null;
+        if (statusOf(err) === 404) return null;
         throw err;
     }
 }
@@ -1072,7 +1072,7 @@ export async function getHostSecurityScan(
             `/api/v1/projects/${pid}/hosts/${hid}/security-scan${qs}`,
         );
     } catch (err) {
-        if (err instanceof Error && err.message.startsWith("404:")) return null;
+        if (statusOf(err) === 404) return null;
         throw err;
     }
 }

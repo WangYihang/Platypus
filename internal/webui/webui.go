@@ -30,6 +30,8 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+
+	"github.com/WangYihang/Platypus/internal/apierror"
 )
 
 //go:embed all:dist
@@ -52,6 +54,12 @@ var apiPrefixes = []string{
 	"/notify",
 	"/ws/",
 	"/install/",
+}
+
+// unknownPathJSON is the answer for a path no API route has.
+type unknownPathJSON struct {
+	apierror.Body
+	Path string `json:"path"`
 }
 
 // RegisterRoutes wires the embedded frontend onto engine. Must be
@@ -85,7 +93,7 @@ func RegisterRoutes(engine *gin.Engine) {
 		p := c.Request.URL.Path
 		for _, pre := range apiPrefixes {
 			if strings.HasPrefix(p, pre) {
-				c.JSON(http.StatusNotFound, gin.H{"error": "not found", "path": p})
+				apierror.WriteBody(c, unknownPathJSON{Body: apierror.New(apierror.CodeNotFound, "not found"), Path: p})
 				return
 			}
 		}

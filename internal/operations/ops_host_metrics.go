@@ -5,6 +5,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/hostmetrics"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
@@ -74,7 +75,7 @@ func (s *Service) hostMetrics(ctx context.Context, c *Call, req *HostMetricsRequ
 		since = time.Unix(req.Since, 0)
 	}
 	if !since.Before(until) || req.Since < 0 {
-		return nil, Errorf(KindInvalidArgument, "since must be before until")
+		return nil, Errorf(apierror.CodeInvalidArgument, "since must be before until")
 	}
 	every, err := s.metricsInterval(ctx, c.Host)
 	if err != nil {
@@ -87,7 +88,7 @@ func (s *Service) hostMetrics(ctx context.Context, c *Call, req *HostMetricsRequ
 	step := metricsStep(until.Sub(since), max(table.Step, every), boundedLimit(req.Max, historyPoints))
 	rows, err := s.db.HostUsage().List(ctx, table, c.Host.ID, since.Truncate(step), until)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "load host metrics", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load host metrics", Err: err}
 	}
 	out := &HostMetrics{
 		HostID: c.Host.ID, Since: since.Unix(), Until: until.Unix(), StepSeconds: int64(step / time.Second),
@@ -104,7 +105,7 @@ func (s *Service) hostMetrics(ctx context.Context, c *Call, req *HostMetricsRequ
 func (s *Service) metricsInterval(ctx context.Context, host *storage.Host) (time.Duration, error) {
 	policy, err := s.db.InventoryPolicies().Effective(ctx, host.ProjectID, host.ID)
 	if err != nil {
-		return 0, &Error{Kind: KindInternal, Msg: "load inventory policy", Err: err}
+		return 0, &Error{Kind: apierror.CodeInternal, Msg: "load inventory policy", Err: err}
 	}
 	return hostmetrics.Interval(policy, s.metricsEvery()), nil
 }
@@ -132,7 +133,7 @@ type HostUsageNow struct {
 func (s *Service) currentUsage(ctx context.Context, hostIDs []string, now time.Time) (map[string]*HostUsageNow, error) {
 	last, err := s.db.HostUsage().Latest(ctx, hostIDs, now.Add(-2*s.metricsEvery()-time.Minute))
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "load host usage", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load host usage", Err: err}
 	}
 	out := make(map[string]*HostUsageNow, len(last))
 	for id, u := range last {

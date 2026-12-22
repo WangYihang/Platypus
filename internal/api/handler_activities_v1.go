@@ -108,6 +108,7 @@ type listActivitiesResponse struct {
 // @Summary     List a project's activity
 // @Description Newest first. Repeated reads may be coalesced into one row with
 // @Description count, first_at and last_at.
+// @ID          list_activities
 // @Tags        activities
 // @Produce     json
 // @Param       pid            path  string true  "Project ID"
@@ -129,13 +130,14 @@ type listActivitiesResponse struct {
 // @Param       include_total  query bool   false "Include a total count (capped at 10,000)"
 // @Param       include_global query bool   false "Merge global (project-less) rows: all of them for a global admin, the caller's own otherwise"
 // @Success     200 {object} listActivitiesResponse
-// @Failure     400 {object} map[string]string
+// @Failure     400 {object} errorJSON
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/activities [get]
 func (h *ActivitiesHandler) ListProject(c *gin.Context) {
 	filter, err := parseActivityListQuery(c)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		badRequest(c, "%s", err)
 		return
 	}
 	page, err := h.ops.ListActivities.Do(c.Request.Context(), restCaller(c), &operations.ListActivitiesRequest{
@@ -149,6 +151,7 @@ func (h *ActivitiesHandler) ListProject(c *gin.Context) {
 //
 // @Summary     List activity across all projects (global admin)
 // @Description Same filters as the project listing, plus scope.
+// @ID          list_all_activities
 // @Tags        activities
 // @Produce     json
 // @Param       from           query string false "RFC3339 lower bound (inclusive)"
@@ -170,13 +173,13 @@ func (h *ActivitiesHandler) ListProject(c *gin.Context) {
 // @Param       scope          query string false "global (project-less rows only) | project (with project_id)"
 // @Param       project_id     query string false "Project ID, with scope=project"
 // @Success     200 {object} listActivitiesResponse
-// @Failure     400 {object} map[string]string
+// @Failure     400 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/activities [get]
 func (h *ActivitiesHandler) ListGlobal(c *gin.Context) {
 	filter, err := parseActivityListQuery(c)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		badRequest(c, "%s", err)
 		return
 	}
 	// No ProjectID filter → every row. A caller who wants only global
@@ -198,9 +201,7 @@ func (h *ActivitiesHandler) ListGlobal(c *gin.Context) {
 
 func serveActivityPage(c *gin.Context, page *operations.ActivityPage, err error) {
 	if err != nil {
-		if !writeOpRefusal(c, err) {
-			writeOpJSONError(c, err)
-		}
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, listActivitiesResponse{
@@ -215,10 +216,39 @@ func serveActivityPage(c *gin.Context, page *operations.ActivityPage, err error)
 // cursor-based pagination here — export is expected to be a one-shot,
 // download-to-disk operation. The export itself is recorded as an
 // activity (meta-audit).
+//
+// @Summary     Export the activity of a project
+// @Description Newest first, all that match. The export is itself an entry of the
+// @Description activity log. Needs activity:export.
+// @ID          export_activities
+// @Tags        activities
+// @Produce     application/x-ndjson,text/csv,json
+// @Param       pid path string true "Project ID"
+// @Param       format query string false "File format (default jsonl)" Enums(jsonl, csv)
+// @Param       from query string false "From this time (RFC3339)"
+// @Param       to query string false "Until this time (RFC3339)"
+// @Param       category query string false "Only these categories, separated by commas"
+// @Param       action query string false "Only these actions, separated by commas"
+// @Param       actor query string false "User name or ID"
+// @Param       actor_type query string false "user, api_token, agent, system or anonymous, separated by commas"
+// @Param       source query string false "human, agent or system, separated by commas"
+// @Param       outcome query string false "success, denied or error"
+// @Param       session_id query string false "Session ID"
+// @Param       token query string false "ID of the personal access token used"
+// @Param       target_type query string false "Target type"
+// @Param       target_id query string false "Target ID"
+// @Param       q query string false "Words in the entry"
+// @Param       include_global query bool false "Also entries of no project: all of them for a global admin, the caller's own otherwise"
+// @Success     200 {file} file
+// @Failure     400 {object} errorJSON "invalid filter or format"
+// @Failure     403 {object} deniedJSON "missing activity:export"
+// @Failure     404 {object} errorJSON "no such project"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/activities/export [get]
 func (h *ActivitiesHandler) ExportProject(c *gin.Context) {
 	filter, err := parseActivityListQuery(c)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		badRequest(c, "%s", err)
 		return
 	}
 	projectID := c.Param("pid")
@@ -229,10 +259,36 @@ func (h *ActivitiesHandler) ExportProject(c *gin.Context) {
 }
 
 // ExportGlobal is the cross-project export; restricted to global admin.
+//
+// @Summary     Export the activity of the server
+// @Description Newest first, all that match. The export is itself an entry of the
+// @Description activity log. Needs activity:export.
+// @ID          export_all_activities
+// @Tags        activities
+// @Produce     application/x-ndjson,text/csv,json
+// @Param       format query string false "File format (default jsonl)" Enums(jsonl, csv)
+// @Param       from query string false "From this time (RFC3339)"
+// @Param       to query string false "Until this time (RFC3339)"
+// @Param       category query string false "Only these categories, separated by commas"
+// @Param       action query string false "Only these actions, separated by commas"
+// @Param       actor query string false "User name or ID"
+// @Param       actor_type query string false "user, api_token, agent, system or anonymous, separated by commas"
+// @Param       source query string false "human, agent or system, separated by commas"
+// @Param       outcome query string false "success, denied or error"
+// @Param       session_id query string false "Session ID"
+// @Param       token query string false "ID of the personal access token used"
+// @Param       target_type query string false "Target type"
+// @Param       target_id query string false "Target ID"
+// @Param       q query string false "Words in the entry"
+// @Success     200 {file} file
+// @Failure     400 {object} errorJSON "invalid filter or format"
+// @Failure     403 {object} deniedJSON "missing activity:export"
+// @Security    BearerAuth
+// @Router      /api/v1/activities/export [get]
 func (h *ActivitiesHandler) ExportGlobal(c *gin.Context) {
 	filter, err := parseActivityListQuery(c)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		badRequest(c, "%s", err)
 		return
 	}
 	exp, err := h.ops.ExportAllActivities.Do(c.Request.Context(), restCaller(c), &operations.ExportAllActivitiesRequest{
@@ -250,9 +306,7 @@ func activityExportFormat(c *gin.Context) string {
 // the export itself.
 func streamActivityExport(c *gin.Context, exp *operations.ActivityExport, err error, projectID string) {
 	if err != nil {
-		if !writeOpRefusal(c, err) {
-			writeOpJSONError(c, err)
-		}
+		writeError(c, err)
 		return
 	}
 	switch exp.Format {

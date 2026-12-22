@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/sshaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -140,7 +141,7 @@ type ReportFinding struct {
 
 func (b *reportBuild) findings(sec *ReportSection) error {
 	res, err := b.s.getSecurityScan(b.ctx, b.call, &GetSecurityScanRequest{})
-	if KindOf(err) == KindNotFound {
+	if KindOf(err) == apierror.CodeNotFound {
 		// The inventory was collected and found nothing.
 		res, err = &SecurityScanResult{Scan: &storage.SecurityScan{}}, nil
 	}
@@ -585,7 +586,7 @@ func (b *reportBuild) snapshot(sec *ReportSection) (*inventory.Snapshot, error) 
 			return nil, err
 		}
 		if snap == nil {
-			return nil, Errorf(KindInternal, "no readable environment snapshot")
+			return nil, Errorf(apierror.CodeInternal, "no readable environment snapshot")
 		}
 		b.env = snap
 	}

@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -112,7 +113,7 @@ func TestHostMetrics(t *testing.T) {
 	}
 	for _, r := range []*HostMetricsRequest{{Since: now.Unix(), Until: now.Add(-time.Hour).Unix()}, {Since: -5}} {
 		r.HostTarget = HostTarget{Project: "A", HostID: host.ID}
-		if _, err := f.svc.HostMetrics.Do(t.Context(), f.callers["viewer"], r); KindOf(err) != KindInvalidArgument {
+		if _, err := f.svc.HostMetrics.Do(t.Context(), f.callers["viewer"], r); KindOf(err) != apierror.CodeInvalidArgument {
 			t.Fatalf("%+v: %v", r, err)
 		}
 	}

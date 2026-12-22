@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/log"
@@ -240,7 +241,7 @@ func (s *Service) reportHead(ctx context.Context, c *Call, req *CreateHostReport
 	}
 	project, err := s.db.Projects().GetByID(ctx, h.ProjectID)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "load project", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load project", Err: err}
 	}
 	names := map[string]string{}
 	out := &HostReport{
@@ -282,7 +283,7 @@ func unixOrZero(t time.Time) int64 {
 func (s *Service) reportContents(ctx context.Context, c *Call, now time.Time, only []string) ([]ReportSection, error) {
 	times, err := s.db.InventoryTimes(ctx, c.Host.ID)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "load collection times", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load collection times", Err: err}
 	}
 	status, err := s.getInventoryStatus(ctx, c, nil)
 	if err != nil {
@@ -331,7 +332,7 @@ func (s *Service) reportSource(ctx context.Context, c *Call, kind reportSection,
 	case "findings":
 		scans, err := s.db.SecurityScans().ListScansForHost(ctx, c.Host.ID, 1)
 		if err != nil {
-			return &Error{Kind: KindInternal, Msg: "load scans", Err: err}
+			return &Error{Kind: apierror.CodeInternal, Msg: "load scans", Err: err}
 		}
 		if len(scans) > 0 {
 			sec.CollectedAtUnix = scans[0].StartedAtUnix
@@ -349,7 +350,7 @@ func (s *Service) reportSource(ctx context.Context, c *Call, kind reportSection,
 	case "config":
 		audits, err := s.db.ConfigAudits().ListAuditsForHost(ctx, c.Host.ID, 1)
 		if err != nil {
-			return &Error{Kind: KindInternal, Msg: "load config audits", Err: err}
+			return &Error{Kind: apierror.CodeInternal, Msg: "load config audits", Err: err}
 		}
 		if len(audits) == 0 {
 			sec.Notes = []string{"The configuration files were never checked."}

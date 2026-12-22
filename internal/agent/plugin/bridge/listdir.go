@@ -174,13 +174,7 @@ func callListDir(ctx context.Context, reg *plugin.Registry, req listDirJSONReque
 func (r *listDirJSONResponse) protoEntries() []*v2pb.FileEntry {
 	entries := make([]*v2pb.FileEntry, 0, len(r.Entries))
 	for _, e := range r.Entries {
-		entries = append(entries, &v2pb.FileEntry{
-			Name:          e.Name,
-			Mode:          e.Mode,
-			Size:          e.Size,
-			MtimeUnixNano: e.MtimeUnixNano,
-			SymlinkTarget: e.SymlinkTarget,
-		})
+		entries = append(entries, e.proto())
 	}
 	return entries
 }
@@ -226,7 +220,19 @@ type listDirJSONResponse struct {
 type listDirJSONEntry struct {
 	Name          string `json:"name"`
 	Mode          uint32 `json:"mode"`
+	ModeKnown     bool   `json:"mode_known,omitempty"`
 	Size          int64  `json:"size"`
 	MtimeUnixNano int64  `json:"mtime_unix_nano"`
 	SymlinkTarget string `json:"symlink_target,omitempty"`
+}
+
+func (e *listDirJSONEntry) proto() *v2pb.FileEntry {
+	return &v2pb.FileEntry{
+		Name:          e.Name,
+		Mode:          e.Mode,
+		ModeKnown:     e.ModeKnown,
+		Size:          e.Size,
+		MtimeUnixNano: e.MtimeUnixNano,
+		SymlinkTarget: e.SymlinkTarget,
+	}
 }

@@ -2,7 +2,9 @@ package operations
 
 import (
 	"context"
+	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -15,7 +17,7 @@ type TopologyResult struct {
 	Hosts []*storage.Host
 	// LiveSessions are the project's open sessions by host id.
 	LiveSessions map[string][]*storage.Session
-	// Linked holds the agent ids with a live link here.
+	// Linked holds the agent ids of the hosts that are online.
 	Linked map[string]bool
 }
 
@@ -41,7 +43,7 @@ func (s *Service) registerTopology() {
 func (s *Service) topology(ctx context.Context, _ *Call, req *ProjectRequest) (*TopologyResult, error) {
 	hosts, err := s.db.Hosts().ListByProject(ctx, req.Project)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list hosts", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list hosts", Err: err}
 	}
 	out := &TopologyResult{Hosts: hosts, LiveSessions: map[string][]*storage.Session{}, Linked: map[string]bool{}}
 	// Best effort: a failed session read leaves the hosts without
@@ -50,14 +52,10 @@ func (s *Service) topology(ctx context.Context, _ *Call, req *ProjectRequest) (*
 	for _, sess := range live {
 		out.LiveSessions[sess.HostID] = append(out.LiveSessions[sess.HostID], sess)
 	}
-	if s.links != nil {
-		for _, h := range hosts {
-			if h.AgentID == "" {
-				continue
-			}
-			if _, ok := s.links.Get(h.AgentID); ok {
-				out.Linked[h.AgentID] = true
-			}
+	now := time.Now()
+	for _, h := range hosts {
+		if h.AgentID != "" && HostOnline(h, now) {
+			out.Linked[h.AgentID] = true
 		}
 	}
 	return out, nil
@@ -76,7 +74,7 @@ func boundedHistory(o storage.LinkHistoryOpts) storage.LinkHistoryOpts {
 func (s *Service) linkHistory(ctx context.Context, _ *Call, req *LinkHistoryRequest) (*LinkHistoryResult, error) {
 	rows, err := s.db.MeshStats().ListLinkHistory(ctx, req.Project, req.A, req.B, boundedHistory(req.Opts))
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list link history", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list link history", Err: err}
 	}
 	return &LinkHistoryResult{Points: rows}, nil
 }

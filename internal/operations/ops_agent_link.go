@@ -72,8 +72,8 @@ type AgentLinkPeer struct {
 	Start time.Time
 }
 
-// hostHeartbeatInterval is comfortably below the web UI's 60s online
-// window, so one missed tick does not grey the presence dot.
+// hostHeartbeatInterval is comfortably below HostOnlineWindow, so one
+// missed tick does not grey the presence dot.
 const hostHeartbeatInterval = 20 * time.Second
 
 // Serve runs the link on conn (the encrypted connection the handshake
@@ -137,10 +137,17 @@ func (l *AgentLink) startHostBookkeeping(ctx context.Context, sess *link.Session
 	// Keep hosts.last_seen_at and the latency fresh for the whole of a
 	// quiet link.
 	heartbeatCtx, stopHeartbeat := context.WithCancel(ctx)
-	go l.heartbeat(heartbeatCtx, sess)
 	sessionID := l.startLiveSession(ctx, peer)
+	stopped := make(chan struct{})
+	go func() {
+		defer close(stopped)
+		sessionID = l.heartbeat(heartbeatCtx, sess, peer, sessionID)
+	}()
 	return func() {
 		stopHeartbeat()
+		// A ping that waits for its answer ends with the session.
+		_ = sess.Close()
+		<-stopped
 		if sessionID != "" {
 			l.endLiveSession(sessionID)
 		}
@@ -217,8 +224,9 @@ func (l *AgentLink) recordAgentEvent(ctx context.Context, in activity.Input) {
 // startLiveSession records the link as a session of the agent's host,
 // so the host's terminal and files tabs and the sessions list show it,
 // and stamps the host's egress address. Returns the session id, or ""
-// when the host is not recorded yet or the insert failed: the session
-// row is for the UI only, the link works without it.
+// when the host is not recorded yet or the insert failed; the heartbeat
+// tries again, as the row also tells that the host is linked
+// (storage.Host.Unlinked).
 func (l *AgentLink) startLiveSession(parent context.Context, peer AgentLinkPeer) string {
 	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
 	defer cancel()
@@ -282,8 +290,9 @@ func (p *recentPings) add(rtt time.Duration) int64 {
 
 // heartbeat measures the round trip to the agent and bumps
 // hosts.last_seen_at, at once and then every hostHeartbeatInterval until
-// ctx ends (the link drops).
-func (l *AgentLink) heartbeat(ctx context.Context, sess *link.Session) {
+// ctx ends (the link drops). It also records the link's session where
+// that has not worked yet, and returns the session id.
+func (l *AgentLink) heartbeat(ctx context.Context, sess *link.Session, peer AgentLinkPeer, sessionID string) string {
 	t := time.NewTicker(hostHeartbeatInterval)
 	defer t.Stop()
 	var pings recentPings
@@ -295,7 +304,7 @@ func (l *AgentLink) heartbeat(ctx context.Context, sess *link.Session) {
 			latency = &ms
 		}
 		if ctx.Err() != nil {
-			return
+			return sessionID
 		}
 		err := l.s.db.Hosts().TouchLastSeen(ctx, l.agent.AgentID, time.Now(), latency)
 		// Not found: a fresh enrollment's upsert may still be in
@@ -305,8 +314,11 @@ func (l *AgentLink) heartbeat(ctx context.Context, sess *link.Session) {
 		}
 		select {
 		case <-ctx.Done():
-			return
+			return sessionID
 		case <-t.C:
+			if sessionID == "" {
+				sessionID = l.startLiveSession(ctx, peer)
+			}
 		}
 	}
 }

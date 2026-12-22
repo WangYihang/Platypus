@@ -196,6 +196,6 @@ function Refresh({ host, section: { section, title } }: { host: Host; section: R
     });
     if (!load) return null;
     return (
-        <IconButton label={`Refresh ${title}`} icon={<RefreshCw />} loading={run.isPending} onClick={() => run.mutate()} />
+        <IconButton label={`Collect ${title} now`} icon={<RefreshCw />} loading={run.isPending} onClick={() => run.mutate()} />
     );
 }

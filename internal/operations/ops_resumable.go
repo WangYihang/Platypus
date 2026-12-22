@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/encoding/protojson"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/resumable"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -171,7 +172,7 @@ func (s *Service) listResumableJobs(ctx context.Context, c *Call, req *ListResum
 		PluginID: req.PluginID, Method: req.Method, State: req.State, Limit: req.Limit,
 	})
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list jobs", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list jobs", Err: err}
 	}
 	return &ResumableJobs{Jobs: jobs}, nil
 }
@@ -183,7 +184,7 @@ func (s *Service) getResumableJob(_ context.Context, c *Call, _ *ResumableJobReq
 // needRunner returns the configured runner.
 func (s *Service) needRunner() (ResumableRunner, error) {
 	if s.resumable == nil {
-		return nil, Errorf(KindUnsupported, "resumable jobs not configured")
+		return nil, Errorf(apierror.CodeNotConfigured, "resumable jobs not configured")
 	}
 	return s.resumable, nil
 }
@@ -198,10 +199,10 @@ func (s *Service) startResumableJob(ctx context.Context, c *Call, req *StartResu
 		return nil, err
 	}
 	if req.AgentID == "" || req.PluginID == "" || req.Method == "" {
-		return nil, Errorf(KindInvalidArgument, "agent_id, plugin_id and method are required")
+		return nil, Errorf(apierror.CodeInvalidArgument, "agent_id, plugin_id and method are required")
 	}
 	if !validPause(req.PauseMs) {
-		return nil, Errorf(KindInvalidArgument, "pause_ms must be between 0 and 3600000")
+		return nil, Errorf(apierror.CodeInvalidArgument, "pause_ms must be between 0 and 3600000")
 	}
 	host, err := s.agentInProject(ctx, c, req.AgentID)
 	if err != nil {
@@ -215,13 +216,13 @@ func (s *Service) startResumableJob(ctx context.Context, c *Call, req *StartResu
 	})
 	switch {
 	case errors.Is(err, storage.ErrActiveJobExists):
-		return nil, &Error{Kind: KindConflict, Msg: err.Error(), Err: &ActiveJobError{JobID: s.activeJobID(ctx, req)}}
+		return nil, &Error{Kind: apierror.CodeAlreadyRunning, Msg: err.Error(), Err: &ActiveJobError{JobID: s.activeJobID(ctx, req)}}
 	case errors.Is(err, resumable.ErrNeedsAgentUpgrade):
 		// #406: the agent predates the continuation protocol; a job
 		// would fail on its first typed segment.
-		return nil, &Error{Kind: KindConflict, Msg: err.Error(), Err: err}
+		return nil, &Error{Kind: apierror.CodeNeedsAgentUpgrade, Msg: err.Error(), Err: err}
 	case err != nil:
-		return nil, &Error{Kind: KindInvalidArgument, Msg: err.Error(), Err: err}
+		return nil, &Error{Kind: apierror.CodeInvalidArgument, Msg: err.Error(), Err: err}
 	}
 	c.setMeta("job_id", job.ID)
 	c.setMeta("plugin_id", req.PluginID)
@@ -243,7 +244,7 @@ func (s *Service) agentInProject(ctx context.Context, c *Call, agentID string) (
 	case errors.Is(err, storage.ErrNotFound):
 		res.Hosts = []authz.Host{{AgentID: agentID}}
 	case err != nil:
-		return nil, &Error{Kind: KindInternal, Msg: "agent lookup", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "agent lookup", Err: err}
 	default:
 		res.Hosts = []authz.Host{{ID: h.ID, ProjectID: h.ProjectID, AgentID: h.AgentID}}
 	}
@@ -279,10 +280,10 @@ func (s *Service) cancelResumableJob(ctx context.Context, c *Call, _ *ResumableJ
 	c.setTarget("agent", job.AgentID, job.AgentID)
 	cancelled, err := runner.Cancel(ctx, job.ID)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "cancel job", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "cancel job", Err: err}
 	}
 	if !cancelled {
-		return nil, Errorf(KindConflict, "job already %s", job.State)
+		return nil, Errorf(apierror.CodeConflict, "job already %s", job.State)
 	}
 	c.setMeta("job_id", job.ID)
 	c.setMeta("plugin_id", job.PluginID)
@@ -296,20 +297,20 @@ func (s *Service) cancelResumableJob(ctx context.Context, c *Call, _ *ResumableJ
 func (s *Service) listResumableSchedules(ctx context.Context, c *Call, req *ListResumableSchedulesRequest) (*ResumableSchedules, error) {
 	list, err := s.db.ResumableJobs().ListSchedules(ctx, c.Resource.ProjectID, req.AgentID)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list schedules", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list schedules", Err: err}
 	}
 	return &ResumableSchedules{Schedules: list}, nil
 }
 
 func validateSchedule(req *CreateResumableScheduleRequest) error {
 	if req.PluginID == "" || req.Method == "" {
-		return Errorf(KindInvalidArgument, "plugin_id and method are required")
+		return Errorf(apierror.CodeInvalidArgument, "plugin_id and method are required")
 	}
 	if !resumable.ValidEvery(req.Every) {
-		return Errorf(KindInvalidArgument, "every must be once, hourly, daily or weekly")
+		return Errorf(apierror.CodeInvalidArgument, "every must be once, hourly, daily or weekly")
 	}
 	if !validPause(req.PauseMs) {
-		return Errorf(KindInvalidArgument, "pause_ms must be between 0 and 3600000")
+		return Errorf(apierror.CodeInvalidArgument, "pause_ms must be between 0 and 3600000")
 	}
 	return nil
 }
@@ -329,7 +330,7 @@ func (s *Service) createResumableSchedule(ctx context.Context, c *Call, req *Cre
 	}
 	norm, err := runner.ValidateRequest(req.PluginID, req.Method, req.Request)
 	if err != nil {
-		return nil, &Error{Kind: KindInvalidArgument, Msg: err.Error(), Err: err}
+		return nil, &Error{Kind: apierror.CodeInvalidArgument, Msg: err.Error(), Err: err}
 	}
 	now := time.Now().UnixMilli()
 	first := req.FirstRunAtMs
@@ -346,7 +347,7 @@ func (s *Service) createResumableSchedule(ctx context.Context, c *Call, req *Cre
 		Every: req.Every, Enabled: true, NextRunAt: first, CreatedBy: c.Caller.UserID, CreatedAt: now,
 	}
 	if err := s.db.ResumableJobs().CreateSchedule(ctx, sc); err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "create schedule", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "create schedule", Err: err}
 	}
 	c.setTarget("resumable_schedule", sc.ID, sc.PluginID+"/"+sc.Method)
 	c.setMeta("agent_id", sc.AgentID)
@@ -358,10 +359,10 @@ func (s *Service) deleteResumableSchedule(ctx context.Context, c *Call, req *Res
 	c.setTarget("resumable_schedule", req.ScheduleID, req.ScheduleID)
 	err := s.db.ResumableJobs().DeleteSchedule(ctx, c.Resource.ProjectID, req.ScheduleID)
 	if errors.Is(err, storage.ErrNotFound) {
-		return nil, Errorf(KindNotFound, "schedule not found")
+		return nil, Errorf(apierror.CodeNotFound, "schedule not found")
 	}
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "delete schedule", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "delete schedule", Err: err}
 	}
 	return &Done{}, nil
 }

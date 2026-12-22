@@ -119,3 +119,20 @@ describe("terminalWsPath (#500)", () => {
         );
     });
 });
+
+describe("adaptEntry permissions (#566)", () => {
+    const mode = (mode: number, mode_known?: boolean) =>
+        adaptEntry({ name: "e", mode, mode_known, size: 0, mtime_unix_nano: 0 }).mode;
+
+    it("tells unknown permissions from 000", () => {
+        expect(mode(0o040000)).toBeNull();
+        expect(mode(0o100000)).toBeNull();
+        expect(mode(0o100000, true)).toBe(0);
+    });
+
+    it("strips the type bits", () => {
+        expect(mode(0o104755, true)).toBe(0o4755);
+        expect(mode(0o100644)).toBe(0o644);
+        expect(mode(GO_MODE_DIR | 0o755)).toBe(0o755);
+    });
+});

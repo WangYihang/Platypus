@@ -55,15 +55,6 @@ func toSessionResponse(s *storage.Session) sessionResponse {
 	return resp
 }
 
-// writeSessionsOpError writes an operation error as the JSON
-// {"error": ...} body these routes have always used.
-func writeSessionsOpError(c *gin.Context, err error) {
-	if writeOpRefusal(c, err) {
-		return
-	}
-	writeOpJSONError(c, err)
-}
-
 // sessionsResponse renders a page of sessions.
 func sessionsResponse(c *gin.Context, res *operations.Sessions) {
 	out := make([]sessionResponse, 0, len(res.Sessions))
@@ -78,13 +69,29 @@ func sessionsResponse(c *gin.Context, res *operations.Sessions) {
 // ListForHost handles GET /projects/:pid/hosts/:hid/sessions. Returns
 // every session (live + historical) for the given host, newest first.
 // The host must belong to :pid (else 404 "host not found").
+//
+// @Summary     List the connections of a host
+// @Description Newest first. next_cursor is "" on the last page. Needs hosts:read.
+// @ID          list_host_sessions
+// @Tags        sessions
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       hid path string true "Host ID"
+// @Param       limit query int false "Page size (default 50, max 200)"
+// @Param       cursor query string false "next_cursor of the previous page"
+// @Success     200 {object} object{sessions=[]sessionResponse,next_cursor=string}
+// @Failure     400 {object} errorJSON "invalid cursor"
+// @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON "no such project or host"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/{hid}/sessions [get]
 func (h *SessionsV2Handler) ListForHost(c *gin.Context) {
 	res, err := h.ops.ListHostSessions.Do(c.Request.Context(), restCaller(c), &operations.ListHostSessionsRequest{
 		HostTarget: operations.HostTarget{Project: c.Param("pid"), HostID: c.Param("hid")},
 		ListPage:   listPage(c),
 	})
 	if err != nil {
-		writeSessionsOpError(c, err)
+		writeError(c, err)
 		return
 	}
 	sessionsResponse(c, res)
@@ -104,18 +111,34 @@ type dispatchV2Result = operations.DispatchReply
 // on the whole batch if one session hangs. A body that does not decode
 // or names no command is answered "command is required", unless the
 // caller would be refused.
+//
+// @Summary     Run a command on every connected host with group dispatch
+// @Description Waits for all; a host that fails or takes too long has an error in its
+// @Description result. To choose hosts and keep the results, use a bulk task. Needs
+// @Description hosts:exec.
+// @ID          dispatch
+// @Tags        sessions
+// @Accept      json
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       body body dispatchV2Request true "The command, and a timeout in seconds (default 3)"
+// @Success     200 {object} object{count=int,results=[]operations.DispatchReply}
+// @Failure     400 {object} errorJSON "no command"
+// @Failure     403 {object} deniedJSON "missing hosts:exec"
+// @Failure     404 {object} errorJSON "no such project"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/dispatch [post]
 func (h *SessionsV2Handler) Dispatch(c *gin.Context) {
 	op := &operations.DispatchRequest{Project: c.Param("pid")}
 	var req dispatchV2Request
 	if err := c.ShouldBindJSON(&req); err != nil {
-		writeUnparsed(c, h.ops.Dispatch.Check(c.Request.Context(), restCaller(c), op),
-			http.StatusBadRequest, gin.H{"error": "command is required"})
+		writeUnparsed(c, h.ops.Dispatch.Check(c.Request.Context(), restCaller(c), op), "command is required")
 		return
 	}
 	op.Command, op.Timeout = req.Command, req.Timeout
 	res, err := h.ops.Dispatch.Do(c.Request.Context(), restCaller(c), op)
 	if err != nil {
-		writeSessionsOpError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"count": len(res.Results), "results": res.Results})
@@ -139,6 +162,29 @@ func (h *SessionsV2Handler) Dispatch(c *gin.Context) {
 // returned). Backs SessionsPage.
 // A live listing keeps only sessions whose agent link is registered
 // right now (the operation checks it).
+//
+// @Summary     List the connections of the hosts of a project
+// @Description Newest first unless sort says otherwise. next_cursor is "" on the last
+// @Description page. Needs hosts:read.
+// @ID          list_sessions
+// @Tags        sessions
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       live query bool false "Only open (true) or closed (false) ones"
+// @Param       since query string false "Only those opened at or after this time (RFC3339)"
+// @Param       q query string false "Text in the id, user, address, alias or host name"
+// @Param       host_id query string false "Only this host"
+// @Param       user query string false "Only this user on the host"
+// @Param       sort query string false "Order by this column" Enums(connected_at)
+// @Param       desc query bool false "Reverse the order"
+// @Param       limit query int false "Page size (default 50, max 200)"
+// @Param       cursor query string false "next_cursor of the previous page"
+// @Success     200 {object} object{sessions=[]sessionResponse,next_cursor=string}
+// @Failure     400 {object} errorJSON "invalid filter, sort or cursor"
+// @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON "no such project"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/sessions [get]
 func (h *SessionsV2Handler) ListForProject(c *gin.Context) {
 	res, err := h.ops.ListSessions.Do(c.Request.Context(), restCaller(c), &operations.ListSessionsRequest{
 		Project: c.Param("pid"), ListPage: listPage(c),
@@ -146,7 +192,7 @@ func (h *SessionsV2Handler) ListForProject(c *gin.Context) {
 		HostID: c.Query("host_id"), User: c.Query("user"), SortBy: sortBy(c),
 	})
 	if err != nil {
-		writeSessionsOpError(c, err)
+		writeError(c, err)
 		return
 	}
 	sessionsResponse(c, res)
@@ -155,10 +201,23 @@ func (h *SessionsV2Handler) ListForProject(c *gin.Context) {
 // Stats handles GET /projects/:pid/sessions/stats: the sessions of the
 // last 24 hours counted per hour, the hosts that opened the most, and
 // how many sessions are live now. Backs the dashboard.
+//
+// @Summary     Get numbers about the connections of a project
+// @Description How many were opened per hour, how many are open now, which hosts opened
+// @Description the most, and the last ones. Needs hosts:read.
+// @ID          session_stats
+// @Tags        sessions
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Success     200 {object} operations.SessionStats
+// @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON "no such project"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/sessions/stats [get]
 func (h *SessionsV2Handler) Stats(c *gin.Context) {
 	res, err := h.ops.SessionStats.Do(c.Request.Context(), restCaller(c), &operations.SessionStatsRequest{Project: c.Param("pid")})
 	if err != nil {
-		writeSessionsOpError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, res)

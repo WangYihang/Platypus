@@ -13,6 +13,13 @@ it("warns while two agents share the host's identity, also when it is online", (
     expect(screen.getByRole("alert")).toHaveTextContent("Two agents are running with this host’s identity");
 });
 
+// The server remembers the two for some minutes after both have stopped.
+it("says that the host is offline beside the warning", () => {
+    renderWithQueryClient(<Banner host={{ ...host, duplicate_agent: true }} live={false} canDecide={false} />);
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.getByText(/offline/i)).toBeInTheDocument();
+});
+
 it("says nothing about an ordinary online host", () => {
     const { container } = renderWithQueryClient(<Banner host={host} live canDecide={false} />);
     expect(container).toBeEmptyDOMElement();

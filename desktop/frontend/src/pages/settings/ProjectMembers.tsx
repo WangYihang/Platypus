@@ -45,7 +45,6 @@ export default function ProjectMembers() {
     const {
         data: members,
         error,
-        isFetching: loading,
         refetch,
     } = useQuery({
         queryKey: qk.members(project.id),
@@ -94,8 +93,6 @@ export default function ProjectMembers() {
                     rows={members}
                     error={error}
                     refetch={refetch}
-                    refreshing={loading}
-                    refreshable
                     rowID={(m) => m.user_id}
                     search="Search members"
                     toolbar={<RoleHelpIcon roles={roles} />}

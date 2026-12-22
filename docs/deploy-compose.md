@@ -25,6 +25,9 @@ images and runs the dev agent publisher).
 * [Observability profile](#observability-profile)
 * [Reverse proxy profile](#reverse-proxy-profile)
 
+Before the server faces a network you do not trust, read
+[hardening](hardening.md).
+
 ## Quickstart
 
 You need Docker with the Compose plugin (`docker compose version`) and

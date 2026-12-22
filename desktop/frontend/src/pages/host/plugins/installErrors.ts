@@ -4,6 +4,7 @@
 // agent's own error codes (bad signature, a publisher key that
 // conflicts with the one the agent pinned for its key id).
 
+import { ApiError } from "@/lib/apiError";
 import { humanizeError } from "@/lib/humanizeError";
 import type { BulkInstallRow, InstallResult, ScopeChange } from "@/lib/api/agents/plugins";
 
@@ -29,47 +30,24 @@ export function installFailureHint(result: InstallResult): string | null {
     return AGENT_HINTS[failed.error_code] ?? null;
 }
 
-interface Refusal {
-    status: number;
-    error?: string;
-    code?: string;
-    missing?: string[];
-    key_id?: string;
-    scope_change?: ScopeChange;
-}
-
-function parseRefusal(err: unknown): Refusal | null {
-    if (!(err instanceof Error)) return null;
-    const m = err.message.match(/^(\d{3}):\s*(.*)$/s);
-    if (!m) return null;
-    try {
-        return { status: Number(m[1]), ...(JSON.parse(m[2] ?? "") as object) };
-    } catch {
-        return { status: Number(m[1]) };
-    }
-}
-
 /** The scope change an install or upgrade was refused for (409
  *  scope_change_needs_approval, #475), or null for any other error.
  *  The dialogs show it for approval and send its digest back. */
 export function scopeChangeOf(err: unknown): ScopeChange | null {
-    const r = parseRefusal(err);
-    if (r?.status !== 409 || r.code !== "scope_change_needs_approval") return null;
-    return r.scope_change ?? null;
+    if (!(err instanceof ApiError) || err.code !== "scope_change_needs_approval") return null;
+    return err.body.scope_change ?? null;
 }
 
 /** Why the server refused the install, in words an operator can act
  *  on. Falls back to humanizeError. */
 export function explainInstallError(err: unknown): string {
-    const r = parseRefusal(err);
-    if (r?.status === 409 && r.code === "scope_change_needs_approval") {
-        return explainScopeChange(r.scope_change);
-    }
-    if (r?.status === 409 && r.code) {
-        const why = explainPublisher(r.code, r.key_id) ?? explainIncompatible(r.code, r.missing);
+    if (err instanceof ApiError) {
+        const { code = "", error, key_id, missing, scope_change } = err.body;
+        if (code === "scope_change_needs_approval") return explainScopeChange(scope_change);
+        const why = explainPublisher(code, key_id) ?? explainIncompatible(code, missing);
         if (why) return why;
+        if (err.status === 400 && error) return `The server rejected the files: ${error}`;
     }
-    if (r?.status === 400 && r.error) return `The server rejected the files: ${r.error}`;
     return humanizeError(err);
 }
 

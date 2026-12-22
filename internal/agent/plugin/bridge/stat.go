@@ -27,13 +27,7 @@ func Stat(reg *plugin.Registry) func(ctx context.Context, req *v2pb.StatRequest)
 		}
 		out := &v2pb.StatResponse{Error: jsonResp.Error}
 		if jsonResp.Entry != nil {
-			out.Entry = &v2pb.FileEntry{
-				Name:          jsonResp.Entry.Name,
-				Mode:          jsonResp.Entry.Mode,
-				Size:          jsonResp.Entry.Size,
-				MtimeUnixNano: jsonResp.Entry.MtimeUnixNano,
-				SymlinkTarget: jsonResp.Entry.SymlinkTarget,
-			}
+			out.Entry = jsonResp.Entry.proto()
 		}
 		return out
 	}

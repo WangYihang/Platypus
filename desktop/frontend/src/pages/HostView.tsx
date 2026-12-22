@@ -1,5 +1,5 @@
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 
 import Disclosure from "@/components/Disclosure";
@@ -14,7 +14,6 @@ import { hostHref } from "@/layout/nav";
 import { type Host, getHost, getHostSysInfo, listHostSessions } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { useInstalledPluginIDs } from "@/lib/installedPlugins";
-import { NotifyEvent, type SessionEventPayload, onNotify } from "@/lib/notify";
 import { qk } from "@/lib/queryKeys";
 import { clockTime, hostLastSeen, hostOnline, hostPending } from "@/lib/time";
 import { useAccess } from "@/lib/useAccess";
@@ -49,10 +48,10 @@ export default function HostView({ projectID, hostID, view: segment }: Props) {
         refetchInterval: HOST_POLL_MS,
     });
     const host = hostQuery.data;
-    const { sessions, sysInfo, refresh, refreshing } = useHostData(projectID, hostID, !!host && hostOnline(host));
+    const { sessions, sysInfo } = useHostData(projectID, hostID, !!host && hostOnline(host));
 
     const liveSessions = sessions.filter((s) => !s.disconnected_at).length;
-    const live = !!host?.agent_id && hostOnline(host) && liveSessions > 0;
+    const live = !!host?.agent_id && hostOnline(host);
     // Without the permission to list the plugins nothing is marked, and a
     // view that lacks one says so when it asks the host.
     const canList = live && access.can("plugins:read");
@@ -119,7 +118,7 @@ export default function HostView({ projectID, hostID, view: segment }: Props) {
                             </Disclosure>
                         </div>
                         <Banner host={host} live={live} canDecide={access.can("hosts:manage")} />
-                        <HostHeader host={host} access={access} live={live} refreshing={refreshing} onRefresh={refresh} />
+                        <HostHeader host={host} access={access} live={live} />
                         {!shown ? (
                             <NoSuchView segment={segment} view={view} href={hostHref(project.slug, hostID)} />
                         ) : pending && shown.key !== "info" ? (
@@ -150,9 +149,8 @@ function useScrollPerView(view: string) {
     };
 }
 
-// useHostData is what the views share, kept current by session events.
+// useHostData is what the views share.
 function useHostData(projectID: string, hostID: string, online: boolean) {
-    const queryClient = useQueryClient();
     const sessions = useQuery({
         queryKey: qk.hostSessions(projectID, hostID),
         queryFn: () => listHostSessions(projectID, hostID),
@@ -163,25 +161,7 @@ function useHostData(projectID: string, hostID: string, online: boolean) {
         queryFn: () => getHostSysInfo(projectID, hostID),
         enabled: online,
     });
-    const reload = useCallback(() => {
-        for (const queryKey of [
-            qk.host(projectID, hostID),
-            qk.hostSessions(projectID, hostID),
-            qk.hostSysInfo(projectID, hostID),
-            qk.hosts(projectID),
-        ]) {
-            void queryClient.invalidateQueries({ queryKey });
-        }
-    }, [queryClient, projectID, hostID]);
-    useEffect(() => {
-        const onSession = (data: unknown) => {
-            const p = data as SessionEventPayload;
-            if (p?.host_id === hostID && p.project_id === projectID) reload();
-        };
-        const off = [NotifyEvent.SessionOpened, NotifyEvent.SessionClosed].map((e) => onNotify(e, onSession));
-        return () => off.forEach((f) => f());
-    }, [projectID, hostID, reload]);
-    return { sessions: sessions.data ?? [], sysInfo, refresh: reload, refreshing: sysInfo.isFetching };
+    return { sessions: sessions.data ?? [], sysInfo };
 }
 
 // Banner says what is unusual about the host: it waits for approval, two
@@ -223,16 +203,8 @@ export function Banner({ host, live, canDecide }: { host: Host; live: boolean; c
             </Alert>
         );
     }
-    if (host.duplicate_agent) {
-        return (
-            <Alert tone="warning" title="Two agents are running with this host’s identity">
-                They keep cutting each other’s connection, which closes terminals and stops transfers. On the host,
-                find them with <code className="font-mono text-xs">pgrep -af platypus-agent</code> and stop one. If this
-                machine was copied from another, delete the agent’s data directory on the copy and enroll it again.
-            </Alert>
-        );
-    }
-    if (live) return null;
+    const duplicate = host.duplicate_agent && <DuplicateAgent />;
+    if (live) return duplicate || null;
     if (host.archived_at) {
         return (
             <Alert className="border-border-strong">
@@ -243,7 +215,22 @@ export function Banner({ host, live, canDecide }: { host: Host; live: boolean; c
             </Alert>
         );
     }
-    return <StateView state="offline" lastSeen={hostLastSeen(host)} dataFrom={clockTime(host.last_seen_at)} />;
+    return (
+        <>
+            {duplicate}
+            <StateView state="offline" lastSeen={hostLastSeen(host)} dataFrom={clockTime(host.last_seen_at)} />
+        </>
+    );
+}
+
+function DuplicateAgent() {
+    return (
+        <Alert tone="warning" title="Two agents are running with this host’s identity">
+            They keep cutting each other’s connection, which closes terminals and stops transfers. On the host, find
+            them with <code className="font-mono text-xs">pgrep -af platypus-agent</code> and stop one. If this machine
+            was copied from another, delete the agent’s data directory on the copy and enroll it again.
+        </Alert>
+    );
 }
 
 function NoSuchView({ segment, view, href }: { segment: string; view?: View; href: string }) {

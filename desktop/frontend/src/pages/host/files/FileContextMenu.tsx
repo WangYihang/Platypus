@@ -62,7 +62,6 @@ interface Props {
     onNewFile?: () => void;
     onNewFolder?: () => void;
     onUploadHere?: () => void;
-    onRefresh?: () => void;
 }
 
 export default function FileContextMenu({
@@ -81,7 +80,6 @@ export default function FileContextMenu({
     onNewFile,
     onNewFolder,
     onUploadHere,
-    onRefresh,
 }: Props) {
     return (
         <ContextMenu onOpenChange={onOpenChange}>
@@ -104,7 +102,6 @@ export default function FileContextMenu({
                           onNewFolder,
                           onUploadHere,
                           onOpenInTerminal,
-                          onRefresh,
                       })}
             </ContextMenuContent>
         </ContextMenu>
@@ -182,7 +179,7 @@ function renderRowItems(
 function renderEmptyItems(
     cbs: Pick<
         Props,
-        "onNewFile" | "onNewFolder" | "onUploadHere" | "onOpenInTerminal" | "onRefresh"
+        "onNewFile" | "onNewFolder" | "onUploadHere" | "onOpenInTerminal"
     >,
 ) {
     return (
@@ -212,15 +209,6 @@ function renderEmptyItems(
                 seeing it greyed-out is better UX than the menu being
                 missing the OS-conventional item. */}
             <ContextMenuItem disabled>Paste</ContextMenuItem>
-            {cbs.onRefresh && (
-                <>
-                    <ContextMenuSeparator />
-                    <ContextMenuItem onSelect={cbs.onRefresh}>
-                        Refresh
-                        <ContextMenuShortcut>F5</ContextMenuShortcut>
-                    </ContextMenuItem>
-                </>
-            )}
         </>
     );
 }

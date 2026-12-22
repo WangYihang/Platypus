@@ -17,6 +17,7 @@ import (
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/link"
@@ -142,26 +143,43 @@ type previewTokenResponse struct {
 // browser-direct reads of (project, agent, path). Bearer-auth gated;
 // the gate is what binds the token to a real user (the token itself
 // carries no user identity, only the resource).
+//
+// @Summary     Create a link to download a file without a bearer token
+// @Description For players and viewers that cannot send headers. It is for this one file
+// @Description and expires at exp. Needs files:read.
+// @ID          fs_preview_token
+// @Tags        files
+// @Accept      json
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       agent_id path string true "Agent ID"
+// @Param       body body previewTokenRequestBody true "The file"
+// @Success     200 {object} previewTokenResponse
+// @Failure     400 {object} errorJSON "invalid body or no path"
+// @Failure     403 {object} deniedJSON "missing files:read"
+// @Failure     404 {object} errorJSON "no such project or host"
+// @Failure     503 {object} errorJSON "not configured"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/agents/{agent_id}/fs/preview-token [post]
 func v2FilePreviewTokenMint(deps FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if _, err := deps.ops.FsPreviewToken.Do(c.Request.Context(), restCaller(c), &operations.HostFilesRequest{
 			HostTarget: restAgentTarget(c),
 		}); err != nil {
-			writeOpTextError(c, err)
+			writeError(c, err)
 			return
 		}
 		if deps.PreviewSigner == nil {
-			c.AbortWithStatusJSON(http.StatusServiceUnavailable,
-				gin.H{"error": "preview signer not configured"})
+			writeCode(c, apierror.CodeNotConfigured, "preview signer not configured")
 			return
 		}
 		var body previewTokenRequestBody
 		if err := c.ShouldBindJSON(&body); err != nil {
-			c.String(http.StatusBadRequest, "invalid body: %s", err)
+			badRequest(c, "invalid body: %s", err)
 			return
 		}
 		if body.Path == "" {
-			c.String(http.StatusBadRequest, "path required")
+			badRequest(c, "path required")
 			return
 		}
 		pid := c.Param("pid")
@@ -258,7 +276,7 @@ func openHostFiles(c *gin.Context, op *operations.Op[operations.HostFilesRequest
 		Path:       path,
 	})
 	if err != nil {
-		writeOpTextError(c, err)
+		writeError(c, err)
 		return nil, false
 	}
 	return files, true
@@ -266,6 +284,24 @@ func openHostFiles(c *gin.Context, op *operations.Op[operations.HostFilesRequest
 
 // v2FileScan opens a STREAM_TYPE_FILE_SCAN stream and returns the
 // FileScanResponse as JSON.
+//
+// @Summary     Count files before an archive
+// @Description error says what the agent could not read; the numbers are then of the
+// @Description rest. Needs files:read.
+// @ID          fs_scan
+// @Tags        files
+// @Accept      json
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       agent_id path string true "Agent ID"
+// @Param       body body scanRequestBody true "The files and directories"
+// @Success     200 {object} object{file_count=int,dir_count=int,total_bytes=int,error=string}
+// @Failure     400 {object} errorJSON "invalid body or no paths"
+// @Failure     403 {object} deniedJSON "missing files:read"
+// @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
+// @Failure     502 {object} errorJSON "the agent failed, for example because there is no such file"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/agents/{agent_id}/fs/scan [post]
 func v2FileScan(deps FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		files, ok := openHostFiles(c, deps.ops.FsScan, restCaller(c), "")
@@ -274,16 +310,16 @@ func v2FileScan(deps FileArchiveDeps) gin.HandlerFunc {
 		}
 		var body scanRequestBody
 		if err := c.ShouldBindJSON(&body); err != nil {
-			c.String(http.StatusBadRequest, "invalid body: %s", err)
+			badRequest(c, "invalid body: %s", err)
 			return
 		}
 		if len(body.Paths) == 0 {
-			c.String(http.StatusBadRequest, "paths required")
+			badRequest(c, "paths required")
 			return
 		}
 		resp, err := runScan(c.Request.Context(), files, body)
 		if err != nil {
-			c.String(http.StatusBadGateway, "scan: %s", err)
+			upstreamError(c, "scan", err)
 			return
 		}
 		if resp.Error != "" {
@@ -331,6 +367,25 @@ func runScan(ctx context.Context, files *operations.HostFiles, body scanRequestB
 //     flushing progress on size+time triggers.
 //  6. On EOF / error / cancel: finalize the transfer row +
 //     broadcast a final WS event.
+//
+// @Summary     Download files and directories as an archive
+// @Description Listed as a transfer; its ID is in the header X-Transfer-Id. X-Total-Bytes
+// @Description is the size of the files, not of the archive. format is tar, tar.gz or
+// @Description zip. Needs files:read.
+// @ID          fs_archive
+// @Tags        files
+// @Accept      json
+// @Produce     application/x-tar,application/gzip,application/zip,json
+// @Param       pid path string true "Project ID"
+// @Param       agent_id path string true "Agent ID"
+// @Param       body body archiveRequestBody true "The files and directories"
+// @Success     200 {file} file
+// @Failure     400 {object} errorJSON "invalid body, no paths or unknown format"
+// @Failure     403 {object} deniedJSON "missing files:read"
+// @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
+// @Failure     502 {object} errorJSON "the agent failed, for example because there is no such file"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/agents/{agent_id}/fs/archive [post]
 func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		files, ok := openHostFiles(c, deps.ops.FsArchive, restCaller(c), "")
@@ -339,16 +394,16 @@ func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 		}
 		var body archiveRequestBody
 		if err := c.ShouldBindJSON(&body); err != nil {
-			c.String(http.StatusBadRequest, "invalid body: %s", err)
+			badRequest(c, "invalid body: %s", err)
 			return
 		}
 		if len(body.Paths) == 0 {
-			c.String(http.StatusBadRequest, "paths required")
+			badRequest(c, "paths required")
 			return
 		}
 		fmtEnum, ext, ctype, ok := resolveArchiveFormat(body.Format)
 		if !ok {
-			c.String(http.StatusBadRequest, "unsupported format: %q (want tar/tar.gz/zip)", body.Format)
+			badRequest(c, "unsupported format: %q (want tar/tar.gz/zip)", body.Format)
 			return
 		}
 
@@ -409,7 +464,7 @@ func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 		stream, err := files.Open(v2pb.StreamType_STREAM_TYPE_FILE_ARCHIVE, meta, "fs-arch-"+transferID)
 		if err != nil {
 			finalizeTransfer(deps, ft, storage.TransferStatusFailed, 0, 0, err.Error(), body.Paths)
-			c.String(http.StatusBadGateway, "open stream: %s", err)
+			upstreamError(c, "open stream", err)
 			return
 		}
 		// Closing the stream when the streamCtx fires cuts the
@@ -431,12 +486,12 @@ func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 		if err := link.ReadFrame(stream, &hdr); err != nil {
 			finalizeTransfer(deps, ft, statusFromCtx(streamCtx, storage.TransferStatusFailed),
 				0, 0, err.Error(), body.Paths)
-			c.String(http.StatusBadGateway, "read header: %s", err)
+			upstreamError(c, "read header", err)
 			return
 		}
 		if hdr.Error != "" {
 			finalizeTransfer(deps, ft, storage.TransferStatusFailed, 0, 0, hdr.Error, body.Paths)
-			c.String(http.StatusBadGateway, "agent: %s", hdr.Error)
+			writeError(c, operations.AgentError(hdr.Error))
 			return
 		}
 
@@ -594,6 +649,30 @@ func broadcastTransfer(deps FileArchiveDeps, ft *storage.FileTransfer, paths []s
 // When the recorder is nil (tests register without it) the handler
 // degrades to a plain streaming pass-through so the existing wire
 // contract still holds.
+//
+// @Summary     Download a file
+// @Description Listed as a transfer, unless it is a request with a Range header for one
+// @Description range, which is answered 206. In place of the bearer token it takes exp
+// @Description and preview_token of fs_preview_token. Needs files:read.
+// @ID          fs_download
+// @Tags        files
+// @Produce     octet-stream,json
+// @Param       pid path string true "Project ID"
+// @Param       agent_id path string true "Agent ID"
+// @Param       path query string true "Absolute path on the host"
+// @Param       offset query int false "Start at this byte"
+// @Param       length query int false "At most this many bytes; 0 for all"
+// @Param       exp query int false "From fs_preview_token"
+// @Param       preview_token query string false "From fs_preview_token"
+// @Success     200 {file} file
+// @Success     206 {file} file "the range"
+// @Failure     400 {object} errorJSON "no path"
+// @Failure     403 {object} deniedJSON "missing files:read"
+// @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
+// @Failure     416 {object} errorJSON "the range is not in the file"
+// @Failure     502 {object} errorJSON "the agent failed, for example because there is no such file"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/agents/{agent_id}/fs/read [get]
 func v2FileDownloadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		path := c.Query("path")
@@ -602,7 +681,7 @@ func v2FileDownloadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 			return
 		}
 		if path == "" {
-			c.String(http.StatusBadRequest, "path query param required")
+			badRequest(c, "path query param required")
 			return
 		}
 
@@ -636,18 +715,18 @@ func v2FileDownloadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 		stream, err := files.Open(v2pb.StreamType_STREAM_TYPE_FILE_READ, meta,
 			"fs-read-"+agentID)
 		if err != nil {
-			c.String(http.StatusBadGateway, "open stream: %s", err)
+			upstreamError(c, "open stream", err)
 			return
 		}
 		defer func() { _ = stream.Close() }()
 
 		var hdr v2pb.FileReadResponse
 		if err := link.ReadFrame(stream, &hdr); err != nil {
-			c.String(http.StatusBadGateway, "read header: %s", err)
+			upstreamError(c, "read header", err)
 			return
 		}
 		if hdr.Error != "" {
-			c.String(http.StatusBadGateway, "agent: %s", hdr.Error)
+			writeError(c, operations.AgentError(hdr.Error))
 			return
 		}
 

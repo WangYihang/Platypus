@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Runs before every build and writes what the pages and the servers read:
 //
-//   public/plugins/index.json and the packages it lists (from .packages/)
+//   public/plugins/index.json and the packages it lists (from registry/ and .packages/)
 //   public/docs-images/<version>/                       (from docs/screenshots)
 //   .versions/<tag>/docs                                (from the git tags)
 //
@@ -10,7 +10,8 @@ import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { load } from "js-yaml";
-import { EMBEDDED, REPO, readBundle, readTree, systemPlugins, verify } from "./plugins.mjs";
+import { EMBEDDED, REPO, readTree, readBundle, systemPlugins, verify } from "./plugins.mjs";
+import { FETCHED, fetchAll, pubFile, readEntries, safe } from "./registry.mjs";
 import { SITE } from "../site.config.mjs";
 
 const WEB = path.join(REPO, "website");
@@ -22,11 +23,17 @@ const OUT = path.join(WEB, "public/plugins");
 for (const p of systemPlugins()) verify(p, path.join(EMBEDDED, "publisher.pub"));
 
 rmSync(OUT, { recursive: true, force: true });
+// The site serves its own copy of each reviewed package, so its author cannot
+// change what was reviewed.
+const { entries, wrong } = readEntries();
+wrong.push(...(await fetchAll(entries)).wrong);
+if (wrong.length) { console.error(wrong.map((w) => `registry: ${safe(w)}`).join("\n")); process.exit(1); }
+
 const plugins = [];
-for (const latest of readTree(PACKAGES)) {
+for (const root of [FETCHED, PACKAGES]) for (const latest of readTree(root)) {
     for (const version of latest.versions) {
-        const p = readBundle(path.join(PACKAGES, latest.id, version));
-        const v = verify(p, path.join(PACKAGES, "publisher.pub"));
+        const p = readBundle(path.join(root, latest.id, version));
+        const v = verify(p, pubFile(root, latest.id));
         cpSync(p.dir, path.join(OUT, p.id, version), { recursive: true });
         const url = `${SITE}/plugins/${p.id}/${version}`;
         const m = p.manifest;

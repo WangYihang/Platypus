@@ -28,6 +28,9 @@ export const qk = {
         ["hosts", projectId, "places"] as const,
     hostSummary: (projectId: string) =>
         ["hosts", projectId, "summary"] as const,
+    // The prefix of each of the project's hosts on its own.
+    hostsOf: (projectId: string) =>
+        ["host", projectId] as const,
     host: (projectId: string, hostId: string) =>
         ["host", projectId, hostId] as const,
     hostSysInfo: (projectId: string, hostId: string) =>
@@ -38,10 +41,14 @@ export const qk = {
         ["projectSessions", projectId, "stats"] as const,
     hostMetrics: (projectId: string, hostId: string, range: string) =>
         ["hostMetrics", projectId, hostId, range] as const,
+    hostSessionsOf: (projectId: string) =>
+        ["hostSessions", projectId] as const,
     hostSessions: (projectId: string, hostId: string) =>
         ["hostSessions", projectId, hostId] as const,
     hostProcesses: (projectId: string, hostId: string) =>
         ["hostProcesses", projectId, hostId] as const,
+    hostListeners: (projectId: string, hostId: string) =>
+        ["hostListeners", projectId, hostId] as const,
     hostEnvironment: (projectId: string, hostId: string) =>
         ["hostEnvironment", projectId, hostId] as const,
     inventoryStatus: (projectId: string, hostId: string) =>

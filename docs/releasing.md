@@ -2,14 +2,16 @@
 
 For the maintainer. A release is cut from a tagged commit on the
 maintainer's machine with one command, `task release`; CI can run the
-same script later. The first release is **v2.0.0-rc.1**; v2.0.0 follows
+same script later. No workflow holds the signing key. On a `v*` tag,
+`desktop.yaml` adds the desktop packages to the release; they are not
+signed and not in `checksums.txt`. The first release is **v2.0.0-rc.1**; v2.0.0 follows
 once the rc has been checked on real hosts.
 
 ## What a release contains
 
 | Where | What |
 | --- | --- |
-| GitHub Release `vX.Y.Z[-rc.N]` | `platypus-server_<os>_<arch>[.exe]` and `platypus-cli_…` for linux, darwin, windows × amd64, arm64; `platypus-agent_<os>_<arch>[.exe]` for every platform the agent supports; `ip2region_v4.xdb`, `ip2region_v6.xdb`; `checksums.txt` + `checksums.txt.sig`; `agent-manifest.json` + `agent-manifest.json.sig`; `release-signing.pub`; `install.sh`. Pre-releases (`-rc.N`) are marked pre-release. |
+| GitHub Release `vX.Y.Z[-rc.N]` | `platypus-server_<os>_<arch>[.exe]` and `platypus-cli_…` for linux, darwin, windows × amd64, arm64; `platypus-agent_<os>_<arch>[.exe]` for every platform the agent supports; `ip2region_v4.xdb`, `ip2region_v6.xdb`; `sbom.cdx.json`, the packages inside (CycloneDX); `checksums.txt` + `checksums.txt.sig`; `agent-manifest.json` + `agent-manifest.json.sig`; `release-signing.pub`; `install.sh`. Pre-releases (`-rc.N`) are marked pre-release. |
 | `ghcr.io/wangyihang/platypus-server`, `ghcr.io/wangyihang/platypus-agent` | multi-arch (linux/amd64, linux/arm64) images tagged `vX.Y.Z[-rc.N]`; `latest` moves only on final releases. |
 | `oci://ghcr.io/wangyihang/charts/platypus` | the Helm chart ([deploy-kubernetes](deploy-kubernetes.md)), version `X.Y.Z[-rc.N]`, appVersion (its default image tag) `vX.Y.Z[-rc.N]`, with its dependency charts inside. |
 
@@ -17,6 +19,25 @@ Binaries are static (`CGO_ENABLED=0`). Every binary reports the tag as
 its version (`--version`, the `platypus_build_info` metric, agent
 sysinfo); there is no version number in the source. A build that is
 not given one reports `v0.0.0-dev+<commit>`.
+
+### Build a release again
+
+The binaries depend on the commit and the tag only: `task release` uses
+the Go of `go.mod`'s `toolchain` line, strips paths, takes the dates from
+the commit, and the `Dockerfile` pins its base images by digest. To
+compare one with what was published, check out the tag and run
+
+```bash
+SKIP_IMAGES=1 scripts/task release:snapshot VERSION=v2.0.0
+```
+
+The release key is part of the server and the agent, and a snapshot uses a
+throwaway one, so compare `platypus-cli_*` with `checksums.txt`; for the
+others set `RELEASE_PUBKEY_B64` to the contents of
+`scripts/release-signing.pub` and build them with the flags in
+`.goreleaser.yaml`. Agents for Linux and Windows are compressed with `upx`
+where the release was made with it. Signatures, `agent-manifest.json` and
+`sbom.cdx.json` carry the time or random ids and differ every time.
 
 ## The release signing key
 
@@ -88,7 +109,8 @@ scripts/task release VERSION=v2.0.0-rc.1
    it stops and says so);
 2. runs goreleaser: builds the web UI bundle the server embeds, fetches
    the ip2region data, cross-compiles every binary with the version and
-   the release public key linked in, writes `checksums.txt`, signs it
+   the release public key linked in, writes the bill of materials
+   (`scripts/sbom.sh`) and `checksums.txt`, signs it
    and writes + signs `agent-manifest.json`
    (`scripts/release_tool sign-release`), and creates the GitHub
    Release with all assets;
@@ -224,6 +246,8 @@ for target in server agent; do
     --build-arg COMMIT="$COMMIT" \
     --build-arg DATE="$DATE" \
     --build-arg RELEASE_PUBKEY_B64="$PUB" \
+    --build-arg RELEASE_SIGNED=1 \
+    --secret id=release_signing_key,src=scripts/.release-signing.secret \
     --label "org.opencontainers.image.source=https://github.com/WangYihang/Platypus" \
     --label "org.opencontainers.image.version=$VERSION" \
     --label "org.opencontainers.image.revision=$COMMIT" \
@@ -254,6 +278,9 @@ same `GITHUB_TOKEN` and the tag checked out):
 export GITHUB_TOKEN="$(gh auth token)"
 export GORELEASER_CURRENT_TAG=v2.0.0-rc.1
 export PLATYPUS_VERSION=v2.0.0-rc.1
+export RELEASE_PUBKEY_B64="$(tr -d '\n' < scripts/release-signing.pub)"
+export RELEASE_SIGNING_KEY=scripts/.release-signing.secret
+export GOTOOLCHAIN="$(sed -n 's/^toolchain //p' go.mod)"
 goreleaser release --clean
 ```
 

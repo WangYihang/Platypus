@@ -64,7 +64,7 @@ test("plugin updates open their bulk upgrade, after a choice when there are seve
     await dialog.getByRole("button", { name: "Cancel" }).click();
 
     state.plugins.push(secondPlugin());
-    await page.getByRole("button", { name: "Refresh" }).click();
+    await page.getByTestId("top-bar-refresh").click();
     await expect(attention(page)).toContainText("2 plugins have an update");
     await review.click();
     await page.getByRole("menuitem", { name: /sys-disk-linux 2.1.0/ }).click();

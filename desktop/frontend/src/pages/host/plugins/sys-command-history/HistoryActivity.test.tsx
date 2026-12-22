@@ -1,3 +1,4 @@
+import { ApiError } from "@/lib/apiError";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { ReactNode } from "react";
@@ -41,7 +42,7 @@ describe("<HistoryActivity>", () => {
     beforeEach(() => {
         vi.mocked(listHostCommandHistory).mockReset();
         vi.mocked(getInventoryStatus).mockReset();
-        vi.mocked(getInventoryStatus).mockRejectedValue(new Error("404: not found"));
+        vi.mocked(getInventoryStatus).mockRejectedValue(new ApiError(404, "not found"));
     });
 
     it("renders recorded command history entries unredacted", async () => {
@@ -86,7 +87,7 @@ describe("<HistoryActivity>", () => {
 
     it("shows access denied with the missing permission", async () => {
         vi.mocked(listHostCommandHistory).mockRejectedValue(
-            new Error('403: {"error":"insufficient project role","permission":"inventory:history"}'),
+            new ApiError(403, '{"error":"insufficient project role","permission":"inventory:history"}'),
         );
         renderActivity();
         expect(await screen.findByText(/cannot see/i)).toBeInTheDocument();

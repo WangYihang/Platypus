@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
@@ -87,15 +88,15 @@ func (s *Service) registerInventoryStatus() {
 func (s *Service) getInventoryStatus(ctx context.Context, c *Call, _ *InventoryStatusRequest) (*InventoryStatusResult, error) {
 	pol, err := s.db.InventoryPolicies().Effective(ctx, c.Host.ProjectID, c.Host.ID)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "load inventory policy", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load inventory policy", Err: err}
 	}
 	statuses, err := s.db.InventoryStatuses().ListByHost(ctx, c.Host.ID)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "load inventory status", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load inventory status", Err: err}
 	}
 	held, err := inventory.HeldBack(ctx, s.db, c.Host.AgentID)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "load plugin install blocks", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load plugin install blocks", Err: err}
 	}
 	now := time.Now().UTC()
 	schedule := settings.New(s.db, nil)

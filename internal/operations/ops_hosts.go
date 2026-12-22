@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -12,18 +13,20 @@ import (
 )
 
 // HostOnlineWindow is how recently a host must have been seen to
-// count as online.
+// count as online, while a link of its agent is open.
 const HostOnlineWindow = 60 * time.Second
 
 // HostOnline reports whether h is online at now. A host waiting for
 // approval, or rejected, is not: its agent has been heard from but may
-// not connect.
+// not connect. Lists and counts have the same rule in SQL (storage,
+// hostOnlineSQL).
 func HostOnline(h *storage.Host, now time.Time) bool {
-	return h.ApprovalStatus == storage.HostApprovalApproved && SeenRecently(h.LastSeenAt, now)
+	return h.ApprovalStatus == storage.HostApprovalApproved && !h.Unlinked && SeenRecently(h.LastSeenAt, now)
 }
 
 // SeenRecently reports whether lastSeen is within HostOnlineWindow of
-// now, which makes an approved host online.
+// now. Alone it decides what is announced: a host that was away for less
+// is not news.
 func SeenRecently(lastSeen, now time.Time) bool {
 	return now.Sub(lastSeen) < HostOnlineWindow
 }
@@ -120,17 +123,17 @@ func (r *ListHostsRequest) listOpts(projects []string, now time.Time) (storage.H
 		return o, err
 	}
 	if max(len(r.Tags), len(r.States), len(r.Platforms), len(r.MachineTypes)) > maxFilterValues {
-		return o, Errorf(KindInvalidArgument, "at most %d values per filter", maxFilterValues)
+		return o, Errorf(apierror.CodeInvalidArgument, "at most %d values per filter", maxFilterValues)
 	}
 	if r.Sort != "" && !o.Sort.Valid() {
-		return o, Errorf(KindInvalidArgument, "cannot sort hosts by %q", r.Sort)
+		return o, Errorf(apierror.CodeInvalidArgument, "cannot sort hosts by %q", r.Sort)
 	}
 	if r.Agent != "" && r.Agent != HostAgentOutdated {
-		return o, Errorf(KindInvalidArgument, "host agent %q: want %s", r.Agent, HostAgentOutdated)
+		return o, Errorf(apierror.CodeInvalidArgument, "host agent %q: want %s", r.Agent, HostAgentOutdated)
 	}
 	for _, v := range r.States {
 		if !slices.Contains(storage.HostStates, storage.HostState(v)) {
-			return o, Errorf(KindInvalidArgument, "host status %q: want one of %v", v, storage.HostStates)
+			return o, Errorf(apierror.CodeInvalidArgument, "host status %q: want one of %v", v, storage.HostStates)
 		}
 		o.States = append(o.States, storage.HostState(v))
 	}
@@ -289,7 +292,7 @@ func (s *Service) listHosts(ctx context.Context, c *Call, req *ListHostsRequest)
 func (s *Service) oldBuilds(ctx context.Context, projects []string) ([]string, error) {
 	builds, err := s.db.Hosts().Builds(ctx, projects)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list agent builds", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list agent builds", Err: err}
 	}
 	latest := s.upg.cache.get(ctx, s.upg.LatestVersion)
 	return slices.DeleteFunc(builds, func(v string) bool { return !AgentVersionOlder(v, latest) }), nil
@@ -304,7 +307,7 @@ func (s *Service) hostViews(ctx context.Context, hosts []*storage.Host, withSecu
 	}
 	tags, err := s.db.HostAnnotations().TagsByHosts(ctx, ids)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list host tags", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list host tags", Err: err}
 	}
 	usage, err := s.currentUsage(ctx, ids, now)
 	if err != nil {
@@ -345,7 +348,7 @@ func (s *Service) securitySummaries(ctx context.Context, hostIDs []string, want 
 func (s *Service) hostsRevision(ctx context.Context, _ *Call, req *HostsRevisionRequest) (*HostsRevisionResult, error) {
 	rev, seen, err := s.db.Hosts().HostListRevision(ctx, req.Project)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list hosts", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list hosts", Err: err}
 	}
 	return &HostsRevisionResult{Rev: rev, Seen: seen}, nil
 }
@@ -353,7 +356,7 @@ func (s *Service) hostsRevision(ctx context.Context, _ *Call, req *HostsRevision
 func (s *Service) hostFilters(ctx context.Context, _ *Call, req *ProjectRequest) (*storage.HostFacets, error) {
 	out, err := s.db.Hosts().Facets(ctx, req.Project, time.Now().Add(-HostOnlineWindow))
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list host filters", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list host filters", Err: err}
 	}
 	return out, nil
 }
@@ -369,7 +372,7 @@ func (s *Service) getHost(ctx context.Context, c *Call, _ *GetHostRequest) (*Hos
 
 func (s *Service) listProcesses(ctx context.Context, c *Call, req *ListProcessesRequest) (*ListProcessesResult, error) {
 	if s.links == nil {
-		return nil, Errorf(KindUnsupported, "live process list not configured")
+		return nil, Errorf(apierror.CodeNotConfigured, "live process list not configured")
 	}
 	agentID, err := needAgent(c)
 	if err != nil {

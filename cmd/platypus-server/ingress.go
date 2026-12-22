@@ -31,7 +31,7 @@ type ingressListener struct {
 // trusted TLS-terminating proxy in front. Exits the process on a
 // failure that leaves nothing to serve.
 func openIngress(ctx context.Context, cfg *config.Options, pkiSvc *pki.Service, db *storage.DB) ingressListener {
-	raw, err := net.Listen("tcp", cfg.Listen)
+	raw, err := ingress.Listen(ctx, cfg.Listen)
 	if err != nil {
 		log.Error("ingress: listen %s: %v", cfg.Listen, err)
 		os.Exit(1)
@@ -43,7 +43,21 @@ func openIngress(ctx context.Context, cfg *config.Options, pkiSvc *pki.Service, 
 		)
 		return ingressListener{Listener: raw}
 	}
-	tlsCfg, customCert := buildIngressTLS(ctx, cfg, pkiSvc)
+	cert := &ingressCert{cfg: cfg, pki: pkiSvc}
+	if err := cert.load(ctx); err != nil {
+		log.Error("ingress: %v", err)
+		os.Exit(1)
+	}
+	served := cert.cur.Load()
+	anchor := installTLSAnchor(ctx, served, db, cfg)
+	cert.changed = func(now *tls.Certificate) {
+		if installTLSAnchor(ctx, now, db, cfg) != anchor {
+			log.L.Warn("ingress_tls_trust_changed",
+				"hint", "restart the server so that new install commands name the CA of the new certificate")
+		}
+	}
+	go keepCert(ctx, "ingress", cert.check)
+	tlsCfg := cert.tlsConfig()
 	// Mesh peers + the /api/v1/mesh/link handler re-verify the chain
 	// against a live project-CA pool, so we accept client certs when
 	// presented but don't force them on every connection. The agent
@@ -53,59 +67,9 @@ func openIngress(ctx context.Context, cfg *config.Options, pkiSvc *pki.Service, 
 	tlsCfg.ClientAuth = tls.RequestClientCert
 	return ingressListener{
 		Listener:     tls.NewListener(raw, tlsCfg),
-		installTLSCA: installTLSAnchor(ctx, tlsCfg, db, cfg),
-		customCert:   customCert,
+		installTLSCA: anchor,
+		customCert:   !autoIssued(served.Leaf),
 	}
-}
-
-// buildIngressTLS picks the server's own TLS certificate: cert.pem /
-// key.pem under the data dir when present (an operator certificate,
-// or the leaf a previous start persisted), else a leaf self-issued
-// from the project CA, else a stand-alone self-signed one.
-func buildIngressTLS(ctx context.Context, cfg *config.Options, pkiSvc *pki.Service) (*tls.Config, bool) {
-	certPath, keyPath := cfg.CertPath(), cfg.KeyPath()
-	wantHosts := certHostsForSAN(cfg)
-	// SAN drift: if the operator changed --external-addr after the
-	// previous run, the on-disk cert no longer covers the new host.
-	// Drop the stale leaf so the auto-issue path below mints a fresh
-	// one with the right SAN.
-	if fileExists(certPath) && fileExists(keyPath) && !certCoversHosts(certPath, wantHosts) {
-		log.L.Info("ingress_tls_cert_san_mismatch_reissue",
-			"path", certPath,
-			"want_hosts", wantHosts,
-			"hint", "external-addr changed since last run; the auto-managed leaf will be re-issued",
-		)
-		_ = os.Remove(certPath)
-		_ = os.Remove(keyPath)
-	}
-	customCert := fileExists(certPath) && fileExists(keyPath)
-	certSource := ingress.CertSource{}
-	switch {
-	case customCert:
-		certSource.CertFile = certPath
-		certSource.KeyFile = keyPath
-	default:
-		issued, certPEM, keyPEM, err := issueIngressLeafFromProjectCA(ctx, pkiSvc, cfg)
-		if err != nil {
-			log.L.Warn("ingress_tls_autoissue_failed",
-				"error", err.Error(),
-				"hint", "falling back to stand-alone self-signed cert",
-			)
-			// The fallback persists its own PEM so it survives
-			// restarts.
-			certSource.PersistTo = ingress.PersistTarget{CertPath: certPath, KeyPath: keyPath}
-			break
-		}
-		certSource.InMemoryCert = issued
-		persistAutoIssuedLeaf(certPath, keyPath, certPEM, keyPEM)
-	}
-	tlsCfg, err := ingress.BuildTLSConfig(certSource, ingress.DefaultProtocols)
-	if err != nil {
-		log.Error("ingress: build tls config: %v", err)
-		os.Exit(1)
-	}
-	logIngressCertFingerprint(tlsCfg)
-	return tlsCfg, customCert
 }
 
 // installTLSAnchor decides which trust anchor install commands hand
@@ -119,8 +83,8 @@ func buildIngressTLS(ctx context.Context, cfg *config.Options, pkiSvc *pki.Servi
 //
 // This only concerns reaching the server: its identity is the pinned
 // link key, so a wrong anchor can at worst fail the connection.
-func installTLSAnchor(ctx context.Context, tlsCfg *tls.Config, db *storage.DB, cfg *config.Options) string {
-	chain := servedChain(tlsCfg)
+func installTLSAnchor(ctx context.Context, cert *tls.Certificate, db *storage.DB, cfg *config.Options) string {
+	chain := servedChain(cert)
 	if len(chain) == 0 {
 		return ""
 	}
@@ -160,12 +124,9 @@ func projectCAIssuing(ctx context.Context, db *storage.DB, cfg *config.Options, 
 }
 
 // servedChain parses the certificate chain the listener presents.
-func servedChain(tlsCfg *tls.Config) []*x509.Certificate {
-	if tlsCfg == nil || len(tlsCfg.Certificates) == 0 {
-		return nil
-	}
+func servedChain(cert *tls.Certificate) []*x509.Certificate {
 	var out []*x509.Certificate
-	for _, der := range tlsCfg.Certificates[0].Certificate {
+	for _, der := range cert.Certificate {
 		c, err := x509.ParseCertificate(der)
 		if err != nil {
 			return nil

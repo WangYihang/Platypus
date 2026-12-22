@@ -23,10 +23,21 @@ func NewIPInfoHandler() *IPInfoHandler { return &IPInfoHandler{} }
 // underlying lookup is in-process and LRU-cached, so a 50-host
 // dashboard polling at 1 Hz only exercises the xdb once per
 // distinct address.
+//
+// @Summary     Look up where an IP address is
+// @Description From a database the server has with it; nothing is asked from others.
+// @ID          lookup_ip
+// @Tags        info
+// @Produce     json
+// @Param       ip query string true "The address"
+// @Success     200 {object} ipinfo.Info
+// @Failure     400 {object} errorJSON "no ip"
+// @Security    BearerAuth
+// @Router      /api/v1/ipinfo [get]
 func (h *IPInfoHandler) Get(c *gin.Context) {
 	raw := c.Query("ip")
 	if raw == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "ip query parameter is required"})
+		badRequest(c, "ip query parameter is required")
 		return
 	}
 	c.JSON(http.StatusOK, ipinfo.Lookup(raw))
