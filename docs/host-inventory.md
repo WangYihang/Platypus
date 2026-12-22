@@ -612,9 +612,8 @@ and `PUT /api/v1/projects/{pid}/hosts/{hid}/inventory/policy`):
   empty means the built-in list: `*TOKEN*`, `*SECRET*`, `*PASSWORD*`,
   `*_KEY`, …) and anything that looks like a secret whatever its name
   (private keys, AWS, GitHub, GitLab, Slack and Platypus tokens, JWTs,
-  passwords in URLs). The same rules mask `NAME=value` and
-  `--flag=value` arguments in recorded commands and process command
-  lines.
+  passwords in URLs). The same rules mask `NAME=value`, `--flag=value`
+  and `--flag value` in recorded commands and process command lines.
 - **`disabled`**: do not collect (on connect or on demand; on demand
   answers `409`). Data already stored stays readable.
 

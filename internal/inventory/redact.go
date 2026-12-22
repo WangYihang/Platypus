@@ -82,8 +82,13 @@ var secretDetectors = []*regexp.Regexp{
 }
 
 // assignment finds NAME=value and --flag=value / --flag value pairs in
-// a command line, so a name pattern can mask the value.
-var assignment = regexp.MustCompile(`(?:\b([A-Za-z_][A-Za-z0-9_]*)=|--([A-Za-z][A-Za-z0-9_-]*)[= ])("[^"]*"|'[^']*'|[^\s;&|]+)`)
+// a command line, so a name pattern can mask the value. What follows a
+// space is no value if it is a flag itself.
+var assignment = regexp.MustCompile(`(?:\b([A-Za-z_][A-Za-z0-9_]*)=|--([A-Za-z][A-Za-z0-9_-]*)=)("[^"]*"|'[^']*'|[^\s;&|]+)` +
+	`|--([A-Za-z][A-Za-z0-9_-]*) ("[^"]*"|'[^']*'|[^\s;&|"'-][^\s;&|]*)`)
+
+// flagArgument is an argument that is a flag, with its value or without.
+var flagArgument = regexp.MustCompile(`^--?([A-Za-z][A-Za-z0-9_-]*)(=[\s\S]+)?$`)
 
 // Redactor masks inventory values for one caller.
 type Redactor struct {
@@ -145,6 +150,10 @@ func (r *Redactor) nameMatches(name string) bool {
 	return false
 }
 
+func (r *Redactor) flagMatches(flag string) bool {
+	return r.nameMatches(strings.ReplaceAll(flag, "-", "_"))
+}
+
 // Value masks one variable's value.
 func (r *Redactor) Value(name, value string) string {
 	switch r.level {
@@ -194,28 +203,39 @@ func (r *Redactor) Command(cmd string) string {
 	}
 	out := assignment.ReplaceAllStringFunc(cmd, func(m string) string {
 		sub := assignment.FindStringSubmatch(m)
-		name := sub[1]
-		if name == "" {
-			name = strings.ReplaceAll(sub[2], "-", "_")
-		}
-		if !r.nameMatches(name) {
+		if !r.nameMatches(sub[1]) && !r.flagMatches(sub[2]+sub[4]) {
 			return m
 		}
 		r.masked++
-		return m[:len(m)-len(sub[3])] + Mask
+		return m[:len(m)-len(sub[3]+sub[5])] + Mask
 	})
 	return r.detect(out)
 }
 
 // Cmdline masks a process command line, argument by argument, as Command
-// does.
+// does. The value of a flag is the rest of its argument, or the whole next
+// one unless that is a flag too.
 func (r *Redactor) Cmdline(args []string) []string {
 	if !r.policy || len(args) == 0 {
 		return args
 	}
 	out := make([]string, len(args))
+	secretNext := false
 	for i, a := range args {
-		out[i] = r.Command(a)
+		flag := flagArgument.FindStringSubmatch(a)
+		switch {
+		case secretNext && a != "" && !strings.HasPrefix(a, "-"):
+			out[i], secretNext = Mask, false
+			r.masked++
+		case flag != nil && r.flagMatches(flag[1]):
+			out[i], secretNext = a, flag[2] == ""
+			if flag[2] != "" {
+				out[i] = strings.TrimSuffix(a, flag[2]) + "=" + Mask
+				r.masked++
+			}
+		default:
+			out[i], secretNext = r.Command(a), false
+		}
 	}
 	return out
 }

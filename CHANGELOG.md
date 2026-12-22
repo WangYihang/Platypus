@@ -281,6 +281,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (inventory) A masked policy now also masks a secret that is an argument of
+  its own in a process command line, as in `--password x`; only
+  `--password=x` was masked (#471). In recorded commands a secret after two
+  flags, as in `--password --token x`, was shown.
 - (ui) A table's header now stays at the top of the page while its rows
   scroll. It hung below the top, with rows showing above it, on the views
   of a host and, by a few pixels, on every other page; in the file browser

@@ -689,8 +689,7 @@ func (b *reportBuild) processes(sec *ReportSection) error {
 		}
 		row := ReportProcess{Name: p.Name, User: processUser(p)}
 		if b.commands {
-			// As one text, so that the value after a flag is found too.
-			row.Command = b.red.Command(strings.Join(p.Cmdline, " "))
+			row.Command = strings.Join(b.red.Cmdline(p.Cmdline), " ")
 		}
 		counts[row]++
 	}
