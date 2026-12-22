@@ -89,9 +89,11 @@ func recordAttempt(db *storage.DB, host *storage.Host, kind, trigger string, err
 // NextRun is when the scheduler next collects kind on hostID given the
 // last attempt st (nil when never collected) and the schedule
 // interval: never collected is due now (0); after a failure, a
-// backoff from the last attempt; otherwise interval after the last
-// success, plus a per-host offset of up to a tenth of the interval so
-// hosts that connected together do not stay in step.
+// backoff from the last attempt; otherwise the host's next turn. Every
+// host and kind has its turn at a time of its own within the interval,
+// so the fleet is spread over it however the hosts connected. A turn
+// that comes within a tenth of the interval of the last success is
+// left out.
 func NextRun(st *storage.InventoryStatus, hostID, kind string, interval time.Duration) int64 {
 	if st == nil || st.LastAttemptUnix == 0 {
 		return 0
@@ -99,7 +101,12 @@ func NextRun(st *storage.InventoryStatus, hostID, kind string, interval time.Dur
 	if st.ConsecutiveFailures > 0 {
 		return st.LastAttemptUnix + int64(backoff(st.ConsecutiveFailures, interval).Seconds())
 	}
-	return st.LastSuccessUnix + int64(interval.Seconds()) + jitter(hostID, kind, interval)
+	every := int64(interval.Seconds())
+	h := fnv.New64a()
+	_, _ = h.Write([]byte(hostID + "/" + kind))
+	turn := int64(h.Sum64() % uint64(every))
+	from := st.LastSuccessUnix + every/10
+	return from + ((turn-from)%every+every)%every
 }
 
 func backoff(failures int, interval time.Duration) time.Duration {
@@ -108,14 +115,4 @@ func backoff(failures int, interval time.Duration) time.Duration {
 		d *= 2
 	}
 	return min(d, interval)
-}
-
-func jitter(hostID, kind string, interval time.Duration) int64 {
-	span := int64(interval.Seconds()) / 10
-	if span <= 0 {
-		return 0
-	}
-	h := fnv.New64a()
-	_, _ = h.Write([]byte(hostID + "/" + kind))
-	return int64(h.Sum64() % uint64(span))
 }

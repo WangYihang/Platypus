@@ -45,9 +45,11 @@ an alert: "SSH key of bob seen for the first time".
 
 An alert opens within about 10 seconds of the data reaching the server
 (a minute for an offline host). How old the data is by then depends on
-its [collection](host-inventory.md): logins and the SSH audit are
-collected when an agent connects, on demand and on a schedule, and a full
-security scan runs only when someone starts it.
+its [collection](host-inventory.md#scheduled-collection): logins and the
+SSH audit are collected when an agent connects, on demand and every hour
+(`inventory.access_interval_hours`), so an alert on them can be an hour
+late, and a few minutes more on a large fleet. A full security scan runs
+only when someone starts it.
 
 After a start, or when another replica takes over, `host_offline` waits 5
 minutes for the agents to reconnect.

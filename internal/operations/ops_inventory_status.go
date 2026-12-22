@@ -25,8 +25,9 @@ func (r *InventoryStatusRequest) scope() Scope { return Scope{Host: &r.HostTarge
 type InventoryStatusResult struct {
 	HostID string `json:"host_id"`
 	Online bool   `json:"online"`
-	// ScheduleIntervalSeconds is the scheduled collection interval;
-	// 0 when scheduled collection is off.
+	// ScheduleIntervalSeconds is the scheduled collection interval of
+	// the environment and command history; 0 when scheduled collection
+	// is off. IntervalSeconds of a kind is that kind's own.
 	ScheduleIntervalSeconds int64                 `json:"schedule_interval_seconds"`
 	PolicyMode              string                `json:"policy_mode"`
 	Kinds                   []InventoryKindStatus `json:"kinds"`
@@ -37,7 +38,10 @@ type InventoryKindStatus struct {
 	Kind string `json:"kind"`
 	// AutoCollect: the policy allows connect-time and scheduled
 	// collection of this kind.
-	AutoCollect         bool   `json:"auto_collect"`
+	AutoCollect bool `json:"auto_collect"`
+	// IntervalSeconds is how often this kind is collected on a
+	// schedule; 0 when it is not.
+	IntervalSeconds     int64  `json:"interval_seconds"`
 	LastAttemptUnix     int64  `json:"last_attempt_unix"`
 	LastSuccessUnix     int64  `json:"last_success_unix"`
 	LastError           string `json:"last_error,omitempty"`
@@ -94,14 +98,14 @@ func (s *Service) getInventoryStatus(ctx context.Context, c *Call, _ *InventoryS
 		return nil, &Error{Kind: KindInternal, Msg: "load plugin install blocks", Err: err}
 	}
 	now := time.Now().UTC()
-	interval := settings.New(s.db, nil).InventoryScheduleInterval()
+	schedule := settings.New(s.db, nil)
 	out := &InventoryStatusResult{
 		HostID: c.Host.ID, Online: HostOnline(c.Host, now),
-		ScheduleIntervalSeconds: int64(interval.Seconds()), PolicyMode: policyMode(pol),
+		ScheduleIntervalSeconds: int64(schedule.InventoryScheduleInterval().Seconds()), PolicyMode: policyMode(pol),
 		Kinds: make([]InventoryKindStatus, 0, len(inventory.Kinds)),
 	}
 	for _, kind := range inventory.Kinds {
-		ks := kindStatus(c.Host, kind, pol, statuses[kind], interval, now.Unix())
+		ks := kindStatus(c.Host, kind, pol, statuses[kind], inventory.Interval(schedule, kind), now.Unix())
 		if b := held[ks.PluginID]; b != nil {
 			ks.HeldBack = pluginHold(b)
 			ks.NextRunUnix = 0
@@ -114,7 +118,7 @@ func (s *Service) getInventoryStatus(ctx context.Context, c *Call, _ *InventoryS
 func kindStatus(
 	host *storage.Host, kind string, pol *storage.InventoryPolicy, st *storage.InventoryStatus, interval time.Duration, nowUnix int64,
 ) InventoryKindStatus {
-	ks := InventoryKindStatus{Kind: kind, AutoCollect: pol.AutoCollects(kind), PluginID: inventory.PluginFor(kind, host.OS)}
+	ks := InventoryKindStatus{Kind: kind, AutoCollect: pol.AutoCollects(kind), IntervalSeconds: int64(interval.Seconds()), PluginID: inventory.PluginFor(kind, host.OS)}
 	if st != nil {
 		ks.LastAttemptUnix, ks.LastSuccessUnix = st.LastAttemptUnix, st.LastSuccessUnix
 		ks.LastError, ks.LastTrigger, ks.ConsecutiveFailures = st.LastError, st.LastTrigger, st.ConsecutiveFailures

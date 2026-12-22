@@ -6,7 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
+	"sync"
+	"time"
 )
 
 // Kinds of host_ssh_keys rows.
@@ -65,10 +69,69 @@ type SharedKeys map[string]map[string]SharedKey
 // SSHAuditRepo stores each host's SSH audit: its snapshot, its keys and
 // its findings (#444).
 type SSHAuditRepo struct {
-	db *sql.DB
+	db     *sql.DB
+	common *commonSSHKeys
 }
 
-func (db *DB) SSHAudits() *SSHAuditRepo { return &SSHAuditRepo{db: db.DB} }
+func (db *DB) SSHAudits() *SSHAuditRepo { return &SSHAuditRepo{db: db.DB, common: db.commonKeys} }
+
+// A key that is on commonKeyHosts hosts or more is counted once in
+// commonKeyTTL, not for each of them: counting reads every one of its
+// hosts, so an hourly audit of the fleet would read hosts times hosts.
+// The count in a finding may be that old then; it is not below
+// commonKeyHosts.
+const (
+	commonKeyHosts = 100
+	commonKeyTTL   = 10 * time.Minute
+)
+
+type commonSSHKeys struct {
+	mu   sync.Mutex
+	keys map[commonKeyID]commonKey
+}
+
+type commonKeyID struct{ project, kind, fingerprint string }
+
+type commonKey struct {
+	SharedKey
+	until time.Time
+}
+
+// known returns the counts other hosts' audits made of keys, and the
+// fingerprints by kind of those that have to be counted. A count is not
+// for the host that it names as the example.
+func (c *commonSSHKeys) known(project, hostname string, keys []*SSHKey, now time.Time) (SharedKeys, map[string][]string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	out, prints := SharedKeys{SSHKeyAuthorized: {}, SSHKeyHost: {}}, map[string][]string{}
+	seen := map[commonKeyID]bool{}
+	for _, k := range keys {
+		id := commonKeyID{project, k.Kind, k.Fingerprint}
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		if known, ok := c.keys[id]; ok && now.Before(known.until) && known.Example != hostname {
+			out[k.Kind][k.Fingerprint] = known.SharedKey
+		} else {
+			prints[k.Kind] = append(prints[k.Kind], k.Fingerprint)
+		}
+	}
+	return out, prints
+}
+
+func (c *commonSSHKeys) put(id commonKeyID, k SharedKey, now time.Time) {
+	if k.Hosts < commonKeyHosts {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	maps.DeleteFunc(c.keys, func(_ commonKeyID, k commonKey) bool { return !now.Before(k.until) })
+	if c.keys == nil {
+		c.keys = map[commonKeyID]commonKey{}
+	}
+	c.keys[id] = commonKey{k, now.Add(commonKeyTTL)}
+}
 
 const sshAuditTable = "host_ssh_audits"
 
@@ -85,6 +148,12 @@ func (r *SSHAuditRepo) Get(ctx context.Context, hostID string) (*HostSnapshot, e
 func (r *SSHAuditRepo) Save(
 	ctx context.Context, snap *HostSnapshot, keys []*SSHKey, evaluate func(SharedKeys) []*SSHFinding,
 ) error {
+	// Before the transaction: with a key that is on every host this reads
+	// the whole fleet's, too long to keep other writers waiting.
+	shared, err := r.sharedKeys(ctx, snap, keys)
+	if err != nil {
+		return err
+	}
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("%s: begin tx: %w", sshAuditTable, err)
@@ -98,10 +167,6 @@ func (r *SSHAuditRepo) Save(
 		if err := replaceRows(ctx, tx, "host_ssh_keys", sshKeyCols, snap.HostID, sshKeyRows(snap, keys)); err != nil {
 			return err
 		}
-	}
-	shared, err := sharedKeys(ctx, tx, snap, keys)
-	if err != nil {
-		return err
 	}
 	if err := replaceRows(ctx, tx, "host_ssh_findings", sshFindingCols, snap.HostID,
 		sshFindingRows(snap, evaluate(shared))); err != nil {
@@ -162,22 +227,22 @@ func replaceRows(ctx context.Context, tx *sql.Tx, table, cols, hostID string, ro
 
 // sharedKeys finds which of keys the project's other hosts have too,
 // archived hosts aside.
-func sharedKeys(ctx context.Context, tx *sql.Tx, snap *HostSnapshot, keys []*SSHKey) (SharedKeys, error) {
-	prints := map[string][]string{}
-	seen := map[[2]string]bool{}
-	for _, k := range keys {
-		if id := [2]string{k.Kind, k.Fingerprint}; !seen[id] {
-			seen[id] = true
-			prints[k.Kind] = append(prints[k.Kind], k.Fingerprint)
-		}
+func (r *SSHAuditRepo) sharedKeys(ctx context.Context, snap *HostSnapshot, keys []*SSHKey) (SharedKeys, error) {
+	var hostname string
+	if err := r.db.QueryRowContext(ctx, `SELECT hostname FROM hosts WHERE id = ?`, snap.HostID).Scan(&hostname); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, fmt.Errorf("host_ssh_keys: shared: %w", err)
 	}
-	out := SharedKeys{SSHKeyAuthorized: {}, SSHKeyHost: {}}
+	now := time.Now()
+	out, prints := r.common.known(snap.ProjectID, hostname, keys, now)
 	for kind, all := range prints {
-		for len(all) > 0 {
-			chunk := all[:min(historyChunk, len(all))]
-			all = all[len(chunk):]
-			if err := sharedChunk(ctx, tx, snap, kind, chunk, out[kind]); err != nil {
+		for chunk := range slices.Chunk(all, historyChunk) {
+			found := map[string]SharedKey{}
+			if err := sharedChunk(ctx, r.db, snap, kind, chunk, found); err != nil {
 				return nil, fmt.Errorf("host_ssh_keys: shared: %w", err)
+			}
+			for fp, k := range found {
+				out[kind][fp] = k
+				r.common.put(commonKeyID{snap.ProjectID, kind, fp}, k, now)
 			}
 		}
 	}
@@ -185,11 +250,11 @@ func sharedKeys(ctx context.Context, tx *sql.Tx, snap *HostSnapshot, keys []*SSH
 }
 
 func sharedChunk(
-	ctx context.Context, tx *sql.Tx, snap *HostSnapshot, kind string, prints []string, out map[string]SharedKey,
+	ctx context.Context, db *sql.DB, snap *HostSnapshot, kind string, prints []string, out map[string]SharedKey,
 ) error {
 	in, args := inList(prints)
 	//nolint:gosec // G202: placeholders only
-	rows, err := tx.QueryContext(ctx, `
+	rows, err := db.QueryContext(ctx, `
 		SELECT k.fingerprint, COUNT(DISTINCT k.host_id), MIN(h.hostname)
 		  FROM host_ssh_keys k JOIN hosts h ON h.id = k.host_id AND h.archived_at IS NULL
 		 WHERE k.project_id = ? AND k.fingerprint IN (`+in+`) AND k.kind = ? AND k.host_id <> ?

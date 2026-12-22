@@ -7630,6 +7630,10 @@ const docTemplate = `{
                         }
                     ]
                 },
+                "interval_seconds": {
+                    "description": "IntervalSeconds is how often this kind is collected on a\nschedule; 0 when it is not.",
+                    "type": "integer"
+                },
                 "kind": {
                     "type": "string"
                 },
@@ -7731,7 +7735,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "schedule_interval_seconds": {
-                    "description": "ScheduleIntervalSeconds is the scheduled collection interval;\n0 when scheduled collection is off.",
+                    "description": "ScheduleIntervalSeconds is the scheduled collection interval of\nthe environment and command history; 0 when scheduled collection\nis off. IntervalSeconds of a kind is that kind's own.",
                     "type": "integer"
                 }
             }

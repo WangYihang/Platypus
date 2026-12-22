@@ -1245,6 +1245,11 @@ definitions:
         description: |-
           HeldBack is set when the server does not install the collector
           on this agent because the agent is too old to run it (#463).
+      interval_seconds:
+        description: |-
+          IntervalSeconds is how often this kind is collected on a
+          schedule; 0 when it is not.
+        type: integer
       kind:
         type: string
       last_attempt_unix:
@@ -1326,8 +1331,9 @@ definitions:
         type: string
       schedule_interval_seconds:
         description: |-
-          ScheduleIntervalSeconds is the scheduled collection interval;
-          0 when scheduled collection is off.
+          ScheduleIntervalSeconds is the scheduled collection interval of
+          the environment and command history; 0 when scheduled collection
+          is off. IntervalSeconds of a kind is that kind's own.
         type: integer
     type: object
   github_com_WangYihang_Platypus_internal_operations.PluginHold:

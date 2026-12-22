@@ -125,6 +125,41 @@ func (r *InventoryStatusRepo) ListByHost(ctx context.Context, hostID string) (ma
 	return out, rows.Err()
 }
 
+// AgentInventory is a host with an agent and when its inventory was
+// collected.
+type AgentInventory struct {
+	HostID, ProjectID, OS string
+	// Statuses, by kind, have only the times and the failure count.
+	Statuses map[string]*InventoryStatus
+}
+
+// ByAgent returns every host that has an agent, by agent id.
+func (r *InventoryStatusRepo) ByAgent(ctx context.Context) (map[string]*AgentInventory, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT h.agent_id, h.id, h.project_id, h.os, COALESCE(s.kind, ''), COALESCE(s.last_attempt_unix, 0),
+		       COALESCE(s.last_success_unix, 0), COALESCE(s.consecutive_failures, 0)
+		  FROM hosts h LEFT JOIN host_inventory_status s ON s.host_id = h.id
+		 WHERE h.agent_id <> ''`)
+	if err != nil {
+		return nil, fmt.Errorf("host_inventory_status: by agent: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string]*AgentInventory{}
+	for rows.Next() {
+		var agentID string
+		h, s := &AgentInventory{Statuses: map[string]*InventoryStatus{}}, &InventoryStatus{}
+		if err := rows.Scan(&agentID, &h.HostID, &h.ProjectID, &h.OS, &s.Kind, &s.LastAttemptUnix,
+			&s.LastSuccessUnix, &s.ConsecutiveFailures); err != nil {
+			return nil, fmt.Errorf("host_inventory_status: scan: %w", err)
+		}
+		if out[agentID] == nil {
+			out[agentID] = h
+		}
+		out[agentID].Statuses[s.Kind] = s
+	}
+	return out, rows.Err()
+}
+
 // encodeWarnings stores warnings one per line, bounded.
 func encodeWarnings(warnings []string) string {
 	lines := make([]string, 0, min(len(warnings), InventoryWarningsMax))

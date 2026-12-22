@@ -1,7 +1,8 @@
 # Alert rules (#467)
 
 **Status: accepted** (2026-12-22), with the
-[decisions](#decisions) recorded below. Built so far: step 1, the engine.
+[decisions](#decisions) recorded below. Built so far: steps 1 (engine) and 5
+(faster collection).
 For users: [alerts](../alerts.md).
 
 An alert rule watches data the server already stores and opens an alert
@@ -26,7 +27,7 @@ UI, stay in a history, and can be sent to a webhook.
 
 | Fact | Where | Consequence |
 |---|---|---|
-| Login records and the SSH audit are collected when an agent connects, on demand, and every 24 h | `inventory.schedule_interval_hours` | On a host that stays connected, an alert on them can be a day late ([decision 1](#decisions)) |
+| Before step 5, login records and the SSH audit were collected when an agent connects, on demand, and every 24 h | `inventory.schedule_interval_hours` | On a host that stays connected, an alert on them can be a day late ([decision 1](#decisions)) |
 | A full security scan runs only when a person starts one; the SSH audit's findings are collected on the schedule | `ops_security.go`, `internal/inventory/kinds.go` | Without scans, only SSH findings can raise an alert. Scheduled scans are #470 |
 | Listening ports are read live by the `sys-net` plugins and not stored | `CROSS_PLATFORM.md` | No "new listening port" rule until #453 stores them |
 | Each SSH audit replaces the host's keys and findings | `SSHAuditRepo.Save` | "New" needs a stored record of what was there before |
@@ -288,6 +289,23 @@ SQLite and 19 s on PostgreSQL.
   (3 a second) if logins and SSH keys are collected hourly. Each reads one
   host by index. A write transaction is needed only when something changed;
   otherwise it is one autocommit update.
+- **Hourly collection** (step 5), with agents that answer at once:
+
+  | | Before | After |
+  |---|---|---|
+  | Finding out what is due, nothing due | SQLite 0.6 s, PostgreSQL 4.1 s, every 5 minutes | 0.07 s, 0.05 s, every minute |
+  | Collections a second | SQLite 42, PostgreSQL 43 to 53 | SQLite 169 to 216, PostgreSQL 140 to 153 |
+  | Longest wait of another write on SQLite, everything overdue | 2.7 s | 0.9 s |
+
+  5,000 hosts need 2.8 collections a second. Agents take longer than
+  these: calls of a real one took 0.03 to 0.17 s. 16 collections at once
+  keep up as long as one takes less than 5.7 s on average. Before, most
+  of the time went
+  into counting the hosts that share a key, which read the whole fleet
+  for every audit of a key that is on every host, inside the write
+  transaction. It is now read before it, and at most every 10 minutes
+  for a key on 100 hosts or more. Measured with
+  `go test ./internal/inventory -run '^$' -bench Scheduler -benchtime 1x`.
 - **Baselines:** 1 to 2 KB per host and source, at most about 1.5 MB for a
   host at the audit's limit of 20,000 keys.
 - **Offline check:** one scan of the host table a minute. The Feishu monitor

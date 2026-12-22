@@ -122,6 +122,40 @@ func TestSSHAudits_SaveReplacesAndShares(t *testing.T) {
 	}
 }
 
+// A key on many hosts is not counted again for each of them, and none is
+// told that it shares a key with itself.
+func TestSSHAudits_CommonKeys(t *testing.T) {
+	db := storagetest.OpenDB(t)
+	fl := storagetest.SeedFleet(t, db, 2, 104)
+	hosts := fl.Hosts[0]
+	common := []*storage.SSHKey{sshKey(storage.SSHKeyAuthorized, "root", "common", 1)}
+	count := func(h *storage.Host) storage.SharedKey {
+		t.Helper()
+		return saveSSHAudit(t, db, h, "c", common)[storage.SSHKeyAuthorized]["common"]
+	}
+	// Below 100 every count is exact.
+	for i, h := range hosts[:101] {
+		if got := count(h).Hosts; got != i {
+			t.Fatalf("host %d shares the key with %d others, want %d", i, got, i)
+		}
+	}
+	// From then on one count serves for a while.
+	if got := count(hosts[101]).Hosts; got != 100 {
+		t.Fatalf("a common key is on %d other hosts, want the 100 counted before", got)
+	}
+	if got := count(hosts[0]); got.Example == hosts[0].Hostname || got.Hosts != 101 {
+		t.Fatalf("the example's own audit says %+v, want another example of 101", got)
+	}
+	// Only in this project and for this kind.
+	if got := count(fl.Hosts[1][0]); got.Hosts != 0 {
+		t.Fatalf("another project shares it with %d hosts", got.Hosts)
+	}
+	host := []*storage.SSHKey{sshKey(storage.SSHKeyHost, "", "common", 1)}
+	if got := saveSSHAudit(t, db, hosts[102], "h", host)[storage.SSHKeyHost]["common"]; got.Hosts != 0 {
+		t.Fatalf("as a host key it is shared with %d hosts", got.Hosts)
+	}
+}
+
 func TestSSHAudits_KeySearch(t *testing.T) {
 	ctx := context.Background()
 	db := storagetest.OpenDB(t)

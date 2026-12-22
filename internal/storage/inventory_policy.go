@@ -84,20 +84,19 @@ func InventoryPolicyKinds() []string {
 
 // Policy statements, built once from inventoryPolicyColumns (constant
 // column names; every value is a bound parameter).
-var inventoryPolicyGetSQL, inventoryPolicyPutSQL = buildInventoryPolicySQL()
+var inventoryPolicySelectSQL, inventoryPolicyPutSQL = buildInventoryPolicySQL()
 
-func buildInventoryPolicySQL() (get, put string) {
+func buildInventoryPolicySQL() (sel, put string) {
 	cols := make([]string, len(inventoryPolicyColumns))
 	sets := make([]string, len(inventoryPolicyColumns))
 	for i, c := range inventoryPolicyColumns {
 		cols[i] = c.column
 		sets[i] = fmt.Sprintf(",\n\t\t\t%s = excluded.%s", c.column, c.column)
 	}
-	get = `
+	sel = `
 		SELECT project_id, host_id, mode, redact_patterns, updated_at_unix, updated_by,
 		       ` + strings.Join(cols, ", ") + `
-		  FROM inventory_policies
-		 WHERE project_id = ? AND host_id = ?`
+		  FROM inventory_policies`
 	put = `
 		INSERT INTO inventory_policies (
 			project_id, host_id, mode, redact_patterns, updated_at_unix, updated_by,
@@ -108,7 +107,7 @@ func buildInventoryPolicySQL() (get, put string) {
 			redact_patterns = excluded.redact_patterns,
 			updated_at_unix = excluded.updated_at_unix,
 			updated_by      = excluded.updated_by` + strings.Join(sets, "")
-	return get, put
+	return sel, put
 }
 
 // InventoryPolicies returns the repo handle.
@@ -135,6 +134,39 @@ func splitPatterns(s string) []string {
 // Get returns the policy row for (projectID, hostID); hostID "" is the
 // project's own. ErrNotFound when none was set.
 func (r *InventoryPolicyRepo) Get(ctx context.Context, projectID, hostID string) (*InventoryPolicy, error) {
+	return scanInventoryPolicy(r.db.QueryRowContext(ctx, inventoryPolicySelectSQL+` WHERE project_id = ? AND host_id = ?`, projectID, hostID))
+}
+
+// InventoryPolicies are all policy rows, by project and host id.
+type InventoryPolicies map[[2]string]*InventoryPolicy
+
+// Effective is InventoryPolicyRepo.Effective.
+func (p InventoryPolicies) Effective(projectID, hostID string) *InventoryPolicy {
+	if own := p[[2]string{projectID, hostID}]; own != nil {
+		return own
+	}
+	return p[[2]string{projectID, ""}]
+}
+
+// All returns every policy row.
+func (r *InventoryPolicyRepo) All(ctx context.Context) (InventoryPolicies, error) {
+	rows, err := r.db.QueryContext(ctx, inventoryPolicySelectSQL)
+	if err != nil {
+		return nil, fmt.Errorf("inventory_policies: all: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := InventoryPolicies{}
+	for rows.Next() {
+		p, err := scanInventoryPolicy(rows)
+		if err != nil {
+			return nil, err
+		}
+		out[[2]string{p.ProjectID, p.HostID}] = p
+	}
+	return out, rows.Err()
+}
+
+func scanInventoryPolicy(row rowScanner) (*InventoryPolicy, error) {
 	var (
 		p        InventoryPolicy
 		patterns string
@@ -144,7 +176,7 @@ func (r *InventoryPolicyRepo) Get(ctx context.Context, projectID, hostID string)
 	for i := range collect {
 		dest = append(dest, &collect[i])
 	}
-	err := r.db.QueryRowContext(ctx, inventoryPolicyGetSQL, projectID, hostID).Scan(dest...)
+	err := row.Scan(dest...)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}

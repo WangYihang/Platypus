@@ -162,7 +162,14 @@ var allDescriptors = []descriptorMeta{
 		Type:        typeInt,
 		Section:     "inventory",
 		Label:       "Scheduled collection interval (hours)",
-		Description: "Re-collect the environment, command history, SSH audit and login events of connected hosts this often. 0 = only on connect and on demand.",
+		Description: "Re-collect the environment and command history of connected hosts this often. 0 = collect nothing on a schedule, only on connect and on demand; that includes the SSH audit and login events.",
+	},
+	{
+		Key:         KeyInventoryAccessIntervalHours,
+		Type:        typeInt,
+		Section:     "inventory",
+		Label:       "SSH audit and login collection interval (hours)",
+		Description: "Re-collect the SSH audit and login events of connected hosts this often. Alerts on SSH keys and logins can be this late. 0 = only on connect and on demand.",
 	},
 	{
 		Key:         KeyEnrollmentRequireApproval,
@@ -247,6 +254,7 @@ var intDefaults = map[string]int{
 	KeyInventoryAuthEventsRetentionDays:  DefaultInventoryAuthEventsRetentionDays,
 	KeyInventoryAuthEventsMaxPerHost:     DefaultInventoryAuthEventsMaxPerHost,
 	KeyInventoryScheduleIntervalHours:    DefaultInventoryScheduleIntervalHours,
+	KeyInventoryAccessIntervalHours:      DefaultInventoryAccessIntervalHours,
 	KeyRecordingsRetentionDays:           DefaultRecordingsRetentionDays,
 	KeyBulkTaskRetentionDays:             DefaultBulkTaskRetentionDays,
 	KeyAlertRetentionDays:                DefaultAlertRetentionDays,
