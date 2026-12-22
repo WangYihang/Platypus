@@ -387,6 +387,7 @@ installed on every Linux host.
 | `at` | the queues in `/var/spool/cron/atjobs` and `/var/spool/at` |
 | `systemd` | unit files and drop-ins of services, timers, sockets and paths, of the system and of users |
 | `init` | `/etc/rc.local`, `/etc/init.d` with the links in `/etc/rc?.d` |
+| `preload` | `/etc/ld.so.preload`: libraries that glibc loads into every program |
 | `shell` | the startup files of bash and zsh and of X sessions, in `/etc` and in each home |
 | `ssh` | `/etc/ssh/sshrc`, `~/.ssh/rc` |
 | `desktop` | `/etc/xdg/autostart`, `~/.config/autostart` |
@@ -405,10 +406,12 @@ A systemd unit is listed when something starts it or when it is not from
 a package directory. Units from packages that nothing starts, masked
 units, and init scripts that a unit replaces are only counted (`counts`).
 
-**Not looked at**: PAM, udev rules, kernel modules, `ld.so.preload`,
+**Not looked at**: PAM, udev rules, kernel modules,
 `inittab`, transient systemd units, and the hooks of package managers,
 network managers and git. No finding is no proof that nothing is hidden
-there.
+there. The security scan compares the kernel's lists of processes and
+modules (its `integrity` checks) and reports what is missing from one of
+them; what hides from all of them stays hidden.
 
 *Services* and *Scheduled tasks* stay as they are: they ask the host now,
 and Services can start and stop units. Autostart is as of the last
@@ -1113,7 +1116,8 @@ is not counted as a failure.
 A server runs at most 8 collections on connect at once; the others wait
 for their turn. When many hosts come back together, as after a restart,
 this takes a while: two to four minutes for 1,000 hosts in our
-[measurements](performance.md).
+[measurements](performance.md). A host that does not answer holds up the
+others for 5 seconds at most each time it is asked.
 
 A policy can turn automatic collection (on connect and scheduled) off
 per kind, with the `collect` map in the policy body, keyed by kind:

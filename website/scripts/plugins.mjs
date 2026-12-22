@@ -45,7 +45,7 @@ export function systemPlugins() {
 export function sourcePlugins() {
     return readdirSync(SOURCES).filter((name) => existsSync(path.join(SOURCES, name, "plugin.yaml"))).map((name) => {
         const file = path.join(SOURCES, name, "platforms.yaml");
-        return { name, ...(existsSync(file) ? yaml(file) : {}) };
+        return { name, version: yaml(path.join(SOURCES, name, "plugin.yaml")).version, ...(existsSync(file) ? yaml(file) : {}) };
     });
 }
 
