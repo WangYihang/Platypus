@@ -39,11 +39,17 @@ roles apply, and every call is recorded in the activity log.
 | `compare_hosts` | [2 to 10 hosts side by side](host-inventory.md#comparing-hosts), one `section` at a time, filter by `status` and `query`; paginated, 50 rows a page, at most 200 or about 128 KiB. Values are cut at 256 bytes (`value_truncated`) and 5 a cell (`values_omitted`); a row with a masked value is not compared. | `inventory:read` (facts, tags: `hosts:read` too; packages, services, listeners: `rpc:invoke` too; values: as above) |
 | `list_plugins` | Plugins installed on a host: version, enabled, granted capabilities, declared scope, and the key that signed each with its `publisher_status` (`system`, `trusted`, `marketplace` or `unknown`, see [plugin security](plugins/SECURITY.md#server-publisher-trust)); paginated, 50 a page, at most 200. The host must be online. | `plugins:read` |
 | `plugin_updates` | Plugins a project's hosts run as they last reported them: per plugin and signing key, the versions installed and on how many hosts, the newest version the marketplace lists signed by the same key, `hosts_behind` and how many of those are online; paginated by plugin id, 50 a page, at most 200. | `plugins:read` |
+| `list_alerts` | A project's [alerts](alerts.md), the last seen first, filter by `state`, `severity`, `kind`, `host_id`, `rule_id`, `seen_from_ms` and `seen_before_ms`; paginated, 50 a page, at most 200. | `hosts:read`; alerts on SSH keys also `inventory:read`, on logins `inventory:history` |
+| `get_alert` | One alert by id. | as above |
+| `list_alert_rules` | A project's alert rules: kind, parameters, hosts, on or off, when each last opened an alert; paginated, 50 a page, at most 200. | as above |
 | `refresh_host_environment` | Collects the environment now; answers with the same summary as `get_host_environment_summary`. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
 | `refresh_command_history` | Collects the command history now; answers with the number of entries recorded and `warnings`, what it could not read. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
 | `refresh_host_ssh_audit` | Collects the SSH audit now; answers with the number of accounts, keys and findings by severity, and `warnings`. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
 | `refresh_auth_events` | Reads what is new in the host's login logs now; answers with the number of new events, `coverage` and `warnings`. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
 | `read_host_lists` | Reads the packages, services or listening ports of up to 10 hosts now, for `compare_hosts`; answers with the outcome of each host. Rate limited. **Only with `--mcp-allow-actions`.** | `rpc:invoke` |
+
+The alert tools only read: acknowledging and changing rules is for
+people, in the web UI or over the REST API.
 
 The plugin tools only read: installing, upgrading and trusting a
 publisher are not offered over MCP. Use the web UI or the REST API.

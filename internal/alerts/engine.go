@@ -1,0 +1,353 @@
+package alerts
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"time"
+
+	"github.com/WangYihang/Platypus/internal/storage"
+)
+
+const (
+	pollInterval  = 10 * time.Second
+	timerInterval = time.Minute
+	// settle is how long a new leader waits before it calls a host
+	// offline. After an outage of the server every host looks offline
+	// until its agent has reconnected, which it tries once a minute.
+	settle = 5 * time.Minute
+	// onlineWindow: a host seen this recently is online.
+	onlineWindow = time.Minute
+	// retryFailed is when a source that could not be evaluated is tried
+	// again, unless it is written before.
+	retryFailed = 5 * time.Minute
+	// batch is how many rows one query or transaction takes on.
+	batch = 500
+)
+
+// Engine evaluates the alert rules. It runs on the leader replica; two at
+// once do no harm (storage.AlertsRepo.CommitSource).
+type Engine struct {
+	db     *storage.DB
+	logger *slog.Logger
+	now    func() time.Time
+	// offlineFrom is when hosts may first be called offline.
+	offlineFrom time.Time
+	failed      map[storage.AlertSource]time.Time
+}
+
+// NewEngine builds the engine.
+func NewEngine(db *storage.DB, logger *slog.Logger) *Engine {
+	if logger == nil {
+		logger = slog.Default()
+	}
+	return &Engine{
+		db: db, logger: logger.With(slog.String("component", "alerts")), now: time.Now,
+		failed: map[storage.AlertSource]time.Time{},
+	}
+}
+
+// Run evaluates until ctx is cancelled.
+func (e *Engine) Run(ctx context.Context) {
+	e.offlineFrom = e.now().Add(settle)
+	ticker := time.NewTicker(pollInterval)
+	defer ticker.Stop()
+	var timer time.Time
+	for {
+		if now := e.now(); !now.Before(timer) {
+			timer = now.Add(timerInterval)
+			e.report(ctx, "timer", e.Timer(ctx))
+		}
+		e.report(ctx, "poll", e.Poll(ctx))
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+func (e *Engine) report(ctx context.Context, what string, err error) {
+	if err != nil && ctx.Err() == nil {
+		e.logger.Warn("evaluation failed", slog.String("step", what), slog.String("error", err.Error()))
+	}
+}
+
+// rules returns the rules that are on, by project.
+func (e *Engine) rules(ctx context.Context) (map[string][]rule, error) {
+	all, err := e.db.Alerts().EnabledRules(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]rule{}
+	for _, r := range all {
+		p, err := RuleParams(r)
+		if err != nil {
+			// A kind of a newer release, whose server leads again soon.
+			e.logger.Warn("rule skipped", slog.String("error", err.Error()))
+			continue
+		}
+		out[r.ProjectID] = append(out[r.ProjectID], rule{r, p})
+	}
+	return out, nil
+}
+
+// Poll evaluates every source that was written since its last evaluation.
+func (e *Engine) Poll(ctx context.Context) error {
+	var rules map[string][]rule
+	var after *storage.AlertSource
+	for {
+		sources, err := e.db.Alerts().PendingSources(ctx, after, batch)
+		if err != nil || len(sources) == 0 {
+			return err
+		}
+		if rules == nil {
+			if rules, err = e.rules(ctx); err != nil {
+				return err
+			}
+		}
+		for _, src := range sources {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			e.source(ctx, src, rules[src.ProjectID])
+		}
+		after = &sources[len(sources)-1]
+	}
+}
+
+// source evaluates src. A failure is logged and keeps no other source
+// from its turn.
+func (e *Engine) source(ctx context.Context, src storage.AlertSource, rules []rule) {
+	if until, ok := e.failed[src]; ok && e.now().Before(until) {
+		return
+	}
+	delete(e.failed, src)
+	err := e.evaluate(ctx, src, rules)
+	if err == nil || errors.Is(err, storage.ErrAlertSourceMoved) || errors.Is(err, errRewritten) || ctx.Err() != nil {
+		return
+	}
+	e.failed[src] = e.now().Add(retryFailed)
+	e.logger.Warn("source not evaluated",
+		slog.String("host_id", src.HostID), slog.String("source", src.Source), slog.String("error", err.Error()))
+}
+
+// errRewritten: the source was written while it was read. It is still
+// pending and gets its turn with the next poll.
+var errRewritten = errors.New("alerts: written while it was read")
+
+// errNoData: the source has nothing to compare yet, a first collection
+// that failed for example.
+var errNoData = errors.New("alerts: nothing collected yet")
+
+// input is what an evaluation starts from.
+type input struct {
+	host *storage.Host
+	// all are the rules of the project, rules those that cover the host.
+	all, rules []rule
+	now        time.Time
+	// first: there is no baseline yet, so nothing is new.
+	first bool
+}
+
+// of are the rules of one kind.
+func (in *input) of(kind string) []rule {
+	var out []rule
+	for _, r := range in.rules {
+		if r.Kind == kind {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// raise is an alert of r about the host and key, what it is about there.
+func (in *input) raise(r rule, key, severity, title, detail string) storage.AlertRaise {
+	return storage.AlertRaise{
+		Rule: r.AlertRule, HostID: in.host.ID, Hostname: hostName(in.host), Subject: subject(in.host.ID, key),
+		Severity: severity, Title: title, Detail: detail,
+	}
+}
+
+func hostName(h *storage.Host) string {
+	if h.PrimaryAlias != "" {
+		return h.PrimaryAlias
+	}
+	return h.Hostname
+}
+
+// subject names what an alert is about within its rule. It is indexed, so
+// a long key, which comes from a host, is hashed.
+func subject(hostID, key string) string {
+	if key == "" {
+		return hostID
+	}
+	if len(key) > 256 {
+		sum := sha256.Sum256([]byte(key))
+		key = "sha256:" + hex.EncodeToString(sum[:])
+	}
+	return hostID + " " + key
+}
+
+func (e *Engine) evaluate(ctx context.Context, src storage.AlertSource, rules []rule) error {
+	host, err := e.db.Hosts().GetByID(ctx, src.HostID)
+	if errors.Is(err, storage.ErrNotFound) {
+		return nil // deleted, and its sources with it
+	}
+	if err != nil {
+		return err
+	}
+	old, err := e.db.Alerts().Baseline(ctx, src)
+	if err != nil {
+		return err
+	}
+	in := &input{host: host, now: e.now()}
+	// The baseline moves whatever the rules are: turning one on later
+	// must not report what is old by then.
+	if host.ArchivedAt == nil {
+		in.all = rules
+		if in.rules, err = e.inScope(ctx, host, rules); err != nil {
+			return err
+		}
+	}
+	var changes storage.AlertChanges
+	var updated any
+	switch src.Source {
+	case storage.AlertSourceSSHAudit:
+		updated, err = evaluateWith(ctx, e, in, old, &changes, e.sshAudit)
+	case storage.AlertSourceSecurityScan:
+		updated, err = evaluateWith(ctx, e, in, old, &changes, e.securityScan)
+	case storage.AlertSourceAuthEvents:
+		updated, err = evaluateWith(ctx, e, in, old, &changes, e.logins)
+	default:
+		return nil // of a newer release
+	}
+	if errors.Is(err, errNoData) {
+		return e.db.Alerts().CommitSource(ctx, src, nil, storage.AlertChanges{}, in.now)
+	}
+	if err != nil {
+		return err
+	}
+	raw, err := json.Marshal(updated)
+	if err != nil {
+		return err
+	}
+	var baseline *string
+	if s := string(raw); s != old {
+		baseline = &s
+	}
+	return e.db.Alerts().CommitSource(ctx, src, baseline, changes, in.now)
+}
+
+// evaluateWith reads the baseline old into a B and has fn update it. One
+// that cannot be read is as good as none.
+func evaluateWith[B any](ctx context.Context, e *Engine, in *input, old string, out *storage.AlertChanges,
+	fn func(ctx context.Context, in *input, base *B, out *storage.AlertChanges) error,
+) (*B, error) {
+	base := new(B)
+	if in.first = old == ""; !in.first {
+		if err := json.Unmarshal([]byte(old), base); err != nil {
+			e.logger.Warn("baseline unreadable, started again", slog.String("host_id", in.host.ID), slog.String("error", err.Error()))
+			base, in.first = new(B), true
+		}
+	}
+	return base, fn(ctx, in, base, out)
+}
+
+// inScope returns those of rules that cover host.
+func (e *Engine) inScope(ctx context.Context, host *storage.Host, rules []rule) ([]rule, error) {
+	var tags []storage.HostTag
+	var out []rule
+	for _, r := range rules {
+		if r.Scope != (storage.AlertScope{}) {
+			if tags == nil {
+				var err error
+				if tags, err = e.db.HostAnnotations().Tags(ctx, host.ID); err != nil {
+					return nil, err
+				}
+			}
+			if !r.Scope.Matches(tags) {
+				continue
+			}
+		}
+		out = append(out, r)
+	}
+	return out, nil
+}
+
+// Timer does what no write of a source starts: the built-in rules of new
+// projects, hosts that went offline or came back, and the alerts of
+// archived hosts.
+func (e *Engine) Timer(ctx context.Context) error {
+	repo := e.db.Alerts()
+	if err := repo.EnsureBuiltinRules(ctx, "", BuiltinRules(), e.now()); err != nil {
+		return err
+	}
+	if err := repo.ResolveGone(ctx, e.now()); err != nil {
+		return err
+	}
+	byProject, err := e.rules(ctx)
+	if err != nil {
+		return err
+	}
+	for _, rules := range byProject {
+		for _, r := range rules {
+			if r.Kind != storage.AlertHostOffline {
+				continue
+			}
+			if err := errors.Join(e.returned(ctx, r), e.offline(ctx, r)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// returned resolves the alerts of hosts that are back.
+func (e *Engine) returned(ctx context.Context, r rule) error {
+	now := e.now()
+	hosts, err := e.db.Alerts().ReturnedHosts(ctx, r.ID, now.Add(-time.Duration(r.OfflineMin)*time.Minute))
+	for err == nil && len(hosts) > 0 {
+		n := min(batch, len(hosts))
+		var changes storage.AlertChanges
+		for _, id := range hosts[:n] {
+			changes.Resolve = append(changes.Resolve, storage.AlertResolve{RuleID: r.ID, Subject: subject(id, ""), Reason: "The host is back online."})
+		}
+		hosts = hosts[n:]
+		err = e.db.Alerts().Apply(ctx, changes, now)
+	}
+	return err
+}
+
+// offline opens an alert for each host that went quiet after r was
+// turned on.
+func (e *Engine) offline(ctx context.Context, r rule) error {
+	now := e.now()
+	if now.Before(e.offlineFrom) {
+		return nil
+	}
+	from := time.UnixMilli(r.ActiveFrom).Add(-onlineWindow)
+	before := now.Add(-time.Duration(r.OfflineMin) * time.Minute)
+	for after := ""; ; {
+		hosts, err := e.db.Alerts().OfflineHosts(ctx, r.AlertRule, from, before, after, batch)
+		if err != nil || len(hosts) == 0 {
+			return err
+		}
+		var changes storage.AlertChanges
+		for _, h := range hosts {
+			changes.Raise = append(changes.Raise, storage.AlertRaise{
+				Rule: r.AlertRule, HostID: h.ID, Hostname: h.Name, Subject: subject(h.ID, ""), Severity: r.Severity,
+				Title: "Host is offline", Detail: "Last seen " + utc(h.LastSeenAt) + ".", Once: true,
+			})
+		}
+		if err := e.db.Alerts().Apply(ctx, changes, now); err != nil {
+			return err
+		}
+		after = hosts[len(hosts)-1].ID
+	}
+}
+
+func utc(t time.Time) string { return t.UTC().Format("2006-01-02 15:04 UTC") }

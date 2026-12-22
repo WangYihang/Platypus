@@ -168,6 +168,12 @@ func (r *Registry) BulkTaskRetentionDays() int {
 	return r.intSetting(KeyBulkTaskRetentionDays)
 }
 
+// AlertRetentionDays is the number of days finished alerts are kept
+// before the retention reaper deletes them (#467). 0 = keep forever.
+func (r *Registry) AlertRetentionDays() int {
+	return r.intSetting(KeyAlertRetentionDays)
+}
+
 // InventoryHistoryRetentionDays bounds how long a command history
 // entry is kept after it was last seen on its host (#465). 0 = keep
 // forever.

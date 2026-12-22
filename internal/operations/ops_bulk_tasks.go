@@ -250,16 +250,24 @@ func (s *Service) bulkTaskView(ctx context.Context, t *storage.BulkTask, names m
 	if t.Request != "" {
 		v.Request = json.RawMessage(t.Request)
 	}
-	name, ok := names[t.CreatedBy]
+	v.CreatedByName = s.username(ctx, t.CreatedBy, names)
+	return v
+}
+
+// username is the name of a user, "" for one that was deleted, whose id
+// says enough. names caches them by id.
+func (s *Service) username(ctx context.Context, id string, names map[string]string) string {
+	if id == "" {
+		return ""
+	}
+	name, ok := names[id]
 	if !ok {
-		// A deleted user has no name; the id says enough.
-		if u, err := s.db.Users().GetByID(ctx, t.CreatedBy); err == nil {
+		if u, err := s.db.Users().GetByID(ctx, id); err == nil {
 			name = u.Username
 		}
-		names[t.CreatedBy] = name
+		names[id] = name
 	}
-	v.CreatedByName = name
-	return v
+	return name
 }
 
 // bulkTaskNow is task id as it is now.

@@ -22,6 +22,8 @@ type RetentionProvider interface {
 	// BulkTaskRetentionDays bounds how long finished bulk tasks are
 	// kept (#533).
 	BulkTaskRetentionDays() int
+	// AlertRetentionDays bounds how long finished alerts are kept (#467).
+	AlertRetentionDays() int
 }
 
 // Reaper runs a background loop that deletes audit rows older than
@@ -81,6 +83,9 @@ func (r *Reaper) sweep(ctx context.Context) {
 	})
 	r.purge("bulk_task", r.settings.BulkTaskRetentionDays(), func(cutoff time.Time) (int64, error) {
 		return r.db.BulkTasks().DeleteFinishedOlderThan(ctx, cutoff)
+	})
+	r.purge("alert", r.settings.AlertRetentionDays(), func(cutoff time.Time) (int64, error) {
+		return r.db.Alerts().DeleteFinishedOlderThan(ctx, cutoff)
 	})
 }
 

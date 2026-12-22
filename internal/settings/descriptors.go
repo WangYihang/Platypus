@@ -109,6 +109,13 @@ var allDescriptors = []descriptorMeta{
 		Description: "Delete finished bulk tasks, with the output of their commands, older than this many days. 0 = keep forever.",
 	},
 	{
+		Key:         KeyAlertRetentionDays,
+		Type:        typeInt,
+		Section:     "alerts",
+		Label:       "Finished alert retention (days)",
+		Description: "Delete resolved alerts, and acknowledged ones about something that happened, older than this many days. 0 = keep forever.",
+	},
+	{
 		Key:         KeyResumableJobRetentionDays,
 		Type:        typeInt,
 		Section:     "resumable",
@@ -242,6 +249,7 @@ var intDefaults = map[string]int{
 	KeyInventoryScheduleIntervalHours:    DefaultInventoryScheduleIntervalHours,
 	KeyRecordingsRetentionDays:           DefaultRecordingsRetentionDays,
 	KeyBulkTaskRetentionDays:             DefaultBulkTaskRetentionDays,
+	KeyAlertRetentionDays:                DefaultAlertRetentionDays,
 }
 
 // boolDefaults are the hardcoded defaults of the plain boolean

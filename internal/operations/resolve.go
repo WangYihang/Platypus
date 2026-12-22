@@ -164,6 +164,8 @@ const (
 	ObjectEnrollmentToken = "pat"
 	ObjectInstallArtifact = "install artifact"
 	ObjectPreset          = "preset"
+	ObjectAlert           = "alert"
+	ObjectAlertRule       = "alert rule"
 )
 
 // Personal object kinds Scope.Personal can name: objects of one user.
@@ -202,7 +204,26 @@ func (s *Service) objectByID(ctx context.Context, ref *ObjectRef) (string, any, 
 		}
 		return rec.ProjectID, rec, nil
 	}
+	if ref.Kind == ObjectAlert || ref.Kind == ObjectAlertRule {
+		return s.alertObjectByID(ctx, ref)
+	}
 	return s.enrollmentObjectByID(ctx, ref)
+}
+
+// alertObjectByID is objectByID for alerts and their rules.
+func (s *Service) alertObjectByID(ctx context.Context, ref *ObjectRef) (string, any, error) {
+	if ref.Kind == ObjectAlertRule {
+		r, err := s.db.Alerts().Rule(ctx, ref.ID)
+		if err != nil {
+			return "", nil, lookupError(err, ref.Kind, "load alert rule")
+		}
+		return r.ProjectID, r, nil
+	}
+	a, err := s.db.Alerts().Get(ctx, ref.ID)
+	if err != nil {
+		return "", nil, lookupError(err, ref.Kind, "load alert")
+	}
+	return a.ProjectID, a, nil
 }
 
 // enrollmentObjectByID is objectByID for the enrollment objects.

@@ -1,4 +1,4 @@
--- PostgreSQL body of 000073_host_lists.sql (BIGINT columns); the tables
+-- PostgreSQL body of 000074_host_lists.sql (BIGINT columns); the tables
 -- are described there.
 
 CREATE TABLE host_package_lists (

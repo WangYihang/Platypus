@@ -197,10 +197,11 @@ The elector runs these tasks:
 | Task | Before |
 |---|---|
 | resumable job runner and schedules (#404/#432/#436) | `go resumableRunner.Run` |
-| retention reaper: activity, sessions, jobs, finished bulk tasks | `go reaper.Run` |
+| retention reaper: activity, sessions, jobs, finished bulk tasks, finished alerts | `go reaper.Run` |
 | sweep of plugin builds no bulk task refers to (#533) | new |
 | recording retention (#519; opt-in, off by default) | new |
 | plugin index refresh | `go pluginCatalog.RefreshLoop` |
+| alert rules (#467, [design](alerts.md)): evaluates new data, checks for offline hosts | new |
 | cluster janitor | new |
 
 On a single server the elector always leads, so these run exactly as
