@@ -4,7 +4,7 @@ import { AUTH_EVENT_KINDS, type TimelineEvent, type TimelineSource, type Timelin
 import { listWords } from "@/lib/listWords";
 import type { Permission } from "@/lib/permissions";
 
-import { CHANGE_LABEL } from "../changes/changes";
+import { CHANGE_LABEL, KIND_LABEL } from "../changes/changes";
 import { loginFrom } from "../plugins/sys-logins/authEventColumns";
 
 /** The sources, as the page calls them, and what each needs. */
@@ -131,6 +131,9 @@ export function entryTitle(entry: Entry): string {
     return `${titleOf(e)} (${times(n)})`;
 }
 
+/** The agent connected and still is. */
+export const isLive = ({ events: [e] }: Entry) => !!e.connection?.online && !e.connection.session.disconnected_at;
+
 /** The users of a row, the newest first, each once. */
 export const entryUsers = (entry: Entry) => [...new Set(entry.events.flatMap((e) => userOf(e) ?? []))];
 
@@ -169,9 +172,11 @@ export function reach(sources: readonly TimelineSource[]): string {
     const shown = sources.filter((s) => s.shown && s.source !== "failed_logins");
     const known = shown.flatMap((s) => (s.since_us ? [`${inWords(s)} ${dayjs(s.since_us / 1000).format("D MMM YYYY")}`] : []));
     const nothing = shown.filter((s) => !s.since_us).map(inWords);
+    const kinds = sources.flatMap((s) => (s.shown && s.not_collected?.map((k) => KIND_LABEL[k] ?? k)) || []);
     return [
         known.length > 0 && `Goes back to: ${known.join(", ")}.`,
         nothing.length > 0 && `Nothing recorded: ${nothing.join(", ")}.`,
+        kinds.length > 0 && `Changes not collected yet: ${kinds.join(", ")}.`,
     ]
         .filter(Boolean)
         .join(" ");

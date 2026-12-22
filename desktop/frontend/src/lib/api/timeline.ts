@@ -3,7 +3,7 @@ import type { ActivityItem } from "./activities";
 import type { Alert } from "./alerts";
 import type { AuthEvent } from "./auth_events";
 import type { HostCommandHistoryEntry, SessionRow } from "./hosts";
-import type { InventoryChange } from "./inventory_changes";
+import type { ChangeKind, InventoryChange } from "./inventory_changes";
 import type { ValueRedaction } from "./inventory_views";
 import { type Page, pagePath } from "./paging";
 
@@ -46,6 +46,8 @@ export interface TimelineSource {
     also_needs?: string[];
     // How far back it goes; absent when it has nothing.
     since_us?: number;
+    // Of changes: the inventory kinds nothing was collected of.
+    not_collected?: ChangeKind[];
 }
 
 export interface TimelinePage extends Page<TimelineEvent>, ValueRedaction {
@@ -61,6 +63,9 @@ export interface TimelinePage extends Page<TimelineEvent>, ValueRedaction {
 export interface TimelineFilter {
     source?: readonly string[];
     severity?: readonly string[];
+    // Of changes, and leaves only them.
+    kind?: readonly string[];
+    change?: readonly string[];
     user?: string;
     q?: string;
     // Unix seconds; until is not included.
@@ -71,11 +76,11 @@ export interface TimelineFilter {
 export async function listHostTimeline(
     pid: string,
     hid: string,
-    { source = [], severity = [], ...filter }: TimelineFilter,
+    { source = [], severity = [], kind = [], change = [], ...filter }: TimelineFilter,
     cursor?: string,
 ): Promise<TimelinePage> {
     const params = new URLSearchParams();
-    for (const [name, values] of Object.entries({ source, severity })) for (const v of values) params.append(name, v);
+    for (const [name, values] of Object.entries({ source, severity, kind, change })) for (const v of values) params.append(name, v);
     for (const [name, v] of Object.entries(filter)) if (v) params.set(name, String(v));
     const { events, ...page } = await authJSON<Omit<TimelinePage, "items"> & { events: TimelineEvent[] }>(
         pagePath(`/api/v1/projects/${pid}/hosts/${hid}/timeline?${params}`, { cursor }),

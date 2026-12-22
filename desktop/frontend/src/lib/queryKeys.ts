@@ -86,8 +86,6 @@ export const qk = {
         ["hostHardware", projectId, hostId] as const,
     hostDeveloperTools: (projectId: string, hostId: string) =>
         ["hostDeveloperTools", projectId, hostId] as const,
-    hostChanges: (projectId: string, hostId: string) =>
-        ["hostChanges", projectId, hostId] as const,
     hostTimeline: (projectId: string, hostId: string) =>
         ["hostTimeline", projectId, hostId] as const,
     hostGitRepositories: (projectId: string, hostId: string) =>

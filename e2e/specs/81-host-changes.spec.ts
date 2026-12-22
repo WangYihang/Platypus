@@ -1,44 +1,42 @@
 import { expect, test } from "../fixtures/test";
-import { loginAsAdmin, loginAsMember } from "../fixtures/auth";
+import { loginAsAdmin } from "../fixtures/auth";
 import { fakeFleet } from "../fixtures/fleet";
 
-// The Changes view of a host (#453).
-const VIEW = "/projects/default/hosts/host-web/changes";
+// Changes (#453) and Sessions of a host are sources of its timeline (#468).
+// Their old addresses lead there.
+const HOST = "/projects/default/hosts/host-web";
 
-test("Changes lists what differs, before and after, and leads to the item", async ({ page }) => {
+test("the old address of Changes has the changes, with the filters it had", async ({ page }) => {
     await fakeFleet(page);
     await loginAsAdmin(page);
-    await page.goto(VIEW);
-    const view = page.getByTestId("host-view-body-changes");
-    const rows = view.getByTestId("host-changes-table").locator("tbody tr");
-    await expect(rows).toHaveCount(6);
-    await expect(rows.first()).toContainText("Command, Schedule");
-    await expect(rows.first()).toContainText(/Between .+ and /);
-    await expect(rows.nth(3)).toContainText("may be older");
-    await expect(view).toContainText(/Autostart since \d+ \w+ \d{4}/);
+    await page.goto(`${HOST}/changes?kind=autostart&q=cron`);
+    await expect(page).toHaveURL(`${HOST}/timeline?kind=autostart&q=cron&source=changes`);
+    const view = page.getByTestId("host-view-body-timeline");
+    const details = view.getByRole("button", { name: "Details" });
+    await expect(details).toHaveCount(1);
+    await expect(view.getByText("Changed: Cron job in /etc/cron.d/backup")).toBeVisible();
 
-    await view.getByRole("button", { name: "Change", exact: true }).click();
-    await page.getByRole("menuitemcheckbox", { name: "Changed" }).click();
+    await page.goto(`${HOST}/changes`);
+    await expect(details).toHaveCount(6);
+    await view.getByRole("button", { name: "Filter", exact: true }).click();
+    await page.getByRole("menuitemcheckbox", { name: "Removed" }).click();
     await page.keyboard.press("Escape");
-    await expect(page).toHaveURL(/change=changed/);
-    await expect(rows).toHaveCount(3);
-
-    await rows.first().click();
-    await expect(view).toContainText("0 3 * * *");
-    await expect(view).toContainText("*/10 * * * *");
-    await expect(view).toContainText("--password=correct-horse");
-    await view.getByRole("link", { name: "Open Autostart" }).click();
-    await expect(page).toHaveURL(/\/autostart\?q=%2Fetc%2Fcron\.d%2Fbackup/);
+    await expect(page).toHaveURL(/change=removed/);
+    await expect(details).toHaveCount(1);
 });
 
-test("a viewer sees that a command changed, not the command", async ({ page }) => {
-    await fakeFleet(page, { role: "viewer" });
-    await loginAsMember(page, "viewer");
-    await page.goto(VIEW);
-    const view = page.getByTestId("host-view-body-changes");
-    await expect(view).toContainText("Commands are hidden");
-    await view.getByText("Cron job in /etc/cron.d/backup").click();
-    await expect(view).toContainText("*/10 * * * *");
-    await expect(view.getByText("Hidden", { exact: true })).toHaveCount(2);
-    await expect(view).not.toContainText("correct-horse");
+test("the sessions are one click away: each apart, and which is live", async ({ page }) => {
+    await fakeFleet(page);
+    await loginAsAdmin(page);
+    await page.goto(`${HOST}/info`);
+    await page.getByRole("link", { name: "2 live sessions" }).click();
+    await expect(page).toHaveURL(`${HOST}/timeline?source=connections`);
+    const view = page.getByTestId("host-view-body-timeline");
+    await expect(view.getByRole("button", { name: "Details" })).toHaveCount(3);
+    await expect(view.getByText("live", { exact: true })).toHaveCount(1);
+    await view.getByText("Agent connected from 192.0.2.10:41112").first().click();
+    for (const text of ["hub.example.com:7332", "2.6.0", "s2"]) await expect(view.getByText(text, { exact: true })).toBeVisible();
+
+    await page.goto(`${HOST}/sessions?user=root&q=2.6`);
+    await expect(page).toHaveURL(`${HOST}/timeline?q=2.6&source=connections`);
 });

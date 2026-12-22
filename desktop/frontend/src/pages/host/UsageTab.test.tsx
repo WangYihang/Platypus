@@ -26,7 +26,6 @@ function show(host: Partial<Host> = {}) {
                     access: accessAs("viewer"),
                     live: true,
                     installed: null,
-                    sessions: [],
                     sysInfo: null,
                     sysInfoError: null,
                     sysInfoAt: 0,

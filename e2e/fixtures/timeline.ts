@@ -42,7 +42,7 @@ function rows(hidden: boolean): Row[] {
         at_us: us(ago), source: "connections", time: "occurred", clock: "server", text: s.version, connection: { online, session: s },
     });
     const old = session("s1", 4000, 95);
-    const changes = hostChanges(new URLSearchParams(), hidden, false).changes.map((c) => ({
+    const changes = hostChanges(hidden).map((c) => ({
         at_us: c.seen_at_unix * 1e6, after_us: c.after_at_unix && c.after_at_unix * 1e6, source: "changes", time: "seen", clock: "server",
         text: `${c.title} ${c.place}`, user: c.user, severity: c.severity, change: c,
     }));
@@ -75,14 +75,18 @@ export function hostTimeline(params: URLSearchParams, role: string, nothing: boo
     const asked = params.getAll("source");
     const sources = Object.entries(NEEDS).map(([source, needs]) => ({
         source, needs, allowed: may(needs), shown: may(needs) && (asked.length > 0 ? asked.includes(source) : source !== "failed_logins"),
+        not_collected: source === "changes" && nothing ? ["autostart", "containers", "ssh_audit"] : undefined,
         since_us: nothing || source === "failed_logins" ? undefined : (seconds() - 9 * 24 * 3600) * 1e6,
     }));
     const shown = new Set(sources.filter((s) => s.shown).map((s) => s.source));
     const [q, user, since, until] = ["q", "user", "since", "until"].map((k) => params.get(k) ?? "");
-    const severities = params.getAll("severity");
+    const [severities, kinds, types] = ["severity", "kind", "change"].map((k) => params.getAll(k)) as [string[], string[], string[]];
+    const change = (e: Row) => e.change as { kind: string; change: string } | undefined;
     const events = (nothing ? [] : rows(role === "viewer")).filter(
         (e) =>
             shown.has(e.source) && (!user || e.user === user) && e.text.toLowerCase().includes(q!.toLowerCase()) &&
+            (kinds.length === 0 || kinds.includes(change(e)?.kind ?? "")) &&
+            (types.length === 0 || types.includes(change(e)?.change ?? "")) &&
             (severities.length === 0 || severities.includes(e.severity ?? "")) &&
             e.at_us >= Number(since) * 1e6 && (!until || e.at_us < Number(until) * 1e6),
     );

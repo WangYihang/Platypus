@@ -86,7 +86,7 @@ it("names what is not shown, and how far back the rest goes", () => {
     });
     const no = { allowed: false, shown: false, needs: "inventory:history" };
     const all = [
-        source("changes", { since_us: at(9) }),
+        source("changes", { since_us: at(9), not_collected: ["ssh_audit"] }),
         source("logins", no),
         source("failed_logins", no),
         source("commands", no),
@@ -98,5 +98,5 @@ it("names what is not shown, and how far back the rest goes", () => {
         "Logins, failed logins and commands are not shown: you need inventory:history.",
         "Some alerts are not shown: you need inventory:history.",
     ]);
-    expect(reach(all)).toBe("Goes back to: changes 9 Dec 2026, Platypus 1 Dec 2026. Nothing recorded: connections, alerts.");
+    expect(reach(all)).toBe("Goes back to: changes 9 Dec 2026, Platypus 1 Dec 2026. Nothing recorded: connections, alerts. Changes not collected yet: SSH.");
 });

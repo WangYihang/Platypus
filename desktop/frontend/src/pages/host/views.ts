@@ -48,7 +48,6 @@ export const HOST_VIEWS = [
     { key: "timeline", title: "Timeline", group: "Overview", plugins: [] },
     { key: "usage", title: "Usage", group: "Overview", plugins: [] },
     { key: "reports", title: "Reports", group: "Overview", plugins: [] },
-    { key: "changes", title: "Changes", group: "Overview", plugins: [] },
 
     {
         key: "files",
@@ -69,7 +68,6 @@ export const HOST_VIEWS = [
         },
         live: true,
     },
-    { key: "sessions", title: "Sessions", group: "Files & processes", plugins: [] },
 
     {
         key: "services",
@@ -244,9 +242,14 @@ export function viewsNeedingPlugin(pluginID: string): string[] {
 // Most views used to be addressed by their plugin.
 const OLD_PREFIX = "plugin:";
 
+// The views that became a source of the timeline (#468).
+const NOW_IN_TIMELINE: Readonly<Record<string, string>> = { changes: "changes", sessions: "connections" };
+
 // findView is the view of a URL segment. `moved` says the segment is an old
-// one, and the view's key the address to use.
-export function findView(segment: string): { view?: HostView; moved: boolean } {
+// one, and the view's key the address to use, with `source` as its filter.
+export function findView(segment: string): { view?: HostView; moved: boolean; source?: string } {
+    const source = Object.hasOwn(NOW_IN_TIMELINE, segment) ? NOW_IN_TIMELINE[segment] : undefined;
+    if (source) return { view: VIEWS.find((v) => v.key === "timeline"), moved: true, source };
     const view = VIEWS.find((v) => v.key === segment);
     if (view || !segment.startsWith(OLD_PREFIX)) return { view, moved: false };
     const pluginID = segment.slice(OLD_PREFIX.length);

@@ -27,7 +27,9 @@ import { clockTime } from "@/lib/time";
 import { type TableState, useTableState } from "@/lib/useTableState";
 
 import { useHostContext } from "./HostContext";
+import { CHANGE_LABEL, KIND_LABEL } from "./changes/changes";
 import type { PluginUIProps } from "./plugins/registry";
+import { filterOptions } from "./plugins/shared/flags";
 import HiddenValue from "./plugins/shared/HiddenValue";
 import { RedactionNotice } from "./plugins/shared/InventoryNotice";
 import { NAME_HIDDEN } from "./plugins/sys-logins/authEventColumns";
@@ -41,6 +43,7 @@ import {
     eventTime,
     fold,
     hoursAround,
+    isLive,
     missingSources,
     reach,
 } from "./timeline/timeline";
@@ -61,7 +64,7 @@ const severityOf = (e: TimelineEvent) => e.alert?.severity ?? e.change?.severity
 
 // The names of these are also in the links to this page: failed adds the
 // failed logins, around is a time, and ahead shows what is dated later.
-const FILTERS = ["source", "user", "severity", "since", "until", "failed", "around", "ahead"] as const;
+const FILTERS = ["source", "user", "severity", "kind", "change", "since", "until", "failed", "around", "ahead"] as const;
 type State = TableState<(typeof FILTERS)[number]>;
 
 const COLUMNS: ServerColumn<Entry>[] = [
@@ -96,6 +99,11 @@ const COLUMNS: ServerColumn<Entry>[] = [
         cell: (row) => (
             <span className={row.events[0].command ? "line-clamp-3 font-mono wrap-anywhere" : "line-clamp-3 wrap-anywhere"}>
                 {entryTitle(row)}
+                {isLive(row) && (
+                    <Badge tone="success" className="ml-2">
+                        live
+                    </Badge>
+                )}
             </span>
         ),
     },
@@ -116,6 +124,22 @@ const COLUMNS: ServerColumn<Entry>[] = [
             return severity && severity !== "info" ? <Badge tone={severityTone(severity)}>{capital(severity)}</Badge> : null;
         },
     },
+    {
+        id: "kind",
+        header: "Area",
+        hidden: true,
+        className: "text-text-secondary",
+        filter: { more: true, options: filterOptions(KIND_LABEL) },
+        cell: ({ events: [{ change }] }) => change && KIND_LABEL[change.kind],
+    },
+    {
+        id: "change",
+        header: "Change",
+        hidden: true,
+        className: "text-text-secondary",
+        filter: { more: true, options: filterOptions(CHANGE_LABEL) },
+        cell: ({ events: [{ change }] }) => change && CHANGE_LABEL[change.change],
+    },
 ];
 
 function Users({ row }: { row: Entry }) {
@@ -135,7 +159,7 @@ const EVER = 253_402_300_799;
 // filterOf is what the API is asked for. The days are those of the browser, as
 // the headings are.
 function filterOf({ q, filters }: State, can: Access["can"]): TimelineFilter {
-    const { source, user, severity, since, until, failed, around, ahead } = filters;
+    const { source, user, severity, kind, change, since, until, failed, around, ahead } = filters;
     const day = (value?: string) => (value && dayjs(value).isValid() ? dayjs(value) : undefined);
     const hours = hoursAround(around[0]);
     // All that may be read, and the failed logins, has to be asked for by name.
@@ -143,6 +167,8 @@ function filterOf({ q, filters }: State, can: Access["can"]): TimelineFilter {
     return {
         source: all,
         severity,
+        kind,
+        change,
         user: user[0],
         q: q.trim(),
         since: hours?.since ?? day(since[0])?.unix(),

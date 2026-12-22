@@ -1,6 +1,5 @@
 import type { ComponentType } from "react";
 
-import ChangesTab from "../ChangesTab";
 import ConfigTab from "../ConfigTab";
 import FilesTab from "../FilesTab";
 import InfoTab from "../InfoTab";
@@ -10,7 +9,6 @@ import ProcessesTab from "../ProcessesTab";
 import ReportsTab from "../ReportsTab";
 import UsageTab from "../UsageTab";
 import SecurityTab from "../SecurityTab";
-import SessionsTab from "../SessionsTab";
 import TimelineTab from "../TimelineTab";
 import type { HostViewKey } from "../views";
 import AutostartView from "./sys-autostart/AutostartView";
@@ -57,10 +55,8 @@ export const HOST_VIEW_COMPONENTS: Record<HostViewKey, ComponentType<PluginUIPro
     timeline: TimelineTab,
     usage: UsageTab,
     reports: ReportsTab,
-    changes: ChangesTab,
     files: FilesTab,
     processes: ProcessesTab,
-    sessions: SessionsTab,
     services: (p) => (p.hostOS === "darwin" || p.hostOS === "windows" ? <Services {...p} /> : <SystemdServices {...p} />),
     packages: Packages,
     tasks: (p) => (p.hostOS === "windows" ? <Tasks {...p} /> : <CronJobs {...p} />),

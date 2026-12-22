@@ -1,6 +1,5 @@
 import type { Page, Route } from "@playwright/test";
 
-import { hostChanges } from "./changes";
 import { hostTimeline } from "./timeline";
 import { fakeCompare } from "./compare";
 import { developerTools, gitRepositories, repositoryList, toolList } from "./devtools_git";
@@ -978,8 +977,6 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 return reply(route, { items: hardware().items_total, findings: { critical: 0, high: 1, medium: 1, low: 2, info: 0 } });
             case "/timeline":
                 return reply(route, hostTimeline(url.searchParams, role, nothing));
-            case "/changes":
-                return reply(route, hostChanges(url.searchParams, hidden, nothing));
             case "/developer-tools":
                 return reply(route, { ...developerTools(), collected: !nothing });
             case "/developer-tools/items":

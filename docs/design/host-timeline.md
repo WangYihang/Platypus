@@ -135,7 +135,7 @@ each source.
 
 1. Indexes, merge, API, MCP. Built.
 2. Page, links, documentation; the two merged views as a change of their own, so
-   that it can be taken back.
+   that it can be taken back. Built.
 
 #466 needs nothing here when it writes to `host_inventory_changes`.
 
