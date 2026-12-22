@@ -76,9 +76,10 @@ vars:
 
   # One version for every binary (pkg/version): the git tag when HEAD
   # sits exactly on one, else empty and the binary reports
-  # v0.0.0-dev+<sha> from the VCS stamp. VERSION=… overrides.
+  # v0.0.0-dev+<sha> from the VCS stamp. VERSION=… overrides; a task has
+  # to look at it first, as this is evaluated before `task VERSION=…` is.
   BUILD_VERSION:
-    sh: '{{if .VERSION}}echo "{{.VERSION}}"{{else}}git describe --tags --exact-match --match "v*" 2>/dev/null || true{{end}}'
+    sh: git describe --tags --exact-match --match "v*" 2>/dev/null || true
   # Release signing public key (task release:keygen), committed once the
   # maintainer has minted it; baked into the server so it can verify
   # release downloads.
@@ -829,7 +830,7 @@ tasks:
       RELEASE_PUBKEY:
         sh: 'cat {{.RELEASE_PUBKEY_FILE}} 2>/dev/null || true'
       SERVER_LDFLAGS: '{{if and (eq .BIN "platypus-server") .RELEASE_PUBKEY}} -X github.com/WangYihang/Platypus/internal/releases.PublicKey={{.RELEASE_PUBKEY}}{{end}}'
-      VERSION_LDFLAGS: '{{if .BUILD_VERSION}} -X github.com/WangYihang/Platypus/pkg/version.Version={{.BUILD_VERSION}}{{end}}'
+      VERSION_LDFLAGS: '{{with .VERSION | default .BUILD_VERSION}} -X github.com/WangYihang/Platypus/pkg/version.Version={{.}}{{end}}'
     env:
       # Static, like the releases: linked to glibc, the agent does not start
       # on Alpine.
