@@ -98,6 +98,18 @@ func (rt *rpcThrottle) Allow(key string) bool {
 	return true
 }
 
+// RetryAfter is how long until key has a token again; 0 when it has one.
+func (rt *rpcThrottle) RetryAfter(key string) time.Duration {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+
+	b, ok := rt.keys[key]
+	if !ok || b.tokens >= 1 {
+		return 0
+	}
+	return max(0, time.Duration((1-b.tokens)*float64(rt.cfg.rate))-rt.now().Sub(b.lastFill))
+}
+
 // RPCThrottle is the shared throttle instance the operations draw on
 // (operations.Deps.Limiter: one budget per user across REST and MCP).
 // Lives on RBAC so every route group's operations share it.

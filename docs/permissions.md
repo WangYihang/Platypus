@@ -14,9 +14,9 @@ role's permissions under *Admin → Access control*.
   not a project role.
 - A **personal access token** can do only what its scopes list, and
   only where its owner's role allows it.
-- A refused call answers 403. The host inventory, note and tag routes
-  also name the missing permission
-  (`{"error": "...", "permission": "hosts:annotate"}`).
+- A refused call answers 403 and names the missing permission
+  (`{"error": "...", "code": "forbidden", "permission": "hosts:annotate"}`),
+  unless the caller is not in the project at all.
 
 ## Built-in roles
 

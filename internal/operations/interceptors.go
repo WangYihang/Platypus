@@ -18,6 +18,8 @@ import (
 // Limiter is a per-key token bucket (the HTTP RPC throttle).
 type Limiter interface {
 	Allow(key string) bool
+	// RetryAfter is how long until Allow would let key through.
+	RetryAfter(key string) time.Duration
 }
 
 // defaultChain is the fixed chain every operation runs through, outer
@@ -342,8 +344,10 @@ func (s *Service) scopeOwnAgent(ctx context.Context, c *Call, sc Scope) error {
 // refusal: the operation did not run.
 func (s *Service) rateLimitInterceptor(next Handler) Handler {
 	return func(ctx context.Context, c *Call) (any, error) {
-		if c.Spec.RateLimited && s.limiter != nil && !s.limiter.Allow(c.Caller.rateKey()) {
-			return nil, refuse(Errorf(KindRateLimited, "rpc rate limit exceeded — slow down"))
+		if key := c.Caller.rateKey(); c.Spec.RateLimited && s.limiter != nil && !s.limiter.Allow(key) {
+			err := Errorf(KindRateLimited, "rpc rate limit exceeded — slow down")
+			err.RetryAfter = s.limiter.RetryAfter(key)
+			return nil, refuse(err)
 		}
 		return next(ctx, c)
 	}

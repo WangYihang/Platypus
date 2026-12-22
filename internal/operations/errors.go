@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
@@ -32,11 +33,16 @@ const (
 )
 
 // Error is the typed error every operation returns. Msg is for the
-// caller, except that of an internal error (PublicText); Err, when set, is the underlying cause.
+// caller, except that of an internal error (PublicText); Err, when set, is
+// the underlying cause. RetryAfter is set only where the server knows when
+// the same call can succeed.
 type Error struct {
 	Kind Kind
 	Msg  string
 	Err  error
+
+	RetryAfter time.Duration
+
 	// refused marks an error from before the operation ran:
 	// authentication, authorization or the resolution of the resource.
 	refused bool

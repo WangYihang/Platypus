@@ -360,6 +360,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
+                    },
+                    "413": {
+                        "description": "larger than 1 MiB",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
                     }
                 }
             }

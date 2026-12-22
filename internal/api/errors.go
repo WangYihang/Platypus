@@ -2,7 +2,9 @@ package api
 
 import (
 	"errors"
+	"math"
 	"net/http"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 
@@ -69,13 +71,18 @@ type pluginMissingJSON struct {
 }
 
 // writeError ends the request with err: its code, the status of that
-// code, its text and the fields its cause adds. What failed inside the
+// code, its text, the fields its cause adds and, where the server knows
+// one, the time to try again (Retry-After). What failed inside the
 // server goes to the log and not to the client.
 func writeError(c *gin.Context, err error) {
 	code := operations.KindOf(err)
 	if code == apierror.CodeInternal {
 		log.L.ErrorContext(c.Request.Context(), "api.internal_error",
 			"method", c.Request.Method, "route", c.FullPath(), "error", err.Error(), "cause", causeText(err))
+	}
+	var e *operations.Error
+	if errors.As(err, &e) && e.RetryAfter > 0 {
+		c.Header("Retry-After", strconv.Itoa(int(math.Ceil(e.RetryAfter.Seconds()))))
 	}
 	apierror.WriteBody(c, answerFor(err, apierror.New(code, err.Error())))
 }

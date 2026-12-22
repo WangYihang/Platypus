@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -218,6 +219,27 @@ func TestInternalErrorsStayInside(t *testing.T) {
 		}
 		if path != "/panic" && !strings.Contains(logged.String(), "SELECT secret") {
 			t.Errorf("%s: the log lacks the cause: %s", path, logged.String())
+		}
+	}
+}
+
+// TestRetryAfterIsKnown: the header is there when the server knows a
+// time, in whole seconds rounded up, and never invented.
+func TestRetryAfterIsKnown(t *testing.T) {
+	r := gin.New()
+	var err error
+	r.GET("/", func(c *gin.Context) { writeError(c, err) })
+	limited := operations.Errorf(apierror.CodeRateLimited, "x")
+	limited.RetryAfter = 1200 * time.Millisecond
+	for want, e := range map[string]error{
+		"2": limited,
+		"":  operations.Errorf(apierror.CodeNotConfigured, "x"),
+	} {
+		err = e
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+		if got := w.Header().Get("Retry-After"); got != want {
+			t.Errorf("%v: Retry-After %q, want %q", e, got, want)
 		}
 	}
 }

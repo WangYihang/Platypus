@@ -1,6 +1,7 @@
 # Stable error codes of the API (#547)
 
-**Status: accepted** (2026-12-22). Steps 1 and 2 are built.
+**Status: accepted** (2026-12-22). Built; what is left is to
+remove the `Kind` aliases. For users of the API: [the guide](../api.md#errors).
 
 ## Facts that shape the design
 

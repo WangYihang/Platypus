@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -43,6 +44,9 @@ func TestLogin_RateLimitedAfterFailures(t *testing.T) {
 	}
 	if !strings.Contains(w.Body.String(), "too many login attempts") {
 		t.Errorf("429 body should hint at the throttle: %s", w.Body.String())
+	}
+	if s, err := strconv.Atoi(w.Header().Get("Retry-After")); err != nil || s < 1 || s > 60 {
+		t.Errorf("Retry-After = %q, want the seconds until a failure leaves the window", w.Header().Get("Retry-After"))
 	}
 }
 

@@ -51,6 +51,7 @@ type inspectResponse struct {
 // @Param       body body     inspectRequest true "Manifest and optional public key"
 // @Success     200  {object} inspectResponse
 // @Failure     400  {object} errorJSON
+// @Failure     413 {object} errorJSON "larger than 1 MiB"
 // @Security    BearerAuth
 // @Router      /api/v1/plugins/inspect [post]
 func InspectPluginManifest(c *gin.Context) { inspectManifest(c, nil) }

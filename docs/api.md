@@ -1,0 +1,204 @@
+# Using the REST API
+
+For scripts and programs that use a Platypus server. The web UI uses the same
+API. AI agents have [MCP](mcp.md) instead.
+
+* [First calls](#first-calls)
+* [Tokens](#tokens)
+* [Errors](#errors)
+* [Lists and paging](#lists-and-paging)
+* [Limits](#limits)
+* [Tasks that take long](#tasks-that-take-long)
+* [What stays stable](#what-stays-stable)
+
+Every route is described in [swagger.yaml](swagger.yaml) (also
+[JSON](swagger.json)). A running server shows it at `/swagger/index.html`.
+
+## First calls
+
+Make a token in the web UI under **Account → Tokens**, with the permissions
+`projects:read`, `hosts:read` and, for the last call, `hosts:exec`.
+
+```sh
+SERVER=https://platypus.example.com
+printf 'Token: '; read -rs TOKEN; echo          # not in the shell's history
+api() { curl -sS --fail-with-body -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' "$@"; }
+
+api "$SERVER/api/v1/projects" | jq -r '.projects[] | "\(.id) \(.name)"'
+PROJECT=...                                      # one of those ids
+
+api "$SERVER/api/v1/projects/$PROJECT/hosts?limit=200" | jq -r '.hosts[] | "\(.agent_id) \(.hostname)"'
+AGENT=...
+
+api -X POST "$SERVER/api/v1/projects/$PROJECT/agents/$AGENT/exec" \
+  -d '{"command":"uname","args":["-a"]}' | jq -r .stdout
+```
+
+A server with its own certificate authority also needs `--cacert`. Do not use
+`curl -k`: whoever is in between can then read the token.
+
+A command that exits with an error is still a 200: look at `exit_code`, and at
+`error` for one that could not be started (its `exit_code` is 0). Here the output
+is text; in the results of bulk commands it is base64.
+
+## Tokens
+
+Send a token as `Authorization: Bearer <token>`. For a script, use a
+**personal access token** (`pat_…`), not a password:
+
+* It can do what its permissions (*scopes*) name **and** what your role allows
+  in that project. Give it only what the script needs:
+  [all permissions](permissions.md#built-in-roles).
+* It is valid for 90 days unless you choose otherwise, at most a year. It is
+  shown once.
+* You can revoke it at any time under **Account → Tokens**.
+
+It can also be made with the API: `POST /api/v1/account/pat` with `name`,
+`scopes` and `ttl_seconds`.
+
+## Errors
+
+Every error is JSON with two fields that are always there:
+
+```json
+{"error": "agent web-1 not connected", "code": "offline"}
+```
+
+* **`code` is for programs.** It is stable. Compare this.
+* **`error` is for people.** Show it or log it, but do not compare it: it may
+  change in any release.
+* A code always comes with the same HTTP status. For a code you do not know, go
+  by the status: new codes may be added.
+* A body that is not this JSON did not come from the API, but from a proxy in
+  front of it.
+
+| Code | Status | Meaning | Try again? |
+|---|---|---|---|
+| `invalid_argument` | 400 | The request is malformed or a value is not allowed. | no |
+| `unauthenticated` | 401 | No valid session or access token. | after signing in |
+| `forbidden` | 403 | The role or the token does not allow this. `permission` names what is missing. | no |
+| `not_found` | 404 | It does not exist, or the caller may not know that it does. | no |
+| `offline` | 404 | The host's agent is not connected. | once the host is back |
+| `canceled` | 408 | Somebody canceled the transfer. | no |
+| `conflict` | 409 | The current state does not allow this. | no |
+| `already_exists` | 409 | The name is taken. | no |
+| `already_running` | 409 | Such a job is running already: `active_job_id`. | once that job has ended |
+| `needs_agent_upgrade` | 409 | The agent is too old for this plugin or job: `missing`. | after upgrading the agent |
+| `unsupported_plugin` | 409 | No agent can run this plugin: `missing`. | no |
+| `publisher_not_trusted` | 409 | The server does not trust the plugin's publisher: `key_id`. | after trusting the key |
+| `publisher_key_conflict` | 409 | The server knows this key id with another key: `key_id`. | no |
+| `scope_change_needs_approval` | 409 | The plugin asks for more than before: `scope_change`. | with the approval |
+| `gone` | 410 | It existed and was removed for good. | no |
+| `too_large` | 413 | The request is larger than the server accepts. | no |
+| `range_not_satisfiable` | 416 | The requested byte range is outside the file. | no |
+| `rate_limited` | 429 | Too many requests. | after Retry-After |
+| `internal` | 500 | The server failed. Its log says why; the answer does not. | reads only |
+| `unsupported` | 501 | The agent is too old for this, or its system cannot do it. | after upgrading the agent |
+| `upstream` | 502 | The agent or another service failed or reported an error. | reads only: a change may have happened |
+| `plugin_not_installed` | 502 | The host lacks the plugin that does this: `plugin_id`. | after installing the plugin |
+| `unavailable` | 503 | The server is too busy or is stopping. | yes, after a pause |
+| `not_configured` | 503 | The server is not set up for this. | no: ask whoever runs the server |
+| `timeout` | 504 | No answer in time. | reads only: a change may have happened |
+
+Two of these need care:
+
+* **Do not retry `not_configured`.** Many HTTP libraries retry every 503 by
+  themselves; make yours look at the code first. It lasts until somebody
+  changes the server's settings.
+* **After `upstream` or `timeout`, check before you repeat a change.** The
+  request may have reached the host.
+
+```python
+answer = requests.post(url, headers=headers, json=body)
+if answer.ok:
+    return answer.json()
+code = answer.json().get("code") if "json" in answer.headers.get("Content-Type", "") else None
+if code == "rate_limited":
+    time.sleep(int(answer.headers.get("Retry-After", 1)))  # and try again
+elif code == "offline":
+    skip(host)
+else:
+    raise RuntimeError(f"{answer.status_code} {code}: {answer.text}")
+```
+
+A call for many hosts at once answers 200 or 202 when the call itself was fine.
+Each host then has its own result, with codes of its own
+([bulk actions](hosts.md#bulk-tasks)).
+
+The connection of agents, install scripts, the health probes and
+`/api/v1/mcp` have their own formats.
+
+## Lists and paging
+
+A list that grows holds 50 rows unless you ask for another number with
+`?limit=`, up to 200. When there are more, the answer has `next_cursor`: send it
+back as `?cursor=` with the same filters. No `next_cursor` means the last page.
+
+```sh
+cursor=
+while :; do
+  page=$(api "$SERVER/api/v1/projects/$PROJECT/hosts?limit=200&cursor=$cursor") || break
+  jq -r '.hosts[].hostname' <<<"$page"
+  cursor=$(jq -r '.next_cursor // empty' <<<"$page")
+  [ -n "$cursor" ] || break
+done
+```
+
+A cursor is opaque: do not build or keep one. A damaged one is a 400. The few
+lists that page differently (`offset`, or a higher `limit`) say so in
+[swagger.yaml](swagger.yaml).
+
+## Limits
+
+| What | Limit |
+|---|---|
+| Calls that work on hosts or read much at once: commands, file changes, bulk calls, collecting and exporting the inventory | 30 at once, then 10 a second, per user. All tokens of a user and MCP count together. |
+| Failed sign-ins | 5 a minute per user name and address. After 10 in a row the user name is locked, for 30 seconds at first and up to 15 minutes. |
+| Hosts in one bulk call | 500 |
+| Time a command may take | 30 seconds unless `timeout_ms` says otherwise, at most 5 minutes |
+| Output kept per host of a bulk command | 16 KiB of `stdout` and of `stderr` |
+
+Past the first two the answer is 429 `rate_limited`, with the seconds to wait in
+`Retry-After`. Ordinary reads are not limited. Do not ask for a list more often
+than you need it; `GET .../hosts` sends an `ETag` and answers 304 to
+`If-None-Match` when nothing changed.
+
+## Tasks that take long
+
+Commands, agent upgrades and plugin installs on many hosts are **bulk tasks**.
+Start one with `"async": true`; the answer is 202 with the task. It goes on when
+your script or the server stops.
+
+```sh
+task=$(api -X POST "$SERVER/api/v1/projects/$PROJECT/agents/bulk/exec" \
+  -d '{"agent_ids":["'"$AGENT"'"],"command":"uptime","async":true}' | jq -r .id)
+tasks="$SERVER/api/v1/projects/$PROJECT/bulk_tasks"
+
+while state=$(api "$tasks/$task") && [ "$(jq -r .state <<<"$state")" != finished ]; do sleep 2; done
+api "$tasks/$task/hosts?state=failed,offline,unknown" | jq '.hosts'
+```
+
+`unknown` means that the server cannot say whether the command ran.
+Canceling, retrying and all states are in [bulk tasks](hosts.md#bulk-tasks).
+
+Agent upgrades (`agent_upgrades`) always answer 202. A plugin job that runs for
+long on one host is a *resumable job* (`resumable-jobs`): poll it the same way.
+
+## What stays stable
+
+The API has the version of the server, which follows
+[semantic versioning](https://semver.org). Within a major version (2.x):
+
+* A route, a field, a query parameter or an error code is not removed, renamed
+  or given another meaning, and a code keeps its status.
+* A request that works keeps working: a new parameter is optional.
+* There may be **more** at any time: routes, fields, error codes, values of a
+  field such as `state`. Ignore what you do not know.
+* What we plan to remove is marked as deprecated in the
+  [changelog](../CHANGELOG.md) and in the API description first, and removed in
+  a later major version at the earliest.
+
+**Not promised:** the text in `error` and other text for people, the order of
+JSON fields, the content of a cursor, limits and defaults, the routes that only
+agents use, and anything that is not in [swagger.yaml](swagger.yaml). A security
+fix may break a promise if there is no other way; the changelog says so.

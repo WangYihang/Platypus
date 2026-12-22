@@ -1,6 +1,6 @@
 // The error of a request the server refused or could not do. Every
 // answer has the shape {error, code}, some codes add fields; the codes
-// are listed in docs/design/error-codes.md. An older server, or a proxy
+// are listed in docs/api.md. An older server, or a proxy
 // in between, may answer without a code: then the status has to do.
 // Kept out of lib/auth and lib/api, which tests mock.
 

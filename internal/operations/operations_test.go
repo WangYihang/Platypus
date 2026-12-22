@@ -381,6 +381,8 @@ func (l *countingLimiter) Allow(string) bool {
 	return l.budget >= 0
 }
 
+func (l *countingLimiter) RetryAfter(string) time.Duration { return time.Second }
+
 func TestErrorsMapToHTTP(t *testing.T) {
 	for _, c := range apierror.Codes {
 		if got := HTTPStatus(Errorf(c.Code, "x")); got != c.Status {

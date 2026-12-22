@@ -30,6 +30,8 @@ const SessionHardTTL = 30 * 24 * time.Hour
 // LoginThrottle is the per-(ip, username) failed-login throttle.
 type LoginThrottle interface {
 	Allow(ip, username string) bool
+	// RetryAfter is how long until Allow would let them try again.
+	RetryAfter(ip, username string) time.Duration
 	Record(ip, username string, success bool)
 }
 
@@ -205,7 +207,9 @@ func (s *Service) login(ctx context.Context, c *Call, req *LoginRequest) (*NewSe
 		c.setAction("user.login_blocked")
 		c.setMeta("client_ip", ip)
 		c.setOutcome(storage.OutcomeDenied, "rate limit exceeded")
-		return nil, Errorf(KindRateLimited, "too many login attempts — wait a moment and try again")
+		err := Errorf(KindRateLimited, "too many login attempts — wait a moment and try again")
+		err.RetryAfter = s.loginThrottle.RetryAfter(ip, req.Username)
+		return nil, err
 	}
 	u, err := s.db.Users().GetByUsername(ctx, req.Username)
 	if errors.Is(err, storage.ErrNotFound) {

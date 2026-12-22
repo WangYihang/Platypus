@@ -4756,6 +4756,10 @@ paths:
           description: Bad Request
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
+        "413":
+          description: larger than 1 MiB
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
       security:
       - BearerAuth: []
       summary: Read a plugin manifest before installing it

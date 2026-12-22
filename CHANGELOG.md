@@ -9,8 +9,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 - (api) Every error of the REST API is now JSON of one shape,
   `{"error": "text for people", "code": "stable_code"}` (#547); some
-  codes add fields. Read `code`: the text may change. What changes for a
-  script:
+  codes add fields. Read `code`: the text may change. The [guide](docs/api.md)
+  lists the codes and says what stays stable. What changes for a script:
   - The file, transfer, command and bulk routes answered errors as plain
     text, and a few 404s had no body.
   - A feature that this server is not set up for is always 503 with the
@@ -24,6 +24,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
     log does.
   - Changing a user that does not exist is 404 also when the request
     changes nothing (was 500).
+  - A 429 says in `Retry-After` how many seconds to wait.
   - A browser tab opened before the upgrade may show the JSON of a failed
     upload, download or cancel until it is reloaded.
 
