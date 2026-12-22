@@ -281,7 +281,7 @@ terminal, files and what the plugins collect.
 * [Host notes, tags and bulk actions](./docs/hosts.md): label hosts, filter by tag, run a command, upgrade agents or install a plugin on a tagged group
 * [Host report](./docs/host-report.md): one document about a host, kept to look at later, hand over or print
 * [Host inventory](./docs/host-inventory.md): environment variables and command history, permissions, policy, retention
-* [Alerts](./docs/alerts.md): new SSH keys, suspicious logins, new security findings, offline hosts
+* [Alerts](./docs/alerts.md): new SSH keys, suspicious logins, new security findings, offline hosts; [act on them with a webhook](./docs/alert-webhook.md)
 * [Inspections](./docs/inspections.md): a set of checks for all hosts, with a result kept for each run
 * [Hardening a server](./docs/hardening.md): what the defaults do, and what to do before it faces an untrusted network
 * [Agent link security](./docs/agent-link.md): the agent protocol, certificates and their renewal, host approval
