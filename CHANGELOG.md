@@ -12,6 +12,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   signature of a plugin before it sends it to an agent, and leaves out
   system plugins that fail. `task plugins:stage` stops when the system key
   is missing; `-- --new-key` makes one.
+- (plugins) Plugins signed before that, over the wasm only, are not installed
+  any more (`manifest_not_signed`), also not as an upgrade or to go back to an
+  earlier version. Those already on a host keep running. Sign your own plugins,
+  and those in `<data-dir>/system-plugins/`, again before you upgrade the
+  server (#568).
 - (server) **Reading files on hosts now needs the role operator** (#570). The
   upgrade takes `files:read` from the built-in viewer role, so a viewer no
   longer lists, previews or downloads files, or sees transfers: not in the
