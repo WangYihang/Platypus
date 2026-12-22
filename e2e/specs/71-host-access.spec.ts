@@ -1,0 +1,117 @@
+import { expect, test } from "../fixtures/test";
+import { loginAsAdmin, loginAsMember, openBaselineHost } from "../fixtures/auth";
+import { fakeFleet } from "../fixtures/fleet";
+
+// The SSH view (#444) and the Logins view (#445).
+const H = "/projects/default/hosts";
+
+test("SSH shows findings, settings, host keys and who can log in", async ({ page }) => {
+    const fleet = await fakeFleet(page);
+    await loginAsAdmin(page);
+    await page.goto(`${H}/host-web/ssh`);
+    const view = page.getByTestId("host-view-body-ssh");
+
+    await expect(view.getByText("Not everything was read")).toBeVisible();
+    await expect(view.getByText("Accounts not covered in full: postgres")).toBeVisible();
+    await view.getByRole("button", { name: /Root can log in with a password/ }).click();
+    await expect(view.getByText("/etc/ssh/sshd_config.d/50-cloud.conf:3")).toBeVisible();
+    await expect(view.getByText(/Set PermitRootLogin/)).toBeVisible();
+
+    const settings = view.getByRole("region", { name: "Effective settings" });
+    await expect(settings).toContainText("OpenSSH_9.6p1 · As sshd reports it");
+    await expect(settings.getByRole("row", { name: /^maxauthtries/ })).toHaveText("maxauthtries63sshd");
+    await expect(view.getByRole("region", { name: "Host keys" }).getByRole("row")).toHaveCount(3);
+
+    const keys = view.getByTestId("ssh-authorized-keys").locator("tbody tr");
+    await expect(keys).toHaveCount(3);
+    await expect(keys.nth(0)).toContainText("14 minutes ago");
+    await expect(keys.nth(1)).toContainText("3 days ago, on another host");
+    await expect(keys.nth(1)).toContainText("from=198.51.100.0/24");
+    await expect(keys.nth(2)).toContainText("Not seen");
+
+    await view.getByRole("button", { name: "Collect now" }).click();
+    await expect(page.getByText("SSH audit done: 2 findings, 3 authorized keys")).toBeVisible();
+    expect(fleet.calls).toEqual(["POST /hosts/host-web/ssh-audit/refresh"]);
+});
+
+test("Logins shows the summary, what is missing, and a timeline to filter", async ({ page }) => {
+    await fakeFleet(page);
+    await loginAsAdmin(page);
+    await page.goto(`${H}/host-web/logins`);
+    const view = page.getByTestId("host-view-body-logins");
+    await expect(view.getByRole("region", { name: "Summary" })).toContainText("Failed attempts2951");
+
+    const coverage = view.getByRole("region", { name: "Coverage" });
+    await expect(coverage).toContainText("/var/log/btmp: permission denied");
+    await expect(coverage).toContainText("1 gap in the timeline");
+    await expect(coverage).toContainText("The next collection goes on there.");
+
+    const rows = view.getByTestId("login-timeline").locator("tbody tr");
+    await expect(rows).toHaveCount(6);
+    await expect(rows.nth(3)).toContainText("5 times");
+    await expect(rows.nth(4)).toContainText("logged out after 1h");
+    await view.getByRole("combobox", { name: "Result" }).click();
+    await page.getByRole("option", { name: "Failure" }).click();
+    await expect(rows).toHaveCount(2);
+    await view.getByLabel("User", { exact: true }).fill("nobody");
+    await expect(view.getByText("No events match")).toBeVisible();
+    await view.getByRole("button", { name: "Clear filters" }).click();
+    await expect(rows).toHaveCount(6);
+});
+
+test("what a viewer may not see is called hidden, or refused", async ({ page }) => {
+    await fakeFleet(page, { role: "viewer" });
+    await loginAsMember(page, "viewer");
+    // The refusals are answers here, but the browser logs them.
+    await page.goto(`${H}/host-web/ssh`);
+    const view = page.getByTestId("host-view-body-ssh");
+    await expect(view.getByText(/Commands and key options are hidden: your project role lacks inventory:secrets/)).toBeVisible();
+    await expect(view.getByRole("row", { name: /^subsystem/ })).toContainText("Hidden");
+    await expect(view.getByTestId("ssh-authorized-keys").locator("tbody tr").nth(1)).toContainText("from=Hidden");
+    await expect(view.getByTestId("ssh-authorized-keys").locator("tbody tr").first()).toContainText("Hidden");
+    await expect(view).not.toContainText("[redacted]");
+    await expect(view.getByRole("button", { name: "Collect now" })).toBeDisabled();
+
+    await page.getByTestId("host-view-logins").click();
+    await expect(page.getByText("You cannot see the logins")).toBeVisible();
+    await expect(page.getByText(/inventory:history/)).toBeVisible();
+});
+
+test("a host without the collectors says what to install", async ({ page }) => {
+    await fakeFleet(page, { noCollectors: true });
+    await loginAsAdmin(page);
+    for (const [view, plugin] of [["ssh", "com.platypus.sys-ssh-audit-linux"], ["logins", "com.platypus.sys-logins-linux"]]) {
+        await page.goto(`${H}/host-web/${view}`);
+        await expect(page.getByTestId(`host-view-${view}`)).toContainText("Needs plugin");
+        await expect(page.getByTestId(`host-view-body-${view}`)).toContainText(plugin);
+    }
+    await page.getByRole("link", { name: "Open Plugins" }).click();
+    await expect(page).toHaveURL(`${H}/host-web/plugins`);
+});
+
+test("a host never collected from says so", async ({ page }) => {
+    await fakeFleet(page, { empty: true });
+    await loginAsAdmin(page);
+    await page.goto(`${H}/host-web/ssh`);
+    await expect(page.getByText("The SSH setup was not collected yet")).toBeVisible();
+    await page.goto(`${H}/host-web/logins`);
+    await expect(page.getByText("No logins were collected yet")).toBeVisible();
+});
+
+test("the real agent answers both, whatever this machine has", async ({ page }) => {
+    await loginAsAdmin(page);
+    await openBaselineHost(page);
+    await page.getByTestId("host-view-ssh").click();
+    const ssh = page.getByTestId("host-view-body-ssh");
+    await ssh.getByRole("button", { name: "Collect now" }).click();
+    await expect(page.getByText(/SSH audit done/)).toBeVisible({ timeout: 30_000 });
+    await expect(ssh.getByLabel("Collection status")).toContainText("Last collected");
+    // sshd may or may not be installed where this runs.
+    await expect(ssh.getByText(/No SSH server on this host|Effective settings/).first()).toBeVisible();
+
+    await page.getByTestId("host-view-logins").click();
+    const logins = page.getByTestId("host-view-body-logins");
+    await logins.getByRole("button", { name: "Collect now" }).click();
+    await expect(page.getByText(/Collected \d+ new events/)).toBeVisible({ timeout: 30_000 });
+    await expect(logins.getByRole("region", { name: "Coverage" })).toContainText(/complete|since/);
+});

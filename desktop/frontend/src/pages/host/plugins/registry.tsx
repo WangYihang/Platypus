@@ -15,10 +15,12 @@ import { Filesystems } from "./sys-disk/Filesystems";
 import EnvActivity from "./sys-env/EnvActivity";
 import { FileCaps } from "./sys-file-caps-linux/FileCaps";
 import { Firewall } from "./sys-firewall/Firewall";
+import LoginsView from "./sys-logins/LoginsView";
 import { Mounts } from "./sys-mounts/Mounts";
 import { Network } from "./sys-net/Network";
 import { Packages } from "./sys-pkg/Packages";
 import { Services } from "./sys-services/Services";
+import SSHView from "./sys-ssh-audit/SSHView";
 import { SystemdServices } from "./sys-systemd-linux/Services";
 import { Tasks } from "./sys-tasks-windows/Tasks";
 import { Users } from "./sys-users/Users";
@@ -51,6 +53,8 @@ export const HOST_VIEW_COMPONENTS: Record<HostViewKey, ComponentType<PluginUIPro
     mounts: Mounts,
     environment: EnvActivity,
     security: SecurityTab,
+    ssh: SSHView,
+    logins: LoginsView,
     network: Network,
     firewall: Firewall,
     "file-caps": FileCaps,

@@ -28,8 +28,13 @@ Before the first collection each view says so and offers *Collect now*
 
 A third kind, the [SSH audit](#ssh-audit), covers the host's sshd
 configuration and SSH keys; a fourth, the [login timeline](#login-timeline),
-its logins, failed logins, sudo and su. They have an API and MCP tools,
-and no view yet.
+its logins, failed logins, sudo and su. Both have a view on the host page
+under *Security & network*. **SSH** shows the findings, the settings sshd
+runs with, the host keys, and who can log in with which key, each with its
+last login. **Logins** shows a summary, what the timeline does not cover,
+and the timeline itself, filtered by user, source, address, kind, result and
+time. A value your role or the policy hides is labelled *Hidden*. Searching
+keys and logins across hosts is in the API and the MCP tools only.
 
 Both routinely contain credentials, so access is split into separate
 permissions and every view is audited (#460). How the two collector

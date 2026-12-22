@@ -390,6 +390,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
     what the role allows.
   - Landmarks, a skip link, one page heading, a visible keyboard focus and
     no motion for those who ask for none. No page scrolls sideways at 390px.
+- (ui) SSH and Logins views on the host page. (#444, #445) **SSH** shows
+  the findings with their fix, the settings sshd runs with, the host keys
+  and the authorized keys with their last login. **Logins** shows a summary,
+  what the timeline does not cover, and the timeline with its filters. Both
+  collect on demand, and label what the role or the policy hides. The
+  inventory policy in Settings → Data collection covers both kinds.
 - (inventory) Login timeline, server side (#445). The new
   inventory kind `auth_events` stores a host's logins, logouts, failed
   logins, sudo and su commands, boots and shutdowns from `wtmp`, `btmp`,

@@ -79,6 +79,20 @@ export const HOST_VIEWS = [
     },
 
     { key: "security", title: "Findings", group: "Security & network", plugins: sys("security") },
+    {
+        key: "ssh",
+        title: "SSH",
+        group: "Security & network",
+        plugins: { linux: sys("ssh-audit-linux") },
+        explainsMissing: true,
+    },
+    {
+        key: "logins",
+        title: "Logins",
+        group: "Security & network",
+        plugins: { linux: sys("logins-linux") },
+        explainsMissing: true,
+    },
     { key: "network", title: "Network", group: "Security & network", plugins: onEachOS("net"), live: true },
     { key: "firewall", title: "Firewall", group: "Security & network", plugins: onEachOS("firewall"), live: true },
     {
