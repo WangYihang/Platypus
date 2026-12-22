@@ -3,7 +3,6 @@ import { Bot, LogOut, SlidersHorizontal, User } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { SessionUser, logout } from "../lib/auth";
-import { MCP_DOCS_URL } from "../lib/docsLinks";
 
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -58,10 +57,10 @@ export default function UserMenu({ user, serverURL }: Props) {
                 </Link>
             </Button>
             <Button asChild variant="ghost" size="sm" className={ITEM}>
-                <a href={MCP_DOCS_URL} target="_blank" rel="noopener noreferrer" onClick={() => setMenuOpen(false)}>
+                <Link to="/account/ai-agents" onClick={() => setMenuOpen(false)}>
                     <Bot />
-                    MCP / AI agents
-                </a>
+                    AI agents
+                </Link>
             </Button>
             <Button variant="ghost" size="sm" className={ITEM} onClick={() => void handleLogout()}>
                 <LogOut />

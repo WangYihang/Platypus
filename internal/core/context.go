@@ -60,6 +60,10 @@ var installTrust InstallTrust
 // by main before the HTTP server starts.
 func SetInstallTrust(t InstallTrust) { installTrust = t }
 
+// TLSCAPEM is the certificate (PEM) a client has to trust besides the
+// system roots, or ""; see InstallTrust.
+func TLSCAPEM() string { return installTrust.TLSCAPEM }
+
 var bootstrapInstallToken, bootstrapInstallEndpoint string
 
 // SetBootstrapInstall configures the operator-provisioned enrollment

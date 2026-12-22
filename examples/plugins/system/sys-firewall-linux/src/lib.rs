@@ -1,15 +1,20 @@
 // sys-firewall-linux — auto-detect active firewall backend, dump
 // rules, normalise to the cross-OS FirewallRule shape.
 //
-// Backends in detection priority order:
-//   1. nft list ruleset       (modern nftables; Debian/Ubuntu default since 11)
-//   2. iptables-save          (legacy interface; covers iptables-nft too)
-//   3. ufw status numbered    (Debian/Ubuntu user-space wrapper)
-//   4. firewall-cmd --list-all (RHEL/SUSE/Fedora user-space wrapper)
+// The kernel can hold rules of both nftables and iptables, so both are
+// asked, and neither hides the other:
+//   1. nft list ruleset       (everything but iptables-legacy)
+//   2. iptables-save          (iptables-legacy, or a host without nft)
+// iptables-nft keeps its rules in nftables, so nft lists them too. They
+// are reported once, from nft: iptables-save leaves out what it does not
+// know, and shows a native "from 10.0.0.1 only" as open to everybody.
 //
-// We try each in turn; first one that produces a 0-exit response
-// wins. The detected backend ships back in the response so the UI
-// can show "this host runs nftables".
+// Without iptables-save and without nftables rules, the front ends:
+//   3. ufw status numbered    (Debian/Ubuntu)
+//   4. firewall-cmd --list-all (RHEL/SUSE/Fedora)
+//
+// The response names the backend: "nftables", "iptables",
+// "nftables+iptables", "ufw" or "firewalld".
 
 // The plugin entry points and host calls only exist on wasm32, so a
 // native `cargo test` build sees everything they use as dead code.
@@ -76,14 +81,22 @@ struct ListResponse {
     has_more: bool,
 }
 
-fn is_zero_u32(n: &u32) -> bool { *n == 0 }
-fn is_false(b: &bool) -> bool { !*b }
+fn is_zero_u32(n: &u32) -> bool {
+    *n == 0
+}
+fn is_false(b: &bool) -> bool {
+    !*b
+}
 
 const DEFAULT_LIMIT: u32 = 200;
 const HARD_LIMIT: u32 = 5_000;
 
 fn effective_limit(requested: u32) -> u32 {
-    let n = if requested == 0 { DEFAULT_LIMIT } else { requested };
+    let n = if requested == 0 {
+        DEFAULT_LIMIT
+    } else {
+        requested
+    };
     n.min(HARD_LIMIT)
 }
 
@@ -134,10 +147,13 @@ struct FirewallRule {
 #[plugin_fn]
 pub fn list_firewall_rules(req: Json<ListRequest>) -> FnResult<String> {
     let r = req.0;
-    let chosen: Option<(Vec<FirewallRule>, String)> = try_iptables()
-        .or_else(try_nftables)
+    let nft = try_nftables();
+    let nft_ran = nft.is_some();
+    let chosen: Option<(Vec<FirewallRule>, String)> = combine(nft, try_iptables())
         .or_else(try_ufw)
-        .or_else(try_firewalld);
+        .or_else(try_firewalld)
+        // No rules at all is an answer too.
+        .or_else(|| nft_ran.then(|| (Vec::new(), "nftables".to_string())));
     let (rules, backend) = match chosen {
         Some(v) => v,
         None => {
@@ -179,11 +195,46 @@ fn filter_rules(rules: Vec<FirewallRule>, r: &ListRequest) -> Vec<FirewallRule> 
         .collect()
 }
 
+// ---- nftables and iptables together ----
+
+#[derive(Default)]
+struct Iptables {
+    rules: Vec<FirewallRule>,
+    // The rules are in nftables (iptables-nft), so nft lists them too.
+    in_nftables: bool,
+}
+
+// combine joins what nft and iptables-save reported. None: neither has
+// rules and iptables-save did not run, so a front end may know more.
+fn combine(
+    nft: Option<Vec<FirewallRule>>,
+    iptables: Option<Iptables>,
+) -> Option<(Vec<FirewallRule>, String)> {
+    let asked_iptables = iptables.is_some();
+    let mut ipt = iptables.unwrap_or_default();
+    let mut rules = nft.unwrap_or_default();
+    if ipt.in_nftables && !rules.is_empty() {
+        ipt.rules.clear();
+    }
+    let backend = match (rules.is_empty(), ipt.rules.is_empty()) {
+        (true, true) if !asked_iptables => return None,
+        (true, _) => "iptables",
+        (false, true) => "nftables",
+        (false, false) => "nftables+iptables",
+    };
+    rules.extend(ipt.rules);
+    Some((rules, backend.to_string()))
+}
+
 // ---- iptables backend ----
 
 #[cfg(target_arch = "wasm32")]
-fn try_iptables() -> Option<(Vec<FirewallRule>, String)> {
+fn try_iptables() -> Option<Iptables> {
     let path = first_existing(&["/sbin/iptables-save", "/usr/sbin/iptables-save"])?;
+    // "iptables-save v1.8.11 (nf_tables)", or "(legacy)", or nothing before 1.8.
+    let in_nftables = run_one(&path, &["-V".to_string()], 10_000)
+        .map(|r| r.stdout.contains("nf_tables"))
+        .unwrap_or(false);
     let resp = run_one(&path, &[], 10_000).ok()?;
     if resp.exit_code != 0 {
         return None;
@@ -203,7 +254,7 @@ fn try_iptables() -> Option<(Vec<FirewallRule>, String)> {
             }
         }
     }
-    Some((rules, "iptables".to_string()))
+    Some(Iptables { rules, in_nftables })
 }
 
 // parse_iptables_save handles the iptables-save output:
@@ -279,43 +330,53 @@ fn apply_iptables_args(rule: &mut FirewallRule, args: &[&str]) {
     while i < args.len() {
         let a = args[i];
         let next = || -> Option<&str> {
-            if i + 1 < args.len() { Some(args[i + 1]) } else { None }
+            if i + 1 < args.len() {
+                Some(args[i + 1])
+            } else {
+                None
+            }
         };
         match a {
             "-p" | "--protocol" => {
                 if let Some(v) = next() {
                     rule.protocol = v.to_string();
-                    i += 2; continue;
+                    i += 2;
+                    continue;
                 }
             }
             "--dport" | "--destination-port" => {
                 if let Some(v) = next() {
                     rule.dst_port = v.to_string();
-                    i += 2; continue;
+                    i += 2;
+                    continue;
                 }
             }
             "--sport" | "--source-port" => {
                 if let Some(v) = next() {
                     rule.src_port = v.to_string();
-                    i += 2; continue;
+                    i += 2;
+                    continue;
                 }
             }
             "-s" | "--source" => {
                 if let Some(v) = next() {
                     rule.src = v.to_string();
-                    i += 2; continue;
+                    i += 2;
+                    continue;
                 }
             }
             "-d" | "--destination" => {
                 if let Some(v) = next() {
                     rule.dst = v.to_string();
-                    i += 2; continue;
+                    i += 2;
+                    continue;
                 }
             }
             "-i" | "--in-interface" => {
                 if let Some(v) = next() {
                     rule.interface_ = v.to_string();
-                    i += 2; continue;
+                    i += 2;
+                    continue;
                 }
             }
             "-o" | "--out-interface" => {
@@ -323,13 +384,15 @@ fn apply_iptables_args(rule: &mut FirewallRule, args: &[&str]) {
                     if rule.interface_.is_empty() {
                         rule.interface_ = v.to_string();
                     }
-                    i += 2; continue;
+                    i += 2;
+                    continue;
                 }
             }
             "-j" | "--jump" => {
                 if let Some(v) = next() {
                     rule.action = jump_to_action(v);
-                    i += 2; continue;
+                    i += 2;
+                    continue;
                 }
             }
             _ => {}
@@ -350,76 +413,56 @@ fn jump_to_action(jump: &str) -> String {
     }
 }
 
-// ---- nftables backend (raw fallback) ----
+// ---- nftables backend ----
 
 #[cfg(target_arch = "wasm32")]
-fn try_nftables() -> Option<(Vec<FirewallRule>, String)> {
+fn try_nftables() -> Option<Vec<FirewallRule>> {
     let path = first_existing(&["/usr/sbin/nft", "/sbin/nft"])?;
     let resp = run_one(&path, &["list".to_string(), "ruleset".to_string()], 10_000).ok()?;
     if resp.exit_code != 0 {
         return None;
     }
-    let rules = parse_nft_ruleset(&resp.stdout);
-    if rules.is_empty() {
-        return None;
-    }
-    Some((rules, "nftables".to_string()))
+    Some(parse_nft_ruleset(&resp.stdout))
 }
 
-// parse_nft_ruleset peels off table { chain { rule; rule; } chain
-// { ... } } blocks. Each rule line becomes a FirewallRule with the
-// table+chain in `chain` and the rule text in `raw`. Per-field
-// extraction (proto / dport / src / dst / verdict) follows the
-// nftables grammar.
+// parse_nft_ruleset walks the blocks of `nft list ruleset`: a line that
+// ends in `{` opens one, a line `}` closes it. Each rule line of a chain
+// becomes a FirewallRule with "<family> <table>/<chain>" in `chain` and
+// the rule text in `raw`. Sets, maps and counters are blocks as well,
+// without rules.
 fn parse_nft_ruleset(stdout: &str) -> Vec<FirewallRule> {
     let mut out = Vec::new();
-    let mut current_table = String::new();
-    let mut current_chain = String::new();
+    let mut blocks: Vec<&str> = Vec::new();
     for line in stdout.lines() {
-        let trimmed = line.trim();
-        if trimmed.is_empty() || trimmed.starts_with('#') {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
             continue;
         }
-        // Strip `{` / `}` lines.
-        if trimmed == "{" || trimmed == "}" {
-            if trimmed == "}" {
-                if !current_chain.is_empty() {
-                    current_chain.clear();
-                } else if !current_table.is_empty() {
-                    current_table.clear();
-                }
-            }
+        if line == "}" {
+            blocks.pop();
             continue;
         }
-        if let Some(rest) = trimmed.strip_prefix("table ") {
-            // "table inet filter {"
-            let parts: Vec<&str> = rest.split_whitespace().collect();
-            if parts.len() >= 2 {
-                current_table = format!("{} {}", parts[0], parts[1]);
-            }
+        if let Some(opened) = line.strip_suffix('{') {
+            blocks.push(opened.trim());
             continue;
         }
-        if let Some(rest) = trimmed.strip_prefix("chain ") {
-            // "chain input {"
-            let name = rest.trim_end_matches(" {").trim();
-            current_chain = name.to_string();
+        let [table, chain] = blocks[..] else { continue };
+        let (Some(table), Some(chain)) =
+            (table.strip_prefix("table "), chain.strip_prefix("chain "))
+        else {
             continue;
+        };
+        if !is_chain_header(line) {
+            out.push(parse_nft_rule_line(line, table, chain));
         }
-        // Skip the chain header lines: "type filter hook input ..."
-        if trimmed.starts_with("type ")
-            || trimmed.starts_with("policy ")
-            || trimmed.starts_with("hook ")
-            || trimmed.starts_with("counter packets")
-        {
-            continue;
-        }
-        if current_chain.is_empty() {
-            continue;
-        }
-        let rule = parse_nft_rule_line(trimmed, &current_table, &current_chain);
-        out.push(rule);
     }
     out
+}
+
+// is_chain_header: "type filter hook input priority filter; policy accept;"
+// and the comment of a chain.
+fn is_chain_header(line: &str) -> bool {
+    line.starts_with("type ") || line.starts_with("policy ") || line.starts_with("comment ")
 }
 
 fn parse_nft_rule_line(line: &str, table: &str, chain: &str) -> FirewallRule {
@@ -430,52 +473,75 @@ fn parse_nft_rule_line(line: &str, table: &str, chain: &str) -> FirewallRule {
         raw: line.to_string(),
         ..Default::default()
     };
-    let tokens: Vec<&str> = line.split_whitespace().collect();
-    let mut i = 0;
-    while i < tokens.len() {
-        let t = tokens[i];
-        match t {
-            "tcp" | "udp" | "icmp" | "icmpv6" => {
-                if rule.protocol.is_empty() {
-                    rule.protocol = t.to_string();
+    let tokens = nft_tokens(line);
+    for (i, t) in tokens.iter().enumerate() {
+        let value = || nft_value(&tokens[i + 1..]);
+        match t.as_str() {
+            "tcp" | "udp" | "icmp" | "icmpv6" if rule.protocol.is_empty() => {
+                rule.protocol = t.clone()
+            }
+            "dport" => rule.dst_port = value(),
+            "sport" => rule.src_port = value(),
+            "saddr" => rule.src = value(),
+            "daddr" => rule.dst = value(),
+            "iifname" | "iif" => rule.interface_ = value(),
+            "oifname" | "oif" if rule.interface_.is_empty() => rule.interface_ = value(),
+            _ => {
+                if let Some(action) = nft_action(t, tokens.get(i + 1)) {
+                    rule.action = action;
                 }
             }
-            "dport" => {
-                if i + 1 < tokens.len() {
-                    rule.dst_port = tokens[i + 1].trim_end_matches(',').to_string();
-                }
-            }
-            "sport" => {
-                if i + 1 < tokens.len() {
-                    rule.src_port = tokens[i + 1].trim_end_matches(',').to_string();
-                }
-            }
-            "saddr" => {
-                if i + 1 < tokens.len() {
-                    rule.src = tokens[i + 1].trim_end_matches(',').to_string();
-                }
-            }
-            "daddr" => {
-                if i + 1 < tokens.len() {
-                    rule.dst = tokens[i + 1].trim_end_matches(',').to_string();
-                }
-            }
-            "iifname" | "iif" => {
-                if i + 1 < tokens.len() {
-                    rule.interface_ = tokens[i + 1].trim_matches('"').to_string();
-                }
-            }
-            "accept" | "drop" | "reject" | "log" => {
-                rule.action = match t {
-                    "accept" => "allow".to_string(),
-                    other => other.to_string(),
-                };
-            }
-            _ => {}
         }
-        i += 1;
+        // What follows is how it is rejected: "with icmp port-unreachable".
+        if t == "reject" {
+            break;
+        }
     }
     rule
+}
+
+// nft_tokens splits at blanks, but keeps a "quoted text" and a { set } whole:
+// a log prefix or a comment may well say "drop".
+fn nft_tokens(line: &str) -> Vec<String> {
+    let mut out = vec![String::new()];
+    let (mut quoted, mut depth) = (false, 0u32);
+    for c in line.chars() {
+        match c {
+            '"' => quoted = !quoted,
+            '{' if !quoted => depth += 1,
+            '}' if !quoted => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        if c.is_whitespace() && !quoted && depth == 0 {
+            out.push(String::new());
+        } else if let Some(last) = out.last_mut() {
+            last.push(c);
+        }
+    }
+    out.retain(|t| !t.is_empty());
+    out
+}
+
+// nft_value is what a match compares with: `22`, `!= 22`, `{ 80, 443 }`,
+// `"lo"`. The keys of a map are not one value.
+fn nft_value(after: &[String]) -> String {
+    match after {
+        [op, v, ..] if op == "!=" => format!("!= {}", v.trim_matches('"')),
+        [v, ..] if v != "map" && v != "vmap" => v.trim_matches('"').to_string(),
+        _ => String::new(),
+    }
+}
+
+// nft_action names a statement the way jump_to_action names an iptables target.
+fn nft_action(token: &str, next: Option<&String>) -> Option<String> {
+    let action = match token {
+        "accept" => "allow",
+        "dnat" | "snat" | "redirect" => "nat",
+        "drop" | "reject" | "log" | "masquerade" | "return" | "vmap" => token,
+        "jump" | "goto" => return next.map(|chain| chain.to_lowercase()),
+        _ => return None,
+    };
+    Some(action.to_string())
 }
 
 // ---- ufw backend ----
@@ -483,7 +549,12 @@ fn parse_nft_rule_line(line: &str, table: &str, chain: &str) -> FirewallRule {
 #[cfg(target_arch = "wasm32")]
 fn try_ufw() -> Option<(Vec<FirewallRule>, String)> {
     let path = first_existing(&["/usr/sbin/ufw"])?;
-    let resp = run_one(&path, &["status".to_string(), "numbered".to_string()], 10_000).ok()?;
+    let resp = run_one(
+        &path,
+        &["status".to_string(), "numbered".to_string()],
+        10_000,
+    )
+    .ok()?;
     if resp.exit_code != 0 {
         return None;
     }
@@ -685,13 +756,27 @@ fn first_existing(candidates: &[&str]) -> Option<String> {
 fn probe_exists(path: &str) -> bool {
     let req = ExecRequest {
         command: "/bin/sh".to_string(),
-        args: vec!["-c".to_string(), format!("command -v {path} >/dev/null 2>&1")],
+        args: vec![
+            "-c".to_string(),
+            format!("command -v {path} >/dev/null 2>&1"),
+        ],
         timeout_ms: 2_000,
     };
-    let body = match serde_json::to_string(&req) { Ok(s) => s, Err(_) => return false };
-    let env: Envelope = match unsafe { host_exec(body) } { Ok(j) => j.0, Err(_) => return false };
-    if !env.ok { return false; }
-    let resp: ExecResponse = match serde_json::from_value(env.data) { Ok(r) => r, Err(_) => return false };
+    let body = match serde_json::to_string(&req) {
+        Ok(s) => s,
+        Err(_) => return false,
+    };
+    let env: Envelope = match unsafe { host_exec(body) } {
+        Ok(j) => j.0,
+        Err(_) => return false,
+    };
+    if !env.ok {
+        return false;
+    }
+    let resp: ExecResponse = match serde_json::from_value(env.data) {
+        Ok(r) => r,
+        Err(_) => return false,
+    };
     resp.exit_code == 0
 }
 
@@ -703,9 +788,7 @@ fn run_one(cmd: &str, args: &[String], timeout_ms: u32) -> Result<ExecResponse, 
         timeout_ms,
     };
     let body = serde_json::to_string(&req).map_err(|e| format!("encode_exec_req: {e}"))?;
-    let env: Envelope = unsafe {
-        host_exec(body).map_err(|e| format!("host_exec: {e}"))?.0
-    };
+    let env: Envelope = unsafe { host_exec(body).map_err(|e| format!("host_exec: {e}"))?.0 };
     if !env.ok {
         return Err(env.error);
     }
@@ -824,6 +907,132 @@ table inet filter {
         assert_eq!(rules[1].protocol, "tcp");
     }
 
+    // `nft list ruleset` on Debian 13 with native rules and iptables-nft.
+    const NFT_BOTH: &str = "\
+table inet f {
+	set s {
+		type ipv4_addr
+		elements = { 1.2.3.4,
+			     5.6.7.8 }
+	}
+
+	chain input {
+		type filter hook input priority filter; policy accept;
+		tcp dport 22 counter packets 0 bytes 0 accept
+		ip saddr @s tcp dport { 80, 443 } drop
+	}
+}
+table ip filter {
+	chain INPUT {
+		type filter hook input priority filter; policy accept;
+		tcp dport 8080 counter packets 0 bytes 0 drop
+	}
+
+	chain DOCKER {
+	}
+
+	chain FORWARD {
+		type filter hook forward priority filter; policy accept;
+		counter packets 0 bytes 0 jump DOCKER
+	}
+}
+";
+    // What iptables-save says on the same host.
+    const SAVE_BOTH: &str = "\
+# Generated by iptables-nft-save v1.8.11 (nf_tables) on Tue Dec 22 10:51:07 2026
+*filter
+:INPUT ACCEPT [0:0]
+:FORWARD ACCEPT [0:0]
+:OUTPUT ACCEPT [0:0]
+:DOCKER - [0:0]
+-A INPUT -p tcp -m tcp --dport 8080 -m comment --comment web -j DROP
+-A FORWARD -j DOCKER
+COMMIT
+";
+
+    #[test]
+    fn parse_nft_keeps_the_table_after_a_set() {
+        let rules = parse_nft_ruleset(NFT_BOTH);
+        assert_eq!(rules[0].chain, "inet f/input");
+        assert_eq!(rules[1].src, "@s");
+        assert_eq!(rules[1].dst_port, "{ 80, 443 }");
+        assert_eq!(rules[1].action, "drop");
+    }
+
+    #[test]
+    fn parse_nft_keeps_a_rule_that_starts_with_a_counter() {
+        let rules = parse_nft_ruleset(NFT_BOTH);
+        assert_eq!(rules.len(), 4);
+        assert_eq!(rules[3].chain, "ip filter/FORWARD");
+        assert_eq!(rules[3].action, "docker");
+    }
+
+    #[test]
+    fn parse_nft_statements() {
+        let of = |line: &str| parse_nft_rule_line(line, "inet t", "c");
+        assert_eq!(of("oifname \"eth0\" masquerade").action, "masquerade");
+        assert_eq!(of("oifname \"eth0\" masquerade").interface_, "eth0");
+        assert_eq!(of("tcp dport 80 dnat to 10.1.1.1:81").action, "nat");
+        assert_eq!(of("iifname != \"lo\" drop").interface_, "!= lo");
+        // Neither a text nor the kind of a reject is part of the match.
+        assert_eq!(
+            of("log prefix \"will drop udp \" accept comment \"no drop\"").action,
+            "allow"
+        );
+        assert_eq!(of("log prefix \"will drop udp \"").action, "log");
+        let reject = of("ip saddr 10.0.0.1 reject with icmp port-unreachable");
+        assert_eq!(
+            (reject.action.as_str(), reject.protocol.as_str()),
+            ("reject", "")
+        );
+        let map = of("tcp dport vmap { 22 : accept, 23 : drop }");
+        assert_eq!((map.action.as_str(), map.dst_port.as_str()), ("vmap", ""));
+    }
+
+    // ---- combine ----
+
+    fn iptables(in_nftables: bool) -> Option<Iptables> {
+        Some(Iptables {
+            rules: parse_iptables_save(SAVE_BOTH),
+            in_nftables,
+        })
+    }
+
+    #[test]
+    fn iptables_nft_neither_hides_nor_repeats_rules() {
+        let nft = parse_nft_ruleset(NFT_BOTH);
+        let (rules, backend) = combine(Some(nft.clone()), iptables(true)).unwrap();
+        assert_eq!(backend, "nftables");
+        assert_eq!(rules, nft);
+    }
+
+    #[test]
+    fn iptables_legacy_rules_are_added_to_nftables() {
+        let (rules, backend) = combine(Some(parse_nft_ruleset(NFT_BOTH)), iptables(false)).unwrap();
+        assert_eq!(backend, "nftables+iptables");
+        assert_eq!(rules.len(), 6);
+        assert_eq!(rules[0].chain, "inet f/input");
+        assert_eq!(rules[5].raw, "-A FORWARD -j DOCKER");
+    }
+
+    #[test]
+    fn one_backend_alone_and_none() {
+        let nft = || Some(parse_nft_ruleset(NFT_BOTH));
+        assert_eq!(combine(nft(), None).unwrap().1, "nftables");
+        assert_eq!(
+            combine(nft(), Some(Iptables::default())).unwrap().1,
+            "nftables"
+        );
+        assert_eq!(combine(None, iptables(true)).unwrap().1, "iptables");
+        assert_eq!(
+            combine(Some(vec![]), Some(Iptables::default())).unwrap().1,
+            "iptables"
+        );
+        // Nothing found: ufw and firewalld are asked.
+        assert!(combine(Some(vec![]), None).is_none());
+        assert!(combine(None, None).is_none());
+    }
+
     // ---- parse_ufw_status ----
 
     #[test]
@@ -854,8 +1063,14 @@ Status: active
 
     #[test]
     fn split_port_proto_with_slash() {
-        assert_eq!(split_port_proto("22/tcp"), ("22".to_string(), "tcp".to_string()));
-        assert_eq!(split_port_proto("8080/udp"), ("8080".to_string(), "udp".to_string()));
+        assert_eq!(
+            split_port_proto("22/tcp"),
+            ("22".to_string(), "tcp".to_string())
+        );
+        assert_eq!(
+            split_port_proto("8080/udp"),
+            ("8080".to_string(), "udp".to_string())
+        );
     }
 
     #[test]
@@ -868,10 +1083,23 @@ Status: active
     #[test]
     fn filter_includes_disabled_when_requested() {
         let rules = vec![
-            FirewallRule { name: "A".to_string(), enabled: true, ..Default::default() },
-            FirewallRule { name: "B".to_string(), enabled: false, ..Default::default() },
+            FirewallRule {
+                name: "A".to_string(),
+                enabled: true,
+                ..Default::default()
+            },
+            FirewallRule {
+                name: "B".to_string(),
+                enabled: false,
+                ..Default::default()
+            },
         ];
-        let req = ListRequest { include_disabled: true, filter: String::new(), offset: 0, limit: 0 };
+        let req = ListRequest {
+            include_disabled: true,
+            filter: String::new(),
+            offset: 0,
+            limit: 0,
+        };
         assert_eq!(filter_rules(rules.clone(), &req).len(), 2);
         let req = ListRequest::default();
         assert_eq!(filter_rules(rules, &req).len(), 1);
@@ -880,11 +1108,28 @@ Status: active
     #[test]
     fn filter_by_substring_matches_name_or_raw() {
         let rules = vec![
-            FirewallRule { name: "Docker".to_string(), enabled: true, ..Default::default() },
-            FirewallRule { raw: "DOCKER-USER stuff".to_string(), enabled: true, ..Default::default() },
-            FirewallRule { name: "Skype".to_string(), enabled: true, ..Default::default() },
+            FirewallRule {
+                name: "Docker".to_string(),
+                enabled: true,
+                ..Default::default()
+            },
+            FirewallRule {
+                raw: "DOCKER-USER stuff".to_string(),
+                enabled: true,
+                ..Default::default()
+            },
+            FirewallRule {
+                name: "Skype".to_string(),
+                enabled: true,
+                ..Default::default()
+            },
         ];
-        let req = ListRequest { filter: "docker".to_string(), include_disabled: false, offset: 0, limit: 0 };
+        let req = ListRequest {
+            filter: "docker".to_string(),
+            include_disabled: false,
+            offset: 0,
+            limit: 0,
+        };
         let out = filter_rules(rules, &req);
         assert_eq!(out.len(), 2);
     }

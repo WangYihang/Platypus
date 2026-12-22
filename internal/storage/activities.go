@@ -227,13 +227,15 @@ type ActivityFilter struct {
 	ActorUserID string
 	Outcome     string
 	SessionID   string
-	TargetType  string
-	TargetID    string
-	Search      string // full-text (FTS5) match against action / target_label / meta
-	From        time.Time
-	To          time.Time
-	Limit       int
-	Cursor      string // opaque keyset cursor from a prior page
+	// ActorTokenID is the id of the personal access token used.
+	ActorTokenID string
+	TargetType   string
+	TargetID     string
+	Search       string // full-text (FTS5) match against action / target_label / meta
+	From         time.Time
+	To           time.Time
+	Limit        int
+	Cursor       string // opaque keyset cursor from a prior page
 }
 
 // DefaultActivityListLimit is applied when Filter.Limit <= 0.

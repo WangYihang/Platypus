@@ -8,6 +8,40 @@
     },
     "basePath": "/",
     "paths": {
+        "/api/v1/account/mcp": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The server's MCP settings, the permissions the tools need and whether the caller holds them, and presets of them.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "What this server offers AI agents over MCP",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.mcpInfoResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/activities": {
             "get": {
                 "security": [
@@ -76,6 +110,12 @@
                         "type": "string",
                         "description": "Session ID",
                         "name": "session_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "ID of the personal access token used",
+                        "name": "token",
                         "in": "query"
                     },
                     {
@@ -578,6 +618,12 @@
                         "type": "string",
                         "description": "Session ID",
                         "name": "session_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "ID of the personal access token used",
+                        "name": "token",
                         "in": "query"
                     },
                     {
@@ -13266,6 +13312,96 @@
                 },
                 "total_capped": {
                     "description": "TotalCapped is true when more rows match than the server counts\n(storage.ActivityCountCap); Total is then that cap, a lower bound.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "internal_api.mcpInfoResponse": {
+            "type": "object",
+            "properties": {
+                "ca_pem": {
+                    "description": "CAPEM is the certificate a client has to trust besides those of\nits system; absent when they are enough.",
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "permissions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.mcpPermission"
+                    }
+                },
+                "presets": {
+                    "description": "Presets go from least to most access; each includes the one before.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.mcpPreset"
+                    }
+                },
+                "settings": {
+                    "$ref": "#/definitions/internal_api.mcpSettings"
+                },
+                "url": {
+                    "description": "URL is set when the operator gave the server a --web-url.",
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.mcpPermission": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string"
+                },
+                "held": {
+                    "description": "Held says whether the caller's role includes it in some project.",
+                    "type": "boolean"
+                },
+                "on": {
+                    "type": "boolean"
+                },
+                "resource": {
+                    "type": "string"
+                },
+                "setting": {
+                    "description": "Setting is the server option its tools need, if any; On says\nwhether that is on.",
+                    "type": "string"
+                },
+                "slug": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.mcpPreset": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "enum": [
+                        "look",
+                        "read",
+                        "run"
+                    ]
+                },
+                "scopes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "internal_api.mcpSettings": {
+            "type": "object",
+            "properties": {
+                "actions": {
+                    "type": "boolean"
+                },
+                "exec": {
+                    "type": "boolean"
+                },
+                "secret_values": {
                     "type": "boolean"
                 }
             }

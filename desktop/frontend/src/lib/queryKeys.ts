@@ -105,6 +105,8 @@ export const qk = {
         ["bulkTaskHost", projectId, taskId, seq, state] as const,
     accountPATs: (includeRevoked: boolean) =>
         ["accountPATs", includeRevoked] as const,
+    accountPAT: (id: string) => ["accountPAT", id] as const,
+    mcpInfo: () => ["mcpInfo"] as const,
 
     // The prefix of all about a project's alerts and alert rules.
     alerts: (projectId: string) =>

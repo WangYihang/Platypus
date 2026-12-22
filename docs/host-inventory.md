@@ -557,12 +557,12 @@ one container that cannot be inspected is a warning beside the others.
 
 ## Requirements
 
-- **Linux.** Only the Linux collectors are shipped with the server. On
+- **Linux.** Only the Linux collectors are installed by default. On
   other hosts *Collect now* answers `409` with `plugin_not_installed`
   and the status shows that error; automatic collection records it
-  without logging a failure. (macOS and Windows collectors exist in
-  `examples/plugins/system/` but are not among the embedded system
-  plugins yet.)
+  without logging a failure. (The server has macOS and Windows
+  collectors for the environment and the command history; they are
+  installed on a host from its *Plugins* page.)
 - **An agent recent enough** to have `host_fs_listdir_page`; older ones
   are covered under [Older agents](#older-agents).
 - **What the agent's user can read.** The collectors read through the

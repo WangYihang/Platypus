@@ -52,6 +52,7 @@ const ProjectMembers = lazy(() => import("./pages/settings/ProjectMembers"));
 const CollectionSettings = lazy(() => import("./pages/settings/CollectionSettings"));
 const Preferences = lazy(() => import("./pages/Preferences"));
 const Account = lazy(() => import("./pages/Account"));
+const ConnectAgentPage = lazy(() => import("./pages/account/agents/ConnectAgentPage"));
 const AdminUsers = lazy(() => import("./pages/admin/AdminUsers"));
 const MarketplacePage = lazy(() => import("./pages/MarketplacePage"));
 const PluginDetailPage = lazy(() => import("./pages/marketplace/PluginDetailPage"));
@@ -169,7 +170,8 @@ export const routeTree: RouteObject[] = [
                             { path: "server", element: withSuspense(<AdminServer />) },
                         ],
                     },
-                    { path: "/account", element: withSuspense(<Account />) },
+                    { path: "/account/:tab?", element: withSuspense(<Account />) },
+                    { path: "/account/ai-agents/connect", element: withSuspense(<ConnectAgentPage />) },
                     { path: "/preferences", element: withSuspense(<Preferences />) },
                     { path: "/marketplace", element: withSuspense(<MarketplacePage />) },
                     { path: "/marketplace/plugins/:pluginID", element: withSuspense(<PluginDetailPage />) },

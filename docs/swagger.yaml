@@ -4255,6 +4255,71 @@ definitions:
           (storage.ActivityCountCap); Total is then that cap, a lower bound.
         type: boolean
     type: object
+  internal_api.mcpInfoResponse:
+    properties:
+      ca_pem:
+        description: |-
+          CAPEM is the certificate a client has to trust besides those of
+          its system; absent when they are enough.
+        type: string
+      enabled:
+        type: boolean
+      permissions:
+        items:
+          $ref: '#/definitions/internal_api.mcpPermission'
+        type: array
+      presets:
+        description: Presets go from least to most access; each includes the one before.
+        items:
+          $ref: '#/definitions/internal_api.mcpPreset'
+        type: array
+      settings:
+        $ref: '#/definitions/internal_api.mcpSettings'
+      url:
+        description: URL is set when the operator gave the server a --web-url.
+        type: string
+    type: object
+  internal_api.mcpPermission:
+    properties:
+      description:
+        type: string
+      held:
+        description: Held says whether the caller's role includes it in some project.
+        type: boolean
+      "on":
+        type: boolean
+      resource:
+        type: string
+      setting:
+        description: |-
+          Setting is the server option its tools need, if any; On says
+          whether that is on.
+        type: string
+      slug:
+        type: string
+    type: object
+  internal_api.mcpPreset:
+    properties:
+      id:
+        enum:
+        - look
+        - read
+        - run
+        type: string
+      scopes:
+        items:
+          type: string
+        type: array
+    type: object
+  internal_api.mcpSettings:
+    properties:
+      actions:
+        type: boolean
+      exec:
+        type: boolean
+      secret_values:
+        type: boolean
+    type: object
   internal_api.pluginCompatJSON:
     properties:
       agent_support:
@@ -4488,6 +4553,28 @@ info:
   title: Platypus API
   version: "1.0"
 paths:
+  /api/v1/account/mcp:
+    get:
+      description: The server's MCP settings, the permissions the tools need and whether
+        the caller holds them, and presets of them.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.mcpInfoResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: What this server offers AI agents over MCP
+      tags:
+      - account
   /api/v1/activities:
     get:
       description: Same filters as the project listing, plus scope.
@@ -4527,6 +4614,10 @@ paths:
       - description: Session ID
         in: query
         name: session_id
+        type: string
+      - description: ID of the personal access token used
+        in: query
+        name: token
         type: string
       - description: Target type
         in: query
@@ -4876,6 +4967,10 @@ paths:
       - description: Session ID
         in: query
         name: session_id
+        type: string
+      - description: ID of the personal access token used
+        in: query
+        name: token
         type: string
       - description: Target type
         in: query
