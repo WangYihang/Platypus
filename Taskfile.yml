@@ -509,6 +509,32 @@ tasks:
         task: '_bench:inventory:{{.ITEM}}'
         if: '{{has .ITEM (splitList " " .SCOPES)}}'
 
+  fuzz:
+    desc: 'Run each Go fuzz target for a while (FUZZTIME=30s)  [-- package …]'
+    summary: |
+      Runs every Fuzz function of the given packages, one at a time, with
+      two workers and a soft memory limit of 2 GiB per process. Without
+      arguments it takes all packages that have a target. FUZZTIME=…
+      (default 30s) is the time per target. It stops at the first target
+      that fails; Go writes the input to testdata/fuzz of that package.
+      Look at what the input does before committing it.
+    env:
+      GOMEMLIMIT: 2GiB
+      FUZZTIME: '{{.FUZZTIME | default "30s"}}'
+    cmds:
+      - |
+        set -eu
+        pkgs="{{.ARGS}}"
+        if [ -z "$pkgs" ]; then
+          pkgs=$(grep -rl --include='*_test.go' '^func Fuzz' cmd internal pkg | xargs -n1 dirname | sort -u | sed 's|^|./|')
+        fi
+        for pkg in $pkgs; do
+          for target in $(grep -hoE '^func Fuzz[A-Za-z0-9_]+' "$pkg"/*_test.go | sed 's/^func //'); do
+            echo "== $pkg $target"
+            go test "$pkg" -run '^$' -fuzz "^$target\$" -fuzztime "$FUZZTIME" -fuzzminimizetime 20x -parallel 2 -timeout 30m
+          done
+        done
+
   complexity:check:
     desc: 'Complexity ratchet (limit 15) against complexity-baseline.json  [-- go ts rust]'
     summary: |
