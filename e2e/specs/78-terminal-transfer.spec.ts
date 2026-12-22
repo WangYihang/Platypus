@@ -178,6 +178,20 @@ test.describe("as an admin", () => {
         await expect(rows(page)).not.toContainText("B0000");
     });
 
+    test("an sz that starts after a header in a log is offered once Enter is pressed", async ({ page }) => {
+        writeFileSync(path.join(dir, "capture.log"), "**\x18B00000000000000\r\n");
+        makeFile("a.txt", 10);
+        await run(page, "clear; cat capture.log; sleep 5; sz a.txt");
+        await page.waitForTimeout(7_000);
+        await expect(panel(page)).toHaveCount(0);
+        await page.keyboard.press("Enter");
+        await expect(panel(page)).toContainText("Save a.txt", { timeout: 20_000 }); // sz repeats its start
+        const download = page.waitForEvent("download");
+        await button(page, "Save").click();
+        await download;
+        await expectUsable(page);
+    });
+
     test("the code for transfers is loaded with the first one", async ({ page }) => {
         makeFile("a.txt", 10);
         const loaded: string[] = [];

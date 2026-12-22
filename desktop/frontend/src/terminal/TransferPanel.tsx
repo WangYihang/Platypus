@@ -101,7 +101,7 @@ function Content({ view }: { view: TransferView }) {
                         {view.size === null ? " (size unknown)" : ` (${formatBytes(view.size)})`}?
                     </p>
                     <p className="text-xs text-muted-foreground">
-                        Other files sent by the same command are saved too.
+                        Other files sent by the same command are saved too, up to 1 GiB each.
                         {(view.size === null || view.size >= LARGE) && " The browser holds the file in memory until it is complete."}
                     </p>
                 </div>

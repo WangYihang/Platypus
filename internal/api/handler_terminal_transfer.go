@@ -33,9 +33,11 @@ import (
 
 const (
 	// uploadChunk is how much of a file the browser is asked for at a
-	// time, uploadAhead how many chunks may be under way.
-	uploadChunk = 256 << 10
-	uploadAhead = 2
+	// time, uploadAhead how many chunks may be under way. rz gives up when
+	// nothing comes for 10 s, so a chunk must be small enough for a slow
+	// browser.
+	uploadChunk = 32 << 10
+	uploadAhead = 16
 	// termReadLimit is the largest message taken from a browser: a chunk,
 	// or the names of maxTransferFiles files.
 	termReadLimit = 512 << 10
@@ -112,7 +114,8 @@ func terminalTransfers(ops *operations.Service, opts []TerminalOption) *FileArch
 //	        end {error}               the transfer is over
 //	browser: accept, files {files}, cancel
 //
-// offer and pick have an id, which their answer repeats.
+// offer and pick have an id, which their answer repeats. cancel has that of
+// the last question the browser got.
 type transferMessage struct {
 	Type   string         `json:"type"`
 	ID     int            `json:"id,omitempty"`
@@ -252,7 +255,13 @@ func (b *terminalBridge) showOrTransfer(det *zmodem.Detector, p []byte) error {
 		if err := b.show(show); err != nil || kind == zmodem.None {
 			return err
 		}
-		p = b.transfer(kind, det.Start(), rest)
+		start := det.Start()
+		after, ran := b.transfer(kind, rest)
+		if !ran {
+			// Not to the detector again, which would find the same header.
+			return b.show(append(bytes.Clone(start), after...))
+		}
+		p = after
 	}
 	return b.show(append(det.Flush(), p...))
 }
@@ -331,8 +340,10 @@ func (b *terminalBridge) fromBrowser(op byte, payload []byte) {
 		return
 	}
 	var m transferMessage
-	if json.Unmarshal(payload, &m) != nil || m.Type == "cancel" {
-		t.cancel()
+	if err := json.Unmarshal(payload, &m); err != nil || m.Type == "cancel" {
+		if err != nil || m.ID == 0 || m.ID >= t.firstID { // else for an earlier transfer
+			t.cancel()
+		}
 		return
 	}
 	select {
@@ -350,6 +361,7 @@ type terminalTransfer struct {
 	answers chan transferMessage
 	data    chan []byte
 	hostID  string
+	firstID int  // of its questions
 	started int  // files so far
 	asked   bool // the user agreed
 
@@ -392,19 +404,18 @@ func (t *terminalTransfer) passOn() {
 }
 
 // transfer runs a transfer to its end and returns the output that follows.
-// start is its header, output like any other if nothing answers.
-func (b *terminalBridge) transfer(kind zmodem.Kind, start, rest []byte) []byte {
+// ran is false when neither sz nor rz answered.
+func (b *terminalBridge) transfer(kind zmodem.Kind, rest []byte) (after []byte, ran bool) {
 	ctx, cancel := context.WithCancel(b.ctx)
 	defer cancel()
 	t := &terminalTransfer{
-		terminalBridge: b, ctx: ctx, cancel: cancel, kind: kind,
+		terminalBridge: b, ctx: ctx, cancel: cancel, kind: kind, firstID: b.questions + 1,
 		answers: make(chan transferMessage, 1), data: make(chan []byte, uploadAhead),
 	}
 	b.mu.Lock()
 	b.active = t
 	b.mu.Unlock()
 
-	var after []byte
 	var err error
 	if kind == zmodem.HostSends {
 		after, err = zmodem.Receive(ctx, b, rest, t.receive)
@@ -413,7 +424,7 @@ func (b *terminalBridge) transfer(kind zmodem.Kind, start, rest []byte) []byte {
 	}
 	if !t.confirmed { // only this goroutine sets it
 		t.passOn()
-		return append(bytes.Clone(start), after...)
+		return after, false
 	}
 	defer func() {
 		b.mu.Lock()
@@ -426,7 +437,7 @@ func (b *terminalBridge) transfer(kind zmodem.Kind, start, rest []byte) []byte {
 		b.notice("%s", end.Error)
 	}
 	_ = t.tell(end)
-	return after
+	return after, true
 }
 
 // reason says why a transfer ended.

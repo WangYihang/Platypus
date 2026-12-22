@@ -31,7 +31,7 @@ can end the transfer with Ctrl+C.
   it is saved, as in the file manager. A file that ends short of the
   announced size is an error; one that grew, such as a log, may be 16 MiB
   longer.
-- The host gets no more than it can take: 96 KiB ahead of what `rz`
+- The host gets no more than it can take: 64 KiB ahead of what `rz`
   acknowledged, and an acknowledgement of bytes never sent is an error. If
   it leaves what is sent unread for 10 s, the terminal closes.
 

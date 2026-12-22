@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -22,6 +23,7 @@ import (
 type shell struct {
 	chanLink
 	dir string
+	pid int
 	det Detector
 }
 
@@ -62,7 +64,7 @@ func startShell(t *testing.T) *shell {
 		_ = cmd.Wait()
 		close(out)
 	})
-	s := &shell{chanLink: chanLink{in, out}, dir: cmd.Dir}
+	s := &shell{chanLink: chanLink{in, out}, dir: cmd.Dir, pid: cmd.Process.Pid}
 	s.until(t, nil, "ready> ")
 	return s
 }
@@ -235,7 +237,7 @@ func TestRealCancel(t *testing.T) {
 	})
 	t.Run("rz killed", func(t *testing.T) {
 		src := source("new2", randomBytes(20_000_000))
-		src.Reader = &cancelReader{src.Reader, 2_000_000, func() { _ = exec.Command("pkill", "-KILL", "-x", "rz").Run() }}
+		src.Reader = &cancelReader{src.Reader, 2_000_000, func() { _ = exec.Command("pkill", "-KILL", "-P", strconv.Itoa(s.pid), "-x", "rz").Run() }}
 		old := idleTimeout
 		idleTimeout = time.Second
 		defer func() { idleTimeout = old }()

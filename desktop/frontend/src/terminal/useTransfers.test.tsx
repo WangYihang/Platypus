@@ -62,6 +62,6 @@ describe("useTransfers", () => {
         fireEvent.keyDown(shell, key);
         expect(send).not.toHaveBeenCalled();
         fireEvent.keyDown(dialog, key);
-        expect(send).toHaveBeenCalledWith({ type: "cancel" });
+        expect(send).toHaveBeenCalledWith({ type: "cancel", id: 8 });
     });
 });

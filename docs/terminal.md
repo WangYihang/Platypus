@@ -39,7 +39,8 @@ package `lrzsz` on the host. This suits a small file on a host you are
 already working on; for folders and large files use the **Files** page.
 
 - `sz report.pdf` offers the file. **Save** downloads it, and with it the
-  other files of the same command (`sz *.log`).
+  other files of the same command (`sz *.log`), up to 1 GiB each. A larger
+  one asks again.
 - `rz` asks for files. **Choose files…** sends them to the current
   directory. `rz` keeps a file that exists; `rz -y` overwrites it.
 
@@ -50,6 +51,17 @@ ready again. A canceled or failed transfer starts over; it cannot resume.
 the **Files** page. Each file shows in **Transfers** and in the activity
 log. A recording of the terminal keeps the name and the size, not the
 content.
+
+A file that contains the start of a transfer, such as a captured terminal
+session, looks like `sz` or `rz` when you print it. The terminal pauses for
+up to 2 seconds and then goes on. Until you enter another line it
+recognises no transfer: after `cat session.log; sz a.txt`, run `sz a.txt`
+again. If `sz` starts only after the pause, it shows `rz` and a line of
+protocol text and waits: press Enter, and the offer comes within about 10
+seconds.
+
+`sz` prints nothing, or some protocol text, when it can open none of its
+files: check the name.
 
 Limits: less than 4 GiB a file and 1000 files a command. The browser holds
 a download in memory until it is complete. A file whose size is not known

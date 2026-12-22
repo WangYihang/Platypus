@@ -20,11 +20,12 @@ type Source interface {
 const (
 	blockSize = 1024
 	// ackEvery is how often rz is asked to acknowledge, and window how
-	// much may be sent beyond that. A small window keeps a cancel quick,
-	// and it fits the buffer of the agent's stream, so a write never
-	// blocks behind an rz that stopped reading.
+	// much may be unacknowledged when more is sent. Escaped, all of it can
+	// be twice as long, and it must fit the agent's stream: of its 256 KiB
+	// nearly half may be read and not yet given back. So a write never
+	// blocks, unless the host stopped reading.
 	ackEvery = 16 << 10
-	window   = 96 << 10
+	window   = 48 << 10
 )
 
 // Send gives files to a waiting rz. rest is the output after the start

@@ -18,6 +18,9 @@ type Sink interface {
 // when the answer is late.
 const maxInits = 5
 
+// goodbyeText is more than sz sends after its ZFIN.
+const goodbyeText = 16
+
 // Receive takes the files sz sends. rest is the output after the start
 // header. open is asked for each file; it may take its time, and return
 // ErrSkip to pass over the file. Receive returns the output to show next.
@@ -72,7 +75,8 @@ func (s *session) goodbye() error {
 	if err := s.send(hexHeader(zfin, [4]byte{})); err != nil {
 		return err
 	}
-	for prev := byte(0); ; {
+	prev := byte(0)
+	for range goodbyeText {
 		err := s.fill(quietAfter)
 		if errors.Is(err, ErrTimeout) {
 			return nil
@@ -85,11 +89,13 @@ func (s *session) goodbye() error {
 			return nil // the shell already
 		}
 		s.buf = s.buf[1:]
+		s.seen = append(s.seen, b)
 		if b == 'O' && prev == 'O' {
 			return nil
 		}
 		prev = b
 	}
+	return nil
 }
 
 func (s *session) receiveFile(ready []byte, f File, open func(context.Context, File) (Sink, error)) error {

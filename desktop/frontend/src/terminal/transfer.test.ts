@@ -58,7 +58,7 @@ describe("Transfer", () => {
         transfer.receive(bytes("he"));
         expect(views.at(-1)).toMatchObject({ done: 2, size: null });
         transfer.cancel();
-        expect(sent).toEqual([{ type: "cancel" }]);
+        expect(sent).toEqual([{ type: "cancel", id: 0 }]);
         transfer.receive({ type: "end", error: "file transfer canceled" });
         expect(saved).toEqual([]);
         expect(views.at(-1)).toBeNull();
@@ -89,7 +89,7 @@ describe("Transfer", () => {
         };
         transfer.choose(8, [file]);
         transfer.receive({ type: "read", size: 5 });
-        await vi.waitFor(() => expect(sent.at(-1)).toEqual({ type: "cancel" }));
+        await vi.waitFor(() => expect(sent.at(-1)).toEqual({ type: "cancel", id: 0 }));
         expect(errors).toEqual(["gone.txt cannot be read"]);
     });
 

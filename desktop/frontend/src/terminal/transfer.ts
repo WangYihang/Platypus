@@ -19,7 +19,7 @@ export type ServerMessage =
 type Answer =
     | { type: "accept"; id: number }
     | { type: "files"; id: number; files: { name: string; size: number }[] }
-    | { type: "cancel" };
+    | { type: "cancel"; id?: number };
 
 export type SendTransfer = (message: Answer | Uint8Array) => void;
 
@@ -42,6 +42,7 @@ export class Transfer {
     private done = 0;
     private size: number | null = null;
     private files: File[] = [];
+    private question = 0; // the id of the last one
     private sending: Promise<void> = Promise.resolve();
 
     // show gets what to show next, null at the end with the result to
@@ -58,9 +59,11 @@ export class Transfer {
         }
         switch (message.type) {
             case "offer":
+                this.question = message.id;
                 this.show({ step: "offer", id: message.id, name: message.name, size: known(message.size) });
                 break;
             case "pick":
+                this.question = message.id;
                 this.show({ step: "pick", id: message.id });
                 break;
             case "file":
@@ -99,9 +102,10 @@ export class Transfer {
         this.running(true);
     }
 
-    // The server answers with "end".
+    // The server answers with "end". The id keeps a late cancel from the
+    // next transfer.
     cancel() {
-        this.send({ type: "cancel" });
+        this.send({ type: "cancel", id: this.question });
     }
 
     // stop forgets the transfer, also when the terminal closes.

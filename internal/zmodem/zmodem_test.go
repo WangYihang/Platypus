@@ -306,6 +306,17 @@ func TestProbeEnds(t *testing.T) {
 	}
 }
 
+// "sz nofile" cancels what it started.
+func TestHostGivesUpAtOnce(t *testing.T) {
+	const out = "sz: cannot open nofile\n\x18\x18\x18\x18\x18\x18\x18\x18\r\n$ "
+	link, _ := pipe()
+	began := time.Now()
+	got, err := Receive(t.Context(), link, []byte(out), nil)
+	if !errors.Is(err, ErrNoPeer) || string(got) != out || time.Since(began) > probeTimeout/2 {
+		t.Errorf("%q, %v after %v", got, err, time.Since(began))
+	}
+}
+
 // openSource calls opened when it is the file's turn.
 type openSource struct {
 	*memSource
@@ -351,6 +362,38 @@ func TestHostCannotFlood(t *testing.T) {
 			t.Errorf("%d answers", answers)
 		}
 	})
+}
+
+// What looks like the end of a session loses no text, and endless line ends
+// after it do not hold the terminal.
+func TestGoodbyeWithoutAFile(t *testing.T) {
+	fast(t)
+	fin := string(hexHeader(zfin, [4]byte{}))
+	for _, text := range []string{"\r\nOh no\r\n$ ", strings.Repeat("\r\n", 5000)} {
+		link, _ := pipe()
+		if out, err := Receive(t.Context(), link, []byte(fin+text), nil); err != nil || string(out) != fin+text {
+			t.Errorf("err %v, %d bytes of %d: %.60q", err, len(out), len(fin+text), out)
+		}
+	}
+}
+
+// Even data that doubles when escaped fits what the agent's stream takes.
+func TestWindowFitsTheStream(t *testing.T) {
+	fast(t)
+	link, host := pipe()
+	_, _ = host.Write(hexHeader(zack, [4]byte{}))
+	src := &openSource{source("f", make([]byte, 1_000_000)), func() { _, _ = host.Write(hexHeader(zrpos, [4]byte{})) }}
+	if _, err := Send(t.Context(), link, nil, func(context.Context) ([]Source, error) { return []Source{src}, nil }); !errors.Is(err, ErrTimeout) {
+		t.Fatal(err)
+	}
+	sent := 0
+	for range len(link.out) {
+		p, _ := host.Next(t.Context())
+		sent += len(p)
+	}
+	if sent < 100<<10 || sent > 130<<10 {
+		t.Errorf("%d bytes without an answer", sent)
+	}
 }
 
 func TestDamagedDataEndsTheTransfer(t *testing.T) {

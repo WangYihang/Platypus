@@ -423,6 +423,32 @@ func TestTerminalTransfer_OneAfterAnother(t *testing.T) {
 	}
 }
 
+// A cancel that comes late does not end the next transfer.
+func TestTerminalTransfer_LateCancel(t *testing.T) {
+	steps := append(szSends[:4:4], hostStep{"**\x18B08", "OO" + strings.TrimPrefix(szSends[0].print, "$ ")})
+	tt := openTransferTerminal(t, append(append(steps, szSends[1]), hostStep{zAbort, "\r\n$ "}))
+	tt.want(t, transferMessage{Type: "offer", Name: "hello.txt", Size: 6})
+	tt.write(t, `2{"type":"accept","id":1}`)
+	for m := (transferMessage{}); m.Type != "end"; {
+		m, _ = tt.next(t)
+	}
+	tt.want(t, transferMessage{Type: "offer", Name: "hello.txt", Size: 6})
+	tt.write(t, `2{"type":"cancel","id":1}`)
+	tt.write(t, `2{"type":"accept","id":2}`)
+	tt.want(t, transferMessage{Type: "file", Name: "hello.txt", Size: 6})
+	tt.write(t, `2{"type":"cancel","id":2}`)
+	tt.want(t, transferMessage{Type: "end", Error: "file transfer canceled"})
+	tt.end(t)
+}
+
+// rz gives up when nothing comes for 10 s.
+func TestTerminalUpload_SlowBrowser(t *testing.T) {
+	const slow = 5 << 10 // bytes a second
+	if gap := uploadChunk / slow; gap >= 10 {
+		t.Errorf("a browser sending %d B/s leaves rz without data for %d s", slow, gap)
+	}
+}
+
 func TestTerminalDownload_AnnouncedSize(t *testing.T) {
 	const kib = 1 << 10
 	for name, c := range map[string]struct {
@@ -480,8 +506,14 @@ func newPipeHost(t *testing.T) *pipeHost {
 		h.shown <- string(append([]byte{op}, p...))
 		return nil
 	}}
-	go func() { h.done <- h.run(out) }()
-	t.Cleanup(func() { stop(nil); _ = in.Close(); _ = prints.Close() })
+	go func() { h.done <- h.run(out); close(h.done) }()
+	t.Cleanup(func() {
+		stop(nil)
+		_ = in.Close()
+		_ = prints.Close()
+		for range h.done { // it reads variables that tests change
+		}
+	})
 	return h
 }
 
@@ -514,7 +546,8 @@ func TestTerminalBridge_HeaderInALog(t *testing.T) {
 		keys   []string
 		within time.Duration
 	}{
-		"keys": {[]string{"a", "b"}, 4 * time.Second}, "Ctrl+C": {[]string{"a", "\x03"}, time.Second},
+		"keys": {[]string{"a", "b"}, 3 * time.Second}, "Ctrl+C": {[]string{"a", "\x03"}, time.Second},
+		"Enter": {[]string{"ls\r"}, 3 * time.Second}, "Enter, Ctrl+C": {[]string{"ls\r", "\x03"}, time.Second},
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := newPipeHost(t)
@@ -547,6 +580,14 @@ func TestTerminalBridge_HeaderInALog(t *testing.T) {
 				case <-time.After(2 * time.Second):
 					t.Fatalf("the program got %q, want %q at its end", got, want)
 				}
+			}
+			select {
+			case s := <-typed:
+				t.Fatalf("typed after the keys: %q", s)
+			case <-time.After(100 * time.Millisecond):
+			}
+			if strings.Contains(want, "\r") {
+				return // a line was entered: the next header counts
 			}
 			// No second probe until a line is entered.
 			h.print(header + "again")
