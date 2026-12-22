@@ -253,7 +253,7 @@ func (m envMatcher) match(name, value string) bool {
 }
 
 // unescaped is ASCII text that is the same in JSON.
-var unescaped = regexp.MustCompile("^[ !#-%'-;=?-\\[\\]-~]+$")
+var unescaped = regexp.MustCompile(`^[ !#-%'-;=?-\[\]-~]+$`)
 
 // in reports whether a stored snapshot can have a match: false when the
 // name or value is nowhere in its text. Decoding it takes longer than all
