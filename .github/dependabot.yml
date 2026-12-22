@@ -1,6 +1,6 @@
 version: 2
 
-# Manifests in this repo: two Go modules, four npm projects, and one
+# Manifests in this repo: two Go modules, three npm projects, and one
 # Cargo.lock per wasm plugin crate under examples/plugins/. Before this
 # file existed the update cadence was invisible — nothing described
 # which ecosystems were watched, how often, or how updates were
@@ -119,25 +119,6 @@ updates:
       e2e-all:
         patterns:
           - "*"
-
-  - package-ecosystem: npm
-    directory: "/docs/platypus"
-    schedule:
-      interval: weekly
-      day: monday
-    open-pull-requests-limit: 3
-    commit-message:
-      prefix: "build(deps)"
-    groups:
-      docusaurus:
-        patterns:
-          - "@docusaurus/*"
-      docs-rest:
-        patterns:
-          - "*"
-        update-types:
-          - minor
-          - patch
 
   - package-ecosystem: npm
     directory: "/website"

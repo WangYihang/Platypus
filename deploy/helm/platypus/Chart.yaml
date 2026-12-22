@@ -13,7 +13,7 @@ kubeVersion: ">=1.27.0-0"
 home: https://github.com/WangYihang/Platypus
 sources:
   - https://github.com/WangYihang/Platypus
-icon: https://raw.githubusercontent.com/WangYihang/Platypus/main/docs/platypus/static/images/logo.svg
+icon: https://raw.githubusercontent.com/WangYihang/Platypus/main/website/public/favicon.svg
 keywords: [platypus, remote-administration, agents]
 annotations:
   artifacthub.io/license: LGPL-3.0-only
