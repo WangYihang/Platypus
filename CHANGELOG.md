@@ -506,6 +506,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (server) Without `--external-addr`, the setup link and the install commands
   named port 9443 also when `--listen` had another one. They take the address
   of `--listen` now.
+- (web) **Reinstall** for an agent that has the newest version always failed:
+  agents refuse their own version and older ones. The button is gone, and
+  **Upgrade** is offered only for a newer version. `rc.10` counts as newer
+  than `rc.9` there and in the list of plugin versions.
 - (inventory) A masked policy also masks secrets in PowerShell commands, and
   in `--env NAME=value`.
 - (inventory) Letters beyond ASCII in zsh history were damaged. Stored
