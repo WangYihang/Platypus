@@ -9,7 +9,7 @@
 // elements changes (id hash differs); stats ticks mutate element
 // data in place and let the stylesheet recompute widths/colours.
 
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import cytoscape, { Core, ElementDefinition } from "cytoscape";
 import fcose from "cytoscape-fcose";
 
@@ -23,12 +23,21 @@ import {
     cpuBorderColor,
     edgeColorForRTT,
 } from "./style";
-import { ringPositions } from "./rings";
+import type { Placed } from "./linkLayout";
+import { type Position, ringPositions } from "./rings";
 import ZoomButtons from "@/components/ZoomButtons";
 import { palette } from "@/layout/theme";
 import { cssValue } from "@/lib/cssValue";
 
 const FIT_PADDING = 30;
+
+/** Up to this many hosts the whole layout is done at once; on a slow machine
+ *  that takes a second. More get one dot each, which a worker arranges. */
+const FULL_UP_TO = 50;
+/** For this many the worker needs about 10 s on a slow machine. */
+const ARRANGE_UP_TO = 1500;
+
+type Arranging = "running" | "done" | "failed";
 
 // One-shot registration. Cytoscape throws if you register the same
 // layout extension twice, so guard with a module-level flag.
@@ -45,9 +54,6 @@ export interface MeshGraphProps {
     machines: TopologyMachine[];
     meshNodes: TopologyMeshNodeRef[];
     links: TopologyLink[];
-    /** One dot for each host, in rings around the server: for more hosts
-     *  than fcose can place in a second. Must stay as it is while mounted. */
-    simple: boolean;
     onSelectMachine?: (hostID: string | null) => void;
     onSelectLink?: (edgeKey: string | null) => void;
 }
@@ -62,7 +68,7 @@ function elementsFor({
     meshNodes,
     links,
     simple,
-}: Pick<MeshGraphProps, "machines" | "meshNodes" | "links" | "simple">): ElementDefinition[] {
+}: Pick<MeshGraphProps, "machines" | "meshNodes" | "links"> & { simple: boolean }): ElementDefinition[] {
     const out: ElementDefinition[] = [];
 
     const meshNodesByHost = new Map<string, TopologyMeshNodeRef>();
@@ -168,24 +174,47 @@ function idHash(els: ElementDefinition[]): string {
         .join(",");
 }
 
+// MeshGraph is the hosts and the mesh links between them.
 export default function MeshGraph(props: MeshGraphProps) {
+    const simple = props.machines.length > FULL_UP_TO;
+    // The two draw a host from other parts, so one cannot become the other.
+    return <Graph key={String(simple)} simple={simple} {...props} />;
+}
+
+function Graph({ simple, ...props }: MeshGraphProps & { simple: boolean }) {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const cyRef = useRef<Core | null>(null);
     const lastIdHashRef = useRef<string>("");
+    const placedRef = useRef<ReadonlySet<string>>(new Set());
 
-    const { machines, meshNodes, links, simple } = props;
+    const { machines, meshNodes, links } = props;
     const elements = useMemo(
         () => elementsFor({ machines, meshNodes, links, simple }),
         [machines, meshNodes, links, simple],
     );
     const currentHash = useMemo(() => idHash(elements), [elements]);
 
-    const place = (cy: Core) => {
+    const arranges = simple && machines.length <= ARRANGE_UP_TO;
+    const [arranging, setArranging] = useState<Arranging>("running");
+    const stopWorker = useRef<() => void>(undefined);
+
+    const place = useCallback((cy: Core) => {
         if (!simple) return runLayout(cy);
-        const at = ringPositions(elements, `mesh:${meshNodes.find((n) => n.kind === "self")?.node_id}`);
-        cy.batch(() => at.forEach((position, id) => cy.getElementById(id).position(position)));
-        cy.fit(undefined, FIT_PADDING);
-    };
+        stopWorker.current?.();
+        const server = `mesh:${meshNodes.find((n) => n.kind === "self")?.node_id}`;
+        const rings = ringPositions(elements, server);
+        // What the worker has placed stays there while it takes in what is new.
+        if (arranges) for (const id of placedRef.current) rings.delete(id);
+        moveTo(cy, rings);
+        if (!arranges) return;
+        setArranging("running");
+        stopWorker.current = arrange(cy, server, (at) => {
+            setArranging(at ? "done" : "failed");
+            if (!at) return;
+            moveTo(cy, at);
+            placedRef.current = new Set(at.keys());
+        });
+    }, [simple, arranges, elements, meshNodes]);
 
     // Mount once.
     useEffect(() => {
@@ -208,7 +237,7 @@ export default function MeshGraph(props: MeshGraphProps) {
         place(cy);
         lastIdHashRef.current = currentHash;
         // The box fills the page, which may still change around it.
-        cy.on("resize", () => cy.fit(undefined, FIT_PADDING));
+        cy.on("resize", () => refit(cy));
 
         cy.on("tap", 'node[type="machine"]', (evt) => {
             props.onSelectMachine?.(evt.target.data("hostId"));
@@ -224,6 +253,7 @@ export default function MeshGraph(props: MeshGraphProps) {
         });
 
         return () => {
+            stopWorker.current?.();
             cy.destroy();
             cyRef.current = null;
         };
@@ -257,7 +287,7 @@ export default function MeshGraph(props: MeshGraphProps) {
             place(cy);
             lastIdHashRef.current = currentHash;
         }
-    }, [elements, currentHash]);
+    }, [elements, currentHash, place]);
 
     const zoomBy = (factor: number) => {
         const cy = cyRef.current;
@@ -267,9 +297,66 @@ export default function MeshGraph(props: MeshGraphProps) {
     return (
         <>
             <div ref={containerRef} role="img" aria-label={props.label} className="size-full" />
-            <ZoomButtons all="Show all" onZoom={zoomBy} onAll={() => cyRef.current?.fit(undefined, FIT_PADDING)} />
+            {simple && (
+                <p role="status" className="absolute bottom-3 left-3 max-w-[calc(100%-1.5rem)] bg-main text-xs text-text-muted">
+                    {note(machines.length, arranges ? arranging : undefined)}
+                </p>
+            )}
+            <ZoomButtons all="Show all" onZoom={zoomBy} onAll={() => cyRef.current && showAll(cyRef.current)} />
         </>
     );
+}
+
+// note says how the picture of a large fleet differs from that of a small one.
+function note(hosts: number, arranging: Arranging | undefined): string {
+    const rings = "rings around the server, those with the fewest links to it innermost";
+    switch (arranging) {
+        case "running":
+            return `Arranging ${hosts} hosts…`;
+        case "done":
+            return `One dot for each host, as there are more than ${FULL_UP_TO}.`;
+        case "failed":
+            return `The hosts could not be arranged by their links. They are in ${rings}.`;
+        default:
+            return `More than ${ARRANGE_UP_TO.toLocaleString("en-US")} hosts are not arranged by their links. They are in ${rings}.`;
+    }
+}
+
+function moveTo(cy: Core, at: ReadonlyMap<string, Position>) {
+    refit(cy, () => cy.batch(() => at.forEach((position, id) => cy.getElementById(id).position(position))));
+}
+
+// refit makes a change. Who looked at all of the graph then sees all of it
+// again; who has zoomed or moved it stays where they are.
+function refit(cy: Core, change?: () => void) {
+    const all = cy.scratch("all") as { zoom: number; pan: Position } | undefined;
+    const pan = cy.pan();
+    const elsewhere = all && (all.zoom !== cy.zoom() || all.pan.x !== pan.x || all.pan.y !== pan.y);
+    change?.();
+    if (!elsewhere) showAll(cy);
+}
+
+function showAll(cy: Core) {
+    cy.fit(undefined, FIT_PADDING);
+    cy.scratch("all", { zoom: cy.zoom(), pan: { ...cy.pan() } });
+}
+
+// arrange has a worker place the nodes by the links between them, and gives
+// done where they go, or nothing if that failed. It returns how to stop it.
+function arrange(cy: Core, center: string, done: (at?: ReadonlyMap<string, Position>) => void): () => void {
+    const worker = new Worker(new URL("./linkLayout.worker.ts", import.meta.url), { type: "module" });
+    const end = (at?: ReadonlyMap<string, Position>) => {
+        worker.terminate();
+        done(at);
+    };
+    worker.onmessage = ({ data }: MessageEvent<ReadonlyMap<string, Position>>) => end(data);
+    worker.onerror = () => end();
+    worker.postMessage({
+        nodes: cy.nodes().map((n) => ({ id: n.id(), ...n.position() })),
+        links: cy.edges().map((e) => ({ source: e.source().id(), target: e.target().id() })),
+        center,
+    } satisfies Placed);
+    return () => worker.terminate();
 }
 
 function runLayout(cy: Core) {

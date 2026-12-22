@@ -3,11 +3,16 @@ import type { ElementDefinition } from "cytoscape";
 // The room of one host with its name, in the graph's own units.
 const CELL = 90;
 
+export interface Position {
+    x: number;
+    y: number;
+}
+
 /**
  * ringPositions puts nodes in rings around the one with the id center:
  * those with the fewest links between them and it innermost, those without
- * a link outermost. It works through each link once, where a layout that
- * weighs every pair of nodes takes minutes for a thousand.
+ * a link outermost. It works through each link once, so it is there at once
+ * for any number.
  */
 export function ringPositions(elements: readonly ElementDefinition[], center: string) {
     const nodes = new Set<string>();
@@ -28,7 +33,7 @@ export function ringPositions(elements: readonly ElementDefinition[], center: st
     const nearest = new Set(nodes.has(center) ? [center] : []);
     for (const id of nearest) for (const next of links.get(id) ?? []) if (nodes.has(next)) nearest.add(next);
 
-    const at = new Map<string, { x: number; y: number }>();
+    const at = new Map<string, Position>();
     let ring = 0;
     let place = 0;
     for (const id of new Set([...nearest, ...nodes])) {

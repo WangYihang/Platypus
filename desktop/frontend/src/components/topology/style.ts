@@ -49,6 +49,7 @@ export function topologyStylesheet(): any[] {
                 "background-color": "data(bg)",
                 "background-opacity": 1,
                 "shape": "ellipse",
+                "padding": 0,
                 "width": 26,
                 "height": 26,
                 "font-weight": 400,
