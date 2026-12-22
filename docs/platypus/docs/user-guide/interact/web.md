@@ -1,19 +1,13 @@
 # Web 界面
 
-## 创建新的服务端
+## 添加主机
 
-点击页面顶部的 Create 按钮即可创建新的监听端口。
+在项目的 **Hosts** 页面点击 **Enroll agent**，在需要管理的主机上执行页面给出的安装命令。主机上线后会出现在列表中，可以按状态、标签、操作系统等条件筛选。
 
-![](/images/webui/add.gif)
+![主机列表，已按在线状态和标签 env=prod 筛选](../../../../screenshots/hosts-list.png)
 
 ## 启动交互式 Shell
 
-![](/images/webui/shell.gif)
+点击主机名打开主机页面，再点击右上角的 **Open terminal**，终端会在页面底部打开。旁边的下拉箭头可以[选择 Shell](../basic/interact.md#选择-shell)。左侧边栏列出该主机的其他视图，例如文件、进程、服务和登录记录。
 
-## 快速分享 Shell
-
-每一个上线的 Agent（假设其哈希为 `28257c3130906d896d72ee1c9eed7661`）都有一个唯一的 URL 来启动其 Shell，您可以将该 URL 发送给同事，他打开之后即可获取对应 Agent 的 Shell，每个 Shell 互不影响。
-
-```
-http://127.0.0.1:7331/shell/?28257c3130906d896d72ee1c9eed7661
-```
+![主机页面，左侧为分组的视图列表，右上角为 Open terminal 按钮](../../../../screenshots/host-info.png)

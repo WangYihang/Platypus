@@ -1,7 +1,7 @@
 import type { Page, Route } from "@playwright/test";
 
 import { expect, test } from "../fixtures/test";
-import { loginAsAdmin, shotPath } from "../fixtures/auth";
+import { loginAsAdmin } from "../fixtures/auth";
 import { fakeTasks } from "../fixtures/tasks";
 import { BASELINE_AGENT_ID, BASELINE_HOST_ID } from "../fixtures/env";
 
@@ -148,7 +148,6 @@ test.describe("plugin publishers and upgrades", () => {
         const row = table.locator("tbody tr").filter({ has: page.getByTestId(`publisher-${KEY_ID}`) });
         await expect(row.getByTestId("publisher-badge")).toHaveAttribute("data-status", "trusted");
         await expect(row).toContainText("Acme e2e");
-        await page.screenshot({ path: shotPath("60-admin-plugin-publishers.png") });
 
         await page.getByTestId(`untrust-${KEY_ID}`).click();
         await page.getByRole("alertdialog").getByRole("button", { name: "Stop trusting" }).click();
@@ -173,7 +172,6 @@ test.describe("plugin publishers and upgrades", () => {
         await expect(go).toBeDisabled();
         await dialog.getByTestId("scope-approval-check").click();
         await expect(go).toBeEnabled();
-        await page.screenshot({ path: shotPath("60-plugin-upgrade-scope-change.png") });
 
         await go.click();
         await expect(dialog).toBeHidden();
@@ -190,7 +188,6 @@ test.describe("plugin publishers and upgrades", () => {
 
         const panel = page.getByTestId("plugin-updates-panel");
         await expect(panel.getByTestId(`plugin-update-row-${PLUGIN}`)).toContainText("1.5.0");
-        await page.screenshot({ path: shotPath("60-fleet-plugin-updates.png") });
 
         await panel.getByTestId(`plugin-update-all-${PLUGIN}`).click();
         const dialog = page.getByTestId("bulk-plugin-upgrade-dialog");
@@ -202,7 +199,6 @@ test.describe("plugin publishers and upgrades", () => {
         // (73-bulk-tasks.spec.ts), grouped by digest.
         await expect(page).toHaveURL(/\/activity\/tasks\/task-plugin$/);
         await expect(page.getByTestId("scope-change").first()).toContainText("Newly granted: net.http");
-        await page.screenshot({ path: shotPath("60-fleet-plugin-upgrade-approval.png") });
         expect(sent.bulk).toEqual({
             agent_ids: [BASELINE_AGENT_ID],
             plugin_id: PLUGIN,

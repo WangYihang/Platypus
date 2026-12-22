@@ -261,7 +261,7 @@ A `/notify` event `alerts_changed` carries only the project id. It needs
 ## Tables
 
 Migration 000073, or the next free number at merge, has the first three;
-000074 has the webhook tables.
+000076 has the webhook tables.
 The triggers need a PostgreSQL version of the file.
 
 | Table | Columns |

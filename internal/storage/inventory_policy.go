@@ -71,6 +71,7 @@ var inventoryPolicyColumns = []struct{ kind, column string }{
 	{InventoryKindHistory, "collect_history"},
 	{InventoryKindSSHAudit, "collect_ssh_audit"},
 	{InventoryKindAuthEvents, "collect_auth_events"},
+	{InventoryKindAutostart, "collect_autostart"},
 }
 
 // InventoryPolicyKinds lists the kinds the policy has a switch for.

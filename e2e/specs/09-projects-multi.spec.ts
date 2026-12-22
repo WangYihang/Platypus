@@ -1,6 +1,6 @@
 import { expect, test } from "../fixtures/test";
 
-import { loginAsAdmin, shotPath } from "../fixtures/auth";
+import { loginAsAdmin } from "../fixtures/auth";
 
 test.describe("projects multi", () => {
     test("project switcher dropdown lists both projects", async ({ page }) => {
@@ -21,10 +21,6 @@ test.describe("projects multi", () => {
         // Both projects appear in the popover.
         await expect(page.getByRole("option", { name: /Default/ })).toBeVisible();
         await expect(page.getByRole("option", { name: /Staging/ })).toBeVisible();
-        await page.screenshot({
-            path: shotPath("13-project-switcher-open.png"),
-            fullPage: false,
-        });
     });
 
     test("projects landing tile grid", async ({ page }) => {
@@ -36,9 +32,5 @@ test.describe("projects multi", () => {
             .toBeVisible();
         await expect(page.getByText("Staging", { exact: true }).first())
             .toBeVisible();
-        await page.screenshot({
-            path: shotPath("14-projects-landing-multi.png"),
-            fullPage: false,
-        });
     });
 });

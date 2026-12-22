@@ -1,6 +1,6 @@
 import { expect, test } from "../fixtures/test";
 
-import { loginAsAdmin, shotPath } from "../fixtures/auth";
+import { loginAsAdmin } from "../fixtures/auth";
 
 // Empty-state coverage: staging has no listener and no agent, so its
 // Fleet table view renders the "No hosts yet" empty state. Default
@@ -22,10 +22,5 @@ test.describe("empty project", () => {
         ).toBeVisible();
         // The one button is in the empty state, not also in the heading.
         await expect(page.getByRole("link", { name: "Enroll agent" })).toHaveCount(1);
-
-        await page.screenshot({
-            path: shotPath("21-hosts-empty.png"),
-            fullPage: false,
-        });
     });
 });

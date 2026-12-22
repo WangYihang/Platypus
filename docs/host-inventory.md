@@ -14,29 +14,36 @@ latest snapshot and lists the processes and files it covers; pick one
 to see its variables, and search across names, values, command lines
 and paths:
 
-![Environment view](screenshots/24-host-environment.png)
+![Environment view of a host: the snapshot summary, the list of processes, and one of them open with its variables](screenshots/host-environment.png)
 
 **Command history** (under *Logs & plugins*) lists the recorded commands newest first, with the user,
 shell and the history file each came from; the search matches
 commands, paths and users:
 
-![Command history view](screenshots/25-host-history.png)
+![Command history view of a host: commands with user, shell, time and source file](screenshots/host-history.png)
 
 Before the first collection each view says so and offers *Collect now*
-([Environment](screenshots/26-host-environment-empty.png),
-[Command history](screenshots/27-host-history-empty.png)).
+([Environment](screenshots/host-environment-empty.png),
+[Command history](screenshots/host-history-empty.png)).
 
 A third kind, the [SSH audit](#ssh-audit), covers the host's sshd
 configuration and SSH keys; a fourth, the [login timeline](#login-timeline),
-its logins, failed logins, sudo and su. Both have a view on the host page
+its logins, failed logins, sudo and su; a fifth, [autostart](#autostart),
+what starts by itself. All three have a view on the host page
 under *Security & network*. **SSH** shows the findings, the settings sshd
 runs with, the host keys, and who can log in with which key, each with its
 last login. **Logins** shows a summary, what the timeline does not cover,
 and the timeline itself, filtered by user, source, address, kind, result and
-time. A value your role or the policy hides is labelled *Hidden*. Searching
-keys and logins across hosts is in the API and the MCP tools only.
+time. **Autostart** shows the findings, every entry with its file, user,
+trigger and command, and what was not read. A value your role or the policy
+hides is labelled *Hidden*. SSH keys and logins can be
+[searched across hosts](#fleet-search-and-export).
 
-Both routinely contain credentials, so access is split into separate
+![SSH view of a host: what could not be read, two findings, and the effective sshd settings with their value for root](screenshots/host-ssh.png)
+
+![Logins view of a host: counts and last logins, the logs and times not covered, and the timeline of logins, sudo and failed attempts](screenshots/host-logins.png)
+
+The inventory routinely contains credentials, so access is split into separate
 permissions and every view is audited (#460). How the two collector
 plugins page their data under the agent link's frame limit is written
 up for plugin authors in [plugins/COLLECTORS.md](plugins/COLLECTORS.md).
@@ -356,6 +363,87 @@ Without the collector on the host, everything behaves as for the
 [SSH audit](#ssh-audit): `collector_missing: true`, and `409` for
 *Collect now*.
 
+## Autostart
+
+`com.platypus.sys-autostart-linux` (#443) collects what starts by itself
+on a Linux host, and what sudo allows, as the kind `autostart`. **Its
+signed bundle is not in the server yet**, so nothing collects it until
+then and the view says the plugin is missing.
+
+| Kind | Read from |
+|---|---|
+| `cron` | `/etc/crontab`, `/etc/cron.d`, each user's crontab, `/etc/cron.{hourly,daily,weekly,monthly}`, `/etc/anacrontab` |
+| `at` | the queues in `/var/spool/cron/atjobs` and `/var/spool/at` |
+| `systemd` | unit files and drop-ins of services, timers, sockets and paths, of the system and of users |
+| `init` | `/etc/rc.local`, `/etc/init.d` with the links in `/etc/rc?.d` |
+| `shell` | the startup files of bash and zsh and of X sessions, in `/etc` and in each home |
+| `ssh` | `/etc/ssh/sshrc`, `~/.ssh/rc` |
+| `desktop` | `/etc/xdg/autostart`, `~/.config/autostart` |
+| `sudo` | `/etc/sudoers`, `/etc/sudoers.d` |
+
+**The text of scripts and startup files stays on the host.** Of `shell`,
+`init` and `ssh` entries and of the scripts in `cron.daily` and the like
+the server gets the path, owner, mode, time and size, and the numbers of
+the lines that look suspicious, with the reason. The view links to the
+file in *Files*, where reading it needs `files:read` as always. Left out
+too: the environment saved with an at job, `Environment=` of units,
+variables in crontabs, and the values of sudoers `Defaults`. A line that
+cannot be parsed is reported by its number.
+
+A systemd unit is listed when something starts it or when it is not from
+a package directory. Units from packages that nothing starts, masked
+units, and init scripts that a unit replaces are only counted (`counts`).
+
+**Not looked at**: PAM, udev rules, kernel modules, `ld.so.preload`,
+`inittab`, transient systemd units, and the hooks of package managers,
+network managers and git. No finding is no proof that nothing is hidden
+there.
+
+*Services* and *Scheduled tasks* stay as they are: they ask the host now,
+and Services can start and stop units. Autostart is as of the last
+collection and works while the host is offline. The views link to each
+other.
+
+| Check (`autostart.…`) | Severity |
+|---|---|
+| `reverse_shell` | critical |
+| `writable_by_everyone`, `owned_by_other` | high |
+| `download_and_run`, `encoded_command`, `runs_from_temp`, `preload` | high |
+| `sudo_all_without_password`, `sudo_everyone` | high |
+| `writable_by_group`, `root_runs_from_home`, `hidden_path`, `sudo_no_authentication` | medium |
+| `sudo_command_without_password`, `sudo_negated_command` | low |
+| `other` (a flag of a collector newer than the server) | low |
+
+What was read from the text of a command or script has the confidence
+`medium`: it may do something else than it seems. `/etc/cron.d/platypus-agent`,
+which downloads and starts the agent, is `info` for that. `owned_by_other`
+needs an agent that reports who owns a file; `owners_missing` says when
+it does not.
+
+The findings are part of the *Security* findings by the same rules as
+those of the [SSH audit](#ssh-audit): only while the policy collects the
+kind automatically. They replace no check of the security scan. Evidence
+is places, never a command.
+
+| Route (`/api/v1/projects/{pid}/…`) | Permission |
+|---|---|
+| `GET hosts/{hid}/autostart` (findings, counts, warnings) | `inventory:read` |
+| `GET hosts/{hid}/autostart/entries` (`kind`, repeatable; `scope`, `user`, `flag`, `flagged=true`, `q`, `limit`, `cursor`) | `inventory:read` |
+| `POST hosts/{hid}/autostart/refresh` | `inventory:refresh` |
+
+Pages hold 50 entries by default, at most 200. Every command is masked
+without `inventory:secrets`; a `masked` policy masks the secrets in them
+for everyone. While anything is masked, `q` looks at names, paths and
+users only (`commands_searched: false`), so a search cannot be used to
+guess a hidden command. There is no search over the hosts of a project.
+
+Limits per collection: 20 000 entries, 2 000 from one user's own files,
+2 000 warnings, 32 MiB, 400 pages, and no new page after 75 seconds.
+Whatever a limit or an unreadable file leaves out is in
+`incomplete_reasons` and `warnings`; the rest is still collected.
+Without the collector on the host, everything behaves as for the
+[SSH audit](#ssh-audit).
+
 ## Requirements
 
 - **Linux.** Only the Linux collectors are shipped with the server. On
@@ -382,10 +470,10 @@ Without the collector on the host, everything behaves as for the
 
 | Permission | Allows | Builtin roles |
 |---|---|---|
-| `inventory:read` | Open the Environment view: variable names, values masked; open the SSH view and search SSH keys, commands masked | viewer, operator, admin |
-| `inventory:secrets` | See environment values, commands in the SSH audit, and names in failed logins that may be passwords (subject to the policy below) | operator, admin |
+| `inventory:read` | Open the Environment view: variable names, values masked; open the SSH view and search SSH keys, and the Autostart view, commands masked | viewer, operator, admin |
+| `inventory:secrets` | See environment values, commands in the SSH audit and in autostart entries, and names in failed logins that may be passwords (subject to the policy below) | operator, admin |
 | `inventory:history` | Read the command history and the login timeline | operator, admin |
-| `inventory:refresh` | Collect environment, history, the SSH audit and login events on demand | operator, admin |
+| `inventory:refresh` | Collect environment, history, the SSH audit, login events and autostart on demand | operator, admin |
 | `inventory:policy` | Change the inventory policy of the project or a host | admin |
 
 They are ordinary RBAC permissions: an admin can add or remove them from
@@ -451,6 +539,9 @@ effective `policy_mode`.
   their choice into it as a user name, and any local user can write a
   line to a text log: treat names as untrusted, and an event from
   `auth_log` as a claim.
+- Autostart entries hold commands as they are, secrets in them included,
+  and say who may use sudo for what. Names, paths and commands in a
+  user's own files are written by that user: untrusted text.
 - On the host itself, any other plugin granted `fs.read` on `/proc` or
   the home directories can read the same data; grant such scopes with
   the same care ([plugin capabilities](plugins/SECURITY.md#capability-model)).
@@ -466,10 +557,14 @@ SSH audit views (`inventory.ssh.view`, `inventory.ssh.keys`) and
 collections (`inventory.ssh.refresh`) are recorded the same way.
 So are those of login events (`inventory.auth.view`,
 `inventory.auth.summary`, `inventory.auth.refresh`).
+And those of autostart (`inventory.autostart.view`,
+`inventory.autostart.list`, `inventory.autostart.refresh`).
 Fleet searches (`inventory.env.search`, `inventory.ssh.search`,
 `inventory.history.search`, `inventory.auth.search`) and exports
 (`inventory.env.export`, `inventory.history.export`,
-`inventory.auth.export`) are recorded with their filters, except an
+`inventory.auth.export`), and [comparisons](#comparing-hosts)
+(`inventory.compare`, `inventory.compare.export`,
+`inventory.compare.read`), are recorded with their filters, except an
 environment value searched for, recorded only as `value_query`, and the
 user of a login event, recorded only as `user_query`.
 Repeated identical views within five minutes share one row with a count.
@@ -483,14 +578,15 @@ The MCP server offers the inventory as bounded, paginated tools
 `search_environment`, `list_command_history`, `search_command_history`,
 `get_host_ssh_audit`, `list_host_ssh_keys`, `search_ssh_keys`,
 `list_auth_events`, `get_auth_events_summary`, `search_auth_events`,
-`get_inventory_status`), under the same permissions and policy. Over MCP
+`get_host_autostart`, `list_host_autostart`,
+`get_inventory_status`, `compare_hosts`), under the same permissions and policy. Over MCP
 environment values, and login names that may be passwords, are masked for every caller unless the server runs
-with `--mcp-allow-secret-values`, and the refresh tools exist only with
+with `--mcp-allow-secret-values`, and the refresh tools and `read_host_lists` exist only with
 `--mcp-allow-actions`; see [MCP](mcp.md#environment-values-and-secrets).
 
 ## Scheduled collection
 
-The environment, command history, SSH audit and login events are
+The environment, command history, SSH audit, login events and autostart are
 collected when an agent connects, on demand (*Collect now*, `inventory:refresh`) and on a
 schedule, on which the leader replica re-collects every connected host:
 
@@ -514,9 +610,9 @@ is not counted as a failure.
 
 A policy can turn automatic collection (on connect and scheduled) off
 per kind, with the `collect` map in the policy body, keyed by kind:
-`"collect": {"environment": true, "command_history": false, "ssh_audit": true, "auth_events": true}`.
-Environment or command history left out is on; `ssh_audit` or
-`auth_events` left out keeps its switch, so clients that do not know it change nothing. An unknown kind is refused. The older
+`"collect": {"environment": true, "command_history": false, "ssh_audit": true, "auth_events": true, "autostart": true}`.
+Environment or command history left out is on; `ssh_audit`,
+`auth_events` or `autostart` left out keeps its switch, so clients that do not know it change nothing. An unknown kind is refused. The older
 `"collect_env"` / `"collect_history"` fields still work and are used
 when `collect` leaves that kind out. *Collect now* still works; mode
 `disabled` still stops every collection.
@@ -525,7 +621,7 @@ when `collect` leaves that kind out. *Collect now* still works; mode
 (`inventory:read`) returns, per kind, the last attempt and success,
 the last error and its trigger (`connect`, `manual`, `schedule`), the
 consecutive failures, the next scheduled run and `warnings`, what the
-last successful collection could not read (history, SSH audit and login events, at most 20;
+last successful collection could not read (history, SSH audit, login events and autostart, at most 20;
 a failed attempt keeps those of the last success); each kind's view on the
 host page shows it.
 
@@ -577,12 +673,13 @@ All under `/api/v1/projects/{pid}`, `{hid}` being the host id:
 | `GET hosts/{hid}/inventory/status` | `inventory:read` |
 | `GET`, `PUT hosts/{hid}/inventory/policy`; `GET`, `PUT inventory/policy` | `inventory:read` to read, `inventory:policy` to change |
 
-Those of the [SSH audit](#ssh-audit) and the
-[login timeline](#login-timeline) are in their sections. All
+Those of the [SSH audit](#ssh-audit), the
+[login timeline](#login-timeline) and [autostart](#autostart) are in their sections. All
 are described with their parameters and response shapes in the
 OpenAPI spec (`docs/swagger.yaml`). The data lives in the tables
-`host_env_snapshots` and `host_ssh_audits` (one row per host),
-`host_command_history`, `host_ssh_keys`, `host_ssh_findings` and
+`host_env_snapshots`, `host_ssh_audits` and `host_autostart` (one row per host),
+`host_command_history`, `host_ssh_keys`, `host_ssh_findings`,
+`host_autostart_entries`, `host_inventory_findings` and
 `host_auth_events` (one row per entry), `host_auth_sources` (how far
 each log was read), `inventory_policies` and `host_inventory_status`.
 
@@ -614,6 +711,71 @@ matching: a caller without `inventory:secrets` matches environment
 values against the mask only, and a `masked` policy hides secrets from
 value searches. A history entry that the query matched only inside a
 masked part is left out of the page and counted in `withheld`.
+
+## Comparing hosts
+
+*Inventory → Compare* shows 2 to 10 hosts of a project side by side
+(#473): tick them in the host list and press **Compare**, or choose them
+on the page. The hosts, the section and the filters are in the URL, so a
+comparison can be linked. It uses what the server has stored, so hosts
+may be offline.
+
+| Section | A row is | From | Needs besides `inventory:read` |
+|---|---|---|---|
+| `facts` | a fact of the host page, without name, addresses and boot time; memory to 0.1 GiB | what the agent last reported | `hosts:read` |
+| `tags` | a tag key | the host's tags | `hosts:read` |
+| `environment` | a variable of a process, matched by the process's name, or of a file, matched by its path | the environment snapshot | |
+| `processes` | a process name, with the users and command lines it runs as; kernel threads are left out | the environment snapshot | |
+| `ssh` | an sshd setting in effect, for any user and for root, and the sshd version | the [SSH audit](#ssh-audit) | |
+| `packages`, `services`, `listeners` | a package and its version, a service and its state, a listening port | the last **Read now** | `rpc:invoke` |
+
+Packages, services and listening ports are not collected automatically.
+**Read now** reads them from the hosts' agents, through the plugins behind
+the host page's views, and stores the last list of each host; a host that
+cannot be read keeps the one before and says why. A `disabled`
+[policy](#policy) blocks it. A list stops at 5 000 packages, or
+20 000 services or ports, and then says that it is incomplete. A package's
+architecture and a service's description are not compared.
+
+Each row has a status:
+
+| Status | Means |
+|---|---|
+| `different` | the values that could be compared differ |
+| `missing` | at least one host is known not to have it |
+| `hidden` (*Not compared*) | a value is masked for the caller on at least one host. Nothing more is said about the row, also when other hosts differ or do not have it: that would let a caller test guesses |
+| `unknown` | fewer than two hosts have data on it, or the data may not be complete |
+| `same` | the same on every host with data |
+
+A host without data of a section does not count, and what a snapshot does
+not cover is *Not known*, never *Missing*: a variable of a process that
+does not run on a host, a file the agent may not read, a list that was
+cut. The page says of each host when its data was collected and what is
+incomplete in it, and warns when the times are more than a day apart.
+Values are masked as in the host's own views, before anything is compared,
+counted or searched; `q` looks at names only, never at values. Processes
+of one name are one row, with all their distinct values, and the cell says
+how many processes it stands for.
+
+| Route (`/api/v1/projects/{pid}/inventory/…`) | Parameters |
+|---|---|
+| `GET compare` | `host` (repeatable), `section`, `status` (repeatable), `q` (part of the name or group), `row` (the `key` of a row that is cut: only that row, with whole values), `limit` (50, at most 200), `cursor` |
+| `GET compare/export` | the same with `format=csv\|json`: at most 10 000 rows or about 32 MiB, with whole values; `X-Inventory-Truncated` and `X-Inventory-Next-Cursor` say when there is more |
+| `POST compare/read` | `{"section", "host_ids"}`: **Read now**, for `rpc:invoke`, rate limited; answers with the outcome of each host |
+
+Rows come by status, in the order of the table above, so differences are
+first; within a status by kind, group and name. `counts` has the rows of
+each status that match `q`, on every page. A page cuts values at 4 KiB
+and 20 a cell, and ends early at about 4 MiB; what is cut is marked
+(`value_truncated`, `values_omitted`), was still compared whole, and
+**Show whole values** in the row's details fetches it. Every page is
+computed from the hosts' whole snapshots, read one after another, so it
+costs one environment view per host
+([measured](#limits-and-scaling)). A server runs 2 comparisons at a time,
+exports included. Another one waits up to 10 seconds for its turn, and is
+then refused with `503` and *try again*. The lists are in the tables
+`host_package_lists`, `host_service_lists` and `host_listener_lists`,
+one row per host, deleted with the host.
 
 ## Storage lifecycle
 
@@ -662,8 +824,8 @@ changes.
 ## Limits and scaling
 
 Every stage is bounded, and the bounds are tested (#480). Those of the
-[SSH audit](#ssh-audit) and the [login timeline](#login-timeline) are
-above, and stored login events have none by default:
+[SSH audit](#ssh-audit), the [login timeline](#login-timeline) and
+[autostart](#autostart) are above, and stored login events have none by default:
 
 | Stage | Bound | When reached |
 |---|---|---|
@@ -691,6 +853,7 @@ Measured with `scripts/task bench:inventory` on a 4-core VM (SQLite file
 | Store an unchanged snapshot (timestamps only) | 15 MiB | 0.04 ms | 0.3 ms |
 | Environment summary, or one page of variables (MCP) | 15 MiB snapshot | 128 / 100 ms | 144 / 110 ms |
 | Environment search with no match | 1000 hosts, 30 KB snapshots | 0.36 s | 1.1 s |
+| Compare 10 hosts: a page of environment / of processes | 15 MiB snapshot each (131 000 variables) | 2.5 / 1.1 s | 2.1 / 0.9 s |
 | Collect a 16 MiB snapshot / 50 000 history entries | fake agent, SQLite | 0.6 s / 1.1 s | — |
 | Open an empty database (every migration) | — | 66 ms | 116 ms |
 | Inventory migrations over existing data (000053 on) / 000065 alone | 1000 hosts, 200 000 entries | 0.65 / 0.34 s | 0.52 / 0.29 s |
@@ -716,6 +879,10 @@ analysed a table that was just filled, a page of the search takes about 150 ms.
 
 What grows with the data:
 
+- A page of a comparison grows the server's memory by up to 290 MiB for
+  the environment of 10 hosts at the snapshot limit, and by 85 MiB for
+  their processes, while it is computed. Usual snapshots are far smaller.
+  At most 2 are computed at a time per server, so under 600 MiB.
 - Every environment view decodes the host's whole snapshot, about five
   times its size in memory (a 15 MiB snapshot: 73 to 86 MB per call),
   and every page of `list_host_env_variables` decodes it again. Paging

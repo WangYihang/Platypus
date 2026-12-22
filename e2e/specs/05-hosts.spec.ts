@@ -1,5 +1,5 @@
 import { expect, test } from "../fixtures/test";
-import { loginAsAdmin, shotPath } from "../fixtures/auth";
+import { loginAsAdmin } from "../fixtures/auth";
 
 // Hosts is the project's host inventory.
 test.describe("hosts", () => {
@@ -15,10 +15,5 @@ test.describe("hosts", () => {
         await expect(rows).toHaveCount(1, { timeout: 10_000 });
 
         await expect(table.getByText("1 host", { exact: true })).toBeVisible();
-
-        await page.screenshot({
-            path: shotPath("08-hosts-list.png"),
-            fullPage: false,
-        });
     });
 });

@@ -9,6 +9,7 @@ import ProcessesTab from "../ProcessesTab";
 import SecurityTab from "../SecurityTab";
 import SessionsTab from "../SessionsTab";
 import type { HostViewKey } from "../views";
+import AutostartView from "./sys-autostart/AutostartView";
 import HistoryActivity from "./sys-command-history/HistoryActivity";
 import { CronJobs } from "./sys-cron-linux/CronJobs";
 import { Filesystems } from "./sys-disk/Filesystems";
@@ -55,6 +56,7 @@ export const HOST_VIEW_COMPONENTS: Record<HostViewKey, ComponentType<PluginUIPro
     security: SecurityTab,
     ssh: SSHView,
     logins: LoginsView,
+    autostart: AutostartView,
     network: Network,
     firewall: Firewall,
     "file-caps": FileCaps,

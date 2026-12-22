@@ -94,7 +94,7 @@ func (e *Engine) securityScan(ctx context.Context, in *input, base *scanBaseline
 	if err != nil {
 		return err
 	}
-	ssh, err := e.db.SecurityScans().SSHForHost(ctx, in.host.ID)
+	ssh, err := e.db.SecurityScans().InventoryForHost(ctx, in.host.ID)
 	if err != nil {
 		return err
 	}
@@ -226,7 +226,7 @@ func (e *Engine) sshAudit(ctx context.Context, in *input, base *sshBaseline, out
 
 // sshFindings compares the findings, which the rules of rulesVersion
 // judged the last time.
-func (base *sshBaseline) sshFindings(in *input, findings []*storage.SSHFinding, rulesVersion int, out *storage.AlertChanges) {
+func (base *sshBaseline) sshFindings(in *input, findings []*storage.AuditFinding, rulesVersion int, out *storage.AlertChanges) {
 	now := map[string]currentFinding{}
 	for _, f := range findings {
 		// With other rules a finding may be new only because of them.

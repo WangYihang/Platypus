@@ -281,6 +281,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (ui) The host's **Packages** view says when its list is cut: it shows
+  the first 5 000 packages, and looked complete on a host with more. The
+  search then asks the host.
+- (ui) On a phone, the chosen tab of a page with many views is scrolled
+  into view.
 - (plugins) Plugins whose wasm is larger than about 1 MiB can now
   be installed and upgraded, on one host, in bulk and by the automatic
   system plugin sync; agents need no upgrade. The server sent the wasm in
@@ -472,6 +477,24 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   index on the login events, which takes longer on a large timeline. See
   [alerts](docs/alerts.md).
 
+- (ui, api, mcp) Compare 2 to 10 hosts side by side (#473): tick them in
+  the host list and press **Compare**, or open *Inventory → Compare*.
+  Facts, tags, environment, processes, sshd settings, packages, services
+  and listening ports, one section at a time, differences first, with
+  search, a filter by status and an export; the link keeps all of it. A row
+  with a masked value is not compared, and data that is old, incomplete or not there is said and
+  never shown as a difference. Packages, services and ports are not
+  collected automatically: **Read now** (`rpc:invoke`) reads them and
+  stores each host's last list. New: `GET
+  /api/v1/projects/:pid/inventory/compare` and `.../compare/export`
+  (`inventory:read`), `POST .../compare/read`, the MCP tools
+  `compare_hosts` and, with `--mcp-allow-actions`, `read_host_lists`, and
+  migration 000075 (three tables). Viewers can now tick hosts in the
+  list, to compare them. Every inventory export says when it is not
+  complete. A server runs 2 comparisons at a time; others wait up to 10
+  seconds. See
+  [comparing hosts](docs/host-inventory.md#comparing-hosts).
+
 - (ui) *Inventory* searches SSH keys (by fingerprint, or by a part of the
   comment; `inventory:read`) and logins (`inventory:history`) on every
   host of the project, beside environment and command history (#530).
@@ -546,6 +569,39 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
     what the role allows.
   - Landmarks, a skip link, one page heading, a visible keyboard focus and
     no motion for those who ask for none. No page scrolls sideways at 390px.
+- (inventory) Autostart: what starts by itself on a Linux host, and what
+  sudo allows (#443). The new inventory kind `autostart` stores cron and
+  at jobs, systemd units, init scripts, shell, SSH and desktop startup
+  files and sudoers rules on connect, on schedule and on demand; the
+  policy's `collect.autostart` switches the automatic collection (on by
+  default, and left as it is by a client that does not send it). The
+  text of scripts and startup files never leaves the host: only path,
+  owner, mode, time, size and the numbers of suspicious lines. Commands
+  are masked without `inventory:secrets`, and the search does not look
+  into masked ones. Findings
+  ([rules](docs/host-inventory.md#autostart)) appear in the Security
+  findings as `autostart.<rule>`. The host page has an **Autostart** view
+  under *Security & network*, linked both ways with *Services* and
+  *Scheduled tasks*, which stay live. Routes:
+  `GET /api/v1/projects/:pid/hosts/:hid/autostart`, `GET .../entries`
+  (`inventory:read`, paged) and `POST .../refresh` (`inventory:refresh`).
+  MCP tools: `get_host_autostart`, `list_host_autostart`, and
+  `refresh_host_autostart` with `--mcp-allow-actions`; over MCP commands
+  need `--mcp-allow-secret-values` too. Activity:
+  `inventory.autostart.view`, `.list`, `.refresh`. Migration 000074.
+  **The collector `com.platypus.sys-autostart-linux` becomes a mandatory
+  system plugin**, installed on every Linux host without a confirmation,
+  once its signed bundle is in the server. **It is not yet**, so nothing
+  is collected until then. Its only capability is `fs.read`, on the files
+  listed in `examples/plugins/system/sys-autostart-linux/plugin.yaml`:
+  accounts and the homes' own modes, cron and at, systemd units, init
+  scripts, sudoers, and the startup files of every home by name (such as
+  `/**/.bashrc`). It runs no command.
+- (plugins) `sys-cron-linux` 1.0.5 shares its crontab parser with the
+  autostart collector, so the two cannot disagree about a line; the
+  server has 1.0.4 until the next staging. (#443)
+- (ui) *Files* opens at a file with `?file=<path>` in the URL: in its
+  directory, selected, with the preview open. (#443)
 - (ui) SSH and Logins views on the host page. (#444, #445) **SSH** shows
   the findings with their fix, the settings sshd runs with, the host keys
   and the authorized keys with their last login. **Logins** shows a summary,

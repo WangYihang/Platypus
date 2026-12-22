@@ -58,7 +58,7 @@ func BenchmarkFleet(b *testing.B) {
 			keys[k] = &storage.SSHKey{Kind: storage.SSHKeyAuthorized, User: fmt.Sprint("user", k%5), Path: "/k", KeyType: "ssh-ed25519", Fingerprint: fmt.Sprintf("SHA256:%043d", i*100+k)}
 		}
 		must(db.SSHAudits().Save(ctx, &storage.HostSnapshot{HostID: h.ID, ProjectID: h.ProjectID, CollectedAtUnix: at, Payload: []byte(`{"rules_version":1}`), ContentHash: "a"},
-			keys, func(storage.SharedKeys) []*storage.SSHFinding { return nil }))
+			keys, func(storage.SharedKeys) []*storage.AuditFinding { return nil }))
 	}
 	open := func(kind string, want int) {
 		n, err := db.Alerts().OpenBySeverity(ctx, hosts[0].ProjectID, []string{kind})

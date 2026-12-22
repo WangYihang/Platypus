@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import CheckboxLabel from "@/components/CheckboxLabel";
@@ -46,6 +46,8 @@ interface Props<Resp extends PluginAnswer, Row extends object> {
      *  be read whole. */
     hostSearch?: string;
     actions?: readonly RowAction<Row>[];
+    /** A remark beside the toggles, such as a link to a related view. */
+    aside?: ReactNode;
     /** How often to ask again unless the user chose; 0 is never. */
     refreshMs?: number;
     empty: string;
@@ -81,6 +83,7 @@ export default function PluginTable<Resp extends PluginAnswer, Row extends objec
                         {t.label}
                     </CheckboxLabel>
                 ))}
+                {props.aside}
             </MetaStrip>
             <LiveTable<Row>
                 id={props.id}

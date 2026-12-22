@@ -1,5 +1,5 @@
 import { expect, test } from "../fixtures/test";
-import { loginAsAdmin, shotPath } from "../fixtures/auth";
+import { loginAsAdmin } from "../fixtures/auth";
 
 test.describe("terminal dock", () => {
     // The baseline agent globalSetup spawns is enrolled and link-
@@ -63,10 +63,5 @@ test.describe("terminal dock", () => {
         await page.getByRole("link", { name: /Overview$/ }).click();
         await expect(page).toHaveURL(/\/projects\/default\/overview$/);
         await expect(page.locator(".xterm-screen").first()).toBeAttached();
-
-        await page.screenshot({
-            path: shotPath("16-host-terminal.png"),
-            fullPage: false,
-        });
     });
 });

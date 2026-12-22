@@ -137,7 +137,7 @@ func TestSysSSHAuditLinux_CollectedByServer(t *testing.T) {
 		t.Fatalf("audited = %v, %v", audited, err)
 	}
 	for _, check := range []string{"ssh_audit.authorized_keys_permissions", "ssh_audit.private_key_permissions", "ssh_audit.unencrypted_private_key"} {
-		if !slices.ContainsFunc(findings, func(f *storage.SSHFinding) bool {
+		if !slices.ContainsFunc(findings, func(f *storage.AuditFinding) bool {
 			return f.CheckID == check && strings.Contains(f.Evidence, account+":"+home+"/.ssh/")
 		}) {
 			t.Errorf("no %s finding for %s", check, account)

@@ -18,7 +18,6 @@ import {
     MESH_PSK,
     MESH_PSK_FILENAME,
     REPO_ROOT,
-    SCREENSHOT_DIR,
     SEEDED_PROJECTS,
     SERVER_BINARY,
     backendURL,
@@ -72,10 +71,6 @@ export default async function globalSetup() {
                 "Then re-run the e2e suite.",
             ].join("\n"),
         );
-    }
-
-    if (!existsSync(SCREENSHOT_DIR)) {
-        mkdirSync(SCREENSHOT_DIR, { recursive: true });
     }
 
     const tmpdir = makeTmpdir();

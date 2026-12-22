@@ -44,17 +44,19 @@ func (r *EnvSnapshotRepo) Get(ctx context.Context, hostID string) (*EnvSnapshot,
 
 // InventoryUsage is what the inventory tables hold, for metrics.
 type InventoryUsage struct {
-	EnvSnapshots       int64
-	EnvStoredBytes     int64 // payload bytes as stored (compressed)
-	EnvRawBytes        int64 // payload bytes uncompressed
-	HistoryEntries     int64
-	HistoryStoredBytes int64 // command text bytes
-	SSHAudits          int64
-	SSHAuditBytes      int64 // payload bytes as stored (compressed)
-	SSHKeys            int64
-	SSHKeyBytes        int64 // comment and option text bytes
-	AuthEvents         int64
-	AuthEventBytes     int64 // user name and detail text bytes
+	EnvSnapshots        int64
+	EnvStoredBytes      int64 // payload bytes as stored (compressed)
+	EnvRawBytes         int64 // payload bytes uncompressed
+	HistoryEntries      int64
+	HistoryStoredBytes  int64 // command text bytes
+	SSHAudits           int64
+	SSHAuditBytes       int64 // payload bytes as stored (compressed)
+	SSHKeys             int64
+	SSHKeyBytes         int64 // comment and option text bytes
+	AuthEvents          int64
+	AuthEventBytes      int64 // user name and detail text bytes
+	AutostartEntries    int64
+	AutostartEntryBytes int64 // command and detail text bytes
 }
 
 // InventoryUsage sums the inventory tables. It scans them, so callers
@@ -87,6 +89,12 @@ func (db *DB) InventoryUsage(ctx context.Context) (*InventoryUsage, error) {
 		Scan(&u.AuthEvents, &u.AuthEventBytes)
 	if err != nil {
 		return nil, fmt.Errorf("inventory usage: auth events: %w", err)
+	}
+	err = db.QueryRowContext(ctx, `
+		SELECT COUNT(*), COALESCE(SUM(LENGTH(commands) + LENGTH(details)), 0) FROM host_autostart_entries`).
+		Scan(&u.AutostartEntries, &u.AutostartEntryBytes)
+	if err != nil {
+		return nil, fmt.Errorf("inventory usage: autostart: %w", err)
 	}
 	return &u, nil
 }

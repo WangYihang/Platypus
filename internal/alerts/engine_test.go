@@ -159,13 +159,13 @@ func (w *world) sshAudit(a audit) {
 	doc.UsersTotal = len(doc.Accounts) + a.unread
 	payload, err := json.Marshal(doc)
 	w.must(err)
-	var findings []*storage.SSHFinding
+	var findings []*storage.AuditFinding
 	for check, severity := range a.findings {
-		findings = append(findings, &storage.SSHFinding{SecurityFinding: storage.SecurityFinding{CheckID: check, Severity: severity, Title: check, Evidence: "private evidence"}})
+		findings = append(findings, &storage.AuditFinding{SecurityFinding: storage.SecurityFinding{CheckID: check, Severity: severity, Title: check, Evidence: "private evidence"}})
 	}
 	w.must(w.db.SSHAudits().Save(w.Context(), &storage.HostSnapshot{
 		HostID: w.host.ID, ProjectID: w.host.ProjectID, CollectedAtUnix: w.now.Unix(), Payload: payload, ContentHash: fmt.Sprint(a),
-	}, keys, func(storage.SharedKeys) []*storage.SSHFinding { return findings }))
+	}, keys, func(storage.SharedKeys) []*storage.AuditFinding { return findings }))
 	w.recorded(storage.InventoryKindSSHAudit)
 	w.poll()
 }

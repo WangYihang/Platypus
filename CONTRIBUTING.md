@@ -45,6 +45,7 @@ the gate to run before pushing. Or, for whichever part you touched:
 | Plugins (Rust) | `task test -- rust` and `task lint -- rust` |
 | Docs site | `task lint -- docs` |
 | Anything user-visible | `task e2e:run` |
+| A page shown in `docs/screenshots` | `task e2e:screenshots`, look at the images and commit them |
 | Release packaging | `task desktop:package-test` |
 | Protobuf | `task gen -- proto`, and commit the regenerated files |
 | Swagger annotations | `task gen -- swagger`, and commit `docs/swagger.{yaml,json}` |

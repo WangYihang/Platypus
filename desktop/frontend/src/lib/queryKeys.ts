@@ -55,6 +55,8 @@ export const qk = {
         ["hostSSHAudit", projectId, hostId] as const,
     hostAuthEvents: (projectId: string, hostId: string) =>
         ["hostAuthEvents", projectId, hostId] as const,
+    hostAutostart: (projectId: string, hostId: string) =>
+        ["hostAutostart", projectId, hostId] as const,
     hostSecurityScan: (projectId: string, hostId: string, scanId?: string) =>
         ["hostSecurityScan", projectId, hostId, scanId ?? null] as const,
     hostSecurityScans: (projectId: string, hostId: string, limit: number) =>
@@ -123,6 +125,8 @@ export const qk = {
         ["recordings", projectId, ...(query ? [query] : [])] as const,
     inventorySearch: (projectId: string, kind: string, asked: object | null) =>
         ["inventorySearch", projectId, kind, asked] as const,
+    inventoryCompare: (projectId: string, query?: object) =>
+        ["inventoryCompare", projectId, ...(query ? [query] : [])] as const,
     transfers: (projectId: string, query: object) =>
         ["transfers", projectId, query] as const,
     recordingPolicy: (projectId: string, shellId: string) =>

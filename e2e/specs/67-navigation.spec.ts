@@ -165,6 +165,8 @@ test.describe("on a phone", () => {
             "/activity/sessions",
             "/security",
             "/inventory",
+            "/inventory/compare",
+            "/inventory/compare?section=environment&host=host-web&host=host-cache&host=host-ad",
             "/settings/general",
             "/settings/members",
             "/settings/collection",

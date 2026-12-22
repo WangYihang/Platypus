@@ -34,14 +34,14 @@ history ([host inventory](host-inventory.md#permissions)).
 | `activity:read` | Read the project's activity log | ✓ | ✓ | ✓ |
 | `activity:export` | Download the activity log | ✓ | ✓ | ✓ |
 | `recordings:read` | List, play and download terminal recordings | ✓ | ✓ | ✓ |
-| `inventory:read` | Environment view with values masked, fleet environment search; SSH audit with commands masked, SSH key search | ✓ | ✓ | ✓ |
+| `inventory:read` | Environment view with values masked, fleet environment search; SSH audit and autostart with commands masked, SSH key search; [compare hosts](host-inventory.md#comparing-hosts) | ✓ | ✓ | ✓ |
 | `hosts:exec` | Open terminals, run commands, **bulk run a command**; read every bulk command of the project with its output, whoever ran it, cancel and retry it | | ✓ | ✓ |
 | `files:write` | Upload, edit, rename, chmod files | | ✓ | ✓ |
 | `files:delete` | Delete files | | ✓ | ✓ |
-| `rpc:invoke` | Bulk sysinfo and bulk plugin calls; cancel resumable jobs | | ✓ | ✓ |
+| `rpc:invoke` | Bulk sysinfo and bulk plugin calls; cancel resumable jobs; read packages, services and listening ports to compare hosts, and see that comparison | | ✓ | ✓ |
 | `hosts:scan` | Run security scans and config audits | | ✓ | ✓ |
 | `recordings:manage` | Rename and delete recordings | | ✓ | ✓ |
-| `inventory:secrets` | See environment values, commands in the SSH audit, and names in failed logins that may be passwords | | ✓ | ✓ |
+| `inventory:secrets` | See environment values, commands in the SSH audit and in autostart entries, and names in failed logins that may be passwords | | ✓ | ✓ |
 | `inventory:history` | Read and search command history and the login timeline; when an SSH key was last used | | ✓ | ✓ |
 | `inventory:refresh` | Collect the inventory on demand | | ✓ | ✓ |
 | `alerts:ack` | Acknowledge alerts | | ✓ | ✓ |

@@ -16,7 +16,7 @@ interface Package {
 interface ListInstalledResponse extends PluginAnswer {
     packages?: Package[];
     /** How many there are when some were left out. */
-    truncatedAt?: number;
+    truncated_at?: number;
 }
 
 interface Update {
@@ -65,7 +65,7 @@ export function Packages(plugin: PluginUIProps) {
                     id="packages"
                     noun="package"
                     request={ALL}
-                    cutFrom={(r) => r.truncatedAt || undefined}
+                    cutFrom={(r) => r.truncated_at || undefined}
                     hostSearch="query"
                     rowsFrom={(r) => r.packages}
                     // Several versions or architectures of one may be there.

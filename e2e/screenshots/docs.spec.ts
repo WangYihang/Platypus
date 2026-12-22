@@ -1,0 +1,105 @@
+import { stopClock } from "./clock";
+
+import type { Locator, Page } from "@playwright/test";
+import * as path from "node:path";
+
+import { loginAsAdmin } from "../fixtures/auth";
+import { SCREENSHOT_DIR } from "../fixtures/env";
+import { fakeFleet } from "../fixtures/fleet";
+import { expect, test } from "../fixtures/inventory";
+import { busyProject, fakeOverview } from "../fixtures/overview";
+import { fakeTasks } from "../fixtures/tasks";
+
+// The images the docs embed, one test each. What they show is made up: never
+// open a page here whose data the fixtures do not answer, as it would show the
+// machine this runs on.
+
+const PROJECT = "/projects/default";
+const HOST = `${PROJECT}/hosts/host-web`;
+
+test.beforeEach(async ({ page }) => {
+    await stopClock(page);
+    await fakeFleet(page, { more: 20 });
+    await loginAsAdmin(page);
+});
+
+// shoot waits for `content` and for everything still loading around it.
+async function shoot(page: Page, name: string, ...content: Locator[]) {
+    for (const c of content) await expect(c).toBeVisible();
+    await expect(page.getByTestId("status-bar")).toContainText("Connected to");
+    await page.waitForLoadState("networkidle");
+    await expect(page.locator("[data-slot=skeleton]")).toHaveCount(0);
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({
+        path: path.join(SCREENSHOT_DIR, `${name}.png`),
+        animations: "disabled",
+        // The button of the TanStack devtools, in dev builds only, and the
+        // server's answer time, which is another one every time.
+        style: `.tsqd-parent-container, [title="The server's answer time"] { display: none }`,
+    });
+}
+
+test("project overview", async ({ page }) => {
+    await fakeOverview(page, busyProject());
+    await page.goto(`${PROJECT}/overview`);
+    await expect(page.getByTestId("attention-checking")).toHaveCount(0);
+    await shoot(
+        page,
+        "project-overview",
+        page.getByText("2 critical and 5 high security findings"),
+        page.getByRole("region", { name: "Recent activity" }).getByText("web-fra-01").first(),
+    );
+});
+
+test("hosts list", async ({ page }) => {
+    await page.goto(`${PROJECT}/hosts?status=online&tag=env%3Dprod`);
+    await shoot(page, "hosts-list", page.getByTestId("hosts-table").getByRole("link", { name: "web-fra-01" }));
+});
+
+test("host info", async ({ page }) => {
+    await page.goto(`${HOST}/info`);
+    await shoot(page, "host-info", page.getByText("/var is the fullest mount"), page.getByText("Drain it there"));
+});
+
+test("host SSH", async ({ page }) => {
+    await page.goto(`${HOST}/ssh`);
+    await shoot(page, "host-ssh", page.getByText("Root can log in with a password"));
+});
+
+test("host logins", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1300 }); // down to the timeline
+    await page.goto(`${HOST}/logins`);
+    await shoot(page, "host-logins", page.getByText("/usr/bin/systemctl restart nginx"));
+});
+
+test("bulk task", async ({ page }) => {
+    await fakeTasks(page);
+    await page.goto(`${PROJECT}/activity/tasks/task-command`);
+    await shoot(page, "bulk-task", page.getByTestId("task-hosts-table").getByRole("link", { name: "web-fra-01" }));
+});
+
+test("host environment", async ({ page, inventory }) => {
+    await inventory.fake();
+    await page.setViewportSize({ width: 1440, height: 1300 }); // down to the variables
+    await page.goto(`${HOST}/environment`);
+    await page.getByRole("row", { name: /gunicorn/ }).getByRole("button", { name: "Details" }).click();
+    await shoot(page, "host-environment", page.getByText("SENTRY_RELEASE"));
+});
+
+test("host environment, empty", async ({ page, inventory }) => {
+    await inventory.fake({ environment: "empty" });
+    await page.goto(`${HOST}/environment`);
+    await shoot(page, "host-environment-empty", page.getByText("No environment snapshot yet"));
+});
+
+test("host history", async ({ page, inventory }) => {
+    await inventory.fake();
+    await page.goto(`${HOST}/history`);
+    await shoot(page, "host-history", page.getByText("sudo systemctl restart shop"));
+});
+
+test("host history, empty", async ({ page, inventory }) => {
+    await inventory.fake({ history: "empty" });
+    await page.goto(`${HOST}/history`);
+    await shoot(page, "host-history-empty", page.getByText("No command history recorded yet"));
+});

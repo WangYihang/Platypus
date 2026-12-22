@@ -56,7 +56,7 @@ export interface HistorySearchPage extends Page<HistoryMatch> {
 }
 
 export type ExportFormat = "csv" | "json";
-export type InventoryExport = "env" | "command-history" | "auth-events";
+export type InventoryExport = "env" | "command-history" | "auth-events" | "compare";
 
 function setIf(p: URLSearchParams, key: string, v: string | number | undefined) {
     if (v !== undefined && v !== "" && v !== 0) p.set(key, String(v));
@@ -114,18 +114,19 @@ export async function searchProjectCommandHistory(
     };
 }
 
-/** Downloads an export of the current filters (bounded server-side). */
+/** Downloads an export of the current filters (bounded server-side:
+ *  truncated says that there is more). */
 export async function exportInventoryBlob(
     pid: string,
     kind: InventoryExport,
     params: URLSearchParams,
     format: ExportFormat,
-): Promise<Blob> {
+): Promise<{ blob: Blob; truncated: boolean }> {
     const p = new URLSearchParams(params);
     p.delete("limit");
     p.delete("offset");
     p.set("format", format);
     const r = await authFetch(`${base(pid)}/${kind}/export?${p}`);
     if (!r.ok) throw new Error(`${r.status}: ${await r.text()}`);
-    return r.blob();
+    return { blob: await r.blob(), truncated: r.headers.get("X-Inventory-Truncated") === "true" };
 }

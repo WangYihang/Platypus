@@ -3,13 +3,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { KeyRound } from "lucide-react";
 
 import DataTable, { type CompleteColumn } from "@/components/DataTable";
-import Disclosure from "@/components/Disclosure";
 import InlineError from "@/components/InlineError";
 import Section from "@/components/Section";
 import StateView from "@/components/StateView";
 import Toolbar from "@/components/Toolbar";
-import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import {
     type HostSSHAudit,
     type SSHConfig,
@@ -20,12 +17,10 @@ import {
 } from "@/lib/api";
 import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
-import { severityTone } from "@/lib/severity";
-import { fromNow } from "@/lib/time";
 import { FIXED_TABLE, useTableState } from "@/lib/useTableState";
 
-import FindingText from "../../FindingText";
 import type { PluginUIProps } from "../registry";
+import AuditFindings, { NotCovered } from "../shared/AuditFindings";
 import CollectNow from "../shared/CollectNow";
 import CollectionStatus from "../shared/CollectionStatus";
 import HiddenValue from "../shared/HiddenValue";
@@ -72,7 +67,7 @@ export default function SSHView({ projectID, hostID, active }: PluginUIProps) {
                     masked={audit.masked_values}
                     hidden="Commands and key options are hidden"
                 />
-                <Incomplete audit={audit} />
+                <NotCovered notes={notCovered(audit)} />
             </div>
             {audit.collected ? (
                 <Audit audit={audit} projectID={projectID} hostID={hostID} active={active} />
@@ -104,7 +99,7 @@ function Audit({ audit, ...at }: { audit: HostSSHAudit; projectID: string; hostI
     }
     return (
         <>
-            <Findings audit={audit} />
+            <AuditFindings audit={audit} />
             {config && <Settings config={config} />}
             {config && <HostKeys config={config} />}
             <AuthorizedKeys {...at} />
@@ -112,67 +107,14 @@ function Audit({ audit, ...at }: { audit: HostSSHAudit; projectID: string; hostI
     );
 }
 
-// Incomplete says what the audit does not cover, so a gap is not taken for
-// a clean result. The files that could not be read are in the collection
-// status above it.
-function Incomplete({ audit }: { audit: HostSSHAudit }) {
+function notCovered(audit: HostSSHAudit): string[] {
     const notes = [...(audit.incomplete_reasons ?? []), ...(audit.errors ?? [])];
     const missing = audit.missing_users ?? [];
     if (missing.length > 0) {
         const more = (audit.missing_users_total ?? 0) - missing.length;
         notes.push(`Accounts not covered in full: ${missing.join(", ")}${more > 0 ? ` and ${more} more` : ""}`);
     }
-    if (notes.length === 0) return null;
-    return (
-        <Alert tone="warning" title="Not everything was read">
-            <ul className="list-disc pl-4 text-xs">
-                {notes.map((n, i) => (
-                    <li key={i}>{n}</li>
-                ))}
-            </ul>
-        </Alert>
-    );
-}
-
-function Findings({ audit }: { audit: HostSSHAudit }) {
-    const findings = audit.findings ?? [];
-    return (
-        <Section title="Findings" aside={`From ${fromNow(new Date((audit.collected_at_unix ?? 0) * 1000))}`}>
-            {findings.length === 0 ? (
-                <p className="text-text-secondary">
-                    The checks found nothing{audit.incomplete ? " in what could be read" : ""}.
-                </p>
-            ) : (
-                <div className="grid gap-2">
-                    {findings.map((f) => (
-                        <Disclosure
-                            key={f.check_id}
-                            summary={
-                                <>
-                                    <Badge tone={severityTone(f.severity)}>{f.severity}</Badge>
-                                    <span className="min-w-0 flex-1 basis-60 font-medium">{f.title}</span>
-                                    {f.confidence !== "high" && (
-                                        <span
-                                            className="text-xs text-text-muted"
-                                            title={
-                                                f.confidence === "medium"
-                                                    ? "Worked out from the configuration files"
-                                                    : "The value is an assumed default"
-                                            }
-                                        >
-                                            {f.confidence} confidence
-                                        </span>
-                                    )}
-                                </>
-                            }
-                        >
-                            <FindingText finding={f} />
-                        </Disclosure>
-                    ))}
-                </div>
-            )}
-        </Section>
-    );
+    return notes;
 }
 
 const EFFECTIVE_SOURCE: Record<SSHEffective["source"], string> = {

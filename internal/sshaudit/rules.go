@@ -1,7 +1,9 @@
 package sshaudit
 
+import "github.com/WangYihang/Platypus/internal/hostaudit"
+
 // Rules are every rule, in the order their findings are listed in.
-var Rules = []Rule{
+var Rules = []hostaudit.Rule{
 	{
 		ID:          "permit_empty_passwords",
 		Title:       "sshd accepts empty passwords",

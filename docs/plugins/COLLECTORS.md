@@ -8,6 +8,12 @@ collectors use, with `sys-env-linux` and `sys-command-history-linux`
 [AUTHORS.md](AUTHORS.md) first; what the server does with their data is
 in [host inventory](../host-inventory.md).
 
+`examples/plugins/shared/collector` is a library crate for the Linux
+collectors: the file calls behind a trait with a fake for tests, the
+accounts of `/etc/passwd` and `/home`, text cleaning, a page with its
+budgets, and the crontab line format. `sys-ssh-audit-linux`,
+`sys-cron-linux` and `sys-autostart-linux` use it.
+
 ## The limits a page must fit
 
 | Limit | Value | Where |

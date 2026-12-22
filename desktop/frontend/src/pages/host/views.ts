@@ -93,6 +93,13 @@ export const HOST_VIEWS = [
         plugins: { linux: sys("logins-linux") },
         explainsMissing: true,
     },
+    {
+        key: "autostart",
+        title: "Autostart",
+        group: "Security & network",
+        plugins: { linux: sys("autostart-linux") },
+        explainsMissing: true,
+    },
     { key: "network", title: "Network", group: "Security & network", plugins: onEachOS("net"), live: true },
     { key: "firewall", title: "Firewall", group: "Security & network", plugins: onEachOS("firewall"), live: true },
     {

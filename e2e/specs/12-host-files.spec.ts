@@ -1,5 +1,5 @@
 import { expect, test } from "../fixtures/test";
-import { loginAsAdmin, shotPath } from "../fixtures/auth";
+import { loginAsAdmin } from "../fixtures/auth";
 
 test.describe("host files", () => {
     // Real directory listing works against the baseline agent, so
@@ -26,10 +26,5 @@ test.describe("host files", () => {
         // Negative: the precise error string the SSOT-bug regression
         // produced.
         await expect(page.getByText(/Load error.*not connected/i)).not.toBeVisible();
-
-        await page.screenshot({
-            path: shotPath("17-host-files.png"),
-            fullPage: false,
-        });
     });
 });
