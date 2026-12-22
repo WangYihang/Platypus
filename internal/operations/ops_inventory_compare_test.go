@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/sshaudit"
@@ -241,12 +242,12 @@ func TestComparisonsWaitForAPlace(t *testing.T) {
 	}
 	placeWait = 10 * time.Millisecond
 	for _, op := range []*Op[CompareHostsRequest, Comparison]{f.svc.CompareHosts, f.svc.ExportHostComparison} {
-		if err := do(context.Background(), op, "facts"); KindOf(err) != KindUnavailable || !strings.Contains(err.Error(), "try again") {
+		if err := do(context.Background(), op, "facts"); KindOf(err) != apierror.CodeUnavailable || !strings.Contains(err.Error(), "try again") {
 			t.Errorf("busy: %v", err)
 		}
 	}
 	// What is refused anyway does not wait.
-	if err := do(context.Background(), f.svc.CompareHosts, "x"); KindOf(err) != KindInvalidArgument {
+	if err := do(context.Background(), f.svc.CompareHosts, "x"); KindOf(err) != apierror.CodeInvalidArgument {
 		t.Errorf("invalid: %v", err)
 	}
 
@@ -433,7 +434,7 @@ func TestCompareRequests(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 	a, b := f.hostA.ID, f.dbA.ID
-	do := func(role string, req CompareHostsRequest) Kind {
+	do := func(role string, req CompareHostsRequest) apierror.Code {
 		req.Project = "A"
 		_, err := f.svc.CompareHosts.Do(ctx, f.callers[role], &req)
 		if err == nil {
@@ -447,16 +448,16 @@ func TestCompareRequests(t *testing.T) {
 	}
 	for name, tc := range map[string]struct {
 		req  CompareHostsRequest
-		want Kind
+		want apierror.Code
 	}{
-		"one host":        {CompareHostsRequest{Section: "facts", HostIDs: []string{a}}, KindInvalidArgument},
-		"one host twice":  {CompareHostsRequest{Section: "facts", HostIDs: []string{a, a}}, KindInvalidArgument},
-		"too many":        {CompareHostsRequest{Section: "facts", HostIDs: many}, KindInvalidArgument},
-		"another project": {CompareHostsRequest{Section: "facts", HostIDs: []string{a, f.dbB.ID}}, KindNotFound},
-		"section":         {CompareHostsRequest{Section: "x", HostIDs: []string{a, b}}, KindInvalidArgument},
-		"status":          {CompareHostsRequest{Section: "facts", HostIDs: []string{a, b}, Status: []string{"x"}}, KindInvalidArgument},
-		"row":             {CompareHostsRequest{Section: "facts", HostIDs: []string{a, b}, Row: "x"}, KindInvalidArgument},
-		"cursor":          {CompareHostsRequest{Section: "facts", HostIDs: []string{a, b}, ListPage: ListPage{Cursor: "x"}}, KindInvalidArgument},
+		"one host":        {CompareHostsRequest{Section: "facts", HostIDs: []string{a}}, apierror.CodeInvalidArgument},
+		"one host twice":  {CompareHostsRequest{Section: "facts", HostIDs: []string{a, a}}, apierror.CodeInvalidArgument},
+		"too many":        {CompareHostsRequest{Section: "facts", HostIDs: many}, apierror.CodeInvalidArgument},
+		"another project": {CompareHostsRequest{Section: "facts", HostIDs: []string{a, f.dbB.ID}}, apierror.CodeNotFound},
+		"section":         {CompareHostsRequest{Section: "x", HostIDs: []string{a, b}}, apierror.CodeInvalidArgument},
+		"status":          {CompareHostsRequest{Section: "facts", HostIDs: []string{a, b}, Status: []string{"x"}}, apierror.CodeInvalidArgument},
+		"row":             {CompareHostsRequest{Section: "facts", HostIDs: []string{a, b}, Row: "x"}, apierror.CodeInvalidArgument},
+		"cursor":          {CompareHostsRequest{Section: "facts", HostIDs: []string{a, b}, ListPage: ListPage{Cursor: "x"}}, apierror.CodeInvalidArgument},
 	} {
 		if got := do("operator", tc.req); got != tc.want {
 			t.Errorf("%s: %v, want %v", name, got, tc.want)
@@ -465,7 +466,7 @@ func TestCompareRequests(t *testing.T) {
 	// The lists need what the host's views of them need.
 	for _, section := range []string{"packages", "services", "listeners"} {
 		req := CompareHostsRequest{Section: section, HostIDs: []string{a, b}}
-		if got := do("viewer", req); got != KindForbidden {
+		if got := do("viewer", req); got != apierror.CodeForbidden {
 			t.Errorf("viewer compares %s: %v", section, got)
 		}
 		if got := do("operator", req); got != "" {
@@ -475,7 +476,7 @@ func TestCompareRequests(t *testing.T) {
 	if err := f.db.Hosts().Archive(ctx, b, "u-global-admin", "", f.svc.now()); err != nil {
 		t.Fatal(err)
 	}
-	if got := do("operator", CompareHostsRequest{Section: "facts", HostIDs: []string{a, b}}); got != KindNotFound {
+	if got := do("operator", CompareHostsRequest{Section: "facts", HostIDs: []string{a, b}}); got != apierror.CodeNotFound {
 		t.Errorf("archived: %v", got)
 	}
 }
@@ -542,7 +543,7 @@ func TestReadHostListsAndCompare(t *testing.T) {
 	if h := read("listeners"); h[0].Error != "" || !strings.Contains(h[1].Error, "disabled by policy") {
 		t.Errorf("disabled: %+v", h)
 	}
-	if _, err := f.svc.ReadHostLists.Do(ctx, f.callers["operator"], &ReadHostListsRequest{Project: "A", HostIDs: f.hostIDs("A"), Section: "environment"}); KindOf(err) != KindInvalidArgument {
+	if _, err := f.svc.ReadHostLists.Do(ctx, f.callers["operator"], &ReadHostListsRequest{Project: "A", HostIDs: f.hostIDs("A"), Section: "environment"}); KindOf(err) != apierror.CodeInvalidArgument {
 		t.Errorf("environment: %v", err)
 	}
 }

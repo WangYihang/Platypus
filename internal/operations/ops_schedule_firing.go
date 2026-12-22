@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/resumable"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -45,7 +46,7 @@ func denied(err error) bool {
 		return false
 	}
 	switch KindOf(err) {
-	case KindForbidden, KindUnauthenticated, KindNotFound:
+	case apierror.CodeForbidden, apierror.CodeUnauthenticated, apierror.CodeNotFound:
 		return true
 	}
 	return false

@@ -219,7 +219,7 @@ func (s *Service) finishedCast(ctx context.Context, rec *storage.TerminalRecordi
 		return nil, &Error{Kind: apierror.CodeGone, Msg: "recording file removed", Err: ErrRecordingFileRemoved}
 	}
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "open recording", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "open recording", Err: err}
 	}
 	return &RecordingCast{Recording: rec, Info: info, store: s.recordings.Store(), key: key}, nil
 }
@@ -227,7 +227,7 @@ func (s *Service) finishedCast(ctx context.Context, rec *storage.TerminalRecordi
 // notInProgress refuses a recording still being written.
 func notInProgress(rec *storage.TerminalRecording) error {
 	if rec.Status == storage.RecordingStatusRecording {
-		return Errorf(KindConflict, "recording still in progress")
+		return Errorf(apierror.CodeConflict, "recording still in progress")
 	}
 	return nil
 }
@@ -253,10 +253,10 @@ func (s *Service) recordingDownloadURL(ctx context.Context, c *Call, _ *Recordin
 		p, _ = s.recordings.Store().(objstore.Presigner)
 	}
 	if s.presignTTL <= 0 || p == nil {
-		return nil, Errorf(KindNotFound, "presigned downloads are off on this server")
+		return nil, Errorf(apierror.CodeNotFound, "presigned downloads are off on this server")
 	}
 	cast, err := s.finishedCast(ctx, rec)
-	if KindOf(err) == KindNotFound {
+	if KindOf(err) == apierror.CodeNotFound {
 		return nil, err
 	}
 	var u string
@@ -265,7 +265,7 @@ func (s *Service) recordingDownloadURL(ctx context.Context, c *Call, _ *Recordin
 	}
 	if err != nil {
 		log.L.Warn("recording_presign_failed", "id", rec.ID, "error", err.Error())
-		return nil, &Error{Kind: KindInternal, Msg: "presign recording", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "presign recording", Err: err}
 	}
 	return &RecordingURL{URL: u, ExpiresAt: time.Now().Add(s.presignTTL).UTC()}, nil
 }
@@ -279,7 +279,7 @@ func (s *Service) updateRecording(ctx context.Context, c *Call, req *UpdateRecor
 			title = title[:200]
 		}
 		if err := s.db.TerminalRecordings().SetTitle(ctx, rec.ID, title); err != nil {
-			return nil, &Error{Kind: KindInternal, Msg: "update recording", Err: err}
+			return nil, &Error{Kind: apierror.CodeInternal, Msg: "update recording", Err: err}
 		}
 		rec.Title = title
 	}
@@ -294,7 +294,7 @@ func (s *Service) deleteRecording(ctx context.Context, c *Call, _ *RecordingRequ
 	rec := recordingOf(c)
 	c.setTarget("recording", rec.ID, "")
 	if err := s.db.TerminalRecordings().Delete(ctx, rec.ID); err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "delete recording", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "delete recording", Err: err}
 	}
 	if s.recordings != nil {
 		if err := s.recordings.DeleteFile(ctx, rec); err != nil {

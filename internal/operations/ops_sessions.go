@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -146,12 +147,12 @@ func liveOpts(req *ListSessionsRequest, opts *storage.SessionListOpts) error {
 		f := false
 		opts.Live = &f
 	default:
-		return Errorf(KindInvalidArgument, "live must be true or false")
+		return Errorf(apierror.CodeInvalidArgument, "live must be true or false")
 	}
 	if req.Since != "" {
 		t, err := time.Parse(time.RFC3339, req.Since)
 		if err != nil {
-			return Errorf(KindInvalidArgument, "since must be RFC3339")
+			return Errorf(apierror.CodeInvalidArgument, "since must be RFC3339")
 		}
 		opts.Since = &t
 	}
@@ -204,20 +205,20 @@ func (s *Service) sessionStats(ctx context.Context, c *Call, _ *SessionStatsRequ
 	repo := s.db.Sessions()
 	var err error
 	if out.Hourly, err = repo.HourlyCounts(ctx, pid, since, SessionStatsHours); err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "count sessions", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "count sessions", Err: err}
 	}
 	for _, h := range out.Hourly {
 		out.Total += h.Count
 	}
 	if out.TopHosts, err = repo.TopHosts(ctx, pid, since, sessionStatsTopHosts); err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "count sessions", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "count sessions", Err: err}
 	}
 	if out.Recent, err = repo.RecentEvents(ctx, pid, since, sessionStatsRecent); err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list session events", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list session events", Err: err}
 	}
 	open, err := repo.OpenByHost(ctx, pid)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "count sessions", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "count sessions", Err: err}
 	}
 	live, err := s.liveAgentByHost(ctx, pid)
 	if err != nil {
@@ -261,7 +262,7 @@ func (s *Service) liveAgents() map[string]struct{} {
 func (s *Service) liveAgentByHost(ctx context.Context, projectID string) (map[string]string, error) {
 	hosts, err := s.db.Hosts().ListByProject(ctx, projectID)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list hosts", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list hosts", Err: err}
 	}
 	live := s.liveAgents()
 	out := make(map[string]string, len(hosts))
@@ -283,7 +284,7 @@ type dispatchTarget struct{ sessionID, hostID, agentID string }
 func (s *Service) dispatchTargets(ctx context.Context, pid string) ([]dispatchTarget, error) {
 	open, err := s.db.Sessions().ListLiveForProject(ctx, pid)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list sessions", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list sessions", Err: err}
 	}
 	hostAgent, err := s.liveAgentByHost(ctx, pid)
 	if err != nil {
@@ -303,7 +304,7 @@ func (s *Service) dispatchTargets(ctx context.Context, pid string) ([]dispatchTa
 
 func (s *Service) dispatch(ctx context.Context, c *Call, req *DispatchRequest) (*DispatchResult, error) {
 	if req.Command == "" {
-		return nil, Errorf(KindInvalidArgument, "command is required")
+		return nil, Errorf(apierror.CodeInvalidArgument, "command is required")
 	}
 	if req.Timeout <= 0 {
 		req.Timeout = 3

@@ -9,6 +9,7 @@ import (
 	"go.opentelemetry.io/otel/codes"
 
 	"github.com/WangYihang/Platypus/internal/activity"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -78,7 +79,7 @@ func traceInterceptor(next Handler) Handler {
 func (s *Service) authorizeInterceptor(next Handler) Handler {
 	return func(ctx context.Context, c *Call) (any, error) {
 		if c.Request == nil {
-			return nil, refuse(Errorf(KindInvalidArgument, "missing request"))
+			return nil, refuse(Errorf(apierror.CodeInvalidArgument, "missing request"))
 		}
 		if err := s.authorize(ctx, c); err != nil {
 			return nil, refuse(err)
@@ -210,14 +211,14 @@ func (s *Service) scopeAgents(ctx context.Context, c *Call, sc Scope) error {
 	}
 	for _, id := range sc.Agents {
 		if id == "" {
-			return Errorf(KindInvalidArgument, "agent_ids contains empty entry")
+			return Errorf(apierror.CodeInvalidArgument, "agent_ids contains empty entry")
 		}
 		h, err := s.db.Hosts().GetByAgentID(ctx, id)
 		switch {
 		case errors.Is(err, storage.ErrNotFound):
 			res.Hosts = append(res.Hosts, authz.Host{AgentID: id})
 		case err != nil:
-			return &Error{Kind: KindInternal, Msg: "agent lookup", Err: err}
+			return &Error{Kind: apierror.CodeInternal, Msg: "agent lookup", Err: err}
 		default:
 			c.Hosts = append(c.Hosts, h)
 			res.Hosts = append(res.Hosts, authz.Host{ID: h.ID, ProjectID: h.ProjectID, AgentID: h.AgentID})
@@ -276,7 +277,7 @@ func (s *Service) authorizeBulkTask(ctx context.Context, c *Call, sc Scope) erro
 	c.Resource = authz.Resource{ProjectID: sc.Project}
 	t, err := s.db.BulkTasks().Get(ctx, sc.BulkTask)
 	if t == nil && !errors.Is(err, storage.ErrNotFound) {
-		return &Error{Kind: KindInternal, Msg: "bulk task lookup", Err: err}
+		return &Error{Kind: apierror.CodeInternal, Msg: "bulk task lookup", Err: err}
 	}
 	action, found := c.Spec.Action, false
 	if t != nil && t.ProjectID == sc.Project {
@@ -288,7 +289,7 @@ func (s *Service) authorizeBulkTask(ctx context.Context, c *Call, sc Scope) erro
 		return fromAuthz(err)
 	}
 	if !found {
-		return Errorf(KindNotFound, "bulk task not found")
+		return Errorf(apierror.CodeNotFound, "bulk task not found")
 	}
 	c.Object = t
 	return nil
@@ -327,7 +328,7 @@ func (s *Service) scopeOwnAgent(ctx context.Context, c *Call, sc Scope) error {
 	case errors.Is(err, storage.ErrNotFound):
 		return nil
 	case err != nil:
-		return &Error{Kind: KindInternal, Msg: "host lookup failed", Err: err}
+		return &Error{Kind: apierror.CodeInternal, Msg: "host lookup failed", Err: err}
 	}
 	c.Host = h
 	c.Resource.Hosts = []authz.Host{{ID: h.ID, ProjectID: h.ProjectID, AgentID: h.AgentID}}
@@ -343,7 +344,7 @@ func (s *Service) scopeOwnAgent(ctx context.Context, c *Call, sc Scope) error {
 func (s *Service) rateLimitInterceptor(next Handler) Handler {
 	return func(ctx context.Context, c *Call) (any, error) {
 		if key := c.Caller.rateKey(); c.Spec.RateLimited && s.limiter != nil && !s.limiter.Allow(key) {
-			err := Errorf(KindRateLimited, "rpc rate limit exceeded — slow down")
+			err := Errorf(apierror.CodeRateLimited, "rpc rate limit exceeded — slow down")
 			err.RetryAfter = s.limiter.RetryAfter(key)
 			return nil, refuse(err)
 		}
@@ -389,7 +390,7 @@ func auditRow(c *Call, err error) activity.Input {
 	}
 	if err != nil {
 		in.Outcome = storage.OutcomeError
-		if k := KindOf(err); k == KindForbidden || k == KindUnauthenticated {
+		if k := KindOf(err); k == apierror.CodeForbidden || k == apierror.CodeUnauthenticated {
 			in.Outcome = storage.OutcomeDenied
 		}
 		in.Error = err.Error()

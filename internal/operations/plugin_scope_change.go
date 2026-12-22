@@ -117,7 +117,7 @@ func upgradeGrants(current, requested []string, m *plugin.Manifest) ([]string, e
 		}
 	}
 	if len(bad) > 0 {
-		return nil, Errorf(KindInvalidArgument, "granted_capabilities: %s not requested by %s@%s", strings.Join(bad, ", "), m.ID, m.Version)
+		return nil, Errorf(apierror.CodeInvalidArgument, "granted_capabilities: %s not requested by %s@%s", strings.Join(bad, ", "), m.ID, m.Version)
 	}
 	out := []string{}
 	for _, f := range declared {

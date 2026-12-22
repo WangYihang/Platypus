@@ -12,6 +12,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/activity"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
@@ -194,22 +195,22 @@ func TestBulkInstallPluginRefusals(t *testing.T) {
 		return err
 	}
 	for _, role := range []string{"viewer", "operator", "non-member"} {
-		if err := do(f.callers[role], []string{f.hostA.AgentID}); KindOf(err) != KindForbidden {
+		if err := do(f.callers[role], []string{f.hostA.AgentID}); KindOf(err) != apierror.CodeForbidden {
 			t.Errorf("%s: %v, want forbidden", role, err)
 		}
 	}
 	err := do(f.callers["admin"], []string{f.hostA.AgentID, f.dbB.AgentID})
-	if KindOf(err) != KindForbidden || err.Error() != "agent "+f.dbB.AgentID+" not in project A" {
+	if KindOf(err) != apierror.CodeForbidden || err.Error() != "agent "+f.dbB.AgentID+" not in project A" {
 		t.Errorf("agent of B: %v, want it named", err)
 	}
 	many := make([]string, MaxBulkAgents+1)
 	for i := range many {
 		many[i] = "ag-" + strconv.Itoa(i)
 	}
-	if err := do(f.callers["admin"], many); KindOf(err) != KindInvalidArgument {
+	if err := do(f.callers["admin"], many); KindOf(err) != apierror.CodeInvalidArgument {
 		t.Errorf("%d agents: %v, want invalid argument", len(many), err)
 	}
-	if err := do(f.callers["admin"], nil); KindOf(err) != KindInvalidArgument {
+	if err := do(f.callers["admin"], nil); KindOf(err) != apierror.CodeInvalidArgument {
 		t.Errorf("no agents: %v, want invalid argument", err)
 	}
 	if resolved.Load() != 0 {

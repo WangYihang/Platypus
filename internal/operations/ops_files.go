@@ -179,17 +179,17 @@ func listDirAuditMeta(req *v2pb.ListDirRequest) map[string]any {
 func listDirReplyError(req *v2pb.ListDirRequest, needsSnapshot bool, ld *v2pb.ListDirResponse) error {
 	switch {
 	case strings.HasPrefix(ld.Error, ListDirCannotPagePrefix), strings.HasPrefix(ld.Error, ListDirCannotBrowsePrefix):
-		return Errorf(KindUnsupported, "%s", ld.Error)
+		return Errorf(apierror.CodeUnsupported, "%s", ld.Error)
 	case ld.Error != "":
 		return AgentError(ld.Error)
 	case req.GetCursor() != "" && !ld.Paged:
 		// An agent built before #409 drops the cursor and answers with
 		// the first page again; passing that on would duplicate what
 		// the caller already has.
-		return Errorf(KindUnsupported, "%s: this agent cannot continue a directory listing; upgrade the agent", ListDirCannotPagePrefix)
+		return Errorf(apierror.CodeUnsupported, "%s: this agent cannot continue a directory listing; upgrade the agent", ListDirCannotPagePrefix)
 	case needsSnapshot && !ld.Browse:
 		// Likewise an agent built before #414 drops snapshot/offset.
-		return Errorf(KindUnsupported, "%s: this agent cannot page a directory by offset; upgrade the agent", ListDirCannotBrowsePrefix)
+		return Errorf(apierror.CodeUnsupported, "%s: this agent cannot page a directory by offset; upgrade the agent", ListDirCannotBrowsePrefix)
 	}
 	return nil
 }
@@ -215,10 +215,10 @@ func (s *Service) fsRead(ctx context.Context, c *Call, req *FsReadRequest) (*FsR
 	c.setMeta("path", req.Path)
 	c.setMeta("offset", req.Offset)
 	if req.Path == "" {
-		return nil, Errorf(KindInvalidArgument, "path required")
+		return nil, Errorf(apierror.CodeInvalidArgument, "path required")
 	}
 	if req.Offset < 0 || req.Length < 0 {
-		return nil, Errorf(KindInvalidArgument, "offset and length must not be negative")
+		return nil, Errorf(apierror.CodeInvalidArgument, "offset and length must not be negative")
 	}
 	n := req.Length
 	if n == 0 || n > MaxReadBytes {
@@ -262,12 +262,12 @@ func (s *Service) readFile(ctx context.Context, agentID string, req *v2pb.FileRe
 	}
 	sess, ok := s.links.Get(agentID)
 	if !ok {
-		return nil, nil, Errorf(KindOffline, "agent %s not connected", agentID)
+		return nil, nil, Errorf(apierror.CodeOffline, "agent %s not connected", agentID)
 	}
 	meta, _ := proto.Marshal(req)
 	stream, err := sess.OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_FILE_READ, meta, "fs-read-op-"+agentID)
 	if err != nil {
-		return nil, nil, &Error{Kind: KindUpstream, Msg: "open stream: " + err.Error(), Err: err}
+		return nil, nil, &Error{Kind: apierror.CodeUpstream, Msg: "open stream: " + err.Error(), Err: err}
 	}
 	done := make(chan struct{})
 	defer close(done)
@@ -312,7 +312,7 @@ func collectFile(ctx context.Context, stream io.ReadWriter, limit int64) (*v2pb.
 
 func readErr(ctx context.Context, what string, err error) error {
 	if ctx.Err() != nil {
-		return &Error{Kind: KindTimeout, Msg: what + ": " + ctx.Err().Error(), Err: ctx.Err()}
+		return &Error{Kind: apierror.CodeTimeout, Msg: what + ": " + ctx.Err().Error(), Err: ctx.Err()}
 	}
-	return &Error{Kind: KindUpstream, Msg: what + ": " + err.Error(), Err: err}
+	return &Error{Kind: apierror.CodeUpstream, Msg: what + ": " + err.Error(), Err: err}
 }

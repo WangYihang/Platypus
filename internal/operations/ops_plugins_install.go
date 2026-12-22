@@ -124,7 +124,7 @@ func (s *Service) installPlugin(ctx context.Context, c *Call, req *InstallPlugin
 // resolveBuild fetches a build and refuses one no agent would take.
 func resolveBuild(ctx context.Context, resolve func(context.Context) (*PluginBuild, error)) (*PluginBuild, error) {
 	if resolve == nil {
-		return nil, Errorf(KindInvalidArgument, "no plugin build to install")
+		return nil, Errorf(apierror.CodeInvalidArgument, "no plugin build to install")
 	}
 	build, err := resolve(ctx)
 	if err != nil {
@@ -147,7 +147,7 @@ func CheckBuildSize(manifest, wasm, sig []byte) error {
 		{"signature", len(sig), plugin.MaxSignatureBytes},
 	} {
 		if part.size > part.max {
-			return Errorf(KindInvalidArgument, "the plugin's %s is %d bytes; an agent takes at most %d (%.3g MiB)", part.name, part.size, part.max, float64(part.max)/(1<<20))
+			return Errorf(apierror.CodeInvalidArgument, "the plugin's %s is %d bytes; an agent takes at most %d (%.3g MiB)", part.name, part.size, part.max, float64(part.max)/(1<<20))
 		}
 	}
 	return nil
@@ -180,11 +180,11 @@ type hostPlan struct {
 
 // planHost lists h's plugins and works out the build's grant there and
 // its scope change over the installed plugin. An upgrade of a plugin h
-// does not have is KindNotFound.
+// does not have is apierror.CodeNotFound.
 func (s *Service) planHost(ctx context.Context, h *storage.Host, p *pushPlan) (*hostPlan, error) {
 	m, err := plugin.ParseManifest(p.build.Manifest)
 	if err != nil {
-		return nil, Errorf(KindInvalidArgument, "manifest: %v", err)
+		return nil, Errorf(apierror.CodeInvalidArgument, "manifest: %v", err)
 	}
 	list, err := s.livePlugins(ctx, h)
 	if err != nil {
@@ -195,7 +195,7 @@ func (s *Service) planHost(ctx context.Context, h *storage.Host, p *pushPlan) (*
 	hp.build = &b
 	if p.upgrade {
 		if hp.was == nil {
-			return nil, Errorf(KindNotFound, "plugin %s is not installed on agent %s", b.PluginID, h.AgentID)
+			return nil, Errorf(apierror.CodeNotFound, "plugin %s is not installed on agent %s", b.PluginID, h.AgentID)
 		}
 		if b.GrantedCapabilities, err = upgradeGrants(hp.was.GetCapabilities(), p.requested, m); err != nil {
 			return nil, err
@@ -281,7 +281,7 @@ func (s *Service) pushPluginBuild(ctx context.Context, agentID, actor string, bu
 	progress, err := InstallOverStream(dctx, stream, build.Manifest, build.Wasm, build.Signature)
 	if errors.Is(err, errBuildCutShort) {
 		log.Warn("plugin install: %s@%s on %s: %v", build.PluginID, build.Version, agentID, err)
-		return nil, &Error{Kind: KindUpstream, Msg: err.Error(), Err: err}
+		return nil, &Error{Kind: apierror.CodeUpstream, Msg: err.Error(), Err: err}
 	}
 	out := &PluginInstallOutcome{PluginID: build.PluginID, Version: build.Version, Progress: progress, Status: installStatus(progress)}
 	out.Unknown = err != nil

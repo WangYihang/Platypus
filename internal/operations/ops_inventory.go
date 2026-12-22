@@ -156,7 +156,7 @@ func (s *Service) canSeeValues(ctx context.Context, c *Call) (bool, error) {
 	}
 	canSee, err := s.authz.Can(ctx, &c.Caller.Principal, authz.InventorySecrets, c.Resource)
 	if err != nil {
-		return false, &Error{Kind: KindInternal, Msg: "authorization lookup", Err: err}
+		return false, &Error{Kind: apierror.CodeInternal, Msg: "authorization lookup", Err: err}
 	}
 	return canSee && !c.Caller.MaskInventoryValues, nil
 }
@@ -166,7 +166,7 @@ func (s *Service) canSeeValues(ctx context.Context, c *Call) (bool, error) {
 func (s *Service) redactionPolicy(ctx context.Context, c *Call, host *storage.Host) (*storage.InventoryPolicy, error) {
 	pol, err := s.db.InventoryPolicies().Effective(ctx, host.ProjectID, host.ID)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "load inventory policy", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load inventory policy", Err: err}
 	}
 	if c.strictMasking {
 		return inventory.StrictPolicy(pol), nil
@@ -215,7 +215,7 @@ func (s *Service) environmentResult(ctx context.Context, c *Call) (*HostEnvironm
 		return out, nil
 	}
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "load environment snapshot", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load environment snapshot", Err: err}
 	}
 	out.CollectedAtUnix, out.UpdatedAtUnix = snap.CollectedAtUnix, snap.UpdatedAtUnix
 	out.Snapshot = redactPayload(red, inventory.PayloadAt(snap.Payload, snap.CollectedAtUnix))
@@ -245,7 +245,7 @@ func redactPayload(red *inventory.Redactor, payload []byte) json.RawMessage {
 	return data
 }
 
-var errCollectionDisabled = Errorf(KindConflict, "inventory collection is disabled by policy")
+var errCollectionDisabled = Errorf(apierror.CodeConflict, "inventory collection is disabled by policy")
 
 // collectTarget checks that the call's host can be collected from now:
 // agent links wired, an agent registered, collection not disabled.
@@ -258,7 +258,7 @@ func (s *Service) collectTarget(ctx context.Context, c *Call) error {
 	}
 	pol, err := s.db.InventoryPolicies().Effective(ctx, c.Host.ProjectID, c.Host.ID)
 	if err != nil {
-		return &Error{Kind: KindInternal, Msg: "load inventory policy", Err: err}
+		return &Error{Kind: apierror.CodeInternal, Msg: "load inventory policy", Err: err}
 	}
 	if policyMode(pol) == storage.InventoryModeDisabled {
 		return errCollectionDisabled
@@ -272,13 +272,13 @@ func collectErr(err error) error {
 	var nc *core.ErrAgentNotConnected
 	switch {
 	case errors.As(err, &nc):
-		return &Error{Kind: KindOffline, Msg: "agent not connected", Err: err}
+		return &Error{Kind: apierror.CodeOffline, Msg: "agent not connected", Err: err}
 	case errors.Is(err, inventory.ErrNoAgent):
-		return &Error{Kind: KindNotFound, Msg: err.Error(), Err: err}
+		return &Error{Kind: apierror.CodeNotFound, Msg: err.Error(), Err: err}
 	case inventory.PluginUnavailable(err):
-		return &Error{Kind: KindConflict, Msg: err.Error(), Err: err}
+		return &Error{Kind: apierror.CodeConflict, Msg: err.Error(), Err: err}
 	}
-	return &Error{Kind: KindUpstream, Msg: err.Error(), Err: err}
+	return &Error{Kind: apierror.CodeUpstream, Msg: err.Error(), Err: err}
 }
 
 // collectFailure is collectErr, except that a missing collector the
@@ -329,7 +329,7 @@ func (s *Service) listCommandHistory(ctx context.Context, c *Call, req *CommandH
 		User: req.User, Shell: req.Shell, Query: req.Query, Offset: start, Limit: limit,
 	})
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list command history", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list command history", Err: err}
 	}
 	out := &CommandHistoryResult{
 		Entries: make([]HistoryEntry, len(page.Entries)), Total: page.Total, Limit: page.Limit, Offset: page.Offset,
@@ -429,7 +429,7 @@ func (r *SetInventoryPolicyRequest) skipKinds(current *storage.InventoryPolicy) 
 	legacy := map[string]*bool{storage.InventoryKindEnv: r.CollectEnv, storage.InventoryKindHistory: r.CollectHistory}
 	for kind := range r.Collect {
 		if !slices.Contains(inventory.Kinds, kind) {
-			return nil, Errorf(KindInvalidArgument, "collect: unknown inventory kind %q", kind)
+			return nil, Errorf(apierror.CodeInvalidArgument, "collect: unknown inventory kind %q", kind)
 		}
 	}
 	skip := map[string]bool{}
@@ -494,14 +494,14 @@ func (s *Service) policyView(ctx context.Context, projectID, hostID string) (*In
 	}
 	own, err := s.db.InventoryPolicies().Get(ctx, projectID, hostID)
 	if err != nil && !errors.Is(err, storage.ErrNotFound) {
-		return nil, &Error{Kind: KindInternal, Msg: "load inventory policy", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load inventory policy", Err: err}
 	}
 	p := own
 	if own == nil {
 		v.Inherited = true
 		if hostID != "" {
 			if p, err = s.db.InventoryPolicies().Effective(ctx, projectID, ""); err != nil {
-				return nil, &Error{Kind: KindInternal, Msg: "load inventory policy", Err: err}
+				return nil, &Error{Kind: apierror.CodeInternal, Msg: "load inventory policy", Err: err}
 			}
 		}
 	}
@@ -532,19 +532,19 @@ func (s *Service) setInventoryPolicy(ctx context.Context, c *Call, req *SetInven
 	if req.Inherit {
 		c.setMeta("inherit", true)
 		if err := s.db.InventoryPolicies().Delete(ctx, pid, hid); err != nil {
-			return nil, &Error{Kind: KindInternal, Msg: "save inventory policy", Err: err}
+			return nil, &Error{Kind: apierror.CodeInternal, Msg: "save inventory policy", Err: err}
 		}
 		return s.policyView(ctx, pid, hid)
 	}
 	if !storage.ValidInventoryMode(req.Mode) {
-		return nil, Errorf(KindInvalidArgument, "mode must be full, masked or disabled")
+		return nil, Errorf(apierror.CodeInvalidArgument, "mode must be full, masked or disabled")
 	}
 	if err := inventory.ValidatePatterns(req.RedactPatterns); err != nil {
-		return nil, Errorf(KindInvalidArgument, "%s", err.Error())
+		return nil, Errorf(apierror.CodeInvalidArgument, "%s", err.Error())
 	}
 	current, err := s.db.InventoryPolicies().Effective(ctx, pid, hid)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "load inventory policy", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load inventory policy", Err: err}
 	}
 	skip, err := req.skipKinds(current)
 	if err != nil {
@@ -557,7 +557,7 @@ func (s *Service) setInventoryPolicy(ctx context.Context, c *Call, req *SetInven
 		UpdatedAtUnix: time.Now().UTC().Unix(), UpdatedBy: c.Caller.Username, Skip: skip,
 	})
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "save inventory policy", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "save inventory policy", Err: err}
 	}
 	return s.policyView(ctx, pid, hid)
 }

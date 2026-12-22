@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/activity"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -28,10 +29,10 @@ func TestHostAnnotations_ReadAndEditPermissions(t *testing.T) {
 	// A viewer and an operator may not edit them (needs hosts:annotate).
 	// A denial is Forbidden or NotFound (the authz layer may hide the
 	// resource rather than admit it exists).
-	if k := KindOf(f.svc.SetHostNote.Check(ctx, f.callers["viewer"], &SetHostNoteRequest{HostTarget: HostTarget{Host: h.ID}, Note: "x"})); k != KindForbidden && k != KindNotFound {
+	if k := KindOf(f.svc.SetHostNote.Check(ctx, f.callers["viewer"], &SetHostNoteRequest{HostTarget: HostTarget{Host: h.ID}, Note: "x"})); k != apierror.CodeForbidden && k != apierror.CodeNotFound {
 		t.Fatalf("viewer set note: kind = %v, want Forbidden or NotFound", k)
 	}
-	if k := KindOf(f.svc.SetHostTag.Check(ctx, f.callers["operator"], &SetHostTagRequest{HostTarget: HostTarget{Host: h.ID}, Key: "role"})); k != KindForbidden && k != KindNotFound {
+	if k := KindOf(f.svc.SetHostTag.Check(ctx, f.callers["operator"], &SetHostTagRequest{HostTarget: HostTarget{Host: h.ID}, Key: "role"})); k != apierror.CodeForbidden && k != apierror.CodeNotFound {
 		t.Fatalf("operator set tag: kind = %v, want Forbidden or NotFound", k)
 	}
 
@@ -84,18 +85,18 @@ func TestHostAnnotations_Validation(t *testing.T) {
 	h := f.hostA
 	tt := HostTarget{Host: h.ID}
 
-	if _, err := f.svc.SetHostTag.Do(ctx, admin, &SetHostTagRequest{HostTarget: tt, Key: "bad key!"}); KindOf(err) != KindInvalidArgument {
-		t.Errorf("bad key: kind = %v, want KindInvalidArgument", KindOf(err))
+	if _, err := f.svc.SetHostTag.Do(ctx, admin, &SetHostTagRequest{HostTarget: tt, Key: "bad key!"}); KindOf(err) != apierror.CodeInvalidArgument {
+		t.Errorf("bad key: kind = %v, want apierror.CodeInvalidArgument", KindOf(err))
 	}
-	if _, err := f.svc.SetHostTag.Do(ctx, admin, &SetHostTagRequest{HostTarget: tt, Key: ""}); KindOf(err) != KindInvalidArgument {
-		t.Errorf("empty key: kind = %v, want KindInvalidArgument", KindOf(err))
+	if _, err := f.svc.SetHostTag.Do(ctx, admin, &SetHostTagRequest{HostTarget: tt, Key: ""}); KindOf(err) != apierror.CodeInvalidArgument {
+		t.Errorf("empty key: kind = %v, want apierror.CodeInvalidArgument", KindOf(err))
 	}
-	if _, err := f.svc.SetHostTag.Do(ctx, admin, &SetHostTagRequest{HostTarget: tt, Key: "ok", Value: "a\nb"}); KindOf(err) != KindInvalidArgument {
-		t.Errorf("control value: kind = %v, want KindInvalidArgument", KindOf(err))
+	if _, err := f.svc.SetHostTag.Do(ctx, admin, &SetHostTagRequest{HostTarget: tt, Key: "ok", Value: "a\nb"}); KindOf(err) != apierror.CodeInvalidArgument {
+		t.Errorf("control value: kind = %v, want apierror.CodeInvalidArgument", KindOf(err))
 	}
 	big := make([]byte, maxNoteLen+1)
-	if _, err := f.svc.SetHostNote.Do(ctx, admin, &SetHostNoteRequest{HostTarget: tt, Note: string(big)}); KindOf(err) != KindInvalidArgument {
-		t.Errorf("huge note: kind = %v, want KindInvalidArgument", KindOf(err))
+	if _, err := f.svc.SetHostNote.Do(ctx, admin, &SetHostNoteRequest{HostTarget: tt, Note: string(big)}); KindOf(err) != apierror.CodeInvalidArgument {
+		t.Errorf("huge note: kind = %v, want apierror.CodeInvalidArgument", KindOf(err))
 	}
 }
 
@@ -155,8 +156,8 @@ func TestListHosts_TagFilter(t *testing.T) {
 	if err != nil || res.Total != 0 || len(res.Hosts) != 0 {
 		t.Fatalf("env=staging: %+v, %v", res, err)
 	}
-	if _, err := f.svc.ListHosts.Do(ctx, viewer, &ListHostsRequest{Project: pid, Tags: []string{"bad key"}}); KindOf(err) != KindInvalidArgument {
-		t.Fatalf("invalid filter: kind = %v, want KindInvalidArgument", KindOf(err))
+	if _, err := f.svc.ListHosts.Do(ctx, viewer, &ListHostsRequest{Project: pid, Tags: []string{"bad key"}}); KindOf(err) != apierror.CodeInvalidArgument {
+		t.Fatalf("invalid filter: kind = %v, want apierror.CodeInvalidArgument", KindOf(err))
 	}
 }
 
@@ -174,7 +175,7 @@ func TestParseTagFilters(t *testing.T) {
 			t.Fatalf("got %+v, want %+v", got, want)
 		}
 	}
-	if _, err := ParseTagFilters([]string{"=v"}); KindOf(err) != KindInvalidArgument {
+	if _, err := ParseTagFilters([]string{"=v"}); KindOf(err) != apierror.CodeInvalidArgument {
 		t.Fatalf("empty key: kind = %v", KindOf(err))
 	}
 }
@@ -188,7 +189,7 @@ func TestBulkTagHosts(t *testing.T) {
 	}
 
 	// The permission of a single tag write, checked on the project.
-	for role, want := range map[string]Kind{"viewer": KindForbidden, "operator": KindForbidden, "non-member": KindForbidden, "admin": ""} {
+	for role, want := range map[string]apierror.Code{"viewer": apierror.CodeForbidden, "operator": apierror.CodeForbidden, "non-member": apierror.CodeForbidden, "admin": ""} {
 		if err := f.svc.BulkTagHosts.Check(ctx, f.callers[role], req(both)); (want == "") != (err == nil) {
 			t.Errorf("%s: %v", role, err)
 		}
@@ -214,13 +215,13 @@ func TestBulkTagHosts(t *testing.T) {
 	}
 	for name, tc := range map[string]struct {
 		req  *BulkTagHostsRequest
-		want Kind
+		want apierror.Code
 	}{
-		"another project's host": {req([]string{f.dbA.ID, f.dbB.ID}), KindNotFound},
-		"no host":                {req(nil), KindInvalidArgument},
-		"too many":               {req(tooMany), KindInvalidArgument},
-		"bad key":                {&BulkTagHostsRequest{Project: "A", HostIDs: both, Key: "a b"}, KindInvalidArgument},
-		"remove with a value":    {&BulkTagHostsRequest{Project: "A", HostIDs: both, Key: "env", Value: "x", Remove: true}, KindInvalidArgument},
+		"another project's host": {req([]string{f.dbA.ID, f.dbB.ID}), apierror.CodeNotFound},
+		"no host":                {req(nil), apierror.CodeInvalidArgument},
+		"too many":               {req(tooMany), apierror.CodeInvalidArgument},
+		"bad key":                {&BulkTagHostsRequest{Project: "A", HostIDs: both, Key: "a b"}, apierror.CodeInvalidArgument},
+		"remove with a value":    {&BulkTagHostsRequest{Project: "A", HostIDs: both, Key: "env", Value: "x", Remove: true}, apierror.CodeInvalidArgument},
 	} {
 		if _, err := f.svc.BulkTagHosts.Do(ctx, admin, tc.req); KindOf(err) != tc.want {
 			t.Errorf("%s: %v", name, err)

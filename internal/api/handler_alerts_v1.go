@@ -7,6 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/alerts"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -73,7 +74,7 @@ func queryMs(c *gin.Context, name string) (int64, error) {
 	}
 	ms, err := strconv.ParseInt(s, 10, 64)
 	if err != nil || ms < 0 {
-		return 0, operations.Errorf(operations.KindInvalidArgument, "%s must be a time in Unix milliseconds", name)
+		return 0, operations.Errorf(apierror.CodeInvalidArgument, "%s must be a time in Unix milliseconds", name)
 	}
 	return ms, nil
 }

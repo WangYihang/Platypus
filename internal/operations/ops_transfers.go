@@ -117,7 +117,7 @@ func (s *Service) cancelTransfer(_ context.Context, c *Call, _ *CancelTransferRe
 	if !s.cancels.CancelAnywhere(ft.ID, inFlight) {
 		// The row exists but nothing runs it: most often the
 		// transfer already finished.
-		return nil, Errorf(KindNotFound, "no in-flight transfer to cancel")
+		return nil, Errorf(apierror.CodeNotFound, "no in-flight transfer to cancel")
 	}
 	return &Done{}, nil
 }

@@ -67,17 +67,17 @@ func (s *Service) registerProjectSecrets() {
 func (s *Service) listSecrets(ctx context.Context, c *Call, _ *ProjectRequest) (*ProjectSecrets, error) {
 	rows, err := s.db.ProjectSecrets().ListByProject(ctx, c.Resource.ProjectID)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list secrets", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list secrets", Err: err}
 	}
 	return &ProjectSecrets{Secrets: rows}, nil
 }
 
 func (s *Service) createSecret(ctx context.Context, c *Call, req *CreateSecretRequest) (*ProjectSecret, error) {
 	if strings.TrimSpace(req.Name) == "" {
-		return nil, Errorf(KindInvalidArgument, "name is required")
+		return nil, Errorf(apierror.CodeInvalidArgument, "name is required")
 	}
 	if req.Value == "" {
-		return nil, Errorf(KindInvalidArgument, "value is required")
+		return nil, Errorf(apierror.CodeInvalidArgument, "value is required")
 	}
 	plaintext := []byte(req.Value)
 	req.Value = ""
@@ -87,7 +87,7 @@ func (s *Service) createSecret(ctx context.Context, c *Call, req *CreateSecretRe
 		if storage.IsUniqueViolation(err) {
 			return nil, Errorf(apierror.CodeAlreadyExists, "a secret with that name is already active in this project (revoke the old one first)")
 		}
-		return nil, &Error{Kind: KindInternal, Msg: "create secret", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "create secret", Err: err}
 	}
 	c.setTarget("project_secret", row.SecretID, req.Name)
 	return &ProjectSecret{Secret: row.Redacted()}, nil
@@ -98,10 +98,10 @@ func (s *Service) revokeSecret(ctx context.Context, c *Call, req *RevokeSecretRe
 	c.setTarget("project_secret", sec.SecretID, sec.Name)
 	err := s.db.ProjectSecrets().Revoke(ctx, sec.SecretID, c.Caller.UserID, req.Reason)
 	if errors.Is(err, storage.ErrNotFound) {
-		return nil, Errorf(KindNotFound, "secret not found")
+		return nil, Errorf(apierror.CodeNotFound, "secret not found")
 	}
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "revoke secret", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "revoke secret", Err: err}
 	}
 	return &Done{}, nil
 }

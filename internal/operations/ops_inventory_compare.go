@@ -215,7 +215,7 @@ func (s *Service) compareHosts(export bool) RunFunc[CompareHostsRequest, Compari
 		setSearchMeta(c, map[string]string{"query": req.Query})
 		section, ok := compareSections[req.Section]
 		if !ok {
-			return nil, Errorf(KindInvalidArgument, "section must be facts, tags, environment, processes, ssh, packages, services or listeners")
+			return nil, Errorf(apierror.CodeInvalidArgument, "section must be facts, tags, environment, processes, ssh, packages, services or listeners")
 		}
 		if err := s.mayInProject(ctx, c.Caller, section.action, req.Project); err != nil {
 			return nil, fromAuthz(err)
@@ -287,16 +287,16 @@ func compareBoundsFor(c *Call, req *CompareHostsRequest, export bool) compareBou
 func (s *Service) namedHosts(ctx context.Context, project string, ids []string, least int) ([]*storage.Host, error) {
 	ids = distinct(ids, func(id string) string { return id })
 	if len(ids) < least || len(ids) > MaxCompareHosts {
-		return nil, Errorf(KindInvalidArgument, "%d different host ids given; it takes %d to %d", len(ids), least, MaxCompareHosts)
+		return nil, Errorf(apierror.CodeInvalidArgument, "%d different host ids given; it takes %d to %d", len(ids), least, MaxCompareHosts)
 	}
 	hosts := make([]*storage.Host, len(ids))
 	for i, id := range ids {
 		h, err := s.db.Hosts().GetByID(ctx, id)
 		if err != nil && !errors.Is(err, storage.ErrNotFound) {
-			return nil, &Error{Kind: KindInternal, Msg: "host lookup", Err: err}
+			return nil, &Error{Kind: apierror.CodeInternal, Msg: "host lookup", Err: err}
 		}
 		if err != nil || h.ProjectID != project || h.ArchivedAt != nil {
-			return nil, Errorf(KindNotFound, "host %q is not in this project, or is archived", id)
+			return nil, Errorf(apierror.CodeNotFound, "host %q is not in this project, or is archived", id)
 		}
 		hosts[i] = h
 	}
@@ -327,7 +327,7 @@ type compareView struct {
 func newCompareView(req *CompareHostsRequest, b compareBounds) (*compareView, error) {
 	for _, st := range req.Status {
 		if !slices.Contains(inventory.CompareStatuses, inventory.CompareStatus(st)) {
-			return nil, Errorf(KindInvalidArgument, "status must be different, missing, hidden, unknown or same")
+			return nil, Errorf(apierror.CodeInvalidArgument, "status must be different, missing, hidden, unknown or same")
 		}
 	}
 	opts, err := req.page()
@@ -340,12 +340,12 @@ func newCompareView(req *CompareHostsRequest, b compareBounds) (*compareView, er
 	}
 	if req.Cursor != "" {
 		if v.after = decodeCompareKey[inventory.ComparePlace](req.Cursor); v.after == nil {
-			return nil, Errorf(KindInvalidArgument, "invalid cursor")
+			return nil, Errorf(apierror.CodeInvalidArgument, "invalid cursor")
 		}
 	}
 	if req.Row != "" {
 		if v.only = decodeCompareKey[inventory.CompareKey](req.Row); v.only == nil {
-			return nil, Errorf(KindInvalidArgument, "invalid row")
+			return nil, Errorf(apierror.CodeInvalidArgument, "invalid row")
 		}
 	}
 	return v, nil
@@ -447,7 +447,7 @@ func (v *compareView) cell(c *inventory.CompareCell) ComparedCell {
 func (s *Service) readHostLists(ctx context.Context, c *Call, req *ReadHostListsRequest) (*HostListsRead, error) {
 	c.setMeta("section", TruncateForAudit(req.Section, 32))
 	if section, ok := compareSections[req.Section]; !ok || section.action != authz.RPCInvoke {
-		return nil, Errorf(KindInvalidArgument, "section must be packages, services or listeners")
+		return nil, Errorf(apierror.CodeInvalidArgument, "section must be packages, services or listeners")
 	}
 	if s.links == nil {
 		return nil, Errorf(apierror.CodeNotConfigured, "live agent links not configured")
@@ -481,7 +481,7 @@ func (s *Service) readHostLists(ctx context.Context, c *Call, req *ReadHostLists
 func (s *Service) readHostList(ctx context.Context, h *storage.Host, kind string) error {
 	pol, err := s.db.InventoryPolicies().Effective(ctx, h.ProjectID, h.ID)
 	if err != nil {
-		return &Error{Kind: KindInternal, Msg: "load inventory policy", Err: err}
+		return &Error{Kind: apierror.CodeInternal, Msg: "load inventory policy", Err: err}
 	}
 	if policyMode(pol) == storage.InventoryModeDisabled {
 		return errCollectionDisabled

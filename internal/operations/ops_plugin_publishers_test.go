@@ -14,6 +14,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -161,7 +162,7 @@ func TestInstallPluginPublisherGate(t *testing.T) {
 		// code; kind the error kind of any other failure.
 		status string
 		code   string
-		kind   Kind
+		kind   apierror.Code
 	}{
 		{name: "trusted", setup: func(t *testing.T, f *fixture) { trusted.trust(t, f.db) },
 			build: func(*testing.T) *PluginBuild { return trusted.build() }, status: PublisherTrusted},
@@ -194,13 +195,13 @@ func TestInstallPluginPublisherGate(t *testing.T) {
 				b := unknown.build()
 				b.Manifest = trusted.manifest("com.example.trust", "1.0.0")
 				return b
-			}, kind: KindInvalidArgument},
+			}, kind: apierror.CodeInvalidArgument},
 		{name: "not a public key",
 			build: func(*testing.T) *PluginBuild {
 				b := unknown.build()
 				b.PublisherPubkey = []byte("nope")
 				return b
-			}, kind: KindInvalidArgument},
+			}, kind: apierror.CodeInvalidArgument},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -346,7 +347,7 @@ func TestPluginPublisherOperations(t *testing.T) {
 		"wrong id":   {KeyID: mkt.id, Pubkey: p.file},
 		"system key": {KeyID: plugin.SystemPublisherKeyID(), Pubkey: plugin.SystemPublisherKey},
 	} {
-		if _, err := f.svc.TrustPluginPublisher.Do(ctx, admin, req); KindOf(err) != KindInvalidArgument {
+		if _, err := f.svc.TrustPluginPublisher.Do(ctx, admin, req); KindOf(err) != apierror.CodeInvalidArgument {
 			t.Errorf("%s: %v, want invalid argument", name, err)
 		}
 	}
@@ -356,7 +357,7 @@ func TestPluginPublisherOperations(t *testing.T) {
 	if err != nil || v.Status != PublisherTrusted || v.Name != "Acme" || v.Pubkey != line || v.DecidedBy != "user:"+admin.UserID {
 		t.Fatalf("trust: %+v, %v", v, err)
 	}
-	if _, err := f.svc.TrustPluginPublisher.Do(ctx, admin, &TrustPluginPublisherRequest{KeyID: p.id, Pubkey: p.impostor().file}); KindOf(err) != KindConflict {
+	if _, err := f.svc.TrustPluginPublisher.Do(ctx, admin, &TrustPluginPublisherRequest{KeyID: p.id, Pubkey: p.impostor().file}); KindOf(err) != apierror.CodeConflict {
 		t.Errorf("impostor key: %v, want conflict", err)
 	}
 
@@ -406,7 +407,7 @@ func TestPluginPublisherOperations(t *testing.T) {
 	if !slices.EqualFunc(paged, list.Publishers, func(a, b PluginPublisherView) bool { return a.KeyID == b.KeyID }) {
 		t.Errorf("paged = %+v, want %+v", paged, list.Publishers)
 	}
-	if _, err := f.svc.ListPluginPublishers.Do(ctx, admin, &PluginPublishersRequest{ListPage: ListPage{Cursor: "!"}}); KindOf(err) != KindInvalidArgument {
+	if _, err := f.svc.ListPluginPublishers.Do(ctx, admin, &PluginPublishersRequest{ListPage: ListPage{Cursor: "!"}}); KindOf(err) != apierror.CodeInvalidArgument {
 		t.Errorf("bad cursor: %v", err)
 	}
 
@@ -416,7 +417,7 @@ func TestPluginPublisherOperations(t *testing.T) {
 	if row, _ := f.db.PluginPublishers().Get(ctx, p.id); row.Trusted {
 		t.Errorf("still trusted: %+v", row)
 	}
-	if _, err := f.svc.UntrustPluginPublisher.Do(ctx, admin, &UntrustPluginPublisherRequest{KeyID: "ffffffffffffffff"}); KindOf(err) != KindNotFound {
+	if _, err := f.svc.UntrustPluginPublisher.Do(ctx, admin, &UntrustPluginPublisherRequest{KeyID: "ffffffffffffffff"}); KindOf(err) != apierror.CodeNotFound {
 		t.Errorf("untrust unknown: %v, want not found", err)
 	}
 

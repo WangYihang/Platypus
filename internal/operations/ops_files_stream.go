@@ -53,7 +53,7 @@ var streamTypes = map[authz.Action][]v2pb.StreamType{
 // the authorized action does not cover is refused.
 func (h *HostFiles) Open(typ v2pb.StreamType, meta []byte, tag string) (io.ReadWriteCloser, error) {
 	if !h.allowed[typ] {
-		return nil, Errorf(KindForbidden, "stream %s not covered by this operation", typ)
+		return nil, Errorf(apierror.CodeForbidden, "stream %s not covered by this operation", typ)
 	}
 	return h.sess.Open(typ, meta, tag)
 }
@@ -61,7 +61,7 @@ func (h *HostFiles) Open(typ v2pb.StreamType, meta []byte, tag string) (io.ReadW
 // OpenContext is Open bound to ctx.
 func (h *HostFiles) OpenContext(ctx context.Context, typ v2pb.StreamType, meta []byte, tag string) (io.ReadWriteCloser, error) {
 	if !h.allowed[typ] {
-		return nil, Errorf(KindForbidden, "stream %s not covered by this operation", typ)
+		return nil, Errorf(apierror.CodeForbidden, "stream %s not covered by this operation", typ)
 	}
 	return h.sess.OpenContext(ctx, typ, meta, tag)
 }
@@ -110,7 +110,7 @@ func (s *Service) hostFiles(_ context.Context, c *Call, _ *HostFilesRequest) (*H
 	}
 	sess, ok := s.links.Get(agentID)
 	if !ok {
-		return nil, Errorf(KindOffline, "agent %s not connected", agentID)
+		return nil, Errorf(apierror.CodeOffline, "agent %s not connected", agentID)
 	}
 	allowed := map[v2pb.StreamType]bool{}
 	for _, t := range streamTypes[c.Spec.Action] {

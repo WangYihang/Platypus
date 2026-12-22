@@ -172,7 +172,7 @@ func (s *Service) registerAlertChannels() {
 }
 
 func unknownChannel() error {
-	return Errorf(KindInvalidArgument, "channel_ids: the project has no such channel")
+	return Errorf(apierror.CodeInvalidArgument, "channel_ids: the project has no such channel")
 }
 
 func alertDeliveryView(d storage.AlertDelivery) AlertDeliveryView {
@@ -220,7 +220,7 @@ func (s *Service) applyChannel(ctx context.Context, f *AlertChannelFields, w *st
 		w.Name = strings.TrimSpace(*f.Name)
 	}
 	if w.Name == "" || utf8.RuneCountInString(w.Name) > maxAlertChannelName || strings.ContainsFunc(w.Name, unicode.IsControl) {
-		return Errorf(KindInvalidArgument, "name must be 1 to %d characters on one line", maxAlertChannelName)
+		return Errorf(apierror.CodeInvalidArgument, "name must be 1 to %d characters on one line", maxAlertChannelName)
 	}
 	if f.Enabled != nil {
 		w.Enabled = *f.Enabled
@@ -231,7 +231,7 @@ func (s *Service) applyChannel(ctx context.Context, f *AlertChannelFields, w *st
 	}
 	target, err := check(ctx, w.Kind, f.Settings)
 	if err != nil {
-		return Errorf(KindInvalidArgument, "%v", err)
+		return Errorf(apierror.CodeInvalidArgument, "%v", err)
 	}
 	w.Target = cmp.Or(target, w.Target)
 	return nil
@@ -249,13 +249,13 @@ func auditChannel(c *Call, w *storage.AlertChannel, f *AlertChannelFields) {
 func channelStoreError(err error, msg string) error {
 	switch {
 	case errors.Is(err, storage.ErrTooManyAlertChannels):
-		return Errorf(KindConflict, "the project has %d channels, which is the most it may have: delete one first", MaxAlertChannels)
+		return Errorf(apierror.CodeConflict, "the project has %d channels, which is the most it may have: delete one first", MaxAlertChannels)
 	case errors.Is(err, storage.ErrChannelSettings):
-		return Errorf(KindConflict, "the stored settings cannot be read with this server's key: enter all of them again")
+		return Errorf(apierror.CodeConflict, "the stored settings cannot be read with this server's key: enter all of them again")
 	case errors.Is(err, cryptobox.ErrKEKMissing):
 		return &Error{Kind: apierror.CodeNotConfigured, Msg: "channels are stored encrypted; set " + cryptobox.EnvVar, Err: err}
 	}
-	return &Error{Kind: KindInternal, Msg: msg, Err: err}
+	return &Error{Kind: apierror.CodeInternal, Msg: msg, Err: err}
 }
 
 func (s *Service) createAlertChannel(ctx context.Context, c *Call, req *CreateAlertChannelRequest) (*AlertChannelView, error) {
@@ -285,7 +285,7 @@ func (s *Service) updateAlertChannel(ctx context.Context, c *Call, req *UpdateAl
 	w := c.Object.(*storage.AlertChannel)
 	c.setTarget("alert_channel", w.ID, w.Name)
 	if req.Name == nil && req.Enabled == nil && len(req.Settings) == 0 {
-		return nil, Errorf(KindInvalidArgument, "nothing to change")
+		return nil, Errorf(apierror.CodeInvalidArgument, "nothing to change")
 	}
 	if err := s.applyChannel(ctx, &req.AlertChannelFields, w); err != nil {
 		return nil, err
@@ -318,7 +318,7 @@ func (s *Service) testAlertChannel(ctx context.Context, c *Call, _ *AlertChannel
 	err := s.channels.Test(ctx, w)
 	var failed *notify.SendError
 	if err != nil && !errors.As(err, &failed) {
-		return nil, &Error{Kind: KindInternal, Msg: "test channel", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "test channel", Err: err}
 	}
 	s.alertsChanged(c)
 	if failed != nil {
@@ -334,10 +334,10 @@ func (s *Service) retryAlertDelivery(ctx context.Context, c *Call, req *RetryAle
 	c.setMeta("delivery_id", req.ID)
 	err := s.db.Alerts().RetryDelivery(ctx, req.ID, s.now())
 	if errors.Is(err, storage.ErrNotFound) {
-		return nil, Errorf(KindConflict, "only a failed message can be sent again, and only while its channel is on")
+		return nil, Errorf(apierror.CodeConflict, "only a failed message can be sent again, and only while its channel is on")
 	}
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "retry delivery", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "retry delivery", Err: err}
 	}
 	s.alertsChanged(c)
 	return &RetriedAlertDelivery{Pending: true}, nil

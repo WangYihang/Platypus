@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/activity"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -133,7 +134,7 @@ func TestAuthEventsHideTypedPasswords(t *testing.T) {
 	}
 	// Nor do errors and activity rows have the name.
 	_, err = f.svc.SearchAuthEvents.Do(ctx, &rest, &AuthEventSearchRequest{Project: "A", AuthEventFilter: AuthEventFilter{User: typedPassword, Result: "maybe"}})
-	if KindOf(err) != KindInvalidArgument || strings.Contains(err.Error(), typedPassword) {
+	if KindOf(err) != apierror.CodeInvalidArgument || strings.Contains(err.Error(), typedPassword) {
 		t.Errorf("err = %v", err)
 	}
 	rec.Close()
@@ -235,14 +236,14 @@ func TestAuthEventsSummaryAndCoverage(t *testing.T) {
 		t.Errorf("coverage = %+v", cov)
 	}
 	for _, days := range []int{-1, 366} {
-		if _, err := f.svc.GetAuthEventsSummary.Do(ctx, op, &AuthEventsSummaryRequest{HostTarget: target, Days: days}); KindOf(err) != KindInvalidArgument {
+		if _, err := f.svc.GetAuthEventsSummary.Do(ctx, op, &AuthEventsSummaryRequest{HostTarget: target, Days: days}); KindOf(err) != apierror.CodeInvalidArgument {
 			t.Errorf("%d days: %v", days, err)
 		}
 	}
 	for name, bad := range map[string]AuthEventFilter{
 		"kind": {Kind: "x"}, "result": {Result: "x"}, "source": {Source: "utmp"}, "negative": {Since: -1}, "huge": {Until: 1 << 60}, "order": {Since: 5, Until: 4},
 	} {
-		if _, err := f.svc.ListAuthEvents.Do(ctx, op, &HostAuthEventsRequest{HostTarget: target, AuthEventFilter: bad}); KindOf(err) != KindInvalidArgument {
+		if _, err := f.svc.ListAuthEvents.Do(ctx, op, &HostAuthEventsRequest{HostTarget: target, AuthEventFilter: bad}); KindOf(err) != apierror.CodeInvalidArgument {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
@@ -274,7 +275,7 @@ func TestExportAuthEventsPages(t *testing.T) {
 	if seen != 450 {
 		t.Errorf("exported %d", seen)
 	}
-	if _, err := f.svc.ExportAuthEvents.Do(ctx, op, &AuthEventSearchRequest{Project: "A", ListPage: ListPage{Limit: "10001"}}); KindOf(err) != KindInvalidArgument {
+	if _, err := f.svc.ExportAuthEvents.Do(ctx, op, &AuthEventSearchRequest{Project: "A", ListPage: ListPage{Limit: "10001"}}); KindOf(err) != apierror.CodeInvalidArgument {
 		t.Errorf("a limit over the maximum: %v", err)
 	}
 }

@@ -11,33 +11,12 @@ import (
 	"github.com/WangYihang/Platypus/internal/authz"
 )
 
-// Kind is an error's code. The Kind... names stand for the general codes
-// until every branch in flight is merged (#547); the more precise codes
-// have no such name.
-type Kind = apierror.Code
-
-// The general codes.
-const (
-	KindInternal        = apierror.CodeInternal
-	KindInvalidArgument = apierror.CodeInvalidArgument
-	KindUnauthenticated = apierror.CodeUnauthenticated
-	KindForbidden       = apierror.CodeForbidden
-	KindNotFound        = apierror.CodeNotFound
-	KindConflict        = apierror.CodeConflict
-	KindRateLimited     = apierror.CodeRateLimited
-	KindOffline         = apierror.CodeOffline
-	KindUnsupported     = apierror.CodeUnsupported
-	KindUpstream        = apierror.CodeUpstream
-	KindTimeout         = apierror.CodeTimeout
-	KindUnavailable     = apierror.CodeUnavailable
-)
-
 // Error is the typed error every operation returns. Msg is for the
 // caller, except that of an internal error (PublicText); Err, when set, is
 // the underlying cause. RetryAfter is set only where the server knows when
 // the same call can succeed.
 type Error struct {
-	Kind Kind
+	Kind apierror.Code
 	Msg  string
 	Err  error
 
@@ -52,7 +31,7 @@ func (e *Error) Error() string { return e.Msg }
 func (e *Error) Unwrap() error { return e.Err }
 
 // Errorf builds an *Error of kind k.
-func Errorf(k Kind, format string, args ...any) *Error {
+func Errorf(k apierror.Code, format string, args ...any) *Error {
 	return &Error{Kind: k, Msg: fmt.Sprintf(format, args...)}
 }
 
@@ -70,20 +49,20 @@ func AgentError(text string) *Error {
 			return &Error{Kind: apierror.CodePluginNotInstalled, Msg: text, Err: &PluginNotInstalled{PluginID: id[0]}}
 		}
 	}
-	return Errorf(KindUpstream, "%s", text)
+	return Errorf(apierror.CodeUpstream, "%s", text)
 }
 
-// KindOf returns err's Kind: the kind of the *Error it wraps,
-// KindTimeout for a deadline, KindInternal otherwise.
-func KindOf(err error) Kind {
+// KindOf returns err's code: that of the *Error it wraps,
+// apierror.CodeTimeout for a deadline, apierror.CodeInternal otherwise.
+func KindOf(err error) apierror.Code {
 	var e *Error
 	if errors.As(err, &e) && e.Kind != "" {
 		return e.Kind
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
-		return KindTimeout
+		return apierror.CodeTimeout
 	}
-	return KindInternal
+	return apierror.CodeInternal
 }
 
 // HTTPStatus is the HTTP status for err.
@@ -105,7 +84,7 @@ func Refused(err error) bool {
 func refuse(err error) error {
 	var e *Error
 	if !errors.As(err, &e) {
-		e = &Error{Kind: KindInternal, Msg: err.Error(), Err: err}
+		e = &Error{Kind: apierror.CodeInternal, Msg: err.Error(), Err: err}
 	}
 	cp := *e
 	cp.refused = true
@@ -116,14 +95,14 @@ func refuse(err error) error {
 func fromAuthz(err error) error {
 	var d *authz.Denied
 	if !errors.As(err, &d) {
-		return &Error{Kind: KindInternal, Msg: "authorization lookup", Err: err}
+		return &Error{Kind: apierror.CodeInternal, Msg: "authorization lookup", Err: err}
 	}
 	switch {
 	case errors.Is(err, authz.ErrUnauthenticated):
-		return &Error{Kind: KindUnauthenticated, Msg: d.Msg, Err: err}
+		return &Error{Kind: apierror.CodeUnauthenticated, Msg: d.Msg, Err: err}
 	case errors.Is(err, authz.ErrNotFound):
-		return &Error{Kind: KindNotFound, Msg: d.Msg, Err: err}
+		return &Error{Kind: apierror.CodeNotFound, Msg: d.Msg, Err: err}
 	default:
-		return &Error{Kind: KindForbidden, Msg: d.Msg, Err: err}
+		return &Error{Kind: apierror.CodeForbidden, Msg: d.Msg, Err: err}
 	}
 }

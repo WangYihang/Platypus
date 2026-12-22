@@ -62,7 +62,7 @@ func (s *Service) listSettings(ctx context.Context, _ *Call, _ *SettingsRequest)
 	}
 	descs, err := reg.DescribeAll(ctx)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "describe settings", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "describe settings", Err: err}
 	}
 	return &Settings{Settings: descs}, nil
 }
@@ -71,11 +71,11 @@ func (s *Service) listSettings(ctx context.Context, _ *Call, _ *SettingsRequest)
 func settingError(err error, msg string) error {
 	switch {
 	case errors.Is(err, settings.ErrUnknownKey):
-		return Errorf(KindNotFound, "unknown setting key")
+		return Errorf(apierror.CodeNotFound, "unknown setting key")
 	case errors.Is(err, settings.ErrBadValue):
-		return Errorf(KindInvalidArgument, "%s", err.Error())
+		return Errorf(apierror.CodeInvalidArgument, "%s", err.Error())
 	}
-	return &Error{Kind: KindInternal, Msg: msg, Err: err}
+	return &Error{Kind: apierror.CodeInternal, Msg: msg, Err: err}
 }
 
 func (s *Service) setSetting(ctx context.Context, c *Call, req *SetSettingRequest) (*Done, error) {

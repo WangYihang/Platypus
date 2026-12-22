@@ -221,7 +221,7 @@ func TestUpgradePluginGrants(t *testing.T) {
 	if ch := scopeRefusal(err); ch == nil || !slices.Equal(ch.AddedFamilies, []string{"exec"}) {
 		t.Fatalf("granting exec: %v", err)
 	}
-	if _, err := f.upgrade(&UpgradePluginRequest{GrantedCapabilities: []string{"net.http"}}, p.upBuild("1.0.1", capsV2Same)); KindOf(err) != KindInvalidArgument {
+	if _, err := f.upgrade(&UpgradePluginRequest{GrantedCapabilities: []string{"net.http"}}, p.upBuild("1.0.1", capsV2Same)); KindOf(err) != apierror.CodeInvalidArgument {
 		t.Fatalf("undeclared grant: %v", err)
 	}
 	// A rollback that drops a granted family revokes it.
@@ -266,7 +266,7 @@ func TestUpgradePluginUnknownSystemAndPublisher(t *testing.T) {
 	}
 
 	fl.set(f.hostA.AgentID)
-	if _, err := f.upgrade(&UpgradePluginRequest{}, p.upBuild("1.0.1", capsV1)); KindOf(err) != KindNotFound {
+	if _, err := f.upgrade(&UpgradePluginRequest{}, p.upBuild("1.0.1", capsV1)); KindOf(err) != apierror.CodeNotFound {
 		t.Fatalf("not installed: %v", err)
 	}
 }
@@ -426,7 +426,7 @@ func TestBulkUpgradePluginOutcomes(t *testing.T) {
 		BulkRequest: BulkRequest{Project: "A", Agents: agents}, PluginID: upPlugin, Version: "1.1.0",
 		ScopeApproval: ScopeApproval{Confirm: true},
 		Resolve:       func(context.Context) (*PluginBuild, error) { return b, nil },
-	}); KindOf(err) != KindInvalidArgument {
+	}); KindOf(err) != apierror.CodeInvalidArgument {
 		t.Fatalf("confirm without digest: %v", err)
 	}
 	activity.SetRecorder(activity.New(f.db))
@@ -559,7 +559,7 @@ func TestPluginUpdates(t *testing.T) {
 	if err != nil || len(page.Plugins) != 1 || page.NextCursor == "" {
 		t.Fatalf("page = %+v, %v", page, err)
 	}
-	if _, err := f.svc.PluginUpdates.Do(ctx, f.callers["admin"], &PluginUpdatesRequest{Project: "A", ListPage: ListPage{Cursor: "!"}}); KindOf(err) != KindInvalidArgument {
+	if _, err := f.svc.PluginUpdates.Do(ctx, f.callers["admin"], &PluginUpdatesRequest{Project: "A", ListPage: ListPage{Cursor: "!"}}); KindOf(err) != apierror.CodeInvalidArgument {
 		t.Errorf("bad cursor: %v", err)
 	}
 	for _, role := range []string{"viewer", "operator", "non-member"} {

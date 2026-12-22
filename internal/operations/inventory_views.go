@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/hostaudit"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -69,7 +70,7 @@ func loadAudit[A any, P covered[A]](
 		err = json.Unmarshal(snap.Payload, audit)
 	}
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "load the inventory", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load the inventory", Err: err}
 	}
 	// A payload kept because nothing changed has its first time.
 	audit.Cover().CollectedAtUnix = snap.CollectedAtUnix

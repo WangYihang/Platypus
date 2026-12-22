@@ -67,7 +67,7 @@ func (s *Service) registerPKI() {
 }
 
 // errCANotInitialised answers for a project without a CA.
-func errCANotInitialised() error { return Errorf(KindNotFound, "project CA not initialised") }
+func errCANotInitialised() error { return Errorf(apierror.CodeNotFound, "project CA not initialised") }
 
 // pkiError maps a PKI failure: a missing or malformed key is
 // unavailable, anything else msg.
@@ -75,7 +75,7 @@ func pkiError(err error, msg string) error {
 	if errors.Is(err, pki.ErrKEKMissing) || errors.Is(err, pki.ErrKEKMalformed) {
 		return &Error{Kind: apierror.CodeNotConfigured, Msg: "PKI not configured: " + err.Error(), Err: err}
 	}
-	return &Error{Kind: KindInternal, Msg: msg, Err: err}
+	return &Error{Kind: apierror.CodeInternal, Msg: msg, Err: err}
 }
 
 // needPKI returns the PKI service, or unavailable.
@@ -92,7 +92,7 @@ func (s *Service) getCA(ctx context.Context, _ *Call, req *ProjectRequest) (*sto
 		return nil, errCANotInitialised()
 	}
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "get ca", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "get ca", Err: err}
 	}
 	return ca, nil
 }
@@ -133,10 +133,10 @@ func (s *Service) revokeCert(ctx context.Context, c *Call, req *RevokeCertReques
 	c.setMeta("reason", req.Reason)
 	serials, err := s.db.IssuedCerts().RevokeKey(ctx, req.Project, req.Serial, c.Caller.UserID, req.Reason, time.Now().UTC())
 	if errors.Is(err, storage.ErrNotFound) {
-		return nil, Errorf(KindNotFound, "cert not found")
+		return nil, Errorf(apierror.CodeNotFound, "cert not found")
 	}
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "revoke cert", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "revoke cert", Err: err}
 	}
 	if len(serials) > 1 {
 		c.setMeta("serials", serials)

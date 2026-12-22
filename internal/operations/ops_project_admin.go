@@ -137,7 +137,7 @@ func (s *Service) registerProjectAdmin() {
 // created.
 func (s *Service) createProject(ctx context.Context, c *Call, req *CreateProjectRequest) (*ProjectRow, error) {
 	if !SlugPattern.MatchString(req.Slug) {
-		return nil, Errorf(KindInvalidArgument, "slug must match %s", SlugPattern.String())
+		return nil, Errorf(apierror.CodeInvalidArgument, "slug must match %s", SlugPattern.String())
 	}
 	p := &storage.Project{
 		ID: uuid.NewString(), Name: req.Name, Slug: req.Slug,
@@ -151,7 +151,7 @@ func (s *Service) createProject(ctx context.Context, c *Call, req *CreateProject
 		if storage.IsUniqueViolation(err) {
 			return nil, Errorf(apierror.CodeAlreadyExists, "slug already in use")
 		}
-		return nil, &Error{Kind: KindInternal, Msg: "create project", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "create project", Err: err}
 	}
 	c.setProject(p.ID)
 	c.setTarget("project", p.ID, p.Slug)
@@ -164,10 +164,10 @@ func (s *Service) createProject(ctx context.Context, c *Call, req *CreateProject
 func (s *Service) loadProject(ctx context.Context, c *Call, msg string) (*ProjectRow, error) {
 	p, err := s.db.Projects().GetByID(ctx, c.Resource.ProjectID)
 	if errors.Is(err, storage.ErrNotFound) {
-		return nil, Errorf(KindNotFound, "project not found")
+		return nil, Errorf(apierror.CodeNotFound, "project not found")
 	}
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: msg, Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: msg, Err: err}
 	}
 	return &ProjectRow{Project: p}, nil
 }
@@ -180,10 +180,10 @@ func (s *Service) deleteProject(ctx context.Context, c *Call, req *DeleteProject
 	c.setTarget("project", req.Project, req.Project)
 	err := s.db.Projects().Delete(ctx, req.Project)
 	if errors.Is(err, storage.ErrNotFound) {
-		return nil, Errorf(KindNotFound, "project not found")
+		return nil, Errorf(apierror.CodeNotFound, "project not found")
 	}
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "delete project", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "delete project", Err: err}
 	}
 	return &Done{}, nil
 }
@@ -191,10 +191,10 @@ func (s *Service) deleteProject(ctx context.Context, c *Call, req *DeleteProject
 // projectUpdated maps the error of a project update.
 func projectUpdated(err error) error {
 	if errors.Is(err, storage.ErrNotFound) {
-		return Errorf(KindNotFound, "project not found")
+		return Errorf(apierror.CodeNotFound, "project not found")
 	}
 	if err != nil {
-		return &Error{Kind: KindInternal, Msg: "update project", Err: err}
+		return &Error{Kind: apierror.CodeInternal, Msg: "update project", Err: err}
 	}
 	return nil
 }
@@ -215,7 +215,7 @@ func (s *Service) setAISummaries(ctx context.Context, c *Call, req *SetAISummari
 func (s *Service) setLogForwardLevel(ctx context.Context, c *Call, req *SetLogForwardLevelRequest) (*ProjectRow, error) {
 	level, err := logfwd.ParseLevel(req.Level)
 	if err != nil {
-		return nil, Errorf(KindInvalidArgument, "%s", err.Error())
+		return nil, Errorf(apierror.CodeInvalidArgument, "%s", err.Error())
 	}
 	pid := c.Resource.ProjectID
 	c.setTarget("project", pid, pid)
@@ -232,7 +232,7 @@ func (s *Service) setLogForwardLevel(ctx context.Context, c *Call, req *SetLogFo
 func (s *Service) listMembers(ctx context.Context, c *Call, _ *ProjectRequest) (*ProjectMembers, error) {
 	members, err := s.db.Projects().ListMembers(ctx, c.Resource.ProjectID)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list members", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list members", Err: err}
 	}
 	return &ProjectMembers{Members: members}, nil
 }
@@ -248,7 +248,7 @@ func (s *Service) listProjectRoles(ctx context.Context, c *Call, req *ProjectReq
 
 func (s *Service) addMember(ctx context.Context, c *Call, req *AddMemberRequest) (*Done, error) {
 	if (req.UserID == "") == (req.Username == "") {
-		return nil, Errorf(KindInvalidArgument, "give either user_id or username")
+		return nil, Errorf(apierror.CodeInvalidArgument, "give either user_id or username")
 	}
 	role, err := s.assignableRole(ctx, req.Role, true)
 	if err != nil {
@@ -282,16 +282,16 @@ func (s *Service) addMember(ctx context.Context, c *Call, req *AddMemberRequest)
 func (s *Service) addMemberByName(ctx context.Context, c *Call, name string, role user.Role) (*Done, error) {
 	c.setTarget("user", "", name)
 	if s.nameLimiter != nil && !s.nameLimiter.Allow(c.Caller.rateKey()) {
-		err := Errorf(KindRateLimited, "too many users added by name: wait a minute, then try again")
+		err := Errorf(apierror.CodeRateLimited, "too many users added by name: wait a minute, then try again")
 		err.RetryAfter = s.nameLimiter.RetryAfter(c.Caller.rateKey())
 		return nil, err
 	}
 	u, err := s.db.Users().GetByUsername(ctx, name)
 	if errors.Is(err, storage.ErrNotFound) || (err == nil && u.ID == storage.SystemUserID) {
-		return nil, Errorf(KindInvalidArgument, "No user was added. Check the name with a server admin.")
+		return nil, Errorf(apierror.CodeInvalidArgument, "No user was added. Check the name with a server admin.")
 	}
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "add member", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "add member", Err: err}
 	}
 	c.setTarget("user", u.ID, u.Username)
 	err = s.db.Projects().InsertMember(ctx, c.Resource.ProjectID, u.ID, role)
@@ -299,7 +299,7 @@ func (s *Service) addMemberByName(ctx context.Context, c *Call, name string, rol
 		return nil, Errorf(apierror.CodeAlreadyExists, "%s is already a member", u.Username)
 	}
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "add member", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "add member", Err: err}
 	}
 	return &Done{}, nil
 }
@@ -319,9 +319,9 @@ func (s *Service) removeMember(ctx context.Context, c *Call, req *RemoveMemberRe
 func memberChanged(err error, msg string) error {
 	switch {
 	case errors.Is(err, storage.ErrNotFound):
-		return Errorf(KindNotFound, "member not found")
+		return Errorf(apierror.CodeNotFound, "member not found")
 	case errors.Is(err, storage.ErrLastProjectAdmin):
-		return Errorf(KindConflict, "a project must keep at least one admin")
+		return Errorf(apierror.CodeConflict, "a project must keep at least one admin")
 	}
-	return &Error{Kind: KindInternal, Msg: msg, Err: err}
+	return &Error{Kind: apierror.CodeInternal, Msg: msg, Err: err}
 }

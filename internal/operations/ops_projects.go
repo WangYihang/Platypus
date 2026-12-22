@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -46,7 +47,7 @@ func (s *Service) registerProjects() {
 func (s *Service) listProjects(ctx context.Context, c *Call, req *ListProjectsRequest) (*ListProjectsResult, error) {
 	rows, err := s.db.Projects().ListForUser(ctx, c.Caller.UserID, c.Caller.Role)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list projects", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list projects", Err: err}
 	}
 	pageRows, next, err := page(rows, req.Cursor, req.Limit, projectPages, c.Caller.Origin.bounded())
 	if err != nil {

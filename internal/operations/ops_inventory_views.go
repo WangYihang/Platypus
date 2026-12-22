@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/inventory"
 )
 
@@ -49,7 +50,7 @@ func cursorOffset(cursor string, offset int) (int, error) {
 	}
 	n, err := strconv.Atoi(cursor)
 	if err != nil || n < 0 {
-		return 0, Errorf(KindInvalidArgument, "invalid cursor %q", cursor)
+		return 0, Errorf(apierror.CodeInvalidArgument, "invalid cursor %q", cursor)
 	}
 	return n, nil
 }

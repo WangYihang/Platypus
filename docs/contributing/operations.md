@@ -144,7 +144,7 @@ func (s *Service) registerServices() {
 
 func (s *Service) restartService(ctx context.Context, c *Call, req *RestartServiceRequest) (*RestartServiceResult, error) {
 	// c.Host is the resolved, authorized host. Return *Error values
-	// (Errorf(KindInvalidArgument, ...), KindOffline, ...) so every
+	// (Errorf(apierror.CodeInvalidArgument, ...), apierror.CodeOffline, ...) so every
 	// adapter maps them the same way.
 	...
 }
@@ -192,7 +192,7 @@ and run `scripts/task gen -- swagger`.
 The codes and their statuses are the table in `internal/apierror`. Take the
 one that tells a client what to do: `not_configured` when only whoever runs
 the server can help, `unavailable` when trying again can, `unsupported` when
-the agent is too old. An `internal` error (`KindInternal`) is shown to nobody:
+the agent is too old. An `internal` error (`apierror.CodeInternal`) is shown to nobody:
 its text goes to the log, so never use it for something the caller should
 read. A new code is a constant, a row in that table and a line in the
 changelog; a code is never renamed. See

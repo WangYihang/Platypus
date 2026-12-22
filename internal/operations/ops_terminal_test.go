@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/WangYihang/Platypus/internal/apierror"
 )
 
 func TestDefaultShellChain(t *testing.T) {
@@ -46,9 +48,9 @@ func TestResolveShells(t *testing.T) {
 		t.Errorf("default windows = %v", got)
 	}
 
-	// An invalid named shell is refused with KindInvalidArgument.
-	if _, err := resolveShells("bad\nshell", "linux"); KindOf(err) != KindInvalidArgument {
-		t.Errorf("newline shell: kind = %v, want KindInvalidArgument", KindOf(err))
+	// An invalid named shell is refused with apierror.CodeInvalidArgument.
+	if _, err := resolveShells("bad\nshell", "linux"); KindOf(err) != apierror.CodeInvalidArgument {
+		t.Errorf("newline shell: kind = %v, want apierror.CodeInvalidArgument", KindOf(err))
 	}
 }
 

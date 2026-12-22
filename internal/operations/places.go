@@ -3,6 +3,8 @@ package operations
 import (
 	"context"
 	"time"
+
+	"github.com/WangYihang/Platypus/internal/apierror"
 )
 
 // places limits how many calls of a kind run at a time, since each needs
@@ -27,8 +29,8 @@ func (p places) take(ctx context.Context) (done func(), err error) {
 	case p.taken <- struct{}{}:
 		return func() { <-p.taken }, nil
 	case <-busy.C:
-		return nil, Errorf(KindUnavailable, "the server is busy with other %s, try again in a moment", p.what)
+		return nil, Errorf(apierror.CodeUnavailable, "the server is busy with other %s, try again in a moment", p.what)
 	case <-ctx.Done():
-		return nil, &Error{Kind: KindTimeout, Msg: "gave up waiting for other " + p.what, Err: ctx.Err()}
+		return nil, &Error{Kind: apierror.CodeTimeout, Msg: "gave up waiting for other " + p.what, Err: ctx.Err()}
 	}
 }

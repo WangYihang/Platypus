@@ -127,7 +127,7 @@ func TestPluginScanOperationsAuthorizationMatrix(t *testing.T) {
 			if got, exp := authorized(err), slices.Contains(ok, op); got != exp {
 				t.Errorf("%s %s: authorized=%v want %v (err %v)", role, op, got, exp, err)
 			}
-			if !authorized(err) && KindOf(err) != KindForbidden {
+			if !authorized(err) && KindOf(err) != apierror.CodeForbidden {
 				t.Errorf("%s %s: refusal kind %s (%v)", role, op, KindOf(err), err)
 			}
 		}
@@ -176,18 +176,18 @@ func TestPluginScanOperationsCrossProject(t *testing.T) {
 	admin := f.callers["admin"]
 	for _, op := range []string{"list_plugins", "plugin_logs", "plugin_compat", "uninstall_plugin", "enable_plugin", "install_plugin"} {
 		err := f.callPluginScanOp(op, admin, f.dbB)
-		if KindOf(err) != KindForbidden || err.Error() != "agent not in project" {
+		if KindOf(err) != apierror.CodeForbidden || err.Error() != "agent not in project" {
 			t.Errorf("%s agent of B under A: %v, want agent not in project", op, err)
 		}
 	}
 	for _, op := range []string{"security_scan", "get_security_scan", "list_security_scans", "list_security_checks",
 		"config_audit", "get_config_audit", "list_config_audits", "list_config_auditors"} {
 		err := f.callPluginScanOp(op, admin, f.dbB)
-		if KindOf(err) != KindNotFound || err.Error() != "host not found" {
+		if KindOf(err) != apierror.CodeNotFound || err.Error() != "host not found" {
 			t.Errorf("%s host of B under A: %v, want host not found", op, err)
 		}
 	}
-	if _, err := f.svc.ListFindings.Do(ctx, admin, &ListFindingsRequest{Project: "B"}); KindOf(err) != KindForbidden {
+	if _, err := f.svc.ListFindings.Do(ctx, admin, &ListFindingsRequest{Project: "B"}); KindOf(err) != apierror.CodeForbidden {
 		t.Errorf("findings of B by an admin of A: %v, want forbidden", err)
 	}
 }
@@ -239,7 +239,7 @@ func TestSecurityScanPersistsAndAudits(t *testing.T) {
 	_, err = f.svc.GetSecurityScan.Do(ctx, f.callers["admin"], &GetSecurityScanRequest{
 		HostTarget: HostTarget{Project: "A", HostID: f.dbA.ID}, ScanID: other.Scan.ID,
 	})
-	if KindOf(err) != KindNotFound || err.Error() != "host has never been scanned" {
+	if KindOf(err) != apierror.CodeNotFound || err.Error() != "host has never been scanned" {
 		t.Fatalf("scan of another host by id: %v, want not found", err)
 	}
 

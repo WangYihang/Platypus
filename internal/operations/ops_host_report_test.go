@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/activity"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -214,7 +215,7 @@ func TestHostReportValues(t *testing.T) {
 			t.Errorf("%s: %+v %v", role, contents, err)
 		}
 		_, err = f.svc.CreateHostReport.Do(ctx, f.callers[role], &CreateHostReportRequest{HostTarget: target, Values: true})
-		if (err == nil) != may || !may && KindOf(err) != KindForbidden {
+		if (err == nil) != may || !may && KindOf(err) != apierror.CodeForbidden {
 			t.Errorf("%s: %v", role, err)
 		}
 	}
@@ -255,7 +256,7 @@ func TestHostReportPermissions(t *testing.T) {
 	}
 	if _, err := f.svc.CreateHostReport.Do(ctx, f.callers["admin"], &CreateHostReportRequest{
 		HostTarget: HostTarget{Host: f.hostA.ID}, Sections: []string{"ssh", "x"},
-	}); KindOf(err) != KindInvalidArgument {
+	}); KindOf(err) != apierror.CodeInvalidArgument {
 		t.Errorf("unknown section: %v", err)
 	}
 }
@@ -358,7 +359,7 @@ func TestHostReportsWaitForAPlace(t *testing.T) {
 		defer done()
 	}
 	_, err := f.svc.CreateHostReport.Do(context.Background(), f.callers["admin"], &CreateHostReportRequest{HostTarget: HostTarget{Host: f.hostA.ID}})
-	if KindOf(err) != KindUnavailable || !strings.Contains(err.Error(), "other reports, try again") {
+	if KindOf(err) != apierror.CodeUnavailable || !strings.Contains(err.Error(), "other reports, try again") {
 		t.Errorf("busy: %v", err)
 	}
 }

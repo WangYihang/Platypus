@@ -132,7 +132,7 @@ func (s *Service) sysInfo(classifyUnsupported bool) RunFunc[SysInfoRequest, SysI
 // agents, and records its selector, if any, in the activity row.
 func needAgents(c *Call, req *BulkRequest) error {
 	if len(req.Agents) == 0 {
-		return Errorf(KindInvalidArgument, "agent_ids must be non-empty")
+		return Errorf(apierror.CodeInvalidArgument, "agent_ids must be non-empty")
 	}
 	if len(req.Agents) > MaxBulkAgents {
 		return tooManyAgents(len(req.Agents))
@@ -142,7 +142,7 @@ func needAgents(c *Call, req *BulkRequest) error {
 }
 
 func tooManyAgents(n int) error {
-	return Errorf(KindInvalidArgument, "%d agents named; at most %d per bulk call", n, MaxBulkAgents)
+	return Errorf(apierror.CodeInvalidArgument, "%d agents named; at most %d per bulk call", n, MaxBulkAgents)
 }
 
 // setSelectorMeta records how the caller chose a bulk call's agents.
@@ -167,10 +167,10 @@ func (s *Service) bulkPluginCall(ctx context.Context, c *Call, req *BulkPluginCa
 		return nil, err
 	}
 	if req.PluginID == "" {
-		return nil, Errorf(KindInvalidArgument, "plugin_id is required")
+		return nil, Errorf(apierror.CodeInvalidArgument, "plugin_id is required")
 	}
 	if req.Method == "" {
-		return nil, Errorf(KindInvalidArgument, "method is required")
+		return nil, Errorf(apierror.CodeInvalidArgument, "method is required")
 	}
 	c.setMeta("plugin_id", req.PluginID)
 	c.setMeta("method", req.Method)

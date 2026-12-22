@@ -492,8 +492,8 @@ func New(d Deps) *Service {
 func (s *Service) Specs() []Spec { return append([]Spec(nil), s.specs...) }
 
 // callAgent runs one RPC on agentID and classifies failures:
-// offline → KindOffline, transport error → KindUpstream (Err set),
-// agent-reported error → KindUpstream, or KindUnsupported when
+// offline → apierror.CodeOffline, transport error → apierror.CodeUpstream (Err set),
+// agent-reported error → apierror.CodeUpstream, or apierror.CodeUnsupported when
 // classifyUnsupported and the text says so.
 func (s *Service) callAgent(ctx context.Context, agentID string, req *v2pb.RpcRequest, classifyUnsupported bool) (*v2pb.RpcResponse, error) {
 	if s.links == nil {
@@ -503,13 +503,13 @@ func (s *Service) callAgent(ctx context.Context, agentID string, req *v2pb.RpcRe
 	if err != nil {
 		var nc *core.ErrAgentNotConnected
 		if errors.As(err, &nc) {
-			return nil, &Error{Kind: KindOffline, Msg: fmt.Sprintf("agent %s not connected", agentID), Err: err}
+			return nil, &Error{Kind: apierror.CodeOffline, Msg: fmt.Sprintf("agent %s not connected", agentID), Err: err}
 		}
-		return nil, &Error{Kind: KindUpstream, Msg: "agent call: " + err.Error(), Err: err}
+		return nil, &Error{Kind: apierror.CodeUpstream, Msg: "agent call: " + err.Error(), Err: err}
 	}
 	if resp.Error != "" {
 		if classifyUnsupported && (strings.Contains(resp.Error, "not supported") || strings.Contains(resp.Error, "unsupported")) {
-			return nil, Errorf(KindUnsupported, "%s", resp.Error)
+			return nil, Errorf(apierror.CodeUnsupported, "%s", resp.Error)
 		}
 		return nil, AgentError(resp.Error)
 	}
@@ -519,7 +519,7 @@ func (s *Service) callAgent(ctx context.Context, agentID string, req *v2pb.RpcRe
 // needAgent returns the resolved host's agent id.
 func needAgent(c *Call) (string, error) {
 	if c.Host == nil || c.Host.AgentID == "" {
-		return "", Errorf(KindNotFound, "host has no registered agent")
+		return "", Errorf(apierror.CodeNotFound, "host has no registered agent")
 	}
 	return c.Host.AgentID, nil
 }
@@ -535,7 +535,7 @@ func page[T any](items []T, cursor string, limit int, b pageBounds, bounded bool
 	if cursor != "" {
 		n, err := strconv.Atoi(cursor)
 		if err != nil || n < 0 {
-			return nil, "", Errorf(KindInvalidArgument, "invalid cursor %q", cursor)
+			return nil, "", Errorf(apierror.CodeInvalidArgument, "invalid cursor %q", cursor)
 		}
 		start = n
 	}

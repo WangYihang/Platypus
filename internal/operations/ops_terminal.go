@@ -125,7 +125,7 @@ func (s *Service) openTerminal(_ context.Context, c *Call, req *TerminalRequest)
 	}
 	sess, ok := s.links.Get(agentID)
 	if !ok {
-		return nil, Errorf(KindOffline, "agent %s not connected", agentID)
+		return nil, Errorf(apierror.CodeOffline, "agent %s not connected", agentID)
 	}
 	// The shell.open audit row records the shell the caller asked for,
 	// or the head of the per-OS default chain. The handler records the
@@ -142,7 +142,7 @@ func resolveShells(named, os string) ([]string, error) {
 		return defaultShellChain(os), nil
 	}
 	if err := validateShell(named); err != nil {
-		return nil, Errorf(KindInvalidArgument, "shell: %v", err)
+		return nil, Errorf(apierror.CodeInvalidArgument, "shell: %v", err)
 	}
 	return []string{named}, nil
 }

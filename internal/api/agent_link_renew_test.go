@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/agent"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/link"
@@ -307,7 +308,7 @@ func TestCertRenew_ConcurrentRevoke(t *testing.T) {
 		wg.Wait()
 		if renewErr == nil {
 			renewed++
-		} else if operations.KindOf(renewErr) != operations.KindForbidden {
+		} else if operations.KindOf(renewErr) != apierror.CodeForbidden {
 			t.Fatalf("round %d: renewal failed otherwise than refused: %v", i, renewErr)
 		}
 	}
