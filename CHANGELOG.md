@@ -288,6 +288,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   the API has the ISO code as `country_code`. Builds now take the
   database from one pinned upstream commit and check its SHA-256, where
   they took whatever upstream had that day.
+
+- (users) Resetting a user's password or deleting a user now also checks
+  the user's role in each of their projects, and editing a role checks
+  each project where a member has it. Only a global admin makes or
+  changes a global admin.
 - (ui) A table's header now stays at the top of the page while its rows
   scroll. It hung below the top, with rows showing above it, on the views
   of a host and, by a few pixels, on every other page; in the file browser

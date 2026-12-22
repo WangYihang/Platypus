@@ -126,11 +126,14 @@ type Scope struct {
 // an unknown role, user or member adds none (the operation then
 // rejects the request, or has nothing to protect).
 type GrantRef struct {
-	Role        string
-	UserRole    string // a user id: that user's global role
-	MemberRole  string // a user id: that user's role in the call's project
-	EditedRole  string // a role slug: that role's current permissions
-	Permissions []string
+	Role       string
+	UserRole   string // a user id: that user's global role
+	MemberRole string // a user id: that user's role in the call's project
+	EditedRole string // a role slug: that role's current permissions, also wherever a member has it
+	// UserProjects is a user id: that user's role in each project they
+	// are a member of. For a change that takes over or removes the user.
+	UserProjects string
+	Permissions  []string
 }
 
 // ObjectRef names a project-owned object by kind and id. Kinds are the

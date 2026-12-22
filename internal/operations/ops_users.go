@@ -17,7 +17,8 @@ import (
 // permission admin:users. A caller may only give a role whose
 // permissions it holds, and only change or delete a user whose role's
 // permissions it holds (authz grants): admin:users alone does not make
-// anyone an admin. Every change to a user's role or password, and a
+// anyone an admin. Resetting a password and deleting a user also need
+// the permissions of the user's role in each of their projects. Every change to a user's role or password, and a
 // deletion, runs Hooks.UserChanged before the operation returns, so
 // the user's cached tokens do not outlive it (#439).
 
@@ -66,6 +67,9 @@ func (r *UpdateUserRequest) scope() Scope {
 	if r.Role != nil {
 		g.Role = *r.Role
 	}
+	if r.Password != nil {
+		g.UserProjects = r.UserID
+	}
 	return Scope{Server: true, Grants: g}
 }
 
@@ -75,7 +79,7 @@ type DeleteUserRequest struct {
 }
 
 func (r *DeleteUserRequest) scope() Scope {
-	return Scope{Server: true, Grants: &GrantRef{UserRole: r.UserID}}
+	return Scope{Server: true, Grants: &GrantRef{UserRole: r.UserID, UserProjects: r.UserID}}
 }
 
 func userAudit(action string) *AuditSpec {
@@ -150,40 +154,55 @@ func (s *Service) createUser(ctx context.Context, c *Call, req *CreateUserReques
 	return &UserRow{User: u}, nil
 }
 
+// updateUser checks the whole request before its first write, so a
+// refused one changes nothing.
 func (s *Service) updateUser(ctx context.Context, c *Call, req *UpdateUserRequest) (*UserRow, error) {
 	c.setTarget("user", req.UserID, req.UserID)
-	if req.Role != nil {
-		if err := s.setUserRole(ctx, req.UserID, *req.Role); err != nil {
-			return nil, err
-		}
-	}
-	if req.Password != nil {
-		if err := s.resetPassword(ctx, c, req.UserID, *req.Password); err != nil {
-			return nil, err
-		}
+	role, hashed, err := parseUserChange(req)
+	if err != nil {
+		return nil, err
 	}
 	u, err := s.db.Users().GetByID(ctx, req.UserID)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "lookup updated user", Err: err}
+		return nil, userLookup(err, "lookup user")
 	}
 	c.setTarget("user", u.ID, u.Username)
 	c.setMeta("username", u.Username)
 	if req.Role != nil {
-		c.setMeta("role", *req.Role)
+		if err := s.setUserRole(ctx, u.ID, role); err != nil {
+			return nil, err
+		}
+		u.Role = role
+		c.setMeta("role", string(role))
 	}
 	if req.Password != nil {
+		if err := s.resetPassword(ctx, c, u.ID, hashed); err != nil {
+			return nil, err
+		}
 		c.setMeta("password_changed", true)
 	}
 	return &UserRow{User: u}, nil
 }
 
+// parseUserChange validates the role and hashes the password of req, as
+// far as it has them.
+func parseUserChange(req *UpdateUserRequest) (role user.Role, hashed string, err error) {
+	if req.Role != nil {
+		if role, err = user.ParseRole(*req.Role); err != nil {
+			return "", "", Errorf(KindInvalidArgument, "%s", err.Error())
+		}
+	}
+	if req.Password != nil {
+		if hashed, err = user.HashPassword(*req.Password); err != nil {
+			return "", "", Errorf(KindInvalidArgument, "%s", err.Error())
+		}
+	}
+	return role, hashed, nil
+}
+
 // setUserRole applies a role change, then runs the change hook: the
 // user's cached tokens must not keep the old role (#439).
-func (s *Service) setUserRole(ctx context.Context, id, raw string) error {
-	role, err := user.ParseRole(raw)
-	if err != nil {
-		return Errorf(KindInvalidArgument, "%s", err.Error())
-	}
+func (s *Service) setUserRole(ctx context.Context, id string, role user.Role) error {
 	if err := s.db.Users().UpdateRole(ctx, id, role); err != nil {
 		return userLookup(err, "update role")
 	}
@@ -197,11 +216,7 @@ func (s *Service) setUserRole(ctx context.Context, id, raw string) error {
 // old password would outlive the reset. The audit row says how many
 // were revoked. The change hook runs before the operation returns, so
 // the revoked tokens are refused at once (#439).
-func (s *Service) resetPassword(ctx context.Context, c *Call, id, password string) error {
-	hashed, err := user.HashPassword(password)
-	if err != nil {
-		return Errorf(KindInvalidArgument, "%s", err.Error())
-	}
+func (s *Service) resetPassword(ctx context.Context, c *Call, id, hashed string) error {
 	if err := s.db.Users().UpdatePasswordHash(ctx, id, hashed); err != nil {
 		return userLookup(err, "update password")
 	}

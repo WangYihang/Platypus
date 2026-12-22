@@ -6,7 +6,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/user"
 )
 
 // HostTarget names one host. MCP callers fill Host (an id or a unique
@@ -286,15 +288,60 @@ func ObjectMissing(err error, kind string) bool {
 	return KindOf(err) == KindNotFound && err.Error() == kind+" not found"
 }
 
-// resolveGrants turns g into the permissions the caller must hold.
-// projectID is the project the call is authorized in, for
-// GrantRef.MemberRole.
-func (s *Service) resolveGrants(ctx context.Context, projectID string, g *GrantRef) ([]string, error) {
-	out := slices.Clone(g.Permissions)
-	roles, err := s.grantRoles(ctx, projectID, g)
+// resolveGrants turns g into the permissions the caller must hold and
+// sets them on res, the resource the call is authorized on.
+func (s *Service) resolveGrants(ctx context.Context, res *authz.Resource, g *GrantRef) error {
+	roles, err := s.grantRoles(ctx, res.ProjectID, g)
 	if err != nil {
-		return nil, err
+		return err
 	}
+	perms, err := s.rolePermissions(ctx, roles...)
+	if err != nil {
+		return err
+	}
+	res.Grants = append(perms, g.Permissions...)
+	slices.Sort(res.Grants)
+	res.Grants = slices.Compact(res.Grants)
+	if !res.Server {
+		return nil
+	}
+	res.OverGlobalAdmin = g.EditedRole == "" && slices.Contains(roles, string(user.RoleAdmin))
+	res.ProjectGrants, err = s.projectGrants(ctx, res.Grants, g)
+	return err
+}
+
+// projectGrants are the permissions a server-wide change acts over in
+// single projects: those of a user's role in each of their projects, and
+// those of an edited role (perms) wherever a member has it.
+func (s *Service) projectGrants(ctx context.Context, perms []string, g *GrantRef) (map[string][]string, error) {
+	out := map[string][]string{}
+	if g.EditedRole != "" {
+		ids, err := s.db.Projects().IDsUsingRole(ctx, g.EditedRole)
+		if err != nil {
+			return nil, &Error{Kind: KindInternal, Msg: "role lookup", Err: err}
+		}
+		for _, pid := range ids {
+			out[pid] = perms
+		}
+	}
+	if g.UserProjects != "" {
+		roles, err := s.db.Projects().RolesOfUser(ctx, g.UserProjects)
+		if err != nil {
+			return nil, &Error{Kind: KindInternal, Msg: "member lookup", Err: err}
+		}
+		for pid, role := range roles {
+			if out[pid], err = s.rolePermissions(ctx, string(role)); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return out, nil
+}
+
+// rolePermissions are the permissions of the roles together; an unknown
+// role has none.
+func (s *Service) rolePermissions(ctx context.Context, roles ...string) ([]string, error) {
+	var out []string
 	for _, role := range roles {
 		r, err := s.db.Roles().Get(ctx, role)
 		if errors.Is(err, storage.ErrNotFound) {
@@ -305,8 +352,7 @@ func (s *Service) resolveGrants(ctx context.Context, projectID string, g *GrantR
 		}
 		out = append(out, r.Permissions...)
 	}
-	slices.Sort(out)
-	return slices.Compact(out), nil
+	return out, nil
 }
 
 // grantRoles lists the role slugs g names: the role handed out, the
