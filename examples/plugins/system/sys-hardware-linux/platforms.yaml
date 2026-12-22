@@ -1,10 +1,6 @@
 # See docs/design/website.md for the format.
 feature: hardware
-optional: true
 reads: CPU, memory, PCI and USB devices, disks, kernel modules and the state of the running kernel, from /proc and /sys.
-limits:
-  - on: [linux]
-    text: No page of the web UI shows it yet.
 probe:
   method: collect_hardware
   expect: items

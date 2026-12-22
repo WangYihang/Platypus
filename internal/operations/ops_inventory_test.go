@@ -28,6 +28,7 @@ var inventoryOps = []string{
 	"get_host_containers", "list_host_containers", "list_host_container_images", "refresh_host_containers",
 	"get_host_credential_files", "list_host_credential_files", "refresh_host_credential_files",
 	"get_host_network_security", "list_host_network_security", "refresh_host_network_security",
+	"get_host_hardware", "list_host_hardware", "refresh_host_hardware",
 	"compare_hosts", "export_host_comparison", "read_host_lists",
 }
 
@@ -101,6 +102,12 @@ func (f *fixture) callInventory(name string, c *Caller, h *storage.Host) error {
 		_, err = f.svc.GetHostCredentialFiles.Do(ctx, c, &HostAuditRequest{HostTarget: target})
 	case "list_host_credential_files":
 		_, err = f.svc.ListHostCredentialFiles.Do(ctx, c, &AuditItemsRequest{HostTarget: target})
+	case "get_host_hardware":
+		_, err = f.svc.GetHostHardware.Do(ctx, c, &HostAuditRequest{HostTarget: target})
+	case "list_host_hardware":
+		_, err = f.svc.ListHostHardwareItems.Do(ctx, c, &AuditItemsRequest{HostTarget: target})
+	case "refresh_host_hardware":
+		_, err = f.svc.RefreshHostHardware.Do(ctx, c, &RefreshRequest{HostTarget: target})
 	case "refresh_host_credential_files":
 		_, err = f.svc.RefreshHostCredentialFiles.Do(ctx, c, &RefreshRequest{HostTarget: target})
 	case "get_host_network_security":
@@ -131,6 +138,7 @@ func TestInventoryAuthorizationMatrix(t *testing.T) {
 			"get_host_containers", "list_host_containers", "list_host_container_images",
 			"get_host_credential_files", "list_host_credential_files",
 			"get_host_network_security", "list_host_network_security",
+			"get_host_hardware", "list_host_hardware",
 			"compare_hosts", "export_host_comparison",
 		},
 		"operator": {
@@ -143,6 +151,7 @@ func TestInventoryAuthorizationMatrix(t *testing.T) {
 			"get_host_containers", "list_host_containers", "list_host_container_images", "refresh_host_containers",
 			"get_host_credential_files", "list_host_credential_files", "refresh_host_credential_files",
 			"get_host_network_security", "list_host_network_security", "refresh_host_network_security",
+			"get_host_hardware", "list_host_hardware", "refresh_host_hardware",
 			"compare_hosts", "export_host_comparison", "read_host_lists",
 		},
 		"admin":        inventoryOps,
@@ -295,6 +304,7 @@ func TestInventoryRefreshRespectsPolicyAndAgent(t *testing.T) {
 		"logins":      func() error { _, err := svc.RefreshAuthEvents.Do(ctx, op, target); return err },
 		"autostart":   func() error { _, err := svc.RefreshHostAutostart.Do(ctx, op, target); return err },
 		"containers":  func() error { _, err := svc.RefreshHostContainers.Do(ctx, op, target); return err },
+		"hardware":    func() error { _, err := svc.RefreshHostHardware.Do(ctx, op, target); return err },
 		"credentials": func() error { _, err := svc.RefreshHostCredentialFiles.Do(ctx, op, target); return err },
 		"network":     func() error { _, err := svc.RefreshHostNetworkSecurity.Do(ctx, op, target); return err },
 	} {

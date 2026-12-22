@@ -12,7 +12,8 @@ export type AlertKind =
     | "finding_new"
     | "login_failures"
     | "host_offline"
-    | "usage_high";
+    | "usage_high"
+    | "host_health";
 
 export type AlertState = "open" | "acknowledged" | "resolved";
 

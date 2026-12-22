@@ -7,7 +7,7 @@ tools ([below](#api)).
 
 ## Rules
 
-Every project has six built-in rules:
+Every project has seven built-in rules:
 
 | Rule | Opens an alert when | Severity | On |
 |---|---|---|---|
@@ -17,10 +17,12 @@ Every project has six built-in rules:
 | Many failed logins (`login_failures`) | 50 logins or more fail on a host within 10 minutes, over all addresses | medium | no |
 | Host offline (`host_offline`) | an approved host has not been seen for 15 minutes | medium | no |
 | High usage (`usage_high`) | a disk of a host is 90 % full or more for 15 minutes | medium | no |
+| Host health (`host_health`) | the collection of [hardware](host-inventory.md#hardware) finds a high problem that was not there before, such as a RAID without a disk or failing memory | the finding's | no |
 
-The last three are off because hosts reachable from the internet see failed
-logins all day, laptops and nightly shutdowns go offline every day, and how
-full a disk may be differs between hosts.
+The last four are off because hosts reachable from the internet see failed
+logins all day, laptops and nightly shutdowns go offline every day, how
+full a disk may be differs between hosts, and `host_health` is about
+hardware, not security.
 
 `usage_high` watches each disk, the memory or the CPU of a host, as
 [recorded](hosts.md#usage): add a rule for each. It opens an alert per disk
@@ -92,7 +94,7 @@ its [collection](host-inventory.md#scheduled-collection): logins and the
 SSH audit are collected when an agent connects, on demand and every hour
 (`inventory.access_interval_hours`), so an alert on them can be an hour
 late, and a few minutes more on a large fleet. Autostart, containers,
-credential files and network security are collected with the environment, once a day
+credential files, network security and hardware are collected with the environment, once a day
 (`inventory.schedule_interval_hours`), so an alert on them can be a day
 late. A full security scan runs only when someone starts it.
 

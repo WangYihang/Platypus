@@ -6381,7 +6381,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high",
+                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health",
                         "name": "kind",
                         "in": "query"
                     },
@@ -10382,6 +10382,226 @@
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/hardware": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "What the last collection of the host's hardware, kernel modules and boot state\ncovers: the number of parts by type, the findings about the host's health, and\nwhat could not be read. These findings are not among the security findings.\nincomplete and incomplete_reasons say what the collection did not cover.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Host hardware and health",
+                "operationId": "get_host_hardware",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostAudit"
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/hardware/items": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "One page of the parts: the machine, processors, memory, devices, disks, loaded\nkernel modules and the running kernel. The field named by type has the part.\nSerial numbers, UUIDs, module parameters and the kernel command line are masked\nwithout inventory:secrets; redaction and masked_values say so. No filter looks\ninto them.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Parts of a host's hardware and kernel",
+                "operationId": "list_host_hardware",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "boot | cpu | dimm | memory | node | system | pci | usb | disk | module; may be repeated",
+                        "name": "type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only parts with this flag, e.g. raid_degraded",
+                        "name": "flag",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Only parts with any flag",
+                        "name": "flagged",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Substring of the name: a model, address, disk or module",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Parts per page (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditItems-hardware_Part"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid filter, limit or cursor",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/hardware/refresh": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Runs the collector on the host, stores the result and answers with the number\nof parts, the number of findings by severity and what could not be read. Rate\nlimited.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Collect the host's hardware now",
+                "operationId": "refresh_host_hardware",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditRefreshed"
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:refresh",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "collector missing, or collection disabled by policy",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -17159,6 +17379,413 @@
                 "Country"
             ]
         },
+        "github_com_WangYihang_Platypus_internal_hardware.Boot": {
+            "type": "object",
+            "properties": {
+                "boot_id": {
+                    "type": "string"
+                },
+                "booted_at_unix": {
+                    "type": "integer"
+                },
+                "command_line": {
+                    "type": "string"
+                },
+                "crash_dumps": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.CrashDump"
+                    }
+                },
+                "installed_kernels": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "kernel": {
+                    "type": "string"
+                },
+                "oom_kills": {
+                    "type": "integer"
+                },
+                "reboot_required_unix": {
+                    "type": "integer"
+                },
+                "taint": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_hardware.CPU": {
+            "type": "object",
+            "properties": {
+                "cores": {
+                    "type": "integer"
+                },
+                "microcode": {
+                    "type": "string"
+                },
+                "model": {
+                    "type": "string"
+                },
+                "sockets": {
+                    "type": "integer"
+                },
+                "threads": {
+                    "type": "integer"
+                },
+                "vendor": {
+                    "type": "string"
+                },
+                "vulnerabilities": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.Vulnerability"
+                    }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_hardware.CrashDump": {
+            "type": "object",
+            "properties": {
+                "mtime_unix": {
+                    "type": "integer"
+                },
+                "path": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_hardware.DIMM": {
+            "type": "object",
+            "properties": {
+                "bank": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "locator": {
+                    "type": "string"
+                },
+                "manufacturer": {
+                    "type": "string"
+                },
+                "part_number": {
+                    "type": "string"
+                },
+                "serial": {
+                    "type": "string"
+                },
+                "size_bytes": {
+                    "type": "integer"
+                },
+                "speed_mts": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_hardware.Disk": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string"
+                },
+                "mapped_name": {
+                    "type": "string"
+                },
+                "model": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "partitions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.Partition"
+                    }
+                },
+                "raid_level": {
+                    "type": "string"
+                },
+                "raid_missing": {
+                    "type": "integer"
+                },
+                "read_only": {
+                    "type": "boolean"
+                },
+                "removable": {
+                    "type": "boolean"
+                },
+                "rotational": {
+                    "type": "boolean"
+                },
+                "serial": {
+                    "type": "string"
+                },
+                "size_bytes": {
+                    "type": "integer"
+                },
+                "state": {
+                    "type": "string"
+                },
+                "vendor": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_hardware.Memory": {
+            "type": "object",
+            "properties": {
+                "corrected_errors": {
+                    "type": "integer"
+                },
+                "errors_counted": {
+                    "type": "boolean"
+                },
+                "swap_bytes": {
+                    "type": "integer"
+                },
+                "total_bytes": {
+                    "type": "integer"
+                },
+                "uncorrected_errors": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_hardware.Module": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "parameters": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.Parameter"
+                    }
+                },
+                "size_bytes": {
+                    "type": "integer"
+                },
+                "taints": {
+                    "type": "string"
+                },
+                "truncated": {
+                    "type": "boolean"
+                },
+                "used_by": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_hardware.Node": {
+            "type": "object",
+            "properties": {
+                "cpus": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "total_bytes": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_hardware.PCI": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "class": {
+                    "type": "string"
+                },
+                "class_name": {
+                    "type": "string"
+                },
+                "device": {
+                    "type": "string"
+                },
+                "device_id": {
+                    "type": "string"
+                },
+                "driver": {
+                    "type": "string"
+                },
+                "subsystem_id": {
+                    "type": "string"
+                },
+                "vendor": {
+                    "type": "string"
+                },
+                "vendor_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_hardware.Parameter": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "value": {
+                    "type": "string"
+                },
+                "withheld": {
+                    "description": "Withheld: the collector kept the value on the host.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_hardware.Part": {
+            "type": "object",
+            "properties": {
+                "boot": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.Boot"
+                },
+                "cpu": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.CPU"
+                },
+                "dimm": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.DIMM"
+                },
+                "disk": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.Disk"
+                },
+                "flags": {
+                    "description": "Flags are the rules that apply to it.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.AuditFlag"
+                    }
+                },
+                "memory": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.Memory"
+                },
+                "module": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.Module"
+                },
+                "node": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.Node"
+                },
+                "pci": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.PCI"
+                },
+                "system": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.System"
+                },
+                "type": {
+                    "type": "string"
+                },
+                "usb": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.USB"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_hardware.Partition": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "size_bytes": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_hardware.System": {
+            "type": "object",
+            "properties": {
+                "bios_date": {
+                    "type": "string"
+                },
+                "bios_vendor": {
+                    "type": "string"
+                },
+                "bios_version": {
+                    "type": "string"
+                },
+                "board": {
+                    "type": "string"
+                },
+                "board_serial": {
+                    "type": "string"
+                },
+                "board_vendor": {
+                    "type": "string"
+                },
+                "board_version": {
+                    "type": "string"
+                },
+                "chassis_serial": {
+                    "type": "string"
+                },
+                "chassis_type": {
+                    "type": "integer"
+                },
+                "product": {
+                    "type": "string"
+                },
+                "serial": {
+                    "type": "string"
+                },
+                "uuid": {
+                    "type": "string"
+                },
+                "vendor": {
+                    "type": "string"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_hardware.USB": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "product": {
+                    "type": "string"
+                },
+                "product_id": {
+                    "type": "string"
+                },
+                "serial": {
+                    "type": "string"
+                },
+                "speed_mbps": {
+                    "type": "string"
+                },
+                "vendor": {
+                    "type": "string"
+                },
+                "vendor_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_hardware.Vulnerability": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "state": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_hostaudit.Warning": {
             "type": "object",
             "properties": {
@@ -17911,7 +18538,8 @@
                         "finding_new",
                         "login_failures",
                         "host_offline",
-                        "usage_high"
+                        "usage_high",
+                        "host_health"
                     ]
                 },
                 "last_alert_at_ms": {
@@ -17931,7 +18559,7 @@
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertScope"
                 },
                 "severity": {
-                    "description": "Severity of the rule's alerts; those of finding_new have the\nseverity of their finding.",
+                    "description": "Severity of the rule's alerts; those of finding_new and host_health have the\nseverity of their finding.",
                     "type": "string",
                     "enum": [
                         "critical",
@@ -18016,7 +18644,8 @@
                         "finding_new",
                         "login_failures",
                         "host_offline",
-                        "usage_high"
+                        "usage_high",
+                        "host_health"
                     ]
                 },
                 "last_seen_at_ms": {
@@ -18130,12 +18759,81 @@
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_credentialfiles.File"
                     }
                 },
+                "masked_values": {
+                    "type": "integer"
+                },
                 "next_cursor": {
                     "type": "string"
+                },
+                "redaction": {
+                    "description": "As in ValueRedaction, for a kind whose items have private values. An\nembedded one would be required in the schema of the MCP tools.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction"
+                        }
+                    ]
                 },
                 "total": {
                     "description": "Total matches the filter, over all pages.",
                     "type": "integer"
+                },
+                "values_hidden_by_mcp": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.AuditItems-hardware_Part": {
+            "type": "object",
+            "properties": {
+                "collected": {
+                    "description": "Collected: something is stored. False before the first\ncollection; the rest is then empty.",
+                    "type": "boolean"
+                },
+                "collected_at_unix": {
+                    "type": "integer"
+                },
+                "cut": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "incomplete": {
+                    "description": "Incomplete: the collection does not cover everything on the host;\nIncompleteReasons says what is missing.",
+                    "type": "boolean"
+                },
+                "incomplete_reasons": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.Part"
+                    }
+                },
+                "masked_values": {
+                    "type": "integer"
+                },
+                "next_cursor": {
+                    "type": "string"
+                },
+                "redaction": {
+                    "description": "As in ValueRedaction, for a kind whose items have private values. An\nembedded one would be required in the schema of the MCP tools.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction"
+                        }
+                    ]
+                },
+                "total": {
+                    "description": "Total matches the filter, over all pages.",
+                    "type": "integer"
+                },
+                "values_hidden_by_mcp": {
+                    "type": "boolean"
                 }
             }
         },
@@ -18171,12 +18869,26 @@
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_networksecurity.Item"
                     }
                 },
+                "masked_values": {
+                    "type": "integer"
+                },
                 "next_cursor": {
                     "type": "string"
+                },
+                "redaction": {
+                    "description": "As in ValueRedaction, for a kind whose items have private values. An\nembedded one would be required in the schema of the MCP tools.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction"
+                        }
+                    ]
                 },
                 "total": {
                     "description": "Total matches the filter, over all pages.",
                     "type": "integer"
+                },
+                "values_hidden_by_mcp": {
+                    "type": "boolean"
                 }
             }
         },
@@ -22161,7 +22873,7 @@
             "type": "object",
             "properties": {
                 "collect": {
-                    "description": "Collect switches automatic (connect-time and scheduled)\ncollection per inventory kind (\"environment\", \"command_history\",\n\"ssh_audit\", \"auth_events\", \"autostart\", \"containers\",\n\"credential_files\", \"network_security\") and of resource usage\n(\"metrics\", #553). An omitted kind is on for the first two (#461)\nand left as it is for the others, which older\nclients do not know.",
+                    "description": "Collect switches automatic (connect-time and scheduled)\ncollection per inventory kind (\"environment\", \"command_history\",\n\"ssh_audit\", \"auth_events\", \"autostart\", \"containers\",\n\"credential_files\", \"network_security\", \"hardware\") and of resource usage\n(\"metrics\", #553). An omitted kind is on for the first two (#461)\nand left as it is for the others, which older\nclients do not know.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "boolean"
@@ -24045,7 +24757,8 @@
                         "finding_new",
                         "login_failures",
                         "host_offline",
-                        "usage_high"
+                        "usage_high",
+                        "host_health"
                     ]
                 },
                 "name": {
@@ -24086,7 +24799,8 @@
                         "finding_new",
                         "login_failures",
                         "host_offline",
-                        "usage_high"
+                        "usage_high",
+                        "host_health"
                     ]
                 },
                 "params": {

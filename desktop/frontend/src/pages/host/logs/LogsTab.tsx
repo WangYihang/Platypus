@@ -38,7 +38,9 @@ export default function LogsTab(props: PluginUIProps) {
     );
 }
 
-function SystemLog(props: PluginUIProps) {
+// SystemLog is the log of the operating system, or what stands in its place
+// while it cannot be read.
+export function SystemLog(props: PluginUIProps & { kernel?: boolean }) {
     const { t } = useTranslation("logs");
     const { live, installed } = useHostContext();
     if (!live) return <StateView state="empty" title={t("source.offline")} description={t("source.offlineHint")} />;

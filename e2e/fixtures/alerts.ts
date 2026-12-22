@@ -23,6 +23,7 @@ const RULES = [
     ["login_failures", "Many failed logins", "medium", false, { failures: 50, window_min: 10 }, undefined],
     ["host_offline", "Host offline", "medium", false, { offline_min: 15 }, 2 * DAY],
     ["usage_high", "High usage", "medium", false, { metric: "disk", limit_percent: 90, high_min: 15 }, undefined],
+    ["host_health", "Host health", "high", false, { min_severity: "high" }, undefined],
 ] as const;
 
 function rules() {

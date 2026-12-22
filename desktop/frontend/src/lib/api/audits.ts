@@ -1,6 +1,6 @@
 import { authJSON } from "../auth";
 import type { InventoryPolicyMode, Severity, SeverityCounts } from "./hosts";
-import type { InventoryFinding, InventoryHead, InventoryWarning } from "./inventory_views";
+import type { InventoryFinding, InventoryHead, InventoryWarning, ValueRedaction } from "./inventory_views";
 import { type Page, pagePath } from "./paging";
 
 // The audits of a host that share their shape: credential files (#478) and
@@ -20,7 +20,8 @@ export interface HostAudit extends InventoryHead {
     policy_mode: InventoryPolicyMode;
 }
 
-export interface AuditPage<T> extends Page<T> {
+// The redaction is that of an audit whose items have private values.
+export interface AuditPage<T> extends Page<T>, Partial<ValueRedaction> {
     // Matching rows over all pages.
     total: number;
 }
@@ -42,7 +43,7 @@ export interface AuditRefreshed {
 
 // auditAPI has the calls of one audit; list is the last part of the path of
 // its items.
-function auditAPI<T>(audit: string, list: string) {
+export function auditAPI<T>(audit: string, list: string) {
     const path = (pid: string, hid: string) => `/api/v1/projects/${pid}/hosts/${hid}/${audit}`;
     return {
         get: (pid: string, hid: string) => authJSON<HostAudit>(path(pid, hid)),

@@ -89,6 +89,7 @@ var registry = []KindSpec{
 	},
 	credentialFiles.spec(),
 	networkSecurity.spec(),
+	hardwareAudit.spec(),
 }
 
 // Kinds lists the inventory kinds in collection order.
