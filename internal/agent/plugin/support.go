@@ -58,6 +58,8 @@ func SupportedFeatures() []string {
 		// host_fs_write_range honours a FILE_WRITE's append
 		// (streamCtx.appendMode).
 		plugincompat.FeatureFileWriteAppend,
+		// closeWithPeer.
+		plugincompat.FeatureFileReadStops,
 	}
 }
 

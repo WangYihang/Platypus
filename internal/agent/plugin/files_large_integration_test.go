@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"google.golang.org/protobuf/proto"
 
@@ -214,4 +215,50 @@ func TestFilesRead_LargerThanPluginMemory(t *testing.T) {
 			t.Errorf("archive has %d bytes, want over %d", n, size)
 		}
 	})
+}
+
+// The server closes a download it no longer wants. The plugin must stop
+// then, not wait for the server to read on: it holds an instance.
+func TestFilesRead_EndsWhenTheServerCloses(t *testing.T) {
+	reg := installSysFilesRead(t)
+	path := filepath.Join(t.TempDir(), "big.bin")
+	if err := os.WriteFile(path, make([]byte, 4*mib), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a, b := net.Pipe()
+	server, err := link.NewServerSession(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer server.Close()
+	agentSess, err := link.NewClientSession(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer agentSess.Close()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		hdr, stream, err := agentSess.Accept()
+		if err != nil {
+			t.Errorf("accept: %v", err)
+			return
+		}
+		_, _ = reg.DispatchStream(context.Background(), hdr.Type, stream, hdr.Metadata)
+	}()
+	meta, _ := proto.Marshal(&v2pb.FileReadRequest{Path: path})
+	stream, err := server.Open(v2pb.StreamType_STREAM_TYPE_FILE_READ, meta, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var hdr v2pb.FileReadResponse
+	if err := link.ReadFrame(stream, &hdr); err != nil || hdr.Error != "" {
+		t.Fatal(err, hdr.Error)
+	}
+	_ = stream.Close()
+	select {
+	case <-done:
+	case <-time.After(20 * time.Second):
+		t.Fatal("the plugin still holds its instance")
+	}
 }

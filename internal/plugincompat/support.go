@@ -83,6 +83,10 @@ const (
 	// FeatureFileWriteAppend: a FILE_WRITE with append set adds to the
 	// end of the file (#567). An agent without it writes from the start.
 	FeatureFileWriteAppend = "file_write_append"
+	// FeatureFileReadStops: a FILE_READ or FILE_ARCHIVE ends as soon as
+	// the server closes its side. Other agents wait minutes for the
+	// server to read on, and hold a plugin instance meanwhile (#567).
+	FeatureFileReadStops = "file_read_stops"
 )
 
 // Advertisement is what an agent reports about its plugin runtime: the

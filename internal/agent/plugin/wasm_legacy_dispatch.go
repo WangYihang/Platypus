@@ -45,6 +45,9 @@ func (r *Registry) DispatchLegacyWasmStream(
 	metadata []byte,
 ) error {
 	defer func() { _ = stream.Close() }()
+	if t == v2pb.StreamType_STREAM_TYPE_FILE_READ || t == v2pb.StreamType_STREAM_TYPE_FILE_ARCHIVE {
+		go closeWithPeer(stream)
+	}
 
 	r.mu.RLock()
 	l, ok := r.plugins[pluginID]
@@ -87,4 +90,13 @@ func isAppend(t v2pb.StreamType, metadata []byte) bool {
 	}
 	var req v2pb.FileWriteRequest
 	return proto.Unmarshal(metadata, &req) == nil && req.GetAppend()
+}
+
+// closeWithPeer closes a stream the server sends nothing more on once the
+// server closes its side. That alone does not end the plugin's write: it
+// would wait for the server to read on, and hold its instance, until yamux
+// gives up after minutes.
+func closeWithPeer(stream io.ReadWriteCloser) {
+	_, _ = io.Copy(io.Discard, stream)
+	_ = stream.Close()
 }

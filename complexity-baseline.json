@@ -203,21 +203,21 @@
       "metric": "cognitive",
       "file": "internal/api/handler_file_archive_v2.go",
       "func": "v2FileArchive",
-      "score": 59
+      "score": 47
     },
     {
       "lang": "go",
       "metric": "cognitive",
       "file": "internal/api/handler_file_archive_v2.go",
       "func": "v2FileDownloadTracked",
-      "score": 77
+      "score": 54
     },
     {
       "lang": "go",
       "metric": "cognitive",
       "file": "internal/api/handler_file_archive_v2_range.go",
       "func": "serveFsReadRange",
-      "score": 30
+      "score": 22
     },
     {
       "lang": "go",
@@ -434,7 +434,7 @@
       "metric": "cyclomatic",
       "file": "desktop/frontend/src/components/RemoteAddr.tsx",
       "func": "RemoteAddrTooltipBody",
-      "score": 20
+      "score": 17
     },
     {
       "lang": "ts",
@@ -455,7 +455,7 @@
       "metric": "cyclomatic",
       "file": "desktop/frontend/src/components/topology/MachineDetailPanel.tsx",
       "func": "MachineDetailPanel",
-      "score": 25
+      "score": 23
     },
     {
       "lang": "ts",
@@ -483,7 +483,7 @@
       "metric": "cyclomatic",
       "file": "desktop/frontend/src/pages/HostView.tsx",
       "func": "HostView",
-      "score": 22
+      "score": 21
     },
     {
       "lang": "ts",
