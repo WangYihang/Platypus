@@ -18,6 +18,7 @@ import AuditHead from "../shared/AuditHead";
 import ItemSection, { showIn } from "../shared/ItemSection";
 import FileLink, { linkClass } from "../shared/FileLink";
 import { ShowFlagged } from "../shared/flags";
+import InstalledFiles from "./InstalledFiles";
 import {
     KEY_COLUMNS,
     type KeyRow,
@@ -117,6 +118,7 @@ export default function PackageAuditView({ projectID, hostID, active }: PluginUI
                         rowID={({ key: k }) => `${k.path} ${k.fingerprint}`}
                         search="Search name, fingerprint or file"
                     />
+                    <InstalledFiles {...host} listed={audit.types.changed_file ?? 0} />
                     <Coverage audit={audit} />
                 </>
             ) : (

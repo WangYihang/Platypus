@@ -16,7 +16,7 @@ type InspectedHost struct {
 	Kinds map[string]*InspectedKind
 	// Findings by inventory kind.
 	Findings map[string][]InspectionFinding
-	// Items by inventory kind, those of the type asked for.
+	// Items of host_audit_items by their type.
 	Items map[string][]json.RawMessage
 	// Usage is the newest record since the time asked for, nil without one.
 	Usage *HostUsage
@@ -37,7 +37,7 @@ type InspectedKind struct {
 // InspectionNeeds says what InspectedHosts reads.
 type InspectionNeeds struct {
 	Kinds []string
-	// Items is the type of host_audit_items to read, by inventory kind.
+	// Items are the types of host_audit_items to read, with their kind.
 	Items map[string]string
 	// UsageSince is zero when usage is not needed.
 	UsageSince time.Time
@@ -86,7 +86,7 @@ func (r *InspectionsRepo) fill(ctx context.Context, hosts []*InspectedHost, need
 			return fmt.Errorf("inspections: findings of %s: %w", kind, err)
 		}
 	}
-	for kind, itemType := range need.Items {
+	for itemType, kind := range need.Items {
 		if err := r.fillItems(ctx, kind, itemType, ids, byID); err != nil {
 			return fmt.Errorf("inspections: items of %s: %w", kind, err)
 		}
@@ -192,7 +192,7 @@ func (r *InspectionsRepo) fillItems(ctx context.Context, kind, itemType string, 
 			var id, details string
 			err := row.Scan(&id, &details)
 			if err == nil {
-				byID[id].Items[kind] = append(byID[id].Items[kind], json.RawMessage(details))
+				byID[id].Items[itemType] = append(byID[id].Items[itemType], json.RawMessage(details))
 			}
 			return err
 		})

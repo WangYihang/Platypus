@@ -291,6 +291,7 @@ inventory:refresh
 	POST /api/v1/projects/:pid/hosts/:hid/git-repositories/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/hardware/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/network-security/refresh
+	POST /api/v1/projects/:pid/hosts/:hid/package-audit/check-files
 	POST /api/v1/projects/:pid/hosts/:hid/package-audit/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/ssh-audit/refresh
 plugins:manage

@@ -24,7 +24,8 @@ export type InspectionCheckID =
     | "disk"
     | "hardware"
     | "updates"
-    | "package_sources";
+    | "package_sources"
+    | "changed_files";
 
 /** A check with the parameters it has. */
 export interface InspectionCheck {
