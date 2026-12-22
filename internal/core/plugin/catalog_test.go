@@ -184,6 +184,9 @@ func TestCatalog_RefreshHTTPErrorRecorded(t *testing.T) {
 func TestCatalog_EmptyIndexURLNoOps(t *testing.T) {
 	db := newTestDB(t)
 	cat := New(db, "")
+	if cat.Configured() {
+		t.Error("configured without an index URL")
+	}
 	n, err := cat.Refresh(context.Background())
 	if err != nil || n != 0 {
 		t.Errorf("empty index URL: n=%d err=%v", n, err)

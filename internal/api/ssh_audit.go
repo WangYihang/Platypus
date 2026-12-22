@@ -105,18 +105,18 @@ func (h *HostsHandler) ListHostSSHKeys(c *gin.Context) {
 //
 // @Summary     Search SSH keys across a project
 // @Description Every place a key is in over the project's hosts that are not archived,
-// @Description by fingerprint or comment, as of each host's last collection. Option
-// @Description values are masked as in the per-host list.
+// @Description by fingerprint or comment, or without either every key, as of each
+// @Description host's last collection. Option values are masked as in the per-host list.
 // @Tags        inventory
 // @Produce     json
 // @Param       pid         path  string true  "Project ID"
-// @Param       fingerprint query string false "Exact SHA256 fingerprint; this or comment is required"
+// @Param       fingerprint query string false "Exact SHA256 fingerprint"
 // @Param       comment     query string false "Substring of the key's comment"
 // @Param       kind        query string false "authorized | host"
 // @Param       limit       query int    false "Keys per page (default 50, max 200)"
 // @Param       cursor      query string false "next_cursor of the previous page"
 // @Success     200 {object} operations.SSHKeySearchResult
-// @Failure     400 {object} map[string]string "no fingerprint or comment, or invalid kind, limit or cursor"
+// @Failure     400 {object} map[string]string "invalid kind, limit or cursor"
 // @Failure     403 {object} map[string]string "missing inventory:read"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/inventory/ssh-keys/search [get]

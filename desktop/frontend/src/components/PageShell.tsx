@@ -43,12 +43,13 @@ export default function PageShell({
 
 // PageBody is the scrolling content: a column with the page's margins. A
 // view inside a flush PageShell uses it to get the same margins.
-// Rows are as high as their content: an automatic row could shrink a card,
-// which clips what overflows it (#525).
+// The margins are inside the scroller, not its padding: a table's header
+// would stick below that. Rows are as high as their content: an automatic
+// row could shrink a card, which clips what overflows it (#525).
 export function PageBody({ children }: { children: ReactNode }) {
     return (
-        <div className="grid min-h-0 flex-1 auto-rows-max grid-cols-[minmax(0,1fr)] content-start gap-4 overflow-auto px-4 pt-1 pb-8 md:px-8">
-            {children}
+        <div className="min-h-0 flex-1 overflow-auto">
+            <div className="grid auto-rows-max grid-cols-[minmax(0,1fr)] gap-4 px-4 pt-1 pb-8 md:px-8">{children}</div>
         </div>
     );
 }

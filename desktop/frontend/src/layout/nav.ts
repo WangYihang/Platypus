@@ -14,6 +14,9 @@ export interface NavPage {
     keywords?: string;
     // Shows how many hosts wait for approval.
     pending?: boolean;
+    // Another view of the first sub-tab, which has the switch to it: not a
+    // sub-tab itself.
+    view?: boolean;
     // The page's sub-tabs. The first one is where the page opens.
     children?: readonly NavPage[];
 }
@@ -27,6 +30,7 @@ export const PROJECT_NAV: readonly NavPage[] = [
         pending: true,
         children: [
             { path: "hosts", label: "Hosts" },
+            { path: "hosts/topology", label: "Topology", keywords: "mesh graph network", view: true },
             {
                 path: "hosts/enrollment",
                 label: "Enrollment",
@@ -38,7 +42,6 @@ export const PROJECT_NAV: readonly NavPage[] = [
                     { path: "hosts/enrollment/tokens", label: "Enrollment tokens", minRole: "admin", keywords: "pat" },
                 ],
             },
-            { path: "hosts/topology", label: "Topology", keywords: "mesh graph network" },
             { path: "hosts/archived", label: "Archived", keywords: "restore" },
         ],
     },
@@ -141,7 +144,7 @@ export function allPages(pages: readonly NavPage[]): NavPage[] {
 const under = (path: string, page: string) => path === page || path.startsWith(`${page}/`);
 
 // activePage is the page of a list that path is on or below. The longest
-// one wins: "hosts/topology" is not the "hosts" sub-tab.
+// one wins: "hosts/archived" is not the "hosts" sub-tab.
 export function activePage(pages: readonly NavPage[], path: string): NavPage | undefined {
     return pages.filter((p) => under(path, p.path)).sort((a, b) => b.path.length - a.path.length)[0];
 }
@@ -157,7 +160,12 @@ export function sameSectionHref(slug: string, pathname: string): string {
     return projectHref(slug, activePage(allPages(PROJECT_NAV), pathInProject(pathname))?.path);
 }
 
-// isHostID is false for the sub-tabs beside /hosts/:hostId.
+// subTabs are the sub-tabs of a page.
+export function subTabs(page: NavPage | undefined): NavPage[] {
+    return (page?.children ?? []).filter((c) => !c.view);
+}
+
+// isHostID is false for the pages beside /hosts/:hostId.
 export function isHostID(segment: string | undefined): segment is string {
     return !!segment && !allPages(PROJECT_NAV).some((p) => p.path === `hosts/${segment}`);
 }

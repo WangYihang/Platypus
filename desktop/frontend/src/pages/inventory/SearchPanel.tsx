@@ -1,5 +1,5 @@
 import { type ReactNode, useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { hashKey } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import DataTable, { type ServerColumn } from "@/components/DataTable";
@@ -38,9 +38,9 @@ interface Props<D, R extends OnHost, P extends SearchPage<R>> {
     view: string;
     /** The form before anything is typed. */
     blank: D;
-    fields: (draft: D, change: (to: Partial<D>) => void) => ReactNode;
-    /** False: there is not enough to search for. */
-    ready?: (draft: D) => boolean;
+    /** change is for what is typed, which waits for Search; choose for what
+     *  is picked from a list, which applies at once. */
+    fields: (draft: D, change: (to: Partial<D>) => void, choose: (to: Partial<D>) => void) => ReactNode;
     search: (projectID: string, draft: D, cursor?: string) => Promise<P & Page<R>>;
     columns: readonly ServerColumn<R>[];
     rowID: (row: R) => string;
@@ -52,21 +52,22 @@ interface Props<D, R extends OnHost, P extends SearchPage<R>> {
 
 /**
  * SearchPanel is a search over what the project's hosts have in the
- * inventory. It runs when it is submitted, not while typing: each one is
- * audited, and what is searched for may be a secret, so it is not kept in
- * the URL either.
+ * inventory. It opens on everything there is. What is typed is searched
+ * for when it is submitted, not while typing: each search is audited, and
+ * the text may be a secret, so it is not kept in the URL either. For the
+ * same reason nothing is searched again by itself.
  */
 export default function SearchPanel<D extends object, R extends OnHost, P extends SearchPage<R>>(
     props: Props<D, R, P>,
 ) {
-    const { id, noun, blank, fields, ready, search, note, total } = props;
+    const { id, noun, blank, fields, search, note, total } = props;
     const project = useCurrentProject();
     const [draft, setDraft] = useState(blank);
-    const [asked, setAsked] = useState<D | null>(null);
+    const [asked, setAsked] = useState(blank);
     const page = usePagedList<R, P>(
         qk.inventorySearch(project.id, id, asked),
-        (cursor) => search(project.id, asked!, cursor),
-        { enabled: asked !== null, keepPrevious: true },
+        (cursor) => search(project.id, asked, cursor),
+        { keepPrevious: true, once: true },
     );
     const pages = page.data?.pages ?? [];
     const columns = useMemo(
@@ -74,52 +75,55 @@ export default function SearchPanel<D extends object, R extends OnHost, P extend
         [project.slug, props.view, props.columns],
     );
     const said = note?.(pages);
+    const same = (a: D, b: D) => hashKey([a]) === hashKey([b]);
+    const submitted = same(asked, draft);
+    const change = (to: Partial<D>) => setDraft((d) => ({ ...d, ...to }));
+    const choose = (to: Partial<D>) => {
+        change(to);
+        // Without what is typed but not submitted.
+        setAsked((a) => ({ ...a, ...to }));
+    };
     return (
         <>
-            <div className="flex flex-wrap items-start justify-between gap-2">
-                <form
-                    role="search"
-                    className="flex min-w-0 flex-wrap items-center gap-2"
-                    onSubmit={(e) => {
-                        e.preventDefault();
-                        // The same search again is another search.
-                        if (asked === draft) void page.refetch();
-                        else setAsked(draft);
-                    }}
-                >
-                    {fields(draft, (to) => setDraft((d) => ({ ...d, ...to })))}
-                    <Button type="submit" size="sm" loading={page.isFetching && !page.loadingMore} disabled={ready && !ready(draft)}>
-                        Search
-                    </Button>
-                </form>
-                {props.export && <ExportButtons kind={props.export.kind} params={asked && props.export.params(asked)} />}
-            </div>
+            <form
+                role="search"
+                className="flex flex-wrap items-center gap-2"
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    // The same search again is another search.
+                    if (submitted) void page.refetch();
+                    else setAsked(draft);
+                }}
+            >
+                {fields(draft, change, choose)}
+                {/* Another search need not wait for this one. */}
+                <Button type="submit" size="sm" loading={submitted && page.isFetching && !page.loadingMore}>
+                    Search
+                </Button>
+            </form>
             {page.first && <RedactionNotice redaction={page.first.redaction} masked={page.first.masked_values} />}
             {said && (
                 <p role="note" className="text-sm text-text-secondary">
                     {said}
                 </p>
             )}
-            {asked ? (
-                <DataTable<R>
-                    mode="server"
-                    id={id}
-                    noun={noun}
-                    state={FIXED_TABLE}
-                    columns={columns}
-                    page={page}
-                    total={pages.length > 0 ? total?.(pages) : undefined}
-                    rowID={props.rowID}
-                    empty={<StateView state="empty" title={`No ${noun} matches`} />}
-                />
-            ) : (
-                <StateView
-                    state="empty"
-                    icon={<Search />}
-                    title="Nothing searched for yet"
-                    description="Every search is recorded in the activity log."
-                />
-            )}
+            <DataTable<R>
+                mode="server"
+                id={id}
+                noun={noun}
+                state={FIXED_TABLE}
+                columns={columns}
+                page={page}
+                total={pages.length > 0 ? total?.(pages) : undefined}
+                rowID={props.rowID}
+                toolbar={
+                    props.export &&
+                    !(page.error && !page.first) && (
+                        <ExportButtons kind={props.export.kind} params={page.first ? props.export.params(asked) : null} />
+                    )
+                }
+                empty={<StateView state="empty" title={same(asked, blank) ? `No ${noun} collected yet` : `No ${noun} matches`} />}
+            />
         </>
     );
 }

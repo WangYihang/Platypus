@@ -92,6 +92,9 @@ func New(db *sql.DB, indexURL string) *Catalog {
 	}
 }
 
+// Configured says whether there is an index to refresh from.
+func (c *Catalog) Configured() bool { return c.indexURL != "" }
+
 // RefreshLoop runs Refresh on a kick-start tick and then every
 // `interval` until ctx is cancelled. Errors are logged via the
 // recordRefresh status row (`marketplace_refresh_status` table) so

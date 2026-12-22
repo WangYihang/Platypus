@@ -28,9 +28,9 @@ import {
     TableBody,
     TableCell,
     TableHead,
-    TableHeader,
     TableRow,
 } from "@/components/ui/table";
+import StickyTableHeader from "@/components/StickyTableHeader";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/cn";
 
@@ -242,6 +242,8 @@ export default function FileTable({
 
     return (
         <Table
+            // The listing around it scrolls; the header sticks to that.
+            containerClassName="overflow-visible"
             data-density={density}
             className={cn(
                 density === "compact" &&
@@ -256,7 +258,7 @@ export default function FileTable({
                     "[&_th]:h-6 [&_th]:py-0 [&_th]:text-xs [&_td]:py-0.5 [&_td]:text-xs [&_td]:leading-tight",
             )}
         >
-            <TableHeader className="sticky top-0 z-10 bg-background [&_tr]:border-b">
+            <StickyTableHeader>
                 {table.getHeaderGroups().map((hg) => (
                     <TableRow key={hg.id}>
                         {hg.headers.map((header) => {
@@ -323,7 +325,7 @@ export default function FileTable({
                         })}
                     </TableRow>
                 ))}
-            </TableHeader>
+            </StickyTableHeader>
             <TableBody>
                 {entries.map((e) => (
                     <FileRow

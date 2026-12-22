@@ -62,13 +62,13 @@ export default function LoginSearch() {
             noun="login event"
             view="logins"
             blank={BLANK}
-            fields={(d, change) => {
+            fields={(d, change, choose) => {
                 const select = (key: "kind" | "result" | "source", label: string, any: string, options: { value: string; label: string }[]) => (
                     <OptionSelect
                         aria-label={label}
                         size="sm"
                         value={d[key]}
-                        onChange={(v) => change({ [key]: v })}
+                        onChange={(v) => choose({ [key]: v })}
                         options={[{ value: "", label: any }, ...options]}
                     />
                 );
@@ -86,7 +86,7 @@ export default function LoginSearch() {
                         {select("source", "Log", "All logs", SOURCE_OPTIONS)}
                         <DayField label="Since" value={d.since} onChange={(since) => change({ since })} />
                         <DayField label="Until" value={d.until} onChange={(until) => change({ until })} />
-                        <HostField value={d.hosts} onChange={(hosts) => change({ hosts })} />
+                        <HostField value={d.hosts} onChange={(hosts) => choose({ hosts })} />
                     </>
                 );
             }}

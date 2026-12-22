@@ -40,7 +40,7 @@ export default function EnvSearch() {
             noun="variable"
             view="environment"
             blank={BLANK}
-            fields={(d, change) => (
+            fields={(d, change, choose) => (
                 <>
                     <SearchField label="Variable name" className="w-48" value={d.name} onChange={(name) => change({ name })} />
                     <SearchField label="Value" className="w-48" value={d.value} onChange={(value) => change({ value })} />
@@ -51,14 +51,14 @@ export default function EnvSearch() {
                         aria-label="Source"
                         size="sm"
                         value={d.source}
-                        onChange={(source) => change({ source })}
+                        onChange={(source) => choose({ source })}
                         options={[
                             { value: "", label: "Any source" },
                             { value: "process", label: "Processes" },
                             { value: "file", label: "Env files" },
                         ]}
                     />
-                    <HostField value={d.hosts} onChange={(hosts) => change({ hosts })} />
+                    <HostField value={d.hosts} onChange={(hosts) => choose({ hosts })} />
                 </>
             )}
             search={(projectID, d, cursor) => searchProjectEnvironment(projectID, { ...toOpts(d), cursor })}

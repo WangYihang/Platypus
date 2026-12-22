@@ -109,11 +109,12 @@ type HostSSHKeys struct {
 	NextCursor string       `json:"next_cursor,omitempty" jsonschema:"Pass as cursor for the next page; absent on the last page."`
 }
 
-// SSHKeySearchRequest looks a key up over a project's hosts.
+// SSHKeySearchRequest looks a key up over a project's hosts; without a
+// filter it lists all of them.
 type SSHKeySearchRequest struct {
 	Project     string `json:"project" jsonschema:"Project id."`
 	Fingerprint string `json:"fingerprint,omitempty" jsonschema:"Exact SHA256 fingerprint as ssh-keygen -l prints it, with or without SHA256:."`
-	Comment     string `json:"comment,omitempty" jsonschema:"Case-insensitive substring of the key's comment. Fingerprint or comment is required."`
+	Comment     string `json:"comment,omitempty" jsonschema:"Case-insensitive substring of the key's comment. Omit fingerprint and comment to list every key."`
 	Kind        string `json:"kind,omitempty" jsonschema:"authorized or host; omit for both."`
 	ListPage
 }
@@ -465,9 +466,6 @@ func (s *Service) searchSSHKeys(ctx context.Context, c *Call, req *SSHKeySearchR
 		return nil, err
 	}
 	fingerprint, comment := sshFingerprint(req.Fingerprint), strings.TrimSpace(req.Comment)
-	if fingerprint == "" && comment == "" {
-		return nil, Errorf(KindInvalidArgument, "fingerprint or comment is required")
-	}
 	setSearchMeta(c, map[string]string{"kind": req.Kind, "fingerprint": fingerprint, "comment": comment})
 	out := &SSHKeySearchResult{}
 	var err error
