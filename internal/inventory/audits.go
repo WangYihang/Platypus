@@ -26,6 +26,7 @@ type auditKind struct {
 	what, view   string
 	limits       auditLimits
 	rulesVersion int
+	access       bool // KindSpec.Access
 	// items reads an item by its "item", for each that the kind has.
 	items    map[string]func(json.RawMessage) (*storage.AuditItem, error)
 	evaluate func([]*storage.AuditItem) []*storage.AuditFinding
@@ -69,6 +70,7 @@ func (k *auditKind) spec() KindSpec {
 	return KindSpec{
 		Kind:    k.kind,
 		Plugins: k.plugins,
+		Access:  k.access,
 		Collect: func(ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host) ([]string, error) {
 			audit, err := k.collect(ctx, svc, db, host, k.limits)
 			return k.statusWarnings(audit), err

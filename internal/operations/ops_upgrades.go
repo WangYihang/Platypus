@@ -296,7 +296,9 @@ func (s *Service) startUpgradeBatch(ctx context.Context, c *Call, req *StartUpgr
 	setSelectorMeta(c, req.Selector)
 
 	b, err := s.upgradeBatch(ctx, t)
-	s.bulk.start(ctx, t.ID, nil)
+	if t.FinishedAt == 0 { // else no host is left to upgrade
+		s.bulk.start(ctx, t.ID, nil)
+	}
 	return b, err
 }
 

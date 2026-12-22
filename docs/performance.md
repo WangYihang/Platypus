@@ -152,8 +152,12 @@ agent uses about one core:
 | Logins | hourly | 29 s | 7.0 MB | 36 s |
 | Shell history | daily | 19 s | 0.8 MB | 18 s |
 | Environment | daily | 7.6 s | 0.5 MB | 5.7 s |
-| Network security | daily | 2.6 s | 0 | 1.5 s |
+| Network security | hourly, was daily | 2.6 s | 0 | 1.5 s |
 | Each of the other eight | daily, SSH hourly | under 1 s | under 0.01 MB | 0.1 to 0.5 s |
+
+Network security became hourly after these measurements. At 2.6 s that adds
+0.07% of a core to the busy host's average of a day; since then a collection
+follows fewer open files (#453).
 
 Only the failed logins miss the targets. With one line in `auth.log` and one
 record in `btmp` for each, an agent on an otherwise small host meets them up
