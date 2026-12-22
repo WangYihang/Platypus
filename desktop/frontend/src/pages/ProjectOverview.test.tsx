@@ -23,7 +23,7 @@ const ANSWERS: Record<string, () => unknown> = {
         recently_offline_hosts: [], pending_hosts: [{ id: "h9", hostname: "new", alias: "", last_seen_at: "2026-01-01T00:00:00Z" }],
     }),
     "security-findings/summary": () => ({ critical: 0, high: 0, hosts: 0, categories: [], scanned_hosts: 3 }),
-    "alerts/summary": () => ({ open: 0, by_severity: {} }),
+    "alerts/summary": () => ({ open: 0, by_severity: {}, failing_webhooks: 0 }),
     "agent_upgrades/summary": () => ({ hosts: [] }),
     "plugins/updates": () => ({ plugins: [] }),
     "sessions/stats": () => ({

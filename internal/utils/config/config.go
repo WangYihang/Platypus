@@ -93,6 +93,8 @@ type Options struct {
 
 	WebURL string `name:"web-url" env:"PLATYPUS_WEB_URL" placeholder:"URL" help:"Public base URL of the Web UI, used for one-click host links in external notifications, e.g. https://platypus.example.com. Empty: https://<external-addr>. Set it explicitly behind a TLS-terminating proxy or when the browser URL differs from --external-addr."`
 
+	AlertWebhookAllow []string `name:"alert-webhook-allow" env:"PLATYPUS_ALERT_WEBHOOK_ALLOW" placeholder:"CIDR" help:"Internal addresses (IP or CIDR, e.g. 10.0.5.0/24) that the alert webhooks of projects may reach, also over plain http://. Project admins choose the URL of a webhook and the request leaves from the server's network, so by default loopback, private, link-local and other addresses that are not public are refused. Allow the receivers only, not the whole network. Repeatable; comma-separated in the environment. See docs/alerts.md."`
+
 	NotifyTitleTemplate string `name:"notify-title-template" env:"PLATYPUS_NOTIFY_TITLE_TEMPLATE" placeholder:"TEMPLATE" help:"Go text/template for external host online/offline notification titles. Empty uses the built-in Chinese title. Available fields and examples: docs/notifications.md."`
 
 	NotifyBodyTemplate string `name:"notify-body-template" env:"PLATYPUS_NOTIFY_BODY_TEMPLATE" placeholder:"TEMPLATE" help:"Go text/template for external host online/offline notification bodies. Empty uses the built-in Chinese body with host, project, system, user, IP and time lines. Available fields and examples: docs/notifications.md."`

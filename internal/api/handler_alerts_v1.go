@@ -45,8 +45,8 @@ func AlertsNotifier(hub NotifyPublisher) func(projectID string) {
 
 // RegisterV1AlertRoutes mounts the alerts and alert rules (#467). The
 // routes only authenticate; the operations authorize.
-func RegisterV1AlertRoutes(engine *gin.Engine, db *storage.DB, rbac *RBAC, changed func(projectID string)) {
-	ops := operations.New(operations.Deps{DB: db, Hooks: operations.Hooks{AlertsChanged: changed}})
+func RegisterV1AlertRoutes(engine *gin.Engine, db *storage.DB, rbac *RBAC, changed func(projectID string), webhooks *alerts.Webhooks) {
+	ops := operations.New(operations.Deps{DB: db, Webhooks: webhooks, Hooks: operations.Hooks{AlertsChanged: changed}})
 	g := engine.Group("/api/v1/projects/:pid", rbac.RequireAuth())
 	g.GET("/alerts", listAlerts(ops))
 	g.GET("/alerts/summary", alertsSummary(ops))
@@ -57,6 +57,12 @@ func RegisterV1AlertRoutes(engine *gin.Engine, db *storage.DB, rbac *RBAC, chang
 	g.POST("/alert_rules/preview", previewAlertRule(ops))
 	g.PATCH("/alert_rules/:id", updateAlertRule(ops))
 	g.DELETE("/alert_rules/:id", deleteAlertRule(ops))
+	g.GET("/alert_webhooks", listAlertWebhooks(ops))
+	g.POST("/alert_webhooks", createAlertWebhook(ops))
+	g.PATCH("/alert_webhooks/:id", updateAlertWebhook(ops))
+	g.DELETE("/alert_webhooks/:id", deleteAlertWebhook(ops))
+	g.POST("/alert_webhooks/:id/test", testAlertWebhook(ops))
+	g.POST("/alert_deliveries/:id/retry", retryAlertDelivery(ops))
 }
 
 // queryMs reads an optional time in Unix milliseconds.

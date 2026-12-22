@@ -51,6 +51,7 @@ const rule = (kind: AlertRule["kind"], over: Partial<AlertRule> = {}): AlertRule
     severity: "high",
     params: {},
     scope: {},
+    webhooks: [],
     ...over,
 });
 

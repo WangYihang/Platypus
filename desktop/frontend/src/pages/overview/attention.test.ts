@@ -69,7 +69,7 @@ const quiet: Sources = {
     role: as("admin"),
     hosts: ok(HOSTS),
     findings: ok(FINDINGS),
-    alerts: ok({ open: 0, by_severity: {} }),
+    alerts: ok({ open: 0, by_severity: {}, failing_webhooks: 0 }),
     agents: agents(),
     plugins: ok([]),
 };
@@ -91,7 +91,7 @@ const busy: Sources = {
         categories: [{ category: "ssh", count: 3 }, { category: "sysctl", count: 2 }, { category: "cron", count: 2 }],
         scanned_hosts: 18,
     }),
-    alerts: ok({ open: 3, by_severity: { medium: 1, critical: 2 } }),
+    alerts: ok({ open: 3, by_severity: { medium: 1, critical: 2 }, failing_webhooks: 0 }),
     agents: agents(heldBack("db-fra-01", "a", "b"), heldBack("db-fra-02", "b", "c")),
     plugins: ok([plugin("com.platypus.sys-net-linux", 6)]),
 };
@@ -186,7 +186,7 @@ describe("attention", () => {
     });
 
     it("words one, many and mixed", () => {
-        expect(only({ alerts: ok({ open: 1, by_severity: { medium: 1 } }) })).toBe("1 open alert | 1 medium.");
+        expect(only({ alerts: ok({ open: 1, by_severity: { medium: 1 }, failing_webhooks: 0 }) })).toBe("1 open alert | 1 medium.");
         const hosts = (over: object) => ok({ ...HOSTS, ...over });
         expect(only({ hosts: hosts({ recently_offline: 1, offline: 1, recently_offline_hosts: [ref("web", 2)] }) })).toBe(
             "1 host offline | web has been away for 2 hours.",

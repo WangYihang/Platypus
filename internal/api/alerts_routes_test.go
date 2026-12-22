@@ -9,6 +9,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/alerts"
+	"github.com/WangYihang/Platypus/internal/notify"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -17,7 +19,8 @@ func TestAlertRoutes(t *testing.T) {
 	db := e.fixture.DB
 	r := gin.New()
 	changed := 0
-	RegisterV1AlertRoutes(r, db, e.fixture.RBAC, func(string) { changed++ })
+	RegisterV1AlertRoutes(r, db, e.fixture.RBAC, func(string) { changed++ },
+		alerts.NewWebhooks(db, notify.NewWebhookClient(nil), "https://p.example", nil))
 	e.srv = httptest.NewServer(r)
 	t.Cleanup(e.srv.Close)
 	base := "/api/v1/projects/" + e.fixture.ProjectID
@@ -45,11 +48,11 @@ func TestAlertRoutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := func(kind string) string {
-		alerts, _, err := db.Alerts().List(t.Context(), storage.AlertFilter{ProjectID: e.fixture.ProjectID, Kinds: []string{kind}})
-		if err != nil || len(alerts) != 1 {
-			t.Fatalf("%s: %d alerts, %v", kind, len(alerts), err)
+		found, _, err := db.Alerts().List(t.Context(), storage.AlertFilter{ProjectID: e.fixture.ProjectID, Kinds: []string{kind}})
+		if err != nil || len(found) != 1 {
+			t.Fatalf("%s: %d alerts, %v", kind, len(found), err)
 		}
-		return alerts[0].ID
+		return found[0].ID
 	}
 	finding, login := id(storage.AlertFindingNew), id(storage.AlertLoginAfterFailures)
 
@@ -66,7 +69,7 @@ func TestAlertRoutes(t *testing.T) {
 	e.check(t, append(cases,
 		routeCase{role: "viewer", method: "GET", path: base + "/alerts/" + login, status: 404},
 		routeCase{role: "operator", method: "GET", path: base + "/alerts/" + login, status: 200},
-		routeCase{role: "viewer", method: "GET", path: base + "/alerts/summary", status: 200, want: `{"open":1,"by_severity":{"high":1}}`},
+		routeCase{role: "viewer", method: "GET", path: base + "/alerts/summary", status: 200, want: `{"open":1,"by_severity":{"high":1},"failing_webhooks":0}`},
 		routeCase{role: "operator", method: "GET", path: base + "/alerts?state=closed", status: 400},
 		routeCase{role: "operator", method: "GET", path: base + "/alerts?seen_from_ms=x", status: 400},
 		routeCase{role: "operator", method: "GET", path: base + "/alerts?limit=x", status: 400},
@@ -86,9 +89,18 @@ func TestAlertRoutes(t *testing.T) {
 		routeCase{role: "admin", method: "POST", path: base + "/alert_rules/preview", body: `{"kind":"ssh_key_added"}`, status: 200},
 		routeCase{role: "operator", method: "DELETE", path: rule, status: 403},
 		routeCase{role: "admin", method: "DELETE", path: rule, status: 409},
+		routeCase{role: "operator", method: "GET", path: base + "/alert_webhooks", status: 403},
+		routeCase{role: "admin", method: "GET", path: base + "/alert_webhooks", status: 200, want: `{"webhooks":[]}`},
+		routeCase{role: "operator", method: "POST", path: base + "/alert_webhooks", body: `{}`, status: 403},
+		routeCase{role: "admin", method: "POST", path: base + "/alert_webhooks", body: `{"format":"slack","name":"x","url":"https://169.254.169.254/"}`, status: 400},
+		routeCase{role: "admin", method: "POST", path: base + "/alert_webhooks", body: `{"format":"slack","name":"x","url":"https://8.8.8.8/secret"}`, status: 201},
+		routeCase{role: "admin", method: "PATCH", path: base + "/alert_webhooks/x", body: `{"enabled":false}`, status: 404},
+		routeCase{role: "admin", method: "POST", path: base + "/alert_webhooks/x/test", status: 404},
+		routeCase{role: "admin", method: "DELETE", path: base + "/alert_webhooks/x", status: 404},
+		routeCase{role: "admin", method: "POST", path: base + "/alert_deliveries/x/retry", status: 404},
 		routeCase{role: "admin", method: "PATCH", path: base + "/alert_rules/x", body: `{"enabled":false}`, status: 404},
 	))
-	if changed != 3 {
-		t.Fatalf("%d changes announced, want one for the acknowledgement, the rule turned off and the new one", changed)
+	if changed != 4 {
+		t.Fatalf("%d changes announced, want one for the acknowledgement, the rule turned off, the new one and the webhook", changed)
 	}
 }

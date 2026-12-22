@@ -50,6 +50,9 @@ type Deps struct {
 	// Logs is the window of log lines agents forward. Nil disables
 	// host_logs.
 	Logs HostLogSource
+	// Webhooks checks the addresses of alert webhooks and sends tests.
+	// Nil disables changing and testing them.
+	Webhooks *alerts.Webhooks
 	// Hooks are told about changes other parts of the server must
 	// follow at once.
 	Hooks Hooks
@@ -125,6 +128,7 @@ type Service struct {
 	resumable ResumableRunner
 	logs      HostLogSource
 	hooks     Hooks
+	webhooks  *alerts.Webhooks
 	// recordings and presignTTL: see Deps.
 	recordings *recording.Manager
 	presignTTL time.Duration
@@ -370,6 +374,13 @@ type Service struct {
 	DeleteAlertRule   *Op[AlertRuleRequest, DeletedAlertRule]
 	PreviewAlertRule  *Op[PreviewAlertRuleRequest, alerts.Preview]
 
+	ListAlertWebhooks  *Op[ListAlertWebhooksRequest, AlertWebhooksPage]
+	CreateAlertWebhook *Op[CreateAlertWebhookRequest, AlertWebhookView]
+	UpdateAlertWebhook *Op[UpdateAlertWebhookRequest, AlertWebhookView]
+	DeleteAlertWebhook *Op[AlertWebhookRequest, DeletedAlertWebhook]
+	TestAlertWebhook   *Op[AlertWebhookRequest, AlertWebhookTest]
+	RetryAlertDelivery *Op[RetryAlertDeliveryRequest, RetriedAlertDelivery]
+
 	ListSettings *Op[SettingsRequest, Settings]
 	SetSetting   *Op[SetSettingRequest, Done]
 	ResetSetting *Op[SetSettingRequest, Done]
@@ -384,7 +395,7 @@ func New(d Deps) *Service {
 	s := &Service{
 		db: d.DB, links: d.Links, authz: authz.New(d.DB), limiter: d.Limiter,
 		cancels: d.Cancels, jobs: d.HostJobs, bulk: d.BulkTasks, market: d.Marketplace,
-		resumable: d.Resumable, logs: d.Logs, hooks: d.Hooks,
+		resumable: d.Resumable, logs: d.Logs, hooks: d.Hooks, webhooks: d.Webhooks,
 		recordings: d.Recordings, presignTTL: d.PresignTTL,
 		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle,
 		enrollment: d.Enrollment, pki: d.PKI, agentHostAllowed: d.AgentHostAllowed,
@@ -422,6 +433,7 @@ func New(d Deps) *Service {
 	s.registerSecurity()
 	s.registerConfigAudit()
 	s.registerAlerts()
+	s.registerAlertWebhooks()
 
 	s.registerResumable()
 	s.registerActivities()

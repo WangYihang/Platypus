@@ -162,7 +162,7 @@ export async function fakeOverview(page: Page, state: OverviewState, options: { 
         return reply(route, part === "plugins" ? { plugins: state.plugins } : state[part]);
     });
     // Alerts have a fixture and specs of their own.
-    await page.route(/\/api\/v1\/projects\/[^/]+\/alerts\/summary$/, (route) => reply(route, { open: 0, by_severity: {} }));
+    await page.route(/\/api\/v1\/projects\/[^/]+\/alerts\/summary$/, (route) => reply(route, { open: 0, by_severity: {}, failing_webhooks: 0 }));
     await page.route(/\/api\/v1\/info$/, async (route) => {
         const info = (await (await route.fetch()).json()) as object;
         return reply(route, { ...info, public_addr: "hub.example.com:7332" });

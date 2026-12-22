@@ -166,6 +166,8 @@ const (
 	ObjectPreset          = "preset"
 	ObjectAlert           = "alert"
 	ObjectAlertRule       = "alert rule"
+	ObjectAlertWebhook    = "webhook"
+	ObjectAlertDelivery   = "delivery"
 )
 
 // Personal object kinds Scope.Personal can name: objects of one user.
@@ -204,20 +206,35 @@ func (s *Service) objectByID(ctx context.Context, ref *ObjectRef) (string, any, 
 		}
 		return rec.ProjectID, rec, nil
 	}
-	if ref.Kind == ObjectAlert || ref.Kind == ObjectAlertRule {
+	switch ref.Kind {
+	case ObjectAlert, ObjectAlertRule, ObjectAlertWebhook, ObjectAlertDelivery:
 		return s.alertObjectByID(ctx, ref)
 	}
 	return s.enrollmentObjectByID(ctx, ref)
 }
 
-// alertObjectByID is objectByID for alerts and their rules.
+// alertObjectByID is objectByID for alerts, their rules, webhooks and
+// deliveries.
 func (s *Service) alertObjectByID(ctx context.Context, ref *ObjectRef) (string, any, error) {
-	if ref.Kind == ObjectAlertRule {
+	switch ref.Kind {
+	case ObjectAlertRule:
 		r, err := s.db.Alerts().Rule(ctx, ref.ID)
 		if err != nil {
 			return "", nil, lookupError(err, ref.Kind, "load alert rule")
 		}
 		return r.ProjectID, r, nil
+	case ObjectAlertWebhook:
+		w, err := s.db.Alerts().Webhook(ctx, ref.ID)
+		if err != nil {
+			return "", nil, lookupError(err, ref.Kind, "load webhook")
+		}
+		return w.ProjectID, w, nil
+	case ObjectAlertDelivery:
+		projectID, d, err := s.db.Alerts().Delivery(ctx, ref.ID)
+		if err != nil {
+			return "", nil, lookupError(err, ref.Kind, "load delivery")
+		}
+		return projectID, d, nil
 	}
 	a, err := s.db.Alerts().Get(ctx, ref.ID)
 	if err != nil {

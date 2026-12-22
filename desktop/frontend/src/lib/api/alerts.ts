@@ -35,6 +35,21 @@ export interface Alert {
     acknowledged_by_name?: string;
     resolved_at_ms?: number;
     resolved_reason?: string;
+    /** What webhooks were told about it, or will be. Lists leave it out. */
+    deliveries?: AlertDelivery[];
+}
+
+export interface AlertDelivery {
+    /** Absent while it waits to join a message. */
+    id?: string;
+    webhook_id: string;
+    webhook_name: string;
+    event: "opened" | "resolved";
+    state: "pending" | "sent" | "failed";
+    attempts: number;
+    next_attempt_at_ms?: number;
+    error?: string;
+    finished_at_ms?: number;
 }
 
 export interface AlertRuleParams {
@@ -60,11 +75,30 @@ export interface AlertRule {
     params: AlertRuleParams;
     scope: AlertRuleScope;
     last_alert_at_ms?: number;
+    /** Where it sends its alerts. */
+    webhooks: { id: string; name: string }[];
+}
+
+export type WebhookFormat = "generic" | "slack" | "feishu";
+
+export interface AlertWebhook {
+    id: string;
+    name: string;
+    format: WebhookFormat;
+    /** The part of the URL that is shown. */
+    host: string;
+    enabled: boolean;
+    signed: boolean;
+    last_ok_at_ms?: number;
+    /** Why the last message did not arrive; absent once one did again. */
+    last_error?: string;
+    last_error_at_ms?: number;
 }
 
 export interface AlertsSummary {
     open: number;
     by_severity: Partial<Record<Severity, number>>;
+    failing_webhooks: number;
 }
 
 export interface AlertQuery {
@@ -125,7 +159,7 @@ const rulePath = (pid: string, id: string) => `${base(pid)}/alert_rules/${encode
 export function updateAlertRule(
     pid: string,
     id: string,
-    change: Partial<Pick<AlertRule, "name" | "enabled" | "severity" | "params" | "scope">>,
+    change: Partial<Pick<AlertRule, "name" | "enabled" | "severity" | "params" | "scope">> & { webhook_ids?: string[] },
 ): Promise<AlertRule> {
     return authJSON(rulePath(pid, id), {
         method: "PATCH",
@@ -136,7 +170,7 @@ export function updateAlertRule(
 
 export function createAlertRule(
     pid: string,
-    rule: Pick<AlertRule, "kind" | "name" | "enabled" | "params" | "scope"> & { severity?: Severity },
+    rule: Pick<AlertRule, "kind" | "name" | "enabled" | "params" | "scope"> & { severity?: Severity; webhook_ids?: string[] },
 ): Promise<AlertRule> {
     return postJSON(`${base(pid)}/alert_rules`, rule);
 }
@@ -161,4 +195,49 @@ export interface AlertRulePreview {
 
 export function previewAlertRule(pid: string, rule: Pick<AlertRule, "kind" | "params" | "scope">): Promise<AlertRulePreview> {
     return postJSON(`${base(pid)}/alert_rules/preview`, rule);
+}
+
+export function getAlert(pid: string, id: string): Promise<Alert> {
+    return authJSON(`${base(pid)}/alerts/${encodeURIComponent(id)}`);
+}
+
+/** All webhooks: a project has at most 20. */
+export function listAlertWebhooks(pid: string): Promise<{ webhooks: AlertWebhook[] }> {
+    return authJSON(`${base(pid)}/alert_webhooks?limit=${MAX_PAGE_LIMIT}`);
+}
+
+const webhookPath = (pid: string, id: string) => `${base(pid)}/alert_webhooks/${encodeURIComponent(id)}`;
+
+/** The URL and the signing key are stored encrypted and never come back. */
+export interface AlertWebhookFields {
+    name?: string;
+    enabled?: boolean;
+    url?: string;
+    /** "" removes it. */
+    signing_key?: string;
+}
+
+export function createAlertWebhook(pid: string, webhook: AlertWebhookFields & { format: WebhookFormat }): Promise<AlertWebhook> {
+    return postJSON(`${base(pid)}/alert_webhooks`, webhook);
+}
+
+export function updateAlertWebhook(pid: string, id: string, change: AlertWebhookFields): Promise<AlertWebhook> {
+    return authJSON(webhookPath(pid, id), {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(change),
+    });
+}
+
+export function deleteAlertWebhook(pid: string, id: string): Promise<{ deleted: boolean }> {
+    return authJSON(webhookPath(pid, id), { method: "DELETE" });
+}
+
+/** Sends a message without alerts and waits for the answer. */
+export function testAlertWebhook(pid: string, id: string): Promise<{ ok: boolean; error?: string }> {
+    return postJSON(`${webhookPath(pid, id)}/test`, {});
+}
+
+export function retryAlertDelivery(pid: string, id: string): Promise<{ pending: boolean }> {
+    return postJSON(`${base(pid)}/alert_deliveries/${encodeURIComponent(id)}/retry`, {});
 }

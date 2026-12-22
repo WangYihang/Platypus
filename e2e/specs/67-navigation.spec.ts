@@ -161,6 +161,7 @@ test.describe("on a phone", () => {
             "/hosts/topology",
             "/alerts",
             "/alerts/rules",
+            "/alerts/webhooks",
             "/activity/sessions",
             "/security",
             "/inventory",

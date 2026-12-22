@@ -6,6 +6,11 @@ records the current state as a baseline, so restarts do not replay
 alerts for hosts that were already online. In a multi-replica
 deployment the monitor runs only on the elected leader.
 
+This is one bot for the whole server. To have a project's
+[alerts](alerts.md#webhooks) sent to Slack, Feishu or a service of your
+own, add a webhook in the project. With the *Host offline* rule on, both
+report an outage.
+
 ## Configuration
 
 | Setting | Environment variable | Description |

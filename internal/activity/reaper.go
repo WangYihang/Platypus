@@ -87,6 +87,9 @@ func (r *Reaper) sweep(ctx context.Context) {
 	r.purge("alert", r.settings.AlertRetentionDays(), func(cutoff time.Time) (int64, error) {
 		return r.db.Alerts().DeleteFinishedOlderThan(ctx, cutoff)
 	})
+	r.purge("alert_delivery", r.settings.AlertRetentionDays(), func(cutoff time.Time) (int64, error) {
+		return r.db.Alerts().DeleteDeliveriesOlderThan(ctx, cutoff)
+	})
 }
 
 // purge deletes the rows of kind older than days; 0 keeps them all.

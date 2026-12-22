@@ -1,8 +1,7 @@
 # Alert rules (#467)
 
 **Status: accepted** (2026-12-22), with the
-[decisions](#decisions) recorded below. Built so far: steps 1 (engine), 2
-(UI), 3 (rule editor) and 5 (faster collection).
+[decisions](#decisions) recorded below. All steps are built.
 For users: [alerts](../alerts.md).
 
 An alert rule watches data the server already stores and opens an alert
@@ -185,13 +184,23 @@ typed in failed logins.
 
 **Sending:**
 
+- The alert's own transaction writes one notice per alert, event and
+  webhook. When a webhook is due, its waiting notices join one message.
+- `resolved` waits for the rule's cooldown (an hour), because an alert that
+  opens again until then sends nothing: a receiver told "over" would not
+  hear that it is open. Only webhooks that were told `opened` hear it.
+  Acknowledging sends nothing.
 - One message per webhook and 30 s at most. It lists up to 50 alerts and
   gives the total, so an outage of 3,000 hosts is a few
   messages. All the alerts are in the UI.
 - Up to 8 attempts over about 12 hours. The attempt is stored before the
   request goes out. Statuses 408, 429 and 5xx and network errors are
-  retried; other errors fail at once. **Retry** sends a failed message
-  again.
+  retried; other errors fail at once. News goes before earlier failures,
+  and a message that arrives brings the waiting ones forward. *Send again*
+  repeats a failed message.
+- Two leaders cannot send the same message at once: the webhook's row is
+  locked while one takes a message, and holds the time of the last attempt.
+- Turning a webhook off gives up what was not sent.
 - A server that stops between sending and storing the result sends the
   message a second time. Each message has a delivery id, so a receiver can
   drop it. Exactly once holds for alerts, not for webhooks.
@@ -252,16 +261,18 @@ A `/notify` event `alerts_changed` carries only the project id. It needs
 ## Tables
 
 Migration 000073, or the next free number at merge, has the first three;
-the webhook tables and the columns that refer to them come with step 4.
+000074 has the webhook tables.
 The triggers need a PostgreSQL version of the file.
 
 | Table | Columns |
 |---|---|
-| `alert_rules` | id, project_id, kind, builtin, name, enabled, active_from, severity, params, scope, cooldown_sec, created_by, created_at, updated_by, updated_at; with step 4 webhook_ids. Unique (project_id, builtin) |
-| `alerts` | id, project_id, rule_id, rule_name, kind, host_id, hostname, subject, active_key, state, severity, title, detail, count, opened_at, last_seen_at, acknowledged_at, acknowledged_by, finished_at, resolved_reason; with step 4 notified_at. Unique (rule_id, active_key); indexes for the list, a host and open alerts |
+| `alert_rules` | id, project_id, kind, builtin, name, enabled, active_from, severity, params, scope, cooldown_sec, created_by, created_at, updated_by, updated_at. Unique (project_id, builtin) |
+| `alerts` | id, project_id, rule_id, rule_name, kind, host_id, hostname, subject, active_key, state, severity, title, detail, count, opened_at, last_seen_at, acknowledged_at, acknowledged_by, finished_at, resolved_reason. Unique (rule_id, active_key); indexes for the list, a host and open alerts |
 | `alert_sources` | host_id, source, project_id, rev, evaluated_rev, baseline. Primary key (host_id, source); partial index on `rev <> evaluated_rev` |
-| `alert_webhooks` | id, project_id, name, format, host, url (sealed), signing_key (sealed), enabled, last_ok_at, last_error, last_error_at |
-| `alert_deliveries` | id, project_id, webhook_id, event, alert_ids, state, attempts, next_attempt_at, status_code, error, created_at, finished_at |
+| `alert_webhooks` | id, project_id, name, format, host, url (sealed), signing_key (sealed), enabled, last_attempt_at, last_ok_at, last_error, last_error_at, created_by, created_at, updated_by, updated_at |
+| `alert_rule_webhooks` | rule_id, webhook_id: where a rule sends |
+| `alert_deliveries` | id, webhook_id, state, attempts, next_attempt_at, status_code, error, created_at, finished_at |
+| `alert_notices` | alert_id, event, webhook_id, due_at, delivery_id. Primary key (alert_id, event, webhook_id), so each is told once |
 
 `alerts` copies the rule's and the host's name and has no foreign key to
 either, so the history outlives both. Deleting the project deletes

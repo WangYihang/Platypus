@@ -661,7 +661,11 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	api.RegisterV1ResumableJobRoutes(rest, api.NewResumableJobsHandler(db, resumableRunner), rbac)
 	api.RegisterV1SecurityFindingsRoutes(rest, api.NewSecurityFindingsHandler(db), rbac)
 	alertsChanged := api.AlertsNotifier(notifyHub)
-	api.RegisterV1AlertRoutes(rest, db, rbac, alertsChanged)
+	allowed, _ := notify.ParseAllowed(cfg.AlertWebhookAllow) // checked by config.Options.Check
+	webhooks := alerts.NewWebhooks(db, notify.NewWebhookClient(allowed), cfg.WebURL, log.L)
+	webhooks.OnChange = alertsChanged
+	cl.elector.Add("alert-webhooks", webhooks.Run)
+	api.RegisterV1AlertRoutes(rest, db, rbac, alertsChanged, webhooks)
 	alertEngine := alerts.NewEngine(db, log.L)
 	alertEngine.OnChange = alertsChanged
 	cl.elector.Add("alerts", alertEngine.Run)

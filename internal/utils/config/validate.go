@@ -352,6 +352,9 @@ func (o *Options) validateNotifications() error {
 	if err := notify.ValidatePresenceTemplates(o.NotifyTitleTemplate, o.NotifyBodyTemplate); err != nil {
 		return fmt.Errorf("--notify-title-template (PLATYPUS_NOTIFY_TITLE_TEMPLATE) / --notify-body-template (PLATYPUS_NOTIFY_BODY_TEMPLATE): %w", err)
 	}
+	if _, err := notify.ParseAllowed(o.AlertWebhookAllow); err != nil {
+		return fmt.Errorf("%s (PLATYPUS_ALERT_WEBHOOK_ALLOW): %w", notify.AllowFlag, err)
+	}
 	webhook := strings.TrimSpace(o.FeishuWebhook)
 	if webhook == "" {
 		if strings.TrimSpace(o.FeishuWebhookSecret) != "" {

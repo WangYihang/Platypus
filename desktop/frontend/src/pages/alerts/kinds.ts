@@ -1,4 +1,4 @@
-import type { AlertKind, AlertRuleParams, Severity } from "@/lib/api";
+import type { AlertKind, AlertRuleParams, Severity, WebhookFormat } from "@/lib/api";
 
 interface Kind {
     label: string;
@@ -51,6 +51,27 @@ export const ALERT_KINDS: Readonly<Record<AlertKind, Kind>> = {
         when: (p) => `A host has not been seen for ${minutes(p.offline_min)}.`,
         params: { offline_min: 15 },
         severity: "medium",
+    },
+};
+
+interface WebhookFormatInfo {
+    label: string;
+    urlHint: string;
+    /** What the signing key is; absent for a format without one. */
+    signing?: string;
+}
+
+export const WEBHOOK_FORMATS: Record<WebhookFormat, WebhookFormatInfo> = {
+    slack: { label: "Slack", urlHint: "The incoming webhook URL of Slack, or of a service that takes Slack messages." },
+    feishu: {
+        label: "Feishu / Lark",
+        urlHint: "The webhook URL of a custom bot.",
+        signing: "Only for a bot with signature verification: its secret.",
+    },
+    generic: {
+        label: "JSON",
+        urlHint: "Gets a POST with JSON.",
+        signing: "Optional. Lets the receiver check that a message is from this server.",
     },
 };
 
