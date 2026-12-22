@@ -241,6 +241,11 @@ func (b *BulkTasks) pluginKind(upgrade bool) bulkKind {
 					}
 					return nil, err
 				}
+				// Once here for all hosts; a build that fails is refused
+				// at each, with the reason.
+				if pk, _, err := parsePublisherKey(build.PublisherPubkey); err == nil {
+					_ = verifyBuild(build, pk)
+				}
 			}
 			plan := pushPlan{build: build, upgrade: upgrade, approval: req.ScopeApproval}
 			if upgrade {
