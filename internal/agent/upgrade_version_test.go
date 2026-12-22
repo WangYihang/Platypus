@@ -45,13 +45,13 @@ func TestCheckUpgradeVersion(t *testing.T) {
 // binary on disk is untouched.
 func TestUpgradeRunner_RefusesRollback(t *testing.T) {
 	fd, pub, _ := buildFakeRelease(t, "v2.0.0-rc.1")
-	progress, binaryPath, exitCode, err := runUpgradeAs(t, fd, pub,
+	progress, binaryPath, restarted, err := runUpgradeAs(t, fd, pub,
 		&v2pb.AgentUpgradeRequest{Channel: "stable"}, "v2.0.0-rc.2")
 	if err == nil {
 		t.Fatal("Handle: expected an error for an older manifest")
 	}
-	if exitCode != nil {
-		t.Fatalf("ExitFn called on rollback: %v", *exitCode)
+	if restarted {
+		t.Fatal("restarted on rollback")
 	}
 	last := progress[len(progress)-1]
 	if last.Phase != v2pb.UpgradeProgress_PHASE_FAILED || last.ErrorCode != "version_not_newer" {
@@ -69,12 +69,12 @@ func TestUpgradeRunner_RefusesRollback(t *testing.T) {
 
 func TestUpgradeRunner_AllowsNewerPrerelease(t *testing.T) {
 	fd, pub, _ := buildFakeRelease(t, "v2.0.0-rc.2")
-	_, _, exitCode, err := runUpgradeAs(t, fd, pub,
+	_, _, restarted, err := runUpgradeAs(t, fd, pub,
 		&v2pb.AgentUpgradeRequest{Channel: "stable"}, "v2.0.0-rc.1")
 	if err != nil {
 		t.Fatalf("Handle: %v", err)
 	}
-	if exitCode == nil || *exitCode != 75 {
-		t.Fatalf("ExitFn not called with 75: %v", exitCode)
+	if !restarted {
+		t.Fatal("not restarted")
 	}
 }

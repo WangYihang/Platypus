@@ -637,7 +637,7 @@ func buildUpgradeHandler(logger *slog.Logger, opts *options.Options, distributor
 		HTTPClient:          newDistributorHTTPClient(logger, tlsCAPEM),
 		SigningPublicKeyB64: agent.SigningPublicKey,
 		BinaryPath:          binPath,
-		ExitFn:              upgradeExitFn(logger, opts, binPath),
+		Restart:             restartFn(opts, binPath),
 		CurrentVersion:      version.Version,
 	}
 	return runner.Handle

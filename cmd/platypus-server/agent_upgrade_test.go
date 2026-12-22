@@ -76,7 +76,7 @@ func newTestRelease(t *testing.T, version, key string) *testRelease {
 		t.Fatal(err)
 	}
 	r := &testRelease{version: version, key: key, pub: base64.StdEncoding.EncodeToString(pub)}
-	r.binary = bytes.Repeat([]byte("agent "+version+"\n"), 100_000)
+	r.binary = append([]byte("#!/bin/sh\nexit 0\n"), bytes.Repeat([]byte("agent "+version+"\n"), 100_000)...) // starts, as the agent tries
 	manifest := fmt.Appendf(nil,
 		`{"version":"%s","channel":"stable","released_at":"2026-12-22T00:00:00Z","artifacts":[{"os":"%s","arch":"%s","key":"%s","size":%d,"sha256":"%x"}]}`,
 		version, runtime.GOOS, runtime.GOARCH, key, len(r.binary), sha256.Sum256(r.binary))
@@ -151,13 +151,13 @@ func (p *progressLog) last() *v2pb.UpgradeProgress {
 func upgradeAgent(t *testing.T, srv *httptest.Server, pub string) (*v2pb.UpgradeProgress, []byte) {
 	t.Helper()
 	bin := filepath.Join(t.TempDir(), "platypus-agent")
-	if err := os.WriteFile(bin, []byte("old"), 0o600); err != nil {
+	if err := os.WriteFile(bin, []byte("old"), 0o700); err != nil { //nolint:gosec // G306: a binary to run
 		t.Fatal(err)
 	}
 	progress := &progressLog{}
 	runner := &agent.UpgradeRunner{
 		DistributorBaseURL: srv.URL, HTTPClient: srv.Client(), SigningPublicKeyB64: pub,
-		BinaryPath: bin, CurrentVersion: "v2.0.0-rc.1", ExitFn: func(int) {},
+		BinaryPath: bin, CurrentVersion: "v2.0.0-rc.1", Restart: func() error { return nil },
 	}
 	_ = runner.Handle(context.Background(), progress, &v2pb.AgentUpgradeRequest{Channel: "stable"})
 	got, err := os.ReadFile(bin)

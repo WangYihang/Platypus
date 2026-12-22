@@ -468,6 +468,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (server) An agent of `v2.0.0-rc.1` counted as up to date when the server
   offered `v2.0.0-rc.2`. Server, agent and plugins compare versions in the
   same way now.
+- (agent) **An upgrade could take a host offline**: an agent started by
+  hand in a terminal, or as a container, ended after it had replaced its
+  binary, and nothing started the new one. Every agent goes on as the new
+  binary by itself now, and keeps the old one if the new one does not run on
+  the host. On Windows, where it cannot, the upgrade is refused. See
+  [self-upgrade](docs/agent-link.md#reboot-persistence-and-self-upgrade).
 - (inventory) A masked policy also masks secrets in PowerShell commands, and
   in `--env NAME=value`.
 - (inventory) Letters beyond ASCII in zsh history were damaged. Stored
