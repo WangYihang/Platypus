@@ -37,7 +37,7 @@ The web UI is built into the server: open its address in a browser.
 ## Features
 
 - TLS + protobuf channel between agent and server
-- Interactive shell per host, streamed over WebSocket
+- [Interactive shell](./docs/terminal.md) per host, streamed over WebSocket
 - File read / write / upload / download with chunked transfer
 - [Host inventory](./docs/host-inventory.md), security findings and [alerts](./docs/alerts.md)
 - Sandboxed, signed [plugins](./docs/plugins/USERS.md)

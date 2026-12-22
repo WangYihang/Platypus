@@ -1,0 +1,5 @@
+# See docs/design/website.md for the format.
+feature: logs
+reads: The systemd journal, with journalctl.
+needs: [systemd]
+probe: { method: query, expect: entries }

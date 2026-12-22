@@ -1,0 +1,10 @@
+# See docs/design/website.md for the format.
+feature: logins
+reads: wtmp, btmp, utmp, the journal, and auth.log or secure.
+probe:
+  seed: |
+    f=/var/log/auth.log; grep -qi rhel /etc/os-release && f=/var/log/secure
+    echo "$(date '+%b %e %H:%M:%S') matrix sshd[7]: Accepted password for root from 192.0.2.77 port 22 ssh2" >> $f
+  method: collect_auth_events
+  expect: events
+  contains: 192.0.2.77
