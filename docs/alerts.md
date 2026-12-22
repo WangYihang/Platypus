@@ -137,6 +137,10 @@ choose it in the rules that should use it. **No rule sends anything until
 a channel is chosen in it**, and alerts that opened before that are not
 sent later, unless they open again. A project can have 20 channels.
 
+![Channels of a project: Slack, a service that gets JSON, whose last message failed with HTTP 503, and a Feishu bot that is turned off](screenshots/alert-channels.png)
+
+([On a phone](screenshots/alert-channels-phone.png))
+
 **Messages name hosts, accounts, IP addresses and key fingerprints**, as
 the alert does. They contain nothing the alert leaves out.
 
