@@ -104,7 +104,7 @@ describe("ReportDialog", () => {
 
     it("makes no report without a section, and stays open when it fails", async () => {
         await open();
-        vi.mocked(createHostReport).mockRejectedValue(new ApiError(503, '{"error":"the server is busy with other reports, try again","code":"unavailable"}'));
+        vi.mocked(createHostReport).mockRejectedValue(new ApiError(503, '{"error":"the server is busy with other reports, try again in a moment","code":"unavailable"}'));
         click("Create report");
         await screen.findByText("The server is busy with other reports. Try again in a moment.");
         expect(onClose).not.toHaveBeenCalled();
