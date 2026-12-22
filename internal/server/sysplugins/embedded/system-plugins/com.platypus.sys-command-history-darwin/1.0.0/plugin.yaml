@@ -1,0 +1,53 @@
+api_version: 1
+id: com.platypus.sys-command-history-darwin
+name: Command history (darwin)
+version: 1.0.0
+author:
+  name: Platypus
+  email: dev@example.com
+license: Apache-2.0
+description: |
+  macOS user command-history collector. RPC-equivalent to
+  sys-command-history-linux (identical JSON wire shapes). Discovers
+  home directories from /var/root and the accounts under /Users, then
+  parses the history files for bash, zsh, sh, fish, python, mysql,
+  psql, redis, node, sqlite, ruby, php, scala, ghci, csh and tcsh. zsh
+  is the default macOS shell, so per-session history under
+  ~/.zsh_sessions/*.history is included alongside ~/.zsh_history.
+
+  Parses zsh extended timestamps, bash timestamp lines and fish entries
+  (including multiline commands); returns entries unredacted with user,
+  shell, source path, stable entry index, line number, timestamp when
+  present, and command. Responses are paginated by opaque cursor
+  ("<file_index>:<entry_index>") so each page stays under the agent
+  link frame limit and the server records new entries incrementally.
+
+  Unavailable without elevated privileges: history files of users
+  whose home directories are not world-readable require root to read.
+
+runtime:
+  type: wasm
+  entry: sys_command_history_darwin.wasm
+  abi: extism/1
+  lang: rust
+  os_targets: [darwin]
+
+rpc:
+  - name: collect_history
+
+capabilities:
+  fs.read:
+    paths:
+      - /etc
+      - /private/etc
+      - /Users
+      - /var/root
+
+resources:
+  max_memory_mb: 64
+  max_invocation_ms: 30000
+
+signature:
+  algo: minisign-ed25519
+  key_id: FB20EE67361CC4F6
+  sig_file: sys_command_history_darwin.wasm.minisig

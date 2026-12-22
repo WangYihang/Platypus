@@ -1,0 +1,67 @@
+api_version: 1
+id: com.platypus.sys-env-darwin
+name: Environment variables (darwin)
+version: 1.0.0
+author:
+  name: Platypus
+  email: dev@example.com
+license: Apache-2.0
+description: |
+  macOS environment-variable inventory. RPC-equivalent to
+  sys-env-linux (identical JSON wire shapes so the server/UI reuse the
+  existing tabs): collect_env pages process environments by after_pid
+  and collect_env_files pages parsed environment / startup files by
+  offset.
+
+  macOS has no /proc, so per-process environment is read with `/bin/ps`
+  (`ps -eww`): the plugin runs `ps -A -o pid,ppid,uid,gid,user,comm`
+  for metadata, `ps -A -ww -o command` for argv, and `ps -A -eww -o
+  command` for argv+environment, then recovers each process's
+  environment by stripping the argv prefix and tokenizing the trailing
+  KEY=VALUE pairs. ps renders environment values space-separated with
+  no escaping, so values that themselves contain spaces are a best
+  effort; nothing is redacted.
+
+  collect_env_files parses: /etc/paths and /etc/paths.d/* (joined into
+  a synthetic PATH), /etc/profile and friends (/etc/bashrc, /etc/zshrc,
+  /etc/zprofile, /etc/csh.cshrc, ...), launchd plist
+  EnvironmentVariables dictionaries under /Library/LaunchDaemons,
+  /Library/LaunchAgents and per-user ~/Library/LaunchAgents, and
+  per-user shell rc files under /Users/* and /var/root.
+
+  Unavailable without elevated privileges: reading another user's
+  process environment (ps only shows environments the caller may see;
+  full coverage needs root). Launchd `launchctl setenv` values held
+  only in the running launchd (not written to a plist) are not visible.
+
+runtime:
+  type: wasm
+  entry: sys_env_darwin.wasm
+  abi: extism/1
+  lang: rust
+  os_targets: [darwin]
+
+rpc:
+  - name: collect_env
+  - name: collect_env_files
+
+capabilities:
+  exec:
+    commands:
+      - /bin/ps
+  fs.read:
+    paths:
+      - /etc
+      - /private/etc
+      - /Users
+      - /Library
+      - /var/root
+
+resources:
+  max_memory_mb: 64
+  max_invocation_ms: 30000
+
+signature:
+  algo: minisign-ed25519
+  key_id: FB20EE67361CC4F6
+  sig_file: sys_env_darwin.wasm.minisig
