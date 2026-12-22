@@ -111,7 +111,7 @@ func TestHosts_ListETag(t *testing.T) {
 	}
 
 	unchanged("nothing", func() error { return nil })
-	unchanged("heartbeat", func() error { return db.Hosts().TouchLastSeen(ctx, "agent-1", time.Now().UTC()) })
+	unchanged("heartbeat", func() error { return db.Hosts().TouchLastSeen(ctx, "agent-1", time.Now().UTC(), nil) })
 	unchanged("other project's host", func() error {
 		_, err := db.Hosts().Upsert(ctx, &storage.HostIdentity{ProjectID: other.ID, MachineID: "m9", Fingerprint: "fp9", SeenAt: time.Now().UTC()})
 		return err
@@ -136,11 +136,23 @@ func TestHosts_ListETag(t *testing.T) {
 		return nil
 	}, func(h []hostResponse) bool { return h[0].SecurityScannedAtUnix == 200 })
 	changed("goes offline", func() error {
-		return db.Hosts().TouchLastSeen(ctx, "agent-1", time.Now().Add(-2*hostOnlineWindow).UTC())
+		return db.Hosts().TouchLastSeen(ctx, "agent-1", time.Now().Add(-2*hostOnlineWindow).UTC(), nil)
 	}, func(h []hostResponse) bool { return !h[0].Online })
 	changed("comes online", func() error {
-		return db.Hosts().TouchLastSeen(ctx, "agent-1", time.Now().UTC())
+		return db.Hosts().TouchLastSeen(ctx, "agent-1", time.Now().UTC(), nil)
 	}, func(h []hostResponse) bool { return h[0].Online })
+	latency := func(ms int64) func() error {
+		return func() error { return db.Hosts().TouchLastSeen(ctx, "agent-1", time.Now().UTC(), &ms) }
+	}
+	shows := func(ms int64) func(h []hostResponse) bool {
+		return func(h []hostResponse) bool { return h[0].LatencyMS != nil && *h[0].LatencyMS == ms }
+	}
+	changed("first latency", latency(42), shows(42))
+	unchanged("another latency", latency(43))
+	changed("latency and offline", func() error {
+		return db.Hosts().TouchLastSeen(ctx, "agent-1", time.Now().Add(-2*hostOnlineWindow).UTC(), nil)
+	}, func(h []hostResponse) bool { return h[0].LatencyMS == nil })
+	changed("back online", latency(0), shows(0))
 	changed("tag set", func() error {
 		return db.HostAnnotations().SetTag(ctx, host.ID, proj.ID, "role", "dc", admin.ID, 1)
 	}, func(h []hostResponse) bool { return len(h[0].Tags) == 1 && h[0].Tags[0].Value == "dc" })
@@ -157,6 +169,27 @@ func TestHosts_ListETag(t *testing.T) {
 	changed("restore", func() error {
 		return db.Hosts().Restore(ctx, host.ID)
 	}, func(h []hostResponse) bool { return len(h) == 1 })
+}
+
+// A list that shows latencies is a full response once per
+// hostLatencyMaxAge; one that shows none is not.
+func TestHostLatencyTick(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
+	seen := func(ago time.Duration, has bool) []storage.HostSeen {
+		return []storage.HostSeen{{ID: "a", LastSeenAt: now}, {ID: "b", LastSeenAt: now.Add(-ago), HasLatency: has}}
+	}
+	for name, s := range map[string][]storage.HostSeen{
+		"not measured": seen(0, false), "offline": seen(2*hostOnlineWindow, true), "empty": nil,
+	} {
+		if got := hostLatencyTick(s, now); got != 0 {
+			t.Errorf("%s: tick %d; want 0", name, got)
+		}
+	}
+	first := hostLatencyTick(seen(0, true), now)
+	later := []storage.HostSeen{{ID: "b", LastSeenAt: now.Add(hostLatencyMaxAge), HasLatency: true}}
+	if next := hostLatencyTick(later, now.Add(hostLatencyMaxAge)); first == 0 || next != first+1 {
+		t.Errorf("ticks %d, %d; want the second one more", first, next)
+	}
 }
 
 func TestHosts_ListETag_IfNoneMatchForms(t *testing.T) {
@@ -210,7 +243,7 @@ func TestHostListNotifier_PublishesChangedProjects(t *testing.T) {
 	if got := tick(); len(got) != 0 {
 		t.Fatalf("baseline tick published %v", got)
 	}
-	_ = db.Hosts().TouchLastSeen(ctx, "ag-a", time.Now().UTC())
+	_ = db.Hosts().TouchLastSeen(ctx, "ag-a", time.Now().UTC(), nil)
 	if got := tick(); len(got) != 0 {
 		t.Fatalf("heartbeat published %v", got)
 	}
@@ -218,7 +251,7 @@ func TestHostListNotifier_PublishesChangedProjects(t *testing.T) {
 	if got := tick(); len(got) != 1 || got[0] != a.ID {
 		t.Fatalf("approval published %v; want [%s]", got, a.ID)
 	}
-	_ = db.Hosts().TouchLastSeen(ctx, "ag-b", time.Now().Add(-time.Hour).UTC())
+	_ = db.Hosts().TouchLastSeen(ctx, "ag-b", time.Now().Add(-time.Hour).UTC(), nil)
 	if got := tick(); len(got) != 1 || got[0] != b.ID {
 		t.Fatalf("presence change published %v; want [%s]", got, b.ID)
 	}
@@ -295,7 +328,7 @@ func TestHostListNotifier_PublishesHostOnlineTransition(t *testing.T) {
 		t.Fatalf("baseline tick published %+v", got)
 	}
 	// A heartbeat keeps the host online and must not re-notify.
-	if err := db.Hosts().TouchLastSeen(ctx, "ag-approved", now); err != nil {
+	if err := db.Hosts().TouchLastSeen(ctx, "ag-approved", now, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := tick(); len(got) != 0 {
@@ -303,7 +336,7 @@ func TestHostListNotifier_PublishesHostOnlineTransition(t *testing.T) {
 	}
 	// Go offline: no online event.
 	offlineAt := now.Add(-2 * hostOnlineWindow)
-	if err := db.Hosts().TouchLastSeen(ctx, "ag-approved", offlineAt); err != nil {
+	if err := db.Hosts().TouchLastSeen(ctx, "ag-approved", offlineAt, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := tick(); len(got) != 0 {
@@ -311,14 +344,14 @@ func TestHostListNotifier_PublishesHostOnlineTransition(t *testing.T) {
 	}
 	// Pending host "comes online" (e.g. enroll writes last_seen_at):
 	// must not notify.
-	if err := db.Hosts().TouchLastSeen(ctx, "ag-pending", now); err != nil {
+	if err := db.Hosts().TouchLastSeen(ctx, "ag-pending", now, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := tick(); len(got) != 0 {
 		t.Fatalf("pending host tick published %+v", got)
 	}
 	// Approved host reconnects: exactly one event for it.
-	if err := db.Hosts().TouchLastSeen(ctx, "ag-approved", now); err != nil {
+	if err := db.Hosts().TouchLastSeen(ctx, "ag-approved", now, nil); err != nil {
 		t.Fatal(err)
 	}
 	got := tick()

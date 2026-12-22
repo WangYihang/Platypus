@@ -1,12 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { lookupIpInfo, RemoteIpInfo } from "../lib/api";
-import { formatIpLocation } from "../lib/ipinfo";
+import { ipAttribution } from "../lib/ipinfo";
 import { qk } from "../lib/queryKeys";
 import Mono from "./Mono";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
-import { font, palette } from "@/layout/theme";
+import { font } from "@/layout/theme";
 import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/cn";
 
 // IpInfo mirrors the Go-side ipinfo.Info struct serialised by the
 // API. All geo fields are optional — they only get populated for
@@ -60,18 +61,39 @@ interface Props {
     // sites like InfoTab.public_ip where there's no enclosing list
     // payload.
     fetchInfo?: boolean;
+    /** One line for the address, one for the place and ISP, each cut where
+     *  it is too long: for a table. */
+    stacked?: boolean;
+}
+
+// Attribution is the place and the ISP in one line. Where it is too
+// narrow for both, the ISP is cut first.
+function Attribution({ info, className }: { info?: RemoteIpInfo; className?: string }) {
+    const { place, isp, text } = ipAttribution(info);
+    if (!text) return null;
+    return (
+        <span className={cn("flex min-w-0 text-xs text-text-secondary", className)}>
+            {place && <span className="max-w-full shrink-0 truncate">{place}</span>}
+            {isp && (
+                <span className="truncate">
+                    {place && <span className="whitespace-pre"> · </span>}
+                    {isp}
+                </span>
+            )}
+        </span>
+    );
 }
 
 // RemoteAddr renders an IP address with optional geo / class
 // enrichment. The bare address is always shown in monospace so
-// table layouts stay aligned; the flag, badge, and inline location
-// text hang off the side and degrade to nothing when unknown.
+// table layouts stay aligned; the flag, badge, and the place with its
+// ISP hang off the side and degrade to nothing when unknown.
 //
 // Hover surfaces the full breakdown via a Radix tooltip — a styled
 // card with sectioned IP / family / class / location / ISP rows
 // instead of the browser's native single-line title attribute. The
 // global TooltipProvider in main.tsx sets the open delay (200ms).
-export default function RemoteAddr({ addr, info, fetchInfo }: Props) {
+export default function RemoteAddr({ addr, info, fetchInfo, stacked }: Props) {
     // Hooks must run unconditionally — gate on `enabled` instead of
     // an early return so the rules-of-hooks linter is happy when the
     // empty-addr branch below short-circuits.
@@ -87,7 +109,6 @@ export default function RemoteAddr({ addr, info, fetchInfo }: Props) {
 
     const resolved = info ?? lookup.data ?? undefined;
     const flag = resolved?.country ? FLAG_BY_COUNTRY[resolved.country] : undefined;
-    const location = resolved ? formatIpLocation(resolved) : "";
 
     let badge: string | null = null;
     if (resolved?.is_loopback) badge = "loopback";
@@ -99,31 +120,22 @@ export default function RemoteAddr({ addr, info, fetchInfo }: Props) {
             // inside table cells and DataList rows; the Radix tooltip
             // primitive forwards refs through `asChild` so the span is
             // the actual hover target.
-            style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 6,
-                flexWrap: "wrap",
-                cursor: "default",
-            }}
+            className={cn(
+                "inline-flex max-w-full cursor-default flex-wrap items-center gap-x-1.5",
+                stacked && "md:max-w-60",
+            )}
         >
-            {flag && (
-                <span aria-hidden style={{ fontSize: font.size.base }}>
-                    {flag}
+            <span className={"inline-flex max-w-full min-w-0 items-center gap-1.5"}>
+                {flag && (
+                    <span aria-hidden style={{ fontSize: font.size.base }}>
+                        {flag}
+                    </span>
+                )}
+                <span className={cn("min-w-0", stacked ? "truncate" : "wrap-anywhere")}>
+                    <Mono>{addr}</Mono>
                 </span>
-            )}
-            <Mono>{addr}</Mono>
-            {badge && <Badge>{badge}</Badge>}
-            {!badge && location && (
-                <span
-                    style={{
-                        fontSize: font.size.xs,
-                        color: palette.textSecondary,
-                    }}
-                >
-                    {location}
-                </span>
-            )}
+            </span>
+            {badge ? <Badge>{badge}</Badge> : <Attribution info={resolved} className={stacked ? "w-full" : undefined} />}
         </span>
     );
 
@@ -152,7 +164,7 @@ function RemoteAddrTooltipBody({
     info?: IpInfo;
     flag?: string;
 }) {
-    const location = info ? formatIpLocation(info) : "";
+    const { place, isp } = ipAttribution(info);
     const classLabel = info?.is_loopback
         ? "Loopback (本机)"
         : info?.is_private
@@ -170,13 +182,13 @@ function RemoteAddrTooltipBody({
                     {classLabel && <Badge>{classLabel}</Badge>}
                 </div>
             )}
-            {(location || info?.isp) && (
+            {(place || isp) && (
                 <div className="flex flex-col gap-0.5 text-text-secondary">
-                    {location && <div>{location}</div>}
-                    {info?.isp && (
+                    {place && <div>{place}</div>}
+                    {isp && (
                         <div>
                             <span className="text-text-muted">ISP </span>
-                            {info.isp}
+                            {isp}
                         </div>
                     )}
                 </div>

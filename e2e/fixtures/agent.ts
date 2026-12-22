@@ -92,7 +92,9 @@ export async function spawnAgent(opts: SpawnAgentOpts): Promise<AgentHandle> {
     args.push(creds.pat);
 
     const proc = spawn(AGENT_BINARY, args, {
-        stdio: ["ignore", "pipe", "pipe"],
+        // Not a pipe unless it is read: see the baseline agent in
+        // global-setup.
+        stdio: process.env.E2E_VERBOSE_AGENT ? ["ignore", "pipe", "pipe"] : "ignore",
         env: {
             ...process.env,
             ...creds.trustEnv,

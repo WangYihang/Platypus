@@ -1,6 +1,7 @@
 package link
 
 import (
+	"context"
 	"io"
 	"net"
 	"testing"
@@ -183,4 +184,41 @@ type assertionErr struct {
 
 func (e *assertionErr) Error() string {
 	return e.msg + ": got " + e.got + "; want " + e.want
+}
+
+// slowConn delays what is written to it.
+type slowConn struct {
+	net.Conn
+	delay time.Duration
+}
+
+func (c slowConn) Write(b []byte) (int, error) {
+	time.Sleep(c.delay)
+	return c.Conn.Write(b)
+}
+
+// Ping measures the round trip of the link, not of a stream, so it needs
+// nothing of the peer but its multiplexer.
+func TestSession_Ping(t *testing.T) {
+	a, b := net.Pipe()
+	server, err := NewServerSession(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	agent, err := NewClientSession(slowConn{b, 30 * time.Millisecond})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = agent.Close(); _ = server.Close() })
+
+	if rtt, err := server.Ping(); err != nil || rtt < 30*time.Millisecond {
+		t.Fatalf("Ping = %v, %v; want at least the 30ms the answer takes", rtt, err)
+	}
+	_ = agent.Close()
+	if _, err := server.Ping(); err == nil {
+		t.Fatal("Ping on a closed link succeeded")
+	}
+	if _, err := NewRemoteSession(func(context.Context) (io.ReadWriteCloser, error) { return nil, io.EOF }, "").Ping(); err == nil {
+		t.Fatal("Ping on a session another replica holds succeeded")
+	}
 }
