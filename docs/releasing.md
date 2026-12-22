@@ -115,6 +115,15 @@ existing GitHub Release.
 
 ### Try it first
 
+Run the browser tests with the slow parts, which the default run leaves out
+(waiting for a real alert on disk usage, about 4 minutes):
+
+```bash
+PLATYPUS_E2E_SLOW=1 scripts/task e2e:run
+```
+
+Then build the release:
+
 ```bash
 scripts/task release:snapshot              # SKIP_IMAGES=1 to leave the images out
 ```

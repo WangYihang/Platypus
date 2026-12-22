@@ -4,6 +4,10 @@ import { fakeFleet } from "../fixtures/fleet";
 import { expect, test } from "../fixtures/test";
 
 // What a host used over time (#553).
+//
+// PLATYPUS_E2E_SLOW=1 also waits for a real alert to open and to resolve,
+// about 4 minutes: a step before a release (docs/releasing.md).
+const SLOW = !!process.env.PLATYPUS_E2E_SLOW;
 
 test("a real agent's usage reaches the page and the host list", async ({ page }) => {
     // A record a minute, and the first one takes that long.
@@ -49,10 +53,8 @@ test("an agent that is too old says so", async ({ page }) => {
     await expect(page.getByText("No usage recorded")).toBeVisible();
 });
 
-test("a disk alert opens, and resolves once the disk is below the limit", async ({ page }) => {
-    // The rule wants a whole minute after it is on, and the server looks
-    // once a minute.
-    test.setTimeout(480_000);
+test("a rule on usage is added, previewed, changed and deleted; its alert opens and resolves", async ({ page }) => {
+    if (SLOW) test.setTimeout(480_000);
     await loginAsAdmin(page);
     await page.goto("/projects/default/alerts/rules");
     await page.getByRole("button", { name: "Add rule" }).click();
@@ -63,25 +65,34 @@ test("a disk alert opens, and resolves once the disk is below the limit", async 
     await dialog.getByLabel("Used, at least %").fill("5");
     await dialog.getByLabel("For minutes").fill("1");
     await expect(dialog.getByText("A disk of a host is 5% used or more for a minute. The alert ends below 3%.")).toBeVisible();
+    await dialog.getByRole("button", { name: "Preview on stored data" }).click();
+    await expect(dialog.getByTestId("alert-rule-preview")).toContainText(/\d+ alerts? now/);
     await dialog.getByRole("button", { name: "Add rule" }).click();
     await expect(page.getByRole("switch", { name: "Any disk in use" })).toBeChecked();
 
     const alert = page.getByTestId("alerts-table").locator("tbody tr").filter({ hasText: /Disk \/.* is \d+% full/ });
-    await page.goto("/projects/default/alerts/list?state=open");
-    await expect(alert.first()).toBeVisible({ timeout: 240_000 });
+    if (SLOW) {
+        // The rule wants a whole minute after it is on, and the server looks
+        // once a minute.
+        await page.goto("/projects/default/alerts/list?state=open");
+        await expect(alert.first()).toBeVisible({ timeout: 240_000 });
+        await page.goto("/projects/default/alerts/rules");
+    }
 
     // The disk of the machine running this cannot be emptied: the limit moves.
-    await page.goto("/projects/default/alerts/rules");
     await page.getByRole("button", { name: "Edit Any disk in use" }).click();
     await dialog.getByLabel("Used, at least %").fill("100");
     await dialog.getByRole("button", { name: "Save" }).click();
     await expect(dialog).toHaveCount(0);
-    await page.goto("/projects/default/alerts/list?state=resolved");
-    await expect(alert.first()).toBeVisible({ timeout: 180_000 });
-    await alert.first().getByRole("button", { name: "Details" }).click();
-    await expect(page.getByText(/Down to \d+%\.$/)).toBeVisible();
+    await expect(page.getByText("A disk of a host is 100% used or more for a minute.")).toBeVisible();
+    if (SLOW) {
+        await page.goto("/projects/default/alerts/list?state=resolved");
+        await expect(alert.first()).toBeVisible({ timeout: 180_000 });
+        await alert.first().getByRole("button", { name: "Details" }).click();
+        await expect(page.getByText(/Down to \d+%\.$/)).toBeVisible();
+        await page.goto("/projects/default/alerts/rules");
+    }
 
-    await page.goto("/projects/default/alerts/rules");
     await page.getByRole("button", { name: "Delete Any disk in use" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete rule" }).click();
     await expect(page.getByRole("switch", { name: "Any disk in use" })).toHaveCount(0);
