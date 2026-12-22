@@ -1,0 +1,132 @@
+import type { Page } from "@playwright/test";
+
+import { fakeAlerts } from "../fixtures/alerts";
+import { loginAsAdmin, loginAsMember } from "../fixtures/auth";
+import { fakeFleet } from "../fixtures/fleet";
+import { expect, test } from "../fixtures/test";
+
+// Alerts and their rules (#467).
+const URL = "/projects/default/alerts";
+const rows = (page: Page) => page.getByTestId("alerts-table").locator("tbody tr");
+const tab = (page: Page) => page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: /^Alerts/ });
+
+test("the tab opens on open alerts; one is read, then acknowledged", async ({ page }) => {
+    await fakeFleet(page);
+    const { calls } = await fakeAlerts(page);
+    await loginAsAdmin(page);
+    await page.goto("/projects/default/overview");
+    await expect(tab(page).getByRole("img", { name: "3 open alerts" })).toBeVisible();
+    await expect(page.getByTestId("attention-alerts")).toContainText("1 critical and 2 high.");
+    await tab(page).click();
+    await expect(page).toHaveURL(`${URL}/list?state=open`);
+    await expect(rows(page)).toHaveCount(3);
+
+    await rows(page).nth(1).getByRole("button", { name: "Details" }).click();
+    await expect(page.getByText("By password at 2026-12-22 05:11 UTC.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open the host’s Logins" })).toHaveAttribute("href", /host-web\/logins$/);
+    await rows(page).first().getByRole("button", { name: "Acknowledge" }).click();
+    await expect(page.getByText("Acknowledged 1 alert")).toBeVisible();
+    await expect(tab(page).getByRole("img", { name: "2 open alerts" })).toBeVisible();
+    await expect(rows(page)).toHaveCount(2);
+
+    await page.getByRole("checkbox", { name: "Select all loaded rows" }).click();
+    await page.getByTestId("selection-bar").getByRole("button", { name: "Acknowledge" }).click();
+    await expect(page.getByText("No open alerts")).toBeVisible();
+    await expect(tab(page).getByRole("img")).toHaveCount(0);
+    expect(calls).toEqual(['POST /alerts/acknowledge {"ids":["a1"]}', 'POST /alerts/acknowledge {"ids":["a2","a3"]}']);
+
+    await page.getByRole("button", { name: "Show past alerts" }).click();
+    await expect(rows(page)).toHaveCount(5);
+    await expect(page).toHaveURL(`${URL}/list`);
+});
+
+test("a rule turned off asks first, one turned on does not", async ({ page }) => {
+    const { calls } = await fakeAlerts(page);
+    await loginAsAdmin(page);
+    await page.goto(`${URL}/rules`);
+    await expect(page.getByText("Logins and the SSH audit are collected every hour")).toBeVisible();
+    await expect(page.getByText(/only a baseline/)).toBeVisible();
+    await page.getByRole("switch", { name: "Host offline" }).click();
+    await expect(page.getByRole("switch", { name: "Host offline" })).toBeChecked();
+    await page.getByRole("switch", { name: "New SSH key" }).click();
+    await expect(page.getByRole("alertdialog")).toContainText("Its open alerts are resolved");
+    expect(calls).toEqual(['PATCH /alert_rules/rule-host_offline {"enabled":true}']);
+    await page.getByRole("button", { name: "Turn off" }).click();
+    await expect(page.getByRole("switch", { name: "New SSH key" })).not.toBeChecked();
+});
+
+test("an admin previews, adds, edits and deletes a rule", async ({ page }) => {
+    await fakeFleet(page);
+    const { calls } = await fakeAlerts(page);
+    await loginAsAdmin(page);
+    await page.goto(`${URL}/rules`);
+    await page.getByRole("button", { name: "Add rule" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("combobox", { name: "Watch for" }).click();
+    await page.getByRole("option", { name: "Login after failed attempts" }).click();
+    await dialog.getByLabel("Name").fill("Break-ins on production");
+    await dialog.getByLabel("Failed logins, at least").fill("5");
+    await dialog.getByLabel("Only hosts with the tag").fill("env=prod");
+    await dialog.getByRole("button", { name: "Preview on stored data" }).click();
+    await expect(dialog.getByTestId("alert-rule-preview")).toContainText("23 alerts in the last 7 days on 21 hosts");
+    await expect(dialog.getByTestId("alert-rule-preview")).toContainText("only 121 of 184 hosts were checked in full");
+    await expect(dialog.getByTestId("alert-rule-preview")).toContainText("and 3 more");
+    // It is of the old limit once that changes.
+    await dialog.getByLabel("Failed logins, at least").fill("6");
+    await expect(dialog.getByTestId("alert-rule-preview")).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Add rule" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByText("failed 6 times or more")).toBeVisible();
+
+    await page.getByRole("button", { name: "Edit Host offline" }).click();
+    await dialog.getByLabel("Not seen for minutes").fill("5");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("A host has not been seen for 5 minutes.")).toBeVisible();
+
+    await expect(page.getByRole("button", { name: /^Delete/ })).toHaveCount(1);
+    await page.getByRole("button", { name: "Delete Break-ins on production" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete rule" }).click();
+    await expect(page.getByRole("switch")).toHaveCount(5);
+    expect(calls.filter((c) => !c.includes("preview"))).toEqual([
+        'POST /alert_rules {"name":"Break-ins on production","params":{"failures":6,"window_min":60},"scope":{"tag":"env=prod"},"severity":"critical","kind":"login_after_failures","enabled":true}',
+        'PATCH /alert_rules/rule-host_offline {"name":"Host offline","params":{"offline_min":5},"scope":{},"severity":"medium"}',
+        "DELETE /alert_rules/rule-own null",
+    ]);
+});
+
+test("the real server previews, adds and deletes a rule", async ({ page }) => {
+    await loginAsAdmin(page);
+    await page.goto(`${URL}/rules`);
+    await page.getByRole("button", { name: "Add rule" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Name").fill("Quiet hosts");
+    await dialog.getByRole("button", { name: "Preview on stored data" }).click();
+    await expect(dialog.getByTestId("alert-rule-preview")).toContainText("offline that long now");
+    await dialog.getByLabel("Only hosts with the tag").fill("env=none");
+    await dialog.getByRole("button", { name: "Add rule" }).click();
+    await expect(page.getByRole("switch", { name: "Quiet hosts" })).toBeChecked();
+    await page.getByRole("button", { name: "Delete Quiet hosts" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete rule" }).click();
+    await expect(page.getByRole("switch")).toHaveCount(5);
+});
+
+test("a viewer reads, and is told who may change", async ({ page }) => {
+    await fakeAlerts(page);
+    await loginAsMember(page, "viewer");
+    await page.goto(URL);
+    await expect(rows(page)).toHaveCount(3);
+    await expect(page.getByRole("button", { name: "Acknowledge" })).toHaveCount(0);
+    await expect(page.getByRole("checkbox")).toHaveCount(0);
+    await page.getByRole("link", { name: "Rules", exact: true }).click();
+    await expect(page.getByText("Only an admin can change rules.")).toBeVisible();
+    await expect(page.getByRole("switch", { name: "New SSH key" })).toBeDisabled();
+});
+
+test("the real server has five rules and no alert", async ({ page }) => {
+    await loginAsAdmin(page);
+    await page.goto(`${URL}/rules`);
+    await expect(page.getByRole("switch")).toHaveCount(5);
+    await expect(page.getByRole("switch", { checked: true })).toHaveCount(3);
+    await page.getByRole("link", { name: /^Alerts/ }).last().click();
+    await expect(page.getByTestId("alerts-table")).toContainText(/No open alerts|Acknowledge/);
+});

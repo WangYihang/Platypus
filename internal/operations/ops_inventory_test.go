@@ -397,6 +397,15 @@ func TestInventoryStatusAndCollectSwitches(t *testing.T) {
 	if env.Kind != storage.InventoryKindEnv || env.LastError != "plugin_not_installed" || env.ConsecutiveFailures != 1 || env.NextRunUnix == 0 {
 		t.Fatalf("env = %+v", env)
 	}
+	for _, k := range res.Kinds {
+		want := int64(86400)
+		if k.Kind == storage.InventoryKindSSHAudit || k.Kind == storage.InventoryKindAuthEvents {
+			want = 3600
+		}
+		if k.IntervalSeconds != want {
+			t.Errorf("%s is collected every %d s, want %d", k.Kind, k.IntervalSeconds, want)
+		}
+	}
 	if hist.AutoCollect || hist.NextRunUnix != 0 {
 		t.Fatalf("history switched off = %+v", hist)
 	}
@@ -416,8 +425,13 @@ func TestInventoryStatusAndCollectSwitches(t *testing.T) {
 		t.Fatal(err)
 	}
 	res, _ = f.svc.GetInventoryStatus.Do(ctx, admin, &InventoryStatusRequest{HostTarget: target})
-	if res.ScheduleIntervalSeconds != 0 || res.Kinds[0].NextRunUnix != 0 {
+	if res.ScheduleIntervalSeconds != 0 {
 		t.Fatalf("scheduling off = %+v", res)
+	}
+	for _, k := range res.Kinds {
+		if k.NextRunUnix != 0 || k.IntervalSeconds != 0 {
+			t.Fatalf("scheduling off, %s = %+v", k.Kind, k)
+		}
 	}
 }
 

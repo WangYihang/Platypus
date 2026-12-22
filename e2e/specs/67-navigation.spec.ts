@@ -3,9 +3,10 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "../fixtures/test";
 import { fillLogin, loginAsAdmin, loginAsMember } from "../fixtures/auth";
 import { ADMIN_PASSWORD, ADMIN_USERNAME, backendURL, baseURL } from "../fixtures/env";
+import { fakeAlerts } from "../fixtures/alerts";
 import { fakeFleet } from "../fixtures/fleet";
 
-// Navigation (#529): six tabs, their sub-tabs, old addresses, roles.
+// Navigation (#529): seven tabs, their sub-tabs, old addresses, roles.
 const P = "/projects/default";
 const main = (page: Page) => page.getByRole("navigation", { name: "Main" });
 
@@ -17,7 +18,7 @@ test("tabs and sub-tabs show where you are", async ({ page }) => {
 
     // A host waits for approval: the tab, the sub-tab and the list inside say so.
     const sub = page.getByRole("navigation", { name: "Hosts pages" });
-    await expect(sub.getByRole("link")).toHaveText(["Hosts", "Enrollment1", "Topology", "Archived"]);
+    await expect(sub.getByRole("link")).toHaveText(["Hosts", "Enrollment1", "Archived"]);
     await expect(main(page).getByRole("img", { name: "1 host waiting for approval" })).toBeVisible();
     await sub.getByRole("link", { name: /Enrollment/ }).click();
     await expect(page).toHaveURL(`${P}/hosts/enrollment/approvals`);
@@ -35,6 +36,57 @@ test("tabs and sub-tabs show where you are", async ({ page }) => {
         await expect(page.getByRole("checkbox", { name: kind })).toBeChecked();
     }
 });
+
+for (const width of [1440, 390]) {
+    test(`the hosts are a list or a topology, at ${width} px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await fakeFleet(page, { more: 20 });
+        await loginAsAdmin(page);
+        const graph: string[] = [];
+        page.on("request", (r) => /cytoscape|\/projects\/[^/]+\/topology/.test(r.url()) && graph.push(r.url()));
+        const list = `${P}/hosts?sort=-last_seen&status=online`;
+        await page.goto(list);
+        const view = page.getByTestId("hosts-view-switch");
+        const sub = page.getByRole("navigation", { name: "Hosts pages" });
+        const at = await view.boundingBox();
+        await expect(page.getByTestId("hosts-table").getByText("web-fra-01").first()).toBeVisible();
+        await expect(view.getByRole("tab", { name: "List" })).toHaveAttribute("aria-selected", "true");
+        // Neither the snapshot nor the graph library.
+        expect(graph).toEqual([]);
+
+        await view.getByRole("tab", { name: "Topology" }).click();
+        await expect(page).toHaveURL(`${P}/hosts/topology?sort=-last_seen&status=online`);
+        await expect(page.locator("canvas").first()).toBeVisible();
+        expect(graph.length).toBeGreaterThan(0);
+        await expect(sub.locator("[aria-current=page]")).toHaveText("Hosts");
+        await expect(view.getByRole("tab", { name: "Topology" })).toHaveAttribute("aria-selected", "true");
+        expect(await view.boundingBox()).toEqual(at);
+        // What belongs to the list stays there.
+        await expect(page.getByRole("searchbox")).toHaveCount(0);
+        await expect(page.getByRole("link", { name: "Enroll agent" })).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+
+        // The filters survive the way there and back, with either button.
+        await page.goBack();
+        await expect(page).toHaveURL(list);
+        await page.goForward();
+        await expect(page.locator("canvas").first()).toBeVisible();
+        await view.getByRole("tab", { name: "List" }).click();
+        await expect(page).toHaveURL(list);
+        await expect(page.getByTestId("hosts-table").getByText("web-fra-01").first()).toBeVisible();
+
+        // A bookmark and the command palette open it too.
+        await page.goto(`${P}/hosts/topology`);
+        await expect(page.locator("canvas").first()).toBeVisible();
+        await page.goto(`${P}/hosts`);
+        // The page listens for the key once it is there.
+        await expect(page.getByTestId("hosts-table")).toBeVisible();
+        await page.keyboard.press("Control+k");
+        await page.getByRole("combobox").fill("mesh");
+        await page.getByRole("option", { name: /^Topology/ }).click();
+        await expect(page).toHaveURL(`${P}/hosts/topology`);
+    });
+}
 
 test("old addresses lead to the new ones, with their query", async ({ page }) => {
     await loginAsAdmin(page);
@@ -96,7 +148,7 @@ for (const role of ["viewer", "operator"] as const) {
     test(`a ${role} keeps the members and is not offered administration`, async ({ page }) => {
         await loginAsMember(page, role);
         await page.goto(`${P}/overview`);
-        await expect(main(page).getByRole("link")).toHaveText(["Overview", "Hosts", "Activity", "Security", "Inventory", "Settings"]);
+        await expect(main(page).getByRole("link")).toHaveText(["Overview", "Hosts", "Alerts", "Activity", "Security", "Inventory", "Settings"]);
         await main(page).getByRole("link", { name: "Settings" }).click();
         await expect(page.getByRole("navigation", { name: "Settings pages" }).getByRole("link")).toHaveText(["General", "Members"]);
         await page.getByRole("link", { name: "Members" }).click();
@@ -150,6 +202,7 @@ test.describe("on a phone", () => {
     test("every page fits and every tab is reachable", async ({ page }) => {
         test.setTimeout(120_000);
         await fakeFleet(page);
+        await fakeAlerts(page);
         await loginAsAdmin(page);
         for (const path of [
             "/overview",
@@ -157,6 +210,8 @@ test.describe("on a phone", () => {
             "/hosts/enrollment/approvals",
             "/hosts/enrollment/install",
             "/hosts/topology",
+            "/alerts",
+            "/alerts/rules",
             "/activity/sessions",
             "/security",
             "/inventory",

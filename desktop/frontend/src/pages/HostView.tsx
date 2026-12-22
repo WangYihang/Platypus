@@ -99,31 +99,35 @@ export default function HostView({ projectID, hostID, view: segment }: Props) {
                 <aside className="w-58 shrink-0 overflow-y-auto border-r border-border bg-rail pt-5 pr-4 pb-8 pl-6 max-md:hidden">
                     {sidebar}
                 </aside>
-                <div {...scroll} className="flex min-w-0 flex-1 flex-col gap-7 overflow-auto px-4 pt-7 pb-12 md:px-8">
-                    <div className="md:hidden">
-                        {/* The key closes it once a view is chosen. */}
-                        <Disclosure
-                            key={segment}
-                            arrow="end"
-                            summary={
-                                <>
-                                    <span className="font-medium">{shown?.title ?? "Views"}</span>
-                                    <span className="ml-auto text-text-muted">All host views</span>
-                                </>
-                            }
-                        >
-                            {sidebar}
-                        </Disclosure>
+                <div {...scroll} className="flex min-w-0 flex-1 flex-col overflow-auto">
+                    {/* The margins are not the scroller's padding: a table's
+                        header would stick below that. */}
+                    <div className="flex shrink-0 grow flex-col gap-7 px-4 pt-7 pb-12 md:px-8">
+                        <div className="md:hidden">
+                            {/* The key closes it once a view is chosen. */}
+                            <Disclosure
+                                key={segment}
+                                arrow="end"
+                                summary={
+                                    <>
+                                        <span className="font-medium">{shown?.title ?? "Views"}</span>
+                                        <span className="ml-auto text-text-muted">All host views</span>
+                                    </>
+                                }
+                            >
+                                {sidebar}
+                            </Disclosure>
+                        </div>
+                        <Banner host={host} live={live} canDecide={hasRole(role, "admin")} />
+                        <HostHeader host={host} role={role} live={live} refreshing={refreshing} onRefresh={refresh} />
+                        {!shown ? (
+                            <NoSuchView segment={segment} view={view} href={hostHref(project.slug, hostID)} />
+                        ) : pending && shown.key !== "info" ? (
+                            <StateView state="empty" title="Nothing here yet" description="Approve the host first." />
+                        ) : (
+                            <Views active={shown} host={host} projectID={projectID} />
+                        )}
                     </div>
-                    <Banner host={host} live={live} canDecide={hasRole(role, "admin")} />
-                    <HostHeader host={host} role={role} live={live} refreshing={refreshing} onRefresh={refresh} />
-                    {!shown ? (
-                        <NoSuchView segment={segment} view={view} href={hostHref(project.slug, hostID)} />
-                    ) : pending && shown.key !== "info" ? (
-                        <StateView state="empty" title="Nothing here yet" description="Approve the host first." />
-                    ) : (
-                        <Views active={shown} host={host} projectID={projectID} />
-                    )}
                 </div>
             </div>
         </HostContextProvider>
@@ -271,7 +275,7 @@ function Views({ active, host, projectID }: { active: View; host: Host; projectI
                 "max-w-286",
                 // The file browser fills what is left of the page and
                 // scrolls inside.
-                view === active && view.key === "files" && "flex min-h-105 max-w-none flex-1 flex-col",
+                view === active && view.key === "files" && "flex min-h-105 max-w-none grow basis-0 flex-col",
             )}
         >
             {body(view)}

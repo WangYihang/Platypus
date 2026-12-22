@@ -1,8 +1,9 @@
 # Alerts
 
 Alert rules watch the data the server collects and open an alert when
-something new and worth a look happens. For now there are a REST API
-and MCP tools ([below](#api)); the web UI follows.
+something new and worth a look happens. They are under *Alerts* in the
+web UI, whose tab counts the open ones, and there are a REST API and MCP
+tools ([below](#api)).
 
 ## Rules
 
@@ -18,6 +19,24 @@ Every project has five built-in rules:
 
 The last two are off because hosts reachable from the internet see failed
 logins all day, and laptops and nightly shutdowns go offline every day.
+
+### Change and add rules
+
+Admins can change the name, the limits, the severity and the hosts of
+every rule, and add rules of the same kinds, up to 50 in a project: host
+offline after 5 minutes for `env=prod`, for example. A built-in rule can
+be turned off but not deleted.
+
+- **Hosts:** all of the project, or those with a tag, and without those
+  with another tag. A tag is a key or `key=value`. To keep a single host
+  quiet, tag it `alerts=off` and exclude that tag in the rules.
+- **A changed rule leaves its open alerts as they are**, also those it
+  would no longer open. They end as they would have.
+- **Preview** runs a rule on the data the server has, without storing
+  anything. The login rules run on the last 7 days, over at most 200,000
+  login records; it says so when there are more. For findings and SSH keys
+  it counts what is there now, which is the baseline and opens no alert.
+- A finding has its own severity, so a rule on findings has none.
 
 ### What does not open an alert
 
@@ -48,12 +67,26 @@ an alert: "SSH key of bob seen for the first time".
 
 An alert opens within about 10 seconds of the data reaching the server
 (a minute for an offline host). How old the data is by then depends on
-its [collection](host-inventory.md): logins and the SSH audit are
-collected when an agent connects, on demand and on a schedule, and a full
-security scan runs only when someone starts it.
+its [collection](host-inventory.md#scheduled-collection): logins and the
+SSH audit are collected when an agent connects, on demand and every hour
+(`inventory.access_interval_hours`), so an alert on them can be an hour
+late, and a few minutes more on a large fleet. A full security scan runs
+only when someone starts it.
 
 After a start, or when another replica takes over, `host_offline` waits 5
 minutes for the agents to reconnect.
+
+## In the web UI
+
+- *Alerts* opens on the open alerts of the project; remove the filter to
+  see past ones. A row opens to its details, with a link to the page of
+  the host it is about. Operators acknowledge one alert, or several ticked
+  ones.
+- *Alerts → Rules* says what each rule watches, how often the data behind
+  it is collected and when it last opened an alert. Admins
+  [change the rules](#change-and-add-rules) there. Turning one off resolves
+  its alerts, so it asks first.
+- *Overview* has open alerts at the top of *Needs attention*.
 
 ## Alerts
 
@@ -104,8 +137,15 @@ most 200, and `cursor`).
 | `GET /alerts/{id}` | |
 | `GET /alerts/summary` | Open alerts by severity |
 | `POST /alerts/acknowledge` | `{"ids": [...]}`, 1 to 200, all or none |
-| `GET /alert_rules` | |
-| `PATCH /alert_rules/{id}` | `{"enabled": true}` turns a rule on. Turning it off resolves its alerts |
+| `GET /alert_rules` | Also `collection_interval_sec`: how often logins and the SSH audit are collected, 0 for never on a schedule |
+| `POST /alert_rules` | `kind`, and optionally `name`, `enabled`, `severity`, `params` (`failures`, `window_min`, `min_severity`, `offline_min`) and `scope` (`tag`, `not_tag`). What is left out is as in the built-in rule of the kind |
+| `PATCH /alert_rules/{id}` | The same fields but `kind`. `params` and `scope` are replaced as a whole. Turning a rule off resolves its alerts |
+| `DELETE /alert_rules/{id}` | Not for built-in rules. Resolves its alerts, which stay in the list |
+| `POST /alert_rules/preview` | `kind`, `params` and `scope`: what the rule finds now |
+
+The `/notify` WebSocket sends `alerts_changed` with the `project_id` when
+alerts or rules of a project change, at most once per round of
+evaluation (10 seconds) and once per request that changes something.
 
 Over [MCP](mcp.md#tools): `list_alerts`, `get_alert` and
 `list_alert_rules`, read-only.

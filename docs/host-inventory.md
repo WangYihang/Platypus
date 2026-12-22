@@ -190,11 +190,11 @@ All of them follow one rule:
   its findings are left out and the security scan's `ssh.config` check
   shows as if there were no audit, even after a manual *Collect now*.
 - An audit that counts replaces the findings of `ssh.config`, unless it
-  is stale: collected more than 48 hours (twice the default collection
-  interval) before the host's latest scan started. The findings of a
+  is stale: collected more than 48 hours (twice the default interval of
+  the environment) before the host's latest scan started. The findings of a
   stale audit are shown next to those of `ssh.config`, so none is hidden
   when the collector is removed or keeps failing. The 48 hours do not
-  follow `inventory.schedule_interval_hours`.
+  follow the collection intervals.
 - A host that was never scanned shows its audit's findings in a result
   without a scan id or time; without findings it still reads as never
   scanned.
@@ -209,7 +209,7 @@ holds a command.
 | `GET hosts/{hid}/ssh-audit` (`limit`, `cursor`: accounts) | `inventory:read` |
 | `GET hosts/{hid}/ssh-keys` (`kind=authorized\|host`, `user`, `limit`, `cursor`) | `inventory:read` |
 | `POST hosts/{hid}/ssh-audit/refresh` | `inventory:refresh` |
-| `GET inventory/ssh-keys/search` (`fingerprint` or `comment`, `kind`, `limit`, `cursor`) | `inventory:read` |
+| `GET inventory/ssh-keys/search` (`fingerprint`, `comment`, `kind`, `limit`, `cursor`; all optional) | `inventory:read` |
 
 Pages hold 50 rows by default, at most 200; pass `next_cursor` as
 `cursor`. The configuration, findings and warnings come with the first
@@ -367,9 +367,8 @@ Without the collector on the host, everything behaves as for the
 ## Autostart
 
 `com.platypus.sys-autostart-linux` (#443) collects what starts by itself
-on a Linux host, and what sudo allows, as the kind `autostart`. **Its
-signed bundle is not in the server yet**, so nothing collects it until
-then and the view says the plugin is missing.
+on a Linux host, and what sudo allows, as the kind `autostart`. It is
+installed on every Linux host.
 
 | Kind | Read from |
 |---|---|
@@ -448,9 +447,8 @@ Without the collector on the host, everything behaves as for the
 ## Containers
 
 `com.platypus.sys-containers-linux` (#446) collects the containers and
-images on a Linux host as the kind `containers`. **Its signed bundle is
-not in the server yet**, so nothing collects it until then and the view
-says the plugin is missing.
+images on a Linux host as the kind `containers`. It is
+installed on every Linux host.
 
 | Runtime | Asked with | Tested with |
 |---|---|---|
@@ -558,12 +556,12 @@ one container that cannot be inspected is a warning beside the others.
 
 ## Requirements
 
-- **Linux.** Only the Linux collectors are shipped with the server. On
+- **Linux.** Only the Linux collectors are installed by default. On
   other hosts *Collect now* answers `409` with `plugin_not_installed`
   and the status shows that error; automatic collection records it
-  without logging a failure. (macOS and Windows collectors exist in
-  `examples/plugins/system/` but are not among the embedded system
-  plugins yet.)
+  without logging a failure. (The server has macOS and Windows
+  collectors for the environment and the command history; they are
+  installed on a host from its *Plugins* page.)
 - **An agent recent enough** to have `host_fs_listdir_page`; older ones
   are covered under [Older agents](#older-agents).
 - **What the agent's user can read.** The collectors read through the
@@ -705,13 +703,23 @@ with `--mcp-allow-secret-values`, and the refresh tools and `read_host_lists` ex
 
 The environment, command history, SSH audit, login events, autostart and containers are
 collected when an agent connects, on demand (*Collect now*, `inventory:refresh`) and on a
-schedule: the leader replica re-collects every connected host every
-`inventory.schedule_interval_hours` hours (Admin → Settings →
-inventory; default 24, `0` turns the schedule off). It checks every
-five minutes, runs at most four collections at once, each with the
-usual two-minute timeout, and skips offline hosts. Each host is offset
-by up to a tenth of the interval so hosts that connected together do
-not stay in step. After a failure it retries after 5 minutes, doubling
+schedule, on which the leader replica re-collects every connected host:
+
+| Setting (Admin → Settings → inventory) | Default | Collects |
+|---|---|---|
+| `inventory.schedule_interval_hours` | 24 | environment and command history; `0` turns the schedule off for **every** kind |
+| `inventory.access_interval_hours` | 1 | SSH audit and login events, which [alerts](alerts.md) are based on; `0` turns only these off |
+
+The number of other hosts that have a key, in the findings, can be up to
+10 minutes old for a key that is on 100 hosts or more.
+
+The scheduler checks every minute, gives each collection the usual two-minute
+timeout, and skips offline hosts. At most 4 collections of environment
+and command history run at once, and at most 16 of the other two. Each
+host and kind has its turn at a time of its own within the interval, so
+the hosts are spread over it however they connected. The first turn can
+therefore come soon after a collection on connect; one that comes within
+a tenth of the interval of the last success is left out. After a failure it retries after 5 minutes, doubling
 per consecutive failure up to the interval; an agent that went offline
 is not counted as a failure.
 
@@ -795,9 +803,12 @@ each log was read), `inventory_policies` and `host_inventory_status`.
 
 *Inventory* in the project navigation searches every live host of the
 project at once: environment variables, command history, SSH keys (by
-fingerprint, or by a part of the comment) and logins. Each search runs
-when it is submitted, and is audited. What was typed is not kept in the
-URL, as it may be a secret.
+fingerprint, or by a part of the comment) and logins. Each opens on its
+first page, newest first where there is a time. A list or a host chosen
+narrows it down at once; what is typed, dates and *Exact* apply when
+**Search** is pressed. Each search is audited, the one on opening
+included, and nothing searches again by itself. What was typed is not
+kept in the URL, as it may be a secret.
 
 | Route (`/api/v1/projects/{pid}/inventory/…`) | Permission | Filters |
 |---|---|---|

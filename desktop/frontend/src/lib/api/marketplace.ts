@@ -72,7 +72,9 @@ interface VersionsResponse {
     versions: MarketplacePlugin[];
 }
 
-interface StatusResponse {
+export interface MarketplaceStatus {
+    /** False: the server has no index to sync from. */
+    configured: boolean;
     status: MarketplaceRefreshStatus | "never_synced";
 }
 
@@ -101,12 +103,11 @@ export async function pluginVersions(pluginID: string): Promise<MarketplacePlugi
 }
 
 /**
- * Last-sync row. The literal string `"never_synced"` is returned when
- * the catalog has never been refreshed (fresh deploy, empty index URL).
+ * Whether there is an index, and the last-sync row: the literal string
+ * `"never_synced"` when the catalog has never been refreshed.
  */
-export async function refreshStatus(): Promise<StatusResponse["status"]> {
-    const r = await authJSON<StatusResponse>("/api/v1/marketplace/status");
-    return r.status;
+export function marketplaceStatus(): Promise<MarketplaceStatus> {
+    return authJSON<MarketplaceStatus>("/api/v1/marketplace/status");
 }
 
 /**

@@ -53,7 +53,7 @@ config print` shows every effective setting.
 
 ## 3. Add hosts
 
-In the web UI, **Add host** gives a one-line `curl … | sh` command.
+In the web UI, **Enroll agent** gives a one-line `curl … | sh` command.
 Install links are single-use by default; raise **Max URL uses** and
 **Expires in** when generating the command to get a long-lived,
 reusable `curl … | sh` link for fleet bootstrap (each fetch still mints

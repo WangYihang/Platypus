@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -122,6 +123,40 @@ func TestSSHAudits_SaveReplacesAndShares(t *testing.T) {
 	}
 }
 
+// A key on many hosts is not counted again for each of them, and none is
+// told that it shares a key with itself.
+func TestSSHAudits_CommonKeys(t *testing.T) {
+	db := storagetest.OpenDB(t)
+	fl := storagetest.SeedFleet(t, db, 2, 104)
+	hosts := fl.Hosts[0]
+	common := []*storage.SSHKey{sshKey(storage.SSHKeyAuthorized, "root", "common", 1)}
+	count := func(h *storage.Host) storage.SharedKey {
+		t.Helper()
+		return saveSSHAudit(t, db, h, "c", common)[storage.SSHKeyAuthorized]["common"]
+	}
+	// Below 100 every count is exact.
+	for i, h := range hosts[:101] {
+		if got := count(h).Hosts; got != i {
+			t.Fatalf("host %d shares the key with %d others, want %d", i, got, i)
+		}
+	}
+	// From then on one count serves for a while.
+	if got := count(hosts[101]).Hosts; got != 100 {
+		t.Fatalf("a common key is on %d other hosts, want the 100 counted before", got)
+	}
+	if got := count(hosts[0]); got.Example == hosts[0].Hostname || got.Hosts != 101 {
+		t.Fatalf("the example's own audit says %+v, want another example of 101", got)
+	}
+	// Only in this project and for this kind.
+	if got := count(fl.Hosts[1][0]); got.Hosts != 0 {
+		t.Fatalf("another project shares it with %d hosts", got.Hosts)
+	}
+	host := []*storage.SSHKey{sshKey(storage.SSHKeyHost, "", "common", 1)}
+	if got := saveSSHAudit(t, db, hosts[102], "h", host)[storage.SSHKeyHost]["common"]; got.Hosts != 0 {
+		t.Fatalf("as a host key it is shared with %d hosts", got.Hosts)
+	}
+}
+
 func TestSSHAudits_KeySearch(t *testing.T) {
 	ctx := context.Background()
 	db := storagetest.OpenDB(t)
@@ -173,6 +208,20 @@ func TestSSHAudits_KeySearch(t *testing.T) {
 		c.f.ProjectID = project
 		if got, _, err := db.SSHAudits().Keys(ctx, c.f, storage.PageOpts{Limit: 200}); err != nil || len(got) != c.want {
 			t.Errorf("%s: %d keys, %v; want %d", name, len(got), err, c.want)
+		}
+	}
+}
+
+// TestSSHAudits_KeyPagesNeedNoSort: a page of all of a project's keys is
+// read straight from an index, however many there are.
+func TestSSHAudits_KeyPagesNeedNoSort(t *testing.T) {
+	storage.SkipOnPostgres(t, "EXPLAIN QUERY PLAN is SQLite's")
+	db := storage.OpenTestDB(t, ":memory:")
+	for _, after := range []string{"", " AND (k.fingerprint, k.host_id, k.seq) > ('f', 'h', 1)"} {
+		plan := queryPlan(t, db, `EXPLAIN QUERY PLAN SELECT k.comment FROM host_ssh_keys k JOIN hosts h ON h.id = k.host_id
+			WHERE k.project_id = 'p' AND h.archived_at IS NULL`+after+` ORDER BY k.fingerprint, k.host_id, k.seq LIMIT 51`)
+		if !strings.Contains(plan, "idx_host_ssh_keys_fingerprint") || strings.Contains(plan, "TEMP B-TREE") {
+			t.Errorf("plan = %q; want a search of idx_host_ssh_keys_fingerprint without a sort", plan)
 		}
 	}
 }

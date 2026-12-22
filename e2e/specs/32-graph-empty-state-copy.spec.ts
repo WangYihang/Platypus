@@ -12,7 +12,8 @@ import { loginAsAdmin } from "../fixtures/auth";
 // no topology data yet, mesh links appear here as agents connect.
 //
 // After the Fleet → Hosts IA split the graph moved to its own
-// /hosts/topology sub-route (was a `?view=graph` toggle on Fleet).
+// /hosts/topology sub-route (was a `?view=graph` toggle on Fleet), which
+// is the Topology view of the Hosts page.
 test.describe("graph empty-state wording", () => {
     test("does not claim no agents are connected", async ({ page }) => {
         await loginAsAdmin(page);

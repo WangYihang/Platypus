@@ -1,26 +1,29 @@
 api_version: 1
 id: com.platypus.sys-firewall-linux
 name: Firewall rules (linux)
-version: 1.0.1
+version: 1.0.2
 author:
   name: Platypus
   email: dev@example.com
 license: Apache-2.0
 description: |
-  Linux firewall-rule inventory. Auto-detects the active backend
-  in priority order:
+  Linux firewall-rule inventory. Reads the rules of both kernel
+  interfaces, so that neither hides the other:
 
-    nft list ruleset       (nftables — modern default)
-    iptables-save          (legacy — covers iptables-nft and
-                            iptables-legacy alike)
-    ufw status numbered    (Debian/Ubuntu user-space frontend)
-    firewall-cmd --list-all (RHEL/Fedora/SUSE user-space frontend)
+    nft list ruleset       (nftables)
+    iptables-save          (iptables-legacy; the rules of iptables
+                            on top of nftables come from nft)
 
-  Returns each rule as a unified FirewallRule row with backend +
-  chain + direction + action + protocol + src/dst + ports + the
-  raw source line for full fidelity. v1 surfaces the iptables
-  `-A` chain rules; nftables falls back to per-line raw text
-  inside the parsed table+chain hierarchy.
+  A host without iptables-save and without nftables rules is asked
+  through its front end:
+
+    ufw status numbered    (Debian/Ubuntu)
+    firewall-cmd --list-all (RHEL/Fedora/SUSE)
+
+  Returns each rule as a unified FirewallRule row with chain +
+  direction + action + protocol + src/dst + ports + the raw source
+  line for full fidelity, and the backend: nftables, iptables,
+  nftables+iptables, ufw or firewalld.
 
   All backends require either CAP_NET_ADMIN or root to read the
   kernel-side rules. The plugin runs whatever it can; missing

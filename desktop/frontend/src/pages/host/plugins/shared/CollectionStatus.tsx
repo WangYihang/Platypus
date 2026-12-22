@@ -101,7 +101,7 @@ export default function CollectionStatus({
         );
     }
     if (st.collector_missing) return <MissingCollector status={st} kind={kind} />;
-    const parts = statusParts(st, data.schedule_interval_seconds, data.online);
+    const parts = statusParts(st, st.interval_seconds ?? data.schedule_interval_seconds, data.online);
     return (
         <div
             aria-label="Collection status"

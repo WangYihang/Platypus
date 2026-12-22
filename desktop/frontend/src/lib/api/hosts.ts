@@ -632,6 +632,8 @@ export interface InventoryKindStatus {
     kind: InventoryKind;
     /** The policy allows connect-time and scheduled collection. */
     auto_collect: boolean;
+    /** How often it is collected on a schedule; 0 when it is not. Absent from older servers. */
+    interval_seconds?: number;
     last_attempt_unix: number;
     last_success_unix: number;
     last_error?: string;
@@ -662,7 +664,7 @@ export interface PluginHold {
 export interface InventoryStatus {
     host_id: string;
     online: boolean;
-    /** 0 when scheduled collection is off. */
+    /** Of the environment and command history; 0 when scheduled collection is off. */
     schedule_interval_seconds: number;
     policy_mode: InventoryPolicyMode;
     kinds: InventoryKindStatus[];

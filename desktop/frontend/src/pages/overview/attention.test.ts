@@ -69,6 +69,7 @@ const quiet: Sources = {
     role: as("admin"),
     hosts: ok(HOSTS),
     findings: ok(FINDINGS),
+    alerts: ok({ open: 0, by_severity: {} }),
     agents: agents(),
     plugins: ok([]),
 };
@@ -90,6 +91,7 @@ const busy: Sources = {
         categories: [{ category: "ssh", count: 3 }, { category: "sysctl", count: 2 }, { category: "cron", count: 2 }],
         scanned_hosts: 18,
     }),
+    alerts: ok({ open: 3, by_severity: { medium: 1, critical: 2 } }),
     agents: agents(heldBack("db-fra-01", "a", "b"), heldBack("db-fra-02", "b", "c")),
     plugins: ok([plugin("com.platypus.sys-net-linux", 6)]),
 };
@@ -105,6 +107,7 @@ describe("attention", () => {
         const a = attention("shop", busy);
         expect(a).toMatchObject({ checking: false, failed: [] });
         expect(rows(busy)).toEqual([
+            { key: "alerts", title: "3 open alerts", detail: "2 critical and 1 medium." },
             {
                 key: "findings",
                 title: "2 critical and 5 high security findings",
@@ -128,6 +131,7 @@ describe("attention", () => {
             { key: "plugins", title: "1 plugin has an update", detail: "1.4.0, 6 hosts behind." },
         ]);
         expect(a.rows.map((r) => ("to" in r.action ? r.action.to : r.action.upgrade.length))).toEqual([
+            "/projects/shop/alerts",
             "/projects/shop/security?severity=critical,high",
             "/projects/shop/hosts/enrollment/approvals",
             "/projects/shop/hosts?status=offline&sort=last_seen&desc=true",
@@ -135,12 +139,12 @@ describe("attention", () => {
             1,
         ]);
         // Red is for security, offline is grey.
-        expect(a.rows.map((r) => r.tone)).toEqual(["critical", "warning", "neutral", "info", "info"]);
+        expect(a.rows.map((r) => r.tone)).toEqual(["critical", "critical", "warning", "neutral", "info", "info"]);
     });
 
     it.each<Role | undefined>(["viewer", "operator", undefined])("shows a %s only what they may act on", (role) => {
         // What an admin's session left in the cache does not count either.
-        expect(rows({ ...busy, role: as(role) }).map((r) => r.key)).toEqual(["findings", "offline"]);
+        expect(rows({ ...busy, role: as(role) }).map((r) => r.key)).toEqual(["alerts", "findings", "offline"]);
         // Nor does it wait for what is never asked.
         expect(attention("shop", { ...quiet, role: as(role), agents: loading, plugins: loading })).toEqual({
             rows: [],
@@ -151,11 +155,11 @@ describe("attention", () => {
 
     it("says which source failed and keeps the other rows", () => {
         const a = attention("shop", { ...busy, findings: failed, plugins: failed });
-        expect(a.rows.map((r) => r.key)).toEqual(["pending", "offline", "agents"]);
+        expect(a.rows.map((r) => r.key)).toEqual(["alerts", "pending", "offline", "agents"]);
         expect(a.failed.map((f) => f.what)).toEqual(["security findings", "plugin updates"]);
         // Old data stays next to the failure of its refresh.
         const stale = attention("shop", { ...busy, findings: { ...busy.findings, error: new Error("500: boom") } });
-        expect(stale.rows).toHaveLength(5);
+        expect(stale.rows).toHaveLength(6);
         expect(stale.failed).toHaveLength(1);
     });
 
@@ -182,6 +186,7 @@ describe("attention", () => {
     });
 
     it("words one, many and mixed", () => {
+        expect(only({ alerts: ok({ open: 1, by_severity: { medium: 1 } }) })).toBe("1 open alert | 1 medium.");
         const hosts = (over: object) => ok({ ...HOSTS, ...over });
         expect(only({ hosts: hosts({ recently_offline: 1, offline: 1, recently_offline_hosts: [ref("web", 2)] }) })).toBe(
             "1 host offline | web has been away for 2 hours.",
@@ -209,13 +214,13 @@ describe("attention", () => {
 describe("allClear", () => {
     it("says what it rests on and what it leaves out", () => {
         expect(allClear("admin", HOSTS, FINDINGS)).toBe(
-            "Every host is online. No approval, agent upgrade or plugin update is waiting. Security scans found nothing critical or high.",
+            "No alert is open. Every host is online. No approval, agent upgrade or plugin update is waiting. Security scans found nothing critical or high.",
         );
         expect(allClear("viewer", { ...HOSTS, online: 16, offline: 2 }, { ...FINDINGS, scanned_hosts: 17 })).toBe(
-            "2 hosts have been offline for more than 7 days; the rest are online. Security scans found nothing critical or high. 1 host has not been scanned.",
+            "No alert is open. 2 hosts have been offline for more than 7 days; the rest are online. Security scans found nothing critical or high. 1 host has not been scanned.",
         );
         expect(allClear("viewer", { ...HOSTS, approved: 1, online: 0, offline: 1 }, { ...FINDINGS, scanned_hosts: 0 })).toBe(
-            "Every host has been offline for more than 7 days. No host has been scanned for security problems yet.",
+            "No alert is open. Every host has been offline for more than 7 days. No host has been scanned for security problems yet.",
         );
     });
 });

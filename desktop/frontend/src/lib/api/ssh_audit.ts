@@ -69,7 +69,7 @@ export interface SSHKeyMatch extends SSHKey {
 
 export interface SSHKeySearchPage extends Page<SSHKeyMatch>, ValueRedaction {}
 
-/** One of fingerprint (exact) and comment (a part of it) is required. */
+/** fingerprint is exact, comment a part of it; without either, every key. */
 export interface SSHKeySearchOpts {
     fingerprint?: string;
     comment?: string;

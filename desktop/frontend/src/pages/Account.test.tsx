@@ -3,7 +3,7 @@ import { screen, waitFor } from "@testing-library/react";
 
 import { renderWithQueryClient as render } from "@/testing/renderWithQueryClient";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 
 vi.mock("../lib/auth", () => ({
     getSessionUser: () => ({
@@ -36,6 +36,9 @@ vi.mock("../lib/api", () => ({
     listMyPermissions: (...args: unknown[]) => listMyPermissions(...args),
 }));
 
+// Only for the AI agents tab.
+vi.mock("../layout/ProjectShell", () => ({ useShell: () => ({ projects: [] }) }));
+
 import Account from "./Account";
 
 // Account is the home of *user-level, server-side* settings. Tabs:
@@ -43,12 +46,19 @@ import Account from "./Account";
 //   2. Password   — change-password form (ends other sessions; optionally
 //                   revokes the caller's PATs).
 //   3. Tokens     — manage user-self PATs (`pat_*`).
+//   4. AI agents  — tested in account/agents/agents.test.tsx.
 //
 // The Tokens tab is a real GitHub-style PAT surface: distinct from the
 // project-scoped enrollment tokens that admins mint for agent bootstrap.
 
 function renderInRouter(ui: React.ReactElement) {
-    return render(<MemoryRouter>{ui}</MemoryRouter>);
+    return render(
+        <MemoryRouter initialEntries={["/account"]}>
+            <Routes>
+                <Route path="/account/:tab?" element={ui} />
+            </Routes>
+        </MemoryRouter>,
+    );
 }
 
 describe("<Account>", () => {

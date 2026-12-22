@@ -14,6 +14,7 @@ import (
 
 // MarketplaceIndex is the catalog cache (*plugin.Catalog).
 type MarketplaceIndex interface {
+	Configured() bool
 	Search(ctx context.Context, q string) ([]corepkg.PluginRow, error)
 	Versions(ctx context.Context, pluginID string) ([]corepkg.PluginRow, error)
 	LastRefresh(ctx context.Context) (corepkg.RefreshStatus, bool, error)
@@ -46,10 +47,11 @@ type MarketplaceStatusRequest struct{}
 func (r *MarketplaceStatusRequest) scope() Scope { return Scope{} }
 
 // MarketplaceStatus is the last refresh; Synced is false before the
-// first one.
+// first one. Configured is false while the server has no index to fetch.
 type MarketplaceStatus struct {
-	Status corepkg.RefreshStatus `json:"status"`
-	Synced bool                  `json:"synced"`
+	Configured bool                  `json:"configured"`
+	Status     corepkg.RefreshStatus `json:"status"`
+	Synced     bool                  `json:"synced"`
 }
 
 // RefreshMarketplaceRequest fetches the index anew.
@@ -116,7 +118,7 @@ func (s *Service) marketplaceStatus(ctx context.Context, _ *Call, _ *Marketplace
 	if err != nil {
 		return nil, &Error{Kind: KindInternal, Msg: err.Error(), Err: err}
 	}
-	return &MarketplaceStatus{Status: rs, Synced: ok}, nil
+	return &MarketplaceStatus{Configured: m.Configured(), Status: rs, Synced: ok}, nil
 }
 
 func (s *Service) refreshMarketplace(ctx context.Context, c *Call, _ *RefreshMarketplaceRequest) (*MarketplaceRefreshed, error) {

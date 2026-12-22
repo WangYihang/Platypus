@@ -22,7 +22,7 @@ export default function SSHKeySearch() {
             noun="SSH key"
             view="ssh"
             blank={BLANK}
-            fields={(d, change) => (
+            fields={(d, change, choose) => (
                 <>
                     <SearchField
                         label="Fingerprint, or part of the comment"
@@ -34,7 +34,7 @@ export default function SSHKeySearch() {
                         aria-label="Kind"
                         size="sm"
                         value={d.kind}
-                        onChange={(kind) => change({ kind })}
+                        onChange={(kind) => choose({ kind })}
                         options={[
                             { value: "", label: "All keys" },
                             { value: "authorized", label: "Authorized keys" },
@@ -43,7 +43,6 @@ export default function SSHKeySearch() {
                     />
                 </>
             )}
-            ready={(d) => d.text.trim() !== ""}
             search={(projectID, d, cursor) => {
                 const text = d.text.trim();
                 return searchProjectSSHKeys(projectID, {

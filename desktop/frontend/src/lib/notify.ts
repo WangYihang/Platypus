@@ -427,12 +427,19 @@ export const NotifyEvent = {
     // A bulk task changed; data is BulkTaskUpdatedPayload. At most one a
     // second per task.
     BulkTaskUpdated: "bulk_task_updated",
+    // A project's alerts or alert rules changed; data is
+    // AlertsChangedPayload.
+    AlertsChanged: "alerts_changed",
 } as const;
 
 export interface BulkTaskUpdatedPayload {
     project_id: string;
     task_id: string;
     kind: string;
+}
+
+export interface AlertsChangedPayload {
+    project_id: string;
 }
 
 export interface HostsChangedPayload {
