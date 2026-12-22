@@ -177,10 +177,16 @@ func TestForward_ContextEnds(t *testing.T) {
 
 // A target that resets is not the end of a file for the reader.
 func TestForward_TargetResets(t *testing.T) {
-	port := target(t, func(c *net.TCPConn) { tcpEnd{c}.Abort() })
+	port := target(t, func(c *net.TCPConn) {
+		_, _ = c.Read(make([]byte, 1)) // a reset during the connect is a refusal
+		tcpEnd{c}.Abort()
+	})
 	server, wait := newLink(t, NewConnector())
 	conn, _, err := Open(t.Context(), server, "127.0.0.1", port, hostGrant, "")
 	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Write([]byte("x")); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := io.ReadAll(conn); !errors.Is(err, errCut) {
