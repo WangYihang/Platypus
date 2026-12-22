@@ -15,7 +15,7 @@ import { authJSON } from "@/lib/auth";
 
 import InspectionRunPage from "./InspectionRunPage";
 import RunSummary from "./RunSummary";
-import { CHECK_IDS, NOT_PASSED, baseline, scheduleText } from "./inspections";
+import { CHECK_IDS, NOT_PASSED, baseline, newCheck, scheduleText } from "./inspections";
 
 const NONE: InspectionCounts = { passed: 0, failed: 0, warning: 0, unknown: 0, not_applicable: 0, newly_failed: 0, fixed: 0 };
 
