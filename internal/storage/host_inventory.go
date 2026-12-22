@@ -356,13 +356,10 @@ func (r *CommandHistoryRepo) Use(ctx context.Context, hostID string) ([]CommandH
 	return out, rows.Err()
 }
 
-// page runs one filtered, newest-first page query plus its count.
+// page runs one filtered, newest-first page query, plus its count when
+// the page does not show the end: a search that finds little has to read
+// everything, once is enough.
 func (r *CommandHistoryRepo) page(ctx context.Context, where string, args []any, limit, offset int) (*CommandHistoryPage, error) {
-	var total int
-	if err := r.db.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM host_command_history WHERE `+where, args...).Scan(&total); err != nil {
-		return nil, fmt.Errorf("host_command_history: count: %w", err)
-	}
 	offset = max(offset, 0)
 	pageArgs := append(append([]any{}, args...), limit, offset)
 	// where is built by List and CommandHistorySearch.where from literal
@@ -396,6 +393,13 @@ func (r *CommandHistoryRepo) page(ctx context.Context, where string, args []any,
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("host_command_history: rows: %w", err)
+	}
+	total := offset + len(out)
+	if len(out) == limit || len(out) == 0 && offset > 0 {
+		if err := r.db.QueryRowContext(ctx,
+			`SELECT COUNT(*) FROM host_command_history WHERE `+where, args...).Scan(&total); err != nil {
+			return nil, fmt.Errorf("host_command_history: count: %w", err)
+		}
 	}
 	return &CommandHistoryPage{
 		Entries: out,
