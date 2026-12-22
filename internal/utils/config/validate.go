@@ -113,6 +113,10 @@ func (o *Options) validateDataDir() error {
 // postgres:// / postgresql:// URL with a host, or a sqlite:/file: SQLite
 // selector. The password inside a Postgres URL is not inspected here.
 func (o *Options) validateDatabaseURL() error {
+	// Fewer would leave none for the web UI while agents connect.
+	if n := o.DatabaseMaxConnections; n < 5 {
+		return fmt.Errorf("--database-max-connections (PLATYPUS_DATABASE_MAX_CONNECTIONS) %d: at least 5", n)
+	}
 	raw := strings.TrimSpace(o.DatabaseURL)
 	if raw == "" {
 		return nil
@@ -208,6 +212,28 @@ func (o *Options) validateReleaseURL() error {
 		return fmt.Errorf("--release-url (PLATYPUS_RELEASE_URL) %q: %w; or off to disable downloads", o.ReleaseURL, err)
 	}
 	return nil
+}
+
+// SMTP is the mail server, nil without one.
+func (o *Options) SMTP() *notify.SMTP {
+	if o.SMTPAddress == "" {
+		return nil
+	}
+	return &notify.SMTP{Address: o.SMTPAddress, TLS: o.SMTPTLS, Username: o.SMTPUsername, Password: o.SMTPPassword, From: o.SMTPFrom}
+}
+
+func (o *Options) validateSMTP() error {
+	server := o.SMTP()
+	if server == nil {
+		if o.SMTPUsername != "" || o.SMTPFrom != "" {
+			return errors.New("--smtp-username and --smtp-from do nothing without --smtp-address (PLATYPUS_SMTP_ADDRESS)")
+		}
+		return nil
+	}
+	if o.SMTPHourlyLimit < 1 {
+		return fmt.Errorf("--smtp-hourly-limit (PLATYPUS_SMTP_HOURLY_LIMIT) %d: must be at least 1", o.SMTPHourlyLimit)
+	}
+	return server.Check()
 }
 
 // checkURL requires an absolute URL with one of the given schemes.
@@ -354,6 +380,17 @@ func (o *Options) validateNotifications() error {
 	}
 	if _, err := notify.ParseAllowed(o.AlertChannelAllow); err != nil {
 		return fmt.Errorf("%s (PLATYPUS_ALERT_CHANNEL_ALLOW): %w", notify.AllowFlag, err)
+	}
+	if _, err := notify.ParseProxies(o.AlertChannelProxy); err != nil {
+		return fmt.Errorf("%s (PLATYPUS_ALERT_CHANNEL_PROXY): %w", notify.ProxyFlag, err)
+	}
+	if o.TelegramAPIURL != "" {
+		if err := checkURL(o.TelegramAPIURL, "http", "https"); err != nil {
+			return fmt.Errorf("--telegram-api-url (PLATYPUS_TELEGRAM_API_URL): %w", err)
+		}
+	}
+	if err := o.validateSMTP(); err != nil {
+		return err
 	}
 	webhook := strings.TrimSpace(o.FeishuWebhook)
 	if webhook == "" {

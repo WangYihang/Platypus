@@ -29,6 +29,8 @@ const (
 	// InventoryKindPackageAudit: pending updates, repositories and the
 	// keys the package manager trusts (#451).
 	InventoryKindPackageAudit = "package_audit"
+	// InventoryKindHardware: hardware, kernel modules and boot health (#449).
+	InventoryKindHardware = "hardware"
 )
 
 // Collection triggers recorded in host_inventory_status.last_trigger.

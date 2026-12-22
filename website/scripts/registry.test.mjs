@@ -11,7 +11,7 @@ import { after, before, test } from "node:test";
 import { dump } from "js-yaml";
 import { askAgent, compare, disagreement, report } from "./check-registry.mjs";
 import { download, isPublic } from "./download.mjs";
-import { EMBEDDED } from "./plugins.mjs";
+import { EMBEDDED, verify } from "./plugins.mjs";
 import { fetchAll, parseEntry, pubFile, readEntries, safe } from "./registry.mjs";
 
 const tmp = mkdtempSync(path.join(tmpdir(), "platypus-registry-"));
@@ -26,8 +26,8 @@ function publisher() {
     return {
         id: id.toString("hex"),
         line: b64(Buffer.from("Ed"), id, publicKey.export({ format: "der", type: "spki" }).subarray(-32)),
-        sign(wasm) {
-            const sig = sign(null, wasm, privateKey), comment = "a test";
+        sign(wasm, comment) {
+            const sig = sign(null, wasm, privateKey);
             return Buffer.from(`untrusted comment: test\n${b64(Buffer.from("Ed"), id, sig)}\ntrusted comment: ${comment}\n${b64(sign(null, Buffer.concat([sig, Buffer.from(comment)]), privateKey))}\n`);
         },
     };
@@ -36,7 +36,8 @@ function publisher() {
 const key = publisher();
 
 // submission returns an entry and the files it names, by address.
-function submission({ change = {}, version = "1.0.0", wasm = WASM, by = key, more = [] } = {}) {
+const covers = (manifest, version) => `platypus-plugin:1 ${ID}@${version} manifest-sha256:${sha256(manifest)}`;
+function submission({ change = {}, version = "1.0.0", wasm = WASM, by = key, more = [], comment = covers } = {}) {
     const manifest = Buffer.from(dump({
         api_version: 1, id: ID, name: "Disk", version, author: { name: "Example" }, license: "MIT", description: "Looks at disks.\n",
         runtime: { type: "wasm", entry: "disk.wasm", abi: "extism/1", os_targets: ["linux"] },
@@ -45,7 +46,7 @@ function submission({ change = {}, version = "1.0.0", wasm = WASM, by = key, mor
         resources: { max_memory_mb: 16, max_invocation_ms: 1000 },
         signature: { algo: "minisign-ed25519", key_id: by.id, sig_file: "disk.wasm.minisig" }, ...change,
     }));
-    const files = { manifest, wasm, signature: by.sign(wasm) }, at = (name) => `https://example.com/${version}/${name}`;
+    const files = { manifest, wasm, signature: by.sign(wasm, comment(manifest, version)) }, at = (name) => `https://example.com/${version}/${name}`;
     const v = { version, ...Object.fromEntries(Object.entries(files).map(([name, b]) => [name, { url: at(name), sha256: sha256(b) }])) };
     return {
         entry: { id: ID, category: "look", repository: "https://example.com/disk", public_key: by.line, versions: [v, ...more.flatMap((s) => s.entry.versions)] },
@@ -100,10 +101,17 @@ test("a file with another sha256 is refused", async () => {
 
 test("a signature by another key, or over another wasm, is refused", async () => {
     const forged = (sig) => { const s = submission(); s.web.set("https://example.com/1.0.0/signature", sig); s.entry.versions[0].signature.sha256 = sha256(sig); return fetched(s); };
-    assert.match((await forged(publisher().sign(WASM))).wrong.join(), /another key/);
-    assert.match((await forged(key.sign(Buffer.from("other")))).wrong.join(), /does not match the wasm/);
+    assert.match((await forged(publisher().sign(WASM, "x"))).wrong.join(), /another key/);
+    assert.match((await forged(key.sign(Buffer.from("other"), "x"))).wrong.join(), /does not match the wasm/);
     assert.match((await forged(Buffer.from("nothing"))).wrong.join(), /not a minisign signature/);
     await refuses({ change: { signature: { key_id: "0011223344556677", sig_file: "disk.wasm.minisig" } } }, /names another key/);
+});
+
+test("a signature that does not cover plugin.yaml is refused", async () => {
+    await refuses({ comment: () => "com.example.disk@1.0.0" }, /does not cover plugin.yaml/);
+    await refuses({ comment: (m, v) => covers(m, v).replace(":1 ", ":2 ") }, /for another plugin.yaml/);
+    await refuses({ comment: (m) => covers(m, "0.9.0") }, /for another plugin.yaml/);
+    await refuses({ comment: (m, v) => covers(Buffer.concat([m, Buffer.from("\n")]), v) }, /for another plugin.yaml/);
 });
 
 test("names from the manifest cannot leave the folder", async () => {
@@ -211,6 +219,11 @@ test("the agent's own code agrees", { timeout: 300_000 }, async () => {
         assert.deepEqual(wrong, []);
         return disagreement(p, askAgent(pubFile(root, ID), [p.dir])[0]);
     };
+    // The same change of plugin.yaml, refused by both.
+    const { packages: [p], root } = await fetched(submission()), file = path.join(p.dir, "plugin.yaml");
+    writeFileSync(file, readFileSync(file, "utf8").replace("/proc/mounts", "/"));
+    assert.throws(() => verify(p, pubFile(root, ID)), /for another plugin.yaml/);
+    assert.match(disagreement(p, askAgent(pubFile(root, ID), [p.dir])[0]), /for another plugin.yaml/);
     assert.equal(await ask({}), undefined);
     assert.match(await ask({ capabilities: { "fs.read": { paths: ["relative"] } } }), /an agent refuses it: .*absolute path/);
     assert.match(await ask({ capabilities: { fs_read: { paths: ["/etc"] } } }), /reads plugin.yaml differently/);

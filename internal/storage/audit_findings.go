@@ -109,6 +109,7 @@ var findingStores = map[string]snapshotStore{
 	InventoryKindCredentialFiles: auditStore(InventoryKindCredentialFiles),
 	InventoryKindNetworkSecurity: auditStore(InventoryKindNetworkSecurity),
 	InventoryKindPackageAudit:    auditStore(InventoryKindPackageAudit),
+	InventoryKindHardware:        auditStore(InventoryKindHardware),
 }
 
 // HasFindings says whether an inventory kind keeps its findings in

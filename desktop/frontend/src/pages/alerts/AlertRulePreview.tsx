@@ -18,6 +18,7 @@ function summary(kind: AlertKind, p: Preview): { title: string; note?: string } 
                 note: "After the rule is turned on it takes as many minutes as it says before the first one opens.",
             };
         case "finding_new":
+        case "host_health":
             return {
                 title: `${plural(p.found, "finding")} of that severity now${on}`,
                 note: "These are the baseline and open no alerts, only later ones do.",

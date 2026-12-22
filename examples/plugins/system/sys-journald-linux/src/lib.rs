@@ -9,7 +9,8 @@
 //     grep:      regex passed to --grep | "" (no filter),
 //     lines:     u32, defaults to 500, capped at 10000,
 //     reverse:   bool — newest-first when true,
-//     boot:      "" | "0" (current boot) | "-1" (previous) | "all"
+//     boot:      "" | "0" (current boot) | "-1" (previous) | "all",
+//     kernel:    bool, only what the kernel logged, of every boot
 //   }
 //
 // Wire shape (response):
@@ -106,6 +107,8 @@ struct QueryRequest {
     reverse: bool,
     #[serde(default)]
     boot: String,
+    #[serde(default)]
+    kernel: bool,
     #[serde(default, rename = "afterCursor", alias = "after_cursor")]
     after_cursor: String,
     #[serde(default, rename = "beforeCursor", alias = "before_cursor")]
@@ -229,6 +232,10 @@ pub fn query(req: Json<QueryRequest>) -> FnResult<String> {
         }
         args.push("--grep".to_string());
         args.push(r.grep);
+    }
+    if r.kernel {
+        // Not --dmesg, which stops at the current boot.
+        args.push("_TRANSPORT=kernel".to_string());
     }
     if r.reverse {
         args.push("-r".to_string());

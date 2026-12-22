@@ -1,6 +1,7 @@
 import type { Page, Route } from "@playwright/test";
 
 import { fakeCompare } from "./compare";
+import { hardware, hardwareItems, kernelLog, type JournalQuery } from "./hardware";
 import { hostListeners } from "./listeners";
 
 // A made-up fleet, answered in the browser: hosts in every state (online,
@@ -19,7 +20,7 @@ const sys = (...names: string[]) => names.map((n) => `com.platypus.sys-${n}`);
 const INSTALLED = sys(
     "info", "files-read", "files-write", "procs-linux", "process", "systemd-linux", "pkg-linux", "cron-linux",
     "users-linux", "disk-linux", "mounts-linux", "env-linux", "security", "ssh-audit-linux", "logins-linux",
-    "autostart-linux", "containers-linux", "credential-files-linux", "net-security-linux", "pkg-audit-linux", "net-linux", "firewall-linux", "file-caps-linux", "journald-linux", "command-history-linux",
+    "autostart-linux", "containers-linux", "credential-files-linux", "net-security-linux", "pkg-audit-linux", "hardware-linux", "net-linux", "firewall-linux", "file-caps-linux", "journald-linux", "command-history-linux",
 );
 
 type FakeTag = { key: string; value?: string };
@@ -135,6 +136,14 @@ function hosts(): FakeHost[] {
     ];
 }
 
+// What uses most while the host is busy.
+const SERVICES = [
+    { name: "postgresql.service", cpu: 41.3, memory: 38.2 },
+    { name: "5fd0a1c3b2e4", container: true, cpu: 22.8, memory: 12.5 },
+    { name: "nginx.service", cpu: 6.1, memory: 0.9 },
+    { name: "rsync", cpu: 3.4, memory: 0.2 },
+];
+
 // usage is a day's rhythm with a busy hour, a file system that fills up,
 // and two hours without the agent.
 function usage(params: URLSearchParams, host: FakeHost) {
@@ -157,9 +166,19 @@ function usage(params: URLSearchParams, host: FakeHost) {
             receive: value(4e5 + 6e6 * busy, 1.8),
             transmit: value(2e5 + 2.5e6 * busy, 2),
             disks: { "/": 41.2, "/var": Math.max(40, 88 - ago / 40_000), "/boot": 22.4, "/srv/data": 63 + 2 * wave(at, DAY), "/home": 12.6 },
+            cpu_pressure: value(1 + 30 * Math.max(0, busy - 0.5), 2.2),
+            memory_pressure: value(24 * Math.max(0, busy - 0.62), 3),
+            io_pressure: value(2 + 9 * wave(at, 7000), 1.8),
+            services: busy > 0.6 && until - since <= 2 * DAY ? SERVICES : undefined,
         });
     }
-    return { host_id: host.id, since, until, step_seconds: step, supported: recorded, recording: true, points };
+    const oom_kills = recorded
+        ? [
+              { at: until - 40 * 60, process: "node", pid: 41873, memory_bytes: 511 * 1024 ** 2, service: "5fd0a1c3b2e4", container: true, service_limit: true, count: 1 },
+              { at: until - 7 * HOUR, process: "postgres", pid: 1182, memory_bytes: 3.4 * 1024 ** 3, service: "postgresql.service", count: 1 },
+          ].filter((k) => k.at >= since)
+        : [];
+    return { host_id: host.id, since, until, step_seconds: step, supported: recorded, recording: true, points, oom_kills };
 }
 
 // More hosts like the first, node-001 up, for lists longer than a page.
@@ -767,6 +786,9 @@ function authEvents(params: URLSearchParams, hidden: boolean) {
         { id: "e4", kind: "login_failed", success: false, user: "root", remote_ip: "203.0.113.200", method: "password", count: 5, ts_us: at(HOUR + 60), sources: ["journal"] },
         { id: "e5", kind: "login", success: true, user: "deploy", remote_ip: "198.51.100.77", method: "publickey", ts_us: at(5 * HOUR), sources: ["journal", "wtmp"], session: { ended_us: at(4 * HOUR), seconds: HOUR, end: "logout" } },
         { id: "e6", kind: "boot", ts_us: at(41 * DAY), sources: ["wtmp"] },
+        { id: "e7", kind: "boot", ts_us: at(60 * DAY), sources: ["wtmp"] },
+        { id: "e8", kind: "shutdown", ts_us: at(60 * DAY + 90), sources: ["wtmp"] },
+        { id: "e9", kind: "boot", ts_us: at(103 * DAY), sources: ["wtmp"] },
     ];
     const [kind, user, result] = ["kind", "user", "result"].map((k) => params.get(k));
     const events = all.filter(
@@ -833,6 +855,7 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 kind("credential_files", sys("credential-files-linux")[0], noCollectors),
                 kind("network_security", sys("net-security-linux")[0], noCollectors),
                 kind("package_audit", sys("pkg-audit-linux")[0], noCollectors),
+                kind("hardware", sys("hardware-linux")[0], noCollectors),
             ],
         };
     };
@@ -942,6 +965,12 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 return reply(route, networkSecurityItems(url.searchParams));
             case "/network-security/refresh":
                 return reply(route, { items: 18, findings: { critical: 0, high: 1, medium: 2, low: 2, info: 0 } });
+            case "/hardware":
+                return reply(route, nothing ? { ...hardware(), collected: false, incomplete: false, items_total: 0 } : hardware());
+            case "/hardware/items":
+                return reply(route, hardwareItems(url.searchParams, hidden));
+            case "/hardware/refresh":
+                return reply(route, { items: hardware().items_total, findings: { critical: 0, high: 1, medium: 1, low: 2, info: 0 } });
             case "/autostart/refresh":
                 return reply(route, { entries: 7, findings: { critical: 1, high: 1, medium: 0, low: 0, info: 0 } });
             default:
@@ -951,15 +980,20 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
 
     await page.route(/\/api\/v1\/projects\/[^/]+\/(hosts|agents)(\/|\?|$)/, async (route) => {
         const url = new URL(route.request().url());
-        // A plugin asked over the agent link: nothing to report.
-        if (url.pathname.endsWith("/agents/bulk/plugin_call")) return reply(route, { results: [{ ok: true }] });
+        // A plugin asked over the agent link: only the journal has something to report.
+        if (url.pathname.endsWith("/agents/bulk/plugin_call")) {
+            const call = route.request().postDataJSON() as { plugin_id: string; payload: string };
+            if (!call.plugin_id.endsWith("sys-journald-linux")) return reply(route, { results: [{ ok: true }] });
+            const answer = kernelLog(JSON.parse(Buffer.from(call.payload, "base64").toString()) as JournalQuery);
+            return reply(route, { results: [{ ok: true, payload: Buffer.from(JSON.stringify(answer)).toString("base64") }] });
+        }
         const [, scope, id, rest = ""] = url.pathname.match(/\/(hosts|agents)(?:\/([^/]+)(\/.*)?)?$/) ?? [];
         if (route.request().method() !== "GET") calls.push(`${route.request().method()} ${url.pathname.replace(/.*\/projects\/[^/]+/, "")}`);
         const pending = fleet.filter((h) => h.approval_status === "pending");
         if (scope === "agents") {
             if (rest === "/plugins") {
                 if (role !== "admin") return denied(route, "plugins:read");
-                const have = noCollectors ? INSTALLED.filter((p) => !/ssh-audit|logins|autostart|containers|credential-files|net-security|pkg-audit/.test(p)) : INSTALLED;
+                const have = noCollectors ? INSTALLED.filter((p) => !/ssh-audit|logins|autostart|containers|credential-files|net-security|pkg-audit|hardware/.test(p)) : INSTALLED;
                 return reply(route, { plugins: have.map((p) => ({ id: p, version: "1.0.0", enabled: true, granted_capabilities: [] })) });
             }
             return route.fallback();

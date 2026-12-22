@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/WangYihang/Platypus/internal/credentialfiles"
+	"github.com/WangYihang/Platypus/internal/hardware"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/networksecurity"
 	"github.com/WangYihang/Platypus/internal/operations"
@@ -173,7 +174,7 @@ func inventoryTools(ops *operations.Service) []Tool {
 				return fmt.Sprintf("note of %d bytes, %d tags", len(r.Note.Note), len(r.Tags))
 			}),
 		toolFor(ops.GetInventoryStatus,
-			"Show whether a host's environment, command history, SSH audit, login events, autostart entries, containers and credential files are collected: per kind, automatic collection on or off, last attempt, last success, last error and next scheduled run, and any collector held back because the agent is too old or missing on the host.",
+			"Show whether a host's environment, command history, SSH audit, login events, autostart entries, containers, credential files and hardware are collected: per kind, automatic collection on or off, last attempt, last success, last error and next scheduled run, and any collector held back because the agent is too old or missing on the host.",
 			func(_ *operations.InventoryStatusRequest, r *operations.InventoryStatusResult) string {
 				return fmt.Sprintf("inventory status of %s: policy %s, %d kinds", r.HostID, r.PolicyMode, len(r.Kinds))
 			}),
@@ -356,6 +357,18 @@ func inventoryTools(ops *operations.Service) []Tool {
 			func(_ *operations.HostMetricsRequest, r *operations.HostMetrics) string {
 				return fmt.Sprintf("usage of %s: %d points of %d s", r.HostID, len(r.Points), r.StepSeconds)
 			}),
+		toolFor(ops.GetHostHardware,
+			"Show what the last collection of a host's hardware and kernel covers: number of parts by type (types), and findings about its health, such as failing memory, a RAID without a disk or a pending reboot, with severity, confidence and evidence. They are not security findings. incomplete and incomplete_reasons say what is missing. Use list_host_hardware for the parts."+untrusted,
+			auditText("hardware")),
+		toolFor(ops.ListHostHardwareItems,
+			fmt.Sprintf("List the hardware, kernel modules and boot state of a host, optionally by type (%s), flag or substring of the name: machine and firmware, processors with their weaknesses, memory and its modules, PCI and USB devices, disks and RAIDs, loaded modules with parameters, and the running kernel. Paginated: pass next_cursor back as cursor. Serial numbers, UUIDs, module parameters and the kernel command line are values.", strings.Join(hardware.Types(), ", "))+masked+untrusted,
+			func(_ *operations.AuditItemsRequest, r *operations.HostHardwareItems) string {
+				return fmt.Sprintf("%d of %d parts of %s%s, redaction %s%s", len(r.Items), r.Total, r.HostID, partial(r.InventoryHead), r.Redaction, more(r.NextCursor))
+			}),
+		withGate(toolFor(ops.RefreshHostHardware,
+			"Collect a host's hardware, kernel modules and boot state now and store them; answers with the number of parts, findings by severity, and what could not be read. Rate limited and recorded in the activity log. The host must be online."+untrusted,
+			auditRefreshedText("hardware")),
+			actionsGate, actionsEnabled),
 		withGate(toolMapped(ops.RefreshHostEnvironment,
 			"Collect a host's environment variables now and store the snapshot; answers with the same summary as get_host_environment_summary. Rate limited and recorded in the activity log. The host must be online."+untrusted,
 			func(_ *operations.RefreshRequest, r *operations.HostEnvironmentResult) *operations.HostEnvironmentSummary {

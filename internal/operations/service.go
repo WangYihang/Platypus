@@ -37,6 +37,9 @@ type Deps struct {
 	// Cancels tears down in-flight file transfers. Nil disables
 	// cancel_transfer.
 	Cancels TransferCanceler
+	// Uploads runs uploads in parts; cancel_transfer cancels them there.
+	// Nil when the caller has none.
+	Uploads *FileUploads
 	// HostJobs cancels an archived host's background jobs. Nil skips
 	// that step of archive_host.
 	HostJobs HostJobCanceller
@@ -125,12 +128,15 @@ type Service struct {
 	limiter     Limiter
 	nameLimiter Limiter
 	cancels     TransferCanceler
+	uploads     *FileUploads
 	jobs        HostJobCanceller
 	upg         *AgentUpgrades
 	bulk        *BulkTasks
 	market      MarketplaceIndex
 	// comparing and reporting limit comparisons and host reports.
 	comparing, reporting places
+	// refreshing and collecting limit what connecting agents start.
+	refreshing, collecting turns
 	// resumable and logs: see Deps.
 	resumable ResumableRunner
 	logs      HostLogSource
@@ -276,6 +282,10 @@ type Service struct {
 	GetHostNetworkSecurity     *Op[HostAuditRequest, HostAudit]
 	ListHostNetworkSecurity    *Op[AuditItemsRequest, HostNetworkSecurity]
 	RefreshHostNetworkSecurity *Op[RefreshRequest, AuditRefreshed]
+	// Hardware, kernel modules and boot health (#449).
+	GetHostHardware       *Op[HostAuditRequest, HostAudit]
+	ListHostHardwareItems *Op[AuditItemsRequest, HostHardwareItems]
+	RefreshHostHardware   *Op[RefreshRequest, AuditRefreshed]
 
 	GetHostPackageAudit     *Op[HostAuditRequest, HostAudit]
 	ListHostPackageAudit    *Op[AuditItemsRequest, HostPackageAudit]
@@ -417,12 +427,13 @@ type Service struct {
 	DeleteAlertRule   *Op[AlertRuleRequest, DeletedAlertRule]
 	PreviewAlertRule  *Op[PreviewAlertRuleRequest, alerts.Preview]
 
-	ListAlertChannels  *Op[ListAlertChannelsRequest, AlertChannelsPage]
-	CreateAlertChannel *Op[CreateAlertChannelRequest, AlertChannelView]
-	UpdateAlertChannel *Op[UpdateAlertChannelRequest, AlertChannelView]
-	DeleteAlertChannel *Op[AlertChannelRequest, DeletedAlertChannel]
-	TestAlertChannel   *Op[AlertChannelRequest, AlertChannelTest]
-	RetryAlertDelivery *Op[RetryAlertDeliveryRequest, RetriedAlertDelivery]
+	ListAlertChannels          *Op[ListAlertChannelsRequest, AlertChannelsPage]
+	CreateAlertChannel         *Op[CreateAlertChannelRequest, AlertChannelView]
+	ListAlertChannelDeliveries *Op[ListAlertChannelDeliveriesRequest, AlertChannelDeliveriesPage]
+	UpdateAlertChannel         *Op[UpdateAlertChannelRequest, AlertChannelView]
+	DeleteAlertChannel         *Op[AlertChannelRequest, DeletedAlertChannel]
+	TestAlertChannel           *Op[AlertChannelRequest, AlertChannelTest]
+	RetryAlertDelivery         *Op[RetryAlertDeliveryRequest, RetriedAlertDelivery]
 
 	ListSettings *Op[SettingsRequest, Settings]
 	SetSetting   *Op[SetSettingRequest, Done]
@@ -437,13 +448,14 @@ type Service struct {
 func New(d Deps) *Service {
 	s := &Service{
 		db: d.DB, links: d.Links, authz: authz.New(d.DB), limiter: d.Limiter, nameLimiter: d.NameLimiter,
-		cancels: d.Cancels, jobs: d.HostJobs, bulk: d.BulkTasks, market: d.Marketplace,
+		cancels: d.Cancels, uploads: d.Uploads, jobs: d.HostJobs, bulk: d.BulkTasks, market: d.Marketplace,
 		resumable: d.Resumable, logs: d.Logs, hooks: d.Hooks, channels: d.Channels,
 		recordings: d.Recordings, presignTTL: d.PresignTTL,
 		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle,
 		enrollment: d.Enrollment, pki: d.PKI, agentHostAllowed: d.AgentHostAllowed,
 		settings: d.Settings, agentLinks: d.AgentLinks, now: time.Now,
 		comparing: newPlaces(maxComparisons, "comparisons"), reporting: newPlaces(maxHostReports, "reports"),
+		refreshing: make(turns, maxConnectWork), collecting: make(turns, maxConnectWork),
 	}
 	if s.bulk == nil {
 		s.bulk = NewBulkTasks(d.DB, d.Links)

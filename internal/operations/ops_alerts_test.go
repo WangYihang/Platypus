@@ -55,7 +55,7 @@ func alertFixture(t *testing.T) (*fixture, map[string]string) {
 func TestAlertPermissions(t *testing.T) {
 	f, ids := alertFixture(t)
 	ctx := context.Background()
-	viewer := []string{storage.AlertFindingNew, storage.AlertHostOffline, storage.AlertSSHKeyAdded, storage.AlertUsageHigh}
+	viewer := []string{storage.AlertFindingNew, storage.AlertHostHealth, storage.AlertHostOffline, storage.AlertSSHKeyAdded, storage.AlertUsageHigh}
 	all := append([]string{storage.AlertLoginAfterFailures, storage.AlertLoginFailures}, viewer...)
 	slices.Sort(all)
 	for name, want := range map[string][]string{"viewer": viewer, "operator": all, "admin": all, "global-admin": all} {
@@ -154,7 +154,7 @@ func TestAlertsPages(t *testing.T) {
 	ctx, op := context.Background(), f.callers["operator"]
 	seen := map[string]bool{}
 	cursor := ""
-	for range 3 {
+	for range 4 {
 		page, err := f.svc.ListAlerts.Do(ctx, op, &ListAlertsRequest{Project: "A", ListPage: ListPage{Limit: "2", Cursor: cursor}})
 		if err != nil {
 			t.Fatal(err)
@@ -165,7 +165,7 @@ func TestAlertsPages(t *testing.T) {
 		cursor = page.NextCursor
 	}
 	if len(seen) != len(alerts.Kinds) || cursor != "" {
-		t.Fatalf("three pages of 2 have %d alerts, cursor %q", len(seen), cursor)
+		t.Fatalf("four pages of 2 have %d alerts, cursor %q", len(seen), cursor)
 	}
 	var kinds []string
 	for more := true; more; more = cursor != "" {
@@ -241,6 +241,7 @@ func TestOwnAlertRules(t *testing.T) {
 		"two lines":           {storage.AlertHostOffline, AlertRuleFields{Name: ptr("a\nb")}},
 		"unknown severity":    {storage.AlertHostOffline, AlertRuleFields{Severity: ptr("urgent")}},
 		"a finding's own":     {storage.AlertFindingNew, AlertRuleFields{Severity: ptr("low")}},
+		"a health finding's":  {storage.AlertHostHealth, AlertRuleFields{Severity: ptr("low")}},
 		"another's parameter": {storage.AlertHostOffline, AlertRuleFields{Params: &alerts.Params{Failures: 3}}},
 		"out of range":        {storage.AlertHostOffline, AlertRuleFields{Params: &alerts.Params{OfflineMin: 1}}},
 		"negative":            {storage.AlertLoginFailures, AlertRuleFields{Params: &alerts.Params{Failures: -1}}},
@@ -266,7 +267,7 @@ func TestOwnAlertRules(t *testing.T) {
 		t.Fatalf("renamed %+v, %v", v, err)
 	}
 	page, err := f.svc.ListAlertRules.Do(ctx, admin, &ListAlertRulesRequest{Project: "A"})
-	if err != nil || len(page.Rules) != 7 || page.Rules[6].ID != own.ID {
+	if err != nil || len(page.Rules) != 8 || page.Rules[7].ID != own.ID {
 		t.Fatalf("rules %+v, %v", page, err)
 	}
 	remove := func(project, id string) error {

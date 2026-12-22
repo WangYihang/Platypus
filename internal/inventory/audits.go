@@ -58,7 +58,7 @@ var credentialFiles = &auditKind{
 }
 
 // auditKinds has each such kind.
-var auditKinds = map[string]*auditKind{credentialFiles.kind: credentialFiles, networkSecurity.kind: networkSecurity, packageAudit.kind: packageAudit}
+var auditKinds = map[string]*auditKind{credentialFiles.kind: credentialFiles, networkSecurity.kind: networkSecurity, packageAudit.kind: packageAudit, hardwareAudit.kind: hardwareAudit}
 
 // spec is the kind's entry in the registry.
 func (k *auditKind) spec() KindSpec {

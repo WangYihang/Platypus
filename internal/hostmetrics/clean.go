@@ -27,12 +27,15 @@ func clean(s *v2pb.HostMetricsSample) (storage.HostUsage, bool) {
 		value *v2pb.UsageValue
 		limit float64
 	}{
-		storage.UsageCPU:      {s.GetCpuPercent(), maxPercent},
-		storage.UsageMemory:   {s.GetMemoryPercent(), maxPercent},
-		storage.UsageSwap:     {s.GetSwapPercent(), maxPercent},
-		storage.UsageLoad:     {s.GetLoad1(), maxLoad},
-		storage.UsageReceive:  {s.GetReceiveRate(), maxRate},
-		storage.UsageTransmit: {s.GetTransmitRate(), maxRate},
+		storage.UsageCPU:            {s.GetCpuPercent(), maxPercent},
+		storage.UsageMemory:         {s.GetMemoryPercent(), maxPercent},
+		storage.UsageSwap:           {s.GetSwapPercent(), maxPercent},
+		storage.UsageLoad:           {s.GetLoad1(), maxLoad},
+		storage.UsageReceive:        {s.GetReceiveRate(), maxRate},
+		storage.UsageTransmit:       {s.GetTransmitRate(), maxRate},
+		storage.UsageCPUPressure:    {s.GetCpuPressure(), maxPercent},
+		storage.UsageMemoryPressure: {s.GetMemoryPressure(), maxPercent},
+		storage.UsageIOPressure:     {s.GetIoPressure(), maxPercent},
 	} {
 		avg, highest := float64(v.value.GetAvg()), float64(v.value.GetMax())
 		if v.value != nil && within(avg, v.limit) && within(highest, v.limit) {
@@ -41,6 +44,7 @@ func clean(s *v2pb.HostMetricsSample) (storage.HostUsage, bool) {
 		}
 	}
 	u.Disks = cleanDisks(s.GetFileSystems())
+	u.Services = cleanServices(s.GetServices())
 	return u, ok || u.Disks != nil
 }
 
@@ -50,7 +54,7 @@ func within(v, limit float64) bool { return v >= 0 && v <= limit }
 func cleanDisks(all []*v2pb.FileSystemUsage) map[string]float64 {
 	var out map[string]float64
 	for _, d := range all[:min(len(all), maxDisks)] {
-		mount, used := cleanMount(d.GetMountpoint()), float64(d.GetUsedPercent())
+		mount, used := cleanName(d.GetMountpoint(), maxMount), float64(d.GetUsedPercent())
 		if mount == "" || !within(used, maxPercent) {
 			continue
 		}
@@ -62,17 +66,17 @@ func cleanDisks(all []*v2pb.FileSystemUsage) map[string]float64 {
 	return out
 }
 
-// cleanMount drops what does not print, bytes that are no text and
-// characters that change the direction of writing among it.
-func cleanMount(s string) string {
+// cleanName drops what does not print, bytes that are no text and
+// characters that change the direction of writing among it, and cuts the rest to most.
+func cleanName(s string, most int) string {
 	s = strings.Map(func(r rune) rune {
 		if r == unicode.ReplacementChar || !unicode.IsPrint(r) {
 			return -1
 		}
 		return r
 	}, s)
-	if r := []rune(s); len(r) > maxMount {
-		s = string(r[:maxMount])
+	if r := []rune(s); len(r) > most {
+		s = string(r[:most])
 	}
 	return s
 }

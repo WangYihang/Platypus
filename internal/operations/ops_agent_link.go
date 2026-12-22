@@ -114,6 +114,33 @@ func (l *AgentLink) Serve(ctx context.Context, conn net.Conn, peer AgentLinkPeer
 	l.acceptStreams(ctx, sess, linkSessionID, peer.Start)
 }
 
+// maxConnectWork is how many connecting agents are refreshed, and how many
+// collected from, at once. More are not faster, as the database has one
+// writer, and with 16 some writes gave up on SQLite. Fewer would let
+// hosts that do not answer, which hold a turn until the timeout, hold up
+// the others.
+const maxConnectWork = 8
+
+// turns lets a limited number of callers work at once, first come, first
+// served.
+type turns chan struct{}
+
+// take waits for a turn and runs do. It returns false, without running it,
+// when ctx ends first.
+func (t turns) take(ctx context.Context, do func()) bool {
+	select {
+	case t <- struct{}{}:
+	case <-ctx.Done():
+		return false
+	}
+	defer func() { <-t }()
+	if ctx.Err() != nil {
+		return false
+	}
+	do()
+	return true
+}
+
 // startHostBookkeeping launches the per-link background work and
 // returns the function that ends it.
 func (l *AgentLink) startHostBookkeeping(ctx context.Context, sess *link.Session, peer AgentLinkPeer) func() {
@@ -121,30 +148,40 @@ func (l *AgentLink) startHostBookkeeping(ctx context.Context, sess *link.Session
 	// Refresh the host row from a fresh sys-info snapshot first: it
 	// stores the agent's runtime advertisement (#406), which the
 	// plugin reconciler must judge, not last connect's.
+	// Every step waits for its turn: after a restart all agents come at
+	// once. One turn for one step, so a host that does not answer holds
+	// up the others only that long. A link that ends stops waiting; the
+	// next connect queues again.
+	linkCtx, endLink := context.WithCancel(ctx)
 	go func() {
-		host := l.refreshHost()
-		if !l.admitted(sess, host) {
+		var host *storage.Host
+		if !l.s.refreshing.take(linkCtx, func() { host = l.refreshHost() }) || !l.admitted(sess, host) {
 			return
 		}
-		if fn := l.s.agentLinks.SystemPlugins; fn != nil {
+		fn := l.s.agentLinks.SystemPlugins
+		if fn == nil {
+			return
+		}
+		collect := func(do func()) bool { return l.s.collecting.take(linkCtx, do) }
+		if collect(func() {
 			l.reconcile(sess, host, fn)
 			hooks := NewHostHooks(l.s.db, l.s.links)
 			hooks.WriteControlProof(agentID, projectID)
 			hooks.InstallCronReboot(agentID, projectID)
-			inventory.CollectOnConnect(l.s.db, l.s.links, agentID, projectID)
+		}) {
+			inventory.CollectOnConnect(l.s.db, l.s.links, agentID, projectID, collect)
 		}
 	}()
 	// Keep hosts.last_seen_at and the latency fresh for the whole of a
 	// quiet link.
-	heartbeatCtx, stopHeartbeat := context.WithCancel(ctx)
 	sessionID := l.startLiveSession(ctx, peer)
 	stopped := make(chan struct{})
 	go func() {
 		defer close(stopped)
-		sessionID = l.heartbeat(heartbeatCtx, sess, peer, sessionID)
+		sessionID = l.heartbeat(linkCtx, sess, peer, sessionID)
 	}()
 	return func() {
-		stopHeartbeat()
+		endLink()
 		// A ping that waits for its answer ends with the session.
 		_ = sess.Close()
 		<-stopped

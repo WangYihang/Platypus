@@ -28,7 +28,7 @@ type HostAuditsRepo struct {
 }
 
 // AuditItemKinds are the kinds HostAudits is for.
-var AuditItemKinds = []string{InventoryKindCredentialFiles, InventoryKindNetworkSecurity, InventoryKindPackageAudit}
+var AuditItemKinds = []string{InventoryKindCredentialFiles, InventoryKindNetworkSecurity, InventoryKindPackageAudit, InventoryKindHardware}
 
 func (db *DB) HostAudits(kind string) *HostAuditsRepo { return &HostAuditsRepo{db: db.DB, kind: kind} }
 

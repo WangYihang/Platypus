@@ -293,6 +293,9 @@ func (r *HostRepo) Upsert(ctx context.Context, ident *HostIdentity) (*Host, erro
 	default:
 		h, err = updateOwnHost(ctx, tx, existing, ident)
 	}
+	if err == nil && (existing == nil || existing.AgentID != ident.AgentID) {
+		err = noteNewHost(ctx, tx, h)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -1036,29 +1039,34 @@ func nullIfEmpty(s string) any {
 // host and loses the mark. Returns ErrNotFound when the id doesn't
 // match any row.
 func (r *HostRepo) Approve(ctx context.Context, id, byUser, reason string, at time.Time) error {
-	res, err := r.db.ExecContext(ctx, `
-		UPDATE hosts
-		   SET approval_status = 'approved',
-		       approval_decided_at = ?,
-		       approval_decided_by = ?,
-		       approval_reason = ?,
-		       -- Approving a conflicting row makes it a host of
-		       -- its own: the conflict is decided.
-		       conflict_host_id = NULL,
-		       conflict_field = NULL
-		 WHERE id = ?`,
-		at.UTC(), byUser, nullIfEmpty(reason), id)
-	if err != nil {
-		return err
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if n == 0 {
-		return ErrNotFound
-	}
-	return nil
+	return inTx(ctx, r.db, func(tx *sql.Tx) error {
+		// First, so its row lock has one of two at once tell of it.
+		changed, err := execCount(ctx, tx, `UPDATE hosts SET approval_status = 'approved' WHERE id = ? AND approval_status <> 'approved'`, id)
+		if err != nil {
+			return err
+		}
+		n, err := execCount(ctx, tx, `
+			UPDATE hosts
+			   SET approval_decided_at = ?,
+			       approval_decided_by = ?,
+			       approval_reason = ?,
+			       -- Approving a conflicting row makes it a host of
+			       -- its own: the conflict is decided.
+			       conflict_host_id = NULL,
+			       conflict_field = NULL
+			 WHERE id = ?`,
+			at.UTC(), byUser, nullIfEmpty(reason), id)
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return ErrNotFound
+		}
+		if changed == 0 {
+			return nil
+		}
+		return noteApproved(ctx, tx, id, byUser, at)
+	})
 }
 
 // Reject transitions a host to `rejected`. Same shape as Approve.

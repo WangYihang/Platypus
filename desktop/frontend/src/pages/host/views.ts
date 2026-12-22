@@ -98,6 +98,13 @@ export const HOST_VIEWS = [
         explainsMissing: true,
     },
     {
+        key: "hardware",
+        title: "Hardware",
+        group: "System",
+        plugins: { linux: sys("hardware-linux") },
+        explainsMissing: true,
+    },
+    {
         key: "environment",
         title: "Environment",
         group: "System",

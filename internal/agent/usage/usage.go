@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/link"
@@ -44,11 +45,18 @@ var ErrRejected = errors.New("usage: server refused the stream")
 type Meter struct {
 	read        func(ctx context.Context) reading
 	fileSystems func(ctx context.Context) []*v2pb.FileSystemUsage
+	services    func() *serviceScan
+	kernelLog   func() ([]logRecord, error)
 	now         func() time.Time
 
 	// interval changes what Run does; ready tells Serve of a sample.
 	interval chan time.Duration
 	ready    chan struct{}
+
+	// recall asks for the kills that were sent on an earlier stream too:
+	// some may have been lost.
+	recall atomic.Bool
+	oom    oomWatch
 
 	mu   sync.Mutex
 	held []sample
@@ -65,6 +73,7 @@ type sample struct {
 func New(fileSystems func(ctx context.Context) []*v2pb.FileSystemUsage) *Meter {
 	return &Meter{
 		read: readSystem, fileSystems: fileSystems, now: time.Now,
+		services: func() *serviceScan { return scanServices(procDir) }, kernelLog: readKernelLog,
 		interval: make(chan time.Duration), ready: make(chan struct{}, 1),
 	}
 }
@@ -106,11 +115,14 @@ func (m *Meter) tick(ctx context.Context, w *window) {
 		*w = window{length: w.length}
 	}
 	w.add(now, m.read(ctx))
+	m.watchServices(w)
 	if !w.over(now) {
 		return
 	}
 	msg := w.sample()
 	msg.FileSystems = m.fileSystems(ctx)
+	msg.Services = m.topServices(w)
+	msg.OomKills = m.oom.kills(w.prev.kills, m.recall.Swap(false), m.kernelLog)
 	m.hold(sample{end: now, msg: msg})
 	w.restart()
 }
@@ -195,6 +207,7 @@ func (m *Meter) serveStream(ctx context.Context, o Opener) error {
 	if err := m.readControl(ctx, stream); err != nil {
 		return err
 	}
+	m.recall.Store(true)
 	go func() {
 		for {
 			if err := m.readControl(ctx, stream); err != nil {

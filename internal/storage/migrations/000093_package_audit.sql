@@ -1,5 +1,5 @@
 -- Package audit of a host (#451): its items are in host_audits and
--- host_audit_items (000085_host_audits.sql), its findings are sources of
+-- host_audit_items (000088_host_audits.sql), its findings are sources of
 -- alerts like those of the other kinds there.
 
 ALTER TABLE inventory_policies ADD COLUMN collect_package_audit INTEGER NOT NULL DEFAULT 1;

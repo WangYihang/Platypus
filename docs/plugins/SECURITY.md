@@ -15,7 +15,7 @@ The system is designed against three classes of adversary:
    by capability declaration + operator-confirmed grant + WebAssembly
    sandbox (no syscalls).
 
-2. **Tampering in transit / at rest.** The .wasm bytes get modified
+2. **Tampering in transit / at rest.** The .wasm or `plugin.yaml` gets modified
    between the author's signing machine and the agent's wasm
    runtime — by a compromised mirror, a man-in-the-middle on the
    marketplace fetch, or local tampering on the agent host. Defended
@@ -176,24 +176,41 @@ We use **minisign** Ed25519 (the same algorithm
 publisher key per author; .minisig files are detached signatures
 sitting next to the .wasm.
 
-Verification happens twice in the lifecycle:
+One signature covers **the wasm and `plugin.yaml`**. It is made over the
+wasm; the trusted comment, which minisign signs with it, has the sha256
+of `plugin.yaml` ([the design](../design/signed-manifest.md), #568):
 
-1. **At install**, before any extract or load. Defends against the
-   server / wire / inline upload tampering with bytes between the
-   operator's session and disk.
-2. **At every load**, including agent reboot. Defends against post-
+```
+trusted comment: platypus-plugin:1 com.example.disk@1.2.0 manifest-sha256:<64 hex digits>
+```
+
+So the id, the version and the permissions are the publisher's: any
+change to `plugin.yaml`, also of one space, needs a new signature. The
+CLI, the server, the agent and the check of the website use the same
+function for this, `VerifyPackage` in `internal/agent/plugin/package.go`.
+
+Verification happens three times in the lifecycle:
+
+1. **On the server**, before anything is sent to an agent. System plugins
+   are checked once at start; one that fails is left out and logged.
+2. **At install** on the agent, before any extract or load. Defends
+   against the server / wire / inline upload tampering with bytes between
+   the operator's session and disk.
+3. **At every load**, including agent reboot. Defends against post-
    install tampering on the host's filesystem.
 
-Failure at install → agent emits `signature_mismatch`, leaves
-nothing behind on disk. Failure at re-load → the plugin is moved to
-`<plugin_root>/quarantine/<plugin_id>/` and an event is emitted to
-the server (forensics signal).
+Failure at install → agent emits `signature_mismatch` or
+`manifest_changed`, leaves nothing behind on disk. Failure at re-load →
+the plugin is not loaded and the agent logs why; its files stay where
+they are.
 
-The signature is over the **wasm bytes only**, not the manifest. The
-manifest is verified separately by the agent's parser (id +
-version + cap shape). This split lets a publisher correct a
-typo in the manifest's `description:` field without re-signing the
-.wasm — they republish only the .yaml.
+**Signed the old way.** Up to v2.0.0-rc.1 the signature covered the wasm
+only. Such plugins still install, with a warning in the log of the server
+and the agent; **a later version refuses them** (`manifest_not_signed`).
+Those already installed keep running; the agent names them once at start
+(`plugin.load.manifest_not_signed`). Agents of v2.0.0-rc.1 run plugins
+signed the new way, but do not compare the manifest: the server does it
+for them.
 
 ## Publisher key pinning
 
@@ -273,18 +290,16 @@ ran (000068) gets the setting seeded true, so installs that worked
 before keep working; an admin turns it off once the keys in use are
 trusted. Resetting the setting returns it to the default, false.
 
-**Caveat: the manifest is not signed.** The signature covers the wasm
-only, so the trust decision is about who built the code, not about
-what its `plugin.yaml` asks for: capabilities are still confirmed by
-the operator at install. The agent's own pinning (above) still trusts
+**What a trusted key means.** The trust decision is about who made the
+plugin, not about what its `plugin.yaml` asks for: capabilities are still
+confirmed by the operator at install. The agent's own pinning (above) still trusts
 a new key id on first use; the server's list is what keeps unknown
 keys from reaching it.
 
 ## Scope changes on upgrade
 
-The signature covers the wasm, not `plugin.yaml`, and an operator
-confirmed the capabilities of the version they installed, not of later
-ones. So the server compares every install over an installed plugin (an
+An operator confirmed the capabilities of the version they installed, not
+of later ones. So the server compares every install over an installed plugin (an
 upgrade, a rollback, or an install of the same id by any route) with
 what the agent runs now, from a live list (#475):
 
@@ -355,7 +370,8 @@ install is refused. A custom key must use its own key id; agents refuse it under
 the built-in key's id.
 
 Rotation: bumping the system signing key is a coordinated event —
-the new key replaces `publisher.pub` and `SystemPublisherKey`, every
+`task plugins:stage -- --new-key` makes the new key (without the flag it
+stops when the key is not there), the new key replaces `publisher.pub` and `SystemPublisherKey`, every
 system plugin is re-signed with the new key, and server and agents are
 rebuilt + redeployed. Agents on the old build trust the new key on
 first use under its new key id.

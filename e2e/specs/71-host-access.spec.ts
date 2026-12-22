@@ -48,7 +48,7 @@ test("Logins shows the summary, what is missing, and a timeline to filter", asyn
     await expect(coverage).toContainText("The next collection goes on there.");
 
     const rows = view.getByTestId("login-timeline-table").locator("tbody tr");
-    await expect(rows).toHaveCount(6);
+    await expect(rows).toHaveCount(9);
     await expect(rows.nth(3)).toContainText("5 times");
     await expect(rows.nth(4)).toContainText("logged out after 1h");
     await view.getByRole("button", { name: "Filter", exact: true }).click();
@@ -62,7 +62,7 @@ test("Logins shows the summary, what is missing, and a timeline to filter", asyn
     await page.keyboard.press("Escape");
     await expect(view.getByText("No events match")).toBeVisible();
     await view.getByRole("button", { name: "Clear filters" }).click();
-    await expect(rows).toHaveCount(6);
+    await expect(rows).toHaveCount(9);
 });
 
 test("Autostart shows findings, what starts, and what was not read", async ({ page }) => {

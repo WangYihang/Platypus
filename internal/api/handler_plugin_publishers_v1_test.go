@@ -121,7 +121,7 @@ func TestAgentPluginsV1_InstallRefusesUntrustedPublisher(t *testing.T) {
 	body := `{"plugin_id":"com.example.foo","version":"1.0.0",` +
 		`"publisher_pubkey":` + jsonString(pub.Pubkey) + `,` +
 		`"manifest_b64":"` + b64(string(pub.manifest("com.example.foo", "1.0.0"))) + `",` +
-		`"wasm_b64":"` + b64("wasm") + `","signature_b64":"` + b64("sig") + `"}`
+		`"wasm_b64":"` + b64("wasm") + `","signature_b64":"` + b64(string(pub.sign(t, pub.manifest("com.example.foo", "1.0.0"), []byte("wasm")))) + `"}`
 	resp := a.authed(t, http.MethodPost, srv.URL, "/plugins", body)
 	raw, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()

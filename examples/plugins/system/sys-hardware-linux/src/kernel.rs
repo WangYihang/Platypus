@@ -73,8 +73,8 @@ impl Modules {
         self.0.keys().cloned().collect()
     }
 
-    pub fn module(&mut self, r: &mut Reader, name: &str) {
-        let Some(mut module) = self.0.remove(name) else {
+    pub fn module(&self, r: &mut Reader, name: &str) {
+        let Some(mut module) = self.0.get(name).cloned() else {
             return;
         };
         let dir = format!("/sys/module/{name}/parameters");

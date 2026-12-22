@@ -31,6 +31,7 @@ export * from "./host_report";
 export * from "./ssh_audit";
 export * from "./autostart";
 export * from "./audits";
+export * from "./hardware";
 export * from "./containers";
 export * from "./auth_events";
 export * from "./listeners";

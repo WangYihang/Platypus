@@ -1,0 +1,9 @@
+# See docs/design/website.md for the format.
+feature: devtools
+reads: package data and the directories of version managers. It starts no tool.
+probe:
+  # A version of a version manager: nothing has to be installed.
+  seed: mkdir -p /root/.pyenv/versions/3.12.1/bin
+  method: collect_devtools
+  expect: items
+  contains: /root/.pyenv/versions/3.12.1

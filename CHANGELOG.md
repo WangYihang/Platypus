@@ -7,6 +7,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Breaking changes
 
+- (plugins) `platypus-cli plugin sign` and `plugin verify` need `--manifest
+  plugin.yaml`, and `--comment` is gone (#568). The server verifies the
+  signature of a plugin before it sends it to an agent, and leaves out
+  system plugins that fail. `task plugins:stage` stops when the system key
+  is missing; `-- --new-key` makes one.
 - (server) **Reading files on hosts now needs the role operator** (#570). The
   upgrade takes `files:read` from the built-in viewer role, so a viewer no
   longer lists, previews or downloads files, or sees transfers: not in the
@@ -16,6 +21,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   only as far as its owner's role allows. To undo it, give `files:read`
   back to viewer under *Admin → Access control*. See
   [reading files](docs/permissions.md#reading-files).
+- (server) **The mesh is off in new deployments** (#569). A deployment that
+  exists already keeps it on. The new setting is *Admin → Settings → Mesh
+  overlay → Run the mesh*; it takes effect when the server restarts, agents
+  need no restart. No host needs the mesh: agents have their own links to
+  the server and do not join it yet. While it is off, the server has no
+  `/api/v1/mesh/link` and does not announce itself in the local network.
+  See [the mesh](docs/agent-link.md#the-mesh).
 
 - (agent) One agent per data directory. Two agents with one identity cut
   each other's link for ever, so terminals closed a few seconds after
@@ -50,6 +62,15 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   - The `events` of one enrollment token and of one install link (#546)
     have names like all other answers: `client_ip`, not `ClientIP`. Those of
     a token are activity entries as in the activity list.
+
+- (server) After a restart, a server with many hosts no longer loses what
+  it collects from them on connect (#561). It now does that for 8 hosts at
+  a time and the others wait for their turn, so with 1,000 hosts the
+  inventory can take some minutes to be complete.
+
+- (server) A server opens at most 30 connections to PostgreSQL (#561); set
+  `--database-max-connections` to change it. Before, there was no limit, and
+  many hosts connecting at once could use up all that the database allows.
 
 - (ui) The host list is one table (#530); the card view and its
   preference are gone. It searches, filters (status, tags, OS, agent
@@ -325,6 +346,17 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- (docs) [What is new since 2.0.0-rc.1](docs/whats-new.md): what to know
+  before an upgrade, and the new features with links to their guides. The
+  pictures in the docs show the current web UI (#493).
+- (plugins) The signature of a plugin covers `plugin.yaml` too, so nobody can
+  change its permissions, id or version after signing: the CLI, the server
+  and the agent refuse such a plugin (`manifest_changed`) (#568).
+- (alerts) Alert channels can also be told of other events (#549): a host
+  waits for approval or is approved, a bulk task ends, a terminal is opened,
+  a plugin is installed or upgraded, an enrollment token is created. Each is
+  chosen per channel and off at first. The JSON of a webhook has a `version`
+  now. Migration 000091. See [alerts](docs/alerts.md#other-events).
 - (terminal) `sz` and `rz` (package `lrzsz` on the host) move files between
   a host and the browser from the web terminal (#488). `sz` needs the
   permission `files:read`, `rz` needs `files:write`. Each file shows in
@@ -346,6 +378,27 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (inventory) **Command history stored old commands again** when a shell at
+  its size limit dropped the first lines of its history file (#572). They
+  got a new "first seen" and the table grew with each collection. Commands
+  are now recognised by their order. Copies that are already stored are not
+  collected any more and expire after `inventory.history_retention_days`
+  (180); the first one goes on.
+- (files) **Uploading a file over 256 KiB with the Upload button, or saving
+  one in the editor, kept only its last piece** (#567). Files now arrive
+  whole, and success is reported only when the host confirms every byte.
+  Files over about 11 MiB were cut on upload; upgraded agents take them, and
+  for older agents a file over 10 MiB is refused before the existing file is
+  touched. `append` on `/fs/write` and `/fs/upload` overwrote the start of
+  the file: it adds to the end now, and is refused with 501 on older agents.
+  The button named the file on the host "1", "2", ... in place of its name.
+- (files) The end of an upload could close the body of the request that came
+  next, which then failed with "invalid Read on closed Body".
+- (files) **Large downloads and archives could end early and still be shown
+  as done** (#571). Downloads of any size work, also with older agents; one
+  that is not complete fails in the browser and in the list of transfers.
+  Archives of more than about 70 MiB need an upgraded agent. Aborted
+  downloads no longer block file listings on that host for minutes.
 - (files) A download that is cut off because its server restarts for an
   upgrade now says so in *Transfers*, as an upload does (#488).
 
@@ -591,6 +644,35 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (hosts) *Usage* of a Linux host also shows what it waits for (#450): the
+  share of the time in which something waited for CPU, memory or disk, the
+  services that used most in a busy minute, and the processes the kernel
+  ended for lack of memory, with their container or service. See
+  [usage](docs/hosts.md#usage). The metrics route and the MCP tool
+  `host_metrics` return it. It needs an updated agent, and one that runs as
+  root to name the ended processes; only fields of those records leave the
+  host. This adds about 0.1 GB for 1,000 hosts in 7 days.
+- (inventory) Hardware: what a Linux host is made of, its kernel modules, and
+  whether hardware and kernel are in order (#449). The new plugin
+  `sys-hardware-linux` starts no program; it reads the processor with its
+  known weaknesses, memory and its modules, PCI and USB devices, disks,
+  software RAIDs, loaded modules and the running kernel. It is installed on
+  every Linux host and collected with the environment, as the new kind
+  `hardware`, with a switch in the policy. *System → Hardware* shows it, with
+  past starts and the kernel's warnings from the journal. Serial numbers,
+  UUIDs, module parameters and the kernel command line need
+  `inventory:secrets`.
+  - [Checks](docs/host-inventory.md#hardware) for failing memory, a RAID
+    without a disk, a pending reboot and others are about health: they are not
+    among the security findings. The new alert rule *Host health*
+    (`host_health`) opens alerts for them; it is off.
+  - `GET /api/v1/projects/{pid}/hosts/{hid}/hardware`, `GET .../items`
+    (`inventory:read`, paged) and `POST .../refresh` (`inventory:refresh`);
+    MCP tools `get_host_hardware`, `list_host_hardware` and
+    `refresh_host_hardware`. Audited as `inventory.hardware.view`, `.list`
+    and `.refresh`. Migration 000092.
+  - `sys-journald-linux` 1.1.0 returns the kernel's log on its own; with an
+    older one the browser filters it.
 - (inventory) Network security: what can be reached on a Linux host, what
   filters it, who answers its DNS questions, and its TLS certificates
   (#477). You see which services other hosts may reach although they often
@@ -611,7 +693,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   (`inventory:read`, paged) and `POST .../refresh` (`inventory:refresh`). MCP
   tools: `get_host_network_security`, `list_host_network_security`, and
   `refresh_host_network_security` with `--mcp-allow-actions`. Activity:
-  `inventory.network_security.view`, `.list`, `.refresh`. Migration 000085.
+  `inventory.network_security.view`, `.list`, `.refresh`. Migration 000088.
   **The collector `com.platypus.sys-net-security-linux` becomes a mandatory
   system plugin**, installed on every Linux host without a confirmation. Its
   signed bundle is not in the server yet; until then the view says that the
@@ -669,7 +751,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   MCP tools: `get_host_credential_files`, `list_host_credential_files`, and
   `refresh_host_credential_files` with `--mcp-allow-actions`. Activity:
   `inventory.credential_files.view`, `.list`, `.refresh`. New ones of high severity open alerts
-  under the rule *New security finding*. Migration 000085.
+  under the rule *New security finding*. Migration 000088.
   **The collector `com.platypus.sys-credential-files-linux` becomes a
   mandatory system plugin**, installed on every Linux host without a
   confirmation. Its signed bundle is not in the server yet; until then the
@@ -880,6 +962,29 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   default, so such an alert can be a day late. After an incomplete
   collection no finding counts as gone, except that a container runtime
   which never answers does not hold back the findings of the others.
+
+- (alerts) More kinds of alert channels: Telegram through your own bot, to
+  a person, group, topic or channel (#542); group bots of WeCom and
+  DingTalk (#543); email (#544); phones through ntfy, Gotify or Bark, with
+  a priority that follows the severity (#545); and Discord (#545). For
+  email the operator sets the mail server with `--smtp-address` and the
+  other `--smtp-*` settings, and admins of a project enter up to 10
+  recipients. Mails of a channel are at least 5 minutes apart, and a
+  project sends at most 200 an hour (`--smtp-hourly-limit`).
+  `--telegram-api-url` names a self-hosted Bot API server. See
+  [the kinds](docs/alerts.md#kinds).
+
+- (alerts) Alert channels can also be told when a host goes online or
+  offline (#541). It is off for every channel until turned on; the
+  server-wide Feishu bot works as before. The details of a channel list
+  the messages sent to it, where a failed one can be sent again. With
+  `--alert-channel-proxy` messages go through an HTTP, HTTPS or SOCKS5
+  proxy, which is asked only for the hosts of known services and for the
+  host names in `--alert-channel-allow`.
+
+- (alerts) Alert channels wait as long as a receiver asks for with
+  `Retry-After`, at most a day (#542). An alert that is too long for a chat
+  message is cut instead of left out (#543).
 
 - (alerts) Alerts can be sent to channels (#467): Slack, Feishu / Lark or a
   webhook that gets JSON with an optional signature. Admins add them under
