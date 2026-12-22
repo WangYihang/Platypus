@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Fails when the data behind the matrix and the directory does not add up, so
 // that a new plugin or a new test result cannot be forgotten on the website.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { load } from "js-yaml";
 import { EMBEDDED, REPO, systemPlugins, verify } from "./plugins.mjs";
@@ -40,9 +40,26 @@ for (const [id, run] of Object.entries(runs)) {
         if (r.result === "fail" && !limits.some((l) => l.on.includes(id) || l.on.includes(target.os))) wrong.push(`${key}: the test on ${id} failed, say why in its limits`);
     }
 }
-// The list of the server is the truth about what it installs by itself.
-const list = readFileSync(path.join(REPO, "internal/api/plugin_sync.go"), "utf8").match(/^var mandatorySystemPlugins = .*?^}/ms)[0].match(/^\t["\w.-]+,$/gm).length;
-const automatic = plugins.filter((p) => !p.platforms.optional).length;
-if (list !== automatic) wrong.push(`the server installs ${list} plugins by itself (mandatorySystemPlugins), the platforms.yaml files say ${automatic}: "optional: true" marks the others`);
+// The list of the server is the truth about what it installs by itself. An
+// entry is an ID or a constant for one.
+const go = (dir) => readdirSync(path.join(REPO, dir)).filter((f) => f.endsWith(".go") && !f.endsWith("_test.go")).map((f) => readFileSync(path.join(REPO, dir, f), "utf8")).join("\n");
+const code = ["internal/api", "internal/inventory", "internal/operations"].map(go).join("\n");
+const constants = Object.fromEntries([...code.matchAll(/^(?:const |\t)(\w+PluginID)\s*= (?:\w+\.)?("?[\w.-]+"?)/gm)].filter(([, name, value]) => name !== value).map(([, name, value]) => [name, value]));
+const resolve = (v) => (v?.startsWith('"') ? v.slice(1, -1) : v && resolve(constants[v]));
+const list = code.match(/^var mandatorySystemPlugins = .*?^}/ms)[0].match(/^\t["\w.-]+,$/gm).map((l) => l.trim().slice(0, -1));
+const automatic = new Set();
+for (const entry of list) {
+    const id = resolve(entry);
+    if (!id) { wrong.push(`mandatorySystemPlugins: no plugin ID found for ${entry}`); continue; }
+    automatic.add(id);
+    const p = plugins.find((x) => x.id === id);
+    const name = id.replace("com.platypus.", "");
+    if (p?.platforms.optional) wrong.push(`${name}: the server installs it by itself (mandatorySystemPlugins), its platforms.yaml says "optional: true"`);
+    if (p) continue;
+    // Bundles are signed by hand, after the source is merged.
+    if (existsSync(path.join(REPO, "examples/plugins/system", name, "plugin.yaml"))) console.log(`note: ${name} is not signed yet, so the server does not have it`);
+    else wrong.push(`${name}: in mandatorySystemPlugins, but there is no such plugin`);
+}
+for (const p of plugins) if (!p.platforms.optional && !automatic.has(p.id)) wrong.push(`${p.id.replace("com.platypus.", "")}: not in mandatorySystemPlugins, so its platforms.yaml needs "optional: true"`);
 if (wrong.length) { console.error(wrong.join("\n")); process.exit(1); }
 console.log(`data: ${plugins.length} signed plugins, ${features.length} features, ${Object.keys(runs).length} test runs, all consistent`);
