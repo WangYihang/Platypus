@@ -342,7 +342,9 @@ error, left out becomes a **gap**: the next collections go on where the
 last one stopped, the newest gap first. If that place cannot be found
 again (the log was rotated away), or there are more than eight gaps in a
 log (the two oldest are then joined into one), the gap stays for good.
-Open gaps are in the status' `warnings` and in `coverage`.
+When sshd's log has more than fits, what is left is read once more without
+failed logins, before any gap is filled: successful logins and sudo come
+first. This needs version 1.1.0 of the collector. Open gaps are in the status' `warnings` and in `coverage`.
 
 ### Coverage
 

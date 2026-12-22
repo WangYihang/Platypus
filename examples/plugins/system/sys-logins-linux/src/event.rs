@@ -145,6 +145,17 @@ impl Event {
         cut_flags.into_iter().for_each(|f| self.flag(f));
     }
 
+    /// Nobody was let in: these can be so many that they are read last.
+    /// A disconnect has a reason only before a login.
+    pub fn is_failed_attempt(&self) -> bool {
+        match self.kind {
+            Kind::LoginFailed | Kind::InvalidUser | Kind::LoginDenied | Kind::MaxAttempts => true,
+            Kind::Disconnect => !self.reason.is_empty(),
+            Kind::PamAuthFailed => self.service == "sshd",
+            _ => false,
+        }
+    }
+
     pub fn is_cut(&self) -> bool {
         self.flags.iter().any(|f| f.ends_with("_truncated"))
     }

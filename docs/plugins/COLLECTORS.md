@@ -354,6 +354,8 @@ for data that has no end but has a time, newest first:
   0 for everything. A plugin has no clock: without `now` it uses the
   newest time it finds on the host. A page with a `cursor` ignores all
   three.
+  `without_failed: true` leaves out failed attempts to log in. It is not
+  part of the cursor, so a caller can go on without them from any page.
 - **Paging.** A page may have no events and `done: false`. Each source's
   status comes once, on the page that finishes it.
 - **`covers_from_ts`** says how far back a source goes: everything it has
