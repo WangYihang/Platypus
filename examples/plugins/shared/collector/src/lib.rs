@@ -6,7 +6,6 @@ pub mod cron;
 pub mod glob;
 pub mod host;
 pub mod page;
-pub mod procnet;
 pub mod source;
 pub mod text;
 pub mod walk;
