@@ -437,13 +437,27 @@ agent (`internal/server/sysplugins/embedded/system-plugins/publisher.pub`).
 # Build to WebAssembly
 cargo build --release --target wasm32-unknown-unknown
 
-# Sign the artefact
+# Validate the manifest
+platypus-cli plugin validate-manifest plugin.yaml
+
+# Sign the manifest and the artefact together
 platypus-cli plugin sign \
     --key  ~/.platypus/keys/me.secret \
+    --manifest plugin.yaml \
     --wasm target/wasm32-unknown-unknown/release/disk_monitor.wasm
+```
 
-# Validate the manifest before publishing
-platypus-cli plugin validate-manifest plugin.yaml
+The signature covers `plugin.yaml` too: ship exactly the file you signed,
+and sign again after any change to it, under a new `version`. `--set-key-id`
+writes your key's id into the manifest first. `platypus-cli plugin verify`
+checks the result as a server does.
+
+You can sign with [minisign(1)](https://jedisct1.github.io/minisign/) and a key
+of its own instead. Sign the wasm, with a trusted comment of exactly this form:
+
+```
+minisign -S -s me.key -m disk_monitor.wasm \
+    -t "platypus-plugin:1 com.acme.disk-monitor@1.4.2 manifest-sha256:$(sha256sum plugin.yaml | cut -d' ' -f1)"
 ```
 
 You now have three files ready to ship:

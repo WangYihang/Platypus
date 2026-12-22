@@ -2,10 +2,6 @@
 // when a compound machine node is selected on the graph.
 
 import { useMemo } from "react";
-import { Line, LineChart, YAxis } from "recharts";
-
-import ChartContainer from "@/components/charts/ChartContainer";
-
 import { Badge } from "@/components/ui/badge";
 import {
     Sheet,
@@ -17,14 +13,12 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { TopologyMachine, TopologySession } from "@/lib/api";
 import { fromNowPrecise } from "@/lib/time";
-import { palette } from "@/layout/theme";
 import DataList from "@/components/DataList";
 import OsName from "@/components/OsName";
 import StatusDot from "@/components/StatusDot";
 
 interface Props {
     machine: TopologyMachine | null;
-    series: { cpu: Array<{ t: number; v: number }>; mem: Array<{ t: number; v: number }> } | undefined;
     liveSessions: TopologySession[];
     onClose: () => void;
 }
@@ -34,7 +28,6 @@ const DOWN = { tone: "neutral", title: "Not connected" } as const;
 
 export default function MachineDetailPanel({
     machine,
-    series,
     liveSessions,
     onClose,
 }: Props) {
@@ -63,32 +56,6 @@ export default function MachineDetailPanel({
                         </SheetHeader>
 
                         <div className="space-y-8">
-                            <section>
-                                <h3 className="text-sm font-medium mb-4">System Stats</h3>
-                                <div className="grid grid-cols-2 gap-4">
-                                    <div className="space-y-1">
-                                        <div className="flex items-center justify-between text-xs uppercase tracking-wider text-muted-foreground">
-                                            <span>CPU</span>
-                                            <span>{sys?.cpu_percent?.toFixed(1) ?? 0}%</span>
-                                        </div>
-                                        <div className="h-10 bg-muted/30 rounded-md overflow-hidden">
-                                            <Sparkline data={series?.cpu ?? []} />
-                                        </div>
-                                    </div>
-                                    <div className="space-y-1">
-                                        <div className="flex items-center justify-between text-xs uppercase tracking-wider text-muted-foreground">
-                                            <span>Memory</span>
-                                            <span>{sys?.mem_percent?.toFixed(1) ?? 0}%</span>
-                                        </div>
-                                        <div className="h-10 bg-muted/30 rounded-md overflow-hidden">
-                                            <Sparkline data={series?.mem ?? []} />
-                                        </div>
-                                    </div>
-                                </div>
-                            </section>
-
-                            <Separator />
-
                             <section>
                                 <h3 className="text-sm font-medium mb-4">Host Information</h3>
                                 <DataList
@@ -121,26 +88,5 @@ export default function MachineDetailPanel({
                 )}
             </SheetContent>
         </Sheet>
-    );
-}
-
-function Sparkline({ data }: { data: Array<{ t: number; v: number }> }) {
-    if (data.length === 0) {
-        return <div className="h-full" style={{ borderLeft: `1px solid ${palette.border}` }} />;
-    }
-    return (
-        <ChartContainer height="100%">
-            <LineChart data={data} margin={{ top: 2, right: 2, bottom: 2, left: 2 }}>
-                <YAxis hide domain={[0, 100]} />
-                <Line
-                    type="monotone"
-                    dataKey="v"
-                    stroke={palette.info}
-                    strokeWidth={1.5}
-                    dot={false}
-                    isAnimationActive={false}
-                />
-            </LineChart>
-        </ChartContainer>
     );
 }

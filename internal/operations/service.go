@@ -153,7 +153,7 @@ type Service struct {
 	agentLinks       AgentLinkDeps
 	chain            []Interceptor
 	specs            []Spec
-	// now is the clock certificate renewal judges validity by.
+	// now is the clock of certificate renewal and usage history.
 	now func() time.Time
 
 	ListProjects  *Op[ListProjectsRequest, ListProjectsResult]
@@ -209,9 +209,9 @@ type Service struct {
 	GetControlProof    *Op[GetHostRequest, ControlProofResult]
 	RotateControlProof *Op[GetHostRequest, ControlProofResult]
 
-	Topology       *Op[ProjectRequest, TopologyResult]
-	LinkHistory    *Op[LinkHistoryRequest, LinkHistoryResult]
-	MachineHistory *Op[MachineHistoryRequest, MachineHistoryResult]
+	Topology    *Op[ProjectRequest, TopologyResult]
+	LinkHistory *Op[LinkHistoryRequest, LinkHistoryResult]
+	HostMetrics *Op[HostMetricsRequest, HostMetrics]
 
 	UpgradeAgent      *Op[UpgradeAgentRequest, UpgradeOutcome]
 	UpgradeSummary    *Op[ProjectRequest, UpgradeSummary]
@@ -266,6 +266,8 @@ type Service struct {
 	GetHostAutostart     *Op[HostAutostartRequest, HostAutostart]
 	ListHostAutostart    *Op[AutostartListRequest, HostAutostartEntries]
 	RefreshHostAutostart *Op[RefreshRequest, AutostartRefreshed]
+
+	ListHostListeners *Op[HostListenersRequest, HostListeners]
 
 	GetHostContainers       *Op[HostContainersRequest, HostContainers]
 	ListHostContainers      *Op[ContainerListRequest, HostContainerList]
@@ -449,12 +451,14 @@ func New(d Deps) *Service {
 	s.registerTransfers()
 	s.registerExec()
 	s.registerAgentRPCs()
+	s.registerListeners()
 	s.registerBulkTasks()
 	s.registerHostLifecycle()
 	s.registerHostSummary()
 	s.registerHostConflicts()
 	s.registerControlProof()
 	s.registerTopology()
+	s.registerHostMetrics()
 	s.registerUpgrades()
 
 	s.registerHostAnnotations()

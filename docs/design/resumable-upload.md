@@ -27,6 +27,9 @@ when all parts are there and the checksum is right.
 
 ## What exists
 
+As it was when this was designed. #567 has since repaired the two rows on
+`append` and on 11 MiB, see [older agents](#older-agents).
+
 | Fact | Where | Consequence |
 |---|---|---|
 | The bytes go browser → server → agent and are never stored on the server. The docs promise this | `handler_file_upload_v2.go`, [object storage](../object-storage.md) | Keep it |
@@ -65,8 +68,8 @@ Something on the host must change, because `append` does not work.
 | Speed, measured | 7 to 9 MB/s | **630 to 740 MB/s, with a flush every 8 MiB** |
 
 This design therefore needs neither `append` nor long streams from the
-plugin. Both are being repaired separately, as bugs; that repair helps
-the single request, which stays for older agents, but is no condition here.
+plugin. Both were repaired separately, as bugs (#567); that helps the
+single request, which stays for older agents, but is no condition here.
 
 **Recommendation: the agent.** This is an exception: since the plugins
 came, no file stream is served by Go code. To keep the boundary, the
@@ -243,10 +246,12 @@ as it does for resumable jobs. An older agent also refuses the new stream
 type by itself (`unsupported_type`).
 
 * **Older agent:** the start answers `needs_agent_upgrade`, and the page
-  uses today's single request. Over 10 MiB it says instead: "Upgrade the
-  agent to upload larger files", because that request would fail. An
-  agent or plugin that has the separate repair has no such limit; the page
-  then needs a way to tell, for example a feature the agent reports.
+  uses the single request. How much that takes is the server's to know
+  (`HostFiles.CheckWrite`, #567): any size if the agent has
+  `stream_results_freed` or the plugin is 1.0.2 or newer, else up to
+  10 MiB. A larger file is refused before the target is emptied, with
+  `too_large` and the advice to upgrade the agent. The page shows that
+  answer and needs no check of its own.
 * **Older plugin:** no difference; only its permission is used.
 * **Older server or replica during an upgrade:** the start is answered
   404 and the page uses the single request. A part answered 404 is
@@ -276,7 +281,7 @@ position is per transfer row, so per host. Nothing here blocks it.
 
 ## Database and routes
 
-One new table, nothing changed (migration 000089):
+One new table, nothing changed (migration 000085):
 
 `file_uploads`: `transfer_id` (key, deleted with the transfer), `file_name`
 (as on the user's computer), `part_size`, `received`, `chain`, `state`

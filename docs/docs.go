@@ -3396,7 +3396,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "integer",
-                        "description": "Permissions as a decimal number: 420 is 0644",
+                        "description": "Permissions as a decimal number: 420 is 0644. At most 511 (0777)",
                         "name": "mode",
                         "in": "query",
                         "required": true
@@ -3407,7 +3407,7 @@ const docTemplate = `{
                         "description": "OK"
                     },
                     "400": {
-                        "description": "mode is not a number",
+                        "description": "mode is not a number, or has setuid, setgid, sticky or other bits beyond 0777",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -4076,8 +4076,20 @@ const docTemplate = `{
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
+                    "413": {
+                        "description": "larger than the agent on this host can take",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "501": {
+                        "description": "append, and the agent is too old for it",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
                     "502": {
-                        "description": "the agent failed, for example because there is no such file",
+                        "description": "the agent failed or did not write every byte; the file may be incomplete",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -4546,8 +4558,20 @@ const docTemplate = `{
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
+                    "413": {
+                        "description": "larger than the agent on this host can take",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "501": {
+                        "description": "append, and the agent is too old for it",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
                     "502": {
-                        "description": "the agent failed, for example because there is no such file",
+                        "description": "the agent failed or did not write every byte; the file may be incomplete",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -6292,7 +6316,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline",
+                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high",
                         "name": "kind",
                         "in": "query"
                     },
@@ -10252,6 +10276,102 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/projects/{pid}/hosts/{hid}/listeners": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Asks the host's agent for its listening TCP and UDP sockets, by port, each\nwith the processes that have it, their user, systemd service and container.\nNeeds rpc:invoke. Nothing is stored. exposure says whether an address is loopback; the firewall is\nnot considered. Command lines are masked under the host's policy, and names of\ncontainers need inventory:read. owners_supported is false when the host's plugin\ncannot tell the process: before sys-net-linux 1.1.0, on macOS and on Windows.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "What the host listens on",
+                "operationId": "list_host_listeners",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Only this port",
+                        "name": "port",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "loopback | any | address",
+                        "name": "exposure",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostListeners"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid port or exposure",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing rpc:invoke",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "plugin missing or disabled",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the agent answered with an error",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "agent not connected",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/hosts/{hid}/logs": {
             "get": {
                 "security": [
@@ -10311,6 +10431,84 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/metrics": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs hosts:read. Processor, memory, swap, load, network and file systems as average and\nmaximum per step, oldest first. A longer time has longer steps. A value the\nhost did not report is absent. Points further apart than step_seconds have a\ngap between them: nothing was recorded.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "hosts"
+                ],
+                "summary": "Get what a host used over time",
+                "operationId": "host_metrics",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Unix time the series begins at (default: an hour before until)",
+                        "name": "since",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Unix time the series ends at (default: now)",
+                        "name": "until",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Points at most (default 500, max 2000)",
+                        "name": "max",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostMetrics"
+                        }
+                    },
+                    "400": {
+                        "description": "since is not before until",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or host",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -15401,86 +15599,6 @@ const docTemplate = `{
                 }
             }
         },
-        "/api/v1/projects/{pid}/topology/machines/{hid}/stats": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Needs hosts:read.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "topology"
-                ],
-                "summary": "Get the load of a host over time",
-                "operationId": "machine_history",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Project ID",
-                        "name": "pid",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "Host ID",
-                        "name": "hid",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "From this time (RFC3339; default an hour ago)",
-                        "name": "since",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "Until this time (RFC3339; default now)",
-                        "name": "until",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "At most this many points, evenly spaced (default 500, max 2000)",
-                        "name": "max",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "object",
-                            "properties": {
-                                "points": {
-                                    "type": "array",
-                                    "items": {
-                                        "$ref": "#/definitions/internal_api.machineHistoryPoint"
-                                    }
-                                }
-                            }
-                        }
-                    },
-                    "403": {
-                        "description": "missing hosts:read",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.deniedJSON"
-                        }
-                    },
-                    "404": {
-                        "description": "no such project or host",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.errorJSON"
-                        }
-                    }
-                }
-            }
-        },
         "/api/v1/projects/{pid}/transfers": {
             "get": {
                 "security": [
@@ -16160,6 +16278,21 @@ const docTemplate = `{
                     "description": "Failures within WindowMin minutes, for the login kinds.",
                     "type": "integer"
                 },
+                "high_min": {
+                    "type": "integer"
+                },
+                "limit_percent": {
+                    "type": "integer"
+                },
+                "metric": {
+                    "description": "Metric (one of Metrics) at LimitPercent or more for HighMin minutes.",
+                    "type": "string",
+                    "enum": [
+                        "disk",
+                        "memory",
+                        "cpu"
+                    ]
+                },
                 "min_severity": {
                     "description": "MinSeverity is the least severity of a finding.",
                     "type": "string"
@@ -16184,7 +16317,7 @@ const docTemplate = `{
                     }
                 },
                 "found": {
-                    "description": "Found counts the alerts a login rule would have opened since\nFromMs, the hosts that are offline that long now, the findings that\nare severe enough now, or the SSH keys that are known now. The last\ntwo are the baseline: only later ones open alerts.",
+                    "description": "Found counts the alerts a login rule would have opened since\nFromMs, the hosts that are offline that long now, what is above\nthe limit that long now, the findings that are severe enough now, or the SSH keys that are known now. The last\ntwo are the baseline: only later ones open alerts.",
                     "type": "integer"
                 },
                 "from_ms": {
@@ -16509,6 +16642,78 @@ const docTemplate = `{
                 "CompareSame"
             ]
         },
+        "github_com_WangYihang_Platypus_internal_inventory.Listener": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "client_port": {
+                    "type": "boolean"
+                },
+                "exposure": {
+                    "type": "string"
+                },
+                "family": {
+                    "type": "string"
+                },
+                "owners": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_inventory.ListenerOwner"
+                    }
+                },
+                "port": {
+                    "type": "integer"
+                },
+                "processes": {
+                    "description": "Processes is how many have the socket, 0 when none was found.",
+                    "type": "integer"
+                },
+                "protocol": {
+                    "type": "string"
+                },
+                "user": {
+                    "description": "User made the socket; known even when no process was found.",
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_inventory.ListenerOwner": {
+            "type": "object",
+            "properties": {
+                "command": {
+                    "type": "string"
+                },
+                "command_truncated": {
+                    "type": "boolean"
+                },
+                "container_id": {
+                    "type": "string"
+                },
+                "container_name": {
+                    "type": "string"
+                },
+                "exe": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "pid": {
+                    "type": "integer"
+                },
+                "ppid": {
+                    "type": "integer"
+                },
+                "unit": {
+                    "type": "string"
+                },
+                "user": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_inventory.Redaction": {
             "type": "string",
             "enum": [
@@ -16822,7 +17027,8 @@ const docTemplate = `{
                         "login_after_failures",
                         "finding_new",
                         "login_failures",
-                        "host_offline"
+                        "host_offline",
+                        "usage_high"
                     ]
                 },
                 "last_alert_at_ms": {
@@ -16926,7 +17132,8 @@ const docTemplate = `{
                         "login_after_failures",
                         "finding_new",
                         "login_failures",
-                        "host_offline"
+                        "host_offline",
+                        "usage_high"
                     ]
                 },
                 "last_seen_at_ms": {
@@ -18672,6 +18879,44 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.HostListeners": {
+            "type": "object",
+            "properties": {
+                "host_id": {
+                    "type": "string"
+                },
+                "incomplete": {
+                    "description": "Incomplete: the host has more than were read.",
+                    "type": "boolean"
+                },
+                "listeners": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_inventory.Listener"
+                    }
+                },
+                "masked_values": {
+                    "type": "integer"
+                },
+                "owners_limited": {
+                    "type": "boolean"
+                },
+                "owners_supported": {
+                    "description": "OwnersSupported is false when the host's plugin does not look for\nprocesses: an old one, or another OS than Linux.",
+                    "type": "boolean"
+                },
+                "redaction": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction"
+                },
+                "total": {
+                    "description": "Total counts those that match, before the cut for MCP.",
+                    "type": "integer"
+                },
+                "unreadable_processes": {
+                    "type": "integer"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.HostListsRead": {
             "type": "object",
             "properties": {
@@ -18680,6 +18925,70 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostListRead"
                     }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.HostMetrics": {
+            "type": "object",
+            "properties": {
+                "host_id": {
+                    "type": "string"
+                },
+                "points": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostMetricsPoint"
+                    }
+                },
+                "recording": {
+                    "type": "boolean"
+                },
+                "since": {
+                    "type": "integer"
+                },
+                "step_seconds": {
+                    "type": "integer"
+                },
+                "supported": {
+                    "description": "Supported: the host's agent can measure. Recording: it is asked to.",
+                    "type": "boolean"
+                },
+                "until": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.HostMetricsPoint": {
+            "type": "object",
+            "properties": {
+                "at": {
+                    "type": "integer"
+                },
+                "cpu": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue"
+                },
+                "disks": {
+                    "description": "Disks is how full each file system was at most.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "number",
+                        "format": "float64"
+                    }
+                },
+                "load": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue"
+                },
+                "memory": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue"
+                },
+                "receive": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue"
+                },
+                "swap": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue"
+                },
+                "transmit": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue"
                 }
             }
         },
@@ -19113,6 +19422,26 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.HostUsageNow": {
+            "type": "object",
+            "properties": {
+                "at": {
+                    "type": "integer"
+                },
+                "cpu": {
+                    "type": "number"
+                },
+                "disk": {
+                    "type": "number"
+                },
+                "disk_mount": {
+                    "type": "string"
+                },
+                "memory": {
+                    "type": "number"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.HostsByTagResult": {
             "type": "object",
             "properties": {
@@ -19398,6 +19727,17 @@ const docTemplate = `{
                 },
                 "ttl_seconds": {
                     "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.MetricsValue": {
+            "type": "object",
+            "properties": {
+                "avg": {
+                    "type": "number"
+                },
+                "max": {
+                    "type": "number"
                 }
             }
         },
@@ -20671,7 +21011,7 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "collect": {
-                    "description": "Collect switches automatic (connect-time and scheduled)\ncollection per inventory kind (\"environment\", \"command_history\",\n\"ssh_audit\", \"auth_events\", \"autostart\", \"containers\"). An omitted kind is on for\nthe first two (#461) and left as it is for the others, which older\nclients do not know.",
+                    "description": "Collect switches automatic (connect-time and scheduled)\ncollection per inventory kind (\"environment\", \"command_history\",\n\"ssh_audit\", \"auth_events\", \"autostart\", \"containers\") and of\nresource usage (\"metrics\", #553). An omitted kind is on for\nthe first two (#461) and left as it is for the others, which older\nclients do not know.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "boolean"
@@ -22526,7 +22866,8 @@ const docTemplate = `{
                         "login_after_failures",
                         "finding_new",
                         "login_failures",
-                        "host_offline"
+                        "host_offline",
+                        "usage_high"
                     ]
                 },
                 "name": {
@@ -22566,7 +22907,8 @@ const docTemplate = `{
                         "login_after_failures",
                         "finding_new",
                         "login_failures",
-                        "host_offline"
+                        "host_offline",
+                        "usage_high"
                     ]
                 },
                 "params": {
@@ -22966,7 +23308,12 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "mode": {
+                    "description": "Mode is st_mode: file type bits | permission bits.",
                     "type": "integer"
+                },
+                "mode_known": {
+                    "description": "ModeKnown is false when the host did not report permissions; the\npermission bits of Mode are then 0 and mean nothing.",
+                    "type": "boolean"
                 },
                 "mtime_unix_nano": {
                     "type": "integer"
@@ -24286,6 +24633,14 @@ const docTemplate = `{
                 },
                 "timezone": {
                     "type": "string"
+                },
+                "usage": {
+                    "description": "Usage is what the host used in the last minute recorded (#553), as\nold as LatencyMS in the list. Absent while the host is offline or\nits usage is not recorded.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostUsageNow"
+                        }
+                    ]
                 }
             }
         },
@@ -25064,20 +25419,6 @@ const docTemplate = `{
                 },
                 "user": {
                     "$ref": "#/definitions/internal_api.userBody"
-                }
-            }
-        },
-        "internal_api.machineHistoryPoint": {
-            "type": "object",
-            "properties": {
-                "at": {
-                    "type": "string"
-                },
-                "cpu_percent": {
-                    "type": "number"
-                },
-                "mem_percent": {
-                    "type": "number"
                 }
             }
         },

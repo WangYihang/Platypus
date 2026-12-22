@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"io"
+	"slices"
 	"sync/atomic"
 
 	extism "github.com/extism/go-sdk"
@@ -68,6 +69,30 @@ type streamCtx struct {
 	// per instance, so direct reads/writes don't race with each
 	// other.
 	wire io.ReadWriter
+
+	// appendMode: the stream is a FILE_WRITE with append set, so
+	// host_fs_write_range writes at the end of the file whatever offset
+	// it is given. sys-files-write counts its offsets from 0 also then.
+	appendMode bool
+
+	// lastResult is the memory block of the latest host function result
+	// in typed-stream mode, 0 when there is none; see freeLastResult.
+	lastResult uint64
+}
+
+// freeLastResult frees the block the previous host call of a typed
+// stream returned. The Rust PDK copies a result and never frees it, and
+// extism frees only when the plugin method returns: without this, a
+// stream dies once the bytes it moved reach the plugin's max_memory_mb.
+//
+// So in a typed stream a result is valid until the next host call. args
+// are that call's own blocks: a plugin that did free the result may have
+// got the same block back for one of them.
+func (s *streamCtx) freeLastResult(p *extism.CurrentPlugin, args []uint64) {
+	if s.lastResult != 0 && !slices.Contains(args, s.lastResult) {
+		_ = p.Free(s.lastResult)
+	}
+	s.lastResult = 0
 }
 
 // activeStream returns the instance's current active stream, or nil

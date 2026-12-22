@@ -7,6 +7,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -41,6 +42,11 @@ type HostFiles struct {
 	Host    *storage.Host
 	allowed map[v2pb.StreamType]bool
 	sess    *link.Session
+	// StopsOnClose: closing a file or archive stream makes the agent stop
+	// sending at once.
+	StopsOnClose bool
+	// What CheckWrite goes by; set by fs_upload only.
+	canAppend, anySize bool
 }
 
 // streamTypes are the agent streams each file action may open.
@@ -99,7 +105,7 @@ func (s *Service) registerFileStreams() {
 	s.FsUpload = define(s, Spec{
 		Name: "fs_upload", Action: authz.FilesWrite, SideEffect: Destructive,
 		Audit: transferAudit("upload.file"),
-	}, s.hostFiles)
+	}, s.uploadFiles)
 	s.FsPreviewToken = define(s, Spec{
 		Name: "fs_preview_token", Action: authz.FilesRead,
 	}, s.hostGrant)
@@ -126,7 +132,10 @@ func (s *Service) hostFiles(_ context.Context, c *Call, req *HostFilesRequest) (
 	for _, t := range streamTypes[c.Spec.Action] {
 		allowed[t] = true
 	}
-	return &HostFiles{Host: c.Host, allowed: allowed, sess: sess}, nil
+	return &HostFiles{
+		Host: c.Host, allowed: allowed, sess: sess,
+		StopsOnClose: plugincompat.Resolve(c.Host.AgentSupport).HasFeature(plugincompat.FeatureFileReadStops),
+	}, nil
 }
 
 func (s *Service) hostGrant(_ context.Context, c *Call, _ *HostFilesRequest) (*HostGrant, error) {

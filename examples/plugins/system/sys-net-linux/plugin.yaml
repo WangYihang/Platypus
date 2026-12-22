@@ -1,28 +1,30 @@
 api_version: 1
 id: com.platypus.sys-net-linux
 name: Network connections (linux)
-version: 1.0.1
+version: 1.1.0
 author:
   name: Platypus
   email: dev@example.com
 license: Apache-2.0
 description: |
-  Linux network connection enumeration via /proc/net/tcp +
-  /proc/net/tcp6.  Two RPCs:
-    - list_listeners(): every TCP socket in LISTEN state
-    - list_connections(state?): every TCP socket; filter by
-      state if non-empty (e.g. "ESTABLISHED", "TIME_WAIT")
+  What this Linux host listens on and what it is connected to, with the
+  process behind each socket. Two read-only RPCs, paged by offset:
+    - list_listeners: TCP sockets in LISTEN and UDP sockets without a
+      peer. Those that share an address and port are one listener, with
+      the processes that have it: PID, user, program, arguments, systemd
+      service and container ID.
+    - list_connections: TCP sockets, optionally in one state, with the
+      PID and name of the process.
 
-  Uses host_fs_read instead of shelling to ss/netstat — works on
-  every linux kernel (including container slimmed images that
-  drop the iproute2 binary), no exec capability needed.
+  It reads files and runs no command, so it works in slim containers too.
+  Links in /proc/<pid>/fd and /proc/<pid>/exe are read, never opened.
+  Arguments are returned as they are; the server masks them.
 
-  pid + comm are NOT populated in v1: deriving them needs walking
-  /proc/<pid>/fd/* for socket:[inode] symlinks — quadratic in
-  process count.  sys-net-darwin / -windows leave them empty too,
-  keeping the wire shape uniform.  Operators wanting per-pid
-  attribution can install ss / lsof and use `host_exec`-shaped
-  v2 of this plugin.
+  An agent that is not root sees the open files of its own processes only;
+  unreadableProcesses says how many it could not look into. Sockets of
+  other network namespaces, such as a container's own, are not listed.
+
+  /pro? stands for the directory /proc itself, without what is in it.
 
 runtime:
   type: wasm
@@ -41,11 +43,25 @@ rpc:
 
 capabilities:
   fs.read:
-    paths: ["/proc/net"]
+    paths:
+      - /proc/net/tcp
+      - /proc/net/tcp6
+      - /proc/net/udp
+      - /proc/net/udp6
+      - /proc/sys/net/ipv4/ip_local_port_range
+      # Which process has a socket, and what it is. Not its environment.
+      - /pro?
+      - /proc/*/fd
+      - /proc/*/fd/*
+      - /proc/*/status
+      - /proc/*/cmdline
+      - /proc/*/exe
+      - /proc/*/cgroup
+      - /etc/passwd
 
 resources:
-  max_memory_mb: 16
-  max_invocation_ms: 5000
+  max_memory_mb: 64
+  max_invocation_ms: 20000
 
 signature:
   algo: minisign-ed25519

@@ -73,8 +73,8 @@ network you trust.
 ## People
 
 - Few global admins; everyone else gets a role in the projects they need.
-  A viewer can already read files on the hosts of a project
-  ([roles](permissions.md#built-in-roles)).
+  An operator can read and change files and run commands on the hosts of a
+  project; a viewer cannot ([roles](permissions.md#built-in-roles)).
 - Give scripts and MCP clients a personal access token of their own, with
   few scopes and an end date.
 - *Admin → Settings → Terminal recordings* sets which terminals are

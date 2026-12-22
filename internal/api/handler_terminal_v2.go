@@ -5,8 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"sync"
-	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -28,8 +26,10 @@ import (
 const (
 	termOpcodeInput  byte = '0' // browser→server: stdin bytes
 	termOpcodeResize byte = '1' // browser→server: JSON {columns, rows}
-	termOpcodePause  byte = '2' // ignored (legacy zmodem)
-	termOpcodeResume byte = '3' // ignored (legacy zmodem)
+	// File transfer with sz and rz, both ways: control messages (JSON)
+	// and file bytes. See handler_terminal_transfer.go.
+	termOpcodeTransfer byte = '2'
+	termOpcodeFileData byte = '3'
 	// termOpcodeShell is server→browser: the shell that started (its
 	// path, UTF-8), sent once before any output so the UI can show
 	// which shell of the fallback chain is running (#500).
@@ -82,7 +82,7 @@ type termResize struct {
 // enabled, the handler also streams every stdout/stderr/resize event
 // into an asciinema v2 cast file via the recording.Manager so
 // operators can replay the session later.
-func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager) gin.HandlerFunc {
+func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager, transfers *FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		caller := restCaller(c)
 		term, err := ops.OpenTerminal.Do(c.Request.Context(), caller, &operations.TerminalRequest{
@@ -106,6 +106,7 @@ func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager) gi
 			return
 		}
 		defer func() { _ = ws.CloseNow() }()
+		ws.SetReadLimit(termReadLimit)
 
 		ctx, cancel := context.WithCancel(c.Request.Context())
 		defer cancel()
@@ -127,7 +128,7 @@ func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager) gi
 			// of term.Shells the agent actually started.
 			StartedAt: time.Now().UTC(),
 		}
-		runErr := runV2Terminal(ctx, ws, term, recMgr, recMeta)
+		runErr := runV2Terminal(ctx, ws, term, recMgr, recMeta, caller, transfers)
 		if runErr != nil && !errors.Is(runErr, context.Canceled) {
 			log.Debug("v2 terminal %s: %v", agentID, runErr)
 		}
@@ -257,7 +258,7 @@ func closeIfMoved(ws *websocket.Conn, dr *drain.State, term *operations.Terminal
 // reading, so that the caller can close it with a reason: cancelling a
 // read drops the connection without a close frame (#532). The pump ends
 // when the caller closes ws or ctx ends.
-func runV2Terminal(ctx context.Context, ws *websocket.Conn, term *operations.Terminal, recMgr *recording.Manager, recMeta recording.BeginInput) error {
+func runV2Terminal(ctx context.Context, ws *websocket.Conn, term *operations.Terminal, recMgr *recording.Manager, recMeta recording.BeginInput, caller *operations.Caller, transfers *FileArchiveDeps) error {
 	agentID := term.Host.AgentID
 	firstType, firstData, err := ws.Read(ctx)
 	if err != nil {
@@ -296,53 +297,18 @@ func runV2Terminal(ctx context.Context, ws *websocket.Conn, term *operations.Ter
 	recSess := beginTerminalRecording(recMgr, recMeta, agentID)
 	defer recSess.Finish(context.Background(), "") // nil-safe
 
-	// writeWS serialises the single browser-facing write stream.
-	var wsMu sync.Mutex
-	writeWS := func(op byte, payload []byte) error {
-		wsMu.Lock()
-		defer wsMu.Unlock()
-		buf := make([]byte, 1+len(payload))
-		buf[0] = op
-		copy(buf[1:], payload)
-		return ws.Write(ctx, websocket.MessageBinary, buf)
-	}
+	bridge := newTerminalBridge(ctx, ws, stream, term, caller, transfers, recSess)
 
-	// WS → stream pump. Closing the stream unblocks link.ReadFrame on the
-	// main pump, so a silent browser disconnect does not leak the
-	// goroutine and the agent-side PTY.
-	var browserGone atomic.Bool
+	// WS → stream pump. When the browser is gone it stops the main pump,
+	// and with it a transfer; closing the stream ends the agent-side PTY.
+	// So a silent disconnect leaks neither.
+	defer bridge.stop(nil)
 	go func() {
 		defer func() { _ = stream.Close() }()
-		browserGone.Store(pumpTerminalInput(ctx, ws, stream, recSess))
+		pumpTerminalInput(ctx, ws, bridge, recSess)
 	}()
 
-	// stream → WS pump.
-	for {
-		var f v2pb.ProcessFrame
-		if err := link.ReadFrame(stream, &f); err != nil {
-			if browserGone.Load() {
-				return nil
-			}
-			return &linkLostError{err}
-		}
-		switch p := f.Payload.(type) {
-		case *v2pb.ProcessFrame_Stdout:
-			recSess.WriteOutput(p.Stdout)
-			if err := writeWS(termOpcodeInput, p.Stdout); err != nil {
-				return nil
-			}
-		case *v2pb.ProcessFrame_Stderr:
-			recSess.WriteOutput(p.Stderr)
-			if err := writeWS(termOpcodeInput, p.Stderr); err != nil {
-				return nil
-			}
-		case *v2pb.ProcessFrame_Exit:
-			// Agent-side exit ends the session. Propagate an empty
-			// input frame so xterm shows the usual "process exited"
-			// beat and close the WS.
-			return nil
-		}
-	}
+	return bridge.run(stream)
 }
 
 // beginTerminalRecording opens a recording session for the terminal.
@@ -367,23 +333,21 @@ func beginTerminalRecording(recMgr *recording.Manager, recMeta recording.BeginIn
 
 // pumpTerminalInput is the WS → stream pump: it forwards browser
 // input and resize frames to the agent's process stream until the WS
-// read (the browser is gone) or a stdin write fails.
-func pumpTerminalInput(ctx context.Context, ws *websocket.Conn, stream io.Writer, recSess *recording.Session) (browserGone bool) {
+// read or a stdin write fails.
+func pumpTerminalInput(ctx context.Context, ws *websocket.Conn, bridge *terminalBridge, recSess *recording.Session) {
 	for {
 		typ, data, err := ws.Read(ctx)
 		if err != nil {
-			return true
+			bridge.stop(nil)
+			return
 		}
 		if typ != websocket.MessageBinary || len(data) == 0 {
 			continue
 		}
 		switch data[0] {
 		case termOpcodeInput:
-			recSess.WriteInput(data[1:])
-			if err := link.WriteFrame(stream, &v2pb.ProcessFrame{
-				Payload: &v2pb.ProcessFrame_Stdin{Stdin: data[1:]},
-			}); err != nil {
-				return false
+			if err := bridge.input(data[1:]); err != nil {
+				return
 			}
 		case termOpcodeResize:
 			cols, rows, perr := parseResizeFrame(data)
@@ -391,11 +355,11 @@ func pumpTerminalInput(ctx context.Context, ws *websocket.Conn, stream io.Writer
 				continue
 			}
 			recSess.WriteResize(cols, rows)
-			_ = link.WriteFrame(stream, &v2pb.ProcessFrame{
+			_ = bridge.send(&v2pb.ProcessFrame{
 				Payload: &v2pb.ProcessFrame_Resize{Resize: &v2pb.WindowSize{Cols: cols, Rows: rows}},
 			})
-		case termOpcodePause, termOpcodeResume:
-			// ignored
+		case termOpcodeTransfer, termOpcodeFileData:
+			bridge.fromBrowser(data[0], data[1:])
 		}
 	}
 }
@@ -451,9 +415,9 @@ func parseResizeFrame(data []byte) (cols, rows uint32, err error) {
 // passes the token as a "Bearer.<token>" Sec-WebSocket-Protocol entry;
 // the middleware extracts it and sets the principal the operation
 // authorizes.
-func RegisterV2TerminalRoute(engine *gin.Engine, svc *core.AgentLinkService, rbac *RBAC, recMgr *recording.Manager) {
+func RegisterV2TerminalRoute(engine *gin.Engine, svc *core.AgentLinkService, rbac *RBAC, recMgr *recording.Manager, opts ...TerminalOption) {
 	ops := newRESTOperations(rbac, svc, nil)
 	grp := engine.Group("/api/v1/projects/:pid/agents/:agent_id")
 	grp.Use(rbac.RequireAuthWS())
-	grp.GET("/terminal/ws", NewV2TerminalHandler(ops, recMgr))
+	grp.GET("/terminal/ws", NewV2TerminalHandler(ops, recMgr, terminalTransfers(ops, opts)))
 }

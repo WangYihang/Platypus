@@ -1,26 +1,9 @@
-import type { ReactNode } from "react";
-
 import DataList, { type DataListItem } from "@/components/DataList";
 import type { Container, ContainerImage } from "@/lib/api";
 
+import { Lines, list, text } from "../shared/details";
 import HiddenValue from "../shared/HiddenValue";
 import { portLabel } from "./containerColumns";
-
-function Lines({ lines }: { lines: readonly ReactNode[] }) {
-    return (
-        <ul className="grid gap-1 font-mono text-xs wrap-anywhere">
-            {lines.map((line, i) => (
-                <li key={i}>{line}</li>
-            ))}
-        </ul>
-    );
-}
-
-// list is an item for a list, left out when it is empty.
-const list = (label: string, lines: readonly ReactNode[] | null): DataListItem[] =>
-    lines?.length ? [{ label, value: <Lines lines={lines} /> }] : [];
-
-const text = (label: string, value: ReactNode): DataListItem[] => (value ? [{ label, value }] : []);
 
 const time = (label: string, at: string) => text(label, at && new Date(at).toLocaleString());
 

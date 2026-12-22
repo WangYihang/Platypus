@@ -12,7 +12,8 @@ in [host inventory](../host-inventory.md).
 collectors: the file calls behind a trait with a fake for tests, the
 accounts of `/etc/passwd` and `/home`, text cleaning, a page with its
 budgets, and the crontab line format. `sys-ssh-audit-linux`,
-`sys-cron-linux`, `sys-autostart-linux` and `sys-containers-linux` use it.
+`sys-cron-linux`, `sys-autostart-linux`, `sys-containers-linux`,
+`sys-net-linux` and `sys-hardware-linux` use it.
 
 ## The limits a page must fit
 
@@ -265,6 +266,11 @@ Windows agents and agents built before the feature omit both fields.
 value, and report the owner as unknown when it is missing; do not list
 `fs_stat_owner` in `requires_features` just to read it, or older agents
 lose the whole collector.
+
+A link has `"is_link": true`, its target in `link_target`, and its own
+size and mode. Agents before #566 omit both fields (a link looks like a
+file) and leave `mode` out when it is 0, so read a missing `mode` as
+unknown.
 
 ## Example: many item types and a command
 

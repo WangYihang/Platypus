@@ -226,8 +226,9 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 		o["certs/:serial"] = strconv.FormatInt(cert.Serial, 10)
 	}
 
-	cpu := 12.5
-	must(t, s.db.MeshStats().InsertMachineStats(ctx, []storage.MachineStat{{At: now, HostID: p.host.ID, ProjectID: p.id, CPUPercent: &cpu}}))
+	used := storage.HostUsage{At: now.Truncate(time.Minute)}
+	used.Values[storage.UsageCPU] = &storage.UsageValue{Avg: 12.5, Max: 20}
+	must(t, s.db.HostUsage().Insert(ctx, storage.UsageMinutes, []storage.UsageRow{{HostID: p.host.ID, HostUsage: used}}))
 	must(t, s.db.MeshStats().InsertLinkStats(ctx, []storage.MeshLinkStat{{At: now, ProjectID: p.id, NodeA: agent, NodeB: "server", BytesIn: 7}}))
 	o["links/:a"], o[":a/:b"] = agent, "server"
 

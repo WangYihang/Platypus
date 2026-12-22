@@ -219,7 +219,7 @@ hosts:read
 	GET /api/v1/projects/:pid/sessions/stats
 	GET /api/v1/projects/:pid/topology
 	GET /api/v1/projects/:pid/topology/links/:a/:b/stats
-	GET /api/v1/projects/:pid/topology/machines/:hid/stats
+	GET /api/v1/projects/:pid/hosts/:hid/metrics
 hosts:scan
 	POST /api/v1/projects/:pid/hosts/:hid/config-audit
 	POST /api/v1/projects/:pid/hosts/:hid/security-scan
@@ -309,6 +309,7 @@ recordings:read
 	GET /api/v1/projects/:pid/recordings/:id/cast
 	GET /api/v1/projects/:pid/recordings/:id/download_url
 rpc:invoke
+	GET /api/v1/projects/:pid/hosts/:hid/listeners
 	POST /api/v1/projects/:pid/agents/bulk/plugin_call
 	POST /api/v1/projects/:pid/agents/bulk/sys_info
 	POST /api/v1/projects/:pid/inventory/compare/read
@@ -326,6 +327,7 @@ hosts:read
 	get_alert
 	get_host
 	get_host_annotations
+	host_metrics
 	list_alert_rules
 	list_alerts
 	list_hosts
@@ -366,6 +368,7 @@ inventory:refresh
 	refresh_host_environment
 	refresh_host_ssh_audit
 rpc:invoke
+	list_host_listeners
 	read_host_lists
 `
 

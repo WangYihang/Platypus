@@ -8,19 +8,22 @@
 // wasm32-unknown-unknown` in each plugin directory.
 //
 // On every run it:
-//  1. Reads (or mints) the system signing keypair at
-//     scripts/.system-signing.secret. The corresponding pubkey is staged
-//     at internal/server/sysplugins/embedded/system-plugins/publisher.pub.
-//     The secret is gitignored — losing it just means the next run
-//     mints a new one and re-signs every plugin.
+//  1. Reads the system signing key at scripts/.system-signing.secret
+//     (gitignored) and stops when it is not there or not the key
+//     compiled into server and agents. --new-key makes one, for a
+//     rotation (docs/plugins/SECURITY.md). The public key is staged at
+//     internal/server/sysplugins/embedded/system-plugins/publisher.pub.
 //  2. For each plugin under examples/plugins/system/<dir>/:
 //     - rewrites its plugin.yaml signature.key_id to match the
 //     system key,
 //     - locates target/wasm32-unknown-unknown/release/<entry>.wasm,
-//     - signs it,
+//     - signs both files,
 //     - copies plugin.yaml + .wasm + .minisig into
 //     internal/server/sysplugins/embedded/system-plugins/<plugin-id>/<version>/,
 //     removing any other staged version of that plugin.
+//  3. Verifies every staged package as a server and an agent do, also
+//     those it did not write, and fails when one is wrong or its
+//     signature does not cover plugin.yaml.
 //
 // The staged tree is what go:embed pulls into the server binary. The
 // server's reconciler falls back to it when <data-dir>/system-plugins/
@@ -28,12 +31,12 @@
 package main
 
 import (
-	"crypto/ed25519"
-	"encoding/binary"
+	"errors"
+	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
+	"strings"
 
 	"github.com/jedisct1/go-minisign"
 	"gopkg.in/yaml.v3"
@@ -57,18 +60,20 @@ type manifestSnippet struct {
 }
 
 func main() {
-	if err := run(); err != nil {
+	newKey := flag.Bool("new-key", false, "make a new system key when there is none")
+	flag.Parse()
+	if err := run(*newKey); err != nil {
 		fmt.Fprintln(os.Stderr, "stage_system_plugins:", err)
 		os.Exit(1)
 	}
 }
 
-func run() error {
-	sk, pk, err := loadOrMintKey()
+func run(newKey bool) error {
+	sk, err := loadKey(newKey)
 	if err != nil {
-		return fmt.Errorf("keypair: %w", err)
+		return err
 	}
-	keyID := fmt.Sprintf("%016X", binary.LittleEndian.Uint64(pk.KeyId[:]))
+	pk := sk.PublicKey()
 
 	if err := os.MkdirAll(stagedRoot, 0o755); err != nil {
 		return err
@@ -106,8 +111,7 @@ func run() error {
 		wasmPath := filepath.Join(dir, "target/wasm32-unknown-unknown/release", ms.Runtime.Entry)
 		wasmBytes, err := os.ReadFile(wasmPath)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "  skip %s: build it first (%v)\n", d.Name(), err)
-			continue
+			return fmt.Errorf("%s is not built (run `task plugins:stage`): %w", d.Name(), err)
 		}
 
 		stagedDir := filepath.Join(stagedRoot, ms.ID, ms.Version)
@@ -117,27 +121,72 @@ func run() error {
 		if err := os.MkdirAll(stagedDir, 0o755); err != nil {
 			return err
 		}
-		if err := os.WriteFile(filepath.Join(stagedDir, "plugin.yaml"),
-			[]byte(rewriteKeyID(string(raw), keyID)), 0o644); err != nil {
+		manifest := plugin.SetKeyID(raw, pk)
+		sig, err := plugin.SignPackage(sk, manifest, wasmBytes)
+		if err != nil {
+			return fmt.Errorf("sign %s: %w", ms.ID, err)
+		}
+		if err := os.WriteFile(filepath.Join(stagedDir, "plugin.yaml"), manifest, 0o644); err != nil {
 			return err
 		}
 		if err := os.WriteFile(filepath.Join(stagedDir, ms.Runtime.Entry),
 			wasmBytes, 0o644); err != nil {
 			return err
 		}
-		sig, err := plugin.Sign(sk, wasmBytes,
-			fmt.Sprintf("%s@%s", ms.ID, ms.Version))
-		if err != nil {
-			return fmt.Errorf("sign %s: %w", ms.ID, err)
-		}
-		if err := os.WriteFile(filepath.Join(stagedDir, ms.Runtime.Entry+".minisig"),
-			[]byte(plugin.EncodeSignature(sig)), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(stagedDir, ms.Runtime.Entry+".minisig"), sig, 0o644); err != nil {
 			return err
 		}
 		fmt.Printf("  staged %s@%s -> %s\n", ms.ID, ms.Version, stagedDir)
 		staged++
 	}
-	fmt.Printf("staged %d plugin(s) under %s with key %s\n", staged, stagedRoot, keyID)
+	fmt.Printf("staged %d plugin(s) under %s with key %s\n", staged, stagedRoot, plugin.HumanKeyID(pk))
+	good, err := verifyStaged(stagedRoot, pk)
+	fmt.Printf("verified: %d staged package(s) have a signature that covers wasm and plugin.yaml\n", good)
+	return err
+}
+
+// verifyStaged checks every package under root as a server and an agent
+// do. It returns how many are right and an error naming the others.
+func verifyStaged(root string, pk minisign.PublicKey) (int, error) {
+	dirs, err := filepath.Glob(filepath.Join(root, "*", "*"))
+	if err != nil {
+		return 0, err
+	}
+	good := 0
+	var wrong []error
+	for _, dir := range dirs {
+		if err := verifyDir(dir, pk); err != nil {
+			wrong = append(wrong, fmt.Errorf("%s: %w", dir, err))
+			continue
+		}
+		good++
+	}
+	return good, errors.Join(wrong...)
+}
+
+func verifyDir(dir string, pk minisign.PublicKey) error {
+	manifest, err := os.ReadFile(filepath.Join(dir, "plugin.yaml"))
+	if err != nil {
+		return err
+	}
+	m, err := plugin.ParseManifest(manifest)
+	if err != nil {
+		return err
+	}
+	wasm, err := os.ReadFile(filepath.Join(dir, m.Runtime.Entry))
+	if err != nil {
+		return err
+	}
+	sig, err := os.ReadFile(filepath.Join(dir, m.Runtime.Entry+".minisig"))
+	if err != nil {
+		return err
+	}
+	if _, err := plugin.VerifyPackage(pk, manifest, wasm, sig); err != nil {
+		return err
+	}
+	if want := filepath.Join(m.ID, m.Version); !strings.HasSuffix(dir, want) {
+		return fmt.Errorf("holds %s", want)
+	}
 	return nil
 }
 
@@ -165,43 +214,44 @@ func pruneOtherVersions(pluginDir, keep string) error {
 	return nil
 }
 
-func loadOrMintKey() (plugin.SecretKey, minisign.PublicKey, error) {
-	if data, err := os.ReadFile(secretPath); err == nil {
-		sk, err := plugin.DecodeSecretKey(string(data))
-		if err == nil {
-			return sk, pkFromSk(sk), nil
-		}
-		fmt.Fprintf(os.Stderr, "warning: %s unreadable (%v), regenerating\n", secretPath, err)
-	}
-	sk, pk, err := plugin.GenerateKeyPair()
+// loadKey reads the system key. A key that is missing, unreadable or not
+// the one compiled into server and agents stops the run, so a batch is
+// never signed with a wrong key by accident; newKey allows a missing or
+// other key, and never replaces one that is there.
+func loadKey(newKey bool) (plugin.SecretKey, error) {
+	where, err := filepath.Abs(secretPath)
 	if err != nil {
-		return plugin.SecretKey{}, minisign.PublicKey{}, err
+		where = secretPath
+	}
+	data, err := os.ReadFile(secretPath)
+	switch {
+	case errors.Is(err, os.ErrNotExist) && newKey:
+		return makeKey()
+	case errors.Is(err, os.ErrNotExist):
+		return plugin.SecretKey{}, fmt.Errorf("no signing key: looked for the system key %s in %s; "+
+			"copy it there, or pass --new-key to make a new one (then every server and agent has to be rebuilt)",
+			plugin.SystemPublisherKeyID(), where)
+	case err != nil:
+		return plugin.SecretKey{}, fmt.Errorf("read the signing key: %w", err)
+	}
+	sk, err := plugin.DecodeSecretKey(string(data))
+	if err != nil {
+		return plugin.SecretKey{}, fmt.Errorf("the signing key in %s is unreadable: %w", where, err)
+	}
+	if pk := sk.PublicKey(); !newKey && !plugin.IsSystemPublisherKey(pk) {
+		return plugin.SecretKey{}, fmt.Errorf("%s holds the key %s, but servers and agents have %s compiled in; pass --new-key if this is a rotation",
+			where, plugin.HumanKeyID(pk), plugin.SystemPublisherKeyID())
+	}
+	return sk, nil
+}
+
+func makeKey() (plugin.SecretKey, error) {
+	sk, _, err := plugin.GenerateKeyPair()
+	if err != nil {
+		return plugin.SecretKey{}, err
 	}
 	if err := os.MkdirAll(filepath.Dir(secretPath), 0o755); err != nil {
-		return plugin.SecretKey{}, minisign.PublicKey{}, err
+		return plugin.SecretKey{}, err
 	}
-	if err := os.WriteFile(secretPath, []byte(plugin.EncodeSecretKey(sk)), 0o600); err != nil {
-		return plugin.SecretKey{}, minisign.PublicKey{}, err
-	}
-	return sk, pk, nil
-}
-
-// pkFromSk reconstructs the matching public key from a SecretKey.
-// Ed25519 private keys carry the public bytes in their second half
-// (per ed25519.PrivateKey docs).
-func pkFromSk(sk plugin.SecretKey) minisign.PublicKey {
-	var pk minisign.PublicKey
-	pk.SignatureAlgorithm = [2]byte{'E', 'd'}
-	pk.KeyId = sk.KeyID
-	pubBytes := sk.Ed25519[ed25519.PrivateKeySize-ed25519.PublicKeySize:]
-	copy(pk.PublicKey[:], pubBytes)
-	return pk
-}
-
-// rewriteKeyID swaps in the active system key id without disturbing
-// the rest of the manifest formatting (preserves comments, blank
-// lines that yaml.Marshal would drop).
-func rewriteKeyID(src, keyID string) string {
-	re := regexp.MustCompile(`(?m)^(\s*key_id:\s*)\S+`)
-	return re.ReplaceAllString(src, "${1}"+keyID)
+	return sk, os.WriteFile(secretPath, []byte(plugin.EncodeSecretKey(sk)), 0o600)
 }

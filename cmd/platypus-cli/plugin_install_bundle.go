@@ -131,23 +131,30 @@ func (b *pluginBundle) read() error {
 }
 
 // verifyLocally checks the signature before anything is uploaded, so
-// a tampered or mis-signed wasm fails here with a plain message. The
+// a tampered or mis-signed package fails here with a plain message. The
 // agent verifies again; it is the check that counts.
 func (b *pluginBundle) verifyLocally() error {
 	pk, _, err := plugin.LoadPublicKeyFromBytes(b.Pub)
 	if err != nil {
 		return err
 	}
-	sig, err := plugin.LoadSignatureFromBytes(b.Sig)
-	if err != nil {
-		return fmt.Errorf("%s: %w", b.SigPath, err)
-	}
-	if err := plugin.VerifyWasm(pk, b.Wasm, sig); err != nil {
+	_, err = plugin.VerifyPackage(pk, b.Manifest, b.Wasm, b.Sig)
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, plugin.ErrManifestNotSigned):
+		fmt.Fprintf(os.Stderr, "Warning: %s was signed the old way and does not cover %s. "+
+			"The next release refuses such plugins: sign again with `platypus-cli plugin sign --manifest`.\n",
+			b.SigPath, b.ManifestPath)
+		return nil
+	case errors.Is(err, plugin.ErrManifestChanged):
+		return fmt.Errorf("signature check failed: %s changed after signing: %w", b.ManifestPath, err)
+	case errors.Is(err, plugin.ErrSignatureMismatch):
 		return fmt.Errorf("signature check failed: %s does not match %s under key %s "+
 			"(the wasm changed after signing, or it was signed with another key): %w",
 			b.WasmPath, b.SigPath, b.Info.PublisherKeyID, err)
 	}
-	return nil
+	return fmt.Errorf("signature check failed: %w", err)
 }
 
 // parseGrant turns --grant into the capabilities to grant: none when

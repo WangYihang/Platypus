@@ -203,7 +203,7 @@ func (pctx *pluginCtx) buildHostFunctions() []extism.HostFunction {
 type hostMethod func(*pluginCtx, context.Context, *extism.CurrentPlugin, []uint64)
 
 func (pctx *pluginCtx) newHostFunc(name string, params, returns []api.ValueType, m hostMethod) extism.HostFunction {
-	hf := extism.NewHostFunctionWithStack(name, pctx.route(m), params, returns)
+	hf := extism.NewHostFunctionWithStack(name, pctx.route(m, params, returns), params, returns)
 	hf.SetNamespace(hostNamespace)
 	return hf
 }
@@ -212,13 +212,26 @@ func (pctx *pluginCtx) newHostFunc(name string, params, returns []api.ValueType,
 // compiled module's host functions are shared by all its instances, so
 // the instance is found through the call's context (instance.call puts
 // it there). A call without one (tests, the support probe) uses pctx.
-func (pctx *pluginCtx) route(m hostMethod) func(context.Context, *extism.CurrentPlugin, []uint64) {
+//
+// In a typed stream it also frees each result once the next call comes
+// (see streamCtx.freeLastResult).
+func (pctx *pluginCtx) route(m hostMethod, params, returns []api.ValueType) func(context.Context, *extism.CurrentPlugin, []uint64) {
+	returnsBlock := len(returns) == 1 && returns[0] == api.ValueTypeI64
 	return func(ctx context.Context, p *extism.CurrentPlugin, stack []uint64) {
 		target := pctx
 		if inst, ok := ctx.Value(instanceCtxKey{}).(*pluginCtx); ok && inst != nil {
 			target = inst
 		}
+		s := target.activeStream()
+		if s == nil || s.wire == nil {
+			m(target, ctx, p, stack)
+			return
+		}
+		s.freeLastResult(p, stack[:len(params)])
 		m(target, ctx, p, stack)
+		if returnsBlock {
+			s.lastResult = stack[0]
+		}
 	}
 }
 

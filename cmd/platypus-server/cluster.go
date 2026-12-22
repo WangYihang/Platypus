@@ -10,9 +10,11 @@ import (
 	"github.com/WangYihang/Platypus/internal/cluster"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/drain"
+	"github.com/WangYihang/Platypus/internal/hostmetrics"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/objstore"
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/utils/config"
 	"github.com/WangYihang/Platypus/pkg/version"
@@ -31,6 +33,7 @@ type clusterRuntime struct {
 	dr      *drain.State // this server's drain (#438), every mode
 	secret  []byte
 	bulk    *operations.BulkTasks // set by wireBulkTasks
+	metrics *hostmetrics.Hub      // set by wireMetrics
 }
 
 // drainSpread is how long a stopping replica takes to hand its agents
@@ -218,8 +221,23 @@ func (cl *clusterRuntime) shutdown(ctx context.Context, srv *http.Server, grace 
 	})
 }
 
-// close leaves the cluster once the HTTP server stopped.
+// wireMetrics takes in the usage of the hosts linked here (#553); the
+// leader condenses it.
+func (cl *clusterRuntime) wireMetrics(ctx context.Context, db *storage.DB, reg *settings.Registry) *hostmetrics.Hub {
+	cl.metrics = hostmetrics.NewHub(db, reg, log.L)
+	go cl.metrics.Run(ctx)
+	cl.elector.Add("host-metrics", hostmetrics.NewCondenser(db, reg, log.L).Run)
+	return cl.metrics
+}
+
+// close writes the last usage samples and leaves the cluster once the
+// HTTP server stopped.
 func (cl *clusterRuntime) close(ctx context.Context) {
+	if cl.metrics != nil {
+		if err := cl.metrics.Flush(ctx); err != nil {
+			log.L.Warn("host_metrics_not_written", "error", err.Error())
+		}
+	}
 	if cl.node != nil {
 		cl.node.Close(ctx)
 	}

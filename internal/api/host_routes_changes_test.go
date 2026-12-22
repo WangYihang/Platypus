@@ -25,8 +25,7 @@ func TestHostRoutes_ProjectChecksAddedByOperations(t *testing.T) {
 		{role: "admin", method: "POST", path: foreignHost + "/reject", status: 404, want: notFound},
 		{role: "admin", method: "DELETE", path: foreignHost, status: 404, want: notFound},
 		{role: "admin", method: "POST", path: foreignHost + "/restore", status: 404, want: notFound},
-		// Machine history read any host's samples.
-		{role: "viewer", method: "GET", path: "/api/v1/projects/" + pid + "/topology/machines/" + e.otherHost + "/stats", status: 404, want: notFound},
+		{role: "viewer", method: "GET", path: foreignHost + "/metrics", status: 404, want: notFound},
 		// The single-agent upgrade did not check the agent's project.
 		{role: "admin", method: "POST", path: "/api/v1/projects/" + pid + "/agents/" + e.otherAgent + "/upgrade", status: 403, want: deniedAgent},
 	})

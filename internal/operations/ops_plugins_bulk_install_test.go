@@ -71,12 +71,10 @@ func installReply(stream io.ReadWriteCloser, last *v2pb.PluginInstallProgress) {
 func testBuild(resolved *atomic.Int32) func(context.Context) (*PluginBuild, error) {
 	return func(context.Context) (*PluginBuild, error) {
 		resolved.Add(1)
-		return &PluginBuild{
-			PluginID: "com.example.x", Version: "1.0.0", PublisherPubkey: []byte(bulkTestPublisher.file),
-			Manifest: bulkTestPublisher.manifest("com.example.x", "1.0.0"), Wasm: []byte("w"), Signature: []byte("s"),
-			GrantedCapabilities: []string{"log"},
-			Requirements:        plugincompat.Requirements{Features: []string{"new_feature"}},
-		}, nil
+		b := bulkTestPublisher.sign("com.example.x", "1.0.0", bulkTestPublisher.manifest("com.example.x", "1.0.0"), []byte("w"))
+		b.GrantedCapabilities = []string{"log"}
+		b.Requirements = plugincompat.Requirements{Features: []string{"new_feature"}}
+		return b, nil
 	}
 }
 
