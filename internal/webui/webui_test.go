@@ -1,10 +1,13 @@
 package webui
 
 import (
+	"compress/gzip"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/gin-gonic/gin"
 )
@@ -111,5 +114,45 @@ func TestRegisterRoutes_SwaggerPrefixReturnsJSON404(t *testing.T) {
 	}
 	if strings.Contains(w.Body.String(), "<html") {
 		t.Fatalf("swagger miss leaked HTML body: %q", w.Body.String())
+	}
+}
+
+// Code is compressed for whoever takes it, a font is not, and a file that
+// is not there stays a plain 404.
+func TestServeFile_Compresses(t *testing.T) {
+	code := strings.Repeat("export const answer = 42;\n", 500)
+	files := fstest.MapFS{
+		"assets/a.js":    {Data: []byte(code)},
+		"assets/a.woff2": {Data: []byte(code)},
+	}
+	get := func(path, accept string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		c, e := gin.CreateTestContext(w)
+		e.GET("/*path", func(c *gin.Context) { serveFile(c, files, c.Param("path")) })
+		c.Request = httptest.NewRequest(http.MethodGet, path, nil)
+		c.Request.Header.Set("Accept-Encoding", accept)
+		e.ServeHTTP(w, c.Request)
+		return w
+	}
+	for range 2 { // The second one comes from what the first one kept.
+		w := get("/assets/a.js", "gzip, br")
+		if w.Header().Get("Content-Encoding") != "gzip" || w.Header().Get("Vary") != "Accept-Encoding" || w.Body.Len() > len(code)/10 {
+			t.Fatalf("code: headers %v, %d bytes", w.Header(), w.Body.Len())
+		}
+		zr, err := gzip.NewReader(w.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := io.ReadAll(zr); err != nil || string(got) != code {
+			t.Fatalf("unpacked: %d bytes, %v", len(got), err)
+		}
+	}
+	for path, accept := range map[string]string{"/assets/a.js": "", "/assets/a.woff2": "gzip"} {
+		if w := get(path, accept); w.Header().Get("Content-Encoding") != "" || w.Body.String() != code {
+			t.Errorf("%s with %q: headers %v", path, accept, w.Header())
+		}
+	}
+	if w := get("/assets/b.js", "gzip"); w.Code != http.StatusNotFound || w.Header().Get("Content-Encoding") != "" {
+		t.Errorf("missing file: %d %v", w.Code, w.Header())
 	}
 }

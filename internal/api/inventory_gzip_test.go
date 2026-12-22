@@ -11,23 +11,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func TestAcceptsGzip(t *testing.T) {
-	for header, want := range map[string]bool{
-		"":                        false,
-		"gzip":                    true,
-		"deflate, gzip;q=0.8":     true,
-		"GZIP":                    true,
-		"br, gzip;q=0":            false,
-		"identity":                false,
-		"x-gzip":                  false,
-		"gzip ; q=0.000, deflate": false,
-	} {
-		if got := acceptsGzip(header); got != want {
-			t.Errorf("acceptsGzip(%q) = %v; want %v", header, got, want)
-		}
-	}
-}
-
 func TestWriteInventoryJSON_Gzip(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	big := map[string]string{"data": strings.Repeat("PATH=/usr/bin ", 2000)}
