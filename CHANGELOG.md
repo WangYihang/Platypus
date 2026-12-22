@@ -7,6 +7,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Breaking changes
 
+- (server) **The mesh is off in new deployments** (#569). A deployment that
+  exists already keeps it on. The new setting is *Admin → Settings → Mesh
+  overlay → Run the mesh*; it takes effect when the server restarts, agents
+  need no restart. No host needs the mesh: agents have their own links to
+  the server and do not join it yet. While it is off, the server has no
+  `/api/v1/mesh/link` and does not announce itself in the local network.
+  See [the mesh](docs/agent-link.md#the-mesh).
+
 - (agent) One agent per data directory. Two agents with one identity cut
   each other's link for ever, so terminals closed a few seconds after
   opening. **A second agent started with the same data directory now exits

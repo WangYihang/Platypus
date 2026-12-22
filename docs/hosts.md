@@ -180,8 +180,8 @@ measured yet, has none.
 
 It is the time on the agent's own link, all the way to the agent and
 back: a reverse proxy, CDN, VPN or other relay in between is part of it
-(and never answers in the agent's place), while an
-[agent mesh](configuration.md) is not, as every agent has a link of its
+(and never answers in the agent's place), while the
+[mesh](agent-link.md#the-mesh) is not, as every agent has a link of its
 own to the server. With several server replicas it is measured from the
 one the agent is linked to.
 

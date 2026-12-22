@@ -47,6 +47,9 @@ func TestRegistry_DefaultWhenNoConfigOrDB(t *testing.T) {
 	if got := reg.DistributorChannel(); got != settings.DefaultDistributorChannel {
 		t.Errorf("DistributorChannel default = %q, want %q", got, settings.DefaultDistributorChannel)
 	}
+	if reg.MeshEnabled() {
+		t.Error("the mesh is on by default")
+	}
 	if got := reg.MeshDiscoveryLAN(); got != settings.DefaultMeshDiscoveryLAN {
 		t.Errorf("MeshDiscoveryLAN default = %v, want %v", got, settings.DefaultMeshDiscoveryLAN)
 	}
@@ -166,8 +169,8 @@ func TestRegistry_DescribeAll(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DescribeAll: %v", err)
 	}
-	if len(descs) != 24 {
-		t.Fatalf("len = %d, want 24", len(descs))
+	if len(descs) != 25 {
+		t.Fatalf("len = %d, want 25", len(descs))
 	}
 
 	byKey := map[string]settings.SettingDescriptor{}
