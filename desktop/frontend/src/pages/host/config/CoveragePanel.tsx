@@ -184,6 +184,7 @@ function AuditorRow({
             </span>
             <StatusBadge last={last} running={running} applicable={auditor.applicable} />
             <HostActionButton
+                needs="hosts:scan"
                 type="button"
                 size="xs"
                 variant="ghost"

@@ -8,8 +8,7 @@ import { useCurrentProject } from "@/layout/ProjectShell";
 import { hostHref, projectHref } from "@/layout/nav";
 import type { Host } from "@/lib/api";
 import { hostName } from "@/lib/hostName";
-import { hasRole } from "@/lib/roles";
-import { useProjectRole } from "@/lib/useProjectRole";
+import { useAccess } from "@/lib/useAccess";
 import { osName } from "@/pages/host/format";
 
 import { ApproveButton, PendingConflict, RejectButton } from "./HostConflict";
@@ -22,7 +21,7 @@ const SHOWN = 3;
 // whatever it is filtered by.
 export default function PendingHosts({ hosts }: { hosts: readonly Host[] }) {
     const project = useCurrentProject();
-    const canDecide = hasRole(useProjectRole(project.id), "admin");
+    const canDecide = useAccess(project.id).can("hosts:manage");
     const { approveMu, rejectMu } = useApprovalMutations(project.id);
     const more = hosts.length - SHOWN;
     return (

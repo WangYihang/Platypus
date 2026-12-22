@@ -35,11 +35,3 @@ export function formatRoleSummary(): string {
 function capitalise(s: string): string {
     return s.length === 0 ? s : s[0].toUpperCase() + s.slice(1);
 }
-
-const RANK: Record<Role, number> = { viewer: 0, operator: 1, admin: 2 };
-
-// hasRole is false while the role is unknown: nothing is offered that may
-// have to be taken away again.
-export function hasRole(role: Role | undefined, min: Role = "viewer"): boolean {
-    return min === "viewer" || (role !== undefined && RANK[role] >= RANK[min]);
-}

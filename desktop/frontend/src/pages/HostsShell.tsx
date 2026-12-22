@@ -11,8 +11,7 @@ import { useRouteHost } from "@/layout/useRouteHost";
 import { getHostSummary } from "@/lib/api";
 import { useHostFilters } from "@/lib/queries/hosts";
 import { qk } from "@/lib/queryKeys";
-import { hasRole } from "@/lib/roles";
-import { useProjectRole } from "@/lib/useProjectRole";
+import { useAccess } from "@/lib/useAccess";
 
 import EnrollAgentButton from "./fleet/enroll/EnrollAgentButton";
 import EnrollAgentWizard from "./fleet/enroll/EnrollAgentWizard";
@@ -22,7 +21,7 @@ import EnrollAgentWizard from "./fleet/enroll/EnrollAgentWizard";
 // agent. One host is a page of its own, with its own heading.
 export default function HostsShell() {
     const project = useCurrentProject();
-    const role = useProjectRole(project.id);
+    const { can } = useAccess(project.id);
     const { hostID } = useRouteHost();
     const { data: counts } = useQuery({
         queryKey: qk.hostSummary(project.id),
@@ -50,7 +49,7 @@ export default function HostsShell() {
             title="Hosts"
             tabs={<SubNav of="hosts" />}
             actions={
-                !first && hasRole(role, "admin") && <EnrollAgentButton />
+                !first && can("hosts:enroll") && <EnrollAgentButton />
             }
             status={
                 counts && !first && (

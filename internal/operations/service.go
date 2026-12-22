@@ -353,6 +353,7 @@ type Service struct {
 	GetPAT            *Op[PATRequest, storage.PAT]
 	RevokePAT         *Op[PATRequest, Done]
 	ListMyPermissions *Op[AuthRequest, HeldPermissions]
+	GetAccess         *Op[AccessRequest, Access]
 
 	IssueEnrollmentToken  *Op[IssueEnrollmentTokenRequest, enrollment.IssueEnrollmentTokenResult]
 	ListEnrollmentTokens  *Op[ListIssuedRequest, EnrollmentTokens]

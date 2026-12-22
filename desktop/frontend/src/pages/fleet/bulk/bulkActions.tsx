@@ -13,8 +13,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { Host } from "@/lib/api";
 import { humanizeError } from "@/lib/humanizeError";
-import { hasRole, type Role } from "@/lib/roles";
-import { useProjectRole } from "@/lib/useProjectRole";
+import type { Permission } from "@/lib/permissions";
+import { useAccess } from "@/lib/useAccess";
 
 import { plural } from "../agentUpgrades";
 import BulkExecDialog from "./BulkExecDialog";
@@ -29,16 +29,16 @@ export interface BulkAction {
     Icon: ComponentType;
     Dialog: ComponentType<BulkDialogProps>;
     /** The least role the server lets do it. */
-    minRole: Role;
+    needs: Permission;
 }
 
 // What can be done to many hosts at once, in the selection bar and in
 // the menu for a tag filter.
 const BULK_ACTIONS: readonly BulkAction[] = [
-    { label: "Run command…", Icon: Terminal, Dialog: BulkExecDialog, minRole: "operator" },
-    { label: "Tag…", Icon: Tag, Dialog: BulkTagDialog, minRole: "admin" },
-    { label: "Upgrade…", Icon: ArrowUpCircle, Dialog: BulkUpgradeDialog, minRole: "admin" },
-    { label: "Install plugin…", Icon: Puzzle, Dialog: BulkInstallPluginDialog, minRole: "admin" },
+    { label: "Run command…", Icon: Terminal, Dialog: BulkExecDialog, needs: "hosts:exec" },
+    { label: "Tag…", Icon: Tag, Dialog: BulkTagDialog, needs: "hosts:annotate" },
+    { label: "Upgrade…", Icon: ArrowUpCircle, Dialog: BulkUpgradeDialog, needs: "hosts:upgrade" },
+    { label: "Install plugin…", Icon: Puzzle, Dialog: BulkInstallPluginDialog, needs: "plugins:manage" },
 ];
 
 /** Opens an action on hosts; selector says how they were chosen. */
@@ -55,10 +55,10 @@ interface BulkActions {
 // opened with, so a list refresh does not change what is confirmed, and
 // it stays when the selection or the filter that led to it is gone.
 export function useBulkActions(projectID: string): BulkActions {
-    const role = useProjectRole(projectID);
+    const { can } = useAccess(projectID);
     const [open, setOpen] = useState<{ action: BulkAction; hosts: Host[]; selector: string; key: number } | null>(null);
     return {
-        actions: BULK_ACTIONS.filter((a) => hasRole(role, a.minRole)),
+        actions: BULK_ACTIONS.filter((a) => can(a.needs)),
         start: (action, hosts, selector = "") => setOpen({ action, hosts, selector, key: Date.now() }),
         dialog: open && (
             <open.action.Dialog

@@ -456,6 +456,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (ui) The web UI asks the server what the caller may do
+  (`GET /api/v1/account/access?project=<id>`) instead of comparing role
+  names (#563). A custom role now gets exactly the buttons and pages of
+  its permissions, and a page that is not for the caller names the
+  missing permission. The file browser no longer offers changes to who
+  may only read files; the server refused them before.
+
 - (docs) The old documentation site (`docs/platypus`), which described
   version 1, is removed. How to choose a terminal's shell is now in
   [docs/terminal.md](docs/terminal.md). A website for version 2 is in `website/`, not

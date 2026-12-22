@@ -131,6 +131,7 @@ export const qk = {
         ["transfers", projectId, query] as const,
     recordingPolicy: (projectId: string, shellId: string) =>
         ["recordingPolicy", projectId, shellId] as const,
+    access: (userId: string | undefined, projectId: string | undefined) => ["access", userId, projectId] as const,
     members: (projectId: string) => ["members", projectId] as const,
     enrollment: (projectId: string) =>
         ["enrollment", projectId] as const,

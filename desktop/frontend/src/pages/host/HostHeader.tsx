@@ -20,7 +20,7 @@ import { projectHref } from "@/layout/nav";
 import { type Host, archiveHost } from "@/lib/api";
 import { hostName } from "@/lib/hostName";
 import { qk } from "@/lib/queryKeys";
-import { type Role, hasRole } from "@/lib/roles";
+import type { Access, Permission } from "@/lib/permissions";
 import { hostState } from "@/lib/time";
 import { ShellPickerButton } from "@/terminal/ShellMenu";
 import { useTerminals, whyNoTerminal } from "@/terminal/terminals";
@@ -28,9 +28,23 @@ import { useTerminals, whyNoTerminal } from "@/terminal/terminals";
 import HostTags from "./HostTags";
 import { osName } from "./format";
 
+// Holding one of these, there is something to do on the page.
+const CHANGES: readonly Permission[] = [
+    "files:delete",
+    "files:write",
+    "hosts:annotate",
+    "hosts:exec",
+    "hosts:manage",
+    "hosts:scan",
+    "hosts:upgrade",
+    "inventory:refresh",
+    "plugins:manage",
+    "rpc:invoke",
+];
+
 interface Props {
     host: Host;
-    role?: Role;
+    access: Access;
     live: boolean;
     refreshing: boolean;
     onRefresh: () => void;
@@ -38,7 +52,7 @@ interface Props {
 
 // HostHeader is the heading of a host's page: what it is, how it is doing,
 // its tags, and what can be done with it.
-export default function HostHeader({ host, role, live, refreshing, onRefresh }: Props) {
+export default function HostHeader({ host, access, live, refreshing, onRefresh }: Props) {
     const state = hostState(host);
     const pending = host.approval_status === "pending";
     return (
@@ -71,21 +85,21 @@ export default function HostHeader({ host, role, live, refreshing, onRefresh }: 
                 </p>
                 <HostTags projectID={host.project_id} hostID={host.id} />
             </div>
-            {role === "viewer" ? (
+            {access.known && !access.can(...CHANGES) ? (
                 <p className="flex min-h-8 items-center gap-2 text-text-secondary">
                     <Info className="size-3.5 shrink-0" />
-                    Your role is viewer, so you can look but not change anything.
+                    Your role lets you look but not change anything.
                 </p>
             ) : (
-                <Actions host={host} role={role} live={live} refreshing={refreshing} onRefresh={onRefresh} />
+                <Actions host={host} access={access} live={live} refreshing={refreshing} onRefresh={onRefresh} />
             )}
         </div>
     );
 }
 
-function Actions({ host, role, live, refreshing, onRefresh }: Props) {
+function Actions({ host, access, live, refreshing, onRefresh }: Props) {
     const { openShell } = useTerminals();
-    const why = whyNoTerminal(host, role);
+    const why = whyNoTerminal(host, access);
     const open = (shell?: string) => openShell({ projectID: host.project_id, host, shell });
     return (
         <div className="flex items-center gap-2">
@@ -105,12 +119,12 @@ function Actions({ host, role, live, refreshing, onRefresh }: Props) {
                     <ShellPickerButton os={host.os} hostId={host.id} onOpen={open} />
                 </span>
             )}
-            <MoreMenu host={host} role={role} live={live} refreshing={refreshing} onRefresh={onRefresh} />
+            <MoreMenu host={host} access={access} live={live} refreshing={refreshing} onRefresh={onRefresh} />
         </div>
     );
 }
 
-function MoreMenu({ host, role, live, refreshing, onRefresh }: Props) {
+function MoreMenu({ host, access, live, refreshing, onRefresh }: Props) {
     const project = useCurrentProject();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
@@ -143,7 +157,7 @@ function MoreMenu({ host, role, live, refreshing, onRefresh }: Props) {
                         <RotateCw />
                         Refresh now
                     </DropdownMenuItem>
-                    {hasRole(role, "admin") && (
+                    {access.can("hosts:manage") && (
                         <DropdownMenuItem onSelect={() => setArchiving(true)}>
                             <Archive />
                             Archive host…

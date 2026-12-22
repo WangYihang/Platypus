@@ -8,11 +8,11 @@ import PageShell from "../components/PageShell";
 import { useShell } from "../layout/ProjectShell";
 import { font, palette, space } from "../layout/theme";
 import { Project } from "../lib/api";
-import { getSessionUser } from "../lib/auth";
 import { fromNow } from "../lib/time";
 import { Skeleton } from "@/components/ui/skeleton";
 import StateView from "@/components/StateView";
 import { projectHref } from "@/layout/nav";
+import { useAccess } from "@/lib/useAccess";
 
 // ProjectsLanding is the / and /projects route. Tile grid of every
 // project the user can see; clicking a tile navigates into that
@@ -20,7 +20,7 @@ import { projectHref } from "@/layout/nav";
 export default function ProjectsLanding() {
     const { projects, loading } = useShell();
     const navigate = useNavigate();
-    const user = getSessionUser();
+    const { can } = useAccess();
 
     const list = useMemo(
         () => [...projects].sort((a, b) => a.name.localeCompare(b.name)),
@@ -34,7 +34,7 @@ export default function ProjectsLanding() {
     // from the sidebar" sent them looking for a button that didn't
     // exist for them.
     const emptyDescription =
-        user?.role === "admin"
+        can("projects:create")
             ? "Use New project in the project menu at the top to create one. Each project scopes its own hosts, sessions, and access."
             : "Ask your admin to create a project or invite you to an existing one. Projects scope hosts, sessions, and access — you'll see them here once you have access.";
 

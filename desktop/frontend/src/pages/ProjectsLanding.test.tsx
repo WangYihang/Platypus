@@ -3,15 +3,16 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
 let useShellMock = vi.fn();
-let getSessionUserMock = vi.fn();
+const as = vi.hoisted(() => ({ role: "admin" }));
 
 vi.mock("../layout/ProjectShell", () => ({
     useShell: () => useShellMock(),
 }));
 
-vi.mock("../lib/auth", () => ({
-    getSessionUser: () => getSessionUserMock(),
-}));
+vi.mock("@/lib/useAccess", async () => {
+    const { accessAs } = await import("@/testing/access");
+    return { useAccess: () => accessAs(as.role) };
+});
 
 import ProjectsLanding from "./ProjectsLanding";
 
@@ -34,11 +35,7 @@ describe("<ProjectsLanding> empty state", () => {
             refresh: vi.fn(),
             loading: false,
         });
-        getSessionUserMock.mockReturnValue({
-            id: "u-admin",
-            username: "ada",
-            role: "admin",
-        });
+        as.role = "admin";
         renderInRouter(<ProjectsLanding />);
         expect(
             screen.getByText(/use new project in the project menu/i),
@@ -52,11 +49,7 @@ describe("<ProjectsLanding> empty state", () => {
             refresh: vi.fn(),
             loading: false,
         });
-        getSessionUserMock.mockReturnValue({
-            id: "u-bob",
-            username: "bob",
-            role: "operator",
-        });
+        as.role = "operator";
         renderInRouter(<ProjectsLanding />);
         expect(
             screen.getByText(/ask your admin/i),

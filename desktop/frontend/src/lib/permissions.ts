@@ -1,0 +1,63 @@
+// What the caller may do, as the server answers it: permissions of the
+// role in the project and of the global role, within a token's scopes.
+// It only decides what to offer; the server checks every request.
+
+export type Permission =
+    | "admin:roles"
+    | "admin:settings"
+    | "admin:users"
+    | "alerts:ack"
+    | "alerts:manage"
+    | "files:delete"
+    | "files:write"
+    | "hosts:annotate"
+    | "hosts:enroll"
+    | "hosts:exec"
+    | "hosts:manage"
+    | "hosts:scan"
+    | "hosts:upgrade"
+    | "inventory:policy"
+    | "inventory:refresh"
+    | "plugins:manage"
+    | "plugins:read"
+    | "projects:create"
+    | "projects:delete"
+    | "projects:settings"
+    | "rpc:invoke";
+
+export interface PermissionAccess {
+    slug: string;
+    description: string;
+    held: boolean;
+}
+
+export interface Access {
+    // Whether the caller holds one of these; false while that is unknown,
+    // so nothing is offered that may have to be taken away again.
+    can: (...anyOf: Permission[]) => boolean;
+    // "You need permission to …", in the words of the permissions table.
+    need: (permission: Permission) => string;
+    known: boolean;
+    error: unknown;
+    refetch: () => unknown;
+}
+
+export function toAccess(
+    permissions: readonly PermissionAccess[] | undefined,
+    { error = null, refetch = () => undefined }: Partial<Pick<Access, "error" | "refetch">> = {},
+): Access {
+    const held = new Set(permissions?.filter((p) => p.held).map((p) => p.slug));
+    return {
+        can: (...anyOf) => anyOf.some((p) => held.has(p)),
+        need: (permission) => {
+            if (!permissions) return "Checking what you may do…";
+            const what = permissions.find((p) => p.slug === permission)?.description;
+            return what
+                ? `You need permission to ${what[0]!.toLowerCase()}${what.slice(1).replace(/\.$/, "")}`
+                : `You need the ${permission} permission`;
+        },
+        known: !!permissions,
+        error,
+        refetch,
+    };
+}

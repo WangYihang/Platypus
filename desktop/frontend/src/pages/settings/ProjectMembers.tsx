@@ -30,7 +30,8 @@ import { useCurrentProject } from "@/layout/ProjectShell";
 import { getSessionUser } from "@/lib/auth";
 import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
-import { useProjectRole } from "@/lib/useProjectRole";
+import type { Access } from "@/lib/permissions";
+import { useAccess } from "@/lib/useAccess";
 import { useTableState } from "@/lib/useTableState";
 
 import { memberRemovalWarning } from "./memberWarnings";
@@ -105,8 +106,8 @@ export default function ProjectMembers() {
 
     const existingIds = new Set(members?.map((m) => m.user_id));
     const candidates = (usersQuery.data ?? []).filter((u) => !existingIds.has(u.id));
-    // Changing members takes a project admin; global admins count as one.
-    const canManage = useProjectRole(project.id) === "admin";
+        const access = useAccess(project.id);
+    const canManage = access.can("projects:settings");
     const columns = useMemo(
         () => (canManage ? managedColumns(project.id, setPendingRemove) : MEMBER_COLUMNS),
         [canManage, project.id],
@@ -128,7 +129,7 @@ export default function ProjectMembers() {
                 >
                     {members && <RoleCounts members={members} />}
                 </Toolbar>
-                {members && !canAdd && <MembersNote canManage={canManage} />}
+                {members && !canAdd && <MembersNote access={access} />}
                 <DataTable<ProjectMember>
                     mode="complete"
                     id="members"
@@ -307,12 +308,12 @@ function NoMembers({ canAdd }: { canAdd: boolean }) {
     );
 }
 
-function MembersNote({ canManage }: { canManage: boolean }) {
+function MembersNote({ access }: { access: Access }) {
     return (
         <Alert>
-            {canManage
+            {access.can("projects:settings")
                 ? "Adding new members requires global admin. Ask one to add the user, then you can adjust their project role from this table."
-                : "You need the admin role in this project to change its members."}
+                : `${access.need("projects:settings")}.`}
         </Alert>
     );
 }

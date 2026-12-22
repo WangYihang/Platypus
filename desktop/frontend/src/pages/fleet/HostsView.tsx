@@ -18,8 +18,7 @@ import {
 } from "@/lib/api";
 import { hostName } from "@/lib/hostName";
 import { useHostPages, useHostFilters, usePendingHosts } from "@/lib/queries/hosts";
-import { hasRole } from "@/lib/roles";
-import { useProjectRole } from "@/lib/useProjectRole";
+import { useAccess } from "@/lib/useAccess";
 import { sortOf, type TableSort, useTableState } from "@/lib/useTableState";
 
 import AgentUpgradeBanner from "./AgentUpgradeBanner";
@@ -49,7 +48,7 @@ const DECIDED = ["online", "offline", "rejected"];
 
 function HostsTable() {
     const project = useCurrentProject();
-    const admin = hasRole(useProjectRole(project.id), "admin");
+    const { can } = useAccess(project.id);
     const pollMs = useLiveHosts(project.id);
     const state = useTableState(HOST_FILTERS, BY_NAME);
     const { q, filters, toggleFilter } = state;
@@ -114,7 +113,7 @@ function HostsTable() {
                             Renders nothing when no host is affected. */}
                         <AgentUpgradeBanner projectID={project.id} />
                         {/* Plugins with a newer marketplace version (#475). */}
-                        {admin && <PluginUpdatesPanel projectID={project.id} />}
+                        {can("plugins:read") && can("plugins:manage") && <PluginUpdatesPanel projectID={project.id} />}
                     </>
                 }
                 banner={pending.length > 0 && <PendingHosts hosts={pending} />}
@@ -147,7 +146,7 @@ const hostID = (h: Host) => h.id;
 const sum = (facets: HostFacet[]) => facets.reduce((n, f) => n + f.count, 0);
 
 function NoHosts({ projectID, pending }: { projectID: string; pending: boolean }) {
-    const admin = hasRole(useProjectRole(projectID), "admin");
+    const { can } = useAccess(projectID);
     if (pending) {
         return (
             <StateView
@@ -164,7 +163,7 @@ function NoHosts({ projectID, pending }: { projectID: string; pending: boolean }
             icon={<Monitor />}
             title="No hosts yet"
             description="A host appears here once its agent enrolls into this project. Generate an install command or an enrollment token, then run the agent on the target machine."
-            action={admin && <EnrollAgentButton />}
+            action={can("hosts:enroll") && <EnrollAgentButton />}
         />
     );
 }

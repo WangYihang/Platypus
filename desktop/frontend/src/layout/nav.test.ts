@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { PROJECT_NAV, activePage, allPages, isHostID, sameSectionHref, subTabs } from "./nav";
+import type { Permission } from "@/lib/permissions";
+import { accessAs } from "@/testing/access";
+
+import { GLOBAL_NAV, PROJECT_NAV, activePage, allPages, isHostID, mayOpen, sameSectionHref, subTabs } from "./nav";
 
 describe("navigation", () => {
     it("has the seven project tabs", () => {
@@ -13,6 +16,17 @@ describe("navigation", () => {
             "Inventory",
             "Settings",
         ]);
+    });
+
+    it("leaves out what the caller may not use", () => {
+        const hidden = (role: string | Permission[]) =>
+            [...allPages(PROJECT_NAV), ...allPages(GLOBAL_NAV)].filter((p) => !mayOpen(accessAs(role), p)).map((p) => p.label);
+        const admins = ["Admin", "Users", "Access control", "Server settings", "Plugin publishers", "Server status"];
+        const settings = ["Install commands", "Enrollment tokens", "Data collection"];
+        expect(hidden("admin")).toEqual([]);
+        expect(hidden("operator")).toEqual([...settings, ...admins]);
+        expect(hidden("viewer")).toEqual([...settings.slice(0, 2), "Tasks", settings[2], ...admins]);
+        expect(hidden(["hosts:enroll", "admin:users"])).toEqual(["Tasks", "Data collection", ...admins.slice(2)]);
     });
 
     it("finds the active tab and sub-tab", () => {

@@ -6,7 +6,10 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 vi.mock("../../layout/ProjectShell", () => ({
     useCurrentProject: () => ({ id: "p1", slug: "shop", name: "Shop" }),
 }));
-vi.mock("@/lib/useProjectRole", () => ({ useProjectRole: () => "admin" }));
+vi.mock("@/lib/useAccess", async () => {
+    const { accessAs } = await import("@/testing/access");
+    return { useAccess: () => accessAs("admin") };
+});
 vi.mock("./PluginUpdatesPanel", () => ({ default: () => null }));
 vi.mock("../../lib/notify", async (original) => ({
     ...(await original<typeof import("../../lib/notify")>()),

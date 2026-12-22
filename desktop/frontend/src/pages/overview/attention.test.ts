@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import type { AgentUpgradeHost, HostRef } from "@/lib/api";
 import type { PluginUpdate } from "@/lib/api/agents/plugins";
-import type { Role } from "@/lib/roles";
+import { toAccess } from "@/lib/permissions";
+import { accessAs } from "@/testing/access";
 
 import { allClear, attention, type Source, type Sources } from "./attention";
 
@@ -10,7 +11,6 @@ const refetch = () => undefined;
 const ok = <T>(data: T): Source<T> => ({ data, error: null, refetch });
 const failed: Source<never> = { error: new Error("500: boom"), refetch };
 const loading: Source<never> = { error: null, refetch };
-const as = (role: Role | undefined): Sources["role"] => ({ role, known: true, error: null, refetch });
 
 const HOUR = 3600_000;
 const ref = (hostname: string, hoursAway = 0): HostRef => ({
@@ -66,7 +66,7 @@ const HOSTS = {
 };
 const FINDINGS = { critical: 0, high: 0, hosts: 0, categories: [], scanned_hosts: 18 };
 const quiet: Sources = {
-    role: as("admin"),
+    access: accessAs("admin"),
     hosts: ok(HOSTS),
     findings: ok(FINDINGS),
     alerts: ok({ open: 0, by_severity: {} }),
@@ -74,7 +74,7 @@ const quiet: Sources = {
     plugins: ok([]),
 };
 const busy: Sources = {
-    role: as("admin"),
+    access: accessAs("admin"),
     hosts: ok({
         ...HOSTS,
         online: 13,
@@ -142,11 +142,11 @@ describe("attention", () => {
         expect(a.rows.map((r) => r.tone)).toEqual(["critical", "critical", "warning", "neutral", "info", "info"]);
     });
 
-    it.each<Role | undefined>(["viewer", "operator", undefined])("shows a %s only what they may act on", (role) => {
+    it.each(["viewer", "operator"])("shows a %s only what they may act on", (role) => {
         // What an admin's session left in the cache does not count either.
-        expect(rows({ ...busy, role: as(role) }).map((r) => r.key)).toEqual(["alerts", "findings", "offline"]);
+        expect(rows({ ...busy, access: accessAs(role) }).map((r) => r.key)).toEqual(["alerts", "findings", "offline"]);
         // Nor does it wait for what is never asked.
-        expect(attention("shop", { ...quiet, role: as(role), agents: loading, plugins: loading })).toEqual({
+        expect(attention("shop", { ...quiet, access: accessAs(role), agents: loading, plugins: loading })).toEqual({
             rows: [],
             checking: false,
             failed: [],
@@ -163,17 +163,18 @@ describe("attention", () => {
         expect(stale.failed).toHaveLength(1);
     });
 
-    it("is still checking until all, the role included, have answered", () => {
+    it("is still checking until all, the permissions included, have answered", () => {
         expect(attention("shop", { ...quiet, agents: loading }).checking).toBe(true);
-        expect(attention("shop", { ...quiet, role: { ...as(undefined), known: false } }).checking).toBe(true);
-        const noRole = attention("shop", { ...quiet, role: { role: undefined, known: false, error: failed.error, refetch } });
-        expect(noRole).toMatchObject({ checking: false, failed: [{ what: "your role" }] });
+        expect(attention("shop", { ...quiet, access: toAccess(undefined) }).checking).toBe(true);
+        const noRole = attention("shop", { ...quiet, access: toAccess(undefined, { error: failed.error }) });
+        expect(noRole).toMatchObject({ checking: false, failed: [{ what: "what you may do" }] });
     });
 
-    it("leaves out what a custom role is refused", () => {
-        const refused = { ...loading, error: new Error("403: no") };
-        expect(attention("shop", { ...quiet, plugins: refused })).toEqual({ rows: [], checking: false, failed: [] });
-        expect(attention("shop", { ...quiet, hosts: refused }).failed).toHaveLength(1);
+    it("has the rows a custom role may act on", () => {
+        const access = accessAs(["hosts:manage", "plugins:read"]);
+        expect(rows({ ...busy, access }).map((r) => r.key)).toEqual(["alerts", "findings", "pending", "offline"]);
+        expect(attention("shop", { ...quiet, access, agents: loading, plugins: loading }).checking).toBe(false);
+        expect(allClear(access, HOSTS, FINDINGS)).toContain("No approval is waiting.");
     });
 
     it("lets hosts rest that have been away for long", () => {
@@ -213,13 +214,13 @@ describe("attention", () => {
 
 describe("allClear", () => {
     it("says what it rests on and what it leaves out", () => {
-        expect(allClear("admin", HOSTS, FINDINGS)).toBe(
+        expect(allClear(accessAs("admin"), HOSTS, FINDINGS)).toBe(
             "No alert is open. Every host is online. No approval, agent upgrade or plugin update is waiting. Security scans found nothing critical or high.",
         );
-        expect(allClear("viewer", { ...HOSTS, online: 16, offline: 2 }, { ...FINDINGS, scanned_hosts: 17 })).toBe(
+        expect(allClear(accessAs("viewer"), { ...HOSTS, online: 16, offline: 2 }, { ...FINDINGS, scanned_hosts: 17 })).toBe(
             "No alert is open. 2 hosts have been offline for more than 7 days; the rest are online. Security scans found nothing critical or high. 1 host has not been scanned.",
         );
-        expect(allClear("viewer", { ...HOSTS, approved: 1, online: 0, offline: 1 }, { ...FINDINGS, scanned_hosts: 0 })).toBe(
+        expect(allClear(accessAs("viewer"), { ...HOSTS, approved: 1, online: 0, offline: 1 }, { ...FINDINGS, scanned_hosts: 0 })).toBe(
             "No alert is open. Every host has been offline for more than 7 days. No host has been scanned for security problems yet.",
         );
     });

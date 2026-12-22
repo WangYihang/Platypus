@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ROLE_DESCRIPTION, ROLES, formatRoleSummary, hasRole } from "./roles";
+import { ROLE_DESCRIPTION, ROLES, formatRoleSummary } from "./roles";
 
 // roles.ts is the single source of truth for what each user role
 // means in plain language. ProjectMembers / AdminUsers / UserMenu all
@@ -29,12 +29,5 @@ describe("roles", () => {
         // The full summary should be self-contained — no need to
         // hover individual labels.
         expect(out.length).toBeGreaterThan(80);
-    });
-
-    it("offers nothing above the role, or while it is unknown", () => {
-        expect(hasRole("operator", "admin")).toBe(false);
-        expect(hasRole("admin", "operator")).toBe(true);
-        expect(hasRole(undefined, "operator")).toBe(false);
-        expect(hasRole(undefined)).toBe(true);
     });
 });
