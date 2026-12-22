@@ -110,7 +110,8 @@ func (o *Options) resolveObjectsSecrets() error {
 	return nil
 }
 
-// DefaultPort is the port of the derived --external-addr default.
+// DefaultPort is the port of the derived --external-addr default without
+// --listen.
 const DefaultPort = "9443"
 
 // ExternalAddrDefaulted is set by Resolve when --external-addr was not
@@ -138,11 +139,21 @@ func (o *Options) resolveWebURL() {
 // address of the interface that routes to the internet, else
 // localhost, on DefaultPort. This lets a bare `platypus-server` start;
 // install links then point at that address until it is set explicitly.
+// With --listen it is the port of that, and its host unless that means
+// every interface: nothing listens elsewhere.
 func (o *Options) resolveExternalAddr() {
 	if o.ExternalAddr != "" {
 		return
 	}
-	o.ExternalAddr = net.JoinHostPort(DetectHost(), DefaultPort)
+	// A --listen that is no HOST:PORT is refused by validateListen.
+	host, port, _ := net.SplitHostPort(o.Listen)
+	if ip := net.ParseIP(host); host == "" || ip != nil && ip.IsUnspecified() {
+		host = DetectHost()
+	}
+	if port == "" || port == "0" {
+		port = DefaultPort
+	}
+	o.ExternalAddr = net.JoinHostPort(host, port)
 	o.externalAddrDefaulted = true
 }
 

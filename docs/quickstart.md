@@ -35,8 +35,9 @@ No flags are needed. On first start the server:
 - creates `./data/` (mode 0700) with the SQLite database;
 - generates the CA key-encryption-key at `./data/ca.kek`, the project
   CA, the server's TLS certificate and its agent-link (Noise) key;
-- picks `--external-addr` as this host's primary IP on port 9443 and
-  logs it (`external_addr_defaulted`);
+- picks `--external-addr` as this host's primary IP on port 9443, or
+  the address of `--listen` if you gave one, and logs it
+  (`external_addr_defaulted`);
 - downloads the ip2region geo databases from the release into
   `./data/geo/` in the background (checksum and signature verified).
   Without them everything works; geo / ISP columns stay empty;

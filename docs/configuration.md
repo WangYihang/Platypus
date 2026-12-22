@@ -69,7 +69,7 @@ need it.
 | Flag | Environment variable | Default | Description |
 | --- | --- | --- | --- |
 | `--config` | `PLATYPUS_CONFIG` |  | Optional YAML config file. Keys are setting names (e.g. external-addr or external_addr). Precedence: flag &gt; env &gt; config file &gt; default. |
-| `--external-addr` | `PLATYPUS_EXTERNAL_ADDR` |  | Address agents reach (drives TLS cert SAN). For deployments behind NAT or DNS this differs from --listen. Empty: &lt;this host's primary IP&gt;:9443 (localhost:9443 when there is no route), logged at startup; set it explicitly for anything but a first try. |
+| `--external-addr` | `PLATYPUS_EXTERNAL_ADDR` |  | Address agents reach (drives TLS cert SAN). For deployments behind NAT or DNS this differs from --listen. Empty: this host's primary IP (localhost when there is no route) and port 9443, or the host and port of --listen, logged at startup; set it explicitly for anything but a first try. |
 | `--data-dir` | `PLATYPUS_DATA_DIR` | `./data` | Persistent state root: SQLite DB, recordings, release artifacts, optional TLS cert. |
 | `--database-url` | `PLATYPUS_DATABASE_URL` |  | **secret** Server database. Empty (the default) uses the single-file SQLite store at &lt;data-dir&gt;/platypus.db, for single-binary and small deployments. A postgres://user:pass@host:5432/dbname[?sslmode=require] URL uses PostgreSQL instead, for high-availability multi-replica deployments; see docs/database.md. A sqlite:/path or file: URL also selects SQLite explicitly. |
 | `--database-url-file` | `PLATYPUS_DATABASE_URL_FILE` |  | Read --database-url from this file (trailing newline trimmed), for a Docker/Kubernetes secret that holds the Postgres password inside the URL. Mutually exclusive with --database-url. |

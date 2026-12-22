@@ -59,7 +59,7 @@ type Options struct {
 
 	// --- Required / commonly set --------------------------------------
 
-	ExternalAddr string `name:"external-addr" env:"PLATYPUS_EXTERNAL_ADDR" placeholder:"HOST:PORT" help:"Address agents reach (drives TLS cert SAN). For deployments behind NAT or DNS this differs from --listen. Empty: <this host's primary IP>:9443 (localhost:9443 when there is no route), logged at startup; set it explicitly for anything but a first try."`
+	ExternalAddr string `name:"external-addr" env:"PLATYPUS_EXTERNAL_ADDR" placeholder:"HOST:PORT" help:"Address agents reach (drives TLS cert SAN). For deployments behind NAT or DNS this differs from --listen. Empty: this host's primary IP (localhost when there is no route) and port 9443, or the host and port of --listen, logged at startup; set it explicitly for anything but a first try."`
 
 	DataDir string `name:"data-dir" env:"PLATYPUS_DATA_DIR" default:"./data" placeholder:"PATH" help:"Persistent state root: SQLite DB, recordings, release artifacts, optional TLS cert."`
 
