@@ -83,11 +83,11 @@ func (r *Registry) uploadStep(ctx context.Context, stream io.ReadWriteCloser, me
 	}
 	defer release()
 	// A read that waits for bytes ends when a newer stream takes over.
-	// The deadline, because a yamux stream closed here still waits for
-	// the other side.
+	// By a deadline, which leaves the stream open for the answer; and a
+	// yamux stream closed here would still wait for the other side.
 	defer context.AfterFunc(ctx, func() {
-		if d, ok := stream.(interface{ SetReadDeadline(time.Time) error }); ok {
-			_ = d.SetReadDeadline(time.Now())
+		if d, ok := stream.(interface{ SetReadDeadline(time.Time) error }); ok && d.SetReadDeadline(time.Now()) == nil {
+			return
 		}
 		_ = stream.Close()
 	})()
@@ -136,19 +136,19 @@ func (r *Registry) openUpload(id string, req *v2pb.FileUploadOpen) (*v2pb.FileUp
 	if u, err := r.loadUpload(id); err == nil {
 		return reopenUpload(u, req)
 	}
+	seen, old, err := replaceable(target, req.GetReplace())
+	if err != nil {
+		return nil, err
+	}
 	dir := filepath.Dir(target)
+	if err := r.checkRoom(nearestDir(dir), req.GetSize()); err != nil {
+		return nil, err
+	}
 	if req.GetMkdirs() {
 		// 0750 as in hostFSWriteRange.
 		if err := os.MkdirAll(dir, 0o750); err != nil {
 			return nil, err
 		}
-	}
-	seen, old, err := replaceable(target, req.GetReplace())
-	if err != nil {
-		return nil, err
-	}
-	if err := r.checkRoom(dir, req.GetSize()); err != nil {
-		return nil, err
 	}
 
 	u := &upload{
@@ -209,10 +209,14 @@ func reopenUpload(u *upload, req *v2pb.FileUploadOpen) (*v2pb.FileUploadReply, e
 }
 
 // createPartFile makes the part file, new and under no link. It takes
-// the owner of the file it will replace now, so that an agent that may
-// not do that says so before the upload and not after it.
+// the access rights of the file it will replace now, so that an agent
+// that may not do that says so before the upload and not after it.
 func (u *upload) createPartFile(old fs.FileInfo) error {
-	f, err := os.OpenFile(u.PartFile, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
+	mode := fs.FileMode(0o600)
+	if old == nil {
+		mode = fs.FileMode(u.Mode)
+	}
+	f, err := os.OpenFile(u.PartFile, os.O_RDWR|os.O_CREATE|os.O_EXCL, mode)
 	if err != nil {
 		return err
 	}
@@ -221,18 +225,33 @@ func (u *upload) createPartFile(old fs.FileInfo) error {
 	if err != nil {
 		return err
 	}
-	u.PartID = fileID(info)
+	u.PartID = fileID(u.PartFile, info)
+	if old == nil {
+		// What the umask or the folder's default ACL left of it.
+		u.Mode = uint32(info.Mode().Perm())
+	}
+	if err := u.takeAccess(f, info, old); err != nil {
+		return err
+	}
+	return f.Chmod(0o600) // until it is complete; closes an ACL too
+}
+
+// takeAccess gives f what decides who may use old, but for the mode.
+func (u *upload) takeAccess(f *os.File, info, old fs.FileInfo) error {
+	if old == nil {
+		return nil
+	}
 	if err := takeOwner(f, info, old); err != nil {
 		return uploadErr("target_unsupported", "cannot keep the owner of %s: %v", u.Target, err)
+	}
+	if err := takeAttrs(f, u.Target); err != nil {
+		return uploadErr("target_unsupported", "cannot keep the access rights of %s: %v", u.Target, err)
 	}
 	return nil
 }
 
 // takeOwner gives f the owner and group of old, if they differ.
 func takeOwner(f *os.File, info, old fs.FileInfo) error {
-	if old == nil {
-		return nil
-	}
 	uid, gid, ok := fileOwner(old)
 	if haveUID, haveGID, _ := fileOwner(info); !ok || (uid == haveUID && gid == haveGID) {
 		return nil
@@ -249,7 +268,7 @@ func (u *upload) openPart() (*os.File, fs.FileInfo, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	if !u.owns(seen) {
+	if !u.owns(u.PartFile, seen) {
 		return nil, nil, uploadErr("parts_lost", "the part file was replaced")
 	}
 	f, err := os.OpenFile(u.PartFile, os.O_RDWR|openNoFollow, 0)
@@ -414,7 +433,7 @@ func (r *Registry) uploadDone(u *upload) (*v2pb.FileUploadReply, error) {
 // writing that down: the target is then the file it checked.
 func (u *upload) renamed() bool {
 	info, err := os.Lstat(u.Target)
-	return err == nil && u.Renaming && u.Checked != nil && u.owns(info) &&
+	return err == nil && u.Renaming && u.Checked != nil && u.owns(u.Target, info) &&
 		info.Size() == u.Size && info.ModTime().UnixNano() == u.Checked.MTime
 }
 
@@ -466,17 +485,18 @@ func chainOf(ctx context.Context, f io.Reader, partSize int64, stream io.Writer)
 	}
 }
 
-// dress gives the finished file the owner and permission bits of the
-// file it replaces. setuid and setgid are not carried over to content
+// dress gives the finished file the access rights of the file it
+// replaces. setuid and setgid are not carried over to content
 // that somebody uploaded.
 func (u *upload) dress(f *os.File, info, old fs.FileInfo) error {
 	mode := fs.FileMode(u.Mode)
 	if old != nil {
 		mode = old.Mode().Perm()
 	}
-	if err := takeOwner(f, info, old); err != nil {
-		return uploadErr("target_unsupported", "cannot keep the owner of %s: %v", u.Target, err)
+	if err := u.takeAccess(f, info, old); err != nil {
+		return err
 	}
+	// Last: it also sets the mask of an ACL.
 	if err := f.Chmod(mode); err != nil {
 		return err
 	}
@@ -507,7 +527,17 @@ func statTarget(target string) (targetInfo, fs.FileInfo, error) {
 	if !info.Mode().IsRegular() {
 		return targetInfo{}, nil, uploadErr("target_unsupported", "%s is not a regular file", target)
 	}
-	return targetInfo{Exists: true, Size: info.Size(), MTime: info.ModTime().UnixNano(), ID: fileID(info)}, info, nil
+	return targetInfo{Exists: true, Size: info.Size(), MTime: info.ModTime().UnixNano(), ID: fileID(target, info)}, info, nil
+}
+
+// nearestDir is dir, or the first of its parents that exists.
+func nearestDir(dir string) string {
+	for {
+		if _, err := os.Stat(dir); err == nil || filepath.Dir(dir) == dir {
+			return dir
+		}
+		dir = filepath.Dir(dir)
+	}
 }
 
 // checkRoom refuses an upload that cannot fit beside the others still
@@ -516,6 +546,9 @@ func (r *Registry) checkRoom(dir string, size int64) error {
 	usage, err := disk.Usage(dir)
 	if err != nil {
 		return err
+	}
+	if usage.Total == 0 {
+		return nil // this file system does not say
 	}
 	needed, on := size, diskOf(dir)
 	for _, u := range r.uploads() {

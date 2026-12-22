@@ -16,7 +16,7 @@ const openNoFollow = 0
 
 // fileID: os.FileInfo does not give the file index here, so the part
 // file is known by its random name and its size and time alone.
-func fileID(fs.FileInfo) string { return "" }
+func fileID(string, fs.FileInfo) string { return "" }
 
 func diskOf(dir string) string { return filepath.VolumeName(dir) }
 

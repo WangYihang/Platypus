@@ -5,6 +5,7 @@ package plugin
 import (
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
 )
 
@@ -130,4 +131,22 @@ func TestUpload_PartFileOrFolderSwapped(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.refused(h.finish("u2", data, false), "denied")
+}
+
+// A new file gets the mode any other new file would, umask included.
+func TestUpload_NewFileObeysUmask(t *testing.T) {
+	h := newUploadHost(t)
+	data := randomData(10)
+	old := syscall.Umask(0o027)
+	h.ok(h.open("u1", openReq("u1", h.path("f"), len(data))))
+	syscall.Umask(old)
+	h.sendAll("u1", data, 0)
+	h.ok(h.finish("u1", data, false))
+	info, err := os.Stat(h.path("f"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode() != 0o640 {
+		t.Fatalf("mode %v, want 0640", info.Mode())
+	}
 }

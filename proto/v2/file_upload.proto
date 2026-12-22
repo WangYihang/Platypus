@@ -28,7 +28,8 @@ message FileUploadOpen {
   int64 size = 2;
   // Every part has this size, the last one what is left.
   int64 part_size = 3;
-  // Permission bits of a new file; 0 = 0644. A replaced file keeps its own.
+  // Permission bits of a new file, less the umask; 0 = 0644. A replaced
+  // file keeps its own.
   uint32 mode = 4;
   // Create missing parent directories.
   bool mkdirs = 5;

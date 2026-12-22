@@ -159,7 +159,8 @@ type FileUploadOpen struct {
 	Size  int64                  `protobuf:"varint,2,opt,name=size,proto3" json:"size,omitempty"`
 	// Every part has this size, the last one what is left.
 	PartSize int64 `protobuf:"varint,3,opt,name=part_size,json=partSize,proto3" json:"part_size,omitempty"`
-	// Permission bits of a new file; 0 = 0644. A replaced file keeps its own.
+	// Permission bits of a new file, less the umask; 0 = 0644. A replaced
+	// file keeps its own.
 	Mode uint32 `protobuf:"varint,4,opt,name=mode,proto3" json:"mode,omitempty"`
 	// Create missing parent directories.
 	Mkdirs bool `protobuf:"varint,5,opt,name=mkdirs,proto3" json:"mkdirs,omitempty"`

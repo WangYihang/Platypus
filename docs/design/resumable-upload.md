@@ -145,8 +145,9 @@ upload survives a lost connection but not a reload, and the page says so.
    the upload into a small journal in its data directory. Beside the
    target means the same file system, so the rename is one step.
 2. **Parts.** Before writing, the agent checks that it is still the
-   file it created. Windows gives no file number for this, so there it
-   checks only that it is a regular file under the random name.
+   file it created, by its file number. Windows gives none, and FUSE
+   and SMB mounts may change it, so there the agent checks only that it
+   is a regular file under the random name.
 3. **Check.** The agent reads the whole file from disk, computes the
    chain and compares size and chain with the server's. For large files
    this takes minutes, so the request returns at once and the row shows
@@ -159,10 +160,10 @@ A repeated finish is safe: the journal remembers that it is done.
 | Case | What happens |
 |---|---|
 | Target exists at the start | The page asks "Replace?" and shows size and date. Today it is replaced without a word |
-| Target appeared or changed meanwhile (size, date, and on Unix the file number) | The finished part file stays, and the page asks again: replace or cancel. No part is sent again. A change in the last instant before the rename is not seen |
-| Replaced file | The new one gets its owner, group and permission bits, but not setuid or setgid. ACLs and extended attributes are not copied. Other hard links keep the old content. An agent that may not keep the owner says so at the start |
+| Target appeared or changed meanwhile (size, date, and the file number where it is stable) | The finished part file stays, and the page asks again: replace or cancel. No part is sent again. A change in the last instant before the rename is not seen |
+| Replaced file | The new one gets its owner, group, permission bits, SELinux label and POSIX ACL, but not setuid, setgid or file capabilities. Other extended attributes are not copied. Other hard links keep the old content. An agent that may not keep one of these says so at the start |
 | Replaced file on Windows | The new one gets the access rights of the folder, not those of the old file |
-| New file | Mode 0644 and the agent's user, as today |
+| New file | Mode 0644, less the umask or as the folder's default ACL says, and the agent's user, as today |
 | Target is a folder, device or mount point (one file mounted into a container) | Refused with the reason |
 | Not enough room at the start | Refused: "needs 10 GB, 6 GB free". Other open uploads on that disk count. Replacing needs room for the old and the new file together |
 | Disk full half way | The upload stops and stays. Make room and continue, or cancel |
@@ -370,4 +371,6 @@ Measured with throwaway code, on 4 CPUs, Linux, a fast disk:
   On `http://` with an address other than localhost it does not exist.
 
 Assumed, to be checked in step 3: that Firefox and Safari notice a file
-changed during the upload. The Windows code of step 1 was compiled, not run.
+changed during the upload. The Windows code of step 1 was compiled, not run. The
+SELinux label was copied on a system without SELinux; FUSE and SMB mounts
+were not tried.

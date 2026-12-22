@@ -133,7 +133,7 @@ func (r *Registry) uploads() []*upload {
 // then the entry. The entry stays when the part file cannot be deleted.
 func (r *Registry) dropUpload(u *upload) error {
 	info, err := os.Lstat(u.PartFile)
-	if err == nil && u.owns(info) {
+	if err == nil && u.owns(u.PartFile, info) {
 		err = os.Remove(u.PartFile)
 	}
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -145,9 +145,10 @@ func (r *Registry) dropUpload(u *upload) error {
 	return nil
 }
 
-// owns reports whether info is the part file the agent created.
-func (u *upload) owns(info fs.FileInfo) bool {
-	return info.Mode().IsRegular() && (u.PartID == "" || fileID(info) == u.PartID)
+// owns reports whether info, of the file at path, is the part file the
+// agent created.
+func (u *upload) owns(path string, info fs.FileInfo) bool {
+	return info.Mode().IsRegular() && (u.PartID == "" || fileID(path, info) == u.PartID)
 }
 
 // lastActive is when the upload last got a part, or its entry changed.

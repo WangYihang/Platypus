@@ -14,9 +14,10 @@ import (
 const openNoFollow = syscall.O_NOFOLLOW
 
 // fileID names the file itself, whatever its path: its inode. Without
-// the device, whose number can change when the host restarts.
-func fileID(info fs.FileInfo) string {
-	if st, ok := info.Sys().(*syscall.Stat_t); ok {
+// the device, whose number can change when the host restarts. "" where
+// the number says nothing.
+func fileID(path string, info fs.FileInfo) string {
+	if st, ok := info.Sys().(*syscall.Stat_t); ok && stableInodes(path) {
 		return fmt.Sprint(st.Ino)
 	}
 	return ""

@@ -331,6 +331,7 @@ func TestUpload_NewerStreamTakesOver(t *testing.T) {
 	h.waitForSize(700)
 
 	h.ok(h.part("u1", 0, data))
+	h.refused(h.last(hung), "superseded")
 	select {
 	case err := <-ended:
 		if err == nil || !strings.Contains(err.Error(), "superseded") {
@@ -441,6 +442,16 @@ func TestUpload_NoRoom(t *testing.T) {
 	if r.GetNeededBytes() != 1<<60 || r.GetFreeBytes() <= 0 {
 		t.Fatalf("needed %d, free %d", r.GetNeededBytes(), r.GetFreeBytes())
 	}
+	// A refused upload leaves no folders behind.
+	o := openReq("u1", h.path("a/b/f"), 1<<60)
+	o.Mkdirs = true
+	h.refused(h.open("u1", o), "no_space")
+	if _, err := os.Stat(h.path("a")); err == nil {
+		t.Fatal("the folder was made")
+	}
+	o.Size = 1
+	h.ok(h.open("u1", o))
+	h.ok(h.abort("u1"))
 	// What other uploads still need counts.
 	half := int(r.GetFreeBytes() / 10 * 6)
 	h.ok(h.open("u2", openReq("u2", h.path("f"), half)))
