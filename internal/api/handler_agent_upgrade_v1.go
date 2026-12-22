@@ -44,6 +44,25 @@ type upgradeRequest = operations.UpgradeTarget
 type upgradeResponse = operations.UpgradeOutcome
 
 // trigger handles POST /api/v1/projects/:pid/agents/:agent_id/upgrade.
+//
+// @Summary     Upgrade an agent
+// @Description Waits for the agent to install the build and restart. Look at status in
+// @Description the answer: 200 is also given when the agent reports that the upgrade
+// @Description failed. Needs hosts:upgrade.
+// @ID          upgrade_agent
+// @Tags        agents
+// @Accept      json
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       agent_id path string true "Agent ID"
+// @Param       body body upgradeRequest false "Version and channel; the latest stable one without it"
+// @Success     200 {object} upgradeResponse "ended: status is exited or failed"
+// @Success     202 {object} upgradeResponse "still running: status is in_progress"
+// @Failure     403 {object} deniedJSON "missing hosts:upgrade"
+// @Failure     404 {object} errorJSON "no such host in the project, or its agent is offline"
+// @Failure     502 {object} errorJSON "the agent failed or ended in an unknown phase"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/agents/{agent_id}/upgrade [post]
 func trigger(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var body upgradeRequest

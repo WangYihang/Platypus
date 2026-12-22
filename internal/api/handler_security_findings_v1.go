@@ -50,6 +50,25 @@ type findingsPageResponse struct {
 // The storage layer restricts results to the latest scan per host so
 // the project view always shows current posture (operators don't
 // have to filter out historical noise from older scans).
+//
+// @Summary     List the security findings of a project
+// @Description From the newest scan of each host. Needs hosts:read.
+// @ID          list_security_findings
+// @Tags        security
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       severity query string false "Only these severities, separated by commas"
+// @Param       category query string false "Only these categories, separated by commas"
+// @Param       host_id query string false "Only this host"
+// @Param       q query string false "Text in the title or evidence"
+// @Param       limit query int false "Page size (default 50, max 200)"
+// @Param       cursor query string false "next_cursor of the previous page"
+// @Success     200 {object} findingsPageResponse
+// @Failure     400 {object} errorJSON "invalid cursor"
+// @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON "no such project"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/security-findings [get]
 func (h *SecurityFindingsHandler) List(c *gin.Context) {
 	page, err := h.ops.ListFindings.Do(c.Request.Context(), restCaller(c), &operations.ListFindingsRequest{
 		Project: c.Param("pid"), Filter: findingsFilterFromQuery(c),
@@ -246,6 +265,25 @@ type rescanRequest struct {
 // persists the result, and returns it. The security_scan operation
 // needs hosts:scan: the call drives agent work (file walks, /proc
 // reads) and writes a row the hosts list shows.
+//
+// @Summary     Scan a host for security problems
+// @Description Runs the checks now, saves the result and answers it. Naming checks or
+// @Description categories runs only those and keeps what the others found last. Needs
+// @Description hosts:scan.
+// @ID          security_scan
+// @Tags        security
+// @Accept      json
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       hid path string true "Host ID"
+// @Param       body body rescanRequest false "What to run; everything without it"
+// @Success     200 {object} scanResponse
+// @Failure     403 {object} deniedJSON "missing hosts:scan"
+// @Failure     404 {object} errorJSON "no such host in the project, or its agent is offline"
+// @Failure     502 {object} errorJSON "the agent failed or lacks the plugin"
+// @Failure     504 {object} errorJSON "no answer in time"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/{hid}/security-scan [post]
 func (h *HostsHandler) RescanHost(c *gin.Context) {
 	start := time.Now()
 	pid := c.Param("pid")
@@ -284,6 +322,20 @@ func (h *HostsHandler) RescanHost(c *gin.Context) {
 //
 // Optional ?scan_id=... selects a specific historical scan of this
 // host (used by the per-host History dropdown).
+//
+// @Summary     Get a security scan of a host
+// @Description The newest one unless scan_id names another. Needs hosts:read.
+// @ID          get_security_scan
+// @Tags        security
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       hid path string true "Host ID"
+// @Param       scan_id query string false "ID of a scan of this host"
+// @Success     200 {object} scanResponse
+// @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON "no such host or scan, or the host was never scanned"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/{hid}/security-scan [get]
 func (h *HostsHandler) GetSecurityScan(c *gin.Context) {
 	res, err := h.ops.GetSecurityScan.Do(c.Request.Context(), restCaller(c), &operations.GetSecurityScanRequest{
 		HostTarget: restHostTarget(c), ScanID: c.Query("scan_id"),
@@ -313,6 +365,21 @@ type availableCheckResponse struct {
 // checks (not just the ones that have run before). Falls back to a
 // 404 when the agent isn't connected — UI degrades to deriving the
 // list from the persisted scan's checks[] in that case.
+//
+// @Summary     List the security checks of a host
+// @Description What a scan of this host can run. Needs hosts:read.
+// @ID          list_security_checks
+// @Tags        security
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       hid path string true "Host ID"
+// @Success     200 {object} object{checks=[]availableCheckResponse}
+// @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON "no such host in the project, or its agent is offline"
+// @Failure     502 {object} errorJSON "the agent failed or lacks the plugin"
+// @Failure     504 {object} errorJSON "no answer in time"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/{hid}/security-checks [get]
 func (h *HostsHandler) ListAvailableSecurityChecks(c *gin.Context) {
 	res, err := h.ops.ListSecurityChecks.Do(c.Request.Context(), restCaller(c), &operations.GetHostRequest{
 		HostTarget: restHostTarget(c),
@@ -338,6 +405,20 @@ func (h *HostsHandler) ListAvailableSecurityChecks(c *gin.Context) {
 // ListSecurityScans handles GET /projects/:pid/hosts/:hid/security-scans
 // and returns lightweight summary rows (no findings) newest-first.
 // Optional ?limit=N (default 10, max 50).
+//
+// @Summary     List the security scans of a host
+// @Description Newest first, without what they found. Needs hosts:read.
+// @ID          list_security_scans
+// @Tags        security
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       hid path string true "Host ID"
+// @Param       limit query int false "At most this many (default 10, max 50)"
+// @Success     200 {object} object{scans=[]scanSummaryResponse}
+// @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON "no such project or host"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/{hid}/security-scans [get]
 func (h *HostsHandler) ListSecurityScans(c *gin.Context) {
 	res, err := h.ops.ListSecurityScans.Do(c.Request.Context(), restCaller(c), &operations.HostHistoryRequest{
 		HostTarget: restHostTarget(c), Limit: historyLimit(c),

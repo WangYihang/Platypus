@@ -139,6 +139,25 @@ type reauditRequest struct {
 // config_audit operation needs hosts:scan, like a security scan: the
 // call drives agent work (filesystem walks, /proc reads) and writes a
 // row that shows up on aggregation pages.
+//
+// @Summary     Audit the configuration files of a host
+// @Description Looks for secrets and unsafe settings now, saves the result and answers
+// @Description it. Naming auditors or categories runs only those and keeps what the
+// @Description others found last. Needs hosts:scan.
+// @ID          config_audit
+// @Tags        security
+// @Accept      json
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       hid path string true "Host ID"
+// @Param       body body reauditRequest false "What to run; everything without it"
+// @Success     200 {object} auditResponse
+// @Failure     403 {object} deniedJSON "missing hosts:scan"
+// @Failure     404 {object} errorJSON "no such host in the project, or its agent is offline"
+// @Failure     502 {object} errorJSON "the agent failed or lacks the plugin"
+// @Failure     504 {object} errorJSON "no answer in time"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/{hid}/config-audit [post]
 func (h *HostsHandler) ReauditHost(c *gin.Context) {
 	start := time.Now()
 	pid := c.Param("pid")
@@ -175,6 +194,20 @@ func (h *HostsHandler) ReauditHost(c *gin.Context) {
 // and returns the latest persisted audit, or 404 when the host has
 // never been audited. Optional ?audit_id=... selects a historical
 // audit of this host (used by the per-host History dropdown).
+//
+// @Summary     Get a configuration audit of a host
+// @Description The newest one unless audit_id names another. Needs hosts:read.
+// @ID          get_config_audit
+// @Tags        security
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       hid path string true "Host ID"
+// @Param       audit_id query string false "ID of an audit of this host"
+// @Success     200 {object} auditResponse
+// @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON "no such host or audit, or the host was never audited"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/{hid}/config-audit [get]
 func (h *HostsHandler) GetConfigAudit(c *gin.Context) {
 	res, err := h.ops.GetConfigAudit.Do(c.Request.Context(), restCaller(c), &operations.GetConfigAuditRequest{
 		HostTarget: restHostTarget(c), AuditID: c.Query("audit_id"),
@@ -188,6 +221,20 @@ func (h *HostsHandler) GetConfigAudit(c *gin.Context) {
 
 // ListConfigAudits handles GET /projects/:pid/hosts/:hid/config-audits
 // and returns lightweight audit summaries newest-first.
+//
+// @Summary     List the configuration audits of a host
+// @Description Newest first, without what they found. Needs hosts:read.
+// @ID          list_config_audits
+// @Tags        security
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       hid path string true "Host ID"
+// @Param       limit query int false "At most this many (default 10, max 50)"
+// @Success     200 {object} object{audits=[]auditSummaryResponse}
+// @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON "no such project or host"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/{hid}/config-audits [get]
 func (h *HostsHandler) ListConfigAudits(c *gin.Context) {
 	res, err := h.ops.ListConfigAudits.Do(c.Request.Context(), restCaller(c), &operations.HostHistoryRequest{
 		HostTarget: restHostTarget(c), Limit: historyLimit(c),
@@ -212,6 +259,21 @@ func (h *HostsHandler) ListConfigAudits(c *gin.Context) {
 // ListAvailableAuditors handles GET /projects/:pid/hosts/:hid/config-auditors.
 // Proxies a live ListConfigAuditors RPC so the UI gets the full set
 // of registered auditors regardless of whether any audit has run.
+//
+// @Summary     List the configuration auditors of a host
+// @Description What an audit of this host can run. Needs hosts:read.
+// @ID          list_config_auditors
+// @Tags        security
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       hid path string true "Host ID"
+// @Success     200 {object} object{auditors=[]availableAuditorResponse}
+// @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON "no such host in the project, or its agent is offline"
+// @Failure     502 {object} errorJSON "the agent failed or lacks the plugin"
+// @Failure     504 {object} errorJSON "no answer in time"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/{hid}/config-auditors [get]
 func (h *HostsHandler) ListAvailableAuditors(c *gin.Context) {
 	res, err := h.ops.ListConfigAuditors.Do(c.Request.Context(), restCaller(c), &operations.GetHostRequest{
 		HostTarget: restHostTarget(c),
