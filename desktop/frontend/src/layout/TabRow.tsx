@@ -2,17 +2,16 @@ import { ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
-import CountBadge from "@/components/CountBadge";
 import { Button } from "@/components/ui/button";
 import { hasRole } from "@/lib/roles";
 
 import { activePage } from "./nav";
-import { pendingLabel, useNavScope } from "./SubNav";
+import { NavCount, useNavScope } from "./SubNav";
 
 // TabRow is the second row of the header: the project's pages, or the
 // server's outside a project. On a phone it scrolls, and a chevron says so.
 export default function TabRow() {
-    const { pages, path, role, pending, href } = useNavScope();
+    const { pages, path, role, href } = useNavScope();
     const tabs = pages.filter((p) => hasRole(role, p.minRole));
     const active = activePage(tabs, path);
     const row = useRef<HTMLElement>(null);
@@ -49,7 +48,7 @@ export default function TabRow() {
                         className="inline-flex h-11 shrink-0 items-center gap-2 border-b-2 border-transparent px-3 text-sm font-medium whitespace-nowrap text-text-secondary -outline-offset-2 hover:text-text-primary aria-[current=page]:border-text-primary aria-[current=page]:text-text-primary"
                     >
                         {t.label}
-                        {t.pending && <CountBadge count={pending} label={pendingLabel(pending)} />}
+                        <NavCount of={t.count} />
                     </Link>
                 ))}
             </nav>

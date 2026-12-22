@@ -1,10 +1,11 @@
-import { hostsHref, projectHref } from "@/layout/nav";
+import { alertsHref, hostsHref, projectHref } from "@/layout/nav";
 import type { Tone } from "@/layout/theme";
-import type { AgentUpgradeSummary, FindingsSummary, HostRef, HostSummary } from "@/lib/api";
+import type { AgentUpgradeSummary, AlertsSummary, FindingsSummary, HostRef, HostSummary } from "@/lib/api";
 import type { PluginUpdate } from "@/lib/api/agents/plugins";
 import { isForbidden } from "@/lib/deniedPermission";
 import { hostName } from "@/lib/hostName";
 import { hasRole, type Role } from "@/lib/roles";
+import { severityTone, worstSeverity } from "@/lib/severity";
 import { ago } from "@/lib/time";
 import { plural } from "@/pages/fleet/agentUpgrades";
 
@@ -24,13 +25,14 @@ export interface Sources {
     role: { role: Role | undefined; known: boolean; error: unknown; refetch: () => unknown };
     hosts: Source<HostSummary>;
     findings: Source<FindingsSummary>;
+    alerts: Source<AlertsSummary>;
     // Only an admin's to read and act on.
     agents: Source<AgentUpgradeSummary>;
     plugins: Source<PluginUpdate[]>;
 }
 
 export interface AttentionRow {
-    key: "findings" | "pending" | "offline" | "agents" | "plugins";
+    key: "alerts" | "findings" | "pending" | "offline" | "agents" | "plugins";
     tone: Tone;
     title: string;
     // A machine value the detail starts with.
@@ -48,9 +50,10 @@ export interface Attention {
 }
 
 export function attention(slug: string, sources: Sources): Attention {
-    const { role, hosts, findings, agents, plugins } = sources;
+    const { role, hosts, findings, alerts, agents, plugins } = sources;
     const isAdmin = hasRole(role.role, "admin");
     const rows: (AttentionRow | null)[] = [
+        alerts.data ? alertsRow(slug, alerts.data) : null,
         findings.data ? findingsRow(slug, findings.data) : null,
         isAdmin && hosts.data ? pendingRow(slug, hosts.data) : null,
         hosts.data ? offlineRow(slug, hosts.data) : null,
@@ -62,6 +65,7 @@ export function attention(slug: string, sources: Sources): Attention {
         { what: "your role", error: role.error, done: role.known, refetch: role.refetch },
         { what: "the hosts", ...settled(hosts) },
         { what: "security findings", ...settled(findings) },
+        { what: "the alerts", ...settled(alerts) },
     ];
     if (isAdmin) {
         // A custom role may leave these out: then they are not the
@@ -87,6 +91,7 @@ export function allClear(role: Role | undefined, hosts: HostSummary, findings: F
     const unscanned = hosts.approved - findings.scanned_hosts;
     const away = `been offline for more than ${hosts.recently_offline_days} days`;
     return [
+        "No alert is open.",
         gone === 0 && "Every host is online.",
         gone > 0 && gone < hosts.approved && `${plural(gone, "host has", "hosts have")} ${away}; the rest are online.`,
         gone > 0 && gone === hosts.approved && `Every host has ${away}.`,
@@ -97,6 +102,21 @@ export function allClear(role: Role | undefined, hosts: HostSummary, findings: F
     ]
         .filter(Boolean)
         .join(" ");
+}
+
+const SEVERITIES = ["critical", "high", "medium", "low", "info"] as const;
+
+// alertsRow is what changed; the rows after it are how things are.
+function alertsRow(slug: string, a: AlertsSummary): AttentionRow | null {
+    if (a.open === 0) return null;
+    const counts = SEVERITIES.flatMap((s) => (a.by_severity[s] ? `${a.by_severity[s]} ${s}` : []));
+    return {
+        key: "alerts",
+        tone: severityTone(worstSeverity(a.by_severity) ?? "info"),
+        title: plural(a.open, "open alert"),
+        detail: `${list(counts)}.`,
+        action: { label: a.open === 1 ? "View alert" : "View alerts", to: alertsHref(slug) },
+    };
 }
 
 function findingsRow(slug: string, f: FindingsSummary): AttentionRow | null {

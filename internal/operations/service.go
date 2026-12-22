@@ -102,6 +102,10 @@ type Hooks struct {
 	// Bootstrapped runs after bootstrap created the first admin (the
 	// server deletes <data-dir>/bootstrap.secret).
 	Bootstrapped func()
+	// AlertsChanged runs after a project's alerts or alert rules were
+	// changed by hand (api.AlertsNotifier in production; the engine
+	// reports its own changes).
+	AlertsChanged func(projectID string)
 }
 
 // Service holds every registered operation. Construct it with New;

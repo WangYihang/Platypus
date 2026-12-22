@@ -1,8 +1,9 @@
 # Alerts
 
 Alert rules watch the data the server collects and open an alert when
-something new and worth a look happens. For now there are a REST API
-and MCP tools ([below](#api)); the web UI follows.
+something new and worth a look happens. They are under *Alerts* in the
+web UI, whose tab counts the open ones, and there are a REST API and MCP
+tools ([below](#api)).
 
 ## Rules
 
@@ -54,6 +55,17 @@ only when someone starts it.
 After a start, or when another replica takes over, `host_offline` waits 5
 minutes for the agents to reconnect.
 
+## In the web UI
+
+- *Alerts* opens on the open alerts of the project; remove the filter to
+  see past ones. A row opens to its details, with a link to the page of
+  the host it is about. Operators acknowledge one alert, or several ticked
+  ones.
+- *Alerts → Rules* says what each rule watches, how often the data behind
+  it is collected and when it last opened an alert. Admins turn rules on
+  and off there. Turning one off resolves its alerts, so it asks first.
+- *Overview* has open alerts at the top of *Needs attention*.
+
 ## Alerts
 
 | State | Meaning |
@@ -103,8 +115,12 @@ most 200, and `cursor`).
 | `GET /alerts/{id}` | |
 | `GET /alerts/summary` | Open alerts by severity |
 | `POST /alerts/acknowledge` | `{"ids": [...]}`, 1 to 200, all or none |
-| `GET /alert_rules` | |
+| `GET /alert_rules` | Also `collection_interval_sec`: how often logins and the SSH audit are collected, 0 for never on a schedule |
 | `PATCH /alert_rules/{id}` | `{"enabled": true}` turns a rule on. Turning it off resolves its alerts |
+
+The `/notify` WebSocket sends `alerts_changed` with the `project_id` when
+alerts or rules of a project change, at most once per round of
+evaluation (10 seconds) and once per request that changes something.
 
 Over [MCP](mcp.md#tools): `list_alerts`, `get_alert` and
 `list_alert_rules`, read-only.

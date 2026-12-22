@@ -102,6 +102,16 @@ export const qk = {
     accountPATs: (includeRevoked: boolean) =>
         ["accountPATs", includeRevoked] as const,
 
+    // The prefix of all about a project's alerts and alert rules.
+    alerts: (projectId: string) =>
+        ["alerts", projectId] as const,
+    alertPages: (projectId: string, query: object) =>
+        ["alerts", projectId, "pages", query] as const,
+    alertsSummary: (projectId: string) =>
+        ["alerts", projectId, "summary"] as const,
+    alertRules: (projectId: string) =>
+        ["alerts", projectId, "rules"] as const,
+
     // --- Project-scoped lists -------------------------------------
     activities: (projectId: string, query: object) =>
         ["activities", projectId, query] as const,

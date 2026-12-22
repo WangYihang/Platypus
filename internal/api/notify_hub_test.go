@@ -253,6 +253,7 @@ func notifyProducers(db *storage.DB, hub *NotifyHub) map[string]func(pid string)
 			}, []string{"/etc/secret-" + pid})
 		},
 		BulkTaskNotifyEvent: func(pid string) { BulkTaskNotifier(hub)(pid, "bt-"+pid, "exec") },
+		AlertsNotifyEvent:   func(pid string) { AlertsNotifier(hub)(pid) },
 	}
 }
 

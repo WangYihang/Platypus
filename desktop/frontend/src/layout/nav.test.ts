@@ -3,10 +3,11 @@ import { describe, expect, it } from "vitest";
 import { PROJECT_NAV, activePage, allPages, isHostID, sameSectionHref } from "./nav";
 
 describe("navigation", () => {
-    it("has the six project tabs", () => {
+    it("has the seven project tabs", () => {
         expect(PROJECT_NAV.map((p) => p.label)).toEqual([
             "Overview",
             "Hosts",
+            "Alerts",
             "Activity",
             "Security",
             "Inventory",

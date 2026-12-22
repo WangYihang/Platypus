@@ -16,7 +16,8 @@ func TestAlertRoutes(t *testing.T) {
 	e := setupHostAuthzEnv(t)
 	db := e.fixture.DB
 	r := gin.New()
-	RegisterV1AlertRoutes(r, db, e.fixture.RBAC)
+	changed := 0
+	RegisterV1AlertRoutes(r, db, e.fixture.RBAC, func(string) { changed++ })
 	e.srv = httptest.NewServer(r)
 	t.Cleanup(e.srv.Close)
 	base := "/api/v1/projects/" + e.fixture.ProjectID
@@ -24,9 +25,10 @@ func TestAlertRoutes(t *testing.T) {
 	// Reading the rules creates the built-in ones.
 	status, body := e.call(t, "admin", "GET", base+"/alert_rules", "")
 	var rules struct {
-		Rules []struct{ ID, Kind string } `json:"rules"`
+		Rules    []struct{ ID, Kind string } `json:"rules"`
+		Interval int                         `json:"collection_interval_sec"`
 	}
-	if err := json.Unmarshal([]byte(body), &rules); err != nil || status != 200 || len(rules.Rules) != 5 {
+	if err := json.Unmarshal([]byte(body), &rules); err != nil || status != 200 || len(rules.Rules) != 5 || rules.Interval != 3600 {
 		t.Fatalf("rules: %d %s", status, body)
 	}
 	enabled, err := db.Alerts().EnabledRules(t.Context())
@@ -78,4 +80,7 @@ func TestAlertRoutes(t *testing.T) {
 		routeCase{role: "admin", method: "PATCH", path: rule, body: `{"enabled":false}`, status: 200},
 		routeCase{role: "admin", method: "PATCH", path: base + "/alert_rules/x", body: `{"enabled":false}`, status: 404},
 	))
+	if changed != 2 {
+		t.Fatalf("%d changes announced, want one for the acknowledgement and one for the rule", changed)
+	}
 }

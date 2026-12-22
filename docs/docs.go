@@ -6167,6 +6167,10 @@ const docTemplate = `{
         "github_com_WangYihang_Platypus_internal_operations.AlertRulesPage": {
             "type": "object",
             "properties": {
+                "collection_interval_sec": {
+                    "description": "CollectionIntervalSec is how often logins and the SSH audit are\ncollected on a schedule; 0 when they are not.",
+                    "type": "integer"
+                },
                 "next_cursor": {
                     "type": "string"
                 },

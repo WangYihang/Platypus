@@ -472,6 +472,32 @@ func TestHostOffline(t *testing.T) {
 	w.want(w.titles(storage.AlertOpen), "Host is offline")
 }
 
+// Each round that changes alerts is announced once per project, and none
+// that does not.
+func TestOnChange(t *testing.T) {
+	w := newWorld(t, 3)
+	var told []string
+	w.e.OnChange = func(id string) { told = append(told, id) }
+	round := func(what string, after time.Duration, want int) {
+		t.Helper()
+		told = nil
+		w.now = w.now.Add(after)
+		w.e.report(t.Context(), "timer", w.e.Timer(t.Context()))
+		if len(told) != want || want > 0 && told[0] != w.host.ProjectID {
+			t.Fatalf("%s: told of %v, want %d", what, told, want)
+		}
+	}
+	w.enable(storage.AlertHostOffline, true)
+	round("nothing yet", time.Minute, 0)
+	round("three hosts offline", 20*time.Minute, 1)
+	round("still offline", time.Minute, 0)
+	w.seen(w.host, w.now)
+	round("one is back", time.Minute, 1)
+	w.must(w.db.Hosts().Archive(t.Context(), w.fleet.Hosts[0][1].ID, "u-scale", "", w.now))
+	round("one was archived", time.Minute, 1)
+	round("nothing more", time.Minute, 0)
+}
+
 // A rule covers the hosts of its scope.
 func TestScope(t *testing.T) {
 	w := newWorld(t, 2)

@@ -26,3 +26,4 @@ export * from "./bulk";
 export * from "./inventory_search";
 export * from "./ssh_audit";
 export * from "./auth_events";
+export * from "./alerts";

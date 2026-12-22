@@ -1,8 +1,8 @@
 # Alert rules (#467)
 
 **Status: accepted** (2026-12-22), with the
-[decisions](#decisions) recorded below. Built so far: steps 1 (engine) and 5
-(faster collection).
+[decisions](#decisions) recorded below. Built so far: steps 1 (engine), 2
+(UI) and 5 (faster collection).
 For users: [alerts](../alerts.md).
 
 An alert rule watches data the server already stores and opens an alert

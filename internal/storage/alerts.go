@@ -751,19 +751,20 @@ func (r *AlertsRepo) ReturnedHosts(ctx context.Context, ruleID string, seenFrom 
 }
 
 // ResolveGone resolves the active alerts of hosts that were archived or
-// deleted.
-func (r *AlertsRepo) ResolveGone(ctx context.Context, now time.Time) error {
+// deleted, and returns the projects that had some.
+func (r *AlertsRepo) ResolveGone(ctx context.Context, now time.Time) ([]string, error) {
 	const gone = `active_key IS NOT NULL AND NOT EXISTS (SELECT 1 FROM hosts h WHERE h.id = alerts.host_id AND h.archived_at IS NULL)`
-	var n int
 	// Looking first spares the write lock.
-	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM alerts WHERE `+gone).Scan(&n); err != nil {
-		return fmt.Errorf("alerts: hosts that are gone: %w", err)
+	rows, err := r.db.QueryContext(ctx, `SELECT DISTINCT project_id FROM alerts WHERE `+gone)
+	if err != nil {
+		return nil, fmt.Errorf("alerts: hosts that are gone: %w", err)
 	}
-	if n == 0 {
-		return nil
+	projects, err := scanStrings(rows)
+	if err != nil || len(projects) == 0 {
+		return nil, err
 	}
 	if _, err := r.db.ExecContext(ctx, resolveAlertsSQL+gone, now.UnixMilli(), "The host was archived."); err != nil {
-		return fmt.Errorf("alerts: hosts that are gone: %w", err)
+		return nil, fmt.Errorf("alerts: hosts that are gone: %w", err)
 	}
-	return nil
+	return projects, nil
 }

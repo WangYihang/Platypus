@@ -22,10 +22,23 @@ type AlertRuleUpdateRequest struct {
 	Enabled *bool `json:"enabled,omitempty"`
 }
 
+// AlertsNotifyEvent is the /notify event type pushed when a project's
+// alerts or alert rules changed. It names the project only, because
+// which alerts a user may see depends on more than hosts:read.
+const AlertsNotifyEvent = "alerts_changed"
+
+// AlertsNotifier publishes AlertsNotifyEvent (alerts.Engine.OnChange and
+// operations.Hooks.AlertsChanged).
+func AlertsNotifier(hub NotifyPublisher) func(projectID string) {
+	return func(projectID string) {
+		hub.Publish(ProjectScope(projectID), AlertsNotifyEvent, map[string]string{"project_id": projectID})
+	}
+}
+
 // RegisterV1AlertRoutes mounts the alerts and alert rules (#467). The
 // routes only authenticate; the operations authorize.
-func RegisterV1AlertRoutes(engine *gin.Engine, db *storage.DB, rbac *RBAC) {
-	ops := operations.New(operations.Deps{DB: db})
+func RegisterV1AlertRoutes(engine *gin.Engine, db *storage.DB, rbac *RBAC, changed func(projectID string)) {
+	ops := operations.New(operations.Deps{DB: db, Hooks: operations.Hooks{AlertsChanged: changed}})
 	g := engine.Group("/api/v1/projects/:pid", rbac.RequireAuth())
 	g.GET("/alerts", listAlerts(ops))
 	g.GET("/alerts/summary", alertsSummary(ops))

@@ -433,13 +433,21 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   longer holds SQLite's write lock while it counts the hosts that share a
   key.
 
+- (alerts) Alerts in the web UI (#467): a new project tab, *Alerts*, with
+  the number of open ones. It lists them with filters by state, severity,
+  rule and host, links each to the page of the host it is about, and lets
+  operators acknowledge one or many. *Alerts → Rules* turns the built-in
+  rules on and off (admins) and says what each one watches. Open alerts
+  are the first row of *Needs attention* on the Overview. The pages follow
+  changes by themselves.
+
 - (alerts) Alert rules, first part (#467): the server opens an alert when
   a host gets a new SSH key, when a login succeeds after many failed ones
   from the same address, and when a new critical or high security finding
   appears. Two more rules, many failed logins and host offline, are off.
   **Every project gets these rules with the upgrade.** What a host has
   then is only a baseline: it opens no alerts, and neither do the
-  findings of new checks after a later upgrade. For now over REST
+  findings of new checks after a later upgrade. Also over REST
   (`/api/v1/projects/:pid/alerts` and `/alert_rules`) and MCP
   (`list_alerts`, `get_alert`, `list_alert_rules`). New permissions:
   `alerts:ack` (operators) and `alerts:manage` (admins). Alerts are kept

@@ -8,6 +8,8 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/alerts"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/inventory"
+	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -139,6 +141,9 @@ type AlertRuleView struct {
 type AlertRulesPage struct {
 	Rules      []AlertRuleView `json:"rules"`
 	NextCursor string          `json:"next_cursor,omitempty"`
+	// CollectionIntervalSec is how often logins and the SSH audit are
+	// collected on a schedule; 0 when they are not.
+	CollectionIntervalSec int64 `json:"collection_interval_sec"`
 }
 
 // UpdateAlertRuleRequest changes a rule. Absent fields stay.
@@ -302,6 +307,12 @@ func (s *Service) alertsSummary(ctx context.Context, c *Call, _ *ProjectRequest)
 	return out, nil
 }
 
+func (s *Service) alertsChanged(c *Call) {
+	if s.hooks.AlertsChanged != nil {
+		s.hooks.AlertsChanged(c.Resource.ProjectID)
+	}
+}
+
 func (s *Service) acknowledgeAlerts(ctx context.Context, c *Call, req *AcknowledgeAlertsRequest) (*AcknowledgedAlerts, error) {
 	ids := distinct(req.IDs, func(id string) string { return id })
 	if len(ids) == 0 || len(ids) > MaxAcknowledge {
@@ -320,6 +331,7 @@ func (s *Service) acknowledgeAlerts(ctx context.Context, c *Call, req *Acknowled
 		return nil, &Error{Kind: KindInternal, Msg: "acknowledge alerts", Err: err}
 	}
 	c.setMeta("acknowledged", n)
+	s.alertsChanged(c)
 	return &AcknowledgedAlerts{Acknowledged: n}, nil
 }
 
@@ -342,7 +354,8 @@ func (s *Service) listAlertRules(ctx context.Context, c *Call, req *ListAlertRul
 		return nil, listError("list alert rules", err)
 	}
 	names := map[string]string{}
-	out := &AlertRulesPage{Rules: make([]AlertRuleView, len(rows)), NextCursor: next}
+	every := inventory.Interval(settings.New(s.db, nil), storage.InventoryKindSSHAudit)
+	out := &AlertRulesPage{Rules: make([]AlertRuleView, len(rows)), NextCursor: next, CollectionIntervalSec: int64(every.Seconds())}
 	for i, r := range rows {
 		v, err := s.alertRuleView(ctx, r, names)
 		if err != nil {
@@ -380,6 +393,7 @@ func (s *Service) updateAlertRule(ctx context.Context, c *Call, req *UpdateAlert
 	if err != nil {
 		return nil, &Error{Kind: KindInternal, Msg: "update alert rule", Err: err}
 	}
+	s.alertsChanged(c)
 	if r, err = s.db.Alerts().Rule(ctx, r.ID); err != nil {
 		return nil, lookupError(err, ObjectAlertRule, "read alert rule")
 	}

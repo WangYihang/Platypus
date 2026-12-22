@@ -184,6 +184,11 @@ definitions:
     type: object
   github_com_WangYihang_Platypus_internal_operations.AlertRulesPage:
     properties:
+      collection_interval_sec:
+        description: |-
+          CollectionIntervalSec is how often logins and the SSH audit are
+          collected on a schedule; 0 when they are not.
+        type: integer
       next_cursor:
         type: string
       rules:
