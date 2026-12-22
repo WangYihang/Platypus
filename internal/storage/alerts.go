@@ -167,9 +167,14 @@ type AlertResolve struct {
 type AlertChanges struct {
 	Raise   []AlertRaise
 	Resolve []AlertResolve
+	// Items is what is known of the source's items now, nil when that is
+	// as before; without State only its time is new. Changed is what
+	// changed since. Only CommitSource stores them.
+	Items   *SourceItems
+	Changed []InventoryChange
 }
 
-func (c *AlertChanges) empty() bool { return len(c.Raise)+len(c.Resolve) == 0 }
+func (c *AlertChanges) empty() bool { return len(c.Raise)+len(c.Resolve)+len(c.Changed) == 0 }
 
 // AlertSource is a row of alert_sources without its baseline.
 type AlertSource struct {
@@ -641,8 +646,12 @@ func (r *AlertsRepo) CommitSource(ctx context.Context, s AlertSource, baseline *
 		q += `, baseline = ?`
 		args = append(args, *baseline)
 	}
-	q += ` WHERE host_id = ? AND source = ? AND evaluated_rev = ?`
-	args = append(args, s.HostID, s.Source, s.EvaluatedRev)
+	set, setArgs, err := changes.Items.set()
+	if err != nil {
+		return fmt.Errorf("alert_sources: items: %w", err)
+	}
+	q += set + ` WHERE host_id = ? AND source = ? AND evaluated_rev = ?`
+	args = append(append(args, setArgs...), s.HostID, s.Source, s.EvaluatedRev)
 	moved := func(res sql.Result, err error) error {
 		if err != nil {
 			return err
@@ -658,6 +667,11 @@ func (r *AlertsRepo) CommitSource(ctx context.Context, s AlertSource, baseline *
 	return r.inTx(ctx, "evaluate", func(tx *sql.Tx) error {
 		if err := moved(tx.ExecContext(ctx, q, args...)); err != nil {
 			return err
+		}
+		if len(changes.Changed) > 0 {
+			if err := insertInventoryChanges(ctx, tx, s, changes.Items.At, changes.Changed); err != nil {
+				return err
+			}
 		}
 		return applyAlerts(ctx, tx, changes, now)
 	})
