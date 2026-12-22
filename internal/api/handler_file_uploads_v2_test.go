@@ -562,8 +562,7 @@ func TestFileUploads_ProgressInAPart(t *testing.T) {
 }
 
 func TestFileUploads_SilentClient(t *testing.T) {
-	defer func(d time.Duration) { uploadIdle = d }(uploadIdle)
-	uploadIdle = 200 * time.Millisecond
+	setUploadIdle(t, 500*time.Millisecond)
 	e := newUploadEnv(t)
 	data := uploadData(1000)
 	st := e.mustStart("f", data)
