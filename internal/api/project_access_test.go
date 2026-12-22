@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -163,6 +164,9 @@ func TestRoleChoices(t *testing.T) {
 			for _, r := range res.Roles {
 				if r.Name == "" || r.Description == "" && r.Slug != "manager" && r.Slug != "super" {
 					t.Errorf("%s has no name or description", r.Slug)
+				}
+				if r.Slug == "admin" && !strings.HasPrefix(r.Description, "Everything in its scope") {
+					t.Errorf("admin is described as %q", r.Description)
 				}
 				if r.Assignable {
 					yes = append(yes, r.Slug)

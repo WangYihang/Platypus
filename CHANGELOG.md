@@ -472,8 +472,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   takes projects and the role in each, *Users* shows and changes them
   later, and *Members* lets whoever may change the project's settings add
   an existing user by exact name. Custom roles can be given, in a project
-  and globally, within what the caller holds. New users are offered the
-  global role viewer first, no longer operator. For the API:
+  and globally, within what the caller holds. For the API:
   `POST /api/v1/users` takes `projects: [{project_id, role}]`, all or
   nothing; `GET /api/v1/users` has each user's `projects` and
   `other_projects`, how many more the caller cannot see;
@@ -483,12 +482,16 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   roles with `assignable`. Adding a user id that does not exist answers
   404, no longer 500.
 
+- (ui) **The *New user* dialog starts with the global role Viewer**, no
+  longer Operator (#563). By itself neither shows a project.
+
 - (ui) The web UI asks the server what the caller may do
   (`GET /api/v1/account/access?project=<id>`) instead of comparing role
   names (#563). A custom role now gets exactly the buttons and pages of
   its permissions, and a page that is not for the caller names the
-  missing permission. The file browser no longer offers changes to who
-  may only read files; the server refused them before.
+  missing permission. The file browser no longer offers changes, or takes
+  dropped files, from who may only read files; the server refused them
+  before.
 
 - (docs) The old documentation site (`docs/platypus`), which described
   version 1, is removed. How to choose a terminal's shell is now in

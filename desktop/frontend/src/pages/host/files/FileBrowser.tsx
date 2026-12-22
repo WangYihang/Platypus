@@ -234,6 +234,7 @@ export default function FileBrowser({ projectID, sessionHash, host = null, onOpe
         projectID,
         sessionHash,
         currentPath: dir.path,
+        enabled: canWrite,
         onStart: () => setTransfersDrawerOpen(true),
         onFinished: () => {
             dir.reload();
