@@ -2,6 +2,7 @@ package mcpserver
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/WangYihang/Platypus/internal/operations"
@@ -65,7 +66,7 @@ func tools(ops *operations.Service) []Tool {
 			fmt.Sprintf("Run a command on a host as the agent's user and return its exit code and output (each stream cut at %d bytes). No shell: to use pipes or globs run sh with args [\"-c\", \"...\"]. This changes the host and can destroy data; it is recorded in the activity log. The host must be online.", operations.MaxExecOutputBytes)+untrusted,
 			execSummary),
 			"--mcp-allow-exec", func(o Options) bool { return o.AllowExec }),
-	}, append(inventoryTools(ops), pluginTools(ops)...)...)
+	}, slices.Concat(inventoryTools(ops), pluginTools(ops), alertTools(ops))...)
 }
 
 // pluginTools are the read-only plugin tools (#475): what a host has
@@ -102,6 +103,34 @@ func pluginTools(ops *operations.Service) []Tool {
 					}
 				}
 				return fmt.Sprintf("%d plugins, %d with hosts behind the latest version%s", len(r.Plugins), behind, more(r.NextCursor))
+			}),
+	}
+}
+
+// alertTools are the read-only alert tools (#467). Acknowledging alerts
+// and changing rules is for people.
+func alertTools(ops *operations.Service) []Tool {
+	return []Tool{
+		toolFor(ops.ListAlerts,
+			"List a project's alerts, the last seen first: a new SSH key, a login after failed attempts, a new security finding, many failed logins or a host that went offline, as the project's alert rules found them. Each names its host, severity, state (open, acknowledged, resolved) and how often it happened. Lists only what you may read: alerts on SSH keys need inventory:read, those on logins inventory:history. Paginated: pass next_cursor back as cursor."+untrusted,
+			func(_ *operations.ListAlertsRequest, r *operations.AlertsPage) string {
+				return fmt.Sprintf("%d alerts%s", len(r.Alerts), more(r.NextCursor))
+			}),
+		toolFor(ops.GetAlert,
+			"Show one alert of a project by its id."+untrusted,
+			func(_ *operations.AlertRequest, r *operations.AlertView) string {
+				return fmt.Sprintf("%s alert on %s, %s: %s", r.Severity, r.Hostname, r.State, r.Title)
+			}),
+		toolFor(ops.ListAlertRules,
+			"List a project's alert rules: what each looks for, its parameters and hosts, and whether it is on. A rule only reports what is new since it was turned on and since the host was first evaluated. Paginated: pass next_cursor back as cursor.",
+			func(_ *operations.ListAlertRulesRequest, r *operations.AlertRulesPage) string {
+				on := 0
+				for _, rule := range r.Rules {
+					if rule.Enabled {
+						on++
+					}
+				}
+				return fmt.Sprintf("%d alert rules, %d on%s", len(r.Rules), on, more(r.NextCursor))
 			}),
 	}
 }

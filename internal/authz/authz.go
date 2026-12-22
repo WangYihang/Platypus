@@ -133,6 +133,15 @@ const (
 	RecordingsManage Action = "recordings:manage"
 )
 
+// Alert actions (#467), seeded by migration 000073. Reading alerts and
+// rules needs HostsRead and the permission to read what they are about.
+const (
+	// AlertsAck acknowledges alerts.
+	AlertsAck Action = "alerts:ack"
+	// AlertsManage changes alert rules.
+	AlertsManage Action = "alerts:manage"
+)
+
 // Account, enrollment and agent actions (#441 batch 5b). HostsEnroll
 // and ProjectsPKI are seeded by migration 000061.
 const (

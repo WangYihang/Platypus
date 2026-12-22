@@ -1,6 +1,8 @@
 # Alert rules (#467)
 
-**Status: proposal.** Nothing here is built yet.
+**Status: accepted** (2026-12-22), with the
+[decisions](#decisions) recorded below. Built so far: step 1, the engine.
+For users: [alerts](../alerts.md).
 
 An alert rule watches data the server already stores and opens an alert
 when something new and worth a look happens. Alerts are listed in the web
@@ -18,13 +20,13 @@ UI, stay in a history, and can be sent to a webhook.
 * [UI](#ui)
 * [After an upgrade](#after-an-upgrade)
 * [Steps](#steps)
-* [Decisions for the owner](#decisions-for-the-owner)
+* [Decisions](#decisions)
 
 ## Facts that shape the design
 
 | Fact | Where | Consequence |
 |---|---|---|
-| Login records and the SSH audit are collected when an agent connects, on demand, and every 24 h | `inventory.schedule_interval_hours` | On a host that stays connected, an alert on them can be a day late ([decision 1](#decisions-for-the-owner)) |
+| Login records and the SSH audit are collected when an agent connects, on demand, and every 24 h | `inventory.schedule_interval_hours` | On a host that stays connected, an alert on them can be a day late ([decision 1](#decisions)) |
 | A full security scan runs only when a person starts one; the SSH audit's findings are collected on the schedule | `ops_security.go`, `internal/inventory/kinds.go` | Without scans, only SSH findings can raise an alert. Scheduled scans are #470 |
 | Listening ports are read live by the `sys-net` plugins and not stored | `CROSS_PLATFORM.md` | No "new listening port" rule until #453 stores them |
 | Each SSH audit replaces the host's keys and findings | `SSHAuditRepo.Save` | "New" needs a stored record of what was there before |
@@ -159,7 +161,7 @@ the evaluated revision is still the one that was read.
   so records that arrive late still count. The read overlaps the last one
   by a few minutes for collections running at the same time, and the
   baseline remembers which bursts were reported. Logins from before the
-  baseline never count.
+  baseline never count, nor do records more than 30 days old.
 - **Offline.** A host must have gone quiet after the rule was turned on. A
   new leader waits 5 minutes first, so agents can reconnect after a server
   outage (their retry delay is at most 1 minute).
@@ -180,7 +182,7 @@ typed in failed logins.
 **Sending:**
 
 - One message per webhook and 30 s at most. It lists up to 50 alerts and
-  says how many more there are, so an outage of 3,000 hosts is a few
+  gives the total, so an outage of 3,000 hosts is a few
   messages. All the alerts are in the UI.
 - Up to 8 attempts over about 12 hours. The attempt is stored before the
   request goes out. Statuses 408, 429 and 5xx and network errors are
@@ -245,13 +247,14 @@ A `/notify` event `alerts_changed` carries only the project id. It needs
 
 ## Tables
 
-Migration 000073, or the next free number at merge. The triggers need a
-PostgreSQL version of the file.
+Migration 000073, or the next free number at merge, has the first three;
+the webhook tables and the columns that refer to them come with step 4.
+The triggers need a PostgreSQL version of the file.
 
 | Table | Columns |
 |---|---|
-| `alert_rules` | id, project_id, kind, builtin, name, enabled, active_from, severity, params, scope, cooldown_sec, webhook_ids, created_by, updated_at. Unique (project_id, builtin) |
-| `alerts` | id, project_id, rule_id, rule_name, kind, host_id, hostname, subject, active_key, state, severity, title, detail, count, opened_at, last_seen_at, notified_at, acknowledged_at, acknowledged_by, resolved_at, resolved_reason. Unique (rule_id, active_key); indexes for the list, a host and open alerts |
+| `alert_rules` | id, project_id, kind, builtin, name, enabled, active_from, severity, params, scope, cooldown_sec, created_by, created_at, updated_by, updated_at; with step 4 webhook_ids. Unique (project_id, builtin) |
+| `alerts` | id, project_id, rule_id, rule_name, kind, host_id, hostname, subject, active_key, state, severity, title, detail, count, opened_at, last_seen_at, acknowledged_at, acknowledged_by, finished_at, resolved_reason; with step 4 notified_at. Unique (rule_id, active_key); indexes for the list, a host and open alerts |
 | `alert_sources` | host_id, source, project_id, rev, evaluated_rev, baseline. Primary key (host_id, source); partial index on `rev <> evaluated_rev` |
 | `alert_webhooks` | id, project_id, name, format, host, url (sealed), signing_key (sealed), enabled, last_ok_at, last_error, last_error_at |
 | `alert_deliveries` | id, project_id, webhook_id, event, alert_ids, state, attempts, next_attempt_at, status_code, error, created_at, finished_at |
@@ -264,8 +267,22 @@ makes this migration take longer.
 
 ## Load
 
-For 5,000 hosts. These are estimates; step 1 measures them with the
-existing scale tests.
+For 5,000 hosts. Measured on 4 cores with
+`go test ./internal/alerts -run '^$' -bench . -benchtime 1x`, both
+databases on the same machine:
+
+| Work, per host | SQLite | PostgreSQL |
+|---|---|---|
+| Write that ends a collection, without the trigger | 0.05 ms | 0.25 ms |
+| The same with the trigger | 0.11 ms | 0.51 ms |
+| First evaluation of an SSH audit with 20 keys | 0.42 ms | 2.6 ms |
+| Evaluation when nothing changed | 0.28 ms | 1.9 ms |
+| Evaluation that opens an alert | 0.74 ms | 3.9 ms |
+
+The offline check takes 0.02 s (PostgreSQL 0.05 s) with all 5,000 hosts
+offline, and 0.2 s (0.4 s) when it opens their alerts. Collecting logins
+and SSH keys hourly therefore costs the engine 3 s of work an hour on
+SQLite and 19 s on PostgreSQL.
 
 - **Evaluations:** about 10,000 a day at today's interval, 240,000 a day
   (3 a second) if logins and SSH keys are collected hourly. Each reads one
@@ -338,9 +355,22 @@ Each can ship on its own.
 3. **Rule editor:** own rules, parameters, scope, preview.
 4. **Webhooks:** storage, address checks, sending, retry, tests, failure
    display.
-5. **Faster collection**, if decision 1 says so. It can also come first.
+5. **Faster collection** (decision 1). Comes right after step 1.
 
-## Decisions for the owner
+## Decisions
+
+Decided on 2026-12-22: **1 B, 2 A, 3 A, 4 A, 5 A**, each as recommended.
+With them:
+
+- 1: hourly collections are spread over the hour, so hosts do not all
+  report in the same minute, and the scheduler's throughput is measured
+  first. This is done right after step 1.
+- 4: the form's error text names the flag.
+- The UI and the user documentation say that the first result of a host
+  is only a baseline and that new checks after an upgrade open no alerts.
+- A webhook message that lists 50 of more alerts gives the total.
+
+The options were:
 
 1. **How late may a login or SSH key alert be?**
    - A: up to a day, as collected today. No extra load.

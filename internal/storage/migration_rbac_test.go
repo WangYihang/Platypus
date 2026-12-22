@@ -53,7 +53,7 @@ func TestMigration_RBAC_BuiltinRoles(t *testing.T) {
 			"rpc:invoke", "enrollment:issue", "enrollment:revoke",
 			"inventory:read", "inventory:secrets", "inventory:history", "inventory:refresh",
 			"hosts:scan", "activity:export",
-			"recordings:read", "recordings:manage",
+			"recordings:read", "recordings:manage", "alerts:ack",
 		},
 		"admin": {
 			"hosts:read", "hosts:exec",
@@ -71,6 +71,7 @@ func TestMigration_RBAC_BuiltinRoles(t *testing.T) {
 			"recordings:read", "recordings:manage",
 			"hosts:enroll", "projects:pki",
 			"hosts:annotate",
+			"alerts:ack", "alerts:manage",
 		},
 	}
 

@@ -707,3 +707,50 @@ func (r *AuthEventRepo) setPruned(ctx context.Context, hostID string, beforeUnix
 	}
 	return nil
 }
+
+// LoginAttempt is a login or a failed login, in short.
+type LoginAttempt struct {
+	TsUs     int64
+	RemoteIP string
+	Success  bool
+	// User is set on logins: it is an account then.
+	User  string
+	Times int64
+}
+
+// loginAttempts selects the logins and failed logins of a host, each
+// once, whatever logs have it.
+const loginAttempts = ` FROM host_auth_events WHERE host_id = ? AND dup_of = '' AND kind IN ('` + AuthKindLogin + `', '` + AuthKindLoginFailed + `')`
+
+// CollectedSpan returns the first and last time of the login attempts
+// that were collected at collectedFrom or later (Unix seconds) and are
+// not older than tsFrom; 0, 0 without any.
+func (r *AuthEventRepo) CollectedSpan(ctx context.Context, hostID string, collectedFrom, tsFrom int64) (first, last int64, err error) {
+	err = r.db.QueryRowContext(ctx, `SELECT COALESCE(MIN(ts_us), 0), COALESCE(MAX(ts_us), 0)`+loginAttempts+
+		` AND collected_at_unix >= ? AND ts_us >= ?`, hostID, collectedFrom, tsFrom).Scan(&first, &last)
+	if err != nil {
+		return 0, 0, fmt.Errorf("host_auth_events: collected span: %w", err)
+	}
+	return first, last, nil
+}
+
+// LoginAttempts returns the host's login attempts from one time to
+// another, both included, in the order they happened.
+func (r *AuthEventRepo) LoginAttempts(ctx context.Context, hostID string, fromUs, toUs int64) ([]LoginAttempt, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT ts_us, remote_ip, kind = '`+AuthKindLogin+`',
+		CASE WHEN kind = '`+AuthKindLogin+`' AND name_private = 0 THEN username ELSE '' END, times`+loginAttempts+
+		` AND ts_us BETWEEN ? AND ? ORDER BY ts_us, id`, hostID, fromUs, toUs)
+	if err != nil {
+		return nil, fmt.Errorf("host_auth_events: login attempts: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []LoginAttempt
+	for rows.Next() {
+		var a LoginAttempt
+		if err := rows.Scan(&a.TsUs, &a.RemoteIP, &a.Success, &a.User, &a.Times); err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}
