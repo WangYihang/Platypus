@@ -1,32 +1,29 @@
-import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import DataList from "@/components/DataList";
-import DataTable, { type ServerColumn } from "@/components/DataTable";
 import Section from "@/components/Section";
 import StateView from "@/components/StateView";
 import { Badge } from "@/components/ui/badge";
 import type { Tone } from "@/layout/theme";
 import {
-    type AuditPage,
     type HostAudit,
     type HostFirewall,
     type InventoryFinding,
     type NetworkSecurityItem,
     networkSecurity,
 } from "@/lib/api";
-import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
-import { type TableState, useTableState } from "@/lib/useTableState";
+import { useTableState } from "@/lib/useTableState";
 
 import { formatModeOctal } from "../../files/paths";
 import type { PluginUIProps } from "../registry";
 import AuditFindings, { AuditCoverage } from "../shared/AuditFindings";
 import AuditHead from "../shared/AuditHead";
+import ItemSection, { showIn } from "../shared/ItemSection";
 import FileLink, { linkClass } from "../shared/FileLink";
-import { ShowFlagged, flagQuery } from "../shared/flags";
+import { ShowFlagged } from "../shared/flags";
 import {
     CERTIFICATE_COLUMNS,
     CERTIFICATE_FLAGS,
@@ -55,6 +52,7 @@ export default function NetworkSecurityView({ projectID, hostID, active }: Plugi
         return <StateView state="loading" what="the network security" error={query.error} onRetry={query.refetch} />;
     }
     const host = { projectID, hostID, active };
+    const items = { ...host, audit, api: networkSecurity, queryKey: key };
     const more = (finding: InventoryFinding) => (
         <>
             <ShowFlagged finding={finding} labels={LISTENER_FLAGS} what="listeners" show={(flag) => showIn("listeners", () => listeners.setFilter("flags", [flag]))} />
@@ -81,27 +79,27 @@ export default function NetworkSecurityView({ projectID, hostID, active }: Plugi
                 <>
                     <AuditFindings audit={audit} more={more} />
                     <FirewallAndDNS {...host} />
-                    <Items<ListenerRow>
-                        {...host}
-                        audit={audit}
+                    <ItemSection<ListenerRow>
+                        {...items}
                         type="listener"
                         id="listeners"
                         title="Listeners"
                         aside="As of the last collection"
                         state={listeners}
+                        noun="listener"
                         flags={listeners.filters.flags}
                         columns={LISTENER_COLUMNS}
                         rowID={({ listener: l }) => `${l.proto} ${l.address} ${l.port}`}
                         search="Search port, address or program"
                     />
-                    <Items<CertificateRow>
-                        {...host}
-                        audit={audit}
+                    <ItemSection<CertificateRow>
+                        {...items}
                         type="certificate"
                         id="certificates"
                         title="Certificates"
                         aside="The first in each file"
                         state={certificates}
+                        noun="certificate"
                         flags={certificates.filters.cert_flags}
                         columns={CERTIFICATE_COLUMNS}
                         rowID={({ certificate: c }) => c.path}
@@ -118,63 +116,6 @@ export default function NetworkSecurityView({ projectID, hostID, active }: Plugi
                     description="It is read when the agent connects, on a schedule, and with “Collect now”. The host looks nothing up and connects to nothing."
                 />
             )}
-        </div>
-    );
-}
-
-const showIn = (id: string, filter: () => void) => {
-    filter();
-    document.getElementById(id)?.scrollIntoView({ block: "start" });
-};
-
-function Items<R extends NetworkSecurityItem>({
-    projectID,
-    hostID,
-    active,
-    audit,
-    type,
-    id,
-    title,
-    aside,
-    state,
-    flags,
-    ...table
-}: HostProps & {
-    audit: HostAudit;
-    type: "listener" | "certificate";
-    id: string;
-    title: string;
-    aside: string;
-    state: TableState;
-    flags: readonly string[];
-    columns: ServerColumn<R>[];
-    rowID: (row: R) => string;
-    search: string;
-    detail?: (row: R) => ReactNode;
-}) {
-    const filter = { q: state.q.trim(), type: [type], ...flagQuery(flags) };
-    const page = usePagedList<R, AuditPage<R>>(
-        // Below the head's key, so collecting reloads all of it.
-        [...qk.hostNetworkSecurity(projectID, hostID), type, filter],
-        // The server returns items of this type only.
-        (cursor) => networkSecurity.list(projectID, hostID, filter, cursor) as Promise<AuditPage<R>>,
-        { enabled: active, keepPrevious: true },
-    );
-    return (
-        <div id={id}>
-            <Section title={title} aside={aside}>
-                <DataTable<R>
-                    mode="server"
-                    id={id}
-                    noun={type}
-                    state={state}
-                    page={page}
-                    total={page.first?.total}
-                    totalUnfiltered={audit.types[type] ?? 0}
-                    empty={<StateView state="empty" title={`No ${id} found`} />}
-                    {...table}
-                />
-            </Section>
         </div>
     );
 }

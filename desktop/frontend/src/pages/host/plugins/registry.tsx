@@ -28,6 +28,7 @@ import LoginsView from "./sys-logins/LoginsView";
 import { Mounts } from "./sys-mounts/Mounts";
 import { Network } from "./sys-net/Network";
 import { Packages } from "./sys-pkg/Packages";
+import PackageAuditView from "./sys-pkg-audit/PackageAuditView";
 import { Services } from "./sys-services/Services";
 import SSHView from "./sys-ssh-audit/SSHView";
 import { SystemdServices } from "./sys-systemd-linux/Services";
@@ -73,6 +74,7 @@ export const HOST_VIEW_COMPONENTS: Record<HostViewKey, ComponentType<PluginUIPro
     repositories: RepositoriesView,
     "credential-files": CredentialFilesView,
     "network-security": NetworkSecurityView,
+    "package-audit": PackageAuditView,
     network: Network,
     firewall: Firewall,
     "file-caps": FileCaps,

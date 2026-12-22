@@ -291,6 +291,10 @@ type Service struct {
 	ListHostHardwareItems *Op[AuditItemsRequest, HostHardwareItems]
 	RefreshHostHardware   *Op[RefreshRequest, AuditRefreshed]
 
+	GetHostPackageAudit     *Op[HostAuditRequest, HostAudit]
+	ListHostPackageAudit    *Op[AuditItemsRequest, HostPackageAudit]
+	RefreshHostPackageAudit *Op[RefreshRequest, AuditRefreshed]
+
 	// Developer tools (#452) and Git repositories (#448).
 	GetHostDeveloperTools      *Op[HostAuditRequest, HostAudit]
 	ListHostDeveloperTools     *Op[AuditItemsRequest, HostDeveloperTools]

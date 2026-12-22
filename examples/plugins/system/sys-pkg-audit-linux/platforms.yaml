@@ -1,0 +1,10 @@
+# See docs/design/website.md for the format.
+feature: package-audit
+reads: The repositories and keys of apt, dnf, yum, zypper, pacman and apk, and how old their package lists are.
+limits:
+  - on: [linux]
+    text: The pending updates come from sys-pkg-linux.
+probe:
+  method: collect_package_audit
+  expect: items
+  contains: repository

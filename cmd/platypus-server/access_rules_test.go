@@ -268,6 +268,8 @@ inventory:read
 	GET /api/v1/projects/:pid/hosts/:hid/inventory/status
 	GET /api/v1/projects/:pid/hosts/:hid/network-security
 	GET /api/v1/projects/:pid/hosts/:hid/network-security/items
+	GET /api/v1/projects/:pid/hosts/:hid/package-audit
+	GET /api/v1/projects/:pid/hosts/:hid/package-audit/items
 	GET /api/v1/projects/:pid/hosts/:hid/ssh-audit
 	GET /api/v1/projects/:pid/hosts/:hid/ssh-keys
 	GET /api/v1/projects/:pid/inventory/compare
@@ -287,6 +289,7 @@ inventory:refresh
 	POST /api/v1/projects/:pid/hosts/:hid/git-repositories/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/hardware/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/network-security/refresh
+	POST /api/v1/projects/:pid/hosts/:hid/package-audit/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/ssh-audit/refresh
 plugins:manage
 	POST /api/v1/projects/:pid/agents/:agent_id/plugins
@@ -378,6 +381,7 @@ inventory:read
 	get_host_git_repositories
 	get_host_hardware
 	get_host_network_security
+	get_host_package_audit
 	get_host_ssh_audit
 	get_inventory_status
 	list_host_autostart
@@ -389,6 +393,7 @@ inventory:read
 	list_host_git_repositories
 	list_host_hardware
 	list_host_network_security
+	list_host_package_audit
 	list_host_ssh_keys
 	search_environment
 	search_ssh_keys
@@ -409,6 +414,7 @@ inventory:refresh
 	refresh_host_git_repositories
 	refresh_host_hardware
 	refresh_host_network_security
+	refresh_host_package_audit
 	refresh_host_ssh_audit
 rpc:invoke
 	list_host_listeners

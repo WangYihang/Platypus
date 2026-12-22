@@ -108,6 +108,7 @@ var findingStores = map[string]snapshotStore{
 	InventoryKindContainers:      {table: containersTable},
 	InventoryKindCredentialFiles: auditStore(InventoryKindCredentialFiles),
 	InventoryKindNetworkSecurity: auditStore(InventoryKindNetworkSecurity),
+	InventoryKindPackageAudit:    auditStore(InventoryKindPackageAudit),
 	InventoryKindHardware:        auditStore(InventoryKindHardware),
 	InventoryKindGitRepositories: auditStore(InventoryKindGitRepositories),
 }

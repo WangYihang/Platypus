@@ -21,7 +21,7 @@ const sys = (...names: string[]) => names.map((n) => `com.platypus.sys-${n}`);
 const INSTALLED = sys(
     "info", "files-read", "files-write", "procs-linux", "process", "systemd-linux", "pkg-linux", "cron-linux",
     "users-linux", "disk-linux", "mounts-linux", "env-linux", "security", "ssh-audit-linux", "logins-linux",
-    "autostart-linux", "containers-linux", "credential-files-linux", "net-security-linux", "hardware-linux", "devtools-linux", "git-repos-linux", "net-linux", "firewall-linux", "file-caps-linux", "journald-linux", "command-history-linux",
+    "autostart-linux", "containers-linux", "credential-files-linux", "net-security-linux", "pkg-audit-linux", "hardware-linux", "devtools-linux", "git-repos-linux", "net-linux", "firewall-linux", "file-caps-linux", "journald-linux", "command-history-linux",
 );
 
 type FakeTag = { key: string; value?: string };
@@ -571,6 +571,72 @@ function networkSecurityItems(params: URLSearchParams) {
     return { items, total: items.length };
 }
 
+function packageAudit() {
+    const finding = (flag: string, severity: string, confidence: string, title: string, evidence: string, remediation: string) => ({
+        check_id: `package_audit.${flag}`, severity, confidence, title, evidence, remediation,
+    });
+    return {
+        host_id: "host-web",
+        collected: true,
+        collected_at_unix: now() - 2 * HOUR,
+        incomplete: false,
+        items_total: 14,
+        types: { updates: 1, automatic_updates: 1, restart: 1, update: 5, repository: 3, key: 3 },
+        users: [],
+        counts: {},
+        warnings: [],
+        policy_mode: "full",
+        findings: [
+            finding("repository_not_signed", "medium", "high", "Packages of a repository are installed without a check of who made them", "packages.example.com stable in /etc/apt/sources.list.d/example.list:1, trusted=yes, https://packages.example.com/apt", "Add the key of the repository and turn the check on again: remove the setting that the evidence names."),
+            finding("security_updates_pending", "medium", "high", "Security updates are not installed", "pending updates that fix a security flaw: 2 of 5, not marked: 1", "Install them: `apt upgrade`, `dnf upgrade --security` or `zypper patch --category security`."),
+            finding("restart_needed", "medium", "medium", "The host needs a restart to finish an update", "A newer kernel is installed than the one that runs, running 6.1.0-28-amd64, newest installed 6.1.0-31-amd64", "Restart the host when it suits."),
+            finding("lists_outdated", "low", "high", "The host has not looked for updates for a long time", "last refreshed 2026-01-02", "Refresh the lists with `apt update` and find out why it does not happen by itself."),
+            finding("repository_over_http", "low", "high", "Packages are fetched over plain HTTP", "deb.debian.org bookworm in /etc/apt/sources.list:1, http://deb.debian.org/debian", "Use https:// in the address if the server offers it."),
+        ],
+    };
+}
+
+/** What the host's package manager says: with apt, or with pacman, which does
+ *  not mark security updates. */
+type Packages = "apt" | "pacman";
+
+function packageAuditItems(params: URLSearchParams, manager: Packages = "apt") {
+    const flags = (flag?: string, severity = "medium") => (flag ? [{ flag, severity }] : []);
+    const update = (name: string, installed: string, available: string, repository: string, security: string, flag?: string) => ({
+        type: "update", update: { name, arch: "amd64", installed, available, repository, security }, flags: flags(flag),
+    });
+    const repository = (name: string, url: string, line: number, path: string, over: object = {}, flag?: string, severity?: string) => ({
+        type: "repository", flags: flags(flag, severity),
+        repository: { manager: "apt", name, urls: [url], urls_total: 1, plain_http: url.startsWith("http:"), enabled: true, signed: "yes", keys: [], login: false, path, line, ...over },
+    });
+    const key = (name: string, fingerprint: string, path: string, all: boolean) => ({ type: "key", key: { manager: "apt", name, fingerprint, path, all_repositories: all }, flags: [] });
+    const refreshed_unix = now() - 9 * DAY;
+    const numbers = manager === "apt"
+        ? { manager, total: 5, listed: 5, security: "partly_known", security_total: 2, not_marked: 1, refreshed_unix }
+        : { manager, total: 5, listed: 5, security: "not_known", security_reason: "this package manager does not mark security updates", refreshed_unix };
+    const all: { type: string; flags: { flag: string }[] }[] = [
+        { type: "updates", updates: numbers, flags: flags("lists_outdated", "low") } as never,
+        { type: "automatic_updates", automatic_updates: { state: "lists_only", settings: [{ name: "apt-daily.timer", value: "enabled" }] }, flags: [] } as never,
+        { type: "restart", restart: { state: "needed", reason: "A newer kernel is installed than the one that runs.", running: "6.1.0-28-amd64", newest: "6.1.0-31-amd64" }, flags: flags("restart_needed") } as never,
+        update("libssl3", "3.0.15-1~deb12u1", "3.0.16-1~deb12u1", "stable-security", "yes", "security_updates_pending"),
+        update("openssl", "3.0.15-1~deb12u1", "3.0.16-1~deb12u1", "stable-security", "yes", "security_updates_pending"),
+        update("base-files", "12.4+deb12u8", "12.4+deb12u9", "stable", "no"),
+        update("example-agent", "4.1.0", "4.2.0", "packages.example.com", "not_marked"),
+        update("tzdata", "2024a-0+deb12u1", "2025a-0+deb12u1", "stable-updates", "no"),
+        repository("packages.example.com stable", "https://packages.example.com/apt", 1, "/etc/apt/sources.list.d/example.list", { signed: "no", setting: "trusted=yes", login: true }, "repository_not_signed"),
+        repository("deb.debian.org bookworm", "http://deb.debian.org/debian", 1, "/etc/apt/sources.list", {}, "repository_over_http", "low"),
+        repository("security.debian.org bookworm-security", "https://security.debian.org/debian-security", 2, "/etc/apt/sources.list"),
+        key("Debian Archive Automatic Signing Key (12/bookworm) <ftpmaster@debian.org>", "B8B80B5B623EAB6AD8775C45B7C5D7D6350947F8", "/etc/apt/trusted.gpg.d/debian-archive-bookworm-automatic.asc", true),
+        key("Debian Security Archive Automatic Signing Key (12/bookworm) <ftpmaster@debian.org>", "05AB90340C0C5E797F44A8C8254CF3B5AEC0A8F0", "/etc/apt/trusted.gpg.d/debian-archive-bookworm-security-automatic.asc", true),
+        key("Example Packages <packages@example.com>", "0123456789ABCDEF0123456789ABCDEF01234567", "/etc/apt/keyrings/example.gpg", false),
+    ];
+    const [q, types, flag] = [params.get("q") ?? "", params.getAll("type"), params.get("flag")];
+    const items = all.filter((i) =>
+        JSON.stringify(i).includes(q) && (!types.length || types.includes(i.type)) &&
+        (!flag || i.flags.some((x) => x.flag === flag)) && (!params.has("flagged") || i.flags.length > 0));
+    return { items, total: items.length };
+}
+
 function containers() {
     return {
         host_id: "host-web",
@@ -741,6 +807,8 @@ export interface FleetOptions {
     role?: "viewer" | "operator" | "admin";
     // The SSH and login collectors are not on the host.
     noCollectors?: boolean;
+    /** The package manager of host-web. */
+    packages?: Packages;
     // Nothing has been collected yet.
     empty?: boolean;
     // How many approved hosts there are besides the four.
@@ -787,6 +855,7 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 kind("containers", sys("containers-linux")[0], noCollectors),
                 kind("credential_files", sys("credential-files-linux")[0], noCollectors),
                 kind("network_security", sys("net-security-linux")[0], noCollectors),
+                kind("package_audit", sys("pkg-audit-linux")[0], noCollectors),
                 kind("hardware", sys("hardware-linux")[0], noCollectors),
                 kind("developer_tools", sys("devtools-linux")[0], noCollectors),
                 kind("git_repositories", sys("git-repos-linux")[0], noCollectors),
@@ -887,6 +956,12 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 return reply(route, credentialFileList(url.searchParams));
             case "/credential-files/refresh":
                 return reply(route, { items: 7, findings: { critical: 0, high: 2, medium: 1, low: 1, info: 0 } });
+            case "/package-audit":
+                return reply(route, nothing ? { ...packageAudit(), collected: false, incomplete: false, items_total: 0 } : packageAudit());
+            case "/package-audit/items":
+                return reply(route, packageAuditItems(url.searchParams, options.packages));
+            case "/package-audit/refresh":
+                return reply(route, { items: 14, findings: { critical: 0, high: 0, medium: 4, low: 1, info: 0 } });
             case "/network-security":
                 return reply(route, nothing ? { ...networkSecurity(), collected: false, incomplete: false, items_total: 0 } : networkSecurity());
             case "/network-security/items":
@@ -933,7 +1008,7 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
         if (scope === "agents") {
             if (rest === "/plugins") {
                 if (role !== "admin") return denied(route, "plugins:read");
-                const have = noCollectors ? INSTALLED.filter((p) => !/ssh-audit|logins|autostart|containers|credential-files|net-security|hardware|devtools|git-repos/.test(p)) : INSTALLED;
+                const have = noCollectors ? INSTALLED.filter((p) => !/ssh-audit|logins|autostart|containers|credential-files|net-security|pkg-audit|hardware|devtools|git-repos/.test(p)) : INSTALLED;
                 return reply(route, { plugins: have.map((p) => ({ id: p, version: "1.0.0", enabled: true, granted_capabilities: [] })) });
             }
             return route.fallback();
