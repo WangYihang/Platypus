@@ -1,4 +1,4 @@
-import { type ComponentType, Suspense, lazy } from "react";
+import { type ComponentType, Suspense, lazy, useEffect, useState } from "react";
 import {
     RouteObject,
     createBrowserRouter,
@@ -13,6 +13,7 @@ import Redirect, { Goto } from "./layout/Redirect";
 import { DEFAULT_HOST_VIEW, MOVED_PAGES } from "./layout/nav";
 import StateView from "@/components/StateView";
 import { Button } from "@/components/ui/button";
+import { canReload, isMissingCode, reloadForCode, sayReloaded } from "@/lib/staleCode";
 
 // Every page component is code-split into its own chunk. The app shell
 // (RequireAuth + ProjectShell + layout primitives) stays eagerly
@@ -83,29 +84,16 @@ function page(load: () => Promise<{ default: ComponentType }>) {
     };
 }
 
-// RootErrorBoundary catches rendering and chunk-loading errors.
-// Specifically, it detects "Failed to fetch dynamically imported module"
-// (which happens when a new version is deployed and old chunks are gone)
-// and reloads the page once to pull the fresh index.html.
+// RootErrorBoundary catches rendering errors, and code that could not be
+// loaded: lib/staleCode loads the page again for that.
 function RootErrorBoundary() {
-    const error = useRouteError() as Error;
-
-    const isChunkLoadError =
-        error?.message?.includes("Failed to fetch dynamically imported module") ||
-        error?.message?.includes("Importing a module script failed");
-
-    if (isChunkLoadError) {
-        const hasReloaded = sessionStorage.getItem("app-reloaded-on-error");
-        if (!hasReloaded) {
-            sessionStorage.setItem("app-reloaded-on-error", "true");
-            window.location.reload();
-            return null;
-        }
-    }
-
-    // Clear reload flag if we either successfully reloaded (and now have a
-    // different error) or if this isn't a chunk error at all.
-    sessionStorage.removeItem("app-reloaded-on-error");
+    const error = useRouteError();
+    const stale = isMissingCode(error);
+    const [reloading] = useState(() => stale && canReload());
+    useEffect(() => {
+        if (reloading) reloadForCode();
+    }, [reloading]);
+    if (reloading) return <StateView state="loading" />;
 
     return (
         <div
@@ -123,10 +111,12 @@ function RootErrorBoundary() {
             }}
         >
             <h1 style={{ marginBottom: "1rem", fontSize: font.size.lg, fontWeight: "bold" }}>
-                Unexpected Application Error
+                {stale ? "Part of the page could not be loaded" : "Unexpected Application Error"}
             </h1>
             <p style={{ marginBottom: "2rem", color: palette.textMuted, maxWidth: "600px" }}>
-                {error?.message || "An unknown error occurred while rendering this page."}
+                {stale
+                    ? "The server cannot be reached, or it was updated a moment ago. Reload the page to try again."
+                    : (error as Error | undefined)?.message || "An unknown error occurred while rendering this page."}
             </p>
             <Button onClick={() => window.location.reload()}>Reload page</Button>
         </div>
@@ -292,3 +282,4 @@ function fetchPages(at: { pathname: string }) {
 }
 fetchPages(window.location);
 router.subscribe(({ location }) => fetchPages(location));
+sayReloaded();
