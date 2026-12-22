@@ -75,15 +75,16 @@ test("an SSH key is searched for on every host", async ({ page }) => {
     await loginAsAdmin(page);
     await page.goto(`${P}/inventory`);
     await page.getByRole("tab", { name: "SSH keys" }).click();
-    await expect(page.getByText("Nothing searched for yet")).toBeVisible();
     const search = page.getByRole("search");
-    await expect(search.getByRole("button", { name: "Search" })).toBeDisabled();
+    // It opens on every key.
+    const list = rows(page, "ssh-key-matches");
+    await expect(list.filter({ hasText: "ed25519" }).first()).toBeVisible();
+    expect(await list.count()).toBeGreaterThan(1);
     const box = search.getByLabel("Fingerprint, or part of the comment");
     const asked = page.waitForRequest((r) => r.url().includes("/ssh-keys/search?fingerprint=SHA256"));
     await box.fill(FINGERPRINT);
     await box.press("Enter");
     await asked;
-    const list = rows(page, "ssh-key-matches");
     await expect(list).toHaveCount(1);
     await expect(list).toContainText("ada@laptop");
     // What was searched for is not left in the address bar.
@@ -99,13 +100,21 @@ test("an SSH key is searched for on every host", async ({ page }) => {
 test("logins are searched on every host", async ({ page }) => {
     await fakeFleet(page);
     await loginAsAdmin(page);
+    const asked: string[] = [];
+    page.on("request", (r) => /auth-events\/search/.test(r.url()) && asked.push(new URL(r.url()).search));
     await page.goto(`${P}/inventory?kind=logins`);
     const search = page.getByRole("search");
+    const list = rows(page, "login-matches");
+    await expect(list.nth(1)).toBeVisible();
+    // Opening it is one search, as each is recorded.
+    expect(asked).toEqual([""]);
+    // What is chosen applies at once, what is typed when it is submitted.
     await search.getByLabel("User", { exact: true }).fill("root");
     await search.getByRole("combobox", { name: "Result" }).click();
     await page.getByRole("option", { name: "Failure" }).click();
+    await expect.poll(() => asked).toEqual(["", "?result=failure"]);
     await search.getByRole("button", { name: "Search" }).click();
-    const list = rows(page, "login-matches");
+    await expect.poll(() => asked).toEqual(["", "?result=failure", "?result=failure&user=root"]);
     await expect(list).toHaveCount(1);
     await expect(list).toContainText("203.0.113.200");
     await expect(list).toContainText("5 times");
@@ -122,8 +131,8 @@ test("a viewer finds keys without what is hidden, and no logins", async ({ page 
     await expect(rows(page, "ssh-key-matches").filter({ hasText: "from=Hidden" })).toHaveCount(1);
     await expect(page.getByText("[redacted]")).toHaveCount(0);
     await page.getByRole("tab", { name: "Logins" }).click();
-    await page.getByRole("search").getByRole("button", { name: "Search" }).click();
     await expect(page.getByText(/inventory:history/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Export CSV" })).toHaveCount(0);
 });
 
 test("lists stack their rows on a phone", async ({ page }) => {

@@ -94,7 +94,7 @@ func TestREST_SSHAudit(t *testing.T) {
 
 	// Paging (#518) of both key lists: 50 a page, 60 authorized and one
 	// host key in all.
-	for path, total := range map[string]int{hostPath + "/ssh-keys?": 61, "/inventory/ssh-keys/search?comment=laptop": 60} {
+	for path, total := range map[string]int{hostPath + "/ssh-keys?": 61, "/inventory/ssh-keys/search?comment=laptop": 60, "/inventory/ssh-keys/search?": 61} {
 		var page operations.SSHKeySearchResult
 		raw := do(viewer, "GET", path, 200, &page)
 		if len(page.Keys) != 50 || page.NextCursor == "" || strings.Contains(raw, "hunter2") {
@@ -113,7 +113,6 @@ func TestREST_SSHAudit(t *testing.T) {
 	if do(viewer, "GET", "/inventory/ssh-keys/search?fingerprint=SHA256:host", 200, &page); len(page.Keys) != 1 || page.Keys[0].Hostname != "alpha" {
 		t.Fatalf("host key search: %+v", page)
 	}
-	do(viewer, "GET", "/inventory/ssh-keys/search", 400, nil)
 
 	// The finding is in the project's security findings.
 	found, _, err := db.SecurityScans().ListFindings(ctx, proj.ID, storage.ListFindingsFilter{})

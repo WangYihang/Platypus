@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -173,6 +174,20 @@ func TestSSHAudits_KeySearch(t *testing.T) {
 		c.f.ProjectID = project
 		if got, _, err := db.SSHAudits().Keys(ctx, c.f, storage.PageOpts{Limit: 200}); err != nil || len(got) != c.want {
 			t.Errorf("%s: %d keys, %v; want %d", name, len(got), err, c.want)
+		}
+	}
+}
+
+// TestSSHAudits_KeyPagesNeedNoSort: a page of all of a project's keys is
+// read straight from an index, however many there are.
+func TestSSHAudits_KeyPagesNeedNoSort(t *testing.T) {
+	storage.SkipOnPostgres(t, "EXPLAIN QUERY PLAN is SQLite's")
+	db := storage.OpenTestDB(t, ":memory:")
+	for _, after := range []string{"", " AND (k.fingerprint, k.host_id, k.seq) > ('f', 'h', 1)"} {
+		plan := queryPlan(t, db, `EXPLAIN QUERY PLAN SELECT k.comment FROM host_ssh_keys k JOIN hosts h ON h.id = k.host_id
+			WHERE k.project_id = 'p' AND h.archived_at IS NULL`+after+` ORDER BY k.fingerprint, k.host_id, k.seq LIMIT 51`)
+		if !strings.Contains(plan, "idx_host_ssh_keys_fingerprint") || strings.Contains(plan, "TEMP B-TREE") {
+			t.Errorf("plan = %q; want a search of idx_host_ssh_keys_fingerprint without a sort", plan)
 		}
 	}
 }

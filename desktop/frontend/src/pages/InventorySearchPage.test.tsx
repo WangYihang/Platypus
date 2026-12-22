@@ -1,6 +1,7 @@
+import { StrictMode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 
 vi.mock("../layout/ProjectShell", () => ({
@@ -57,17 +58,53 @@ const command = (id: number, text: string): HistoryMatch => ({
 function renderAt(url: string) {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     return render(
-        <QueryClientProvider client={client}>
-            <MemoryRouter initialEntries={[url]}>
-                <InventorySearchPage />
-            </MemoryRouter>
-        </QueryClientProvider>,
+        <StrictMode>
+            <QueryClientProvider client={client}>
+                <MemoryRouter initialEntries={[url]}>
+                    <InventorySearchPage />
+                </MemoryRouter>
+            </QueryClientProvider>
+        </StrictMode>,
     );
 }
 
 describe("<InventorySearchPage>", () => {
     beforeEach(() => {
         [envSearch, historySearch, keySearch, loginSearch].forEach((m) => m.mockReset());
+    });
+
+    it("opens on the first page with one request, however often it is looked at", async () => {
+        envSearch.mockResolvedValue({ items: [], hosts_scanned: 0, redaction: "none" });
+        keySearch.mockResolvedValue({ items: [], redaction: "none" });
+        renderAt("/");
+        expect(await screen.findByText("No variable collected yet")).toBeInTheDocument();
+        focusManager.setFocused(false);
+        focusManager.setFocused(true);
+        fireEvent.mouseDown(screen.getByRole("tab", { name: "SSH keys" }));
+        expect(await screen.findByText("No SSH key collected yet")).toBeInTheDocument();
+        fireEvent.mouseDown(screen.getByRole("tab", { name: "Environment" }));
+        expect(await screen.findByText("No variable collected yet")).toBeInTheDocument();
+        focusManager.setFocused(undefined);
+        expect(envSearch).toHaveBeenCalledTimes(1);
+        expect(keySearch).toHaveBeenCalledTimes(1);
+        // Asked again, it is another search.
+        search();
+        await waitFor(() => expect(envSearch).toHaveBeenCalledTimes(2));
+    });
+
+    it("applies a choice at once, without the text not submitted yet", async () => {
+        keySearch.mockResolvedValue({ items: [], redaction: "none" });
+        renderAt("/?kind=ssh-keys");
+        await screen.findByText("No SSH key collected yet");
+        type("Fingerprint, or part of the comment", "half a sec");
+        fireEvent.click(screen.getByRole("combobox", { name: "Kind" }));
+        fireEvent.click(await screen.findByRole("option", { name: "Host keys" }));
+        expect(await screen.findByText("No SSH key matches")).toBeInTheDocument();
+        expect(keySearch).toHaveBeenCalledTimes(2);
+        expect(keySearch).toHaveBeenLastCalledWith("p1", expect.objectContaining({ comment: "", kind: "host" }));
+        search();
+        await waitFor(() => expect(keySearch).toHaveBeenCalledTimes(3));
+        expect(keySearch).toHaveBeenLastCalledWith("p1", expect.objectContaining({ comment: "half a sec", kind: "host" }));
     });
 
     it("searches environment variables on submit only and links to the host's view", async () => {
@@ -78,16 +115,17 @@ describe("<InventorySearchPage>", () => {
         ];
         envSearch.mockResolvedValue({ items, next_cursor: "2", hosts_scanned: 2, redaction: "all" });
         renderAt("/");
-        type("Variable name", "token");
-        expect(envSearch).not.toHaveBeenCalled();
-        search();
         await screen.findByText("alpha");
+        type("Variable name", "token");
+        expect(envSearch).toHaveBeenCalledTimes(1);
+        search();
+        await waitFor(() => expect(envSearch).toHaveBeenCalledTimes(2));
         expect(envSearch).toHaveBeenCalledWith("p1", expect.objectContaining({ name: "token" }));
         expect(screen.getByRole("link", { name: "beta" })).toHaveAttribute("href", "/projects/prod/hosts/h2/environment");
         expect(screen.getByText(/lacks inventory:secrets/)).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Export CSV" })).toBeEnabled();
         // More are there, so the count does not pass for all of them.
-        expect(screen.getByText("2+ variables")).toBeInTheDocument();
+        expect(await screen.findByText("2+ variables")).toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "Load more" }));
         await waitFor(() => expect(envSearch).toHaveBeenLastCalledWith("p1", expect.objectContaining({ cursor: "2" })));
     });
@@ -95,9 +133,9 @@ describe("<InventorySearchPage>", () => {
     it("explains a missing permission on the history tab", async () => {
         historySearch.mockRejectedValue(new Error('403: {"error":"forbidden","permission":"inventory:history"}'));
         renderAt("/?kind=history");
-        expect(screen.getByRole("button", { name: "Export CSV" })).toBeDisabled();
-        search();
         expect(await screen.findByText(/lacks the inventory:history permission/)).toBeInTheDocument();
+        expect(screen.getByText("You cannot see commands")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Export CSV" })).toBeNull();
     });
 
     it("counts commands withheld by a masking policy over the pages loaded", async () => {
@@ -111,7 +149,10 @@ describe("<InventorySearchPage>", () => {
         search();
         expect(await screen.findByText(/2 more commands are hidden/)).toBeInTheDocument();
         expect(screen.getByText("2 commands")).toBeInTheDocument();
-        expect(historySearch).toHaveBeenCalledWith("p1", expect.objectContaining({ q: "secret", limit: 200 }), undefined);
+        await waitFor(() =>
+            expect(historySearch).toHaveBeenLastCalledWith("p1", expect.objectContaining({ q: "secret", limit: 200 }), undefined),
+        );
+        expect(await screen.findByText(/2 more commands are hidden/)).toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "Load more" }));
         expect(await screen.findByText(/3 more commands are hidden/)).toBeInTheDocument();
         expect(screen.getByText("1 command")).toBeInTheDocument();
@@ -132,11 +173,10 @@ describe("<InventorySearchPage>", () => {
         };
         keySearch.mockResolvedValue({ items: [key, { ...key, kind: "host", user: undefined, line: undefined }], redaction: "all" });
         renderAt("/?kind=ssh-keys");
-        expect(screen.getByRole("button", { name: "Search" })).toBeDisabled();
         type("Fingerprint, or part of the comment", fingerprint);
         search();
         expect(await screen.findByText("deploy")).toBeInTheDocument();
-        expect(keySearch).toHaveBeenLastCalledWith("p1", expect.objectContaining({ fingerprint }));
+        await waitFor(() => expect(keySearch).toHaveBeenLastCalledWith("p1", expect.objectContaining({ fingerprint })));
         expect(screen.getByText("The host itself")).toBeInTheDocument();
         // The masked command and, without inventory:history, the last login;
         // a host key never logs in.
@@ -168,7 +208,9 @@ describe("<InventorySearchPage>", () => {
         type("Address or host", " 203.0.113.9 ");
         search();
         expect(await screen.findByText("203.0.113.9")).toBeInTheDocument();
-        expect(loginSearch).toHaveBeenCalledWith("p1", expect.objectContaining({ remote: "203.0.113.9" }), undefined);
+        await waitFor(() =>
+            expect(loginSearch).toHaveBeenLastCalledWith("p1", expect.objectContaining({ remote: "203.0.113.9" }), undefined),
+        );
         expect(screen.getByText("Hidden")).toBeInTheDocument();
         expect(screen.getByText(/lacks inventory:secrets/)).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "alpha" })).toHaveAttribute("href", "/projects/prod/hosts/h1/logins");

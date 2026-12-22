@@ -4,13 +4,22 @@ import { loginAsAdmin } from "../../fixtures/auth";
 import { caption, pause } from "../../fixtures/demo";
 
 // 07-marketplace — narrated walk through the new global Marketplace
-// tab shipped with the plugin runtime work. Today the catalog is
-// empty in dev (PLATYPUS_PLUGIN_INDEX unconfigured) so the demo
-// focuses on the page chrome + the refresh + search interactions;
-// once a real index URL is wired the demo will extend with "browse
-// → click into a plugin → install on a host" once the per-host
-// install dialog ships.
+// tab shipped with the plugin runtime work. The dev server has no
+// plugin index (PLATYPUS_PLUGIN_INDEX), so the answers are made up.
 test("walk: open the marketplace tab and refresh the catalog", async ({ page }) => {
+    const status = { last_fetched_unix: 1_700_000_000, last_status: "ok", plugin_count: 1 };
+    const plugin = {
+        plugin_id: "com.example.nginx-status",
+        version: "1.0.0",
+        name: "nginx status",
+        author: "Example",
+        license: "MIT",
+        description: "Connections and requests of nginx.",
+        capabilities: ["net.http"],
+    };
+    await page.route("**/api/v1/marketplace/status", (route) => route.fulfill({ json: { configured: true, status } }));
+    await page.route("**/api/v1/marketplace/refresh", (route) => route.fulfill({ json: { plugin_count: 1 } }));
+    await page.route("**/api/v1/marketplace/plugins*", (route) => route.fulfill({ json: { plugins: [plugin] } }));
     await loginAsAdmin(page);
     await pause(page, 800);
 

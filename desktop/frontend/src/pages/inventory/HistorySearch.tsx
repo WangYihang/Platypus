@@ -75,14 +75,14 @@ export default function HistorySearch() {
             noun="command"
             view="history"
             blank={BLANK}
-            fields={(d, change) => (
+            fields={(d, change, choose) => (
                 <>
                     <SearchField label="Command contains" className="w-60" value={d.q} onChange={(q) => change({ q })} />
                     <SearchField label="User" className="w-28" value={d.user} onChange={(user) => change({ user })} />
                     <SearchField label="Shell" className="w-24" value={d.shell} onChange={(shell) => change({ shell })} />
                     <DayField label="Since" value={d.since} onChange={(since) => change({ since })} />
                     <DayField label="Until" value={d.until} onChange={(until) => change({ until })} />
-                    <HostField value={d.hosts} onChange={(hosts) => change({ hosts })} />
+                    <HostField value={d.hosts} onChange={(hosts) => choose({ hosts })} />
                 </>
             )}
             search={(projectID, d, cursor) => searchProjectCommandHistory(projectID, toOpts(d), cursor)}

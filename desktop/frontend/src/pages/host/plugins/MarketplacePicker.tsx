@@ -125,7 +125,7 @@ function PickerBody({
                     description={
                         query
                             ? `No plugin matches "${query}".`
-                            : "The marketplace catalog is empty. Sync it from /marketplace first."
+                            : "The marketplace lists none. Its page says why."
                     }
                 />
             ) : (

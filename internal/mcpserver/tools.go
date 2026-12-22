@@ -192,7 +192,7 @@ func inventoryTools(ops *operations.Service) []Tool {
 				return fmt.Sprintf("%d keys on %s%s, redaction %s%s", len(r.Keys), r.HostID, partial(r.InventoryHead), r.Redaction, more(r.NextCursor))
 			}),
 		toolFor(ops.SearchSSHKeys,
-			fmt.Sprintf("Find where an SSH key is over every host of a project, by exact fingerprint or by a substring of its comment: who can log in with it, or which hosts share a host key. Paginated: pass next_cursor back as cursor. Texts are cut at %d bytes (truncated).", operations.MaxInventoryTextBytes)+maskedCommands+untrusted,
+			fmt.Sprintf("Find where an SSH key is over every host of a project, by exact fingerprint or by a substring of its comment: who can log in with it, or which hosts share a host key. Without either it lists every key. Paginated: pass next_cursor back as cursor. Texts are cut at %d bytes (truncated).", operations.MaxInventoryTextBytes)+maskedCommands+untrusted,
 			func(_ *operations.SSHKeySearchRequest, r *operations.SSHKeySearchResult) string {
 				return fmt.Sprintf("%d matches, redaction %s%s", len(r.Keys), r.Redaction, more(r.NextCursor))
 			}),

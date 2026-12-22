@@ -209,7 +209,7 @@ holds a command.
 | `GET hosts/{hid}/ssh-audit` (`limit`, `cursor`: accounts) | `inventory:read` |
 | `GET hosts/{hid}/ssh-keys` (`kind=authorized\|host`, `user`, `limit`, `cursor`) | `inventory:read` |
 | `POST hosts/{hid}/ssh-audit/refresh` | `inventory:refresh` |
-| `GET inventory/ssh-keys/search` (`fingerprint` or `comment`, `kind`, `limit`, `cursor`) | `inventory:read` |
+| `GET inventory/ssh-keys/search` (`fingerprint`, `comment`, `kind`, `limit`, `cursor`; all optional) | `inventory:read` |
 
 Pages hold 50 rows by default, at most 200; pass `next_cursor` as
 `cursor`. The configuration, findings and warnings come with the first
@@ -793,9 +793,12 @@ each log was read), `inventory_policies` and `host_inventory_status`.
 
 *Inventory* in the project navigation searches every live host of the
 project at once: environment variables, command history, SSH keys (by
-fingerprint, or by a part of the comment) and logins. Each search runs
-when it is submitted, and is audited. What was typed is not kept in the
-URL, as it may be a secret.
+fingerprint, or by a part of the comment) and logins. Each opens on its
+first page, newest first where there is a time. A list or a host chosen
+narrows it down at once; what is typed, dates and *Exact* apply when
+**Search** is pressed. Each search is audited, the one on opening
+included, and nothing searches again by itself. What was typed is not
+kept in the URL, as it may be a secret.
 
 | Route (`/api/v1/projects/{pid}/inventory/…`) | Permission | Filters |
 |---|---|---|

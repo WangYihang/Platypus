@@ -18,10 +18,12 @@ import DataTableToolbar from "@/components/DataTableToolbar";
 import InlineError from "@/components/InlineError";
 import LoadMoreButton from "@/components/LoadMoreButton";
 import StateView from "@/components/StateView";
+import StickyTableHeader from "@/components/StickyTableHeader";
+import Toolbar from "@/components/Toolbar";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/cn";
 import { usePreference } from "@/lib/preferences";
 import type { CompleteRows, PagedList } from "@/lib/queries/paged";
@@ -118,6 +120,10 @@ interface CommonProps<T> {
     /** The placeholder of the search box; without it there is none. */
     search?: string;
     selection?: TableSelection<T>;
+    /** The start of the toolbar, also there without any rows. */
+    leading?: ReactNode;
+    /** Below the toolbar, above the table. */
+    notice?: ReactNode;
     /** More filters or menus, after the column filters. */
     toolbar?: ReactNode;
     /** Shows a refresh button. */
@@ -169,6 +175,8 @@ const features = tableFeatures({
     filteredRowModel: createFilteredRowModel(),
 });
 
+const STACK = "grid grid-cols-[minmax(0,1fr)] gap-3";
+
 /**
  * DataTable is a list of things: toolbar, chips, selection bar, table or,
  * on a phone, stacked rows, and every state a list can be in.
@@ -191,7 +199,9 @@ export default function DataTable<T extends object>(props: DataTableProps<T>) {
 
     if (all?.length === 0 && !state.active && !data.error && !data.more) {
         return (
-            <div data-testid={`${id}-table`}>
+            <div className={STACK} data-testid={`${id}-table`}>
+                {props.leading && <Toolbar leading={props.leading} />}
+                {props.notice}
                 <Box>
                     {props.banner}
                     {props.empty}
@@ -201,7 +211,7 @@ export default function DataTable<T extends object>(props: DataTableProps<T>) {
     }
 
     return (
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-3" data-testid={`${id}-table`}>
+        <div className={STACK} data-testid={`${id}-table`}>
             {selection && selected.rows.length > 0 ? (
                 <SelectionBar noun={noun} selection={selection} selected={selected} rows={rows} {...data.beyond} />
             ) : (
@@ -210,6 +220,7 @@ export default function DataTable<T extends object>(props: DataTableProps<T>) {
                     state={state}
                     phone={phone}
                     fixed={state === FIXED_TABLE}
+                    leading={props.leading}
                     search={props.search}
                     columns={props.columns}
                     visibility={data.visibility}
@@ -221,6 +232,7 @@ export default function DataTable<T extends object>(props: DataTableProps<T>) {
                     {props.toolbar}
                 </DataTableToolbar>
             )}
+            {props.notice}
             {all && <InlineError error={data.error} onRetry={data.refetch} />}
             <Box busy={data.stale}>
                 {props.banner}
@@ -561,7 +573,7 @@ function WideTable<T>(props: ListProps<T>) {
                 containerClassName={overflows ? "max-h-[80dvh] overflow-auto" : "overflow-visible"}
                 aria-busy={loading}
             >
-                <TableHeader className="sticky top-0 z-10 bg-background">
+                <StickyTableHeader>
                     <TableRow className="hover:bg-transparent">
                         {selection && (
                             <TableHead className={cn("h-9 w-10", pad)}>
@@ -577,7 +589,7 @@ function WideTable<T>(props: ListProps<T>) {
                             <HeaderCell key={c.id} column={c} state={state} className={cn("h-9 text-xs", pad)} />
                         ))}
                     </TableRow>
-                </TableHeader>
+                </StickyTableHeader>
                 <TableBody>
                     {loading && <SkeletonRows id={id} columns={width} />}
                     {rows.map((row) => (
