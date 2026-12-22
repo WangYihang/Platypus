@@ -405,6 +405,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 - (plugins) The list of upgradable packages no longer makes dnf go online, and
   says how old the package lists are (#451).
+- (agent) The agent needs far less memory (#562): it unloads a plugin that
+  nobody used for 5 minutes and collects garbage earlier (`GOGC` 50, unless
+  you set it). The first use after that takes about 0.1 s longer. A plugin
+  with `max_instances: 1` stays loaded.
 - (ui) A refresh button in the top bar, on every page: it loads all that
   the page shows again, says how old it is, and keeps filters, scroll
   position, selection, unsaved input and terminals. On *Inventory* it

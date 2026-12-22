@@ -68,7 +68,7 @@ func (r *Registry) Tail(pluginID string, n int) ([]*v2pb.PluginLogEntry, error) 
 }
 
 // SetEnabled flips the enabled flag in the catalog and updates the
-// in-memory entry. Disabled plugins stay loaded (cheap) but Invoke
+// in-memory entry. Disabled plugins stay registered but Invoke
 // returns error="plugin disabled" without entering the wasm runtime.
 func (r *Registry) SetEnabled(pluginID string, enabled bool) error {
 	if err := r.catalog.SetEnabled(pluginID, enabled); err != nil {

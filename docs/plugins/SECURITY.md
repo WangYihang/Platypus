@@ -57,7 +57,8 @@ Every plugin instance is a fresh wazero runtime with:
   (`resources.max_instances` lowers or, up to 16, raises that), and
   never more than fit in 512 MiB at the plugin's `max_memory_mb`, so
   one plugin's linear memory stays below max(`max_memory_mb`, 512 MiB).
-  An instance whose call traps, times out or fails is discarded.
+  An instance whose call traps, times out or fails is discarded, and a
+  plugin nobody used for 5 minutes is unloaded.
 - **No ambient WASI mounts.** EnableWasi=true gives plugins extism's
   WASI stdlib (printf, malloc), but `AllowedPaths` /
   `AllowedHosts` are deliberately empty — every IO must flow through

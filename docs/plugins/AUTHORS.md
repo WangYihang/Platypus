@@ -397,6 +397,12 @@ so that instances × `max_memory_mb` stays within 512 MiB, and an
 instance whose call fails (a trap, a timeout, an error return) is
 discarded rather than reused.
 
+**A plugin nobody uses is unloaded.** Five minutes after its last call or
+stream ended, the agent drops the instances and the compiled module, and
+what your globals held. The next call loads it again, about 0.1 s for a
+small plugin. It stays loaded with `max_instances: 1`, and while a process
+or connection it opened is still open.
+
 **Capability declarations are an upper bound.** The operator
 installing your plugin ticks each capability separately; if they
 deny `net.http`, host_http calls return `capability_denied` even
