@@ -103,6 +103,20 @@ export const CHANNEL_KINDS: Record<ChannelKind, ChannelKindInfo> = {
             { name: "topic_id", label: "Topic id", hint: "Only for a group with topics: the number in the link to a message, before the last one.", optional: true },
         ],
     },
+    wecom: {
+        label: "WeCom",
+        help: ["Add a group bot (群机器人) in the settings of the WeCom group and copy its webhook URL. Keep the URL secret: whoever has it can write to the group."],
+        settings: [url("The webhook URL of the bot.")],
+    },
+    dingtalk: {
+        label: "DingTalk",
+        help: [
+            "Add a custom bot (自定义) in the settings of the DingTalk group and copy its webhook URL.",
+            "As its security setting choose signing (加签), and enter its secret below as the signing key.",
+            "With a keyword (自定义关键词) instead, enter Platypus there: each message starts with it, and DingTalk refuses messages without a keyword. With an IP address (IP地址), enter the public one of the server.",
+        ],
+        settings: [url("The webhook URL of the bot."), signingKey("The secret of a bot with signing. It starts with SEC.")],
+    },
     json: {
         label: "JSON",
         settings: [url("Gets a POST with JSON."), signingKey("Optional. Lets the receiver check that a message is from this server.")],

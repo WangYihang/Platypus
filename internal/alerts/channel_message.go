@@ -55,8 +55,9 @@ func counted(parts []string, n int, one, many string) []string {
 
 // title counts everything in the message, listed or not.
 func (m message) title() string {
+	name := shorten(m.project.Name, 200, plain)
 	if m.test {
-		return "Test message for " + m.project.Name
+		return "Test message for " + name
 	}
 	var parts []string
 	parts = counted(parts, m.total[storage.AlertEventOpened], "new alert", "new alerts")
@@ -64,13 +65,26 @@ func (m message) title() string {
 	parts = counted(parts, m.hostsAll.Offline, "host went offline", "hosts went offline")
 	parts = counted(parts, m.hostsAll.Online, "host came online", "hosts came online")
 	if len(parts) == 0 {
-		return "Alerts in " + m.project.Name + " that have been deleted since"
+		return "Alerts in " + name + " that have been deleted since"
 	}
-	return strings.Join(parts, ", ") + " in " + m.project.Name
+	return strings.Join(parts, ", ") + " in " + name
+}
+
+func plain(s string) string { return s }
+
+// shorten returns clean(s), which it cuts to at most limit bytes and ends
+// with "…" when it is longer.
+func shorten(s string, limit int, clean func(string) string) string {
+	out := clean(s)
+	for runes := []rune(s); len(out) > limit && len(runes) > 0; {
+		runes = runes[:len(runes)*9/10]
+		out = clean(string(runes)) + "…"
+	}
+	return out
 }
 
 // text lists the alerts and hosts as lines, as many as limit has room for, and says
-// how many it leaves out. clean makes a line safe for the format.
+// how many it leaves out. A line that is too long on its own is cut. clean makes a line safe for the format.
 func (m message) text(limit int, clean func(string) string) string {
 	if m.test {
 		return "What this channel is told arrives here."
@@ -86,6 +100,9 @@ func (m message) text(limit int, clean func(string) string) string {
 	listed := 0
 	for _, line := range lines {
 		line = clean(line)
+		if listed == 0 {
+			line = shorten(lines[0], limit, clean)
+		}
 		if b.Len()+len(line) > limit {
 			break
 		}

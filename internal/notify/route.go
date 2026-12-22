@@ -25,6 +25,8 @@ var ServiceHosts = map[string][]string{
 	"slack":    {"hooks.slack.com", "hooks.slack-gov.com", "discord.com"},
 	"feishu":   {"open.feishu.cn", "open.larksuite.com"},
 	"telegram": {"api.telegram.org"},
+	"wecom":    {"qyapi.weixin.qq.com"},
+	"dingtalk": {"oapi.dingtalk.com"},
 }
 
 // Allowed is what the operator lets channels reach besides public

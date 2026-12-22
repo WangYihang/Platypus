@@ -26,6 +26,8 @@ const (
 	ChannelSlack    = "slack"
 	ChannelFeishu   = "feishu"
 	ChannelTelegram = "telegram"
+	ChannelWeCom    = "wecom"
+	ChannelDingTalk = "dingtalk"
 )
 
 // Settings of the kinds.
@@ -56,6 +58,8 @@ var channelKinds = map[string]channelKind{
 	ChannelSlack:    {map[string]bool{settingURL: true}, 30 * time.Second, checkURL(ChannelSlack), sendSlack},
 	ChannelFeishu:   {map[string]bool{settingURL: true, settingSigningKey: false}, 30 * time.Second, checkURL(ChannelFeishu), sendFeishu},
 	ChannelTelegram: {map[string]bool{settingBotToken: true, settingChatID: true, settingTopicID: false}, 30 * time.Second, checkTelegram, sendTelegram},
+	ChannelWeCom:    {map[string]bool{settingURL: true}, 30 * time.Second, checkURL(ChannelWeCom), sendWeCom},
+	ChannelDingTalk: {map[string]bool{settingURL: true, settingSigningKey: false}, 30 * time.Second, checkURL(ChannelDingTalk), sendDingTalk},
 }
 
 // ChannelKinds returns the kinds, sorted.
@@ -191,7 +195,7 @@ func sendFeishu(ctx context.Context, w *Channels, settings storage.ChannelSettin
 func (m message) feishu() notify.Notification {
 	href, label := m.link()
 	return notify.Notification{
-		Title: m.title(), Body: m.text(feishuText, func(s string) string { return s }), Plain: true,
+		Title: m.title(), Body: m.text(feishuText, plain), Plain: true,
 		URL: href, LinkText: label,
 	}
 }

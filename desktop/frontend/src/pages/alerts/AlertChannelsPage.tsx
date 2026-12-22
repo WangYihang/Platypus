@@ -81,7 +81,7 @@ export default function AlertChannelsPage() {
                         state="empty"
                         icon={<Webhook />}
                         title="No channels"
-                        description="Add one to have alerts and host events sent to Slack, Feishu, Telegram or a service of your own."
+                        description="Add one to have alerts and host events sent to Slack, Feishu, Telegram, WeCom, DingTalk or a service of your own."
                         action={add}
                     />
                 }

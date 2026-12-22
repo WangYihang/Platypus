@@ -132,8 +132,8 @@ them the record of the messages about them.
 
 ## Channels
 
-An admin can have alerts sent to Slack, Feishu / Lark, Telegram or a
-service of their own. Add a channel under *Alerts → Channels*, send a test, then
+An admin can have alerts sent to Slack, Feishu / Lark, Telegram,
+WeCom, DingTalk or a service of their own. Add a channel under *Alerts → Channels*, send a test, then
 choose it in the rules that should use it. **No rule sends anything until
 a channel is chosen in it**, and alerts that opened before that are not
 sent later, unless they open again. A project can have 20 channels.
@@ -202,6 +202,8 @@ same group cannot be recognised.
 | Slack (`slack`) | `{"text": "..."}` for an incoming webhook. Discord takes it too, at its webhook URL with `/slack` at the end |
 | Feishu / Lark (`feishu`) | A card for a custom bot, with the bot's secret as signing key if it verifies signatures. This is separate from the [server-wide bot](notifications.md) |
 | Telegram (`telegram`) | A message from your own bot, see [Telegram](#telegram) |
+| WeCom (`wecom`) | A text from a group bot, by its webhook URL. WeCom takes 2 KB, so a long list is cut and the message says how many it leaves out |
+| DingTalk (`dingtalk`) | A text from a group bot, by its webhook URL, see [DingTalk](#dingtalk) |
 | JSON (`json`) | A POST with the JSON below |
 
 ```json
@@ -294,6 +296,22 @@ Where Telegram is blocked, the operator can set a
 `--telegram-api-url http://telegram-bot-api:8081`. That server is reached
 directly, may be internal, and gets the bot tokens of all projects.
 
+### DingTalk
+
+A custom bot of a DingTalk group asks for a security setting. Choose
+signing ("加签") and enter its secret, which starts with `SEC`, as the
+signing key. The others work too:
+
+- Keyword ("自定义关键词"): enter `Platypus`, with which each message
+  starts. Without it DingTalk refuses the messages.
+- IP address ("IP地址"): enter the public address of the server, or that
+  of the [proxy](#through-a-proxy).
+
+DingTalk and WeCom take 20 messages a minute from a bot. A channel sends
+at most two, so up to ten channels can share a bot. Beyond the limit
+DingTalk takes nothing for ten minutes; the channel waits and sends the
+alerts afterwards. An error shows the code of the service.
+
 ### Addresses
 
 Project admins choose the URL, and the request leaves from the server's
@@ -326,7 +344,7 @@ file with `--alert-channel-proxy-file`. For channels with a proxy:
 
 | The receiver | |
 |---|---|
-| A host of the channel's service: `hooks.slack.com`, `hooks.slack-gov.com`, `discord.com` (Slack), `open.feishu.cn`, `open.larksuite.com` (Feishu / Lark), `api.telegram.org` | Through the proxy |
+| A host of the channel's service: `hooks.slack.com`, `hooks.slack-gov.com`, `discord.com` (Slack), `open.feishu.cn`, `open.larksuite.com` (Feishu / Lark), `api.telegram.org`, `qyapi.weixin.qq.com` (WeCom), `oapi.dingtalk.com` | Through the proxy |
 | A host name in `--alert-channel-allow`, such as `chat.example.com`. It must be exact, without wildcards | Through the proxy |
 | An address in `--alert-channel-allow`, or a name that leads only there | Directly |
 | Anything else, so also a JSON receiver on the internet that the operator did not name | Refused |

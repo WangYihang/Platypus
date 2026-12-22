@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"strings"
 	"sync"
@@ -50,6 +51,7 @@ func (f failOnLog) Write(p []byte) (int, error) {
 
 type request struct {
 	path   string
+	query  url.Values
 	header http.Header
 	raw    []byte
 	body   jsonBody
@@ -60,7 +62,7 @@ func newReceiver(w *world) *receiver {
 	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
 		r.mu.Lock()
 		defer r.mu.Unlock()
-		got := request{path: req.URL.Path, header: req.Header}
+		got := request{path: req.URL.Path, query: req.URL.Query(), header: req.Header}
 		got.raw, _ = io.ReadAll(req.Body)
 		_ = json.Unmarshal(got.raw, &got.body)
 		r.got = append(r.got, got)
@@ -494,7 +496,10 @@ func TestChannelTwoSenders(t *testing.T) {
 func TestChannelTest(t *testing.T) {
 	r := newReceiver(newWorld(t, 1))
 	for _, kind := range ChannelKinds() {
-		r.answer = ""
+		r.answer = `{"errcode":0,"errmsg":"ok"}`
+		if kind == ChannelFeishu {
+			r.answer = ""
+		}
 		h := r.ch(kind, "")
 		if kind == ChannelTelegram {
 			h = r.telegram()
