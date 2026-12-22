@@ -314,13 +314,6 @@
       "lang": "go",
       "metric": "cognitive",
       "file": "internal/pki/pki.go",
-      "func": "(*Service).IssueAgentCert",
-      "score": 21
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/pki/pki.go",
       "func": "(*Service).IssueServerCert",
       "score": 16
     },

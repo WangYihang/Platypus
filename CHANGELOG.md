@@ -232,6 +232,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (projects) A new project now gets its certificate authority when it
+  is created, in the same transaction, so agents can enroll into it
+  straight away; enrolling used to fail with 500 "project CA not
+  initialised". If the CA cannot be created (no CA key) the project is
+  not created either and the request answers 503. A project that
+  already exists without a CA gets one, owned by the `system` user,
+  with its first enrollment. (#523)
+
 - (inventory) One process whose command line alone did not fit a
   collection page (over ~400 KB) no longer stops environment
   collection: `sys-env-linux` returned an empty page at the same pid, so

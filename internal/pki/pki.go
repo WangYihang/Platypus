@@ -160,12 +160,26 @@ func (s *Service) EnsureCA(ctx context.Context, projectID, createdBy string) (*s
 	if !errors.Is(err, storage.ErrNotFound) {
 		return nil, err
 	}
-	return s.createCA(ctx, projectID, createdBy)
+	ca, err := NewCA(projectID, createdBy)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.db.ProjectCA().Create(ctx, ca); err != nil {
+		// Two callers (on one replica or two) racing to mint a CA could
+		// both land here; the PRIMARY KEY violation tells us the other
+		// one won, and we simply return their row.
+		if storage.IsUniqueViolation(err) {
+			return s.db.ProjectCA().Get(ctx, projectID)
+		}
+		return nil, fmt.Errorf("pki: persist CA: %w", err)
+	}
+	return ca, nil
 }
 
-// createCA generates a fresh ECDSA P-256 keypair, self-signs a root
-// cert, encrypts the private key under the KEK, and persists the row.
-func (s *Service) createCA(ctx context.Context, projectID, createdBy string) (*storage.ProjectCA, error) {
+// NewCA generates a fresh ECDSA P-256 keypair, self-signs a root cert
+// and encrypts the private key under the KEK. The caller stores the
+// row: EnsureCA, or storage.ProjectRepo.CreateWithCA for a new project.
+func NewCA(projectID, createdBy string) (*storage.ProjectCA, error) {
 	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		return nil, fmt.Errorf("pki: generate CA key: %w", err)
@@ -183,24 +197,14 @@ func (s *Service) createCA(ctx context.Context, projectID, createdBy string) (*s
 		return nil, err
 	}
 
-	ca := &storage.ProjectCA{
+	return &storage.ProjectCA{
 		ProjectID:     projectID,
 		CertPEM:       certPEM,
 		PrivKeyNonce:  nonce,
 		PrivKeyCT:     ct,
 		CreatedAt:     time.Now().UTC(),
 		CreatedByUser: createdBy,
-	}
-	if err := s.db.ProjectCA().Create(ctx, ca); err != nil {
-		// Two admins racing to mint a CA could both land here; the
-		// PRIMARY KEY violation tells us the other one won, and we
-		// simply return their row.
-		if storage.IsUniqueViolation(err) {
-			return s.db.ProjectCA().Get(ctx, projectID)
-		}
-		return nil, fmt.Errorf("pki: persist CA: %w", err)
-	}
-	return ca, nil
+	}, nil
 }
 
 // IssueAgentCert signs a short-lived cert binding (agent_id, pubkey).
@@ -262,8 +266,9 @@ func (s *Service) lockParent(ctx context.Context, tx *sql.Tx, in IssueInput) err
 }
 
 // IssueAgentCert issues a leaf cert for the supplied agent pubkey. If
-// the project's CA doesn't exist yet, it's minted first (with
-// createdBy=IssuedByUser; blank when auto).
+// the project has no CA yet (a project created before #523), it's
+// minted first, created by IssuedByUser or, when that is blank, the
+// system user.
 func (s *Service) IssueAgentCert(ctx context.Context, in IssueInput) (*IssueResult, error) {
 	if len(in.AgentPubKey) != ed25519.PublicKeySize {
 		return nil, errors.New("pki: agent pubkey wrong length")
@@ -273,25 +278,8 @@ func (s *Service) IssueAgentCert(ctx context.Context, in IssueInput) (*IssueResu
 	}
 	ttl := cmp.Or(max(in.TTL, 0), s.AgentCertTTL())
 
-	creator := in.IssuedByUser
-	if creator == "" {
-		creator = "system"
-		// project_ca.created_by_user has FK to users(id). "system" isn't
-		// a real user — we only need a valid user_id at auto-creation
-		// time, and we don't have one here. Fall back to ensuring the
-		// CA was pre-minted via admin flow; if not, return an error so
-		// operators can see they haven't configured a project.
-	}
-
-	ca, err := s.db.ProjectCA().Get(ctx, in.ProjectID)
-	if errors.Is(err, storage.ErrNotFound) {
-		if in.IssuedByUser == "" {
-			return nil, errors.New("pki: project CA not initialised; an admin must issue a cert manually or hit /api/v1/projects/:pid/ca to initialise")
-		}
-		if ca, err = s.createCA(ctx, in.ProjectID, creator); err != nil {
-			return nil, err
-		}
-	} else if err != nil {
+	ca, err := s.EnsureCA(ctx, in.ProjectID, cmp.Or(in.IssuedByUser, storage.SystemUserID))
+	if err != nil {
 		return nil, err
 	}
 	if ca.RevokedAt != nil {

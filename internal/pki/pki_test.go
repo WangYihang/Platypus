@@ -10,12 +10,14 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/cryptobox"
 	"github.com/WangYihang/Platypus/internal/pki"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
@@ -493,5 +495,45 @@ func TestEnsureCA_MissingKEK(t *testing.T) {
 	svc := pki.New(db)
 	if _, err := svc.EnsureCA(context.Background(), proj.ID, admin.ID); err != pki.ErrKEKMissing {
 		t.Fatalf("err = %v; want ErrKEKMissing", err)
+	}
+}
+
+// A project without a CA (created before #523) gets one with its first
+// enrollment; agents enrolling at once, through one replica or two,
+// all chain to the same CA.
+func TestIssueForAgent_CreatesCAOnFirstUse(t *testing.T) {
+	db := storagetest.OpenDB(t)
+	t.Setenv(pki.KEKEnvVar, strings.Repeat("ab", 32))
+	ctx := context.Background()
+	if _, err := storage.EnsureSystemUser(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	proj := storagetest.SeedFleet(t, db, 1, 0).Projects[0]
+
+	replicas := []*pki.Service{pki.New(db), pki.New(db)}
+	cas := make([]string, 8)
+	var wg sync.WaitGroup
+	for i := range cas {
+		wg.Go(func() {
+			pub, _, _ := ed25519.GenerateKey(rand.Reader)
+			_, ca, err := replicas[i%2].IssueForAgent(ctx, proj.ID, "agent-"+string(rune('a'+i)), pub, "enroll")
+			if err != nil {
+				t.Errorf("IssueForAgent: %v", err)
+			}
+			cas[i] = ca
+		})
+	}
+	wg.Wait()
+	stored, err := db.ProjectCA().Get(ctx, proj.ID)
+	if err != nil {
+		t.Fatalf("no CA stored: %v", err)
+	}
+	if stored.CreatedByUser != storage.SystemUserID {
+		t.Errorf("CA created by %q; want the system user", stored.CreatedByUser)
+	}
+	for i, ca := range cas {
+		if ca != stored.CertPEM {
+			t.Errorf("agent %d chains to another CA", i)
+		}
 	}
 }

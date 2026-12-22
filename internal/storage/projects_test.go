@@ -2,10 +2,12 @@ package storage_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
@@ -193,5 +195,30 @@ func TestProjectRepo_DeleteCascadesMembers(t *testing.T) {
 
 	if _, err := db.Projects().MemberRole(ctx, p.ID, bob.ID); err != storage.ErrNotFound {
 		t.Fatalf("member row still present after project delete: err=%v", err)
+	}
+}
+
+// CreateWithCA stores both rows or neither.
+func TestProjects_CreateWithCAIsAtomic(t *testing.T) {
+	ctx := context.Background()
+	db := storagetest.OpenDB(t)
+	if _, err := storage.EnsureSystemUser(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	p := &storage.Project{ID: "p-ca", Name: "P", Slug: "p-ca", CreatedAt: now, CreatedBy: storage.SystemUserID}
+	ca := &storage.ProjectCA{ProjectID: p.ID, CertPEM: "pem", PrivKeyNonce: []byte("n"), PrivKeyCT: []byte("c"), CreatedAt: now, CreatedByUser: "nobody"}
+	if err := db.Projects().CreateWithCA(ctx, p, ca); err == nil {
+		t.Fatal("a CA by an unknown user was stored")
+	}
+	if _, err := db.Projects().GetByID(ctx, p.ID); !errors.Is(err, storage.ErrNotFound) {
+		t.Fatalf("project left behind: err=%v", err)
+	}
+	ca.CreatedByUser = storage.SystemUserID
+	if err := db.Projects().CreateWithCA(ctx, p, ca); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ProjectCA().Get(ctx, p.ID); err != nil {
+		t.Fatal(err)
 	}
 }

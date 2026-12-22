@@ -36,12 +36,37 @@ func (db *DB) Projects() *ProjectRepo {
 	return &ProjectRepo{db: db.DB}
 }
 
+// execer runs a statement: *sql.DB, or *sql.Tx inside a transaction.
+type execer interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
 type ProjectRepo struct {
 	db *sql.DB
 }
 
 func (r *ProjectRepo) Create(ctx context.Context, p *Project) error {
-	_, err := r.db.ExecContext(ctx, `
+	return insertProject(ctx, r.db, p)
+}
+
+// CreateWithCA inserts a project and its CA, both or neither.
+func (r *ProjectRepo) CreateWithCA(ctx context.Context, p *Project, ca *ProjectCA) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := insertProject(ctx, tx, p); err != nil {
+		return err
+	}
+	if err := insertProjectCA(ctx, tx, ca); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func insertProject(ctx context.Context, db execer, p *Project) error {
+	_, err := db.ExecContext(ctx, `
 		INSERT INTO projects (id, name, slug, created_at, created_by)
 		VALUES (?, ?, ?, ?, ?)`,
 		p.ID, p.Name, p.Slug, p.CreatedAt.UTC(), p.CreatedBy)

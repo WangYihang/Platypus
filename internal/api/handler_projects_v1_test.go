@@ -3,12 +3,14 @@ package api
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/optoken"
+	"github.com/WangYihang/Platypus/internal/pki"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 )
@@ -16,6 +18,7 @@ import (
 func projectsTestSetup(t *testing.T) (*gin.Engine, *storage.DB) {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
+	t.Setenv(pki.KEKEnvVar, strings.Repeat("ab", 32))
 
 	db, err := storage.Open(":memory:")
 	if err != nil {
@@ -62,6 +65,35 @@ func TestProjects_AdminCreatesAndLists(t *testing.T) {
 	_ = json.NewDecoder(w.Body).Decode(&resp)
 	if len(resp.Projects) != 1 || resp.Projects[0].Slug != "prod" {
 		t.Fatalf("listed: %+v", resp.Projects)
+	}
+}
+
+// A project is created with its CA (#523), or, when the CA cannot be
+// created, not at all.
+func TestProjects_CreatedWithCA(t *testing.T) {
+	r, db := projectsTestSetup(t)
+	admin := seedUserForAPITest(t, db, "admin", user.RoleAdmin)
+	tok := mintBearerForUserID(t, db, admin.ID, user.RoleAdmin)
+	create := func(slug string) int {
+		return probeReqWithPath(r, "POST", "/api/v1/projects", tok, map[string]string{"name": slug, "slug": slug}).Code
+	}
+	if code := create("prod"); code != http.StatusCreated {
+		t.Fatalf("create: status=%d", code)
+	}
+	p, err := db.Projects().GetBySlug(testCtx(), "prod")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ca, err := db.ProjectCA().Get(testCtx(), p.ID); err != nil || ca.CreatedByUser != admin.ID {
+		t.Fatalf("project CA = %+v, %v", ca, err)
+	}
+
+	t.Setenv(pki.KEKEnvVar, "")
+	if code := create("nokey"); code != http.StatusServiceUnavailable {
+		t.Fatalf("create without the CA key: status=%d; want 503", code)
+	}
+	if _, err := db.Projects().GetBySlug(testCtx(), "nokey"); err != storage.ErrNotFound {
+		t.Fatalf("half-created project left behind: err=%v", err)
 	}
 }
 

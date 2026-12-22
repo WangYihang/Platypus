@@ -35,7 +35,11 @@ type ProjectCARepo struct {
 // decide whether to mint and Create atomically. Caller is responsible
 // for the encryption.
 func (r *ProjectCARepo) Create(ctx context.Context, ca *ProjectCA) error {
-	_, err := r.db.ExecContext(ctx, `
+	return insertProjectCA(ctx, r.db, ca)
+}
+
+func insertProjectCA(ctx context.Context, db execer, ca *ProjectCA) error {
+	_, err := db.ExecContext(ctx, `
 		INSERT INTO project_ca (
 			project_id, cert_pem, privkey_nonce, privkey_ct,
 			serial_counter, created_at, created_by_user,

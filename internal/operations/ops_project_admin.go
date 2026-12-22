@@ -10,6 +10,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/logfwd"
+	"github.com/WangYihang/Platypus/internal/pki"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 )
@@ -126,6 +127,9 @@ func (s *Service) registerProjectAdmin() {
 	}, s.removeMember)
 }
 
+// createProject creates the project together with its CA, so agents can
+// enroll into it straight away (#523); without the PKI key nothing is
+// created.
 func (s *Service) createProject(ctx context.Context, c *Call, req *CreateProjectRequest) (*ProjectRow, error) {
 	if !SlugPattern.MatchString(req.Slug) {
 		return nil, Errorf(KindInvalidArgument, "slug must match %s", SlugPattern.String())
@@ -134,7 +138,11 @@ func (s *Service) createProject(ctx context.Context, c *Call, req *CreateProject
 		ID: uuid.NewString(), Name: req.Name, Slug: req.Slug,
 		CreatedAt: time.Now().UTC(), CreatedBy: c.Caller.UserID,
 	}
-	if err := s.db.Projects().Create(ctx, p); err != nil {
+	ca, err := pki.NewCA(p.ID, p.CreatedBy)
+	if err != nil {
+		return nil, pkiError(err, "create project CA")
+	}
+	if err := s.db.Projects().CreateWithCA(ctx, p, ca); err != nil {
 		if storage.IsUniqueViolation(err) {
 			return nil, Errorf(KindConflict, "slug already in use")
 		}
